@@ -215,8 +215,7 @@ const pluginContentsSpec = spec<(read: PluginRead) => PluginContents>({
       description: 'A server whose program is no npm package Nemia takes is left out with the words that say why',
       condition: ({ input: [read], output }) =>
         read.servers.every(
-          (s) =>
-            s.program === null || output.left.some((l) => l.kind === 'mcp-server' && l.name === s.name && l.message === s.program),
+          (s) => s.program === null || output.left.some((l) => l.kind === 'mcp-server' && l.name === s.name && l.message === s.program),
         ),
     },
     otherPartsNamed: {

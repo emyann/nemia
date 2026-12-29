@@ -22,8 +22,8 @@ export const PLUGIN_PART_KINDS = [
 export type PluginPartKind = (typeof PLUGIN_PART_KINDS)[number];
 
 /**
- * Why a part of a plugin is left out: a kind the library does not hold (`not-installed`), a server that starts a program on the machine
- * (`local`), a server whose address or headers hold a `${…}` only Claude Code substitutes (`variables`), or a remote server the library's
+ * Why a part of a plugin is left out: a kind the library does not hold (`not-installed`), a server that starts a program which is no npm
+ * package Nemia takes (`local`), a server whose text holds a `${…}` only Claude Code substitutes (`variables`), or a server the library's
  * own rule refuses (`refused`).
  */
 export const PLUGIN_LEFT_REASONS = ['not-installed', 'local', 'variables', 'refused'] as const;

@@ -79,7 +79,8 @@ const libraryAddStateSpec = spec<(held: readonly Origin[], same: boolean) => Lib
       condition: ({ input: [held], output }) => !inLibrary(held) || (output === 'shadowed') === ownFirst(held),
     },
     behindExactlyWhenTheLibraryMoved: {
-      description: "An add the library holds, and nothing of the factory's holds, is behind exactly when it does not run what the library holds",
+      description:
+        "An add the library holds, and nothing of the factory's holds, is behind exactly when it does not run what the library holds",
       condition: ({ input: [held, same], output }) => !(inLibrary(held) && !ownFirst(held)) || (output === 'behind') === !same,
     },
     resolvedOtherwise: {

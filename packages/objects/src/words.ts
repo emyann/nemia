@@ -870,9 +870,10 @@ export const KUBERNETES_CAUSES = [
 export const WRITE_WAY_CAUSES = ['ChangeInLibrary', 'ChangeInFactory', 'ChangeInRepository'] as const;
 
 /**
- * The kinds a factory adds from the store's library by name, each add a live reference (its kind and its name): the agents and the
- * servers. A workflow is added by `nemia edit factories/<factory>`, the factory's `workflows`, and is no add of this record. A skill is a
- * row of the factory's skill list (`SkillUse`).
+ * The kinds a factory adds from the store's library by name: the agents and the servers. An add is a live reference, its kind and its
+ * name, but for a local MCP server, a program the factory's steps start, which is added as a copy. A workflow is added by `nemia edit
+ * factories/<factory>`, the factory's `workflows`, and is no add of this record. A skill is a row of the factory's skill list
+ * (`SkillUse`).
  */
 export const LIBRARY_ADD_KINDS = ['Agent', 'McpServer'] as const;
 
@@ -881,9 +882,10 @@ export type LibraryAddKind = (typeof LIBRARY_ADD_KINDS)[number];
 
 /**
  * What an add of a library item is in its factory: `resolved`, the library holds it and nothing of the factory's comes first;
- * `shadowed`, the factory's own tree or its repository holds the name too, and wins it; `missing`, the library holds it no longer.
+ * `shadowed`, the factory's own tree or its repository holds the name too, and wins it; `missing`, the library holds it no longer;
+ * `behind`, a local MCP server the factory does not run as the library holds it now, until it is added again.
  */
-export const LIBRARY_ADD_STATES = ['resolved', 'shadowed', 'missing'] as const;
+export const LIBRARY_ADD_STATES = ['resolved', 'shadowed', 'missing', 'behind'] as const;
 
 /** One of `LIBRARY_ADD_STATES`. */
 export type LibraryAddStateWord = (typeof LIBRARY_ADD_STATES)[number];

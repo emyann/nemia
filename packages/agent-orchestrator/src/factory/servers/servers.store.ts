@@ -32,7 +32,7 @@ const RemoteServerSchema = Schema.StructWithRest(
 );
 
 /** One local server as a record holds it (`LocalServer`), with the keys a newer tick wrote, kept. */
-const LocalServerSchema = Schema.StructWithRest(
+export const LocalServerSchema = Schema.StructWithRest(
   Schema.Struct({
     type: Schema.Literal(LOCAL_TRANSPORT),
     package: Schema.Struct({

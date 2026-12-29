@@ -369,9 +369,8 @@ export const contentNow = (place: ProposalPlace, factory: string, kind: Proposab
       return Effect.gen(function* () {
         const ref = refOf(name);
         const { adds, recorded } = yield* factoryAdds(place.home, factory);
-        return ref === undefined || !adds.some((a) => sameAdd(a, ref))
-          ? NONE
-          : servedNow(yield* libraryAddObject(place.home, factory, ref, recorded));
+        const add = ref === undefined ? undefined : adds.find((a) => sameAdd(a, ref));
+        return add === undefined ? NONE : servedNow(yield* libraryAddObject(place.home, factory, add, recorded));
       });
     case 'Role':
       return orNone(Effect.provideService(roleGet(factory, name), StoreRoot, place.home), servedNow);

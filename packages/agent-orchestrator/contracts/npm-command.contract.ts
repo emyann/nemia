@@ -112,15 +112,12 @@ const currentVersionSpec = spec<(found: VersionsFound) => string | null>({
     },
     latestWhereItMatches: {
       description: "The registry's latest is the current version wherever it matches, as npx chooses it over a higher one",
-      condition: ({ input: [found], output }) =>
-        found.latest === null || !found.matching.includes(found.latest) || output === found.latest,
+      condition: ({ input: [found], output }) => found.latest === null || !found.matching.includes(found.latest) || output === found.latest,
     },
     elseTheHighest: {
       description: 'Where latest does not match, the current version is the highest that does',
       condition: ({ input: [found], output }) =>
-        found.matching.length === 0 ||
-        (found.latest !== null && found.matching.includes(found.latest)) ||
-        output === found.matching.at(-1),
+        found.matching.length === 0 || (found.latest !== null && found.matching.includes(found.latest)) || output === found.matching.at(-1),
     },
   },
 });

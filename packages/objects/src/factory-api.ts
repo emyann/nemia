@@ -40,7 +40,7 @@ import {
   MOVE_CARDS,
 } from './factory-move.ts';
 import { Hire, HireList, HireWrite } from './hire.ts';
-import { LibraryAdd, LibraryAddList } from './library.ts';
+import { LibraryAdd, LibraryAddList, LibraryAddWrite } from './library.ts';
 import { SkillUse, SkillUseList, SkillUseSpec } from './skill-use.ts';
 import { McpServer, McpServerList, McpServerWrite, SignInCallback, SignInStarted, SignInState, SignedOut } from './mcp-server.ts';
 import { Schedule, ScheduleList, ScheduleWrite } from './schedule.ts';
@@ -554,7 +554,7 @@ export class LibraryAddsGroup extends HttpApiGroup.make('libraryadds').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "The library items a factory has added, each with what it is there: resolved, shadowed by the factory's own, or missing from the library.",
+    "The library items a factory has added, each with what it is there: resolved, shadowed by the factory's own, missing from the library, or behind it. A local MCP server's add holds the server the factory runs.",
   ),
   HttpApiEndpoint.get('get', '/api/namespaces/:namespace/libraryadds/:name', {
     params: libraryAddParams,
@@ -564,11 +564,12 @@ export class LibraryAddsGroup extends HttpApiGroup.make('libraryadds').add(
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/libraryadds/:name', {
     params: libraryAddParams,
     query: { dryRun: dryRunQuery },
+    payload: LibraryAddWrite,
     success: LibraryAddObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Adds a library item to a factory, so its runs resolve it; refused as NotFound where the library holds no such item. Idempotent. With ?dryRun=All every check runs and nothing is written: the answer is the LibraryAdd as it would read, or the same refusal.',
+    'Adds a library item to a factory, so its runs resolve it; refused as NotFound where the library holds no such item. A local MCP server is copied into the add, and the factory runs that copy until it is added again; where the body gives the server the caller was shown and the library holds another now, the add is refused as Conflict. Idempotent. With ?dryRun=All every check runs and nothing is written: the answer is the LibraryAdd as it would read, or the same refusal.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/libraryadds/:name', {
     params: libraryAddParams,

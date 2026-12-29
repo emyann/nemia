@@ -14,7 +14,9 @@ import { Cause, Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { FactoryDoor, listedAt } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
-import { type Factory, workedOn } from '../factory/factory.ts';
+import { DEFAULT_NAMESPACE, type Factory, workedOn } from '../factory/factory.ts';
+import { addName } from '../library/library.ts';
+import { libraryAddsFile, readLibraryAdds } from '../library/library.store.ts';
 import { AgentName, SkillName } from '../agents/agents.model.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
@@ -40,8 +42,8 @@ import {
 import { folderSkillsNamed } from '../roster/fills.store.ts';
 import { BuiltinTemplates, builtinTemplatesIn } from '../template/door/templates.store.ts';
 
-/** The kinds the index holds: the definitions, the builtin templates, and what a factory's rules and instruction hold. */
-type DefinitionKind = 'agent' | 'skill' | 'workflow' | 'template' | 'factory';
+/** The kinds the index holds: the definitions, the builtin templates, what a factory's rules and instruction hold, and its adds. */
+type DefinitionKind = 'agent' | 'skill' | 'workflow' | 'template' | 'factory' | 'libraryadd';
 
 /** A definition found in a file: where it is held (`scope`), what it is, its name, its path and a digest of what it holds. */
 type DefinitionFound = {
@@ -234,6 +236,28 @@ const factoryWordsOf = Effect.fn('factoryWordsOf')(function* (factory: { readonl
 });
 
 /**
+ * Each add of the factory `name` as its file holds it, as one record of the index (`<factory>/libraryadd/<kind>.<name>`), which no record
+ * of the keyspace holds: a LibraryAdd's revision moves when the server it runs does, so a proposal read before is stale. None where the
+ * factory records none, and where its file does not read, which its reads refuse.
+ */
+const libraryAddsFound = (home: string, name: string) => {
+  try {
+    return (readLibraryAdds(home, name) ?? []).map(
+      (add) =>
+        ({
+          scope: name,
+          kind: 'libraryadd',
+          name: addName(add),
+          path: libraryAddsFile(home, name),
+          digest: createHash('sha256').update(JSON.stringify(add)).digest('hex').slice(0, 16),
+        }) satisfies DefinitionFound,
+    );
+  } catch {
+    return [];
+  }
+};
+
+/**
  * Every definition of the store `home` and where it is held: each factory's tree and the repositories it works on, the person's library,
  * and what Nemia has built in (its skills and its builtin templates).
  * @param home The store's root.
@@ -351,15 +375,18 @@ const definitionsWanted = Effect.fn('definitionsWanted')(function* (withFactoryW
     DERIVED.set(home, derived);
   }
   const words = new Map(derived.wanted);
-  if (withFactoryWords)
+  if (withFactoryWords) {
     for (const f of factories) for (const d of yield* factoryWordsOf(f)) words.set(definitionKey(d.scope, d.kind, d.name), textOf(d));
+    for (const name of new Set([DEFAULT_NAMESPACE, ...factories.map((f) => f.name)]))
+      for (const d of libraryAddsFound(home, name)) words.set(definitionKey(d.scope, d.kind, d.name), textOf(d));
+  }
   return words;
 });
 
 /**
  * The revision each definition the files hold stands at now, worked out with no write (`indexedRevision`): the index's record where it
  * still holds the files, otherwise the revision a sweep would give it, one past the head the records were read at.
- * @param withFactoryWords Whether each factory's rules and instruction are read too, for the records of the factories.
+ * @param withFactoryWords Whether each factory's rules, instruction and library adds are read too, for the records of the factories.
  */
 export const definitionsNumbered = Effect.fn('definitionsNumbered')(function* (withFactoryWords = true) {
   const wanted = yield* definitionsWanted(withFactoryWords);

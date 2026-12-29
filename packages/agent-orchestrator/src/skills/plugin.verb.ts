@@ -1,11 +1,12 @@
 /**
  * A plugin of a marketplace catalog installed into the store's library, and updated on the person's word, as entries of the command table:
  * `PLUGINS_INSTALL` fetches the catalog again at the commit its record holds, finds the plugin's entry and where it is fetched from
- * (`pluginSourceOf`), reads the plugin's folder (`pluginFolderRead`) and copies each skill through the Skill door and records each remote
- * server the library takes, all or nothing: a name the library holds refuses the whole install before anything is written. Every other part
- * is left out and named (`pluginContentsOf`). `PLUGINS_UPDATE` reads the plugin again at the catalog's record, which the person moves with
- * `nemia catalogs update`, and judges each part on digests alone (`pluginPartUpdateOf`). The skills lock pins each skill, with the plugin
- * that brought it; the plugins lock (`plugins-lock.json`) pins the plugin and each server. The api resolves nothing here.
+ * (`pluginSourceOf`), reads the plugin's folder (`pluginFolderRead`) and copies each skill through the Skill door and records each
+ * server the library takes, a local one at one exact version (`serversPinned`), all or nothing: a name the library holds refuses the whole
+ * install before anything is written. Every other part is left out and named (`pluginContentsOf`). `PLUGINS_UPDATE` reads the plugin again
+ * at the catalog's record, which the person moves with `nemia catalogs update`, and judges each part on digests alone
+ * (`pluginPartUpdateOf`). The skills lock pins each skill, with the plugin that brought it; the plugins lock (`plugins-lock.json`) pins
+ * the plugin and each server. The api resolves nothing here.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +14,7 @@ import { Effect, Result, Schema } from 'effect';
 import {
   PLUGINS_ADD_WORDS,
   PLUGINS_UPDATE_WORDS,
+  serverTarget,
   type PluginInstalled,
   type PluginUpdated,
   type StatusCause,
@@ -20,7 +22,7 @@ import {
 } from 'objects';
 import { PLUGIN_MARKETPLACE_FILE } from 'agent-runtime/vocabulary';
 import { tried } from '../runtime-client.ts';
-import type { RemoteServer } from '../factory/servers/index.ts';
+import { serverFacts, type FactoryServer } from '../factory/servers/index.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -44,6 +46,7 @@ import { yourSkillsDir } from '../yours/yours.ts';
 import type { PluginContents } from '../../contracts/plugin-install.contract.ts';
 import { heldCatalog } from './catalog.verb.ts';
 import { pluginContentsOf, pluginPartUpdateOf, pluginSourceOf } from './plugin/plugin.ts';
+import { serversPinned } from './plugin-pin.verb.ts';
 import { SkillDoor } from './skill-door.store.ts';
 import { filesOf, installDigest, keyOf, stagedSkill, type StagedSkill } from './install.store.ts';
 import { pluginFolderRead, isRecord, sourceReadOf } from './plugin-read.store.ts';
@@ -74,7 +77,7 @@ type Fetched = {
   readonly source: string;
   readonly contents: PluginContents;
   readonly staged: Readonly<Record<string, StagedSkill & { readonly path: string }>>;
-  readonly servers: Readonly<Record<string, RemoteServer>>;
+  readonly servers: Readonly<Record<string, FactoryServer>>;
 };
 
 /**
@@ -93,14 +96,13 @@ function entryIn(tree: string, plugin: string) {
 
 /** The sentence that names what a plugin leaves out, for a refusal. */
 const leftWords = (contents: PluginContents) =>
-  contents.left.length === 0 ? '' : ` Left out: ${contents.left.map((l) => `${l.kind} ${l.name} (${l.reason})`).join(', ')}.`;
+  contents.left.length === 0 ? '' : ` Left out: ${contents.left.map((l) => `${l.kind} ${l.name} (${l.message ?? l.reason})`).join(', ')}.`;
 
 /**
  * The plugin `plugin` of the catalog `record` fetched and read, in a work folder that `use` is given: the catalog's repository again at the
- * commit its record holds, the plugin's entry, where it is fetched from, its folder read, each skill staged. Refused as
- * `NotFound` where the
- * marketplace no longer lists it, as `Invalid` for a source Nemia does not fetch, a folder the repository lacks or a skill name the library
- * refuses.
+ * commit its record holds, the plugin's entry, where it is fetched from, its folder read, each local server's version
+ * pinned, each skill staged. Refused as `NotFound` where the marketplace no longer lists it, as `Invalid` for a source Nemia does not
+ * fetch, a folder the repository lacks, a version npm does not answer or a skill name the library refuses.
  */
 const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
   Effect.gen(function* () {
@@ -135,14 +137,15 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
           details: pluginAbout(record.name, plugin, 'FieldValueNotFound'),
         }),
       );
-    const read = pluginFolderRead(root, plugin, found.entry, (file) => keyOf(file, 'name'));
-    if (read.conflict.length > 0)
+    const folder = pluginFolderRead(root, plugin, found.entry, (file) => keyOf(file, 'name'));
+    if (folder.conflict.length > 0)
       return yield* Effect.fail(
         new Invalid({
-          message: `${plugin} has a plugin.json and its marketplace entry says strict: false yet declares ${read.conflict.join(', ')}, so the plugin standard refuses to load it: ask the marketplace to remove those keys from the entry or set strict to true.`,
+          message: `${plugin} has a plugin.json and its marketplace entry says strict: false yet declares ${folder.conflict.join(', ')}, so the plugin standard refuses to load it: ask the marketplace to remove those keys from the entry or set strict to true.`,
           details: pluginAbout(record.name, plugin, 'FieldValueInvalid'),
         }),
       );
+    const read = yield* serversPinned(folder, work, pluginAbout(record.name, plugin, 'FieldValueInvalid'));
     const contents = pluginContentsOf(read.read);
     const staged: Record<string, StagedSkill & { readonly path: string }> = {};
     for (const skill of read.read.skills) {
@@ -179,8 +182,19 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
   });
 
 /** The server `name` recorded in the user library as the plugin declared it, which the read found the library's rule takes. */
-const serverRecorded = (root: string, name: string, server: RemoteServer | undefined) =>
-  writeLibraryServers(root, { ...libraryServers(root), [name]: { ...server, type: server?.type ?? 'http', url: server?.url ?? '' } });
+const serverRecorded = (root: string, name: string, server: FactoryServer | undefined) => {
+  if (server !== undefined) writeLibraryServers(root, { ...libraryServers(root), [name]: serverFacts(server, false) });
+};
+
+/** The server `name` as an install answers it: what it runs, and the environment recorded as written, by name. */
+const serverInstalled = (name: string, server: FactoryServer | undefined) => {
+  const env = server !== undefined && 'package' in server ? Object.keys(server.env ?? {}) : [];
+  return {
+    name,
+    runs: server === undefined ? '' : serverTarget(server),
+    ...(env.length === 0 ? {} : { env }),
+  } satisfies PluginInstalled['servers'][number];
+};
 
 /** The id of a plugin as a marketplace writes it. */
 const idOf = (plugin: string, catalog: string) => `${plugin}@${catalog}`;
@@ -221,15 +235,15 @@ const pluginPin = (record: CatalogRecord, plugin: string, f: Fetched, skills: Re
 /** The digests of the servers fetched now, by name. */
 const serverDigests = (f: Fetched) =>
   Object.fromEntries(
-    (f.contents.kind === 'installs' ? f.contents.servers : []).map((name) => [
-      name,
-      serverDigest(f.servers[name] ?? { type: 'http', url: '' }),
-    ]),
+    (f.contents.kind === 'installs' ? f.contents.servers : []).flatMap((name) => {
+      const server = f.servers[name];
+      return server === undefined ? [] : [[name, serverDigest(server)] as const];
+    }),
   );
 
 /**
  * A plugin of a marketplace catalog installed: each skill copied whole into the library and pinned with the plugin that brought it, each
- * remote server the library takes recorded, the plugin pinned in the plugins lock, and every part left out named in the answer. Refused as
+ * server the library takes recorded, the plugin pinned in the plugins lock, and every part left out named in the answer. Refused as
  * `NotFound` for a catalog or a plugin not held, as `Invalid` for a skill repository, a source Nemia does not fetch or a plugin
  * with nothing
  * to install, and as `AlreadyExists`, writing nothing, for a plugin installed already or a name the library holds.
@@ -290,7 +304,7 @@ export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
             catalog,
             commit: f.commit,
             skills: Object.keys(skills),
-            servers: [...f.contents.servers],
+            servers: f.contents.servers.map((name) => serverInstalled(name, f.servers[name])),
             left: [...f.contents.left],
           };
         }),
@@ -332,6 +346,26 @@ const heldRefusal = (id: string, held: { readonly skills: readonly string[]; rea
 /** One part of an installed plugin an update judges: its kind, its name, and what the update does to it. */
 type PartJudged = PluginUpdated['parts'][number];
 
+/** What an update does to the server `name` of the installed plugin `pin`, the library's being `own` and the plugin's now `brought`. */
+const serverJudged = (
+  root: string,
+  pin: PluginInstall,
+  name: string,
+  own: FactoryServer | undefined,
+  brought: FactoryServer | undefined,
+  discard: boolean,
+) => {
+  const local = own !== undefined ? serverDigest(own) : libraryServerThere(root, name) === 'builtin' ? `builtin:${name}` : null;
+  const fetched = brought === undefined ? null : serverDigest(brought);
+  return {
+    kind: 'mcp-server',
+    name,
+    change: pluginPartUpdateOf({ pinned: pin.servers[name] ?? null, local, fetched, discard }),
+    ...(own === undefined ? {} : { was: serverTarget(own) }),
+    ...(brought === undefined ? {} : { runs: serverTarget(brought) }),
+  } satisfies PartJudged;
+};
+
 /**
  * The parts of the installed plugin `pin` judged against the library and the plugin `f` fetched now, and the version each skill is
  * held at.
@@ -352,10 +386,8 @@ const judgedParts = (root: string, pin: PluginInstall, f: Fetched, discard: bool
       parts.push({ kind: 'skill', name, change });
     }
     for (const name of new Set([...Object.keys(pin.servers), ...takenServers])) {
-      const own = mine[name];
-      const local = own !== undefined ? serverDigest(own) : libraryServerThere(root, name) === 'builtin' ? `builtin:${name}` : null;
-      const fetched = takenServers.includes(name) ? serverDigest(f.servers[name] ?? { url: '' }) : null;
-      parts.push({ kind: 'mcp-server', name, change: pluginPartUpdateOf({ pinned: pin.servers[name] ?? null, local, fetched, discard }) });
+      const brought = takenServers.includes(name) ? f.servers[name] : undefined;
+      parts.push(serverJudged(root, pin, name, mine[name], brought, discard));
     }
     return { parts, versions };
   });

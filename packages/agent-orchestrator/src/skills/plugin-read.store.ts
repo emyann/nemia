@@ -10,13 +10,19 @@ import { PLUGIN_MARKETPLACE_FILE } from 'agent-runtime/vocabulary';
 import path from 'node:path';
 import { Result, Schema } from 'effect';
 import type { PluginPartKind } from 'objects';
+import type { NpmCommand } from '../../contracts/npm-command.contract.ts';
 import type { PluginOtherPart, PluginRead, PluginServerRead, PluginSourceRead } from '../../contracts/plugin-install.contract.ts';
-import { factoryServerRefusal, serverNameRefusal, type RemoteServer } from '../factory/servers/index.ts';
+import { factoryServerRefusal, serverNameRefusal, type FactoryServer, type RemoteServer } from '../factory/servers/index.ts';
+import { LOCAL_REFUSED, localServerSeen, type LocalServer } from '../factory/local-servers/index.ts';
+import { npmCommandOf, NPX_REFUSED, npxCallOf, PROGRAM_REFUSED } from './plugin/npm-command.ts';
 
-/** A plugin as read from its folder: what the contract judges, and each server the library could record, by name. */
+/**
+ * A plugin as read from its folder: what the contract judges, and each server the library could record, by name, a local one with what the
+ * plugin asks of its version in place of the version (`serversPinned`).
+ */
 export type PluginFolderRead = {
   readonly read: PluginRead;
-  readonly servers: Readonly<Record<string, RemoteServer>>;
+  readonly servers: Readonly<Record<string, FactoryServer>>;
   readonly license: string | null;
   readonly conflict: readonly string[];
 };
@@ -90,11 +96,60 @@ function keysOf(root: string, defaultFile: string, declared: readonly unknown[],
   return [...new Set([...files, ...inline].flatMap((map) => keysIn(map, inner)))];
 }
 
+/** A server as the contract reads it, and as the library would record it where it can. */
+type ServerFound = { readonly read: PluginServerRead; readonly write: FactoryServer | undefined };
+
+/** Whether a text `config` is reached or started by holds a `${…}`, which Claude Code alone fills in. */
+const holdsVariable = (config: Readonly<Record<string, unknown>>) =>
+  JSON.stringify([config.url, config.headers, config.command, config.args, config.env, config.cwd]).includes('${');
+
+/** An MCP bundle's file, which Claude Code unpacks and starts. */
+const BUNDLE = /\.(?:mcpb|dxt)$/;
+
+/** Why a local server's parts are refused before its package is read, or null: a remote part beside them, or values that are not texts. */
+const partsRefused = (config: Readonly<Record<string, unknown>>) => {
+  const seen = localServerSeen(config);
+  if (seen.remote) return LOCAL_REFUSED.RemotePart;
+  return seen.values ? null : LOCAL_REFUSED.BadValues;
+};
+
+/** Why the program `config` starts is no npm package Nemia takes, or null: its call read as `ran`, unless what it runs is not known. */
+const programRefused = (config: Readonly<Record<string, unknown>>, command: string, ran: NpmCommand, known: boolean) => {
+  if (BUNDLE.test(command)) return PROGRAM_REFUSED.bundle;
+  if (config.cwd !== undefined) return PROGRAM_REFUSED.folder;
+  return ran.kind === 'refused' && known ? NPX_REFUSED[ran.reason] : null;
+};
+
+/**
+ * The server `name` that starts a program: the npm package its call of npx runs, or why it is none. A call whose command holds a `${…}`,
+ * or one of npx that does, is left to that reason, since what it runs is not known.
+ */
+function localServerOf(name: string, config: Readonly<Record<string, unknown>>) {
+  const command = typeof config.command === 'string' ? config.command : '';
+  const words = Array.isArray(config.args) ? config.args.filter((arg): arg is string => typeof arg === 'string') : [];
+  const variables = holdsVariable(config);
+  const call = npxCallOf(command, words);
+  const ran = npmCommandOf(call);
+  const program = programRefused(config, command, ran, !variables || !(call.npx || command.includes('${')));
+  const env = isRecord(config.env) ? (config.env as Readonly<Record<string, string>>) : {};
+  const write =
+    ran.kind === 'refused'
+      ? undefined
+      : ({
+          type: 'stdio',
+          package: { registryType: 'npm', identifier: ran.identifier, version: ran.wanted },
+          ...(ran.command === null ? {} : { command: ran.command }),
+          ...(ran.args.length === 0 ? {} : { args: ran.args }),
+          ...(Object.keys(env).length === 0 ? {} : { env }),
+        } satisfies LocalServer);
+  return { read: { name, program, variables, refusal: serverNameRefusal(name) ?? partsRefused(config) }, write } satisfies ServerFound;
+}
+
 /** The server config `cfg` as the contract reads it, and as the library would record it where it can. */
 function serverOf(name: string, cfg: unknown) {
   const config = isRecord(cfg) ? cfg : {};
-  const local = 'command' in config || config.type === 'stdio' || 'headersHelper' in config;
-  const variables = JSON.stringify([config.url ?? null, config.headers ?? null]).includes('${');
+  if ('command' in config || config.type === 'stdio') return localServerOf(name, config);
+  const program = 'headersHelper' in config ? PROGRAM_REFUSED.headers : null;
   const type = config.type === undefined ? 'http' : config.type;
   const write = {
     type: type === 'sse' ? 'sse' : 'http',
@@ -109,8 +164,8 @@ function serverOf(name: string, cfg: unknown) {
         }
       : {}),
   } satisfies RemoteServer as RemoteServer;
-  const refusal = local ? null : (serverNameRefusal(name) ?? factoryServerRefusal({ ...write, type }) ?? null);
-  return { read: { name, local, variables, refusal } satisfies PluginServerRead, write };
+  const refusal = serverNameRefusal(name) ?? factoryServerRefusal({ ...write, type }) ?? null;
+  return { read: { name, program, variables: holdsVariable(config), refusal }, write } satisfies ServerFound;
 }
 
 /** The server configs a parsed `.mcp.json` or inline map holds, by name: under `mcpServers` where it nests them there. */
@@ -214,7 +269,7 @@ export function pluginFolderRead(
   const license = textOf(isRecord(found) ? found.license : undefined) ?? textOf(entry.license);
   return {
     read: { plugin, skills, servers: servers.map((s) => s.read), others },
-    servers: Object.fromEntries(servers.map((s) => [s.read.name, s.write])),
+    servers: Object.fromEntries(servers.flatMap((s) => (s.write === undefined ? [] : [[s.read.name, s.write] as const]))),
     license,
     conflict,
   } satisfies PluginFolderRead;

@@ -10,9 +10,11 @@
  * It scrolls on its own, its bar drawn by `markScrolls`, and follows the latest while the person is at its foot — by `drawnCount`,
  * which counts a turn by its lines, since a turn grows a line at a time and the items it is one of do not: read back, it stays
  * where they left it. A box resized under a person at its foot (a line the frame draws over the page once the page is drawn, a window
- * made shorter) keeps them at the latest (`followingLatest`, by `useFrameSize`): a resize scrolls nothing, so only a scroll that leaves
- * the foot lets it go. It takes the room its panel gives it and no more — the panel is bounded by the window — so a long talk scrolls
- * inside it rather than growing the panel past the screen, and on a page of its own it fills the frame down to the composer.
+ * made shorter) keeps them at the latest (`followingLatest`, by `useFrameSize`): only a scroll up from where the talk last stood lets
+ * it go, which is the person's. The browser says the talk's own scroll to its foot a frame later, and a box made shorter in between is
+ * no longer at its foot then, though nobody scrolled it. It takes the room its panel gives it and no more — the panel is bounded by the
+ * window — so a long talk scrolls inside it rather than growing the panel past the screen, and on a page of its own it fills the frame
+ * down to the composer.
  *
  * `TalkEmpty` is the same scrolling shell for a conversation with nothing said yet, which its caller's own greeting stands in. Every
  * data mark either writes is under the prefix `marks` names (`mark`).
@@ -103,6 +105,7 @@ export function Talk<Own>({
   const end = useRef<HTMLDivElement>(null);
   const [atEnd, setAtEnd] = useState(true);
   const followingLatest = useRef(true);
+  const stoodAt = useRef(0);
   const height = useFrameSize(box, true).height;
 
   useEffect(() => (box.current ? markScrolls(box.current) : undefined), []);
@@ -114,7 +117,9 @@ export function Talk<Own>({
     const seen = new IntersectionObserver((entries) => setAtEnd(entries.some((entry) => entry.isIntersecting)), { root });
     seen.observe(target);
     const scrolled = () => {
-      followingLatest.current = root.scrollHeight - root.scrollTop - root.clientHeight <= FOOT_PX;
+      const atFoot = root.scrollHeight - root.scrollTop - root.clientHeight <= FOOT_PX;
+      followingLatest.current = atFoot || (followingLatest.current && root.scrollTop >= stoodAt.current);
+      stoodAt.current = root.scrollTop;
     };
     root.addEventListener('scroll', scrolled, { passive: true });
     return () => {
@@ -129,7 +134,9 @@ export function Talk<Own>({
 
   const drawn = drawnCount(items);
   useEffect(() => {
-    if (atEnd || followingLatest.current) toLatest(box.current, 'instant');
+    if (!box.current || !(atEnd || followingLatest.current)) return;
+    toLatest(box.current, 'instant');
+    stoodAt.current = box.current.scrollTop;
   }, [atEnd, drawn, writing, waiting, height]);
 
   return (

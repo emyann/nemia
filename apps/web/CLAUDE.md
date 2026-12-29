@@ -836,6 +836,8 @@ e2e page*.
   run it ends on (`lib/runsGraphPlaces.ts`), so nothing asks React Flow to read a node again. A new line on `Run`'s card at md is counted in
   `CARD_WORDS` there, or the card is cut by its place. The `Run` in a place is `inert`, since the whole place is one link: a control or a
   tooltip put in it is never reached.
+- React Flow drops the handles of a node handed to it anew with no `measured`, and every edge on it with its button, until it measures the node
+  again: a canvas whose edges are pressed hands each node its size back (`BuilderCanvas` in `WorkflowBuilder.tsx`).
 - React Flow's `nodeTypes` and `edgeTypes` are module constants, and each `ReactFlow` has an `id` of its own, which scopes its marker
   ids; `defaultMarkerColor={null}` lets the stylesheet colour a marker.
 - Chromium writes a console error, `Failed to load resource`, for every 4xx: a page expecting one refusal allows that line too.

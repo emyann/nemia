@@ -158,7 +158,7 @@ const opensMajor = (at: VersionRead) => at.major >= 1 && at.minor === 0 && at.pa
 
 /**
  * Why an entry is refused where the add-on is written: its version opens no major (`NotMajor`) or is above the add-on's own (`Ahead`);
- * the add-on's former name is the one it has (`SameName`); a former name is declared twice (`Twice`); the old program is still shipped
+ * the add-on's former name is the one it has (`SameName`); a former name is declared twice (`Twice`); the add-on still has the old program
  * (`StillShipped`), or the new one is not (`NotShipped`).
  */
 export type RenameRefusal = 'NotMajor' | 'Ahead' | 'SameName' | 'Twice' | 'StillShipped' | 'NotShipped';
@@ -203,7 +203,7 @@ const programRenameRefusalSpec = spec<
   (
     rename: { readonly from: string; readonly to: string; readonly at: VersionRead },
     own: VersionRead,
-    shipped: readonly string[],
+    programs: readonly string[],
     earlier: readonly string[],
   ) => Extract<RenameRefusal, 'NotMajor' | 'Ahead' | 'Twice' | 'StillShipped' | 'NotShipped'> | null
 >({
@@ -217,21 +217,21 @@ const programRenameRefusalSpec = spec<
       condition: ({ input: [rename, own], output }) => (opensMajor(rename.at) && rename.at.major > own.major) === (output === 'Ahead'),
     },
     oldNameGone: {
-      description: 'A program the add-on still ships is not renamed, so a former name never means two programs',
-      condition: ({ input: [rename, own, shipped], output }) =>
-        (versionStands(rename.at, own) && shipped.includes(rename.from)) === (output === 'StillShipped'),
+      description: 'A program the add-on still has is not renamed, so a former name never means two programs',
+      condition: ({ input: [rename, own, programs], output }) =>
+        (versionStands(rename.at, own) && programs.includes(rename.from)) === (output === 'StillShipped'),
     },
     newNameShipped: {
-      description: 'A program is renamed to one this version ships, so a reference is never rewritten to nothing',
-      condition: ({ input: [rename, own, shipped], output }) =>
-        (versionStands(rename.at, own) && !shipped.includes(rename.from) && !shipped.includes(rename.to)) === (output === 'NotShipped'),
+      description: 'A program is renamed to one this version has, so a reference is never rewritten to nothing',
+      condition: ({ input: [rename, own, programs], output }) =>
+        (versionStands(rename.at, own) && !programs.includes(rename.from) && !programs.includes(rename.to)) === (output === 'NotShipped'),
     },
     formerNameOnce: {
       description: 'A program has one new name; two programs may take the same one',
-      condition: ({ input: [rename, own, shipped, earlier], output }) =>
+      condition: ({ input: [rename, own, programs, earlier], output }) =>
         (versionStands(rename.at, own) &&
-          !shipped.includes(rename.from) &&
-          shipped.includes(rename.to) &&
+          !programs.includes(rename.from) &&
+          programs.includes(rename.to) &&
           earlier.includes(rename.from)) ===
         (output === 'Twice'),
     },
@@ -239,7 +239,7 @@ const programRenameRefusalSpec = spec<
 });
 
 /**
- * `programRenameRefusal`'s type: what refuses `rename`, `own` the add-on's version, `shipped` its programs and `earlier` the former names
+ * `programRenameRefusal`'s type: what refuses `rename`, `own` the add-on's version, `programs` its programs and `earlier` the former names
  * declared before it.
  */
 export type ProgramRenameRefusalOf = Implementation<typeof programRenameRefusalSpec>;

@@ -24,7 +24,7 @@ import { declaredAt, declaredFor, unwalledNow, type Unwalled } from './declared.
 import { ownerObjects } from './owner-spec.ts';
 import { acceptedAtOf, startsWanted, type Suggested } from './suggested.ts';
 import type { Relied } from './relied.ts';
-import { reliedOn } from './relied.verb.ts';
+import { bindingsBehind, reliedOn } from './relied.verb.ts';
 import { ResolutionProposer } from './proposer.verb.ts';
 import { textIn } from '../../folder/folder.ts';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -39,8 +39,7 @@ import { Clock, Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
 import { installedBy, type Installed } from './installed.ts';
-import { breaksSaid, installsSaid, movesSaid, personSaid, rewritesSaid, suggestsSaid, unwalledSaid } from './plan-said.ts';
-import { bindingsBehind } from './renamed.verb.ts';
+import { breaksSaid, installsSaid, movesSaid, personSaid, rewritesSaid, suggestsSaid, unwalledSaid } from './plan-said.verb.ts';
 import { addOnMoves, renamesSince, sameAccepts, type AddOnMove } from '../applied/packages.ts';
 import {
   chooseFixes,

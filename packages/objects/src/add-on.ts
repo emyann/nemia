@@ -64,7 +64,7 @@ export const AddOnExtend = Schema.Struct({
 export type AddOnExtend = typeof AddOnExtend.Type;
 
 /** What the add-on's versions renamed, each entry by the major it was made in. */
-export const AddOnUpgrade = Schema.Struct({
+const AddOnUpgrade = Schema.Struct({
   renames: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
@@ -81,7 +81,6 @@ export const AddOnUpgrade = Schema.Struct({
     ).annotate({ description: 'What it renamed: the add-on itself, and its programs.' }),
   ),
 }).annotate({ description: 'What an upgrade from an older version follows: the names it changed.' });
-export type AddOnUpgrade = typeof AddOnUpgrade.Type;
 
 /** The manifest's spec, as written; a key it does not give is absent. */
 export const AddOnSpec = Schema.Struct({

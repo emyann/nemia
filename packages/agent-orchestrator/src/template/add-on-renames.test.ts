@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import { addOnRenamesIn } from './add-on-renames.ts';
 import { checkAddOn } from './add-on.ts';
 
-/** The add-on `beacon` at 2.1.0, which ships the program `beacon` and declares `renames`. */
+/** The add-on `beacon` at 2.1.0, which has the program `beacon` and declares `renames`. */
 const declaring = (renames: readonly unknown[]) => {
   const program = 'programs/beacon/program.yaml';
   const manifest = {

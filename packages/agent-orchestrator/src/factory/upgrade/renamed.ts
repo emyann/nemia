@@ -5,7 +5,6 @@
  * (`renamesDue`); and the base and the tree with their old names rewritten before they are merged (`sidesRenamed`), so the rename itself
  * conflicts with nothing. Not `--rename`, a person's own name for a workflow block (`applied/renames.ts`).
  */
-import { Option, Schema } from 'effect';
 import type {
   AddOnHeld,
   AddOnPlaceOf,
@@ -16,8 +15,10 @@ import type {
   TakesOver,
 } from '../../../contracts/add-on-renames.contract.ts';
 import { frontmatterValues, withTextAt } from '../../frontmatter/frontmatter.ts';
-import { isMap, versionRead } from '../../template/index.ts';
 import type { TreeFile } from './merge.ts';
+
+/** Whether `value` is a map of keys. */
+const isMap = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** An add-on a template is rendered with: its name, and what its version declares it renamed. */
 export type AddOnRenamed = { readonly name: string; readonly renames: AddOnRenames };
@@ -48,6 +49,7 @@ export const addOnPlace: AddOnPlaceOf = (now, held) => {
  * @param program The name the factory has it under.
  * @param heldMajor The major of the add-on the factory holds.
  * @param programs The programs the add-on declares it renamed.
+ * @public
  */
 export const programNow: ProgramNow = (program, heldMajor, programs) =>
   programs.find((one) => one.from === program && one.major > heldMajor)?.to ?? program;
@@ -64,7 +66,7 @@ export const bindingBehind: BindingBehind = (named, due) => due.find((one) => na
  * @param addOn The add-on's name and version, as a pin or a lock file gives them.
  */
 export const addOnHeld = (addOn: { readonly name: string; readonly version: string }) =>
-  ({ name: addOn.name, major: versionRead(addOn.version)?.major ?? 0 }) satisfies AddOnHeld;
+  ({ name: addOn.name, major: Number.parseInt(addOn.version, 10) || 0 }) satisfies AddOnHeld;
 
 /**
  * The add-on of `held` that `now` is, under its name or a former one; undefined for one the factory does not have.
@@ -89,11 +91,17 @@ export const renamesDue = (held: readonly AddOnHeld[], now: readonly AddOnRename
 /** A binding file of a tree: a RoleBinding's, or a ClusterRoleBinding's. */
 const BINDING = /^(rolebindings\/[^/]+\/rolebinding|clusterrolebindings\/[^/]+\/clusterrolebinding)\.yaml$/;
 
-/** The JSON a text holds, or none. */
-const jsonOf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
-
 /** The text of a file's bytes. */
 const textOf = (file: TreeFile) => file.bytes.toString('utf8');
+
+/** What a file of YAML or JSON holds; undefined where it does not read. */
+function valuesOf(file: TreeFile) {
+  try {
+    return frontmatterValues(textOf(file));
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * The programs of `factory` that the binding `file` names, each with its place among the subjects: a program of another factory left out,
@@ -102,18 +110,14 @@ const textOf = (file: TreeFile) => file.bytes.toString('utf8');
  */
 function programsBound(factory: string, file: TreeFile) {
   if (!BINDING.test(file.path)) return [];
-  try {
-    const doc = frontmatterValues(textOf(file));
-    const subjects: unknown = isMap(doc) && isMap(doc.spec) ? doc.spec.subjects : undefined;
-    if (!Array.isArray(subjects)) return [];
-    return subjects.flatMap((subject: unknown, at) => {
-      if (!isMap(subject) || subject.kind !== 'Program' || typeof subject.name !== 'string') return [];
-      const own = file.path.startsWith('cluster') || subject.namespace === undefined || subject.namespace === factory;
-      return own ? [{ at, name: subject.name }] : [];
-    });
-  } catch {
-    return [];
-  }
+  const doc = valuesOf(file);
+  const subjects: unknown = isMap(doc) && isMap(doc.spec) ? doc.spec.subjects : undefined;
+  if (!Array.isArray(subjects)) return [];
+  return subjects.flatMap((subject: unknown, at) => {
+    if (!isMap(subject) || subject.kind !== 'Program' || typeof subject.name !== 'string') return [];
+    const own = file.path.startsWith('cluster') || subject.namespace === undefined || subject.namespace === factory;
+    return own ? [{ at, name: subject.name }] : [];
+  });
 }
 
 /** The binding `file` with each program it names under its new name, once; the same file where it names none renamed. */
@@ -142,7 +146,7 @@ function bindingRenamed(factory: string, file: TreeFile, due: readonly ProgramRe
  * the new name is there already, and for programs that became one, whose merge is the render's.
  */
 function wiringRenamed(file: TreeFile, due: readonly ProgramRename[]) {
-  const wiring = Option.getOrUndefined(jsonOf(textOf(file)));
+  const wiring = valuesOf(file);
   if (!isMap(wiring) || !isMap(wiring.programs)) return file;
   const { programs } = wiring;
   const alone = due.filter((one) => due.every((other) => other === one || other.to !== one.to) && !Object.hasOwn(programs, one.to));

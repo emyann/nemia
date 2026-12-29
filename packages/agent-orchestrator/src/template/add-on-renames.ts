@@ -21,6 +21,7 @@ const opensMajor = (at: VersionRead) => at.major >= 1 && at.minor === 0 && at.pa
  * @param at The version of the entry.
  * @param addOn The add-on's name and version.
  * @param earlier The former names declared before it.
+ * @public
  */
 export const addOnRenameRefusal: AddOnRenameRefusalOf = (from, at, addOn, earlier) => {
   if (!opensMajor(at)) return 'NotMajor';
@@ -33,14 +34,15 @@ export const addOnRenameRefusal: AddOnRenameRefusalOf = (from, at, addOn, earlie
  * What refuses a program's rename, or null where nothing does.
  * @param rename The old name, the new one, and the version of the entry.
  * @param own The add-on's version.
- * @param shipped The programs the add-on ships.
+ * @param programs The programs the add-on has.
  * @param earlier The former names declared before it.
+ * @public
  */
-export const programRenameRefusal: ProgramRenameRefusalOf = (rename, own, shipped, earlier) => {
+export const programRenameRefusal: ProgramRenameRefusalOf = (rename, own, programs, earlier) => {
   if (!opensMajor(rename.at)) return 'NotMajor';
   if (rename.at.major > own.major) return 'Ahead';
-  if (shipped.includes(rename.from)) return 'StillShipped';
-  if (!shipped.includes(rename.to)) return 'NotShipped';
+  if (programs.includes(rename.from)) return 'StillShipped';
+  if (!programs.includes(rename.to)) return 'NotShipped';
   return earlier.includes(rename.from) ? 'Twice' : null;
 };
 
@@ -48,7 +50,7 @@ export const programRenameRefusal: ProgramRenameRefusalOf = (rename, own, shippe
  * A version as its three numbers; undefined for a text that is not `x.y.z`.
  * @param text The version, as a manifest writes it.
  */
-export function versionRead(text: unknown) {
+function versionRead(text: unknown) {
   const [, major, minor, patch] = (typeof text === 'string' ? /^(\d+)\.(\d+)\.(\d+)$/.exec(text) : null) ?? [];
   if (major === undefined) return undefined;
   return { major: Number(major), minor: Number(minor), patch: Number(patch) } satisfies VersionRead;
@@ -89,8 +91,8 @@ const WORDS = {
   Ahead: () => "a rename is made no later than the add-on's own version: write the major it was made in, or give the add-on that version.",
   SameName: (from) => `${from} is the name the add-on has: write the name it had before, or remove the entry.`,
   Twice: (from) => `${from} is declared renamed twice: keep one, to the name it has in this version.`,
-  StillShipped: (from) => `the add-on still ships the program ${from}: remove the program, or the rename.`,
-  NotShipped: (from, to) => `${from} is renamed to ${to}, a program the add-on does not ship: name one of its programs.`,
+  StillShipped: (from) => `the add-on still has the program ${from}: remove the program, or the rename.`,
+  NotShipped: (from, to) => `${from} is renamed to ${to}, a program the add-on does not have: name one of its programs.`,
 } as const satisfies Record<RenameRefusal, (from: string, to: string) => string>;
 
 /**
@@ -103,7 +105,7 @@ const WORDS = {
 export function renameRefusals(folder: ReadFolder, version: string) {
   const own = versionRead(version);
   if (own === undefined) return [];
-  const shipped = folder.files.flatMap((file) => /^programs\/([^/]+)\/program\.yaml$/.exec(file)?.[1] ?? []);
+  const programs = folder.files.flatMap((file) => /^programs\/([^/]+)\/program\.yaml$/.exec(file)?.[1] ?? []);
   const earlier = { addOns: [] as string[], programs: [] as string[] };
   return entriesIn(folder).flatMap((entry, i) => {
     const place = ['spec', 'upgrade', 'renames', i];
@@ -127,7 +129,7 @@ export function renameRefusals(folder: ReadFolder, version: string) {
         key: ['programs', from],
         from,
         to,
-        why: programRenameRefusal({ from, to, at }, own, shipped, earlier.programs),
+        why: programRenameRefusal({ from, to, at }, own, programs, earlier.programs),
       })),
     ];
     earlier.addOns.push(...(entry.addOn === undefined ? [] : [entry.addOn]));

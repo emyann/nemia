@@ -89,7 +89,10 @@ export type PinRead = { readonly now: AddOnFiles } | { readonly now: null; reado
 /** Whether what a pinned add-on read as says it was renamed. */
 const renamedIn = (read: PinRead) => read.now === null && read.renamed !== undefined;
 
-/** Whether a move settles `fault`: the add-on is at another version, or under another name. */
+/**
+ * Whether a move settles `fault`: the add-on is at another version, or under another name.
+ * @param fault The add-on that stops a factory's template being assembled.
+ */
 export const isMoved = (fault: AddOnFault): fault is MovedAddOn => fault.standing === 'Moved' || fault.standing === 'Renamed';
 
 /** The fault of the add-on `pin`, read as `read`; none where its place holds the files pinned. */

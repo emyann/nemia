@@ -74,7 +74,8 @@ export const problemOf = (cause: StatusCause, step: string) =>
  * @param text The step's file as typed.
  * @param problem The problem, of the check of this very text.
  */
-export const fixWritten = (text: string, { line, column, fix }: Pick<Problem, 'line' | 'column' | 'fix'>) => {
+export const fixWritten = (text: string, problem: Pick<Problem, 'line' | 'column' | 'fix'>) => {
+  const { line, column, fix } = problem;
   if (line === null || column === null || fix === null) return text;
   const lines = text.split('\n');
   const was = lines[line - 1] ?? '';

@@ -4,6 +4,8 @@
  * text it is sent (`editAnswers`), and the ground the page is drawn on.
  */
 import { createElement, type ReactNode } from 'react';
+import { EditorView } from '@codemirror/view';
+import { waitFor } from 'storybook/test';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import type { DefinitionOrigin, FactorySettings, StatusCause, Workflow } from 'objects';
@@ -203,3 +205,18 @@ export function EditGround({
   ]);
   return createElement(QueryClientProvider, { client }, createElement('div', { className: '@container/page', style: { width }, 'data-ground': '' }, children));
 }
+
+/** Replaces the text of the editor, as typing does: the page reads it as a change a person made. */
+export const typeInto = async (canvasElement: HTMLElement, text: string) => {
+  const content = await waitFor(
+    () => {
+      const found = canvasElement.querySelector<HTMLElement>('.cm-content');
+      if (!found) throw new Error('the editor is not drawn yet');
+      return found;
+    },
+    { timeout: 10000 },
+  );
+  const view = EditorView.findFromDOM(canvasElement)!;
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+  return content;
+};

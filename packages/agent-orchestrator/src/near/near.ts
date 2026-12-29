@@ -14,6 +14,7 @@ const reachOf = (length: number) => {
 
 /**
  * The words nearest the one typed, in the order given: those within its reach that no other word is nearer than.
+ * @public tsverify proves it by its export.
  * @param length How many letters the typed word has.
  * @param words The words the place takes, each measured against the typed one.
  */

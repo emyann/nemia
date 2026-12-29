@@ -93,15 +93,15 @@ export const Hint: Story = {
           line: 4,
           column: 8,
           reason: 'FieldValueNotSupported',
-          message: '`claude-opus-4` is no model its harness lists.',
+          message: '`fast-4` is no model its harness lists.',
           fix: null,
-          hint: 'Did you mean `claude-opus-5`?',
+          hint: 'Did you mean `fast-5`?',
         },
       ],
     },
   },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-hint]')).toHaveTextContent('Did you mean claude-opus-5?');
+    await expect(canvasElement.querySelector('[data-hint]')).toHaveTextContent('Did you mean fast-5?');
     await expect(within(canvasElement).queryByRole('button', { name: /^Write/ })).toBeNull();
     await settled(canvasElement);
   },

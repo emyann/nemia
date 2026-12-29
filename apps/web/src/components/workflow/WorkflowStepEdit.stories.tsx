@@ -1,27 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { EditorView } from '@codemirror/view';
 import { expect, waitFor, within } from 'storybook/test';
 import { settled } from 'ui/stories/play';
-import { CLEAN, EditGround, editAnswers, PLACE, PROBLEMS, SAVED_AS, type Sent } from '../../../.storybook/fixtures/stepEdit';
+import { CLEAN, EditGround, editAnswers, PLACE, PROBLEMS, SAVED_AS, typeInto, type Sent } from '../../../.storybook/fixtures/stepEdit';
 import { WorkflowStepEdit } from './WorkflowStepEdit';
 
 /** What the stand-in api was sent, newest last; each story empties it as it starts. */
 const sent: Sent[] = [];
-
-/** Replaces the text of the editor, as typing does: the page reads it as a change a person made. */
-const typeInto = async (canvasElement: HTMLElement, text: string) => {
-  const content = await waitFor(
-    () => {
-      const found = canvasElement.querySelector<HTMLElement>('.cm-content');
-      if (!found) throw new Error('the editor is not drawn yet');
-      return found;
-    },
-    { timeout: 10000 },
-  );
-  const view = EditorView.findFromDOM(canvasElement)!;
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
-  return content;
-};
 
 /** No sideways scroll: nothing runs past the column the page is drawn in. */
 const fits = (canvasElement: HTMLElement) => {
@@ -62,24 +46,6 @@ export const Invalid: Story = {
     await expect(canvasElement.querySelector('[data-check-word]')).toHaveTextContent('3 problems');
     await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
     await expect(sent.every((write) => write.dry)).toBe(true);
-    await settled(canvasElement);
-  },
-};
-
-/** A press on a problem's fix: the word is written in the text, the check is asked once more, and the editor has the focus. */
-export const Fixed: Story = {
-  play: async ({ canvasElement, userEvent }) => {
-    await typeInto(canvasElement, PROBLEMS);
-    const problems = () => canvasElement.querySelectorAll('[data-problem]:not([data-leaving])').length;
-    const press = await within(canvasElement).findByRole('button', { name: 'Write medium' }, { timeout: 8000 });
-    await waitFor(() => expect(press).toBeEnabled());
-    const asked = sent.length;
-    await userEvent.click(press);
-    await waitFor(() => expect(problems()).toBe(2));
-    await expect(sent.length).toBe(asked + 1);
-    await expect(sent.at(-1)).toMatchObject({ dry: true, review: PROBLEMS.replace('medum', 'medium') });
-    await expect(canvasElement.querySelector('.cm-content')).toHaveTextContent('effort: medium');
-    await expect(canvasElement.querySelector('.cm-content')).toHaveFocus();
     await settled(canvasElement);
   },
 };

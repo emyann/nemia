@@ -104,15 +104,16 @@ const status = () => execFileSync('git', ['status', '--porcelain'], { cwd: CHECK
  * Builds the web app into `dist` and leaves the workspace as it was: the route tree the build rewrites is put back, and a `git status`
  * that changed over the build is refused.
  * @param dist The folder the board is built into.
+ * @param flags What the build is asked besides: its source maps, its manifest.
  */
-function built(dist: string) {
+export function built(dist: string, flags: readonly string[] = []) {
   const tree = path.join(WEB, 'src', 'routeTree.gen.ts');
   const kept = fs.readFileSync(tree);
   const before = status();
   try {
     execFileSync(
       process.execPath,
-      [path.join(CHECKOUT, 'node_modules', 'vite-plus', 'bin', 'vp'), 'build', '--outDir', dist, '--emptyOutDir'],
+      [path.join(CHECKOUT, 'node_modules', 'vite-plus', 'bin', 'vp'), 'build', '--outDir', dist, '--emptyOutDir', ...flags],
       { cwd: WEB, stdio: 'pipe', timeout: BUILD_MS },
     );
   } catch (err) {

@@ -183,13 +183,6 @@ export const CHECK_OUTPUT_WORDS = {
   only: { side: 'cli', why: "the api serves it as the `checkOutput` of `objects`' steps group, calling this handler" },
 } as const satisfies CommandWords;
 
-/** The sorts `nemia get cards --sort` takes, and the `orderBy` each asks of the cards' list. */
-export const INBOX_SORTS = {
-  newest: 'metadata.creationTimestamp desc',
-  oldest: 'metadata.creationTimestamp',
-  name: 'metadata.name',
-} as const;
-
 export { WATCH_WORDS };
 
 /** The group's words, in the order the help lists them. */

@@ -53,6 +53,8 @@ import { tasksIn } from '../../store-measure/served.ts';
 import { entriesIn, programsForgotten, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
+import { entryArgsOf } from '../../store-measure/entry.ts';
+import { holderOf, pagesOf, sourceSizes } from '../../store-measure/entry-figures.ts';
 import { watchArgsOf, type WatchMeasure } from '../../store-measure/watch.ts';
 import {
   classOf,
@@ -78,6 +80,7 @@ const WARM = path.join(import.meta.dirname, '..', '..', 'store-measure', 'warm.t
 const SEED = path.join(import.meta.dirname, '..', '..', 'store-measure', 'seed.ts');
 const WATCH = path.join(import.meta.dirname, '..', '..', 'store-measure', 'watch.ts');
 const PAGE = path.join(import.meta.dirname, '..', '..', 'store-measure', 'page.ts');
+const ENTRY = path.join(import.meta.dirname, '..', '..', 'store-measure', 'entry.ts');
 const PAGE_BASELINE = path.join(import.meta.dirname, '..', '..', 'store-measure', 'baselines', 'page1.json');
 const DAEMON = path.join(import.meta.dirname, '..', '..', 'store-measure', 'daemon.ts');
 const PLANTED = path.join(import.meta.dirname, 'fixtures', 'heap-planted.ts');
@@ -1423,6 +1426,68 @@ test('the page measure refuses what it cannot be called with, exit 2, before it 
   const spawned = report(['--bogus'], { TMPDIR: tmp }, false, PAGE);
   assert.equal(spawned.status, 2, 'an unknown flag, spawned');
   assert.deepEqual(fs.readdirSync(tmp), [], 'nothing was made in the temp folder');
+});
+
+test('the entry measure refuses what it cannot be called with, exit 2, before it builds anything', () => {
+  const bare = scratch('store-measure-entry-bare-');
+  for (const args of [['--bogus'], ['--board'], ['--board', bare], ['--board', bare, 'stray']])
+    assert.equal(typeof entryArgsOf(args), 'string', `refused: ${args.join(' ')}`);
+  assert.deepEqual(entryArgsOf([]), { board: undefined });
+  const tmp = scratch('store-measure-entry-tmp-');
+  assert.equal(report(['--bogus'], { TMPDIR: tmp }, false, ENTRY).status, 2, 'an unknown flag, spawned');
+  assert.deepEqual(fs.readdirSync(tmp), [], 'nothing was made in the temp folder');
+});
+
+/**
+ * A script of two lines, 12 and 6 characters: its map gives the first 4 of the first line to `a.ts`, the next 5 to `b.ts` and the rest to
+ * no source, and on the second line, which goes back a source, 2 to none and 4 to `a.ts`.
+ */
+const MAPPED = { script: 'aaaabbbbbggg\nggaaaa', map: { sources: ['a.ts', 'b.ts'], mappings: 'AAAA,ICAA,K;EDAA' } };
+
+test('the entry figures give each character of a script to the source its map names, and to the bundler what it names none for', () => {
+  const sizes = sourceSizes(MAPPED.script, MAPPED.map);
+  assert.deepEqual(Object.fromEntries(sizes), { 'the bundler': 5, 'a.ts': 8, 'b.ts': 5 });
+  assert.deepEqual(Object.fromEntries(sourceSizes('abc', { sources: [], mappings: '' })), { 'the bundler': 3 });
+  assert.throws(() => sourceSizes('abc', { sources: ['a.ts'], mappings: 'A?AA' }));
+});
+
+test('a source is counted under its package, the innermost where one holds another, or under its folder of ours', () => {
+  const held: [string, string][] = [
+    ['../../../../node_modules/react-dom/cjs/react-dom-client.production.js', 'react-dom'],
+    ['../../../../node_modules/@tanstack/router-core/dist/esm/router.js', '@tanstack/router-core'],
+    ['../../../../node_modules/shadcn/node_modules/cn/dist/index.js', 'cn'],
+    ['../../src/components/frame/deeper/FrameHeader.tsx', 'web/src/components/frame'],
+    ['../../../../packages/objects/src/run.ts', 'objects/src'],
+    ['index.html', 'index.html'],
+  ];
+  for (const [source, holder] of held)
+    assert.equal(holderOf(source.replace('../../src/components', '../../web/src/components')), holder, source);
+});
+
+test("a page asks for its route's chunk and all it imports at once, less the first load; a chunk loaded on a press is no page's", () => {
+  const manifest = {
+    'index.html': {
+      file: 'index.js',
+      isEntry: true,
+      imports: ['_packages.js'],
+      dynamicImports: ['src/routes/runs.index.tsx?tsr-split=component'],
+    },
+    '_packages.js': { file: 'packages.js' },
+    '_shared.js': { file: 'shared.js', imports: ['_packages.js', '_shared2.js'] },
+    '_shared2.js': { file: 'shared2.js', imports: ['_shared.js'] },
+    'src/routes/runs.index.tsx?tsr-split=component': {
+      file: 'runs.js',
+      imports: ['index.html', '_shared.js'],
+      dynamicImports: ['src/components/run/StartRun.tsx'],
+    },
+    'src/routes/runs.index.tsx?tsr-split=pendingComponent': { file: 'pending.js' },
+    'src/components/run/StartRun.tsx': { file: 'start.js' },
+  };
+  assert.deepEqual(pagesOf(manifest), {
+    first: ['index.js', 'packages.js'],
+    pages: [{ page: 'runs.index', files: ['runs.js', 'shared.js', 'shared2.js'] }],
+  });
+  assert.throws(() => pagesOf({ '_shared.js': { file: 'shared.js' } }), 'a manifest with no entry');
 });
 
 /** A request the browser made, as a visit saw it. */

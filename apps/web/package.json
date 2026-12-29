@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "sideEffects": [
+    "**/*.css",
+    "./src/main.tsx"
+  ],
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
@@ -41,7 +45,6 @@
     "@xyflow/react": "12.12.0",
     "blobatar": "2.7.0",
     "class-variance-authority": "0.7.1",
-    "cn": "0.3.0",
     "cronstrue": "3.64.0",
     "date-fns": "4.4.0",
     "effect": "4.1.5",

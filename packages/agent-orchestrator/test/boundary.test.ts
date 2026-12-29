@@ -240,6 +240,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/runs/duties.store.ts',
     'src/runs/events.store.ts',
     'src/runs/rows.store.ts',
+    'src/task-events/task-events.store.ts',
   ],
   'src/keyspace/labels.store.ts': ['src/keyspace/keyspace.store.ts'],
   'src/runs/asks-beside.store.ts': ['src/runs/rows.store.ts'],

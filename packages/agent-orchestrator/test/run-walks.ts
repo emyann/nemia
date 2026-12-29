@@ -12,6 +12,7 @@
  *
  * Each row's ids are its own: the files side is one store for the whole file.
  */
+import { Effect } from 'effect';
 import type { DoorWalk } from './door-walks.ts';
 import { act, done } from './door-walks.ts';
 import type { RunDoorShape } from '../src/runs/runs.store.ts';
@@ -1309,6 +1310,21 @@ const SAID: Record<string, Walk[]> = {
         ];
       },
       says: [false, true],
+    },
+  ],
+  'said.handed': [
+    {
+      name: 'a filing is handed the words kept for its step alone, in the order said, and none where none were, and its task is the answer',
+      walk: ({ door }) => {
+        made(door, 'w-handed');
+        act(door.said.put(idOf('w-handed'), 'implement', 'Widen the scope.'));
+        act(door.said.put(idOf('w-handed'), 'review', 'Look at the parser first.'));
+        act(door.said.put(idOf('w-handed'), 'implement', 'And the docs.'));
+        const filing = (step: string) =>
+          act(door.said.handed(idOf('w-handed'), step, (words) => Effect.succeed([step, ...words.map((w) => w.text)].join(' | '))));
+        return [filing('implement'), filing('land')];
+      },
+      says: ['implement | Widen the scope. | And the docs.', 'land'],
     },
   ],
 };

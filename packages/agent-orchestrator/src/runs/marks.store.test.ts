@@ -10,6 +10,9 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { RunDoor, runDoorKeyspace } from './runs.store.ts';
 import { RunId } from '../record/record.model.ts';
+import { stepTaskId } from '../record/record.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { taskEntriesInserted } from '../task-events/task-events.store.ts';
 import { act, doorFrom } from '../../test/door-walks.ts';
 import { aRun } from '../../test/run-walks.ts';
 import { markerKeys, plantForgetting, runKey } from '../../testing.ts';
@@ -42,6 +45,15 @@ describe('a guarded write is one transaction', () => {
     ];
     assert.equal(a, b);
     assert.deepEqual(markerKeys(root, 'm-race'), ['cancelled', 'hold', 'said/1', 'said/2']);
+  });
+  test("REFUSED: words for a step whose first try is filed are not kept, and another step's are", () => {
+    const { root, door } = stored('m-filed');
+    act(
+      Effect.flatMap(keyspaceAt(keyspaceFile(root)), (ks) => taskEntriesInserted(ks, stepTaskId({ id: 'm-filed' }, 'implement'), ['{}'])),
+    );
+    assert.equal(act(door.said.put(idOf('m-filed'), 'implement', 'too late')), null);
+    assert.ok(act(door.said.put(idOf('m-filed'), 'review', 'in time')));
+    assert.deepEqual(markerKeys(root, 'm-filed'), ['said/1']);
   });
   test('two releases at once keep the first: the second is answered null, and one marker stands', () => {
     const { root, door } = stored('m-free');

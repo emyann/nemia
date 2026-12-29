@@ -5,10 +5,8 @@ import { checkStepFile, saveStepFile, workflowQuery, type PagePlace, type Workfl
 import { WriteRefusal } from '@/lib/api/read';
 import { markedRows } from 'ui/facts/diffRows';
 import { problemOf, problemsPlaced, saveOffer, statusWord, type EditPress } from '@/lib/stepEdit';
+import { CHECK_PAUSE } from '@/lib/useDraftCheck';
 import { proposalsKey } from '@/lib/api/proposals';
-
-/** How long the text rests before Nemia's check is asked, in milliseconds. */
-const PAUSE = 500;
 
 /**
  * The lines that turn `from` into `to` as a step's file, drawn as a diff.
@@ -31,7 +29,7 @@ function useTexts(source: string) {
     window.clearTimeout(pause.current);
     setText(next);
     setSaved(false);
-    pause.current = window.setTimeout(() => setAsked(next), PAUSE);
+    pause.current = window.setTimeout(() => setAsked(next), CHECK_PAUSE);
   };
   const replace = (next: string) => {
     window.clearTimeout(pause.current);

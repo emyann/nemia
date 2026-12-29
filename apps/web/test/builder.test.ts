@@ -2,6 +2,7 @@
  * The workflow builder's draft (src/lib/builder.ts): a folder drafted, edges drawn and taken away, steps added and removed, keys and
  * schemas set, the steps placed, the list fields, what a save sends, and a step's keys beside the agent attached to it.
  */
+import { NOTHING_BESIDE } from '../src/lib/api/library.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { KeyField, KeyForm } from '../src/lib/api/builder.ts';
@@ -25,10 +26,12 @@ import {
   orderOf,
   placesOf,
   removeStep,
-  schemasOf,
+  besideFilesOf,
   setBody,
   setKey,
-  setSchema,
+  setBeside,
+  setView,
+  viewBoxOf,
   takes,
   tokensOf,
   toPut,
@@ -79,12 +82,12 @@ const written = (steps: readonly ListedStep[]) =>
 
 const specOf = (steps: readonly DraftStep[], name: string) => steps.find((s) => s.name === name)!.spec;
 
-describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setSchema: a workflow drafted on the canvas', () => {
+describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setBeside: a workflow drafted on the canvas', () => {
   test('a folder as a draft is as it is listed, unsaved nowhere, and puts back as it was listed', () => {
     const draft = draftOf(folder);
     assert.deepEqual(
-      draft.map((s) => s.schema),
-      [null, null],
+      draft.map((s) => s.beside),
+      [NOTHING_BESIDE, NOTHING_BESIDE],
     );
     assert.equal(unsaved(draft, folder), false);
     assert.deepEqual(unsavedSteps(draft, folder), []);
@@ -131,7 +134,7 @@ describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setSchema: 
   test("a step added has a name and a body and sets nothing but the place the draft's steps say; a name there is none of or one taken is refused and adds nothing", () => {
     const draft = draftOf(folder);
     const added = addStep(draft, 'ship', 'Ship it.');
-    assert.deepEqual(added.at(-1), { name: 'ship', spec: spec(), body: 'Ship it.', own: null, schema: null });
+    assert.deepEqual(added.at(-1), { name: 'ship', spec: spec(), body: 'Ship it.', own: null, beside: NOTHING_BESIDE });
     const folders = draftOf({ steps: [listed('take', { place: 'folder' }), listed('write', { place: 'folder' })] });
     assert.equal(addStep(folders, 'file', 'File it.').at(-1)?.spec.place, 'folder', 'a step of a folder team works in folders too');
     assert.equal(
@@ -193,20 +196,77 @@ describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setSchema: 
   });
   test('a schema pasted names its file in `output:`, is a change until saved, and taken back leaves `output:` as it is', () => {
     const draft = draftOf(folder);
-    const pasted = setSchema(draft, 'implement', { file: 'implement.schema.json', text: '{}' });
+    const pasted = setBeside(draft, 'implement', 'output', { file: 'implement.schema.json', text: '{}' });
     assert.equal(specOf(pasted, 'implement').output, 'implement.schema.json');
     assert.deepEqual(unsavedSteps(pasted, folder), ['implement']);
     assert.equal(toPut(pasted)[0].spec.output, 'implement.schema.json');
     assert.equal('schema' in toPut(pasted)[0], false, 'a step put carries no paste: the save carries the schemas beside the steps');
     assert.deepEqual(
-      schemasOf(pasted),
+      besideFilesOf(pasted),
       [{ file: 'implement.schema.json', text: '{}' }],
       'and here they are, to be judged with the steps and written with them',
     );
-    assert.deepEqual(schemasOf(draft), [], 'none pasted, none carried');
-    const back = setSchema(pasted, 'implement', null);
+    assert.deepEqual(besideFilesOf(draft), [], 'none pasted, none carried');
+    const back = setBeside(pasted, 'implement', 'output', null);
     assert.equal(specOf(back, 'implement').output, 'implement.schema.json');
     assert.equal(setKey(back, 'implement', 'output', null)[0].spec.output, null);
+  });
+  test("a view typed is written to the step's own file, else to one named after the step; the folder's own text carries nothing, and none unsets the key", () => {
+    const base = {
+      steps: [listed('plan', { view: 'shared.view.json' }), listed('build'), listed('ship', { gateView: 'shared.view.json' })],
+      fileTexts: [
+        { path: 'shared.view.json', text: '{ "root": "a" }\n' },
+        { path: 'build.gate-view.json', text: '{}' },
+      ],
+    };
+    const draft = draftOf(base);
+    const drawn = viewBoxOf(draft, 'plan', 'view', base);
+    assert.deepEqual(drawn, { text: '{ "root": "a" }\n', file: 'shared.view.json', replaces: false, shared: ['ship'] });
+
+    const typed = setView(draft, 'plan', 'view', '{ "root": "b" }', base);
+    assert.equal(specOf(typed, 'plan').view, 'shared.view.json');
+    assert.deepEqual(besideFilesOf(typed), [{ file: 'shared.view.json', text: '{ "root": "b" }' }]);
+    assert.deepEqual(unsavedSteps(typed, base), ['plan']);
+    assert.equal(viewBoxOf(typed, 'ship', 'gateView', base).text, '{ "root": "b" }', 'the other step that names the file reads the change');
+    const both = setView(typed, 'ship', 'gateView', '{ "root": "c" }', base);
+    assert.deepEqual(besideFilesOf(both), [{ file: 'shared.view.json', text: '{ "root": "c" }' }], 'a file two steps name is carried once');
+    assert.equal(unsaved(setView(both, 'ship', 'gateView', '{ "root": "a" }\n', base), base), false, "the folder's own text is no change");
+
+    const emptied = setView(typed, 'plan', 'view', '  ', base);
+    assert.equal(specOf(emptied, 'plan').view, null);
+    for (const [how, left] of [
+      ['the box it was typed in emptied', emptied],
+      ["the other's box emptied", setView(typed, 'ship', 'gateView', '', base)],
+      ['the step it was typed for removed', removeStep(typed, 'plan')],
+    ] as const)
+      assert.deepEqual(besideFilesOf(left), [{ file: 'shared.view.json', text: '{ "root": "b" }' }], `${how}, the edit is still written`);
+    assert.deepEqual(besideFilesOf(setView(emptied, 'ship', 'gateView', '', base)), [], 'and is let go once no step names the file');
+    assert.equal(
+      specOf(setView(emptied, 'plan', 'view', '{}', base), 'plan').view,
+      'shared.view.json',
+      'typed again, it is the file it was',
+    );
+
+    const fresh = setView(draft, 'build', 'view', '{}', base);
+    assert.equal(specOf(fresh, 'build').view, 'build.view.json');
+    assert.deepEqual(viewBoxOf(fresh, 'build', 'view', base), { text: '{}', file: 'build.view.json', replaces: false, shared: [] });
+    assert.equal(viewBoxOf(draft, 'build', 'gateView', base).replaces, true, 'a file there that no step names is replaced');
+  });
+  test("a view of a step with an agent is the step's own once typed, and the agent's again once emptied", () => {
+    const agent = { roleKeys: ['view'] as const, agents: { scribe: { view: 'scribe.view.json' } } };
+    const base = {
+      steps: [{ ...listed('plan', { agent: 'scribe', view: 'scribe.view.json' }), own: { keys: [], body: '' } }],
+      fileTexts: [],
+    };
+    const draft = draftOf(base);
+    assert.deepEqual(viewBoxOf(draft, 'plan', 'view', base), { text: '', file: 'plan.view.json', replaces: false, shared: [] });
+    const typed = setView(draft, 'plan', 'view', '{}', base, agent);
+    assert.deepEqual([specOf(typed, 'plan').view, typed[0]?.own?.keys], ['plan.view.json', ['view']]);
+    const emptied = setView(typed, 'plan', 'view', '', base, agent);
+    assert.deepEqual([specOf(emptied, 'plan').view, emptied[0]?.own?.keys], ['scribe.view.json', []]);
+    assert.equal(unsaved(emptied, base), false);
+    assert.equal(specOf(setKey(emptied, 'plan', 'agent', null, agent), 'plan').view, null, "an agent let go takes its view's file with it");
+    assert.equal(specOf(setKey(typed, 'plan', 'agent', null, agent), 'plan').view, 'plan.view.json', "and leaves the step's own");
   });
 });
 
@@ -368,7 +428,7 @@ describe("a step with an agent: what it owns, what its agent gives it, and the k
     );
     assert.deepEqual(unsavedSteps(noted, attached), ['build']);
 
-    const pasted = setSchema(draft, 'build', { file: 'build.schema.json', text: '{}' });
+    const pasted = setBeside(draft, 'build', 'output', { file: 'build.schema.json', text: '{}' });
     assert.ok(pasted[0].own!.keys.includes('output'), 'a schema pasted is its own output');
   });
   test('an agent attached to a step makes what it has its own; taken away, the step keeps what its agent gave it, words and all', () => {
@@ -470,7 +530,10 @@ describe("a step with an agent: what it owns, what its agent gives it, and the k
 
 test("a save's files, as the board says them: each step changed or added and each schema pasted written, the rest left, a step gone removed", () => {
   const draft = draftOf(folder);
-  const changed = setSchema(setBody(draft, 'implement', 'Implement it twice.'), 'implement', { file: 'implement.schema.json', text: '{}' });
+  const changed = setBeside(setBody(draft, 'implement', 'Implement it twice.'), 'implement', 'output', {
+    file: 'implement.schema.json',
+    text: '{}',
+  });
   assert.deepEqual(filesSaved(changed, false, folder), {
     written: ['implement.md', 'implement.schema.json'],
     kept: ['review.md'],

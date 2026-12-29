@@ -6,7 +6,16 @@
 import type { GraphEdge } from './api/graph.ts';
 import type { KeyField, KeyForm } from './api/builder.ts';
 import type { ListedStep, StepWritten, WorkflowListing, WorkflowRow } from './api/workflows.ts';
-import type { WorkflowStepSpec } from './api/library.ts';
+import type { ViewKey } from '../../contracts/view-check.contract.ts';
+import {
+  BESIDE_KEYS,
+  besideFileFor,
+  NOTHING_BESIDE,
+  type Beside,
+  type BesideFile,
+  type BesideKey,
+  type WorkflowStepSpec,
+} from './api/library.ts';
 import { NODE_KIND_KEYS, type NodeKind } from 'objects';
 import { COLUMN_WIDTH, layout, stepsOf } from './layout.ts';
 
@@ -58,10 +67,10 @@ export const remoteRefuses = (form: Pick<KeyForm, 'remote'>, key: keyof Workflow
   !!form.remote && harness.startsWith(form.remote.prefix) && form.remote.refuses.includes(key);
 
 /**
- * A step being built: as its file writes it, and a schema pasted for its `output:`, written beside it on save — null for none. It carries
- * no `hired`: a factory's hire is the factory's, and no save writes it into a step file.
+ * A step being built: as its file writes it, and the text typed for each file its keys name beside it, written on save — null for none. It
+ * carries no `hired`: a factory's hire is the factory's, and no save writes it into a step file.
  */
-export type DraftStep = StepWritten & { schema: { file: string; text: string } | null };
+export type DraftStep = StepWritten & { beside: Beside };
 
 /** The rounds a `loop:` runs when its step does not say: the package's `DEFAULT_ROUNDS`, which a loop drawn is given. */
 export const DEFAULT_ROUNDS = 3;
@@ -175,7 +184,7 @@ export const draftOf = (workflow: Pick<WorkflowListing, 'steps'>) => {
     },
     body,
     own: own && { keys: [...own.keys], body: own.body },
-    schema: null,
+    beside: NOTHING_BESIDE,
   }));
 };
 
@@ -282,7 +291,7 @@ export function addStep(steps: readonly DraftStep[], name: string, body: string)
       },
       body,
       own: null,
-      schema: null,
+      beside: NOTHING_BESIDE,
     },
   ];
 }
@@ -301,13 +310,13 @@ export function firstStep(name: string, body: string, place: WorkflowStepSpec['p
 
 /**
  * A step removed, and every key of another step that names it: `after`, `resume`, and `loop` with its rounds, and the handoff it
- * produced from what the others consume.
+ * produced from what the others consume. A file typed for it that another step names is that step's to write.
  * @param steps The draft's steps.
  * @param name The name of the step to remove.
  */
 export function removeStep(steps: readonly DraftStep[], name: string) {
   const produced = steps.find((s) => s.name === name)?.spec.produces ?? null;
-  return steps
+  const left = steps
     .filter((s) => s.name !== name)
     .map((step) => {
       const { spec } = step;
@@ -325,6 +334,7 @@ export function removeStep(steps: readonly DraftStep[], name: string) {
         },
       };
     });
+  return handedOn(steps, left);
 }
 
 /**
@@ -352,7 +362,10 @@ export function setKey<K extends keyof WorkflowStepSpec>(
     return steps.map((step) => {
       if (step.name !== name) return step;
       const agent = value as string | null;
-      if (agent === null) return { ...step, spec: { ...step.spec, agent }, own: null };
+      if (agent === null) {
+        const views = Object.fromEntries(VIEW_KEYS.map((k) => [k, ownFile(step, k)]));
+        return { ...step, spec: { ...step.spec, ...views, agent }, own: null };
+      }
       const keys = (Object.keys(step.spec) as Array<keyof WorkflowStepSpec>).filter((k) => k !== 'agent' && isSet(step.spec[k]));
       const own = step.own ?? { keys, body: step.body };
       const given = form.agents[agent] ?? {};
@@ -384,19 +397,117 @@ export const setBody = (steps: readonly DraftStep[], name: string, body: string)
   steps.map((step) => (step.name !== name ? step : step.own ? { ...step, own: { ...step.own, body } } : { ...step, body }));
 
 /**
- * A schema pasted for a step's `output:`, which names its file: written beside the steps when the draft is saved. Null takes the paste
- * back, and leaves `output:` as it is.
+ * A file pasted for a step's `key`, which names it: written beside the steps when the draft is saved. Null takes the paste back, and
+ * leaves the key as it is.
  * @param steps The draft's steps.
  * @param name The name of the step.
- * @param schema The pasted schema, its file and text, or null to take the paste back.
+ * @param key The key that names the file.
+ * @param file The pasted file and its text, or null to take the paste back.
  */
-export const setSchema = (steps: readonly DraftStep[], name: string, schema: DraftStep['schema']) =>
+export const setBeside = (steps: readonly DraftStep[], name: string, key: BesideKey, file: BesideFile | null) =>
   steps.map((step) => {
     if (step.name !== name) return step;
-    const own =
-      schema && step.own && !step.own.keys.includes('output') ? { ...step.own, keys: [...step.own.keys, 'output' as const] } : step.own;
-    return { ...step, schema, spec: schema ? { ...step.spec, output: schema.file } : step.spec, own };
+    const own = file && step.own && !step.own.keys.includes(key) ? { ...step.own, keys: [...step.own.keys, key] } : step.own;
+    return { ...step, beside: { ...step.beside, [key]: file }, spec: file ? { ...step.spec, [key]: file.file } : step.spec, own };
   });
+
+/** The file a step itself names by `key`; null for none, and for one its agent gives. */
+const ownFile = (step: Pick<StepWritten, 'spec' | 'own'> | undefined, key: BesideKey) =>
+  step === undefined || (step.own !== null && !step.own.keys.includes(key)) ? null : step.spec[key];
+
+/**
+ * `after`, with each file typed in `before` that no step carries any more held by the first step that still names it: an edit of a file
+ * several steps name outlives the step it was typed for.
+ */
+const handedOn = (before: readonly DraftStep[], after: DraftStep[]) =>
+  besideFilesOf(before).reduce((steps, held) => {
+    if (besideFilesOf(steps).some(({ file }) => file === held.file)) return steps;
+    const heir = steps.flatMap((step) =>
+      VIEW_KEYS.filter((k) => ownFile(step, k) === held.file).map((k) => ({ name: step.name, key: k })),
+    )[0];
+    return heir === undefined ? steps : setBeside(steps, heir.name, heir.key, held);
+  }, after);
+
+/** The keys that each name a view. */
+const VIEW_KEYS = ['view', 'gateView'] as const satisfies readonly BesideKey[];
+
+/**
+ * Whether a step itself names a view of its closeout or of its gate, one typed for it included.
+ * @param step The step of the draft.
+ */
+export const namesView = (step: DraftStep) => VIEW_KEYS.some((key) => ownFile(step, key) !== null);
+
+/** The file a view of the step `name` is written to: the one it names, else the one it was listed with, else one named after it. */
+const viewFileOf = (steps: readonly DraftStep[], name: string, key: ViewKey, base: ViewsBase) =>
+  ownFile(
+    steps.find((s) => s.name === name),
+    key,
+  ) ??
+  ownFile(
+    base.steps.find((s) => s.name === name),
+    key,
+  ) ??
+  besideFileFor(name, key);
+
+/** What a view's box reads of the folder as listed: its steps, and the text of its files. */
+export type ViewsBase = Pick<WorkflowListing, 'steps' | 'fileTexts'>;
+
+/** The text of `file` in the folder as listed; undefined where it holds none. */
+const folderText = (base: ViewsBase, file: string) => base.fileTexts?.find(({ path }) => path === file)?.text;
+
+/**
+ * What the box of a step's view shows: its text — as typed, by any step that names the file, else the folder's, none where the step names
+ * no view of its own — the file it is written to, whether that replaces a file of the folder no step names, and what else names it, whose
+ * view an edit changes too.
+ * @param steps The draft's steps.
+ * @param name The name of the step.
+ * @param key Which view it is.
+ * @param base The folder as listed.
+ */
+export function viewBoxOf(steps: readonly DraftStep[], name: string, key: ViewKey, base: ViewsBase) {
+  const file = viewFileOf(steps, name, key, base);
+  const names = steps.some((s) => s.name === name && ownFile(s, key) === file);
+  const typed = besideFilesOf(steps).find((held) => held.file === file)?.text;
+  const inFolder = folderText(base, file);
+  const users = steps.flatMap((s) =>
+    VIEW_KEYS.filter((k) => ownFile(s, k) === file && !(s.name === name && k === key)).map((k) => (s.name === name ? k : s.name)),
+  );
+  return {
+    text: names ? (typed ?? inFolder ?? '') : '',
+    file,
+    replaces: inFolder !== undefined && !base.steps.some((s) => BESIDE_KEYS.some((k) => ownFile(s, k) === file)),
+    shared: [...new Set(users)],
+  };
+}
+
+/**
+ * A view typed for a step: written to its file (`viewFileOf`) when the draft is saved, and carried by this step alone where several name
+ * it. The folder's own text carries nothing. A blank one unsets the key, which is then the agent's again, and leaves the file as typed to
+ * the others that name it.
+ * @param steps The draft's steps.
+ * @param name The name of the step.
+ * @param key Which view it is.
+ * @param text The view as typed.
+ * @param base The folder as listed.
+ * @param form The key form's role keys and each agent's values for them, as `setKey` takes them.
+ */
+export function setView(
+  steps: readonly DraftStep[],
+  name: string,
+  key: ViewKey,
+  text: string,
+  base: ViewsBase,
+  form?: Pick<KeyForm, 'roleKeys' | 'agents'>,
+) {
+  const file = viewFileOf(steps, name, key, base);
+  const alone = steps.map((step) => {
+    const carried = VIEW_KEYS.filter((k) => step.beside[k]?.file === file);
+    return carried.length === 0 ? step : { ...step, beside: { ...step.beside, ...Object.fromEntries(carried.map((k) => [k, null])) } };
+  });
+  if (!text.trim()) return handedOn(steps, setKey(setBeside(steps, name, key, null), name, key, null, form));
+  const set = setBeside(alone, name, key, { file, text });
+  return text === folderText(base, file) ? setBeside(set, name, key, null) : set;
+}
 
 /**
  * The draft's graph, as the api's `graphOf` draws a folder's: its roots, an `after` edge per step a step waits on, and a `loop` edge from
@@ -449,25 +560,25 @@ export function orderOf(steps: readonly DraftStep[]) {
   return [...placed, ...pending.map((s) => s.name)];
 }
 
-/** A step as it is compared: its keys in one order, its body, what it sets itself, and a pasted schema. */
-const said = (step: StepWritten, schema: DraftStep['schema']) =>
+/** A step as it is compared: its keys in one order, its body, what it sets itself, and the files it carries. */
+const said = (step: StepWritten, beside: Beside) =>
   JSON.stringify([
     Object.keys(step.spec)
       .sort()
       .map((k) => [k, step.spec[k as keyof WorkflowStepSpec]]),
     step.body,
     step.own && [[...step.own.keys].sort(), step.own.body],
-    schema,
+    beside,
   ]);
 
 /**
- * The steps of the draft that are not as the folder was listed — changed, added, or given a schema to write — by name.
+ * The steps of the draft that are not as the folder was listed — changed, added, or given a file to write beside it — by name.
  * @param steps The draft's steps.
  * @param workflow The folder as listed, its steps read.
  */
 export function unsavedSteps(steps: readonly DraftStep[], workflow: Pick<WorkflowListing, 'steps'>) {
-  const was = new Map(workflow.steps.map((s) => [s.name, said(s, null)]));
-  return steps.filter((step) => was.get(step.name) !== said(step, step.schema)).map((s) => s.name);
+  const was = new Map(workflow.steps.map((s) => [s.name, said(s, NOTHING_BESIDE)]));
+  return steps.filter((step) => was.get(step.name) !== said(step, step.beside)).map((s) => s.name);
 }
 
 /**
@@ -511,11 +622,16 @@ export const pageUnsaved = (description: string, body: string, workflow: Pick<Wo
 export const described = (description: string) => description.trim() !== '';
 
 /**
- * The draft as a save puts it: each step in the listing's shape, a pasted schema's file named by its `output:`.
+ * The draft as a save puts it: each step in the listing's shape, each file it carries named by its key.
  * @param steps The draft's steps.
  */
 export const toPut = (steps: readonly DraftStep[]) =>
-  steps.map(({ name, spec, body, own, schema }) => ({ name, spec: schema ? { ...spec, output: schema.file } : spec, body, own }));
+  steps.map(({ name, spec, body, own, beside }) => ({
+    name,
+    spec: { ...spec, ...Object.fromEntries(BESIDE_KEYS.flatMap((key) => (beside[key] ? [[key, beside[key].file]] : []))) },
+    body,
+    own,
+  }));
 
 /**
  * A folder saved: the folder read back from disk, and its files by name — written, left as they were, removed — as the save sent them
@@ -525,8 +641,8 @@ export type WorkflowSaved = { workflow: WorkflowListing; written: string[]; kept
 
 /**
  * The files a save of `steps` and the page's parts (sent, `descriptionSent`, `bodySent`) writes over the folder `base` was listed
- * as: each step changed or added and each schema pasted written, WORKFLOW.md when a part was sent, each step as it was left, and each
- * step listed and gone removed.
+ * as: each step changed or added and each file carried beside them written, WORKFLOW.md when a part was sent, each step as it was left,
+ * and each step listed and gone removed.
  * @param steps The draft's steps, as saved.
  * @param pageSent Whether the save sent a description or a body.
  * @param base The folder as listed when the draft was drawn, its steps read.
@@ -537,7 +653,7 @@ export function filesSaved(steps: readonly DraftStep[], pageSent: boolean, base:
     written: [
       ...(pageSent ? ['WORKFLOW.md'] : []),
       ...steps.filter((s) => changed.has(s.name)).map((s) => `${s.name}.md`),
-      ...schemasOf(steps).map((s) => s.file),
+      ...besideFilesOf(steps).map((s) => s.file),
     ],
     kept: steps.filter((s) => !changed.has(s.name)).map((s) => `${s.name}.md`),
     removed: base.steps.filter((listed) => !steps.some((s) => s.name === listed.name)).map((s) => `${s.name}.md`),
@@ -545,11 +661,11 @@ export function filesSaved(steps: readonly DraftStep[], pageSent: boolean, base:
 }
 
 /**
- * The schemas pasted in the draft, as a save carries them: written beside the steps with them, judged with them first.
+ * The files pasted in the draft, schemas and views, as a save carries them: written beside the steps with them, judged with them first.
  * @param steps The draft's steps.
  */
-export const schemasOf = (steps: readonly DraftStep[]) =>
-  steps.flatMap(({ schema }) => (schema ? [{ file: schema.file, text: schema.text }] : []));
+export const besideFilesOf = (steps: readonly DraftStep[]) =>
+  steps.flatMap(({ beside }) => BESIDE_KEYS.flatMap((key) => (beside[key] ? [{ file: beside[key].file, text: beside[key].text }] : [])));
 
 /**
  * A list typed as the form's list fields take one — `Read, Grep` — as the listing has it: its names, or none for nothing typed.

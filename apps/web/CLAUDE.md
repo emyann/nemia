@@ -456,6 +456,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   then a proposal of that one setting is filed at the version read and approved in the same press, but where somebody else approves, or
   where the api says it widens access: then it waits, and the row links to it.
 - Editing a step's file (`components/workflow/WorkflowStepEdit.tsx`, at `…/<step>/edit`) checks nothing on the board: each pause in typing asks the api's dry run of the workflow's write (`checkStepFile`, `lib/api/workflows.ts`: every step sent as its file, this one's text in place, at the version read), and a 422's causes are the problems (`problemOf`); a factory's own workflow is written by the namespace's save (`PUT /api/namespaces/<f>/workflows/<name>`: a proposal filed and approved in one call), or, where the api's read says someone else approves (`savesApproved: false`), by a proposal's filing, checked by `POST …/proposals?dryRun=All` and answered with no parsed keys, so Read is off there. Which press the page draws is `editPress`. What Save offers is `saveOffer` and where each problem is drawn is `problemsPlaced` (`lib/stepEdit.ts`, proved by `contracts/step-edit.contract.ts`, whose sort `lib/byLine.ts` is assumed there and held by `test/step-edit.test.ts`); which origins open editable is `EDIT_WAYS`.
+- A form's view (a step's in the builder, an agent's) is checked by the dry run of the form's own save (`useDraftCheck`), and what its box says is `viewStandOf` (`lib/viewCheck.ts`, proved by `contracts/view-check.contract.ts`): it never holds Save, and the board judges no view itself.
 
 - How a file a step handed on is shown has one writer, `packages/ui/src/facts/filesShown.ts`: whether it is framed, a chip or a line (`fileShown`, proved by
   `packages/ui/contracts/files-shown.contract.ts`), in what order, which one an address names and what the count says. The step's panel and its gate
@@ -841,7 +842,8 @@ e2e page*.
 - Playwright presses what has kept its box for two frames, and a part does between two moves (a panel that grows, a sheet that slides out,
   a read that comes in above or beside it): the press is then let go beside the button and does nothing. A helper that presses, or opens
   what is pressed next, waits for the part to be at rest first (`atRest`, `apps/web/test/e2e/checks.ts`; the helpers of
-  `apps/web/test/e2e/board.ts` do, or say in their doc why not).
+  `apps/web/test/e2e/board.ts` do, or say in their doc why not). A tab's panel is one: it stands still 12 pixels off its place while the
+  old one leaves, then slides in, so a pointer rested on a small figure of it is left beside it (`openRunsTab`).
 - A full-page screenshot can lay the page out a pixel wide for a moment, and a canvas's frame then measures 0 tall: watch a
   frame's size on both axes (`useFrameSize`) before aiming a view at it.
 - A line that `truncate`s in a node holds about thirty characters: say the short form there, the whole sentence in its `title`, and prove

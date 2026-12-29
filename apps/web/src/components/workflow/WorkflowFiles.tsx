@@ -114,7 +114,7 @@ function AgentFile({ workflow, row, folder, uses }: { workflow: WorkflowListing;
         name={row.file}
         kind="schema"
         about={[`${agent.dir}/${row.file}`]}
-        content={{ form: 'source', source: agent.schema?.text ?? '', language: 'json' }}
+        content={{ form: 'source', source: agent.beside.output?.text ?? '', language: 'json' }}
         note={<Joins steps={uses} workflow={workflow} row={row} folder={folder} />}
       />
     );

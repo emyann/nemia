@@ -88,7 +88,7 @@ export type NodeKey = (typeof NODE_KEYS)[number];
  * `skills`, names of skills a library holds (`skills`); `count`, a whole number, the parser's counts; `dollars`, an amount; `tokens`, a
  * number of tokens, which the form writes as a person does (`context`,
  * `200k`); `flag`, `true` or `false` (`remote`); `gate`, `true` or a map naming the role that
- * answers it (`gate`); `schema`, a file beside the step (`output`).
+ * answers it (`gate`); `schema`, a file beside the step (`output`); `view`, a view's file beside the step (`view`, `gateView`).
  */
 export const NODE_KEY_FORMS = [
   'steps',
@@ -104,6 +104,7 @@ export const NODE_KEY_FORMS = [
   'flag',
   'gate',
   'schema',
+  'view',
 ] as const;
 
 /** One of `NODE_KEY_FORMS`. */
@@ -153,8 +154,8 @@ export const NODE_KEY_FORM = {
   gate: 'gate',
   produces: 'text',
   output: 'schema',
-  view: 'text',
-  gateView: 'text',
+  view: 'view',
+  gateView: 'view',
   tally: 'list',
   loop: 'step',
   rounds: 'count',
@@ -828,21 +829,25 @@ type WorkflowListed = typeof WorkflowListed.Type;
 export const WorkflowList = listOf('Workflow', WorkflowListed);
 export type WorkflowList = typeof WorkflowList.Type;
 
-/** A JSON Schema file beside the steps, which an `output:` may name, by its file and its text. */
+/** A JSON file beside the steps, a schema or a view, which an `output:`, a `view:` or a `gateView:` may name, by its file and its text. */
 export const SchemaFile = Schema.Struct({
-  file: Schema.String.annotate({ description: "The schema file's name beside the steps." }),
-  text: Schema.String.annotate({ description: "The schema's text." }),
+  file: Schema.String.annotate({ description: "The JSON file's name beside the steps." }),
+  text: Schema.String.annotate({ description: "The file's text: a JSON Schema, or a view." }),
 });
 export type SchemaFile = typeof SchemaFile.Type;
 
 /**
- * A workflow of the person's library written whole (`PUT …/workflows/<name>`): its spec, the schema files beside it, and the
+ * A workflow of the person's library written whole (`PUT …/workflows/<name>`): its spec, the schemas and views beside it, and the
  * `resourceVersion` it was read at, refused where its files now hold another.
  */
 export const WorkflowWrite = Schema.Struct({
   metadata: Schema.optionalKey(WriteMeta),
   spec: WorkflowWriteSpec,
-  schemas: Schema.optionalKey(Schema.Array(SchemaFile).annotate({ description: 'The schema files beside the steps.' })),
+  schemas: Schema.optionalKey(
+    Schema.Array(SchemaFile).annotate({
+      description: 'The JSON files beside the steps that output:, view: or gateView: name, each a schema or a view.',
+    }),
+  ),
 });
 export type WorkflowWrite = typeof WorkflowWrite.Type;
 

@@ -14,8 +14,9 @@ import {
   type DefinitionOrigin,
 } from 'objects';
 import { agents as served, call, read, write, type Refuse } from './objects.ts';
+import { draftChecked } from './draftChecked.ts';
 import { namespaceOf } from './namespace.ts';
-import { cardEntryOf, originWord, type AgentSkill, type GivenSkill, type SchemaFile } from './library.ts';
+import { cardEntryOf, originWord, type AgentSkill, type Beside, type BesideFile, type BesideKey, type GivenSkill } from './library.ts';
 import type { PagePlace } from './workflows.ts';
 
 /**
@@ -66,12 +67,12 @@ export type AgentFill = {
 };
 
 /**
- * An agent as the board reads it, off its Agent object: its keys as its file writes them, its instructions, the result schema its
- * `output:` names, what it says it can do — its card's skills, generated from the skills it gives (one entry each, read off each SKILL.md,
- * or one made from its description when it gives none), null with `cardError` saying why where none can be made — the skills its sessions
- * are given and its harness prompt as its lines write them (null for none), its file as written, the version a write carries, the nodes
- * that name it, the steps it fills in the factory read, and the parser's refusal of a file that does not read. `from` is where it is
- * read from (`status.origin`).
+ * An agent as the board reads it, off its Agent object: its keys as its file writes them, its instructions, the files its
+ * `output:`, `view:` and `gateView:` name beside it, what it says it can do — its card's skills, generated from the skills it gives (one
+ * entry each, read off each SKILL.md, or one made from its description when it gives none), null with `cardError` saying why where none
+ * can be made — the skills its sessions are given and its harness prompt as its lines write them (null for none), its file as written, the
+ * version a write carries, the nodes that name it, the steps it fills in the factory read, and the parser's refusal of a file that does
+ * not read. `from` is where it is read from (`status.origin`).
  */
 export type AgentListing = {
   name: string;
@@ -83,7 +84,7 @@ export type AgentListing = {
   description: string | null;
   keys: Partial<Record<AgentRoleKey, string>>;
   body: string;
-  schema: SchemaFile | null;
+  beside: Beside;
   card: AgentSkill[] | null;
   /** Why no card can be made — a skill no folder has, a SKILL.md with no description, an agent with none — or null. */
   cardError: string | null;
@@ -113,9 +114,9 @@ export type AgentListing = {
 
 /**
  * An agent's listing, as the Agents page reads it off its list, and the names of the factories it fills a step in, sorted; never the
- * default one. A list carries no file's content, so it has no instructions, result schema or file as written: `readAgent` reads those.
+ * default one. A list carries no file's content, so it has no instructions, files beside it or file as written: `readAgent` reads those.
  */
-export type LibraryAgent = Omit<AgentListing, 'body' | 'schema' | 'source'> & { factories: string[] };
+export type LibraryAgent = Omit<AgentListing, 'body' | 'beside' | 'source'> & { factories: string[] };
 
 /** The role keys an agent's `spec.keys` sets, each as its file writes it; one unset left out. */
 const roleKeysOf = (keys: AgentSpec['keys']) =>
@@ -151,15 +152,18 @@ export const agentRowOf = (agent: AgentList['items'][number]) => {
   } satisfies LibraryAgent;
 };
 
+/** A file beside an agent as the board holds it: null where its line names none. */
+const fileOf = (file: AgentSpec['output']) => (file ? { ...file } : null);
+
 /**
  * An Agent read alone, as its page reads it (an `AgentListing` with the factories it fills a step in): its row, its instructions, its
- * result schema and its file as written.
+ * files beside it and its file as written.
  * @param agent The Agent object a read of one serves.
  */
 const agentViewOf = (agent: Agent) => ({
   ...agentRowOf(agent),
   body: agent.spec.instructions ?? '',
-  schema: agent.spec.output ? { ...agent.spec.output } : null,
+  beside: { output: fileOf(agent.spec.output), view: fileOf(agent.spec.view), gateView: fileOf(agent.spec.gateView) },
   source: agent.status.source,
 });
 
@@ -212,8 +216,8 @@ export const agentQuery = (from: string, name: string, place: PagePlace = {}) =>
 
 /**
  * An agent as a write sends it: its name, description, the skills it gives and its harness prompt — each null for none — the role keys it
- * sets, one unset as null, its instructions, and a result schema pasted for it. `skills`, `harnessPrompt` and `mcp` are the agent's
- * own lines, as `description` is. Its card is generated from its skills, and nothing sends it.
+ * sets, one unset as null, its instructions, and the files to write beside it, only those that changed. `skills`, `harnessPrompt` and
+ * `mcp` are the agent's own lines, as `description` is. Its card is generated from its skills, and nothing sends it.
  */
 export type AgentDraft = {
   name: string;
@@ -224,10 +228,13 @@ export type AgentDraft = {
   mcp: string | null;
   keys: Partial<Record<AgentRoleKey, string | null>>;
   body: string;
-  schema?: SchemaFile;
+  beside: Readonly<Partial<Record<BesideKey, BesideFile>>>;
 };
 
-/** A draft as the Agent object's spec says it: its `output` the schema pasted, left out where none is, so the file keeps its own. */
+/**
+ * A draft as the Agent object's spec says it: each file beside it that changed under the key that names it, one left out keeping the file
+ * as it is.
+ */
 const specOfDraft = (draft: AgentDraft) => ({
   role: draft.role,
   description: draft.description,
@@ -235,7 +242,7 @@ const specOfDraft = (draft: AgentDraft) => ({
   skills: draft.skills,
   harnessPrompt: draft.harnessPrompt,
   mcp: draft.mcp,
-  ...(draft.schema ? { output: draft.schema } : {}),
+  ...draft.beside,
   instructions: draft.body,
 });
 
@@ -266,7 +273,7 @@ const refused: Refuse = (words, status, answer) =>
 
 /**
  * Make an agent of yours. Rejects with an `AgentRefusal`: a name taken, or a key or value the package refuses.
- * @param draft The agent to make: its name, keys, instructions and schema.
+ * @param draft The agent to make: its name, keys, instructions and files.
  */
 export const createAgent = async (draft: AgentDraft) => ({
   agent: agentViewOf(await served.replace(draft.name, { metadata: { name: draft.name }, spec: specOfDraft(draft) }, refused)),
@@ -283,6 +290,22 @@ export const saveAgent = async (name: string, version: string, draft: AgentDraft
     await served.replace(name, { metadata: { name: draft.name, resourceVersion: version }, spec: specOfDraft(draft) }, refused),
   ),
 });
+
+/**
+ * Whether `createAgent` or `saveAgent` would write the draft, by the api's dry run of it (`?dryRun=All`), which writes nothing.
+ * @param read The agent the draft is of, its name and the version it was read at; null for a new one.
+ * @param draft What the agent would hold.
+ * @param signal Aborts the check, for a newer draft.
+ */
+export const checkAgent = (read: { name: string; version: string } | null, draft: AgentDraft, signal?: AbortSignal) =>
+  draftChecked(
+    served.replace(
+      read?.name ?? draft.name,
+      { metadata: { name: draft.name, ...(read === null ? {} : { resourceVersion: read.version }) }, spec: specOfDraft(draft) },
+      undefined,
+      { signal },
+    ),
+  );
 
 /**
  * Remove an agent of yours, against the version it was read at: refused while a node still names it, saying which.

@@ -1,6 +1,6 @@
 /**
- * What the library's reads share — an agent's card entry, a skill's place and cost and a skill an agent gives, a schema pasted for a step,
- * every key of a step, and a key's row on a card's or a step's page — each type with the schema `get` decodes it with.
+ * What the library's reads share — an agent's card entry, a skill's place and cost and a skill an agent gives, a file written beside a
+ * step, every key of a step, and a key's row on a card's or a step's page — each type with the schema `get` decodes it with.
  */
 import { Schema, Struct } from 'effect';
 import { DEFINITION_ORIGINS, NODE_KEYS, NodeKeys, type CardSkill, type DefinitionOrigin } from 'objects';
@@ -70,8 +70,30 @@ export type GivenSkill = {
   cost: SkillCost | null;
 };
 
-/** A schema pasted for a step's `output:`, written beside the steps by the save that carries it; an agent's, beside the agent. */
-export type SchemaFile = { file: string; text: string };
+/** A JSON file written beside the steps by the save that carries it; an agent's, beside the agent. */
+export type BesideFile = { file: string; text: string };
+
+/** The keys that each name a file beside a step or an agent: its result schema, its closeout's view and its gate's. */
+export const BESIDE_KEYS = ['output', 'view', 'gateView'] as const;
+
+/** One of `BESIDE_KEYS`. */
+export type BesideKey = (typeof BESIDE_KEYS)[number];
+
+/** What the name of a file each of those keys is given ends in, after its step's or its agent's. */
+const BESIDE_ENDS = { output: 'schema.json', view: 'view.json', gateView: 'gate-view.json' } as const satisfies Record<BesideKey, string>;
+
+/**
+ * The file a new schema or view is written to where none is named: beside its step or its agent, after it.
+ * @param name The step's or the agent's name.
+ * @param key The key that names the file.
+ */
+export const besideFileFor = (name: string, key: BesideKey) => `${name}.${BESIDE_ENDS[key]}`;
+
+/** The file held for each of those keys, null for none. */
+export type Beside = Readonly<Record<BesideKey, BesideFile | null>>;
+
+/** No file held for any of them. */
+export const NOTHING_BESIDE: Beside = { output: null, view: null, gateView: null };
 
 /** Every key a step of a workflow sets, before any run froze it, each resolved: `objects`' `NodeKeys`, every key required. */
 export type WorkflowStepSpec = typeof WorkflowStepSpecSchema.Type;

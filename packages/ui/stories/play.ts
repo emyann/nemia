@@ -25,6 +25,24 @@ export const atRest = () => {
   if (inDialog(holder)) holder?.focus();
 };
 
+/** How many times each element has taken the focus itself, since the page was loaded. */
+const taken = new WeakMap<EventTarget, number>();
+document.addEventListener('focusin', ({ target }) => {
+  if (target) taken.set(target, (taken.get(target) ?? 0) + 1);
+});
+
+/**
+ * Waits until `dialog` has taken the focus for good, before a play presses anything in it that goes away: an option of a list, a button
+ * its answer removes. React Aria's dialog takes the focus as it opens, and again half a second later where it or the page's body has it;
+ * what was pressed and is gone at that moment has let the focus go and nothing has it yet, so whether the dialog or the control it goes
+ * back to had the ring in the picture was a race. For a dialog that takes the focus itself: one that opens on a field never does.
+ * @param dialog The open dialog.
+ */
+export const takenForGood = (dialog: HTMLElement) =>
+  waitFor(() => {
+    if ((taken.get(dialog) ?? 0) < 2) throw new Error('the dialog has not taken the focus a second time');
+  });
+
 /**
  * What `find` finds, once the page draws it: asked at once, then at each change of the page. It keeps no clock of its own, so a slow
  * machine is waited for, whatever the page still loads; the runner's timeout alone bounds it, and the wait ends with its story.

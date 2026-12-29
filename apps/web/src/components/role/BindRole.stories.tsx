@@ -14,7 +14,7 @@ import {
   written,
 } from '../../../.storybook/fixtures/roles';
 import { phone } from 'ui/stories/phone';
-import { settled } from 'ui/stories/play';
+import { settled, takenForGood } from 'ui/stories/play';
 import { heldBindingOf, heldRoleOf, rolesToBind } from '@/lib/roles';
 import { BindRole } from './BindRole';
 
@@ -45,8 +45,12 @@ export default meta;
 
 type Story = StoryObj<typeof BindRole>;
 
-/** The dialog, once it is drawn. */
-const opened = async () => within(await within(document.body).findByRole('dialog', { name: 'Bind a role' }));
+/** The dialog, once it has taken the focus for good. */
+const opened = async () => {
+  const dialog = await within(document.body).findByRole('dialog', { name: 'Bind a role' });
+  await takenForGood(dialog);
+  return within(dialog);
+};
 
 /** Picks the role `role` and types the user `user`. */
 const filled = async (role: string, user: string) => {

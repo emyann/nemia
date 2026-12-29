@@ -832,6 +832,8 @@ e2e page*.
   event, and a press that straddles the two lands on another node or on none.
 - React Flow sets `pointer-events: none` on a node neither draggable nor selectable, and a click on it lands on the pane: a node that is
   pressed gives them back in its `style`.
+- React Flow drops the handles of a node handed to it anew with no `measured`, and every edge on it with its button, until it measures the node
+  again: a canvas whose edges are pressed hands each node its size back (`BuilderCanvas` in `WorkflowBuilder.tsx`).
 - React Flow's `nodeTypes` and `edgeTypes` are module constants, and each `ReactFlow` has an `id` of its own, which scopes its marker
   ids; `defaultMarkerColor={null}` lets the stylesheet colour a marker.
 - Chromium writes a console error, `Failed to load resource`, for every 4xx: a page expecting one refusal allows that line too.

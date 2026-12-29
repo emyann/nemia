@@ -78,15 +78,13 @@ export const WaitingFolded: Story = {
     await userEvent.click(within(page).getByRole('button', { name: 'Collapse' }));
     await waitFor(() => expect(graph.clientHeight, 'the graph takes the height').toBeGreaterThan(height));
     await waitFor(() => expect(page.querySelector('[data-waiting-list="cards"]')).toBeNull());
-    await waitFor(() => {
-      const room = graph.getBoundingClientRect();
-      for (const [id, frame] of Object.entries(framesOf(graph))) {
-        expect(frame.top, id).toBeGreaterThanOrEqual(room.top);
-        expect(frame.bottom, id).toBeLessThanOrEqual(room.bottom);
-      }
-      expect(zoomOf(graph)).toBeGreaterThanOrEqual(zoom);
-    });
-    await expect(within(page).getByRole('button', { name: 'Fit' }), 'the view is the whole again').toBeDisabled();
+    await waitFor(() =>
+      expect(within(page).getByRole('button', { name: 'Fit' }), 'the view is the whole again').toHaveAttribute('aria-disabled', 'true'),
+    );
+    const room = graph.getBoundingClientRect();
+    const cut = Object.entries(framesOf(graph)).filter(([, frame]) => frame.top < room.top || frame.bottom > room.bottom);
+    await expect(cut, 'no run is cut off').toEqual([]);
+    await expect(zoomOf(graph)).toBeGreaterThanOrEqual(zoom);
   },
 };
 

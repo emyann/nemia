@@ -238,8 +238,11 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.equal((await nemia(['factory', 'trust', 'mill'])).code, 0);
   });
   s.test('REFUSED, exit 2: a file that is not a spec, a rules file that is not there, before anything is asked', async () => {
-    const notASpec = await nemia(['apply', '-f', await filed('docs', 'McpServer', { url: 'https://a.example/mcp' }, 'mill')]);
+    const notASpec = await nemia(['apply', '-f', await filed('docs', 'McpServer', { type: 'ftp', url: 'https://a.example/mcp' }, 'mill')]);
     assert.equal(notASpec.code, 2);
+    const bare = await nemia(['apply', '-f', await filed('files', 'McpServer', { command: 'npx', args: ['some-server'] }, 'mill')]);
+    assert.equal(bare.code, 2);
+    assert.match(bare.err, /"package"/, 'a bare command is told to give its package');
     await refused(['factory', 'words', 'mill', '--rules', 'nowhere.md'], 2, path.join(here, 'nowhere.md'));
   });
   s.test(

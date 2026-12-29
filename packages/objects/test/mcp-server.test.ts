@@ -102,12 +102,11 @@ test('REFUSED: a sign-in by a code with no code, a road off its words, and an en
   assert.equal(answered('mcpservers', 'signOut', { ended: 'vanished' }), undefined);
 });
 
-test('REFUSED: a transport, a state or a sign-in state off its words, a write with no url, and another kind', () => {
+test('REFUSED: a transport, a state or a sign-in state off its words, and another kind', () => {
   const decode = Schema.decodeUnknownSync(McpServer);
-  assert.throws(() => decode({ ...github, spec: { ...github.spec, type: 'stdio' } }));
+  assert.throws(() => decode({ ...github, spec: { ...github.spec, type: 'ws' } }));
   assert.throws(() => decode({ ...github, status: { state: 'up' } }));
   assert.throws(() => decode({ ...github, kind: 'Server' }));
   assert.throws(() => Schema.decodeUnknownSync(SignInState)({ state: 'signed' }));
-  assert.throws(() => Schema.decodeUnknownSync(McpServerWrite)({ type: 'http' }));
   assert.throws(() => Schema.decodeUnknownSync(McpServerWrite)({ url: 'https://x.example/mcp', type: 'ws' }));
 });

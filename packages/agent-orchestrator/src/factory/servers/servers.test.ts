@@ -166,6 +166,7 @@ test("a local server's record round-trips beside a remote one's", () => {
 
 test("REFUSED: a url that is no address, a transport the harness loads nothing from, headers that are not strings, and a name that is no server's", () => {
   assert.match(factoryServerRefusal({ type: 'http', url: 'api.githubcopilot.com' })!, /`url` is the address it is reached at/);
+  assert.match(factoryServerRefusal({ type: 'http' })!, /`url` is the address it is reached at/);
   assert.match(factoryServerRefusal({ type: 'http', url: '' })!, /`url` is the address it is reached at/);
   assert.match(factoryServerRefusal({ url: 'https://e.example/mcp' })!, /transport is "http" or "sse".*Give "type": "http"/s);
   assert.match(factoryServerRefusal({ type: 'ftp', url: 'https://e.example/mcp' })!, /transport is "http" or "sse"/);

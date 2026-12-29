@@ -11,6 +11,7 @@ import { declarationOf, DEFAULT_HARNESS, fenceKeyOf, HARNESSES, isRemoteHarness,
 import { looseAt } from '../closeout/index.ts';
 import { expandShapes, SHAPE_KEY } from '../question/index.ts';
 import type { HarnessPrompt } from '../agents/agents.ts';
+import { nearTo } from '../near/near.ts';
 import { bareSkillOf, GIVEN_SKILL_FORMS, givenSkillOf, ONE_BARE_NAME, sameBareIn } from './given-skill.ts';
 import type { PlaceKind } from 'objects';
 import type { GateFiles } from '../../contracts/gate-files.contract.ts';
@@ -51,6 +52,7 @@ export function harnessOf(step: string, harness: string | undefined) {
     reason: 'FieldValueNotSupported',
     field: 'harness',
     message: `${step}: \`harness: ${harness}\` is not a harness a step can run on. The harnesses are: ${HARNESSES.join(', ')}, and \`a2a:<name>\` for a remote A2A agent the store's \`a2a-agents.json\` declares. Without the line, the step runs on ${DEFAULT_HARNESS}.`,
+    about: { of: 'value', word: harness, near: nearTo(harness, HARNESSES) },
   });
 }
 
@@ -510,6 +512,7 @@ export function placeNamed(step: string, place: string | undefined) {
     reason: 'FieldValueNotSupported',
     field: 'place',
     message: `${step}: \`place: ${place}\` is not a place a step works in. \`place: git\` works on branches of a repository; \`place: folder\` works in folders the run makes, with no git repository.`,
+    about: { of: 'value', word: place, near: nearTo(place, PLACES) },
   });
 }
 
@@ -976,6 +979,14 @@ export function readsNamesOf(file: string, written: string | undefined) {
       reason: 'FieldValueNotSupported',
       field: 'reads',
       message: `${named} has \`${odd}\`, which names nothing of the store a step may read. ${shape}`,
+      about: {
+        of: 'value',
+        word: odd,
+        near: nearTo(
+          odd,
+          STORE_READS.filter((read) => !names.includes(read)),
+        ),
+      },
     });
   const twice = names.find((n, i) => names.indexOf(n) !== i);
   if (twice) refuse({ reason: 'FieldValueDuplicate', field: 'reads', message: `${named} names \`${twice}\` twice. Name it once.` });

@@ -179,7 +179,8 @@ const keyNamed = (written: string) => (Object.hasOwn(FORMER_KEYS, written) ? FOR
  * A key in `maps` may hold a map, kept as its JSON text for its own reader (`route:`, `routeOf` in `step-file.ts`).
  * @param step The file the block is read from, as a refusal names it.
  * @param block The frontmatter's text, between its fences.
- * @param refusal Why a key is refused in this file, or undefined for a key it takes.
+ * @param refusal Why a key is refused in this file, given the key and the block's own entries: its words, and the word it is about with
+ *   those near it where the file's reader suggests any; undefined for a key it takes.
  * @param maps The keys that may hold a map; none when not given.
  * @param gather Where the problems of the lines are kept, a line refused being left out and the rest read on; none, and the first problem
  *   of a line is thrown.
@@ -187,19 +188,20 @@ const keyNamed = (written: string) => (Object.hasOwn(FORMER_KEYS, written) ? FOR
 export function readKeys<K extends string>(
   step: string,
   block: string,
-  refusal: (key: string) => string | undefined,
+  refusal: (key: string, entries: readonly FrontmatterEntry[]) => Pick<FileCause, 'message' | 'about'> | undefined,
   maps: readonly string[] = [],
   gather?: Gathered,
 ) {
   const meta: Partial<Record<K, string>> = {};
   const spelled: Spelled = {};
   let fenced: FenceBlock | undefined;
+  const { entries } = readFrontmatter(step, block);
   const place = { line: 0, column: 1 };
   const setLine = (entry: FrontmatterEntry, written: string, inBlock: string | undefined) => {
     const key = keyNamed(written);
     place.line = entry.line;
-    const refused = refusal(key);
-    if (refused !== undefined) refuse({ reason: 'FieldValueNotSupported', field: key, ...place, message: refused });
+    const refused = refusal(key, entries);
+    if (refused !== undefined) refuse({ reason: 'FieldValueNotSupported', field: key, ...place, ...refused });
     if (Object.hasOwn(meta, key)) {
       const first = spelled[key] ?? key;
       const blocked = inBlock ?? (fenced?.keys.includes(key) ? fenced.harness : undefined);
@@ -228,7 +230,7 @@ export function readKeys<K extends string>(
   };
   const set = (entry: FrontmatterEntry, written: string, inBlock: string | undefined) =>
     gather === undefined ? setLine(entry, written, inBlock) : gather.run(() => setLine(entry, written, inBlock));
-  for (const entry of readFrontmatter(step, block).entries) {
+  for (const entry of entries) {
     if (!isBlockEntry(entry)) {
       set(entry, entry.key, undefined);
       continue;

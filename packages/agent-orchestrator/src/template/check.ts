@@ -94,11 +94,15 @@ const foldersOf = (files: readonly string[], holder: string) => [
   ),
 ];
 
-/** Why `key`, written in the step file `file`, has no place in a template: a hire fills a step, and the rest are a factory's alone. */
-const unplacedKey = (file: string, key: string) =>
-  key === 'agent'
-    ? `${file}: \`agent:\` has no place in a template's step file: the manifest's \`hires\` say who fills a step (\`spec.hires: { <workflow>/<step>: <agent> }\`). Remove the line, and hire the agent there.`
-    : `${file}: \`${key}:\` has no place in a template's step file, which holds a step's wiring, reads, own closeout schema and tally, and its harness's keys. Remove the line.`;
+/** Why `key` of the step file `file` has no place in a template: a hire fills a step, and the rest are a factory's alone; or undefined. */
+const unplacedKey = (file: string) => (key: string) => {
+  if (TEMPLATE_STEP_KEYS.includes(key)) return undefined;
+  const message =
+    key === 'agent'
+      ? `${file}: \`agent:\` has no place in a template's step file: the manifest's \`hires\` say who fills a step (\`spec.hires: { <workflow>/<step>: <agent> }\`). Remove the line, and hire the agent there.`
+      : `${file}: \`${key}:\` has no place in a template's step file, which holds a step's wiring, reads, own closeout schema and tally, and its harness's keys. Remove the line.`;
+  return { message };
+};
 
 /** The step `name` of the workflow folder, read from its file's `text`. */
 function readStep(file: string, name: string, text: string) {
@@ -108,10 +112,7 @@ function readStep(file: string, name: string, text: string) {
       throw new Error(
         `${file}: a step file's list takes no \`{ path: <file> }\` item: only an agent's fence list does. Write the lines in the step file, or move them to the agent's list.`,
       );
-    const read =
-      block === null
-        ? undefined
-        : readKeys<string>(file, block, (key) => (TEMPLATE_STEP_KEYS.includes(key) ? undefined : unplacedKey(file, key)), MAP_KEYS);
+    const read = block === null ? undefined : readKeys<string>(file, block, unplacedKey(file), MAP_KEYS);
     return {
       name,
       file,

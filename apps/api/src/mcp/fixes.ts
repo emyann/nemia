@@ -1,7 +1,7 @@
 /**
- * The ways out of a refusal as a coding agent reads them on the port: each fix the `Status` carries (`details.remedies`) as the tools to
- * call with their arguments, then the refused tool called again with the keys that change, everything else as it was sent. A command no
- * tool does is its line, for a person's shell. Pure.
+ * The ways out of a refusal as a coding agent reads them on the port: what each cause suggests writing in the file sent, then each fix the
+ * `Status` carries (`details.remedies`) as the tools to call with their arguments, then the refused tool called again with the keys that
+ * change, everything else as it was sent. A command no tool does is its line, for a person's shell. Pure.
  */
 import { Option, Schema } from 'effect';
 import {
@@ -12,7 +12,9 @@ import {
   type Again,
   type RefusalRemedy,
   type ServedAct,
+  type StatusCause,
   Status,
+  suggestionLine,
   wordKeysOf,
 } from 'objects';
 import type { CalledTool } from './tools.ts';
@@ -142,12 +144,18 @@ const remedyWords = (tool: CalledTool, sent: Readonly<Record<string, unknown>>, 
   return [...remedy.acts.map(actWords), ...again].join(', then ');
 };
 
-/** The ways out `status` carries, none where it carries none. */
-const remediesIn = (status: unknown) => Option.getOrUndefined(Schema.decodeUnknownOption(Status)(status))?.details?.remedies ?? [];
+/** What `status` says of what it refused; undefined where it is no Status, or says none. */
+const detailsIn = (status: unknown) => Option.getOrUndefined(Schema.decodeUnknownOption(Status)(status))?.details;
+
+/** What a cause suggests, after the key it is about; none where it suggests nothing. */
+const suggestedWords = (cause: StatusCause) => {
+  const suggested = suggestionLine(cause);
+  return suggested === undefined ? [] : [[cause.field, suggested].filter((part) => part !== undefined).join(', ')];
+};
 
 /**
- * The ways out of a refused call, a line each after the refusal's words, the recommended one first, those past `FIXES_MOST` characters
- * left out; empty where the refusal has none.
+ * The ways out of a refused call, a line each after the refusal's words: what each cause suggests, then the remedies, the recommended one
+ * first, those past `FIXES_MOST` characters left out; empty where the refusal has none.
  * @param tool The tool refused.
  * @param sent The arguments it was sent with.
  * @param status The `Status` the api answered, where it did.
@@ -157,9 +165,16 @@ export const fixesText = (
   sent: Readonly<Record<string, unknown>>,
   status: Readonly<Record<string, unknown>> | undefined,
 ) => {
+  const details = detailsIn(status);
+  const ways = [
+    ...(details?.causes ?? []).flatMap(suggestedWords),
+    ...(details?.remedies ?? []).map(
+      (remedy, at) => `${remedy.name}${at === 0 ? ' (recommended)' : ''}: ${remedyWords(tool, sent, remedy)}`,
+    ),
+  ];
   let text = '';
-  for (const [at, remedy] of remediesIn(status).entries()) {
-    const line = `\n- ${remedy.name}${at === 0 ? ' (recommended)' : ''}: ${remedyWords(tool, sent, remedy)}`;
+  for (const way of ways) {
+    const line = `\n- ${way}`;
     if (text.length + line.length > FIXES_MOST) break;
     text += line;
   }

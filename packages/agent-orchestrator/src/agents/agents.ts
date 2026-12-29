@@ -322,7 +322,10 @@ export function parseAgent(name: string, text: string, read?: (file: string) => 
     block: fenced,
   } = block === null
     ? { meta: {} as Partial<Record<AgentKey | 'name' | 'color' | 'systemPrompt', string>>, spelled: {}, block: undefined }
-    : readKeys<AgentKey | 'name' | 'color' | 'systemPrompt'>(file, block, (key) => agentKeyRefusal(file, key));
+    : readKeys<AgentKey | 'name' | 'color' | 'systemPrompt'>(file, block, (key) => {
+        const message = agentKeyRefusal(file, key);
+        return message === undefined ? undefined : { message };
+      });
   if (said !== undefined && said !== name) {
     refuse({
       reason: 'FieldValueInvalid',

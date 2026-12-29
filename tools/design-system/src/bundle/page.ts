@@ -19,6 +19,7 @@ export const SHARED: Readonly<Record<string, string>> = {
   '@tanstack/react-query': 'Query',
   '@internationalized/date': 'Dates',
   '@xyflow/react': 'Flow',
+  '@codemirror/view': 'CodeMirror',
   objects: 'Objects',
 };
 

@@ -2,10 +2,13 @@
  * The cause each problem of a workflow folder carries (`parseFolder`): its code, and its field, which names the step (objects'
  * `stepField`) and the key. The words are the refusal's own and are not asserted here.
  */
-import { test } from 'vitest';
+import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { stepField as written } from 'objects';
+import { stepField as written, wordAt } from 'objects';
 import { parseFolder, WorkflowError } from '../src/workflow.ts';
+import { filePlacesOf } from '../src/frontmatter/frontmatter.ts';
+import { parseAgent, type Agents } from '../src/agents/agents.ts';
+import type { ModelLists } from '../src/workflow/index.ts';
 import { causesAnswered, gathered, refuse, stepField } from '../src/step/step.ts';
 
 /** The causes of the refusal `parse` throws, by code and field. */
@@ -197,4 +200,149 @@ test('what a refusal answers keeps the first cause of each key and every cause o
   const found = [cause('a', '1'), cause(undefined, '2'), cause('b', '3'), cause('a', '4'), cause(undefined, '5'), cause('b', '6')];
   assert.deepEqual(causesAnswered(found), [found[0], found[1], found[2], found[4]]);
   assert.deepEqual(causesAnswered([]), []);
+});
+
+/** An agent that writes nothing but its words, and one that gives its steps the effort `medum`. */
+const AGENTS: Agents = new Map([
+  ['reviewer', parseAgent('reviewer', 'Review it.')],
+  ['hasty', parseAgent('hasty', '---\nmodel: opus-2\neffort: medum\n---\nHurry.')],
+]);
+
+/** The models the default harness lists, as the store records them. */
+const LISTS: ModelLists = {
+  claude: [
+    { id: 'opus-2', aliases: ['opus'], keepsAuto: true, efforts: ['low', 'medium', 'high'] },
+    { id: 'haiku-1', aliases: [], keepsAuto: true, efforts: undefined },
+  ],
+};
+
+/** A step file of kind `step` that hands `spec` on, for a folder where another reads it. */
+const MAKES_SPEC = '---\nkind: step\nplace: git\nproduces: spec\noutput: spec.json\n---\nPlan it.\n';
+const SCHEMA = JSON.stringify({
+  type: 'object',
+  properties: { items: { type: 'array', items: { type: 'string' } } },
+  required: ['items'],
+  additionalProperties: false,
+});
+
+/** The first cause of a folder of `plan`, which produces `spec`, and `review`, the file refused. */
+const refusedOf = (review: string, lists: ModelLists | undefined = LISTS) => {
+  try {
+    parseFolder(
+      [
+        ['plan', MAKES_SPEC],
+        ['review', review],
+      ],
+      (file) => (file === 'spec.json' ? SCHEMA : undefined),
+      AGENTS,
+      undefined,
+      undefined,
+      lists,
+    );
+  } catch (e) {
+    assert.ok(e instanceof WorkflowError, String(e));
+    const cause = e.causes[0];
+    assert.ok(!('about' in (e.details?.causes?.[0] ?? {})), 'what the reader knew of the word is not served');
+    return { fix: cause.fix, at: [cause.line, cause.column], hint: cause.hint };
+  }
+  return assert.fail('the folder read, and should have been refused');
+};
+
+const FIXED: readonly (readonly [row: string, lines: string, fix: string, at: readonly [number, number]])[] = [
+  ['an unknown key', 'retry: 2\n', 'retries', [4, 1]],
+  ['a place', '', 'folder', [3, 8]],
+  ['a harness', 'harness: cluade\n', 'claude', [4, 10]],
+  ['a read, beside one it has', 'reads: [inbox, cost]\n', 'costs', [4, 16]],
+  ['an agent', 'agent: reviewr\n', 'reviewer', [4, 8]],
+  ['an effort the model does not take', 'model: opus-2\neffort: medum\n', 'medium', [5, 9]],
+  ['a thing in a flow list', 'consumes: [specs]\n', 'spec', [4, 12]],
+  ['a thing in a comma list', 'consumes: specs\n', 'spec', [4, 11]],
+  ['a thing in a list of one item a line', 'consumes:\n  - specs\n', 'spec', [5, 5]],
+  ['a step it waits on', 'after: plam\n', 'plan', [4, 8]],
+  ['a step it resumes', 'resume: plam\n', 'plan', [4, 9]],
+];
+
+describe('a word near one the place takes has it as its fix, at the word', () => {
+  for (const [row, lines, fix, at] of FIXED)
+    test(row, () => {
+      const file = `---\nkind: step\nplace: ${row === 'a place' ? 'foldr' : 'git'}\n${lines}---\nDo it.\n`;
+      assert.deepEqual(refusedOf(file), { fix, at, hint: undefined });
+    });
+
+  test('a kind', () => {
+    assert.deepEqual(refusedOf('---\nkind: stp\nplace: git\n---\nDo it.\n'), { fix: 'step', at: [2, 7], hint: undefined });
+  });
+
+  test("a forEach's thing, its field kept", () => {
+    const file = '---\nkind: workflow\nplace: git\nworkflow: build\nforEach: specs.items\n---\nDo it.\n';
+    assert.deepEqual(refusedOf(file), { fix: 'spec.items', at: [5, 10], hint: undefined });
+  });
+
+  test("a route table's thing, its field kept", () => {
+    const file =
+      '---\nkind: condition\nplace: git\nroutes: { web: end, docs: end }\nroute: { from: specs.items, table: { web: web, docs: docs } }\n---\nRoute it.\n';
+    assert.deepEqual(refusedOf(file), { fix: 'spec.items', at: [5, 16], hint: undefined });
+  });
+});
+
+describe('a near word that is not sure is a hint, and never a fix', () => {
+  for (const [row, lines] of [
+    ['a model id, which a person types', 'model: opus-3\n'],
+    ["a model's alias", 'model: opus\n'],
+    ['a word in quotes', 'model: opus-2\neffort: "medum"\n'],
+    ['an effort the agent gave', 'agent: hasty\n'],
+  ] as const)
+    test(row, () => {
+      const { fix, hint } = refusedOf(`---\nkind: step\nplace: git\n${lines}---\nDo it.\n`);
+      assert.equal(fix, undefined);
+      assert.ok(hint?.includes(row.startsWith('a model') ? '`opus-2`' : '`medium`'), hint);
+    });
+
+  test('a word a setting filled', () => {
+    const page = '---\ndescription: One.\nsettings:\n  effort: { type: string, default: medum, description: How hard. }\n---\n';
+    const file = '---\nkind: step\nplace: git\nmodel: opus-2\neffort: ${{ settings.effort }}\n---\nDo it.\n';
+    try {
+      parseFolder([['review', file]], (name) => (name === 'WORKFLOW.md' ? page : undefined), AGENTS, undefined, undefined, LISTS);
+    } catch (e) {
+      assert.ok(e instanceof WorkflowError, String(e));
+      assert.equal(e.causes[0].fix, undefined);
+      assert.ok(e.causes[0].hint?.includes('`medium`'), JSON.stringify(e.causes));
+      return;
+    }
+    assert.fail('the folder read, and should have been refused');
+  });
+});
+
+describe('nothing is suggested', () => {
+  for (const [row, lines] of [
+    ['where the near key is in the file already', 'retry: 2\nretries: 1\n'],
+    ['for a key refused with a reason of its own', 'maxAttempts: 3\n'],
+    ['for a word near none', 'flavour: sweet\n'],
+  ] as const)
+    test(row, () => {
+      const { fix, hint } = refusedOf(`---\nkind: step\nplace: git\n${lines}---\nDo it.\n`);
+      assert.deepEqual({ fix, hint }, { fix: undefined, hint: undefined });
+    });
+});
+
+test('each word a file writes plainly is the word objects reads at its place, and one in quotes is none', () => {
+  const text = [
+    '---',
+    'kind: step',
+    'consumes: [plan, specs.items] # not, these',
+    'after: a-b, c_d',
+    'tools:',
+    '  - Read',
+    '  - "quoted, words"',
+    'route: { from: spec.kind, map: [x] }',
+    'check: run a[b]{c},d:e',
+    '---',
+    'Do it.',
+  ];
+  const { words } = filePlacesOf('a', text.join('\n'));
+  for (const { word, line, column } of words) assert.equal(wordAt(text[line - 1] ?? '', column), word);
+  assert.deepEqual(
+    words.filter(({ of }) => of === 'value').map(({ word }) => word),
+    ['step', 'plan', 'specs.items', 'a-b', 'c_d', 'Read', 'spec.kind', 'x', 'run', 'a', 'b', 'c', 'd', 'e'],
+  );
 });

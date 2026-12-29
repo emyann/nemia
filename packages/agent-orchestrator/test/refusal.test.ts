@@ -276,10 +276,13 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * It is one more for `check/checking-on.ts`, what a checking step is on, which the check's face re-exports: pure, importing only
  * `checks-due.ts` and `step.ts`, which the run entry loaded already. `agent-orchestrator/workflow`, which reads that face too, is one more.
+ *
+ * It is one more in each for `near/near.ts`, the word a refused one may have meant, which the readers of a step file ask: pure, importing
+ * nothing but types and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 376, effect: 15 },
-  'agent-orchestrator/workflow': { all: 299, effect: 15 },
+  'agent-orchestrator/run': { all: 377, effect: 15 },
+  'agent-orchestrator/workflow': { all: 300, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

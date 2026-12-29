@@ -49,6 +49,9 @@ const causesOf = (asked: ViewAsked) => (asked.answer !== null && asked.answer.ki
 /** The refusals of the last answer about this box's view. */
 const ownOf = (asked: ViewAsked) => causesOf(asked).filter((cause) => cause.key === asked.key);
 
+/** Whether a refusal is about a view: the box of that view draws it, and no other. */
+const ofAView = (cause: DraftCause) => cause.key === 'view' || cause.key === 'gateView';
+
 /** Whether two refusals are the same one. */
 const same = (a: DraftCause, b: DraftCause) => a.key === b.key && a.message === b.message;
 
@@ -93,10 +96,17 @@ const viewStandSpec = spec<(asked: ViewAsked) => ViewStand>({
       description: 'Every refusal drawn is one the last answer gave',
       condition: ({ input: [asked], output }) => output.says.every((said) => causesOf(asked).some((cause) => same(said, cause))),
     },
+    neverTheOtherViews: {
+      description: "A refusal about the other view is never drawn under this one: it is under its own view's box",
+      condition: ({ input: [asked], output }) => output.says.every((said) => !ofAView(said) || said.key === asked.key),
+    },
     elseWhatStoppedIt: {
-      description: 'Where none is about the view, all that stopped the check is drawn, so a person knows what to mend first',
+      description:
+        'Where none is about the view, all that stopped the check and is about no view is drawn, so a person knows what to mend first',
       condition: ({ input: [asked], output }) =>
-        !asked.written || ownOf(asked).length > 0 || causesOf(asked).every((cause) => output.says.some((said) => same(said, cause))),
+        !asked.written ||
+        ownOf(asked).length > 0 ||
+        causesOf(asked).every((cause) => ofAView(cause) || output.says.some((said) => same(said, cause))),
     },
   },
 });

@@ -15,14 +15,15 @@ export type DraftChecked = { kind: 'clean' } | { kind: 'refused'; message: strin
 export type DraftCheck = { answer: DraftChecked | null; fresh: boolean };
 
 /**
- * What a box of a view says: its word, and the refusals of the last answer about it, or, where none is, all that stopped the check.
+ * What a box of a view says: its word, and the refusals of the last answer about it, or, where none is, what stopped the check and
+ * is about no view: the other view's are under its own box.
  * @param asked Whose view it is, whether anything is written in it, and the last answer of the dry run.
  */
 export const viewStandOf: ViewStandOf = (asked) => {
   if (!asked.written) return { word: 'empty', says: [] };
   const causes = asked.answer !== null && asked.answer.kind === 'refused' ? asked.answer.causes : [];
   const own = causes.filter((cause) => cause.key === asked.key);
-  const says = own.length > 0 ? own : causes;
+  const says = own.length > 0 ? own : causes.filter((cause) => cause.key !== 'view' && cause.key !== 'gateView');
   if (!asked.fresh || asked.answer === null) return { word: 'checking', says };
   if (asked.answer.kind === 'clean') return { word: 'valid', says };
   if (asked.answer.kind === 'unread') return { word: 'unread', says };

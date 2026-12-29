@@ -107,31 +107,45 @@ export const ViewedNarrow: Story = {
   play: showsTheViews,
 };
 
-/**
- * A view typed: its refusals are drawn once the check answers, stay while a newer check is out, and Save is never held by either.
- */
+/** The form's two view boxes and its Save, once a character typed in the gate view was checked and refused. */
+const refusesTheGateView = async (canvasElement: HTMLElement) => {
+  const form = within(canvasElement);
+  const boxOf = (name: string) => within(form.getByRole('textbox', { name }).closest<HTMLElement>('[data-view-box]')!);
+  const [gate, view, save] = [boxOf('Gate view'), boxOf('View'), form.getByRole('button', { name: 'Save' })];
+  await expect(gate.getByRole('status')).toHaveTextContent('');
+  await userEvent.type(gate.getByRole('textbox'), 'x');
+  await expect(gate.getByRole('status')).toHaveTextContent('Checking');
+  await expect(save).toBeEnabled();
+  await waitFor(() => expect(gate.getByRole('status')).toHaveTextContent('2 problems'), { timeout: 5000 });
+  await expect(gate.getAllByRole('listitem')).toHaveLength(2);
+  await expect(view.getByRole('status')).toHaveTextContent('Not checked');
+  await expect(view.queryAllByRole('listitem')).toHaveLength(0);
+  await expect(save).toBeEnabled();
+  return { gate, view, save };
+};
+
+/** The gate view refused: its problems are under its own box alone, and Save is not held, since the api judges the save itself. */
 export const ViewRefused: Story = {
+  args: { listing: viewed, check: async () => refusedView('gateView', null) },
+  play: async ({ canvasElement }) => {
+    await refusesTheGateView(canvasElement);
+    await userEvent.tab();
+  },
+};
+
+/** The same while a newer check is out: the last refusals stay under the gate view, and Save is still not held. */
+export const ViewRefusedChecking: Story = {
   args: {
     listing: viewed,
     check: async (draft) =>
       draft.beside.gateView?.text.endsWith('xy') ? new Promise<DraftChecked>(() => undefined) : refusedView('gateView', null),
   },
   play: async ({ canvasElement }) => {
-    const form = within(canvasElement);
-    const gate = form.getByRole('textbox', { name: 'Gate view' });
-    const box = within(gate.closest<HTMLElement>('[data-view-box]')!);
-    const save = form.getByRole('button', { name: 'Save' });
-    await expect(box.getByRole('status')).toHaveTextContent('');
-    await userEvent.type(gate, 'x');
-    await expect(box.getByRole('status')).toHaveTextContent('Checking');
-    await expect(save).toBeEnabled();
-    await waitFor(() => expect(box.getByRole('status')).toHaveTextContent('2 problems'), { timeout: 5000 });
-    await expect(save).toBeEnabled();
-    await userEvent.type(gate, 'y');
-    await expect(box.getByRole('status')).toHaveTextContent('Checking');
-    await expect(box.getAllByRole('listitem')).toHaveLength(2);
-    const other = within(form.getByRole('textbox', { name: 'View' }).closest<HTMLElement>('[data-view-box]')!);
-    await expect(other.getAllByText('gateView')).toHaveLength(2);
+    const { gate, view, save } = await refusesTheGateView(canvasElement);
+    await userEvent.type(gate.getByRole('textbox'), 'y');
+    await expect(gate.getByRole('status')).toHaveTextContent('Checking');
+    await expect(gate.getAllByRole('listitem')).toHaveLength(2);
+    await expect(view.queryAllByRole('listitem')).toHaveLength(0);
     await expect(save).toBeEnabled();
     await userEvent.tab();
   },

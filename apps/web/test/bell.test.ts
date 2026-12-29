@@ -1,6 +1,6 @@
 /**
- * The waiting bar's rows (src/lib/bell.ts): the rows of the runs that wait on a person across every factory, in what order, what each waits
- * for and where its row opens. Which runs wait is the api's to say (`bellRows` filters none): the rows
+ * Home's list of what waits on you (src/lib/bell.ts): the rows of the runs that wait on a person across every factory, in what order,
+ * what each waits for and where its row opens. Which runs wait is the api's to say (`bellRows` filters none): the rows
  * are read here over the board's own rule (`waitsOnYou`), which the pages still on the whole list keep.
  */
 import { describe, test } from 'vitest';
@@ -60,7 +60,7 @@ const waitOn = (onYou: boolean) =>
     waitingOnYou: onYou,
   }) satisfies RunView['waiting'];
 
-describe("bellRows, bellHash: the waiting bar's rows, their order, what each waits for and where it opens", () => {
+describe("bellRows, bellHash: the rows of Home's list of what waits on you, their order, what each waits for and where it opens", () => {
   test('REFUSED: a run held until a run that may still succeed waits on nobody, and is not on the bell', () => {
     const held = run('held', { holdUntil: ['p'], holding: holdOn(false) });
     assert.equal(bellRuns([held]).length, 0);

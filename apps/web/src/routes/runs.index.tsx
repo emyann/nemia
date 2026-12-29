@@ -1,16 +1,15 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
-import { loadRuns } from '@/lib/routeLoads';
+import { loadRuns, runsSearch } from '@/lib/routeLoads';
 import { RunsFailed, RunsLoading, RunsPage } from '../components/run/RunsPage';
-import { labelSearch } from '../lib/api/labels.ts';
-import { finishedSearch, trailSearch } from '../lib/finished';
+import { trailSearch } from '../lib/finished';
 
-/** The runs of every factory, the page's trail through the finished runs and its label selector in its search. */
+/** The runs of every factory, the page's tab, its trail through the finished runs and its label selector in its search. */
 export const Route = createFileRoute('/runs/')({
-  validateSearch: (search: Record<string, unknown>) => ({ ...finishedSearch(search), ...labelSearch(search) }),
+  validateSearch: runsSearch,
   loaderDeps: ({ search }) => ({ older: search.older, l: search.l }),
   loader: ({ context, deps }) =>
     loadRuns(context.queryClient, { ...deps, factory: undefined }, () => {
-      throw redirect({ to: '/runs', search: (prev) => trailSearch(prev, []), replace: true });
+      throw redirect({ to: '/runs', search: (prev) => ({ ...trailSearch(prev, []), tab: 'finished' }), replace: true });
     }),
   component: Page,
   staticData: { frame: 'bleed' },
@@ -18,10 +17,15 @@ export const Route = createFileRoute('/runs/')({
   errorComponent: RunsFailed,
 });
 
-/** The runs page, read off its address; a label picked is written to it, the trail dropped. */
+/** The runs page, read off its address; a press on a tab or on the label tag's cross is written to it, the open bar kept. */
 function Page() {
   const search = Route.useSearch();
 
   const navigate = useNavigate({ from: Route.fullPath });
-  return <RunsPage at={{ ...search }} onLabel={(next) => void navigate({ search: (prev) => ({ ...prev, l: next, older: undefined }) })} />;
+  return (
+    <RunsPage
+      at={{ ...search }}
+      onMove={({ tab, older, l }) => void navigate({ search: (prev) => ({ ...prev, tab, older, l }), resetScroll: false })}
+    />
+  );
 }

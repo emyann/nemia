@@ -35,6 +35,22 @@ function CountTag({
   );
 }
 
+/** A section's count, in the mono face, which rolls when it changes, and its word in small caps; its word alone with no count. */
+export function CountWord({ count, word }: { count: number | undefined; word: string }) {
+  return (
+    <span className="inline-flex items-baseline gap-2.5">
+      {count !== undefined && (
+        <Body size="large" component="span" className="font-mono">
+          <RollingCount value={count} />
+        </Body>
+      )}
+      <Label size="large" component="span" className="uppercase">
+        {word}
+      </Label>
+    </span>
+  );
+}
+
 /**
  * A section's head, the one the pages of the board share: its count, in the mono face, which rolls when it changes, and its word in small
  * caps, on a cut tag in the section's colour; quiet at zero. With no `count`, its read not in, it is its word alone, quiet, since a
@@ -47,16 +63,7 @@ export function SectionHead({ count, word, tone }: { count?: number; word: strin
     <h2 className="m-0 flex">
       <CutTag edge={quiet}>
         <CountTag count={count} drawn={count === undefined ? 'unread' : quiet ? 'quiet' : tone} tag={tag}>
-          <span className="inline-flex items-baseline gap-2.5">
-            {count !== undefined && (
-              <Body size="large" component="span" className="font-mono">
-                <RollingCount value={count} />
-              </Body>
-            )}
-            <Label size="large" component="span" className="uppercase">
-              {word}
-            </Label>
-          </span>
+          <CountWord count={count} word={word} />
         </CountTag>
       </CutTag>
     </h2>

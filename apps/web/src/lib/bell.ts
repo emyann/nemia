@@ -1,6 +1,6 @@
 /**
- * The waiting bar's rows, without React: the runs that wait on a person across every factory, as the api answers them, each with its
- * factory, what it waits for, what blocks it and the step it opens at. Pure.
+ * The rows of Home's list of what waits on you, without React: the runs that wait on a person across every factory, as the api answers
+ * them, each with its factory, what it waits for, what blocks it and the step it opens at. Pure.
  */
 import { judged, type RunRow, type RunView } from './api/judged.ts';
 import { stepAnchor } from './asks.ts';
@@ -14,9 +14,10 @@ import { sentOf, type Sent } from './sent.ts';
 export type WaitBlock = { step: string; message: string; fix: string | null };
 
 /**
- * A run the waiting bar lists: its id, its title (`titleOf`), the factory it is in (`namespaceOf`), what it waits for in the package's
- * words, what blocks its waiting steps, the step it opens at (the one waiting at its gate, else the first something blocks, null for a run
- * that waits on a person for anything else), and whether all it waited for is answered and sent, the run not having picked it up yet.
+ * A run Home lists as waiting on you: its id, its title (`titleOf`), the factory it is in (`namespaceOf`), what it waits for in the
+ * package's words, what blocks its waiting steps, the step it opens at (the one waiting at its gate, else the first something blocks,
+ * null for a run that waits on a person for anything else), and whether all it waited for is answered and sent, the run not having
+ * picked it up yet.
  */
 export type BellRow = {
   run: string;
@@ -52,7 +53,7 @@ function waitsForOf(run: RunView, sent: readonly Sent[]) {
 }
 
 /**
- * The runs the api says wait on a person (`waiting`), each as the waiting bar lists it: first each the list could not judge, by its id,
+ * The runs the api says wait on a person (`waiting`), each as Home lists it: first each the list could not judge, by its id,
  * its id for its title and nothing said of what it waits for, since nothing of it is judged; then the rest oldest first (`byAge`). Every
  * one of them, and no other: which runs wait is the api's to say, and the board only orders and words them.
  * @param waiting The runs the api says wait on a person, as it lists them.
@@ -80,7 +81,7 @@ export const bellRows = (waiting: readonly RunRow[]) =>
   ] satisfies BellRow[] as BellRow[];
 
 /**
- * Where a row of the waiting bar opens its run's page: at the section of the step it opens at (`stepAnchor`), or at its top
+ * Where a row opens its run's page: at the section of the step it opens at (`stepAnchor`), or at its top
  * for a run with none.
  * @param row The row, the step it opens at read, null for none.
  */

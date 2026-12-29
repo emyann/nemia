@@ -13,7 +13,7 @@ import { envLines, lineOf } from '@/lib/serverDraft';
 import { installDrawn, stateDrawn } from '@/lib/serverState';
 
 /** What a tag and a tile say of a server Nemia installs and starts here. */
-export const ON_THIS_MACHINE = 'On this machine';
+const ON_THIS_MACHINE = 'On this machine';
 
 /** What a server runs from, in one line: its address, or its package at its version after the program it names. */
 const runsLine = (server: BuiltinServer) => `${server.command === undefined ? '' : `${server.command} · `}${serverTarget(server)}`;

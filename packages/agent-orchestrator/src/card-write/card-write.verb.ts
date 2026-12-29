@@ -6,7 +6,7 @@
 import { modelsText } from '../start/index.ts';
 import { Effect } from 'effect';
 import { type CardFileRef, type CardWrite, DEFAULT_NAMESPACE } from 'objects';
-import { cardFilesJudged } from '../inbox/inbox.store.ts';
+import { cardFilesJudged, newLabelsJudged } from '../inbox/inbox.store.ts';
 import { labelValuesJudged } from '../factory/door/factories.store.ts';
 import { FileDoor } from '../start/files.store.ts';
 import type { CardWriteRefusal } from '../../contracts/card-write.contract.ts';
@@ -136,7 +136,8 @@ const cardToWrite = Effect.fn('cardToWrite')(function* (name: string, namespace:
 });
 
 /**
- * The labels a card is written with: `sent` where it sends some, else the card's own, judged for each one it changes (`labelValuesJudged`).
+ * The labels a card is written with: `sent` where it sends some, else the card's own, judged for each one it changes
+ * (`newLabelsJudged`, `labelValuesJudged`).
  * @param namespace The card's namespace.
  * @param card The card as it stands.
  * @param sent The labels the write sends, undefined where it sends none.
@@ -149,6 +150,7 @@ const labelsJudged = Effect.fn('labelsJudged')(function* (
   const labels = sent ?? card.labels ?? {};
   const standing: Readonly<Record<string, string>> = card.labels ?? {};
   const changed = Object.fromEntries(Object.entries(labels).filter(([key, value]) => standing[key] !== value));
+  yield* newLabelsJudged(changed, 'Nothing was written.');
   yield* labelValuesJudged(namespace === DEFAULT_NAMESPACE ? undefined : namespace, changed, 'Nothing was written.');
   return labels;
 });

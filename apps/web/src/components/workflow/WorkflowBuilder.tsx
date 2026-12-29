@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Background, BackgroundVariant, MarkerType, Position, ReactFlow, type Connection } from '@xyflow/react';
-import { BuildRefusal, saveWorkflow, workflowQuery, workflowsQuery, type WorkflowListing } from '../../lib/api/workflows.ts';
+import { BuildRefusal, checkWorkflow, saveWorkflow, workflowQuery, workflowsQuery, type WorkflowListing } from '../../lib/api/workflows.ts';
 import { keyFormQuery } from '../../lib/api/builder.ts';
 import {
   addStep,
+  besideFilesOf,
   connect,
   disconnect,
   draftGraph,
@@ -13,11 +14,11 @@ import {
   filesSaved,
   listedWith,
   nameRefusal,
+  namesView,
   orderOf,
   placesOf,
   bodySent,
   descriptionSent,
-  schemasOf,
   toPut,
   unsaved,
   pageUnsaved,
@@ -27,6 +28,7 @@ import {
 } from '../../lib/builder';
 import { edgeStroke, LOOP_SOURCE, LOOP_TARGET } from '../../lib/canvas';
 import { extentOf } from '../../lib/layout';
+import { useDraftCheck } from '../../lib/useDraftCheck';
 import { rereadWorkflows } from '../../lib/placed';
 import { BuilderEdge, type BuilderFlowEdge } from './BuilderEdge';
 import { StepForm, type DraftUpdate } from '../step/StepForm';
@@ -93,7 +95,7 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
   };
 
   const save = useMutation({
-    mutationFn: (draft: { steps: DraftStep[]; description: string; body: string }) => savedOf(base, draft),
+    mutationFn: (draft: PageDraft) => savedOf(base, draft),
     onMutate: () => {
       setRefusal(null);
       setSaved(null);
@@ -130,45 +132,17 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
   const graph = draftGraph(steps);
   const refusedSteps = new Set(refusal?.steps ?? []);
 
-  const nodes: SpecFlowNode[] = steps.map((step) => ({
-    id: step.name,
-    type: 'spec',
-    position: at.get(step.name)!,
-    sourcePosition: Position.Right,
-    targetPosition: Position.Left,
-    data: {
-      name: step.name,
-      index: order.indexOf(step.name),
-      spec: step.spec,
-      build: { unsaved: changedSteps.has(step.name), refused: refusedSteps.has(step.name), selected: selected === step.name },
-    },
-    draggable: false,
-    selectable: false,
+  const nodes = nodesOf(steps, at, (name) => ({
+    index: order.indexOf(name),
+    build: { unsaved: changedSteps.has(name), refused: refusedSteps.has(name), selected: selected === name },
   }));
-  const edges: BuilderFlowEdge[] = graph.edges.map((edge) => {
-    const loop = edge.kind === 'loop';
-    const id = loop ? `loop:${edge.from}->${edge.to}` : `${edge.from}->${edge.to}`;
-    return {
-      id,
-      source: edge.from,
-      target: edge.to,
-      type: 'builder',
-      ...(loop ? { sourceHandle: LOOP_SOURCE, targetHandle: LOOP_TARGET } : {}),
-      markerEnd: { type: MarkerType.ArrowClosed, color: edgeStroke('to-come', loop), width: 20, height: 20, markerUnits: 'userSpaceOnUse' },
-      data: {
-        loop,
-        said: loop ? `${edge.from}'s loop back to ${edge.to}` : `the edge ${edge.from} → ${edge.to}`,
-        remove: () => update((all) => disconnect(all, id)),
-      },
-      selectable: false,
-      focusable: false,
-    };
-  });
+  const edges = edgesOf(graph.edges, (id) => update((all) => disconnect(all, id)));
   const height = Math.min(
     Math.max(extentOf(at).height + (cycle || graph.edges.some((e) => e.kind === 'loop') ? UNDER_ROOM : 0) + 60, 260),
     460,
   );
   const step = steps.find((s) => s.name === selected) ?? null;
+  const check = useViewsCheck(base, { steps, description, body }, dirty ? step : null);
 
   return (
     <section aria-label={`Builder of ${base.name}`} data-builder={base.name} className="space-y-3">
@@ -261,6 +235,8 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
               steps={steps}
               form={form.data}
               schemas={base.schemas}
+              base={base}
+              check={check}
               refused={refusal?.steps.includes(step.name) ? refusal.saidOf(step.name) : null}
               layers={layersOf(base, step.name)}
               update={update}
@@ -274,6 +250,45 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
     </section>
   );
 }
+
+/** The draft's steps as the canvas draws them, each at its place in `at`, with what `drawn` says of it: its number and its marks. */
+const nodesOf = (
+  steps: readonly DraftStep[],
+  at: ReturnType<typeof placesOf>['at'],
+  drawn: (name: string) => Pick<SpecFlowNode['data'], 'index' | 'build'>,
+) =>
+  steps.map(({ name, spec }) => ({
+    id: name,
+    type: 'spec',
+    position: at.get(name)!,
+    sourcePosition: Position.Right,
+    targetPosition: Position.Left,
+    data: { name, spec, ...drawn(name) },
+    draggable: false,
+    selectable: false,
+  })) satisfies SpecFlowNode[] as SpecFlowNode[];
+
+/** The draft's edges as the canvas draws them, each with the button that takes it away (`remove`, by its id). */
+const edgesOf = (edges: ReturnType<typeof draftGraph>['edges'], remove: (id: string) => void) =>
+  edges.map((edge) => {
+    const loop = edge.kind === 'loop';
+    const id = loop ? `loop:${edge.from}->${edge.to}` : `${edge.from}->${edge.to}`;
+    return {
+      id,
+      source: edge.from,
+      target: edge.to,
+      type: 'builder',
+      ...(loop ? { sourceHandle: LOOP_SOURCE, targetHandle: LOOP_TARGET } : {}),
+      markerEnd: { type: MarkerType.ArrowClosed, color: edgeStroke('to-come', loop), width: 20, height: 20, markerUnits: 'userSpaceOnUse' },
+      data: {
+        loop,
+        said: loop ? `${edge.from}'s loop back to ${edge.to}` : `the edge ${edge.from} → ${edge.to}`,
+        remove: () => remove(id),
+      },
+      selectable: false,
+      focusable: false,
+    };
+  }) satisfies BuilderFlowEdge[] as BuilderFlowEdge[];
 
 /** The draft's description and body, started from `workflow` and put back to a listing's by `resetPage`. */
 function usePageDraft(workflow: WorkflowListing) {
@@ -409,21 +424,40 @@ function PageField({
   );
 }
 
+/** The whole draft: the workflow's steps, and its page's two parts as typed. */
+type PageDraft = { steps: readonly DraftStep[]; description: string; body: string };
+
+/** The api's dry run of the draft over `base`, asked while `picked`, the step whose form is open on an unsaved draft, names a view. */
+function useViewsCheck(base: WorkflowListing, draft: PageDraft, picked: DraftStep | null) {
+  const sent = sentOf(base, draft);
+  return useDraftCheck({
+    scope: ['workflow', base.name, base.version],
+    draft: sent,
+    asks: picked !== null && namesView(picked),
+    check: (signal) => checkWorkflow(base.name, { base, ...sent }, signal),
+  });
+}
+
+/** What a save of the draft over `base` sends: its steps, the files beside them, and each part of its page that changed. */
+function sentOf(base: WorkflowListing, draft: PageDraft) {
+  const description = descriptionSent(draft.description, base);
+  const body = bodySent(draft.body, base);
+  return {
+    steps: toPut(draft.steps),
+    beside: besideFilesOf(draft.steps),
+    ...(description === undefined ? {} : { description }),
+    ...(body === undefined ? {} : { body }),
+  };
+}
+
 /**
  * The draft saved over `base`, the folder it was drafted from, at the version `base` was read at: the folder read back, and the files the
  * save wrote, left and removed (`filesSaved`).
  */
-async function savedOf(base: WorkflowListing, draft: { steps: DraftStep[]; description: string; body: string }) {
-  const description = descriptionSent(draft.description, base);
-  const body = bodySent(draft.body, base);
-  const workflow = await saveWorkflow(base.name, {
-    base,
-    steps: toPut(draft.steps),
-    schemas: schemasOf(draft.steps),
-    ...(description === undefined ? {} : { description }),
-    ...(body === undefined ? {} : { body }),
-  });
-  return { workflow, ...filesSaved(draft.steps, description !== undefined || body !== undefined, base) };
+async function savedOf(base: WorkflowListing, draft: PageDraft) {
+  const sent = sentOf(base, draft);
+  const workflow = await saveWorkflow(base.name, { base, ...sent });
+  return { workflow, ...filesSaved(draft.steps, sent.description !== undefined || sent.body !== undefined, base) };
 }
 
 /** The step's form while the keys a step may set are read: its fields, each a label over its box. */

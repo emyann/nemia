@@ -5,7 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
-import { API_VERSION, Event } from 'objects';
+import { API_VERSION, Event, LIFECYCLE_EVENTS } from 'objects';
 import { answered } from './served.ts';
 
 const meta = (name: string, namespace?: string) => ({
@@ -109,4 +109,19 @@ test('REFUSED: a reason, an involved kind, a type or a source out of its words',
   assert.throws(() => decode({ ...run, type: 'Error' }));
   assert.throws(() => decode({ ...run, source: 'cron' }));
   assert.throws(() => decode({ ...ungranted, request: { ...ungranted.request, verb: 'poke' } }));
+});
+
+test('the first version of the lifecycle events promises these ten: one more keeps the version, one renamed or removed makes a new one', () => {
+  assert.deepEqual(LIFECYCLE_EVENTS.v1, [
+    'RunStarted',
+    'RunWaiting',
+    'RunSucceeded',
+    'RunFailed',
+    'RunCancelled',
+    'StepStarted',
+    'StepSignedOff',
+    'StepCheckPassed',
+    'StepCheckFailed',
+    'StepSentBack',
+  ]);
 });

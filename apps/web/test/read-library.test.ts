@@ -70,7 +70,7 @@ const rowOf = ({ body: _, nodes: _nodes, steps, ...listing }: WorkflowListing) =
   }) satisfies WorkflowRow;
 
 /** `agent` as a list of agents carries it: without its instructions, its result schema and its file as written. */
-const agentRowOf = ({ body: _, schema: _schema, source: _source, ...agent }: ReturnType<typeof listedAgent>) =>
+const agentRowOf = ({ body: _, beside: _beside, source: _source, ...agent }: ReturnType<typeof listedAgent>) =>
   agent satisfies LibraryAgent;
 
 /** `value` without `keys`, as an api that does not send them answers. */

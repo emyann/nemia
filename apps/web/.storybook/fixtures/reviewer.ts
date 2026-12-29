@@ -3,6 +3,7 @@
  * hired into the review step of two workflows, with its key form, models, steps, skills and marks, and the runs not finished that
  * hold none, one or four of its sessions at work, as its board (B5) draws it. Each is typed by the board's own reads of `objects`.
  */
+import { NOTHING_BESIDE } from '../../src/lib/api/library';
 import type { HarnessModels, WorkflowStepPage } from 'objects';
 import type { AgentListing } from '../../src/lib/api/agents';
 import type { KeyForm } from '../../src/lib/api/builder';
@@ -114,7 +115,7 @@ export const reviewer: AgentListing & { factories: string[] } = {
     output: 'reviewer.schema.json',
   },
   body: BODY,
-  schema: null,
+  beside: NOTHING_BESIDE,
   card: null,
   cardError: null,
   skills: 'review-a-change, git',

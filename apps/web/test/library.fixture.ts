@@ -4,6 +4,7 @@
  * (`stepPage`) and the builder's form (`keyForm`). Each takes keys to put over its own. And each definition as the objects serve it, made
  * from the board's view of it (`workflowObject`, `agentObject`, `skillObject`): the object a read answers, whose view is the fixture.
  */
+import { NOTHING_BESIDE } from '../src/lib/api/library.ts';
 import type { Agent, Skill, Workflow } from 'objects';
 import { writtenStepOf } from '../src/lib/api/workflows.ts';
 import type { AgentListing, LibraryAgent } from '../src/lib/api/agents.ts';
@@ -51,7 +52,7 @@ const agent = (extra: Partial<AgentListing> = {}) =>
     description: 'Reviews a change.',
     keys: { harness: 'claude', model: 'opus', tools: 'Read, Bash' },
     body: 'Review the change.',
-    schema: { file: 'agora.schema.json', text: '{}' },
+    beside: { ...NOTHING_BESIDE, output: { file: 'agora.schema.json', text: '{}' } },
     card: [skillEntry()],
     cardError: null,
     skills: 'review-a-change',
@@ -298,7 +299,9 @@ export const agentObject = (listed: LibraryAgent & AgentListing = listedAgent(),
       skills: listed.skills,
       harnessPrompt: listed.harnessPrompt,
       mcp: listed.mcp,
-      output: listed.schema,
+      output: listed.beside.output,
+      view: listed.beside.view,
+      gateView: listed.beside.gateView,
       instructions: listed.body,
     },
     status: {

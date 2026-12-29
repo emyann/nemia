@@ -540,6 +540,10 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia dele
   const byPath = path.join(dir, 'by-path.md');
   const adds: Record<string, [() => unknown, ReturnType<typeof refusedFor>]> = {
     'an empty idea': [() => add(''), refusedFor('Invalid', 'FieldValueRequired')],
+    'an idea whose text gives a label under a key the feed reserves': [
+      () => added({ idea: '---\nlabels:\n  lifecycle: beta\n---\nadd a flag\n' }),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Card', field: 'metadata.labels' }),
+    ],
     'an idea of spaces': [() => add('   '), refusedFor('Invalid', 'FieldValueRequired')],
     "an empty file's text": [() => added({ idea: fs.readFileSync(empty, 'utf8') }), refusedFor('Invalid', 'FieldValueRequired')],
     'a file whose card names a card twice in its `after:`': [

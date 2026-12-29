@@ -3,6 +3,7 @@
  * one with the reviewer hired into it, which declares an output of its own that the step adds a field to, and a note no step uses.
  * Each is typed by the board's own reads of `objects`.
  */
+import { NOTHING_BESIDE } from '../../src/lib/api/library';
 import type { StepOutputServed } from 'objects';
 import type { AgentListing } from '../../src/lib/api/agents';
 import type { ListedStep, WorkflowListing } from '../../src/lib/api/workflows';
@@ -44,7 +45,7 @@ export const SIGNED_OFF: StepOutputServed = {
 /** The agent hired into `check`, with the schema it declares. */
 export const HIRED: AgentListing & { factories: string[] } = {
   ...reviewer,
-  schema: { file: 'reviewer.schema.json', text: AGENT_SCHEMA },
+  beside: { ...NOTHING_BESIDE, output: { file: 'reviewer.schema.json', text: AGENT_SCHEMA } },
 };
 
 const step = (name: string, own: ListedStep['own'], hired: string | null, output: StepOutputServed | null, body: string) =>

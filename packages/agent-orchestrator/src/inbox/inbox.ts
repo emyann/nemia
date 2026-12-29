@@ -34,8 +34,8 @@
  * and kept by the files' prune while the card's text names its id (the File door's `pruned`).
  *
  * `labels:` is a person's labels on the card, a YAML map of a key to its value (`labels: { team: core }`), each pair as a label is
- * spelled (`labelRefusal`): what a selector picks the card by, beside its `workflow:` and `factory:` (`cardLabels`), and what the run it
- * starts is created with (`inheritedLabels`).
+ * spelled (`standingLabelRefusal`): what a selector picks the card by, beside its `workflow:` and `factory:` (`cardLabels`), and what the
+ * run it starts is created with (`inheritedLabels`).
  *
  * **The keys are a closed list**, as a plan card's are: a key nothing reads is a constraint nobody enforces.
  *
@@ -76,7 +76,7 @@ import {
   type FrontmatterEntry,
   type FrontmatterPair,
 } from '../frontmatter/frontmatter.ts';
-import { labelRefusal, labelsText, type Labels } from '../labels/labels.ts';
+import { labelsText, standingLabelRefusal, type Labels } from '../labels/labels.ts';
 import { labelsMissing } from '../label-spelling/label-spelling.ts';
 import { FILE_ID_PREFIX } from 'objects';
 import { cardTriggered, matchingTriggers, triggerCardOf, type SelectingTrigger } from './triggered.ts';
@@ -368,7 +368,7 @@ function filesOf(file: string, entries: readonly FrontmatterEntry[]) {
 
 /**
  * A card's `labels:` as the map it holds, or undefined where the card has none — refused, naming the file and the line: the key set
- * twice, a value that is not a map, a label's value that is not one line of text, and a pair a label cannot be (`labelRefusal`).
+ * twice, a value that is not a map, a label's value that is not one line of text, and a pair a label cannot be (`standingLabelRefusal`).
  */
 function labelsOf(file: string, entries: readonly FrontmatterEntry[]) {
   const [entry, twice] = entries;
@@ -391,7 +391,7 @@ function labelsOf(file: string, entries: readonly FrontmatterEntry[]) {
         { reason: 'FieldValueInvalid', field: 'labels' },
         `${file}:${line}: \`labels\` gives ${key} more than one word: a label's value is one, as \`${key}: core\`. Correct the line.`,
       );
-    const refused = labelRefusal(key, label);
+    const refused = standingLabelRefusal(key, label);
     if (refused) refuse({ reason: 'FieldValueInvalid', field: 'labels' }, `${file}:${line}: \`labels\` — ${refused}. Correct the line.`);
     labels[key] = label;
   }

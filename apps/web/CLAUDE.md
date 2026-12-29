@@ -297,17 +297,19 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   default (`@storybook/addon-themes`, the class on `<html>` of `.storybook/scheme.ts`), the board's dark rules copied under that class
   by a PostCSS transform in Storybook's toolchain alone (`.storybook/schemeBuild.ts`), so the board's own build draws what it draws.
 - `npm run stories`, from `apps/web`, runs every story through Vitest in Playwright's Chromium (`vitest.config.ts`, the project
-  `storybook`): each a smoke test that it renders, its play function, axe, and its approved picture. Every story has one in the dark
-  theme, `test/approved/<story id>.png`, and each light canary one in light too, `test/approved/light/<story id>.png`
-  (`LIGHT_CANARIES`, `.storybook/approved.ts`); `.storybook/compare.ts` compares the story's ground against it, strictly (pixelmatch's
-  0.1, anti-aliasing ignored, no other pixel), on a clock that stands still, in reduced motion, the pointer moved off and a read
+  `storybook`): each a smoke test that it renders, its play function, axe, and its approved picture. Every story has one, in the dark
+  theme alone, `test/approved/<story id>.png` (`.storybook/approved.ts`): light has no picture, and is held by the palette guard
+  (`test/palette.test.ts`), the theme's contrast pairs (`packages/ui/test/theme-contrast.test.ts`) and the rendered contrast measure
+  (`test/e2e/contrast.ts`), which CI's e2e takes of the Runs page alone, in both schemes (`contrastHolds`, `test/e2e/runs-contrast.ts`), and a
+  session of every pictured page (`--photos --contrast`). `.storybook/compare.ts` compares the story's ground against its
+  picture, strictly (pixelmatch's 0.1, anti-aliasing ignored, no other pixel), on a clock that stands still, in reduced motion, the pointer moved off and a read
   still out drawn at once. It compares only in the pinned place, Ubuntu 24.04 on x64 with the lockfile's Chromium
   (`test/e2e/stories/pinned.ts`, which `npm run stories` runs), as CI's `e2e-stories` job (`runs-on: ubuntu-24.04`) and the steps' server both
   are; anywhere else it says so and compares nothing, but under CI, where it refuses. What a run does with the pictures, and
   why it is refused, exit 2, is `storiesRunOf`'s (`e2e/stories/storiesRun.ts`, proved by `contracts/stories-run.contract.ts`). A story that differs fails, its reference, actual and diff left under `.vitest/attachments/approved/`
   (uploaded by `e2e-stories` on a failure). A look that moves on purpose is redrawn in place, in the pinned place only:
   `npm run stories -- --update <file>.stories.tsx…` redraws the approved pictures of the story files named where they stand
-  (`UPDATE_SNAPSHOT=all`, given to no other run): one that differs is written over, a missing one added, light canaries included, and one that
+  (`UPDATE_SNAPSHOT=all`, given to no other run): one that differs is written over, a missing one added, and one that
   matches keeps its bytes. It is refused under CI, off the pinned place and with no story file named.
   **A run of the nemia factory redraws in place too**: it commits what the command writes under `test/approved/` and says in its closeout each
   picture changed, added or removed, and why, and a person accepts each one modified or removed after review, before the landing.
@@ -367,14 +369,14 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   Nemia's alone is a part of the look, with its stories.
 - `node test/e2e/stories/changed.ts --base main-worktree/HEAD --out <dir>`, from `apps/web`, hands what a change did to the look:
   the approved pictures its own commits added, changed and removed, read from git, and for each changed `before-`, `after-` and
-  `diff-<name>.png` (`<name>` the story's id, `-light` after it for a canary's light picture), for each removed `removed-<name>.png`, as the
+  `diff-<name>.png` (`<name>` the story's id), for each removed `removed-<name>.png`, as the
   base had it, and `approved.json`; it draws no story, and leaves out a picture put back to the base's bytes. It reads commits: commit a redrawn picture first.
   Before it writes, it removes from `--out` what an earlier pass wrote there (each `before-`, `after-`, `diff-`, `removed-` and `match-*.png`, and
   `approved.json`). A changed part that owes a story (*The ladder*) and that no story reaches (found by its imports, `storiesTouched`, `e2e/stories/touched.ts`, proved by
   `contracts/touched-stories.contract.ts`) is refused, exit 1, named. `--list` prints the stories the change reaches, the bare parts
   and the pictures as JSON; `--changed <path>…` names the paths instead of git. `--targets <dir>` sets each
-  `target-<story id>[-light|-dark].png` there beside its story's approved picture, one height, captioned, as `match-<id>-<theme>.png`
-  (`e2e/stories/targets.ts`): a light target only of a canary, the others refused.
+  `target-<story id>[-dark].png` there beside its story's approved picture, one height, captioned, as `match-<id>.png`
+  (`e2e/stories/targets.ts`); a target of the light theme, `-light`, is refused.
 - What a person does to a part — a press, the keyboard, the focus, where a link leads, what a press opens — is its story's play
   function (`play`, its helpers `packages/ui/stories/play.ts`), run by `npm run stories`. What needs the browser's own input or reads pixels
   stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
@@ -454,6 +456,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   then a proposal of that one setting is filed at the version read and approved in the same press, but where somebody else approves, or
   where the api says it widens access: then it waits, and the row links to it.
 - Editing a step's file (`components/workflow/WorkflowStepEdit.tsx`, at `…/<step>/edit`) checks nothing on the board: each pause in typing asks the api's dry run of the workflow's write (`checkStepFile`, `lib/api/workflows.ts`: every step sent as its file, this one's text in place, at the version read), and a 422's causes are the problems (`problemOf`); a factory's own workflow is written by the namespace's save (`PUT /api/namespaces/<f>/workflows/<name>`: a proposal filed and approved in one call), or, where the api's read says someone else approves (`savesApproved: false`), by a proposal's filing, checked by `POST …/proposals?dryRun=All` and answered with no parsed keys, so Read is off there. Which press the page draws is `editPress`. What Save offers is `saveOffer` and where each problem is drawn is `problemsPlaced` (`lib/stepEdit.ts`, proved by `contracts/step-edit.contract.ts`, whose sort `lib/byLine.ts` is assumed there and held by `test/step-edit.test.ts`); which origins open editable is `EDIT_WAYS`.
+- A form's view (a step's in the builder, an agent's) is checked by the dry run of the form's own save (`useDraftCheck`), and what its box says is `viewStandOf` (`lib/viewCheck.ts`, proved by `contracts/view-check.contract.ts`): it never holds Save, and the board judges no view itself.
 
 - How a file a step handed on is shown has one writer, `packages/ui/src/facts/filesShown.ts`: whether it is framed, a chip or a line (`fileShown`, proved by
   `packages/ui/contracts/files-shown.contract.ts`), in what order, which one an address names and what the count says. The step's panel and its gate
@@ -839,7 +842,8 @@ e2e page*.
 - Playwright presses what has kept its box for two frames, and a part does between two moves (a panel that grows, a sheet that slides out,
   a read that comes in above or beside it): the press is then let go beside the button and does nothing. A helper that presses, or opens
   what is pressed next, waits for the part to be at rest first (`atRest`, `apps/web/test/e2e/checks.ts`; the helpers of
-  `apps/web/test/e2e/board.ts` do, or say in their doc why not).
+  `apps/web/test/e2e/board.ts` do, or say in their doc why not). A tab's panel is one: it stands still 12 pixels off its place while the
+  old one leaves, then slides in, so a pointer rested on a small figure of it is left beside it (`openRunsTab`).
 - A full-page screenshot can lay the page out a pixel wide for a moment, and a canvas's frame then measures 0 tall: watch a
   frame's size on both axes (`useFrameSize`) before aiming a view at it.
 - A line that `truncate`s in a node holds about thirty characters: say the short form there, the whole sentence in its `title`, and prove

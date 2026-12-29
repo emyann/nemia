@@ -525,7 +525,15 @@ export function retriesDue(
         heard(a, sendsBack),
     );
     if (ask) {
-      due.push({ step: step.name, try: next, ...askedHow(ask), ...raisedBy(ask, raise), by: askedBy(ask), ...stopped(unsettled, via) });
+      due.push({
+        step: step.name,
+        try: next,
+        ...askedHow(ask),
+        ...raisedBy(ask, raise),
+        by: askedBy(ask),
+        ...sentBackBy(ask, sendsBack),
+        ...stopped(unsettled, via),
+      });
     } else if (again.length) {
       due.push({ step: step.name, try: next, mode: 'recheck', by: 'condition', again });
     } else {
@@ -593,6 +601,17 @@ function ownRetry(
 const refusedOf = (step: StepSpec, said: Closeout | undefined, steps: readonly StepSpec[]) =>
   Boolean(said && closeoutRefusals(step, said, steps).length);
 
+/** Who sent the work back and why, on a person's ask that answers a gate with a session: nothing on a recheck, which sends nothing back. */
+const sentBackBy = (ask: RetryAsk, sendsBack: true | undefined) =>
+  sendsBack && ask.mode !== 'recheck'
+    ? {
+        sentBack: {
+          ...(ask.actor === undefined ? {} : { actor: ask.actor }),
+          ...(ask.message === undefined ? {} : { message: ask.message }),
+        } satisfies EarlierTry['sentBack'],
+      }
+    : {};
+
 /** How a person's ask has its try taken: its way, and the model, the words and the one check to run again it names. */
 const askedHow = (ask: RetryAsk) => ({
   mode: ask.mode,
@@ -646,8 +665,10 @@ function howOf(step: StepSpec, last: EarlierTry) {
   if (last.cause === 'recheck') return 'rechecked on your word';
   if (last.cause === 'condition') return 'checked again, its condition was written again';
   if (last.cause === 'fresh') return `fresh${last.model ? ` on ${last.model}` : ''}, on your word`;
-  if (last.sentBack?.message !== undefined) return `sent back: ${firstSentence(last.sentBack.message)}`;
-  if (last.cause === 'merge') return 'merged the base (nemia refresh --base), the round unchanged';
+  if (last.cause === 'merge')
+    return last.sentBack?.message === undefined
+      ? 'merged the base (nemia refresh --base), the round unchanged'
+      : `sent back: ${firstSentence(last.sentBack.message)}`;
   return 'continued on your word';
 }
 

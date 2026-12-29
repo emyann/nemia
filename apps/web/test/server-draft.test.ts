@@ -21,8 +21,16 @@ const REMOTE: BuiltinServer = {
   oauth: { clientId: 'x', callbackPort: 8791 },
 };
 
-for (const server of [LOCAL, REMOTE])
-  test(`a recorded ${server.type} server put back into the form is sent as it was`, () => {
+/** What a line cannot say as it is: an empty argument, a blank one, one of two lines, one that reads as quoted, and the same as values. */
+const UNPLAIN: BuiltinServer = {
+  ...LOCAL,
+  name: 'unplain',
+  args: ['--prefix', '', '--pad', '  ', 'one\ntwo', '"quoted"', '"open', ' led', '{"a": 1}'],
+  env: { EMPTY: '', LINES: 'a\r\nb=c', QUOTED: '"x"', JSON: '{"a": "b"}' },
+};
+
+for (const server of [LOCAL, UNPLAIN, REMOTE])
+  test(`the recorded ${server.type} server ${server.name} put back into the form is sent as it was`, () => {
     const { name, ...spec } = server;
     assert.equal(draftOf(server).name, name);
     assert.deepEqual(writeOf(draftOf(server)), spec);

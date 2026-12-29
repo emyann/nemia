@@ -33,14 +33,16 @@ const serversHanded = Effect.fnUntraced(function* (f: Filing) {
   return { factory, servers: { ...Object.fromEntries(added), ...own } satisfies FactoryServers };
 });
 
-/** Of the servers `names` asks for, each local one of `servers` that is not installed, and why. */
+/** Of the servers `names` asks for, each local one of `servers` that cannot start yet, why, and what is said of it where it failed. */
 const notInstalled = Effect.fnUntraced(function* (home: string, servers: FactoryServers, names: readonly string[]) {
-  const waits: { server: string; why: string }[] = [];
+  const waits: { server: string; why: string; said: string }[] = [];
   for (const name of names) {
     const server = Object.hasOwn(servers, name) ? servers[name] : undefined;
     if (server === undefined || !isLocalServer(server)) continue;
-    const { phase } = yield* serverInstall(home, server);
-    if (phase !== 'installed') waits.push({ server: name, why: phase === 'failed' ? 'whose install failed' : 'installing' });
+    const { phase, message } = yield* serverInstall(home, server);
+    if (phase === 'installed') continue;
+    const why = phase === 'failed' ? 'which cannot start' : 'installing';
+    waits.push({ server: name, why, said: message === undefined ? '' : `. ${message}` });
   }
   return waits;
 });
@@ -58,9 +60,9 @@ export const serversReady = Effect.fn('serversReady')(function* (f: Filing, due:
   const { factory, servers } = yield* serversHanded(f);
   const held = new Set<string>();
   for (const name of asking) {
-    for (const { server, why } of yield* notInstalled(f.home, servers, mcpOf(stepNamed(f, name)))) {
+    for (const { server, why, said } of yield* notInstalled(f.home, servers, mcpOf(stepNamed(f, name)))) {
       held.add(name);
-      f.notes.push(`${name}: waits for the MCP server ${server}, ${why}: nemia get mcpservers -n ${factory}`);
+      f.notes.push(`${name}: waits for the MCP server ${server}, ${why}: nemia get mcpservers -n ${factory}${said}`);
     }
   }
   return {

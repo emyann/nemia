@@ -4404,7 +4404,7 @@ filed, so every harness is handed the same finished text; any other `${…}` is 
   a note and comes again in seconds (`serversReady`, `src/tick/servers-ready.verb.ts`). It never falls back to the checkout's server of that name.
 - **It runs inside the step's wall**, one per session, started and stopped with it; its folder is mounted read-only.
 - **No read starts one.** Its state is asked of no harness: a listing shows `status.install` (`installing`, `installed`, `failed`, with
-  npm's words) in place of a state, no step waits on its sign-in, and a sign-in to it is refused.
+  npm's words, or, for a package with no such program, the record's fix) in place of a state, no step waits on its sign-in, and a sign-in to it is refused.
 - **A new version is a new record.** A session already filed keeps the program it was handed; the next one filed gets the new version, once it
   is installed. The keeper removes a package ten minutes after the last record stopped naming it, and not while an unfinished session holds it.
 - **At a gate it shows whole**: the package, its program, every argument and environment value, on one line, for a record and for a server

@@ -29,7 +29,8 @@ export const installStanding = Effect.fnUntraced(function* (home: string, hash: 
 });
 
 /**
- * Where the local server `server` stands: its phase, and why where it failed.
+ * Where the local server `server` stands: its phase, and why where it failed, which says whether Nemia tries again (its package did not
+ * install) or its record is to be corrected (its package has no such program).
  * @param home The store's root.
  * @param server The server as its record holds it.
  */
@@ -41,7 +42,7 @@ export const serverInstall = Effect.fnUntraced(function* (home: string, server: 
   const program = found !== undefined && 'program' in found;
   const phase = serverInstallPhase({ disk, task: last?.task ?? 'none', program });
   if (phase !== 'failed') return { phase };
-  const refused = found !== undefined && 'refused' in found ? found.refused : undefined;
-  if (refused !== undefined || !last?.id) return { phase, message: refused ?? 'its last install failed' };
-  return { phase, message: yield* npmSaid(yield* EngineService, last.id) };
+  if (found !== undefined && 'refused' in found) return { phase, message: found.refused };
+  const said = last?.id ? `: ${yield* npmSaid(yield* EngineService, last.id)}` : '.';
+  return { phase, message: `Its package did not install, and Nemia tries again${said}` };
 });

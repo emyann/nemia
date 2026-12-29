@@ -94,7 +94,18 @@ function LocalFields({ draft, set }: Fills) {
         onChange={set('command')}
         supportingText="Optional, for a package with several."
       />
-      <TextField label="Arguments" name="args" multiline value={draft.args} onChange={set('args')} supportingText="One a line." />
+      <TextField
+        label="Arguments"
+        name="args"
+        multiline
+        value={draft.args}
+        onChange={set('args')}
+        supportingText={
+          <>
+            One a line, an empty one as <Typed>""</Typed>.
+          </>
+        }
+      />
       <TextField
         label="Environment"
         name="env"

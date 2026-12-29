@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AddServer } from './AddServer';
-import { ServerRuns, ServerStanding } from './ServerRuns';
+import { ServerRuns, ServerStanding, ServerStart } from './ServerRuns';
 import { ServerSignIn } from './ServerSignIn';
 import { CutFrame, CutPress, PendingButton, ReadTrouble } from '@/components/look';
 import { LOCAL_TRANSPORT } from 'objects';
@@ -15,8 +15,8 @@ import { factoryServersQuery, type BuiltinServer, type FactoryServer } from '@/l
 import { libraryAddsQuery, removeFromFactory, type FactoryAdd } from '@/lib/api/storeLibrary';
 
 /**
- * One added server: its name, what it runs from where the library holds it, where it stands and its sign-in where it needs one,
- * a tag where it is not resolved, and Remove.
+ * One added server: its name, what it runs from and is started with where the library holds it, where it stands and its sign-in where
+ * it needs one, a tag where it is not resolved, and Remove.
  * @param props.factory The factory's name.
  * @param props.add The factory's add.
  * @param props.listed The server as the factory lists it, with its state, or undefined where it is not read, or the factory's own is used.
@@ -51,6 +51,7 @@ function AddedServer({
             {add.item}
           </Body>
           {held !== undefined && <ServerRuns server={held} quiet />}
+          {held !== undefined && <ServerStart server={held} />}
           {add.shadowedBy !== null && (
             <Body size="small" colorRole="on-surface-variant" className="break-words">
               The factory's own {add.shadowedBy} is used first.

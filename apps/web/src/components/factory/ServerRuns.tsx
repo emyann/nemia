@@ -9,10 +9,21 @@ import { container } from 'ui/facts/meaning';
 import { CutTag } from 'ui/parts';
 import { CHIP } from '@/lib/classes';
 import type { BuiltinServer, FactoryServer } from '@/lib/api/factories';
+import { envLines, lineOf } from '@/lib/serverDraft';
 import { installDrawn, stateDrawn } from '@/lib/serverState';
 
 /** What a tag and a tile say of a server Nemia installs and starts here. */
 export const ON_THIS_MACHINE = 'On this machine';
+
+/** What a server runs from, in one line: its address, or its package at its version after the program it names. */
+const runsLine = (server: BuiltinServer) => `${server.command === undefined ? '' : `${server.command} · `}${serverTarget(server)}`;
+
+/** What a local server is started with, each list under its word, a list of none left out. */
+const startOf = (server: BuiltinServer) =>
+  [
+    { word: 'Arguments', items: (server.args ?? []).map(lineOf) },
+    { word: 'Environment', items: envLines(server.env) },
+  ].filter(({ items }) => items.length > 0);
 
 /**
  * Where a server stands, as a chip: a local one's install, else the harness's own word for its state, each in the one meaning it carries.
@@ -49,8 +60,7 @@ export function ServerRuns({ server, quiet = false }: { server: BuiltinServer; q
       className="min-w-0 font-mono break-all"
       data-server-runs
     >
-      {server.command === undefined ? '' : `${server.command} · `}
-      {serverTarget(server)}
+      {runsLine(server)}
     </Body>
   );
   if (server.type !== LOCAL_TRANSPORT) return target;
@@ -66,7 +76,6 @@ export function ServerRuns({ server, quiet = false }: { server: BuiltinServer; q
 
 /** One plain list of a local server's start, under its word. */
 function StartList({ word, items }: { word: string; items: readonly string[] }) {
-  if (items.length === 0) return null;
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Label size="medium" component="span" colorRole="on-surface-variant">
@@ -91,14 +100,41 @@ function StartList({ word, items }: { word: string; items: readonly string[] }) 
  * @param props.server The server.
  */
 export function ServerStart({ server }: { server: BuiltinServer }) {
-  const env = Object.entries(server.env ?? {}).map(([name, value]) => `${name}=${value}`);
-  if (!server.args?.length && !env.length) return null;
+  const start = startOf(server);
+  if (start.length === 0) return null;
   return (
     <div data-server-start className="@container">
       <div className="grid grid-cols-1 gap-x-8 gap-y-2 @lg:grid-cols-2">
-        <StartList word="Arguments" items={server.args ?? []} />
-        <StartList word="Environment" items={env} />
+        {start.map((list) => (
+          <StartList key={list.word} {...list} />
+        ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * All a tile says of a server before it is chosen: what it runs from and, for one that runs on this machine, that it does and everything it
+ * is started with. A tile is a label, so its lists are lines of text.
+ * @param props.server The server offered.
+ */
+export function ServerInTile({ server }: { server: BuiltinServer }) {
+  if (server.type !== LOCAL_TRANSPORT) return runsLine(server);
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      <span>{`${runsLine(server)} · ${ON_THIS_MACHINE}`}</span>
+      {startOf(server).map(({ word, items }) => (
+        <span key={word} className="flex min-w-0 flex-col">
+          <Label size="medium" component="span" colorRole="on-surface-variant">
+            {word}{' '}
+          </Label>
+          {items.map((item, at) => (
+            <Body key={`${at} ${item}`} size="small" component="span" className="font-mono break-all">
+              {item}{' '}
+            </Body>
+          ))}
+        </span>
+      ))}
+    </span>
   );
 }

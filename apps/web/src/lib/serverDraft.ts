@@ -2,6 +2,7 @@
  * The form that records an MCP server, as a person fills it: its fields as typed (`ServerDraft`), a recorded server put back into them
  * (`draftOf`), and what they record (`writeOf`), which sends the fields of the kind chosen alone.
  */
+import { Option, Schema } from 'effect';
 import { LOCAL_TRANSPORT, MCP_TRANSPORTS, type McpServerWrite } from 'objects';
 import type { BuiltinServer } from './api/factories.ts';
 
@@ -41,6 +42,27 @@ export const EMPTY_DRAFT: ServerDraft = {
   env: '',
 };
 
+/** The text a line that is one JSON string holds; null for any other line, which is read as it is typed. */
+const quotedText = (line: string) => Option.getOrNull(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.String))(line));
+
+/**
+ * `text` as one line that says it whole: as it is, or in quotes, as JSON writes it, where it is blank, breaks a line or would itself read
+ * as quoted.
+ * @param text An argument, or an environment value.
+ */
+export const lineOf = (text: string) =>
+  text.trim() === '' || /[\r\n]/.test(text) || quotedText(text) !== null ? JSON.stringify(text) : text;
+
+/** What `line` says: `lineOf` read back. */
+const textOf = (line: string) => quotedText(line) ?? line;
+
+/**
+ * Each value of an environment as its `NAME=value` line.
+ * @param env The environment, by name.
+ */
+export const envLines = (env: Readonly<Record<string, string>> | undefined) =>
+  Object.entries(env ?? {}).map(([name, value]) => `${name}=${lineOf(value)}`);
+
 const pairs = (values: Readonly<Record<string, string>> | undefined) => Object.entries(values ?? {}).map(([k, v]) => `${k}=${v}`);
 
 /**
@@ -61,8 +83,8 @@ export const draftOf = (server: BuiltinServer) =>
     identifier: server.package?.identifier ?? '',
     version: server.package?.version ?? '',
     command: server.command ?? '',
-    args: (server.args ?? []).join('\n'),
-    env: pairs(server.env).join('\n'),
+    args: (server.args ?? []).map(lineOf).join('\n'),
+    env: envLines(server.env).join('\n'),
   }) satisfies ServerDraft;
 
 /**
@@ -90,7 +112,7 @@ const linesOf = (text: string) => text.split(/\r?\n/).filter((line) => line.trim
 export const envOf = (draft: ServerDraft) => {
   const read = linesOf(draft.env).map(pairOf);
   const whole = read.filter((one) => one !== null);
-  return whole.length === read.length ? Object.fromEntries(whole) : null;
+  return whole.length === read.length ? Object.fromEntries(whole.map(([name, value]) => [name, textOf(value)])) : null;
 };
 
 /** What the fields of a remote server record; null while one it needs is missing or says no transport. */
@@ -119,7 +141,7 @@ const remoteOf = (draft: ServerDraft) => {
 const localOf = (draft: ServerDraft) => {
   const env = envOf(draft);
   const [identifier, version, command] = [draft.identifier.trim(), draft.version.trim(), draft.command.trim()];
-  const args = linesOf(draft.args);
+  const args = linesOf(draft.args).map(textOf);
   if (identifier === '' || version === '' || env === null) return null;
   return {
     type: LOCAL_TRANSPORT,

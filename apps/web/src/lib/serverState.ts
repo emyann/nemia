@@ -42,11 +42,14 @@ export const stateDrawn = (state: string | null) => {
   } satisfies { word: string } & Drawn;
 };
 
-/** Each phase of a local server's install drawn: an install at work waits on nobody, and a failed one is tried again on its own. */
+/**
+ * Each phase of a local server's install drawn: an install at work waits on nobody. One fails where its package did not install, which is
+ * tried again, or has no program to start, which waits on a corrected record: the message beside the chip says which.
+ */
 const INSTALLS: Readonly<Record<ServerInstallPhase, Drawn>> = {
   installing: { hue: 'grey', title: 'Nemia is installing its package.' },
   installed: { hue: 'alive', title: 'Its package is on this machine.' },
-  failed: { hue: 'failure', title: 'Its package did not install. Nemia tries again.' },
+  failed: { hue: 'failure', title: 'It cannot start. Its message says why.' },
 };
 
 /**

@@ -1,6 +1,7 @@
 /**
  * The Add box of a factory's MCP page: an MCP server of your library added to the factory. A server the factory has added already, and
- * one the factory records itself under that name, which a step finds first, are not offered (`serverAddOfferOf`).
+ * one the factory records itself under that name, which a step finds first, are not offered (`serverAddOfferOf`). An add
+ * is written at once, with no proposal, so each tile says all its server is started with.
  *
  * `AddServerForm` is the form alone, drawn from its props, for its stories; `AddServer` reads the page's servers and the factory's adds,
  * writes the add, and puts the form in a dialog that scrolls inside itself when the window is short or narrow.
@@ -12,15 +13,10 @@ import { CutFrame, CutPress, ReadTrouble } from '@/components/look';
 import { RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal } from 'ui/parts';
 import { Body, Button, IconButton, Label, ModalDialog, Title } from 'ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
-import { LOCAL_TRANSPORT, serverTarget } from 'objects';
-import { ON_THIS_MACHINE } from './ServerRuns';
+import { ServerInTile } from './ServerRuns';
 import { serverAddOfferOf } from '@/lib/serverAdd';
 import { factoryServersQuery, type BuiltinServer } from '@/lib/api/factories';
 import { addToFactory, libraryAddsQuery } from '@/lib/api/storeLibrary';
-
-/** What a tile says a server runs from: its address, or its package, and that it runs here. */
-const runsFrom = (server: BuiltinServer) =>
-  server.type === LOCAL_TRANSPORT ? `${serverTarget(server)} · ${ON_THIS_MACHINE}` : serverTarget(server);
 
 /**
  * The form: the servers offered, and Add, held until one is chosen and pending while the write is out. A refusal is shown in the api's
@@ -65,7 +61,13 @@ export function AddServerForm({
           </Label>
           <RadioTileGroup aria-labelledby="add-server-which" value={server ?? ''} onChange={setServer} layout="column">
             {servers.map((one) => (
-              <RadioTile key={one.name} value={one.name} title={one.name} description={runsFrom(one)} data-add-server-choice={one.name} />
+              <RadioTile
+                key={one.name}
+                value={one.name}
+                title={one.name}
+                description={<ServerInTile server={one} />}
+                data-add-server-choice={one.name}
+              />
             ))}
           </RadioTileGroup>
         </div>

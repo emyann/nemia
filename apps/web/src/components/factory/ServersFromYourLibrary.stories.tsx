@@ -11,6 +11,9 @@ const FILES = {
   name: 'files',
   type: 'stdio',
   package: { registryType: 'npm', identifier: '@acme/files-server', version: '1.2.3' },
+  command: 'files-stdio',
+  args: ['--output-dir', '${WF_STEP_FILES}'],
+  env: { LOG_LEVEL: 'info' },
 } as const;
 
 /** The servers of your library, as the MCP page's read lists them. */
@@ -139,12 +142,13 @@ export const Narrow: Story = {
   },
 };
 
-/** An added server that runs on this machine: its package, its tag, where its install stands, and no sign-in. */
+/** An added server that runs on this machine: its package, its tag, all it is started with, where its install stands, and no sign-in. */
 export const OnThisMachine: Story = {
   args: { adds: [ADDS.files], added: [{ ...FILES, state: null, install: { phase: 'installed' } }] },
   play: async ({ canvasElement }) => {
     const row = canvasElement.querySelector<HTMLElement>('[data-library-server="files"]');
-    await expect(row).toHaveTextContent('@acme/files-server@1.2.3');
+    for (const part of ['files-stdio · @acme/files-server@1.2.3', '--output-dir', '${WF_STEP_FILES}', 'LOG_LEVEL=info'])
+      await expect(row).toHaveTextContent(part);
     await expect(row).toHaveTextContent('On this machine');
     await expect(row?.querySelector('[data-server-state="installed"]')).toBeVisible();
     await expect(row?.querySelector('[data-server-sign-in]')).toBeNull();

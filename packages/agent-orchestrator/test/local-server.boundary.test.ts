@@ -155,6 +155,20 @@ describe.skipIf(!walls && !process.env.CI)('a local MCP server, from its record 
     assert.deepEqual(fs.readdirSync(path.dirname(folder)), [hash], 'and nothing of the install is left beside it');
   });
 
+  s.test('a record that names a program the installed package lacks holds the step, and the note says the programs it has', async () => {
+    writeFactoryServers(ROOT, DEFAULT_NAMESPACE, { files: { ...LOCAL('1.2.3'), command: 'nothing-of-it' } });
+    const { filed, notes } = await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
+    assert.deepEqual(filed, []);
+    const { phase, message = '' } = (await listed(e))?.install ?? {};
+    assert.equal(phase, 'failed');
+    assert.match(message, /nothing-of-it.*acme-files/);
+    assert.ok(
+      notes.some((note) => note.startsWith('see:') && note.includes(message)),
+      notes.join('\n'),
+    );
+    writeFactoryServers(ROOT, DEFAULT_NAMESPACE, { files: LOCAL('1.2.3') });
+  });
+
   s.test(
     'the step is then filed with the installed program, its folders put in, which starts in its wall and cannot write itself',
     async (t) => {

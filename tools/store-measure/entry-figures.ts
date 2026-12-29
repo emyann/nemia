@@ -7,7 +7,7 @@ import path from 'node:path';
 export type ScriptMap = { sources: readonly string[]; mappings: string };
 
 /** One chunk of Vite's `manifest.json`: its file, the chunks it imports at once and those it imports when asked. */
-export type ManifestChunk = { file: string; isEntry?: boolean; imports?: readonly string[]; dynamicImports?: readonly string[] };
+type ManifestChunk = { file: string; isEntry?: boolean; imports?: readonly string[]; dynamicImports?: readonly string[] };
 
 /** Vite's `manifest.json`: a chunk by its key, the path of the source it was made from where it has one. */
 export type Manifest = Readonly<Record<string, ManifestChunk>>;

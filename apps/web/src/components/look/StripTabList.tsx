@@ -5,9 +5,9 @@ import { TabsRecipeContext } from 'ui/ds/components/Tabs';
 import { SideEnds } from 'ui/parts';
 import { stripTabsRecipe } from './tabs.recipe';
 
-/** The kit's line under a list of tabs, drawn on the whole strip, so it runs under the arrows too and stays as the tabs scroll. */
+/** The line the kit draws under a list of tabs, in the board's hairline ink, on the whole strip, so it runs under the arrows too and stays as the tabs scroll. */
 const DIVIDED =
-  "relative after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-surface-variant after:content-['']";
+  "relative after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-outline-variant after:content-['']";
 
 /** The kit's own room at each end of a tab (its `px-4`), in pixels: the empty room after the last tab's word. */
 const TAB_ROOM = 16;

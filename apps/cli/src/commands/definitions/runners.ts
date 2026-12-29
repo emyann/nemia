@@ -36,4 +36,5 @@ export const DEFINITION_RUNNERS: Readonly<Record<DefinitionCommand, Runner>> = {
   'policy rm': policyRm,
   'policy reach': policyReach,
   'workflows keys': (args) => answered('workflows keys', args, (c) => c.workflows.keys()),
+  'views catalog': (args) => answered('views catalog', args, (c) => c.views.catalog()),
 };

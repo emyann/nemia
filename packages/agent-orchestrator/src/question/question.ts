@@ -78,8 +78,8 @@ const FORMER_QUESTIONS_SCHEMAS = [
 /** A field that names a place or a commit: a string, or null where the step has none. Its shape tells the board how to draw it. */
 const NULLABLE_STRING = { type: ['string', 'null'] };
 
-/** The shapes a marker may name (objects' `FIELD_SHAPES`), each with its schema. */
-const SHAPES: Record<FieldShape, object> = {
+/** The shapes a marker may name (objects' `FIELD_SHAPES`), each with its schema, which the view catalog lists too (`viewCatalog`). */
+export const SHAPES: Record<FieldShape, object> = {
   questions: QUESTIONS_SCHEMA,
   budgets: BUDGETS_SCHEMA,
   parts: PARTS_SCHEMA,

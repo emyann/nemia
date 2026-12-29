@@ -8,7 +8,7 @@ import { BEHIND, filed, MOVES, PLANNED_MOVES, STALE, STUCK, upgradeHandler } fro
 import { addPlan } from '../../../.storybook/fixtures/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { phone } from 'ui/stories/phone';
-import { atRest } from 'ui/stories/play';
+import { atRest, takenForGood } from 'ui/stories/play';
 import { CatalogAddSheet } from './CatalogAddSheet';
 
 /** What adding the workflow asks, before any move. */
@@ -16,19 +16,6 @@ const WRITER = { name: 'workflow/writer@nemia-packages' };
 
 /** The plan of the add with the factory's other add-ons moved. */
 const PLAN = addPlan({ addOns: [{ ...WRITER, to: '1.0.0' }, ...PLANNED_MOVES] });
-
-/** What took the focus since the story began, oldest first. */
-const focused: EventTarget[] = [];
-
-/** Keeps what takes the focus in `focused`, until the story is over. */
-const watchFocus = () => {
-  focused.length = 0;
-  const keep = ({ target }: FocusEvent) => {
-    if (target) focused.push(target);
-  };
-  document.addEventListener('focusin', keep);
-  return () => document.removeEventListener('focusin', keep);
-};
 
 /**
  * Loads the ways out before the story draws: a refusal draws them lazily (`LazyBlocked`), and their module, fetched and transformed cold,
@@ -53,7 +40,6 @@ const meta: Meta<typeof CatalogAddSheet> = {
   beforeEach: () => {
     filed.body = null;
     filed.previewed = null;
-    return watchFocus();
   },
   render: (args) => (
     <div className="min-h-svh p-6">
@@ -83,13 +69,10 @@ const pick = async (open: HTMLElement, name: string) => {
   await waitFor(() => expect(document.activeElement).toBe(factory));
 };
 
-/**
- * The sheet, once it has taken the focus for good. React Aria's dialog takes it as it opens, and again half a second later where the page's
- * body has it; a list that closes at that moment has let it go and not yet given it back, so the sheet would keep it from the field.
- */
+/** The sheet, once it has taken the focus for good, so the list that closes gives it back to the field. */
 const settledOpen = async () => {
   const open = await within(document.body).findByRole('dialog', { name: 'Add writer' });
-  await waitFor(() => expect(focused.filter((one) => one === open).length).toBeGreaterThanOrEqual(2));
+  await takenForGood(open);
   return open;
 };
 

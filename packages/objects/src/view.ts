@@ -239,6 +239,14 @@ const pickedNode = (widget: FieldWidget, { name, schema }: ViewField) => {
 };
 
 /**
+ * The part a field of the shape `shape` is drawn by where it holds a value of that shape: one that holds something else is drawn as its
+ * JSON (`fieldPartOf`).
+ * @param shape The shape the field's `x-shape` names.
+ */
+export const shapePartOf = (shape: FieldShape) =>
+  pickedNode(widgetOf(fieldReadOf({}, shape)), { name: '', schema: {}, shape, value: null }).type;
+
+/**
  * The node that draws `field` by `widget`: the widget's part bound to the field, or the JSON part where the field holds what that part
  * does not take.
  * @param widget The widget the field's schema picked (`widgetOf`).

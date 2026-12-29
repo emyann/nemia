@@ -289,8 +289,8 @@ case ":$PATH:" in
 esac
 nemia=$bindir/nemia
 
-# The store's tools folder, first on every session's PATH, holds the same link, so a step runs the nemia its settings allow on a server
-# whose service PATH has no ~/.local/bin; through releases/current, it follows every upgrade.
+# The store's tools folder, first on the daemon's PATH, holds the same link, so the nemia run outside the wall follows every upgrade,
+# through releases/current. A walled step does not see that pointer: it runs the launcher in its daemon's own release.
 mkdir -p "$root/tools/bin"
 ln -sfn "$releases/current/bin/nemia" "$root/tools/bin/nemia"
 

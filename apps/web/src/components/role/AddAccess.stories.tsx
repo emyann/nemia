@@ -54,10 +54,12 @@ export const Both: Story = {
 export const OneAlone: Story = {
   args: { roles: [] },
   play: async ({ canvas, canvasElement }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Create a role' }));
+    const fab = canvas.getByRole('button', { name: 'Create a role' });
+    await userEvent.click(fab);
     await within(document.body).findByRole('dialog', { name: 'Create a role' });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(fab).toHaveFocus());
     await settled(canvasElement);
   },
 };

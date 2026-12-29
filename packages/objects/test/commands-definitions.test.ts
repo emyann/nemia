@@ -121,6 +121,7 @@ test('each command of the group says its class, and only an ask is asked of the 
     'skills update': 'act',
     'skills use': 'ask',
     'workflows keys': 'read',
+    'views catalog': 'read',
   });
   assert.deepEqual(
     DEFINITION_WORDS.filter((w) => 'asksAlways' in w).map((w) => w.name),

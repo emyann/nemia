@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf, openReceipt } from '../board.ts';
+import { openRunsTab, photograph, sidebarPlaceLitOf, sidebarPlaceOf, themeOf, openReceipt } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { AGENTS, FACTORIES, WORKFLOWS, seedFinished, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -259,6 +259,7 @@ export default {
         );
 
         await goto(page, `/factories/${TREED}/runs`);
+        await openRunsTab(page, 'finished');
         const row = page.locator(`section[data-section="finished"] tr[data-run="${TREE_RUN.id}"] a[data-workflow="${good.name}"]`);
         await expectVisible(row, `its row in the Finished table names its workflow`);
         const rowHref = await row.getAttribute('href');

@@ -54,6 +54,8 @@ const TREES = await rendered([
       'landingInstall=x install',
       'lightMemoryRequest=768Mi',
       'implementMemoryRequest=3Gi',
+      'designMemoryRequest=2816Mi',
+      'reviewMemoryRequest=2560Mi',
       'checkMemoryRequest=300Mi',
       'implementCheckMemoryRequest=1Gi',
       'localCheckMemoryRequest=2Gi',
@@ -62,7 +64,11 @@ const TREES = await rendered([
   },
   { name: 'github', template: COPY, ...onGithub() },
   { name: 'plain', template: COPY },
-  { name: 'own', template: COPY, sets: ['implementCheck=echo own', 'lightMemoryRequest=', 'implementMemoryRequest='] },
+  {
+    name: 'own',
+    template: COPY,
+    sets: ['implementCheck=echo own', 'lightMemoryRequest=', 'implementMemoryRequest=', 'designMemoryRequest=', 'reviewMemoryRequest='],
+  },
   {
     name: 'emptied',
     template: COPY,
@@ -487,13 +493,16 @@ test('nemia.yaml hires five agents and no release engineer, and its settings kee
   assert.ok(!/\botto\b/i.test(manifest));
 });
 
-test("the light steps and the implement steps ask the memory the factory sets, 1Gi and 4Gi where it sets none, and the daemon's default where it sets it empty", () => {
+test("each step with a session asks the memory the factory sets for it and no other step does, a default where it sets none, and the daemon's default where it sets it empty", () => {
   const asks = [
     ['front-door', 'door', '1Gi', '768Mi'],
     ['front-door', 'answer', '1Gi', '768Mi'],
     ['intake', 'intake', '1Gi', '768Mi'],
     ['build', 'implement', '4Gi', '3Gi'],
     ['quick', 'implement', '4Gi', '3Gi'],
+    ['build', 'design', '3Gi', '2816Mi'],
+    ['build', 'review', '3Gi', '2560Mi'],
+    ['quick', 'review', '3Gi', '2560Mi'],
   ];
   for (const [workflow, step, plain, set] of asks) {
     const front = (name: string) => stepIn(treeOf(name), workflow, step).front;
@@ -506,13 +515,10 @@ test("the light steps and the implement steps ask the memory the factory sets, 1
       `${workflow}/${step} is loaded with its ask`,
     );
   }
-  for (const workflow of ['build', 'quick'])
-    for (const step of workflow === 'build' ? ['design', 'review'] : ['review'])
-      assert.equal(
-        loaded('plain', workflow).find((one) => one.name === step)?.memoryRequest,
-        undefined,
-        `${workflow}/${step} asks the default`,
-      );
+  const asking = ['front-door', 'intake', 'build', 'quick'].flatMap((workflow) =>
+    loaded('set', workflow).flatMap((step) => (step.memoryRequest === undefined ? [] : [`${workflow}/${step.name} ${step.memoryRequest}`])),
+  );
+  assert.deepEqual(asking.sort(), asks.map(([workflow, step, , set]) => `${workflow}/${step} ${set}`).sort(), 'no other step names an ask');
 });
 
 /** The steps of `workflow` in the factory `name`'s tree, loaded as a start of it in the factory loads them: with the factory's hires. */
@@ -836,20 +842,7 @@ test('the team is five agents, and Ada is none of them', () => {
 });
 
 test("build's design, read with Seldon, declares the later steps' budgets as data: the budgets shape, expanded and required", () => {
-  const tree = treeOf('set');
-  const agents = path.join(tree, 'workflows', 'agents');
-  const readAgents = (file: string) =>
-    fs.existsSync(path.join(agents, file)) ? fs.readFileSync(path.join(agents, file), 'utf8') : undefined;
-  const seldon = parseAgent('seldon', fs.readFileSync(path.join(agents, 'seldon.md'), 'utf8'), readAgents);
-  const design = parseWorkflow(
-    'design',
-    fs.readFileSync(path.join(tree, 'workflows', 'build', 'design.md'), 'utf8'),
-    (file) => readAgents(file),
-    new Map([['seldon', seldon]]),
-    undefined,
-    { agent: 'seldon', factory: 'set', step: 'build/design' },
-  );
-  const schema = design.output?.schema;
+  const schema = designIn(treeOf('set')).output?.schema;
   assert.ok(schema, "design's output is Seldon's");
   assert.ok(schema.required.includes('budgets'), 'budgets is required');
   const budgets = schema.properties.budgets;
@@ -859,19 +852,7 @@ test("build's design, read with Seldon, declares the later steps' budgets as dat
 
 test("build's design, read with Seldon, hands the review the outside pages its spec rests on: sources, required and strict, read by the review", () => {
   const tree = treeOf('set');
-  const agents = path.join(tree, 'workflows', 'agents');
-  const readAgents = (file: string) =>
-    fs.existsSync(path.join(agents, file)) ? fs.readFileSync(path.join(agents, file), 'utf8') : undefined;
-  const seldon = parseAgent('seldon', fs.readFileSync(path.join(agents, 'seldon.md'), 'utf8'), readAgents);
-  const design = parseWorkflow(
-    'design',
-    fs.readFileSync(path.join(tree, 'workflows', 'build', 'design.md'), 'utf8'),
-    (file) => readAgents(file),
-    new Map([['seldon', seldon]]),
-    undefined,
-    { agent: 'seldon', factory: 'set', step: 'build/design' },
-  );
-  const schema = design.output?.schema;
+  const schema = designIn(tree).output?.schema;
   assert.ok(schema, "design's output is Seldon's");
   assert.ok(schema.required.includes('sources'), 'sources is required');
   const sources = schema.properties.sources as
@@ -958,7 +939,7 @@ describe("build files design's cards behind its gate, on a spec and on a cut, be
     });
 });
 
-/** Build's design read with Seldon, in the tree `tree`. */
+/** Build's design read with Seldon, in the tree `tree`, filled with the factory's settings. */
 const designIn = (tree: string) => {
   const agents = path.join(tree, 'workflows', 'agents');
   const readAgents = (file: string) =>
@@ -966,7 +947,12 @@ const designIn = (tree: string) => {
   const seldon = parseAgent('seldon', fs.readFileSync(path.join(agents, 'seldon.md'), 'utf8'), readAgents);
   return parseWorkflow(
     'design',
-    fs.readFileSync(path.join(tree, 'workflows', 'build', 'design.md'), 'utf8'),
+    stepFilled(
+      'design',
+      fs.readFileSync(path.join(tree, 'workflows', 'build', 'design.md'), 'utf8'),
+      pageSettings(fs.readFileSync(path.join(tree, 'workflows', 'build', 'WORKFLOW.md'), 'utf8')),
+      heldIn(tree),
+    ),
     readAgents,
     new Map([['seldon', seldon]]),
     undefined,

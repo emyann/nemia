@@ -15,7 +15,6 @@ const SpecBar = lazy(() => import('../step/SpecBar').then((m) => ({ default: m.S
 const StepBar = lazy(() => import('../step/StepBar').then((m) => ({ default: m.StepBar })));
 const TokenBar = lazy(() => import('../token/TokenBar').then((m) => ({ default: m.TokenBar })));
 const NewTokenBar = lazy(() => import('../token/NewToken').then((m) => ({ default: m.NewTokenBar })));
-const WaitingBar = lazy(() => import('../run/WaitingBar').then((m) => ({ default: m.WaitingBar })));
 
 /**
  * The bar the address opens, keyed by what it shows, so a switch to another thing starts from nothing; none while it is closed. A step's
@@ -47,8 +46,6 @@ function Chosen({ open, feed }: { open: NonNullable<ReturnType<typeof useBar>['o
       return <SpecBar key={barValue(open)} from={open.from} workflow={open.workflow} step={open.step} />;
     case 'gauges':
       return <GaugesBar feed={feed} />;
-    case 'waiting':
-      return <WaitingBar />;
     case 'token':
       return <TokenBar key={barValue(open)} name={open.name} />;
     case 'newToken':

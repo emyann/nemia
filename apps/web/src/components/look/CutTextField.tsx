@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Input, Label as FieldLabel, Text, TextField, type TextFieldProps } from 'react-aria-components';
 import { Body, Label } from 'ui/ds';
 import { cn } from '@/lib/utils';
@@ -13,7 +12,7 @@ const INPUT = 'block w-full min-w-0 flex-1 bg-transparent py-2 text-on-surface o
 /**
  * A line of text in the look's one field, the cut field: its label above it, never floating, the control in the cut frame, and under
  * it a line of help where `description` is given. The value, its change, its name, `isRequired` and the rest are React Aria's
- * `TextField`'s. `lead` is text written ahead of what is typed, fixed; `end` is a control at the field's right end (`CutField`).
+ * `TextField`'s. `lead` is text written ahead of what is typed, fixed.
  */
 export function CutTextField({
   label,
@@ -21,7 +20,6 @@ export function CutTextField({
   description,
   placeholder,
   lead,
-  end,
   className,
   ...props
 }: Omit<TextFieldProps, 'children' | 'className'> & {
@@ -32,7 +30,6 @@ export function CutTextField({
   placeholder?: string;
   /** What is written ahead of the value, which the value does not hold; its words are in `label` too, for a screen reader. */
   lead?: string | undefined;
-  end?: ReactNode;
   className?: string;
 }) {
   return (
@@ -42,7 +39,7 @@ export function CutTextField({
           {label}
         </Label>
       </FieldLabel>
-      <CutField end={end}>
+      <CutField>
         <Body size="medium" component="span" className="contents">
           {lead === undefined ? (
             <Input placeholder={placeholder} className={cn(INPUT, 'pl-3.5')} />

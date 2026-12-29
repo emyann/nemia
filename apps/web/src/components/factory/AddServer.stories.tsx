@@ -141,3 +141,42 @@ export const Update: Story = updating(640);
 
 /** The same at 360 px: long texts break and nothing scrolls sideways. */
 export const UpdateNarrow: Story = updating(328);
+
+/** The arguments in another order, one repeated: what moved and the repeat are marked, since order and count change what is started. */
+export const UpdateReordered: Story = {
+  render: ({ onAdd, onCancel }) => (
+    <div style={{ width: 640, maxWidth: '100%' }}>
+      <UpdateServerForm
+        server={{ ...FILES, args: ['--allow', '/b', '--deny', '/a', '--quiet'] }}
+        was={{ ...FILES, args: ['--allow', '/a', '--deny', '/b', '--quiet', '--quiet'] }}
+        onUpdate={onAdd}
+        onCancel={onCancel}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const marked = (side: string, as: 'del' | 'ins') =>
+      [...page.getByRole('region', { name: side }).querySelectorAll(as)].map((one) => one.textContent?.trim());
+    await expect(marked('Now', 'del')).toEqual(expect.arrayContaining(['/a', '--quiet']));
+    await expect(marked('Update to', 'ins')).toEqual(expect.arrayContaining(['/b']));
+    await expect(marked('Now', 'del')).not.toContain('--allow');
+  },
+};
+
+/** The factory runs none of it yet, as where its add was a link: Now says so, over all that would run, at 360 px. */
+export const UpdateNoCopy: Story = {
+  render: ({ onAdd, onCancel }) => (
+    <div style={{ width: 328, maxWidth: '100%' }}>
+      <UpdateServerForm server={FILES} onUpdate={onAdd} onCancel={onCancel} />
+    </div>
+  ),
+  play: async ({ canvasElement, args }) => {
+    const page = within(canvasElement);
+    await expect(page.getByRole('region', { name: 'Now' })).toHaveTextContent('Not used');
+    await expect(canvasElement.querySelector('del, ins')).toBeNull();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    await userEvent.click(page.getByRole('button', { name: 'Update' }));
+    await expect(args.onAdd).toHaveBeenCalledWith(FILES);
+  },
+};

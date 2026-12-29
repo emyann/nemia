@@ -94,7 +94,7 @@ export function AddServerForm({
  * The Add box as an update: what the factory runs now above all the library's server is started with, each line one of them lacks marked,
  * and Update, pending while the write is out. A refusal is shown in the api's words under the buttons.
  * @param props.server The server as the library holds it, which Update sends.
- * @param props.was The factory's copy, which it replaces.
+ * @param props.was The factory's copy, which it replaces; undefined where the factory runs none of it yet.
  * @param props.pending Whether the write is out.
  * @param props.error The api's refusal of the last update, or null.
  * @param props.onUpdate Called with the server as the box draws it.
@@ -109,7 +109,7 @@ export function UpdateServerForm({
   onCancel,
 }: {
   server: BuiltinServer;
-  was: BuiltinServer;
+  was?: BuiltinServer | undefined;
   pending?: boolean;
   error?: Error | null;
   onUpdate: (server: BuiltinServer) => void;
@@ -117,7 +117,7 @@ export function UpdateServerForm({
 }) {
   const sides = [
     { word: 'Now', one: was, against: { server, change: 'removed' } },
-    { word: 'Update to', one: server, against: { server: was, change: 'added' } },
+    { word: 'Update to', one: server, against: was === undefined ? undefined : ({ server: was, change: 'added' } as const) },
   ] as const;
   return (
     <form
@@ -134,7 +134,7 @@ export function UpdateServerForm({
             {word}
           </Label>
           <Body size="small" component="div" className="min-w-0 break-words">
-            <ServerInTile server={one} against={against} />
+            {one === undefined ? 'Not used' : <ServerInTile server={one} against={against} />}
           </Body>
         </section>
       ))}
@@ -249,7 +249,8 @@ export function AddServer({ factory, isOpen, onClose }: { factory: string; isOpe
 
 /**
  * The Add box on one server the factory's copy is behind: writes the add again with the server it draws, so the factory runs that one. It
- * keeps drawing that server as it closes, so the box has what shrinks back into its press.
+ * says so where the factory runs none of it yet, and where the library holds it no more. It keeps drawing that server as it closes, so the
+ * box has what shrinks back into its press.
  * @param props.factory The factory's name.
  * @param props.item The server's name, or null while the box is closed.
  * @param props.onClose Called to close it, after an update too.
@@ -258,20 +259,26 @@ export function UpdateServer({ factory, item, onClose }: { factory: string; item
   const { servers, adds, add, close, trouble } = useServerAdd(factory, item !== null, onClose);
   const [drawn, setDrawn] = useState(item);
   if (item !== null && item !== drawn) setDrawn(item);
+  const read = servers.data !== undefined && adds.data !== undefined;
   const server = servers.data?.builtin.find((one) => one.name === drawn);
   const was = adds.data?.find((one) => one.kind === 'McpServer' && one.item === drawn)?.server;
   return (
     <ServerBox title={`Update ${drawn ?? ''}`} isOpen={item !== null} trouble={trouble} onClose={close}>
-      {server !== undefined && was !== undefined && (
-        <UpdateServerForm
-          server={server}
-          was={was}
-          pending={add.isPending}
-          error={add.error}
-          onUpdate={(shown) => add.mutate(shown)}
-          onCancel={close}
-        />
-      )}
+      {read &&
+        (server === undefined ? (
+          <Body size="medium" component="p" className="m-0">
+            Not in your library
+          </Body>
+        ) : (
+          <UpdateServerForm
+            server={server}
+            was={was}
+            pending={add.isPending}
+            error={add.error}
+            onUpdate={(shown) => add.mutate(shown)}
+            onCancel={close}
+          />
+        ))}
     </ServerBox>
   );
 }

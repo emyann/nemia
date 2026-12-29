@@ -22,8 +22,9 @@ const STATE_TAG = {
   behind: { variant: 'outlined', color: 'neutral' },
 } as const;
 
-/** What the library holds beside the factory's copy, in a few words: its version, or that it is started otherwise at the same one. */
+/** What the library holds beside the factory's copy, in a few words: its version, another start at the same one, or that it has no copy. */
 const libraryLine = (held: BuiltinServer | undefined, runs: BuiltinServer | undefined) => {
+  if (runs === undefined) return 'Not used until updated';
   const version = held?.package?.version;
   return version === undefined || version === runs?.package?.version ? 'Changed in your library' : `${version} in your library`;
 };
@@ -90,7 +91,8 @@ function AddState({
 
 /**
  * One added server: its name, what it runs from and is started with, where it stands and its sign-in where it needs one, a tag where it
- * is not resolved, and Remove. It draws the server the factory is handed, else its copy, and the library's only where it has neither.
+ * is not resolved, and Remove. It draws the server the factory is handed, else its copy, else the library's; a local one the library took
+ * since the add, with no copy, is not drawn as one that runs, and its line says it is not used until updated.
  * Where the copy is behind, the library's version and Update; once updated they fade and the row closes the gap.
  * @param props.factory The factory's name.
  * @param props.add The factory's add.
@@ -133,7 +135,7 @@ function AddedServer({
           <Body size="large" component="span" className="font-medium break-words">
             {add.item}
           </Body>
-          <WhatRuns runs={listed ?? add.server ?? held} held={held} behind={behind} />
+          <WhatRuns runs={listed ?? add.server ?? (behind ? undefined : held)} held={held} behind={behind} />
           {add.shadowedBy !== null && (
             <Body size="small" colorRole="on-surface-variant" className="break-words">
               The factory's own {add.shadowedBy} is used first.

@@ -101,8 +101,8 @@ export const MissingRunsItsCopy: Story = {
 /** The same at 360 px. */
 export const MissingRunsItsCopyNarrow: Story = { args: { ...MissingRunsItsCopy.args, width: 360 }, play: MissingRunsItsCopy.play };
 
-/** What the updating stories' api holds: the server the factory runs, and each body an add was written with. */
-const api: { runs: Omit<BuiltinServer, 'name'>; sent: unknown[]; refuses: boolean } = { runs: FILES, sent: [], refuses: false };
+/** What the updating stories' api holds: the server the factory runs, undefined where it holds no copy, and each body sent to it. */
+const api: { runs: Omit<BuiltinServer, 'name'> | undefined; sent: unknown[]; refuses: boolean } = { runs: FILES, sent: [], refuses: false };
 
 /** `server` without its name, as an object's spec holds it. */
 const specOf = ({ type, package: pack, command, args, env }: BuiltinServer) => ({ type, package: pack, command, args, env });
@@ -116,8 +116,8 @@ const served = () =>
     apiVersion: 'nemia/v1',
     kind: 'LibraryAdd',
     metadata: { name: 'McpServer.files', namespace: 'mill', ...WRITTEN },
-    spec: { kind: 'McpServer', name: 'files', server: api.runs },
-    status: { state: api.runs.package?.version === FILES.package.version ? 'resolved' : 'behind', origin: 'user', recorded: true },
+    spec: { kind: 'McpServer', name: 'files', ...(api.runs !== undefined && { server: api.runs }) },
+    status: { state: api.runs?.package?.version === FILES.package.version ? 'resolved' : 'behind', origin: 'user', recorded: true },
   }) satisfies LibraryAdd;
 
 /** An MCP server of the library or of the factory, as the api serves it. */
@@ -134,23 +134,23 @@ const serverOf = (spec: McpServer['spec'], status: McpServer['status']) =>
 const listOf = (kind: string, items: readonly object[]) =>
   HttpResponse.json({ apiVersion: 'nemia/v1', kind, metadata: { resourceVersion: '1' }, items });
 
-/** The section over an api that holds the copy `COPIED` and takes the update, or refuses it. */
-const overAnApi = (refuses: boolean) => {
+/** The section over an api that holds `copy`, undefined for an add with none, and takes the update, or refuses it. */
+const overAnApi = (refuses: boolean, copy: BuiltinServer | undefined) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return {
     beforeEach: () => {
-      Object.assign(api, { runs: specOf(COPIED), sent: [], refuses });
+      Object.assign(api, { runs: copy && specOf(copy), sent: [], refuses });
       client.clear();
     },
     parameters: {
       msw: [
         http.get('/api/namespaces/mill/libraryadds', () => listOf('LibraryAddList', [served()])),
         http.get('/api/namespaces/mill/mcpservers', () =>
-          listOf('McpServerList', [serverOf(api.runs, { install: { phase: 'installed' } })]),
+          listOf('McpServerList', api.runs === undefined ? [] : [serverOf(api.runs, { install: { phase: 'installed' } })]),
         ),
         http.get('/api/mcpservers', () => listOf('McpServerList', [serverOf(specOf(FILES), {})])),
         http.put('/api/namespaces/mill/libraryadds/McpServer.files', async ({ request }) => {
-          const body = (await request.json()) as { server: typeof api.runs };
+          const body = (await request.json()) as { server: NonNullable<typeof api.runs> };
           api.sent.push(body);
           if (api.refuses) return HttpResponse.json({ code: 'Conflict', message: 'The library changed files since.' }, { status: 409 });
           api.runs = body.server;
@@ -173,7 +173,7 @@ const overAnApi = (refuses: boolean) => {
  * sides, before anything is written. Its Update sends the server it drew, and the row then draws that one, its tag, line and button gone.
  */
 export const Updates: Story = {
-  ...overAnApi(false),
+  ...overAnApi(false, COPIED),
   tags: ['network'],
   play: async ({ canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
@@ -193,7 +193,7 @@ export const Updates: Story = {
 
 /** The library moved again while the box was open: the api's words are shown in it, and the row still runs its copy. */
 export const UpdateRefused: Story = {
-  ...overAnApi(true),
+  ...overAnApi(true, COPIED),
   tags: ['network', 'overlay'],
   play: async ({ canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
@@ -202,5 +202,37 @@ export const UpdateRefused: Story = {
     await userEvent.click(within(box).getByRole('button', { name: 'Update' }));
     await waitFor(() => expect(within(box).getByText(/The library changed files since/)).toBeVisible());
     await expect(canvasElement.querySelector('[data-library-server="files"]')).toHaveTextContent('@acme/files-server@1.1.0');
+  },
+};
+
+/** The library took a local server where the add was a link: the row draws no server as running, says so in its line, and offers Update. */
+export const BehindNoCopy: Story = {
+  ...overAnApi(false, undefined),
+  tags: ['network'],
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(within(canvasElement).getByRole('button', { name: 'Update files' })).toBeVisible());
+    const row = canvasElement.querySelector('[data-library-server="files"]');
+    await expect(row).toHaveTextContent('Not used until updated');
+    await expect(row?.querySelector('[data-server-runs]')).toBeNull();
+  },
+};
+
+/** Its Update, pressed: the box says none is used now, draws the server that would run, sends that one, and the row then runs it. */
+export const UpdatesNoCopy: Story = {
+  ...overAnApi(false, undefined),
+  tags: ['network'],
+  play: async ({ canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Update files' }));
+    const box = await body.findByRole('dialog', { name: 'Update files' });
+    await waitFor(() => expect(within(box).getByRole('region', { name: 'Now' })).toHaveTextContent('Not used'));
+    const next = within(box).getByRole('region', { name: 'Update to' });
+    for (const part of ['@acme/files-server@1.2.3', '--output-dir', 'LOG_LEVEL=info']) await expect(next).toHaveTextContent(part);
+    await expect(api.sent).toEqual([]);
+    await userEvent.click(within(box).getByRole('button', { name: 'Update' }));
+    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    await expect(api.sent).toEqual([{ server: specOf(FILES) }]);
+    await waitFor(() => expect(canvasElement.querySelector('[data-add-state]')).toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-library-server="files"]')).toHaveTextContent('@acme/files-server@1.2.3'));
   },
 };

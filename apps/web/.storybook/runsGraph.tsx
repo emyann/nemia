@@ -53,6 +53,12 @@ export const reachedIn = (graph: HTMLElement) =>
 export const zoomOf = (graph: HTMLElement) => new DOMMatrix(getComputedStyle(graph.querySelector('.react-flow__viewport')!).transform).a;
 
 /**
+ * Whether the graph's minimap is seen.
+ * @param graph The graph.
+ */
+export const mappedIn = (graph: HTMLElement) => graph.querySelector('[data-minimap]')!.getAttribute('data-shown') === 'true';
+
+/**
  * The graph's runs on the page, by the last four characters of their ids: the box of the frame each is drawn in.
  * @param graph The graph.
  */

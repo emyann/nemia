@@ -12,7 +12,7 @@ import { pathOf } from './machine.ts';
 type Point = { readonly x: number; readonly y: number };
 
 /** A box on the graph's ground: its top-left corner and its size. */
-export type Box = Point & { readonly width: number; readonly height: number };
+type Box = Point & { readonly width: number; readonly height: number };
 
 /** What a place holds: an open run, a row that never becomes a card (a run that is over or does not read), or parts to come. */
 export type PlaceKind = 'open' | 'row' | 'fold';

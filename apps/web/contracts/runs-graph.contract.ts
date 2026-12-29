@@ -8,7 +8,7 @@
  * `behindTestedSpec`'s, which `test/runs-graph.test.ts` holds.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { NODE_KINDS, StepPhase } from 'objects';
+import { isPending, type NODE_KINDS, type StepPhase } from 'objects';
 import type { ChipTone } from './now-chip.contract.ts';
 
 /** Why a run is linked to the one before it: it waits on it, a person holds it until that one lands, or that one started it. */
@@ -193,7 +193,7 @@ export type StartingNode = {
 };
 
 /** Whether the node starts a run for each item of a list and has started none yet. */
-const startsLater = (node: StartingNode) => node.kind === 'workflow' && node.each && node.phase === 'pending';
+const startsLater = (node: StartingNode) => node.kind === 'workflow' && node.each && isPending(node.phase);
 
 const partsToComeSpec = spec<(node: StartingNode) => number>({
   requires: ({ input: [node] }) =>

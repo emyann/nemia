@@ -3,6 +3,7 @@
  * run, which count a run is in and how many parts it has still to start, each proved by `contracts/runs-graph.contract.ts` but
  * `behindOf` (`test/runs-graph.test.ts`); and the scene built from them, what the canvas draws. Pure.
  */
+import { isPending, RUN_OUTCOMES } from 'objects';
 import type {
   Behind,
   CountedAs,
@@ -23,13 +24,14 @@ import { standingOf } from './factory.ts';
 import { nowOf } from './runWords.ts';
 import { ENDED, STANDING } from './words.ts';
 
-export type { GraphLink, LinkSays, RunCount } from '../../contracts/runs-graph.contract.ts';
+export type { GraphLink, LinkSays } from '../../contracts/runs-graph.contract.ts';
 
 /**
  * The links into a run from the runs the graph draws, one a run before it: a hold where one waits for that run, else its wait on it, else
  * that it started this one.
  * @param run The run, by the runs it names.
  * @param drawn The ids of the runs the graph draws, each once.
+ * @public tsverify proves it through this export.
  */
 export const linksInto: LinksInto = (run, drawn) =>
   drawn
@@ -42,6 +44,7 @@ export const linksInto: LinksInto = (run, drawn) =>
  * Whether a link is drawn: a hold always, any other only where no longer way says the same.
  * @param kind Why the two runs are linked.
  * @param ways The longer ways between them.
+ * @public tsverify proves it through this export.
  */
 export const linkDrawn: LinkDrawn = (kind, ways) =>
   kind === 'held' || !ways.some((way) => !way.comesBack && (kind === 'started' || way.waits));
@@ -50,6 +53,7 @@ export const linkDrawn: LinkDrawn = (kind, ways) =>
  * What a link says, by the run it leaves.
  * @param kind Why the two are linked, or that it leads to parts not started.
  * @param source The run the link leaves: whether it is over and succeeded, and its tone.
+ * @public tsverify proves it through this export.
  */
 export const linkSays: LinkSaysOf = (kind, source) => {
   if (kind === 'toCome') return 'toCome';
@@ -62,6 +66,7 @@ export const linkSays: LinkSaysOf = (kind, source) => {
 /**
  * The count a run is in, none once it is over.
  * @param run Whether the run is over, and the tone of what it does now.
+ * @public tsverify proves it through this export.
  */
 export const countedAs: CountedAs = (run) => {
   if (run.over) return null;
@@ -71,9 +76,10 @@ export const countedAs: CountedAs = (run) => {
 /**
  * How many parts a node of a run's graph has still to start: the count its edges serve, none once it has acted.
  * @param node The node: its kind, whether it acts once for each item of a list, its step's phase, and its edges' counts.
+ * @public tsverify proves it through this export.
  */
 export const partsToCome: PartsToCome = (node) =>
-  node.kind === 'workflow' && node.each && node.phase === 'pending' ? (node.counts.find((count) => count !== null) ?? 0) : 0;
+  node.kind === 'workflow' && node.each && isPending(node.phase) ? (node.counts.find((count) => count !== null) ?? 0) : 0;
 
 /**
  * What stands behind each run, however far the links lead; a run never stands behind itself.
@@ -182,8 +188,8 @@ const isOver = (run: RunView) => {
   return standing === STANDING.finished || standing === ENDED.cancelled.word;
 };
 
-/** How a run that is over ended, by its phase. */
-const outcomeOf = (run: RunView) => (run.phase === 'succeeded' || run.phase === 'cancelled' ? run.phase : 'failed') satisfies RunOutcome;
+/** How a run that is over ended, by its phase; one whose phase is no end failed. */
+const outcomeOf = (run: RunView) => (RUN_OUTCOMES.find((outcome) => outcome === run.phase) ?? 'failed') satisfies RunOutcome;
 
 /** A run of the scene before what waits behind it is known. */
 type Placed = Omit<SceneRun, 'behind'>;

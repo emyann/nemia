@@ -5,8 +5,9 @@
  * recorder that keeps the brief each session was spawned with.
  *
  * Three orders are told by hand, each up to the session's own brief: the step filed between the say's read of the run and its write,
- * words said between the pass's read of the run and its filing, and words said once the brief is composed, before it is filed. Then `exploreEffects` runs the real say beside the real pass, each call
- * of the Run door a place where the other can step in; a door that reads the words and asks nothing at the filing shows the search finds the loss.
+ * words said between the pass's read of the run and its filing, and words said once the brief is composed, before it is filed. Then
+ * `exploreEffects` runs the real say beside the real pass, each call of the Run door a place where the other can step in; a door that
+ * reads the words and asks nothing at the filing shows the search finds the loss.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

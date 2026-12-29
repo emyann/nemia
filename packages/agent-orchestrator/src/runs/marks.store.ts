@@ -7,7 +7,7 @@
  */
 import { Effect, Option, Schema } from 'effect';
 import type { Actor } from 'objects';
-import { KeyRefused, type KeyRows, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
+import { KeyRefused, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { pauseStands } from '../pause/pause.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import type { Labels } from '../labels/labels.ts';
@@ -390,7 +390,7 @@ const forgettingMethods = ({ inside, held }: Marking) =>
   }) satisfies Shape['forgetting'];
 
 /** The words kept for the step `step` of the run `id`, in the order said. */
-const wordsFor = (rows: Pick<KeyRows, 'all'>, id: string, step: string) =>
+const wordsFor = (rows: Keyspace['rows'], id: string, step: string) =>
   Effect.map(
     rows.all<{ readonly text: string }>('SELECT text FROM run_said WHERE run = ? ORDER BY n', [id]),
     (kept) => saidIn(kept.map((row) => row.text))?.[step] ?? [],

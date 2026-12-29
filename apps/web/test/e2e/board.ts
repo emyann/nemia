@@ -74,15 +74,20 @@ export const runsTabOf = (page: Page, name: keyof typeof RUNS_TABS) =>
 export const runsTabCount = async (page: Page, name: keyof typeof RUNS_TABS) =>
   Number(await runsTabOf(page, name).getAttribute('data-count-chip'));
 
-/** The section `name` of the Runs page, its tab pressed where the other is open, and the other's section gone. */
+/**
+ * The section `name` of the Runs page, its tab pressed where the other is open, the other's section gone and its own at rest: a tab's
+ * panel stands 12 pixels off its place for a moment before it slides in, so a box measured or a pointer rested before then is off by them.
+ */
 export async function openRunsTab(page: Page, name: keyof typeof RUNS_TABS) {
   const tab = runsTabOf(page, name);
   await expectVisible(tab, `the Runs page has its tab ${RUNS_TABS[name]}`);
-  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await press(tab, `the tab ${RUNS_TABS[name]}`);
   const other = name === 'finished' ? 'in-flight' : 'finished';
   await expectVisible(page.locator(`section[data-section="${name}"]`), `${RUNS_TABS[name]} pressed, its runs are drawn`);
   await expectCount(page.locator(`section[data-section="${other}"]`), 0, `and ${RUNS_TABS[other]} is closed`);
-  return page.locator(`section[data-section="${name}"]`);
+  const opened = page.locator(`section[data-section="${name}"]`);
+  await atRest(opened, `${RUNS_TABS[name]} has slid into its place`);
+  return opened;
 }
 
 /** The sidebar: docked or folded at the left of a window not narrow, or the narrow screen's drawer. */

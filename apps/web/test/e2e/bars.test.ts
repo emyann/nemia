@@ -6,7 +6,8 @@
  * upright bar and a narrow one still scrolls sideways, its thumb off the cut; a bar is an 8-pixel lane the ground shows through, its
  * thumb in the look's inks while it scrolls, under the pointer and while held, in both kinds of browser and both schemes; and what
  * scrolls is marked while it scrolls. Each is refused for a fault put back. What scrolls sideways under its arrows is moved by the real
- * arrow keys, under reduced motion by a press at once, and to each end by presses made in a hurry.
+ * arrow keys, under reduced motion by a press at once, and to each end by presses made in a hurry; a strip of tabs slides to the tab that
+ * is opened out of its sight, and under reduced motion is there at once.
  * `npm run e2e -- --look` runs this, and a whole `npm run e2e` first; it needs Chromium.
  */
 import { afterAll, beforeAll, test } from 'vitest';
@@ -457,6 +458,40 @@ test('what scrolls sideways is moved by the arrow keys, and under reduced motion
     await page.waitForFunction(() => document.querySelector('[data-side-scroll]')!.scrollLeft > 0);
     assert.equal(await afterOneFrame(still), 432, 'one frame after the press, the box is where it goes');
     assert.ok((await afterOneFrame(page)) < 432, 'and with motion allowed it is still on its way');
+  } finally {
+    await page.context().close();
+    await still.context().close();
+  }
+});
+
+/** The strip of tabs that do not fit, at its start with its first tab open. */
+const STRIP = 'look-striptablist--at-start';
+
+/** How far the tabs of `STRIP` are scrolled on each of the `frames` after its last tab, out of sight, is opened. */
+const slideOf = (page: Page, frames: number) =>
+  page.evaluate(async (count) => {
+    const list = document.querySelector('[role="tablist"]')!;
+    [...list.querySelectorAll<HTMLElement>('[role="tab"]')].at(-1)!.click();
+    const lefts: number[] = [];
+    for (let frame = 0; frame < count; frame++) {
+      await new Promise(requestAnimationFrame);
+      lefts.push(list.scrollLeft);
+    }
+    return { lefts, end: list.scrollWidth - list.clientWidth };
+  }, frames);
+
+test('a tab its strip hides slides into view as it opens, and under reduced motion is there on the next frame', WAITED, async () => {
+  const page = await open('overlay', STRIP);
+  const still = await open('overlay', STRIP, 'dark', { still: true });
+  try {
+    const slid = await slideOf(page, 4);
+    assert.ok(
+      slid.lefts.at(-1)! > 0 && slid.lefts.at(-1)! < slid.end,
+      `on its way over several frames: ${slid.lefts.join(' ')} of ${slid.end}`,
+    );
+    await page.waitForFunction((end) => document.querySelector('[role="tablist"]')!.scrollLeft === end, slid.end);
+    const at = await slideOf(still, 2);
+    assert.equal(at.lefts.at(-1), at.end, 'under reduced motion it is there at once');
   } finally {
     await page.context().close();
     await still.context().close();

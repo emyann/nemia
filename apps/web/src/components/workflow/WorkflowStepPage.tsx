@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { FenceCount } from '@/components/look';
-import { Tab, TabList, TabPanel, Tabs } from 'ui/ds';
+import { FenceCount, StripTabList } from '@/components/look';
+import { Tab, TabPanel, Tabs } from 'ui/ds';
 import { stepQuery, workflowQuery, type PagePlace, type WorkflowListing, type WorkflowStepPage as StepRead } from '@/lib/api/workflows';
 import { STEP_TABS, type StepTab } from '@/lib/stepTabs';
 import { StepWritten } from '../step/StepParts';
@@ -96,7 +95,6 @@ export function WorkflowStepPage({
   tab?: StepTab;
 }) {
   const navigate = useNavigate();
-  const row = useRef<HTMLDivElement>(null);
   const { data: page } = useSuspenseQuery(stepQuery(from, workflow, step, place));
   const { data: written } = useSuspenseQuery(workflowQuery(from, workflow, place));
   const own = page.shares.step;
@@ -107,14 +105,6 @@ export function WorkflowStepPage({
       search: (search: Record<string, unknown>) => ({ ...search, tab: key === 'overview' ? undefined : key }),
       resetScroll: false,
     });
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      row.current
-        ?.querySelector('[role="tab"][aria-selected="true"]')
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [tab]);
   const label = (key: StepTab, count: React.ReactNode) => (
     <>
       {NAMES[key]} {count}
@@ -125,21 +115,19 @@ export function WorkflowStepPage({
       <WorkflowTrail from={from} workflow={workflow} step={step} place={place} />
       <StepHead page={page} workflow={written} place={place} />
       <Tabs selectedKey={tab} onSelectionChange={(key) => open(STEP_TABS.find((one) => one === key) ?? 'overview')}>
-        <div ref={row} className="min-w-0">
-          <TabList aria-label="Step" isScrollable>
-            <Tab id="overview">Overview</Tab>
-            <Tab id="agent">Agent</Tab>
-            <Tab id="skills">{label('skills', <Count n={own.skills.length} />)}</Tab>
-            <Tab id="mcp">{label('mcp', <Count n={own.mcp.length} />)}</Tab>
-            <Tab id="tools">
-              <span className="inline-flex items-center gap-2">
-                {NAMES.tools}
-                <FenceCount allowed={allowed} denied={own.rules.length - allowed} />
-              </span>
-            </Tab>
-            <Tab id="file">File</Tab>
-          </TabList>
-        </div>
+        <StripTabList label="Step">
+          <Tab id="overview">Overview</Tab>
+          <Tab id="agent">Agent</Tab>
+          <Tab id="skills">{label('skills', <Count n={own.skills.length} />)}</Tab>
+          <Tab id="mcp">{label('mcp', <Count n={own.mcp.length} />)}</Tab>
+          <Tab id="tools">
+            <span className="inline-flex items-center gap-2">
+              {NAMES.tools}
+              <FenceCount allowed={allowed} denied={own.rules.length - allowed} />
+            </span>
+          </Tab>
+          <Tab id="file">File</Tab>
+        </StripTabList>
         <StepPanels page={page} written={written} place={place} open={open} />
       </Tabs>
     </article>

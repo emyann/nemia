@@ -223,7 +223,7 @@ export const addToFactory = (factory: string, item: AddRef) => libraryAdds.add(f
  */
 export const addServerToFactory = (factory: string, shown: BuiltinServer) => {
   const { name, ...server } = shown;
-  return libraryAdds.add(factory, `McpServer.${name}`, server.type === LOCAL_TRANSPORT ? server : undefined);
+  return libraryAdds.add(factory, `McpServer.${name}`, server.type === LOCAL_TRANSPORT ? { server } : {});
 };
 
 /**

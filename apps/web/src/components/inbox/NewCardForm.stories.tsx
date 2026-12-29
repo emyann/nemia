@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
@@ -9,11 +10,13 @@ import { FACTORY } from '../../../.storybook/fixtures/proposals';
 import { snackbarShown } from 'ui/stories/play';
 import { NewCardForm } from './NewCardForm';
 
-/** The form in a sheet's width, on the page of the factory `nemia`; `said` draws the snackbar the frame hosts beside it. */
-const drawn = (said = false) => (
+type Args = ComponentProps<typeof NewCardForm>;
+
+/** The form of `args` in a sheet's width; `said` draws the snackbar the frame hosts beside it. */
+const drawn = (args: Args, said = false) => (
   <QueryClientProvider client={newCardClient()}>
     <div style={{ width: 448 }} className="bg-surface-container p-4">
-      <NewCardForm shown={FACTORY} onDone={() => undefined} />
+      <NewCardForm {...args} />
     </div>
     {said && <SnackbarRegion />}
   </QueryClientProvider>
@@ -27,7 +30,8 @@ type Story = StoryObj<typeof NewCardForm>;
 
 /** The sheet's whole form, drawn in a sheet's width: every field of a new card and the one filled press, File card. */
 export const Form: Story = {
-  render: () => drawn(),
+  args: { shown: FACTORY, onDone: () => undefined },
+  render: (args) => drawn(args),
   play: async ({ canvasElement }) => {
     const form = within(canvasElement);
     await waitFor(() => expect(form.getByRole('textbox', { name: 'Title' })).toBeVisible());
@@ -83,7 +87,8 @@ const readAgain = http.get('/api/cards', () =>
  */
 export const FiledLabelsMissing: Story = {
   parameters: { msw: [http.post('/api/namespaces/:namespace/cards', () => HttpResponse.json(lacking, { status: 201 })), readAgain] },
-  render: () => drawn(true),
+  args: { shown: FACTORY, onDone: () => undefined },
+  render: (args) => drawn(args, true),
   play: async ({ canvasElement, userEvent }) => {
     const form = within(canvasElement);
     await waitFor(() => expect(form.getByRole('textbox', { name: 'Title' })).toBeVisible());

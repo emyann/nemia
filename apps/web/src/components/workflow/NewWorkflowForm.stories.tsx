@@ -10,7 +10,7 @@ const meta: Meta<typeof NewWorkflowForm> = {
   tags: ['network'],
   args: { folder: '/work/nemia/mine', onCreated: fn(), onClose: fn() },
   render: (args) => (
-    <div className="@container/page bg-surface-container" style={{ width: 640, maxWidth: '100%' }}>
+    <div className="bg-surface-container" style={{ width: 640, maxWidth: '100%' }}>
       <NewWorkflowForm {...args} />
     </div>
   ),
@@ -31,7 +31,7 @@ export const Empty: Story = {
 /** In a phone's column: the two names and the two places each stand one under the other, and nothing is cut. */
 export const Narrow: Story = {
   render: (args) => (
-    <div className="@container/page bg-surface-container" style={{ width: 360 }}>
+    <div className="bg-surface-container" style={{ width: 360 }}>
       <NewWorkflowForm {...args} />
     </div>
   ),
@@ -47,7 +47,7 @@ export const Narrow: Story = {
 export const Refused: Story = {
   parameters: {
     msw: [
-      http.post('/api/namespaces/:namespace/workflows', () =>
+      http.put('/api/workflows/:name', () =>
         HttpResponse.json(
           {
             apiVersion: 'nemia/v1',

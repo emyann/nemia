@@ -5,7 +5,7 @@ import { createWorkflow, workflowsQuery } from '../../lib/api/workflows.ts';
 import type { WorkflowStepSpec } from '../../lib/api/library.ts';
 import { firstStep, listedWith } from '../../lib/builder';
 import { rereadWorkflows } from '../../lib/placed';
-import { Button, IconButton, Radio, RadioGroup, TextField, Title } from 'ui/ds';
+import { Body, Button, IconButton, Radio, RadioGroup, TextField, Title } from 'ui/ds';
 import { CutPress } from '@/components/look';
 
 /** Where a workflow's steps may work, each with the words a person chooses it by: none is chosen for them. */
@@ -32,8 +32,12 @@ function PlaceChoice({
       {PLACES.map((p) => (
         <Radio key={p.place} value={p.place}>
           <span className="flex flex-col gap-0.5">
-            <span className="text-body-medium font-medium">{p.label}</span>
-            <span className="text-body-small text-on-surface-variant">{p.hint}</span>
+            <Body size="medium" component="span" className="font-medium">
+              {p.label}
+            </Body>
+            <Body size="small" component="span" className="text-on-surface-variant">
+              {p.hint}
+            </Body>
           </span>
         </Radio>
       ))}
@@ -45,8 +49,12 @@ function PlaceChoice({
 function Refused({ message }: { message: string }) {
   return (
     <div data-refused className="space-y-1 border border-failure bg-failure-container px-3 py-2">
-      <p className="text-body-medium font-medium text-on-failure-container">Not made. The api refused it:</p>
-      <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{message}</p>
+      <Body size="medium" className="font-medium text-on-failure-container">
+        Not made. The api refused it:
+      </Body>
+      <Body size="small" className="font-mono whitespace-pre-wrap break-words text-on-failure-container">
+        {message}
+      </Body>
     </div>
   );
 }

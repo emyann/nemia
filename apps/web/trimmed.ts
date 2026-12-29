@@ -39,8 +39,8 @@ const LOCALE_FILE = /\/node_modules\/react-(?:aria|aria-components|stately)\/dis
 
 /**
  * The Vite plugin that leaves out React Aria's strings in every language but English, the one the board is written in (`lang="en"`,
- * `index.html`): a language left out exports nothing, which React Aria's dictionary filters out and answers in English
- * (`LocalizedStringDictionary`), as its own `optimize-locales-plugin` has it. Dates and numbers keep the browser's locale.
+ * `index.html`): a language left out exports nothing, which React Aria's dictionary of strings filters out and answers in English, as its
+ * own plugin for a build of fewer locales has it. Dates and numbers keep the browser's locale.
  */
 export function englishOnly() {
   return {

@@ -56,6 +56,8 @@ export type RunProps = {
   stacked?: boolean;
   /** At md as a stacked row, whether its graph at S is wider than the row: it is then drawn at XS, its names in its nodes' tooltips. */
   tight?: boolean;
+  /** Whether it fills the height it is given, at sm and as a card at md: the frame as tall, the card's foot at its foot. */
+  fill?: boolean;
   children?: ReactNode;
   className?: string;
 };
@@ -126,10 +128,10 @@ const saying = (...things: RunSays[]) => ({ 'data-run-says': things.join(' ') })
  *   the step's last line from `read`, the run read alone.
  *
  * `asOf` is the instant its clock is said at. `pick` makes each node of the panel's graph a button that shows its step (`data-tile`,
- * pressed while it is the step shown); `ringed` draws a band in the cut's shape around a card, the focus colour or yellow. `titleEnd`
- * stands after the title (the card's chevron), `action` before Open the run at lg (the waiting card's Approve, Answer or Fix it): Approve
- * and Answer say the wait's words in the line's stead (`buttonSays`), but where the step asks more (`asksBesides`) or its answer is sent;
- * beside Fix it the line keeps them, since the button says no reason. It stands Open the run
+ * pressed while it is the step shown); `ringed` draws a band in the cut's shape around a line or a card, the focus colour or yellow.
+ * `titleEnd` stands after the title (the card's chevron), `action` before Open the run at lg (the waiting card's Approve, Answer or Fix
+ * it): Approve and Answer say the wait's words in the line's stead (`buttonSays`), but where the step asks more (`asksBesides`) or
+ * its answer is sent; beside Fix it the line keeps them, since the button says no reason. It stands Open the run
  * at its own height (`CutButton`'s `beside`), `children` under what the part says (the card's lines), and `still` is the class of every
  * control the part draws (`nodrag` on a canvas). A finished run is drawn at rest, by its last step and how it ended.
  * @param props The run, the size to draw it at, and what the surface gives it (`RunProps`).
@@ -246,12 +248,25 @@ function WaitSaid({ look, still }: { look: Look; still?: string }) {
   );
 }
 
+/** The band around a run's frame, cut `cut`, while it is `ringed`. */
+function Band({ ringed, cut }: { ringed: 'focus' | 'yours'; cut: (typeof CUT)[keyof typeof CUT] }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-ringed={ringed}
+      className={cn('pointer-events-none absolute -inset-[5px]', RING[ringed])}
+      style={{ clipPath: cutRing(cut, 2, 2) }}
+    />
+  );
+}
+
 /** A small line: the id's end, the step now as a small chip, the title on one line, and the clock. */
-function RunLine({ run, asOf, still, className, look }: RunProps & { look: Look }) {
+function RunLine({ run, asOf, still, ringed, fill = false, className, look }: RunProps & { look: Look }) {
   const { s } = look;
   return (
-    <CutFrame hue="none" size={CUT.sm} className={className}>
-      <span data-run={run.id} data-now={look.now.tone} className={s.base()}>
+    <CutFrame hue="none" size={CUT.sm} fill={fill} className={cn(fill && 'h-full', className)}>
+      {ringed && <Band ringed={ringed} cut={CUT.sm} />}
+      <span data-run={run.id} data-now={look.now.tone} className={cn(s.base(), fill && 'grow')}>
         <Typed type={look.type.id} {...saying('id')} className={s.id()}>
           {run.id.slice(-4)}
         </Typed>
@@ -474,6 +489,7 @@ function Framed({
   look,
   size,
   ringed,
+  fill = false,
   className,
   children,
 }: {
@@ -481,22 +497,30 @@ function Framed({
   look: Look;
   size: 'md' | 'lg' | 'xl';
   ringed?: 'focus' | 'yours';
+  fill?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   const tone = look.now.tone;
   return (
-    <span className="relative block">
-      {ringed && (
-        <span
-          aria-hidden="true"
-          data-ringed={ringed}
-          className={cn('pointer-events-none absolute -inset-[5px]', RING[ringed])}
-          style={{ clipPath: cutRing(CUT[size], 2, 2) }}
-        />
-      )}
-      <CutFrame hue={HUE[tone]} size={CUT[size]} ground={look.s.ground()} glow={tone === 'yours' && size !== 'md'} className={className}>
-        <article aria-label={look.title} data-run={run.id} data-now={tone} data-tone={tone} data-size={size} className={look.s.base()}>
+    <span className={cn('relative block', fill && 'h-full')}>
+      {ringed && <Band ringed={ringed} cut={CUT[size]} />}
+      <CutFrame
+        hue={HUE[tone]}
+        size={CUT[size]}
+        fill={fill}
+        ground={look.s.ground()}
+        glow={tone === 'yours' && size !== 'md'}
+        className={cn(fill && 'h-full', className)}
+      >
+        <article
+          aria-label={look.title}
+          data-run={run.id}
+          data-now={tone}
+          data-tone={tone}
+          data-size={size}
+          className={cn(look.s.base(), fill && 'grow')}
+        >
           {children}
         </article>
       </CutFrame>
@@ -526,6 +550,7 @@ function RunCard({
   titleEnd,
   ringed,
   still,
+  fill = false,
   children,
   className,
   look,
@@ -533,7 +558,7 @@ function RunCard({
   const { s, now } = look;
   const waiters = waitersOf(among, run.id).length;
   return (
-    <Framed run={run} look={look} size="md" ringed={ringed} className={className}>
+    <Framed run={run} look={look} size="md" ringed={ringed} fill={fill} className={className}>
       <Typed type={look.type.head} className={s.head()}>
         <Eyebrow run={run} />
         <span className="inline-flex shrink-0 items-center gap-2 tracking-normal normal-case">
@@ -561,7 +586,7 @@ function RunCard({
           <ClockSaid run={run} look={look} asOf={asOf} />
         </span>
       </span>
-      <span data-foot className={s.foot()}>
+      <span data-foot className={cn(s.foot(), fill && 'mt-auto')}>
         <span {...saying('graph', 'state', 'step', 'round')} className={s.steps()}>
           <GraphMark size="s" run={run} wrap={wrap} className={still} />
         </span>

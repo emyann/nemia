@@ -422,6 +422,25 @@
       }
     },
     {
+      "term": "Runs graph",
+      "meaning": "a factory's runs in flight drawn with the finished runs they need and the links between them, instead of the list: a person picks it beside the tabs and the browser keeps the choice for each factory (`apps/web/src/lib/runsView.ts`). What it draws is worked out by `sceneOf` (`apps/web/src/lib/runsGraph.ts`), proved in part by `apps/web/contracts/runs-graph.contract.ts`, and drawn by `apps/web/src/components/run/RunsGraphCanvas.tsx`.",
+      "type": "RunsView"
+    },
+    {
+      "term": "Run's place",
+      "meaning": "the fixed box a run has on the runs graph, as tall as its card at its tallest: the zoom changes what stands in it, a row or a card, never where it is (`placesOf` and `shapeOf`, `apps/web/src/lib/runsGraphPlaces.ts`).",
+      "type": "PlaceKind"
+    },
+    {
+      "term": "Run link",
+      "meaning": "a line of the runs graph from a run to one behind it, which waited on it (`after`), is held until it lands (`held`) or was started by it (`started`), or to its parts to come. It says what the run it leaves does: at work, waits on you, waits its turn, failed, done or to come. One that a longer way says already is not drawn, a hold always is.",
+      "type": "LinkSays"
+    },
+    {
+      "term": "Parts to come",
+      "meaning": "the parts a run will start as runs of their own and has not yet, drawn as one box with their number, which the run's graph serves on its edges (`partsToCome`, `apps/web/src/lib/runsGraph.ts`)."
+    },
+    {
       "term": "Wall word",
       "meaning": "what the board calls the machine's wall: walled, missing (it cannot wall, so no session starts) or bare (it cannot, and a person let sessions run without), from `wallShown` (`apps/web/src/lib/wall.ts`), proved by `apps/web/contracts/wall-shown.contract.ts`.",
       "type": "WallWord"

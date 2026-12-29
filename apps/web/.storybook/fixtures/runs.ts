@@ -14,7 +14,7 @@ import { severalOf } from './remedies';
 const AS_OF = '2026-11-15T18:00:00.000Z';
 
 /** A step of a run as the list carries it: `name` in `phase`, for `reason`, said by `status` and `message`; nothing asked or spent. */
-const step = (
+export const step = (
   name: string,
   phase: RunStepStatus['phase'],
   reason: RunStepStatus['reason'],
@@ -96,7 +96,7 @@ export const NO_TIME = {
 };
 
 /** A run of the `factory` factory as a list asked by state answers it. */
-const run = ({ name, brief, createdAt, steps, status }: Shape) => ({
+export const run = ({ name, brief, createdAt, steps, status }: Shape) => ({
   apiVersion: 'nemia/v1',
   kind: 'Run',
   metadata: { name, namespace: 'factory', creationTimestamp: createdAt, labels: { workflow: 'build' } },
@@ -148,7 +148,7 @@ const run = ({ name, brief, createdAt, steps, status }: Shape) => ({
 }) satisfies Run;
 
 /** A RunList as the api answers a list asked by state: `items`, counted and measured to `AS_OF`. */
-const listOf = (items: Run[], counts: { waiting: number; inFlight: number; onParts?: number; finished: number }) => ({
+export const listOf = (items: Run[], counts: { waiting: number; inFlight: number; onParts?: number; finished: number }) => ({
   apiVersion: 'nemia/v1',
   kind: 'RunList',
   metadata: { asOf: AS_OF, counts: { onParts: 0, ...counts } },
@@ -156,7 +156,7 @@ const listOf = (items: Run[], counts: { waiting: number; inFlight: number; onPar
 }) satisfies RunList;
 
 /** Whether `request` asks for the finished runs rather than those not finished. */
-const asksFinished = (request: Request) => new URL(request.url).searchParams.get('fieldSelector') === 'status.state=finished';
+export const asksFinished = (request: Request) => new URL(request.url).searchParams.get('fieldSelector') === 'status.state=finished';
 
 /** The page's two reads answered with no run at all. */
 export const noRuns = [http.get('/api/runs', () => HttpResponse.json(listOf([], { waiting: 0, inFlight: 0, onParts: 0, finished: 0 })))];
@@ -195,7 +195,7 @@ const AGENTS: Record<string, string> = { design: 'Designer', implement: 'Impleme
 const ROUNDS: Record<string, number> = { implement: 3, review: 2 };
 
 /** An amount spent, as the api words it: `$17.00`, or `≥$5.54` where a session was not measured. */
-const spent = (usd: number, unmeasured = 0) => ({
+export const spent = (usd: number, unmeasured = 0) => ({
   usd,
   measured: 1,
   unmeasured,
@@ -203,7 +203,7 @@ const spent = (usd: number, unmeasured = 0) => ({
 });
 
 /** `minutes` before `AS_OF`, as the api writes an instant. */
-const before = (minutes: number) => new Date(Date.parse(AS_OF) - minutes * 60_000).toISOString();
+export const before = (minutes: number) => new Date(Date.parse(AS_OF) - minutes * 60_000).toISOString();
 
 /** The steps of each workflow of the targets, in its order. */
 const STEPS_OF = { quick: ['implement', 'review', 'land'], build: ['design', 'implement', 'review', 'land'], cards: ['design', 'file-cards', 'implement', 'review', 'land'] } as const;

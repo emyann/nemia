@@ -9,7 +9,8 @@
  * What it does not see: a state no picture reaches (a hover, a focus); the text of a pseudo-element; a shape of an SVG under a text.
  * A field shows its value, else its placeholder: a field whose value and placeholder are blank shows no text, and a placeholder
  * painted transparent (the kit's text field, until it is focused) is no text a person reads, so neither is measured.
- * A cut frame's ground is read from its own layer (`data-cut-ground`), which is no ancestor of what the frame holds. A ground under
+ * A cut frame's ground is read from its own layer (`data-cut-ground`), which is no ancestor of what the frame holds, and a choice's from
+ * the `::after` it draws under its words. A ground under
  * a grain, a tile of one colour whose specks come and go, is measured twice: plain, and at the grain's far end, the speck at its
  * strongest `GRAIN_TAIL` of the tile laid over the ground, a row that says `grained`. A ground drawn by any other
  * `background-image` is answered `unmeasured`, never passed. A text made fainter by an `opacity` is measured as blended into its
@@ -180,8 +181,7 @@ function readerIn(_root: Element, grains: Grains) {
       top[1] * top[3] + under[1] * (1 - top[3]),
       top[2] * top[3] + under[2] * (1 - top[3]),
     ] satisfies Rgb3;
-  const painted = (layer: Element, under: Ground) => {
-    const style = getComputedStyle(layer);
+  const painted = (style: CSSStyleDeclaration, under: Ground) => {
     const paint = rgba(style.backgroundColor);
     const ground = over(paint, under.ground);
     const through = paint[3] >= 1 ? {} : { far: under.far && over(paint, under.far), why: under.why };
@@ -198,8 +198,10 @@ function readerIn(_root: Element, grains: Grains) {
     const own = Array.from(el.hasAttribute('data-cut-frame') ? el.querySelectorAll('[data-cut-ground]') : []).filter(
       (layer) => layer.closest('[data-cut-frame]') === el,
     );
-    let drawn = painted(el, below);
-    for (const layer of own) drawn = painted(layer, drawn);
+    let drawn = painted(getComputedStyle(el), below);
+    for (const layer of own) drawn = painted(getComputedStyle(layer), drawn);
+    const under = getComputedStyle(el, '::after');
+    if (under.content !== 'none' && under.position === 'absolute' && Number(under.zIndex) < 0) drawn = painted(under, drawn);
     const found = { ...drawn, opacity: below.opacity * Number(getComputedStyle(el).opacity) };
     grounds.set(el, found);
     return found satisfies Ground;

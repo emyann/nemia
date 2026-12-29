@@ -5,7 +5,10 @@ import { TabsRecipeContext } from 'ui/ds/components/Tabs';
 import { SideEnds } from 'ui/parts';
 import { stripTabsRecipe } from './tabs.recipe';
 
-/** The line the kit draws under a list of tabs, in the board's hairline ink, on the whole strip, so it runs under the arrows too and stays as the tabs scroll. */
+/**
+ * The line the kit draws under a list of tabs, in the board's hairline ink and on the whole strip, so it runs under the arrows too and
+ * stays as the tabs scroll.
+ */
 const DIVIDED =
   "relative after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-outline-variant after:content-['']";
 

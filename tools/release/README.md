@@ -128,8 +128,8 @@ three numbers, digits and dots alone, as `nemia upgrade` reads a published one, 
 is taken), refuses an archive whose sum differs, unpacks it into
 `$WF_ROOT/releases/<tag>` through a hidden folder renamed into place, points `releases/current` at it by a relative link renamed over
 the old one once the release's own Node has started (Node 26 for Linux needs `libatomic`: without it the install stops and says what to
-install), and links `~/.local/bin/nemia` and the store's `tools/bin/nemia` to `releases/current/bin/nemia`, the second so a step's
-session, whose PATH starts with the tools folder, runs the `nemia` its settings allow. Then it takes one of three paths. On a laptop (no `--serve`, `--bind` or `--client`) it asks nothing: it starts Nemia now on
+install), and links `~/.local/bin/nemia` and the store's `tools/bin/nemia` to `releases/current/bin/nemia`, the second so the
+`nemia` Nemia runs outside the wall follows every upgrade (a walled step runs its daemon's release's own). Then it takes one of three paths. On a laptop (no `--serve`, `--bind` or `--client`) it asks nothing: it starts Nemia now on
 127.0.0.1 (`nemia daemon --json`, the read that starts the store's daemon on demand) with no login service, mints a first-visit link
 under `http://localhost:<port>/welcome` (the loopback named as a person types it) (`nemia open --no-browser --base`), opens it (`open` on macOS, `xdg-open` on Linux with a display; `--no-open` opens
 nothing, and a failure to open fails nothing) and ends on a summary of what it did and that link, coloured only on a terminal or with

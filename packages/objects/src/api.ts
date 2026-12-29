@@ -61,6 +61,7 @@ import { UngrantedCallsGroup } from './ungranted.ts';
 import { UsersGroup } from './user.ts';
 import { AuditGroup } from './audit.ts';
 import { AuthGroup } from './auth.ts';
+import { ViewsGroup } from './view-api.ts';
 import { CardsGroup } from './card-api.ts';
 import {
   FactoriesGroup,
@@ -329,6 +330,7 @@ export const Api = HttpApi.make('nemia')
   .add(UngrantedCallsGroup)
   .add(UsersGroup)
   .add(CatalogsGroup)
+  .add(ViewsGroup)
   .add(DiscoveryGroup)
   .add(ServerGroup)
   .add(NemiaGroup)

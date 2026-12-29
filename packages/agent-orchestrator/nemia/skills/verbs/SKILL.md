@@ -352,6 +352,12 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                YAML; --json: as JSON
                                each tool's words: tools.md#workflows_keys
                                on the port: workflows_keys
+  nemia views catalog [--json]
+                               the parts a closeout's or a gate's view is drawn with, their props and
+                               whether a view may write them (a field is placed as field:<name>),
+                               and the shapes of x-shape, as YAML; --json: as JSON
+                               each tool's words: tools.md#views_catalog
+                               on the port: views_catalog
   nemia inbox files <name> [--get <file> [--out <path>]]
                                list the files a card carries; --get writes one of them out,
                                to --out or to a file of its own name where the command is typed.

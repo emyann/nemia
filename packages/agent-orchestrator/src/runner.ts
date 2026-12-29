@@ -134,6 +134,7 @@ export {
   waitWord,
 } from './run.ts';
 export { envelopeRefusals, outputLines } from './closeout/index.ts';
+export { viewCatalog } from './view-catalog/view-catalog.ts';
 export { answersOr, askedQuestions, closeoutRefusals, questionLines } from './question/index.ts';
 export { type StepBudget } from './budget/budget.ts';
 export type { GateBudgets } from './gate-budgets/gate-budgets.ts';
@@ -550,7 +551,7 @@ export {
   TemplateRenders,
   type TemplateTreeRendered,
 } from './template/object/template.verb.ts';
-export { addOnList, addOnObject } from './template/object/add-on.verb.ts';
+export { addOnIcon, addOnList, addOnObject } from './template/object/add-on.verb.ts';
 export {
   appliedTemplateFiles,
   appliedTemplateObject,

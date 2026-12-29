@@ -1,4 +1,7 @@
-/** How the api serves a file of a run's as its bytes, whichever read it is of: under the headers of the `Api`'s `ServedFile`. */
+/**
+ * How the api serves a file of a run's, or an add-on's picture, as its bytes, whichever read it is of: under the headers of the `Api`'s
+ * `ServedFile`.
+ */
 import { HttpApiSchema } from 'effect/http-api';
 import { typeOf } from 'agent-orchestrator';
 import type { ServedFile } from 'objects';

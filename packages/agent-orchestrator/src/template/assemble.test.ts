@@ -16,9 +16,9 @@ import { keysIn, namesIn } from './step-text.ts';
 import { assembledTree, checkedTree, packageSkillNames } from './template.store.ts';
 
 /** A folder's files by path, as a tree read from it. */
-const tree = (name: string, files: Readonly<Record<string, string>>) => ({
+const tree = (name: string, files: Readonly<Record<string, string | Buffer>>) => ({
   name,
-  files: Object.entries(files).map(([path, text]) => ({ path, mode: 0o644, bytes: Buffer.from(text, 'utf8') })),
+  files: Object.entries(files).map(([path, text]) => ({ path, mode: 0o644, bytes: typeof text === 'string' ? Buffer.from(text) : text })),
   problems: [],
   digest: undefined,
 });
@@ -71,6 +71,20 @@ const inserting = (name: string, node: string, where: string, step = `---\nkind:
     [`agents/${name}/agent.yaml`]: agent(name),
     [`agents/${name}/instructions.md`]: 'You work.\n',
   });
+
+/** A picture an add-on may name as its icon. */
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M0 0h8v8z"/></svg>';
+
+/** A PNG's first bytes: its signature, then an IHDR of `w` by `h`. */
+const png = (w: number, h: number) => {
+  const b = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+  b.writeUInt32BE(13, 8);
+  b.write('IHDR', 12, 'latin1');
+  b.writeUInt32BE(w, 16);
+  b.writeUInt32BE(h, 20);
+  return b;
+};
 
 /** A closeout view that places no field. */
 const VIEW = '{ "root": "root", "elements": { "root": { "type": "Stack", "props": {}, "children": [] } } }\n';
@@ -268,6 +282,14 @@ describe('a template assembled with add-ons is a template: each step in its plac
     assertRefused(assemble(listing('one'), listing('two', 'Other.')), 'two', 'workflows/report is there from one with other files');
     assertRefused(assemble(listing('one'), listing('two', 'Reports.', 'maker')), 'two', 'report/write has writer hired into it');
   });
+  test("an add-on's icon stays with its manifest, and never reaches the assembled tree", () => {
+    const made = assemble(tree('drawn', { 'nemia.yaml': manifest('drawn', '  icon: { path: icon.svg }\n'), 'icon.svg': SVG }));
+    assert.deepEqual(made.problems, []);
+    assert.equal(
+      made.files.some((file) => file.path === 'icon.svg'),
+      false,
+    );
+  });
   test('a template or a Nemia of another version is refused', () => {
     const needing = (needs: string) => assemble(tree('a', { 'nemia.yaml': manifest('a', '', needs) }));
     assertRefused(needing('    template: { name: team, version: ">=3" }\n'), 'a', "needs team >=3, and this factory's is 2.1.0");
@@ -277,7 +299,7 @@ describe('a template assembled with add-ons is a template: each step in its plac
 });
 
 describe('an add-on is checked by itself: its files, its version, what it needs and each step it names', () => {
-  const problemsOf = (files: Readonly<Record<string, string>>) =>
+  const problemsOf = (files: Readonly<Record<string, string | Buffer>>) =>
     checkedTree(tree('a', files), packageSkillNames()).problems.map((p) => `${p.file}:${p.line ?? 0}: ${p.message}`);
   const refused = (files: Readonly<Record<string, string>>, words: string) => {
     const said = problemsOf(files);
@@ -313,6 +335,31 @@ describe('an add-on is checked by itself: its files, its version, what it needs 
     assert.deepEqual(problemsOf({ ...whole, 'nemia.yaml': sharing('dev') }), []);
     refused({ ...whole, 'nemia.yaml': sharing('release-notes') }, 'plugs into the shared workflow release-notes alone');
     refused({ ...whole, 'nemia.yaml': sharing('dev').replace('      source: https://github.com/alice/workflows\n', '') }, 'source');
+  });
+  test('an icon passes as a still SVG or PNG that is what its name says, and each other is refused where the manifest names it', () => {
+    const naming = (icon: string, files: Readonly<Record<string, string | Buffer>>) =>
+      problemsOf({ 'nemia.yaml': manifest('a', `  icon: { path: ${icon} }\n`), ...files }).filter((line) => line.startsWith('nemia.yaml:'));
+    for (const whole of [SVG, `<?xml version="1.0"?>\n<!-- a > b -->\n<!DOCTYPE svg>\n${SVG}`])
+      assert.deepEqual(naming('icon.svg', { 'icon.svg': whole }), []);
+    assert.deepEqual(naming('icon.png', { 'icon.png': png(64, 32) }), []);
+    const heavy = SVG.replace('</svg>', `<!--${'x'.repeat(64 * 1024 + 1 - SVG.length - 7)}--></svg>`);
+    assert.equal(heavy.length, 64 * 1024 + 1);
+    const at = (icon: string, file: string | Buffer) => naming(icon, { [icon]: file });
+    for (const [why, said] of [
+      ['one byte past the most', at('icon.svg', heavy)],
+      ['a PNG named .svg', at('icon.svg', png(64, 32))],
+      ['a page', at('icon.svg', `<html>${SVG}</html>`)],
+      ['an SVG in no namespace, which no <img> draws', at('icon.svg', '<svg viewBox="0 0 1 1"/>')],
+      ['a PNG with a side past the bound', at('icon.png', png(64, 1025))],
+      ['a file in a folder', at('carried/icon.svg', SVG)],
+      ['a file that is not there', naming('icon.svg', {})],
+      ['an SVG with an animation element', at('icon.svg', SVG.replace('</svg>', '<animate attributeName="x"/></svg>'))],
+      ['an SVG with an animated style', at('icon.svg', SVG.replace('</svg>', '<style>path{animation: turn 1s infinite}</style></svg>'))],
+      ['an animated PNG', at('icon.png', Buffer.concat([png(64, 32), Buffer.from('acTL'), Buffer.from('IDAT')]))],
+    ] as const) {
+      assert.equal(said.length, 1, `${why}: ${said.join('\n') || 'nothing refused'}`);
+      assert.match(said[0] ?? '', /^nemia\.yaml:12: /, why);
+    }
   });
   test("a step's file that says where it goes is refused, since its manifest does", () => {
     const step = inserting('a', 'x', 'after: review', '---\nkind: step\nafter: design\nplace: folder\n---\nWork.\n');

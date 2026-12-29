@@ -504,9 +504,10 @@ function memoryFitPiece(facts: ReadinessFacts) {
 
 /**
  * The tools folder: made and first on the daemon's PATH, and, where this process runs a release unpacked from an archive, holding its
- * `nemia` (`toolsNemia`, followed through its link), so a step's session runs the `nemia` its settings allow. Each part missing offers
- * its own fix: the daemon's restart, which makes the folder and puts it first, and `nemia doctor fix tools` (`toolsNeed`), which links
- * `nemia`. A checkout's process reads no link, since its person has their own `nemia`.
+ * `nemia` (`toolsNemia`, followed through its link), so the `nemia` run outside the wall follows `releases/current`; a walled session's is
+ * its daemon's release's own, link or none (`toolsOnPath`). Each part missing offers its own fix: the daemon's restart, which makes the
+ * folder and puts it first, and `nemia doctor fix tools` (`toolsNeed`), which links `nemia`. A checkout's process reads no link, since
+ * its person has their own `nemia`.
  */
 function toolsPiece(home: string, facts: ReadinessFacts) {
   const bin = toolsBinDir(home);
@@ -522,7 +523,7 @@ function toolsPiece(home: string, facts: ReadinessFacts) {
   const placed = made && onPath;
   const said = [
     ...(placed ? [] : [`the tools folder ${bin} is ${made ? 'not on this process’s PATH' : 'not made yet'}`]),
-    ...(linked ? [] : [`${toolsNemia(home)} is not there, so no step's session runs nemia`]),
+    ...(linked ? [] : [`${toolsNemia(home)} is not there, so nemia outside the wall does not follow releases/current`]),
   ].join('; ');
   return piece(TOOLS, 'missing', said, [
     ...(placed ? [] : [typed('start the daemon again, which makes it and puts it first', 'nemia service restart')]),

@@ -51,6 +51,7 @@ export const sameClock = (held: RunClock | null, now: RunClock) =>
   held.personMs === now.personMs &&
   held.slotMs === now.slotMs &&
   held.runsMs === now.runsMs &&
+  held.cardsMs === now.cardsMs &&
   held.restMs === now.restMs;
 
 /**

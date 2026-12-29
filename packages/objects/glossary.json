@@ -1297,7 +1297,7 @@
     },
     {
       "term": "Cause",
-      "meaning": "one thing that made a refusal, in `details.causes`: a code (`reason`), the key it is about (`field`) and, where it has words of its own, a `message`; the first is the one a caller switches on (`StatusCause`, `packages/objects/src/api-errors.ts`).",
+      "meaning": "one thing that made a refusal, in `details.causes`: a code (`reason`), the key it is about (`field`) and, where it has words of its own, a `message`; one about a file also says its place (`line`, `column`) and, where the reader knows a near word, a `fix`, the text to write in place of the word there, or a `hint`, a question in words. The first is the one a caller switches on (`StatusCause`, `packages/objects/src/api-errors.ts`).",
       "type": "StatusCause"
     },
     {

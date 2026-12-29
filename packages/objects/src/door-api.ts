@@ -3,6 +3,7 @@ export { API_VERSION, DEFAULT_NAMESPACE, ListMeta, ObjectMeta, PATH_NAME_MOST, l
 export { type ApiShape, type EndpointKeys, type EndpointShape, UNTAKEN_QUERY, endpointKeysOf, endpointOf } from './endpoint-keys.ts';
 export { jsonBodied } from './write-body.ts';
 export { stepField, stepOfField } from './step-field.ts';
+export { suggestionLine, wordAt } from './cause-fix.ts';
 export { Answered, apiClient, type ApiClient, type ApiClientOptions, READ_BOUND_MS, timedOut, uploadBoundMs } from './api-client.ts';
 export {
   Api,

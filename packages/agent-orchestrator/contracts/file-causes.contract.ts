@@ -15,7 +15,7 @@
  * It decides the suggestion too. A reader says the word a cause is about and the words near it (`nearest-words.contract.ts`); a `fix`, the
  * text to write in place of that word, is answered only where exactly one word is near and the file writes the wrong one plainly at the
  * place answered, so a client that replaces the word there writes what the reader meant. Anything less sure (two words equally near, a
- * word in quotes, one a setting or the agent gave) is a `hint`, a question in words. The hint's words are `src/step/step.ts`'s and no law.
+ * word in quotes, one a setting or the agent gave), and a word its reader only asks about (a model's id), is a `hint`, a question in words. The hint's words are `src/step/step.ts`'s and no law.
  *
  * The solver proves every law of both. That the rest of `causesAnswered`'s answer keeps the order the reader found is not a law:
  * tsverify does not model `indexOf`, so `test/file-causes.test.ts` holds it by an example.
@@ -34,8 +34,12 @@ export type PlacedCause = {
   readonly hint?: string;
 };
 
-/** The word of a file a cause is about, whether it is a key or in a key's value, and the words near it that would be taken there. */
-export type WordAbout = { readonly of: 'key' | 'value'; readonly word: string; readonly near: readonly string[] };
+/**
+ * The word of a file a cause is about, whether it is a key or in a key's value, and the words near it that would be taken there. With
+ * `asks`, a near word is only ever asked about: a model's id, where one digit makes another model, which changes what a run costs and who
+ * does the work, so a person types it.
+ */
+export type WordAbout = { readonly of: 'key' | 'value'; readonly word: string; readonly near: readonly string[]; readonly asks?: true };
 
 /** A problem as a reader finds it, before it is put on the file: with the word it is about, where it is about one. */
 export type FoundCause = {
@@ -162,10 +166,12 @@ const causePlacedSpec = spec<(cause: FoundCause, spots: readonly FieldSpot[], wo
         (output.line === undefined && output.column === undefined),
     },
     fixIsTheOneNearWord: {
-      description: 'A fix is the one word near, answered exactly where the file writes the wrong word plainly',
+      description:
+        'A fix is the one word near, answered exactly where the file writes the wrong word plainly and its reader does not only ask',
       condition: ({ input: [cause, , words], output }) => {
         const near = nearOf(cause);
-        return output.fix === (near.length === 1 && wordAt(cause, words) !== undefined ? near.at(0) : undefined);
+        const sure = near.length === 1 && wordAt(cause, words) !== undefined && cause.about?.asks !== true;
+        return output.fix === (sure ? near.at(0) : undefined);
       },
     },
     hintWhereNoFix: {

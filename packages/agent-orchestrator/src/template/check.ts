@@ -111,7 +111,12 @@ function readStep(file: string, name: string, text: string) {
     const read =
       block === null
         ? undefined
-        : readKeys<string>(file, block, (key) => (TEMPLATE_STEP_KEYS.includes(key) ? undefined : unplacedKey(file, key)), MAP_KEYS);
+        : readKeys<string>(
+            file,
+            block,
+            (key) => (TEMPLATE_STEP_KEYS.includes(key) ? undefined : { message: unplacedKey(file, key) }),
+            MAP_KEYS,
+          );
     return {
       name,
       file,

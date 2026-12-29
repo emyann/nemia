@@ -5,7 +5,8 @@
  *
  * A departure from Kubernetes: `metadata` is left out, and `details` carries Nemia's own `users`, `exposed`, `pruned` and
  * `remedies`, the ways out of the refusal, which its `message` then leaves out.
- * A second: a cause about a line of a file carries its `line` and `column`, which Kubernetes' `StatusCause` has no field for.
+ * A second: a cause about a line of a file carries its `line` and `column`, which Kubernetes' `StatusCause` has no field for, and what
+ * the reader suggests there, a `fix` to write or a `hint` in words.
  */
 import { Effect, Schema } from 'effect';
 import { DRY_RUN_ALL } from './commands-flags.ts';
@@ -32,10 +33,23 @@ export const StatusCause = Schema.Struct({
   ),
   column: Schema.optionalKey(
     Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).annotate({
-      description: 'The column on that line where the value or key starts, counted from 1.',
+      description: 'The column on that line where the word, value or key it is about starts, counted from 1.',
     }),
   ),
-}).annotate({ description: 'One thing that made a refusal: a code, the key it is about, the words and where it sits in a file.' });
+  fix: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'What to write in place of the word that starts at column on line, up to the next space, colon, comma or bracket; absent where no one word is sure.',
+    }),
+  ),
+  hint: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'What the file may have meant, as a short question, where the fix is not sure; never beside a fix.',
+    }),
+  ),
+}).annotate({
+  description: 'One thing that made a refusal: a code, the key it is about, the words, where it sits in a file and what to write there.',
+});
 export type StatusCause = typeof StatusCause.Type;
 
 /** What a refusal is about, as Kubernetes' `StatusDetails`, and Nemia's four keys. */

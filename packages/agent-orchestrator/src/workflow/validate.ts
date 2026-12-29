@@ -12,6 +12,8 @@ import {
   stepField,
   stepPlace,
   NODE_KEYS,
+  thingOf,
+  type FileCause,
   type StepSpec,
   gathered,
   WorkflowError,
@@ -20,7 +22,8 @@ import { isRemoteHarness } from '../harness/harness.ts';
 import { contextText, sessionContext } from '../keys/index.ts';
 import { isJoin, joinSource, joinSourceRefusal } from '../joined/index.ts';
 import { LINE_NAME } from '../workspace/index.ts';
-import { flowGraph, flowNodes, flowOrdered, flowRefusal, readKey, TAKEN } from './flow.ts';
+import { nearTo } from '../near/near.ts';
+import { consumedOf, flowGraph, flowNodes, flowOrdered, flowRefusal, readKey, TAKEN } from './flow.ts';
 import { gapAt, gapRefusal, gapWords, gapWorkflow, handings, handingWords, type PageHanding, type StartedTakes } from './gap.ts';
 import { judgeRefusal, refusedAt, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
 import { fencedItself, writesNothing } from './fence.ts';
@@ -34,14 +37,46 @@ import { loopBefore } from '../gate-files/gate-files.ts';
 export const isFolderTeam = (steps: readonly Pick<StepSpec, 'place'>[]) =>
   steps.length > 0 && steps.every((s) => stepPlace(s) === 'folder');
 
-/** What `after` reads of a step: its name, and the names of the steps it waits on. */
-type Waits = { readonly name: string; readonly after: readonly string[] };
+/**
+ * What `after` reads of a step: its name, the names of the steps it waits on, and the one whose session it continues, which the loader puts
+ * among them.
+ */
+type Waits = { readonly name: string; readonly after: readonly string[]; readonly resume?: string | undefined };
 
-/** Why `s` cannot wait as its `after:` says among the steps named `names` — a name no step has, or its own — or undefined where it can. */
+/** The step a line of `s` names and no step has, with those near it among `names`: never `s` itself, nor one it waits on already. */
+const stepAbout = (s: Waits, word: string, names: Iterable<string>) =>
+  ({
+    of: 'value',
+    word,
+    near: nearTo(
+      word,
+      [...names].filter((name) => name !== s.name && !s.after.includes(name)),
+    ),
+  }) satisfies FileCause['about'];
+
+/** The problem of a `resume:` that names no step. */
+const resumesNone = (s: Waits, resume: string, names: Iterable<string>) => ({
+  reason: 'FieldValueNotFound' as const,
+  key: 'resume' as const,
+  message: `${s.name}: resumes "${resume}", which is not a step here`,
+  about: stepAbout(s, resume, names),
+});
+
+/**
+ * Why `s` cannot wait as its `after:` and its `resume:` say among the steps named `names` — a name no step has, or its own — with the key
+ * that says it, or undefined where it can.
+ */
 const waitProblem = (s: Waits, names: ReadonlySet<string>) => {
   for (const a of s.after) {
-    if (!names.has(a)) return { reason: 'FieldValueNotFound' as const, message: `${s.name}: waits on "${a}", which is not a step here` };
-    if (a === s.name) return { reason: 'FieldValueInvalid' as const, message: `${s.name}: waits on itself` };
+    if (!names.has(a) && a === s.resume) return resumesNone(s, a, names);
+    if (!names.has(a))
+      return {
+        reason: 'FieldValueNotFound' as const,
+        key: 'after' as const,
+        message: `${s.name}: waits on "${a}", which is not a step here`,
+        about: stepAbout(s, a, names),
+      };
+    if (a === s.name) return { reason: 'FieldValueInvalid' as const, key: 'after' as const, message: `${s.name}: waits on itself` };
   }
   return undefined;
 };
@@ -93,14 +128,17 @@ export function cycleSteps(steps: readonly Waits[]) {
 }
 
 /**
- * The cause of each step that waits on a name no step has, or on itself: one for each step, naming it (`steps[<name>].after`).
- * @param steps Each step's name and the names it waits on.
+ * The cause of each step that waits on a name no step has, or on itself: one for each step, naming it and the key that says so
+ * (`steps[<name>].after`, or `.resume`), with the step near the name.
+ * @param steps Each step's name, the names it waits on and the one it resumes.
  */
 export function waitCauses(steps: readonly Waits[]) {
   const names = new Set(steps.map((s) => s.name));
   return steps.flatMap((s) => {
     const problem = waitProblem(s, names);
-    return problem === undefined ? [] : [{ ...problem, field: stepField(s.name, 'after') }];
+    if (problem === undefined) return [];
+    const { key, ...cause } = problem;
+    return [{ ...cause, field: stepField(s.name, key) }];
   });
 }
 
@@ -131,6 +169,7 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
         reason: 'FieldValueInvalid',
         field: stepField(flow.kind === 'twoProducers' ? flow.later : flow.node, flowKey(flow, written)),
         message: flowWords(flow),
+        ...(flow.kind === 'unproduced' && { about: thingAbout(flow, written, page) }),
       },
     ]);
   refuseCycle(written);
@@ -140,14 +179,14 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
     if (s.resume) {
       gather.run(() => {
         const target = steps.find((x) => x.name === s.resume);
-        if (!target)
-          throw new WorkflowError([
-            {
-              reason: 'FieldValueNotFound',
-              field: stepField(s.name, 'resume'),
-              message: `${s.name}: resumes "${s.resume}", which is not a step here`,
-            },
-          ]);
+        if (!target) {
+          const { key, ...cause } = resumesNone(
+            s,
+            s.resume ?? '',
+            steps.map((x) => x.name),
+          );
+          throw new WorkflowError([{ ...cause, field: stepField(s.name, key) }]);
+        }
         if ((target.harness ?? 'claude') !== (s.harness ?? 'claude')) {
           throw new WorkflowError([
             {
@@ -195,6 +234,26 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
       ]);
     });
   gather.refused();
+}
+
+/**
+ * The word a node reads a thing no node produces by, and those near it among the things another node or the page gives, less those it
+ * reads already. A `forEach:` and a table's `from:` write `<thing>.<field>`, so the word is the whole of it and each near one keeps the field.
+ * @param refused The fault: the node, and the thing it reads.
+ * @param written The workflow's steps, as their files wrote them.
+ * @param page What the workflow's page takes.
+ */
+function thingAbout(refused: { node: string; thing: string }, written: readonly StepSpec[], page: PageHanding) {
+  const reader = written.find((s) => s.name === refused.node);
+  const read = reader === undefined ? [] : consumedOf(reader);
+  const given = [
+    ...page.takes.map((t) => t.name),
+    ...written.flatMap((s) => (s.produces === undefined || s === reader ? [] : [s.produces])),
+  ].filter((thing) => !read.includes(thing));
+  const route = reader?.route?.kind === 'table' ? reader.route.from : undefined;
+  const word = [reader?.forEach, route].find((ref) => ref !== undefined && thingOf(ref) === refused.thing) ?? refused.thing;
+  const field = word.slice(refused.thing.length);
+  return { of: 'value', word, near: nearTo(refused.thing, given).map((thing) => `${thing}${field}`) } satisfies FileCause['about'];
 }
 
 /** Refuse a workflow whose handing on leaves a gap (`gapRefusal`), at the key of the page or of the node that mends it (`gapAt`). */

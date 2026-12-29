@@ -40,7 +40,8 @@ const nearestWordsSpec = spec<(length: number, words: readonly MeasuredWord[]) =
         output.every((o) => words.some((w) => w.word === o.word && w.stems === o.stems && w.letters === o.letters)),
     },
     onlyNearWords: {
-      description: 'No word is suggested that is far from the one typed: a word of up to 2 letters keeps its stem, up to 5 changes 1, longer 2',
+      description:
+        'No word is suggested that is far from the one typed: a word of up to 2 letters keeps its stem, up to 5 changes 1, longer 2',
       condition: ({ input: [length], output }) => output.every((o) => near(length, o)),
     },
     noneNearer: {

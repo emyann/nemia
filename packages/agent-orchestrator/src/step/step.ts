@@ -10,7 +10,7 @@ import type { StatusCause } from 'objects';
 import type { HarnessPrompt } from '../agents/agents.ts';
 import type { GateFiles } from '../../contracts/gate-files.contract.ts';
 import type { CheckFailurePolicy } from '../../contracts/check-failure-policy.contract.ts';
-import type { CausePlaced, CausesAnswered } from '../../contracts/file-causes.contract.ts';
+import type { CausePlaced, CausesAnswered, WordAbout } from '../../contracts/file-causes.contract.ts';
 import type {
   ChangeAction,
   FieldShape,
@@ -892,17 +892,24 @@ export const REFUSED: Record<string, string> = {
 export const stepField = (step: string, key: string | undefined) => `steps[${step}]${key === undefined ? '' : `.${key}`}`;
 
 /** One problem of a file the orchestrator reads, as the Status's cause: its code, the key it is about and the words that say the fix. */
-export type FileCause = StatusCause & { readonly message: string };
+export type FileCause = StatusCause & {
+  readonly message: string;
+  /** The word of the file it is about and those near it, which `causePlaced` makes its place, fix or hint of; never served. */
+  readonly about?: WordAbout;
+};
 
 /**
  * A file that is wrong: its author's to fix, and each cause says how. An `Invalid`, so its `exitCode` is 2, whose `details.causes` are the
- * problems and whose message is theirs, one to a line.
+ * problems and whose message is theirs, one to a line. A cause's `about` stays on `causes`, for `causePlaced`, and is not among the details.
  */
 export class WorkflowError extends Invalid {
   readonly causes: readonly [FileCause, ...FileCause[]];
 
   constructor(causes: readonly [FileCause, ...FileCause[]]) {
-    super({ message: [...new Set(causes.map((c) => c.message))].join('\n'), details: { causes } });
+    super({
+      message: [...new Set(causes.map((c) => c.message))].join('\n'),
+      details: { causes: causes.map(({ about: _, ...served }) => served) },
+    });
     this.causes = causes;
   }
 }
@@ -923,17 +930,40 @@ export function refuse(cause: FileCause): never {
 export const causesAnswered: CausesAnswered = (causes) =>
   causes.filter((cause, at) => cause.field === undefined || !causes.slice(0, at).some((before) => before.field === cause.field));
 
+/** The most words a hint names. */
+const HINT_MOST = 3;
+
+/** The words near the one a cause is about, asked in one short sentence. */
+const hintOf = (near: readonly string[]) =>
+  `Did you mean ${near
+    .slice(0, HINT_MOST)
+    .map((word) => `\`${word}\``)
+    .join(' or ')}?`;
+
 /**
- * A cause put on the file: where the reader said its line, that place; otherwise where the value of its key starts, where the file writes
- * the key; none for a cause about no key the file writes. Proved by tsverify (`file-causes.contract.ts`).
- * @param cause The cause, with its place where the reader said one.
- * @param spots Where each key the file writes starts, by its field.
+ * A cause put on the file: on the word it is about, where the file writes it plainly; else where the reader said its line; else where the
+ * value of its key starts; none for a cause about no key the file writes. The one word near it is its `fix` where the word is written
+ * plainly and its reader does not only ask; any other near words are its `hint`. Proved by tsverify (`file-causes.contract.ts`).
+ * @param cause The cause, with its place where the reader said one, and the word it is about.
+ * @param spots Where each key the file writes starts its value, by its field.
+ * @param words Every word the file writes plainly, each with its place.
  */
-export const causePlaced: CausePlaced = (cause, spots) => {
-  if (cause.line !== undefined) return cause;
-  const spot = spots.find((s) => s.field === cause.field);
-  if (spot !== undefined) return { reason: cause.reason, field: cause.field, message: cause.message, line: spot.line, column: spot.column };
-  return { reason: cause.reason, field: cause.field, message: cause.message };
+export const causePlaced: CausePlaced = (cause, spots, words) => {
+  const { about } = cause;
+  const word = about && words.find((w) => w.field === cause.field && w.of === about.of && w.word === about.word);
+  const near = about?.near ?? [];
+  const fix = word !== undefined && near.length === 1 && about?.asks !== true ? near[0] : undefined;
+  const written = cause.line === undefined ? spots.find((s) => s.field === cause.field) : cause;
+  const at = word ?? written;
+  return {
+    reason: cause.reason,
+    field: cause.field,
+    message: cause.message,
+    ...(at?.line === undefined ? {} : { line: at.line }),
+    ...(at?.column === undefined ? {} : { column: at.column }),
+    ...(fix === undefined ? {} : { fix }),
+    ...(fix !== undefined || near.length === 0 ? {} : { hint: hintOf(near) }),
+  };
 };
 
 /** Whether a cause is about a whole step (`steps[<name>]`, no key): such causes are each kept, as ones about no key are. */

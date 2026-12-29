@@ -155,6 +155,45 @@ function formerRefusal(name: string, block: string) {
   return { line, message };
 }
 
+/** A word a file writes plainly: whether it is a key or in a key's value, and where it starts in the file, counted from 1. */
+export type WrittenWord = { key: string; of: 'key' | 'value'; word: string; line: number; column: number };
+
+/** A plain word: what a cause's place starts and a fix replaces, as objects' `wordAt` cuts it (held equal by `test/file-causes.test.ts`). */
+const PLAIN_WORD = /[^\s:,[\]{}]+/g;
+
+/** The scalars `node` holds that are written with no quotes: itself, a list's items, a map's values. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+function plainScalars(node: unknown): readonly Scalar[] {
+  if (isScalar(node)) return node.type === 'PLAIN' ? [node] : [];
+  if (isSeq(node)) return node.items.flatMap(plainScalars);
+  return isMap(node) ? node.items.flatMap((pair) => plainScalars(pair.value)) : [];
+}
+
+/** The plain words of each pair of a block's map, its key's then its value's, each with its place in the file. */
+const wordsWritten = (block: string, counter: LineCounter, pairs: readonly Pair[]) =>
+  pairs.flatMap(({ key, value }) =>
+    (
+      [
+        ['key', key],
+        ['value', value],
+      ] as const
+    ).flatMap(([of, node]) =>
+      plainScalars(node).flatMap((scalar) => {
+        const [from, to] = scalar.range ?? [0, 0];
+        return [...block.slice(from, to).matchAll(PLAIN_WORD)].map((found) => {
+          const at = counter.linePos(from + found.index);
+          return {
+            key: String(isScalar(key) ? key.value : key),
+            of,
+            word: found[0],
+            line: at.line + FIRST_LINE - 1,
+            column: at.col,
+          } satisfies WrittenWord;
+        });
+      }),
+    ),
+  );
+
 /**
  * A frontmatter block (the lines between the two `---`, as `splitFrontmatter` hands it) as its keys, in order, each with its line. Read as
  * YAML 1.2. Refused, as `WorkflowError`, naming the file's line and the fix: a block in the former line form (`formerForm`), named with
@@ -163,7 +202,10 @@ function formerRefusal(name: string, block: string) {
  * @param name The file's name, as a refusal names it.
  * @param block The frontmatter's lines between its two `---`.
  */
-export function readFrontmatter(name: string, block: string) {
+export const readFrontmatter = (name: string, block: string) => ({ entries: blockRead(name, block).entries }) satisfies Frontmatter;
+
+/** `readFrontmatter`'s reading, with the words the block writes plainly beside its keys (`filePlacesOf`). */
+function blockRead(name: string, block: string) {
   const counter = new LineCounter();
   const doc = parsed(block, counter);
   const lineAt = (offset: number | undefined) => (offset === undefined ? FIRST_LINE : counter.linePos(offset).line + FIRST_LINE - 1);
@@ -188,7 +230,7 @@ export function readFrontmatter(name: string, block: string) {
     });
   }
   const root = doc.contents;
-  if (root === null || (isScalar(root) && (root.value === null || root.value === ''))) return { entries: [] };
+  if (root === null || (isScalar(root) && (root.value === null || root.value === ''))) return { entries: [], words: [] };
   if (!isMap(root)) {
     refuse({
       reason: 'FieldValueInvalid',
@@ -213,22 +255,24 @@ export function readFrontmatter(name: string, block: string) {
     const column = valueStart !== undefined && valueStart.line + FIRST_LINE - 1 === line ? valueStart.col : (keyEnd?.col ?? 1) + 1;
     return { key: key.value, value: valueOf(value), line, column };
   });
-  return { entries };
+  return { entries, words: wordsWritten(block, counter, root.items) };
 }
 
 /**
- * Where each top-level key of a step file's frontmatter starts its value: its line of the file and its column, counted from 1. None for a
- * file with no frontmatter or whose frontmatter does not read, which the reader refuses with a line of its own.
+ * Where a step file's frontmatter writes what a cause can be about: where each top-level key starts its value (`keys`), and every word
+ * written with no quotes (`words`), a key or a word of a key's value; lines and columns of the file, counted from 1. None for a file with
+ * no frontmatter or whose frontmatter does not read, which the reader refuses with a line of its own.
  * @param name What a refusal calls the file.
  * @param text The step file's text.
  */
-export function keyPlacesOf(name: string, text: string) {
+export function filePlacesOf(name: string, text: string) {
   try {
     const { block } = splitFrontmatter(name, text);
-    if (block === null) return [];
-    return readFrontmatter(name, block).entries.map(({ key, line, column }) => ({ key, line, column: column ?? 1 }));
+    if (block === null) return { keys: [], words: [] };
+    const { entries, words } = blockRead(name, block);
+    return { keys: entries.map(({ key, line, column }) => ({ key, line, column })), words };
   } catch (err) {
-    if (err instanceof WorkflowError) return [];
+    if (err instanceof WorkflowError) return { keys: [], words: [] };
     throw err;
   }
 }

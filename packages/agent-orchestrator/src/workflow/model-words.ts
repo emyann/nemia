@@ -5,7 +5,9 @@
 import { fenceReach } from 'agent-runtime/vocabulary';
 import { modeOf } from '../former/former.ts';
 import { DEFAULT_HARNESS, fenceKeyOf } from '../harness/harness.ts';
+import { nearTo } from '../near/near.ts';
 import type { StepSpec } from '../step/step.ts';
+import type { WordAbout } from '../../contracts/file-causes.contract.ts';
 import { modelFault, modelJudged, type ModelJudged, type ModelListed } from './models.ts';
 
 /** A step's fence word, as `modeOf` reads it. */
@@ -82,8 +84,26 @@ export function modelWords(model: string, judged: ModelJudged, listed: readonly 
 }
 
 /**
+ * The word of a step its refused model is about, and those near it: the effort among those the model takes, or the model's id, which is
+ * only asked about (`asks`), since one digit makes another model. None for a mode the model drops, which is no misspelling.
+ */
+function modelAbout(model: string, effort: string | undefined, judged: ModelJudged, listed: readonly ModelListed[]) {
+  const id = (near: readonly string[]) => ({ of: 'value', word: model, near, asks: true }) satisfies WordAbout;
+  if (judged.kind === 'alias') return id([judged.id]);
+  if (judged.kind === 'unlisted')
+    return id(
+      nearTo(
+        model,
+        listed.map((one) => one.id),
+      ),
+    );
+  if (judged.kind !== 'effort-unlisted' || effort === undefined) return undefined;
+  return { of: 'value', word: effort, near: nearTo(effort, judged.efforts) } satisfies WordAbout;
+}
+
+/**
  * Why the model `step` names does not load, or undefined where it names none or the list holds it: the code and the key of the step it is
- * refused with (`modelFault`), and the words, `<step>: model …` with what to write.
+ * refused with (`modelFault`), the words, `<step>: model …` with what to write, and the word it is about with those near it.
  * @param step The step as resolved, with its agent's model where it names none.
  * @param lists What each harness lists, as recorded; undefined where none is recorded.
  */
@@ -91,8 +111,15 @@ export function stepModelRefusal(step: Pick<StepSpec, 'name' | 'model' | 'harnes
   if (step.model === undefined || step.model === 'inherit') return undefined;
   const judged = stepModelJudged(step.model, step, lists);
   const fault = modelFault(judged);
-  const words = modelWords(step.model, judged, listedFor(step.harness, lists));
+  const listed = listedFor(step.harness, lists) ?? [];
+  const words = modelWords(step.model, judged, listed);
   if (fault === undefined || words === undefined) return undefined;
   const field = fault.field === 'fence' ? (fenceKeyOf(step.harness) ?? fault.field) : fault.field;
-  return { reason: fault.reason, field, message: `${step.name}: \`model: ${step.model}\`: ${words}` };
+  const about = modelAbout(step.model, step.effort, judged, listed);
+  return {
+    reason: fault.reason,
+    field,
+    message: `${step.name}: \`model: ${step.model}\`: ${words}`,
+    ...(about !== undefined && { about }),
+  };
 }

@@ -29,6 +29,7 @@ export type ChannelMeta = {
   readonly via?: string;
   readonly call?: string;
   readonly try?: string;
+  readonly lifecycle?: string;
   readonly questions?: string;
   readonly to_do?: string;
 };
@@ -83,6 +84,10 @@ const channelNoticeSpec = spec<(event: Event) => ChannelNotice>({
     itSaysTheTryExactlyWhenTheEventHasOne: {
       description: 'The try of a denied call is said exactly when the event carries one',
       condition: ({ input: [event], output }) => (output.meta.try === undefined) === (event.try === undefined),
+    },
+    itSaysTheVersionOfALifecycleEvent: {
+      description: 'The version of its promise is said as the event carries it, and of no other event',
+      condition: ({ input: [event], output }) => output.meta.lifecycle === event.lifecycle,
     },
   },
 });

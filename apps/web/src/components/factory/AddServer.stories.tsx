@@ -112,7 +112,7 @@ const FILES = SERVERS[2];
 const COPY: BuiltinServer = {
   ...FILES,
   package: { registryType: 'npm', identifier: '@acme/files-server', version: '1.1.0' },
-  args: ['--read-only', '--prefix', '', '--output-dir', '/home/someone/Documents/a-folder-with-quite-a-long-name/files'],
+  args: ['--read-only', '--prefix', '', '--output-dir', '/srv/shared/documents/a-folder-with-quite-a-long-name/files'],
   env: { LOG_LEVEL: 'warn' },
 };
 

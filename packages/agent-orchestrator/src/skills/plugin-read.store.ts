@@ -99,11 +99,11 @@ function keysOf(root: string, defaultFile: string, declared: readonly unknown[],
 /** A server as the contract reads it, and as the library would record it where it can. */
 type ServerFound = { readonly read: PluginServerRead; readonly write: FactoryServer | undefined };
 
-/** Whether a text `config` is reached or started by holds a `${…}`, which Claude Code alone fills in. */
+/** Whether a text `config` is reached or started by holds a `${…}`, which the plugin's own harness alone fills in. */
 const holdsVariable = (config: Readonly<Record<string, unknown>>) =>
   JSON.stringify([config.url, config.headers, config.command, config.args, config.env, config.cwd]).includes('${');
 
-/** An MCP bundle's file, which Claude Code unpacks and starts. */
+/** An MCP bundle's file, a program packed in one file. */
 const BUNDLE = /\.(?:mcpb|dxt)$/;
 
 /** Why a local server's parts are refused before its package is read, or null: a remote part beside them, or values that are not texts. */

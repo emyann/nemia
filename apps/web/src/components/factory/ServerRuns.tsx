@@ -6,7 +6,7 @@
 import { LOCAL_TRANSPORT, serverTarget } from 'objects';
 import { Body, Label, Tag } from 'ui/ds';
 import { container } from 'ui/facts/meaning';
-import { CutTag } from 'ui/parts';
+import { CutTag, DiffItem } from 'ui/parts';
 import { CHIP } from '@/lib/classes';
 import type { BuiltinServer, FactoryServer } from '@/lib/api/factories';
 import { envLines, lineOf } from '@/lib/serverDraft';
@@ -113,22 +113,12 @@ export function ServerStart({ server }: { server: BuiltinServer }) {
   );
 }
 
-/** What a server is compared with, and how what the other lacks is drawn: put in (`ins`) or taken out (`del`). */
-type Against = { server: BuiltinServer; as: 'ins' | 'del' };
+/** What a server is compared with, and what a line the other lacks is: one that comes, or one that goes. */
+type Against = { server: BuiltinServer; change: 'added' | 'removed' };
 
-/** How each mark is drawn, as a diff's changed words are: what goes in rose and struck, what comes in green and underlined. */
-const MARK = {
-  span: undefined,
-  del: 'bg-diff-removed-word line-through decoration-diff-removed-mark',
-  ins: 'bg-diff-added-word underline decoration-diff-added-mark underline-offset-2',
-} as const;
-
-/** The element `item` of the list `word` is drawn in: the mark of `against` where the server compared with lacks it, else plain text. */
-const markOf = (against: Against | undefined, word: string, item: string) => {
-  if (against === undefined) return 'span';
-  const theirs = startOf(against.server).find((list) => list.word === word)?.items ?? [];
-  return theirs.includes(item) ? 'span' : against.as;
-};
+/** `text`, marked as `against` says where the server compared with lacks it. */
+const marked = (text: string, theirs: readonly string[], against: Against | undefined) =>
+  against === undefined || theirs.includes(text) ? text : <DiffItem change={against.change}>{text}</DiffItem>;
 
 /**
  * All a tile says of a server before it is chosen: what it runs from and, for one that runs on this machine, that it does and everything it
@@ -137,12 +127,13 @@ const markOf = (against: Against | undefined, word: string, item: string) => {
  * @param props.against The server it replaces, or is replaced by: each line the other lacks is marked. Absent where nothing is replaced.
  */
 export function ServerInTile({ server, against }: { server: BuiltinServer; against?: Against }) {
-  const Runs = against === undefined || runsLine(against.server) === runsLine(server) ? 'span' : against.as;
-  if (server.type !== LOCAL_TRANSPORT) return <Runs className={MARK[Runs]}>{runsLine(server)}</Runs>;
+  const theirs = against === undefined ? [] : startOf(against.server);
+  const runs = marked(runsLine(server), against === undefined ? [] : [runsLine(against.server)], against);
+  if (server.type !== LOCAL_TRANSPORT) return runs;
   return (
     <span className="flex min-w-0 flex-col gap-1">
       <span>
-        <Runs className={MARK[Runs]}>{runsLine(server)}</Runs>
+        {runs}
         {` · ${ON_THIS_MACHINE}`}
       </span>
       {startOf(server).map(({ word, items }) => (
@@ -150,14 +141,11 @@ export function ServerInTile({ server, against }: { server: BuiltinServer; again
           <Label size="medium" component="span" colorRole="on-surface-variant">
             {word}{' '}
           </Label>
-          {items.map((item, at) => {
-            const Mark = markOf(against, word, item);
-            return (
-              <Body key={`${at} ${item}`} size="small" component="span" className="font-mono break-all">
-                <Mark className={MARK[Mark]}>{item}</Mark>{' '}
-              </Body>
-            );
-          })}
+          {items.map((item, at) => (
+            <Body key={`${at} ${item}`} size="small" component="span" className="font-mono break-all">
+              {marked(item, theirs.find((list) => list.word === word)?.items ?? [], against)}{' '}
+            </Body>
+          ))}
         </span>
       ))}
     </span>

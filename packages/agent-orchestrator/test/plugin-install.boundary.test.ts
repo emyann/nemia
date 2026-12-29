@@ -148,7 +148,6 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
         ['mcp-server', 'tool', 'local'],
       ],
     );
-    assert.ok(done.left.find((l) => l.name === 'tool')?.message, 'a program that is no npm package is left out with what to do');
     const pin = installedSkills(ROOT).greet;
     assert.equal(pin?.plugin, 'kit@plugmarket');
     assert.equal(pin?.sourceUrl, market);

@@ -4416,7 +4416,7 @@ filed, so every harness is handed the same finished text; any other `${…}` is 
   added from the library alike, and a change of any one of them widens access.
 - **A plugin brings its own.** `nemia plugins add` takes a server called through `npx` (`npmCommandOf`, `src/skills/plugin/npm-command.ts`,
   proved by `contracts/npm-command.contract.ts`) into the library at one exact version: the one named, or npm's current one, asked once at
-  the install (`serversPinned`, `src/skills/plugin-pin.verb.ts`). Any other server that starts a program is left out with its reason and
+  the install (`serversPinned`, `src/skills/plugin.verb.ts`). Any other server that starts a program is left out with its reason and
   what to do. The install prints each one's package and the names of its environment values, and says that the values are recorded as written.
 
 ### What a step reads of the store: `reads:`

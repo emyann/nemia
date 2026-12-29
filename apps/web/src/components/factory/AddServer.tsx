@@ -116,8 +116,8 @@ export function UpdateServerForm({
   onCancel: () => void;
 }) {
   const sides = [
-    { word: 'Now', one: was, against: { server, as: 'del' } },
-    { word: 'Update to', one: server, against: { server: was, as: 'ins' } },
+    { word: 'Now', one: was, against: { server, change: 'removed' } },
+    { word: 'Update to', one: server, against: { server: was, change: 'added' } },
   ] as const;
   return (
     <form
@@ -183,14 +183,12 @@ function useServerAdd(factory: string, isOpen: boolean, onClose: () => void) {
 
 /** The dialog both boxes are drawn in: its title and Close, then the form, or what the read of the library came to. */
 function ServerBox({
-  label,
   title,
   isOpen,
   trouble,
   onClose,
   children,
 }: {
-  label: string;
   title: string;
   isOpen: boolean;
   trouble: Error | null;
@@ -198,7 +196,7 @@ function ServerBox({
   children: ReactNode;
 }) {
   return (
-    <ModalDialog isOpen={isOpen} onClose={onClose} title={label} className={CUT_MODAL}>
+    <ModalDialog isOpen={isOpen} onClose={onClose} title={title} className={CUT_MODAL}>
       {isOpen && (
         <CutFrame size={24} className="w-[640px] max-w-full">
           <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
@@ -237,7 +235,7 @@ export function AddServer({ factory, isOpen, onClose }: { factory: string; isOpe
   const ownNames = (servers.data?.servers ?? []).map((one) => one.name);
   const offered = (servers.data?.builtin ?? []).filter((one) => serverAddOfferOf(one, added, ownNames).kind === 'add');
   return (
-    <ServerBox label={`Add a server to ${factory}`} title="Add a server" isOpen={isOpen} trouble={trouble} onClose={close}>
+    <ServerBox title="Add a server" isOpen={isOpen} trouble={trouble} onClose={close}>
       {servers.data !== undefined && adds.data !== undefined && (
         <AddServerForm
           servers={offered}
@@ -262,13 +260,7 @@ export function UpdateServer({ factory, item, onClose }: { factory: string; item
   const server = servers.data?.builtin.find((one) => one.name === item);
   const was = adds.data?.find((one) => one.kind === 'McpServer' && one.item === item)?.server;
   return (
-    <ServerBox
-      label={`Update ${item ?? 'a server'}`}
-      title={`Update ${item ?? ''}`}
-      isOpen={item !== null}
-      trouble={trouble}
-      onClose={close}
-    >
+    <ServerBox title={`Update ${item ?? ''}`} isOpen={item !== null} trouble={trouble} onClose={close}>
       {server !== undefined && was !== undefined && (
         <UpdateServerForm
           server={server}

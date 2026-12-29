@@ -18,7 +18,7 @@ export type AddsAsked = { readonly gated: boolean; readonly undo: boolean };
 /** The refusal of a gate's item that adds a local server and does not say it. */
 const unsaid = (name: string, runs: string) =>
   new Invalid({
-    message: `LibraryAdd ${name}: the library's server is a local one, ${runs}, and an item of a gate says what it adds: give its spec.server as nemia get mcpserver -A -o yaml prints it.`,
+    message: `LibraryAdd ${name}: the library's server is a local one, ${runs}, and an item of a gate says what it adds: give its spec.server, as the library serves it.`,
     details: { kind: 'Proposal', causes: [{ reason: 'FieldValueRequired', field: `spec.objects[LibraryAdd/${name}].spec.server` }] },
   });
 

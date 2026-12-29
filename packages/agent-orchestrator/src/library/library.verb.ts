@@ -326,7 +326,7 @@ export function refOf(addname: string) {
 /** The refusal of an add whose server is not what the library holds of `ref` now, `held`. */
 const movedRefusal = (ref: LibraryRef, held: FactoryServer) =>
   new Conflict({
-    message: `the library's server ${ref.name} is ${serverTarget(held)} now, and not the one the add was made from: read it with nemia get mcpserver ${ref.name} -A -o yaml, then add it again.`,
+    message: `the library's server ${ref.name} is ${serverTarget(held)} now, and not the one the add was made from: read it again there, then add it again.`,
     details: { kind: 'LibraryAdd', name: addName(ref), causes: [{ reason: 'FieldValueInvalid', field: 'spec.server' }] },
   });
 

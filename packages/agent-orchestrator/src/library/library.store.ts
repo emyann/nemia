@@ -164,7 +164,7 @@ export function readLibraryAdds(home: string, name: string) {
     const refused = server === undefined ? undefined : factoryServerRefusal(server);
     if (refused !== undefined)
       throw new Invalid({
-        message: `${file}: its server ${item} is not one a factory runs. ${refused} Add it again with nemia library add McpServer ${item} --factory ${name}, after taking it out of the file.`,
+        message: `${file}: its server ${item} is not one a factory runs. ${refused} Take it out of the file, then add it again.`,
         details: { kind: 'LibraryAdd', name: `${kind}.${item}` },
       });
     return kind === 'Skill' ? [] : [addHeld(kind, item, server)];

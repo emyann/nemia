@@ -5,6 +5,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { holds } from '@emyann/tsverify';
 import { VIEW_PARTS } from 'objects';
 import { viewRefusalsTestedSpec, type DeclaredField, type WrittenNode, type WrittenView } from '../contracts/view-refusals.contract.ts';
@@ -112,7 +113,7 @@ describe('the fix of a name not declared is said for the owner of the view, and 
   const refusals = (owner: 'step' | 'agent') => viewRefusals({ use: 'closeout', root: 'root', nodes }, [], owner);
   test('a child, a field and a path alone', () => {
     const ofAgent = refusals('agent');
-    const differ = refusals('step').filter((refusal, i) => refusal.message !== ofAgent[i]?.message);
+    const differ = refusals('step').filter((refusal, i) => !isDeepStrictEqual(refusal, ofAgent[i]));
     assert.deepEqual(
       differ.map((refusal) => [refusal.key, refusal.reason]),
       [

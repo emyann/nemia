@@ -8,6 +8,7 @@ import { Body } from 'ui/ds';
 import { factoryNamesQuery } from '@/lib/api/factories';
 import { addPlan, addPlanMissing, addPlanWithStart } from '../../../.storybook/fixtures/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { takenForGood } from 'ui/stories/play';
 import { CatalogAddSheet } from './CatalogAddSheet';
 
 /** The asks the dry run was sent, in order, and the body the filing was sent. */
@@ -77,8 +78,9 @@ type Story = StoryObj<typeof meta>;
 /** The open sheet. */
 const sheet = () => within(document.body).findByRole('dialog', { name: 'Add writer' });
 
-/** Picks the factory forge, which the sheet leaves unpicked as it opens. */
+/** Picks the factory forge, which the sheet leaves unpicked as it opens, once the sheet has taken the focus for good. */
 const pick = async (open: HTMLElement) => {
+  await takenForGood(open);
   await userEvent.click(within(open).getByRole('button', { name: /Factory/ }));
   await userEvent.click(await within(document.body).findByRole('option', { name: 'forge' }));
 };
@@ -216,6 +218,8 @@ export const RenameAfterTick: Story = {
         plan: 'sha256-fixture',
       }),
     );
+    await waitFor(() => expect(open.querySelector('[data-adding]')).toHaveTextContent('Adding to forge…'));
+    await waitFor(() => expect(within(open).getAllByRole('button', { name: 'Close' })[0]).toHaveFocus());
   },
 };
 

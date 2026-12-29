@@ -14,7 +14,9 @@
  * files a worker runs share its page, unisolated, as Storybook's docs advise and as stories stand in Storybook itself: with a frame of
  * its own each file loads the preview and the kit again, which took the look's 40 files at four workers to 5.8 GB and 40 s where sharing
  * takes 3.9 GB and 21 s (23 Dec, the peak of the run's own memory, file cache left out). So a story leaves nothing behind at the module's
- * or the page's level that another would read.
+ * or the page's level that another would read, and the comparison's setup file gives the clock back after each file: Vitest runs a setup
+ * file again only under a new time, so a clock left stopped would leave the later files uncompared, which `everyCompared` refuses
+ * (`.storybook/everyCompared.ts`).
  */
 import { defineConfig, mergeConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
@@ -22,6 +24,7 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import vite from './vite.config.ts';
 import os from 'node:os';
 import { withoutTheRouter } from './.storybook/router.ts';
+import { everyCompared } from './.storybook/everyCompared.ts';
 import { pictureMatcher } from './.storybook/pictures.ts';
 import { scheme, schemePlugins } from './.storybook/schemeBuild.ts';
 import { STORIES_WORKERS, storiesWorkersOf } from './.storybook/workers.ts';
@@ -64,7 +67,7 @@ export default mergeConfig(
         },
         {
           extends: true,
-          plugins: [storybookTest({ configDir: '.storybook', storybookScript: 'npm run storybook' })],
+          plugins: [storybookTest({ configDir: '.storybook', storybookScript: 'npm run storybook' }), everyCompared()],
           css: { postcss: { plugins: schemePlugins() } },
           test: {
             name: 'storybook',

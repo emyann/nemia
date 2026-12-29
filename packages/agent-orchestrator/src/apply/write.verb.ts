@@ -6,13 +6,11 @@
  * made: `<resource>/<name>#<n>`, the definition's revision, for a kind the index counts, else `<resource>/<name>`.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
 import {
   RESOURCE_PLURALS,
   settingsMerged,
-  type AgentSpec,
   type HireSpec,
   type LibraryAddSpec,
   type ProposedObject,
@@ -27,7 +25,7 @@ import { refOf, writeLibraryAdd } from '../library/library.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import { factoryWriteOf } from '../workflows/workflows.verb.ts';
-import { AgentDoor, type AgentDoorShape } from '../agents/agent-door.store.ts';
+import { AgentDoor } from '../agents/agent-door.store.ts';
 import { AgentName, SkillName } from '../agents/agents.model.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
 import { workflowDirAt, workflowPageOf } from '../folder/folder.store.ts';
@@ -45,6 +43,7 @@ import { accessGatesJudged } from '../role/role.verb.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { rolesAmong } from '../role/tree-access.store.ts';
 import { contentNow, skillsHolder, treeDir, type ProposalPlace } from '../propose/current.verb.ts';
+import { agentsFoundUnder, agentsScratch, agentWrite } from '../propose/agent-write.verb.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
 import { fillsOf } from '../factory/factory.ts';
@@ -53,19 +52,6 @@ import { namedServersJudged, namesAlready, objectServersJudged } from '../workfl
 import { verbOf } from '../propose/propose.verb.ts';
 import { settingsJudged, type SettingsSent } from '../factory/settings/judged.verb.ts';
 import { proposedAt } from '../propose/settings.verb.ts';
-
-/** An Agent's spec as the Agent door's draft. */
-const agentDraftOf = (name: string, spec: AgentSpec) => ({
-  name,
-  ...(spec.role !== undefined && { role: spec.role }),
-  ...(spec.description !== undefined && { description: spec.description }),
-  ...(spec.skills !== undefined && { skills: spec.skills }),
-  ...(spec.harnessPrompt !== undefined && { harnessPrompt: spec.harnessPrompt }),
-  ...(spec.mcp !== undefined && { mcp: spec.mcp }),
-  ...(spec.overridable !== undefined && { overridable: spec.overridable }),
-  keys: spec.keys ?? {},
-  body: spec.instructions ?? '',
-});
 
 /**
  * The content digest of the object `object` names as its files hold it now, which the folder writers compare their write to: the
@@ -98,36 +84,22 @@ const uncounted = (object: ProposedObject) => `${RESOURCE_PLURALS[object.kind]}/
 const TREE_AGENTS = `workflows/${AGENTS_FOLDER}/`;
 
 /**
- * `program` with the Agent door it is given finding a workflow's agents in the tree `against` rather than in the factory's (`found`): its
- * agents' folder, each agent's file and the files beside it, written into a folder of its own for the program's span and
- * removed after it, where a workflow beside it would look first; the places after it as they were. The door's other methods, the version
- * a write is judged at and answers among them, still read the factory's tree. `program` as it is where no tree is given.
+ * `program` finding a workflow's agents in the tree `against` rather than in the factory's: its agents' folder, each agent's file and the
+ * files beside it, written into a folder of its own for the program's span (`agentsScratch`, `agentsFoundUnder`). `program` as it is where
+ * no tree is given.
  */
 const agentsFoundIn = <A, E, R>(against: readonly Entry[] | undefined, program: Effect.Effect<A, E, R>) =>
   against === undefined
     ? program
     : Effect.scoped(
         Effect.gen(function* () {
-          const root = yield* Effect.acquireRelease(
-            Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), 'nemia-composed-'))),
-            (dir) => Effect.sync(() => fs.rmSync(dir, { recursive: true, force: true })),
-          );
-          const folder = path.join(root, 'workflows', AGENTS_FOLDER);
-          fs.mkdirSync(folder, { recursive: true });
+          const folder = yield* agentsScratch();
           for (const entry of against) {
             const file = entry.path.slice(TREE_AGENTS.length);
             if (entry.path.startsWith(TREE_AGENTS) && file.length > 0 && !file.includes('/'))
               fs.writeFileSync(path.join(folder, file), entry.bytes);
           }
-          const door = yield* AgentDoor;
-          const composed: AgentDoorShape = {
-            ...door,
-            agents: {
-              ...door.agents,
-              found: ({ dir, places }) => door.agents.found({ dir: path.join(root, 'workflows', path.basename(dir)), places }),
-            },
-          };
-          return yield* Effect.provideService(program, AgentDoor, composed);
+          return yield* agentsFoundUnder(folder, program);
         }),
       );
 
@@ -198,32 +170,6 @@ const workflowWritten = (
     return yield* counted('Workflow', factory, object);
   });
 
-/**
- * The Agent door's write of the agent `object` in the factory's tree, the files its spec carries beside it; under
- * `dryRun` every check of the door is made and nothing is written.
- */
-const agentWrite = (place: ProposalPlace, factory: string, object: ProposedObject, dryRun: boolean) =>
-  Effect.gen(function* () {
-    const dir = yield* treeDir(place.home, factory, 'agents');
-    const name = AgentName.read(object.metadata.name);
-    const spec = object.spec as AgentSpec;
-    return yield* (yield* AgentDoor).agents.write(name, agentDraftOf(name, spec), yield* digestNow(place, factory, object), {
-      dir,
-      anywhere: true,
-      beside: { output: spec.output, view: spec.view, gateView: spec.gateView },
-      ...(dryRun && { dryRun }),
-    });
-  });
-
-/**
- * The agent `object` as the apply of its proposal would leave it in the factory's tree, checked as that apply checks it and nothing
- * written: what the Agent door's dry-run write answers, refused as the write would be.
- * @param place Where the definitions are read.
- * @param factory The factory whose tree holds the agent.
- * @param object The Agent as a proposal carries it.
- */
-export const agentWouldBe = (place: ProposalPlace, factory: string, object: ProposedObject) => agentWrite(place, factory, object, true);
-
 /** An Agent of the factory's tree written or removed, the files its spec carries written beside it. */
 const agentWritten = (place: ProposalPlace, factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
@@ -233,7 +179,7 @@ const agentWritten = (place: ProposalPlace, factory: string, object: ProposedObj
       yield* (yield* AgentDoor).agents.remove(name, yield* digestNow(place, factory, object), { dir, anywhere: true });
       return uncounted(object);
     }
-    yield* agentWrite(place, factory, object, false);
+    yield* agentWrite(yield* treeDir(place.home, factory, 'agents'), object, false);
     return yield* counted('Agent', factory, object);
   });
 

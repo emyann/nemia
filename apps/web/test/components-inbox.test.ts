@@ -93,10 +93,7 @@ test('an attached file opens by what it is: a picture previewed from the api, by
   const card = inboxCard({ factory: 'mill', source: '', keys: [], files }) as import('../src/lib/api/inbox.ts').InboxCardPage;
   const opened = (open: string) =>
     routedWith(createElement(CardFilesTab, { card, open, onOpen: () => {} }), [[cardFileTextQuery(card, 'file_2').queryKey, '# Notes']]);
-  assert.match(
-    await opened('shot.png'),
-    /<img [^>]*src="[^"]*\/files\/file_1\/content"[^>]*alt="shot\.png"|<img [^>]*alt="shot\.png"[^>]*src="[^"]*\/files\/file_1\/content"/,
-  );
+  assert.match(await opened('shot.png'), /<img [^>]*src="[^"]*\/files\/file_1\/content\?as=preview"[^>]*alt="shot\.png"/);
   const notes = await opened('notes.md');
   assert.ok(textsOf(notes).includes(`Stored as ${bytes}; shown as text.`));
   assert.match(notes, /data-markdown[^>]*><h\d[^>]*>Notes</);

@@ -5,7 +5,7 @@ import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, type CardFileStatus } from 'obj
 import { Body, DropZone, FileTrigger } from 'ui/ds';
 import { FileName, Glyph, Reading, ReadingLines } from 'ui/parts';
 import { FileTree, FileView, PendingButton, type FileContent, type FileTreeRow, ReadTrouble } from '@/components/look';
-import { attachToCard, cardFileUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
+import { attachToCard, cardFileUrl, cardPreviewUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { extensionOf, fileFormOf, languageOf, READ_MOST, treeWordOf } from 'ui/facts/fileForms';
 import { startedCard } from '@/lib/inbox';
@@ -135,9 +135,9 @@ function NotKept({ name, remove }: { name: string; remove: React.ReactNode }) {
 }
 
 /**
- * An attached file in the reader: a picture previewed from the api; a file kept and small enough read as text, whose bytes decide whether
- * it is read as markdown, as source highlighted by its extension, or said by name, size and type with a download; one that could
- * not be read said so in its place; a file too large said so; and a file no longer kept said so, with nothing to show.
+ * An attached file in the reader: a picture's preview, with a link to its full size; a file kept and small enough read as text, whose
+ * bytes decide whether it is read as markdown, as source highlighted by its extension, or said by name, size and type with a download;
+ * one that could not be read said so in its place; a file too large said so; and a file no longer kept said so, with nothing to show.
  */
 function Attached({ card, file, remove }: { card: InboxCardPage; file: CardFileStatus; remove: React.ReactNode }) {
   const href = cardFileUrl(card, file.file);
@@ -153,7 +153,10 @@ function Attached({ card, file, remove }: { card: InboxCardPage; file: CardFileS
   };
   const about = aboutOf(file);
   if (!file.kept) return <NotKept name={file.name} remove={remove} />;
-  if (picture) return <FileView {...header} about={about} content={{ form: 'picture', src: href, alt: file.name }} />;
+  if (picture)
+    return (
+      <FileView {...header} about={about} content={{ form: 'picture', src: cardPreviewUrl(card, file.file), full: href, alt: file.name }} />
+    );
   if (readable && isPending)
     return (
       <Reading label={`Reading ${file.name}…`}>

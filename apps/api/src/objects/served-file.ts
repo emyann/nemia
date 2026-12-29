@@ -15,6 +15,9 @@ export type CacheControl = (typeof ServedFile.Type)['headers']['cache-control'];
  */
 type MadePicture = { readonly type?: string; readonly images?: 'data:' };
 
+/** What a preview is served under: the SVG that holds its picture, which alone may draw `data:`. */
+export const PREVIEW_MADE = { type: 'image/svg+xml', images: 'data:' } as const satisfies MadePicture;
+
 /**
  * The headers the file `name` is served under, whichever read it is of.
  * @param name The file's name or path, whose extension gives its type.

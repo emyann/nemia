@@ -6,19 +6,20 @@
  * bound to `admin` answers what waits on a person where no binding names Nemia anywhere, and the record names the user. A session
  * writes into a factory other than its own only where a role grants it, though that factory's mode only records; its write into its own
  * factory and its read of the other are answered as before. Nemia's store-wide session is held to the binding that names her in a
- * factory: `edit` writes there, and neither answers there nor writes in another; `admin` answers. Each answer is checked by its status and
- * reason, never its words.
+ * factory: `edit` writes there, and neither answers there nor writes in another; `admin` answers. A program at `refuse` reads what a Role of its factory grants it: its
+ * events, a run and a step's closeout named by the run alone, its settings; and nothing past the Role, nor in another factory. Each answer
+ * is checked by its status and reason, never its words.
  *
  * On the stand-ins: the runtime's test engine, its task `t-implement` at work so the session's token is live, and the test place, under
  * the run record this file seeds.
  */
-import { root, userToken } from './harness.ts';
+import { PERSON_TOKEN, root, userToken } from './harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { askText, keepSteps, plantRun, retryAsk, testPlace, ungrantedCount } from 'agent-orchestrator/testing';
+import { askText, keepSteps, plantFactory, plantRun, retryAsk, testPlace, ungrantedCount } from 'agent-orchestrator/testing';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 
@@ -211,4 +212,93 @@ test('Nemia, store-wide, with edit in a: writes in a, is refused an answer in a 
   bindAgent('a', 'nemia', 'nemia', 'admin');
   const answered = await retry();
   assert.equal(answered.status, 202, await answered.clone().text());
+});
+
+/** A read as `url` with the token `token`, as the status and, where it is refused, the reason. */
+const readAs = async (token: string, url: string) => {
+  const res = await app().request(url, { headers: { ...BOARD, authorization: `Bearer ${token}` } });
+  return res.status === 403 ? await reasonOf(res) : res.status;
+};
+
+/** The token of the program `name` of `factory`, its task at work. */
+const programTokenOf = (name: string, factory: string) => {
+  const task = `program-${factory}-${name}`;
+  Effect.runSync(engineFor(standIn()).file({ id: task, brief: 'Listen.', cwd: '/code/app', harness: 'claude' }));
+  standIn().settle(task, 'working');
+  return Effect.runSync(
+    Effect.gen(function* () {
+      return yield* (yield* TokenDoor).tokens.mint({
+        agent: name,
+        holds: 'program',
+        factory,
+        run: null,
+        workflow: null,
+        step: null,
+        attempt: 1,
+        task,
+      });
+    }).pipe(Effect.provide(tokenDoorAt(root))),
+  );
+};
+
+/** The factory `name` made at `refuse`. */
+const refusing = async (name: string) => {
+  plantFactory(root, name, JSON.stringify({ volumes: [], instruction: { store: true } }));
+  const set = await app().request(`/api/factories/${name}/access`, {
+    method: 'PUT',
+    headers: { ...BOARD, authorization: `Bearer ${PERSON_TOKEN}` },
+    body: JSON.stringify({ mode: 'refuse' }),
+  });
+  assert.equal(set.status, 200, await set.clone().text());
+};
+
+test('at refuse, a program reads its events, a run and a step’s closeout named by the run alone, and its settings, as its Role grants, and nothing past it', async () => {
+  await refusing('mill');
+  await refusing('forge');
+  gatedRunIn('r-mill', 'mill');
+  gatedRunIn('r-forge', 'forge');
+  Effect.runSync(
+    Effect.gen(function* () {
+      const { roles, bindings } = yield* RoleDoor;
+      const since = '2026-09-14T06:00:00.000Z';
+      yield* roles.write({
+        namespace: 'mill',
+        name: 'listener',
+        since,
+        spec: {
+          rules: [
+            { verbs: ['get', 'list', 'watch'], resources: ['events'], resourceNames: [] },
+            { verbs: ['get'], resources: ['runs', 'runs/steps', 'factories'], resourceNames: [] },
+          ],
+        },
+      });
+      yield* bindings.write({
+        namespace: 'mill',
+        name: 'listener',
+        since,
+        spec: { roleRef: { kind: 'Role', name: 'listener' }, subjects: [{ kind: 'Program', name: 'teller' }] },
+      });
+    }).pipe(Effect.provideService(StoreRoot, root)),
+  );
+  const teller = programTokenOf('teller', 'mill');
+  const granted = [
+    '/api/namespaces/mill/events',
+    '/api/namespaces/mill/runs/r-mill',
+    '/api/runs/r-mill',
+    '/api/runs/r-mill/steps/plan',
+    '/api/factories/mill?include=settings',
+  ];
+  for (const url of granted) assert.equal(await readAs(teller, url), 200, url);
+  const refused = [
+    '/api/runs/r-mill/steps/plan/log',
+    '/api/runs/r-mill/record',
+    '/api/namespaces/forge/events',
+    '/api/runs/r-forge',
+    '/api/runs/r-forge/steps/plan',
+    '/api/factories/forge',
+  ];
+  for (const url of refused) assert.equal(await readAs(teller, url), 'Ungranted', url);
+  const unbound = programTokenOf('other', 'mill');
+  const stranger = programTokenOf('teller', 'forge');
+  for (const token of [unbound, stranger]) assert.equal(await readAs(token, '/api/runs/r-mill/steps/plan'), 'Ungranted');
 });

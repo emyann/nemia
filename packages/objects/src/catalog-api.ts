@@ -64,7 +64,7 @@ export class CatalogsGroup extends HttpApiGroup.make('catalogs').add(
     error: catalogErrors,
   }).annotate(
     OpenApi.Description,
-    'Installs a plugin of a marketplace catalog into the library, by the person alone: its skills and the remote MCP servers the library takes, each pinned with its origin. Its hooks, commands, agents, language servers and every other part are left out, each named with its reason. Refused where a name is held, and nothing is written. Answers 201 with what was installed and what was left out.',
+    'Installs a plugin of a marketplace catalog into the library, by the person alone: its skills and the MCP servers the library takes, remote ones and those that are an npm package, each pinned with its origin. A package the plugin names no exact version of is recorded at the version npm gives now, and the install is refused where npm does not answer. The environment of a server is recorded as written. Its hooks, commands, agents, language servers and every other part are left out, each named with its reason. Refused where a name is held, and nothing is written. Answers 201 with what was installed and what was left out.',
   ),
   HttpApiEndpoint.post('updatePlugin', '/api/catalogs/:name/plugins/:plugin/update', {
     params: pluginParams,

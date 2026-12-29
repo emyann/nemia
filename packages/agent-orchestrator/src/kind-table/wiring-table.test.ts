@@ -118,7 +118,20 @@ test('a hire prints the agent that fills its step and its model; a library add i
   } satisfies LibraryAdd;
   const adds = libraryAddTable(page('LibraryAddList', [add]));
   wellFormed(adds, ['Agent.implementer']);
-  assert.deepEqual(adds.rows[0]?.cells, ['Agent.implementer', 'Agent', 'implementer', 'missing', '', '', 'Add it.']);
+  assert.deepEqual(adds.rows[0]?.cells, ['Agent.implementer', 'Agent', 'implementer', 'missing', '', '', '', 'Add it.']);
+  const behind = {
+    ...add,
+    metadata: meta('McpServer.files'),
+    spec: {
+      kind: 'McpServer',
+      name: 'files',
+      server: { type: 'stdio', package: { registryType: 'npm', identifier: 'some-server', version: '1.2.3' } },
+    },
+    status: { state: 'behind', recorded: true, origin: 'user', message: 'Add it again.' },
+  } satisfies LibraryAdd;
+  const row = libraryAddTable(page('LibraryAddList', [behind]));
+  wellFormed(row, ['McpServer.files']);
+  assert.deepEqual([cell(row, 'State'), cell(row, 'Runs')], ['behind', 'some-server@1.2.3']);
 
   const volume = {
     apiVersion: 'nemia/v1',

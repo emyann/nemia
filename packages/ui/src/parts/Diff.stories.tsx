@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { markedRows, unifiedRows } from '../facts/diffRows.ts';
-import { DiffBar, DiffCount, DiffLines, DiffSquares } from './Diff.tsx';
+import { DiffBar, DiffCount, DiffItem, DiffLines, DiffSquares } from './Diff.tsx';
 
 /**
  * A diff as the board draws it: green for the lines added, rose for those removed, a stronger band on the words that changed inside a
@@ -161,5 +161,24 @@ export const Squares: Story = {
       canvasElement.querySelectorAll(`[data-case="${at}"] [data-square="${square}"]`).length;
     await expect([squaresOf('0/0', 'added'), squaresOf('0/0', 'removed'), squaresOf('0/0', 'rest')]).toEqual([0, 0, 5]);
     await expect([squaresOf('100/1', 'added'), squaresOf('100/1', 'removed')]).toEqual([4, 1]);
+  },
+};
+
+/** The items of a list beside the list that replaces it: the one that goes is struck, the one that comes underlined. */
+export const Items: Story = {
+  args: { rows: [] },
+  render: () => (
+    <Column width={360}>
+      <p>
+        <DiffItem change="removed">--read-only</DiffItem> --output-dir
+      </p>
+      <p>
+        <DiffItem change="added">--verbose</DiffItem> --output-dir
+      </p>
+    </Column>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('del')).toHaveTextContent('--read-only');
+    await expect(canvasElement.querySelector('ins')).toHaveTextContent('--verbose');
   },
 };

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, openFold, photograph, readOn, themeOf, openedPart } from '../board.ts';
+import { fed, openFold, openRunsTab, photograph, readOn, themeOf, openedPart } from '../board.ts';
 import { expectCount, expectDrawn, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { png } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -380,10 +380,13 @@ export default {
       dropStoredRun(OUTCOME.id);
       fed(OUTCOME.id, 'removed');
     }
-    await expectCount(
-      page.locator(`a[href="/runs/${OUTCOME.id}"]`),
-      0,
-      'taken back and said on the feed, as the tick says a run gone from the store: the run is gone from the list',
-    );
+    for (const tab of ['finished', 'in-flight'] as const) {
+      await openRunsTab(page, tab);
+      await expectCount(
+        page.locator(`a[href="/runs/${OUTCOME.id}"]`),
+        0,
+        `taken back and said on the feed, as the tick says a run gone from the store: the run is gone from the list, ${tab}`,
+      );
+    }
   },
 } satisfies PageSpec;

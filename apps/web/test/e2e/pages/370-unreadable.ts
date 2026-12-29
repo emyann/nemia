@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fed, photograph, themeOf } from '../board.ts';
+import { fed, openRunsTab, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import { DIAMOND } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -30,6 +30,12 @@ export default {
     const runs = page.locator('[data-runs-page] [data-run]');
     await expectVisible(row(running.id), 'the running run is listed before its journal is touched');
     const listed = await runs.count();
+    const finished = async () => {
+      const rows = await (await openRunsTab(page, 'finished')).locator('[data-run]').count();
+      await openRunsTab(page, 'in-flight');
+      return rows;
+    };
+    const over = await finished();
     try {
       taskJournalAppended(store!, task, `${JSON.stringify(MISWRITTEN)}\n`);
       fed(running.id, 'implement', 'running');
@@ -47,6 +53,8 @@ export default {
         'its card is bare: the RunList names a run it cannot judge without its steps, so the rail draws none of them',
       );
       await expectCount(runs, listed, 'every run of the store is drawn still');
+      const still = await finished();
+      if (still !== over) throw new Refused(`and every finished one on its own tab — ${still} of ${over}`);
       const said = await page.locator('[data-run][data-unreadable]').count();
       if (said < 1 || said > 2)
         throw new Refused(`only the run whose task does not read, and the run waiting on it, may say so — ${said} runs say so`);

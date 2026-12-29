@@ -1,5 +1,5 @@
 /**
- * Why a run waits on you, in the lists of what does (the Runs page's side sheet and Home): each thing that blocks one of its steps in
+ * Why a run waits on you, in Home's list of what does: each thing that blocks one of its steps in
  * its whole words, folded to two lines where they are longer, and the recommended fix by its name alone. The fix is no button: the row's
  * link opens the step, where it is pressed. It lays out by its own width: the fix stands at the reason's right, and under it when narrow.
  */

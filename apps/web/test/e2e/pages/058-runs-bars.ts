@@ -1,14 +1,14 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { photograph, sameIn, scrollFrame, themeOf } from '../board.ts';
+import { openRunsTab, photograph, sameIn, scrollFrame, themeOf } from '../board.ts';
 import { expectCount, expectNone, idle, Refused } from '../checks.ts';
 import { launch, type Bars, type PageSpec } from '../visit.ts';
 import { OUT, photographing } from '../world.ts';
 
-/** The two tables' boxes, each with what the page says of it. */
+/** The two tables' boxes, each with what the page says of it and the tab it is drawn on. */
 const BOXES = [
-  ['section[data-section="in-flight"] [data-table-box]', 'the table in flight'],
-  ['section[data-section="finished"] [data-table-box]', 'the finished table'],
+  ['section[data-section="in-flight"] [data-table-box]', 'the table in flight', 'in-flight'],
+  ['section[data-section="finished"] [data-table-box]', 'the finished table', 'finished'],
 ] as const;
 
 /** What a box that scrolls measures: its content against its own room, and its room against its border box. */
@@ -24,7 +24,8 @@ const measured = (page: Page, selector: string) =>
 
 /** Each table's box is no taller inside than its content: nothing it holds makes it scroll upright. */
 async function boxesFit(page: Page) {
-  for (const [selector, what] of BOXES) {
+  for (const [selector, what, tab] of BOXES) {
+    await openRunsTab(page, tab);
     const { inside, room } = await measured(page, selector);
     if (inside[1] > room[1]) throw new Refused(`${what} is no taller inside than its box — ${inside[1]} inside a box of ${room[1]}`);
   }
@@ -32,7 +33,8 @@ async function boxesFit(page: Page) {
 
 /** The last row of each table draws no line under it and the row before it does; the pager stands under a line of its own. */
 async function lastRowsClose(page: Page) {
-  for (const [selector, what] of BOXES) {
+  for (const [selector, what, tab] of BOXES) {
+    await openRunsTab(page, tab);
     const lines = await page
       .locator(`${selector} tbody tr`)
       .evaluateAll((rows) => rows.map((row) => getComputedStyle(row).borderBottomWidth));
@@ -90,7 +92,8 @@ async function barsTakeTheLooksRoom(from: Page) {
   const browser = await launch('classic');
   try {
     const page = await sameIn(browser, from, 1280, 800);
-    for (const [selector, what] of BOXES) {
+    for (const [selector, what, tab] of BOXES) {
+      await openRunsTab(page, tab);
       const { upright } = await measured(page, selector);
       if (upright !== 0) throw new Refused(`${what} shows no upright scroll bar — one takes ${upright} pixels`);
     }
@@ -109,11 +112,13 @@ async function barsTakeTheLooksRoom(from: Page) {
     if (list.inside[1] <= list.room[1] || list.upright !== 8)
       throw new Refused(`the sidebar's list, longer than a short window, keeps an 8-pixel lane — ${JSON.stringify(list)}`);
     await page.setViewportSize({ width: 390, height: 844 });
+    await openRunsTab(page, 'in-flight');
     const narrow = await measured(page, BOXES[0][0]);
     if (narrow.inside[0] > narrow.room[0] || narrow.upright !== 0 || narrow.inside[1] > narrow.room[1])
       throw new Refused(
         `390 wide, the table in flight stacks its rows and scrolls neither sideways nor upright — ${JSON.stringify(narrow)}`,
       );
+    await openRunsTab(page, 'finished');
     const wide = await measured(page, BOXES[1][0]);
     if (wide.inside[0] <= wide.room[0] || wide.upright !== 0)
       throw new Refused(`390 wide, the finished table scrolls sideways and not upright — ${JSON.stringify(wide)}`);
@@ -151,6 +156,7 @@ async function pictured(from: Page, kind: Bars) {
     await shown(page, 'main[data-frame-page]');
     await photograph(page, fileOf('page'));
     await page.setViewportSize({ width: 390, height: 844 });
+    await openRunsTab(page, 'finished');
     await page.locator(BOXES[1][0]).evaluate((box) => box.scrollIntoView({ block: 'center' }));
     await shown(page, 'main[data-frame-page]');
     await shown(page, BOXES[1][0]);

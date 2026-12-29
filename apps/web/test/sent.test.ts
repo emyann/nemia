@@ -1,6 +1,6 @@
 /**
  * A step whose answer is sent and not picked up (`pendingAsk`), read by each place that offered its act: its state, what the
- * row and the waiting bar say, and that nothing is offered of it any more. That it is served, and until when, is
+ * row and Home's list say, and that nothing is offered of it any more. That it is served, and until when, is
  * the api's (`apps/api/src/asks/pending.test.ts`).
  */
 import { describe, test } from 'vitest';
@@ -37,7 +37,7 @@ describe('a step whose answer is sent', () => {
     assert.deepEqual([now?.step, now?.tone, now?.words], ['build', 'rest', ['sent']]);
   });
 
-  test('the waiting bar says the run is sent, and nothing it waits for; another step that waits is still what it says', () => {
+  test("Home's list says the run is sent, and nothing it waits for; another step that waits is still what it says", () => {
     const [row] = bellRows([sentTo('awaiting approval', 'approve')]);
     assert.deepEqual([row?.sent, row?.waitsFor], [true, []]);
     const both = sentTo('awaiting approval', 'approve', {

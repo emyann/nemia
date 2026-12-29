@@ -23,7 +23,6 @@ const RINGED = [
   'components/look/Pager.tsx',
   '../../../packages/ui/src/parts/textLink.recipe.ts',
   'components/step/CheckOutput.tsx',
-  'components/run/WaitingBar.tsx',
   'components/step/StepHire.tsx',
   'components/workflow/WorkflowsPage.tsx',
   'components/step/StepNode.tsx',

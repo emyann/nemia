@@ -37,6 +37,7 @@ import { Items } from './Items.tsx';
 import { Json } from './Json.tsx';
 import { Markdown as Prose } from './Markdown.tsx';
 import { Questions } from './Questions.tsx';
+import { SideScroll } from './SideScroll.tsx';
 import { Dash, Figure, Link, List, Parts, Rows, Table, YesNo } from './Values.tsx';
 import { READ_ALL } from '../facts/partWords.ts';
 
@@ -148,11 +149,15 @@ const PARTS: { [K in ViewPart]: (drawn: Drawn<K>) => ReactNode } = {
 /** The parts of a word or two, which keep their own width in a column that would stretch them. */
 const INLINE: ReadonlySet<string> = new Set<ViewPart>(['Tag', 'Link', 'CopyId']);
 
-/** The parts drawn as wide as the column, each scrolling in a box of its own: rows, columns and a change's diff. */
-const WIDE: ReadonlySet<string> = new Set<ViewPart>(['Table', 'Rows', 'Json', 'Changes']);
+/** The parts drawn as wide as the column, each in a box that scrolls sideways, by what that box is named: rows, and a change's diff. */
+const WIDE: ReadonlyMap<string, string> = new Map<ViewPart, string>([
+  ['Rows', 'Fields'],
+  ['Json', 'JSON'],
+  ['Changes', 'Changes'],
+]);
 
-/** The parts that lay themselves out by the room they have, and so take the column's whole width. */
-const FLUID: ReadonlySet<string> = new Set<ViewPart>(['Files', 'ChangedFiles', 'Items']);
+/** The parts that lay themselves out by the room they have, and so take the column's whole width; a table scrolls in a box of its own. */
+const FLUID: ReadonlySet<string> = new Set<ViewPart>(['Files', 'ChangedFiles', 'Items', 'Table']);
 
 /** The parts that hold others, each of which has a width of its own. */
 const HOLDERS: ReadonlySet<string> = new Set<ViewPart>(['Stack', 'Group']);
@@ -161,14 +166,16 @@ const HOLDERS: ReadonlySet<string> = new Set<ViewPart>(['Stack', 'Group']);
 const WORDED: ReadonlySet<string> = new Set<ViewPart>(['Count', 'First']);
 
 /**
- * The box a held node of the part `type` is drawn in, null for one that holds others: an inline part's own width, a wide part's scroll, the
- * whole width of the files and the items, and any other part's whole width while the container is narrow, its reading column past that.
+ * A held node of the part `type` in its box, or as it is for one that holds others: an inline part's own width, a wide part's scroll, the
+ * whole width of the files, the items and a table, and any other part's whole width while the container is narrow, its reading column past
+ * that.
  */
-function boxOf(type: string) {
-  if (INLINE.has(type)) return 'flex min-w-0 max-w-full';
-  if (HOLDERS.has(type)) return null;
-  if (WIDE.has(type)) return 'min-w-0 max-w-full overflow-x-auto';
-  return FLUID.has(type) ? 'min-w-0 w-full' : 'min-w-0 w-full @3xl/view:max-w-lg';
+function Boxed({ type, children }: { type: string; children: ReactNode }) {
+  if (HOLDERS.has(type)) return children;
+  const wide = WIDE.get(type);
+  if (wide !== undefined) return <SideScroll label={wide}>{children}</SideScroll>;
+  if (INLINE.has(type)) return <div className="flex max-w-full min-w-0">{children}</div>;
+  return <div className={FLUID.has(type) ? 'w-full min-w-0' : 'w-full min-w-0 @3xl/view:max-w-lg'}>{children}</div>;
 }
 
 /** The output's field a node reads: its own, by its key, or the one its list or its text is bound to; null where its text is its own. */
@@ -271,8 +278,7 @@ export function ViewNode({
         {part}
       </Asked>
     );
-  const box = boxOf(type);
-  const drawn = box === null ? part : <div className={box}>{part}</div>;
+  const drawn = <Boxed type={type}>{part}</Boxed>;
   if (field === null || named || WORDED.has(type) || headsItself(type, context)) return drawn;
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-2" data-view-field={field}>

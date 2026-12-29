@@ -4,12 +4,11 @@
  * and the dash that says nothing was given. A closeout's view draws with them, through the catalog's door.
  */
 import { Body, Label, Tag } from '../ds/index.ts';
-import { focusRing } from '../ds/utils.ts';
-import { cn } from '../ds/utils.ts';
 import { isObject } from 'effect/Predicate';
 import type { ViewPartProps } from 'objects';
 import { Markdown } from './Markdown.tsx';
 import { Cut, CUT_AT, type OpensAll } from './Cut.tsx';
+import { SideScroll } from './SideScroll.tsx';
 
 /** A value as one line of text: a string as it is, anything else as its JSON. */
 const textOf = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
@@ -59,8 +58,7 @@ export function Table({ rows }: { rows: readonly unknown[] }) {
   if (records.length === 0) return <Dash />;
   const keys = [...new Set(records.flatMap((r) => Object.keys(r)))];
   return (
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls is reached by the keyboard
-    <div role="group" aria-label="Table" tabIndex={0} className={cn('max-w-full overflow-x-auto', focusRing())}>
+    <SideScroll label="Table">
       <Body size="small" component="div" className="contents">
         <table data-table className="w-full border-collapse text-left">
           <thead>
@@ -85,7 +83,7 @@ export function Table({ rows }: { rows: readonly unknown[] }) {
           </tbody>
         </table>
       </Body>
-    </div>
+    </SideScroll>
   );
 }
 

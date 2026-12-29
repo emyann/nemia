@@ -92,7 +92,7 @@ describe("the look's door: every part with its stories, no import past the door,
     const door = fs.readFileSync(path.join(LOOK, 'index.ts'), 'utf8');
     const facts = fs.readFileSync(FACTS, 'utf8');
     assert.deepEqual(
-      partsOf("export { cutRing, type CutSize } from './cut';\nexport { CutFrame, FRAMED_BOX, type FrameHue } from './CutFrame';"),
+      partsOf("export { cutRing, type CutSize } from './cut';\nexport { CutFrame, FRAMED_ROW, type FrameHue } from './CutFrame';"),
       ['CutFrame'],
     );
     assert.ok(partsOf(door).length >= 12, `the door's parts are read: ${partsOf(door).join(', ')}`);

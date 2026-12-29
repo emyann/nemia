@@ -1,7 +1,7 @@
 import { createContext, use, type HTMLAttributes, type ReactNode } from 'react';
 import { paint } from 'ui/facts/meaning';
 import { cn } from 'ui/ds/utils';
-import { cutFoot, cutPoints, cutShape, type CutSize } from 'ui/parts';
+import { cutFoot, cutPoints, cutShape, SideScroll, type CutSize } from 'ui/parts';
 import { LINES } from './ScanLines';
 
 /** The hue of a cut frame's edge: what waits on a person, a session at work, what failed, or none, a quiet outline. */
@@ -76,13 +76,7 @@ export function CutFrame({
 }
 
 /**
- * What the box around a table in a cut frame wears: it scrolls sideways when the table is wider than the frame and never upright,
- * the frame growing with its rows.
- */
-export const FRAMED_BOX = 'overflow-x-auto overflow-y-hidden';
-
-/**
- * What that box wears besides where it ends its frame, a frame cut 24 pixels: its sideways scroll bar starts past the bottom-left
+ * What the box around a table wears where it ends its frame, a frame cut 24 pixels: its sideways scroll bar starts past the bottom-left
  * cut, where its thumb would be painted in the cut corner. A box with something under it in the frame is not at the cut.
  */
 const FRAMED_END = '[&::-webkit-scrollbar-track:horizontal]:ml-6';
@@ -109,21 +103,21 @@ const FOOT_LAYER = [
 const FOOT_CLIP = { clipPath: cutFoot(TABLE_CUT, 1) };
 
 /**
- * The box around a table that ends its cut frame, a frame cut 24 pixels: `FRAMED_BOX`, its scroll bar past the bottom-left cut, and
+ * The box around a table that ends its cut frame, a frame cut 24 pixels: `SideScroll`, its scroll bar past the bottom-left cut, and
  * the state layer of the row at its foot. The kit paints a row's hover, pressed and focus states as its ground, which over the last
  * row would fill the cut corner square: that row, where it is the kit's interactive row, wears none (`FRAMED_ROW`), and a layer under
  * the table paints them in the cut's shape instead, in the kit's own colours and strengths, standing still while the table scrolls
  * sideways, so the cut stays at the frame's corner. The layer holds nothing and takes no focus; nothing that does is clipped, and the
- * row's focus ring is drawn whole. A table with something under it in its frame (a pager) takes a plain `FRAMED_BOX`. It takes the
+ * row's focus ring is drawn whole. A table with something under it in its frame (a pager) takes a plain `SideScroll`. It takes the
  * box's own attributes (its `data-` marks) and `className`, besides what it holds.
  */
 export function TableAtCut({ className, children, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div className="group/foot relative [anchor-scope:--framed-foot]">
       <span aria-hidden="true" data-framed-foot className={FOOT_LAYER} style={FOOT_CLIP} />
-      <div data-framed-end {...props} className={cn('relative', FRAMED_BOX, FRAMED_END, className)}>
+      <SideScroll label="Table" cut={TABLE_CUT} data-framed-end {...props} className={cn('relative', FRAMED_END, className)}>
         {children}
-      </div>
+      </SideScroll>
     </div>
   );
 }

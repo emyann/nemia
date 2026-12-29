@@ -7,8 +7,8 @@ import { agoWords } from '@/lib/runWords';
 import { ENDED } from '@/lib/words';
 import { instantWhole } from 'ui/facts/instant';
 import { cn, focusRing } from 'ui/ds/utils';
-import { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, Pager, RunClock, RunCost, RunMeta, TextLink } from '../look';
-import { HeldTooltip } from 'ui/parts';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, Pager, RunClock, RunCost, RunMeta, TextLink } from '../look';
+import { HeldTooltip, SideScroll } from 'ui/parts';
 
 /** A column's heading, in the look's small caps. */
 const HEAD = 'uppercase';
@@ -116,7 +116,7 @@ export function FinishedTable({ page, trail }: { page: FinishedPage; trail: read
   return (
     <CutFrame size={24}>
       {page.runs.length > 0 && (
-        <div data-table-box className={FRAMED_BOX}>
+        <SideScroll label="Finished runs" cut={24} data-table-box>
           <Table aria-label="Finished runs" density="dense" className={cn('min-w-[880px] table-fixed', FRAMED_TABLE)}>
             <TableHeader>
               <Column id="run" isRowHeader className={HEAD}>
@@ -151,7 +151,7 @@ export function FinishedTable({ page, trail }: { page: FinishedPage; trail: read
               ))}
             </TableBody>
           </Table>
-        </div>
+        </SideScroll>
       )}
       <div data-pager-box className={cn('px-4 py-3', page.runs.length > 0 && 'border-t border-outline-variant')}>
         <Pager trail={trail} next={page.continue} count={page.runs.length} total={page.total} size={FINISHED_SIZE} />

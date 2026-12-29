@@ -4,6 +4,7 @@ import { spentTitle } from '../../lib/cost';
 import { instantWhole } from 'ui/facts/instant';
 import { timeToTheSecond } from 'ui/facts/timeOfDay';
 import { Body, Title } from 'ui/ds';
+import { SideScroll } from 'ui/parts';
 
 /** What a column measures, on its heading's hover: the headings are a word each. */
 const HEADING_TITLES: Readonly<Partial<Record<string, string>>> = {
@@ -38,7 +39,7 @@ export function Timeline({ run }: { run: RunDetail }) {
       <Title size="small" component="h2">
         Timeline
       </Title>
-      <div className="overflow-x-auto border border-outline-variant">
+      <SideScroll label="Timeline" className="border border-outline-variant">
         <Body size="small" component="div" className="contents">
           <table className="w-full text-left tabular-nums">
             <thead className="bg-surface-container text-on-surface-variant">
@@ -77,7 +78,7 @@ export function Timeline({ run }: { run: RunDetail }) {
             </tfoot>
           </table>
         </Body>
-      </div>
+      </SideScroll>
     </section>
   );
 }

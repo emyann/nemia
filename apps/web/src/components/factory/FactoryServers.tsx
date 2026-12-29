@@ -18,8 +18,8 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, CutPress, FRAMED_BOX, PendingButton, PendingLine, Plate, ReadTrouble } from '@/components/look';
-import { CutTag } from 'ui/parts';
+import { CutFrame, CutPress, PendingButton, PendingLine, Plate, ReadTrouble } from '@/components/look';
+import { CutTag, SideScroll } from 'ui/parts';
 import { container } from 'ui/facts/meaning';
 import { CHIP } from '@/lib/classes';
 import { ServerSignIn } from './ServerSignIn';
@@ -339,19 +339,21 @@ function ServerList({
 }) {
   if (servers.length === 0) return null;
   return (
-    <CutFrame className={FRAMED_BOX}>
-      <ul className="divide-y divide-outline-variant">
-        {servers.map((server) => (
-          <ServerRow
-            key={server.name}
-            server={server}
-            pending={pending}
-            removing={server.name === removing}
-            onRemove={onRemove}
-            signIn={<ServerSignIn factory={factory} server={server.name} state={server.state} oauth={server.oauth !== undefined} />}
-          />
-        ))}
-      </ul>
+    <CutFrame>
+      <SideScroll label="Servers" cut={28}>
+        <ul className="divide-y divide-outline-variant">
+          {servers.map((server) => (
+            <ServerRow
+              key={server.name}
+              server={server}
+              pending={pending}
+              removing={server.name === removing}
+              onRemove={onRemove}
+              signIn={<ServerSignIn factory={factory} server={server.name} state={server.state} oauth={server.oauth !== undefined} />}
+            />
+          ))}
+        </ul>
+      </SideScroll>
     </CutFrame>
   );
 }

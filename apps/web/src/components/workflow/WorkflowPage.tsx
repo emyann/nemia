@@ -401,6 +401,7 @@ function Shape({ workflow, starts }: { workflow: WorkflowListing; starts: Return
       </div>
       <GraphMark
         size={size}
+        arrows
         workflow={{ graph: workflow.graph, gates: gatesOf(workflow.steps) }}
         starts={[...new Set(starts.map((one) => one.kind))]}
         named={named}

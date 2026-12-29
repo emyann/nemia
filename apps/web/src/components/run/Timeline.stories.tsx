@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
 import type { StepView } from '../../lib/runView';
 import { CODES, runOf, stepOf } from '../../../.storybook/fixtures/steps';
 import { Timeline } from './Timeline';
@@ -84,3 +85,21 @@ type Story = StoryObj<typeof Timeline>;
 
 /** The interview step's tries 2 and 3 answered try 1's session, and the review step's try 2 was reached by a recheck. */
 export const AnsweredAndRechecked: Story = {};
+
+/** In a phone's column: the table scrolls under its arrows, and the column does not. */
+export const Narrow: Story = {
+  render: (args) => (
+    <div data-column style={{ width: 360 }}>
+      <Timeline {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: 'Scroll right' })).toBeVisible();
+    const wider = [...canvasElement.querySelectorAll('[data-column], [data-column] *')].filter(
+      (one) => one.scrollWidth > one.clientWidth && getComputedStyle(one).overflowX === 'auto',
+    );
+    await expect(wider).toEqual([canvasElement.querySelector('[data-side-scroll]')]);
+    const column = canvasElement.querySelector('[data-column]')!;
+    await expect(column.scrollWidth).toBeLessThanOrEqual(column.clientWidth);
+  },
+};

@@ -88,6 +88,7 @@ export function StepHead({ page, workflow, place }: { page: WorkflowStepPage; wo
         <MarkLegend />
         <GraphMark
           size={width > 0 && width < GRAPH_AT_M ? 's' : 'm'}
+          arrows
           workflow={{ graph: workflow.graph, gates: gatesOf(workflow.steps) }}
           starts={[]}
           named={named}

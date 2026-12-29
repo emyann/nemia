@@ -1,5 +1,5 @@
 /**
- * A person's targets set beside the stories they are for: `changed.ts --targets <dir>` reads the folder's
+ * A person's targets set beside the stories they are for: `changed.ts --targets <dir> --out <dir>` reads the folder's
  * `target-<story id>[-light|-dark].png` (`targetsOf`; every other file ignored), pairs each with the story's approved picture at the
  * head (`matchesOf`: it names the targets whose story no story file holds, with the nearest ids, and those of the light theme, in which
  * no story is pictured), and composes each pair into one picture (`composeMatch`): the target on the left, the story on the right,

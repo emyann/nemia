@@ -1,12 +1,12 @@
 /**
- * What a change hands of the board's look (`e2e/stories/changed.ts`) with no browser, on a planted git tree: a story importing a part
+ * What a change did to the board's look (`e2e/stories/changed.ts`) with no browser, on a planted git tree: a story importing a part
  * importing a lib file, and the approved pictures of its stories. What a change touches is read along the first parent, so what a merged
- * branch changed is not the work's; `--list` prints Storybook's ids of the stories it reaches and the approved pictures it added,
+ * branch changed is not the work's; it prints Storybook's ids of the stories it reaches and the approved pictures it added,
  * changed and removed, and launches nothing; a changed part no story reaches is refused, exit 1, named; what every story is drawn in
  * (the preview, what it imports, the stylesheets those import) reaches every story. A person's targets (`--targets`) are read off their
- * folder's names and paired with their stories' approved pictures, a target naming no story, or the light theme, refused. Each case a
- * row. And what `npm run stories` refuses before it starts anything (`e2e/stories/pinned.ts`): the facts it reads for `storiesRunOf`,
- * whose laws hold which run is refused.
+ * folder's names and paired with their stories' approved pictures, a target naming no story, or the light theme, refused; `--out`
+ * takes their matches and no copy of an approved picture. Each case a row. And what `npm run stories` refuses before it starts
+ * anything (`e2e/stories/pinned.ts`): the facts it reads for `storiesRunOf`, whose laws hold which run is refused.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { approvedName, handChanged, picturesOf } from './e2e/stories/changed.ts';
+import { approvedName } from './e2e/stories/changed.ts';
 import { runStories } from './e2e/stories/pinned.ts';
 import { matchesOf, targetsOf, type Match } from './e2e/stories/targets.ts';
 
@@ -103,12 +103,12 @@ function planted() {
   return { root, base: commit(root, 'base') };
 }
 
-/** What `--list` prints. */
+/** What `changed.ts` prints. */
 type Listed = { stories: string[]; bare: string[]; added: string[]; changed: string[]; removed: string[] };
 
-/** `changed.ts --list` with `args`, from the planted board, with no browser it could launch: its exit and what it printed. */
+/** `changed.ts` with `args`, from the planted board, with no browser it could launch: its exit and what it printed. */
 const listed = (root: string, ...args: string[]) => {
-  const ran = spawnSync(process.execPath, [CHANGED, '--list', ...args], {
+  const ran = spawnSync(process.execPath, [CHANGED, ...args], {
     cwd: path.join(root, 'apps', 'web'),
     encoding: 'utf8',
     env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: path.join(root, 'no-browsers') },
@@ -195,12 +195,12 @@ test("a change to one part touches only the stories that reach it, though the pr
   assert.deepEqual([lone.status, lone.said?.stories, lone.said?.bare], [1, [], [LONE]], 'a part behind the door');
 });
 
-/** `changed.ts --list --targets` over a folder holding `names`, beside the planted board, with `args`: its exit, matches and stderr. */
+/** `changed.ts --targets` over a folder holding `names`, beside the planted board, with `args`: its exit, matches and stderr. */
 const targeted = (root: string, names: readonly string[], ...args: string[]) => {
   const dir = path.join(root, 'targets');
   fs.mkdirSync(dir, { recursive: true });
   for (const name of names) fs.writeFileSync(path.join(dir, name), 'png');
-  const ran = spawnSync(process.execPath, [CHANGED, '--list', '--targets', dir, ...args], {
+  const ran = spawnSync(process.execPath, [CHANGED, '--targets', dir, ...args], {
     cwd: path.join(root, 'apps', 'web'),
     encoding: 'utf8',
     env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: path.join(root, 'no-browsers') },
@@ -272,51 +272,24 @@ test('REFUSED: a target naming no story id, exit 1, naming its file and the near
   assert.ok(ran.stderr.includes('run-card--wide'), 'the nearest id named');
 });
 
-/** `changed.ts --out <out>` with a change that changes no approved picture, from the planted board, so no browser is launched: its exit. */
-const shotNothing = (root: string, out: string) =>
-  spawnSync(process.execPath, [CHANGED, '--changed', KIT_THEME, '--out', out], {
-    cwd: path.join(root, 'apps', 'web'),
-    encoding: 'utf8',
-    env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: path.join(root, 'no-browsers') },
-  }).status;
-
-const EARLIER_PASS = [
-  'before-run-card--wide.png',
-  'after-run-card--wide.png',
-  'diff-run-card--wide.png',
-  'before-look-tag--plain.png',
-  'match-run-card--wide.png',
-  'removed-run-card--narrow-one.png',
-];
-
-const NOT_ITS_OWN = [
-  'notes.md',
-  'target-run-card--wide.png',
-  'story-run-card--wide-dark.png',
-  'stories.json',
-  'e2e/after-run-card--wide.png',
-];
-
-test('a pass clears the pictures and approved.json an earlier pass wrote in --out, and no other file or folder of it', () => {
-  const { root } = planted();
+test('--out holds the matches of the targets alone: an earlier pass’s are cleared, every other file and folder is left', () => {
+  const { root, base } = planted();
+  write(root, { [WIDE]: 'wider' });
+  commit(root, 'a picture moved');
   const out = path.join(root, 'files');
-  write(out, Object.fromEntries([...EARLIER_PASS, 'approved.json', ...NOT_ITS_OWN].map((file) => [file, 'earlier'])));
-  fs.mkdirSync(path.join(out, 'diff-folder.png'));
-  assert.equal(shotNothing(root, out), 0);
+  const others = ['notes.md', 'target-run-card--wide.png', 'e2e/match-run-card--wide.png'];
+  write(out, Object.fromEntries(['match-run-card--wide.png', ...others].map((file) => [file, 'earlier'])));
+  fs.mkdirSync(path.join(out, 'match-folder.png'));
+  assert.equal(targeted(root, [], '--base', base, '--out', out).status, 0);
   const left = fs.readdirSync(out, { recursive: true, encoding: 'utf8' }).sort();
-  assert.deepEqual(left, ['e2e', ...NOT_ITS_OWN, 'approved.json', 'diff-folder.png'].sort(), "only this pass's report besides");
-  assert.notEqual(fs.readFileSync(path.join(out, 'approved.json'), 'utf8'), 'earlier', "this pass's report");
+  assert.deepEqual(left, ['e2e', 'match-folder.png', ...others].sort(), 'no copy of the picture that moved');
 });
 
-test('a pass into an empty --out, or one not there yet, clears nothing and passes', () => {
-  const { root } = planted();
-  const empty = path.join(root, 'empty');
-  fs.mkdirSync(empty);
-  assert.equal(shotNothing(root, empty), 0);
-  assert.deepEqual(fs.readdirSync(empty), ['approved.json']);
-  const absent = path.join(root, 'absent', 'files');
-  assert.equal(shotNothing(root, absent), 0);
-  assert.deepEqual(fs.readdirSync(absent), ['approved.json']);
+test('REFUSED: --out with no --targets, exit 1, writing nothing', () => {
+  const { root, base } = planted();
+  const out = path.join(root, 'files');
+  assert.deepEqual(listed(root, '--base', base, '--out', out), { status: 1, said: undefined });
+  assert.equal(fs.existsSync(out), false);
 });
 
 test('the approved pictures the work added, changed and removed, by name, along its first parent', () => {
@@ -344,51 +317,6 @@ test('an approved picture is named by its story, and nothing else under the fold
   assert.equal(approvedName('apps/web/test/approved/notes.md'), undefined);
   assert.equal(approvedName('apps/web/test/approved/light/run-card--wide.png'), undefined);
   assert.equal(approvedName('apps/web/src/run-card--wide.png'), undefined);
-});
-
-test('a pass whose change adds and removes pictures, and changes none, hands the removed as the base had it and draws nothing', () => {
-  const { root, base } = planted();
-  write(root, { [NARROW]: 'narrow' });
-  fs.unlinkSync(path.join(root, PLAIN));
-  commit(root, 'one added, one removed');
-  const out = path.join(root, 'files');
-  const ran = spawnSync(process.execPath, [CHANGED, '--base', base, '--out', out], {
-    cwd: path.join(root, 'apps', 'web'),
-    encoding: 'utf8',
-    env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: path.join(root, 'no-browsers') },
-  });
-  assert.equal(ran.status, 0, ran.stderr);
-  assert.deepEqual(fs.readdirSync(out).sort(), ['approved.json', 'removed-look-tag--plain.png'], 'no before, after or diff');
-  assert.equal(fs.readFileSync(path.join(out, 'removed-look-tag--plain.png'), 'utf8'), 'plain');
-  const report = JSON.parse(fs.readFileSync(path.join(out, 'approved.json'), 'utf8')) as Listed & { base: string };
-  assert.deepEqual([report.base, report.added, report.changed, report.removed], [base, ['run-card--narrow-one'], [], ['look-tag--plain']]);
-});
-
-test("a changed picture is handed as its base's bytes, the head's and their diff", async () => {
-  const { root, base } = planted();
-  write(root, { [WIDE]: 'wider', [PLAIN]: 'plainer', [NARROW]: 'narrow' });
-  commit(root, 'two pictures moved, one added');
-  const touched = git(root, 'diff', '--name-only', base, 'HEAD').split('\n').filter(Boolean);
-  const { changed } = picturesOf(root, touched, base);
-  const out = path.join(root, 'files');
-  fs.mkdirSync(out);
-  await handChanged(root, base, out, changed, async (before, after) =>
-    Buffer.from(`${fs.readFileSync(before, 'utf8')} | ${fs.readFileSync(after, 'utf8')}`),
-  );
-  const read = (file: string) => fs.readFileSync(path.join(out, file), 'utf8');
-  assert.deepEqual(fs.readdirSync(out).sort(), [
-    'after-look-tag--plain.png',
-    'after-run-card--wide.png',
-    'before-look-tag--plain.png',
-    'before-run-card--wide.png',
-    'diff-look-tag--plain.png',
-    'diff-run-card--wide.png',
-  ]);
-  assert.deepEqual(
-    [read('before-run-card--wide.png'), read('after-run-card--wide.png'), read('diff-run-card--wide.png')],
-    ['wide', 'wider', 'wide | wider'],
-  );
-  assert.deepEqual([read('before-look-tag--plain.png'), read('after-look-tag--plain.png')], ['plain', 'plainer']);
 });
 
 test("a picture changed in one commit and put back to the base's bytes in the next is none of the change's", () => {

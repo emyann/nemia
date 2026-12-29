@@ -1,7 +1,7 @@
 /**
  * What a file of the board reaches through its imports: every file of the board's own (`src` and `.storybook`) and of `ui`'s
  * (the kit, the theme and the stylesheets beside it) its imports name, followed through each such file's imports, a stylesheet's
- * `@import`s included. Read by the stories' hand-over (`e2e/stories/changed.ts`) and by the rulebook's view of a page
+ * `@import`s included. Read by what a change did to the stories (`e2e/stories/changed.ts`) and by the rulebook's view of a page
  * (`rulebook.test.ts`).
  */
 import fs from 'node:fs';

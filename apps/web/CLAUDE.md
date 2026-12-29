@@ -367,16 +367,15 @@ beside its form and never in it: a way out is a form of its own, and a press in 
 - One component system: the ds kit. shadcn's `components/ui/*` is retired, a page at a time, and React Aria is imported only inside
   the kit or a part of the look. A generic part the kit lacks is asked for upstream (french-tech-homies/design-system); one that is
   Nemia's alone is a part of the look, with its stories.
-- `node test/e2e/stories/changed.ts --base main-worktree/HEAD --out <dir>`, from `apps/web`, hands what a change did to the look:
-  the approved pictures its own commits added, changed and removed, read from git, and for each changed `before-`, `after-` and
-  `diff-<name>.png` (`<name>` the story's id), for each removed `removed-<name>.png`, as the
-  base had it, and `approved.json`; it draws no story, and leaves out a picture put back to the base's bytes. It reads commits: commit a redrawn picture first.
-  Before it writes, it removes from `--out` what an earlier pass wrote there (each `before-`, `after-`, `diff-`, `removed-` and `match-*.png`, and
-  `approved.json`). A changed part that owes a story (*The ladder*) and that no story reaches (found by its imports, `storiesTouched`, `e2e/stories/touched.ts`, proved by
-  `contracts/touched-stories.contract.ts`) is refused, exit 1, named. `--list` prints the stories the change reaches, the bare parts
-  and the pictures as JSON; `--changed <path>…` names the paths instead of git. `--targets <dir>` sets each
-  `target-<story id>[-dark].png` there beside its story's approved picture, one height, captioned, as `match-<id>.png`
-  (`e2e/stories/targets.ts`); a target of the light theme, `-light`, is refused.
+- `node test/e2e/stories/changed.ts --base main-worktree/HEAD`, from `apps/web`, prints what a change did to the look, as JSON: the
+  stories it reaches, the bare parts, and the approved pictures its own commits added, changed and removed, each by its story's id. It
+  leaves out a picture put back to the base's bytes, and reads commits: commit a redrawn picture first. It copies no picture: git holds
+  each one, on the branch, and its before, at the merge base, so a step hands none on. A changed part that owes a story (*The ladder*) and
+  that no story reaches (found by its imports, `storiesTouched`, `e2e/stories/touched.ts`, proved by
+  `contracts/touched-stories.contract.ts`) is refused, exit 1, named. `--changed <path>…` names the paths instead of git.
+  `--targets <dir> --out <dir>` sets each `target-<story id>[-dark].png` of the first beside its story's approved picture, one height,
+  captioned, as `match-<id>.png` in the second (`e2e/stories/targets.ts`), which a step does hand on, once the matches an earlier pass
+  wrote there are removed; a target of the light theme, `-light`, is refused.
 - What a person does to a part — a press, the keyboard, the focus, where a link leads, what a press opens — is its story's play
   function (`play`, its helpers `packages/ui/stories/play.ts`), run by `npm run stories`. What needs the browser's own input or reads pixels
   stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened

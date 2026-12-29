@@ -93,9 +93,8 @@ const BODILESS_WRITES = Object.values(Api.groups)
     return !['GET', 'HEAD'].includes(keys.method) && keys.payloadKeys.length === 0 && !keys.form;
   });
 
-test("the bodiless writes hold nemia proposals approve and decline, which the client sends, and her chat's stop, which the board sends", () => {
+test("the bodiless writes hold nemia proposals approve, which the client sends, and her chat's stop, which the board sends", () => {
   assert.ok(BODILESS_WRITES.includes('proposals.approve'));
-  assert.ok(BODILESS_WRITES.includes('proposals.decline'));
   assert.ok(BODILESS_WRITES.includes('nemia.chatStop'));
 });
 

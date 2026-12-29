@@ -142,7 +142,7 @@ when it turns back, both `Normal` and the tick's. A word that stands per factory
 reads each templated factory's condition (`conflictsNow`), so a reworded message is no line, and a factory never said pending is never
 said settled. The first is one of Nemia's selectors (`reason=ConflictsPending`); `nemia watch -l kind=Factory` follows both, and the api
 sends them as a `factory` event. A proposal has lines about itself too (`involved {kind: 'Proposal'}`, labelled with its factory and with the
-run, step and agent that proposed it): `awaiting approval` when it is filed, `approved` and `declined`, each naming who, `applied`, and, each a
+run, step and agent that proposed it): `awaiting approval` when it is filed, `approved` and `declined`, each naming who, a decline with their words where they gave some, `applied`, and, each a
 `Warning`, `not applied` with why and `approval lapsed`, when an agent's approval counts no more (`proposalNews`, `src/proposal/news.ts`, proved by
 `contracts/proposal-news.contract.ts`). One filed with its approval, as a save or a yes at a gate gives, is said approved and never waiting. The
 Proposal door writes each in the transaction that writes the proposal, so a move and its line are there together or not at all, and a

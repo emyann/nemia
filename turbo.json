@@ -47,7 +47,12 @@
         "!$TURBO_ROOT$/packages/agent-runtime/.turbo/**",
         "$TURBO_ROOT$/packages/ui/src/**",
         "$TURBO_ROOT$/packages/ui/test/**",
-        "$TURBO_ROOT$/packages/ui/package.json"
+        "$TURBO_ROOT$/packages/ui/package.json",
+        "$TURBO_ROOT$/packages/sdk/src/**",
+        "$TURBO_ROOT$/packages/sdk/test/**",
+        "$TURBO_ROOT$/packages/sdk/*.ts",
+        "$TURBO_ROOT$/packages/sdk/bin/**",
+        "$TURBO_ROOT$/packages/sdk/package.json"
       ]
     },
     "guards#test": {

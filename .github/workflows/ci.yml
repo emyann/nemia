@@ -144,7 +144,7 @@ jobs:
       matrix:
         # The orchestrator is not here: its suite is run in halves, and a matrix cannot split one combination, so its two legs arrive
         # through include below.
-        workspace: [agent-runtime, objects, ui, api, cli, web, docs, templates, test-kit, design-system]
+        workspace: [agent-runtime, objects, '@nemia/sdk', ui, api, cli, web, docs, templates, test-kit, design-system]
         # One version: the one a release ships (tools/release/node.json), which is the floor engines.node claims. Quoted, since YAML reads
         # 26.15 as a number and setup-node then installs the wrong Node.
         node: ['26.15.1']

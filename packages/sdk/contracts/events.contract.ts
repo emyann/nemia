@@ -86,7 +86,8 @@ const nextOfSpec = spec<(run: readonly Standing[]) => number>({
       condition: ({ input: [run], output }) => !run.some((one) => one === 'calling') || output === NONE,
     },
     theOldestThatIsReady: {
-      description: 'What is handed over next is ready, and every event of the run written before it is in a pause: a failing one holds none',
+      description:
+        'What is handed over next is ready, and every event of the run written before it is in a pause: a failing one holds none',
       condition: ({ input: [run], output }) =>
         output === NONE || (output >= 0 && run.at(output) === 'ready' && run.slice(0, output).every((one) => one === 'pausing')),
     },
@@ -108,7 +109,8 @@ const triedAgainAfterSpec = spec<(tries: number) => number | null>({
     },
     eachPauseIsAMinuteAtMost: {
       description: 'The pause before the next try is a second after the first throw, and never over a minute',
-      condition: ({ input: [tries], output }) => output === null || (output >= 1_000 && output <= 60_000 && (tries !== 1 || output === 1_000)),
+      condition: ({ input: [tries], output }) =>
+        output === null || (output >= 1_000 && output <= 60_000 && (tries !== 1 || output === 1_000)),
     },
   },
 });
@@ -129,7 +131,10 @@ const passedSpec = spec<(settled: readonly boolean[]) => number>({
 });
 export type Passed = Implementation<typeof passedSpec>;
 
-/** The place found as the program starts, or as the api refused it: none ever kept, one that does not read, or one that does. `since`: when it was last written. */
+/**
+ * The place found as the program starts, or as the api refused it: none ever kept, one that does not read, or one that does. `since`: when
+ * it was last written.
+ */
 export type KeptPlace = { readonly kind: 'none' } | { readonly kind: 'unread' | 'kept'; readonly since: string };
 
 /** Where the program follows the events from: its place, or now, with the time from which events were skipped; null where none was. */

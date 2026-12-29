@@ -37,6 +37,7 @@ export const PRIVATE = [
   'packages/agent-orchestrator',
   'packages/agent-runtime',
   'packages/objects',
+  'packages/sdk',
   'packages/templates',
   'packages/ui',
   'tools/guards',

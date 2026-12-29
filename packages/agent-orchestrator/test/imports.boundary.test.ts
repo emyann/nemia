@@ -154,6 +154,27 @@ const LAYERS: { name: string; at: string[]; refused: string[]; allowed: string[]
     allowed: ['effect', 'effect/unstable/httpapi', './meta.ts', 'type:../contracts/discovery.contract.ts'],
   },
   {
+    name: 'sdk',
+    at: ['packages/sdk/src'],
+    refused: [
+      'api',
+      'agent-orchestrator',
+      'agent-orchestrator/run',
+      'agent-runtime',
+      'templates',
+      'ui/ds',
+      'effect',
+      'effect/http-api',
+      'objects',
+      'objects/src/run.ts',
+      '../../objects/src/meta.ts',
+      '../../../apps/api/src/main.ts',
+      '../contracts/asks.contract.ts',
+      ...SDKS,
+    ],
+    allowed: ['type:objects', 'type:../contracts/asks.contract.ts', './api.ts', 'node:fs', 'esbuild'],
+  },
+  {
     name: 'ui',
     at: ['packages/ui/src', 'packages/ui/src/parts'],
     refused: [
@@ -183,6 +204,7 @@ const TESTS = [
   'packages/agent-orchestrator/test',
   'packages/agent-runtime/test',
   'packages/objects/test',
+  'packages/sdk/test',
   'packages/ui/test',
 ];
 

@@ -55,6 +55,9 @@ type Guarded = { name: string; dir: string; entries: readonly string[] };
  */
 const OBJECTS = { name: 'objects', dir: 'packages/objects', entries: ['objects'] } as const;
 
+/** What an author writes a program with: `run` is the entry the build's last line imports, and `src/index.ts` the author's. */
+const SDK = { name: '@nemia/sdk', dir: 'packages/sdk', entries: ['@nemia/sdk', '@nemia/sdk/run'] } as const;
+
 /** What the surfaces draw with, by the entries its `package.json` exports; a `*` stands for one part's name. */
 const UI = {
   name: 'ui',
@@ -244,6 +247,19 @@ test('code outside packages/ui imports it through its entries alone, and the sca
       .map((key) => key.replace('.', UI.name)),
     UI.entries,
   );
+});
+
+test('code outside packages/sdk imports it through its entries alone, and an author imports one of them', () => {
+  const reached = (text: string) => breaches('apps/api/test/fixtures/x.ts', text, SDK).length;
+  assert.equal(reached(`import { program } from '${SDK.name}/src/index.ts';`), 1, 'its src');
+  assert.equal(reached("import { program } from '../../../../packages/sdk/src/index.ts';"), 1, 'a relative path');
+  assert.equal(reached(`import { program } from '${SDK.name}';\nimport { run } from '${SDK.name}/run';`), 0, 'its entries');
+  assert.deepEqual(
+    workspaceFiles(SDK).flatMap((f) => breaches(f, fs.readFileSync(path.join(ROOT, f), 'utf8'), SDK)),
+    [],
+  );
+  const { exports } = JSON.parse(fs.readFileSync(path.join(ROOT, SDK.dir, 'package.json'), 'utf8')) as { exports: Record<string, string> };
+  assert.deepEqual(exports, { '.': './src/index.ts', './run': './src/run.ts', './package.json': './package.json' });
 });
 
 test('REFUSED: the ui package reached by a file of its kit no entry names, its src or a relative path; its entries let through', () => {
@@ -519,6 +535,7 @@ test('the declared-imports scan reads every workspace package, and finds workspa
     'packages/agent-orchestrator',
     'packages/agent-runtime',
     'packages/objects',
+    'packages/sdk',
     'packages/ui',
     'tools/guards',
   ])

@@ -43,7 +43,8 @@ const decided = (q: Question) => q.status === 'True' || (q.status === 'False' &&
 const reachedSpec = spec<(checking: boolean, ahead: readonly boolean[]) => boolean>({
   ensures: {
     reachedOnceTheChecksAheadPassed: {
-      description: 'A step has reached a condition exactly where it is checking its try and every check listed before it passed on that try',
+      description:
+        'A step has reached a condition exactly where it is checking its try and every check listed before it passed on that try',
       condition: ({ input: [checking, ahead], output }) => output === (checking && ahead.every((passed) => passed)),
     },
   },

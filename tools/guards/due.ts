@@ -113,7 +113,7 @@ export const WRITTEN: Readonly<Record<string, readonly string[]>> = {
   'contracts orchestrator-4': ['agent-orchestrator'],
   'contracts orchestrator-5': ['agent-orchestrator'],
   'contracts web': ['web'],
-  'contracts rest': ['agent-runtime', 'objects', 'api', 'cli', 'templates', 'design-system'],
+  'contracts rest': ['agent-runtime', 'objects', '@nemia/sdk', 'api', 'cli', 'templates', 'design-system'],
 };
 
 /**

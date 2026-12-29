@@ -1,0 +1,111 @@
+/**
+ * The builder a program is written with: what is said to it is kept, and nothing runs. The build reads its declaration off it
+ * (`declaration.ts`) and the bundle's last line runs it (`run.ts`).
+ */
+import type {
+  Answer,
+  Answered,
+  Code,
+  ConditionCall,
+  DutyAnswer,
+  DutyCall,
+  EventCall,
+  EventName,
+  Narrowed,
+  Program,
+  SettingTypes,
+} from './types.ts';
+
+/** A hook on an event, and what it is narrowed to. */
+export type EventHook = {
+  readonly event: EventName;
+  readonly narrowed: Narrowed;
+  readonly hook: (call: EventCall<SettingTypes, EventName>) => unknown;
+};
+
+/** The hook that answers a condition of a step, and the states it says; undefined where it declares none. */
+export type ConditionHook = {
+  readonly name: string;
+  readonly states: readonly Code[] | undefined;
+  readonly hook: (call: ConditionCall<SettingTypes>) => Answered<Answer>;
+};
+
+/** The hook that does a duty of a run. */
+export type DutyHook = {
+  readonly name: string;
+  readonly phase: 'setup' | 'teardown';
+  readonly optional: boolean;
+  readonly states: readonly Code[] | undefined;
+  readonly hook: (call: DutyCall<SettingTypes>) => Answered<DutyAnswer>;
+};
+
+/** All that was said to a program. */
+export type Said = {
+  readonly name: string;
+  readonly description: string;
+  readonly settings: SettingTypes;
+  readonly events: readonly EventHook[];
+  readonly conditions: readonly ConditionHook[];
+  readonly duties: readonly DutyHook[];
+};
+
+/** Where a program keeps what was said to it: a symbol every copy of the package shares, since the bundle may hold two. */
+const SAID = Symbol.for('@nemia/sdk said');
+
+/** A name as Nemia takes one for a program or a condition. */
+const NAME = /^[a-z][a-z0-9-]*$/;
+
+/** Refuses `name` where it is no name of a `what`. */
+const named = (what: string, name: string) => {
+  if (!NAME.test(name))
+    throw new TypeError(
+      `${JSON.stringify(name)} is no name of a ${what}: write lower-case letters, digits and dashes, opening on a letter`,
+    );
+};
+
+/**
+ * A new program. Add its hooks, then export it as the file's default.
+ * @param says What it is called, what it does in a sentence, and the settings of the factory it reads, each with its type.
+ */
+export function program<const S extends SettingTypes = Readonly<Record<never, never>>>(says: {
+  readonly name: string;
+  readonly description: string;
+  readonly settings?: S;
+}) {
+  named('program', says.name);
+  const events: EventHook[] = [];
+  const conditions: ConditionHook[] = [];
+  const duties: DutyHook[] = [];
+  const answers = (name: string) => {
+    named('condition', name);
+    if ([...conditions, ...duties].some((one) => one.name === name))
+      throw new TypeError(`${name} has a hook already in the program ${says.name}: a condition or a duty is answered by one`);
+  };
+  const made = {
+    on: (event: EventName, ...rest: readonly [Narrowed, EventHook['hook']] | readonly [EventHook['hook']]) => {
+      const [narrowed, hook] = rest.length === 1 ? [{}, rest[0]] : rest;
+      events.push({ event, narrowed, hook });
+    },
+    condition: (
+      name: string,
+      ...rest: readonly [{ readonly states: readonly Code[] }, ConditionHook['hook']] | readonly [ConditionHook['hook']]
+    ) => {
+      answers(name);
+      const [states, hook] = rest.length === 1 ? [undefined, rest[0]] : [rest[0].states, rest[1]];
+      conditions.push({ name, states, hook });
+    },
+    duty: (name: string, asked: Pick<DutyHook, 'phase'> & Partial<DutyHook>, hook: DutyHook['hook']) => {
+      answers(name);
+      duties.push({ name, phase: asked.phase, optional: asked.optional ?? false, states: asked.states, hook });
+    },
+    [SAID]: { name: says.name, description: says.description, settings: says.settings ?? {}, events, conditions, duties } satisfies Said,
+  };
+  return made as unknown as Program<S>;
+}
+
+/**
+ * All that was said to a program, or undefined where the value is none.
+ * @param value What a file exports as its default.
+ */
+export const saidOf = (value: unknown) =>
+  typeof value === 'object' && value !== null && SAID in value ? (value[SAID] as Said) : undefined;

@@ -1,8 +1,9 @@
 /**
  * Draws every card of the build in each theme on React 18.3.1, the way the artifact's page frames it, with the real faces served,
  * in a fresh frame 960 by 1400 so what a story opens under a field has room below it; pictures each, and measures its height in the
- * first theme. In that theme each story is drawn in its turn (`?cells`), and each drawn cell of the board is judged (`cellFault`); a
- * board story whose module names MSW handlers and no tag was never drawn and is refused (`undeclared`). Anything a card throws, asks
+ * first theme. In that theme each story is drawn in its turn (`?cells`), and each drawn cell of the board is judged (`cellFault`) once
+ * the whole card has settled; a board story whose module names MSW handlers and no tag was never drawn and is refused (`undeclared`).
+ * A board file whose stories are all left out is no card (`holdsCard`), so the other theme does not load it. Anything a card throws, asks
  * outside the frame, answers with a 400 or more, a face that does not load, a root in another theme, a card that draws nothing: each
  * is a fault, named with what to do.
  */
@@ -10,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import type { CellFault } from '../../contracts/produce.contract.ts';
-import { cellFault } from '../decide.ts';
+import { cellFault, holdsCard } from '../decide.ts';
 import type { CellReport } from '../cards/runner.ts';
 import { KIT_MAP } from '../kit/cards.ts';
 import { ofTheFrame, serve } from './serve.ts';
@@ -21,6 +22,9 @@ const THEMES = ['dark', 'light'] as const;
 /** The tallest picture taken of a card. */
 const TALLEST = 3000;
 
+/** A card to draw: its name and whether it is the board's. */
+type Asked = { readonly name: string; readonly rooted: boolean };
+
 /** What the verification found. */
 export type Verified = {
   readonly faults: string[];
@@ -28,6 +32,14 @@ export type Verified = {
   readonly reports: Record<string, CellReport[]>;
   readonly grounds: Record<string, string[]>;
 };
+
+/**
+ * Whether the artifact holds a card, by what its page reported in the first theme.
+ * @param card the card's name and whether it is the board's.
+ * @param reports what each page reported, by its card's name.
+ */
+export const isHeld = (card: Asked, reports: Verified['reports']) =>
+  holdsCard({ rooted: card.rooted, fates: reports[card.name]?.map((report) => report.fate) });
 
 /** What to do about each fault of a board story's cell. */
 const ADVICE: Readonly<Record<CellFault, (asked: number) => string>> = {
@@ -42,7 +54,7 @@ const ADVICE: Readonly<Record<CellFault, (asked: number) => string>> = {
  * The faults of one card's cells: an undeclared story, and a drawn cell that fails (`cellFault`) — every fault for a board card, what
  * threw or drew nothing for a kit card, which declares nothing.
  * @param card the card's name.
- * @param reports what its page left on `window.__cells`.
+ * @param reports what its page's `window.__cells` returned.
  * @param rooted true for a board card.
  */
 const cellFaults = (card: string, reports: readonly CellReport[], rooted: boolean) =>
@@ -84,7 +96,7 @@ const seenOf = (page: Page) =>
       theme: document.documentElement.dataset.theme,
       ground: getComputedStyle(document.body).backgroundColor,
       height: Math.max(Math.ceil(root.getBoundingClientRect().height), Math.ceil(Math.max(0, ...feet))),
-      cells: window.__cells ?? [],
+      cells: window.__cells?.() ?? [],
     };
   });
 
@@ -146,24 +158,31 @@ const drawCard = async (
 };
 
 /**
- * Draws every card in each theme, six pages at once.
+ * Draws every card in the first theme, then in the others each one the artifact holds, six pages at once; and says how many pages it drew.
  * @param project the artifact's folder.
  * @param shots the folder the pictures are written to.
  * @param cards each card's name and whether it is the board's.
  */
-export const verifyCards = async (project: string, shots: string, cards: readonly { name: string; rooted: boolean }[]) => {
+export const verifyCards = async (project: string, shots: string, cards: readonly Asked[]) => {
   fs.mkdirSync(shots, { recursive: true });
   const { base, close } = await serve(project);
   const browser = await chromium.launch();
   const found: Verified = { faults: [], heights: {}, reports: {}, grounds: {} };
-  const jobs = THEMES.flatMap((theme) => cards.map((card) => ({ ...card, theme, shots })));
+  const [first, ...others] = THEMES;
+  const jobs = cards.map((card) => ({ card, theme: first as string }));
+  let pages = 0;
   await Promise.all(
     Array.from({ length: 6 }, async () => {
-      for (let job = jobs.shift(); job; job = jobs.shift()) await drawCard(browser, base, job, found);
+      for (let job = jobs.shift(); job; job = jobs.shift()) {
+        const { card, theme } = job;
+        await drawCard(browser, base, { ...card, theme, shots }, found);
+        pages += 1;
+        if (theme === first && isHeld(card, found.reports)) jobs.push(...others.map((other) => ({ card, theme: other })));
+      }
     }),
   );
   await browser.close();
   await close();
   for (const [theme, grounds] of Object.entries(found.grounds)) found.grounds[theme] = [...new Set(grounds)];
-  return found;
+  return { ...found, pages };
 };

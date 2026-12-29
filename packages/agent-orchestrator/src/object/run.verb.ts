@@ -321,7 +321,7 @@ const joinOf = (run: Run, name: string) => {
     state: p.state,
     needs: p.needs ?? null,
     needsYou: stopped.includes(p.run) || asking.includes(p.run),
-    phase: p.phase ?? null,
+    on: p.on ?? null,
     ...stops.get(p.run),
   }));
   return { join: { split: join.split, done, released, of, words: joinWords(join.parts), parts, passedAt: join.passedAt ?? null } };

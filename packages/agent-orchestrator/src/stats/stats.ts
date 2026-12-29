@@ -649,6 +649,7 @@ const meanClock = (runs: readonly RunFact[]) => {
     personMs: part('personMs'),
     slotMs: part('slotMs'),
     runsMs: part('runsMs'),
+    cardsMs: part('cardsMs'),
     restMs: part('restMs'),
   };
   return { wallMs: Object.values(parts).reduce((n, ms) => n + ms, 0), ...parts } satisfies RunClock;

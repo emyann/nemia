@@ -51,9 +51,9 @@ export const CLOCK_REST = 'Everything else';
 
 /**
  * Where a run's wall time went, or the mean run's: sessions, checks, the wait on a person, the wait for a slot, the wait on other
- * runs, and a last line for the rest, absent when it is nothing. The rows' numbers add up to `clock.wallMs`, which the foot says, and
- * their minutes to its. The first two rows are the time at work: their minutes add up to its whole minutes, and the waits share what is
- * left of the wall's.
+ * runs, the wait on a card, and a last line for the rest, these two absent when they are nothing. The rows' numbers add up to
+ * `clock.wallMs`, which the foot says, and their minutes to its. The first two rows are the time at work: their minutes add up to its
+ * whole minutes, and the waits share what is left of the wall's.
  *
  * `head` is verbatim what the tile or the cell this hangs under shows — the time at work — so the two can never disagree by a rounded
  * minute. The wall time is the foot and not the head: the rows are the wall's parts, and the figure above them is a part of it.
@@ -78,6 +78,7 @@ export function clockBreakdown(clock: RunClock, head: string, end: string) {
           ['Waiting on you', clock.personMs],
           ['Queued for a slot', clock.slotMs],
           ['Waiting on other runs', clock.runsMs],
+          ...(clock.cardsMs === 0 ? [] : [['Waiting on a card', clock.cardsMs] as [string, number]]),
           ...(clock.restMs === 0 ? [] : [[CLOCK_REST, clock.restMs] as [string, number]]),
         ],
         minutesOf(clock.wallMs) - worked,

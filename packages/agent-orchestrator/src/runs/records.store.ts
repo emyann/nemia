@@ -288,6 +288,7 @@ type RunRead = {
   readonly pruned: string | null;
   readonly hold: string | null;
   readonly unheld: string | null;
+  readonly lifted: string | null;
   readonly assignee: string | null;
   readonly unassigned: string | null;
   readonly released: string | null;
@@ -296,12 +297,12 @@ type RunRead = {
 };
 
 /** The columns a read of runs selects. */
-const RUN_COLUMNS = `name, stamp_revision, doc, cancelled, pruned, hold, unheld, assignee, unassigned, released, labels, ${DUTIES_OF}`;
+const RUN_COLUMNS = `name, stamp_revision, doc, cancelled, pruned, hold, unheld, lifted, assignee, unassigned, released, labels, ${DUTIES_OF}`;
 
 /** A run's markers as its row holds them, with the words said to its steps. */
 const marksOfRow = (row: RunRead, said: readonly string[]) => {
   const marks: { -readonly [K in Exclude<keyof RunMarksOf, 'said' | 'duties'>]?: string } = {};
-  for (const key of ['cancelled', 'pruned', 'hold', 'unheld', 'assignee', 'unassigned', 'released', 'labels'] as const) {
+  for (const key of ['cancelled', 'pruned', 'hold', 'unheld', 'lifted', 'assignee', 'unassigned', 'released', 'labels'] as const) {
     const text = row[key];
     if (text !== null) marks[key] = text;
   }
@@ -570,7 +571,7 @@ const forgottenRows = (ks: Keyspace, id: string) =>
       Effect.gen(function* () {
         const removed: string[] = [];
         const [row] = yield* tx.rows.all<{ readonly card: string | null; readonly parent: string | null } & Record<string, string | null>>(
-          "SELECT card, parent, cancelled, pruned, hold, unheld, assignee, unassigned, refresh, released, labels FROM runs WHERE namespace = '' AND name = ?",
+          "SELECT card, parent, cancelled, pruned, hold, unheld, lifted, assignee, unassigned, refresh, released, labels FROM runs WHERE namespace = '' AND name = ?",
           [id],
         );
         const card = row?.card ?? undefined;

@@ -193,7 +193,7 @@ describe('whether a person called a run off: a pause, a hold and a record gone, 
     const hold = store.holds.put(run.id, ['other-run'], {});
     assert.ok(hold);
     assert.equal(atRoot(mayFile), false);
-    assert.equal(store.holds.lift(run.id, hold.at), true);
+    assert.ok(store.holds.lift(run.id, hold.at));
     assert.equal(atRoot(mayFile), false);
     assert.equal(atRoot(mayFileOf(run)), true);
   });

@@ -6,13 +6,13 @@
  * join while its own run still waits on the person, so it is said to wait on them, and not to have failed: its run is where they answer.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import { isAtWork, type PartStandingWord, type RunPhase, type RunState } from 'objects';
+import type { PartOn, PartStandingWord, RunState } from 'objects';
 
-/** A part as the api serves it: where it stands for the join, its own run's state and phase, and whether it needs the person. */
+/** A part as the api serves it: where it stands for the join, its own run's state, what that run is on, and whether it needs the person. */
 export type JoinSaysPart = {
   readonly standing: PartStandingWord;
   readonly state: RunState | null;
-  readonly phase: RunPhase | null;
+  readonly on: PartOn | null;
   readonly needsYou: boolean;
 };
 
@@ -20,13 +20,16 @@ export type JoinSaysPart = {
 export type PartWhy = 'waits' | 'failed' | 'cancelled' | 'missing';
 
 /** How a part's bar is drawn: the graph's marks for a step, `rest` for a part a person released. */
-export type PartBar = 'done' | 'alive' | 'yours' | 'rest' | 'todo';
+export type PartBar = 'done' | 'alive' | 'half' | 'yours' | 'rest' | 'todo';
 
 /** What is said of a part: why it needs the person, null where it does not; whether its run opens; and its bar. */
 export type PartSaid = { readonly why: PartWhy | null; readonly opens: boolean; readonly bar: PartBar };
 
 /** The part's own run waits on the person, whatever its status says besides. */
 const waitsItself = (p: JoinSaysPart) => p.state === 'waiting';
+
+/** The join still waits for the part, and nobody is asked about it. */
+const awaited = (p: JoinSaysPart) => !p.needsYou && p.standing !== 'succeeded' && p.standing !== 'released';
 
 const partSaysSpec = spec<(part: JoinSaysPart) => PartSaid>({
   ensures: {
@@ -65,10 +68,12 @@ const partSaysSpec = spec<(part: JoinSaysPart) => PartSaid>({
       condition: ({ input: [part], output }) => (output.bar === 'rest') === (!part.needsYou && part.standing === 'released'),
     },
     aliveExactlyWhileItRuns: {
-      description: "A part's bar is drawn at work exactly while the join still waits for it and its run is running",
-      condition: ({ input: [part], output }) =>
-        (output.bar === 'alive') ===
-        (!part.needsYou && part.standing !== 'succeeded' && part.standing !== 'released' && isAtWork(part.phase)),
+      description: "A part's bar is drawn at work exactly while the join still waits for it and something of its run runs on this machine",
+      condition: ({ input: [part], output }) => (output.bar === 'alive') === (awaited(part) && part.on === 'work'),
+    },
+    halfExactlyWhileItWaitsOnACondition: {
+      description: "A part's bar is drawn half filled exactly while the join still waits for it and its run only waits on a condition",
+      condition: ({ input: [part], output }) => (output.bar === 'half') === (awaited(part) && part.on === 'condition'),
     },
   },
 });

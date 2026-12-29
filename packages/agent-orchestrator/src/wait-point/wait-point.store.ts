@@ -52,7 +52,7 @@ type WaitPointShape = {
    * for, is put in the same write, or neither is; `mark` says whether that write takes the run's pruned mark back.
    */
   readonly approve: (token: GateWait, value: GateResult, hold?: ApprovalHoldPut, mark?: TakesMark) => ReturnType<Door['asks']['write']>;
-  /** Complete a hold: lifted only while it stands as read, answered true once. */
+  /** Complete a hold: lifted only while it stands as read, the moment it lifted answered once, then null. */
   readonly lift: (token: HoldWait, value: HoldResult) => ReturnType<Door['holds']['lift']>;
   /** Complete a release, once: the release written, or null where one already stands. */
   readonly release: (token: ReleaseWait, value: ReleaseResult) => ReturnType<Door['released']['put']>;

@@ -321,7 +321,16 @@ test('a waiting run and a run in flight each carry a clock whose parts add up to
   assert.equal(row.wallMs, 60 * MIN);
   assert.equal(row.finishedAt, null);
   assert.ok(row.clock);
-  assert.deepEqual(row.clock, { wallMs: 60 * MIN, sessionsMs: 10 * MIN, checksMs: 0, personMs: 50 * MIN, slotMs: 0, runsMs: 0, restMs: 0 });
+  assert.deepEqual(row.clock, {
+    wallMs: 60 * MIN,
+    sessionsMs: 10 * MIN,
+    checksMs: 0,
+    personMs: 50 * MIN,
+    slotMs: 0,
+    runsMs: 0,
+    cardsMs: 0,
+    restMs: 0,
+  });
   const { wallMs, ...parts } = row.clock;
   assert.equal(
     Object.values(parts).reduce((sum, ms) => sum + ms, 0),

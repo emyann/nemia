@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useAskNemia } from '@/components/frame/HerSheet';
-import { CutFrame, CutPress, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, RangeBar, Sticker, Rereading, ReadTrouble } from '@/components/look';
-import { Reading } from 'ui/parts';
+import { CutFrame, CutPress, FRAMED_ROW, FRAMED_TABLE, RangeBar, Sticker, Rereading, ReadTrouble } from '@/components/look';
+import { Reading, SideScroll } from 'ui/parts';
 import { Body, Cell, Column, Headline, Label, Row, Skeleton, Table, TableBody, TableHeader } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { durationWords } from '@/lib/duration';
@@ -181,7 +181,7 @@ function ChecksTable({ rows, selected, range }: { rows: readonly CheckRow[]; sel
   };
   return (
     <CutFrame size={16}>
-      <div data-table-box className={FRAMED_BOX}>
+      <SideScroll label="Checks" cut={16} data-table-box>
         <Table
           aria-label="Checks"
           density="dense"
@@ -225,7 +225,7 @@ function ChecksTable({ rows, selected, range }: { rows: readonly CheckRow[]; sel
             ))}
           </TableBody>
         </Table>
-      </div>
+      </SideScroll>
     </CutFrame>
   );
 }

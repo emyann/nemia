@@ -7,6 +7,7 @@ import { fencedCode, labelFootnotes, languageOf, placeHeadings } from '../facts/
 import { cn } from '../ds/utils.ts';
 import { Checkbox } from '../ds/index.ts';
 import { CodeBlock } from './code-block.tsx';
+import { SideScroll } from './SideScroll.tsx';
 
 const PLUGINS = [remarkGfm];
 
@@ -118,9 +119,9 @@ const COMPONENTS: Components = {
   ),
   hr: ({ node: _node, className, ...props }) => <hr className={cn('my-4 border-outline-variant', className)} {...props} />,
   table: ({ node: _node, className, ...props }) => (
-    <div className="my-3 max-w-full overflow-x-auto">
+    <SideScroll label="Table" outerClassName="my-3">
       <table className={cn('w-max border-collapse text-left text-[0.95em]', className)} {...props} />
-    </div>
+    </SideScroll>
   ),
   th: ({ node: _node, className, ...props }) => (
     <th className={cn('border-b border-outline px-2 py-1 font-semibold', className)} {...props} />

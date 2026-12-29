@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsSkills as SkillsRead } from 'objects';
 import { CutFrame, RuleBar, TextLink, Rereading, ReadTrouble } from '@/components/look';
-import { CutTag, Reading } from 'ui/parts';
+import { CutTag, Reading, SideScroll } from 'ui/parts';
 import { Body, Cell, Column, Label, Title, Row, Skeleton, Table, TableBody, TableHeader } from 'ui/ds';
 import { factorySkillsQuery } from '@/lib/api/skills';
 import { definitionLink } from '@/lib/factoryAddress';
@@ -96,7 +96,7 @@ function SkillsTable({
   const before = RANGE_WORDS[range].before;
   return (
     <CutFrame size={16}>
-      <div data-skills-scroll className="overflow-x-auto">
+      <SideScroll label="Skills loaded" cut={16} data-skills-scroll>
         <Table
           aria-label="Skills loaded"
           className="min-w-[40rem]"
@@ -127,7 +127,7 @@ function SkillsTable({
             ))}
           </TableBody>
         </Table>
-      </div>
+      </SideScroll>
     </CutFrame>
   );
 }

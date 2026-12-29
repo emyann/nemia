@@ -31,7 +31,10 @@ const partsOf = (section: HTMLElement, drawn: Drawn) => ({
   list: section.querySelector<HTMLElement>(`[data-waiting-list="${drawn}"]`)!,
 });
 
-/** The run of `section`'s list, drawn as `drawn`, that shows most, the first of those that show as much: its id, or null where none shows. */
+/**
+ * The run of `section`'s list, drawn as `drawn`, that shows most, the first of those that show as much: its id, or null where none
+ * shows.
+ */
 const mostInView = (section: HTMLElement, drawn: Drawn) => {
   const { box, list } = partsOf(section, drawn);
   const room = box.getBoundingClientRect();
@@ -65,8 +68,8 @@ const bringFirst = (section: HTMLElement, drawn: Drawn, id: string) => {
  * right after it, the runs side by side, each a card (`WaitingCard`) or, folded, two short lines (`WaitingLine`), with an arrow to each
  * side and which are in view while there are more than it shows (`SideScroll`). The fold is kept by this browser, for every factory. A
  * press on it swaps the two lists, which stand in one place, one closing as the other opens, so what is under them moves one way;
- * and the first run in view, or the one that shows most where none is whole, stays in view. A list opens from one pixel, not none: with no height it would hold the box no wider than it
- * shows, and the box would lose its place where the other list has gone first.
+ * and the first run in view, or the one that shows most where none is whole, stays in view. A list opens from one pixel, not none: with
+ * no height it would hold the box no wider than it shows, and the box would lose its place where the other list has gone first.
  * @param props.runs The runs that wait, in the api's order.
  * @param props.count How many wait, as the api counts them.
  * @param props.among The page's runs, which say how many wait on each.

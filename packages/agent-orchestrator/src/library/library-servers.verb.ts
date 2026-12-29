@@ -9,9 +9,8 @@ import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { builtinServers, BUILTIN_SERVERS } from '../factory/servers/servers.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '../object/listed.verb.ts';
-import { specOf } from '../factory/object/mcp-server.verb.ts';
-import { headersKept, writeRefusal } from '../factory/servers/servers.verb.ts';
-import { factoryServerRefusal, serverNameRefusal } from '../factory/servers/index.ts';
+import { headersKept, serverGiven } from '../factory/servers/servers.verb.ts';
+import { serverFacts } from '../factory/servers/index.ts';
 import { installedPlugins, libraryServers, serverDigest, writeLibraryServers } from './library.store.ts';
 import { CatalogDoor } from '../skills/catalog.store.ts';
 import { libraryUsers, recordedAt } from './library.verb.ts';
@@ -32,13 +31,13 @@ export const libraryServerObjects = Effect.fn('libraryServerObjects')(function* 
   const filedAt = recordedAt(home, DEFAULT_NAMESPACE);
   const own = yield* Effect.all(
     Object.entries(mine).map(([name, server]) =>
-      serverObject(home, name, specOf(server), 'user', filedAt, stamps, installedOf(home, name, server, catalogs)),
+      serverObject(home, name, serverFacts(server, true), 'user', filedAt, stamps, installedOf(home, name, server, catalogs)),
     ),
   );
   const builtin = yield* Effect.all(
     builtinServers(BUILTIN_SERVERS)
       .filter((s) => mine[s.name] === undefined)
-      .map(({ name, ...server }) => serverObject(home, name, specOf(server, false), 'builtin', filedAt, stamps, undefined)),
+      .map(({ name, ...server }) => serverObject(home, name, serverFacts(server, false), 'builtin', filedAt, stamps, undefined)),
   );
   return [...own, ...builtin].sort((a, b) =>
     a.metadata.name < b.metadata.name ? -1 : a.metadata.name > b.metadata.name ? 1 : 0,
@@ -102,12 +101,7 @@ const serverObject = (
  * @param write The server's write as it was sent.
  */
 export function libraryServerWritten(home: string, name: string, write: McpServerWrite, { dryRun = false }: { dryRun?: boolean } = {}) {
-  const bad = serverNameRefusal(name) ?? writeRefusal(write);
-  if (bad !== undefined) throw new Invalid({ message: bad, details: { kind: 'McpServer', name } });
-  const { type, ...rest } = write;
-  const server = { ...rest, type: type ?? 'http' };
-  const refused = factoryServerRefusal(server);
-  if (refused !== undefined) throw new Invalid({ message: `${refused} Nothing was recorded.`, details: { kind: 'McpServer', name } });
+  const server = serverGiven(name, write);
   const mine = libraryServers(home);
   const kept = headersKept(server, mine[name]);
   if (!dryRun) writeLibraryServers(home, { ...mine, [name]: kept });
@@ -130,7 +124,7 @@ export const libraryServerPreviewed = Effect.fn('libraryServerPreviewed')(functi
   return yield* serverObject(
     home,
     name,
-    specOf(server),
+    serverFacts(server, true),
     'user',
     recordedAt(home, DEFAULT_NAMESPACE),
     yield* atRevisions('McpServer', home),

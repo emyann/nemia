@@ -8,7 +8,7 @@
 import { Option, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { McpServer, RemoteMcpServer } from './seam.ts';
+import type { LocalMcpServer, McpServer, RemoteMcpServer } from './seam.ts';
 import type { HarnessArgs } from './args.ts';
 import type { TransportOf } from '../../contracts/transport.contract.ts';
 import { MCP_TRANSPORTS } from './mcp-transports.ts';
@@ -109,6 +109,9 @@ export const mcpRefuses = (mcp: unknown) => {
   return undefined;
 };
 
+/** The form of a server's bytes, which is the form of the server: a local one stays local, and a remote one remote. */
+type BytesOf<S extends McpServer> = S extends LocalMcpServer ? LocalMcpServer : RemoteMcpServer;
+
 /**
  * One recorded server as a harness is handed it: the same facts, rebuilt in one fixed key order — `type`, `url`, `headers` sorted by
  * name, then `oauth` — and nothing else.
@@ -121,10 +124,26 @@ export const mcpRefuses = (mcp: unknown) => {
  * sign-in.
  *
  * `oauth` sits outside the hash, which is why it may be edited without asking for a new sign-in; a header may not (measured,
- * finding 6). Pure.
- * @param server The recorded remote server.
+ * finding 6).
+ *
+ * A server the harness starts is rebuilt the same way, in the order `type`, `command`, `args`, `env`; it signs in to nothing, so no
+ * sign-in rests on its bytes. Pure.
+ * @param server The recorded server, a remote one or one the harness starts.
  */
-export const mcpServerOf = (server: RemoteMcpServer) => ({
+export const mcpServerOf = <S extends McpServer>(server: S) =>
+  ('command' in server ? localOf(server) : remoteOf(server)) as BytesOf<S>;
+
+/** A server the harness starts, in its one key order. */
+const localOf = (server: LocalMcpServer) =>
+  ({
+    type: 'stdio',
+    command: server.command,
+    ...(server.args === undefined ? {} : { args: [...server.args] }),
+    ...(server.env === undefined ? {} : { env: { ...server.env } }),
+  }) satisfies LocalMcpServer;
+
+/** A server the harness connects to, in its one key order. */
+const remoteOf = (server: RemoteMcpServer) => ({
   type: server.type,
   url: server.url,
   ...(server.headers === undefined

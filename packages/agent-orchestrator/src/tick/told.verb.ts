@@ -72,7 +72,8 @@ import { factoryOrNone, FactoryDoor } from '../factory/door/factories.store.ts';
 import { placedVolumes } from '../factory/volume/index.ts';
 import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 import { FactoryName } from '../factory/factory.model.ts';
-import type { FactoryServers } from '../factory/servers/index.ts';
+import { isLocalServer, type FactoryServer, type FactoryServers, type HandedServer } from '../factory/servers/index.ts';
+import { serverProgram } from '../factory/servers/local/install.store.ts';
 import { addedServers } from '../library/library.verb.ts';
 import { cardsViewed } from '../cards/cards.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -400,10 +401,26 @@ export const sessionCwd = (
 export const recordedServers = (factory: string | undefined, home: string, own: FactoryServers) => {
   try {
     const record = { ...addedServers(home, factory ?? DEFAULT_NAMESPACE), ...own };
-    return Object.fromEntries(Object.entries(record).map(([server, at]) => [server, mcpServerOf(at)]));
+    return Object.fromEntries(Object.entries(record).map(([name, server]) => [name, handedServer(home, server)]));
   } catch {
     return {};
   }
+};
+
+/**
+ * One recorded server as a filing is handed it: a local one by the program its installed package starts, with the folder it is kept in. One
+ * not installed is handed the folder itself, which starts nothing, so its name never falls back to the checkout's `.mcp.json`: a pass
+ * holds the step before it comes to that (`servers-ready.verb.ts`).
+ */
+const handedServer = (home: string, server: FactoryServer): HandedServer => {
+  if (!isLocalServer(server)) return { server: mcpServerOf(server) };
+  const found = serverProgram(home, server);
+  const command = found.program ?? found.folder;
+  const { type, args, env } = server;
+  return {
+    server: mcpServerOf({ type, command, ...(args && { args: [...args] }), ...(env && { env: { ...env } }) }),
+    folder: found.folder,
+  };
 };
 
 /**

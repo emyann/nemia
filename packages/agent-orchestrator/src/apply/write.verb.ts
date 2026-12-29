@@ -15,7 +15,6 @@ import {
   type AgentSpec,
   type HireSpec,
   type LibraryAddSpec,
-  type McpServerSpec,
   type ProposedObject,
   type RoleBindingSpec,
   type RoleSpec,
@@ -36,6 +35,7 @@ import { nodeDraftOf } from '../propose/index.ts';
 import { definitionRevisionNow, definitionsSwept } from '../definition-index/definition-index.store.ts';
 import { FactoryDoor, filedFactory } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
+import { headersKept, serverGiven } from '../factory/servers/servers.verb.ts';
 import { ownAgentRefusal } from '../factory/wiring/own-agent.store.ts';
 import { wire } from '../factory/wiring/wire.verb.ts';
 import { withoutEntry } from '../factory/wiring/index.ts';
@@ -253,16 +253,17 @@ const hireWritten = (place: ProposalPlace, factory: string, object: ProposedObje
     return uncounted(object);
   });
 
-/** An McpServer recorded, or taken back where it is removed. */
+/** An McpServer recorded as a direct write records one (`serverGiven`, `headersKept`), or taken back where it is removed. */
 const serverWritten = (factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
     const door = (yield* FactoryDoor).servers;
     const name = FactoryName.read(factory);
     const servers = yield* door.read(name);
+    const server = object.metadata.name;
     const now =
       verbOf(object) === 'delete'
-        ? withoutEntry(servers, object.metadata.name)
-        : { ...servers, [object.metadata.name]: object.spec as McpServerSpec };
+        ? withoutEntry(servers, server)
+        : { ...servers, [server]: yield* tried(() => headersKept(serverGiven(server, object.spec), servers[server], server)) };
     yield* door.write(name, now);
     return uncounted(object);
   });

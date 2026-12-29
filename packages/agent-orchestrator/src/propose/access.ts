@@ -5,6 +5,7 @@
 import { fenceReach } from 'agent-runtime/vocabulary';
 import type { Access, AccessChangeOf, AccessTogetherOf, WidenedByOf } from '../../contracts/proposal-access.contract.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
+import { isLocalWritten, localServerLine } from '../factory/servers/local/local.ts';
 import { FENCE_KEYS } from '../workflow/index.ts';
 
 /** A step's fence keys this reads, by the layer's own list (`FENCE_KEYS`): its allows, its denies and its permission mode. */
@@ -53,19 +54,21 @@ export const widenedBy: WidenedByOf = (before, after) => {
 /**
  * The lines of `widenedBy` as a person reads them: a lost deny, which `accessOf` wrote as `<step>: deny <rule>` or `deny <rule>`, said as
  * `<step>: no longer denies <rule>`; a command that changed, which `settingsPairs` wrote whole to compare it, by whose it is and which,
- * its text left to the diff; what it passes its harness and a role's file the same; each allow as it was written. Not part of the
+ * its text left to the diff; what it passes its harness and a role's file the same; each allow as it was written, a server's line above all,
+ * whose arguments and environment are a stranger's text and may hold the words of any other line. Not part of the
  * contract, which counts the lines and says nothing of their words.
  * @param before The object's access before the change.
  * @param after The object's access after the change; null where it is no longer there.
  */
 export const widenedLines = (before: Access, after: Access | null) =>
-  widenedBy(before, after).map((line) =>
-    line
+  widenedBy(before, after).map((line) => {
+    if (line.startsWith('server ')) return line;
+    return line
       .replace(/^((?:[^:]*: )?)deny /, '$1no longer denies ')
       .replace(/^([^:]*: )command (\S+) [\s\S]*$/, '$1its $2 command changes')
       .replace(/^([^:]*: )passes (\S+) [\s\S]*$/, '$1changes its $2')
-      .replace(/^(role file [^:]*): [\s\S]*$/, '$1 changes'),
-  );
+      .replace(/^(role file [^:]*): [\s\S]*$/, '$1 changes');
+  });
 
 /** An object's access where it is not there: nothing let through, nothing refused, the lowest mode. */
 export const NO_ACCESS: Access = { allows: [], denies: [], mode: 0 };
@@ -137,6 +140,10 @@ export const keysAccess = (keys: Readonly<Record<string, unknown>>, at: string) 
   mode: modeRank(keys[MODE]),
 });
 
+/** The line of the server `name`: a remote one's transport and url, or all a local one runs (`localServerLine`). */
+const serverLine = (name: string, server: Readonly<Record<string, unknown>>) =>
+  isLocalWritten(server) ? localServerLine(name, server) : `server ${name} ${String(server.type ?? 'http')} ${String(server.url ?? '')}`;
+
 /** Accesses joined: every rule of each, and the furthest mode. */
 const joined = (all: readonly Access[]) => ({
   allows: all.flatMap((a) => a.allows),
@@ -170,7 +177,11 @@ export function accessOf(kind: string, name: string, spec: unknown) {
         mode: 0,
       };
     case 'McpServer':
-      return { allows: [`server ${name} ${String(s.type)} ${String(s.url)}`], denies: [], mode: 0 };
+      return { allows: [serverLine(name, s)], denies: [], mode: 0 };
+    case 'LibraryAdd':
+      return s.kind === 'McpServer'
+        ? { allows: [serverLine(String(s.name), recordOf(s.server))], denies: [], mode: 0 }
+        : NO_ACCESS;
     case 'Role':
       return {
         allows: (Array.isArray(s.rules) ? s.rules.map(recordOf) : []).flatMap((rule) =>

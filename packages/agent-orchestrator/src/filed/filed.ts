@@ -12,7 +12,8 @@ import { handedMounts, type HandedFiles } from '../artifacts/artifacts.ts';
 import { DEFAULT_HARNESS, declarationOf, isRemoteHarness } from '../harness/harness.ts';
 import { addedFolderReadsOf, fenceReach, unruledIn } from 'agent-runtime/vocabulary';
 import { filedSettings, SETTINGS_HARNESS } from '../harness-settings/harness-settings.ts';
-import { splitServers, type FactoryServer, type FactoryServers } from '../factory/servers/index.ts';
+import { splitServers, type HandedServer } from '../factory/servers/index.ts';
+import { filledIn, type RecordFolders } from '../factory/servers/local/local.ts';
 import type { HandedRunMounts } from '../../contracts/handed-runs.contract.ts';
 import type { HandedRunFolders } from '../../contracts/handed-folders.contract.ts';
 import { handedFolders } from './handed-folders/handed-folders.ts';
@@ -84,7 +85,7 @@ export const filedConfig = <Own extends object>(
      * caller that passed none would silently give the step no factory server and have it refused for a name the checkout does not
      * declare. `{}` or absent: every name resolves against the checkout, as it did.
      */
-    servers?: FactoryServers;
+    servers?: Readonly<Record<string, HandedServer>>;
     /**
      * The harness folder of the run's factory for a harness (`filedAt`, `harnessFolderFor`), so its sessions keep what they remember by a
      * server's name in the factory's own folder. Absent, or answering undefined (the default factory, a harness with no folder): none.
@@ -112,6 +113,10 @@ export const filedConfig = <Own extends object>(
 ) => {
   const others = [...(stepMounts(step, run.mounts) ?? []), ...volumeMounts(step, run.volumes), ...folders(filedFolders(step, steps, t))];
   const placed = placedOf(step, run, t, others);
+  const { packages, ...served } = serversOf(step, t.servers, {
+    [STEP_FILES]: stepFilesOf(step, t.runArtifacts),
+    [WORKSPACE]: t.workspace,
+  });
   const owned = placed.own(ownWith(step, run.harnessSettings, t.own));
   const told = placed.mounts.map(mountOf);
   const { env: passedEnv, ...ownRest } = owned.own as typeof owned.own & { env?: Record<string, string> };
@@ -123,8 +128,8 @@ export const filedConfig = <Own extends object>(
     tools: step.tools,
     ...fenceRules(step, placed.rule, placed.denies),
     budgetUsd: t.budgetUsd,
-    ...mountsOf([...told, ...backendMounts(step, told, { ...t, beside: [...placed.home, ...(t.beside ?? [])] })]),
-    ...serversOf(step, t.servers),
+    ...mountsOf([...told, ...backendMounts(step, told, { ...t, beside: [...placed.home, ...packages, ...(t.beside ?? [])] })]),
+    ...served,
     ...placed.servedFrom,
     ...folderOf(step, t.harnessFolderFor),
     ...stepFilesEnv(step, t.runArtifacts, { workflowFiles: t.workflowFiles, carriedFiles: t.carriedFiles }, run.labels, {
@@ -669,26 +674,36 @@ export const workflowMounts = (step: Pick<StepSpec, 'harness'>, dir: string | un
  * The factory comes first, and the name is *removed* from `projectMcp` rather than left on both: a name on both lists trips the
  * runtime's own "one would hide the other" refusal (`projectMcpRefusalOf`) and refuses the step instead of resolving it.
  *
+ * A local server's arguments and environment have the step's own folders put in (`filledIn`), so no harness is asked to; `packages` are the
+ * folders of the local servers named, which the system that runs the session gives it to read.
+ *
  * None for a step with no agent, and no key at all for an agent frozen before it named any, whose sessions load the whole file as they
  * did.
  */
-const serversOf = (step: Pick<StepSpec, 'agent'>, record: FactoryServers | undefined) => {
-  if (step.agent === undefined)
-    return { projectMcp: [] } satisfies { projectMcp?: string[]; mcp?: Record<string, FactoryServer> } as {
-      projectMcp?: string[];
-      mcp?: Record<string, FactoryServer>;
-    };
-  if (step.agent.mcp === undefined)
-    return {} satisfies { projectMcp?: string[]; mcp?: Record<string, FactoryServer> } as {
-      projectMcp?: string[];
-      mcp?: Record<string, FactoryServer>;
-    };
+const serversOf = (step: Pick<StepSpec, 'agent'>, record: Readonly<Record<string, HandedServer>> | undefined, folders: RecordFolders) => {
+  type Served = { projectMcp?: string[]; mcp?: Record<string, HandedServer['server']>; packages: readonly Beside[] };
+  if (step.agent === undefined) return { projectMcp: [], packages: [] } satisfies Served as Served;
+  if (step.agent.mcp === undefined) return { packages: [] } satisfies Served as Served;
   const { mcp, checkout } = splitServers(step.agent.mcp, record);
-  return { projectMcp: checkout, ...(mcp === undefined ? {} : { mcp }) } satisfies {
-    projectMcp?: string[];
-    mcp?: Record<string, FactoryServer>;
-  } as { projectMcp?: string[]; mcp?: Record<string, FactoryServer> };
+  const handed = Object.entries(mcp ?? {});
+  return {
+    projectMcp: checkout,
+    ...(mcp === undefined ? {} : { mcp: Object.fromEntries(handed.map(([name, h]) => [name, filledServer(h.server, folders)])) }),
+    packages: handed.flatMap(([, h]) => (h.folder === undefined ? [] : [{ path: h.folder, access: 'read' as const }])),
+  } satisfies Served as Served;
 };
+
+/** `server` with the step's folders put in each argument and environment value of a local one; a remote one as it is. */
+const filledServer = (server: HandedServer['server'], folders: RecordFolders): HandedServer['server'] =>
+  'command' in server
+    ? {
+        ...server,
+        ...(server.args && { args: server.args.map((arg) => filledIn(arg, folders)) }),
+        ...(server.env && {
+          env: Object.fromEntries(Object.entries(server.env).map(([name, value]) => [name, filledIn(value, folders)])),
+        }),
+      }
+    : server;
 
 /** `mounts` as a config holds them: the key, or none for no folder. */
 const mountsOf = (mounts: (Mount | BesideMount)[]) =>

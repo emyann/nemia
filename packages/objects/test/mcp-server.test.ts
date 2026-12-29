@@ -6,7 +6,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
-import { API_VERSION, HEADER_MASK, McpServer, McpServerWrite, SignInState } from 'objects';
+import { API_VERSION, HEADER_MASK, McpServer, McpServerWrite, SignInState, serverTarget } from 'objects';
 import { answered, taken } from './served.ts';
 
 const github = {
@@ -48,7 +48,25 @@ test("the header mask is no value a header is sent with, and the write takes the
   assert.deepEqual(taken('mcpservers', 'put', { url: 'https://x.example/mcp' }), { url: 'https://x.example/mcp' });
   const signedIn = { url: 'https://x.example/mcp', oauth: { clientId: 'abc' } };
   assert.deepEqual(taken('mcpservers', 'put', signedIn), signedIn);
-  assert.equal(taken('mcpservers', 'put', { type: 'http' }), undefined);
+  assert.equal(taken('mcpservers', 'put', { type: 'carrier-pigeon' }), undefined);
+});
+
+const files = {
+  type: 'stdio',
+  package: { registryType: 'npm', identifier: '@acme/files', version: '1.2.3' },
+  command: 'files',
+  args: ['--root', '/srv'],
+  env: { LOG_LEVEL: 'debug' },
+} as const;
+
+test("a local server is served with its package and its install, taken whole, and one line says what each server is", () => {
+  const served = { ...github, spec: files, status: { install: { phase: 'failed', message: 'no such version' } } };
+  assert.deepEqual(answered('mcpservers', 'get', served), served);
+  assert.equal(answered('mcpservers', 'get', { ...served, status: { install: { phase: 'lost' } } }), undefined);
+  assert.deepEqual(taken('mcpservers', 'put', files), files);
+  assert.deepEqual(taken('mcpservers', 'put', { command: 'npx' }), { command: 'npx' }, 'a bare command reaches the refusal that says the fix');
+  assert.equal(serverTarget(files), '@acme/files@1.2.3');
+  assert.equal(serverTarget(github.spec), github.spec.url);
 });
 
 test("the sign-in's answers are the Api's endpoints', both roads decode, and one endpoint's answer is not another's", () => {

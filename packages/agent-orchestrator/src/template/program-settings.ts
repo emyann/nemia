@@ -1,6 +1,6 @@
 /**
  * The settings a program names to read as it runs (`settings:` of `programs/<name>/program.yaml`), and why one is refused, as the template
- * is checked (`programRefusals`, check.ts): nothing declares it, so the program would find no value for it. Pure.
+ * is checked (`programRefusals`, programs.ts): nothing declares it, so the program would find no value for it. Pure.
  */
 
 /** One program's declaration as its document says it. */

@@ -609,7 +609,8 @@ test('AsksOfYou lists each ask as one line, a button that shows its step in the 
 });
 
 test('the receipts are links to the page with ?receipt=, each drawn only where the run has something of it, in their order; none opens before it is asked', async () => {
-  const { Receipts, RECEIPTS } = await import('../src/components/run/Receipts.tsx');
+  const { Receipts } = await import('../src/components/run/Receipts.tsx');
+  const { RECEIPTS } = await import('../src/lib/receipts.ts');
   const run = atGate();
   const html = await pagedWith(createElement(Receipts, { run }), readsOf(run, []));
   const links = [...html.matchAll(/data-receipt-link="(\w+)"/g)].map((m) => m[1]);

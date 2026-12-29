@@ -2925,7 +2925,7 @@ spec:
   made and at an upgrade (`listensUnheld`). A narrowing a setting renders blank is left out. `writes:` may be left out. Served as
   `spec.listens`, drawn beside what it writes by `nemia get programs` and the factory's settings page.
 - **A program may name the settings it reads as it runs**, in `settings:`, each one the template declares or a problem of the check
-  (`programRefusals`, `src/template/check.ts`). The factory's settings list it as a reader of each, beside those whose text is filled
+  (`programRefusals`, `src/template/programs.ts`). The factory's settings list it as a reader of each, beside those whose text is filled
   with one (`readersOf`). It is a declaration alone: a program reads the values through the api, and neither the
   task's digest nor `factory.json` holds the list. A setting that changes still files the factory's programs again, as every change of its
   spec does (its generation, in `programTaskId`).
@@ -5683,6 +5683,7 @@ holding a concurrency slot forever.
 | `src/keys/keys.ts` | a step's keys read one each — pure: a value as written, the value the step carries, or the refusal that names the fix (`wordOf`, `contextOf`, `budgetOf`, `gateOf`, `slotOf`, `outputOf`), and skills or a system prompt a step's sessions cannot reach (`composedRefusal`) |
 | `src/keys/tools.ts` | a step's tool rules — pure: its `tools` (`toolsOf`), its allow and deny rules, a write named as anything but `Edit` refused (`rulesOf`), and the rule offered for a call a fenced step was denied (`allowRuleOf`, `disallowedBy`) |
 | `src/keys/denied-apart.ts` | a session's refused calls split once, for every reader: the judged ones, and those nobody judged, each with why (`deniedApart`, `refusedCallsOf`) — pure |
+| `src/near/near.ts` | the words a refused one may have meant — pure: those of a list equally near it, by its stem and then by the letters that differ (`nearestWords`, proved by `contracts/nearest-words.contract.ts`), and what a cause says of a word that takes the place of the one written (`nearTo`) |
 | `src/former/former.ts` | a key under the name it had before — pure: `FORMER_KEYS`, and an agent's own `FORMER_OWN_KEYS` with its words (`harnessPromptNamed`), read in a file (`readKeys`) and on a frozen record (`asNamed`), written back in the form the file has (`formerKeyWritten`), and the fence a step asks for under either key (`modeOf`) |
 | `src/frontmatter/frontmatter.ts`, `frontmatter.verb.ts` | a frontmatter block as YAML 1.2 — pure: the one reader of every step, agent, skill and card (`readFrontmatter`, `frontmatterOrNull`), the former line form refused at its line, the YAML to write named (`inFormerForm`), a list key's value as its one string (`flatValue`), the one writer (`renderFrontmatter`), a key set or taken out (`withKey`), a former file rewritten (`rewriteFormer`); and `nemia frontmatter rewrite` (`FRONTMATTER_REWRITE`) |
 | `src/workflow/step-file.ts` | one step file — pure: read into a `Workflow` through each key's reader, an unknown key refused (`parseWorkflow`), and written back, the parser run backwards (`renderStep`) |

@@ -1,7 +1,7 @@
 /**
  * The public events a program says it listens to (`listens:` of `programs/<name>/program.yaml`), each narrowed where wanted by a workflow,
  * a step and a run's labels, and why one is refused: for what the entry says alone (`listensRefused`), read as the template is written
- * (`programRefusals`, check.ts) and again once its settings are rendered (`renderedPrograms`, factory/applied/render.ts), and for a
+ * (`programRefusals`, programs.ts) and again once its settings are rendered (`renderedPrograms`, factory/applied/render.ts), and for a
  * workflow or a step the factory has not (`listensUnheld`), read where the whole is resolved. An entry grants nothing and holds no run.
  * Pure.
  */

@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { BLOCK_KINDS, BlocksPage, type BlocksView } from '@/components/library/BlocksPage';
+import { BlocksPage, type BlocksView } from '@/components/library/BlocksPage';
+import { BLOCK_KINDS } from '@/lib/blocks';
 import { LibraryReading } from '@/components/library/LibraryReading';
 import { catalogsQuery } from '../lib/api/catalogs.ts';
 import { libraryQuery } from '../lib/api/storeLibrary.ts';

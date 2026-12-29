@@ -2,26 +2,26 @@
  * What the frame's side sheet shows (`FrameSheet`) where the address names a bar, read from the address (`useBar`): nothing while it is
  * closed, else the bar for the thing it names, drawn afresh for each thing, or for each run for its steps.
  */
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { barValue } from '@/lib/bar';
 import type { FeedStatus } from '@/lib/feedStatus';
 import { useBar } from '@/lib/useBar';
-import { GaugesBar } from '../frame/GaugesBar';
+import { loadedLater } from '../frame/loadedLater';
 import { SheetReading } from '../frame/SheetReading';
-import { StartBar } from './FactoryStart';
 
-const RunBar = lazy(() => import('../run/RunBar').then((m) => ({ default: m.RunBar })));
-const SpecBar = lazy(() => import('../step/SpecBar').then((m) => ({ default: m.SpecBar })));
-const StepBar = lazy(() => import('../step/StepBar').then((m) => ({ default: m.StepBar })));
-const TokenBar = lazy(() => import('../token/TokenBar').then((m) => ({ default: m.TokenBar })));
-const NewTokenBar = lazy(() => import('../token/NewToken').then((m) => ({ default: m.NewTokenBar })));
+const GaugesBar = loadedLater(() => import('../frame/GaugesBar').then((m) => m.GaugesBar));
+const StartBar = loadedLater(() => import('./FactoryStart').then((m) => m.StartBar));
+const RunBar = loadedLater(() => import('../run/RunBar').then((m) => m.RunBar));
+const SpecBar = loadedLater(() => import('../step/SpecBar').then((m) => m.SpecBar));
+const StepBar = loadedLater(() => import('../step/StepBar').then((m) => m.StepBar));
+const TokenBar = loadedLater(() => import('../token/TokenBar').then((m) => m.TokenBar));
+const NewTokenBar = loadedLater(() => import('../token/NewToken').then((m) => m.NewTokenBar));
 
 /**
  * The bar the address opens, keyed by what it shows, so a switch to another thing starts from nothing; none while it is closed. A step's
  * is keyed by its run alone, and draws its panel afresh for each step itself. The gauges say `feed`, the workflow
  * feed's state. A bar's code is loaded when it first opens, the shape of a panel standing meanwhile, so no page's first load holds a
- * run's parts it does not draw; the gauges are the frame's own and light, and the start's bar is in the entry beside the button that
- * opens it (`RunsStart`).
+ * bar it does not draw.
  */
 export function OpenBar({ feed }: { feed: FeedStatus }) {
   const { open } = useBar();

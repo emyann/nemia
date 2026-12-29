@@ -8,7 +8,7 @@
  * The fold the sheet makes under 1600 is read, never written: no `sidebar_state` cookie is written for it, and the sidebar comes back as
  * the person keeps it the moment the sheet closes. Her sheet stays open across pages, as the frame does.
  */
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useMatches } from '@tanstack/react-router';
 import { useNemiaPresence } from '@/components/nemia/useNemiaPresence';
@@ -20,6 +20,7 @@ import { askWords } from '@/lib/askNemia';
 import { frameFold, sidebarCookie, sidebarOpenOf } from '@/lib/frameFold';
 import { useMedia } from '@/lib/useMedia';
 import { useBar } from '@/lib/useBar';
+import { loadedLater } from './loadedLater';
 import { SheetReading } from './SheetReading';
 import type { AskAbout } from '../../../contracts/ask-nemia.contract.ts';
 import { useNemiaChat } from '@/lib/useNemiaChat';
@@ -99,7 +100,7 @@ export function useOwnsChat() {
   return useMatches({ select: (matches) => matches.some((match) => match.staticData?.ownsChat) });
 }
 
-const ChatPanel = lazy(() => import('@/components/nemia/chat/ChatPanel').then((m) => ({ default: m.ChatPanel })));
+const ChatPanel = loadedLater(() => import('@/components/nemia/chat/ChatPanel').then((m) => m.ChatPanel));
 
 /** The sidebar and the narrow screen's drawer as the frame holds them, and the presses that change them. */
 type FrameSidebarState = {

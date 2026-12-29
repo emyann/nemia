@@ -15,7 +15,7 @@ import { OpenApi } from 'effect/http-api';
 import type { ApiEndpointName } from './api.ts';
 import { type AskedAgainTask, CLI, type CommandWords, type FollowedTask, type LinkTask } from './command.ts';
 import { type EndpointShape, keysOfEndpoint, streamsOf } from './endpoint-keys.ts';
-import { INBOX_SORTS } from './commands-reads.ts';
+import { INBOX_SORTS } from './inbox-sorts.ts';
 import { FACTORY_INCLUDES } from './words.ts';
 import type { KindVerb } from './kind-route.ts';
 import { READS } from './reads.ts';

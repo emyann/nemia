@@ -1,0 +1,131 @@
+What the board's first load held before what Home does not draw was taken out of it: `node tools/store-measure/entry.ts`, on the board of 497128b239
+(2026-12-29). The measure after is `entry2.txt`, and the two beside the time to first draw `entry2-vs-entry1.txt`.
+
+The first load, KB in brotli and KB minified:
+   846.1   3705.9  assets/index-B34YISav.js
+     0.4      0.8  assets/rolldown-runtime-BLXQ4ufn.js
+   846.5   3706.7  together
+
+What it holds, KB minified:
+   774.1  objects/src
+   370.1  react-aria
+   262.2  recharts
+   217.1  effect
+   207.2  react-dom
+   204.1  web/src/components/look
+   202.6  ui/src/ds/components
+   143.5  web/src/lib
+   110.0  react-aria-components
+    70.5  cn
+    68.5  web/src/lib/api
+    63.0  the bundler
+    62.2  web/src/components/frame
+    51.8  @tanstack/router-core
+    46.0  ui/src/parts
+    44.4  tailwind-variants
+    43.3  web/src/components/library
+    39.5  react-stately
+    38.4  ui/src/ds
+    35.1  @tanstack/query-core
+    29.0  framer-motion
+    28.6  tailwind-merge
+    27.2  micromark-core-commonmark
+    25.9  cronstrue
+    23.6  web/src/components/factory
+    22.7  web/src/routes
+    22.3  web/src/components/run
+    21.5  d3-shape
+    20.7  date-fns
+    18.4  property-information
+    17.4  blobatar
+    17.3  web/src/components/step
+    14.6  es-toolkit
+    14.4  d3-scale
+    14.3  motion-dom
+    13.5  @tanstack/react-router
+    12.9  decimal.js-light
+    11.7  @reduxjs/toolkit
+    11.1  immer
+    11.0  mdast-util-to-markdown
+    11.0  lucide-react
+    10.8  mdast-util-from-markdown
+    10.7  mdast-util-to-hast
+    10.7  web/src/components/agent
+    10.3  web/src/components/inbox
+     9.3  d3-time-format
+     9.3  micromark
+     8.3  react
+     8.2  web/src
+     8.1  web/src/components/setup
+     8.1  ui/src/facts
+     7.3  d3-color
+     6.2  web/src/components/workflow
+     5.9  hast-util-to-jsx-runtime
+     5.7  micromark-extension-gfm-table
+     5.6  web/src/components/nav
+     5.1  vfile
+   122.8  96 others under 5 KB each
+
+What each page asks for beyond it, KB in brotli and scripts:
+   227.4   44  runs.$runId_.steps.$step
+   227.4   44  factories.$factory_.runs.$runId_.steps.$step
+   150.6   41  factories.$factory_.runs.$runId_.steps.$step_.session
+   150.5   41  runs.$runId_.steps.$step_.session
+   133.9   32  factories.$factory_.runs.$runId
+   133.8   32  runs.$runId
+   133.6   32  factories.$factory_.runs.index
+   133.5   32  runs.index
+   124.3   31  chat
+   121.6   22  factories.$factory_.workflows_.$from.$workflow_.$step_.edit
+   121.6   22  workflows_.$from.$workflow_.$step_.edit
+   117.3   20  factories.$factory_.workflows_.$from.$workflow_.$step
+   117.2   20  workflows_.$from.$workflow_.$step
+    97.7   14  factories.$factory_.workflows_.$from.$workflow
+    97.7   14  workflows_.$from.$workflow
+    59.1   18  factories.$factory_.agents_.$agent
+    56.2    9  factories.$factory_.settings
+    47.9   15  agents_.$from.$agent
+    28.2   11  factories.$factory_.inbox_.$name
+    28.2   11  inbox_.$name
+    27.4    9  factories.$factory_.inbox
+    27.4    9  inbox
+    26.0    8  factories.$factory_.stats
+    21.9    7  factories.$factory_.first-folder
+    21.9    7  factories.$factory_.volume
+    21.9    7  welcome_.volume
+    18.9    9  welcome_.factory
+    16.4    6  new-factory
+    16.1   11  factories.$factory_.proposals.$name
+    15.4    3  factories.$factory_.mcp
+    14.4    6  setup
+    13.5    4  factories.$factory_.roles
+    13.5   10  audit
+    13.3    4  roles
+    13.3    5  settings
+    13.1    5  agents_.new
+    13.0    8  factories.$factory_.skills_.$skill
+    12.9    8  agents_.skills.$from.$skill
+    12.6    6  welcome
+     9.7    2  factories.$factory_.skills
+     8.9    5  factories.$factory_.proposals.index
+     8.3    2  nemia
+     6.6    2  factories.$factory_.agents
+     6.6    2  agents
+     6.4    6  add-ons_.$addOn
+     6.3    4  stats
+     5.4    6  add-ons
+     5.3    4  factories.$factory_.workflows
+     5.2    4  workflows
+     5.0    6  templates_.$template
+     4.9    2  catalogs_.$catalog
+     4.6    2  catalogs
+     4.3    5  templates
+     4.1    2  index
+     3.4    3  welcome_.card
+     3.0    2  factories.$factory
+     2.7    2  labels.$key.$value
+     2.5    1  factories.$factory_.permissions
+     2.3    2  tokens
+     2.2    2  agents_.skills.new
+     1.8    2  welcome_.next
+     0.6    1  library

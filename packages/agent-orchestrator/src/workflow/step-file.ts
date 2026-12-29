@@ -13,6 +13,7 @@ import {
   REFUSED,
   splitFrontmatter,
   NODE_KEYS,
+  type FileCause,
   type Gathered,
   type HarnessPassed,
   type RouteEval,
@@ -22,7 +23,8 @@ import {
   type StepSpec,
   WorkflowError,
 } from '../step/step.ts';
-import { MAP_KEYS, readFrontmatter, renderFrontmatter, type FrontmatterPair } from '../frontmatter/frontmatter.ts';
+import { MAP_KEYS, readFrontmatter, renderFrontmatter, type FrontmatterEntry, type FrontmatterPair } from '../frontmatter/frontmatter.ts';
+import { nearTo } from '../near/near.ts';
 import { routeOf, routesFrom, routeWritten, routesOf, routesWritten, routingOf } from '../route/index.ts';
 import { nodeKeysRefusal } from './node-keys.ts';
 import type { NodeKind } from 'objects';
@@ -196,7 +198,7 @@ function readStep(
     : readKeys<NodeKey>(
         name,
         block,
-        (key) => (isStepKey(key) || key === 'workspace' ? undefined : unknownKey(name, key)),
+        (key, entries) => (isStepKey(key) || key === 'workspace' ? undefined : keyRefused(name, key, entries)),
         MAP_KEYS,
         gather,
       );
@@ -487,10 +489,14 @@ function agentOf(step: string, name: string, agents: Agents | undefined, hired?:
   const named = hired ? `the factory ${hired.factory} hires \`${name}\` into it, and its` : `\`agent: ${name}\` names an agent whose`;
   if (found instanceof WorkflowError)
     refuse({ reason: 'FieldValueInvalid', field: 'agent', message: `${step}: ${named} file is refused — ${found.message}` });
-  return (
-    found ??
-    refuse({ reason: 'FieldValueNotFound', field: 'agent', message: notAnAgent(step, name, [...(agents?.keys() ?? [])].sort(), hired) })
-  );
+  if (found !== undefined) return found;
+  const there = [...(agents?.keys() ?? [])].sort();
+  return refuse({
+    reason: 'FieldValueNotFound',
+    field: 'agent',
+    message: notAnAgent(step, name, there, hired),
+    ...(hired === undefined && { about: { of: 'value', word: name, near: nearTo(name, there) } }),
+  });
 }
 
 /** Why `name` is not an agent of `step`, among the agents `there` are: named by its `agent:` line, or by the factory that `hired` it. */
@@ -520,6 +526,7 @@ function kindOf(name: string, written: string | undefined) {
       reason: 'FieldValueNotSupported',
       field: 'kind',
       message: `${name}: \`kind: ${kind}\` is no kind of node. Write one of ${NODE_KINDS.join(', ')}.`,
+      about: { of: 'value', word: kind, near: nearTo(kind, NODE_KINDS) },
     });
   return found satisfies NodeKind | undefined;
 }
@@ -969,6 +976,21 @@ const unknownKey = (step: string, key: string) =>
   Object.hasOwn(REFUSED, key)
     ? `${step}: a node may not set \`${key}\` — ${REFUSED[key]}.`
     : `${step}: \`${key}\` is not a key a node has. A node's keys are: ${NODE_KEYS.join(', ')}. Correct the spelling or delete the line — a key the run does not read is a constraint nobody enforces.`;
+
+/**
+ * Why step `step` may not set `key`, with the key near it: among those its `kind:` takes, or every key a node has where the kind does
+ * not read, less those the file writes already. None near a key with a reason of its own (`REFUSED`), which is no misspelling.
+ */
+const keyRefused = (step: string, key: string, entries: readonly FrontmatterEntry[]) => {
+  const said = entries.find((entry) => entry.key === 'kind')?.value;
+  const kind = NODE_KINDS.find((one) => one === said);
+  const taken: readonly string[] = kind === undefined ? NODE_KEYS : ['kind', ...NODE_KIND_KEYS[kind]];
+  const free = taken.filter((one) => !entries.some((entry) => entry.key === one));
+  return {
+    message: unknownKey(step, key),
+    about: { of: 'key', word: key, near: Object.hasOwn(REFUSED, key) ? [] : nearTo(key, free) },
+  } satisfies Pick<FileCause, 'message' | 'about'>;
+};
 
 /** A step's `checkFailurePolicy:`, read only beside a `check:`: with none, no exit code is there for it to read. */
 function checkPolicyOf(step: string, text: string | undefined, check: string | undefined) {

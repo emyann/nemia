@@ -22,7 +22,7 @@ import {
   FRONTMATTER_AT,
   frontmatterOfValues,
   frontmatterValues,
-  keyPlacesOf,
+  filePlacesOf,
   readFrontmatter,
   renderFrontmatter,
   type FrontmatterPair,
@@ -288,10 +288,10 @@ export function parseFolder(
   const declared = pageSettings(read?.('WORKFLOW.md'));
   const steps: StepSpec[] = [];
   const causes: FileCause[] = [];
-  const spots = byFile.flatMap(([name, text]) =>
-    keyPlacesOf(name, text).map(({ key, line, column }) => ({ field: stepField(name, key), line, column })),
-  );
-  const placed = (found: readonly FileCause[]) => found.map((cause) => causePlaced(cause, spots)) as FileCause[];
+  const places = byFile.map(([name, text]) => ({ name, ...filePlacesOf(name, text) }));
+  const spots = places.flatMap(({ name, keys }) => keys.map(({ key, line, column }) => ({ field: stepField(name, key), line, column })));
+  const words = places.flatMap(({ name, words }) => words.map(({ key, ...word }) => ({ ...word, field: stepField(name, key) })));
+  const placed = (found: readonly FileCause[]) => found.map((cause) => causePlaced(cause, spots, words)) as FileCause[];
   for (const [name, text] of byFile) {
     try {
       const step = parseWorkflow(

@@ -22,10 +22,7 @@ import { declarationsOf, expressionsIn, SettingError } from '../setting/setting.
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
 import { selectorsRefusal } from '../watch/selector.ts';
 import { declaredSettings } from './declared.ts';
-import { dutiesRefused } from './duties.ts';
-import { listensRefused } from './listens.ts';
-import { settingsRefused } from './program-settings.ts';
-import { statesRefused } from './states.ts';
+import { programRefusals } from './programs.ts';
 import { BARE_HOST, startingOriginRefusals } from './starting-origin.ts';
 import { removedOutputRefusals } from './removed-outputs.ts';
 import { removedRefusals } from './upgrade-add-ons.ts';
@@ -39,6 +36,7 @@ import {
   layoutRefusals,
   PROFILE_KEYS,
   spelled,
+  stringsOf,
   TEMPLATE_STEP_KEYS,
   type ReadFolder,
   type Refusal,
@@ -95,11 +93,15 @@ const foldersOf = (files: readonly string[], holder: string) => [
   ),
 ];
 
-/** Why `key`, written in the step file `file`, has no place in a template: a hire fills a step, and the rest are a factory's alone. */
-const unplacedKey = (file: string, key: string) =>
-  key === 'agent'
-    ? `${file}: \`agent:\` has no place in a template's step file: the manifest's \`hires\` say who fills a step (\`spec.hires: { <workflow>/<step>: <agent> }\`). Remove the line, and hire the agent there.`
-    : `${file}: \`${key}:\` has no place in a template's step file, which holds a step's wiring, reads, own closeout schema and tally, and its harness's keys. Remove the line.`;
+/** Why `key` of the step file `file` has no place in a template: a hire fills a step, and the rest are a factory's alone; or undefined. */
+const unplacedKey = (file: string) => (key: string) => {
+  if (TEMPLATE_STEP_KEYS.includes(key)) return undefined;
+  const message =
+    key === 'agent'
+      ? `${file}: \`agent:\` has no place in a template's step file: the manifest's \`hires\` say who fills a step (\`spec.hires: { <workflow>/<step>: <agent> }\`). Remove the line, and hire the agent there.`
+      : `${file}: \`${key}:\` has no place in a template's step file, which holds a step's wiring, reads, own closeout schema and tally, and its harness's keys. Remove the line.`;
+  return { message };
+};
 
 /** The step `name` of the workflow folder, read from its file's `text`. */
 function readStep(file: string, name: string, text: string) {
@@ -109,10 +111,7 @@ function readStep(file: string, name: string, text: string) {
       throw new Error(
         `${file}: a step file's list takes no \`{ path: <file> }\` item: only an agent's fence list does. Write the lines in the step file, or move them to the agent's list.`,
       );
-    const read =
-      block === null
-        ? undefined
-        : readKeys<string>(file, block, (key) => (TEMPLATE_STEP_KEYS.includes(key) ? undefined : unplacedKey(file, key)), MAP_KEYS);
+    const read = block === null ? undefined : readKeys<string>(file, block, unplacedKey(file), MAP_KEYS);
     return {
       name,
       file,
@@ -174,12 +173,6 @@ function heldOf(folder: ReadFolder, packageSkills: readonly string[], text: (fil
     ),
   };
 }
-
-/** The strings of a list, by index; none where it is no list. */
-const stringsOf = (value: unknown) =>
-  (Array.isArray(value)
-    ? value.flatMap((item, i) => (typeof item === 'string' ? [[item, i]] : []) satisfies Array<[string, number]>)
-    : []) satisfies Array<[string, number]>;
 
 /**
  * Each setting's `whenOrigin` that is not a bare lower-case host on a boolean, and each that the template also asks (`ask: true`),
@@ -290,45 +283,6 @@ function requiredLabelsRefusals(held: Held) {
   if (typeof written !== 'string' || written.includes('${{')) return [];
   const parsed = requiredLabelsOf(written);
   return 'refused' in parsed ? [{ file: 'nemia.yaml', at: ['spec', 'requiredLabels'], message: `requiredLabels ${parsed.refused}.` }] : [];
-}
-
-/** A condition's name: lower-case letters, digits and dashes, opening on a letter, as a check's `condition:` is written. */
-const CONDITION_NAME = /^[a-z][a-z0-9-]*$/;
-
-/**
- * What a program declares that cannot run or write: a `run:` that is blank, a condition it writes whose name no check could wait on, a
- * state no write could give (`statesRefused`), an event it could never hear (`listensRefused`), a duty that names nothing
- * (`dutiesRefused`), and a setting it names that nothing declares (`settingsRefused`).
- */
-function programRefusals(held: Held) {
-  const refusedDuties = dutiesRefused([...held.programs].map(([name, { writes, duties }]) => ({ name, writes, duties })));
-  return [...held.programs].flatMap(([name, spec]) => {
-    const file = `programs/${name}/program.yaml`;
-    const blank =
-      typeof spec.run === 'string' && !spec.run.includes('${{') && spec.run.trim() === ''
-        ? [
-            {
-              file,
-              at: ['spec', 'run'],
-              message: `the program ${name} has no \`run:\` line, the command the daemon keeps running: write one.`,
-            },
-          ]
-        : [];
-    const names = stringsOf(spec.writes)
-      .filter(([written]) => !CONDITION_NAME.test(written))
-      .map(([written, i]) => ({
-        file,
-        at: ['spec', 'writes', i],
-        message: `the program ${name} writes \`${written}\`, which is no condition's name: lower-case letters, digits and dashes, opening on a letter.`,
-      }));
-    const rest = [
-      ...statesRefused({ name, writes: spec.writes, states: spec.states }),
-      ...listensRefused({ name, listens: spec.listens }),
-      ...settingsRefused({ name, settings: spec.settings }, (setting) => held.settings.has(setting)),
-      ...refusedDuties.filter((refused) => refused.name === name),
-    ].map(({ at, message }) => ({ file, at: ['spec', ...at], message }));
-    return [...blank, ...names, ...rest] satisfies Refusal[];
-  });
 }
 
 /** The Role documents' names the folder carries, from its `roles/<name>/role.yaml` files. */

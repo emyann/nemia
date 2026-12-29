@@ -640,3 +640,12 @@ export function documentRefusals(file: string, doc: unknown, template: string, m
   if (!isMap(doc)) return [{ file, at: [], message: `${file} is not a map of keys: write the document, ${expected.kind}.` }];
   return [...envelopeRefusals(file, expected, doc), ...shapeRefusals(file, documentShape(expected.kind), doc, [])];
 }
+
+/**
+ * The strings of a list, by index; none where it is no list.
+ * @param value The list, as a document says it.
+ */
+export const stringsOf = (value: unknown) =>
+  (Array.isArray(value)
+    ? value.flatMap((item, i) => (typeof item === 'string' ? [[item, i]] : []) satisfies Array<[string, number]>)
+    : []) satisfies Array<[string, number]>;

@@ -1,6 +1,6 @@
 /**
  * What the programs of a template declare they take in a run's setup or teardown (`duties:` of `programs/<name>/program.yaml`), and why one
- * is refused: read as the template is written (`programRefusals`, check.ts), and again once its settings are rendered
+ * is refused: read as the template is written (`programRefusals`, programs.ts), and again once its settings are rendered
  * (`renderedPrograms`, factory/applied/render.ts), so a duty that names nothing is refused before any run reaches it. Pure.
  */
 import { DUTY_PHASES, type ProgramDuty } from 'objects';

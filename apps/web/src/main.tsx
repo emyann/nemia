@@ -1,14 +1,17 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
-import type { PageSpan } from '@/components/look';
-import { TokenPage } from './components/frame/TokenPage';
+import { loadedLater } from '@/components/frame/loadedLater';
+import { ProgressLine, type PageSpan } from '@/components/look';
 import { tokenAsked } from './lib/api/read';
 import { claimLinkOnLoad } from './lib/linkClaim';
 import { useTokenAsked } from './lib/token';
 import { routeTree } from './routeTree.gen';
 import './styles.css';
+
+/** The page that asks for a token, loaded only where the api asks for one. */
+const TokenPage = loadedLater(() => import('./components/frame/TokenPage').then((m) => m.TokenPage));
 
 /** How many times a read that failed is made again, as Query's default: never once the api has asked for a token, which no retry brings. */
 const RETRIES = 3;
@@ -44,7 +47,12 @@ declare module '@tanstack/react-router' {
  */
 function Board() {
   const ask = useTokenAsked();
-  return ask ? <TokenPage asked={ask} /> : <RouterProvider router={router} />;
+  if (!ask) return <RouterProvider router={router} />;
+  return (
+    <Suspense fallback={<ProgressLine label="Reading page…" />}>
+      <TokenPage asked={ask} />
+    </Suspense>
+  );
 }
 
 /**

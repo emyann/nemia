@@ -41,7 +41,7 @@ export type SaveWord = 'readOnly' | 'unchanged' | 'checking' | 'problems' | 'con
 
 /**
  * One problem of a check, as the board reads a cause: the step its field names (null for none), the key it is about, its place, its
- * code and words.
+ * code and words, and what the api suggests: `fix`, the text to write in place of the word at its place, or `hint`, words alone.
  */
 export type Problem = {
   readonly step: string | null;
@@ -50,6 +50,8 @@ export type Problem = {
   readonly column: number | null;
   readonly reason: CauseCode;
   readonly message: string;
+  readonly fix: string | null;
+  readonly hint: string | null;
 };
 
 /** The problems drawn on the file's lines, and those listed above it. */
@@ -119,9 +121,15 @@ const saveOfferSpec = spec<(state: EditState) => SaveWord>({
 /** `saveOffer`'s type, which `src/lib/stepEdit.ts` takes: what Save offers where an edit stands. */
 export type SaveOffer = Implementation<typeof saveOfferSpec>;
 
-/** Whether two problems are the same one: the same step, place, code and words. */
+/** Whether two problems are the same one: the same step, place, code, words and suggestion. */
 const same = (a: Problem, b: Problem) =>
-  a.step === b.step && a.line === b.line && a.column === b.column && a.reason === b.reason && a.message === b.message;
+  a.step === b.step &&
+  a.line === b.line &&
+  a.column === b.column &&
+  a.reason === b.reason &&
+  a.message === b.message &&
+  a.fix === b.fix &&
+  a.hint === b.hint;
 
 /** Whether a problem is drawn on a line of the file `step`, which has `lines` lines. */
 const onTheFile = (p: Problem, step: string, lines: number) => p.step === step && p.line !== null && p.line >= 1 && p.line <= lines;

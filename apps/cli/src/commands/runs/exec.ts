@@ -1,7 +1,8 @@
 /**
  * The runner of `nemia exec`: one line run in a folder of a run by the api, each stream it prints on its own as it comes, and its own exit
- * code. A line ended past its time exits 124, as `timeout` does, and any other that did not run to an end exits 125, whatever kept it from
- * one, with why on stderr, so a program never takes that for the line's word; its process ending closes the connection, which stops it.
+ * code. A line not started in the time it was given to wait exits 123, a line ended past its time 124, as `timeout` does, and any other
+ * that did not run to an end exits 125, whatever kept it from one, with why on stderr, so a program never takes that for the line's word;
+ * its process ending closes the connection, which stops it.
  */
 import { DEFAULT_NAMESPACE, ExecEnded, ExecOutput, EXEC_WORDS, type Args } from 'objects';
 import { Schema } from 'effect';
@@ -51,6 +52,9 @@ async function printed(body: ReadableStream<Uint8Array>) {
   }
 }
 
+/** The exit code of a line taken back before it started, since the machine had no room for it in the time it was given to wait. */
+const NOT_ADMITTED = 123;
+
 /** The line asked of the api and followed: how it ended, or throws why it was not run. */
 async function followed(args: Args) {
   const name = runOf(args);
@@ -58,6 +62,8 @@ async function followed(args: Args) {
   const base = await served(EXEC_WORDS.name);
   const workdir = textArg(args, 'workdir');
   const timeout = textArg(args, 'timeout');
+  const startTimeout = textArg(args, 'startTimeout');
+  const memoryRequest = textArg(args, 'memoryRequest');
   const response = await fetch(urlOf(base, `/api/namespaces/${encodeURIComponent(namespace)}/runs/${encodeURIComponent(name)}/exec`), {
     method: 'POST',
     headers: { accept: 'text/event-stream', 'content-type': 'application/json', ...sessionHeaders(process.env) },
@@ -65,6 +71,8 @@ async function followed(args: Args) {
       command: textArg(args, 'command') ?? '',
       ...(workdir === undefined ? {} : { workdir }),
       ...(timeout === undefined ? {} : { timeoutSeconds: Number(timeout) }),
+      ...(startTimeout === undefined ? {} : { startTimeoutSeconds: Number(startTimeout) }),
+      ...(memoryRequest === undefined ? {} : { memoryRequest }),
     }),
   });
   if (!response.ok || response.body === null) throw new Refused(await refusedIn(response));
@@ -72,13 +80,17 @@ async function followed(args: Args) {
 }
 
 /**
- * `nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] <command line>`: the line's own exit code, 124 past its time, or 125.
+ * `nemia exec` (`EXEC_WORDS`): the line's own exit code, 123 where it was not started in the time given, 124 past its time, or 125.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function exec(args: Args) {
   try {
     const ended = await followed(args);
     if (ended?.exitCode !== null && ended !== undefined) return ended.exitCode;
+    if (ended?.reason === 'NotAdmitted') {
+      process.stderr.write(`nemia exec: ${ended.message ?? 'the line was not started in the time it was given'}\n`);
+      return NOT_ADMITTED;
+    }
     process.stderr.write(
       ended === undefined
         ? 'nemia exec: the stream was cut before the line ended, and the line is stopped: ask again\n'

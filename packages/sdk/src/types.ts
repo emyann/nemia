@@ -146,9 +146,11 @@ export type Closeout = {
 /** How a command run in a run's folder ended, and what it printed. */
 export type Ended = {
   /** Only `Exited` says anything of the work: after any other, ask again later. */
-  readonly reason: 'Exited' | 'DeadlineExceeded' | 'Stopped' | 'Killed' | 'Lost' | 'NotStarted';
+  readonly reason: 'Exited' | 'DeadlineExceeded' | 'Stopped' | 'Killed' | 'Lost' | 'NotStarted' | 'NotAdmitted';
   /** The code it exited with; null unless it exited. */
   readonly exitCode: number | null;
+  /** What it waited for, where it was not started in the time it was given (`NotAdmitted`). */
+  readonly message?: string;
   readonly stdout: string;
   readonly stderr: string;
 };
@@ -159,11 +161,19 @@ export type Nemia = {
   readonly run: (name: string) => Promise<Run>;
   /** Reads the last try of a step and what it signed off with; null for a closeout it has not written. */
   readonly step: (run: string, step: string) => Promise<{ readonly try: number; readonly closeout: Closeout | null }>;
-  /** Runs a shell line in a folder of the run, inside the wall. A branch's own code is only ever run so. */
+  /**
+   * Runs a shell line in a folder of the run, inside the wall. A branch's own code is only ever run so. `memoryRequest` is what it asks of
+   * the machine (`1Gi`); with `startTimeoutSeconds`, a line that has not started by then is taken back and ends `NotAdmitted`.
+   */
   readonly exec: (
     run: string,
     command: string,
-    options?: { readonly workdir?: string; readonly timeoutSeconds?: number },
+    options?: {
+      readonly workdir?: string;
+      readonly timeoutSeconds?: number;
+      readonly startTimeoutSeconds?: number;
+      readonly memoryRequest?: string;
+    },
   ) => Promise<Ended>;
   /** Makes any other call of the api, by its path, and answers its JSON. */
   readonly request: (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) => Promise<unknown>;

@@ -1,6 +1,6 @@
 /**
- * What a command asked in a run's folder is told next, each time its task is read (agent-orchestrator, src/exec/exec.ts, `execNext`; no
- * code yet): `nemia exec` follows it to its end, and a caller that cannot wait for the machine's room for ever gives it a bound to start
+ * What a command asked in a run's folder is told next, each time its task is read (agent-orchestrator, src/exec/exec.ts, `execNext`):
+ * `nemia exec` follows it to its end, and a caller that cannot wait for the machine's room for ever gives it a bound to start
  * in (`--start-timeout`), past which it is taken back and the caller is told it was never admitted.
  *
  * Taking it back is asked of the engine and takes a pass, in which the engine may still admit it: so what the caller is told is read off

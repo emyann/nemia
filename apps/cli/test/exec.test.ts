@@ -1,6 +1,6 @@
 /**
- * `nemia exec` prints each stream of the line on its own and exits with the line's code, with 124 where it was
- * ended past its time, and with 125 wherever else it did not run to an end: refused by the api, its stream cut, killed, and no daemon to
+ * `nemia exec` prints each stream of the line on its own and exits with the line's code, with 123 where it was not started in the time it
+ * was given, with 124 where it was ended past its time, and with 125 wherever else it did not run to an end: refused by the api, its stream cut, killed, and no daemon to
  * ask. On the real api over a store with one
  * run, behind a front that answers the line itself where a case says how it went and hands every other request on.
  */
@@ -73,6 +73,15 @@ describe("nemia exec exits with the line's own code, and 124 or 125 where it did
     const said = await api.nemia(['exec', 'r-1', '--workdir', folder, '--timeout', '60', 'npm ci && npm test']);
     assert.deepEqual(said, { code: 3, out: 'built\n', err: 'one warning\n' });
     assert.deepEqual(JSON.parse(body), { command: 'npm ci && npm test', workdir: folder, timeoutSeconds: 60 });
+  });
+
+  test('123: not started in the time it was given, with what it waited for on stderr, and what it asks and waits is sent', async () => {
+    const message = 'waits for memory: needs 1Gi, 512Mi free';
+    sent = event('ended', { reason: 'NotAdmitted', exitCode: null, message });
+    const said = await api.nemia(['exec', 'r-1', '--start-timeout', '10', '--memory-request', '1Gi', 'npm ci']);
+    assert.deepEqual([said.code, said.out], [123, '']);
+    assert.ok(said.err.includes(message), said.err);
+    assert.deepEqual(JSON.parse(body), { command: 'npm ci', startTimeoutSeconds: 10, memoryRequest: '1Gi' });
   });
 
   test.each([

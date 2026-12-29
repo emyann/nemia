@@ -2,6 +2,7 @@
 import type { Amounts } from 'ui/facts/budgets';
 import type { ChangeAnswers } from 'ui/facts/changeAnswers';
 import { readContextOf, type ViewContext, type ViewDoes, type ViewPlain } from 'ui/facts/viewContext';
+import { titlesGiven } from 'ui/facts/fieldTitle';
 import type { FileAnswers, MayAnswer } from 'ui/facts/gateOwed';
 import { gateOfStep } from './gate.ts';
 import { answersShown } from './gateAnswered.ts';
@@ -38,6 +39,10 @@ const dataOf = (run: ViewRun, step: StepView, old: boolean, { draft, held }: { d
     try: step.current?.try,
     output: step.closeout?.output ?? {},
     questions: Object.fromEntries((step.closeout?.questions ?? []).map((asked) => [asked.field, asked.questions])),
+    titles: titlesGiven(
+      (step.closeout?.questions ?? []).map((asked) => asked.field),
+      step.closeout?.schema ?? {},
+    ),
     draft,
     amounts: held?.amounts,
     changed: held?.changed,

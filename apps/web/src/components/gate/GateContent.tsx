@@ -14,8 +14,7 @@ import { useChosenTries } from '@/lib/runView';
 import { chipHolding, outChipsOf } from '@/lib/stepChips';
 import type { PartGave } from '@/lib/stepPart';
 import { useViewContext } from '@/lib/useViewContext';
-import { asksOf, gateCounts, useHeldGate } from './GateHeld';
-import { GateSection } from './GateSection';
+import { asksOf, useHeldGate } from './GateHeld';
 
 /**
  * The view of the gate held around this (`GateHeld`), or the parts of it a place draws; nothing where it has none of them.
@@ -43,30 +42,17 @@ export function GateViewDrawn({ parts, gave }: { parts: readonly ViewPart[] | nu
   );
 }
 
-/** Whether the gate held around this asks a person anything beside their yes. */
-const useAsksNothing = () => {
-  const { step, so } = useHeldGate();
-  const { unread, ...counts } = gateCounts(step);
-  return so.questions.length === 0 && !unread && Object.values(counts).every((count) => count === 0);
-};
-
 /**
- * What the gate held around this shows, parted from the frame by a hairline; a gate that asks nothing says so first, to who may answer it.
+ * What the gate held around this shows, parted from the frame by a hairline.
  * @param props.parts The parts drawn alone, where the place says the rest; null for the whole view.
  * @param props.gave What the step gave, as its part's model has it.
- * @param props.answers Whether the viewer may answer the gate.
  */
-export function GateContent({ parts, gave, answers }: { parts: readonly ViewPart[] | null; gave: PartGave | 'none'; answers: boolean }) {
+export function GateContent({ parts, gave }: { parts: readonly ViewPart[] | null; gave: PartGave | 'none' }) {
   const { step } = useHeldGate();
-  const nothing = useAsksNothing() && answers;
+  if (gateViewOfStep(step, parts) === null) return null;
   return (
-    <>
-      {nothing && <GateSection name="decide" title="Decide" note="Nothing open: it asks you nothing" />}
-      {gateViewOfStep(step, parts) !== null && (
-        <div data-gate-content className="border-t border-outline-variant py-5 first:border-t-0 first:pt-0 last:pb-0">
-          <GateViewDrawn parts={parts} gave={gave} />
-        </div>
-      )}
-    </>
+    <div data-gate-content className="border-t border-outline-variant py-5 first:border-t-0 first:pt-0 last:pb-0">
+      <GateViewDrawn parts={parts} gave={gave} />
+    </div>
   );
 }

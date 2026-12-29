@@ -5,7 +5,6 @@
  */
 import type { ViewContext } from 'ui/facts/viewContext';
 import type { ViewChanges } from 'ui/facts/viewParts';
-import { partTitle } from 'ui/facts/fieldTitle';
 import { pressOf, standingOf } from '../../lib/gatePress.ts';
 import { unanswered } from 'ui/facts/question-draft/questionDraft';
 import { budgetsGiven } from 'ui/facts/budgets';
@@ -140,14 +139,15 @@ export function GateAside({
   const counts = gateCounts(step);
   const rows = [
     ...asked.map((one) => ({
-      name: asked.length > 1 ? partTitle(one.field) : 'Questions',
+      key: `field:${one.field}`,
+      name: (asked.length > 1 ? context.data.titles[one.field] : undefined) ?? 'Questions',
       count: one.questions.length,
       chip: chipOf(one.field),
     })),
-    ...(counts.files > 0 || counts.unread ? [{ name: 'Files left', count: owed.left, chip: chipOf(null) }] : []),
-    ...(counts.toDo > 0 ? [{ name: 'To do', count: counts.toDo, chip: chipOf(null) }] : []),
-    ...(counts.changes > 0 ? [{ name: 'Changes', count: counts.changes, chip: chipOf(null) }] : []),
-    ...(counts.budgets > 0 ? [{ name: 'Budgets', count: counts.budgets, chip: chipOf(null) }] : []),
+    ...(counts.files > 0 || counts.unread ? [{ key: 'Files left', name: 'Files left', count: owed.left, chip: chipOf(null) }] : []),
+    ...(counts.toDo > 0 ? [{ key: 'To do', name: 'To do', count: counts.toDo, chip: chipOf(null) }] : []),
+    ...(counts.changes > 0 ? [{ key: 'Changes', name: 'Changes', count: counts.changes, chip: chipOf(null) }] : []),
+    ...(counts.budgets > 0 ? [{ key: 'Budgets', name: 'Budgets', count: counts.budgets, chip: chipOf(null) }] : []),
   ];
   return (
     <Body size="medium" component="div" className="contents">
@@ -155,8 +155,8 @@ export function GateAside({
         {step.gate?.role && <GateRole run={run} role={step.gate.role} className="pb-4" />}
         {rows.length > 0 && (
           <ul aria-label="What it asks" className="pb-4">
-            {rows.map((row) => (
-              <AskedRow key={row.name} {...row} way={way} onFollow={onFollow} />
+            {rows.map(({ key, ...row }) => (
+              <AskedRow key={key} {...row} way={way} onFollow={onFollow} />
             ))}
           </ul>
         )}

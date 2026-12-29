@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { CARDS_ASKS, drawnIn, fits, gateIn, Placed, type GateArgs } from '../../../.storybook/gate';
+import { CARDS_ASKS, drawnIn, fits, gateIn, headsIn, Placed, type GateArgs } from '../../../.storybook/gate';
 import { EVERY_VIEW, gateHandlers, handing, NAMED_VIEW, viewedCloseout } from '../../../.storybook/fixtures/gate';
 import { barValue } from '@/lib/bar';
 import { ASKS, OWED, owed } from 'ui/stories/asked';
@@ -88,12 +88,11 @@ export const AllAdded: Story = {
 };
 export const AllAddedNarrow = inColumn(AllAdded);
 
-/** Several fields ask: each is headed by its own title, and its questions numbered on their own. */
+/** Several fields ask: one is headed by the title its schema gives it, one given none by `Decide`; each numbers its own questions. */
 export const SeveralFields: Story = {
-  args: { width: 720, questions: [KEEP, TOLD], more: { whenItRuns: [NO_PICK] } },
+  args: { width: 720, questions: [KEEP, TOLD], more: { whenItRuns: [NO_PICK] }, titles: { whenItRuns: 'When it runs' } },
   play: async ({ canvasElement }) => {
-    const heads = [...canvasElement.querySelectorAll('[data-asked="Questions"]')].map((one) => one.getAttribute('aria-label'));
-    await expect(heads).toEqual(['Open', 'When it runs']);
+    await expect(headsIn(canvasElement)).toEqual(['Decide', 'When it runs']);
   },
 };
 /** The view as drawn: its counts, nothing wider than its column, and its text cut or `whole`. */
@@ -120,6 +119,7 @@ async function leadsTo(canvasElement: HTMLElement, name: string, to: string) {
 export const Authored: Story = {
   args: { width: 640, closeout: viewedCloseout() },
   play: async ({ canvasElement }) => {
+    await expect(drawnIn(canvasElement), 'it asks nothing, and says nothing of it').toEqual(['word']);
     const view = await viewed(canvasElement, ['25 files', '7 checks']);
     await expect(view.querySelectorAll('[data-first] li').length).toBe(3);
     await leadsTo(canvasElement, 'All of it, Approach', '?chip=out%3Aroot#field:approach');

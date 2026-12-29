@@ -254,7 +254,7 @@ export const attachedOptions = (r: SpawnRequest) => {
      */
     settingsDelivery: 'initialize' as const,
     systemPrompt,
-    ...(Object.keys(servers).length ? { mcpServers: servers as NonNullable<Options['mcpServers']> } : {}),
+    ...(Object.keys(servers).length ? { mcpServers: servers } : {}),
     strictMcpConfig: true,
     ...askedOf(r),
     /**

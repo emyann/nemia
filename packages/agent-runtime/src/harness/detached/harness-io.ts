@@ -2,7 +2,6 @@
  * What a detached harness's command is told of the files its runner wrote and named for it (`HarnessIO`): read by its spec's
  * `command`, and handed whole to a spec that reads its spawn request (`needsRequest`).
  */
-import type { McpServer } from '../seam.ts';
 
 /**
  * Where a harness that can take a structured final answer should put it.

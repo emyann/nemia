@@ -15,8 +15,8 @@
  * A journal an older runtime wrote may have no `denials`, `closedOut` or `holdOpen` key and no `input` or `closed` event, and
  * folds and decides the same (`decide.test.ts`, HELD OPEN); it may carry `maxAttempts` and `resume` on `filed`, and folds and
  * decides as if it did not (`decide.test.ts`, its old journals); and it may carry `budgetUsd` beside `config`, or
- * `reason: 'budget'` on an `ended`, or the words before they took today's names — `stated`, a usage's `turns`, or an argument since taken away, `checkoutMcp`,
- * a reason of its own engine's judging — which `upgrade` in `journal.ts` reads in this shape (`journal.test.ts`).
+ * `reason: 'budget'` on an `ended`, or the words before they took today's names — `stated`, a usage's `turns`, or an argument since taken
+ * away, `checkoutMcp`, a reason of its own engine's judging — which `upgrade` in `journal.ts` reads in this shape (`journal.test.ts`).
  */
 import { Effect } from 'effect';
 import { describe, test } from 'vitest';

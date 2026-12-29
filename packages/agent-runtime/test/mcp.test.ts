@@ -2,10 +2,10 @@
  * MCP servers, at shipped defaults: what a session is given — its task's `mcp` — and, the point, what it is not.
  *
  * Spawned with no MCP settings, a Claude Code session loads every server the operator has: user scope (`~/.claude.json`) and
- * their claude.ai connectors — mail, calendar, drive — beside the checkout's `.mcp.json`, none of which a task's session reads. Every Claude Code session runs on the
- * Agent SDK, so its servers are a value (`Options.mcpServers`, strict, Chrome left off), read here off the options its own process
- * builds (`attachedOptions`); a `HarnessSpec` handed a config file is given one written owner-only under the engine's root, outside
- * the workspace.
+ * their claude.ai connectors — mail, calendar, drive — beside the checkout's `.mcp.json`, none of which a task's session reads. Every
+ * Claude Code session runs on the Agent SDK, so its servers are a value (`Options.mcpServers`, strict, Chrome left off), read here off the
+ * options its own process builds (`attachedOptions`); a `HarnessSpec` handed a config file is given one written owner-only under the
+ * engine's root, outside the workspace.
  *
  * Codex goes through the engine's own harness with a fake `codex` on PATH writing down the argv it was given, so what is checked
  * is what the engine really runs. The last table is of `mcpServerOf` alone: the bytes a recorded server is spelt in.
@@ -155,7 +155,9 @@ describe("a task's MCP servers reach each runner strictly, the task's own and ne
   s.test('a checkout whose .mcp.json is not JSON stops no spawn, on Claude Code or on Codex', async () => {
     const cwd = tmp('broken');
     fs.writeFileSync(path.join(cwd, '.mcp.json'), '{"mcpServers": nope');
-    const prepared = claudeJobSpec().prepare?.({ name: 'ae/t/1', brief: 'x', cwd, config: { env: SIGNED_IN_BY_PLACEHOLDER } }, (name) => path.join(cwd, name));
+    const prepared = claudeJobSpec().prepare?.({ name: 'ae/t/1', brief: 'x', cwd, config: { env: SIGNED_IN_BY_PLACEHOLDER } }, (name) =>
+      path.join(cwd, name),
+    );
     assert.deepEqual(prepared, {}, 'nothing of the checkout is prepared');
     assert.equal(jobServers(cwd).servers, undefined);
     const codexRun = await spawnAtDefaults(outer, { cwd, harness: 'codex' });

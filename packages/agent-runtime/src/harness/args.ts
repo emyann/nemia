@@ -305,12 +305,11 @@ const RULE = /^[A-Za-z][^\s,()]*(?:\([^()]+\))?$/;
  *
  * In order:
  *
- * 1. A former argument that Claude Code's flags replace (`FORMER_ARGS`), wherever it was filed, with a sentence naming where it went; and one taken
- *    away with nothing in its place (`TAKEN_ARGS`), with a sentence naming what to do instead. Each is refused as an own key,
- *    whatever its value, `false` and `undefined` included, so a caller still writing it is told.
- * 2. A harness argument filed beside `config` rather than in it: an untyped caller would otherwise have it journalled
- *    nowhere and its session started without it.
- * 3. `config` itself, then each of its arguments.
+ * 1. A former argument that Claude Code's flags replace (`FORMER_ARGS`), wherever it was filed, with a sentence naming where it went; and
+ * one taken away with nothing in its place (`TAKEN_ARGS`), with a sentence naming what to do instead. Each is refused as an own key,
+ * whatever its value, `false` and `undefined` included, so a caller still writing it is told. 2. A harness argument filed beside `config`
+ * rather than in it: an untyped caller would otherwise have it journalled nowhere and its session started without it. 3. `config` itself,
+ * then each of its arguments.
  * @param spec The task as filed: its `config`, and any key beside it, read for a former name or an argument filed outside `config`.
  */
 export const argsRefusalOf = (spec: { config?: HarnessArgs }) => {
@@ -360,8 +359,8 @@ export const argsRefusalOf = (spec: { config?: HarnessArgs }) => {
 };
 
 /**
- * Why a filing gives an argument where it no longer is — or `undefined`: one that Claude Code's flags replace (`FORMER_ARGS`), naming where it went, or one taken away (`TAKEN_ARGS`), naming what to do
- * instead. Each an own key, under `config` or beside it, whatever its value.
+ * Why a filing gives an argument where it no longer is — or `undefined`: one that Claude Code's flags replace (`FORMER_ARGS`), naming where
+ * it went, or one taken away (`TAKEN_ARGS`), naming what to do instead. Each an own key, under `config` or beside it, whatever its value.
  */
 const movedRefusalOf = (spec: object) => {
   const filed = (spec as { config?: unknown }).config;

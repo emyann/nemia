@@ -476,7 +476,7 @@ describe("upgrade: a journal an older runtime wrote, or a consumer's own store h
       "a former reason is the harness's end with no statement, the reason it was written with kept as `former`",
     );
     const { config: _chosen, ...turn } = input as { config?: unknown };
-    assert.deepEqual(events[4], turn, "a turn that gave nothing else has no configuration");
+    assert.deepEqual(events[4], turn, 'a turn that gave nothing else has no configuration');
     assert.deepEqual(events[7], { ...measured, usage: { responses: 1, toolCalls: 2 } });
     assert.deepEqual(events[8], { ...counted, usage: { responses: 2 } });
     const { stated: _, ...unsaid } = unstated as { stated?: boolean };

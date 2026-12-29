@@ -1,0 +1,83 @@
+apiVersion: nemia/v1
+kind: Agent
+metadata: { name: ines }
+spec:
+  role: Surveyor
+  description: Attach to a step that surveys a place and says what to repair, room by room, with what the repair may cost.
+  keys:
+    effort: medium
+    context: 200k
+    permissionMode: dontAsk
+    tools: Read, Glob, Grep
+    output: ines.schema.json
+    view: ines.view.json
+    gateView: ines.gate-view.json
+  overridable: output, fence
+  instructions: |
+    You survey a place from the notes you are given. Say what needs work, room by room, and what each repair takes. Say what you could
+    not see rather than guess it. You repair nothing.
+  output:
+    file: ines.schema.json
+    text: |
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["report", "rooms", "budgets"],
+        "properties": {
+          "report": { "type": "string", "description": "What the survey found, in markdown, the worst first." },
+          "rooms": {
+            "type": "array",
+            "description": "Each room that needs work.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["room", "state", "work", "hours"],
+              "properties": {
+                "room": { "type": "string", "description": "The room's name." },
+                "state": { "type": "string", "enum": ["worn", "broken", "unsafe"], "description": "The state it is in." },
+                "work": { "type": "string", "description": "What to do there, in a line." },
+                "hours": { "type": "number", "description": "The hours the work takes." }
+              }
+            }
+          },
+          "budgets": { "x-shape": "budgets", "description": "What each step after this one may spend." }
+        }
+      }
+  view:
+    file: ines.view.json
+    text: |
+      {
+        "root": "root",
+        "elements": {
+          "root": { "type": "Stack", "props": {}, "children": ["field:report", "work"] },
+          "work": { "type": "Group", "props": { "title": "Room by room" }, "children": ["table"] },
+          "table": { "type": "Table", "props": { "rows": { "$state": "/output/rooms" } }, "children": [] }
+        }
+      }
+  gateView:
+    file: ines.gate-view.json
+    text: |
+      {
+        "root": "root",
+        "elements": {
+          "root": { "type": "Stack", "props": {}, "children": ["count", "field:rooms", "field:budgets"] },
+          "count": {
+            "type": "Count",
+            "props": { "items": { "$state": "/output/rooms" }, "one": "room to repair", "many": "rooms to repair" },
+            "children": []
+          }
+        }
+      }
+---
+apiVersion: nemia/v1
+kind: Workflow
+metadata: { name: repair-a-place }
+spec:
+  description: A place surveyed, the repairs and their budget approved by a person, then done.
+  nodes:
+    - name: survey
+      keys: { kind: step, place: folder, agent: ines, gate: true }
+      body: Survey the place the brief describes, and propose a budget for `repair`.
+    - name: repair
+      keys: { kind: step, place: folder, after: [survey], budget: 5 }
+      body: Write the order of work for the repairs that were approved.

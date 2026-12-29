@@ -1207,8 +1207,7 @@
     },
     {
       "term": "Program listen",
-      "meaning": "one entry of a program's `listens:`: a public event it listens to (one of `LIFECYCLE_EVENT_NAMES`), narrowed where wanted by a workflow, a step and a run's labels. It delivers nothing, grants nothing and holds no run (`packages/agent-orchestrator/src/template/listens.ts`).",
-      "type": "ProgramListen"
+      "meaning": "one entry of a program's `listens:`: a public event it listens to (one of `LIFECYCLE_EVENT_NAMES`), narrowed where wanted by a workflow, a step and a run's labels. It delivers nothing, grants nothing and holds no run. Its closed type is objects' `ProgramListen` (`packages/objects/src/program.ts`); what refuses one is `packages/agent-orchestrator/src/template/listens.ts`."
     },
     {
       "term": "Program state folder",

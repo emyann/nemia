@@ -371,6 +371,12 @@ rm "$S"/node_modules; git worktree remove "$S"
   commands now run inside the wall: they write the worktree and a cache of the run's own and reach the network, but have no `gh`, git or npm
   sign-in and an empty home, so a command that read `~/.npmrc` or pushed something must stop. Try one on a run first: `nemia exec <run> '<command>'`.
   A run started before the upgrade keeps the programs' files it started with.
+- **Upgrade the daemon before a factory goes to github-landing 3.1.0 or local-landing 3.1.0** (sdlc 21.3.0). From these the landing programs
+  ask `nemia exec` with `--start-timeout` and `--memory-request`, which the server of v1.121.0 and before refuses: the landing would say on
+  its log that the command was not run, and wait. The add-ons' own `needs` cannot refuse 1.121.0 itself, so the order is yours to hold. A land
+  step whose condition reads `AwaitingRoom` waits for the machine's memory to run the command it names, ahead of every session that has not
+  started: it goes on by itself once what is at work gives the memory back. One that reads so for long asks more than the machine can give:
+  lower `landingInstallMemoryRequest` (github-landing) or `landingCheckMemoryRequest` (local-landing), or stop a session.
 - **Hold every factory's upgrade onto sdlc 20 until its machine walls its sessions.** From 20.0.0 sdlc's agents carry no deny of the store, its
   credential, the client's config or the `nemia` verbs about the machine: the wall holds them, and nothing does where sessions run bare. Type
   `nemia bare` on the factory's machine; where it says they run with no wall, install the one it names and type it again; only then

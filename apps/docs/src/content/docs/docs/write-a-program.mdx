@@ -130,6 +130,10 @@ The command prints what the line prints, and exits with the line's own code. It 
 line couldn't run or was stopped: treat 125 as no answer, and ask again later. The program needs a role that
 may create `exec` on runs. sdlc ships one, for its landing programs.
 
+When memory is short, the line starts before any session that is still waiting. Say how much it needs with `--memory-request 1Gi`. To
+hear that it is waiting, give it a time to start in, such as `--start-timeout 10`: if it hasn't started by then, it is taken back, the
+command prints what it waited for, and exits 123.
+
 ## Find the runs that wait for you
 
 Ask for the runs that owe a duty, by its name:

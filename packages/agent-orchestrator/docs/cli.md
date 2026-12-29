@@ -565,10 +565,10 @@ writes nothing. `nemia explain <resource>` says what a resource takes.
 
 Run one shell line in a folder of the run, behind the wall the run's checks run behind.
 
-Flags: `--workdir`, `--timeout`
+Flags: `--workdir`, `--timeout`, `--start-timeout`, `--memory-request`
 
 ```text wrap
-nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] <command line>
+nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] <command line>
   run one shell line in a folder of the run, behind the wall the run's checks run behind: it
   writes that folder and a cache of its own, reaches the network, and has no sign-in and an
   empty home. What it prints comes as it prints it, each stream on its own. For a person, and
@@ -577,8 +577,14 @@ nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] <command line>
   --workdir: the repository's own folder, a worktree of the run, or one of its repository cut
   elsewhere; left out, the run's first workspace
   --timeout: the seconds it may run before it is ended; left out, as long as a check may
-  It exits with the line's own code, 124 when the line was ended past its time, and 125 when it
-  did not run to an end otherwise: refused, the daemon out of reach, stopped or killed.
+  --start-timeout: the seconds it may wait to start while the machine has no room: past them it
+  is taken back, never run, and what it waited for is said; left out, as long as it takes. It
+  goes ahead of every session that has not started, whenever it was asked
+  --memory-request: the memory it asks of the machine, which it waits for (1Gi); left out, what a
+  check asks (WF_CHECK_MEMORY_REQUEST)
+  It exits with the line's own code, 123 when it was not started in its --start-timeout, 124 when
+  it was ended past its time, and 125 when it did not run to an end otherwise: refused, the
+  daemon out of reach, stopped or killed.
   Interrupted, it stops the line.
 ```
 

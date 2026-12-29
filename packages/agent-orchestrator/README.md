@@ -594,7 +594,7 @@ for (`nemia retry`, `--round` among it: a `Retry` or a `Round` `by: 'ask'`) and 
 `ASKED_PRIORITY` (`status.ts`), above every filing of the work and below Nemia's own session; the run's own tries, a loop's `again`, a
 merge's round and every check keep their momentum. The engine keeps room for that priority (`keptRoom`, `storeAdmission`): `WF_KEPT_TURNS`
 places per pool beyond `WF_MAX_CONCURRENT` (1 when unset, 0 for none), and as many of a session's default ask of the machine's memory
-(`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), which no other work is admitted into, but that a check may start in that memory, never in a
+(`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), which no other work is admitted into, but that a check, or a line asked with `nemia exec`, may start in that memory, never in a
 kept place (`memoryLentTo`): it ends and gives it back, where a session or a program would hold it. Nothing running is stopped for it. A queued step or
 upgrade says why it waits, served as closed words (`queuedFor`: memory, a slot, or, for a step alone, the store paused) and said in `nemia get runs`'s note:
 `waits for memory: needs 2Gi, 1.5Gi free, 2.5Gi kept for a person's turn (WF_KEPT_TURNS)`, or `waits for the store to resume: paused
@@ -1772,14 +1772,22 @@ add` would have refused the branch on every pass after.
 
 ### One line in a run's folder: `nemia exec`
 
-`nemia exec <run> [--workdir <folder>] [--timeout <seconds>] <line>`, as `kubectl exec`, has one shell line run in a
-folder of a run, behind the wall and with the environment of the run's checks, and the run's own cache
+`nemia exec <run> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] <line>`,
+as `kubectl exec`, has one shell line run in a folder of a run, behind the wall and with the environment of the run's checks, and the run's own cache
 (`src/exec/exec.verb.ts`). It is for a person, and for a program of the run's factory: a program runs on the host with
 the machine's sign-ins, so it never runs what a branch holds itself. The folder is the repository's checkout, a
 worktree of the run, or one cut elsewhere of its repository, never another run's (`execReaches`), and one line is at
 work in a folder at a time (`execRefusal`, both proved by `contracts/exec-refusal.contract.ts`). The output is streamed,
 then the end; a caller that goes has the line stopped. After a restart of the daemon a line already filed runs on with
 no reader, to its deadline, and its folder is busy until then.
+
+The line is filed on the `check` harness at `EXEC_PRIORITY` (`src/status/status.ts`): above every session and check that waits, one
+raised after half an hour among them, and below a factory's programs and a person's turn. Its place is its rank and not when it was
+asked, so one asked again is ahead of them still, and while it waits its need is held against them. It may start in the memory kept for a
+person's turn, as a check may. It asks what a check asks (`WF_CHECK_MEMORY_REQUEST`, small), so a line that takes more, an install or a test
+suite, names its own with `--memory-request`, refused above `WF_MEMORY_LIMIT`. It waits as long as it takes; with `--start-timeout`, one
+not started by then is taken back and, once its task is settled, so nothing of it writes the folder after, ends `NotAdmitted` (exit 123)
+with what it waited for, in the words a step's note uses (`execNext`, proved by `contracts/exec-follow.contract.ts`).
 
 ### A merge carries commits, not working trees
 

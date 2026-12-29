@@ -4,7 +4,9 @@ import { http, HttpResponse } from 'msw';
 import type { McpServer, McpServerList, SignedOut, SignInState } from 'objects';
 import { expect, waitFor, within } from 'storybook/test';
 import type { FactoryServer, BuiltinServer } from '@/lib/api/factories';
-import { FactoryServers, ServerForm, ServerRow, ServerState } from './FactoryServers';
+import { FactoryServers, ServerRow } from './FactoryServers';
+import { ServerForm } from './ServerForm';
+import { ServerStanding } from './ServerRuns';
 import { SignInView } from './ServerSignIn';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { saysPending, Unread } from '../../../.storybook/unread';
@@ -46,7 +48,7 @@ export const States: StoryObj = {
   render: () => (
     <div className="flex flex-wrap items-center gap-2" style={BOX}>
       {['connected', 'needs-auth', 'failed', 'pending', 'disabled', null, 'reconnecting'].map((state) => (
-        <ServerState key={state ?? 'unread'} state={state} />
+        <ServerStanding key={state ?? 'unread'} server={{ state }} />
       ))}
     </div>
   ),
@@ -76,7 +78,7 @@ export const Rows: StoryObj = {
   ),
 };
 
-/** The form as a person meets it: the builtin list to press, and the fields a remote server needs. */
+/** The form as a person meets it: the builtin list to press, Remote chosen, and the fields a remote server needs. */
 export const Form: StoryObj = {
   render: () => (
     <div style={BOX}>

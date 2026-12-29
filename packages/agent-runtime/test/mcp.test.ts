@@ -529,7 +529,7 @@ describe('everyMcpServer and mcpServerOf: the servers a session gets as one valu
     test(row.name, () => {
       assert.deepEqual(everyMcpServer(row.cwd(), row.config), row.servers);
     });
-  const BYTES: readonly { name: string; server: RemoteMcpServer; spelt: string }[] = [
+  const BYTES: readonly { name: string; server: McpServer; spelt: string }[] = [
     {
       name: 'a recorded server in one fixed key order, headers sorted — the bytes a sign-in is filed under',
       server: RECORDED,
@@ -551,6 +551,16 @@ describe('everyMcpServer and mcpServerOf: the servers a session gets as one valu
       name: "the record's own header order is no part of the identity: a person who reorders two headers keeps their sign-in",
       server: { ...RECORDED, headers: { 'X-MCP-Readonly': 'false', 'X-MCP-Toolsets': 'actions,repos' } },
       spelt: JSON.stringify(mcpServerOf(RECORDED)),
+    },
+    {
+      name: 'a local server is its type, command, args and env, in that order however it is given',
+      server: { env: { LOG: 'debug' }, args: ['--out', '/x'], command: '/bin/server', type: 'stdio' },
+      spelt: '{"type":"stdio","command":"/bin/server","args":["--out","/x"],"env":{"LOG":"debug"}}',
+    },
+    {
+      name: 'a local server with no argument and no environment is its command alone',
+      server: { command: '/bin/server' },
+      spelt: '{"type":"stdio","command":"/bin/server"}',
     },
   ];
   for (const row of BYTES)

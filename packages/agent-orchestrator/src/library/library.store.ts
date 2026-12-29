@@ -29,7 +29,8 @@ import { readJson } from '../record/record.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 import { BUILTIN_SERVERS, builtinServers, readServersAt, writeServersAt } from '../factory/servers/servers.store.ts';
-import type { FactoryServers } from '../factory/servers/index.ts';
+import type { FactoryServers, RemoteServer } from '../factory/servers/index.ts';
+import { localServerLine, type LocalServer } from '../factory/local-servers/index.ts';
 import type { LibraryRef } from './library.ts';
 import { readSkillListFile } from '../skills/skill-list.store.ts';
 
@@ -189,7 +190,7 @@ export const libraryDir = (home: string) => path.join(home, 'workflows');
 export const libraryServers = (home: string) =>
   readServersAt(
     path.join(libraryDir(home), 'mcpservers.json'),
-    'write the server again at the library (PUT /api/mcpservers/<server> with its type and url), or remove the file to start over',
+    'write the server again at the library (PUT /api/mcpservers/<server> with its url, or its package at an exact version), or remove the file to start over',
   )?.servers ?? {};
 
 /**
@@ -261,20 +262,25 @@ export function recordPlugin(home: string, id: string, entry: PluginInstall) {
 }
 
 /**
- * The digest of a library server as it is held: of its type, url, headers and oauth client, whatever order its keys were written in.
+ * The digest of a library server as it is held, whatever order its keys were written in: of a remote one's type, url, headers and oauth
+ * client, and of a local one's package, command, arguments and environment.
  * @param server The server as the library records it.
  */
-export function serverDigest(server: {
-  readonly type?: string;
-  readonly url: string;
-  readonly headers?: Readonly<Record<string, string>>;
-  readonly oauth?: { readonly clientId: string; readonly callbackPort?: number };
-}) {
+export function serverDigest(server: LocalServer | (Omit<RemoteServer, 'type'> & { readonly type?: RemoteServer['type'] })) {
+  if ('package' in server) return createHash('sha256').update(localServerLine('', server)).digest('hex');
   const headers = Object.entries(server.headers ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return createHash('sha256')
     .update(JSON.stringify({ type: server.type ?? 'http', url: server.url, headers, oauth: server.oauth ?? null }))
     .digest('hex');
 }
+
+/**
+ * The server `name` as a factory that adds it is handed it: the user library's, else Nemia's builtin, or undefined for none.
+ * @param home The store's root.
+ * @param name The server's name.
+ */
+export const libraryServerHeld = (home: string, name: string) =>
+  libraryServers(home)[name] ?? builtinServers(BUILTIN_SERVERS).find((s) => s.name === name);
 
 /**
  * Where the library holds the server `name`: the user library, Nemia's builtins, or none.

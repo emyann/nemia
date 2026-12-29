@@ -37,7 +37,7 @@ type Setting = Installing & {
 };
 
 /** What a pass is due to file: the tries, the rounds, the steps whose checks are due, and the ready steps. */
-type Filed = {
+export type Filed = {
   readonly tries: readonly Retry[];
   readonly rounds: readonly Round[];
   readonly checks: readonly string[];

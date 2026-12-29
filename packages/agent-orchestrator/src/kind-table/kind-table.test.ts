@@ -129,7 +129,7 @@ test('each kind shows by default the columns a person scans, the rest wide', () 
   assert.deepEqual(shown(AGENT_COLUMNS), ['Name', 'Origin', 'Description', 'Note', 'Factories']);
   assert.deepEqual(shown(SKILL_COLUMNS), ['Name', 'Origin', 'Held in', 'Description', 'Note', 'Factories']);
   assert.deepEqual(shown(FACTORY_COLUMNS), ['Name', 'Repositories', 'Note']);
-  assert.deepEqual(shown(MCP_SERVER_COLUMNS), ['Name', 'Origin', 'Type', 'URL', 'State', 'Tools', 'Error', 'Factories']);
+  assert.deepEqual(shown(MCP_SERVER_COLUMNS), ['Name', 'Origin', 'Type', 'Runs', 'State', 'Tools', 'Error', 'Factories']);
   assert.deepEqual(shown(PROPOSAL_COLUMNS), ['Name', 'Phase', 'Widens', 'Title']);
   for (const columns of [AGENT_COLUMNS, SKILL_COLUMNS, FACTORY_COLUMNS, MCP_SERVER_COLUMNS, PROPOSAL_COLUMNS])
     assert.ok(columns.every((c) => c.priority === 0 || c.priority === 1));
@@ -257,7 +257,7 @@ test("an MCP server's row: unread where never read, its tools counted, its heade
     Name: 'docs',
     Origin: '',
     Type: 'http',
-    URL: 'https://docs.example/mcp',
+    Runs: 'https://docs.example/mcp',
     State: 'unread',
     Tools: '',
     Error: '',
@@ -387,4 +387,25 @@ test('a skill list as a table: who gets each skill, where it is stored, who name
   });
   assert.equal(cellsOf(table, 1).State, 'missing');
   assert.equal(cellsOf(table, 1)['Stored in'], '');
+});
+
+test("a local server's row: its package at its version, where its install stands, and why it failed", () => {
+  const local = (status: McpServer['status']) => ({
+    ...serverOf('files', {}, status),
+    spec: { type: 'stdio' as const, package: { registryType: 'npm' as const, identifier: 'some-server', version: '1.2.3' } },
+  });
+  const table = mcpServerTable(
+    page('McpServerList', [
+      local({ install: { phase: 'failed', message: 'npm error 404\nnot found' } }),
+      local({ install: { phase: 'installed' } }),
+      local({ origin: 'user' }),
+    ]),
+  );
+  const shownOf = (at: number) => {
+    const { Type, Runs, State, Error } = cellsOf(table, at);
+    return [Type, Runs, State, Error];
+  };
+  assert.deepEqual(shownOf(0), ['stdio', 'some-server@1.2.3', 'failed', 'npm error 404']);
+  assert.deepEqual(shownOf(1), ['stdio', 'some-server@1.2.3', 'installed', '']);
+  assert.deepEqual(shownOf(2), ['stdio', 'some-server@1.2.3', 'unread', '']);
 });

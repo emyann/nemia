@@ -193,7 +193,7 @@ test("a factory's MCP servers asked as a Table answer a server's columns and a l
     assert.equal(table.kind, 'Table');
     assert.deepEqual(
       table.columnDefinitions.filter((c) => c.priority === 0).map((c) => c.name),
-      ['Name', 'Origin', 'Type', 'URL', 'State', 'Tools', 'Error', 'Factories'],
+      ['Name', 'Origin', 'Type', 'Runs', 'State', 'Tools', 'Error', 'Factories'],
     );
     assert.equal(table.rows.length, 1);
     const [row] = table.rows;
@@ -224,5 +224,29 @@ describe('a person checks an MCP server PUT with ?dryRun=All: the refusals of th
     assert.equal(dried.written.file, FILE);
     const real = await answered<McpServer & { written: { file: string } }>(send('PUT', `${URL}/dry`, body));
     assert.deepEqual([dried.spec, dried.written], [real.spec, real.written]);
+  });
+});
+
+describe('a person records a local MCP server: served as written with its install, a new version recorded over it, a bare command refused', () => {
+  const local = (version: string) => ({
+    type: 'stdio',
+    package: { registryType: 'npm', identifier: 'some-server', version },
+    args: ['--out', '${WF_STEP_FILES}'],
+    env: { LOG: 'info' },
+  });
+  type Wrote = McpServer & { written: { was: string | null } };
+  const s = story(test);
+  s.test('recorded, it is served as written, its install at work and no state asked', async () => {
+    const wrote = await answered<Wrote>(send('PUT', `${URL}/files`, local('1.2.3')));
+    assert.deepEqual([wrote.spec, wrote.status, wrote.written.was], [local('1.2.3'), { install: { phase: 'installing' } }, null]);
+  });
+  s.test('a new version says the one it replaced', async () => {
+    assert.equal((await answered<Wrote>(send('PUT', `${URL}/files`, local('1.2.4')))).written.was, 'some-server@1.2.3');
+  });
+  s.test('REFUSED 422: a bare command, a range, and a sign-in to it', async () => {
+    await refused(() => send('PUT', `${URL}/files`, { command: 'npx', args: ['some-server'] }), 422);
+    await refused(() => send('PUT', `${URL}/files`, local('^1.2.3')), 422);
+    await refused(() => send('POST', `${URL}/files/sign-in`, {}), 422);
+    await answered(send('DELETE', `${URL}/files`, {}));
   });
 });

@@ -23,8 +23,8 @@ import {
   type FactoryCondition,
   type FactoryWordsWrite,
   type McpServer,
+  type McpServerInstall,
   type McpServerWrite,
-  type McpTransport,
 } from 'objects';
 import { call, factories, write, library, hireName, hires, mcpServers, programs, triggers, volumes } from './objects.ts';
 
@@ -476,24 +476,19 @@ export const hireAgent = (name: string, step: string, agent: string) => hires.pu
  */
 export const fireAgent = (name: string, step: string) => hires.delete(name, hireNamed(step));
 
+/** What an MCP server is, by its name: remote, by its `url`, each header's value served as the mask, or local, by its `package`. */
+export type BuiltinServer = { name: string } & McpServer['spec'];
+
 /**
- * One MCP server a factory records, from its `McpServer`: its wire facts — `type`, `url`, `headers`, each value served as the mask — and
- * the facts of the OAuth client it signs in through, never a secret. `state` is the harness's own word, or null where the state could not
- * be read, which is not an absence; `error` says why.
+ * One MCP server a factory records or adds, from its `McpServer`. `state` is the harness's own word, or null where the state could not be
+ * read, which is not an absence; `error` says why. `install` is where a local one's package stands, whose state no read asks.
  */
-export type FactoryServer = {
-  name: string;
-  type: McpTransport;
-  url: string;
-  headers?: Readonly<Record<string, string>>;
-  oauth?: { clientId: string; callbackPort?: number };
+export type FactoryServer = BuiltinServer & {
   state: string | null;
   tools?: number;
   error?: string;
+  install?: McpServerInstall;
 };
-
-/** One of Nemia's builtin servers, as the add form offers it: the facts a factory would record of it. */
-export type BuiltinServer = Omit<FactoryServer, 'state' | 'tools' | 'error'>;
 
 /** What the board reads of a factory's MCP servers: its record and what it added, each with its state, and Nemia's builtin servers. */
 export type FactoryServers = {
@@ -511,6 +506,7 @@ const serverViewOf = (server: McpServer) => ({
   state: server.status?.state ?? null,
   ...(server.status?.tools === undefined ? {} : { tools: server.status.tools }),
   ...(server.status?.error === undefined ? {} : { error: server.status.error }),
+  ...(server.status?.install === undefined ? {} : { install: server.status.install }),
 });
 
 /** A builtin server as the form offers it: its name and its spec. */
@@ -546,11 +542,12 @@ export const factoryServersQuery = (name: string) =>
 /**
  * Record `server` for the factory `name`, a second of one name replacing the first; a header sent as the mask it was read with keeps
  * the value stored. Rejects with a `WriteRefusal` in the package's words: no such factory (404), a name that is no factory's or no
- * server's (400), and a server it refuses (422) — a local one, an `Authorization` header, a `url` that is no address, a transport the
- * harness loads nothing from, a mask sent for a header it does not store.
+ * server's (400), and a server it refuses (422) — a package at no exact version, an `Authorization` header, a `url` that is no address,
+ * a transport the harness loads nothing from, a mask sent for a header it does not store.
  * @param name The factory's name.
  * @param server The server's name.
- * @param body What is recorded of it: its transport, address, headers and OAuth client.
+ * @param body What is recorded of it: a remote one's transport, address, headers and OAuth client, or a local one's package, program,
+ * arguments and environment.
  */
 export const recordServer = (name: string, server: string, body: McpServerWrite) => mcpServers.put(name, server, body);
 

@@ -16,13 +16,23 @@ A step's own `view:` replaces its agent's whole, and a step may write one where 
 
 You write an agent's views with the agent, as you write its schema: in `spec.view` and `spec.gateView`, each with its `file` and `text`. Nemia checks them against the agent's schema when you save, and names what to fix. An agent's view can show only the agent's own fields. To show a field that a step adds, write the view on that step.
 
-On the board, an agent's form and a step's form in the builder each have a box for the view and one for the gate view, and say what to fix as you type. Open **Parts** under a box to see what a view may use.
+## When the default is enough
+
+With no view, Nemia draws each field with the part that fits it. Here is a survey of a house, with no view written. Pick a room to read it:
+
+<Drawn view="surveyDefault" />
+
+That is enough for most steps. Write a view when the order hides what matters, when fields belong together under a title, or when rows are
+better compared side by side. [Customize a factory](/docs/customize/) shows the same survey with a view.
 
 ## Write one
 
-A view is a [json-render](https://json-render.dev) spec: a `root`, and `elements` by key. Each element names a part (the catalog, below), its props and its children. Place a field by naming `field:<name>` as a child, and Nemia draws it with the part its schema picks. Hold nodes together under a `Group`, which heads its children with a title.
+A view is a [json-render](https://json-render.dev) spec: a `root`, and `elements` by key. Each element names a part of the [catalog](/docs/view-catalog/), its props and its children. Place a field by naming `field:<name>` as a child, and Nemia draws it with the part its schema picks. Hold nodes together under a `Group`, which heads its children with a title.
 
 <Drawn view="closeout" />
+
+To draw a field your own way, give its node the key `field:<name>`, as `field:report` above. Under any other key, the node is an extra,
+and Nemia adds the field again at the end.
 
 ## Show the files
 
@@ -70,16 +80,9 @@ gateView: themis.gate-view.json
 
 It has the same format and the same parts. Two of them suit a gate: `Count` says how many items a list holds, and `First` shows the first few. A cut list ends with a link to all of it.
 
-```json
-{
-  "root": "root",
-  "elements": {
-    "root": { "type": "Stack", "props": {}, "children": ["field:report", "files", "risks"] },
-    "files": { "type": "Count", "props": { "items": { "$state": "/output/files" }, "one": "file", "many": "files" }, "children": [] },
-    "risks": { "type": "First", "props": { "title": "Risks", "items": { "$state": "/output/risks" }, "most": 3 }, "children": [] }
-  }
-}
-```
+This one leaves out the question, so Nemia adds it at the end. Try an answer: here, it goes nowhere.
+
+<Drawn view="gate" />
 
 sdlc's design step has a longer one. It counts the files, steps and tests its spec names, and shows the first three risks:
 
@@ -105,17 +108,40 @@ A `Count` or a `First` needs a list, in either view. In a closeout's view, neith
 
 In a template, an agent's gate view is `agents/<name>/gate-view.json`. A step's own replaces its agent's, and leaves the agent's `view:` as it is.
 
+## Check it before you save
+
+Nemia can check a view without writing anything, wherever you work:
+
+- **On the board**: an agent's form and a step's form each have a box for the view and one for the gate view. As you type, the word under a box says
+  _Checking_, _Valid_, or how many problems there are, and lists each one. _Not checked_ means something else stopped the check. Open
+  _Parts_ for what a view may use, and _Shapes_ for what a schema may name.
+- **In Nemia's chat**: she checks what she wrote before she asks to save it.
+- **At a shell**: add `--dry-run` to the command that saves it.
+- **Over MCP**: your agent calls the same tools, `apply` and `propose`, with `dryRun`.
+
+```sh
+nemia apply -f agent.yaml --dry-run                 # an agent or a workflow of your library
+nemia propose -f agent.yaml -n <factory> \
+  --title "Show the rooms as a table" --dry-run     # one of a factory made from a template
+```
+
+## See it drawn
+
+A check says whether a view is right, not how it reads. To see it, let the agent work once:
+
+```sh
+nemia agents run user <name> --brief "<words>"      # try an agent of your library, for $1 at most
+nemia start "<words>" --workflows <workflow> --factory <factory>   # run the whole workflow
+nemia step <run> <step> --fields "*" --json         # read what the step serves
+```
+
+The try's page on the board draws the closeout. A gate is drawn only by a run, once the step waits for you. A run keeps the views it
+started with, so after a change, look at the next one.
+
 ## Read one from the API
 
 A step read with `fields=*` serves its closeout's `view`, and its `gateView` where the step has a gate, beside its `output`. Each says its `source`: `authored`, or `default` where Nemia made it. Neither repeats the output: a prop filled by a field is `{ "$state": "/output/<field>" }`, a JSON Pointer to the value in that same `output`.
 
 ## The catalog
 
-`nemia views catalog` lists these parts and their props, and the shapes a schema may name, as `GET /api/view-catalog` serves them.
-
-Each part is drawn with its view and its output. Try the ones that take an answer: here, an answer goes nowhere.
-
-```generated
-packages/agent-orchestrator/docs/view-catalog.md
-drawn
-```
+[View catalog](/docs/view-catalog/) draws every part, with its props, and lists the shapes a schema may name.

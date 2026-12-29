@@ -1,9 +1,10 @@
 /**
- * Every view a page of the site draws, in one place: one for each part of the catalog, by the part's name, and `closeout`, a whole one. A
- * page names one (`<Drawn view="Questions" />`, `Drawn.astro`) and writes none of its own. Each is what an author writes, the schema of
- * the step's output and the view, with an output to draw and, for a part Nemia reads from elsewhere, what it reads there. A new part of
- * the catalog is refused here until it has one (`test/examples.test.ts`); a view Nemia would refuse is refused by
- * `tools/guards/test/docs-views.test.ts`, which loads each as a step. It imports types alone, so that guard reads it.
+ * The views the pages of the site draw: one for each part of the catalog, by the part's name, and two whole ones, `closeout` and `gate`.
+ * Those of the builtin skill's worked step are read from its file (`worked.ts`). A page names one (`<Drawn view="Questions" />`,
+ * `Drawn.astro`) and writes none of its own. Each is what an author writes, the schema of the step's output and the view, with an output
+ * to draw and, for a part Nemia reads from elsewhere, what it reads there. A new part of the catalog is refused here until it has one
+ * (`test/examples.test.ts`); a view Nemia would refuse is refused by `tools/guards/test/docs-views.test.ts`, which loads each as a step.
+ * It imports types alone, so that guard reads it.
  */
 import type { ViewPlain } from 'ui/facts/viewContext';
 import type { ViewPart } from 'ui/facts/viewParts';
@@ -11,12 +12,16 @@ import type { OutputSchema, WrittenView } from 'ui/facts/writtenView';
 
 /** One view, and what it is drawn from. */
 export type Example = {
-  /** Whether it is only read, moves on a press (an item picked, an id copied), or is answered too. What is only read sends no script. */
-  readonly draws: 'reads' | 'moves' | 'answers';
+  /**
+   * Whether it is only read, moves on a press (an item picked, an id copied), is drawn read and then answered, or is a whole gate, drawn
+   * once as the person who answers it sees it. What is only read sends no script.
+   */
+  readonly draws: 'reads' | 'moves' | 'answers' | 'gate';
   /** Whether it is a view for the gate, which alone may place some parts; a closeout's view where it is left out. */
   readonly gate?: true;
   readonly schema: OutputSchema;
-  readonly view: WrittenView;
+  /** The view its author wrote; null for the one Nemia makes. */
+  readonly view: WrittenView | null;
   readonly output: Readonly<Record<string, unknown>>;
   /** What Nemia makes of the closeout beside its output: the questions, the budgets, the changes, the asks and the files. */
   readonly made?: Omit<ViewPlain['data'], 'run' | 'step' | 'output'>;
@@ -74,6 +79,22 @@ export const EXAMPLES = {
       'to-fix': { type: 'Group', props: { title: 'To fix' }, children: ['field:findings'] },
     }),
     output: { report: REPORT, findings: ['Install: says the old name twice', 'Upgrade: links to a page that is gone'] },
+  },
+  gate: {
+    draws: 'gate',
+    gate: true,
+    schema: giving({ report: TEXT, files: TEXTS, risks: TEXTS, questions: { 'x-shape': 'questions' } }),
+    view: stacked(['field:report', 'files', 'risks'], {
+      files: { type: 'Count', props: { items: { $state: '/output/files' }, one: 'file', many: 'files' }, children: [] },
+      risks: { type: 'First', props: { title: 'Risks', items: { $state: '/output/risks' }, most: 3 }, children: [] },
+    }),
+    output: {
+      report: REPORT,
+      files: ['install.md', 'upgrade.md', 'settings.md'],
+      risks: ['The old name is still searched for', 'Two pictures are out of date'],
+      questions: [QUESTION],
+    },
+    made: { questions: { questions: [QUESTION] } },
   },
   Stack: {
     draws: 'reads',
@@ -377,23 +398,23 @@ export const EXAMPLES = {
     view: drawing('raw', 'Json', 'value'),
     output: { raw: { took: 4.2, tried: ['search', 'index'] } },
   },
-} satisfies Record<ViewPart | 'closeout', Example> as Record<ViewPart | 'closeout', Example>;
-
-/** The name of an example. */
-type ExampleName = keyof typeof EXAMPLES;
+} satisfies Record<ViewPart | 'closeout' | 'gate', Example> as Record<ViewPart | 'closeout' | 'gate', Example>;
 
 /**
  * The example `name`, for the page that draws it. Throws where there is none, naming the page, the name and the file to add it to.
- * @param name The example's name: a part of the catalog, or `closeout`.
+ * @param name The example's name: a part of the catalog, or a whole view.
  * @param page The page that names it, as its reader finds it.
+ * @param worked The views of the worked step (`workedOf`), by name.
  */
-export const exampleFor = (name: string, page: string) => {
-  if (!Object.hasOwn(EXAMPLES, name))
+export const exampleFor = (name: string, page: string, worked: Readonly<Record<string, Example>>) => {
+  const held: Readonly<Record<string, Example>> = { ...EXAMPLES, ...worked };
+  const example = Object.hasOwn(held, name) ? held[name] : undefined;
+  if (example === undefined)
     throw new Error(
-      `${page} draws the view "${name}", which has no example: add one to EXAMPLES in apps/docs/src/views/examples.ts, or name one it has: ${Object.keys(EXAMPLES).join(', ')}`,
+      `${page} draws the view "${name}", which has no example: add one to EXAMPLES in apps/docs/src/views/examples.ts, or name one it has: ${Object.keys(held).join(', ')}`,
       { cause: { name, page } },
     );
-  return EXAMPLES[name as ExampleName];
+  return example;
 };
 
 /** The step each example is a closeout of. */

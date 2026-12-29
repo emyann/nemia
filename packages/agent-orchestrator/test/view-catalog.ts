@@ -75,9 +75,7 @@ export const catalogDocuments = () => ({
 export const staleness = (doc: string, committed: string, generated: string) =>
   committed === generated
     ? []
-    : [
-        `${doc} is not what the catalog gives: write it again with \`${CATALOG_COMMAND}\` from the repository's root, and commit it`,
-      ];
+    : [`${doc} is not what the catalog gives: write it again with \`${CATALOG_COMMAND}\` from the repository's root, and commit it`];
 
 if (import.meta.main)
   for (const [doc, text] of Object.entries(catalogDocuments())) {

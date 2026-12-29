@@ -1,6 +1,6 @@
 /**
- * The site's pages, grouped as a reader meets them: what starts them, what they meet each day, what they learn, what they do, what they
- * look up, and last how Nemia works inside.
+ * The site's pages, grouped as a reader meets them: what starts them, what they meet each day, what they learn, what they make their own,
+ * what they do, what they look up, and last how Nemia works inside.
  * The one list of them: Starlight draws the sidebar from it (`astro.config.mjs`), and `built.ts` asks the build for each page it names.
  */
 
@@ -36,18 +36,26 @@ export const SIDEBAR = [
       { label: 'Templates and add-ons', link: '/docs/packages/' },
       { label: "Nemia's catalog", link: '/docs/catalog/' },
       { label: 'Workflows', link: '/docs/workflows/' },
-      { label: 'Closeout views', link: '/docs/closeout-views/' },
-      { label: 'Agents', link: '/docs/agents/' },
       { label: 'How a run lives', link: '/docs/how-a-run-lives/' },
       { label: 'Proposals', link: '/docs/proposals/' },
       { label: 'Nemia, the agent', link: '/docs/nemia/' },
     ],
   },
   {
+    label: 'Customization',
+    items: [
+      { label: 'Customize a factory', link: '/docs/customize/' },
+      { label: 'Agents', link: '/docs/agents/' },
+      { label: 'Closeout views', link: '/docs/closeout-views/' },
+      { label: 'View catalog', link: '/docs/view-catalog/' },
+      { label: 'Skills', link: '/docs/skills/' },
+      { label: 'Attach an add-on', link: '/docs/attach-an-add-on/' },
+    ],
+  },
+  {
     label: 'Guides',
     items: [
       { label: 'Use sdlc, the built-in template', link: '/docs/sdlc/' },
-      { label: 'Attach an add-on', link: '/docs/attach-an-add-on/' },
       { label: 'Write a program', link: '/docs/write-a-program/' },
       { label: 'Host Nemia on a server', link: '/docs/self-hosting/' },
       { label: 'Follow the feed from an agent', link: '/docs/channel/' },
@@ -61,7 +69,7 @@ export const SIDEBAR = [
       { label: 'Commands', link: '/docs/cli/' },
       { label: 'Workflow files', link: '/docs/workflow-files/' },
       { label: 'Agent files', link: '/docs/agent-files/' },
-      { label: 'Skills', link: '/docs/skills/' },
+      { label: 'Skill sources', link: '/docs/skill-sources/' },
       { label: 'Factory file', link: '/docs/factory-file/' },
       { label: 'Triggers', link: '/docs/triggers/' },
       { label: 'Run and step events', link: '/docs/events/' },

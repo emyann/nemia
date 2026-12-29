@@ -1,4 +1,4 @@
-/** The catalog's documents are what the catalog gives: a part or a shape added, or a prop changed, without them written again is refused. */
+/** The catalog's documents are what the catalog gives: a part, a shape or a prop changed without them written again is refused. */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

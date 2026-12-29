@@ -487,19 +487,23 @@ describe('a run at its join hears of a part from the part, with no timer waited 
     assert.equal((await served(id)).joining?.words, '1 of 3 done');
   });
   s.test('a part gone from pending to at work, asking nothing, is one its parent’s join saw otherwise', async () => {
-    const [record, next] = [runRecord(ROOT, id), runRecord(ROOT, partRun(id, 'second'))];
+    const second = partRun(id, 'second');
+    for (let n = 0; n < 4 && !runRecord(ROOT, second).steps.implement?.taskId; n++) await tick();
+    stage.board().settle(`${second}-implement`, 'working');
+    await wakes([second]);
+    const [record, next] = [runRecord(ROOT, id), runRecord(ROOT, second)];
     const { gather } = record.steps;
     assert.ok(gather?.join);
     const { join } = gather;
-    const seen = (phase: 'pending' | 'running') => {
-      const parts = join.parts.map((p) => (p.run === next.id ? { ...p, phase } : p));
+    const seen = (on?: 'work') => {
+      const parts = join.parts.map(({ on: _, ...p }) => (p.run === next.id && on ? { ...p, on } : p));
       return { ...record, steps: { ...record.steps, gather: { ...gather, join: { ...join, parts } } } };
     };
-    const moved = (phase: 'pending' | 'running') => stage.runWith(stage.board().e, joinsMoved([seen(phase)], [next]));
-    assert.deepEqual([await moved('pending'), await moved('running')], [[id], []]);
+    const moved = (on?: 'work') => stage.runWith(stage.board().e, joinsMoved([seen(on)], [next]));
+    assert.deepEqual([await moved(), await moved('work')], [[id], []]);
   });
   s.test('a finished part released by hand wakes its parent though its status stands', async () => {
-    const off = partRun(id, 'second');
+    const off = partRun(id, 'third');
     await stage.runWith(stage.board().e, cancelRun(off));
     await wakes([off]);
     await wakes([id]);
@@ -509,7 +513,7 @@ describe('a run at its join hears of a part from the part, with no timer waited 
   });
 });
 
-describe('a join whose record was written before a part’s phase was kept', () => {
+describe('a join whose record was written before what a part is on was kept', () => {
   let id!: string;
   beforeAll(async () => {
     const t = teardowns();
@@ -517,18 +521,18 @@ describe('a join whose record was written before a part’s phase was kept', () 
     return t.end;
   });
   const s = story(test);
-  s.test('it still reads, and the part is served with no phase', async () => {
+  s.test('it still reads, and the part is served on nothing', async () => {
     const record = runRecord(ROOT, id);
     const { gather } = record.steps;
     assert.ok(gather?.join);
-    const parts = gather.join.parts.map(({ phase: _, ...before }) => before);
+    const parts = gather.join.parts.map(({ on: _, ...before }) => before);
     rewriteRun(ROOT, {
       ...record,
       cancelledAt: new Date().toISOString(),
       steps: { ...record.steps, gather: { ...gather, join: { ...gather.join, parts } } },
     });
     await tick();
-    assert.equal((await partOf(id, 'first')).phase, null);
+    assert.equal((await partOf(id, 'first')).on, null);
   });
 });
 

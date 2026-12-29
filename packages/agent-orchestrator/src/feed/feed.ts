@@ -493,7 +493,7 @@ export function foldFeed(fold: FeedFold, lines: readonly FeedLine[]) {
       continue;
     }
     const key = foldKey(involved);
-    fold.said.set(key, saidOf(l));
+    fold.said.set(key, { ...saidOf(l), ...said({ ...l, reason }) });
     filed(fold, involved, key);
   }
   return fold;
@@ -1155,8 +1155,9 @@ function ungrantedLines(fold: FeedFold, at: string, records: readonly UngrantedR
  * them (`conflicts`), and the store's readiness where it moved (`readinessLines`) where it was handed the daemon's read (`readiness`).
  * Pure.
  *
- * A run the pass found at rest (`FeedWords.atRest`) owes a line only where a word or what blocks moved: a note that moved alone, as a new
- * wording of the listing moves every finished run's, is not news of the run, and the feed keeps the note it said last.
+ * A run the pass found at rest (`FeedWords.atRest`), or only counted again (`FeedWords.counted`), owes a line only where a word or what
+ * blocks moved: a note that moved alone, or a step's word whose codes are those said last, as a new wording of the listing moves every
+ * finished run's, is not news of the run, and the feed keeps what it said last.
  *
  * `now` is the runs reconciled since the last emit, as they were read: a run absent from it says nothing, since the working set holds only
  * the runs not finished. A run is removed only where `gone` names it: the store no longer has it. A removed run's steps get no line of
@@ -1204,11 +1205,12 @@ export function feedChanges(
     }) as RunLine;
   const out: Array<RunLine | StoreLine | FactoryLine> = [];
   for (const [id, words] of now) {
-    const atRest = words.atRest === true;
+    const atRest = words.atRest === true || words.counted === true;
     const runLabels = words.labels ?? { run: id };
-    if (owed(fold.said.get(`Run/${id}`), words.run, atRest)) out.push(line(id, undefined, words.run, runLabels));
+    if (owed(fold.said.get(`Run/${id}`), words.run, atRest, 'Run')) out.push(line(id, undefined, words.run, runLabels));
     for (const s of words.steps)
-      if (owed(fold.said.get(`Step/${id}/${s.name}`), s, atRest)) out.push(line(id, s.name, s, s.labels ?? { ...runLabels, step: s.name }));
+      if (owed(fold.said.get(`Step/${id}/${s.name}`), s, atRest, 'Step'))
+        out.push(line(id, s.name, s, s.labels ?? { ...runLabels, step: s.name }));
     out.push(...onceLines(fold, at, id, words));
   }
   for (const id of gone) if (fold.said.has(`Run/${id}`)) out.push(line(id, undefined, { word: REMOVED }, { run: id }));
@@ -1253,14 +1255,16 @@ const storeChanges = (
 /**
  * A word the feed keeps, and the note beside it, when there is one: what one line of it says of a run or of a step. And, where the pass
  * judged it (`feedWords`), the `reason` its line names, with its `on` or `via`: the code the listing set beside the word (`Listing`'s
- * `reason`, `runCodes`), never read back off it. A word folded off the feed carries none. And on a step that waits on a person, what the
- * wait is of (`Asked`). Whether a said owes a line, having said another, is `owed`'s.
+ * `reason`, `runCodes`), never read back off it. A word folded off the feed carries its line's. And on a step that waits on a
+ * person, what the wait is of (`Asked`). Whether a said owes a line, having said another, is `owed`'s.
  */
 export type FeedSaid = { word: string; note?: string; reason?: Reason; on?: WaitOn; via?: AnswerVia } & Asked;
 
 /**
  * What a pass judged of one run, in the words the feed keeps (`feedWords`): the run's, and each step's in the order they run; and
- * `atRest` when the pass found the run at rest (`atRest` in rest.ts), whose notes moving alone owe the feed no line (`feedChanges`).
+ * `atRest` when the pass found the run at rest (`atRest` in rest.ts), whose notes, or words for the same state,
+ * moving alone owe the feed no line (`feedChanges`), nor where `counted`: all the pass did of a run otherwise at rest was write its
+ * stats' rows, as after a release that counts its clock anew.
  *
  * Beside the words, the one-shots the pass read of the run, each written once per occurrence and no part of any word: the calls its
  * steps were denied (`denials`), the acts a person took on it (`acts`, from `actsOf`), the faults the runtime journalled (`faults`, from
@@ -1274,6 +1278,7 @@ export type FeedWords = {
   run: FeedSaid;
   steps: Array<FeedSaid & { name: string; labels?: FeedLabels }>;
   atRest?: true;
+  counted?: true;
   labels?: FeedLabels;
   denials?: readonly FeedDenial[];
   acts?: readonly Once[];

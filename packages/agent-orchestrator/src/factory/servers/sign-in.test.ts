@@ -147,7 +147,11 @@ test('REFUSED Invalid: a local server signs in to nothing and out of nothing, an
   const signOut = await refusal(runWith(engineOf(engine.layer), serverSignOut(DEFAULT_NAMESPACE, 'files', ROOT)));
   for (const refused of [signIn, signOut]) {
     const causes = [{ reason: 'FieldValueNotSupported', field: 'spec.type' }];
-    assert.deepEqual([refused._tag, refused.details], ['Invalid', { kind: 'McpServer', name: 'files', causes }], 'for what it is, not for want of a client');
+    assert.deepEqual(
+      [refused._tag, refused.details],
+      ['Invalid', { kind: 'McpServer', name: 'files', causes }],
+      'for what it is, not for want of a client',
+    );
   }
   assert.deepEqual([engine.signIns, engine.mcpReads], [[], []]);
 });

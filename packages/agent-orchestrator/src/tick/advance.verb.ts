@@ -30,7 +30,7 @@ import { inParts } from '../brief/index.ts';
 import { assess, setupSteps, type Assessment } from './assess.ts';
 import { dutyLateMs } from '../duty/duty.verb.ts';
 import { setupWake } from '../setup/index.ts';
-import { installsAwaited, setUp } from '../setup/setup.verb.ts';
+import { installsAwaited, setUp, type Filed } from '../setup/setup.verb.ts';
 import { serversReady } from './servers-ready.verb.ts';
 import type { FeedWords } from '../feed/index.ts';
 import { pauseAsksVoid } from '../retry/index.ts';
@@ -120,6 +120,17 @@ export const advanceRun = Effect.fn('advance')(function* (run: Run, slot?: RunSl
 const readOthers = Effect.fnUntraced(function* (e: Engine, run: Run, reads: RunRead, parents: Parents) {
   const asksJudged = yield* readAsks(run, reads, parents).pipe(over(e));
   return { asksJudged, joins: yield* readJoins(e, run, reads.steps, parents) };
+});
+
+/** What a pass is due to file, before its setup and its servers are read: its tries, its rounds, its checks and its ready steps. */
+const dueOf = (
+  due: { readonly retry: Filed['tries']; readonly round: Filed['rounds']; readonly ready: Filed['ready'] },
+  checks: Filed['checks'],
+) => ({
+  tries: due.retry,
+  rounds: due.round,
+  checks,
+  ready: due.ready,
 });
 
 /**
@@ -261,8 +272,7 @@ export const advancePass = Effect.fn('advancePass')(
       home,
     };
     const before = [ran.setup, ran.installs];
-    const built = yield* setUp(f, { tries: due.retry, rounds: due.round, checks: assessed.check, ready: due.ready });
-    const set = yield* serversReady(f, built);
+    const set = yield* serversReady(f, yield* setUp(f, dueOf(due, assessed.check)));
     const { tried, rechecked } = yield* fileTries(f, set.tries);
     const looped = yield* fileRounds(f, set.rounds);
     const checked = yield* fileChecks(f, [...set.checks, ...rechecked]);

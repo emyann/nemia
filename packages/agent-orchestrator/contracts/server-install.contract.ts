@@ -49,17 +49,13 @@ const serverInstallMoveSpec = spec<(seen: ServerPackageSeen) => ServerInstallMov
         'An install is filed exactly where a record names a package that is neither in place, nor finished, nor at work, once the wait after a failure is over',
       condition: ({ input: [seen], output }) =>
         (output === 'install') ===
-        (seen.named &&
-          seen.disk !== 'installed' &&
-          !finished(seen) &&
-          seen.task !== 'atWork' &&
-          (seen.task !== 'failed' || seen.retryDue)),
+        (seen.named && seen.disk !== 'installed' && !finished(seen) && seen.task !== 'atWork' && (seen.task !== 'failed' || seen.retryDue)),
     },
     removedOnceNobodyNeedsIt: {
-      description: 'What the disk holds is removed exactly where no record has named it for long, no open session was handed it and no install is at work',
+      description:
+        'What the disk holds is removed exactly where no record has named it for long, no open session was handed it and no install is at work',
       condition: ({ input: [seen], output }) =>
-        (output === 'remove') ===
-        (!seen.named && seen.unnamedLong && !seen.inUse && seen.disk !== 'none' && seen.task !== 'atWork'),
+        (output === 'remove') === (!seen.named && seen.unnamedLong && !seen.inUse && seen.disk !== 'none' && seen.task !== 'atWork'),
     },
   },
 });

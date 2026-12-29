@@ -412,15 +412,15 @@ export const recordedServers = (factory: string | undefined, home: string, own: 
  * not installed is handed the folder itself, which starts nothing, so its name never falls back to the checkout's `.mcp.json`: a pass
  * holds the step before it comes to that (`servers-ready.verb.ts`).
  */
-const handedServer = (home: string, server: FactoryServer): HandedServer => {
-  if (!isLocalServer(server)) return { server: mcpServerOf(server) };
+const handedServer = (home: string, server: FactoryServer) => {
+  if (!isLocalServer(server)) return { server: mcpServerOf(server) } satisfies HandedServer;
   const found = serverProgram(home, server);
   const command = found.program ?? found.folder;
   const { type, args, env } = server;
   return {
     server: mcpServerOf({ type, command, ...(args && { args: [...args] }), ...(env && { env: { ...env } }) }),
     folder: found.folder,
-  };
+  } satisfies HandedServer;
 };
 
 /**

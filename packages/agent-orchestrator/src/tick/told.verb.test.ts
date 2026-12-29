@@ -21,6 +21,10 @@ test("a run's servers: the factory's own beside the library's it added, its own 
   ]);
   const servers = recordedServers(undefined, home, { search: { type: 'http', url: 'https://search.own.example/mcp' } });
   assert.deepEqual(Object.keys(servers).sort(), ['notes', 'search']);
-  assert.deepEqual(servers.notes?.server, { type: 'http', url: 'https://notes.library.example/mcp' }, 'an added library server is handed to the run');
+  assert.deepEqual(
+    servers.notes?.server,
+    { type: 'http', url: 'https://notes.library.example/mcp' },
+    'an added library server is handed to the run',
+  );
   assert.deepEqual(servers.search?.server, { type: 'http', url: 'https://search.own.example/mcp' }, "the factory's own wins the name");
 });

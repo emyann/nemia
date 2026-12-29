@@ -905,7 +905,8 @@ Claude Code's flags for it in the engine's `config.claude` (docs/spike-2026-09-2
   which is told its skills whole in its brief. A step on a harness besides the default holds no closed list: it is given that
   harness's own skills (`'default'`), and no name is turned off. An agent's body or a skill's that says *load `look`* still reaches the copy: told so, a session calls
   `nemia-<agent>:look`, the one it is listed.
-- `mcp:` — the MCP servers its sessions load, by the names the checkout's `.mcp.json` gives them, comma-separated: `mcp: playwright`.
+- `mcp:` — the MCP servers its sessions load, by the names its factory's record gives them (*A factory's MCP servers, remote and local*), else the
+  checkout's `.mcp.json`, comma-separated: `mcp: playwright`.
   A session loads the servers its agent and its step name and no other: where neither has a line it loads none, and neither does a
   step with no agent.
   The run hands the runtime the names alone (`projectMcp`), which reads those entries from the session's checkout when it starts it; a
@@ -4368,6 +4369,33 @@ folder's at all); and `skills`, on by default, offers the skills of
 its `.claude/skills` beside the step's own, read from the step's workspace at filing. A run freezes the switches at start. The
 repository's skills and CLAUDE.md files stay code a session may change on its branch, reviewed like any other file: steering a
 session cannot write is the home's.
+
+### A factory's MCP servers, remote and local
+
+A factory's record holds MCP servers by name, and an agent's or a step's `mcp:` finds a name there before its checkout's `.mcp.json`. A remote one
+is its address (`type: http` or `sse`, `url`, `headers`, `oauth`). **A local one is a package, never a command alone**: `type: stdio` and
+`package`, by the MCP registry's own words (`registryType: npm`, `identifier`, one exact `version`), with `command` where it starts another of
+the package's programs than its own, `args` and `env`. `env` is plain configuration, served as written: no secret goes there. An argument or
+an environment value may name two folders, `${WF_STEP_FILES}` and `${WF_WORKSPACE}`, each with an optional `:-default`, put in as each step is
+filed, so every harness is handed the same finished text; any other `${…}` is refused as the record is written
+(`localServerRefusal`, `src/factory/servers/local/local.ts`, proved by `contracts/local-server.contract.ts`).
+
+- **Nemia installs each package once on the machine**, in `tools/mcp/npm/<hash of identifier@version>` under the store's root. The daemon's keeper
+  (`serverPackages`, `src/factory/servers/local/keep.verb.ts`) reads what every factory records or adds from the library and makes the one move
+  `serverInstallMove` says (`contracts/server-install.contract.ts`). An install is a task of the engine, walled as a check is, with no
+  sign-in: the network is open to it, it writes the one folder it fills, and it runs no install script of the package or of what it depends
+  on (`--ignore-scripts`), so a package that builds or downloads something as it is installed starts without it. It fills a folder beside
+  the package's place and takes that place by a rename, so a package that is there is whole; the lockfile npm writes stays with it. A failed one
+  is tried again after a minute, then longer, up to an hour.
+- **A step waits for it.** A step, a retry or a round that names a server whose package is not installed is not filed: the pass says so in
+  a note and comes again in seconds (`serversReady`, `src/tick/servers-ready.verb.ts`). It never falls back to the checkout's server of that name.
+- **It runs inside the step's wall**, one per session, started and stopped with it; its folder is mounted read-only.
+- **No read starts one.** Its state is asked of no harness: a listing shows `status.install` (`installing`, `installed`, `failed`, with
+  npm's words) in place of a state, no step waits on its sign-in, and a sign-in to it is refused.
+- **A new version is a new record.** A session already filed keeps the program it was handed; the next one filed gets the new version, once it
+  is installed. The keeper removes a package ten minutes after the last record stopped naming it, and not while an unfinished session holds it.
+- **At a gate it shows whole**: the package, its program, every argument and environment value, on one line, for a record and for a server
+  added from the library alike, and a change of any one of them widens access.
 
 ### What a step reads of the store: `reads:`
 

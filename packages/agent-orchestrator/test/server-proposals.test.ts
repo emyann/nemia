@@ -57,7 +57,11 @@ test('a local server proposed shows what it runs at the gate, and is recorded as
 
 test("a library server added shows the library's server at the gate", async () => {
   writeLibraryServers(ROOT, { shared: LOCAL });
-  const p = await proposed({ kind: 'LibraryAdd', metadata: { name: 'McpServer.shared' }, spec: { kind: 'McpServer', name: 'shared' } } as ProposedObject);
+  const p = await proposed({
+    kind: 'LibraryAdd',
+    metadata: { name: 'McpServer.shared' },
+    spec: { kind: 'McpServer', name: 'shared' },
+  });
   assert.deepEqual(p.status.changes[0]?.widenedBy, ['server shared runs some-server@1.2.3 ["--out","${WF_STEP_FILES}"] {"LOG":"info"}']);
 });
 
@@ -72,7 +76,7 @@ test('a masked header proposed keeps the value the record holds, and one with no
   const applied = async (headers: Record<string, string>) => {
     const now = await run(currentOf(PLACE, FACTORY, 'McpServer', 'docs'));
     const server = serverOf('docs', { type: 'http', url: 'https://docs.example/v2', headers });
-    const p = await proposed({ ...server, metadata: { name: 'docs', resourceVersion: now.version ?? undefined } } as ProposedObject);
+    const p = await proposed({ ...server, metadata: { name: 'docs', resourceVersion: now.version ?? undefined } });
     return run(approveProgram(OWNER, FACTORY, p.metadata.name, PLACE)).then(
       (a) => a.status.phase,
       () => 'refused',

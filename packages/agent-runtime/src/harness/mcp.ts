@@ -130,8 +130,7 @@ type BytesOf<S extends McpServer> = S extends LocalMcpServer ? LocalMcpServer : 
  * sign-in rests on its bytes. Pure.
  * @param server The recorded server, a remote one or one the harness starts.
  */
-export const mcpServerOf = <S extends McpServer>(server: S) =>
-  ('command' in server ? localOf(server) : remoteOf(server)) as BytesOf<S>;
+export const mcpServerOf = <S extends McpServer>(server: S) => ('command' in server ? localOf(server) : remoteOf(server)) as BytesOf<S>;
 
 /** A server the harness starts, in its one key order. */
 const localOf = (server: LocalMcpServer) =>

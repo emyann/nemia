@@ -1,6 +1,7 @@
 /**
  * A factory's MCP servers, as its record holds them: the shape of one, remote or local, the refusals that keep a secret out of the store
- * and a bare command out of a factory (`local/local.ts`), and the split that gives a factory's server precedence over the checkout's `.mcp.json`.
+ * and a bare command out of a factory (`local/local.ts`), and the split that gives a factory's server precedence over the
+ * checkout's `.mcp.json`.
  *
  * One entry per server, fenced per agent: a read-only or toolset variant of a server is a different wire identity and so a different
  * sign-in, so a factory keeps one entry and an agent's `allowedTools:`/`disallowedTools:` over `mcp__<server>__<tool>` names the tools

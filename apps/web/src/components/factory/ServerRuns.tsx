@@ -3,7 +3,6 @@
  * it starts and a tag that says it runs on this machine (`ServerRuns`); how a local one is started (`ServerStart`); and the chip of where
  * either stands (`ServerStanding`).
  */
-import type { ReactNode } from 'react';
 import { LOCAL_TRANSPORT, serverTarget } from 'objects';
 import { Body, Label, Tag } from 'ui/ds';
 import { container } from 'ui/facts/meaning';
@@ -43,7 +42,13 @@ export function ServerStanding({ server: { state, install } }: { server: Pick<Fa
  */
 export function ServerRuns({ server, quiet = false }: { server: BuiltinServer; quiet?: boolean }) {
   const target = (
-    <Body size="small" component="span" colorRole={quiet ? 'on-surface-variant' : 'on-surface'} className="min-w-0 font-mono break-all" data-server-runs>
+    <Body
+      size="small"
+      component="span"
+      colorRole={quiet ? 'on-surface-variant' : 'on-surface'}
+      className="min-w-0 font-mono break-all"
+      data-server-runs
+    >
       {server.command === undefined ? '' : `${server.command} · `}
       {serverTarget(server)}
     </Body>
@@ -60,7 +65,7 @@ export function ServerRuns({ server, quiet = false }: { server: BuiltinServer; q
 }
 
 /** One plain list of a local server's start, under its word. */
-function StartList({ word, items }: { word: string; items: readonly string[] }): ReactNode {
+function StartList({ word, items }: { word: string; items: readonly string[] }) {
   if (items.length === 0) return null;
   return (
     <div className="flex min-w-0 flex-col gap-1">

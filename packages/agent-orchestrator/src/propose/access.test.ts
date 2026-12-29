@@ -53,7 +53,10 @@ const local = (part: Readonly<Record<string, unknown>> = {}) => ({
 
 /** What a gate shows of the local server `files` changed to `after`, or first recorded where `before` is not given. */
 const shownOf = (after: object, before?: object) =>
-  widenedLines(before === undefined ? { allows: [], denies: [], mode: 0 } : accessOf('McpServer', 'files', before), accessOf('McpServer', 'files', after));
+  widenedLines(
+    before === undefined ? { allows: [], denies: [], mode: 0 } : accessOf('McpServer', 'files', before),
+    accessOf('McpServer', 'files', after),
+  );
 
 test('a local server recorded shows its package, its program, its arguments and its environment whole', () => {
   assert.deepEqual(shownOf(local()), ['server files runs some-server@1.2.3 start ["--out","/files"] {"LOG":"info"}']);
@@ -61,7 +64,10 @@ test('a local server recorded shows its package, its program, its arguments and 
 
 test('any one part of a local server changed widens, and shows the whole line anew', () => {
   const CHANGED = [
-    [{ package: { registryType: 'npm', identifier: 'some-server', version: '1.2.4' } }, 'some-server@1.2.4 start ["--out","/files"] {"LOG":"info"}'],
+    [
+      { package: { registryType: 'npm', identifier: 'some-server', version: '1.2.4' } },
+      'some-server@1.2.4 start ["--out","/files"] {"LOG":"info"}',
+    ],
     [{ command: 'other' }, 'some-server@1.2.3 other ["--out","/files"] {"LOG":"info"}'],
     [{ args: ['--out', '/'] }, 'some-server@1.2.3 start ["--out","/"] {"LOG":"info"}'],
     [{ args: ['--out /files'] }, 'some-server@1.2.3 start ["--out /files"] {"LOG":"info"}'],
@@ -72,7 +78,8 @@ test('any one part of a local server changed widens, and shows the whole line an
 });
 
 test('a library server added widens by the line of the server the library holds, remote or local', () => {
-  const added = (server: object) => widenedLines({ allows: [], denies: [], mode: 0 }, accessOf('LibraryAdd', 'x', { kind: 'McpServer', name: 'files', server }));
+  const added = (server: object) =>
+    widenedLines({ allows: [], denies: [], mode: 0 }, accessOf('LibraryAdd', 'x', { kind: 'McpServer', name: 'files', server }));
   assert.deepEqual(added(local()), shownOf(local()));
   const remote = { type: 'http', url: 'https://e.example/mcp' };
   assert.deepEqual(added(remote), shownOf(remote));
@@ -81,5 +88,7 @@ test('a library server added widens by the line of the server the library holds,
 
 test('words of a server that read as another line are shown as they are written', () => {
   for (const said of [': deny x', 'command rm', 'files: denies y'])
-    assert.deepEqual(shownOf(local({ args: [said] })), [`server files runs some-server@1.2.3 start ${JSON.stringify([said])} {"LOG":"info"}`]);
+    assert.deepEqual(shownOf(local({ args: [said] })), [
+      `server files runs some-server@1.2.3 start ${JSON.stringify([said])} {"LOG":"info"}`,
+    ]);
 });

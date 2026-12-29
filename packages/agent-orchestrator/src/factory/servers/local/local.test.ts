@@ -15,21 +15,60 @@ const written = (part: Readonly<Record<string, unknown>>) => ({ type: 'stdio', p
 const refusalOf = (part: Readonly<Record<string, unknown>>) => localServerRefusal(localServerSeen(written(part)));
 
 const PLACED = ['${WF_STEP_FILES}', '${WF_WORKSPACE}/x', '--out=${WF_STEP_FILES:-/tmp/out}', '${WF_WORKSPACE:-}', '$HOME', 'a $ b'];
-const UNPLACED = ['${HOME}', '${}', '${WF_STEP_FILES', '${WF_STEP_FILES:-${HOME}}', '${WF_STEP_FILES:-a}${HOME}', '$${HOME}', '${WF_STEP_FILES-x}'];
+const UNPLACED = [
+  '${HOME}',
+  '${}',
+  '${WF_STEP_FILES',
+  '${WF_STEP_FILES:-${HOME}}',
+  '${WF_STEP_FILES:-a}${HOME}',
+  '$${HOME}',
+  '${WF_STEP_FILES-x}',
+];
 
 const ROWS: readonly [string, string, readonly unknown[], readonly unknown[], (value: unknown) => Readonly<Record<string, unknown>>][] = [
   [
     'an identifier',
     'BadIdentifier',
     ['some-server', '@scope/some-server', 'some.server_2'],
-    ['pkg@1.0.0', '@scope/pkg@1.0.0', '../x', 'a/b', './x', '/abs', 'https://e.example/x.tgz', 'git+ssh://x', '', ' pkg', '--flag', '@scope/', 7, undefined],
+    [
+      'pkg@1.0.0',
+      '@scope/pkg@1.0.0',
+      '../x',
+      'a/b',
+      './x',
+      '/abs',
+      'https://e.example/x.tgz',
+      'git+ssh://x',
+      '',
+      ' pkg',
+      '--flag',
+      '@scope/',
+      7,
+      undefined,
+    ],
     (identifier) => ({ package: { ...PACKAGE, identifier } }),
   ],
   [
     'a version',
     'NotExact',
     ['1.2.3', '0.0.1', '1.2.3-beta.1', '1.2.3+build.5', '10.20.30-rc.1+exp.sha'],
-    ['latest', '^1.2.0', '~1.2.0', '1.2', '1', 'v1.2.3', '1.2.x', '>=1.2.3', ' 1.2.3', '1.2.3 ', '01.2.3', '1.2.3 || 2.0.0', '', 1, undefined],
+    [
+      'latest',
+      '^1.2.0',
+      '~1.2.0',
+      '1.2',
+      '1',
+      'v1.2.3',
+      '1.2.x',
+      '>=1.2.3',
+      ' 1.2.3',
+      '1.2.3 ',
+      '01.2.3',
+      '1.2.3 || 2.0.0',
+      '',
+      1,
+      undefined,
+    ],
     (version) => ({ package: { ...PACKAGE, version } }),
   ],
   [
@@ -39,7 +78,13 @@ const ROWS: readonly [string, string, readonly unknown[], readonly unknown[], (v
     ['pypi', 'oci', 'NPM', undefined],
     (registryType) => ({ package: { ...PACKAGE, registryType } }),
   ],
-  ['a command', 'BadCommand', ['some-server', 'server.js', undefined], ['bin/x', '../x', '..', '-x', 'a b', '', '/bin/sh', 7], (command) => ({ command })],
+  [
+    'a command',
+    'BadCommand',
+    ['some-server', 'server.js', undefined],
+    ['bin/x', '../x', '..', '-x', 'a b', '', '/bin/sh', 7],
+    (command) => ({ command }),
+  ],
   ['arguments', 'BadValues', [[], ['--headless', ''], undefined], ['--headless', [1], [['a']], { a: 'b' }], (args) => ({ args })],
   [
     'an environment',

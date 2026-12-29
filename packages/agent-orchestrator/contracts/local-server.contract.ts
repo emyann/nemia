@@ -47,7 +47,8 @@ const sound = (s: LocalServerSeen) =>
 const localServerRefusalSpec = spec<(seen: LocalServerSeen) => LocalServerRefusal | null>({
   ensures: {
     recordedExactlyWhenSound: {
-      description: 'A local server is recorded exactly where it names a package of a known registry at an exact version, and all it holds reads',
+      description:
+        'A local server is recorded exactly where it names a package of a known registry at an exact version, and all it holds reads',
       condition: ({ input: [seen], output }) => (output === null) === sound(seen),
     },
     aBareCommandIsSaidFirst: {

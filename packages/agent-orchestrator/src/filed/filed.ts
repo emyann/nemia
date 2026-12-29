@@ -694,8 +694,8 @@ const serversOf = (step: Pick<StepSpec, 'agent'>, record: Readonly<Record<string
 };
 
 /** `server` with the step's folders put in each argument and environment value of a local one; a remote one as it is. */
-const filledServer = (server: HandedServer['server'], folders: RecordFolders): HandedServer['server'] =>
-  'command' in server
+const filledServer = (server: HandedServer['server'], folders: RecordFolders) =>
+  ('command' in server
     ? {
         ...server,
         ...(server.args && { args: server.args.map((arg) => filledIn(arg, folders)) }),
@@ -703,7 +703,7 @@ const filledServer = (server: HandedServer['server'], folders: RecordFolders): H
           env: Object.fromEntries(Object.entries(server.env).map(([name, value]) => [name, filledIn(value, folders)])),
         }),
       }
-    : server;
+    : server) satisfies HandedServer['server'];
 
 /** `mounts` as a config holds them: the key, or none for no folder. */
 const mountsOf = (mounts: (Mount | BesideMount)[]) =>

@@ -25,7 +25,6 @@ import {
   type McpServer,
   type McpServerInstall,
   type McpServerWrite,
-  type McpTransport,
 } from 'objects';
 import { call, factories, write, library, hireName, hires, mcpServers, programs, triggers, volumes } from './objects.ts';
 
@@ -543,11 +542,12 @@ export const factoryServersQuery = (name: string) =>
 /**
  * Record `server` for the factory `name`, a second of one name replacing the first; a header sent as the mask it was read with keeps
  * the value stored. Rejects with a `WriteRefusal` in the package's words: no such factory (404), a name that is no factory's or no
- * server's (400), and a server it refuses (422) — a package at no exact version, an `Authorization` header, a `url` that is no address, a transport the
- * harness loads nothing from, a mask sent for a header it does not store.
+ * server's (400), and a server it refuses (422) — a package at no exact version, an `Authorization` header, a `url` that is no address,
+ * a transport the harness loads nothing from, a mask sent for a header it does not store.
  * @param name The factory's name.
  * @param server The server's name.
- * @param body What is recorded of it: a remote one's transport, address, headers and OAuth client, or a local one's package, program, arguments and environment.
+ * @param body What is recorded of it: a remote one's transport, address, headers and OAuth client, or a local one's package, program,
+ * arguments and environment.
  */
 export const recordServer = (name: string, server: string, body: McpServerWrite) => mcpServers.put(name, server, body);
 

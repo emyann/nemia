@@ -7,7 +7,6 @@ import { API_VERSION, type CatalogTrust, type McpServer, type McpServerList, typ
 import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { builtinServers, BUILTIN_SERVERS } from '../factory/servers/servers.store.ts';
-import { Invalid } from '../refusal/refusal.ts';
 import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '../object/listed.verb.ts';
 import { headersKept, serverGiven } from '../factory/servers/servers.verb.ts';
 import { serverFacts } from '../factory/servers/index.ts';

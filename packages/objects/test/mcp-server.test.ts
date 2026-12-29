@@ -59,12 +59,16 @@ const files = {
   env: { LOG_LEVEL: 'debug' },
 } as const;
 
-test("a local server is served with its package and its install, taken whole, and one line says what each server is", () => {
+test('a local server is served with its package and its install, taken whole, and one line says what each server is', () => {
   const served = { ...github, spec: files, status: { install: { phase: 'failed', message: 'no such version' } } };
   assert.deepEqual(answered('mcpservers', 'get', served), served);
   assert.equal(answered('mcpservers', 'get', { ...served, status: { install: { phase: 'lost' } } }), undefined);
   assert.deepEqual(taken('mcpservers', 'put', files), files);
-  assert.deepEqual(taken('mcpservers', 'put', { command: 'npx' }), { command: 'npx' }, 'a bare command reaches the refusal that says the fix');
+  assert.deepEqual(
+    taken('mcpservers', 'put', { command: 'npx' }),
+    { command: 'npx' },
+    'a bare command reaches the refusal that says the fix',
+  );
   assert.equal(serverTarget(files), '@acme/files@1.2.3');
   assert.equal(serverTarget(github.spec), github.spec.url);
 });

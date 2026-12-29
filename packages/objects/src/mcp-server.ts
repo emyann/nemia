@@ -129,12 +129,14 @@ export type McpServerInstall = typeof McpServerInstall.Type;
 export const McpServerStatus = Schema.Struct({
   state: Schema.optionalKey(
     Schema.Literals(MCP_STATES).annotate({
-      description: "The state the server's harness reports now; absent where it could not be read, and on a local server, never started to ask.",
+      description:
+        "The state the server's harness reports now; absent where it could not be read, and on a local server, never started to ask.",
     }),
   ),
   install: Schema.optionalKey(
     McpServerInstall.annotate({
-      description: "Where a local server's package stands on this machine; absent on a remote one, and on a library server no factory asks for.",
+      description:
+        "Where a local server's package stands on this machine; absent on a remote one, and on a library server no factory asks for.",
     }),
   ),
   tools: Schema.optionalKey(describedNumber('How many tools the server offers.')),

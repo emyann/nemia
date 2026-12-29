@@ -37,7 +37,12 @@ test('only the fields of the kind chosen are sent', () => {
 test('nothing is sent while a field it needs is missing or an environment line is no NAME=value', () => {
   assert.equal(writeOf(EMPTY_DRAFT), null);
   const local = draftOf(LOCAL);
-  for (const part of [{ identifier: ' ' }, { version: '' }, { env: 'LOG' }, { env: 'A=1\n=2' }]) assert.equal(writeOf({ ...local, ...part }), null);
+  for (const part of [{ identifier: ' ' }, { version: '' }, { env: 'LOG' }, { env: 'A=1\n=2' }])
+    assert.equal(writeOf({ ...local, ...part }), null);
   assert.equal(writeOf({ ...draftOf(REMOTE), transport: 'stdio' }), null);
-  assert.deepEqual(writeOf({ ...local, args: '\n--one\r\n\n', env: '', command: '' }), { type: 'stdio', package: LOCAL.package, args: ['--one'] });
+  assert.deepEqual(writeOf({ ...local, args: '\n--one\r\n\n', env: '', command: '' }), {
+    type: 'stdio',
+    package: LOCAL.package,
+    args: ['--one'],
+  });
 });

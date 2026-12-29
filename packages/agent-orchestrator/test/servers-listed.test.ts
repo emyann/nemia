@@ -128,7 +128,7 @@ test('an add is not taken off the record: the refusal carries its way out, and o
   );
 });
 
-test("a local server is listed with where its install stands, and its state is asked of nobody: the harness would start it", async () => {
+test('a local server is listed with where its install stands, and its state is asked of nobody: the harness would start it', async () => {
   writeFactoryServers(ROOT, factory(), { docs: DOCS, files: FILES });
   engine().plantMcpState('docs', { status: 'connected', tools: 3 });
   const servers = await listed();

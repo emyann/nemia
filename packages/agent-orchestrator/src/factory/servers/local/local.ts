@@ -70,8 +70,7 @@ type Written = Readonly<Record<string, unknown>>;
  * Whether `server` is written as a local one: it says so by its type, or has a key only a local server has.
  * @param server The server as given, of any shape.
  */
-export const isLocalWritten = (server: Written) =>
-  server.type === LOCAL_TRANSPORT || LOCAL_KEYS.some((key) => server[key] !== undefined);
+export const isLocalWritten = (server: Written) => server.type === LOCAL_TRANSPORT || LOCAL_KEYS.some((key) => server[key] !== undefined);
 
 /** Every text of a server's arguments and environment, or undefined where they are not lists and maps of texts. */
 const textsOf = (args: unknown, env: unknown) => {

@@ -23,9 +23,9 @@ export const installStanding = Effect.fnUntraced(function* (home: string, hash: 
   const e = yield* EngineService;
   const { state } = yield* asked('view', e.view(filed.task));
   if (!state.brief) return { ...none, tries: Math.max(0, filed.tries - 1) };
-  const ended: ServerInstallTask = state.settled === 'succeeded' ? 'succeeded' : 'failed';
+  const task: ServerInstallTask = !state.settled ? 'atWork' : state.settled === 'succeeded' ? 'succeeded' : 'failed';
   const endedAt = Date.parse(state.attempts.at(-1)?.endedAt ?? state.filedAt ?? '') || 0;
-  return { task: state.settled ? ended : ('atWork' as ServerInstallTask), id: filed.task, tries: filed.tries, endedAt };
+  return { task, id: filed.task, tries: filed.tries, endedAt };
 });
 
 /**

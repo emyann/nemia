@@ -38,7 +38,7 @@ const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_CO
 const stage = staged({ runWith, main, engineOf, env: ENV });
 const over = runOver(runWith, gitPlaceLayer, ENV);
 
-/** What the server's program does when it is started: says what it was given, whether it reads its folder and whether it can write there. */
+/** What the server's program does once started: says what it was given, whether it reads its folder and whether it can write there. */
 const PROGRAM = `#!/usr/bin/env node
 const fs = require('node:fs');
 const path = require('node:path');
@@ -124,7 +124,10 @@ describe.skipIf(!walls && !process.env.CI)('a local MCP server, from its record 
     id = (await stage.runPlaced(startRun({ brief: 'look', repo: HERE, workflowDir: path.join(ROOT, 'workflows', 'look') }))).id;
     const { filed, notes, wakeAt } = await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
     assert.deepEqual(filed, []);
-    assert.ok(notes.some((note) => note.startsWith('see:') && note.includes('files')), notes.join('\n'));
+    assert.ok(
+      notes.some((note) => note.startsWith('see:') && note.includes('files')),
+      notes.join('\n'),
+    );
     assert.equal(typeof wakeAt, 'number');
     assert.deepEqual((await listed(e))?.install, { phase: 'installing' });
   });
@@ -153,34 +156,37 @@ describe.skipIf(!walls && !process.env.CI)('a local MCP server, from its record 
     assert.deepEqual(fs.readdirSync(path.dirname(folder)), [hash], 'and nothing of the install is left beside it');
   });
 
-  s.test('the step is then filed with the installed program, its folders put in, which starts in its wall and cannot write itself', async (t) => {
-    const { filed } = await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
-    assert.deepEqual(filed, ['see']);
-    const { config, cwd = '' } = specOf(`${id}-see`) ?? {};
-    const handed = config?.mcp?.files as { command: string; args: string[]; env: Record<string, string> };
-    const files = path.join(ROOT, 'runs', id, 'artifacts', 'see');
-    const folder = path.join(ROOT, 'tools', 'mcp', 'npm', packagesHeld(ROOT)[0] ?? '');
-    assert.equal(cwd, path.join(ROOT, 'runs', id, 'work', 'see'));
-    assert.deepEqual(handed, {
-      type: 'stdio',
-      command: path.join(folder, 'node_modules', '.bin', 'acme-files'),
-      args: [files],
-      env: { ROOT_AT: `${cwd}/docs` },
-    });
-    assert.deepEqual(config?.projectMcp, []);
-    assert.ok(config?.mounts?.some((m) => m.path === folder && m.readOnly && m.backendOnly));
-    const command = [handed.command, ...handed.args];
-    const ran = await settledOn(t, ROOT, {
-      id: 'started',
-      harness: 'command',
-      brief: 'the server',
-      cwd,
-      config: { command, env: handed.env, mounts: config?.mounts?.map((m) => ({ ...m, backendOnly: true as const })) },
-    });
-    assert.ok(ran.ok, ran.said);
-    const seen = JSON.parse(fs.readFileSync(path.join(files, 'seen.json'), 'utf8'));
-    assert.deepEqual(seen, { reads: 'acme-files', wrote: false, root: `${cwd}/docs` });
-  });
+  s.test(
+    'the step is then filed with the installed program, its folders put in, which starts in its wall and cannot write itself',
+    async (t) => {
+      const { filed } = await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
+      assert.deepEqual(filed, ['see']);
+      const { config, cwd = '' } = specOf(`${id}-see`) ?? {};
+      const handed = config?.mcp?.files as { command: string; args: string[]; env: Record<string, string> };
+      const files = path.join(ROOT, 'runs', id, 'artifacts', 'see');
+      const folder = path.join(ROOT, 'tools', 'mcp', 'npm', packagesHeld(ROOT)[0] ?? '');
+      assert.equal(cwd, path.join(ROOT, 'runs', id, 'work', 'see'));
+      assert.deepEqual(handed, {
+        type: 'stdio',
+        command: path.join(folder, 'node_modules', '.bin', 'acme-files'),
+        args: [files],
+        env: { ROOT_AT: `${cwd}/docs` },
+      });
+      assert.deepEqual(config?.projectMcp, []);
+      assert.ok(config?.mounts?.some((m) => m.path === folder && m.readOnly && m.backendOnly));
+      const command = [handed.command, ...handed.args];
+      const ran = await settledOn(t, ROOT, {
+        id: 'started',
+        harness: 'command',
+        brief: 'the server',
+        cwd,
+        config: { command, env: handed.env, mounts: config?.mounts?.map((m) => ({ ...m, backendOnly: true as const })) },
+      });
+      assert.ok(ran.ok, ran.said);
+      const seen = JSON.parse(fs.readFileSync(path.join(files, 'seen.json'), 'utf8'));
+      assert.deepEqual(seen, { reads: 'acme-files', wrote: false, root: `${cwd}/docs` });
+    },
+  );
 
   s.test('a try is held too, for a version not installed, and the package it came from is kept while a session holds it', async () => {
     const b = stage.board();
@@ -190,7 +196,10 @@ describe.skipIf(!walls && !process.env.CI)('a local MCP server, from its record 
     const retried = await stage.runWith(b.e, retryRun(id, 'see', { mode: 'fresh' })).catch((err: Error) => err);
     const { notes } = await stage.runWith(b.e, advanceRun(runRecord(ROOT, id)));
     assert.equal(b.specs.length, before, `nothing is filed: ${String(retried)}`);
-    assert.ok(notes.some((note) => note.startsWith('see:') && note.includes('files')), notes.join('\n'));
+    assert.ok(
+      notes.some((note) => note.startsWith('see:') && note.includes('files')),
+      notes.join('\n'),
+    );
   });
 
   s.test('a version nobody names is removed after its wait, and not while an unfinished task was handed it', async () => {
@@ -202,7 +211,10 @@ describe.skipIf(!walls && !process.env.CI)('a local MCP server, from its record 
     const kept = (memoryNow: ReturnType<typeof long>) => stage.runWith(b.e, packagesKept(memoryNow));
     await kept(freshPackageMemory());
     assert.ok(fs.existsSync(folder), 'just unnamed: a pass may still file what it read');
-    await stage.runWith(b.e, b.e.file({ id: 'held', brief: 'b', cwd: os.tmpdir(), harness: 'claude', config: { mcp: { files: { command: `${folder}/x` } } } }));
+    await stage.runWith(
+      b.e,
+      b.e.file({ id: 'held', brief: 'b', cwd: os.tmpdir(), harness: 'claude', config: { mcp: { files: { command: `${folder}/x` } } } }),
+    );
     await kept(long());
     assert.ok(fs.existsSync(folder), 'a session holds it');
     b.settle('held', 'succeeded');

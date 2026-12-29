@@ -78,9 +78,7 @@ export type ServersListing = {
  * to read, and an empty ask is refused.
  */
 const statesOf = Effect.fn('statesOf')(function* (all: FactoryServers, folder: string | undefined) {
-  const record = Object.fromEntries(
-    Object.entries(all).filter((entry): entry is [string, RemoteServer] => !isLocalServer(entry[1])),
-  );
+  const record = Object.fromEntries(Object.entries(all).filter((entry): entry is [string, RemoteServer] => !isLocalServer(entry[1])));
   if (!Object.keys(record).length) return { by: new Map<string, McpServerState>(), unread: null };
   const e = yield* EngineService;
   const read: McpServersRead | { readonly refused: string } = yield* e

@@ -41,7 +41,9 @@ const filed = (step: StepSpec, servers?: Readonly<Record<string, RemoteServer>>,
       runArtifacts: '/runs/r/artifacts',
       inbox: '/inbox',
       own: {},
-      ...(servers === undefined ? {} : { servers: Object.fromEntries(Object.entries(servers).map(([name, server]) => [name, { server }])) }),
+      ...(servers === undefined
+        ? {}
+        : { servers: Object.fromEntries(Object.entries(servers).map(([name, server]) => [name, { server }])) }),
     },
   );
 

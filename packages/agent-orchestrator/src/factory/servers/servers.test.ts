@@ -145,7 +145,11 @@ test('REFUSED: a bare command, told to give its package; the same command as a p
   assert.match(factoryServerRefusal({ command: 'npx', args: ['-y', 'some-server'] })!, /"package"/);
   const pkg = { registryType: 'npm', identifier: 'some-server', version: '1.2.3' };
   assert.equal(factoryServerRefusal({ type: 'stdio', package: pkg, command: 'some-server', args: ['--headless'] }), undefined);
-  assert.match(factoryServerRefusal({ type: 'stdio', package: { ...pkg, version: 'latest' } })!, /"package\.version"/, 'read by the local rules');
+  assert.match(
+    factoryServerRefusal({ type: 'stdio', package: { ...pkg, version: 'latest' } })!,
+    /"package\.version"/,
+    'read by the local rules',
+  );
 });
 
 test("a local server's record round-trips beside a remote one's", () => {

@@ -16,13 +16,7 @@ import { ServerForm } from './ServerForm';
 import { ServerRuns, ServerStanding, ServerStart } from './ServerRuns';
 import { ServerSignIn } from './ServerSignIn';
 import { LOCAL_TRANSPORT } from 'objects';
-import {
-  factoryServersQuery,
-  recordServer,
-  removeServer,
-  type FactoryServer,
-  type McpServerWrite,
-} from '../../lib/api/factories.ts';
+import { factoryServersQuery, recordServer, removeServer, type FactoryServer, type McpServerWrite } from '../../lib/api/factories.ts';
 
 /** What a person asks of a factory's record: one server recorded, or one taken off. */
 type Change = { kind: 'record'; server: string; body: McpServerWrite } | { kind: 'remove'; server: string };
@@ -34,9 +28,9 @@ const SAID: Record<Change['kind'], { done: string; refused: string }> = {
 };
 
 /**
- * One recorded server: its name, its state, what it runs from and how it is started, its headers, its sign-in where it signs in through an OAuth client
- * (`signIn`, `ServerSignIn`), and the press that takes it off the record, off while a change is out (`pending`) and waiting while its own
- * removal is (`removing`). Exported for its stories, which draw a state a node test cannot judge.
+ * One recorded server: its name, its state, what it runs from and how it is started, its headers, its sign-in where it signs in
+ * through an OAuth client (`signIn`, `ServerSignIn`), and the press that takes it off the record, off while a change is
+ * out (`pending`) and waiting while its own removal is (`removing`). Exported for its stories, which draw a state a node test cannot judge.
  */
 export function ServerRow({
   server,

@@ -54,8 +54,8 @@ export const widenedBy: WidenedByOf = (before, after) => {
 /**
  * The lines of `widenedBy` as a person reads them: a lost deny, which `accessOf` wrote as `<step>: deny <rule>` or `deny <rule>`, said as
  * `<step>: no longer denies <rule>`; a command that changed, which `settingsPairs` wrote whole to compare it, by whose it is and which,
- * its text left to the diff; what it passes its harness and a role's file the same; each allow as it was written, a server's line above all,
- * whose arguments and environment are a stranger's text and may hold the words of any other line. Not part of the
+ * its text left to the diff; what it passes its harness and a role's file the same; each allow as it was written, a server's line above
+ * all, whose arguments and environment are a stranger's text and may hold the words of any other line. Not part of the
  * contract, which counts the lines and says nothing of their words.
  * @param before The object's access before the change.
  * @param after The object's access after the change; null where it is no longer there.
@@ -141,8 +141,11 @@ export const keysAccess = (keys: Readonly<Record<string, unknown>>, at: string) 
 });
 
 /** The line of the server `name`: a remote one's transport and url, or all a local one runs (`localServerLine`). */
-const serverLine = (name: string, server: Readonly<Record<string, unknown>>) =>
-  isLocalWritten(server) ? localServerLine(name, server) : `server ${name} ${String(server.type ?? 'http')} ${String(server.url ?? '')}`;
+const serverLine = (name: string, server: Readonly<Record<string, unknown>>) => {
+  if (isLocalWritten(server)) return localServerLine(name, server);
+  const said = (value: unknown, otherwise: string) => (typeof value === 'string' ? value : otherwise);
+  return `server ${name} ${said(server.type, 'http')} ${said(server.url, '')}`;
+};
 
 /** Accesses joined: every rule of each, and the furthest mode. */
 const joined = (all: readonly Access[]) => ({
@@ -179,9 +182,7 @@ export function accessOf(kind: string, name: string, spec: unknown) {
     case 'McpServer':
       return { allows: [serverLine(name, s)], denies: [], mode: 0 };
     case 'LibraryAdd':
-      return s.kind === 'McpServer'
-        ? { allows: [serverLine(String(s.name), recordOf(s.server))], denies: [], mode: 0 }
-        : NO_ACCESS;
+      return s.kind === 'McpServer' ? { allows: [serverLine(String(s.name), recordOf(s.server))], denies: [], mode: 0 } : NO_ACCESS;
     case 'Role':
       return {
         allows: (Array.isArray(s.rules) ? s.rules.map(recordOf) : []).flatMap((rule) =>

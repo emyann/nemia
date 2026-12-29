@@ -171,10 +171,10 @@ export const folderTexts = (dir: string) =>
 export const workflowSpecAt = (dir: string) => workflowSpecOf(folderTexts(dir));
 
 /**
- * The steps of the Workflow `name` of the factory's tree as its folder would read them once `steps` are written over it, in the
- * shape `currentOf` reads a folder in (`workflowSpecOf`): each step as the file its write would write (`stepFilesOf`), against the
+ * The step files the Workflow `name` of the factory's tree would hold once `steps` are written over it, each by its step's name: each as
+ * its write would write it (`stepFilesOf`), against the
  * agents the write finds in the places it is judged in (`factoryWriteOf`), its agent's denies and the agent its factory hires into
- * it left to them. So a Workflow sent as the api serves it, its steps resolved, reads as the folder it would leave. Where `judged`,
+ * it left to them. Where `judged`,
  * first the Workflow door's own write is run as a dry run, the check a write of the library and an apply run, against the folder's
  * version now, the places and the hires of the factory: a step with problems is refused (`Invalid`, a positioned cause for each)
  * before a proposal of it is filed. Where they are not `judged`, since the apply judges them against what is not there yet
@@ -186,7 +186,7 @@ export const workflowSpecAt = (dir: string) => workflowSpecOf(folderTexts(dir));
  * @param spec The Workflow proposed, each step as its keys and note or as its whole file.
  * @param judged Whether the door's check is run now: false where the steps are left to the apply.
  */
-export const workflowStepsWritten = (place: ProposalPlace, factory: string, name: string, spec: WorkflowWriteSpec, judged: boolean) =>
+export const workflowFilesWritten = (place: ProposalPlace, factory: string, name: string, spec: WorkflowWriteSpec, judged: boolean) =>
   Effect.gen(function* () {
     const holder = yield* treeDir(place.home, factory, 'workflows');
     const dir = yield* tried(() => workflowDirAt(path.join(holder, name)));
@@ -210,9 +210,22 @@ export const workflowStepsWritten = (place: ProposalPlace, factory: string, name
       );
     }
     const agents = yield* (yield* AgentDoor).agents.found({ dir, places });
-    const files = judged ? stepFilesOf(steps, agents, fills) : renderedOrNone(() => stepFilesOf(steps, agents, fills));
-    return files === undefined ? undefined : workflowSpecOf(files.map(([step, text]) => ({ name: `${step}.md`, text }))).nodes;
+    return judged ? stepFilesOf(steps, agents, fills) : renderedOrNone(() => stepFilesOf(steps, agents, fills));
   });
+
+/**
+ * The steps of the Workflow `name` as its folder would read them once written (`workflowFilesWritten`), in the shape `currentOf` reads a
+ * folder in (`workflowSpecOf`), so a Workflow sent as the api serves it, its steps resolved, reads as the folder it would leave.
+ * @param place Where the factory's tree is.
+ * @param factory The factory's name.
+ * @param name The Workflow's name.
+ * @param spec The Workflow proposed, each step as its keys and note or as its whole file.
+ * @param judged Whether the door's check is run now: false where the steps are left to the apply.
+ */
+export const workflowStepsWritten = (place: ProposalPlace, factory: string, name: string, spec: WorkflowWriteSpec, judged: boolean) =>
+  Effect.map(workflowFilesWritten(place, factory, name, spec, judged), (files) =>
+    files === undefined ? undefined : workflowSpecOf(files.map(([step, text]) => ({ name: `${step}.md`, text }))).nodes,
+  );
 
 /** What `render` answers, or undefined where it refuses a step (`WorkflowError`); anything else it throws, thrown. */
 const renderedOrNone = <A>(render: () => A) => {

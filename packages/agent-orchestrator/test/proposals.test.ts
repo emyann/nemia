@@ -814,6 +814,35 @@ describe('an Agent is judged as it is proposed, and a Workflow against the agent
     assert.ok(fs.existsSync(path.join(tree, 'workflows', 'agents', 'implementer.md')));
   });
 
+  test('REFUSED: an agent removed while a step names it, by a dry run too; removed after the workflow that lets it go, it is filed and applied', async () => {
+    const tree = factory('letgo');
+    const plan = path.join(tree, 'workflows', 'dev', 'plan.md');
+    fs.writeFileSync(plan, STEP.replace('kind: step\n', 'kind: step\nagent: implementer\n'));
+    const read = await run(currentOf(PLACE, 'letgo', 'Agent', 'implementer'));
+    const gone = {
+      kind: 'Agent',
+      metadata: { name: 'implementer', resourceVersion: read.version ?? undefined },
+      verb: 'delete',
+    } satisfies ProposedObject;
+    const dev = await devChanged('letgo', 'Plan.\n');
+    const freed = { ...dev, spec: { ...dev.spec, nodes: [{ name: 'plan', file: STEP }] } } satisfies ProposedObject;
+    const removed = { kind: 'Workflow', metadata: dev.metadata, verb: 'delete' } satisfies ProposedObject;
+    for (const objects of [[gone], [gone, freed], [dev, gone]])
+      for (const dryRun of [true, false]) {
+        const refused = await refusalOf(proposing('letgo', objects, dryRun));
+        assert.deepEqual(
+          [refused._tag, refused.details?.kind, refused.details?.name, refused.details?.users],
+          ['Conflict', 'Agent', 'implementer', ['dev/plan']],
+        );
+      }
+    assert.deepEqual(await filedIn('letgo'), []);
+    await run(proposing('letgo', [removed, gone], true));
+    const proposed = await run(proposing('letgo', [freed, gone]));
+    const applied = await run(approveProgram(OWNER, 'letgo', proposed.metadata.name, PLACE));
+    assert.equal(applied.status.phase, 'applied', applied.status.message);
+    assert.equal(fs.existsSync(path.join(tree, 'workflows', 'agents', 'implementer.md')), false);
+  });
+
   test("while the factory holds an upgrade's resolutions a workflow beside an agent is left to the apply, and the agent is judged", async () => {
     factory('resolves');
     fs.writeFileSync(path.join(ROOT, 'factories', 'resolves', 'resolutions.json'), JSON.stringify({ to: '0.2.0', choices: {} }));

@@ -8,11 +8,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
-import type { AgentSpec, ProposedObject } from 'objects';
+import type { AgentSpec, ProposedObject, WorkflowWriteSpec } from 'objects';
 import { AgentDoor, type AgentDoorShape } from '../agents/agent-door.store.ts';
 import { AgentName } from '../agents/agents.model.ts';
-import { AGENTS_FOLDER } from '../step/step.ts';
-import { treeDir, type ProposalPlace } from './current.verb.ts';
+import { AGENTS_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
+import { treeDir, workflowFilesWritten, type ProposalPlace } from './current.verb.ts';
 
 /** An Agent's spec as the Agent door's draft. */
 const agentDraftOf = (name: string, spec: AgentSpec) => ({
@@ -98,21 +98,24 @@ export const agentsFoundUnder = <A, E, R>(folder: string, program: Effect.Effect
   });
 
 /**
- * The agents of the factory's tree in a folder of their own (`agentsScratch`), which the Agents of a proposal are written into one by one.
+ * The agents of the factory's tree in a folder of their own (`agentsScratch`), its workflows beside them, whose steps an agent's removal is
+ * judged by: what each Agent and Workflow of a proposal is written into, one by one.
  * @param place Where the definitions are read.
  * @param factory The factory whose tree holds the agents.
  */
 export const proposedAgents = Effect.fn('proposedAgents')(function* (place: ProposalPlace, factory: string) {
   const folder = yield* agentsScratch();
-  const tree = yield* treeDir(place.home, factory, 'agents');
+  const tree = yield* treeDir(place.home, factory, 'workflows');
+  const skills = path.join(tree, SKILLS_FOLDER);
   yield* Effect.sync(() => {
-    if (fs.existsSync(tree)) fs.cpSync(tree, folder, { recursive: true });
+    if (fs.existsSync(tree)) fs.cpSync(tree, path.dirname(folder), { recursive: true, filter: (from) => from !== skills });
   });
   return folder;
 });
 
 /**
- * The Agent `object` written into `folder`, or removed from it, as its apply would in the factory's tree: refused as that write would be.
+ * The Agent `object` written into `folder`, or removed from it, as its apply would in the factory's tree: refused as that write would be,
+ * a removal while a step of the workflows beside the folder names the agent.
  * @param folder The agents as the objects before it leave them (`proposedAgents`).
  * @param object The Agent as a proposal carries it.
  */
@@ -121,4 +124,27 @@ export const agentProposed = (folder: string, object: ProposedObject) =>
     if (object.verb !== 'delete') return void (yield* agentWrite(folder, object, false));
     const name = AgentName.read(object.metadata.name);
     yield* (yield* AgentDoor).agents.remove(name, yield* versionIn(folder, name), { dir: folder, anywhere: true });
+  });
+
+/**
+ * The steps of the Workflow `object` put beside `folder` as its apply would leave them in the factory's tree, or taken away where it is
+ * removed, so an agent removed after it is judged by them. Judges nothing: a step that does not render is refused where it is judged.
+ * @param folder The agents as the objects before it leave them (`proposedAgents`).
+ * @param place Where the definitions are read.
+ * @param factory The factory the proposal is in.
+ * @param object The Workflow as a proposal carries it.
+ */
+export const workflowProposed = (folder: string, place: ProposalPlace, factory: string, object: ProposedObject) =>
+  Effect.gen(function* () {
+    const { name } = object.metadata;
+    const files =
+      object.verb === 'delete'
+        ? []
+        : yield* agentsFoundUnder(folder, workflowFilesWritten(place, factory, name, object.spec as WorkflowWriteSpec, false));
+    const dir = path.join(path.dirname(folder), name);
+    yield* Effect.sync(() => {
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.mkdirSync(dir);
+      for (const [step, text] of files ?? []) fs.writeFileSync(path.join(dir, `${step}.md`), text);
+    });
   });

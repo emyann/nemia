@@ -46,7 +46,7 @@ import { libraryServerHeld } from '../library/library.store.ts';
 import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, thereRefusal, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { objectsWhole } from './edited.verb.ts';
-import { agentProposed, agentsFoundUnder, proposedAgents } from './agent-write.verb.ts';
+import { agentProposed, agentsFoundUnder, proposedAgents, workflowProposed } from './agent-write.verb.ts';
 import { proposedServersJudged } from './servers-judged.verb.ts';
 import { addsFilled } from './library-adds.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
@@ -392,9 +392,10 @@ const orderSaid = (causes: readonly StatusCause[], later: readonly ProposedObjec
 
 /**
  * The change each of `objects` makes (`changeOf`), judged in the order the apply writes them: an Agent as its own write would judge it
- * (`agentProposed`), and a Workflow against the agents as those before it leave them. An undo's Agents are left to its apply, since it puts
- * back what the factory held; a Workflow's steps are left to it by `leftToApply` and, but for a save, while the factory holds an upgrade's
- * resolutions, whose steps the apply judges against the tree the upgrade composes.
+ * (`agentProposed`), its removal against the steps as those before it leave them (`workflowProposed`), and a Workflow against the agents as
+ * those before it leave them. An undo's Agents are left to its apply, since it puts back what the factory held; a Workflow's steps are left
+ * to it by `leftToApply` and, but for a save, while the factory holds an upgrade's resolutions, whose steps the apply judges against the
+ * tree the upgrade composes.
  */
 const changesJudged = (
   place: ProposalPlace,
@@ -413,6 +414,7 @@ const changesJudged = (
         const change = changeOf(place, factory, object, judged).pipe(refused);
         changes.push(yield* agents === undefined || object.kind !== 'Workflow' ? change : agentsFoundUnder(agents, change));
         if (agents !== undefined && object.kind === 'Agent') yield* agentProposed(agents, object).pipe(refused);
+        if (agents !== undefined && object.kind === 'Workflow') yield* workflowProposed(agents, place, factory, object);
       }
       return changes;
     }),

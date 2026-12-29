@@ -564,7 +564,7 @@ export class LibraryAddsGroup extends HttpApiGroup.make('libraryadds').add(
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/libraryadds/:name', {
     params: libraryAddParams,
     query: { dryRun: dryRunQuery },
-    payload: LibraryAddWrite,
+    payload: [LibraryAddWrite, Schema.Null],
     success: LibraryAddObject,
     error: objectErrors,
   }).annotate(

@@ -174,6 +174,7 @@ const overAnApi = (refuses: boolean) => {
  */
 export const Updates: Story = {
   ...overAnApi(false),
+  tags: ['network'],
   play: async ({ canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Update files' }));
@@ -193,6 +194,7 @@ export const Updates: Story = {
 /** The library moved again while the box was open: the api's words are shown in it, and the row still runs its copy. */
 export const UpdateRefused: Story = {
   ...overAnApi(true),
+  tags: ['network', 'overlay'],
   play: async ({ canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Update files' }));

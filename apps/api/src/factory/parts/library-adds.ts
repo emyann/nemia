@@ -35,7 +35,7 @@ export const libraryAddsHandlers = readsBounded(Api, 'libraryadds', (handlers) =
     .handle('put', ({ params: { namespace, name }, query, payload }) =>
       answered((s) => {
         factoryNamed(routeOf('PUT', namespace, name), namespace, 'params.namespace');
-        return s.inRequest(libraryAddWritten(namespace, 'add', name, { dryRun: query.dryRun === 'All', shown: payload.server }));
+        return s.inRequest(libraryAddWritten(namespace, 'add', name, { dryRun: query.dryRun === 'All', shown: payload?.server }));
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>

@@ -63,6 +63,9 @@ function builtins() {
     '    strict: { type: boolean, description: Whether a proof blocks the press., default: false }',
     '  insert:',
     '    - { workflow: [press], node: proof, after: draft }',
+    '  upgrade:',
+    '    renames:',
+    '      - { version: 1.0.0, addOn: galley }',
   ];
   for (const name of ['proof', 'wrong']) {
     const at = path.join(addOns, name);
@@ -119,6 +122,7 @@ describe('the builtin add-ons as objects', () => {
       settings: { strict: { type: 'boolean', description: 'Whether a proof blocks the press.', default: false } },
       hires: { 'press/proof': 'proofer' },
       insert: [{ workflow: ['press'], node: 'proof', after: 'draft' }],
+      upgrade: { renames: [{ version: '1.0.0', addOn: 'galley' }] },
     });
     assert.equal(proof.status.source, path.join(folder, 'add-ons', 'proof'));
     assert.deepEqual(proof.status.agents, ['proofer']);

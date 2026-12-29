@@ -7,6 +7,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { RefusalRemedy } from 'objects';
 import {
+  bindingFixes,
   changedFixes,
   chooseFixes,
   commandLineFixes,
@@ -14,8 +15,10 @@ import {
   downgradeFixes,
   fetchFixes,
   fileFixes,
+  heldTwiceFixes,
   leftOutFixes,
   moveFixes,
+  newNameFixes,
   otherVersionFixes,
   passFixes,
   personFixes,
@@ -56,6 +59,12 @@ const commands = (remedies: readonly RefusalRemedy[]) =>
   remedies.map((one) => ('hint' in one ? [] : [...one.acts.map(({ line }) => line), ...(one.again === undefined ? [] : [one.again.line])]));
 
 const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly (readonly string[])[]]>> = {
+  'an add-on typed by its old name': [newNameFixes(ASKED.call, 'lantern', 'beacon'), [[`${UP} --add-on beacon --dry-run`]]],
+  'an add-on held under two names': [heldTwiceFixes(ASKED, 'lantern'), [[`${UP} --detach lantern --dry-run`]]],
+  'a binding of the store to edit first, in words': [
+    bindingFixes(ASKED, [{ kind: 'RoleBinding', name: 'mine', namespace: 'mill', line: '- { kind: Program, name: beacon }' }]),
+    [[]],
+  ],
   'one add-on to move, by its path': [moveFixes(ASKED, [{ source: '/srv/lint', block: false }]), [[`${UP} --add-on /srv/lint --dry-run`]]],
   'a block to move goes under its own flag': [
     moveFixes(ASKED, [

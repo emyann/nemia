@@ -58,5 +58,5 @@ export const besideOf = (agent: Pick<Agent, 'keys' | 'read'>) =>
  */
 export function viewsJudged(agent: Pick<Agent, 'name' | 'keys' | 'read'>) {
   const file = `${AGENTS_FOLDER}/${agent.name}.md`;
-  withViews(file, outputOf(file, agent.keys.output, agent.read), viewsNamed(file, agent.keys, agent.read));
+  withViews(file, outputOf(file, agent.keys.output, agent.read), viewsNamed(file, agent.keys, agent.read), 'agent');
 }

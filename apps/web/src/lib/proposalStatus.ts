@@ -1,10 +1,10 @@
 /**
  * What a proposal's page decides of its Status box, its folds and its stale diffs (`ProposalCard`, `ProposalChanges`,
- * `ProposalDiff`), and how its message is drawn there and in the Proposals list (`ProposalListRow`),
+ * `ProposalDiff`), and what its message says and how it is drawn there and in the Proposals list (`ProposalListRow`),
  * the first two proved by `contracts/proposal-status.contract.ts`. Which of Approve, Decline and Propose undo a phase offers is objects'
  * `PROPOSAL_OFFERS`. Each is a table over every phase, so a ninth phase fails the typecheck until it is placed. Pure.
  */
-import { PROPOSAL_OFFERS, type ProposalPhase } from 'objects';
+import { PROPOSAL_OFFERS, type ProposalPhase, type ProposalStatus } from 'objects';
 import type { FoldedOpen, StatusBoxOf, StatusHead, StatusHue } from '../../contracts/proposal-status.contract.ts';
 
 /** The heading of each phase's Status box. */
@@ -82,3 +82,9 @@ const MESSAGE_TONE: Record<ProposalPhase, MessageTone> = {
  * @param phase The proposal's phase.
  */
 export const messageToneOf = (phase: ProposalPhase) => MESSAGE_TONE[phase];
+
+/**
+ * What is said of why a proposal stands where it does: the words of who declined it, where they gave some, else the machinery's sentence.
+ * @param status The proposal's status, as its page or the list reads it.
+ */
+export const proposalSaid = ({ declinedBy, message }: Pick<ProposalStatus, 'declinedBy' | 'message'>) => declinedBy?.message ?? message;

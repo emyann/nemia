@@ -17,8 +17,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Data, Effect, Option, Schema } from 'effect';
-import { keyspaceAt, keyspaceFile, type Cell, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { Context, Data, Effect, Option, Schema } from 'effect';
+import { keyspaceAt, keyspaceFile, type Cell, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import type { Invalid } from '../refusal/refusal.ts';
 import { fileLinesOf, journalImportOf } from './task-events.ts';
 
@@ -30,6 +30,14 @@ export type TaskRefusal = 'NotFiled' | 'FiledTwice' | 'AttemptOutOfOrder';
 
 /** An append refused, with nothing written. */
 export class TaskRefused extends Data.TaggedError('TaskRefused')<{ readonly taskId: string; readonly reason: TaskRefusal }> {}
+
+/**
+ * What else must hold for a task to be filed, asked in the transaction that writes its `filed`: an `Invalid` it fails with refuses the
+ * filing, nothing written. Nothing is asked unless the program that files provides it, for what its brief was composed from.
+ */
+export const FilingCheck = Context.Reference<(tx: KeyTxn) => Effect.Effect<void, Invalid>>('agent-orchestrator/FilingCheck', {
+  defaultValue: () => () => Effect.void,
+});
 
 /** A mark of a settled task: its attempts. */
 export type TaskMark = { readonly taskId: string; readonly attempts: number };
@@ -175,7 +183,8 @@ const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
 /** What the layer writes of a task: an append, refused with nothing written, and a forget. */
 const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
   /**
-   * Appends `entry` as the task's next row, in one transaction; refused `TaskRefused` with nothing written.
+   * Appends `entry` as the task's next row, in one transaction; refused `TaskRefused`, or a `filed` as `FilingCheck` says, with nothing
+   * written.
    * @param taskId The task.
    * @param entry The stored entry.
    */
@@ -188,6 +197,7 @@ const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
             const filed = kindOf(entry) === 'filed';
             if (!filed && row === undefined) return yield* Effect.fail(new TaskRefused({ taskId, reason: 'NotFiled' }));
             if (filed && row !== undefined) return yield* Effect.fail(new TaskRefused({ taskId, reason: 'FiledTwice' }));
+            if (filed) yield* (yield* FilingCheck)(tx);
             const attempt = attemptAwaited(entry);
             if (attempt !== undefined) {
               const [started] = yield* tx.rows.all<{ n: number }>(STARTED, [taskId]);

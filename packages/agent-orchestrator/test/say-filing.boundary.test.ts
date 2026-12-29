@@ -4,9 +4,9 @@
  * (`taskStoreOps`), so the say's write, the brief's read and the filing meet in one database as the daemon's do; the harness is a
  * recorder that keeps the brief each session was spawned with.
  *
- * Two orders are told by hand, each up to the session's own brief: the step filed between the say's read of the run and its write, and
- * words said between the pass's read of the run and its filing. Then `exploreEffects` runs the real say beside the real pass, each call
- * of the Run door a place where the other can step in; a door that reads the words apart from the filing shows the search finds the loss.
+ * Three orders are told by hand, each up to the session's own brief: the step filed between the say's read of the run and its write,
+ * words said between the pass's read of the run and its filing, and words said once the brief is composed, before it is filed. Then `exploreEffects` runs the real say beside the real pass, each call
+ * of the Run door a place where the other can step in; a door that reads the words and asks nothing at the filing shows the search finds the loss.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -135,6 +135,28 @@ describe('words said while a pass files the step are in the one brief its sessio
     await s.runWith(s.e, s.begins);
     assert.deepEqual(s.briefs.map(timesIn), [1]);
   });
+  test('said once the brief is composed, before it is filed: kept beside the run, and the brief is composed again with them', async () => {
+    const s = await stored();
+    const answers: (string | null)[] = [];
+    const handed: number[] = [];
+    const sayAmid = (door: RunDoorShape) =>
+      ({
+        ...door,
+        said: {
+          ...door.said,
+          handed: (id, step, file) =>
+            door.said.handed(id, step, (words) => {
+              handed.push(words.length);
+              const says = Effect.promise(async () => answers.push((await s.runWith(s.e, s.say)).taskId));
+              return Effect.andThen(handed.length === 1 ? says : Effect.void, file(words));
+            }),
+        },
+      }) satisfies RunDoorShape;
+    await s.runWith(s.e, Effect.updateService(s.pass, RunDoor, sayAmid));
+    assert.deepEqual([answers, handed, s.filed.length], [[null], [0, 1], 1]);
+    await s.runWith(s.e, s.begins);
+    assert.deepEqual(s.briefs.map(timesIn), [1]);
+  });
 });
 
 /** Each method of `group` answering after a wait, as a door whose database another writer holds does. */
@@ -150,7 +172,7 @@ const waiting = <G extends object>(group: G) =>
     ]),
   ) as G;
 
-/** The door with the brief's words read before the filing, in no transaction with it: the fault the search is shown to find. */
+/** The door with the brief's words read before the filing, and nothing asked of them as it is written: the fault the search is to find. */
 const readApart = (door: RunDoorShape) =>
   ({
     ...door,
@@ -190,7 +212,7 @@ describe('the orders of a say beside the pass that files its step', () => {
   test('in no order tried are the words lost or read twice', async () => {
     await searched((door) => door);
   });
-  test('REFUSED: a brief whose words are read apart from its filing loses some', async () => {
+  test('REFUSED: a brief filed with nothing asked of its words loses some', async () => {
     const failed = await searched(readApart).then(
       () => undefined,
       (err: unknown) => err,

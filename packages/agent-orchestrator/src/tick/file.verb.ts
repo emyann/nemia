@@ -850,8 +850,8 @@ const sentNow = Effect.fnUntraced(function* (f: Filing, send: Due['send']) {
  * (`Filing.heads`), and keeps it where the pass did not; and a run that waited on runs or was handed runs as context reads what they
  * concluded, (`handedOf`). First, each table condition's route is copied onto its record
  * (`answerTables`), each workflow node in `due.send` files its card (`sendCards`), and the ready script conditions are filed as command
- * tasks (`fileScripts`), answered among the steps filed. A session's brief is composed and filed in the one transaction that reads the
- * words said to its step (the Run door's `said.handed`), never with those the pass read when it began.
+ * tasks (`fileScripts`), answered among the steps filed. A session's brief is composed from the words said to its step as the Run door
+ * reads them (`said.handed`), never from those the pass read when it began, and composed again where more are said before it is filed.
  */
 export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, starting: boolean) {
   const home = yield* StoreRoot;

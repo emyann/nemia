@@ -1,0 +1,102 @@
+What the board's first load holds once what Home does not draw is out of it: `node tools/store-measure/entry.ts` (2026-12-29). The measure before is
+`entry1.txt`, and the two beside the time to first draw `entry2-vs-entry1.txt`.
+
+The first load, KB in brotli and KB minified:
+   191.1    828.3  assets/index-CdIhduk4.js
+     0.4      0.8  assets/rolldown-runtime-BLXQ4ufn.js
+   269.4   1019.2  assets/packages-B78ERmRx.js
+   460.9   1848.2  together
+
+What it holds, KB minified:
+   280.7  objects/src
+   215.0  effect
+   207.0  react-dom
+   183.8  react-aria
+   159.2  ui/src/ds/components
+   100.3  web/src/lib
+    79.7  react-aria-components
+    67.3  web/src/lib/api
+    55.8  the bundler
+    51.7  @tanstack/router-core
+    44.3  tailwind-variants
+    41.3  web/src/components/frame
+    38.2  ui/src/ds
+    35.1  @tanstack/query-core
+    32.5  react-stately
+    28.4  tailwind-merge
+    28.0  framer-motion
+    26.1  web/src/components/look
+    22.5  web/src/routes
+    20.6  date-fns
+    17.3  blobatar
+    14.2  motion-dom
+    13.9  ui/src/parts
+    13.4  @tanstack/react-router
+     8.4  web/src
+     8.3  react
+     5.2  lucide-react
+    49.7  25 others under 5 KB each
+
+What each page asks for beyond it, KB in brotli and scripts:
+   378.6  114  factories.$factory_.runs.$runId_.steps.$step
+   378.6  114  runs.$runId_.steps.$step
+   295.3  108  factories.$factory_.runs.$runId_.steps.$step_.session
+   295.3  108  runs.$runId_.steps.$step_.session
+   278.5   96  factories.$factory_.runs.index
+   278.5   96  runs.index
+   276.5   98  factories.$factory_.runs.$runId
+   276.5   98  runs.$runId
+   238.4   64  factories.$factory_.workflows_.$from.$workflow_.$step_.edit
+   238.3   64  workflows_.$from.$workflow_.$step_.edit
+   237.6   88  chat
+   234.6   63  factories.$factory_.workflows_.$from.$workflow_.$step
+   234.5   63  workflows_.$from.$workflow_.$step
+   222.1   60  factories.$factory_.settings
+   210.1   52  factories.$factory_.workflows_.$from.$workflow
+   210.1   52  workflows_.$from.$workflow
+   180.1   52  factories.$factory_.inbox_.$name
+   180.0   52  inbox_.$name
+   170.2   48  factories.$factory_.inbox
+   170.2   48  inbox
+   157.4   62  factories.$factory_.agents_.$agent
+   137.8   50  agents_.$from.$agent
+   129.1   18  factories.$factory_.stats
+   118.8   45  library
+   106.5   11  stats
+    90.8   29  catalogs_.$catalog
+    81.7   21  agents_.new
+    81.2   33  factories.$factory_.skills_.$skill
+    81.1   33  agents_.skills.$from.$skill
+    74.6   27  add-ons_.$addOn
+    66.0   19  factories.$factory_.proposals.$name
+    63.8   13  welcome_.card
+    48.2   32  nemia
+    45.2   24  factories.$factory_.first-folder
+    45.2   24  factories.$factory_.volume
+    45.2   24  welcome_.volume
+    38.7   23  factories.$factory_.roles
+    38.5   23  roles
+    38.4   24  factories.$factory_.agents
+    38.4   24  agents
+    37.4   18  factories.$factory_.workflows
+    37.3   18  workflows
+    37.2   25  factories.$factory_.skills
+    31.3   17  factories.$factory_.mcp
+    27.3   16  welcome_.factory
+    26.8   25  audit
+    25.9   18  templates_.$template
+    24.9   19  setup
+    24.7   13  new-factory
+    20.3   16  catalogs
+    17.3   12  settings
+    16.4   12  welcome
+    12.4   12  index
+    12.2   10  agents_.skills.new
+    12.0   17  add-ons
+    11.3    8  factories.$factory_.proposals.index
+     9.0    9  labels.$key.$value
+     8.1   11  templates
+     3.7    5  tokens
+     3.0    2  factories.$factory
+     3.0    2  factories.$factory_.permissions
+     1.8    2  welcome_.next

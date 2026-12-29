@@ -112,10 +112,21 @@ function LocalFields({ draft, set }: Fills) {
 }
 
 /** A row of servers whose press fills the form. */
-function Fill({ word, servers, onFill }: { word: string; servers: readonly BuiltinServer[]; onFill: (server: BuiltinServer) => void }) {
+function Fill({
+  word,
+  servers,
+  onFill,
+  ...marks
+}: {
+  word: string;
+  servers: readonly BuiltinServer[];
+  onFill: (server: BuiltinServer) => void;
+  'data-server-builtin'?: boolean;
+  'data-server-recorded'?: boolean;
+}) {
   if (servers.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div {...marks} className="flex flex-wrap items-center gap-2">
       <Body size="medium" component="span" colorRole="on-surface-variant">
         {word}
       </Body>
@@ -167,8 +178,8 @@ export function ServerForm({
         send();
       }}
     >
-      <Fill word="Built in:" servers={builtin} onFill={(one) => setDraft(draftOf(one))} />
-      <Fill word="Recorded:" servers={recorded} onFill={(one) => setDraft(draftOf(one))} />
+      <Fill data-server-builtin word="Built in:" servers={builtin} onFill={(one) => setDraft(draftOf(one))} />
+      <Fill data-server-recorded word="Recorded:" servers={recorded} onFill={(one) => setDraft(draftOf(one))} />
       <ChoiceGroup<ServerKind> aria-label="Kind of server" value={draft.kind} onChange={(kind) => setDraft((was) => ({ ...was, kind }))}>
         <Choice id="remote">Remote</Choice>
         <Choice id="local">Local</Choice>

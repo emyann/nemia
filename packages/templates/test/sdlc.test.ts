@@ -248,7 +248,7 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
   assert.deepEqual(program.states, STATES, 'the words its program.yaml declares are the ones its scripts write');
   assert.ok(
     program.run.includes(
-      'ci-watch.ts" --check "gate" --wait-on-ci "true" --refresh "node x.ts cut" --derives "a.json" --install "x install" --labels "work=fix:fix"',
+      'ci-watch.ts" --check "gate" --wait-on-ci "true" --refresh "node x.ts cut" --derives "a.json" --install "x install" --install-memory "1280Mi" --labels "work=fix:fix"',
     ),
     program.run,
   );
@@ -297,7 +297,7 @@ test('applied with no --set, each setting takes its default', () => {
   const github = treeOf('github');
   assert.match(programIn(github, 'ci-watch').run, ciCheck('ci'), 'the ci-watch program reads the default CI context');
   assert.ok(
-    programIn(github, 'ci-watch').run.includes('--refresh "" --derives "" --install "" --labels ""'),
+    programIn(github, 'ci-watch').run.includes('--refresh "" --derives "" --install "" --install-memory "1280Mi" --labels ""'),
     'and refreshes and labels nothing by default',
   );
   const build = checkOf(github, 'build', 'implement');
@@ -416,7 +416,7 @@ test("the factory's landing refresh and local check reach the landing program as
   assert.deepEqual(program.writes, ['turn', 'landed']);
   assert.ok(
     program.run.includes(
-      'land.ts" --github true --check "gate" --refresh "node x.ts cut" --derives "a.json" --install "x install" --local-check \'echo local\'',
+      'land.ts" --github true --check "gate" --refresh "node x.ts cut" --derives "a.json" --install "x install" --install-memory "1280Mi" --local-check \'echo local\'',
     ),
     program.run,
   );
@@ -430,7 +430,10 @@ test("the factory's landing refresh and local check reach the landing program as
   assert.ok(github.endsWith('--parallel false'), `unset, landingParallel lands one run at a time: ${github}`);
   const plain = programIn(treeOf('plain'), 'land').run;
   assert.ok(plain.includes('--github false --check ci'), plain);
-  assert.ok(plain.includes('--local-check \'node "$WF_CARRIED_FILES/local-check.ts" --runner npm\''), plain);
+  assert.ok(
+    plain.includes('--local-check \'node "$WF_CARRIED_FILES/local-check.ts" --runner npm\' --local-check-memory "2560Mi"'),
+    plain,
+  );
 });
 
 test("build's and quick's implement try again on their own twice when their check refuses, either way, and land never does", () => {

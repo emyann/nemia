@@ -2,9 +2,9 @@
  * A proposal in the factory's Proposals list (`FactoryProposals`): a row of a day (`ProposalListRow`) and the frame of one that waits on
  * the person (`WaitingProposal`). Each reads the proposal as the list serves it, none of its objects' specs: its outcome, its title linking
  * to its page, one chip for each object it changes with the lines its change adds and removes, the time, who proposed it (a person's mark,
- * or an agent's, with the step of the run it proposed from, linking to that step), who approved or declined it, and its message where its
- * phase draws one (`messageToneOf`: a failed one's in the error colour, an applied one's never). Review is the one
- * judgement the list offers, a link to the proposal's page.
+ * or an agent's, with the step of the run it proposed from, linking to that step), who approved or declined it, and two lines of what is
+ * said of it (`proposalSaid`) where its phase draws it (`messageToneOf`: a failed one's in the error colour, an applied one's never).
+ * Review is the one judgement the list offers, a link to the proposal's page.
  */
 import { Bot, UserRound } from 'lucide-react';
 import { OWNER_USER } from 'objects';
@@ -12,8 +12,9 @@ import { Body, Title } from 'ui/ds';
 import { CutButton, CutFrame, OutcomeTag, TextLink } from '@/components/look';
 import { Glyph, ObjectChip } from 'ui/parts';
 import { dateParts } from 'ui/facts/dateParts';
-import { messageToneOf } from '@/lib/proposalStatus';
+import { messageToneOf, proposalSaid } from '@/lib/proposalStatus';
 import { timeOfDay } from 'ui/facts/timeOfDay';
+import { cn } from '@/lib/utils';
 import { widensHue, type ProposalListed } from '@/lib/proposals';
 import type { ProposalPhase } from 'objects';
 
@@ -143,6 +144,7 @@ function Chips({ proposal }: { proposal: ProposalListed }) {
 export function ProposalListRow({ factory, proposal, timeZone }: { factory: string; proposal: ProposalListed; timeZone?: string }) {
   const { name } = proposal.metadata;
   const tone = messageToneOf(proposal.status.phase);
+  const said = proposalSaid(proposal.status);
   return (
     <li
       data-factory-proposal={name}
@@ -162,9 +164,14 @@ export function ProposalListRow({ factory, proposal, timeZone }: { factory: stri
             {proposal.spec.title}
           </TextLink>
         </Body>
-        {proposal.status.message !== undefined && tone !== 'none' && (
-          <Body size="small" component="p" data-proposal-message className={tone === 'failure' ? 'text-error' : 'text-on-surface-variant'}>
-            {proposal.status.message}
+        {said !== undefined && tone !== 'none' && (
+          <Body
+            size="small"
+            component="p"
+            data-proposal-message
+            className={cn('line-clamp-2 wrap-anywhere', tone === 'failure' ? 'text-error' : 'text-on-surface-variant')}
+          >
+            {said}
           </Body>
         )}
         <Chips proposal={proposal} />

@@ -60,7 +60,7 @@ const NOTES: Readonly<Record<ProposalReason, Notes>> = {
     byWords(approvedBy),
     atRunEnd && proposedBy.run !== undefined ? `applies once its run ${proposedBy.run} succeeds` : undefined,
   ],
-  Declined: ({ status }) => [byWords(status.declinedBy)],
+  Declined: ({ status }) => [byWords(status.declinedBy), status.declinedBy?.message],
   Applied: () => [],
   NotApplied: ({ status }) => [status.message],
   ApprovalLapsed: (proposal) => [proposal.status.message, approveIt(proposal)],

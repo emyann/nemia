@@ -625,7 +625,8 @@ places no files.
   a gate the one an answer goes on to, so going on waits for nothing. No other
   is read whole, nor one an arrow held down only passes. A plate reads a small
   picture of its own, once it has stayed near view. A picture still read holds the frame with
-  a block that says "Reading picture…" in its middle.
+  a block that says "Reading picture…" in its middle. A reader with no script
+  is shown the picture at once, and a pair side by side.
 - **A pair is one thing**, compared by Wipe, Side or Blink. Two sizes are drawn
   at one scale from one top left corner, and both sizes are said.
 - **A text shows its first forty lines, a log its last forty**, and each says

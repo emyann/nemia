@@ -78,6 +78,14 @@ at the same place as a checkout, and `tools/guards/test/release.test.ts` holds t
   GitHub release `vV` on the tag as a draft, with the notes generated since the previous release. The
   assets are attached by the jobs after it, and the draft published once they are (*The assets*).
 
+  **Where a workflow file changed right after that merge**, GitHub refuses the workflow's token a tag on it: a commit whose files under
+  `.github/workflows/` are not the default branch's needs a `workflows` permission, which `GITHUB_TOKEN` cannot be given
+  ([Create a release](https://docs.github.com/en/rest/releases/releases#create-a-release) says the rule,
+  [Create a reference](https://docs.github.com/en/rest/git/refs#create-a-reference) lists the permission). So `tag` then tags the first
+  landing after it that holds main's workflow files, and the release holds what landed up to there, its notes too. It does so only where
+  the labels of those landings still ask for `V`: a feature is never shipped as a patch. Otherwise, and on any other refusal, it exits 1 saying why,
+  and its last line is the command a person types, which tags the merge itself.
+
 ## The assets
 
 Each release carries what a machine installs from (`install.sh`) and what `nemia upgrade` fetches:
@@ -164,8 +172,8 @@ node tools/release/sdk.ts publish <tarball> # gives npm the tarball, unless it h
 - The `sdk-publish` job publishes that tarball. It runs in the GitHub environment `npm`, with `id-token: write`, and installs nothing.
   npm trusts it by the identity GitHub signs for the job, so there is no npm token to keep.
 
-Neither job waits on the archives, and the archives wait on neither. All of them wait on the tag: where GitHub refuses it, push the tag
-by hand and run `gh workflow run release.yml`.
+Neither job waits on the archives, and the archives wait on neither. All of them wait on the tag: where it cannot
+be made, type the command its last line gives.
 
 A pull request proves all of it but the publish itself: `packages/sdk/test/pack.boundary.test.ts` packs the package and installs it outside
 the repository, and `tools/guards/test/release-sdk.boundary.test.ts` runs both verbs against a registry on the loopback.

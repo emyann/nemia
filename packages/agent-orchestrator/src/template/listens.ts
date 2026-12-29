@@ -16,7 +16,7 @@ type ListensDeclared = { readonly name: string; readonly listens: unknown };
 type ListensRefused = { readonly at: readonly (string | number)[]; readonly message: string };
 
 /**
- * Why an entry could never be heard, or null where it could.
+ * Why an entry could never be heard, or null where it could. Proved by tsverify, which knip cannot see. @public
  * @param event The event it names.
  * @param narrowsByStep Whether it is narrowed by a step.
  * @param known The public events.
@@ -28,7 +28,7 @@ export const listenRefusal: ListenRefusalOf = (event, narrowsByStep, known, nami
 };
 
 /**
- * What an entry is narrowed to that the factory has not, or null where it has it all.
+ * What an entry is narrowed to that the factory has not, or null where it has it all. Proved by tsverify, which knip cannot see. @public
  * @param workflow The workflow it names, or null where it names none.
  * @param step The step it names, or null where it names none.
  * @param workflows The workflows the factory offers.
@@ -100,7 +100,6 @@ const NARROWINGS = ['workflow', 'step'] as const;
  * Why each entry a program listens by is refused, at its place in the program's spec: its event is no public one, it names a step on an
  * event that names none, a label no run could carry, or a workflow or a step left blank as it is written. A value a setting writes is left
  * out, and read once rendered. Pure.
- * @param declared The program, by its name and what its document lists.
  */
 export const listensRefused = ({ name, listens }: ListensDeclared) =>
   listed(listens).flatMap(({ i, entry }) => [
@@ -133,7 +132,6 @@ const withoutBlanks = (listens: unknown) =>
 /**
  * The entries a program's rendered document listens by, whole, and why any is refused: a narrowing a setting renders blank is left out,
  * and so is an entry refused. Pure.
- * @param declared The program, by its name and what its document lists, its settings rendered.
  */
 export const listensOf = ({ name, listens }: ListensDeclared) => {
   const entries = withoutBlanks(listens);

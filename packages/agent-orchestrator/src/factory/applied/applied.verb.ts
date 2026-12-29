@@ -65,7 +65,7 @@ import {
 } from './applied.store.ts';
 import { type Settings } from './index.ts';
 import { renamesSince } from './packages.ts';
-import { programStateMoved } from '../../program/index.ts';
+import { programStateMoved } from '../../program/state.store.ts';
 import { transitionedAt } from './condition-time.ts';
 import { generationOf } from '../door/index.ts';
 import {

@@ -14,6 +14,7 @@ import { templated, withBuiltins } from '../../../test/templated.ts';
 import { createFactoryAt, readFactoryAt, readStatus } from '../../../testing.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { TemplateReadings, templateReadingsMemo, type TemplateReadingsMemo } from '../../template/readings.verb.ts';
+import { Invalid } from '../../refusal/refusal.ts';
 import { START_CALL } from '../../fixes/index.ts';
 import { addOnsWanted } from './add-ons.verb.ts';
 import { appliedDir, treeDir, treeWiringOf } from './applied.store.ts';
@@ -102,11 +103,12 @@ describe('what a program listens to is held to the whole the factory is made of'
     assert.ok('problems' in read);
     assert.equal(read.problems.length, 1, read.problems.join('\n'));
     assert.ok(read.problems[0]?.includes(word), read.problems[0]);
-    await assert.rejects(run(lintedTemplate(path.join(builtins, 'mill'), undefined)), (err: Error) => err.message.includes(word));
+    await assert.rejects(run(lintedTemplate(path.join(builtins, 'mill'), undefined)), Invalid);
   };
 
   test('its own workflows and steps, and the builtin ones, are heard, and it writes nothing', async () => {
     listening('{ event: StepSignedOff, workflow: dev, step: review, labels: { team: web } }');
+    await run(lintedTemplate(path.join(builtins, 'mill'), undefined));
     assert.deepEqual(listensIn(await made()), {
       run: 'node keeper.ts',
       writes: [],

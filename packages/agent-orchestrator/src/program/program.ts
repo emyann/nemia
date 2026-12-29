@@ -57,11 +57,11 @@ export const programTaskId = (
   factory: string,
   name: string,
   filing: unknown,
-  { writes, listens = [] }: Pick<Program, 'writes' | 'listens'>,
+  program: Pick<Program, 'writes' | 'listens'>,
   generation: number | undefined,
 ) => {
   const digest = createHash('sha256')
-    .update(canonicalJson([filing, writes, listens, generation ?? 1]))
+    .update(canonicalJson([filing, program.writes, program.listens ?? [], generation ?? 1]))
     .digest('hex')
     .slice(0, 8);
   return `${PROGRAM_PREFIX}${factory}-${name}-${digest}`;

@@ -5,12 +5,12 @@
  *
  * A declared task's id is derived from its factory, its program's name and a digest of everything it is filed with (its command,
  * environment, secrets, folder, harness and ask), the conditions it writes and the factory's generation, so a program whose declaration,
- * factory or filing changed is a new id: the old one is stopped, and the new one filed once the old one has ended, as a Deployment's
- * `Recreate` strategy does, since both would write the one state folder a program keeps across an upgrade. Restarting a
- * program whose process ended is the runtime's (`restartPolicy: 'Always'`), never this controller's. A task that settled after a stop was
- * asked of it is filed again where its id is declared again (a downgrade and the upgrade back, a program removed and restored); one the
- * runtime settled with no stop asked (its spawn refused) is not, or it would be filed on every beat: it is said down until its
- * declaration changes.
+ * factory or filing changed is a new id: the old one is stopped, and the new one filed once the old one has ended, as a Deployment told to
+ * recreate its Pods does, since both would write the one state folder a program keeps across an upgrade. Restarting a program whose
+ * process ended is the runtime's (`restartPolicy: 'Always'`), never this controller's. A task that settled after a stop was asked of it
+ * is filed again where its id is declared again (a downgrade and the upgrade back, a program removed and restored); one the runtime
+ * settled with no stop asked (its spawn refused) is not, or it would be filed on every beat: it is said down until its declaration
+ * changes.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 

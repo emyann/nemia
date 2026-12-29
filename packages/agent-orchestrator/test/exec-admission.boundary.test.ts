@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
-import { Effect, Stream } from 'effect';
+import { Effect, PubSub, Stream } from 'effect';
 import type { ExecEnded } from 'objects';
 import { Engine as RuntimeEngine, type Sighting } from 'agent-runtime';
 import { until, WAITED } from 'agent-runtime/testing';
@@ -16,6 +16,7 @@ import { scratch } from 'test-kit/scratch';
 import { plantRun } from '../testing.ts';
 import { settingsOf, type Env } from '../src/config/config.store.ts';
 import { execIn, type ExecInput } from '../src/exec/exec.verb.ts';
+import { ENGINE_MOVED, StoreWrites } from '../src/pace/pace.store.ts';
 import { gitPlaceLayer } from '../src/place/builtin.store.ts';
 import { engineOf, storeAdmission, storeLimits } from '../src/runtime-client.ts';
 import { runWith } from '../src/runner.ts';
@@ -32,7 +33,8 @@ const PERSON = { kind: 'user', name: 'owner' } as const;
  * A store with the run `r-1` on a machine with `roomGi` above the floor, where every session that waits has waited past
  * `RAISED_AFTER_MS`, so each stands at `CHECK_PRIORITY`; its harness is by hand. What it answers with: `started`, which of some tasks
  * were started once a pass that frees what ended and one that gives it have gone; `session`, one filed as a step's next is; `finish`, a
- * task ended by its harness; `ask`, a command asked, once its task is filed; and `ended`, its end, the passes going on until it is told.
+ * task ended by its harness; `ask`, a command asked, once its task is filed; `ended`, its end, the passes going on until it is told; and
+ * `woken`, what it answers while the engine passes only where it is said to have moved (`ENGINE_MOVED`), as the daemon's loop does.
  */
 const machineOf = (t: TestContext, roomGi: number, set: Env = {}) => {
   const root = fs.realpathSync(scratch('wf-exec-admission-'));
@@ -80,6 +82,7 @@ const machineOf = (t: TestContext, roomGi: number, set: Env = {}) => {
     }),
   );
   const over = runOver(runWith, gitPlaceLayer, env);
+  const hub = Effect.runSync(PubSub.sliding<string>(64));
   const view = (id: string) => Effect.runPromise(e.view(id));
   const pass = () => Effect.runPromise(e.tick());
   const started = async (...ids: string[]) => {
@@ -108,7 +111,7 @@ const machineOf = (t: TestContext, roomGi: number, set: Env = {}) => {
     const input: ExecInput = { runId: 'r-1', command: 'true', caller: PERSON, ...given };
     const end = over(
       e,
-      Effect.flatMap(execIn(input, 10), (followed) => Stream.runCollect(followed)),
+      Effect.flatMap(execIn(input, 10), (followed) => Stream.runCollect(followed)).pipe(Effect.provideService(StoreWrites, hub)),
     ).then((moments) => [...moments].flatMap((m) => (m.kind === 'ended' ? [m.end] : [])).at(-1));
     const id = `r-1-exec.${n}`;
     await Promise.race([
@@ -133,7 +136,19 @@ const machineOf = (t: TestContext, roomGi: number, set: Env = {}) => {
     );
     return end;
   };
-  return { view, pass, started, session, finish, ask, ended };
+  const woken = <A>(told: () => Promise<A>) =>
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const names = yield* PubSub.subscribe(hub);
+          const passes = Effect.forever(
+            Effect.flatMap(PubSub.take(names), (name) => (name === ENGINE_MOVED ? Effect.andThen(e.tick(), e.tick()) : Effect.void)),
+          );
+          return yield* Effect.raceFirst(Effect.promise(told), passes);
+        }),
+      ),
+    );
+  return { view, pass, started, session, finish, ask, ended, woken };
 };
 
 const FULL = ['waits-1', 'waits-2', 'waits-3'];
@@ -163,6 +178,19 @@ describe('a command asked behind a full queue of sessions', () => {
     await m.finish(id);
     await m.ended(end);
   });
+
+  test(
+    'its filing and its taking back each wake the engine, so its caller is told what it waits for with no other pass',
+    WAITED,
+    async (t) => {
+      const m = machineOf(t, 4.5);
+      await m.session('at-work');
+      await m.pass();
+      const told = await m.woken(async () => (await m.ask(1, { memoryRequest: '1Gi', startTimeoutSeconds: 1 })).end);
+      assert.equal(told?.reason, 'NotAdmitted');
+      assert.match(told?.message ?? '', /needs 1Gi, 512Mi free/);
+    },
+  );
 
   test('taken back while it waits and asked again, it is ahead of them still', WAITED, async (t) => {
     const m = machineOf(t, 4.5);

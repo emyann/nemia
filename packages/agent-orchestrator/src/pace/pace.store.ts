@@ -4,7 +4,7 @@
  * that alone, never on the event's content; and a timer, its backstop, runs it anyway, for every write no event reaches. `followFeed`
  * (`feed/feed.verb.ts`) is the same shape for a reader: it wakes on the feed's hub and keeps a beat.
  *
- * Here: the signal (`StoreWrites`, which the keyspace and the chat publish to: `writesPublished`); the loop that waits on it (`paced`) is
+ * Here: the signal (`StoreWrites`, which the keyspace, the chat and what files a task publish to: `writesPublished`); the loop that waits on it (`paced`) is
  * `paced.verb.ts`'s, a verb, as the sweeps' loop was. A store: it keeps one hub in the process, and reads no file. A
  * process that provides no signal (`storeWritesLayer`) has loops that run on their backstop alone.
  */
@@ -18,6 +18,12 @@ import { Context, Effect, Layer, PubSub } from 'effect';
 export const StoreWrites = Context.Reference<PubSub.PubSub<string> | undefined>('nemia/StoreWrites', {
   defaultValue: () => undefined,
 });
+
+/**
+ * The name said by what files or stops a task of the engine outside a pass and writes no key: a program's beat, and a command asked in a
+ * run. The engine's next move is then made at once, and not on the backstop.
+ */
+export const ENGINE_MOVED = '/engine';
 
 /**
  * One hub for the process, made once by its layer and shut down as the layer's scope closes: sliding, so a write never waits for a loop,

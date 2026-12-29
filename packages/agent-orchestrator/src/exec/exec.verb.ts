@@ -20,6 +20,7 @@ import { setting } from '../config/config.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { besideMounts } from '../filed/beside/beside.ts';
 import { admissionWords, type HeldBack } from '../list/list.ts';
+import { ENGINE_MOVED, writesPublished } from '../pace/pace.store.ts';
 import { pauseStands } from '../pause/pause.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { frozenDir, runCache } from '../record/places.store.ts';
@@ -124,7 +125,7 @@ export const execTasks = Effect.fnUntraced(function* (e: Engine, id: string) {
   }
 });
 
-/** The command filed as the run's next one, once nothing refuses it: its task's id, asking `memory` of the machine. */
+/** The command filed as the run's next one, once nothing refuses it, the engine woken: its task's id, asking `memory` of the machine. */
 const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memory: string) {
   const home = yield* StoreRoot;
   const e = yield* EngineService;
@@ -185,6 +186,7 @@ const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memor
       },
     }),
   );
+  yield* writesPublished([ENGINE_MOVED]);
   return id;
 });
 
@@ -209,6 +211,12 @@ const notAdmitted = (wait: HeldBack | undefined) =>
     message: wait === undefined ? 'waits to be admitted: no pass had judged it yet' : admissionWords(wait),
   }) satisfies ExecEnded;
 
+/** The command `id` asked to stop, and the engine woken, so one that has not started ends at once. */
+const stopped = Effect.fnUntraced(function* (e: Engine, id: string) {
+  yield* stopAsked(e, id);
+  yield* writesPublished([ENGINE_MOVED]);
+});
+
 /**
  * The command `id`, filed at `filedAt`, followed from its first byte to its end (`execNext`): taken back where it has not started in
  * `startWithinMs`, null for no bound, and stopped where its reader goes before its end.
@@ -228,7 +236,7 @@ const followed = (id: string, everyMs: number, filedAt: number, startWithinMs: n
         waitedMs: Math.max(0, now - filedAt),
         startWithinMs,
       });
-      if (next === 'giveUp') yield* stopAsked(e, id);
+      if (next === 'giveUp') yield* stopped(e, id);
       const whole = (text = '') => (state.settled ? text : text.replace(CUT_CHARACTER, ''));
       const stdout = whole(yield* asked('output', e.output(id, 'stdout')));
       const stderr = whole(yield* asked('output', e.output(id, 'stderr')));
@@ -253,7 +261,7 @@ const followed = (id: string, everyMs: number, filedAt: number, startWithinMs: n
       Effect.gen(function* () {
         const e = yield* EngineService;
         if ((yield* asked('view', e.view(id))).state.settled) return;
-        yield* stopAsked(e, id);
+        yield* stopped(e, id);
       }),
     ),
   );

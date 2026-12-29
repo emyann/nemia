@@ -30,7 +30,7 @@ import { ownBin } from '../nemia/nemia.store.ts';
 import { apiUrlOn } from '../daemon/daemon.store.ts';
 import { PROGRAM_PRIORITY } from '../status/status.ts';
 import { CARRIED_FOLDER } from '../step/step.ts';
-import { writesPublished } from '../pace/pace.store.ts';
+import { ENGINE_MOVED, writesPublished } from '../pace/pace.store.ts';
 import { programStateDir, programStateMade, STATE_DIRECTORY } from './state.store.ts';
 import {
   PROGRAM_HARNESS,
@@ -49,9 +49,6 @@ import type { Run } from '../record/record.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 import type { FiledProgram } from '../../contracts/programs-due.contract.ts';
 import { DEFAULT_NAMESPACE, type FactoryListing, type Program } from '../factory/factory.ts';
-
-/** The name a beat says where it filed or stopped a task, so the engine's next move is made at once and not on the backstop. */
-export const PROGRAMS_MOVED = '/programs';
 
 /** The controller's record of the tasks it filed: its file in the store. */
 const recordFile = (home: string) => path.join(home, 'programs.json');
@@ -211,7 +208,7 @@ const forgotten = (e: Engine, id: string) =>
  * One beat over the programs `declared`: the tasks of the record and those declared read off the engine (a program restored has left the
  * record and may still have its stopped task there), each task owed filed (its id recorded first, so a filing that fails is tried again
  * under the same id; a stopped one forgotten first, its state folder made) and each owed a stop asked, and the
- * engine woken where any was (`PROGRAMS_MOVED`). Answers what was owed: what to file and what to stop.
+ * engine woken where any was (`ENGINE_MOVED`). Answers what was owed: what to file and what to stop.
  * @param declared The programs the factories' templates declare now (`declaredPrograms`).
  */
 export const programsBeat = Effect.fn('programsBeat')(function* (declared: readonly Declared[]) {
@@ -237,7 +234,7 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
   for (const h of held.filter((one) => one.settled && !one.stopRequested && declared.some((d) => d.id === one.id)))
     yield* Effect.logWarning(programDownMessage(h.id, false));
   for (const id of due.stop) yield* asked('stop', e.stop(id).pipe(Effect.catchTag('StopRefused', () => Effect.void)));
-  if (due.file.length + due.stop.length > 0) yield* writesPublished([PROGRAMS_MOVED]);
+  if (due.file.length + due.stop.length > 0) yield* writesPublished([ENGINE_MOVED]);
   return due;
 });
 

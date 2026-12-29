@@ -19,11 +19,11 @@
 import { keptRecords, type RecordMemo } from '../rest/index.ts';
 import { Context, Effect, Layer } from 'effect';
 import { LIST_PAGE } from 'objects';
-import { checked, rootedDoor, type DoorOf } from '../door/door.store.ts';
+import { checked, rootedDoor } from '../door/door.store.ts';
 import { walked } from '../door/repository.store.ts';
 import { Run as RunModel, RunId } from '../record/record.model.ts';
 import type { Run, RunStore } from '../record/record.ts';
-import { markedKeyspace, markedKeyspaceHeld, runRecords } from './records.store.ts';
+import { markedKeyspace, markedKeyspaceHeld, runRecords, type Shape } from './records.store.ts';
 import type { RunWhere } from './run-asked.ts';
 
 export { cardStartedTwice, childStartedTwice, runTaken } from './records.store.ts';
@@ -31,8 +31,8 @@ export { cardStartedTwice, childStartedTwice, runTaken } from './records.store.t
 /** The run store's groups, as plain synchronous methods: what a test reads a store by (`runsNow`, `testing.ts`). */
 export type RunsLayer = RunStore;
 
-/** The Run door's shape: each method of `RunsLayer` answering an Effect, a run's id taken as `RunId`. */
-export type RunDoorShape = DoorOf<RunsLayer, RunId>;
+/** The Run door's shape: each method of `RunsLayer` answering an Effect, a run's id taken as `RunId`, and `said.handed` (`Shape`). */
+export type RunDoorShape = Shape;
 
 /** A run written back: what the model's `Run` refuses of it, its invariants among it. */
 const runChecked = checked(RunModel, (run: Run) => ({ words: `run ${run.id}'s record`, kind: 'Run', name: run.id }));

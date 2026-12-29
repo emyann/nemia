@@ -35,8 +35,23 @@ import { runPutIfThere, standsAt } from './rows.store.ts';
 import type { TeardownLooked } from './run-asked.ts';
 import type { RunPart } from '../run-status/index.ts';
 
-/** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
-export type Shape = DoorOf<RunStore, RunId>;
+/**
+ * The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`; and `said.handed`, which runs an
+ * Effect of its caller's inside the door's transaction, so is no method of the store's plain interface.
+ */
+export type Shape = DoorOf<RunStore, RunId> & {
+  readonly said: {
+    /**
+     * File the first try of the step `step` by `file`, handed the words kept for it, in the transaction that reads them: what `file`
+     * answers. None can be kept between the read and the filing, so a word is in the brief or `said.put` answers null for it.
+     */
+    readonly handed: (
+      id: RunId,
+      step: string,
+      file: (words: readonly SaidBefore[]) => Effect.Effect<string>,
+    ) => Effect.Effect<string, Refusal>;
+  };
+};
 
 /**
  * The run a key of the registry is of: its id, the third segment of `/registry/<table>/<id>`; undefined for a key that names none.

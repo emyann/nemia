@@ -1103,7 +1103,9 @@ Flags: `--factory`
 
 ```text wrap
 nemia library add <Agent|McpServer> <name> --factory <factory>
-  add an item of the library to a factory, which resolves it from then on
+  add an item of the library to a factory, which resolves it from then on.
+  A local MCP server is added at the version the library holds now: add it
+  again to take a newer one
 ```
 
 ## nemia library rm
@@ -1239,10 +1241,12 @@ A plugin of a marketplace catalog installed into your library.
 ```text wrap
 nemia plugins add <plugin>@<catalog>
   a plugin of a marketplace catalog installed into your library: its skills and
-  the remote MCP servers the library takes, each pinned at one commit with its
-  origin. Its hooks, commands, agents, language servers and the rest are not
-  installed, and each is named with its reason. Add the catalog first with
-  nemia catalogs add <source>
+  the MCP servers the library takes, each pinned at one commit with its origin.
+  A server that is an npm package is recorded at one exact version, the current
+  one where the plugin names none, and its environment as written, for whoever
+  reads your library. Its hooks, commands, agents, language servers and the rest
+  are not installed, and each is named with its reason. Add the catalog first
+  with nemia catalogs add <source>
 ```
 
 ## nemia plugins update

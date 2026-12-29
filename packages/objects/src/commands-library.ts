@@ -52,7 +52,11 @@ export const LIBRARY_ADD_WORDS = {
   served: [{ endpoint: 'libraryadds.put', tool: false }],
   port: { through: 'apply' },
   usage: ADD_USAGE,
-  help: ['add an item of the library to a factory, which resolves it from then on'],
+  help: [
+    'add an item of the library to a factory, which resolves it from then on.',
+    'A local MCP server is added at the version the library holds now: add it',
+    'again to take a newer one',
+  ],
   spec: addSpec('add'),
   check: addCheck('add'),
   writes: true,

@@ -965,7 +965,12 @@ The store's `workflows/` and Nemia's builtins are the store's library, served in
 <factory>`, a LibraryAdd of its namespace, recorded in `factories/<name>/library.json`: a factory with no such record reads the library
 whole, its adds derived from the agents its steps run, and its first add writes those with the new one, so nothing it ran is lost. A
 record that does not read gates every name. `nemia get libraryadds -n <factory>` lists a factory's adds, each `resolved`, `shadowed` by
-its own tree or repository, or `missing` from the library with the fix. A skill is no add: it is a row of the factory's list of skills
+its own tree or repository, `missing` from the library or `behind` it, the last two with the fix. An agent and a remote server are read
+from the library at each use. **A local server is a copy**, since it is a program the factory's steps start: the add holds it
+(`spec.server`), its steps run it until the server is added again, and it stays theirs where the library drops it. An add sends the server
+its caller was shown, a remote one too, and is refused `Conflict` where the library holds another local one by then; a proposal of a local
+one carries the server filled in, so its approval writes what was read. Each add is a row of the definition index (`<factory>/libraryadd/<kind>.<name>`), so its
+`resourceVersion` moves with its copy. A skill is no add: it is a row of the factory's list of skills
 (`factories/<name>/skills.json`, a SkillUse of its namespace, `nemia skills use <name> --gets <every-run|one-repository|named>
 --factory <factory>`), which says who gets it, holds the library skills the factory uses, and is written by the daemon at its start from
 the skills the factory's agents and steps name. `nemia get skilluses -n <factory>` lists it, each row `listed` or `missing` with the fix.
@@ -2861,7 +2866,7 @@ is taken, and `GET /api/addons/<name>/icon` (`addOnIcon`) serves its bytes, unde
 
 ### A template's programs: `programs/<name>/program.yaml`
 
-A template declares the long-lived programs that write its conditions, a document kind of its own beside workflows, agents and skills:
+A template declares the long-lived programs that write its conditions or listen to its events, a document kind of its own beside workflows, agents and skills:
 
 ```yaml
 apiVersion: nemia.dev/v1alpha1
@@ -2873,6 +2878,11 @@ spec:
   writes: [ci-green, preview-ready, preview-gone]
   states:
     ci-green: [Queued, Running, Passed, Failed]
+  listens:
+    - event: StepSignedOff
+      workflow: build
+      step: review
+      labels: { team: web }
   duties:
     - condition: preview-ready
       phase: setup
@@ -2885,7 +2895,7 @@ spec:
   and no limit of its own (`PROGRAM_RESOURCES`), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`),
   is filed at `PROGRAM_PRIORITY`, above every check and step and below a person's turn, so no step waiting for memory keeps out the program it waits on,
   and it runs under the engine's default limit (`WF_MEMORY_LIMIT`), as a session does, or bare on a host with none: what a program
-  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the task's id holds a digest of everything it is filed with (its harness, its ask, its brief, its folder, its command, its environment and the secrets it is named; `programTaskId`), with the conditions it writes and the factory's generation, so a daemon that files a program another way stops each task filed the old way and files it again in one beat, and a beat after it, or a daemon restarted, files nothing twice. A reader that files nothing (a program's status, a waiting step's writer, an api started with `--no-tick` beside the daemon) finds the task under the id the controller's record holds for that factory and program (`filedIdOf`), never one it works out from its own process's environment. A carried file's content is not read into it: a change of the factory's carried files comes with a new generation. The runtime restarts a program whose process ends, with its back-off;
+  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the task's id holds a digest of everything it is filed with (its harness, its ask, its brief, its folder, its command, its environment and the secrets it is named; `programTaskId`), with the conditions it writes, the events it listens to and the factory's generation, so a daemon that files a program another way stops each task filed the old way, and files it again on the beat that finds the old one settled (its `successor`, in `programsDue`), so no two processes of one program run side by side, and each filing or stop wakes the engine at once (`PROGRAMS_MOVED`), which keeps the gap about a second on an idle store; a beat after it, or a daemon restarted, files nothing twice. The record of what is filed (`programs.json`) is written whole, so a daemon killed while it writes forgets none. A reader that files nothing (a program's status, a waiting step's writer, an api started with `--no-tick` beside the daemon) finds the task under the id the controller's record holds for that factory and program (`filedIdOf`), never one it works out from its own process's environment. A carried file's content is not read into it: a change of the factory's carried files comes with a new generation. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
   `contracts/programs-due.contract.ts`), so a factory taken away stops its programs. A program stopped that way and declared again under
   the same id (a downgrade and the upgrade back, a factory removed and restored) is filed again, its stopped task forgotten first, with what
@@ -2903,6 +2913,18 @@ spec:
   reads an earlier start. The runtime keeps the last 4 to 10 MiB of a start, and the last five starts: a read of a place whose lines are gone
   answers the first ones kept, or none for a start no longer kept, and says `gone`. Which start and how many lines is `programLogAsked`, proved by `contracts/program-log-asked.contract.ts`. A role grants it as
   `programs/log`, apart from `programs`: what a program prints is whatever its author printed.
+- **A program may say which events it listens to**, in `listens:`: each entry one of the lifecycle events (objects'
+  `LIFECYCLE_EVENT_NAMES`), narrowed where wanted by a `workflow:`, a `step:` (for an event that names one, `STEP_EVENTS`) and the run's
+  `labels:`. A declaration alone: it delivers nothing, grants nothing and holds no run. An entry it could never hear is refused as the
+  template is checked and again as it is rendered (`listensRefused`, `listensOf`, `src/template/listens.ts`, its judgement proved by
+  `contracts/program-listen.contract.ts`); a workflow or a step the factory has not is refused over the resolved whole, at the lint, as the factory is
+  made and at an upgrade (`listensUnheld`). A narrowing a setting renders blank is left out. `writes:` may be left out. Served as
+  `spec.listens`, drawn beside what it writes by `nemia get programs` and the factory's settings page.
+- **A program has a folder of its own**, `<store>/factories/<factory>/state/<program>`, 0700, named to it as `STATE_DIRECTORY`, systemd's
+  name (`src/program/state.store.ts`): made before its task is filed, kept across its restarts, a daemon's and an upgrade, carried to the
+  new name where a version declares the program renamed (the renames are written down before the tree changes, so an upgrade cut short is
+  ended before the renamed program is filed: `programStateFollowing`), and removed only with the factory's folder. A move leaves it on the source. At
+  a declared rename alone, the process under the old name may run a few seconds beside the one under the new.
 - **A program may declare the states it writes**, in `states:`: for a condition of its `writes:`, the reasons it gives it, each a
   CamelCase code. Every write the program makes of that condition must then give one of them, its answer to a duty of that name included:
   a write with none, or with another, is refused `Invalid` on `payload.reason`, naming the declared ones, and writes nothing. A
@@ -4423,6 +4445,10 @@ filed, so every harness is handed the same finished text; any other `${…}` is 
   is installed. The keeper removes a package ten minutes after the last record stopped naming it, and not while an unfinished session holds it.
 - **At a gate it shows whole**: the package, its program, every argument and environment value, on one line, for a record and for a server
   added from the library alike, and a change of any one of them widens access.
+- **A plugin brings its own.** `nemia plugins add` takes a server called through `npx` (`npmCommandOf`, `src/skills/plugin/npm-command.ts`,
+  proved by `contracts/npm-command.contract.ts`) into the library at one exact version: the one named, or npm's current one, asked once at
+  the install (`serversPinned`, `src/skills/plugin.verb.ts`). Any other server that starts a program is left out with its reason and
+  what to do. The install prints each one's package and the names of its environment values, and says that the values are recorded as written.
 
 ### What a step reads of the store: `reads:`
 

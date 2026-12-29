@@ -7,7 +7,8 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { grantAnswered, StoreRoot, type ProposalCaller } from 'agent-orchestrator';
 import { Effect } from 'effect';
-import { grantCallerOf, grantRequestOf } from './grant.ts';
+import { grantCallerOf, grantRequestOf, runNamedAlone } from './grant.ts';
+import { ASKED_ENDPOINTS } from './reviewed.ts';
 
 const SESSION: ProposalCaller = {
   kind: 'agent',
@@ -20,12 +21,12 @@ const SESSION: ProposalCaller = {
 };
 
 test('a list whose query asks watch is a watch', () => {
-  assert.equal(grantRequestOf('runs.list', { namespace: 'acme' }, { watch: 'true' }, SESSION)?.request.verb, 'watch');
-  assert.equal(grantRequestOf('runs.list', { namespace: 'acme' }, {}, SESSION)?.request.verb, 'list');
+  assert.equal(grantRequestOf('runs.list', { namespace: 'acme' }, { watch: 'true' }, null)?.request.verb, 'watch');
+  assert.equal(grantRequestOf('runs.list', { namespace: 'acme' }, {}, null)?.request.verb, 'list');
 });
 
-test('a step’s read of the caller’s own run takes the caller’s factory and run', () => {
-  const judged = grantRequestOf('steps.step', { runId: 'r-1', step: 'implement' }, {}, SESSION);
+test('a read that names a run alone takes the factory of that run, and none where the store holds no such run', () => {
+  const judged = grantRequestOf('steps.step', { runId: 'r-1', step: 'implement' }, {}, 'acme');
   assert.deepEqual(judged?.request, {
     verb: 'get',
     resource: 'runs',
@@ -34,11 +35,36 @@ test('a step’s read of the caller’s own run takes the caller’s factory and
     factory: 'acme',
     run: 'r-1',
   });
-  assert.equal(grantRequestOf('steps.step', { runId: 'r-2', step: 'implement' }, {}, SESSION)?.request.factory, null);
+  assert.equal(grantRequestOf('steps.step', { runId: 'r-2', step: 'implement' }, {}, null)?.request.factory, null);
+});
+
+/** The endpoints judged in the factory of the run their path names alone: reads, each of one run or of what it holds. */
+const BY_RUN = [
+  'runs.baseFile',
+  'runs.decision',
+  'runs.record',
+  'runs.show',
+  'steps.checkOutput',
+  'steps.file',
+  'steps.gateFile',
+  'steps.log',
+  'steps.step',
+  'steps.transcript',
+  'steps.transcriptStream',
+];
+
+test('only the reads of a run named alone are judged in that run’s factory, and a factory the path names wins over it', () => {
+  const named = ASKED_ENDPOINTS.filter(
+    ({ endpoint, takes }) => runNamedAlone(endpoint, Object.fromEntries(takes.map((key) => [key, 'one']))) !== null,
+  );
+  assert.deepEqual(named.map(({ endpoint }) => endpoint).sort(), BY_RUN);
+  assert.deepEqual([...new Set(named.map(({ method }) => method))], ['GET']);
+  assert.equal(grantRequestOf('runs.get', { namespace: 'acme', name: 'r-1' }, {}, 'other')?.request.factory, 'acme');
+  assert.equal(grantRequestOf('factories.get', { name: 'acme' }, {}, 'other')?.request.factory, 'acme');
 });
 
 test('a retry is the runs resource, its retry sub-resource and the run as its name; the caller is read as the subject its token was minted for', () => {
-  const judged = grantRequestOf('runs.retry', { namespace: 'acme', name: 'r-9' }, {}, SESSION);
+  const judged = grantRequestOf('runs.retry', { namespace: 'acme', name: 'r-9' }, {}, null);
   assert.deepEqual(judged?.request, { verb: 'create', resource: 'runs', subresource: 'retry', name: 'r-9', factory: 'acme', run: 'r-9' });
   assert.equal(judged?.command, 'retry');
   assert.deepEqual(grantCallerOf(SESSION), {
@@ -54,10 +80,10 @@ test('a retry is the runs resource, its retry sub-resource and the run as its na
 
 test('a factory read names the factory it reads, so the stats reviewer of that factory is granted it, and no other factory', async () => {
   const reviewer: ProposalCaller = { ...SESSION, agent: 'argus', workflow: 'stats-review', step: 'argus' };
-  const judged = grantRequestOf('factories.get', { name: 'acme' }, {}, reviewer);
+  const judged = grantRequestOf('factories.get', { name: 'acme' }, {}, null);
   assert.equal(judged?.request.factory, 'acme');
   const answer = (name: string) => {
-    const read = grantRequestOf('factories.get', { name }, {}, reviewer);
+    const read = grantRequestOf('factories.get', { name }, {}, null);
     assert.ok(read);
     return Effect.runPromise(Effect.provideService(grantAnswered(read.request, grantCallerOf(reviewer)), StoreRoot, root));
   };
@@ -66,9 +92,8 @@ test('a factory read names the factory it reads, so the stats reviewer of that f
 });
 
 test("a factory's own writes stay judged store-wide: a binding to admin in acme grants none of them on acme", async () => {
-  const caller: ProposalCaller = { ...SESSION, agent: 'argus', workflow: 'stats-review', step: 'argus' };
   for (const endpoint of ['factories.delete', 'factories.setAccess', 'factories.put']) {
-    const judged = grantRequestOf(endpoint, { name: 'acme' }, {}, caller);
+    const judged = grantRequestOf(endpoint, { name: 'acme' }, {}, null);
     assert.ok(judged, endpoint);
     assert.equal(judged.request.factory, null, endpoint);
   }

@@ -181,6 +181,28 @@ test('upgrade refuses, writing nothing: no template, no render, a --to that is n
   assert.deepEqual(held(), before, 'every refusal writes nothing');
 });
 
+test('REFUSED Invalid, nothing written: an upgrade to a version whose program listens to an event that is none, or to a workflow it removed', async () => {
+  const { dir } = await applied('listening');
+  const file = path.join(dir, 'programs/keeper/program.yaml');
+  const listens = (entry: string) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      `apiVersion: nemia.dev/v1alpha1\nkind: Program\nmetadata:\n  name: keeper\nspec:\n  run: node keeper.ts\n  listens: [${entry}]\n`,
+    );
+  };
+  released(dir, '0.2.0', 5);
+  const before = bytesUnder(ROOT);
+  for (const entry of ['{ event: StepDone }', '{ event: RunFailed, workflow: gone }']) {
+    listens(entry);
+    await assert.rejects(main(['factory', 'upgrade', 'listening', '--to', '0.2.0'], noEngine()), refusedWith('Invalid', 'listening'));
+  }
+  assert.deepEqual(bytesUnder(ROOT), before);
+  listens('{ event: RunFailed, workflow: dev }');
+  await main(['factory', 'upgrade', 'listening', '--to', '0.2.0'], noEngine());
+  assert.equal((await reconciled(templated('listening'))).conditions[0].reason, 'Upgraded');
+});
+
 test('a setting only a workflow page declares has no default: the upgrade refuses it unset, and takes it by --set into the settings', async () => {
   vi.spyOn(console, 'log');
   const { dir } = await applied('paged');

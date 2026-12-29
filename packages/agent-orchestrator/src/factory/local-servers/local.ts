@@ -41,9 +41,21 @@ const NPM_NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/i;
 /** The longest name npm takes. */
 const NPM_NAME_LENGTH = 214;
 
+/**
+ * Whether `text` is an npm package's name alone, scoped or not.
+ * @param text The text read as a name.
+ */
+export const isPackageName = (text: string) => text.length <= NPM_NAME_LENGTH && NPM_NAME.test(text);
+
 /** One whole version, as semver writes it. */
 const EXACT_VERSION =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-z-][0-9a-z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-z-][0-9a-z-]*))*)?(?:\+[0-9a-z-]+(?:\.[0-9a-z-]+)*)?$/i;
+
+/**
+ * Whether `text` is one whole version, and no range or tag.
+ * @param text The text read as a version.
+ */
+export const isExactVersion = (text: string) => EXACT_VERSION.test(text);
 
 /** One program's name: a file's, in no folder. */
 const PROGRAM_NAME = /^[a-z0-9_](?:\.?[a-z0-9_-])*$/i;
@@ -94,8 +106,8 @@ export const localServerSeen = (server: Written) => {
     package: isMap(written),
     remote: (type !== undefined && type !== LOCAL_TRANSPORT) || REMOTE_KEYS.some((key) => server[key] !== undefined),
     registry: PACKAGE_REGISTRIES.some((registry) => registry === registryType),
-    identifier: typeof identifier === 'string' && identifier.length <= NPM_NAME_LENGTH && NPM_NAME.test(identifier),
-    exact: typeof version === 'string' && EXACT_VERSION.test(version),
+    identifier: typeof identifier === 'string' && isPackageName(identifier),
+    exact: typeof version === 'string' && isExactVersion(version),
     command: command === undefined || (typeof command === 'string' && PROGRAM_NAME.test(command)),
     values: texts !== undefined,
     placeholders: (texts ?? []).every((text) => !text.replace(PLACEHOLDER, '').includes('${')),

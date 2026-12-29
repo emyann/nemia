@@ -12,6 +12,8 @@ nemia watch -l reason=RunWaiting                     # one of them
 nemia watch -l lifecycle=v1,factory=myapp --json     # one factory's, for a program
 ```
 
+A [program](/docs/write-a-program/#listen-to-events) of a template says in its own file which of them it listens to.
+
 You only get them when you ask for them by `lifecycle` or by name. Without that, `nemia watch` and the API's Event list show what they
 always did.
 

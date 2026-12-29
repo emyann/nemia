@@ -203,6 +203,8 @@ nemia propose -f files.yaml -n shop --title "Add the files server"
   failed, and steps that name it wait until it is installed.
 - **It runs inside the step's sandbox**, and starts and stops with the step's session.
 - **`args` and `env` can name two folders**: `${WF_STEP_FILES}`, where the step leaves its files, and `${WF_WORKSPACE}`, where it works.
+- **It can come from your library instead.** A plugin's local servers land there, and a factory
+  [adds one as its own copy](/docs/skills/#install-a-plugin).
 - **Don't put a secret in `env`.** Its values are shown to anyone who can read the factory.
 - **You see all of it before you approve**: the package, the command, each argument, and each value.
 

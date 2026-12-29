@@ -11,10 +11,11 @@ import { cardText, parseInboxCard } from '../../inbox/index.ts';
 import type { RepoOnTargetOf, VolumeOnTargetOf } from '../../../contracts/factory-move.contract.ts';
 
 /**
- * The folders under a factory's own that belong to the store that keeps them and never move with it: its proposals and
- * the harness's state (`harness`: its transcripts, its trust and its sign-in memory, all of the source's machine).
+ * The folders under a factory's own that belong to the store that keeps them and never move with it: its proposals,
+ * the harness's state (`harness`: its transcripts, its trust and its sign-in memory, all of the source's machine) and what its programs
+ * keep (`state`).
  */
-export const FOLDER_STAYS = ['proposals', 'harness'] as const;
+export const FOLDER_STAYS = ['proposals', 'harness', 'state'] as const;
 
 /**
  * What the target is given of the writable volume `volume`, a repository, as `nemia factory add --volume <url|path>:rw` would be given

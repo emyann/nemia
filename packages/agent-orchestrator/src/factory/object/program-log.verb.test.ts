@@ -105,9 +105,12 @@ test('a start too old to be kept answers no line, says so, and gives no position
 describe('REFUSED', () => {
   test('a position of what the program printed before it was filed again', async () => {
     const { stand, declare, beat, read, refused } = await world();
-    stand.settle(await beat(), 'working', { printed: { stdout: 'one\n' } });
+    const first = await beat();
+    stand.settle(first, 'working', { printed: { stdout: 'one\n' } });
     const { next } = await read();
     declare('node other.ts');
+    await beat();
+    stand.settle(first, 'stopped');
     stand.settle(await beat(), 'working', { printed: { stdout: 'two\n' } });
     assert.deepEqual(fieldsOf(await refused({ from: next })), ['query.from']);
   });

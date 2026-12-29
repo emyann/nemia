@@ -31,7 +31,7 @@ Never scan the disk for repositories or agents, and never guess a folder. A plac
 First the need: the step's own file — what its body asks, the result its `output:` names, and the command its `check:` runs. Then each
 candidate:
 
-- its card, `nemia agents card <name> --repo <path>`, or `--from yours` for one in your library; else its file;
+- its card, `nemia agents card <name> --repo <path>`, or `--from user` for one in your library; else its file;
 - the skills it is given, and the result schema it closes with, against what the step's `output:` names;
 - a source listed as `does not read` is said with its own error, and is no candidate until it reads.
 
@@ -46,12 +46,12 @@ step, and what it lacks. Recommend one and say why. With none that fits, say so,
 
 The person chose one. Bring the copy and the hire in one message, the two commands with what each does, and say that each prompts:
 
-1. `nemia copy agents/<name> --file <file>`: the agent, its schema, its views and its skills copied into your library. With `--as <name>` it takes another name
-   there.
-2. `nemia apply -f hire.yaml -n <factory>/<step>`: that agent hired into the step.
+1. `nemia copy agents/<name> --file <file>`: the agent, its schema, its views and its skills copied into your library.
+2. `nemia apply -f hire.yaml -n <factory>`: that agent hired into the step, by a Hire named `<workflow>.<step>`.
 
 An agent already in your library, as it is in its source, goes straight to the hire. A part your library holds otherwise stops the copy,
-naming it: say the part, and let the person choose `--as <name>` for the agent or `--keep <part>` for a skill, the schema or a view. A key the
+naming it: say the part, and let the person choose. `--keep <part>` keeps your library's skill, schema or view; an agent whose name is
+taken is copied under another, the one you type: `nemia copy agents/<other name> --file <file>`. A key the
 store refuses in the file is said with the copy's own words and its fix.
 
 A recruit is copied into the person's library, never into a repository.
@@ -60,10 +60,13 @@ A recruit is copied into the person's library, never into a repository.
 
 None fits, or the person wants their own. Write it with them, one question at a time: what it does, what it is given, what it closes with.
 
-1. Draft it in your own folder, `drafts/<factory>/agents/<name>.md`, with the result schema its `output:` names beside it, and the views its
-   `view:` and `gateView:` name where it has them, and show it.
-2. `nemia apply -f agent.yaml drafts/<factory>/agents/<name>.md`: it prompts.
-3. `nemia agents run yours <name> --brief "<words>"`, on a brief small enough to read in a minute, and bring what it did.
-4. Hire it: `nemia apply -f hire.yaml -n <factory>/<step>`.
+Where the step hands on rich data, or its gate asks for a decision, build the step whole by Nemia's builtin skill for it, read with
+`nemia get skills build-a-step -o yaml`. Else:
 
-The apply writes the schema and the views with the agent, from `spec.output`, `spec.view` and `spec.gateView`: each its file's name and text.
+1. Draft the agent as an object in your own folder, `drafts/<factory>/<name>.yaml`, the schema its `output` names in `spec.output`, and show
+   it. `nemia apply -f <file> --dry-run` checks it and writes nothing.
+2. `nemia apply -f <file>`: it prompts.
+3. `nemia agents run user <name> --brief "<words>"`, on a brief small enough to read in a minute, and bring what it did.
+4. Hire it: `nemia apply -f hire.yaml -n <factory>`.
+
+The apply writes the schema with the agent, and the views where it has them (`spec.view`, `spec.gateView`): each its file's name and text.

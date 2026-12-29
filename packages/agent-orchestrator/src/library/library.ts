@@ -1,12 +1,20 @@
 /**
- * What a factory has added from the store's library, and what each add is: three pure deciders, read afresh on every call and carrying
+ * What a factory has added from the store's library, and what each add is: four pure deciders, read afresh on every call and carrying
  * nothing between passes. Their laws are `contracts/library-add.contract.ts`'s.
  *
  * `libraryAddsOf`: a factory's adds are its record's where it has one, and else those its workflows resolve from the library today.
- * `libraryAddState`: an add is resolved, shadowed by the factory's own, or missing from the library. `libraryAddRefusal`: an add of a name
+ * `libraryAddState`: an add is resolved, shadowed by the factory's own, missing from the library, or behind it. `addedServerFrom`:
+ * an added server is the factory's copy, else the library's remote one. `libraryAddRefusal`: an add of a name
  * the library does not hold, or a removal of one not added, is NotFound.
  */
-import type { LibraryAddRefusal, LibraryAddStateOf, LibraryAddsOf, LibraryRef, Origin } from '../../contracts/library-add.contract.ts';
+import type {
+  AddedServerFromOf,
+  LibraryAddRefusal,
+  LibraryAddStateOf,
+  LibraryAddsOf,
+  LibraryRef,
+  Origin,
+} from '../../contracts/library-add.contract.ts';
 
 export type { LibraryKind, LibraryRef } from '../../contracts/library-add.contract.ts';
 
@@ -23,10 +31,22 @@ const holdsAny = (held: readonly Origin[], of: readonly Origin[]) => held.some((
 /**
  * What an add is in its factory, from the origins that hold its name.
  * @param held The origins that hold the add's name where the factory looks it up.
+ * @param same Whether the factory runs what the library holds now: false for a local server it has no copy of, or another one.
  */
-export const libraryAddState: LibraryAddStateOf = (held) => {
+export const libraryAddState: LibraryAddStateOf = (held, same) => {
   if (!holdsAny(held, ['user', 'builtin'])) return 'missing';
-  return holdsAny(held, ['factory', 'repo']) ? 'shadowed' : 'resolved';
+  if (holdsAny(held, ['factory', 'repo'])) return 'shadowed';
+  return same ? 'resolved' : 'behind';
+};
+
+/**
+ * Where an added server is read from: the factory's copy, the library's remote server, or nowhere, and nothing is handed.
+ * @param copied Whether the add holds a copy of the server.
+ * @param held What the library holds under its name now.
+ */
+export const addedServerFrom: AddedServerFromOf = (copied, held) => {
+  if (copied) return 'copy';
+  return held === 'remote' ? 'library' : 'none';
 };
 
 /** Nothing of that name in the library to add. */

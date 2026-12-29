@@ -24,6 +24,17 @@ export function WaitingCard({ run, among = [], asOf }: { run: WaitingRun | Unjud
 }
 
 /**
+ * What a waiting run's card and its folded row hold to press: the button its wait asks for, that an answer is sent, or nothing.
+ * @param run The run.
+ * @param quiet Whether the button is the small one of a folded row.
+ */
+const actionFor = (run: WaitingRun, quiet = false) => {
+  const wait = waitActionOf(waitOf(run));
+  if (wait) return <WaitAction run={run} action={wait} quiet={quiet} />;
+  return sentOf(run).length > 0 ? <SentWord /> : undefined;
+};
+
+/**
  * A waiting run the list could not judge, a task it reads having a journal that does not read: a wait on a person in no particular
  * words, its factory, its id for its title, a link, with a copy control, the list's sentence of why, and the button that opens its page;
  * no steps and no tiles, since nothing of it is judged.
@@ -78,7 +89,36 @@ function UnjudgedCard({ run }: { run: UnjudgedRun }) {
  * any more but an ask that is sent, that it is sent stands where its action was.
  */
 function JudgedCard({ run, among, asOf }: { run: WaitingRun; among: readonly ListedRun[]; asOf: Date }) {
-  const wait = waitActionOf(waitOf(run));
-  const action = wait ? <WaitAction run={run} action={wait} /> : sentOf(run).length > 0 ? <SentWord /> : undefined;
-  return <Run run={run} size="lg" asOf={asOf} among={among} wrap={previewBar(run, asOf)} action={action} className="h-full" />;
+  return <Run run={run} size="lg" asOf={asOf} among={among} wrap={previewBar(run, asOf)} action={actionFor(run)} className="h-full" />;
+}
+
+/**
+ * A run that waits on a person, folded to two short lines (`Run` at sm, stacked): its title and how long it has waited, then its id's end,
+ * its step now and the button its card holds, small, which opens the same modal. One the list could not judge says its id, a link, and
+ * that it waits.
+ * @param props.run The run.
+ * @param props.asOf The instant its clock is said at.
+ */
+export function WaitingLine({ run, asOf }: { run: WaitingRun | UnjudgedRun; asOf: Date }) {
+  if (judged(run)) return <Run run={run} size="sm" stacked asOf={asOf} action={actionFor(run, true)} className="h-full" />;
+  return (
+    <CutFrame hue="none" size={9} className="h-full">
+      <div data-run={run.id} data-unreadable="" className="flex flex-col gap-1 px-3 py-2">
+        <Body size="medium" component="span" className="flex min-w-0">
+          <TextLink to="/runs/$runId" params={{ runId: run.id }} title={run.id} className="truncate">
+            {run.id}
+          </TextLink>
+        </Body>
+        <span className="flex min-h-8 items-center">
+          <span data-wait-ring className="inline-flex">
+            <CutTag>
+              <Tag data-wait-tag variant="filled" color="primary" className="h-5 px-1.5 uppercase">
+                {ANY_WAIT.tag({ step: null, done: 0 })}
+              </Tag>
+            </CutTag>
+          </span>
+        </span>
+      </div>
+    </CutFrame>
+  );
 }

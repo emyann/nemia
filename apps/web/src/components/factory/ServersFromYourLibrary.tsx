@@ -5,21 +5,21 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AddServer } from './AddServer';
-import { ServerState } from './FactoryServers';
+import { ServerRuns, ServerStanding } from './ServerRuns';
 import { ServerSignIn } from './ServerSignIn';
 import { CutFrame, CutPress, PendingButton, ReadTrouble } from '@/components/look';
+import { LOCAL_TRANSPORT } from 'objects';
 import { Reading, ReadingLines, Refusal } from 'ui/parts';
 import { Body, Label, Tag, Title } from 'ui/ds';
-import { factoryServersQuery, type FactoryServer } from '@/lib/api/factories';
+import { factoryServersQuery, type BuiltinServer, type FactoryServer } from '@/lib/api/factories';
 import { libraryAddsQuery, removeFromFactory, type FactoryAdd } from '@/lib/api/storeLibrary';
 
 /**
- * One added server: its name, its address from the library where the library holds it, the state its harness reports and its sign-in
- * where it needs one, a tag where it is not resolved, and Remove.
+ * One added server: its name, what it runs from where the library holds it, where it stands and its sign-in where it needs one, a tag where it is not resolved, and Remove.
  * @param props.factory The factory's name.
  * @param props.add The factory's add.
  * @param props.listed The server as the factory lists it, with its state, or undefined where it is not read, or the factory's own is used.
- * @param props.url The library's address for the server, or undefined where the library holds none.
+ * @param props.held The server as the library holds it, or undefined where it holds none.
  * @param props.pending Whether any removal is out.
  * @param props.removing Whether this add's removal is out.
  * @param props.onRemove Called to take the add off.
@@ -28,7 +28,7 @@ function AddedServer({
   factory,
   add,
   listed,
-  url,
+  held,
   pending,
   removing,
   onRemove,
@@ -36,11 +36,12 @@ function AddedServer({
   factory: string;
   add: FactoryAdd;
   listed: FactoryServer | undefined;
-  url: string | undefined;
+  held: BuiltinServer | undefined;
   pending: boolean;
   removing: boolean;
   onRemove: () => void;
 }) {
+  const failure = add.message ?? listed?.install?.message ?? null;
   return (
     <li data-library-server={add.item} className="flex min-w-0 flex-col gap-2 py-3">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
@@ -48,23 +49,19 @@ function AddedServer({
           <Body size="large" component="span" className="font-medium break-words">
             {add.item}
           </Body>
-          {url !== undefined && (
-            <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono break-all">
-              {url}
-            </Body>
-          )}
+          {held !== undefined && <ServerRuns server={held} quiet />}
           {add.shadowedBy !== null && (
             <Body size="small" colorRole="on-surface-variant" className="break-words">
               The factory's own {add.shadowedBy} is used first.
             </Body>
           )}
-          {add.message !== null && (
+          {failure !== null && (
             <Body size="small" colorRole="error" className="break-words">
-              {add.message}
+              {failure}
             </Body>
           )}
         </div>
-        {listed !== undefined && <ServerState state={listed.state} />}
+        {listed !== undefined && <ServerStanding server={listed} />}
         {add.state !== 'resolved' && (
           <Tag
             variant={add.state === 'missing' ? 'tonal' : 'outlined'}
@@ -86,7 +83,9 @@ function AddedServer({
           Remove
         </PendingButton>
       </div>
-      {listed !== undefined && <ServerSignIn factory={factory} server={add.item} state={listed.state} oauth={listed.oauth !== undefined} />}
+      {listed !== undefined && listed.type !== LOCAL_TRANSPORT && (
+        <ServerSignIn factory={factory} server={add.item} state={listed.state} oauth={listed.oauth !== undefined} />
+      )}
     </li>
   );
 }
@@ -147,7 +146,7 @@ export function ServersFromYourLibrary({ factory }: { factory: string }) {
                 factory={factory}
                 add={add}
                 listed={servers.data?.added.find((one) => one.name === add.item)}
-                url={servers.data?.builtin.find((one) => one.name === add.item)?.url}
+                held={servers.data?.builtin.find((one) => one.name === add.item)}
                 pending={remove.isPending}
                 removing={remove.isPending && remove.variables === add.item}
                 onRemove={() => remove.mutate(add.item)}

@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import type { BuiltinServer } from '@/lib/api/factories';
 import { AddServerForm } from './AddServer';
 
-/** The servers of the library the box offers. */
-const SERVERS = [
-  { name: 'github', url: 'https://api.githubcopilot.com/mcp/' },
-  { name: 'linear', url: 'https://mcp.linear.app/mcp' },
+/** The servers of the library the box offers, the last one that runs on this machine. */
+const SERVERS: readonly BuiltinServer[] = [
+  { name: 'github', type: 'http', url: 'https://api.githubcopilot.com/mcp/' },
+  { name: 'linear', type: 'http', url: 'https://mcp.linear.app/mcp' },
+  { name: 'files', type: 'stdio', package: { registryType: 'npm', identifier: '@acme/files-server', version: '1.2.3' } },
 ];
 
 /**

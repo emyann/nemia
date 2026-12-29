@@ -1,39 +1,28 @@
 /**
- * A factory's own MCP servers, on its MCP page: each server the factory records, with the state its harness reports now, and a
- * form to record a remote one. A server is removed from its row.
+ * A factory's own MCP servers, on its MCP page: each server the factory records, with the state its harness reports now or where the
+ * install of a local one stands, and the form that records one (`ServerForm`). A server is removed from its row.
  *
  * **The state is read on load and on a press, never on the board's poll.** Reading one spawns a short-lived harness session, so the
  * query is unpolled (`factoryServersQuery`), "Check again" is how a chip is refreshed, and a sign-in or sign-out that completes
  * reads it once (`ServerSignIn`): a chip may be a few minutes old, and says so.
  * A state that could not be read is drawn as unread, in rest — an absence read off a failed look is not an absence — never as a
- * server that needs a sign-in.
- *
- * The form takes a **remote** server only, and refuses an `Authorization` header in the api's own words: nothing a person types enters
- * the record, and a server's own sign-in is the road for a credential. Every other header is kept, and a line beside the field says a
- * header changed after a sign-in asks for a new one.
- *
- * **A header's value is never shown.** The api serves each as the mask (`HEADER_MASK`), and a recorded server loaded back into the form
- * carries the mask: sent back unchanged, it keeps the value the record holds.
+ * server that needs a sign-in. A local server signs in to nothing.
  */
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, CutPress, FRAMED_BOX, PendingButton, PendingLine, Plate, ReadTrouble } from '@/components/look';
-import { CutTag } from 'ui/parts';
-import { container } from 'ui/facts/meaning';
-import { CHIP } from '@/lib/classes';
+import { CutFrame, FRAMED_BOX, PendingButton, PendingLine, Plate, ReadTrouble } from '@/components/look';
+import { ServerForm } from './ServerForm';
+import { ServerRuns, ServerStanding, ServerStart } from './ServerRuns';
 import { ServerSignIn } from './ServerSignIn';
-import { stateDrawn } from '../../lib/serverState';
-import { HEADER_MASK, MCP_TRANSPORTS } from 'objects';
+import { LOCAL_TRANSPORT } from 'objects';
 import {
   factoryServersQuery,
   recordServer,
   removeServer,
-  type BuiltinServer,
   type FactoryServer,
   type McpServerWrite,
 } from '../../lib/api/factories.ts';
-import { Body, Button, TextField } from 'ui/ds';
 
 /** What a person asks of a factory's record: one server recorded, or one taken off. */
 type Change = { kind: 'record'; server: string; body: McpServerWrite } | { kind: 'remove'; server: string };
@@ -44,26 +33,8 @@ const SAID: Record<Change['kind'], { done: string; refused: string }> = {
   remove: { done: 'Removed. Steps fall back to .mcp.json.', refused: 'Not removed' },
 };
 
-/** One server's state as a chip: the harness's own word, in the one meaning it carries (`stateDrawn`). */
-export function ServerState({ state }: { state: string | null }) {
-  const { word, hue, title } = stateDrawn(state);
-  return (
-    <CutTag edge={hue === 'grey'}>
-      <Body
-        size="small"
-        component="span"
-        data-server-state={word}
-        title={title}
-        className={`${CHIP} ${hue === 'grey' ? 'text-on-surface-variant' : container[hue]}`}
-      >
-        {word}
-      </Body>
-    </CutTag>
-  );
-}
-
 /**
- * One recorded server: its name, its state, its address, its headers, its sign-in where it signs in through an OAuth client
+ * One recorded server: its name, its state, what it runs from and how it is started, its headers, its sign-in where it signs in through an OAuth client
  * (`signIn`, `ServerSignIn`), and the press that takes it off the record, off while a change is out (`pending`) and waiting while its own
  * removal is (`removing`). Exported for its stories, which draw a state a node test cannot judge.
  */
@@ -81,12 +52,14 @@ export function ServerRow({
   signIn?: ReactNode;
 }) {
   const headers = Object.entries(server.headers ?? {});
+  const local = server.type === LOCAL_TRANSPORT;
+  const error = server.install?.message ?? server.error;
   return (
     <li data-factory-server={server.name} aria-label={`MCP server ${server.name}`} className="flex flex-col gap-2 px-3 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium">{server.name}</span>
-        <ServerState state={server.state} />
-        <span className="font-mono text-body-small text-on-surface-variant">{server.type}</span>
+        <ServerStanding server={server} />
+        {!local && <span className="font-mono text-body-small text-on-surface-variant">{server.type}</span>}
         {server.tools !== undefined && (
           <span className="text-body-small text-on-surface-variant">{server.tools === 1 ? '1 tool' : `${server.tools} tools`}</span>
         )}
@@ -96,7 +69,8 @@ export function ServerRow({
           </PendingButton>
         </span>
       </div>
-      <p className="font-mono text-body-small break-all text-on-surface">{server.url}</p>
+      <ServerRuns server={server} />
+      <ServerStart server={server} />
       {headers.length > 0 && (
         <p data-server-headers className="font-mono text-body-small break-all text-on-surface-variant">
           {headers.map(([k, v]) => `${k}: ${v}`).join('  ')}
@@ -109,214 +83,12 @@ export function ServerRow({
         </p>
       )}
       {signIn}
-      {server.error !== undefined && (
+      {error !== undefined && (
         <pre className="bg-failure-container p-2 font-mono text-body-small leading-snug whitespace-pre-wrap break-words text-on-failure-container">
-          {server.error}
+          {error}
         </pre>
       )}
     </li>
-  );
-}
-
-/** The form's own fields, as a person fills them. */
-type Draft = { name: string; url: string; transport: string; header: string; clientId: string; callbackPort: string };
-
-const EMPTY: Draft = { name: '', url: '', transport: 'http', header: '', clientId: '', callbackPort: '' };
-
-/**
- * `builtin` as a draft: the facts Nemia holds of it, so a person types neither its address nor its client id; or a recorded server's,
- * each header's value the mask it was read with, which sent back keeps the value stored.
- */
-const draftOf = (builtin: BuiltinServer) => ({
-  name: builtin.name,
-  url: builtin.url,
-  transport: builtin.type,
-  header: Object.entries(builtin.headers ?? {})
-    .map(([k, v]) => `${k}=${v}`)
-    .join(', '),
-  clientId: builtin.oauth?.clientId ?? '',
-  callbackPort: builtin.oauth?.callbackPort === undefined ? '' : String(builtin.oauth.callbackPort),
-});
-
-/** How the form writes one field of its draft: the same handler for each, by the field's key. */
-type Fills = { draft: Draft; set: (key: keyof Draft) => (value: string) => void };
-
-/** The form's headers field: one `name=value` per header, and what a header changed after a sign-in costs. */
-function HeaderField({ draft, set }: Fills) {
-  return (
-    <TextField
-      label="Headers"
-      name="header"
-      value={draft.header}
-      onChange={set('header')}
-      placeholder="X-MCP-Toolsets=actions,repos"
-      supportingText={
-        <span data-server-header-note>
-          <code className="font-mono text-body-small">name=value</code>, separated by commas.{' '}
-          <code className="font-mono text-body-small">{HEADER_MASK}</code> keeps the recorded value.
-        </span>
-      }
-    />
-  );
-}
-
-/** The form's sign-in fields: the OAuth client the server signs in as, and the port its callback is registered on. No secret. */
-function SignInFields({ draft, set }: Fills) {
-  return (
-    <>
-      <TextField
-        label="OAuth client id"
-        name="clientId"
-        value={draft.clientId}
-        onChange={set('clientId')}
-        placeholder="Iv23li…"
-        supportingText="For a server that signs in."
-      />
-      <TextField label="Callback port" name="callbackPort" value={draft.callbackPort} onChange={set('callbackPort')} placeholder="8791" />
-    </>
-  );
-}
-
-/**
- * The form's address fields: the server's name, its address and its transport, its note in the failure's ink while it is none the api
- * takes (`known`).
- */
-function AddressFields({ draft, set, known }: Fills & { known: boolean }) {
-  return (
-    <>
-      <TextField
-        label="Name"
-        name="name"
-        value={draft.name}
-        onChange={set('name')}
-        placeholder="github"
-        supportingText="Letters, digits, - and _."
-      />
-      <TextField
-        label="Address"
-        name="url"
-        value={draft.url}
-        onChange={set('url')}
-        placeholder="https://api.githubcopilot.com/mcp/"
-        supportingText="Remote servers only."
-      />
-      <TextField
-        label="Transport"
-        name="transport"
-        value={draft.transport}
-        onChange={set('transport')}
-        placeholder="http"
-        supportingText={
-          <span data-server-transport-note className={known ? undefined : 'text-failure'}>
-            http or sse.
-          </span>
-        }
-      />
-    </>
-  );
-}
-
-/** The transport `draft` names, `http` where none is typed; null for a word the api takes no server from. */
-const transportOf = (draft: Draft) => {
-  const typed = draft.transport.trim() || 'http';
-  return MCP_TRANSPORTS.find((one) => one === typed) ?? null;
-};
-
-/** `name=value`, as a header field holds one, split at its first `=`; null for one with none. */
-const headerOf = (one: string) => {
-  const at = one.indexOf('=');
-  return (at <= 0 ? null : [one.slice(0, at).trim(), one.slice(at + 1).trim()]) satisfies [string, string] | null;
-};
-
-/**
- * What `draft` records: its address, its transport (`transportOf`), each header as typed — a value the mask keeping the one stored — and
- * its OAuth client.
- */
-const writeOf = (draft: Draft, type: McpServerWrite['type']) => {
-  const headers = Object.fromEntries(
-    draft.header
-      .split(',')
-      .map((one) => headerOf(one.trim()))
-      .filter((one) => one !== null),
-  );
-  const port = Number(draft.callbackPort.trim());
-  const clientId = draft.clientId.trim();
-  return {
-    url: draft.url.trim(),
-    ...(type === undefined ? {} : { type }),
-    ...(Object.keys(headers).length ? { headers } : {}),
-    ...(clientId ? { oauth: { clientId, ...(draft.callbackPort.trim() ? { callbackPort: port } : {}) } } : {}),
-  };
-};
-
-/**
- * The form that records a remote server: its name, address, transport, headers and the facts of its OAuth client. Record is off while a
- * change is out (`pending`), and draws the kit's small ProgressIndicator while the record is (`recording`). Exported for its stories.
- */
-export function ServerForm({
-  builtin,
-  recorded = [],
-  pending,
-  recording = false,
-  onRecord,
-}: {
-  builtin: readonly BuiltinServer[];
-  recorded?: readonly BuiltinServer[];
-  pending: boolean;
-  recording?: boolean;
-  onRecord: (server: string, body: McpServerWrite) => void;
-}) {
-  const [draft, setDraft] = useState<Draft>(EMPTY);
-  const set = (key: keyof Draft) => (value: string) => setDraft((was) => ({ ...was, [key]: value }));
-  const type = transportOf(draft);
-  const send = () => {
-    if (type !== null) onRecord(draft.name.trim(), writeOf(draft, type));
-  };
-  return (
-    <form
-      data-server-form
-      className="flex flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        send();
-      }}
-    >
-      {builtin.length > 0 && (
-        <div data-server-builtin className="flex flex-wrap items-center gap-2">
-          <span className="text-body-medium text-on-surface-variant">Built in:</span>
-          {builtin.map((one) => (
-            <Button key={one.name} variant="outlined" size="xsmall" onPress={() => setDraft(draftOf(one))}>
-              {one.name}
-            </Button>
-          ))}
-        </div>
-      )}
-      {recorded.length > 0 && (
-        <div data-server-recorded className="flex flex-wrap items-center gap-2">
-          <span className="text-body-medium text-on-surface-variant">Recorded:</span>
-          {recorded.map((one) => (
-            <Button key={one.name} variant="outlined" size="xsmall" onPress={() => setDraft(draftOf(one))}>
-              {one.name}
-            </Button>
-          ))}
-        </div>
-      )}
-      <div className="flex flex-col gap-4">
-        <AddressFields draft={draft} set={set} known={type !== null} />
-        <HeaderField draft={draft} set={set} />
-        <SignInFields draft={draft} set={set} />
-      </div>
-      <RecordPress recording={recording} held={pending || type === null || !draft.name.trim() || !draft.url.trim()} onPress={send} />
-    </form>
-  );
-}
-
-/** The form's Record: off while `held`, and drawing the kit's small ProgressIndicator while the record is out (`recording`). */
-function RecordPress({ recording, held, onPress }: { recording: boolean; held: boolean; onPress: () => void }) {
-  return (
-    <CutPress pending={recording} isDisabled={held} onPress={onPress} className="self-start">
-      Record
-    </CutPress>
   );
 }
 
@@ -348,7 +120,11 @@ function ServerList({
             pending={pending}
             removing={server.name === removing}
             onRemove={onRemove}
-            signIn={<ServerSignIn factory={factory} server={server.name} state={server.state} oauth={server.oauth !== undefined} />}
+            signIn={
+              server.type !== LOCAL_TRANSPORT && (
+                <ServerSignIn factory={factory} server={server.name} state={server.state} oauth={server.oauth !== undefined} />
+              )
+            }
           />
         ))}
       </ul>
@@ -357,8 +133,8 @@ function ServerList({
 }
 
 /**
- * A factory's MCP servers section. The record is listed in a cut frame under its plate, each server with its state; the form records a
- * remote one. A refusal is shown in the api's own words, the record as it was.
+ * A factory's MCP servers section. The record is listed in a cut frame under its plate, each server with its state; the form records
+ * one. A refusal is shown in the api's own words, the record as it was.
  */
 export function FactoryServers({ name }: { name: string }) {
   const queryClient = useQueryClient();
@@ -393,7 +169,7 @@ export function FactoryServers({ name }: { name: string }) {
         </span>
       </div>
       <p data-servers-told className="text-body-medium text-on-surface-variant">
-        Steps wait until these are signed in.
+        Steps wait until these are signed in and installed.
       </p>
       {data ? (
         <>

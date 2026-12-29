@@ -12,9 +12,15 @@ import { CutFrame, CutPress, ReadTrouble } from '@/components/look';
 import { RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal } from 'ui/parts';
 import { Body, Button, IconButton, Label, ModalDialog, Title } from 'ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
+import { LOCAL_TRANSPORT, serverTarget } from 'objects';
+import { ON_THIS_MACHINE } from './ServerRuns';
 import { serverAddOfferOf } from '@/lib/serverAdd';
 import { factoryServersQuery, type BuiltinServer } from '@/lib/api/factories';
 import { addToFactory, libraryAddsQuery } from '@/lib/api/storeLibrary';
+
+/** What a tile says a server runs from: its address, or its package, and that it runs here. */
+const runsFrom = (server: BuiltinServer) =>
+  server.type === LOCAL_TRANSPORT ? `${serverTarget(server)} · ${ON_THIS_MACHINE}` : serverTarget(server);
 
 /**
  * The form: the servers offered, and Add, held until one is chosen and pending while the write is out. A refusal is shown in the api's
@@ -32,7 +38,7 @@ export function AddServerForm({
   onAdd,
   onCancel,
 }: {
-  servers: readonly Pick<BuiltinServer, 'name' | 'url'>[];
+  servers: readonly BuiltinServer[];
   pending?: boolean;
   error?: Error | null;
   onAdd: (name: string) => void;
@@ -59,7 +65,7 @@ export function AddServerForm({
           </Label>
           <RadioTileGroup aria-labelledby="add-server-which" value={server ?? ''} onChange={setServer} layout="column">
             {servers.map((one) => (
-              <RadioTile key={one.name} value={one.name} title={one.name} description={one.url} data-add-server-choice={one.name} />
+              <RadioTile key={one.name} value={one.name} title={one.name} description={runsFrom(one)} data-add-server-choice={one.name} />
             ))}
           </RadioTileGroup>
         </div>

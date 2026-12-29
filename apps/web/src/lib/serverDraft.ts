@@ -1,0 +1,137 @@
+/**
+ * The form that records an MCP server, as a person fills it: its fields as typed (`ServerDraft`), a recorded server put back into them
+ * (`draftOf`), and what they record (`writeOf`), which sends the fields of the kind chosen alone.
+ */
+import { LOCAL_TRANSPORT, MCP_TRANSPORTS, type McpServerWrite } from 'objects';
+import type { BuiltinServer } from './api/factories.ts';
+
+/** The kinds of a server, in the order the form offers them. */
+export const SERVER_KINDS = ['remote', 'local'] as const;
+export type ServerKind = (typeof SERVER_KINDS)[number];
+
+/** The form's fields as typed, both kinds' at once, so a change of kind loses none. */
+export type ServerDraft = {
+  kind: ServerKind;
+  name: string;
+  url: string;
+  transport: string;
+  header: string;
+  clientId: string;
+  callbackPort: string;
+  identifier: string;
+  version: string;
+  command: string;
+  args: string;
+  env: string;
+};
+
+/** A form nobody has filled. */
+export const EMPTY_DRAFT: ServerDraft = {
+  kind: 'remote',
+  name: '',
+  url: '',
+  transport: 'http',
+  header: '',
+  clientId: '',
+  callbackPort: '',
+  identifier: '',
+  version: '',
+  command: '',
+  args: '',
+  env: '',
+};
+
+const pairs = (values: Readonly<Record<string, string>> | undefined) => Object.entries(values ?? {}).map(([k, v]) => `${k}=${v}`);
+
+/**
+ * `server` as a draft: the facts held of it, so a person types none again; each header's value is the mask it was read with, which sent
+ * back keeps the value stored.
+ * @param server A builtin or a recorded server.
+ */
+export const draftOf = (server: BuiltinServer) =>
+  ({
+    ...EMPTY_DRAFT,
+    kind: server.type === LOCAL_TRANSPORT ? 'local' : 'remote',
+    name: server.name,
+    url: server.url ?? '',
+    transport: server.type === LOCAL_TRANSPORT ? EMPTY_DRAFT.transport : server.type,
+    header: pairs(server.headers).join(', '),
+    clientId: server.oauth?.clientId ?? '',
+    callbackPort: server.oauth?.callbackPort === undefined ? '' : String(server.oauth.callbackPort),
+    identifier: server.package?.identifier ?? '',
+    version: server.package?.version ?? '',
+    command: server.command ?? '',
+    args: (server.args ?? []).join('\n'),
+    env: pairs(server.env).join('\n'),
+  }) satisfies ServerDraft;
+
+/**
+ * The transport `draft` names, `http` where none is typed; null for a word the api takes no server from.
+ * @param draft The form's fields.
+ */
+export const transportOf = (draft: ServerDraft) => {
+  const typed = draft.transport.trim() || 'http';
+  return MCP_TRANSPORTS.find((one) => one === typed) ?? null;
+};
+
+/** `name=value` split at its first `=`; null for one with none. */
+const pairOf = (one: string) => {
+  const at = one.indexOf('=');
+  return (at <= 0 ? null : [one.slice(0, at).trim(), one.slice(at + 1)]) satisfies [string, string] | null;
+};
+
+/** The lines of `text` that say something. */
+const linesOf = (text: string) => text.split(/\r?\n/).filter((line) => line.trim() !== '');
+
+/**
+ * The environment `draft` writes, one `NAME=value` a line; null where a line is none.
+ * @param draft The form's fields.
+ */
+export const envOf = (draft: ServerDraft) => {
+  const read = linesOf(draft.env).map(pairOf);
+  const whole = read.filter((one) => one !== null);
+  return whole.length === read.length ? Object.fromEntries(whole) : null;
+};
+
+/** What the fields of a remote server record; null while one it needs is missing or says no transport. */
+const remoteOf = (draft: ServerDraft) => {
+  const type = transportOf(draft);
+  const url = draft.url.trim();
+  if (type === null || url === '') return null;
+  const headers = Object.fromEntries(
+    draft.header
+      .split(',')
+      .map((one) => pairOf(one.trim()))
+      .filter((one) => one !== null)
+      .map(([name, value]) => [name, value.trim()]),
+  );
+  const clientId = draft.clientId.trim();
+  const port = draft.callbackPort.trim();
+  return {
+    url,
+    type,
+    ...(Object.keys(headers).length ? { headers } : {}),
+    ...(clientId ? { oauth: { clientId, ...(port ? { callbackPort: Number(port) } : {}) } } : {}),
+  } satisfies McpServerWrite;
+};
+
+/** What the fields of a local server record; null while its package or its version is missing, or a line of its environment is none. */
+const localOf = (draft: ServerDraft) => {
+  const env = envOf(draft);
+  const [identifier, version, command] = [draft.identifier.trim(), draft.version.trim(), draft.command.trim()];
+  const args = linesOf(draft.args);
+  if (identifier === '' || version === '' || env === null) return null;
+  return {
+    type: LOCAL_TRANSPORT,
+    package: { registryType: 'npm', identifier, version },
+    ...(command ? { command } : {}),
+    ...(args.length ? { args } : {}),
+    ...(Object.keys(env).length ? { env } : {}),
+  } satisfies McpServerWrite;
+};
+
+/**
+ * What `draft` records, of the kind chosen alone; null while it cannot be sent.
+ * @param draft The form's fields.
+ */
+export const writeOf = (draft: ServerDraft) => (draft.kind === 'local' ? localOf(draft) : remoteOf(draft));

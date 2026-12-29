@@ -6,7 +6,7 @@
  * `failed` is **failure**; `pending` and `disabled` are **rest**, and so is a state that could not be read, which is a note and not a
  * caution — an absence read off a failed look is not an absence.
  */
-import type { McpState } from 'objects';
+import type { McpState, ServerInstallPhase } from 'objects';
 import type { Hue } from 'ui/facts/meaning';
 
 /** The word shown for a state, and the word for none read. */
@@ -41,3 +41,16 @@ export const stateDrawn = (state: string | null) => {
     title: state === null ? 'Could not be read. Press Check again.' : `The harness says "${state}".`,
   } satisfies { word: string } & Drawn;
 };
+
+/** Each phase of a local server's install drawn: an install at work waits on nobody, and a failed one is tried again on its own. */
+const INSTALLS: Readonly<Record<ServerInstallPhase, Drawn>> = {
+  installing: { hue: 'grey', title: 'Nemia is installing its package.' },
+  installed: { hue: 'alive', title: 'Its package is on this machine.' },
+  failed: { hue: 'failure', title: 'Its package did not install. Nemia tries again.' },
+};
+
+/**
+ * How the install of a local server's package is drawn: its phase, its hue and its title.
+ * @param phase Where the install stands.
+ */
+export const installDrawn = (phase: ServerInstallPhase) => ({ word: phase, ...INSTALLS[phase] }) satisfies { word: string } & Drawn;

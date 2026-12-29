@@ -234,7 +234,7 @@ export function sceneOf(open: ReadonlyArray<GraphRun | UnjudgedRun>, named: Read
     ...placed.flatMap(({ id, run }) => (run === null ? [] : linksInto(linkedOf(run), drawn).map((link) => ({ ...link, to: id })))),
     ...folds.map((fold) => ({ from: fold.of, to: fold.id, kind: 'toCome' as const })),
   ];
-  const waiting = behindOf(links.filter(isWait));
+  const waiting = behindOf(links.filter((link) => isWait(link) && link.kind !== 'toCome'));
   const sources = new Map(placed.map((run) => [run.id, run.source]));
   const shown = drawnOf(links).flatMap((link) => {
     const source = sources.get(link.from);

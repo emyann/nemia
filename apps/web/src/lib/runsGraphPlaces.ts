@@ -32,14 +32,24 @@ export type Places = {
 /** How wide every place is. */
 const WIDTH = 760;
 
-/** How tall each kind of place is: an open run's as its tallest card. */
-const HEIGHT: Record<PlaceKind, number> = { open: 260, row: 84, fold: 128 };
+/** What the graph is laid out from: an id, what stands there, and for an open run how tall its steps' graph is drawn on its card. */
+export type PlaceNode = Pick<Place, 'id' | 'kind'> & { readonly mark?: number };
+
+/** How tall each kind of place is but for an open run's graph. */
+const HEIGHT: Record<PlaceKind, number> = { open: 0, row: 84, fold: 128 };
+
+/** How tall a card is at its tallest but for its steps' graph, before it is scaled: a title of two lines, a condition, and the rest. */
+const CARD_WORDS = 158;
 
 /** How tall what a place draws is before it is scaled: a row, and the box of parts to come. */
 const DRAWN: Record<PlaceKind, number> = { open: 42, row: 42, fold: 54 };
 
 /** How wide a card is before it is scaled to fill its place. */
 const CARD_WIDTH = 620;
+
+/** How tall a node's place is: an open run's holds its card however its words change, so a run that moves on moves nothing. */
+const heightOf = ({ kind, mark }: PlaceNode) =>
+  kind === 'open' ? Math.ceil(((CARD_WORDS + (mark ?? 0)) * WIDTH) / CARD_WIDTH) : HEIGHT[kind];
 
 /** The zoom from which an open run is its card. */
 export const CARD_FROM = 0.82;
@@ -59,20 +69,23 @@ const CAPTION = 64;
 /** How many runs a column of those nothing links holds at least before the next begins. */
 const COLUMN_RUNS = 4;
 
+/** How tall a run is taken to be when a column's least height is said. */
+const USUAL = 260;
+
 /** Orders two ids by name. */
 const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The linked places, by dagre, and each link's bends where it crosses a rank. */
-function linkedPlaces(nodes: readonly Pick<Place, 'id' | 'kind'>[], links: readonly (Pick<GraphLink, 'from' | 'to'> & { id: string })[]) {
+function linkedPlaces(nodes: readonly PlaceNode[], links: readonly (Pick<GraphLink, 'from' | 'to'> & { id: string })[]) {
   const g = new Graph();
   g.setGraph({ rankdir: 'TB', nodesep: GAP.beside, edgesep: 28, ranksep: GAP.under });
   g.setDefaultEdgeLabel(() => ({}));
-  for (const { id, kind } of nodes) g.setNode(id, { width: WIDTH, height: HEIGHT[kind] });
+  for (const node of nodes) g.setNode(node.id, { width: WIDTH, height: heightOf(node) });
   for (const { from, to } of links) g.setEdge(from, to);
   if (nodes.length > 0) layout(g);
   const places = nodes.map(({ id, kind }) => {
-    const { x, y } = g.node(id);
-    return { id, kind, x: x - WIDTH / 2, y: y - HEIGHT[kind] / 2, width: WIDTH, height: HEIGHT[kind] };
+    const { x, y, height } = g.node(id);
+    return { id, kind, x: x - WIDTH / 2, y: y - height / 2, width: WIDTH, height };
   });
   const ranks = new Set(places.map((place) => Math.round(place.y + place.height / 2)));
   const bends = links.map(({ id, from, to }) => {
@@ -83,10 +96,11 @@ function linkedPlaces(nodes: readonly Pick<Place, 'id' | 'kind'>[], links: reado
 }
 
 /** The places of the runs nothing links, in columns no taller than `tall`, the first at `left`. */
-function lonePlaces(nodes: readonly Pick<Place, 'id' | 'kind'>[], left: number, tall: number) {
+function lonePlaces(nodes: readonly PlaceNode[], left: number, tall: number) {
   let [x, y] = [left, CAPTION];
-  return nodes.map(({ id, kind }) => {
-    const height = HEIGHT[kind];
+  return nodes.map((node) => {
+    const { id, kind } = node;
+    const height = heightOf(node);
     if (y > CAPTION && y + height > tall) [x, y] = [x + WIDTH + GAP.beside, CAPTION];
     const place = { id, kind, x, y, width: WIDTH, height };
     y += height + GAP.column;
@@ -97,10 +111,10 @@ function lonePlaces(nodes: readonly Pick<Place, 'id' | 'kind'>[], left: number, 
 /**
  * Lays the graph out: the linked runs ranked top to bottom, a run under those before it, and the others at their right under a caption, in
  * columns. The same runs and links give the same places, in whatever order they come.
- * @param nodes What the graph draws, by id and kind.
+ * @param nodes What the graph draws.
  * @param links The links drawn between them.
  */
-export function placesOf(nodes: readonly Pick<Place, 'id' | 'kind'>[], links: readonly (Pick<GraphLink, 'from' | 'to'> & { id: string })[]) {
+export function placesOf(nodes: readonly PlaceNode[], links: readonly (Pick<GraphLink, 'from' | 'to'> & { id: string })[]) {
   const linked = new Set(links.flatMap((link) => [link.from, link.to]));
   const sorted = [...nodes].sort((a, b) => byName(a.id, b.id));
   const ranked = linkedPlaces(
@@ -113,7 +127,7 @@ export function placesOf(nodes: readonly Pick<Place, 'id' | 'kind'>[], links: re
   const alone = lonePlaces(
     sorted.filter((node) => !linked.has(node.id)),
     left,
-    Math.max(under, CAPTION + COLUMN_RUNS * (HEIGHT.open + GAP.column)),
+    Math.max(under, CAPTION + COLUMN_RUNS * (USUAL + GAP.column)),
   );
   const places = [...ranked.places, ...alone].sort((a, b) => a.y - b.y || a.x - b.x);
   return {

@@ -15,19 +15,30 @@ export type PageSpan = 'wide' | 'reading' | 'bleed';
  * its measure, `--frame-measure`, in it).
  *
  * @param props.span - how much of the grid the page takes.
+ * @param props.fills - whether what it holds takes the height left in a column that is a flex column.
  * @param props.className - what the span's own box adds (its layout inside).
  * @param props.children - the page.
  */
-export function FrameGrid({ span, className, children }: { span: Exclude<PageSpan, 'bleed'>; className?: string; children: ReactNode }) {
+export function FrameGrid({
+  span,
+  fills = false,
+  className,
+  children,
+}: {
+  span: Exclude<PageSpan, 'bleed'>;
+  fills?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className={`w-full py-6 ${FRAME_EDGE}`}>
+    <div className={`w-full py-6 ${fills ? 'flex flex-1 flex-col ' : ''}${FRAME_EDGE}`}>
       <div
         data-frame-grid
-        className={`grid grid-cols-4 gap-x-(--frame-gutter) [--frame-gutter:--spacing(4)] @3xl/page:grid-cols-8 @3xl/page:[--frame-gutter:--spacing(6)] @7xl/page:grid-cols-12 ${FRAME_AREA}`}
+        className={`grid grid-cols-4 gap-x-(--frame-gutter) [--frame-gutter:--spacing(4)] @3xl/page:grid-cols-8 @3xl/page:[--frame-gutter:--spacing(6)] @7xl/page:grid-cols-12 ${fills ? 'flex-1 ' : ''}${FRAME_AREA}`}
       >
         <div
           data-frame-span={span}
-          className={`col-span-full min-w-0 ${span === 'reading' ? 'mx-auto w-full max-w-(--frame-measure) ' : ''}${className ?? ''}`.trimEnd()}
+          className={`col-span-full min-w-0 ${fills ? 'flex flex-col ' : ''}${span === 'reading' ? 'mx-auto w-full max-w-(--frame-measure) ' : ''}${className ?? ''}`.trimEnd()}
         >
           {children}
         </div>

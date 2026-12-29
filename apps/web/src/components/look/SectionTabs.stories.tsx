@@ -85,6 +85,26 @@ export const WithEnd: Story = {
   },
 };
 
+/** What stands beside the tabs, wide and in a column of 360 pixels, where it goes under them. */
+export const WithBeside: Story = {
+  args: { beside: <Tag variant="outlined">as covers</Tag>, end: <Tag variant="outlined">by title</Tag> },
+  render: (args) => (
+    <div style={{ ...ON_PLAIN, display: 'grid', gap: 24 }}>
+      <SectionTabs {...args} />
+      <div style={{ width: 300 }}>
+        <SectionTabs {...args} />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const root = within(canvasElement);
+    const [wide, narrow] = root.getAllByRole('tablist').map((list) => list.getBoundingClientRect());
+    const [right, under] = root.getAllByText('as covers').map((tag) => tag.getBoundingClientRect());
+    await expect(right!.left).toBeGreaterThan(wide!.right);
+    await expect(under!.top).toBeGreaterThan(narrow!.bottom);
+  },
+};
+
 /** The same in a column of 360 pixels: the tabs on one line at their left edge, what stands at the end under them. */
 export const Narrow: Story = {
   args: { end: <Tag variant="outlined">by the title each book has</Tag> },

@@ -196,6 +196,14 @@ export const markWidthOf = (run: { graph: Frozen<RunGraph>; steps: ReadonlyArray
   Math.ceil(markLayout(markNodesOf(run.graph, run.steps), drawnEdges(run.graph), size).width);
 
 /**
+ * How tall a run's graph is drawn at `size`, in whole pixels: the height `GraphMark` lays it out at.
+ * @param run The run's graph and steps.
+ * @param size How large it is drawn.
+ */
+export const markHeightOf = (run: { graph: Frozen<RunGraph>; steps: ReadonlyArray<{ name: string }> }, size: MarkSize) =>
+  Math.ceil(markLayout(markNodesOf(run.graph, run.steps), drawnEdges(run.graph), size).height);
+
+/**
  * How wide the runs table's graph column is: as wide as the widest graph, so every graph is whole and the columns line up. That it is no
  * wider than the widest graph is proved by `contracts/graph-column.contract.ts`;
  * that it fits every graph is tested (`graphColumnTestedSpec`).

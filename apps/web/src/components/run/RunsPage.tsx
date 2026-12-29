@@ -1,8 +1,9 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { X as XIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { FinishedTable } from './FinishedTable';
 import { FlightTable } from './FlightTable';
+import { FlightGraph, RUNS_VIEWS, RunsViewSwitch, useRunsView } from './RunsFlight';
 import { WaitingCard } from './WaitingCard';
 import { finishedRunsQuery, openRunsQuery } from '@/lib/api/runs';
 import { troubleOf } from '@/lib/api/read';
@@ -10,19 +11,22 @@ import { openRows } from '@/lib/factory';
 import { trailOf } from '@/lib/finished';
 import { ink } from 'ui/facts/meaning';
 import { CutTag, Moving, MovingGroup, Reading } from 'ui/parts';
-import { ScanLines, SectionHead, SectionTabs, useArrivals, FrameGrid } from '../look';
+import { ScanLines, SectionHead, SectionTabs, SlideAlong, useArrivals, FrameGrid } from '../look';
 import { Body, IconButton, Skeleton, Tag } from 'ui/ds';
 import { judged } from '@/lib/api/judged';
 import type { RunsAt } from '@/lib/routeLoads';
 import { runsTab, runsTabPressed, runsUnlabelled } from '@/lib/runsTab';
 import type { RunsPlace } from '../../../contracts/runs-tab.contract.ts';
 
-/** The page's frame, the grid's wide span, over the look's ground: what it holds; the top bar names it. */
-function Frame({ state, children }: { state: string; children: ReactNode }) {
+/** What passes the height left in the page down to the graph. */
+const FILLS = 'flex flex-1 flex-col';
+
+/** The page's frame, the grid's wide span, over the look's ground: what it holds, the page's height down where it `fills`; the top bar names it. */
+function Frame({ state, fills = false, children }: { state: string; fills?: boolean; children: ReactNode }) {
   return (
-    <ScanLines className="min-h-full">
-      <FrameGrid span="wide">
-        <article data-runs-page={state} className="flex w-full flex-col">
+    <ScanLines className={fills ? 'flex min-h-full flex-1 flex-col' : 'min-h-full'}>
+      <FrameGrid span="wide" fills={fills}>
+        <article data-runs-page={state} className={`flex w-full flex-col${fills ? ' flex-1' : ''}`}>
           {children}
         </article>
       </FrameGrid>
@@ -71,14 +75,19 @@ export function RunsFailed({ error }: { error: unknown }) {
 }
 
 /**
- * The label the page is filtered by, on a small tag, wrapping where the room runs out, with a cross that clears it. The cross goes with
+ * The label the page is filtered by, on a small tag, wrapping where the room runs out or, `cut`, on one line, whole on hover, with a cross that clears it. The cross goes with
  * the tag, so the focus moves to the open tab beside it.
  */
-function LabelledBy({ label, onClear }: { label: string; onClear: () => void }) {
+function LabelledBy({ label, cut, onClear }: { label: string; cut: boolean; onClear: () => void }) {
   return (
     <div data-labelled={label} className="flex min-h-8 min-w-0 items-center gap-1">
       <CutTag>
-        <Tag variant="tonal" color="secondary" className="h-auto min-h-6 shrink py-1 break-all whitespace-normal">
+        <Tag
+          variant="tonal"
+          color="secondary"
+          title={cut ? label : undefined}
+          className={cut ? 'block max-w-full truncate leading-6' : 'h-auto min-h-6 shrink py-1 break-all whitespace-normal'}
+        >
           {label}
         </Tag>
       </CutTag>
@@ -113,7 +122,9 @@ function Nothing({ children }: { children: string }) {
  * done and naming one that needs the person, which is counted where that run is and not here. Finished is one page of the finished runs,
  * the one the address' trail leads to, newest finished first. The address says which tab is open, and `onMove` is told the place a
  * press on a tab, or on the label tag's cross, leads to. Every time on the page is a fact to the minute, said against the instant its
- * answer was read at: nothing here counts by itself.
+ * answer was read at: nothing here counts by itself. On a factory's page a switch beside the tabs reads In flight as a graph instead
+ * (`FlightGraph`), kept for that factory in this browser; its tools stand at the row's end, the label's tag before them where the room
+ * is wide, on a line of its own under them where it is not, so clearing it moves neither.
  */
 export function RunsPage({ at, onMove }: { at: RunsAt; onMove: (place: RunsPlace) => void }) {
   const { data: open } = useSuspenseQuery(openRunsQuery(at.factory, at.l));
@@ -121,16 +132,29 @@ export function RunsPage({ at, onMove }: { at: RunsAt; onMove: (place: RunsPlace
   const { data: finished } = useSuspenseQuery(finishedRunsQuery(at.factory, trail, at.l));
   const asOf = new Date(open.asOf);
   const { counts } = open;
-  const view = `${at.factory ?? ''}|${at.l ?? ''}`;
+  const place = `${at.factory ?? ''}|${at.l ?? ''}`;
   const arrives = useArrivals(
     open.waiting.map((run) => run.id),
-    view,
+    place,
   );
   const among = openRows(open).filter((run) => judged(run));
   const flying = [...open.inFlight, ...open.onParts];
+  const tab = runsTab(at);
+  const [view, onView] = useRunsView(at.factory);
+  const [tools, setTools] = useState<HTMLElement | null>(null);
+  const graph = tab === 'in-flight' && view === 'graph' && openRows(open).length > 0;
+  const labelled = (
+    <MovingGroup>
+      {at.l !== undefined && (
+        <Moving key="label" moved="card" className="min-w-0">
+          <LabelledBy label={at.l} cut={graph} onClear={() => onMove(runsUnlabelled(at))} />
+        </Moving>
+      )}
+    </MovingGroup>
+  );
   return (
-    <Frame state="loaded">
-      <MovingGroup view={view}>
+    <Frame state="loaded" fills={graph}>
+      <MovingGroup view={place}>
         {open.waiting.length > 0 && (
           <Moving key="waiting" moved="row">
             <section data-section="waiting" className="flex flex-col gap-3.5 pb-10">
@@ -150,16 +174,21 @@ export function RunsPage({ at, onMove }: { at: RunsAt; onMove: (place: RunsPlace
       </MovingGroup>
       <SectionTabs
         label="Runs"
-        open={runsTab(at)}
-        onOpen={(tab) => onMove(runsTabPressed(at, tab))}
+        open={tab}
+        onOpen={(next) => onMove(runsTabPressed(at, next))}
+        fills={graph}
+        beside={at.factory !== undefined && tab === 'in-flight' ? <RunsViewSwitch view={view} onView={onView} /> : undefined}
         end={
-          <MovingGroup>
-            {at.l !== undefined && (
-              <Moving key="label" moved="card" className="min-w-0">
-                <LabelledBy label={at.l} onClear={() => onMove(runsUnlabelled(at))} />
-              </Moving>
-            )}
-          </MovingGroup>
+          graph ? (
+            <div className="flex min-w-0 flex-auto flex-wrap items-center justify-end gap-x-4 gap-y-3">
+              <div className="order-last flex w-full overflow-hidden @5xl/page:order-first @5xl/page:w-0 @5xl/page:grow @5xl/page:justify-end">
+                {labelled}
+              </div>
+              <div ref={setTools} className="w-full min-w-0 @5xl/page:w-auto" />
+            </div>
+          ) : (
+            labelled
+          )
         }
         tabs={[
           {
@@ -167,12 +196,12 @@ export function RunsPage({ at, onMove }: { at: RunsAt; onMove: (place: RunsPlace
             count: counts.inFlight + counts.onParts,
             word: 'In flight',
             content: (
-              <section data-section="in-flight">
-                {flying.length === 0 ? (
-                  <Nothing>Nothing is in flight.</Nothing>
-                ) : (
-                  <FlightTable runs={flying} among={among} asOf={asOf} label="Runs in flight" />
-                )}
+              <section data-section="in-flight" className={graph ? FILLS : undefined}>
+                <SlideAlong at={graph ? 'graph' : 'list'} strip={RUNS_VIEWS} className={graph ? FILLS : undefined}>
+                  {graph && <FlightGraph open={openRows(open)} asOf={asOf} tools={tools} />}
+                  {!graph && flying.length === 0 && <Nothing>Nothing is in flight.</Nothing>}
+                  {!graph && flying.length > 0 && <FlightTable runs={flying} among={among} asOf={asOf} label="Runs in flight" />}
+                </SlideAlong>
               </section>
             ),
           },

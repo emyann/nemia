@@ -26,7 +26,7 @@ const picks = (light: Light | null, id: string) => light !== null && light.kind 
 
 /** Whether the count is what is lit: itself, or its one run where it holds one alone. */
 const lights = (light: Light | null, count: LightCount, ids: readonly string[]) =>
-  light !== null && (light.kind === 'count' ? light.count === count : ids.length === 1 && ids[0] === light.id);
+  light !== null && (light.kind === 'count' ? light.count === count : ids.length === 1 && ids.at(0) === light.id);
 
 const countOnSpec = spec<(light: Light | null, count: LightCount, ids: readonly string[]) => boolean>({
   ensures: {
@@ -37,7 +37,7 @@ const countOnSpec = spec<(light: Light | null, count: LightCount, ids: readonly 
     aCountOfOneIsItsRun: {
       description: 'While a run is picked, a count is drawn pressed exactly where it holds that run alone',
       condition: ({ input: [light, , ids], output }) =>
-        light === null || light.kind !== 'run' || output === (ids.length === 1 && ids[0] === light.id),
+        light === null || light.kind !== 'run' || output === (ids.length === 1 && ids.at(0) === light.id),
     },
     nothingLitNonePressed: {
       description: 'With nothing lit no count is drawn pressed',
@@ -109,9 +109,7 @@ const litBySpec = spec<(light: Light, node: LightNode, behindPick: readonly stri
     aPickLightsItsChain: {
       description: 'With a run picked, that run is lit, and so is each one it stands behind and each one behind it',
       condition: ({ input: [light, node, behindPick], output }) =>
-        light.kind !== 'run' ||
-        (node.id !== light.id && !node.behind.includes(light.id) && !behindPick.includes(node.id)) ||
-        output,
+        light.kind !== 'run' || (node.id !== light.id && !node.behind.includes(light.id) && !behindPick.includes(node.id)) || output,
     },
     besideTheChainIsDim: {
       description: 'With a run picked, a run that only shares one before or behind with it is dim',

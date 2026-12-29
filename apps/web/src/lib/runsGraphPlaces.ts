@@ -1,6 +1,7 @@
 /**
  * Where everything on the graph of the runs in flight stands: each run's place, a fixed box laid out by dagre top to bottom and never
- * placed by hand; what the zoom draws in it, a row or a card; where a link's two ends are; and the view that shows the whole graph.
+ * placed by hand; what the zoom draws in it, a row or a card; what an opened list of parts moves; where a link's two ends are; and the
+ * views that show the whole graph, one run or several.
  *
  * Every size here is known and none is measured from a page: a card is drawn to fill its place exactly and a row has one height, so a
  * link's ends are worked out from the zoom in the same render as the shapes they stand on. Pure.
@@ -20,8 +21,11 @@ type Box = Point & { readonly width: number; readonly height: number };
  */
 export type PlaceKind = 'open' | 'row' | 'fold';
 
-/** A run's or a fold's place. */
-export type Place = Box & { readonly id: string; readonly kind: PlaceKind };
+/**
+ * A run's or a fold's place, by its box while closed. A fold has as many `rows` as parts, and `open` says how much of them is drawn, from 0
+ * to 1.
+ */
+export type Place = Box & { readonly id: string; readonly kind: PlaceKind; readonly rows?: number; readonly open?: number };
 
 /** The graph's layout: places top to bottom then left to right, the caption over the runs nothing links, each link's bends, its size. */
 export type Places = {
@@ -35,8 +39,8 @@ export type Places = {
 /** How wide every place is. */
 const WIDTH = 760;
 
-/** What the graph is laid out from: an id, what stands there, and for an open run how tall its steps' graph is drawn on its card. */
-export type PlaceNode = Pick<Place, 'id' | 'kind'> & { readonly mark?: number };
+/** What the graph is laid out from: an id, what stands there, a fold's parts, and how tall an open run's steps' graph is on its card. */
+export type PlaceNode = Pick<Place, 'id' | 'kind' | 'rows'> & { readonly mark?: number };
 
 /** How tall each kind of place is but for an open run's graph. */
 const HEIGHT: Record<PlaceKind, number> = { open: 0, row: 84, fold: 128 };
@@ -46,6 +50,15 @@ const CARD_WORDS = 158;
 
 /** How tall what a place draws is before it is scaled: a row, and the box of parts to come. */
 const DRAWN: Record<PlaceKind, number> = { open: 42, row: 42, fold: 54 };
+
+/** How tall an opened list of parts is before it is scaled: each of its lines, and the room under them. */
+export const LIST = { row: 26, foot: 12 } as const;
+
+/** The most a row or a fold is drawn larger than the ground, whose room an opened list is kept, so the zoom moves nothing. */
+const LARGEST = 2.4;
+
+/** How much taller than closed a place is drawn, before it is scaled: the part of a fold's list that is open. */
+const grownOf = ({ rows = 0, open = 0 }: Pick<Place, 'rows' | 'open'>) => open * (rows * LIST.row + LIST.foot);
 
 /** How wide a card is before it is scaled to fill its place. */
 const CARD_WIDTH = 620;
@@ -64,7 +77,7 @@ export const ZOOM = { least: 0.25, most: 1.6 } as const;
 const WHOLE_MOST = 1.25;
 
 /** The room between two places side by side, between two ranks, and between the linked runs and the others. */
-const GAP = { beside: 48, under: 92, apart: 120, column: 28 } as const;
+const GAP = { beside: 48, under: 92, apart: 120, column: 56 } as const;
 
 /** How tall the caption's place is, over the runs nothing links. */
 const CAPTION = 64;
@@ -86,9 +99,9 @@ function linkedPlaces(nodes: readonly PlaceNode[], links: readonly (Pick<GraphLi
   for (const node of nodes) g.setNode(node.id, { width: WIDTH, height: heightOf(node) });
   for (const { from, to } of links) g.setEdge(from, to);
   if (nodes.length > 0) layout(g);
-  const places = nodes.map(({ id, kind }) => {
+  const places = nodes.map<Place>(({ id, kind, rows }) => {
     const { x, y, height } = g.node(id);
-    return { id, kind, x: x - WIDTH / 2, y: y - height / 2, width: WIDTH, height };
+    return { id, kind, ...(rows !== undefined && { rows }), x: x - WIDTH / 2, y: y - height / 2, width: WIDTH, height };
   });
   const ranks = new Set(places.map((place) => Math.round(place.y + place.height / 2)));
   const bends = links.map(({ id, from, to }) => {
@@ -142,31 +155,86 @@ export function placesOf(nodes: readonly PlaceNode[], links: readonly (Pick<Grap
   } satisfies Places;
 }
 
-/** What a zoom draws: whether an open run is its card, and how much larger than the ground a row is drawn, so its words keep their size. */
-export type Drawn = { readonly card: boolean; readonly scale: number };
+/**
+ * The places with the folds opened as far as `opened` says: a fold and its rank stay, and all that stands on a rank under it, runs and
+ * bends, moves down by the tallest list of that rank; nothing moves sideways, nor do the runs nothing links.
+ * @param laid The graph's layout, every fold closed.
+ * @param opened How much of each fold's list is drawn, by the fold's id, from 0 to 1; a fold not in it is closed.
+ */
+export function openedPlaces(laid: Places, opened: Readonly<Record<string, number>>) {
+  const grown = laid.places
+    .map((place) => ({ ...place, open: opened[place.id] ?? 0 }))
+    .filter((place) => place.kind === 'fold' && place.open > 0)
+    .map((place) => ({ middle: Math.round(place.y + place.height / 2), by: grownOf(place) * LARGEST }));
+  if (grown.length === 0) return laid;
+  const ranks = [...new Set(grown.map(({ middle }) => middle))];
+  const tallest = ranks.map((rank) => ({ rank, by: Math.max(...grown.filter(({ middle }) => middle === rank).map(({ by }) => by)) }));
+  const under = (middle: number) => tallest.filter(({ rank }) => Math.round(middle) > rank).reduce((sum, { by }) => sum + by, 0);
+  const alone = laid.caption?.x ?? Infinity;
+  const places = laid.places.map<Place>((place) => {
+    const y = place.x >= alone ? place.y : place.y + under(place.y + place.height / 2);
+    return place.kind === 'fold' ? { ...place, y, open: opened[place.id] ?? 0 } : { ...place, y };
+  });
+  return {
+    ...laid,
+    places,
+    bends: Object.fromEntries(Object.entries(laid.bends).map(([id, points]) => [id, points.map(({ x, y }) => ({ x, y: y + under(y) }))])),
+    height: Math.max(...places.map((place) => place.y + roomOf(place).height)),
+  } satisfies Places;
+}
+
+/**
+ * The box a place takes on the ground, the room kept for its list included as far as it is open.
+ * @param place The place.
+ */
+export const roomOf = ({ x, y, width, height, rows, open }: Place) => ({
+  x,
+  y,
+  width,
+  height: height + grownOf({ rows, open }) * LARGEST,
+});
+
+/**
+ * What a zoom draws: whether an open run is its card, how much larger than the ground a row is drawn, so its words keep their size, and
+ * the run picked, null for none, which is its card at any zoom.
+ */
+export type Drawn = { readonly card: boolean; readonly scale: number; readonly picked: string | null };
 
 /**
  * How much larger than the ground a row is drawn at `zoom`: its inverse, from 1 to 2.4, in steps of a twentieth.
  * @param zoom The view's zoom.
  */
-export const rowScale = (zoom: number) => Math.min(2.4, Math.max(1, Math.round(20 / zoom) / 20));
+export const rowScale = (zoom: number) => Math.min(LARGEST, Math.max(1, Math.round(20 / zoom) / 20));
+
+/**
+ * Whether a place draws its run as a card: an open run's, once the zoom has the room or the run is picked.
+ * @param place The place, by its id and what it holds.
+ * @param drawn What the zoom draws.
+ */
+export const isCard = (place: Pick<Place, 'id' | 'kind'>, drawn: Drawn) =>
+  place.kind === 'open' && (drawn.card || place.id === drawn.picked);
 
 /**
  * The shape drawn in a place: its box on the ground, and the scale what it holds is drawn at. An open run's card fills the place; a row
- * or a fold is as wide as it and stands at its middle.
+ * or a fold is as wide as it and stands at its middle, and a fold's list grows down from there.
  * @param place The place, by its box and what it holds.
  * @param drawn What the zoom draws.
  */
-export function shapeOf(place: Box & Pick<Place, 'kind'>, drawn: Drawn) {
+export function shapeOf(place: Place, drawn: Drawn) {
   const { x, y, width, height } = place;
-  if (drawn.card && place.kind === 'open') return { x, y, width, height, scale: width / CARD_WIDTH };
+  if (isCard(place, drawn)) return { x, y, width, height, scale: width / CARD_WIDTH };
   const tall = DRAWN[place.kind] * drawn.scale;
-  return { x, y: y + (height - tall) / 2, width, height: tall, scale: drawn.scale };
+  return { x, y: y + (height - tall) / 2, width, height: tall + grownOf(place) * drawn.scale, scale: drawn.scale };
 }
 
-/** Half the tallest shape drawn on the rank at `y`: past it, a link may bend. */
-const halfOf = (places: readonly Place[], y: number, drawn: Drawn) =>
-  Math.max(0, ...places.filter((place) => Math.abs(place.y + place.height / 2 - y) < 1).map((place) => shapeOf(place, drawn).height / 2));
+/** The middle of a place's rank, which its closed shape stands at. */
+const rankOf = (place: Box) => place.y + place.height / 2;
+
+/** Where the shapes drawn on the rank at `y` end, above it and under it: past them, a link may bend. */
+function edgesOf(places: readonly Place[], y: number, drawn: Drawn) {
+  const shapes = places.filter((place) => Math.abs(rankOf(place) - y) < 1).map((place) => shapeOf(place, drawn));
+  return { above: Math.min(y, ...shapes.map((shape) => shape.y)), under: Math.max(y, ...shapes.map((shape) => shape.y + shape.height)) };
+}
 
 /** How far along its first bend a link's word stands, near the run it leaves. */
 const WORD_AT = 0.32;
@@ -183,13 +251,16 @@ const WORD_AT = 0.32;
 export function lineOf(places: readonly Place[], from: Place, to: Place, bends: readonly Point[], drawn: Drawn) {
   const [out, into] = [shapeOf(from, drawn), shapeOf(to, drawn)];
   const way = into.y >= out.y ? 1 : -1;
-  const [outY, intoY] = [out.y + out.height / 2, into.y + into.height / 2];
-  const start = { x: out.x + out.width / 2, y: outY + (way * out.height) / 2 };
-  const end = { x: into.x + into.width / 2, y: intoY - (way * into.height) / 2 };
+  const start = { x: out.x + out.width / 2, y: way > 0 ? out.y + out.height : out.y };
+  const end = { x: into.x + into.width / 2, y: way > 0 ? into.y : into.y + into.height };
+  const crosses = (y: number) => {
+    const { above, under } = edgesOf(places, y, drawn);
+    return way > 0 ? { enter: above, leave: under } : { enter: under, leave: above };
+  };
   const legs = [
-    { x: start.x, enter: start.y, leave: outY + way * halfOf(places, outY, drawn) },
-    ...bends.map(({ x, y }) => ({ x, enter: y - way * halfOf(places, y, drawn), leave: y + way * halfOf(places, y, drawn) })),
-    { x: end.x, enter: intoY - way * halfOf(places, intoY, drawn), leave: end.y },
+    { x: start.x, enter: start.y, leave: crosses(rankOf(from)).leave },
+    ...bends.map(({ x, y }) => ({ x, ...crosses(y) })),
+    { x: end.x, enter: crosses(rankOf(to)).enter, leave: end.y },
   ];
   const [first, next] = [legs[0], legs[1]];
   const back = 1 - WORD_AT;
@@ -214,20 +285,86 @@ const MARGIN = { side: 24, top: 28 } as const;
 /** Where a length starts so that it stands in the middle of its room, or at the start of it where it is longer. */
 const middleOf = (length: number, room: number) => Math.max(0, (room - length) / 2);
 
+/** How much of the room the graph is shown in, inside its margins and above its foot. */
+const insideOf = (room: Room) => ({ across: room.width - 2 * MARGIN.side, down: room.height - MARGIN.top - room.foot });
+
+/**
+ * The view that shows a box in the middle of the room, as large as the room lets it, up to `most`. Where the least zoom does not hold it,
+ * the view shows its top left.
+ */
+function boxView({ x, y, width, height }: Box, room: Room, most: number) {
+  const { across, down } = insideOf(room);
+  const zoom = Math.max(ZOOM.least, Math.min(across / Math.max(1, width), down / Math.max(1, height), most));
+  return {
+    x: MARGIN.side + middleOf(width * zoom, across) - x * zoom,
+    y: MARGIN.top + middleOf(height * zoom, down) - y * zoom,
+    zoom,
+  } satisfies View;
+}
+
 /**
  * The view that shows the whole graph, as large as its room lets it, up to 125%. Where the least zoom does not hold it, the view shows
  * its top left.
  * @param graph The graph's size on its ground.
  * @param room The room it is drawn in.
  */
-export function wholeView(graph: Pick<Places, 'width' | 'height'>, room: Room) {
-  const [across, down] = [room.width - 2 * MARGIN.side, room.height - MARGIN.top - room.foot];
-  const fits = Math.min(across / Math.max(1, graph.width), down / Math.max(1, graph.height), WHOLE_MOST);
-  const zoom = Math.max(ZOOM.least, fits);
+export const wholeView = (graph: Pick<Places, 'width' | 'height'>, room: Room) => boxView({ x: 0, y: 0, ...graph }, room, WHOLE_MOST);
+
+/** The most a view of several runs is zoomed, under `CARD_FROM`, so they stay rows. */
+const FRAMED_MOST = 0.8;
+
+/**
+ * The view that frames several places, the same whatever view it is asked from; its runs stay rows.
+ * @param places The places, one at least.
+ * @param room The room they are drawn in.
+ */
+export function framedView(places: readonly Place[], room: Room) {
+  const boxes = places.map(roomOf);
+  const [x, y] = [Math.min(...boxes.map((box) => box.x)), Math.min(...boxes.map((box) => box.y))];
+  const [right, foot] = [Math.max(...boxes.map((box) => box.x + box.width)), Math.max(...boxes.map((box) => box.y + box.height))];
+  return boxView({ x, y, width: right - x, height: foot - y }, room, FRAMED_MOST);
+}
+
+/** How tall the action under a picked run is before it is scaled as a row is, and how far it stands under the run. */
+export const ACTION = { height: 40, gap: 6 } as const;
+
+/** The least a picked run is zoomed where its room lets it. */
+const PICKED_LEAST = 0.7;
+
+/**
+ * The view of a picked run, in the middle of the room with its action under it: at the zoom it is asked from, but large enough to read and
+ * never larger than fits. Asked again from its own answer it is the same.
+ * @param place The run's place.
+ * @param zoom The zoom it is asked from.
+ * @param room The room it is drawn in.
+ */
+export function pickedView(place: Place, zoom: number, room: Room) {
+  const { across, down } = insideOf(room);
+  const under = ACTION.height + ACTION.gap;
+  const large = down / (place.height + under);
+  const fits = Math.min(across / place.width, large > 1 ? large : (down - under) / place.height);
+  const at = Math.max(ZOOM.least, Math.min(ZOOM.most, fits, Math.max(PICKED_LEAST, zoom)));
   return {
-    x: MARGIN.side + middleOf(graph.width * zoom, across),
-    y: MARGIN.top + middleOf(graph.height * zoom, down),
-    zoom,
+    x: MARGIN.side + (across - place.width * at) / 2 - place.x * at,
+    y: MARGIN.top + middleOf((place.height + under * rowScale(at)) * at, down) - place.y * at,
+    zoom: at,
+  } satisfies View;
+}
+
+/**
+ * The view moved as little as brings a box wholly into the room, at the same zoom; the box's top left where the room does not hold it.
+ * @param box The box, on the graph's ground.
+ * @param view Where the ground stands.
+ * @param room The room it is drawn in.
+ */
+export function broughtView(box: Box, view: View, room: Room) {
+  const { across, down } = insideOf(room);
+  const into = (at: number, length: number, start: number, inside: number) => Math.max(start, Math.min(at, start + inside - length)) - at;
+  const [left, top] = [view.x + box.x * view.zoom, view.y + box.y * view.zoom];
+  return {
+    x: view.x + into(left, box.width * view.zoom, MARGIN.side, across),
+    y: view.y + into(top, box.height * view.zoom, MARGIN.top, down),
+    zoom: view.zoom,
   } satisfies View;
 }
 

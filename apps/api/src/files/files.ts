@@ -197,7 +197,7 @@ const previewAt = Effect.fnUntraced(function* (file: FileObject, at: string) {
   const served = yield* ServedNow;
   const bytes = Buffer.concat(yield* Stream.runCollect(Stream.fromAsyncIterable(fileBytes(at), (cause) => cause)).pipe(Effect.orDie));
   const made = yield* Effect.promise(() =>
-    served.inRequest(Effect.flatMap(SmallPictures, ({ preview }) => preview({ type: file.mediaType, file: bytes }, null))),
+    served.inRequest(Effect.flatMap(SmallPictures, ({ preview }) => preview({ mediaType: file.mediaType, file: bytes }, null))),
   );
   if (made === null) return null;
   const headers = servedHeaders(file.name, 'private, max-age=86400, immutable', PREVIEW_MADE);

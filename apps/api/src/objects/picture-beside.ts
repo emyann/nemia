@@ -4,7 +4,7 @@ import { BadRequest, STEP_FILE_FROM } from 'objects';
 import type { Served } from '../layer.ts';
 
 /** A file by its media type, and its bytes. */
-export type TypedFile = { readonly type: string; readonly file: Uint8Array };
+export type TypedFile = { readonly mediaType: string; readonly file: Uint8Array };
 
 /** The addresses a run's file is read at: at its base, under a step's own folders, or at a commit its step's gate compared. */
 const SERVED = /^\/api\/runs\/([^/?]+)\/(?:base|steps\/([^/?]+)(\/gate)?)\/files\/([^/?]+)(?:\?(.*))?$/;
@@ -57,7 +57,7 @@ export const pictureBeside = async (s: Pick<Served, 'inRequest'>, beside: string
     });
   try {
     const file = await readAt(s, place);
-    return file ? ({ type: typeOf(place.name).type, file } satisfies TypedFile) : null;
+    return file ? ({ mediaType: typeOf(place.name).type, file } satisfies TypedFile) : null;
   } catch (err) {
     if (isRefusal(err)) return null;
     throw err;

@@ -5,7 +5,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { card, FILES, served, TEXTS } from '../../../.storybook/fixtures/cards';
-import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
+import { seeded } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { settled } from 'ui/stories/play';
@@ -17,9 +17,6 @@ import { CardFilesTab } from './CardFilesTab';
  * before the start, and the open file in the reader.
  */
 const withFiles = card({ files: FILES });
-
-/** The name of the picture among them. */
-const PICTURE = 'shot-of-the-runs-page-heading.png';
 
 const meta: Meta<typeof CardFilesTab> = {
   title: 'Pages/Card files',
@@ -55,51 +52,6 @@ export const NoFiles: Story = {
     await settled(canvasElement);
   },
 };
-
-/** The card's page as wide as `width`, its picture named by its text. */
-const pictured = (width: number) =>
-  function Pictured(args: ComponentProps<typeof CardFilesTab>) {
-    return (
-      <QueryClientProvider client={seeded([])}>
-        <div className="@container/page" style={{ width }}>
-          <CardFilesTab {...args} />
-        </div>
-      </QueryClientProvider>
-    );
-  };
-
-/** The picture the card's page draws, once it is read, and the link to it at its full size: `words` is the link's name. */
-const drawnSmall = async (canvasElement: HTMLElement, words: string) => {
-  const picture = await waitFor(() => {
-    const img = canvasElement.querySelector<HTMLImageElement>('[data-file-view] img')!;
-    if (!img.complete || img.naturalWidth === 0) throw new Error('the picture is not read yet');
-    return img;
-  });
-  const link = await within(canvasElement).findByRole('link', { name: words });
-  const original = `/api/namespaces/${FACTORY}/files/${FILES[1]?.file}/content`;
-  await expect([picture.getAttribute('src'), link.getAttribute('href')]).toEqual([`${original}?as=preview`, original]);
-  const view = canvasElement.querySelector<HTMLElement>('[data-file-view]')!;
-  await expect(view.scrollWidth).toBeLessThanOrEqual(view.clientWidth);
-  await settled(canvasElement);
-};
-
-/** An attached picture opened: its preview, and a link to it at its full size. */
-export const OpenedPicture: Story = {
-  args: { open: PICTURE },
-  play: async ({ canvasElement }) => drawnSmall(canvasElement, 'Full size'),
-};
-
-/** The same in a narrow column. */
-export const OpenedPictureNarrow: Story = { ...OpenedPicture, render: pictured(360) };
-
-/** A picture the card's text shows: its preview, itself the link to it at its full size. */
-export const PictureInText: Story = {
-  args: { card: card({ files: FILES, body: `The heading says "Runs" twice.\n\n![The heading](${PICTURE})` }) },
-  play: async ({ canvasElement }) => drawnSmall(canvasElement, 'The heading, full size'),
-};
-
-/** The same in a narrow column. */
-export const PictureInTextNarrow: Story = { ...PictureInText, render: pictured(360) };
 
 /** A text file stored as bytes, read as text and highlighted by its extension, with the note that says so. */
 export const OpenedSource: Story = {

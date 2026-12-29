@@ -66,14 +66,14 @@ const loaded = Effect.promise(async () => {
 });
 
 /** Whether a small picture is made of a file of this type. */
-const drawable = (type: string) => TYPES.has(type);
+const drawable = (mediaType: string) => TYPES.has(mediaType);
 
 /** A picture as a preview is made of it: its facts, and its size once it stands as its camera held it. */
 type Read = PictureFacts & { readonly picture: Sharp; readonly width: number; readonly height: number };
 
 /** The picture `file`, read; null for a file no small picture is made of, or one that does not read. */
-const pictureRead = Effect.fnUntraced(function* ({ type, file }: TypedFile) {
-  if (!drawable(type)) return null;
+const pictureRead = Effect.fnUntraced(function* ({ mediaType, file }: TypedFile) {
+  if (!drawable(mediaType)) return null;
   const picture = (yield* loaded)(file);
   return yield* Effect.tryPromise(() => picture.metadata()).pipe(
     Effect.map(
@@ -148,9 +148,11 @@ export class SmallPictures extends Context.Service<
       ).pipe(Effect.orElseSucceed(() => null));
     });
     return {
-      thumbnail: ({ type, file }) => (drawable(type) ? turns.withPermits(1)(thumbnailMade(file)) : Effect.succeed(null)),
+      thumbnail: ({ mediaType, file }) => (drawable(mediaType) ? turns.withPermits(1)(thumbnailMade(file)) : Effect.succeed(null)),
       preview: (file, beside) =>
-        drawable(file.type) ? turns.withPermits(1)(previewMade(file, beside).pipe(Effect.orElseSucceed(() => null))) : Effect.succeed(null),
+        drawable(file.mediaType)
+          ? turns.withPermits(1)(previewMade(file, beside).pipe(Effect.orElseSucceed(() => null)))
+          : Effect.succeed(null),
     };
   });
 }
@@ -176,13 +178,13 @@ export const servedAs = async (
 ) => {
   const { as, beside } = asked;
   if (as === undefined) return servedFile(name, file, cacheControl);
-  const { type } = typeOf(name);
+  const { type: mediaType } = typeOf(name);
   if (as === 'thumbnail') {
-    const small = await s.inRequest(Effect.flatMap(SmallPictures, ({ thumbnail }) => thumbnail({ type, file })));
+    const small = await s.inRequest(Effect.flatMap(SmallPictures, ({ thumbnail }) => thumbnail({ mediaType, file })));
     return small === null ? servedFile(name, file, cacheControl) : servedFile(name, small, cacheControl, { type: 'image/webp' });
   }
   const other = beside === undefined ? null : await pictureBeside(s, beside);
   const kept = beside !== undefined && other === null ? 'private, no-cache' : cacheControl;
-  const small = await s.inRequest(Effect.flatMap(SmallPictures, ({ preview }) => preview({ type, file }, other)));
+  const small = await s.inRequest(Effect.flatMap(SmallPictures, ({ preview }) => preview({ mediaType, file }, other)));
   return small === null ? servedFile(name, file, kept) : servedFile(name, small, kept, PREVIEW_MADE);
 };

@@ -4,8 +4,8 @@
  * define", and never name this repository's layers, the kinds of its orchestrator's files, or the document that holds them; nor do the
  * skills an agent and a step are written by (`create-an-agent`, `build-a-step`). This repository's words for them live in its
  * `CLAUDE.md` files, which every agent reads. sdlc's agents and schemas, which the nemia factory runs, are held by
- * `packages/templates/test/portable.test.ts`. Each word is first refused in planted text, and each file is read for a name it must hold, so a file moved or emptied cannot make the guard pass by
- * reading nothing.
+ * `packages/templates/test/portable.test.ts`. Each word is first refused in planted text, and each file is
+ * read for a name it must hold, so a file moved or emptied cannot make the guard pass by reading nothing.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

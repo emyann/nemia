@@ -119,24 +119,24 @@ const linesIn = (text: string) =>
 /** Every command a line may name: the orchestrator's table, and the client's own verbs. */
 const COMMANDS: readonly (Pick<CommandWords, 'name' | 'check'> & { readonly spec?: Spec })[] = [...TABLE, ...CLI_VERBS];
 
-/** Why the command `line` names does not take it, or null where it does, and where it is the command's name alone. */
-function lineRefused(line: string) {
-  if (!line.startsWith('nemia ')) return 'typed as another command than nemia';
+/** Whether the command `line` names does not take it; one that says the command's name alone is taken. */
+function isRefused(line: string) {
+  if (!line.startsWith('nemia ')) return true;
   const filled = line.replace(/<[^<>]+>/g, (said) => FILLED[said] ?? 'x');
   const [, ...argv] = (filled.match(/(?:[^\s"']|"[^"]*"|'[^']*')+/g) ?? []).map((word) => word.replace(/^["']|["']$/g, ''));
   const [command] = COMMANDS.filter((c) => c.name.split(' ').every((word, i) => argv[i] === word)).sort(
     (a, b) => b.name.length - a.name.length,
   );
-  if (command === undefined) return 'no command of the table';
+  if (command === undefined) return true;
   const typed = argv.slice(command.name.split(' ').length);
-  if (typed.length === 0 || command.spec === undefined) return null;
+  if (typed.length === 0 || command.spec === undefined) return false;
   const namespace = typed[typed.indexOf('-n') + 1];
-  if (typed.includes('-n') && namespace?.includes('/')) return `-n ${namespace} names no factory`;
+  if (typed.includes('-n') && namespace?.includes('/')) return true;
   try {
     const args = parseArgv(command.spec, typed);
-    return (args && command.check?.(args)) || null;
+    return Boolean(args && command.check?.(args));
   } catch (err) {
-    if (err instanceof CommandRefused) return err.message;
+    if (err instanceof CommandRefused) return true;
     throw err;
   }
 }
@@ -145,7 +145,7 @@ function lineRefused(line: string) {
 const refusedLinesIn = (files: Map<string, string>) =>
   [...files].flatMap(([file, text]) =>
     linesIn(text)
-      .filter((line) => lineRefused(line) !== null)
+      .filter(isRefused)
       .map((line) => `${file}: ${line}`),
   );
 

@@ -21,7 +21,7 @@ attachment*, for the whole format; this is the procedure, and what it cost to le
   stays portable. A session loads the servers its agent and its step name and no other: with no line on either it loads none, and a
   name the factory does not hold is refused as the agent is written: record the server first, or add it from the library. Loading a
   server allows none of its tools: its fence still decides. An agent that names one can be tried once the default factory holds it.
-- A `name:` line must equal the file's name; `card:` is retired (the card is generated from its skills: `npx wf agents card <name>`).
+- A `name:` line must equal the file's name; `card:` is retired (the card is generated from its skills: `nemia agents card <name>`).
 
 ## The file
 
@@ -73,7 +73,7 @@ The instructions are one of five layers that shape an agent apart from its task,
 
 1. **Instructions** — the agent's body: who it is, wherever it is hired.
 2. **Custom instructions** — what a person adds to an agent they use without rewriting it, kept in their store, one file per agent name
-   (`wf agents custom <name>`), never in the agent's folder. Words only: they set no key, so they never widen the fence or give a tool.
+   (`nemia agents custom <name>`), never in the agent's folder. Words only: they set no key, so they never widen the fence or give a tool.
    A run freezes them when it starts, so an edit reaches only the runs after it.
 3. **The folder's files** — the files the harness reads from the folder the agent works in (today `CLAUDE.md`, `AGENTS.md`): what holds
    there for every agent at work in it. Nemia composes nothing of them. They rank above the agent's own instructions and below the
@@ -99,15 +99,15 @@ instructions say what holds for the role everywhere, and nothing about one workf
 `described`, `required`, `additionalProperties: false`.
 
 - **Reserved:** `outcome`, `summary`, `artifacts`, `needs` are the run's own on every closeout; the loader refuses a schema that declares
-  one. (Iris's intent says `proposedOutcome` for that reason.)
+  one.
 - Keep a schema the same across the tries of a session: a continued session given a changed schema rebuilds its whole prompt cache.
 - A step reads a closeout with `consumes: <handoff>`, the handoff another step `produces:` (its closeout fields, typed by that step's `output:`); the order follows, so no `after:` is written for it. A step that loops (`loop:`)
   reads what came before the loop that way too (a reviewing step consumes the spec).
 - `view: <name>.view.json` lays the closeout out, and `gateView: <name>.gate-view.json` says what its gate shows: two more files beside the
   agent, written with it as the schema is (`spec.view`, `spec.gateView`) and checked against that schema as they are written. A gate view
   may place any field by name, in any order; what approving acts on and it leaves out is added after it. They read the agent's own fields; a view of a field one step adds is that step's.
-  `nemia views catalog` (the tool `views_catalog`) lists the parts, with their props, and the shapes a field may name by `x-shape`.
-  A part it says is not `written` is Nemia's to draw: place its field by name, `field:<name>` among a `Stack`'s or a `Group`'s children, and write no node of it.
+  Most agents need neither: the defaults draw each field by its shape or its schema. The `build-a-step` skill says when to write
+  one, in what form, and how the step around it is built (`nemia get skills build-a-step -o yaml`).
 
 ## Its skills
 
@@ -117,8 +117,9 @@ the step's place, as a start gives it: a test that loads a folder passes the pla
 own `skills:`: the session gets the agent's, then the step's, each once. The agent's fence must already load them; a step never widens it.
 
 - **Write a skill** with skill-creator's method: a `description:` that says when to use it, a short body, detail in files beside it.
-- **Use someone else's** unchanged: `nemia skills add <source>` installs it into your library, pinned with its license, and `nemia library
-  add skill <name> --factory <factory>` gives it to a factory. Never edit it. A skill written for a person at a terminal asks for things a
+- **Use someone else's** unchanged: `nemia skills add <source>` installs it into your library, pinned with its license, and `nemia skills
+  use <name> --gets named --factory <factory>` gives it to a factory's steps that name it. Never edit it.
+  A skill written for a person at a terminal asks for things a
   step cannot answer: follow `adapt-a-skill` to draft what the step's policy says in its place.
 
 ## Its fence
@@ -138,7 +139,7 @@ own `skills:`: the session gets the agent's, then the step's, each once. The age
 ## Talking with a person
 
 A step is a job on the Agent SDK: it cannot wait inside a conversation. To ask, it signs off `blocked` with its questions; the person
-answers on the board or with `wf retry <run> <step> --message "…"`, and the same session continues with the answers as its next turn.
+answers on the board or with `nemia retry <run> <step> --message "…"`, and the same session continues with the answers as its next turn.
 Say so in the body of an agent that interviews, and gate the step whose closeout a person must accept (`gate: true`, or
 `gate: { role: <name> }` where only who holds that role may accept it, or `gate: { files: { paths, changes } }` where a person
 says yes to each file the branch changed, and to nothing else). A job's last
@@ -160,7 +161,7 @@ for the whole schema of its field: only `description` may sit beside it.
 
 ## Check it
 
-1. `npx wf agents card <name>` from the repository: the real loader reads the file — its keys, its schema's reserved names, each skill
+1. `nemia agents card <name>` from the repository: the real loader reads the file — its keys, its schema's reserved names, each skill
    found — and prints the card, or refuses in words that name the fix.
 2. The repository's own checks, where its guards read every folder it ships (the fences, the frozen steps, the render round trip): run
    them past any cache that does not see the workflows folder.

@@ -153,7 +153,8 @@ describe("REFUSED: Nemia's cue, the sidebar's counts and the Runs page's count c
     assert.doesNotMatch(sidebar, ASKED_PER_FACTORY, "no read is asked per factory, but the default factory's light answer");
     const page = read('components/run/RunsPage.tsx');
     assert.match(page, /useSuspenseQuery\(openRunsQuery\(at\.factory, at\.l\)\)/);
-    assert.match(page, /<SectionHead count=\{counts\.waiting\}/);
+    assert.match(page, /<WaitingRow [^>]*\bcount=\{counts\.waiting\}/);
+    assert.match(read('components/run/WaitingRow.tsx'), /<SectionHead count=\{count\}/, 'which the row hands to its head');
   });
   test('the scan finds a reader of another query, and a read asked for one factory', () => {
     assert.match('useQuery(openRunsQuery(name))', ASKED_PER_FACTORY);

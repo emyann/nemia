@@ -238,7 +238,6 @@ const PAUSED_WORDS: readonly Case[] = [
   { kind: 'Step', word: pausedWord({ cut: 'Bash' }), reason: 'Paused' },
 ];
 
-/** Every word the package can write, each with the reason the table must name for it. */
 /** The lifecycle events' words, each under the reason it is promised by. */
 const LIFECYCLE_LINES: readonly Case[] = LIFECYCLE_EVENTS.v1.map((reason) => ({
   kind: reason.startsWith('Step') ? 'Step' : 'Run',
@@ -246,6 +245,7 @@ const LIFECYCLE_LINES: readonly Case[] = LIFECYCLE_EVENTS.v1.map((reason) => ({
   reason,
 }));
 
+/** Every word the package can write, each with the reason the table must name for it. */
 const CASES: readonly Case[] = [
   ...RUN_LINES,
   ...LIFECYCLE_LINES,

@@ -54,7 +54,7 @@ Each event also has a `message` for people. Its words can change, so don't read 
 - **New events can be added.** A new event can join `v1`, so a program should ignore names it doesn't know.
 - **A change is a new version.** If an event has to be renamed or removed, it happens in a new version with a new name.
 - **Older runs stay quiet.** A run that ended before your Nemia had these events writes none. One still going when you upgraded writes only
-  what happens from then on.
+  what happens from then on. If it was on hold at the upgrade and ended before you lifted the hold, its end isn't written.
 
 Every other line of the feed is for people, and nothing about its wording or its reasons is promised.
 

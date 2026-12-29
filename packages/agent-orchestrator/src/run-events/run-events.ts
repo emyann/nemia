@@ -202,7 +202,9 @@ function runEventLine(run: string, o: Occurrence, feed: FeedWords, at: string) {
 
 /**
  * What a pass writes of a run whose row keeps `told`: the lines due, and the row after them. An occurrence a hold covers counts only where
- * the row already holds it.
+ * the row already holds it. A run with no row, first read under a hold, may have come to any of them before events were told, which its
+ * status does not say, so each is kept as standing: none that did is told once the hold is lifted, and those that do not stand then are
+ * dropped by the pass that reads it, and told when they come. An end it comes to between that pass and the lift is not told either.
  * @param run The run's id.
  * @param shown What the run shows now (`runShown`).
  * @param told What the run's row keeps, null where it has none.
@@ -210,7 +212,7 @@ function runEventLine(run: string, o: Occurrence, feed: FeedWords, at: string) {
  * @param at When the pass tells them, an ISO time.
  */
 export function runTelling(run: string, shown: RunShown, told: RunTold | null, feed: FeedWords, at: string) {
-  const facts = [...shown.occurrences, ...shown.covered.filter((o) => told?.standing.includes(o.key))];
+  const facts = [...shown.occurrences, ...shown.covered.filter((o) => told === null || told.standing.includes(o.key))];
   const due = runEventsDue(KNOWN_EVENTS, told, facts);
   const keys = new Set(due.write.map((f) => f.key));
   return { told: due.told, lines: facts.filter((o) => keys.has(o.key)).map((o) => runEventLine(run, o, feed, at)) };

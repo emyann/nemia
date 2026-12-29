@@ -13,7 +13,7 @@ import path from 'node:path';
 import { Effect, Stream } from 'effect';
 import { LIFECYCLE_EVENTS } from 'objects';
 import { scratch } from 'test-kit/scratch';
-import { runRecord } from '../testing.ts';
+import { addFactoryAt, attachWorkflowAt, runDoorAt, RunId, runRecord } from '../testing.ts';
 import { parseSelectors, selects } from '../src/watch/selector.ts';
 import { eventList } from '../src/event-object/event.verb.ts';
 import { followFeed } from '../src/feed/feed.verb.ts';
@@ -46,11 +46,15 @@ const AGAIN = {
   additionalProperties: false,
 };
 
-/** implement, checked, then review, looping back to it, then ship behind a person's gate. */
+/** implement, checked, then review, looping back to it, then ship behind a person's gate: in the store, for a factory to offer. */
 const looped = () => {
-  const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  const dir = path.join(ROOT, 'workflows', 'looped');
+  const agents = path.join(ROOT, 'workflows', 'agents');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(agents, { recursive: true });
+  fs.writeFileSync(path.join(agents, 'worker.md'), '---\ndescription: works\n---\nYou work.\n');
   const step = (name: string, keys: string) =>
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\nplace: git\n${keys}---\n${name} it\n`);
+    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\nplace: git\nagent: worker\n${keys}---\n${name} it\n`);
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'review.schema.json'), JSON.stringify(AGAIN));
   step('implement', 'check: npm test\n');
@@ -67,10 +71,23 @@ const gated = () => {
   return dir;
 };
 
-const started = async (workflowDir: string) => {
+/** A run of `workflowDir` in a repository of its own, in the factory `myapp` and labelled `team=core` where `owned`. */
+const started = async (workflowDir: string, owned = false) => {
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
-  const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir, isolate: false }));
+  if (owned) {
+    addFactoryAt(ROOT, { name: 'myapp', volumes: [`${repo}:rw`] });
+    attachWorkflowAt(ROOT, { factory: 'myapp', workflow: path.basename(workflowDir) });
+  }
+  const run = await stage.runPlaced(
+    startRun({
+      brief: 'add a flag',
+      repo,
+      workflowDir,
+      isolate: false,
+      ...(owned ? { factory: 'myapp', labels: { edits: ['team=core'] } } : {}),
+    }),
+  );
   return run.id;
 };
 /** Two passes over the run: the second finds what the first left, so an event told twice would show. */
@@ -137,7 +154,7 @@ describe('a run from its first step to its end, each event told once', () => {
   const s = story(test);
   let id = '';
   s.test('a check refused fails the run, and a try a person asked starts the step again', async () => {
-    id = await started(looped());
+    id = await started(looped(), true);
     await passes(id);
     await signs(id, 'implement');
     await checks(id, 'implement', 1);
@@ -188,13 +205,27 @@ describe('a run from its first step to its end, each event told once', () => {
     assert.equal(said.filter((reason) => reason === 'RunCancelled').length, 1);
     assert.deepEqual([...new Set(said)].sort(), [...LIFECYCLE_EVENTS.v1].sort());
   });
-  s.test('an event names its factory, its run, its workflow and its step, and a selector may name its reason alone', async () => {
+  s.test(
+    "each event carries its factory, its run, its workflow and the run's labels, a step's its step, and each narrows a selector",
+    async () => {
+      const workflow = path.basename(runRecord(ROOT, id).workflowDir);
+      const query = `lifecycle=v1,run=${id},factory=myapp,workflow=${workflow},team=core`;
+      const { items } = await over(eventList({ labelSelector: [query], limit: 100 }));
+      assert.equal(items.length, (await listed(id)).length, 'the selector takes every event of the run');
+      for (const { reason, metadata } of items) {
+        const { run, factory, workflow: of, team, step } = metadata.labels ?? {};
+        assert.deepEqual({ run, factory, of, team }, { run: id, factory: 'myapp', of: workflow, team: 'core' }, reason);
+        assert.equal(step !== undefined, reason === 'RunWaiting' || reason.startsWith('Step'), reason);
+      }
+    },
+  );
+  s.test('a selector may name an event by its reason alone', async () => {
     const { items } = await over(eventList({ labelSelector: [`run=${id},reason=StepSentBack`] }));
     assert.deepEqual(
-      items.map((e) => [e.lifecycle, e.type, e.metadata.labels?.run, Boolean(e.metadata.labels?.workflow), e.try]),
+      items.map((e) => [e.lifecycle, e.type, e.metadata.labels?.step, e.try]),
       [
-        ['v1', 'Normal', id, true, 3],
-        ['v1', 'Normal', id, true, 2],
+        ['v1', 'Normal', 'implement', 3],
+        ['v1', 'Normal', 'ship', 2],
       ],
     );
   });
@@ -233,4 +264,50 @@ test('a hold put and lifted while a run waits says the wait once', async () => {
     (await listed(id)).filter((event) => event.startsWith('RunWaiting')),
     ['RunWaiting ship'],
   );
+});
+
+test('REFUSED: a run waiting and held before events were told says nothing of that wait once the hold is lifted, and then what comes after', async () => {
+  const id = await started(gated());
+  await passes(id);
+  await signs(id, 'ship');
+  await over(hold(id, []));
+  await passes(id);
+  await beforeEvents();
+  const before = await listed(id);
+  await passes(id);
+  await over(unhold(id));
+  await passes(id);
+  assert.deepEqual(await listed(id), before);
+  await over(approveRun(id, 'ship'));
+  await passes(id);
+  assert.deepEqual((await listed(id)).slice(before.length), ['RunSucceeded']);
+});
+
+test('REFUSED: a run that failed and was held before events were told says nothing of that failure once the hold is lifted', async () => {
+  const id = await started(looped());
+  await passes(id);
+  await signs(id, 'implement');
+  await checks(id, 'implement', 1);
+  await over(hold(id, []));
+  await passes(id);
+  await beforeEvents();
+  const before = await listed(id);
+  await passes(id);
+  await over(unhold(id));
+  await passes(id);
+  assert.deepEqual(await listed(id), before);
+});
+
+test('a run forgotten leaves nothing of what was told of it', async () => {
+  const id = await started(gated());
+  await passes(id);
+  const kept = () =>
+    Effect.runPromise(
+      Effect.flatMap(keyspaceAt(keyspaceFile(ROOT)), (ks) =>
+        ks.rows.all<{ run: string }>('SELECT run FROM run_events WHERE run = ?', [id]),
+      ),
+    );
+  assert.equal((await kept()).length, 1);
+  await runDoorAt(ROOT, (door) => door.runs.forget(RunId.read(id)));
+  assert.deepEqual(await kept(), []);
 });

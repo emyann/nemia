@@ -394,8 +394,8 @@ test('a run at a join serves how far it is and each part by its run, at the step
   const run = judged as Run;
   const counted = { done: 1, released: 0, of: 3, words: '1 of 3 done' };
   const parts = [
-    { part: 'api', run: 'r-api', standing: 'succeeded', state: 'finished', needs: null, needsYou: false, phase: 'succeeded' },
-    { part: 'web', run: 'r-web', standing: 'waiting', state: 'waiting', needs: 'approve plan', needsYou: true, phase: 'waiting' },
+    { part: 'api', run: 'r-api', standing: 'succeeded', state: 'finished', needs: null, needsYou: false, on: null },
+    { part: 'web', run: 'r-web', standing: 'waiting', state: 'waiting', needs: 'approve plan', needsYou: true, on: 'condition' },
     {
       part: 'cli',
       run: 'r-cli',
@@ -403,7 +403,7 @@ test('a run at a join serves how far it is and each part by its run, at the step
       state: 'finished',
       needs: null,
       needsYou: true,
-      phase: 'cancelled',
+      on: null,
       blocker: { reason: 'RunCancelled', message: 'r-cli was cancelled.', remedies: [], pressable: true },
     },
   ];

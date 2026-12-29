@@ -1,7 +1,7 @@
 /**
  * A run that split a book in chapters and waits for them at its join, in the states the join's stories and tests draw: parts at work,
- * a part that waits on the person, one that failed, one released, no part at all, and every part done. Typed by `objects`, so a key the
- * api adds or renames fails the typecheck here first.
+ * a part that only waits on a condition, a part that waits on the person, one that failed, one released, no part at all, and every part
+ * done. Typed by `objects`, so a key the api adds or renames fails the typecheck here first.
  */
 import { type Blocker, joinCountWords, type RunStepJoin } from 'objects';
 import type { RunView } from '../../src/lib/api/judged.ts';
@@ -20,13 +20,14 @@ const part = (n: number, over: Partial<Part> = {}) =>
     state: 'inFlight',
     needs: null,
     needsYou: false,
-    phase: 'pending',
+    on: null,
     ...over,
   }) as Part;
 
-const done = (n: number) => part(n, { standing: 'succeeded', state: 'finished', phase: 'succeeded' });
-const works = (n: number) => part(n, { phase: 'running' });
-const asks = (n: number) => part(n, { state: 'waiting', needsYou: true, phase: 'waiting' });
+const done = (n: number) => part(n, { standing: 'succeeded', state: 'finished' });
+const works = (n: number) => part(n, { on: 'work' });
+const waitsOnACondition = (n: number) => part(n, { on: 'condition' });
+const asks = (n: number) => part(n, { state: 'waiting', needsYou: true });
 
 /** The run that waits at the join, which a stopped part's fixes may cancel. */
 const WAITS = 'r-1';
@@ -54,10 +55,9 @@ const failed = (n: number) =>
     standing: 'failed',
     state: 'finished',
     needsYou: true,
-    phase: 'failed',
     blocker: stopped(`chapter-${n}-r${n}`, `chapter-${n}`),
   });
-const released = (n: number) => part(n, { standing: 'released', state: 'finished', phase: 'failed' });
+const released = (n: number) => part(n, { standing: 'released', state: 'finished' });
 
 /** The join of `parts`, counted from them as the api counts it; passed at `passedAt` where it is. */
 const joinOf = (parts: readonly Part[], passedAt: string | null = null) => {
@@ -75,6 +75,7 @@ const joinOf = (parts: readonly Part[], passedAt: string | null = null) => {
 /** The join in each state a story draws. */
 export const JOINS = {
   waiting: joinOf([done(1), done(2), done(3), works(4), part(5)]),
+  condition: joinOf([done(1), done(2), works(3), waitsOnACondition(4), part(5)]),
   oneMore: joinOf([done(1), done(2), done(3), done(4), works(5)]),
   asks: joinOf([done(1), done(2), done(3), asks(4), works(5)]),
   failed: joinOf([done(1), done(2), done(3), failed(4), works(5)]),

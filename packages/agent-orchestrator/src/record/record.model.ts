@@ -12,8 +12,8 @@ import {
   Remedies,
   GATE_FILE_ANSWERS,
   GATE_FILE_CHANGES,
+  PART_ON,
   PROPOSAL_ACTS,
-  RUN_PHASES,
   RUN_STATES,
   SKILL_HELD_IN,
 } from 'objects';
@@ -149,7 +149,7 @@ const JoinRecord = Schema.Struct({
       run: Schema.String,
       standing: PartStanding,
       state: Schema.NullOr(Schema.Literals(RUN_STATES)),
-      phase: Schema.optionalKey(Schema.Literals(RUN_PHASES)),
+      on: Schema.optionalKey(Schema.Literals(PART_ON)),
       needs: Schema.optionalKey(Schema.String),
       tried: Schema.optionalKey(Schema.String),
       cancelledAt: Schema.optionalKey(Schema.String),

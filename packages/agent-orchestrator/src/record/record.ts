@@ -23,10 +23,10 @@ import type {
   CheckUnblock,
   ConditionReason,
   DutyPhase,
+  PartOn,
   PlaceKind,
   ProposalAct,
   Remedy,
-  RunPhase,
   StepStatusWord,
   TryCause,
 } from 'objects';
@@ -460,14 +460,14 @@ export type ConditionWritten = {
 };
 
 /**
- * A part of a split as its join last read it: beside where it stands, its own run's phase (`phase`), absent where the store had no status
- * of it and on a record written before joins kept one, and what that run asks of a person (`needs`), absent where it asks nothing. Of a
- * run that never succeeds without a person, what its fixes are offered from: the step another try with nothing said is taken on
- * (`tried`), when it was called off (`cancelledAt`) and its factory (`factory`), each absent where there is none and on a record written
- * before joins kept them, which the next pass fills in.
+ * A part of a split as its join last read it: beside where it stands, what its own run is on (`on`), absent where nothing of it runs on
+ * this machine nor waits on a condition and on a record written before joins kept it, and what that run asks of a person (`needs`),
+ * absent where it asks nothing. Of a run that never succeeds without a person, what its fixes are offered from: the step another try with
+ * nothing said is taken on (`tried`), when it was called off (`cancelledAt`) and its factory (`factory`), each absent where there is
+ * none and on a record written before joins kept them, which the next pass fills in.
  */
 export type JoinPart = JoinedPart & {
-  readonly phase?: RunPhase;
+  readonly on?: PartOn;
   readonly needs?: string;
   readonly tried?: string;
   readonly cancelledAt?: string;

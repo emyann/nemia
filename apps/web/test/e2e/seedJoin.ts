@@ -47,13 +47,14 @@ const nodeOf = (workflow: string, name: string) => {
   };
 };
 
-/** Where each part stands at `stage`, as the join last read it. */
+/** Where each part's run is at `stage` (`phase`), and what the join last read of it (`read`). */
 const standingAt = (stage: JoinStage, part: string, i: number) => {
   if (stage === 'joined' || (stage === 'asks' && i < 3))
-    return { standing: { kind: 'released', by: 'succeeded' }, state: 'finished', phase: 'succeeded' };
+    return { phase: 'succeeded', read: { standing: { kind: 'released', by: 'succeeded' }, state: 'finished' } };
   if (stage === 'asks' && part === JOIN.asks)
-    return { standing: { kind: 'waiting', on: 'waiting' }, state: 'waiting', phase: 'waiting', needs: 'answer build' };
-  return { standing: { kind: 'waiting', on: 'running' }, state: 'inFlight', phase: i < 2 || stage === 'asks' ? 'running' : 'pending' };
+    return { phase: 'waiting', read: { standing: { kind: 'waiting', on: 'waiting' }, state: 'waiting', needs: 'answer build' } };
+  const read = { standing: { kind: 'waiting', on: 'running' }, state: 'inFlight' };
+  return i < 2 || stage === 'asks' ? { phase: 'running', read: { ...read, on: 'work' } } : { phase: 'pending', read };
 };
 
 /**
@@ -132,7 +133,15 @@ export function seedJoin(root: string, stage: JoinStage, now = Date.now()) {
       steps: {
         plan: { taskId: plan, workspace: work(JOIN.id) },
         split: { taskId: null, sent: { runs: parts.map(({ part, run }) => ({ part, run, at: ago(28) })) } },
-        join: { taskId: null, join: { split: 'split', parts, since: ago(28), ...(stage === 'joined' ? { passedAt: ago(8) } : {}) } },
+        join: {
+          taskId: null,
+          join: {
+            split: 'split',
+            parts: parts.map(({ part, run, read }) => ({ part, run, ...read })),
+            since: ago(28),
+            ...(stage === 'joined' ? { passedAt: ago(8) } : {}),
+          },
+        },
         judge: { taskId: null },
       },
     }),

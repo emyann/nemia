@@ -40,8 +40,8 @@ const mendedBy = ({ standing, record, tried }: ParentRun) =>
     : {};
 
 /**
- * Each part as its run stands now: where a wait on it stands, its state in the list, its phase, what it asks of a person, and what its
- * fixes are offered from.
+ * Each part as its run stands now: where a wait on it stands, its state in the list, what it is on, what it asks of a person, and what
+ * its fixes are offered from.
  */
 const partsRead = Effect.fnUntraced(function* (runs: readonly { part: string; run: string }[], parents: Parents) {
   const states = yield* partStates(runs.map((r) => r.run));
@@ -49,7 +49,7 @@ const partsRead = Effect.fnUntraced(function* (runs: readonly { part: string; ru
   for (const { part, run } of runs) {
     const parent = yield* keptParent(run, parents);
     const seen = states.get(run);
-    const said = seen === undefined ? {} : { phase: seen.phase, ...(seen.needs ? { needs: seen.needs } : {}) };
+    const said = seen === undefined ? {} : { ...(seen.on ? { on: seen.on } : {}), ...(seen.needs ? { needs: seen.needs } : {}) };
     parts.push({ part, run, standing: parent.standing, state: seen?.state ?? null, ...said, ...mendedBy(parent) });
   }
   return parts;
@@ -124,12 +124,12 @@ export const readJoins = Effect.fn('readJoins')(function* (e: Engine, run: Run, 
 });
 
 /**
- * Whether a part reads otherwise now than its join last saw it: its state, its phase or what it asks moved, or a person released it
+ * Whether a part reads otherwise now than its join last saw it: its state, what it is on or what it asks moved, or a person released it
  * since.
  */
 const movedSince = (part: JoinPart, seen: PartState | undefined, judged: Run) =>
   part.state !== (seen?.state ?? null) ||
-  part.phase !== seen?.phase ||
+  part.on !== seen?.on ||
   part.needs !== seen?.needs ||
   (releasedOf(judged) !== undefined && part.standing.kind !== 'released');
 

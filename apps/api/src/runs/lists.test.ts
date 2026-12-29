@@ -14,16 +14,18 @@ import type { RunList } from 'objects';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { keepSteps, plantDuties, plantRun, plantRunStatus, RunId, runDoorAt, runStatusText, testPlace } from 'agent-orchestrator/testing';
+import { tickRun, withProposalsPass } from 'agent-orchestrator';
 import { appOf, liveOf } from '../app.ts';
 import { Engine } from '../store.ts';
 import { passed } from '../../test/passed.ts';
 import { linesOf } from '../../test/run-reads.ts';
-import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
+import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
 const engine = () => engineFor(standIn());
 const app = eachTest(() => appOver(standIn(), stand()));
+const runWith = runOver(() => stand().layer);
 
 /** An instant `m` minutes into the fixtures' hour. */
 const at = (m: number) => new Date(Date.UTC(2026, 9, 4, 10, m)).toISOString();
@@ -381,4 +383,58 @@ test("a step under its checks says what they are on: a command that runs here, o
   assert.equal(first['l-moves']?.checking, undefined, 'a session at work is under no check');
   standIn().settle('l-starts-suite', 'working', { startedAt: at(34) });
   assert.equal((await said())['l-starts']?.checking, 'command', 'and it moves with the task, with no other write');
+});
+
+/** The run `l-splits`, whose split started a run for each part of `runs` and whose join, not read by a pass yet, waits for them. */
+const joining = (runs: readonly { readonly part: string; readonly run: string }[]) => {
+  const node = (name: string, after: readonly string[], keys: object) => ({ name, after, body: '', workspace: 'folder', ...keys });
+  plantRun(
+    root,
+    'l-splits',
+    JSON.stringify({
+      id: 'l-splits',
+      place: { kind: 'folder' },
+      workspace: path.join(root, 'runs', 'l-splits', 'work'),
+      brief: 'List l-splits.',
+      createdAt: at(29),
+      workflowDir: path.join(root, 'no-such-workflow'),
+      stepsFiles: keepSteps(root, [
+        node('ship', [], { kind: 'workflow', workflow: 'deliver' }),
+        node('gather', ['ship'], { kind: 'join' }),
+      ]),
+      steps: { ship: { taskId: null, sent: { runs: runs.map((one) => ({ ...one, at: at(30) })) } }, gather: { taskId: null } },
+    }),
+  );
+};
+
+test("a join says what each part's run is on: work while a session or a check's command of it runs here, a condition once that is all that is left", async (t) => {
+  t.onTestFinished(() => {
+    process.env.WF_MAX_RUNS = 'set-it-in-the-test';
+    process.env.WF_MAX_CONCURRENT = 'set-it-in-the-test';
+  });
+  process.env.WF_MAX_RUNS = '0';
+  process.env.WF_MAX_CONCURRENT = '1';
+  checkTask('l-runs-suite');
+  standIn().settle('l-runs-suite', 'working', { startedAt: at(32) });
+  checked('l-runs', [SUITE, CI], { suite: 'l-runs-suite', ci: 'l-runs-ci' });
+  checkTask('l-waits-suite');
+  standIn().settle('l-waits-suite', 'succeeded', { startedAt: at(32), endedAt: at(33), exitCode: 0 });
+  checked('l-waits', [SUITE, { ...CI, after: ['suite'] }], { suite: 'l-waits-suite', ci: 'l-waits-ci' });
+  joining(['l-moves', 'l-runs', 'l-waits', 'l-first'].map((run) => ({ part: run.slice(2), run })));
+  const quiet = { tasks: 0, actions: 0, running: {}, views: [], refused: [], unreadable: [], unobserved: [] };
+  const pass = () =>
+    runWith(
+      Object.assign(engine(), { tick: () => Effect.succeed(quiet) as never, tallied: undefined }),
+      withProposalsPass(tickRun({ repo: root })),
+    );
+  const on = async () => {
+    await pass();
+    await pass();
+    const run = await read<RunList['items'][number]>('/api/runs/l-splits');
+    const join = run.status.steps.find((step) => step.name === 'gather')?.join ?? assert.fail('its join is served');
+    return Object.fromEntries(join.parts.map((part) => [part.part, part.on]));
+  };
+  assert.deepEqual(await on(), { moves: 'work', runs: 'work', waits: 'condition', first: null });
+  standIn().settle('l-runs-suite', 'succeeded', { startedAt: at(32), endedAt: at(34), exitCode: 0 });
+  assert.equal((await on())['runs'], 'condition', 'its command over, only the condition is left');
 });

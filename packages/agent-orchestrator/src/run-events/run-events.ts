@@ -183,7 +183,7 @@ export function runShown(
  * @param feed The pass's words of the run, whose labels the line carries.
  * @param at When the pass tells it, an ISO time.
  */
-export function runEventLine(run: string, o: Occurrence, feed: FeedWords, at: string) {
+function runEventLine(run: string, o: Occurrence, feed: FeedWords, at: string) {
   const ofStep = o.step === undefined ? undefined : feed.steps.find((s) => s.name === o.step)?.labels;
   const own = o.event === 'RunWaiting' || o.step === undefined ? {} : { step: o.step };
   const lifecycle = lifecycleOf(o.event);

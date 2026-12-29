@@ -74,6 +74,7 @@ import {
   ProgramList,
   LibraryAdd,
   LibraryAddList,
+  type LibraryAddWrite,
   SkillUse,
   SkillUseList,
   type SkillUseSpec,
@@ -888,8 +889,8 @@ export const libraryAdds = {
     everyPage((asked) =>
       call((c) => c.libraryadds.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(LibraryAddList)),
     ).then((l) => [...l.items]),
-  add: (namespace: string, name: string) =>
-    call((c) => c.libraryadds.put({ params: { namespace, name }, query: {} }), write(LibraryAdd, ADD_WRITTEN)),
+  add: (namespace: string, name: string, payload: LibraryAddWrite = {}) =>
+    call((c) => c.libraryadds.put({ params: { namespace, name }, query: {}, payload }), write(LibraryAdd, ADD_WRITTEN)),
   remove: (namespace: string, name: string) =>
     call((c) => c.libraryadds.delete({ params: { namespace, name } }), write(LibraryAdd, ADD_WRITTEN)),
 };

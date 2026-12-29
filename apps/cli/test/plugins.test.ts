@@ -33,7 +33,11 @@ const market = repository('plugmarket', {
   '.claude-plugin/marketplace.json': JSON.stringify({ name: 'plugmarket', plugins: [{ name: 'kit', source: './plugins/kit' }] }),
   'plugins/kit/skills/greet/SKILL.md': '---\nname: greet\ndescription: Greets.\n---\nSay hello.\n',
   'plugins/kit/.mcp.json': JSON.stringify({
-    mcpServers: { docs: { type: 'http', url: 'https://example.test/mcp' }, tool: { command: 'node', args: ['s.js'] } },
+    mcpServers: {
+      docs: { type: 'http', url: 'https://example.test/mcp' },
+      files: { command: 'npx', args: ['-y', '@acme/files-server@1.2.3', '--read-only'], env: { LOG_LEVEL: 'info' } },
+      tool: { command: 'node', args: ['s.js'] },
+    },
   }),
   'plugins/kit/hooks/hooks.json': JSON.stringify({ hooks: { PostToolUse: [] } }),
   'plugins/kit/commands/hello.md': 'Say hello.\n',
@@ -44,9 +48,11 @@ test('a plugin is installed, each part it left out is named, and an update with 
   assert.equal(added.code, 0, added.err);
   const installed = await store.nemia(['plugins', 'add', 'kit@plugmarket']);
   assert.equal(installed.code, 0, installed.err);
-  assert.match(installed.out, /kit@plugmarket.*1 skills, 1 servers/);
+  assert.match(installed.out, /kit@plugmarket.*1 skills, 2 servers/);
   assert.match(installed.out, /skill\s+greet/);
   assert.match(installed.out, /server\s+docs/);
+  assert.match(installed.out, /server\s+files\s+@acme\/files-server@1\.2\.3/, 'a local server is printed at its exact version');
+  assert.match(installed.out, /as written.*LOG_LEVEL/, 'and its environment by name, said to be kept as written');
   assert.match(installed.out, /left out\s+hook PostToolUse/);
   assert.match(installed.out, /left out\s+command hello/);
   assert.match(installed.out, /left out\s+mcp-server tool/);

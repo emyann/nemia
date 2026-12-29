@@ -20,11 +20,26 @@ export const PluginLeft = Schema.Struct({
   name: Schema.String.annotate({ description: "The part's name." }),
   reason: Schema.Literals(PLUGIN_LEFT_REASONS).annotate({
     description:
-      'Why it is left out: the library holds no such kind (not-installed), a server starts a program (local), a server needs a value only Claude Code substitutes (variables), or the library refuses the server (refused).',
+      'Why it is left out: the library holds no such kind (not-installed), a server starts a program that is no npm package Nemia takes (local), a server needs a value only Claude Code substitutes (variables), or the library refuses the server (refused).',
   }),
-  message: Schema.NullOr(Schema.String).annotate({ description: "The library's own words where it refused a server; null otherwise." }),
+  message: Schema.NullOr(Schema.String).annotate({
+    description: 'Why a server is left out and what to do, where its reason is local or refused; null otherwise.',
+  }),
 }).annotate({ description: 'One part of a plugin left out of the library, with its reason.' });
 export type PluginLeft = typeof PluginLeft.Type;
+
+/** An MCP server an install recorded, and what it runs. */
+export const PluginServer = Schema.Struct({
+  name: Schema.String.annotate({ description: "The server's name in the library." }),
+  runs: Schema.String.annotate({ description: "What it runs: a remote server's url, or a local one's npm package at its exact version." }),
+  env: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "The names of a local server's environment values, recorded as written and served to whoever reads the library; absent where it has none.",
+    }),
+  ),
+}).annotate({ description: 'An MCP server a plugin brought, and what it runs.' });
+export type PluginServer = typeof PluginServer.Type;
 
 /** What an install answers. */
 export const PluginInstalled = Schema.Struct({
@@ -32,7 +47,7 @@ export const PluginInstalled = Schema.Struct({
   catalog: Schema.String.annotate({ description: 'The catalog it was installed from.' }),
   commit: Schema.String.annotate({ description: "The commit of the plugin's repository the install read." }),
   skills: Schema.Array(Schema.String).annotate({ description: 'The names of the skills installed into the library.' }),
-  servers: Schema.Array(Schema.String).annotate({ description: 'The names of the MCP servers recorded in the library.' }),
+  servers: Schema.Array(PluginServer).annotate({ description: 'The MCP servers recorded in the library, each with what it runs.' }),
   left: Schema.Array(PluginLeft).annotate({ description: 'Every part of the plugin that was not installed, each with its reason.' }),
 }).annotate({ description: 'What installing a plugin wrote into the library, and what it left out.' });
 export type PluginInstalled = typeof PluginInstalled.Type;
@@ -53,6 +68,14 @@ export const PluginPartUpdated = Schema.Struct({
   kind: Schema.Literals(['skill', 'mcp-server'] as const).annotate({ description: 'Whether the part is a skill or an MCP server.' }),
   name: Schema.String.annotate({ description: "The part's name." }),
   change: Schema.Literals(PLUGIN_PART_CHANGES).annotate({ description: 'What the update does, or on a dry run would do, to the part.' }),
+  was: Schema.optionalKey(
+    Schema.String.annotate({ description: 'What an MCP server ran in the library before; absent on a skill and where it held none.' }),
+  ),
+  runs: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'What an MCP server runs as the plugin brings it now; absent on a skill and where it brings none.',
+    }),
+  ),
 }).annotate({ description: 'One installed part of a plugin and what an update does to it.' });
 export type PluginPartUpdated = typeof PluginPartUpdated.Type;
 

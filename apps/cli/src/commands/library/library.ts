@@ -3,13 +3,15 @@
  * printed with its
  * state. The library is read by `nemia get <kind> -A`.
  */
-import { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS, type Args, type LibraryAdd } from 'objects';
+import { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS, serverTarget, type Args, type LibraryAdd } from 'objects';
 import { asked } from '../../objects.ts';
 import { said, textArg } from '../requests.ts';
 
-/** The line of an add: its name in the factory, and its state. */
-const addLine = (add: LibraryAdd, done: string) =>
-  `${add.metadata.name} ${done} in ${add.metadata.namespace ?? ''}: ${add.status.state}${add.status.message ? `, ${add.status.message}` : ''}`;
+/** The line of an add: its name in the factory, its state, and the local server the factory runs now. */
+const addLine = (add: LibraryAdd) => {
+  const runs = add.spec.server === undefined ? '' : `, runs ${serverTarget(add.spec.server)}`;
+  return `${add.metadata.name} added in ${add.metadata.namespace ?? ''}: ${add.status.state}${runs}${add.status.message ? `, ${add.status.message}` : ''}`;
+};
 
 /** The factory and the add's object name `args` name. */
 const addOf = (args: Args) => ({
@@ -23,7 +25,7 @@ const addOf = (args: Args) => ({
  */
 export async function libraryAdd(args: Args) {
   const params = addOf(args);
-  said([addLine(await asked(LIBRARY_ADD_WORDS.name, (c) => c.libraryadds.put({ params, query: {} })), 'added')]);
+  said([addLine(await asked(LIBRARY_ADD_WORDS.name, (c) => c.libraryadds.put({ params, query: {}, payload: {} })))]);
   return 0;
 }
 
@@ -33,6 +35,7 @@ export async function libraryAdd(args: Args) {
  */
 export async function libraryRm(args: Args) {
   const params = addOf(args);
-  said([addLine(await asked(LIBRARY_RM_WORDS.name, (c) => c.libraryadds.delete({ params })), 'taken off')]);
+  const { metadata } = await asked(LIBRARY_RM_WORDS.name, (c) => c.libraryadds.delete({ params }));
+  said([`${metadata.name} taken off in ${metadata.namespace ?? ''}`]);
   return 0;
 }

@@ -88,7 +88,9 @@ factory, and its workflows and agents are yours to change afterwards. You can re
 too, for a factory that works on more than one repository or reads a folder (`:ro`). `nemia factory upgrade --dry-run` and
 `nemia factory upgrade` accept the same name for their template flag.
 
-That factory works in your checkout, with no remote: it starts with the local-landing add-on. To check and land on GitHub instead, swap the add-on, with its settings:
+That factory works in your checkout, with no remote: it starts with the local-landing add-on. To check and land on GitHub instead, first add
+the `github` MCP server on the factory's MCP page: the add-on's steps use it, and the swap is refused without it. Then swap the add-on,
+with its settings:
 
 ```bash
 nemia factory upgrade myapp --detach local-landing --add-on github-landing \

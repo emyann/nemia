@@ -22,7 +22,7 @@ export const namesIn = (line: unknown) =>
 export const unheldServers: UnheldServers = (named, held) => named.filter((name) => !held.includes(name));
 
 /** What a person does about a server a factory does not hold, as a refusal and a held step say it. */
-export const HOLD_IT = 'record it in the factory, add it from your library, or take the name off the mcp line';
+const HOLD_IT = 'record it in the factory, add it from your library, or take the name off the mcp line';
 
 /**
  * Each of `steps` that names a server `held` has not, in the order met.

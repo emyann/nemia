@@ -26,7 +26,7 @@ export type StepsBeside = {
 };
 
 /** Nothing written beside. */
-export const NOTHING_BESIDE: StepsBeside = { agents: new Map(), written: new Set(), hires: new Map() };
+const NOTHING_BESIDE: StepsBeside = { agents: new Map(), written: new Set(), hires: new Map() };
 
 /** `factory` as the writes of `beside` leave it. */
 const factoryAfter = (factory: Factory, { hires, offered }: StepsBeside) => {

@@ -186,8 +186,8 @@ const GITHUB_LANDING_SETTINGS = [
 
 /**
  * What makes a factory land on GitHub, as the starting add-on of a folder that was not cloned from github.com is local-landing: its
- * `sets` as the factory is made with them, the `github` server its steps name, recorded, and the upgrade that detaches local-landing and attaches github-landing with the landing
- * settings among them.
+ * `sets` as the factory is made with them, the `github` server its steps name, recorded, and the upgrade that detaches local-landing and
+ * attaches github-landing with the landing settings among them.
  * @param sets Every `--set` word of the factory, those github-landing declares among them.
  */
 export function onGithub(sets: readonly string[] = []) {

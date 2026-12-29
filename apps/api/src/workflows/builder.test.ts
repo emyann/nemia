@@ -1869,6 +1869,13 @@ describe('a step sent as its file is read by the package, and a dry run judges a
       assert.equal(await revisionOf(named), version, 'the folder is at the version it was');
     },
   );
+  s.test('a cause of a dry run carries the fix its reader knows, and nothing of how it was found', async () => {
+    const { res } = await sent('---\nkind: step\nplace: git\nretry: 2\n---\nDo it.\n', '&dryRun=All');
+    assert.equal(res.status, 422);
+    const [cause] = (await placed(res)).causes;
+    const { message: _, ...served } = { message: '', ...cause };
+    assert.deepEqual(served, { reason: 'FieldValueNotSupported', field: 'steps[plan].retry', line: 4, column: 1, fix: 'retries' });
+  });
   s.test(
     'a clean file under a dry run answers the workflow as it would read and writes nothing; written, it is kept byte for byte',
     async () => {

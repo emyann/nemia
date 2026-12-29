@@ -1,13 +1,14 @@
 /**
  * The ways out of a refused call as the port says them (`fixesText`): a refused `factory_upgrade` called again, its add-ons the objects
  * that tool takes, a list each given under one key, what
- * the call sent kept beside it, and a setting's field with what is written ahead of it. The tool is the real table's.
+ * the call sent kept beside it, a setting's field with what is written ahead of it, and what a cause suggests writing. The tool is the
+ * real table's.
  */
 import '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { CLI_VERBS, TABLE } from 'agent-orchestrator';
-import { API_VERSION, Api } from 'objects';
+import { API_VERSION, Api, type StatusCause } from 'objects';
 import { fixesText } from './fixes.ts';
 import { portTools } from './tools.ts';
 
@@ -61,3 +62,28 @@ for (const [name, words, holds] of ROWS)
     assert.ok(words.includes(holds), words);
     assert.ok(!words.includes('acme'), words);
   });
+
+test('what a cause suggests is a line of its own, with its key and place; one that suggests nothing adds none', () => {
+  assert.ok(tool !== undefined && 'fileKeys' in tool);
+  const refused = (causes: readonly StatusCause[]) =>
+    fixesText(
+      tool,
+      {},
+      {
+        kind: 'Status',
+        apiVersion: API_VERSION,
+        status: 'Failure',
+        message: 'refused',
+        reason: 'Invalid',
+        code: 422,
+        details: { causes },
+      },
+    );
+  const cause = { reason: 'FieldValueNotSupported', field: 'steps[plan].retry', line: 4, column: 1 } as const;
+  const said = refused([{ ...cause, fix: 'retries' }, cause])
+    .split('\n')
+    .filter(Boolean);
+  assert.equal(said.length, 1);
+  for (const part of ['steps[plan].retry', 'line 4', '`retries`']) assert.ok(said[0]?.includes(part), said[0]);
+  assert.equal(refused([cause]), '');
+});

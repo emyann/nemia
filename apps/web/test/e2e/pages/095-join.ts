@@ -19,7 +19,7 @@ export default {
   /**
    * The page of a run of the example workflow `join`, written by the page and taken back (`seedJoin`), at three stages: split, with three
    * parts done and one waiting on the person, and joined. The api counts the parts, and the graph says them under the join's name, a bar
-   * for each before it. While it is open the runs page lists it under Joining, with its count, and the part that asks among what waits on
+   * for each before it. While it is open the runs page lists it under In flight, with its count, and the part that asks among what waits on
    * the person, once. At 360 px the count is beside the join's glyph, and neither page scrolls sideways.
    */
   name: 'join',
@@ -55,9 +55,9 @@ export default {
 
         await at('/runs');
         await idle(page);
-        const joining = page.locator('[data-section="joining"]');
-        await expectVisible(joining.locator(`[data-run="${JOIN.id}"]`).filter({ hasText: count }), 'the run is listed under Joining');
-        await expectCount(page.locator(`[data-section="in-flight"] [data-run="${JOIN.id}"]`), 0, 'and not in flight');
+        const joining = page.locator('[data-section="in-flight"]');
+        await expectVisible(joining.locator(`[data-run="${JOIN.id}"]`).filter({ hasText: count }), 'the run is listed under In flight');
+        await expectCount(page.locator(`tr[data-run="${JOIN.id}"]`), 1, 'once');
         await expectCount(page.locator(`article[data-run="${JOIN.id}"]`), 0, 'nor among what waits on the person');
         const asking = partRunOf(JOIN.asks);
         await expectCount(page.locator(`article[data-run="${asking}"]`), needs.length, 'where its part is, once');

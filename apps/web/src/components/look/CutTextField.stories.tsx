@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { Button } from 'ui/ds';
 import { fillsItsBox } from 'ui/stories/play';
 import { CutTextField } from './CutTextField';
 import { ON_PLAIN } from 'ui/stories/grounds';
@@ -28,23 +27,14 @@ export const Plain: Story = {
   },
 };
 
-/** A field with a line of help under it, and a button at its end. */
-export const WithHelpAndEnd: Story = {
+/** A field with a line of help under it. */
+export const WithHelp: Story = {
   args: { label: 'Filter by labels', description: 'Labels as key=value, joined by commas.' },
   render: (args) => {
     const [value, setValue] = useState('team=core');
     return (
       <div style={{ ...ON_PLAIN, width: 480 }}>
-        <CutTextField
-          {...args}
-          value={value}
-          onChange={setValue}
-          end={
-            <Button type="submit" size="xsmall" variant="tonal">
-              Filter
-            </Button>
-          }
-        />
+        <CutTextField {...args} value={value} onChange={setValue} />
       </div>
     );
   },

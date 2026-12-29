@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { page, userEvent as real } from 'vitest/browser';
 import { expect, waitFor, within } from 'storybook/test';
 import { linkedRuns, nothingLinked, tallestRuns } from '../../../.storybook/fixtures/runsGraph';
-import { farthestEnd, framesOf, graphIn, GraphInRoom, mappedIn, zoomOf } from '../../../.storybook/runsGraph';
+import { farthestEnd, framesOf, graphIn, GraphInRoom, mappedIn, resting, zoomOf } from '../../../.storybook/runsGraph';
 
 /** The graph as its room and its zoom change: rows, cards once the zoom has the room, and the whole of it as large as it gets. */
 const meta: Meta<typeof GraphInRoom> = {
@@ -41,7 +41,7 @@ export const CardsNear: Story = {
     const buttons = () =>
       root
         .getAllByRole('button')
-        .filter((one) => !one.closest('[inert]'))
+        .filter((one) => !graph.contains(one))
         .map((one) => Math.round(one.getBoundingClientRect().left - graph.getBoundingClientRect().left));
     const [rows, stood] = [framesOf(graph), buttons()];
     await toCards(graph, canvasElement, (el) => userEvent.click(el));
@@ -74,6 +74,7 @@ export const CardsNear: Story = {
     await expect(mappedIn(graph)).toBe(false);
     await expect(farthestEnd(graph), 'on the rows again').toBeLessThan(1);
     await toCards(graph, canvasElement, (el) => userEvent.click(el));
+    await resting(graph);
   },
 };
 
@@ -124,5 +125,6 @@ export const LegendBeside: Story = {
     await expect(zoomOf(graph), 'measured once: every step is from there').toBeCloseTo(whole * 1.2 ** 6, 4);
     await waitFor(() => expect(mappedIn(graph)).toBe(true));
     await expect(legend().right, 'the two stand apart').toBeLessThan(map().left);
+    await resting(graph);
   },
 };

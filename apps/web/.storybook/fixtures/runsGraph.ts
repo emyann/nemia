@@ -3,10 +3,11 @@
  * the list answers them, and the finished runs they need as each is read by name. Typed by `objects`, so a key the api renames fails here.
  */
 import { http, HttpResponse } from 'msw';
-import type { Run, RunStepStatus } from 'objects';
+import type { AgentList, Run, RunStepStatus, StepRead } from 'objects';
 import { refusal } from './refusal';
-import { asksFinished, before, listOf, run, spent, step } from './runs';
-import { conditionCheck } from './steps';
+import { mayAll } from './remedies';
+import { asksFinished, before, linesOf, listOf, NO_TIME, run, spent, step } from './runs';
+import { CODES, conditionCheck, PLAN as PLANNED, tryOf } from './steps';
 
 /** The factory whose runs these are. */
 export const LIBRARY = 'library';
@@ -29,7 +30,10 @@ type Issue = {
 const working = (name: string) => step(name, 'running', 'Running', 'running', 'running');
 const toCome = (name: string) => ({ ...step(name, 'pending', 'Pending', 'pending', 'pending'), current: null });
 const queued = (name: string, on: string) => ({ ...step(name, 'pending', 'Waiting', 'pending', `waiting on ${on}`), on: 'run' as const, current: null });
-const asking = (name: string) => step(name, 'waiting', 'AwaitingApproval', 'awaiting approval', 'awaiting approval');
+const asking = (name: string) => ({
+  ...step(name, 'waiting', 'AwaitingApproval', 'awaiting approval', 'awaiting approval'),
+  approve: 'read it before it is printed',
+});
 const broken = (name: string) => ({
   ...step(name, 'failed', 'CheckFailed', 'failed', 'failed ✗ check (exit 1)'),
   verdict: { result: 'failed' as const, exit: 1 },
@@ -44,6 +48,39 @@ const printing = {
 
 const FLYING = { status: 'running', phase: 'running', reason: 'Running', moving: true, state: 'inFlight' } as const;
 const OVER = { status: 'succeeded', phase: 'succeeded', reason: 'Succeeded', moving: false, state: 'finished', outcome: 'succeeded' } as const;
+
+/** The parts an issue's plan splits it into, each after those it names, in the closeout field its `articles` node starts them from. */
+const ARTICLES = [
+  ['harbour', 'guides: The harbour town, from the first ferry to the last'],
+  ['mill', 'guides: The mill town and its two bridges'],
+  ['market', 'guides: The market town on a Saturday', 'harbour'],
+  ['hill', 'guides: The hill town, by its old stairs', 'mill'],
+  ['baths', 'guides: The baths, and what is open in the rain', 'harbour', 'mill'],
+  ['station', 'guides: The station town, for a day with no car', 'market'],
+  ['castle', 'guides: The castle and the fields under it', 'hill'],
+  ['maps', 'guides: One map a town, drawn to one scale', 'station', 'castle'],
+  ['cover', 'guides: The page that names them all', 'maps'],
+].map(([name, title, ...after]) => ({ name, title, brief: title, after }));
+
+/** A step as a run freezes it, which makes the handoff `produces`. */
+const frozenStep = (name: string, produces: string | null) => ({
+  name,
+  after: [],
+  consumes: [],
+  produces,
+  loop: null,
+  rounds: null,
+  harness: null,
+  model: null,
+  effort: null,
+  context: null,
+  place: null,
+  resume: null,
+  fence: null,
+  sandbox: null,
+  tools: null,
+  deadlineSeconds: null,
+}) satisfies Run['spec']['steps'][number];
 
 /** What a run that waits on `runs` says of its wait. */
 const waitsOn = (...runs: string[]) => ({
@@ -72,7 +109,7 @@ const issue = ({ name, brief, now = {}, minutes, after = [], startedBy, parts, s
   const { graph } = base.status;
   const split = {
     ...graph,
-    nodes: [...graph.nodes, { name: 'articles', kind: 'workflow' as const, workflow: 'article', forEach: 'plan.articles' }],
+    nodes: [...graph.nodes, { name: 'articles', kind: 'workflow' as const, workflow: 'article', forEach: 'outline.articles' }],
     edges: [...graph.edges, { from: 'write', to: 'articles', kind: 'after' as const, count: parts }],
   };
   return {
@@ -82,6 +119,7 @@ const issue = ({ name, brief, now = {}, minutes, after = [], startedBy, parts, s
       ...base.spec,
       workflowDir: '/code/library/workflows/issue',
       after,
+      steps: parts === undefined ? [] : STEPS.map((one) => frozenStep(one, one === 'plan' ? 'outline' : null)),
       startedBy: startedBy === undefined ? null : { run: startedBy, node: 'articles' },
     },
     status: { ...base.status, graph: parts === undefined ? graph : split },
@@ -151,6 +189,32 @@ const ALONE = [
   alone('site-the-home-page-hui5', 'site: The home page names the newest guide', 13),
 ];
 
+/** What a step's read answers: the plan's try, whose closeout holds the parts, any other's one try at its gate. */
+const stepReadOf = (name: string) =>
+  ({
+    tries: [
+      name === 'plan'
+        ? tryOf(1, CODES.done, true, { ...PLANNED, artifacts: [], output: { ...PLANNED.output, articles: ARTICLES } })
+        : tryOf(1, CODES.gate, true, { ...PLANNED, artifacts: [] }),
+    ],
+  }) satisfies StepRead;
+
+/** What a run's gate reads of it once its modal opens over the graph. */
+const GATE_READS = [
+  http.get('/api/runs/:name/steps/:step', ({ params, request }) =>
+    new URL(request.url).searchParams.get('include') === 'told'
+      ? HttpResponse.json(refusal(404, 'nothing told'), { status: 404 })
+      : HttpResponse.json(stepReadOf(String(params['step']))),
+  ),
+  http.get('/api/runs/:name/record', ({ params }) =>
+    HttpResponse.json({ lines: linesOf(String(params['name'])), timeline: NO_TIME, changed: { branches: [] } }),
+  ),
+  http.get('/api/namespaces/default/agents', () =>
+    HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'AgentList', metadata: {}, items: [] } satisfies AgentList),
+  ),
+  mayAll(),
+];
+
 /** Handlers for `open` and the runs read by name: `named`, any other gone, and each of `unread` refused. */
 const answering = (open: Run[], named: Run[] = ENDED_RUNS, unread: string[] = []) => {
   const waiting = open.filter((one) => one.status.state === 'waiting').length;
@@ -162,9 +226,10 @@ const answering = (open: Run[], named: Run[] = ENDED_RUNS, unread: string[] = []
     http.get('/api/runs/:name', ({ params }) => {
       const name = String(params['name']);
       if (unread.includes(name)) return HttpResponse.json(refusal(500, 'its record could not be read'), { status: 500 });
-      const found = named.find((one) => one.metadata.name === name);
+      const found = [...named, ...open].find((one) => one.metadata.name === name);
       return found ? HttpResponse.json(found) : HttpResponse.json(refusal(404, `no run ${name}`), { status: 404 });
     }),
+    ...GATE_READS,
   ];
 };
 
@@ -190,8 +255,17 @@ export const tallestRuns = answering([
   ...ALONE,
 ]);
 
-/** The same, one of them with nine parts still to start. */
-export const withParts = answering([trails, index, walks(9), cover, ...ALONE]);
+/** The open runs of the graph at rest, one of them with nine parts still to start. */
+export const PARTED = [trails, index, walks(9), cover, ...ALONE];
+
+/** The same, answered. */
+export const withParts = answering(PARTED);
+
+/** The same, the step whose closeout holds the parts refused. */
+export const partsUnread = [
+  http.get('/api/runs/:name/steps/:step', () => HttpResponse.json(refusal(500, 'its tries could not be read'), { status: 500 })),
+  ...withParts,
+];
 
 /** One run that failed and one that failed before it, each with a run behind it. */
 export const failedRuns = answering(

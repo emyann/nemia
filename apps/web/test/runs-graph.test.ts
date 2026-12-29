@@ -8,8 +8,18 @@ import { holds } from '@emyann/tsverify';
 import { behindTestedSpec, type LinkKind } from '../contracts/runs-graph.contract.ts';
 import { LINKED, NEEDED } from '../.storybook/fixtures/runsGraph.ts';
 import { runViewOf } from '../src/lib/api/judged.ts';
-import { behindOf, drawnOf, neededOf, sceneOf, type GraphLink } from '../src/lib/runsGraph.ts';
-import { placesOf, type PlaceNode } from '../src/lib/runsGraphPlaces.ts';
+import { behindOf, drawnOf, neededOf, partsListed, sceneOf, type GraphLink } from '../src/lib/runsGraph.ts';
+import {
+  CARD_FROM,
+  framedView,
+  inRoom,
+  openedPlaces,
+  pickedView,
+  placesOf,
+  roomOf,
+  type PlaceNode,
+  type Places,
+} from '../src/lib/runsGraphPlaces.ts';
 
 const RUNS = ['a', 'b', 'c', 'd'];
 const PAIRS = RUNS.flatMap((from) => RUNS.filter((to) => to !== from).map((to) => ({ from, to })));
@@ -79,7 +89,7 @@ describe('the scene', () => {
   test('an open run a label leaves out of the list is drawn as what it does, never as over', () => {
     const scene = sceneOf([index], [trails]);
     assert.deepEqual(scene.runs.find((run) => run.id === trails.id)?.source, { over: false, succeeded: false, tone: 'yours' });
-    assert.equal(scene.counts.yours, 1);
+    assert.deepEqual(scene.counts.yours, [trails.id]);
   });
 
   test('parts to come are one number however many edges serve their count, and wait behind nobody', () => {
@@ -90,8 +100,33 @@ describe('the scene', () => {
       edges: [...walks.graph.edges, { from: 'plan', ...edge }, { from: 'write', ...edge }],
     };
     const scene = sceneOf([{ ...walks, graph }], []);
-    assert.deepEqual(scene.folds, [{ id: `${walks.id}/to-come`, of: walks.id, count: 9 }]);
+    assert.deepEqual(
+      scene.folds.map(({ id, of, count }) => ({ id, of, count })),
+      [{ id: `${walks.id}/to-come`, of: walks.id, count: 9 }],
+    );
+    assert.equal(scene.counts.toCome, 9);
     assert.equal(scene.runs[0]?.behind, 0);
+  });
+});
+
+describe('a list of parts', () => {
+  const part = (name: string, ...after: string[]) => ({ name, title: `The ${name}`, brief: 'more', after });
+
+  test('each part is its title and the lines it comes after', () => {
+    assert.deepEqual(partsListed([part('mill'), part('baths'), part('maps', 'mill', 'baths')]), [
+      { title: 'The mill', after: [] },
+      { title: 'The baths', after: [] },
+      { title: 'The maps', after: [1, 2] },
+    ]);
+  });
+
+  test.for([
+    ['no list', { parts: [part('mill')] }],
+    ['a part with no title', [{ name: 'mill', after: [] }]],
+    ['a part after none of the list', [part('maps', 'mill')]],
+    ['nothing', undefined],
+  ] as const)('%s is no list of parts', ([, value]) => {
+    assert.equal(partsListed(value), null);
   });
 });
 
@@ -99,7 +134,9 @@ describe('the places', () => {
   const nodes: PlaceNode[] = [
     ...RUNS.map((id) => ({ id, kind: 'open' as const, mark: 54 })),
     { id: 'over', kind: 'row' },
-    { id: 'fold', kind: 'fold' },
+    { id: 'fold', kind: 'fold', rows: 9 },
+    { id: 'under', kind: 'open', mark: 54 },
+    { id: 'last', kind: 'row' },
     ...Array.from({ length: 9 }, (_, i) => ({ id: `lone-${i}`, kind: 'open' as const, mark: i % 2 ? 54 : 120 })),
   ];
   const links = [
@@ -110,6 +147,8 @@ describe('the places', () => {
     ['c', 'd'],
     ['over', 'd'],
     ['d', 'fold'],
+    ['d', 'last'],
+    ['last', 'under'],
   ].map(([from, to]) => ({ id: `${from}>${to}`, from: from, to: to }));
   const laid = placesOf(nodes, links);
 
@@ -129,5 +168,38 @@ describe('the places', () => {
 
   test('the same runs and links stand in the same places in whatever order they come', () => {
     assert.deepEqual(placesOf([...nodes].reverse(), [...links].reverse()), laid);
+  });
+
+  test('a list opened moves what stands under its rank down by one length, and nothing else', () => {
+    assert.deepEqual(openedPlaces(laid, { fold: 0 }), laid);
+    const [half, whole] = [0.5, 1].map((open) => openedPlaces(laid, { fold: open }));
+    const moved = (to: Places) =>
+      Object.fromEntries(to.places.map((place, i) => [place.id, [place.x - laid.places[i].x, Math.round(place.y - laid.places[i].y)]]));
+    const by = moved(whole)['under'][1];
+    assert.ok(by > 0);
+    const still = Object.fromEntries(laid.places.map((place) => [place.id, [0, 0]]));
+    assert.deepEqual(moved(whole), { ...still, under: [0, by] });
+    assert.deepEqual(moved(half), { ...still, under: [0, Math.round(by / 2)] });
+    const boxes = whole.places.map(roomOf);
+    const over = boxes.some((one, i) =>
+      boxes
+        .slice(i + 1)
+        .some((two) => one.x < two.x + two.width && two.x < one.x + one.width && one.y < two.y + two.height && two.y < one.y + one.height),
+    );
+    assert.equal(over, false, 'the list covers no run');
+  });
+
+  test('the view of several runs holds each whole and as a row, and the view of one run asked again is the same', () => {
+    const room = { width: 1100, height: 640, foot: 72 };
+    const some = laid.places.filter((place) => ['a', 'd', 'lone-3'].includes(place.id));
+    const framed = framedView(some, room);
+    assert.ok(framed.zoom < CARD_FROM);
+    assert.ok(some.every((place) => inRoom(place, framed, room)));
+    for (const place of laid.places)
+      for (const from of [0.25, 0.7, 1.6]) {
+        const view = pickedView(place, from, room);
+        assert.ok(inRoom(place, view, room), place.id);
+        assert.deepEqual(pickedView(place, view.zoom, room), view);
+      }
   });
 });

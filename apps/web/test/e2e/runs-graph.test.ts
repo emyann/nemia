@@ -1,8 +1,8 @@
 /**
  * The runs graph under a real wheel, a real mouse, real fingers and a window that changes size, on its page's story in Storybook's static
  * build: a plain wheel and one finger scroll the page past it, Ctrl or Cmd and the wheel and two fingers zoom it and leave the page, a
- * drag that starts on a run moves the view and opens nothing, and under reduced motion Fit is there at once. `npm run e2e -- --look` runs
- * this; it launches Chromium.
+ * drag that starts on a run moves the view and picks nothing, and under reduced motion Fit, a pick and a list opened are there at
+ * once. `npm run e2e -- --look` runs this; it launches Chromium.
  */
 import assert from 'node:assert/strict';
 import { chromium, type Browser, type Page } from 'playwright';
@@ -15,6 +15,9 @@ const STORY = 'pages-runsgraph--at-rest';
 
 /** The page at 360 pixels, where the graph is larger than its room and the minimap is shown. */
 const CROPPED = 'pages-runsgraph--narrow';
+
+/** The graph alone, one of its runs with parts still to start. */
+const PARTED = 'run-runsgraphplace--with-parts';
 
 /** How far the graph's box stands from the window's top, how its ground is moved and zoomed, and how much the page itself is. */
 const stands = (page: Page) =>
@@ -178,14 +181,9 @@ describe('the runs graph', WAITED, () => {
     await page.context().close();
   });
 
-  test('a drag that starts on a run moves the view and presses nothing; a press on it does', async () => {
+  test('a drag that starts on a run moves the view and picks nothing; a press on it does', async () => {
     const page = await openStory(browser, served.at, 'dark', STORY);
-    await page.evaluate(() => {
-      document
-        .querySelector<HTMLElement>('[data-graph-run$="csan"]')!
-        .addEventListener('click', () => document.body.setAttribute('data-pressed-run', ''));
-    });
-    const pressed = page.locator('body[data-pressed-run]');
+    const picked = page.locator('[data-graph-run][aria-pressed="true"]');
     const { x, y } = await onRun(page);
     const was = await stands(page);
     await page.mouse.move(x, y);
@@ -194,9 +192,23 @@ describe('the runs graph', WAITED, () => {
     await page.mouse.up();
     const moved = await stands(page);
     assert.deepEqual([moved.x - was.x, moved.y - was.y, moved.zoom], [40, 30, was.zoom]);
-    assert.equal(await pressed.count(), 0);
+    for (let frames = 0; frames < 15; frames += 1) await page.evaluate(() => new Promise(requestAnimationFrame));
+    assert.equal(await picked.count(), 0, 'nor once a press held back would have come');
     await page.mouse.click(x + 40, y + 30);
-    await pressed.waitFor({ state: 'attached' });
+    await picked.waitFor({ state: 'attached' });
+    assert.match((await picked.getAttribute('data-graph-run'))!, /csan$/);
+    await page.context().close();
+  });
+
+  test('a press that slips by a pixel or two still picks the run', async () => {
+    const page = await openStory(browser, served.at, 'dark', STORY);
+    const { x, y } = await onRun(page);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 1, y);
+    await page.mouse.move(x + 2, y + 1);
+    await page.mouse.up();
+    await page.locator('[data-graph-run$="csan"][aria-pressed="true"]').waitFor({ state: 'attached' });
     await page.context().close();
   });
 
@@ -212,6 +224,27 @@ describe('the runs graph', WAITED, () => {
     assert.ok((await stands(page)).zoom > was.zoom);
     await press('Fit');
     assert.deepEqual(await stands(page), was);
+    await page.context().close();
+  });
+
+  test('under reduced motion a run picked and a list of parts opened are there at once', async () => {
+    const page = await openStory(browser, served.at, 'dark', PARTED, { still: true });
+    const drawn = () =>
+      page.evaluate(() => [
+        document.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform,
+        ...[...document.querySelectorAll('[data-shape]')].map((shape) => Math.round(shape.getBoundingClientRect().height)),
+      ]);
+    const was = await drawn();
+    for (const name of [/9 parts to come/, /^csan/]) {
+      await page.getByRole('button', { name }).evaluate((button: HTMLElement) => {
+        button.click();
+        return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      });
+      const now = await drawn();
+      assert.notDeepEqual(now, was);
+      for (let frames = 0; frames < 5; frames += 1) await page.evaluate(() => new Promise(requestAnimationFrame));
+      assert.deepEqual(await drawn(), now, String(name));
+    }
     await page.context().close();
   });
 });

@@ -52,6 +52,7 @@
    * underneath for anything not named here.
    */
   [data-edge-legend],
+  [data-minimap],
   .react-flow {
     --xy-background-color: var(--md-sys-color-background);
     --xy-background-pattern-dots-color: var(--md-sys-color-outline-variant);
@@ -95,6 +96,102 @@
     --edge-yours: var(--meaning-yours);
     --edge-waits: var(--md-sys-color-on-surface-variant);
     --edge-failed: var(--meaning-failure);
+  }
+  /*
+   * What is not lit on the runs graph (`data-graph-dim`), by the theme's own colours set again on it, so every part inside follows with no
+   * prop and its words keep 4.5:1, which an opacity would not: its inks and its filled grounds become one ink, their inks and its containers
+   * the page's ground. That ink is the muted ink let into the ground, as far as it still reads in both schemes. How
+   * far it is dim travels, so it fades. The colours it leaves are named on the graph around it, since a property cannot be set from itself.
+   */
+  [data-runs-graph] {
+    --graph-dim-ink: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 78%, var(--md-sys-color-background));
+    --lit-on-surface: var(--md-sys-color-on-surface);
+    --lit-on-surface-variant: var(--md-sys-color-on-surface-variant);
+    --lit-error: var(--md-sys-color-error);
+    --lit-inverse-surface: var(--md-sys-color-inverse-surface);
+    --lit-on-error-container: var(--md-sys-color-on-error-container);
+    --lit-meaning-yours: var(--meaning-yours);
+    --lit-meaning-alive: var(--meaning-alive);
+    --lit-meaning-failure: var(--meaning-failure);
+    --lit-meaning-rest: var(--meaning-rest);
+    --lit-meaning-sage: var(--meaning-sage);
+    --lit-meaning-on-yours-container: var(--meaning-on-yours-container);
+    --lit-meaning-on-alive-container: var(--meaning-on-alive-container);
+    --lit-meaning-on-failure-container: var(--meaning-on-failure-container);
+    --lit-on-error: var(--md-sys-color-on-error);
+    --lit-inverse-on-surface: var(--md-sys-color-inverse-on-surface);
+    --lit-error-container: var(--md-sys-color-error-container);
+    --lit-surface-container-lowest: var(--md-sys-color-surface-container-lowest);
+    --lit-surface-container-low: var(--md-sys-color-surface-container-low);
+    --lit-surface-container: var(--md-sys-color-surface-container);
+    --lit-surface-container-high: var(--md-sys-color-surface-container-high);
+    --lit-surface-container-highest: var(--md-sys-color-surface-container-highest);
+    --lit-meaning-on-yours: var(--meaning-on-yours);
+    --lit-meaning-on-alive: var(--meaning-on-alive);
+    --lit-meaning-on-failure: var(--meaning-on-failure);
+    --lit-meaning-on-rest: var(--meaning-on-rest);
+    --lit-meaning-on-sage: var(--meaning-on-sage);
+    --lit-meaning-yours-container: var(--meaning-yours-container);
+    --lit-meaning-alive-container: var(--meaning-alive-container);
+    --lit-meaning-failure-container: var(--meaning-failure-container);
+  }
+  [data-graph-dim] {
+    --graph-dim: 0%;
+    --md-sys-color-on-surface: color-mix(in srgb, var(--lit-on-surface), var(--graph-dim-ink) var(--graph-dim));
+    --md-sys-color-on-surface-variant: color-mix(in srgb, var(--lit-on-surface-variant), var(--graph-dim-ink) var(--graph-dim));
+    --md-sys-color-error: color-mix(in srgb, var(--lit-error), var(--graph-dim-ink) var(--graph-dim));
+    --md-sys-color-inverse-surface: color-mix(in srgb, var(--lit-inverse-surface), var(--graph-dim-ink) var(--graph-dim));
+    --md-sys-color-on-error-container: color-mix(in srgb, var(--lit-on-error-container), var(--graph-dim-ink) var(--graph-dim));
+    --meaning-yours: color-mix(in srgb, var(--lit-meaning-yours), var(--graph-dim-ink) var(--graph-dim));
+    --meaning-alive: color-mix(in srgb, var(--lit-meaning-alive), var(--graph-dim-ink) var(--graph-dim));
+    --meaning-failure: color-mix(in srgb, var(--lit-meaning-failure), var(--graph-dim-ink) var(--graph-dim));
+    --meaning-rest: color-mix(in srgb, var(--lit-meaning-rest), var(--graph-dim-ink) var(--graph-dim));
+    --meaning-sage: color-mix(in srgb, var(--lit-meaning-sage), var(--graph-dim-ink) var(--graph-dim));
+    --meaning-on-yours-container: color-mix(in srgb, var(--lit-meaning-on-yours-container), var(--graph-dim-ink) var(--graph-dim));
+    --meaning-on-alive-container: color-mix(in srgb, var(--lit-meaning-on-alive-container), var(--graph-dim-ink) var(--graph-dim));
+    --meaning-on-failure-container: color-mix(in srgb, var(--lit-meaning-on-failure-container), var(--graph-dim-ink) var(--graph-dim));
+    --md-sys-color-on-error: color-mix(in srgb, var(--lit-on-error), var(--md-sys-color-background) var(--graph-dim));
+    --md-sys-color-inverse-on-surface: color-mix(in srgb, var(--lit-inverse-on-surface), var(--md-sys-color-background) var(--graph-dim));
+    --md-sys-color-error-container: color-mix(in srgb, var(--lit-error-container), var(--md-sys-color-background) var(--graph-dim));
+    --md-sys-color-surface-container-lowest: color-mix(
+      in srgb,
+      var(--lit-surface-container-lowest),
+      var(--md-sys-color-background) var(--graph-dim)
+    );
+    --md-sys-color-surface-container-low: color-mix(
+      in srgb,
+      var(--lit-surface-container-low),
+      var(--md-sys-color-background) var(--graph-dim)
+    );
+    --md-sys-color-surface-container: color-mix(in srgb, var(--lit-surface-container), var(--md-sys-color-background) var(--graph-dim));
+    --md-sys-color-surface-container-high: color-mix(
+      in srgb,
+      var(--lit-surface-container-high),
+      var(--md-sys-color-background) var(--graph-dim)
+    );
+    --md-sys-color-surface-container-highest: color-mix(
+      in srgb,
+      var(--lit-surface-container-highest),
+      var(--md-sys-color-background) var(--graph-dim)
+    );
+    --meaning-on-yours: color-mix(in srgb, var(--lit-meaning-on-yours), var(--md-sys-color-background) var(--graph-dim));
+    --meaning-on-alive: color-mix(in srgb, var(--lit-meaning-on-alive), var(--md-sys-color-background) var(--graph-dim));
+    --meaning-on-failure: color-mix(in srgb, var(--lit-meaning-on-failure), var(--md-sys-color-background) var(--graph-dim));
+    --meaning-on-rest: color-mix(in srgb, var(--lit-meaning-on-rest), var(--md-sys-color-background) var(--graph-dim));
+    --meaning-on-sage: color-mix(in srgb, var(--lit-meaning-on-sage), var(--md-sys-color-background) var(--graph-dim));
+    --meaning-yours-container: color-mix(in srgb, var(--lit-meaning-yours-container), var(--md-sys-color-background) var(--graph-dim));
+    --meaning-alive-container: color-mix(in srgb, var(--lit-meaning-alive-container), var(--md-sys-color-background) var(--graph-dim));
+    --meaning-failure-container: color-mix(in srgb, var(--lit-meaning-failure-container), var(--md-sys-color-background) var(--graph-dim));
+    color: var(--md-sys-color-on-surface);
+    transition: --graph-dim 200ms linear;
+  }
+  [data-graph-dim='true'] {
+    --graph-dim: 100%;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-graph-dim] {
+      transition: none;
+    }
   }
   /* React Flow's own credit, in the muted ink: its grey is under 4.5:1 on the look's light ground. */
   .react-flow .react-flow__attribution a {
@@ -178,6 +275,19 @@
   syntax: '<color>';
   inherits: true;
   initial-value: transparent;
+}
+
+/* The tag of a run that waits on a person takes the meaning's colour on the graph, which dims, for the kit's accent, which does not. */
+[data-graph-dim] [data-slot='tag'][class*='-primary'] {
+  background-color: var(--meaning-yours);
+  color: var(--meaning-on-yours);
+}
+
+/* How far a part of the runs graph is dim, a share a transition can carry. */
+@property --graph-dim {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
 }
 
 @theme inline {

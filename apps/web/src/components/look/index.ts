@@ -6,6 +6,7 @@ export { BreakdownButton, BreakdownPreview, BreakdownRows } from './Breakdown';
 export { ConditionLine, ConditionSubject, ConditionTag } from './ConditionLine';
 export { CutBubble } from './CutBubble';
 export { CutButton, CutPress } from './CutButton';
+export { CutCover } from './CutCover';
 export { CutCue } from './CutCue';
 export { CutField } from './CutField';
 export { CutComboBox, type CutSuggestion } from './CutComboBox';

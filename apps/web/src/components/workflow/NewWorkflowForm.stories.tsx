@@ -38,8 +38,13 @@ export const Narrow: Story = {
   play: async ({ canvasElement }) => {
     const form = within(canvasElement).getByRole('form', { name: 'New workflow' });
     await expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
-    const [branches, folders] = within(form).getAllByRole('radio');
-    await expect(folders.getBoundingClientRect().top).toBeGreaterThan(branches.getBoundingClientRect().top);
+    const names = ['Workflow name', 'First step'].map((name) => within(form).getByRole('textbox', { name }));
+    for (const [above, below] of [names, within(form).getAllByRole('radio')].map((pair) =>
+      pair.map((one) => one.getBoundingClientRect()),
+    )) {
+      await expect(below.left).toBe(above.left);
+      await expect(below.top).toBeGreaterThanOrEqual(above.bottom);
+    }
   },
 };
 

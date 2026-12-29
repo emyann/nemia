@@ -27,7 +27,7 @@ function PlaceChoice({
       label="Workspace"
       value={place}
       onChange={(next) => onChange(next as NonNullable<WorkflowStepSpec['place']>)}
-      className="grid gap-2 @md/page:grid-cols-2"
+      className="grid gap-2"
     >
       {PLACES.map((p) => (
         <Radio key={p.place} value={p.place}>
@@ -107,10 +107,8 @@ export function NewWorkflowForm({
         <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={onClose} className="shrink-0" />
       </div>
       <TextField label="Description" value={description} onChange={setDescription} placeholder="What it is for" />
-      <div className="grid gap-3 @md/page:grid-cols-2">
-        <TextField label="Workflow name" value={name} onChange={setName} placeholder="triage" inputClassName="font-mono" />
-        <TextField label="First step" value={step} onChange={setStep} placeholder="plan" inputClassName="font-mono" />
-      </div>
+      <TextField label="Workflow name" value={name} onChange={setName} placeholder="triage" inputClassName="font-mono" />
+      <TextField label="First step" value={step} onChange={setStep} placeholder="plan" inputClassName="font-mono" />
       <TextField label="Instructions" multiline value={body} onChange={setBody} />
       <PlaceChoice place={place} onChange={setPlace} />
       <div className="flex flex-wrap items-center gap-2">

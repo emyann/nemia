@@ -49,8 +49,8 @@ match, and installs the release:
 - the `current` link next to it, which points to the active release;
 - the command, `~/.local/bin/nemia`, a link to the release's own launcher. Add `~/.local/bin` to your PATH if the installer says it
   isn't there;
-- the same link in the store's tools folder, `~/.agent-workflows/tools/bin/nemia`, which every session finds first on its PATH. This
-  way a step runs the `nemia` its settings allow. Both links go through `current`, so they follow every upgrade.
+- the same link in the store's tools folder, `~/.agent-workflows/tools/bin/nemia`, for what Nemia runs on the machine itself.
+  Both links go through `current`, so they follow every upgrade. A step runs the `nemia` of the release it started on, until it ends.
 
 ```text
 ~/.agent-workflows/

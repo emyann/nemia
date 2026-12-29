@@ -4787,8 +4787,10 @@ what to install and, to go on with no wall, `nemia pause`, the upgrade, `nemia b
 typed again goes on (`wall-warned.json` is the mark).
 
 **The tools folder's `nemia`.** On an install, `<tools>/bin/nemia` is a link to `releases/current/bin/nemia`
-(`src/release/nemia-link.store.ts`), so a step's session runs the `nemia` its settings allow on a server whose own PATH has none, and
-the link follows every switch of the pointer. The installer makes it, `nemia doctor carry` makes it where it is not (`linkNemia`), so a
+(`src/release/nemia-link.store.ts`), so the `nemia` run outside the wall, where the tools folder is first on the PATH,
+follows every switch of the pointer. A walled session is given the folder of the release its daemon runs and not the pointer, so
+the link names nothing there: the daemon puts that release's own `bin/` next on its PATH (`toolsOnPath`), and the session's `nemia` runs
+from it, the same one for the session's whole life, whatever the pointer names since. The installer makes it, `nemia doctor carry` makes it where it is not (`linkNemia`), so a
 store installed before it gets it at its next upgrade, and the read's `tools` piece, on a process that runs an archive's release, reads
 it missing where it is not, offering `nemia doctor fix tools`, the store's own need (`toolsNeed`). A store with no pointer, which a
 checkout runs, gets none: its person has their own `nemia`.

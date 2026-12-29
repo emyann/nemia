@@ -1,6 +1,6 @@
 /**
- * One word for a wait and for in flight, the api's: the gauges (`atWork`), a factory's line on Home (`factorySigns`) and the waiting bar
- * name the same runs on the same light answer, and no reader of the frame applies the board's own rule for the whole list to it.
+ * One word for a wait and for in flight, the api's: the gauges (`atWork`), a factory's line on Home (`factorySigns`) and Home's list of
+ * what waits name the same runs on the same light answer, and no reader of the frame applies the board's own rule for the whole list to it.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -111,7 +111,7 @@ test("REFUSED: no reader of the frame applies the whole list's rule to the light
     'components/nemia/NemiaRailFace.tsx',
     'components/frame/HerSheet.tsx',
   ];
-  for (const file of [...frame, 'components/home/HomePage.tsx', 'lib/useFactoryLines.ts', 'components/run/WaitingBar.tsx']) {
+  for (const file of [...frame, 'components/home/HomePage.tsx', 'lib/useFactoryLines.ts']) {
     assert.deepEqual(wholeListRule(read(file)), [], `${file} reads the api's counts, never inFlight nor waitsOnYou`);
   }
   assert.deepEqual(wholeListRule('runs: runs.filter(inFlight).length, waitsOnYou(run)'), ['inFlight', 'waitsOnYou']);

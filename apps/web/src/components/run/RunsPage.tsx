@@ -1,28 +1,28 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { X as XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { FinishedTable } from './FinishedTable';
 import { FlightTable } from './FlightTable';
 import { WaitingCard } from './WaitingCard';
-import { SelectorField } from '../field/SelectorField';
 import { finishedRunsQuery, openRunsQuery } from '@/lib/api/runs';
 import { troubleOf } from '@/lib/api/read';
 import { openRows } from '@/lib/factory';
 import { trailOf } from '@/lib/finished';
 import { ink } from 'ui/facts/meaning';
-import { Moving, MovingGroup, Reading, useEmptied } from 'ui/parts';
-import { ScanLines, SectionHead, useArrivals, FrameGrid } from '../look';
-import { Body, Button, Skeleton } from 'ui/ds';
+import { CutTag, Moving, MovingGroup, Reading } from 'ui/parts';
+import { ScanLines, SectionHead, SectionTabs, useArrivals, FrameGrid } from '../look';
+import { Body, IconButton, Skeleton, Tag } from 'ui/ds';
 import { judged } from '@/lib/api/judged';
-import { useBar } from '@/lib/useBar';
 import type { RunsAt } from '@/lib/routeLoads';
-import { JOINING_HEAD } from '@/lib/words';
+import { runsTab, runsTabPressed, runsUnlabelled } from '@/lib/runsTab';
+import type { RunsPlace } from '../../../contracts/runs-tab.contract.ts';
 
 /** The page's frame, the grid's wide span, over the look's ground: what it holds; the top bar names it. */
 function Frame({ state, children }: { state: string; children: ReactNode }) {
   return (
     <ScanLines className="min-h-full">
       <FrameGrid span="wide">
-        <article data-runs-page={state} className="flex w-full flex-col gap-10">
+        <article data-runs-page={state} className="flex w-full flex-col">
           {children}
         </article>
       </FrameGrid>
@@ -30,48 +30,23 @@ function Frame({ state, children }: { state: string; children: ReactNode }) {
   );
 }
 
-/** A section still being read: its count chip's place, then what it holds. */
-function SectionReading({ chip, children }: { chip: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-3.5">
-      <Skeleton shape="rectangle" className={`h-8 ${chip}`} />
-      {children}
-    </div>
-  );
-}
-
-/** A table's rows still being read, each the height of a row of the runs' tables. */
-function RowsReading({ rows }: { rows: number }) {
-  return (
-    <div className="flex flex-col gap-px">
-      {Array.from({ length: rows }, (_, at) => (
-        <Skeleton key={at} shape="rectangle" className="h-10" />
-      ))}
-    </div>
-  );
-}
-
 /**
- * The page while its two reads are on their way: the shape of its three parts — the label field, the cards that wait on you, the rows in
- * flight and the finished rows — named once for a screen reader. Shown at once: the router holds a pending page back a second already.
+ * The page while its two reads are on their way: the shape of what every visit draws, the two tabs over the rows of the open one, named
+ * once for a screen reader. Shown at once: the router holds a pending page back a second already.
  */
 export function RunsLoading() {
   return (
     <Frame state="loading">
-      <Reading label="Loading the runs…" at="now" className="flex flex-col gap-10">
-        <Skeleton shape="rectangle" className="h-11 max-w-xl" />
-        <SectionReading chip="w-52">
-          <div className="grid grid-cols-1 gap-4 @5xl/page:grid-cols-2">
-            <Skeleton shape="rectangle" className="h-44" />
-            <Skeleton shape="rectangle" className="h-44" />
-          </div>
-        </SectionReading>
-        <SectionReading chip="w-36">
-          <RowsReading rows={3} />
-        </SectionReading>
-        <SectionReading chip="w-36">
-          <RowsReading rows={6} />
-        </SectionReading>
+      <Reading label="Loading the runs…" at="now" className="flex flex-col gap-3.5">
+        <div className="flex gap-2.5">
+          <Skeleton shape="rectangle" className="h-8 w-36" />
+          <Skeleton shape="rectangle" className="h-8 w-36" />
+        </div>
+        <div className="flex flex-col gap-px">
+          {Array.from({ length: 6 }, (_, at) => (
+            <Skeleton key={at} shape="rectangle" className="h-10" />
+          ))}
+        </div>
       </Reading>
     </Frame>
   );
@@ -95,31 +70,30 @@ export function RunsFailed({ error }: { error: unknown }) {
   );
 }
 
-/** A section of the page: its count chip, alone on its line, then what it holds, and under it what opens more of it (`foot`). */
-function Section({ name, head, foot, children }: { name: string; head: ReactNode; foot?: ReactNode; children: ReactNode }) {
+/**
+ * The label the page is filtered by, on a small tag, wrapping where the room runs out, with a cross that clears it. The cross goes with
+ * the tag, so the focus moves to the open tab beside it.
+ */
+function LabelledBy({ label, onClear }: { label: string; onClear: () => void }) {
   return (
-    <section data-section={name} className="flex flex-col gap-3.5">
-      <div className="flex items-center">{head}</div>
-      {children}
-      {foot && <div className="flex">{foot}</div>}
-    </section>
-  );
-}
-
-/** The outlined button that opens, and closes, the bar of the runs that wait on you in every factory. */
-function AcrossFactories() {
-  const { open, toggle } = useBar();
-  return (
-    <Button
-      data-waiting-opener
-      variant="outlined"
-      size="xsmall"
-      aria-expanded={open?.kind === 'waiting'}
-      onPress={() => toggle({ kind: 'waiting' })}
-      className="-mx-3 text-on-surface"
-    >
-      All factories ›
-    </Button>
+    <div data-labelled={label} className="flex min-h-8 min-w-0 items-center gap-1">
+      <CutTag>
+        <Tag variant="tonal" color="secondary" className="h-auto min-h-6 shrink py-1 break-all whitespace-normal">
+          {label}
+        </Tag>
+      </CutTag>
+      <IconButton
+        variant="standard"
+        size="xsmall"
+        icon={XIcon}
+        aria-label="Clear the label filter"
+        className="shrink-0"
+        onPress={({ target }) => {
+          target.closest('[data-slot="tabs"]')?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+          onClear();
+        }}
+      />
+    </div>
   );
 }
 
@@ -133,69 +107,91 @@ function Nothing({ children }: { children: string }) {
 }
 
 /**
- * The runs, in parts, by two reads the api filters by the address' factory: what waits on a person, a card a run and never a
- * row; the runs in flight, a quiet table, each row saying how many of the page's open runs wait on it; those open on the runs they
- * started, under Joining, drawn only where there is one, each saying how many of its parts are done and naming one that needs the person,
- * which is counted where that run is and not here; and one page of the finished
- * runs, the one the address' trail leads to, newest finished first. Each part's head is a count chip in its colour saying the api's
- * own count; where nothing waits on you that part is one line, its chip quiet, and an outlined button opens the bar of what waits on you in
- * every factory. Every
- * time on the page is a fact to the minute, said against the instant its answer was read at: nothing here counts by itself.
+ * The runs, by two reads the api filters by the address' factory and label: what waits on a person, a card a run and never a row, drawn
+ * only where a run waits; then two tabs in one place, each a count chip saying the api's own count. In flight is a quiet table, each row
+ * saying how many of the page's open runs wait on it, the runs open on the runs they started last, each saying how many of its parts are
+ * done and naming one that needs the person, which is counted where that run is and not here. Finished is one page of the finished runs,
+ * the one the address' trail leads to, newest finished first. The address says which tab is open, and `onMove` is told the place a
+ * press on a tab, or on the label tag's cross, leads to. Every time on the page is a fact to the minute, said against the instant its
+ * answer was read at: nothing here counts by itself.
  */
-export function RunsPage({ at, onLabel }: { at: RunsAt; onLabel: (selector: string | undefined) => void }) {
+export function RunsPage({ at, onMove }: { at: RunsAt; onMove: (place: RunsPlace) => void }) {
   const { data: open } = useSuspenseQuery(openRunsQuery(at.factory, at.l));
   const trail = trailOf(at);
   const { data: finished } = useSuspenseQuery(finishedRunsQuery(at.factory, trail, at.l));
   const asOf = new Date(open.asOf);
   const { counts } = open;
   const view = `${at.factory ?? ''}|${at.l ?? ''}`;
-  const emptied = useEmptied(open.waiting.length, view);
   const arrives = useArrivals(
     open.waiting.map((run) => run.id),
     view,
   );
   const among = openRows(open).filter((run) => judged(run));
+  const flying = [...open.inFlight, ...open.onParts];
   return (
     <Frame state="loaded">
-      <SelectorField key={at.l ?? ''} selector={at.l} onSelect={onLabel} />
-      {emptied.drawn ? (
-        <section data-section="waiting" className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <SectionHead count={counts.waiting} word="Waiting on you" tone="yours" />
-          <Nothing>Nothing waits on you.</Nothing>
-          <AcrossFactories />
-        </section>
-      ) : (
-        <Section name="waiting" head={<SectionHead count={counts.waiting} word="Waiting on you" tone="yours" />} foot={<AcrossFactories />}>
-          <div data-cards className="grid grid-cols-1 gap-4 @5xl/page:grid-cols-2">
-            <MovingGroup view={view} onExited={emptied.onExited}>
-              {open.waiting.map((run) => (
-                <Moving key={run.id} moved="card" data-arrives={arrives(run.id) ? '' : undefined} className="grid min-w-0">
-                  <WaitingCard run={run} among={among} asOf={asOf} />
-                </Moving>
-              ))}
-            </MovingGroup>
-          </div>
-        </Section>
-      )}
-      <Section name="in-flight" head={<SectionHead count={counts.inFlight} word="In flight" tone="rest" />}>
-        {open.inFlight.length === 0 ? (
-          <Nothing>Nothing is in flight.</Nothing>
-        ) : (
-          <FlightTable runs={open.inFlight} among={among} asOf={asOf} label="Runs in flight" />
+      <MovingGroup view={view}>
+        {open.waiting.length > 0 && (
+          <Moving key="waiting" moved="row">
+            <section data-section="waiting" className="flex flex-col gap-3.5 pb-10">
+              <SectionHead count={counts.waiting} word="Waiting on you" tone="yours" />
+              <div data-cards className="grid grid-cols-1 gap-4 @5xl/page:grid-cols-2">
+                <MovingGroup>
+                  {open.waiting.map((run) => (
+                    <Moving key={run.id} moved="card" data-arrives={arrives(run.id) ? '' : undefined} className="grid min-w-0">
+                      <WaitingCard run={run} among={among} asOf={asOf} />
+                    </Moving>
+                  ))}
+                </MovingGroup>
+              </div>
+            </section>
+          </Moving>
         )}
-      </Section>
-      {open.onParts.length > 0 && (
-        <Section name="joining" head={<SectionHead count={counts.onParts} word={JOINING_HEAD} tone="rest" />}>
-          <FlightTable runs={open.onParts} among={among} asOf={asOf} label="Runs joining" />
-        </Section>
-      )}
-      <Section name="finished" head={<SectionHead count={counts.finished} word="Finished" tone="rest" />}>
-        {finished.total === 0 && finished.runs.length === 0 ? (
-          <Nothing>No run has finished yet.</Nothing>
-        ) : (
-          <FinishedTable page={finished} trail={trail} />
-        )}
-      </Section>
+      </MovingGroup>
+      <SectionTabs
+        label="Runs"
+        open={runsTab(at)}
+        onOpen={(tab) => onMove(runsTabPressed(at, tab))}
+        end={
+          <MovingGroup>
+            {at.l !== undefined && (
+              <Moving key="label" moved="card" className="min-w-0">
+                <LabelledBy label={at.l} onClear={() => onMove(runsUnlabelled(at))} />
+              </Moving>
+            )}
+          </MovingGroup>
+        }
+        tabs={[
+          {
+            id: 'in-flight',
+            count: counts.inFlight + counts.onParts,
+            word: 'In flight',
+            content: (
+              <section data-section="in-flight">
+                {flying.length === 0 ? (
+                  <Nothing>Nothing is in flight.</Nothing>
+                ) : (
+                  <FlightTable runs={flying} among={among} asOf={asOf} label="Runs in flight" />
+                )}
+              </section>
+            ),
+          },
+          {
+            id: 'finished',
+            count: counts.finished,
+            word: 'Finished',
+            content: (
+              <section data-section="finished">
+                {finished.total === 0 && finished.runs.length === 0 ? (
+                  <Nothing>No run has finished yet.</Nothing>
+                ) : (
+                  <FinishedTable page={finished} trail={trail} />
+                )}
+              </section>
+            ),
+          },
+        ]}
+      />
     </Frame>
   );
 }

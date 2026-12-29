@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { photograph, themeOf } from '../board.ts';
+import { openRunsTab, photograph, themeOf } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { AGENTS, checkoutIn, FACTORIES, FOLDER, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -13,6 +13,27 @@ const CARD = 'tag-the-cards-by-factory-e2e0';
 async function open(page: Page, route: string) {
   await page.goto(new URL(route, page.url()).href, { waitUntil: 'load' });
   await idle(page);
+}
+
+/**
+ * Every run the Runs page draws, its cards and the rows of both its tabs, once each, with the factories it says; and how many of those
+ * are links. It leaves the page on Finished.
+ */
+async function runsDrawn(page: Page) {
+  const factories = new Map<string, string[]>();
+  let links = 0;
+  for (const tab of ['in-flight', 'finished'] as const) {
+    await openRunsTab(page, tab);
+    const said = await page.locator('[data-runs-page] [data-run]').evaluateAll((all) =>
+      all.map((run) => ({
+        id: run.getAttribute('data-run')!,
+        factories: [...run.querySelectorAll('[data-factory]')].map((at) => at.getAttribute('data-factory')!),
+      })),
+    );
+    for (const run of said) factories.set(run.id, run.factories);
+    links += await page.locator('[data-run] a[data-factory], [data-run] [data-factory] a').count();
+  }
+  return { factories, links };
 }
 
 export default {
@@ -36,33 +57,44 @@ export default {
     };
     const runs = page.locator('[data-runs-page] [data-run]');
     await expectVisible(runs.first(), 'Runs draws its runs: a card or a row each');
-    const total = await runs.count();
+    const all = await runsDrawn(page);
+    const total = all.factories.size;
     await expectVisible(
       page.locator(`tr[data-run="${FOLDER.id}"] [data-factory="${factory}"]`, { hasText: factory }),
       `${FOLDER.id}'s row says the factory it was started in, ${factory}, in plain text`,
     );
-    await expectCount(page.locator('[data-run] [data-factory="default"]'), total - 1, 'and every other run says the default factory');
-    await expectCount(page.locator('[data-run] a[data-factory], [data-run] [data-factory] a'), 0, "no run's factory is a link");
+    const plain = [...all.factories.values()].filter((said) => said.join('|') === 'default').length;
+    if (plain !== total - 1) throw new Refused(`and every other run says the default factory — ${plain} of ${total - 1} do`);
+    if (all.links) throw new Refused(`no run's factory is a link — ${all.links} are`);
     await open(page, `/runs?factory=${factory}`);
-    await expectCount(runs, 1, `with ${factory} picked, Runs keeps its one run`);
+    const picked = await runsDrawn(page);
+    if (picked.factories.size !== 1)
+      throw new Refused(`with ${factory} picked, Runs keeps its one run — it draws ${[...picked.factories.keys()].join(', ')}`);
     await expectVisible(page.locator(`tr[data-run="${FOLDER.id}"]`), `and that run is ${FOLDER.id}`);
     const counts = await page.locator('[data-count-chip]').evaluateAll((all) => all.map((chip) => chip.getAttribute('data-count-chip')));
-    if (counts.join('|') !== '0|0|1')
-      throw new Refused(`and each count chip says the factory's own count, as the api filtered it — ${counts.join(', ')}`);
+    if (counts.join('|') !== '0|1')
+      throw new Refused(
+        `and each tab says the factory's own count, as the api filtered it, with no part for what waits on you — ${counts.join(', ')}`,
+      );
     await shoot('runs');
 
     await open(page, '/runs?factory=default');
-    await expectCount(runs, total - 1, "the page's address filtered by default keeps every run that names no factory");
-    await expectCount(page.locator(`[data-run="${FOLDER.id}"]`), 0, `and not ${FOLDER.id}`);
+    const plainRuns = (await runsDrawn(page)).factories;
+    if (plainRuns.size !== total - 1)
+      throw new Refused(`the page's address filtered by default keeps every run that names no factory — ${plainRuns.size} of ${total - 1}`);
+    if (plainRuns.has(FOLDER.id)) throw new Refused(`and not ${FOLDER.id} — it is drawn`);
 
     const empty = FACTORIES.others[0];
     await open(page, `/runs?factory=${empty}`);
-    await expectCount(runs, 0, `filtered by ${empty}, which holds no run, Runs draws none`);
-    await expectTexts(
-      page.locator('[data-nothing]'),
-      ['Nothing waits on you.', 'Nothing is in flight.', 'No run has finished yet.'],
-      'and each part says so, plainly',
-    );
+    await expectCount(page.locator('[data-section="waiting"]'), 0, `filtered by ${empty}, which holds no run, nothing waits on you`);
+    for (const [tab, words] of [
+      ['in-flight', 'Nothing is in flight.'],
+      ['finished', 'No run has finished yet.'],
+    ] as const) {
+      await openRunsTab(page, tab);
+      await expectCount(runs, 0, `and ${tab} draws no run`);
+      await expectTexts(page.locator('[data-nothing]'), [words], 'and says so, plainly');
+    }
     await expectCount(
       page.getByRole('link', { name: "Show every factory's" }),
       0,

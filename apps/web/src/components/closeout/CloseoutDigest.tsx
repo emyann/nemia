@@ -3,8 +3,7 @@
  * makes and the steps that take it, its lead field clamped to three lines, a count for each list that holds something, its choice, the
  * values it handed on that are links, and the way to all of it, the step's page on its first chip.
  */
-import { digestFieldOf, digestOf } from '@/lib/closeoutDigest';
-import { reasonWords } from 'ui/facts/fieldTitle';
+import { digestFieldOf, digestOf, fieldWords } from 'objects';
 import { thingChip } from '@/lib/chipAddress';
 import { stepLink } from '@/lib/factoryAddress';
 import { useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
@@ -49,14 +48,14 @@ export function CloseoutDigest({ run, step, gave }: { run: Pick<RunDetail, 'id' 
         <ul className="flex flex-wrap gap-x-3 gap-y-1">
           {digest.counts.map((c) => (
             <Body key={c.field} size="small" component="li" colorRole="on-surface-variant" data-digest-count={c.field}>
-              {c.count} {reasonWords(c.field)}
+              {c.count} {fieldWords(c.field)}
             </Body>
           ))}
         </ul>
       )}
       {digest.choice && (
         <Body size="small" data-digest-choice={digest.choice.field} className="flex flex-wrap gap-x-2">
-          <span className="text-on-surface-variant">{reasonWords(digest.choice.field)}</span>
+          <span className="text-on-surface-variant">{fieldWords(digest.choice.field)}</span>
           <span className="font-mono">{digest.choice.word}</span>
         </Body>
       )}

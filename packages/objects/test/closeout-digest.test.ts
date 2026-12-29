@@ -1,11 +1,10 @@
 /**
- * What src/lib/closeoutDigest.ts does that apps/web/contracts/closeout-digest.contract.ts does not prove: `digestFieldOf`, which reads a
- * value (the verifier does not read `trim` or an object's keys) and `partTitle`.
+ * What src/closeout-digest.ts does that contracts/closeout-digest.contract.ts does not prove: `digestFieldOf`, which reads a value (the
+ * verifier does not read `trim` or an object's keys).
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { digestFieldOf } from '../src/lib/closeoutDigest.ts';
-import { partTitle } from 'ui/facts/fieldTitle';
+import { digestFieldOf } from '../src/closeout-digest.ts';
 
 const read = (value: unknown, given = true) => digestFieldOf({ name: 'f', widget: 'json', given, value });
 
@@ -25,9 +24,4 @@ test('a string is read as its text and a list as its length, and nothing else as
 
 test('a field not given is read as not given, whatever its value', () => {
   assert.equal(read(null, false).given, false);
-});
-
-test('a field name is a part title in sentence case', () => {
-  assert.equal(partTitle('workedOut'), 'Worked out');
-  assert.equal(partTitle('goal'), 'Goal');
 });

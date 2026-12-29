@@ -620,17 +620,19 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   stopped step mounts it in its answer row (`components/gate/StepFixes.tsx`).
 - A step waiting at its gate is answered through one component, `components/gate/Gate.tsx`, in each `place` that draws it: `sheet` (the
   Approve modal, whole), `page` (the run's page, whose head has the run's title), `chat` (Nemia's chat, whole) and `part` (the step's
-  part, which says the head, what is handed on and the earlier answer itself). `SECTIONS` there says what each draws, so no page
-  composes a gate; what its press says is `pressOf` (`lib/gatePress.ts`, proved by `contracts/gate-press.contract.ts`). What a step asks around
+  part, which says the head, what is handed on and the earlier answer itself). It is a frame around one view (`GateContent.tsx`), the closeout's
+  `gateView` drawn by `ViewNode`; `SECTIONS` says how much of the frame a place draws and which parts of the view, cut by `lib/gateView.ts`,
+  so no page composes a gate. The step's page draws the same view less its questions beside its main view (`GateAsked.tsx`). A new thing to show
+  at a gate is a part of the catalog, never a section here. What its press says is `pressOf` (`lib/gatePress.ts`, proved by `contracts/gate-press.contract.ts`). What a step asks around
   its gate (`stepAsks`) is drawn by `packages/ui/src/parts/Asks.tsx` everywhere, its case by `askStandsOf` (`packages/ui/src/facts/askStands.ts`).
   The role a gate names, who holds it and Hand on are `components/gate/GateRole.tsx`, whose press writes by `bindRole` (`lib/api/roles.ts`).
-- The files a gate asks a yes for are drawn and answered by the package's `Files`, in every place, under the heading `GateOwed` (`components/gate/GateFiles.tsx`): what is
+- The files a gate asks a yes for are drawn and answered by the package's `Files`, in every place, under the package's own heading (`Asked`): what is
   left, which file comes next, what the press waits on and sends, and whether the viewer may answer are `packages/ui/src/facts/gateOwed.ts`, proved by
   `packages/ui/contracts/gate-owed.contract.ts`. The answers are drafts in the page (`lib/useFileAnswers.ts`), each held to the content it was given
   for, and only the gate's press sends them, whole: a decline whose words are still being written leaves its file unanswered; a viewer who may not answer is drawn the files with no answer, press or words. Open wide takes the file shown to the viewer's sheet, which moves the page's search alone, so the drafts stay; no answer is given there.
-- The files an answered gate asked for are drawn by `GateAnswered` (`components/gate/GateFiles.tsx`), on the step's page alone, in the same frame,
+- The files an answered gate asked for are drawn by `GateAnswered` (`components/gate/GateAnswered.tsx`), on the step's page alone, in the same frame,
   each with its last answer, who gave it and when, and nothing to press: they are the try's `filesAnswered`, folded by `lib/gateAnswered.ts`
-  (`lastOfEach`, proved by `contracts/gate-answered.contract.ts`). A gate that asks draws `GateOwed`; an earlier try, its own answers.
+  (`lastOfEach`, proved by `contracts/gate-answered.contract.ts`). A gate that asks draws its view; an earlier try, its own answers.
 - A plate of the files strip reads `thumb`, the small picture the api makes of a file (`?as=thumbnail`, `packages/ui/src/facts/servedPicture.ts`), and only once
   it has stayed near view. `FilesFrame` draws previews (`?as=preview`, each of a pair naming the other so both are made at one size), whose
   own size an `<img>` reports as the original's, and links the originals (`full`); it reads the picture shown once it has stayed too, then holds that of the file to come hidden

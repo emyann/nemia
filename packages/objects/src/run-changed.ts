@@ -26,7 +26,7 @@ export const RunChanged = Schema.Struct({
           commit: Schema.String.annotate({ description: 'The commit the branch is at.' }),
           from: Schema.String.annotate({
             description:
-              'The commit it is measured from: the one it shared with its base when a merge brought it in, else the one it shares with the commit the run started from.',
+              'The commit it is measured from: the one it shared with its base when a merge brought it in, else the latest it shares with its base or with the commit the run started from.',
           }),
           files: Schema.Finite.annotate({ description: 'How many files the branch changed.' }),
           added: Schema.Finite.annotate({ description: 'The lines the branch added.' }),

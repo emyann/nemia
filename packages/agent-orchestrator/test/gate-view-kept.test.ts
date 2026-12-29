@@ -13,7 +13,8 @@ import { staged, story } from './story.ts';
 import { advanceRun, runWith, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
-import { closeoutIn } from '../src/resource/tries.verb.ts';
+import { closeoutIn, gateAsksOf } from '../src/resource/tries.verb.ts';
+import { closeoutReader } from '../src/views/views.verb.ts';
 import { stepsOf } from '../src/steps/steps.verb.ts';
 import { taskPhasesRead } from '../src/views/views.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -51,7 +52,7 @@ describe('a run serves the gate view it started with', () => {
     return id;
   };
 
-  const countedOn = (id: string) =>
+  const servedOn = (id: string) =>
     stage.runWith(
       stage.board().e,
       Effect.gen(function* () {
@@ -60,9 +61,11 @@ describe('a run serves the gate view it started with', () => {
         const step = steps.find((one) => one.name === 'plan');
         assert.ok(step);
         const { views } = yield* taskPhasesRead(run);
-        return closeoutIn(ROOT, run, 'plan', step, `${id}-plan`, views, steps, new Map())?.gateView?.elements.risks?.props.many;
+        const asks = gateAsksOf(run, step, steps, closeoutReader(views, run, steps), () => undefined);
+        return closeoutIn(ROOT, run, 'plan', step, `${id}-plan`, views, steps, new Map(), asks)?.gateView;
       }),
     );
+  const countedOn = async (id: string) => (await servedOn(id))?.elements.risks?.props.many;
 
   let first = '';
   s.test('a run started on a workflow whose gate view counts risks serves that view', async () => {
@@ -93,6 +96,7 @@ describe('a run serves the gate view it started with', () => {
     fs.writeFileSync(plan, fs.readFileSync(plan, 'utf8').replace(/^gateView: .*\n/m, ''));
     fs.rmSync(view);
     assert.equal(await countedOn(first), 'risks');
-    assert.equal(await countedOn(await started()), undefined, 'and one started with no view has none');
+    const bare = await servedOn(await started());
+    assert.deepEqual([bare?.source, bare?.elements['count:risks']?.type], ['default', 'Count'], 'and one started with none has Nemia’s');
   });
 });

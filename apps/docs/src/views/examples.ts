@@ -13,6 +13,8 @@ import type { OutputSchema, WrittenView } from 'ui/facts/writtenView';
 export type Example = {
   /** Whether it is only read, moves on a press (an item picked, an id copied), or is answered too. What is only read sends no script. */
   readonly draws: 'reads' | 'moves' | 'answers';
+  /** Whether it is a view for the gate, which alone may place some parts; a closeout's view where it is left out. */
+  readonly gate?: true;
   readonly schema: OutputSchema;
   readonly view: WrittenView;
   readonly output: Readonly<Record<string, unknown>>;
@@ -342,6 +344,31 @@ export const EXAMPLES = {
           before: { path: 'settings-before.svg', from: 'closeout', url: '/parts/before.svg' },
         },
       ],
+    },
+  },
+  ChangedFiles: {
+    draws: 'answers',
+    gate: true,
+    schema: giving({ report: TEXT }),
+    view: stacked(['changed', 'field:report'], { changed: { type: 'ChangedFiles', props: {}, children: [] } }),
+    output: { report: 'The setting has its new name on the page.' },
+    made: {
+      owed: {
+        base: '2a8463a',
+        head: '30c1f77',
+        message: null,
+        items: [
+          {
+            path: 'pictures/settings.svg',
+            change: 'modified',
+            content: '30c1f77',
+            kind: 'image',
+            before: '/parts/before.svg',
+            after: '/parts/after.svg',
+            accepted: false,
+          },
+        ],
+      },
     },
   },
   Json: {

@@ -48,13 +48,17 @@ Saving the agent, or checking the workflow, is refused with the node and the fix
 - holds a node inside itself;
 - acts or watches (a view is read-only);
 - draws or binds a field the step does not declare;
-- draws a field (`field:<name>`) as `Files`, which shows no field: give that part a key of its own.
+- writes out the node of a field you answer (`field:<name>` of questions, changes, asks or budgets), whatever its part: place it by name;
+- places `ChangedFiles` in a closeout's view, since only a gate has files to accept;
+- draws a field (`field:<name>`) as `Files` or `ChangedFiles`, which show no field: give that part a key of its own.
 
 A run keeps the view it started with. A closeout with no view reads as it always has.
 
 ## A view for the gate
 
-When a step waits for your approval, **It hands on** shows the start of its closeout. To say what matters there, write a second, short view and name it with `gateView:`:
+When a step waits for your approval, its gate shows one view between who asks and your word. With no view written, Nemia makes it, in this order: the files the step wants a yes for, the pictures and texts it handed on, what you have to do, the changes, the questions, the start of its closeout with a count for each list, and the budgets. What is empty is left out.
+
+To say what matters first, write a second, short view and name it with `gateView:`:
 
 ```yaml
 output: themis.schema.json
@@ -81,12 +85,19 @@ sdlc's design step has a longer one. It counts the files, steps and tests its sp
 packages/templates/sdlc/agents/seldon/gate-view.json
 ```
 
-A gate view differs from a closeout's view in four ways:
+Place any field by name, in any order: `field:questions` first, say, if your step asks some. To place the files it wants a yes for, which are in no field, use `ChangedFiles`:
 
-- You may leave fields out. Nemia adds none, and the whole closeout is one press away.
-- A part whose fields are all empty is not shown, so an empty list is not counted. If nothing is left, the gate shows what it shows without a view.
-- It shows the step's files only if you place them with `Files`. Without a gate view, the gate shows them itself.
-- It may not read a field the gate already has a section for: questions, changes, asks and budgets. The refusal names the section.
+```json
+"changed": { "type": "ChangedFiles", "props": {}, "children": [] }
+```
+
+You choose the order, but not what is missing. Whatever approving acts on and your view leaves out is added after it, in this order: the files to accept, what you have to do, the changes, the questions, the budgets.
+
+A gate view differs from a closeout's view in three ways:
+
+- You may leave any other field out. Nemia adds none, and the whole closeout is one press away.
+- A part whose fields are all empty is not shown, so an empty list is not counted. If nothing is left, the gate shows Nemia's view.
+- It shows the files the step handed on only if you place them with `Files`. Nemia's view shows them itself.
 
 A `Count` or a `First` needs a list, in either view. In a closeout's view, neither can stand in for a field: write it under a key of its own, and Nemia still shows the whole field.
 
@@ -94,7 +105,7 @@ In a template, an agent's gate view is `agents/<name>/gate-view.json`. A step's 
 
 ## Read one from the API
 
-A step read with `fields=*` serves its closeout's `view`, and its `gateView` where the step has one, beside its `output`. Neither repeats the output: a prop filled by a field is `{ "$state": "/output/<field>" }`, a JSON Pointer to the value in that same `output`.
+A step read with `fields=*` serves its closeout's `view`, and its `gateView` where the step has a gate, beside its `output`. Each says its `source`: `authored`, or `default` where Nemia made it. Neither repeats the output: a prop filled by a field is `{ "$state": "/output/<field>" }`, a JSON Pointer to the value in that same `output`.
 
 ## The catalog
 

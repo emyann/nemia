@@ -3,7 +3,7 @@
  * changes behind it, its questions, its budgets, an earlier answer), and the api's answers to an approval and a send-back.
  */
 import { http, HttpResponse } from 'msw';
-import { type FilesAnswered, type StepAsk, defaultViewOf, gateViewOf } from 'objects';
+import { defaultViewOf, type FilesAnswered, type GateAsks as GateFacts, filesHandedOf, gateViewOf, gateWithAsked, type StepAsk } from 'objects';
 import type { Question } from 'ui/facts/closeoutParts';
 import type { StepCloseout } from '../../src/lib/api/tries';
 import type { Frozen } from 'ui/facts/frozen';
@@ -150,12 +150,35 @@ export const FILES_VIEW = {
 };
 
 /**
- * A closeout with the gate view `view`, filled as the api serves it; `empty`, the lists it gave nothing in; `artifacts`, the files it
- * named.
+ * A view that places every part a person answers, each by its name and in an order of its own, with the approach and the files among them.
+ */
+export const EVERY_VIEW = {
+  root: 'root',
+  elements: {
+    ...PLANNED_VIEW.elements,
+    root: {
+      type: 'Stack',
+      props: {},
+      children: ['field:caps', 'decisions', 'approach', 'field:cards', 'changed', 'handed', 'field:asks', 'risks'],
+    },
+    decisions: { type: 'Group', props: { title: 'Before you answer' }, children: ['files', 'field:open'] },
+    changed: { type: 'ChangedFiles', props: {}, children: [] },
+    handed: { type: 'Files', props: { title: 'Files to look at' }, children: [] },
+  },
+};
+
+/** What a story's gate shows by a view its step's author wrote: the view, and the node Nemia draws each field it places by name by. */
+type Written = { view: Parameters<typeof gateViewOf>[0]; fields: Parameters<typeof gateViewOf>[1]['fields'] };
+
+/** A closeout whose gate has a view its author wrote, which the gate's asks fill (`gateRun`). */
+type ViewedCloseout = StepCloseout & { written?: Written };
+
+/**
+ * A closeout whose gate shows the view `view`; `empty`, the lists it gave nothing in; `artifacts`, the files it named.
  */
 export const viewedCloseout = (
   empty: readonly (keyof typeof PLANNED)[] = [],
-  view: Parameters<typeof gateViewOf>[0] = PLANNED_VIEW,
+  view: Written['view'] = PLANNED_VIEW,
   artifacts: StepCloseout['artifacts'] = [],
 ) => {
   const output = { ...PLANNED, ...Object.fromEntries(empty.map((name) => [name, []])) } satisfies Record<string, unknown>;
@@ -164,8 +187,22 @@ export const viewedCloseout = (
     [],
   ).elements;
   const fields = Object.keys(PLANNED_SCHEMA).map((name) => ({ name, node: picked[`field:${name}`] ?? null }));
-  const gateView = gateViewOf(view, fields, output, artifacts.length > 0);
-  return { ...SPEC, output, artifacts, schema: PLANNED_SCHEMA, gateView } as unknown as StepCloseout;
+  return { ...SPEC, output, artifacts, schema: PLANNED_SCHEMA, written: { view, fields } } as unknown as ViewedCloseout;
+};
+
+/** The node Nemia draws each field a person answers by. */
+const ANSWERED_FIELDS = [
+  { name: 'open', node: { type: 'Questions', props: { field: 'open' }, children: [] } },
+  { name: 'asks', node: { type: 'Asks', props: { field: 'asks' }, children: [] } },
+  { name: 'cards', node: { type: 'Changes', props: { items: null }, children: [] } },
+  { name: 'caps', node: { type: 'Budgets', props: {}, children: [] } },
+] as const satisfies Written['fields'];
+
+/** The view `written` for a gate as the api serves it: filled, with what the gate asks and it leaves out added after it. */
+const servedView = ({ view, fields }: Written, { output, artifacts }: StepCloseout, asks: GateFacts) => {
+  const fill = { fields: [...fields, ...ANSWERED_FIELDS], output, handed: filesHandedOf(artifacts), asks };
+  const drawn = gateViewOf(view, fill);
+  return drawn && { ...gateWithAsked(drawn, fill), source: 'authored' as const };
 };
 
 /** Where the api serves the before of a picture whose commit git no longer has: `goneHandler` answers it. */
@@ -241,10 +278,12 @@ export const picturesHandler = http.get<{ file: string }>('/api/runs/r-1/steps/d
 
 /** What a story's gate asks: each is none unless it is given, and its step's closeout is the plain one. */
 export type GateAsks = {
-  closeout?: StepCloseout;
+  closeout?: ViewedCloseout;
   asks?: readonly StepAsk[];
   changes?: Gated['changes'];
   questions?: readonly Frozen<Question>[];
+  /** The questions of other fields than `open`, by field. */
+  more?: Readonly<Record<string, readonly Frozen<Question>[]>>;
   budgets?: Gated['budgets'];
   role?: Gated['role'];
   files?: Gated['files'];
@@ -252,8 +291,19 @@ export type GateAsks = {
 };
 
 /** The run at its gate, asking what `asks` says; with an earlier answer, the gate is of try 2. */
-export function gateRun({ asks = [], changes = [], questions = [], budgets: caps, role, files, answered, closeout: said = SPEC }: GateAsks) {
-  const closeout = { ...said, questions: questions.length > 0 ? [{ field: 'open', questions }] : [] } as StepCloseout;
+export function gateRun({ asks = [], changes = [], questions = [], more = {}, budgets: caps, role, files, answered, closeout: said = SPEC }: GateAsks) {
+  const { written, ...given } = said;
+  const fields = Object.entries({ open: questions, ...more }).flatMap(([field, asked]) => (asked.length > 0 ? [{ field, questions: asked }] : []));
+  const gateView =
+    written &&
+    servedView(written, said, {
+      questions: fields.map(({ field }) => field),
+      asks: asks.some((ask) => ask.kind === 'do') ? ['asks'] : [],
+      files: files !== undefined,
+      changes: (changes ?? []).length > 0,
+      budgets: caps !== undefined,
+    });
+  const closeout = { ...given, questions: fields, ...(gateView ? { gateView } : {}) } as StepCloseout;
   const asked = { ...tryOf(1, CODES.done, true, { ...SPEC, outcome: 'blocked', needs: 'Say what is kept.' }, false) };
   const second = {
     ...tryOf(2, CODES.gate, true, closeout),

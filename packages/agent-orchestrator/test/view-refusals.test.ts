@@ -128,32 +128,32 @@ describe('the fix of a name not declared is said for the owner of the view, and 
   const read = (file: string) => ({ 'x.schema.json': SCHEMA, 'x.view.json': VIEW })[file];
   const KEYS = 'output: x.schema.json\nview: x.view.json\n';
   const agent = parseAgent('scribe', `---\nrole: R\ndescription: D\n${KEYS}---\nBe it.\n`, read);
-  const saidBy = (load: () => unknown) => {
+  const causesOf = (load: () => unknown) => {
     try {
       load();
     } catch (refused) {
-      return (refused as WorkflowError).details?.causes?.map((cause) => cause.message);
+      return (refused as WorkflowError).details?.causes;
     }
     return undefined;
   };
-  const words = (where: string, owner: 'step' | 'agent') =>
+  const refusedFor = (where: string, owner: 'step' | 'agent') =>
     viewRefusals(
       { use: 'closeout', root: 'root', nodes: [node('root', 'Stack', { children: ['field:notez'] })] },
       [{ name: 'notes', list: false, answered: false }],
       owner,
-    ).map((refusal) => `${where}: \`view: x.view.json\`: ${refusal.message}`);
-  const ROWS: Record<string, { load: () => unknown; said: string[] }> = {
+    ).map((refusal) => ({ reason: 'FieldValueInvalid', field: 'view', message: `${where}: \`view: x.view.json\`: ${refusal.message}` }));
+  const ROWS: Record<string, { load: () => unknown; causes: unknown[] }> = {
     "a step's own view": {
       load: () => parseWorkflow('a', `---\nkind: step\nplace: git\n${KEYS}---\nDo it.\n`, read),
-      said: words('a', 'step'),
+      causes: refusedFor('a', 'step'),
     },
     "a step with an agent, its agent's view judged with the step's fields": {
       load: () => parseWorkflow('a', '---\nkind: step\nplace: git\nagent: scribe\n---\nDo it.\n', read, new Map([['scribe', agent]])),
-      said: words('a', 'step'),
+      causes: refusedFor('a', 'step'),
     },
-    "an agent's view judged alone": { load: () => viewsJudged(agent), said: words('agents/scribe.md', 'agent') },
+    "an agent's view judged alone": { load: () => viewsJudged(agent), causes: refusedFor('agents/scribe.md', 'agent') },
   };
-  for (const [row, { load, said }] of Object.entries(ROWS)) test(row, () => assert.deepEqual(saidBy(load), said));
+  for (const [row, { load, causes }] of Object.entries(ROWS)) test(row, () => assert.deepEqual(causesOf(load), causes));
 });
 
 test("the parts the proofs read are the catalog's: a part added to the catalog is added to the refusals", () => {

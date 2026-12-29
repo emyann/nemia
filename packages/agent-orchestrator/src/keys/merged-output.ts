@@ -61,7 +61,7 @@ export function mergedOutput(
     additionalProperties: false as const,
   };
   const merged = { file: declaring.file, schema, owners, ...shapesKept({ ...fromAgent?.shapes, ...own?.shapes }) };
-  return withViews(step, merged, viewsMerged(views));
+  return withViews(step, merged, viewsMerged(views), 'step');
 }
 
 /** The views written of one output: how its closeout reads, and what its gate shows of it. */
@@ -79,8 +79,9 @@ const viewsMerged = ({ agent, step }: { agent: Views; step: Views }) => ({
  * @param step The step's name, or an agent's file, which a refusal starts with.
  * @param output The output of the step, or of the agent alone, undefined where it declares none.
  * @param views The views its author wrote, each undefined where none.
+ * @param owner Whose output it is: a step's, or an agent's alone, whose refusals name another fix.
  */
-export function withViews(step: string, output: StepOutput | undefined, views: Views) {
+export function withViews(step: string, output: StepOutput | undefined, views: Views, owner: OutputOwner['by']) {
   let held = output;
   for (const [key, use] of [
     ['view', 'closeout'],
@@ -94,7 +95,7 @@ export function withViews(step: string, output: StepOutput | undefined, views: V
         field: key,
         message: `${step}: \`${key}: ${view.file}\` places the fields of an \`output:\`, and none is declared here. Give it an \`output:\` schema, or delete the line.`,
       });
-    viewChecked(step, view, held, use);
+    viewChecked(step, view, held, use, owner);
     held = { ...held, [key]: view };
   }
   return held;

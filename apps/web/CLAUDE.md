@@ -51,7 +51,7 @@ root.
   `src/styles.css` from its npm package, under the exact family the package registers (`Michroma`, `Barlow`, `Chakra Petch`, `JetBrains Mono`),
   and given to the theme's hook (`--font-michroma`); the label face (`Archivo Variable`, `--font-label`) is the board's own.
   The symbols none of the five has are drawn from two faces served with them, declared under each family by
-  `src/components/look/symbols.css`: Noto Sans Math for `← → ↗ ≥ ✓ ⧉`, and the symbols subset of Noto Sans Symbols 2 for `✕ ✗`, which
+  `src/components/look/symbols.css`: Noto Sans Math for `← → ↓ ↗ ≥ ✓ ⧉`, and the symbols subset of Noto Sans Symbols 2 for `✕ ✗`, which
   Noto Sans Math lacks. Each rule's `unicode-range` is its face's characters alone, one rule per face `styles.css` loads, its
   descriptors exact: a character the board adds that its faces lack joins every rule of the symbol face that has it, so no reader's
   system font draws it.
@@ -315,7 +315,13 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   shared, two at most where `STORIES_WORKERS=<n>` asks more; one a core under CI (`CI` set), or as many as is asked; an ask no whole
   number is refused as the config loads (`storiesWorkersOf`, `.storybook/workers.ts`, proved by `contracts/stories-workers.contract.ts`),
   the bound said on the runner's first line. The files one worker runs share its page (`isolate: false`): a story puts back what it
-  changes of the page or of a module. A story axe fails today says `a11y: { test: 'todo' }` itself, and the
+  changes of the page or of a module, and `compare.ts` gives the clock back after each file. Vitest runs a setup file again only under an
+  address that carries the time, so a clock left stopped leaves every file from a page's third on uncompared, and passing. A run in which
+  a story passed uncompared fails, naming its file, and each run ends on how many story files were compared (`.storybook/everyCompared.ts`);
+  `test/e2e/redraw.test.ts` holds both. A story whose dialog is open puts the focus down by `atRest` or `settled`
+  (`packages/ui/stories/play.ts`), not by a blur, which races what the dialog does with the focus; one that closes a dialog waits first
+  for the button that opened it to have the focus again, and one that presses in a dialog what then goes away (an option, a button
+  its answer removes) waits first for the dialog to have taken the focus for good (`takenForGood`, there too). A story axe fails today says `a11y: { test: 'todo' }` itself, and the
   count only shrinks.
 - A page body's stories (`Pages/`, the runs page's `components/run/RunsPage.stories.tsx` the pattern) answer its reads through MSW
   (`parameters.msw`), with handlers over fixtures typed by `objects`' own types (`.storybook/fixtures/`), so a key the api renames

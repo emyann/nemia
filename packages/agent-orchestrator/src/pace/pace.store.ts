@@ -4,8 +4,8 @@
  * that alone, never on the event's content; and a timer, its backstop, runs it anyway, for every write no event reaches. `followFeed`
  * (`feed/feed.verb.ts`) is the same shape for a reader: it wakes on the feed's hub and keeps a beat.
  *
- * Here: the signal (`StoreWrites`, which the keyspace, the chat and what files a task publish to: `writesPublished`); the loop that waits on it (`paced`) is
- * `paced.verb.ts`'s, a verb, as the sweeps' loop was. A store: it keeps one hub in the process, and reads no file. A
+ * Here: the signal (`StoreWrites`, which the keyspace, the chat and what files a task publish to: `writesPublished`); the loop that
+ * waits on it (`paced`) is `paced.verb.ts`'s, a verb, as the sweeps' loop was. A store: it keeps one hub in the process, and reads no file. A
  * process that provides no signal (`storeWritesLayer`) has loops that run on their backstop alone.
  */
 import { Context, Effect, Layer, PubSub } from 'effect';

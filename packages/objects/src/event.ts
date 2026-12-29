@@ -17,6 +17,7 @@
  * - The fields the feed qualifies a reason with stay beside it: `waits`, `on` (what a `Waiting` line waits on), `via` (where an
  *   `AwaitingAnswer` line's answer is asked), and on a `ToolDenied` or a `ToolUnchecked` line the `call` refused and the step's `try`;
  *   and on an `Ungranted` line the `request`: the call no role granted.
+ * - A lifecycle event (`LIFECYCLE_EVENTS`) says the version of its promise (`lifecycle`), and is served only to a selector that names it.
  * - An Event is a pointer to the run, whose decision is the truth. Of a step that waits on a person it carries what a reader needs to
  *   choose what to read next: what stops it (`blockers`: why, whole, and the recommended fix by its name alone), and how many questions
  *   and how many other things it asks of them. It holds no question, and no command of a fix.
@@ -28,6 +29,7 @@ import { API_VERSION, ObjectMeta, listOf, describedNumber } from './meta.ts';
 import { Blocker } from './remedy.ts';
 import { Actor } from './token.ts';
 import { ANSWER_VIA, EVENT_REASONS, EVENT_SOURCES, EVENT_TYPES, EVENT_WAITS, INVOLVED_KINDS, RESOURCE_VERBS, WAIT_ON } from './words.ts';
+import { LIFECYCLE_VERSIONS } from './words-lifecycle.ts';
 
 /**
  * What an Event is about: its kind, and its name — a run's id, `<run>/<step>`, a daemon's pid, `store`, a factory's or a proposal's name.
@@ -109,6 +111,12 @@ export const Event = Schema.Struct({
   reason: Schema.Literals(EVENT_REASONS).annotate({
     description: 'What happened, as a code a machine selects on; Unknown for a reason this version does not know.',
   }),
+  lifecycle: Schema.optionalKey(
+    Schema.Literals(LIFECYCLE_VERSIONS).annotate({
+      description:
+        'The version of the promise a lifecycle event is written under: its reason keeps its name and its meaning while the version stands. A list or a watch shows these events only to a selector that names them, lifecycle=v1 or the reason itself. Absent on any other event.',
+    }),
+  ),
   type: Schema.Literals(EVENT_TYPES).annotate({
     description: 'How serious it is: Normal for routine news, Warning for something gone wrong.',
   }),
@@ -134,7 +142,9 @@ export const Event = Schema.Struct({
     Schema.String.annotate({ description: 'The call refused, on a ToolDenied or a ToolUnchecked line; absent on any other.' }),
   ),
   try: Schema.optionalKey(
-    describedNumber("The step's try the call was refused in, on a ToolDenied or a ToolUnchecked line; absent on any other."),
+    describedNumber(
+      "The step's try the event is of, on a lifecycle event of a step, or the one the call was refused in, on a ToolDenied or a ToolUnchecked line; absent on any other.",
+    ),
   ),
   blockers: Schema.optionalKey(eventBlockers),
   questions: Schema.optionalKey(eventQuestions),

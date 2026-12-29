@@ -34,6 +34,7 @@ const LINE_KEYS: readonly string[] = [
   'type',
   'waits',
   'source',
+  'lifecycle',
 ];
 
 /** The refusal of a `-l` given nothing to match, or one of the command's own flags for it: the forms, then the keys a line carries. */

@@ -20,7 +20,7 @@
     },
     {
       "term": "Admission",
-      "meaning": "a queued task's word to start, given by `admit` or by the engine under its ceiling (a pool's own, or none) and, while it keeps a `reserved` floor, the machine's memory: the requests of what holds a slot within its total, and the newcomers within what is available now, each bounded too by the slice the engine's scopes are made in (its ceiling and working set), where it names one; a waiter for memory holds its need against the waiters behind it of a lower priority.",
+      "meaning": "a queued task's word to start, given by `admit` or by the engine under its ceiling (a pool's own, or none) and, while it keeps a `reserved` floor, the machine's memory: the requests of what holds a slot within its total, and the newcomers within what is available now, each bounded too by the slice the engine's scopes are made in (its ceiling and working set), where it names one; a waiter for memory holds its need against the waiters behind it of a lower priority that ask more than 64Mi.",
       "see": {
         "label": "Admission",
         "href": "/runtime/#admission"

@@ -306,10 +306,14 @@ const withVersion = (obj: Record<string, unknown>, version: string) => {
 };
 
 /** The files a release writes its version into, from the repository's root. */
-export const VERSIONED = ['package.json', 'package-lock.json'] as const;
+export const VERSIONED = ['package.json', 'package-lock.json', 'packages/sdk/package.json'] as const;
+
+/** The published package's entry in the lockfile, which npm writes with the version of its manifest. */
+const SDK = 'packages/sdk';
 
 /**
- * A file of `VERSIONED` with a release's version written in it, as npm writes it: the root's, and in the lockfile the root package's too.
+ * A file of `VERSIONED` with a release's version written in it, as npm writes it: in the lockfile, the root package's and the published
+ * package's too.
  *
  * @param file which of them `text` is.
  * @param text its whole text before.
@@ -319,12 +323,12 @@ export const versioned = (file: (typeof VERSIONED)[number], text: string, versio
   const top = withVersion(JSON.parse(text) as Record<string, unknown>, version) as Record<string, unknown> & {
     packages?: Record<string, Record<string, unknown>>;
   };
-  const root = file === 'package-lock.json' ? top.packages?.[''] : undefined;
-  const written = root === undefined ? top : { ...top, packages: { ...top.packages, '': withVersion(root, version) } };
-  return JSON.stringify(written, null, 2) + '\n';
+  const packages = file === 'package-lock.json' ? top.packages : undefined;
+  if (packages !== undefined) for (const at of ['', SDK]) if (packages[at] !== undefined) packages[at] = withVersion(packages[at], version);
+  return JSON.stringify(top, null, 2) + '\n';
 };
 
-/** The files of `VERSIONED` the working tree at `root` holds: a repository may have no lockfile. */
+/** The files of `VERSIONED` the working tree at `root` holds: a repository may have no lockfile, or no published package. */
 const versionedIn = (root: string) => VERSIONED.filter((file) => fs.existsSync(path.join(root, file)));
 
 /**

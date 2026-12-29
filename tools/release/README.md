@@ -45,7 +45,7 @@ operator's local `nemia-*` tags are never read. The bump of a release is the hig
 last release, those whose merge commit is in `<last tag>..origin/main` (`bump`); an unlabelled one counts for none and is listed apart
 in the pull request's body. The next version (`nextVersion`) is the last bumped, never below `FIRST`, `1.0.0`: the last tag today is
 `v0.3.0`, so the first release is `v1.0.0`. The version lives in the root `package.json` `version` and the lockfile's root (its
-`version` and `packages[""].version`), written as npm writes them. It is the version a person reads: `nemia version`'s first line,
+`version` and `packages[""].version`), and in `packages/sdk/package.json` and its lockfile entry (`VERSIONED`), written as npm writes them. It is the version a person reads: `nemia version`'s first line,
 `GET /api/server?include=version` and the board's bottom bar read the root `package.json` (`agent-orchestrator`'s `VERSION`), which the archive holds
 at the same place as a checkout, and `tools/guards/test/release.test.ts` holds that read to the file the bump writes.
 
@@ -75,7 +75,7 @@ at the same place as a checkout, and `tools/guards/test/release.test.ts` holds t
   where no release pull request is open, or where `release` is not on main's tip: `pr` is about to rebuild it, and dispatches then.
 - **`tag`** runs where the root `package.json` on main names a version `V` with no tag `vV` on the origin, or a tag with no release
   on it: it finds the first-parent commit of main that set `V` (the release pull request's merge commit), tags it `vV`, and makes the
-  GitHub release `vV` on the tag as a draft, with the notes generated since the previous release. Nothing is published to npm; the
+  GitHub release `vV` on the tag as a draft, with the notes generated since the previous release. The
   assets are attached by the jobs after it, and the draft published once they are (*The assets*).
 
 ## The assets
@@ -147,6 +147,38 @@ credential. A person activates the harness their sessions run on after the insta
 `tools/guards/test/release-platforms.test.ts`); `nemia doctor` then names its sign-in, a command
 the person types on the server. `nemia doctor fix <harness> --index 1` removes it again. An upgrade carries the harnesses activated
 before it to the new release's pins (`nemia doctor carry`); it never runs the installer.
+
+## The package on npm
+
+A release publishes one package, `@nemia/sdk` (`packages/sdk`), at the release's own version. `sdk.ts` holds the two verbs:
+
+```sh
+node tools/release/sdk.ts due               # does npm lack the version main names?
+node tools/release/sdk.ts publish <tarball> # gives npm the tarball, unless it has the version
+```
+
+- The `tag` job runs `due` last: `sdk=true` where the release's tag holds the package and npm has the package without that version. If npm
+  does not answer, the step fails alone, the rest of the release goes on, and the next push asks again.
+- The `sdk` job checks out the tag, installs the dependencies with no install script and packs the tarball
+  (`node packages/sdk/pack.ts --out <dir>`). Its token reads the code and nothing else.
+- The `sdk-publish` job publishes that tarball. It runs in the GitHub environment `npm`, with `id-token: write`, and installs nothing.
+  npm trusts it by the identity GitHub signs for the job, so there is no npm token to keep.
+
+Neither job waits on the archives, and the archives wait on neither. All of them wait on the tag: where GitHub refuses it, push the tag
+by hand and run `gh workflow run release.yml`.
+
+A pull request proves all of it but the publish itself: `packages/sdk/test/pack.boundary.test.ts` packs the package and installs it outside
+the repository, and `tools/guards/test/release-sdk.boundary.test.ts` runs both verbs against a registry on the loopback.
+
+**Before the first publish** nothing is published and no release fails: `due` prints the commands below. npm trusts a workflow only for a
+package it already has, so a person does this once:
+
+1. Make the npm organization `nemia`, with two-factor sign-in.
+2. Make the GitHub environment `npm` (Settings → Environments), with `main` as its only deployment branch.
+3. Publish the first version by hand, from a clone at a release's tag that holds the package:
+   `npm ci`, `node packages/sdk/pack.ts --out <dir>`, then `npm publish <the tarball it prints> --access public`.
+4. On npm, make this workflow the package's trusted publisher: `emyann/nemia`, `release.yml`, environment `npm`
+   (`npm trust github --help` says the command). Then, in the package's settings, disallow tokens.
 
 ## The settings it needs
 

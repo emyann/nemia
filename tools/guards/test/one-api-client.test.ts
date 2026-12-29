@@ -6,6 +6,9 @@
  * an error body's decoding — drifts from the other's, as it did when the orchestrator's CLI, then forwarded to another machine's api,
  * built its own and a `nemia chat allow` was refused 415.
  *
+ * `@nemia/sdk` calls the api with `fetch` (`packages/sdk/src/api.ts`): it ships in a person's program, without effect, and its paths and
+ * shapes are held to the `Api` by its own tests.
+ *
  * Turbo caches this package's pass by its inputs, so a change elsewhere alone replays it: `npx turbo run test --force`.
  */
 import { test } from 'vitest';

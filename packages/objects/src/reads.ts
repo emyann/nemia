@@ -173,6 +173,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'skills.filesLibrary': { shape: 'one', why: "a skill's files by path, as many as its folder holds" },
   'addOns.listAll': LIST,
   'addOns.get': ONE,
+  'addOns.icon': { shape: 'bytes', why: "an add-on's picture, of 64 KiB at most, served as its bytes, never as JSON" },
   'templates.listAll': LIST,
   'templates.get': ONE,
   'templates.workflows': LIST,

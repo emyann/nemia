@@ -187,6 +187,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'skills.read': at('create', 'skills', 'read', null),
   'addOns.listAll': at('list', 'addons', null, 'get'),
   'addOns.get': at('get', 'addons', null, 'get'),
+  'addOns.icon': at('get', 'addons', 'icon', null),
   'templates.listAll': at('list', 'templates', null, 'get'),
   'templates.get': at('get', 'templates', null, 'get'),
   'templates.workflows': at('get', 'templates', 'workflows', null),

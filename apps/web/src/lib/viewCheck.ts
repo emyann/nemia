@@ -3,10 +3,10 @@
  * (`viewStandOf`, proved by contracts/view-check.contract.ts). The board judges no view: what it reads is the api's dry run of the save.
  */
 import type { StatusCause } from 'objects';
-import type { DraftAnswer, DraftCause, ViewAsked, ViewKey, ViewStand, ViewStandOf } from '../../contracts/view-check.contract.ts';
+import type { DraftAnswer, DraftCause, ViewKey, ViewStand, ViewStandOf } from '../../contracts/view-check.contract.ts';
 import { problemOf } from './stepEdit.ts';
 
-export type { ViewAsked, ViewKey, ViewStand };
+export type { ViewKey };
 
 /** What the api's dry run of a whole draft answered: it would be written, it is refused, or it was not judged. */
 export type DraftChecked = { kind: 'clean' } | { kind: 'refused'; message: string; causes: readonly StatusCause[] } | { kind: 'unread' };
@@ -57,7 +57,8 @@ export const draftAnswerOf = (checked: DraftChecked | null, step: string | null)
  * The word under a box: none where nothing is written in it.
  * @param stand What the box says (`viewStandOf`).
  */
-export const standWord = ({ word, says }: ViewStand) => {
+export const standWord = (stand: ViewStand) => {
+  const { word, says } = stand;
   if (word === 'refused') return `${says.length} problem${says.length === 1 ? '' : 's'}`;
   return { empty: '', checking: 'Checking', valid: 'Valid', elsewhere: 'Not checked', unread: 'Not checked' }[word];
 };

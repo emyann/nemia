@@ -64,9 +64,9 @@ export function ViewBox({
           <ul data-view-says className="m-0 flex list-none flex-col gap-1 p-0">
             {stand.says.map(({ key, message }) => (
               <li key={`${key}:${message}`} className="min-w-0 border-l-2 border-failure pl-2">
-                <Markdown className="text-body-small wrap-anywhere text-on-surface">
-                  {key === null || key === viewKey ? message : `\`${key}\`: ${message}`}
-                </Markdown>
+                <Body component="div" size="small" colorRole="on-surface">
+                  <Markdown className="wrap-anywhere">{key === null || key === viewKey ? message : `\`${key}\`: ${message}`}</Markdown>
+                </Body>
               </li>
             ))}
           </ul>

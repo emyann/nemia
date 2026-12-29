@@ -434,7 +434,7 @@ const refused: Refuse = (words, status, answer) => {
 };
 
 /** What a save of a folder of yours sends: its steps, the files beside them, and its page where it changed, over `base`, as read. */
-export type WorkflowSave = {
+type WorkflowSave = {
   base: Pick<WorkflowListing, 'version' | 'steps' | 'nodes'>;
   steps: readonly StepWritten[];
   beside: readonly BesideFile[];

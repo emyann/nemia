@@ -46,7 +46,9 @@ export function ViewCatalogList({ list }: { list: Listed }) {
 function Entry({ name, said, children }: { name: string; said: string; children?: ReactNode }) {
   return (
     <li className="grid min-w-0 gap-x-4 gap-y-0.5 @md/catalog:grid-cols-[8rem_minmax(0,1fr)]">
-      <span className="font-mono text-body-small wrap-anywhere text-on-surface">{name}</span>
+      <Body component="span" size="small" colorRole="on-surface" className="font-mono wrap-anywhere">
+        {name}
+      </Body>
       <div className="min-w-0">
         <Body component="p" size="small" className="m-0">
           {said}
@@ -82,9 +84,9 @@ function Parts({ parts }: { parts: ViewCatalog['parts'] }) {
           .map((part) => (
             <Entry key={part.part} name={part.part} said={part.said}>
               {propsOf(part).map((prop) => (
-                <p key={prop} className="m-0 font-mono text-body-small wrap-anywhere">
+                <Body component="p" size="small" key={prop} className="m-0 font-mono wrap-anywhere">
                   {prop}: {fieldTypeWord(part.props, prop, undefined)}
-                </p>
+                </Body>
               ))}
             </Entry>
           ))}
@@ -114,7 +116,9 @@ function Shapes({ shapes }: { shapes: ViewCatalog['shapes'] }) {
     <Entries>
       {shapes.map(({ shape, said, part }) => (
         <Entry key={shape} name={shape} said={said}>
-          <p className="m-0 font-mono text-body-small wrap-anywhere">{part}</p>
+          <Body component="p" size="small" className="m-0 font-mono wrap-anywhere">
+            {part}
+          </Body>
         </Entry>
       ))}
     </Entries>

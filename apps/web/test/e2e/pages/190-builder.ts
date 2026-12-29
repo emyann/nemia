@@ -38,8 +38,16 @@ async function pasteSchema(builder: Locator, step: string, text: string) {
     throw new Refused(`a schema pasted for ${step} is written beside it as ${step}.schema.json — the form says ${file}`);
 }
 
-/** A view of the schema pasted, its root a part named `type`, as a person writes it. */
-const viewOf = (type: string) => JSON.stringify({ root: 'root', elements: { root: { type, props: {}, children: ['field:risks'] } } });
+/** A view of the schema pasted, as a person writes it: `more`, the nodes its root holds beside the field. */
+const viewWith = (more: Record<string, unknown>) =>
+  JSON.stringify({
+    root: 'root',
+    elements: { root: { type: 'Stack', props: {}, children: [...Object.keys(more), 'field:risks'] }, ...more },
+  });
+
+/** A view that reads, and one that names a part the catalog lacks. */
+const VIEW = viewWith({});
+const WRONG_VIEW = viewWith({ aside: { type: 'Column', props: {}, children: [] } });
 
 /** `text` written in the `view` box of `step`'s form, which is open, and the word its check ends on, `word`; it answers the box. */
 async function writeView(builder: Locator, step: string, text: string, word: RegExp) {
@@ -156,14 +164,14 @@ export default {
       await expectVisible(builder, `Build opens ${yours.name}'s builder`);
       await addStep(builder, 'build', 'Build what PLAN.md says.');
       await pasteSchema(builder, 'build', PASTED);
-      const view = await writeView(builder, 'build', viewOf('Column'), /^1 problem$/);
+      const view = await writeView(builder, 'build', WRONG_VIEW, /^1 problem$/);
       await expectVisible(
         view.locator('[data-view-says]', { hasText: 'Column' }),
         'a part the catalog lacks is refused under the box, by name',
       );
       if (await builder.getByRole('button', { name: 'Save', exact: true }).isDisabled())
         throw new Refused('a view refused never holds Save: the api judges the save itself');
-      await writeView(builder, 'build', viewOf('Stack'), /^Valid$/);
+      await writeView(builder, 'build', VIEW, /^Valid$/);
       await expectCount(view.locator('[data-view-says]'), 0, 'and once written right, nothing is left to fix');
       await drawEdge(refused, builder, 'plan', 'build');
       await drawEdge(refused, builder, 'build', 'plan');
@@ -500,8 +508,7 @@ export default {
         'the block shows the check set in its form',
       );
       await pasteSchema(builder, 'implement', PASTED);
-      const view = viewOf('Stack');
-      await writeView(builder, 'implement', view, /^Valid$/);
+      await writeView(builder, 'implement', VIEW, /^Valid$/);
 
       const [saved] = await Promise.all([
         page.waitForResponse(puts(name), { timeout: WAIT_MS }),
@@ -553,7 +560,7 @@ export default {
           `---\nkind: step\nafter: plan\nplace: git\neffort: high\ncheck: npm test\noutput: implement.schema.json\nview: implement.view.json\n---\n${implement}\n`,
         ],
         ['implement.schema.json', `${PASTED}\n`],
-        ['implement.view.json', `${view}\n`],
+        ['implement.view.json', `${VIEW}\n`],
         ['plan.md', `---\nkind: step\nplace: git\n---\n${plan}\n`],
       ];
       if (JSON.stringify(filesIn(made)) !== JSON.stringify(files))

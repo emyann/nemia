@@ -12,17 +12,13 @@ export const CHECK_PAUSE = 500;
  *   asks again; `asks`, whether there is a view to check; and `check`, which asks the dry run of that draft, its signal aborted by a
  *   newer one.
  */
-export function useDraftCheck({
-  scope,
-  draft,
-  asks,
-  check,
-}: {
+export function useDraftCheck(of: {
   scope: readonly (string | null)[];
   draft: unknown;
   asks: boolean;
   check: (signal: AbortSignal) => Promise<DraftChecked>;
 }) {
+  const { scope, draft, asks, check } = of;
   const text = JSON.stringify(draft);
   const [rested, setRested] = useState(text);
   useEffect(() => {

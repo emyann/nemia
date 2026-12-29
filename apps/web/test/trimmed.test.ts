@@ -21,6 +21,13 @@ test("a schema's description goes, by each method that annotates one, and what s
       `const a=S.String.${method}({identifier:'Name'});`,
     );
   assert.equal(trimmedOf("S.String.annotate({ 'description': 'The name.' });"), 'S.String.annotate({});');
+  assert.equal(trimmedOf("describedNumber('How many.');"), 'describedNumber();');
+  assert.equal(trimmedOf("describedOne(S.Unknown, 'What it holds.');"), 'describedOne(S.Unknown);');
+  assert.equal(trimmedOf("const count = describedNumber;count('How many.');"), 'const count=describedNumber;count();');
+  assert.equal(
+    trimmedOf("const orNull = (s, description) => S.NullOr(s).annotate({ description });orNull(S.String, 'Its end; null where none.');"),
+    'const orNull=(s,description)=>S.NullOr(s).annotate({});orNull(S.String);',
+  );
 });
 
 test('what an endpoint says of itself stays, and so does a description no schema is annotated with', () => {
@@ -29,6 +36,7 @@ test('what an endpoint says of itself stays, and so does a description no schema
     "const row={description:'A workflow.'};",
     'S.Struct({description:S.String});',
     'S.String.annotate(words);',
+    "const row=(name,text)=>[name,text];row('run','A run.');",
   ])
     assert.equal(trimmedOf(kept), kept);
 });

@@ -6,5 +6,7 @@ import type { Example } from './examples.ts';
  * The view an example draws.
  * @param example The example.
  */
-export const filledOf = ({ gate, view, schema, output, made }: Example) =>
-  gate ? writtenGateViewOf(view, schema, output, made ?? {}) : writtenViewOf(view, schema, output);
+export const filledOf = (example: Example) => {
+  const { gate, view, schema, output, made } = example;
+  return gate ? writtenGateViewOf(view, schema, output, made ?? {}) : writtenViewOf(view, schema, output);
+};

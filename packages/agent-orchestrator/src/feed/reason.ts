@@ -29,7 +29,7 @@ import { PAUSE_WAIT } from '../list/list.ts';
 import { PERSON_WAITS, type AnswerVia, type WaitOn } from '../phase/phase.ts';
 import { firstPiece } from '../piece/piece.ts';
 import { SENT_NONE } from '../route/routed/index.ts';
-import type { EventSource, EventType, InvolvedKind } from 'objects';
+import type { EventSource, EventType, InvolvedKind, LifecycleVersion } from 'objects';
 
 /**
  * The kinds of thing the feed writes a line about: a run, one of its steps, a daemon that took the store, the store itself — its
@@ -58,9 +58,11 @@ export type Said = { word: string; note?: string };
 /**
  * What the feed knows of one reason: the kinds it is written of, how serious it is, who it is the deed of
  * (`source`, the tick's where it names none) and whether it is a one-shot — a fact written exactly once per occurrence rather than a word
- * that stands until it changes, counted off the feed's own lines and never a thing's last word (`isOnce`, `foldFeed`).
+ * that stands until it changes, counted off the feed's own lines and never a thing's last word (`isOnce`, `foldFeed`). A lifecycle event
+ * says the version of the promise it is written under (`lifecycle`, objects' `LIFECYCLE_EVENTS`): a program's, no person's word, remembered
+ * beside its run (`src/run-events/`) and passed over by the fold.
  */
-type Entry = { kinds: readonly InvolvedKind[]; type: LineType; source?: LineSource; once?: true };
+type Entry = { kinds: readonly InvolvedKind[]; type: LineType; source?: LineSource; once?: true; lifecycle?: LifecycleVersion };
 
 /** The word a run's line says once its record is gone from the store (`nemia delete runs`): the fold forgets the run on reading it. */
 export const REMOVED = 'removed';
@@ -121,6 +123,16 @@ export const LINE_WORDS = {
   Applied: 'applied',
   NotApplied: 'not applied',
   ApprovalLapsed: 'approval lapsed',
+  RunStarted: 'run started',
+  RunWaiting: 'run waits on a person',
+  RunSucceeded: 'run succeeded',
+  RunFailed: 'run did not succeed',
+  RunCancelled: 'run cancelled',
+  StepStarted: 'step started',
+  StepSignedOff: 'step signed off',
+  StepCheckPassed: 'step check passed',
+  StepCheckFailed: 'step check refused',
+  StepSentBack: 'step sent back',
 } as const satisfies Partial<Record<keyof typeof REASONS, string>>;
 
 /**
@@ -191,6 +203,16 @@ export const REASONS = {
   Applied: { kinds: ['Proposal'], type: 'Normal', once: true },
   NotApplied: { kinds: ['Proposal'], type: 'Warning', once: true },
   ApprovalLapsed: { kinds: ['Proposal'], type: 'Warning', once: true },
+  RunStarted: { kinds: ['Run'], type: 'Normal', lifecycle: 'v1' },
+  RunWaiting: { kinds: ['Run'], type: 'Normal', lifecycle: 'v1' },
+  RunSucceeded: { kinds: ['Run'], type: 'Normal', lifecycle: 'v1' },
+  RunFailed: { kinds: ['Run'], type: 'Warning', lifecycle: 'v1' },
+  RunCancelled: { kinds: ['Run'], type: 'Normal', lifecycle: 'v1' },
+  StepStarted: { kinds: ['Step'], type: 'Normal', lifecycle: 'v1' },
+  StepSignedOff: { kinds: ['Step'], type: 'Normal', lifecycle: 'v1' },
+  StepCheckPassed: { kinds: ['Step'], type: 'Normal', lifecycle: 'v1' },
+  StepCheckFailed: { kinds: ['Step'], type: 'Warning', lifecycle: 'v1' },
+  StepSentBack: { kinds: ['Step'], type: 'Normal', lifecycle: 'v1' },
 } as const satisfies Record<string, Entry>;
 
 /** One of the feed's reasons, the code a machine selects on. */
@@ -233,6 +255,12 @@ export const sourceOf = (reason: Reason) => (entryOf(reason).source ?? 'tick') s
  */
 export const isOnce = (reason: Reason) => (REASONS as Partial<Record<string, Entry>>)[reason]?.once === true;
 
+/**
+ * The version of the promise a lifecycle event is written under, by the table; undefined for a reason that is none.
+ * @param reason The reason to look up.
+ */
+export const lifecycleOf = (reason: Reason) => entryOf(reason).lifecycle;
+
 /** Where the parts of a note are joined, and where a message joins a word to its note. */
 const PART = ' · ';
 
@@ -273,6 +301,11 @@ const RUN_WORDS: readonly Rule[] = [
   { is: LINE_WORDS.AssigneeLapsed, reason: 'AssigneeLapsed' },
   { is: LINE_WORDS.RevisionsBehind, reason: 'RevisionsBehind' },
   { starts: 'failed', reason: 'Failed' },
+  { is: LINE_WORDS.RunStarted, reason: 'RunStarted' },
+  { is: LINE_WORDS.RunWaiting, reason: 'RunWaiting' },
+  { is: LINE_WORDS.RunSucceeded, reason: 'RunSucceeded' },
+  { is: LINE_WORDS.RunFailed, reason: 'RunFailed' },
+  { is: LINE_WORDS.RunCancelled, reason: 'RunCancelled' },
 ];
 
 /**
@@ -317,6 +350,11 @@ const STEP_WORDS: readonly Rule[] = [
   { is: LINE_WORDS.SessionLost, reason: 'SessionLost' },
   { is: LINE_WORDS.ClosedOut, reason: 'ClosedOut' },
   { is: LINE_WORDS.Ungranted, reason: 'Ungranted' },
+  { is: LINE_WORDS.StepStarted, reason: 'StepStarted' },
+  { is: LINE_WORDS.StepSignedOff, reason: 'StepSignedOff' },
+  { is: LINE_WORDS.StepCheckPassed, reason: 'StepCheckPassed' },
+  { is: LINE_WORDS.StepCheckFailed, reason: 'StepCheckFailed' },
+  { is: LINE_WORDS.StepSentBack, reason: 'StepSentBack' },
   { is: 'unknown', reason: 'Unknown' },
 ];
 

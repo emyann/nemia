@@ -224,6 +224,11 @@ describe('each refusal by its kind, and the file left as it was', () => {
       write: { ...asIs(), metadata: { labels: { 'not a key': 'x' } } },
       says: ['Invalid', 2],
     },
+    {
+      name: 'a new label under a key the feed reserves is Invalid',
+      write: { ...asIs(), metadata: { labels: { lifecycle: 'beta' } } },
+      says: ['Invalid', 2],
+    },
   ];
   for (const row of rows) {
     for (const dryRun of [false, true]) {

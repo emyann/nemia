@@ -307,6 +307,11 @@ printing `daemon down` and `daemon up` as the store's liveness changes (`livenes
 line of the feed. `--json` prints each line whole with its cursor; `-l` keeps the lines a selector takes — `-l waits=person` the lines that wait on a
 person.
 
+**The lifecycle events** are ten lines of the feed a program follows, under a versioned promise (`LIFECYCLE_EVENTS`,
+`packages/objects/src/words-lifecycle.ts`), and heard only by a selector that names `lifecycle` or the event's own reason. They are
+written by the pass, never by the fold that words the feed for a person: `tellRun` (`src/run-events/run-events.verb.ts`) writes those due
+through the Run door (`events.tell`), the lines and the run's row of `run_events` in one transaction, before the pass files anything.
+
 **Subscriptions** are the feed said to a long-lived task: `nemia apply -f subscription.yaml` (`src/subscription/subscription.verb.ts`,
 also `POST /api/subscriptions/:name`) puts a row in the keyspace's `subscriptions` table, the person's, and the daemon's deliverer (`subscriptionController`
 in `src/controller/subscription.verb.ts`, forked by `up`; its read is `subscriptionsOnce` in `src/subscription/deliver.verb.ts`) follows the feed for each, writing where it is beside it

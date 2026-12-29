@@ -6,8 +6,8 @@
  * `record/record.ts`); the inbox is the Card door's (`src/cards/cards.store.ts`).
  *
  * Two layers of one code: the keyspace (`runRecords`, `records.store.ts`), each method an Effect over the store's SQLite file
- * (`<root>/db/state.db`) with a run's row and the rows beside it (`runs`, `run_asks`, `run_said`, `run_children`, `card_claims`,
- * `run_forgetting`), which the default gives a program at the root it is given (`StoreRoot`); and the memory stand-in
+ * (`<root>/db/state.db`) with a run's row and the rows beside it (`runs`, `run_asks`, `run_said`, `run_events`, `run_children`,
+ * `card_claims`, `run_forgetting`), which the default gives a program at the root it is given (`StoreRoot`); and the memory stand-in
  * (`runDoorMemory`, `memory.store.ts`), the same code over a keyspace in memory, which a test gives its program. No synchronous spelling
  * of the door is left: a caller yields it. Both are checked by `runDoorChecked`, so each write is checked the one way on both: a new
  * run decodes through the model's `Run` (`record/record.model.ts`) with its id as `RunId.OnCreate` checks it, and a run written

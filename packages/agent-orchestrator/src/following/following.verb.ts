@@ -116,12 +116,14 @@ const unseen = (m: Extract<Moment, { kind: 'events' }>, seen: Set<string>) => {
 
 /**
  * `then` from the cursor after the feed's next line naming the step `step` of the run `runId`, read from `cursor` on: the step's next
- * word, which the tick writes once it has judged what the step does next. Every other line, of another run or step or a daemon's, is
- * passed.
+ * word, which the tick writes once it has judged what the step does next. Every other line, of another run or step or a daemon's, or a
+ * lifecycle event, which is written before the step moves on, is passed.
  */
 const wokenBy = (runId: string, step: string, cursor: number, then: (cursor: number) => Stream.Stream<Moment, Refusal>) =>
   followFeed(cursor).pipe(
-    Stream.filter((f) => f.kind === 'line' && isRunLine(f.line) && f.line.run === runId && f.line.step === step),
+    Stream.filter(
+      (f) => f.kind === 'line' && isRunLine(f.line) && f.line.lifecycle === undefined && f.line.run === runId && f.line.step === step,
+    ),
     Stream.take(1),
     Stream.flatMap((f) => then(f.kind === 'line' ? f.cursor : cursor)),
   );

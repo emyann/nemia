@@ -6,7 +6,7 @@
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { Cause, Effect, Exit, Layer, Logger, ManagedRuntime, Stream } from 'effect';
+import { Cause, Effect, Exit, Layer, Logger, ManagedRuntime, Metric, Stream } from 'effect';
 import type { Engine } from '../runtime-client.ts';
 import { nextOf, type StepMoment } from './following.ts';
 import { scratch } from 'test-kit/scratch';
@@ -15,7 +15,8 @@ import { eachTest } from '../../test/placed.ts';
 import type { Run } from '../record/record.ts';
 import { bell, until, WAITED } from 'agent-runtime/testing';
 import { followStep, followTask } from './following.verb.ts';
-import { emitFeed, feedHubLayer } from '../feed/feed.verb.ts';
+import { committedLines, emitFeed, FEED_FOLLOW_LINES, feedHubLayer } from '../feed/feed.verb.ts';
+import { FeedDoor } from '../feed/feed.store.ts';
 import { EngineService } from '../runtime-client.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { runDoorMemory } from '../runs/memory.store.ts';
@@ -87,6 +88,9 @@ function engineOver(tasks: Map<string, Task>, unstreamed: string[] = []) {
   } as unknown as Engine;
   return { e, views };
 }
+
+/** What the counter `metric` of the feed's reader stands at. */
+const counted = (metric: typeof FEED_FOLLOW_LINES) => Effect.runSync(Metric.value(metric)).count;
 
 const AT = '2026-10-07T12:00:01.000Z';
 const UNSTREAMED = { _tag: 'FollowRefused', message: 'the `x` harness does not stream its sessions' };
@@ -196,58 +200,77 @@ test(
   },
 );
 
-test("a step followed goes on to its try's task, saying moved, once the step's line says so", WAITED, async (t) => {
-  await plantRun('r-3', 'r-3-implement');
-  const first: Task = {
-    attempts: [
-      [
-        { kind: 'state', state: 'working' },
-        { kind: 'state', state: 'failed' },
+test(
+  "a step followed goes on to its try's task, saying moved, once the step's line says so, and a lifecycle event before it wakes nobody",
+  WAITED,
+  async (t) => {
+    await plantRun('r-3', 'r-3-implement');
+    const first: Task = {
+      attempts: [
+        [
+          { kind: 'state', state: 'working' },
+          { kind: 'state', state: 'failed' },
+        ],
       ],
-    ],
-    ended: 0,
-    settled: null,
-    history: [],
-  };
-  const tried: Task = { attempts: [[{ kind: 'state', state: 'working' }]], ended: 0, settled: null, history: [said('b-1')] };
-  const { e } = engineOver(
-    new Map([
-      ['r-3-implement', first],
-      ['r-3-implement-try2', tried],
-    ]),
-  );
-  const rt = runtimeOf(t, e);
-  const got: StepMoment<Event>[] = [];
-  const { ended, rung } = follow(rt, 'r-3', got);
-  await until(
-    t,
-    () => got.length === 3,
-    () => `the first try: ${ids(got)}`,
-    { bell: rung },
-  );
-  first.ended = 1;
-  first.settled = 'failed';
-  await plantRun('r-3', 'r-3-implement-try2', [{ taskId: 'r-3-implement', cause: 'retries' }]);
-  await line(rt, 'r-3', 'implement', 'running');
-  await until(
-    t,
-    () => got.length === 6,
-    () => `the try: ${ids(got)}`,
-    { bell: rung },
-  );
-  tried.settled = 'succeeded';
-  await line(rt, 'r-3', 'implement', 'verified');
-  assert.ok(Exit.isSuccess(await ended));
-  assert.deepEqual(ids(got), [
-    'streamed true',
-    'state working',
-    'state failed',
-    'moved r-3-implement-try2',
-    'state working',
-    'events b-1',
-    'settled',
-  ]);
-});
+      ended: 0,
+      settled: null,
+      history: [],
+    };
+    const tried: Task = { attempts: [[{ kind: 'state', state: 'working' }]], ended: 0, settled: null, history: [said('b-1')] };
+    const { e } = engineOver(
+      new Map([
+        ['r-3-implement', first],
+        ['r-3-implement-try2', tried],
+      ]),
+    );
+    const rt = runtimeOf(t, e);
+    const got: StepMoment<Event>[] = [];
+    const { ended, rung } = follow(rt, 'r-3', got);
+    await until(
+      t,
+      () => got.length === 3,
+      () => `the first try: ${ids(got)}`,
+      { bell: rung },
+    );
+    first.ended = 1;
+    first.settled = 'failed';
+    await rt.runPromise(
+      Effect.gen(function* () {
+        const { lines } = yield* FeedDoor;
+        const event = { at: AT, run: 'r-3', step: 'implement', word: 'step signed off', reason: 'StepSignedOff', lifecycle: 'v1' } as const;
+        yield* committedLines(yield* lines.append([event]));
+      }),
+    );
+    const handed = counted(FEED_FOLLOW_LINES);
+    await line(rt, 'r-other', 'implement', 'running');
+    await until(
+      t,
+      () => counted(FEED_FOLLOW_LINES) > handed,
+      () => 'the follower read on past the event, to a line of another run',
+      { everyMs: 5 },
+    );
+    await plantRun('r-3', 'r-3-implement-try2', [{ taskId: 'r-3-implement', cause: 'retries' }]);
+    await line(rt, 'r-3', 'implement', 'running');
+    await until(
+      t,
+      () => got.length === 6,
+      () => `the try: ${ids(got)}`,
+      { bell: rung },
+    );
+    tried.settled = 'succeeded';
+    await line(rt, 'r-3', 'implement', 'verified');
+    assert.ok(Exit.isSuccess(await ended));
+    assert.deepEqual(ids(got), [
+      'streamed true',
+      'state working',
+      'state failed',
+      'moved r-3-implement-try2',
+      'state working',
+      'events b-1',
+      'settled',
+    ]);
+  },
+);
 
 test(
   "a step whose task is filed with no attempt yet waits for the step's next line of the feed, then follows its first attempt to its end",

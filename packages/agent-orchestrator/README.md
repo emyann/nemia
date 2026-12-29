@@ -220,12 +220,24 @@ nemia watch --cursor-file ~/.cache/nemia.cursor   # resume where the last watch 
 `key=value`, `key!=value`, `key in (a,b)`, `key notin (a,b)`, and a bare `key` for a line that carries it at
 all. Clauses of one `-l` are separated by commas and all must hold; `-l` given again is another selector, and
 a line one of them takes is printed. The keys are the line's own: its labels — `run`, `factory`, `workflow`,
-`step`, `agent` — and the five a signed line names of itself, `kind`, `reason`, `type`, `waits` and `source`.
+`step`, `agent` — and those a signed line names of itself: `kind`, `reason`, `on`, `via`, `type`, `waits`, `source`
+and `lifecycle`.
 The message a person reads is no key of it: it is prose, reworded whenever a status is, so nothing selects on
 it, and `-l message=…` is refused with the keys there are. `=` and `in` never match a key the line does not
 carry, so `-l factory=nemia` passes over a daemon's line and `-l factory!=nemia` takes it. A step with no
 agent carries `agent: none`, the word the one writer of a step's labels gives it (`stepKeys`, `src/meter/step.ts`),
 so the bare `-l agent` takes its line and `-l agent!=none` is how a person leaves agentless steps out.
+
+**A run's lifecycle events are a program's to follow**, apart from the lines written for a person: ten reasons (`LIFECYCLE_EVENTS`,
+`packages/objects/src/words-lifecycle.ts`), each written once for each time it happens, under the version of a promise the line names
+(`lifecycle: v1`). One is heard only by who names it, by `-l lifecycle=v1` or by its own reason (`lifecycleHeard`,
+`contracts/lifecycle-heard.contract.ts`); no selector, or one that names neither, takes what it took before. The pass tells them
+(`src/run-events/run-events.verb.ts`) off what the run shows, before it files anything, and writes the lines with what it remembers of them
+in one transaction (`run_events`, `src/runs/events.store.ts`), so a kill, a restart or a rebuilt fold neither loses one nor says it again
+(`contracts/run-events-due.contract.ts`). A run made before events were told has no row there: what already happened to it is never told,
+and one still in flight says what comes after its first pass. Under a person's hold a run's waits and its end are told once the hold is
+lifted. An event added keeps the version; one renamed or removed is a new version, declared in `LIFECYCLE_VERSIONS` beside the old. What
+each means is the docs site's page, *Run and step events*.
 
 **`--cursor-file <path>` is where a watch keeps its place**: read when it starts, where the file is there,
 and written after every line it reads — selected or not, so a filtered watcher resumes at the feed's end and
@@ -3734,7 +3746,9 @@ as `POST /api/namespaces/<factory>/runs/<id>/hold`, `{ "until": ["<run>", …], 
 A person puts free `key=value` labels on inbox cards and runs, in Kubernetes' spelling: a key an optional prefix, a DNS subdomain of 253 at most, then `/` and a name segment of 63 at most (`team.example/stage`, `labelKeyShape`),
 and changes them at any time, in flight or finished. They sit in one map beside `factory` and `workflow`, which Nemia sets itself; those
 two and the keys a feed line or a selector reads itself (`run`, `step`, `agent`, `kind`, `reason`, `on`, `via`, `type`, `waits`,
-`source`, `message`) are refused, naming both lists (`src/labels/labels.ts`).
+`source`, `lifecycle`, `message`) are refused, naming both lists (`src/labels/labels.ts`). A label named `lifecycle` from before that key
+was reserved stays where it is written, on a card, a run, a factory's `labelValues` or a workflow's `relabel:`, and is read there as it
+stands (`standingLabelRefusal`); no line offers it to a selector, and `nemia label <resource>/<name> lifecycle-` takes it off.
 
 - **Where they are set**: a card's `labels:` map in its frontmatter; `--label key=value` on `nemia inbox add` and `nemia start`;
   `nemia label runs/<id> team=core old-` and `nemia label cards/<name> …`, kubectl's shape, a changed value taking `--overwrite`; and the
@@ -5670,6 +5684,7 @@ holding a concurrency slot forever.
 | `src/money/money.ts` | dollars in words (`dollars`) and a budget as its author writes one (`budgetWord`) — pure |
 | `src/run-state/run-state.ts` | a listed run's state — pure: waiting on a person, in flight or finished (`kindOf`), its wall time and outcome, and the factory a read keeps (`runInFactory`) |
 | `src/engine-verbs/engine-verbs.verb.ts` | every verb of the runtime's engine once (`ENGINE_VERBS`): the meter's phase it is counted in and what it changes of a task |
+| `src/run-events/run-events.ts` | a run's lifecycle events — pure: **`runEventsDue`**, which occurrences a pass writes and what the run's row keeps of them, what a run shows now (`runShown`) and the feed's line of each (`runEventLine`); `run-events.verb.ts` beside it tells them in the pass (`tellRun`) |
 | `src/step-machine/step-machine.ts` | a step's lifecycle as a machine — pure: **`stepMove`**, whether two words read on two passes are a move it draws (`STEP_EDGES`), and its drawing (`stepMachineGraph`, `stepDiagram`); it decides nothing, held to `stepStatus` by its replay |
 | `src/wait/wait.ts` | what a run waits on before its steps are filed — pure: **`runReady`**, whether a run's roots may be filed yet (`--after`, `waitsOf`), where a wait on one run stands (`waitStanding`: succeeded, released by a person, or yours), the holds a person put on it (`holdsOf`), their words, and what they refuse (`holdRefusal`, `afterRefusal`) |
 | `src/artifacts/artifacts.ts` | the files a step leaves — pure: what its brief says of them (`artifactsContract`), where one it names is found (`artifactPlace`), and what one the run does not have is said as (`lackLines`); `artifacts/artifacts.store.ts` copies them |
@@ -5763,7 +5778,7 @@ holding a concurrency slot forever.
 | `src/meter/meter.ts` | what a pass costs — pure: its phases (`PHASES`), its cost composed (`passCost`) and read off disk (`parsePassCost`), the passes of an interval (`addPass`, `summaryDue`), and the line `wf up` says once a minute and the breakdown `--stats` prints (`summaryLine`, `breakdownLines`) |
 | `src/feed/feed.ts` | the feed of what the tick judged — pure: the line, a run's, a daemon's (`startedLine`) or the store's (`storeOnce`, its pause put and lifted; `leftEndedLine`, a finished run's processes ended; `unkeptLine`, the keeper's beats failing), the fold of the lines and what a pass owes it (`foldFeed`, `feedChanges`), a line in words (`src/feed/said.ts`), and a run's steps as the feed says them (`feedWords`); the file is `src/feed/feed.store.ts`'s |
 | `src/proposal/news.ts` | what the feed says of a proposal as it is filed or moved — pure: the reason and the wait (`proposalNews`) and its line (`proposalLine`) |
-| `src/watch/selector.ts` | the feed's selector grammar — pure: the keys a selector may name (`SELECTABLE_KEYS`, the labels and the five reserved, which no label may take: `labelKeysRefusal`), every malformed form refused by name (`selectorsRefusal`), the parse of checked text (`parseSelectors`), what a line offers a selector (`selectableOf`) and whether it is selected (`selects`) |
+| `src/watch/selector.ts` | the feed's selector grammar — pure: the keys a selector may name (`SELECTABLE_KEYS`, the labels and the reserved ones, which no label may take: `labelKeysRefusal`), every malformed form refused by name (`selectorsRefusal`), the parse of checked text (`parseSelectors`), what a line offers a selector (`selectableOf`) and whether it is selected (`selects`) |
 | `src/cli/main.ts` | the verbs' table: `main`, which looks up the command in the table and runs it, or prints the help; and the runners of the commands the CLI runs itself (`RUNS`): `wf tick`, `wf up` and `wf watch` — with its liveness (`livenessLines`) — and `wf rm` and `wf prune` |
 | `src/controller/run.verb.ts`, `factory.verb.ts`, `program.verb.ts`, `nemia.verb.ts`, `subscription.verb.ts` | the controllers, one loop and its pace per kind they own (`runController`, `factoryController`, `programController`, `nemiaController`, `subscriptionController`), each calling the pass that stays in its kind's folder; started by `up`, listed in `docs/architecture.md`, *The controllers* |
 | `src/daemon/log.ts` | where the daemon's log is kept and what a read of it is of — pure: the place (`daemonLogPlace`), the unit off a cgroup (`unitOf`), how many lines or the refusal (`daemonLogAsked`), a position's spelling and what `journalctl` is given |

@@ -11,6 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Schema } from 'effect';
 import { Event, EventList } from 'objects';
+import { feedCursorText } from 'agent-orchestrator';
+import { appendFeed, feedEnd } from 'agent-orchestrator/testing';
 import { app } from '../app.ts';
 
 const feed = path.join(root, 'feed.jsonl');
@@ -116,4 +118,39 @@ test("an event is read by its name, the byte its line starts at; a daemon's unde
 test('a limit that is no whole number from 1, a continue that carries no cursor, and a selector that is none, are 422', async () => {
   for (const query of ['limit=0', 'continue=not-a-token', 'labelSelector=%3D%3D'])
     assert.equal((await app.request(`/api/events?${query}`)).status, 422, query);
+});
+
+test('a lifecycle event is served, with its version and its try, to who names it, by a list, a stream and a wait, and to no other', async () => {
+  const from = feedEnd(root);
+  const at = '2026-12-28T10:00:00.000Z';
+  const labels = { run: 'r-5', factory: 'mill', workflow: 'build', step: 'plan' };
+  appendFeed(root, [
+    {
+      at,
+      run: 'r-5',
+      step: 'plan',
+      word: 'step started',
+      note: 'try 2',
+      labels,
+      reason: 'StepStarted',
+      type: 'Normal',
+      try: 2,
+      lifecycle: 'v1',
+    },
+  ]);
+  const took = ({ reason, lifecycle, try: tried }: Event) => [reason, lifecycle, tried];
+  const TOLD = [['StepStarted', 'v1', 2]];
+  for (const selector of ['lifecycle%3Dv1', 'reason%3DStepStarted']) {
+    assert.deepEqual((await page(`/api/events?labelSelector=${selector}`)).items.map(took), TOLD, selector);
+    const { body } = await get(`/api/feed/wait?labelSelector=${selector}&from=${encodeURIComponent(feedCursorText(from))}&for=5s`);
+    assert.deepEqual((body as { lines: Event[] }).lines.map(took), TOLD, selector);
+  }
+  const streamed = async (query: string) => (await app.request(`/api/feed/stream?until=end${query}`)).text();
+  assert.match(await streamed('&selector=lifecycle%3Dv1'), /StepStarted/);
+  assert.doesNotMatch(await streamed(''), /StepStarted/);
+  assert.deepEqual(
+    (await page('/api/events?labelSelector=run%3Dr-5')).items,
+    [],
+    'a reader of the run who names no lifecycle event reads what it read before',
+  );
 });

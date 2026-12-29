@@ -17,7 +17,9 @@ import { act, done } from './door-walks.ts';
 import type { RunDoorShape } from '../src/runs/runs.store.ts';
 import { RunId } from '../src/record/record.model.ts';
 import type { PersonRequest, Run } from '../src/record/record.ts';
-import type { Actor } from 'objects';
+import { LIFECYCLE_EVENTS, type Actor } from 'objects';
+import { upgraded, type RunLine } from '../src/feed/index.ts';
+import { runEventsDue, untold } from '../src/run-events/run-events.ts';
 
 type Walk = DoorWalk<RunDoorShape>;
 type Door = RunDoorShape;
@@ -362,6 +364,36 @@ const RUNS: Record<string, Walk[]> = {
   ],
   'runs.create': CREATE,
   'runs.rewrite': REWRITE,
+  'events.tell': [
+    {
+      name: "a run's event is told once, its line on the feed with what is remembered of it, and the run's row does not move",
+      walk: ({ door }) => {
+        const id = idOf(made(door, 'w-events').id);
+        const stamp = () => done(door.runs.stamp(id));
+        const before = stamp();
+        const fact = { key: 'RunStarted', event: 'RunStarted', standing: false };
+        const tell = () =>
+          done(
+            door.events.tell(id, (told) => {
+              const due = runEventsDue(LIFECYCLE_EVENTS.v1, told, [fact]);
+              return {
+                told: due.told,
+                lines: due.write.map(
+                  () => upgraded({ at, run: id, word: 'run started', reason: 'RunStarted', lifecycle: 'v1' }) as RunLine,
+                ),
+              };
+            }),
+          );
+        return [tell()?.lines.length, tell(), stamp() === before];
+      },
+      says: [1, null, true],
+    },
+    {
+      name: 'a run with no row is told nothing',
+      walk: ({ door }) => done(door.events.tell(idOf('w-events-none'), (told) => ({ told: told ?? untold(), lines: [] }))),
+      says: null,
+    },
+  ],
   'duties.of': [
     {
       name: 'the duties a run was made with are read, none asked',

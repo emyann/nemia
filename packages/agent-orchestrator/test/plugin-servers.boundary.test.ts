@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
-import { PLUGIN_LEFT_SAID } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { CATALOGS_ADD, CATALOGS_UPDATE, gitPlaceLayer, PLUGINS_INSTALL, PLUGINS_UPDATE, runWith as runEngine } from '../src/runner.ts';
 import { main } from '../src/cli/main.ts';
@@ -165,11 +164,10 @@ describe("a plugin's local servers, installed from a catalog and updated", () =>
     );
   });
 
-  s.test('REFUSED: a plugin whose one part needs such a value, the refusal naming it and what to do', async () => {
-    await assert.rejects(install('keyed'), (e: Error) => {
-      const said = e.message;
-      return '_tag' in e && e._tag === 'Invalid' && said.includes('mcp-server keyed') && said.includes(PLUGIN_LEFT_SAID.variables);
-    });
+  s.test('REFUSED: a plugin whose one part is a server that needs such a value, and nothing is recorded', async () => {
+    const about = { kind: 'Catalog', name: 'servmarket', field: 'plugins[keyed]' };
+    await assert.rejects(install('keyed'), refusedFor('Invalid', 'FieldValueNotSupported', about));
+    assert.equal(libraryServers(ROOT).keyed, undefined);
   });
 
   s.test('a program that is no npm package, one in a folder of its own and one with a url are left out, each with words', async () => {

@@ -51,6 +51,7 @@ const planted = () => {
   write(root, 'packages/agent-runtime/package.json', manifest('agent-runtime'));
   write(root, 'packages/agent-orchestrator/package.json', manifest('agent-orchestrator', 'agent-runtime'));
   write(root, 'packages/objects/package.json', manifest('objects'));
+  write(root, 'packages/sdk/package.json', manifest('@nemia/sdk', 'objects'));
   write(root, 'packages/templates/package.json', manifest('templates', 'agent-orchestrator'));
   write(root, 'apps/api/package.json', manifest('api', 'agent-orchestrator'));
   write(root, 'apps/cli/package.json', manifest('cli', 'api'));

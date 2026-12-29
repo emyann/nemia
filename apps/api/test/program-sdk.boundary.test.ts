@@ -1,9 +1,10 @@
 /**
  * A program written with `@nemia/sdk` in a factory that refuses a call no role grants, end to end: built into a template's folder, checked
  * there, started by the daemon the api runs, answering a run's duty and its step's condition through the api as it is served, handed each
- * event once across a restart of both, and handed a setting's new value at its next call.
+ * event once across a restart of both, and handed a setting's new value at its next call. The machine's `mise`, which a run waits for, is a
+ * stand-in that answers every question, so the test needs none.
  */
-import { away, PERSON_TOKEN, seatPerson } from './harness.ts';
+import { away, bin, PERSON_TOKEN, seatPerson } from './harness.ts';
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -89,6 +90,7 @@ const answered = async (t: TestContext, { call, output }: Serving) => {
 test('a program built with the SDK answers and listens in a factory that refuses, across a restart and a changed setting', async (t) => {
   const root = allowBare(scratch('nemia-program-sdk-'));
   fs.writeFileSync(path.join(away, '.gitconfig'), '[user]\n\tname = t\n\temail = t@t.invalid\n');
+  fs.writeFileSync(path.join(bin, 'mise'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   const template = path.join(scratch('nemia-program-sdk-template-'), 'template');
   fs.cpSync(path.join(FIXTURE, 'template'), template, { recursive: true });
   execFileSync(process.execPath, [SDK_BIN, 'build', path.join(FIXTURE, 'answers.ts'), '--to', template]);

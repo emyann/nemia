@@ -14,7 +14,7 @@ test('a frame wakes the program at once, and with no frame the list does', async
   const api = await standIn();
   const p = gate();
   p.condition('ci', () => ({ status: 'True', message: 'green' }));
-  const { made, move } = working(api, p);
+  const { made, pass } = working(api, p);
   void answering(made);
   await until(() => api.watching('runs'));
   api.put(runOf('told', { steps: [waits('ci')] }));
@@ -24,7 +24,7 @@ test('a frame wakes the program at once, and with no frame the list does', async
     body: { status: 'True', message: 'green', try: 1 },
   });
   api.state.runs.set('untold', runOf('untold', { steps: [waits('ci')] }));
-  move(30_000);
+  await pass(30_000);
   await until(() => api.writes.length === 2);
   assert.match(api.writes[1]?.path ?? '', /untold/);
 });
@@ -38,7 +38,7 @@ test('a condition not reached is not asked, and one reached is; the write of its
     return { status: 'Unknown', reason: 'Running', message: `look ${asked}`, again: 60 };
   });
   api.state.runs.set('r', runOf('r', { steps: [waits('ci', { ahead: false })] }));
-  const { made, move } = working(api, p);
+  const { made, pass } = working(api, p);
   void answering(made);
   await until(() => api.watching('runs'));
   assert.equal(asked, 0);
@@ -49,7 +49,7 @@ test('a condition not reached is not asked, and one reached is; the write of its
   api.put(runOf('other', { steps: [waits('ci')] }));
   await until(() => api.writes.length === 2);
   assert.equal(asked, 2, 'once for each run');
-  move(60_000);
+  await pass(60_000, 2);
   await until(() => asked === 4);
 });
 
@@ -109,18 +109,18 @@ test('a duty is answered for its asking, a failed one is asked again, and a hook
   const owes = (state: string, message?: string) =>
     runOf('r', { setup: [{ name: 'ready', state, asked: { try: 3, late: false, at: 'x', ...(message ? { message } : {}) } }] });
   api.state.runs.set('r', owes('pending'));
-  const { made, lines, move } = working(api, p);
+  const { made, lines, pass } = working(api, p);
   void answering(made);
   await until(() => lines.some((line) => line.includes('no database yet')));
   assert.equal(api.writes.length, 0);
-  move(5_000);
+  await pass(5_000);
   await until(() => api.writes.length === 1);
   assert.deepEqual(api.writes[0], {
     path: '/api/namespaces/mill/runs/r/conditions/ready',
     body: { status: 'False', message: 'full', try: 3 },
   });
   api.put(owes('failed', 'full'));
-  move(30_000);
+  await pass(30_000);
   await until(() => api.writes.length === 2);
   assert.equal(api.writes[1]?.body.status, 'True');
 });
@@ -134,7 +134,7 @@ test('a run that left the selection is not asked, and a watch that ended is open
     return { status: 'Unknown' };
   });
   api.state.runs.set('over', runOf('over', { steps: [waits('ci')] }));
-  const { made, move, lines } = working(api, p);
+  const { made, pass, lines } = working(api, p);
   void answering(made);
   await until(() => api.writes.length === 1 && api.watching('runs'));
   api.drop('over');
@@ -142,11 +142,11 @@ test('a run that left the selection is not asked, and a watch that ended is open
   await until(() => asked.includes('first'));
   api.cut();
   await until(() => lines.some((line) => line.includes('cannot be followed')));
-  move(2_000);
+  await pass(2_000);
   await until(() => api.watching('runs'));
   api.put(runOf('again', { steps: [waits('ci')] }));
   await until(() => asked.includes('again'));
-  move(28_000);
+  await pass(28_000);
   api.put(runOf('last', { steps: [waits('ci')] }));
   await until(() => asked.includes('last'));
   assert.equal(asked.filter((name) => name === 'over').length, 1);
@@ -163,15 +163,15 @@ test('a setting is read for each call: a new value is seen at the next one, and 
   const setting = (value: string | null) => [{ name: 'region', type: 'string', value, default: null }];
   api.state.settings = setting(null);
   api.state.runs.set('r', runOf('r', { steps: [waits('ci')] }));
-  const { made, lines, move } = working(api, p);
+  const { made, lines, pass } = working(api, p);
   void answering(made);
   await until(() => lines.some((line) => line.includes('region')));
   assert.deepEqual(seen, []);
   api.state.settings = setting('here');
-  move(5_000);
+  await pass(5_000);
   await until(() => api.writes.length === 1);
   api.state.settings = setting('there');
-  move(30_000);
+  await pass(30_000);
   await until(() => seen.length === 2);
   assert.deepEqual(seen, ['here', 'there']);
 });

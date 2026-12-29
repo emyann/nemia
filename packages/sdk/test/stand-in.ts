@@ -31,6 +31,8 @@ const heldClock = () => {
       now += ms;
       for (const one of sleeping) if (one.at <= now) one.wake();
     },
+    /** How many wait for the time exactly so far from now. */
+    waiting: (ms: number) => [...sleeping].filter(({ at }) => at === now + ms).length,
   };
 };
 
@@ -162,9 +164,12 @@ export const standIn = async () => {
   };
 };
 
-/** A program at work on the stand-in `api`, until the test is done or it is stopped; its log, and the clock it reads. */
+/**
+ * A program at work on the stand-in `api`, until the test is done or it is stopped; its log, and the clock it reads. `pass` moves the time
+ * on by a pause once `count` wait it out: time moved before the program rests would never end its rest.
+ */
 export const working = (api: { readonly server: string }, program: unknown) => {
-  const { clock, move } = heldClock();
+  const { clock, move, waiting } = heldClock();
   const stopped = new AbortController();
   onTestFinished(() => stopped.abort());
   const said = saidOf(program);
@@ -180,7 +185,11 @@ export const working = (api: { readonly server: string }, program: unknown) => {
     signal,
     atWork: new Set(),
   };
-  return { made, lines, move, stop: () => stopped.abort() };
+  const pass = async (ms: number, count = 1) => {
+    await until(() => waiting(ms) >= count);
+    move(ms);
+  };
+  return { made, lines, move, pass, stop: () => stopped.abort() };
 };
 
 /** Waits until `holds` does. */

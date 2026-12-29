@@ -47,7 +47,7 @@ test('a hook that throws is tried 4 times, then dropped, while the later events 
     heard.push(event.id);
     if (event.id === '1') throw new Error('the channel is down');
   });
-  const { made, lines, move } = working(api, p);
+  const { made, lines, pass } = working(api, p);
   void hearing(made, dir);
   await until(() => api.watching('events'));
   api.emit(eventAt(1, 'a'));
@@ -60,7 +60,7 @@ test('a hook that throws is tried 4 times, then dropped, while the later events 
     [4, 60_000],
   ] as const) {
     await until(() => lines.length === count - 1);
-    move(pause);
+    await pass(pause);
     await until(() => heard.filter((id) => id === '1').length === count);
   }
   await until(() => placeOf(dir).after === '2');
@@ -99,7 +99,7 @@ test('an api that is down spends no try of a hook, and holds its event', async (
   const heard: string[] = [];
   p.on('RunFailed', ({ event, settings }) => heard.push(`${event.id} ${settings.room}`));
   api.state.settings = [{ name: 'room', type: 'string', value: 'ops', default: null }];
-  const { made, lines, move } = working(api, p);
+  const { made, lines, pass } = working(api, p);
   void hearing(made, dir);
   await until(() => api.watching('events'));
   api.state.down = true;
@@ -107,7 +107,7 @@ test('an api that is down spends no try of a hook, and holds its event', async (
   for (let times = 1; times <= 6; times += 1) {
     await until(() => lines.filter((line) => line.includes('not called')).length === times);
     if (times === 6) api.state.down = false;
-    move(5_000);
+    await pass(5_000);
   }
   await until(() => heard.length === 1);
   assert.deepEqual(heard, ['1 ops']);

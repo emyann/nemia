@@ -45,7 +45,7 @@ const streams = (schema: unknown) => {
  * lines of text that are no object of a kind, and granted apart from what the tool `daemon` reads, so no key of that tool serves them.
  * And from 99 to 100 once, for `factory_search`: a session finds the lines of a factory's own definitions to edit by `propose`, lines of
  * many objects of three kinds, where `get` answers one object whole, too long to send for a large workflow. And from 100 to 101 once, for
- * `views_catalog`, which the owner asked for by name: the parts of a view and the shapes of a schema are Nemia's own words, no object of a
+ * the view catalog's tool, which the owner asked for by name: the parts of a view and the shapes of a schema are Nemia's own words, no object of a
  * kind, so no general tool serves them.
  */
 const TOOL_CEILING = 101;

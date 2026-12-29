@@ -109,7 +109,7 @@ function faultOf(pin: FactoryAddOn, read: PinRead) {
         standing: 'Renamed',
         from,
         to,
-        message: `The add-on ${name} is called ${now} since its version ${from}, and is at version ${to}.`,
+        message: `The add-on ${name} ${from} is called ${now} now, at version ${to}.`,
         way: `Preview the factory's upgrade to take it under its new name.`,
       },
     ] satisfies AddOnFault[] as AddOnFault[];

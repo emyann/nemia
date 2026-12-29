@@ -268,12 +268,38 @@ export function withValuesAt(text: string, set: ReadonlyArray<readonly [at: read
   return doc.toString({ lineWidth: 0 });
 }
 
+/** The text `value` as YAML writes it in place of `was`, in the quotes `was` has. */
+const inQuotesOf = (was: string, value: string) => {
+  if (was.startsWith('"')) return JSON.stringify(value);
+  return was.startsWith("'") ? `'${value.replaceAll("'", "''")}'` : stringify(value).trimEnd();
+};
+
+/** `text` without the item `at` of the list its keys lead to: its lines where the list has a line an item, else the item and its comma. */
+function withoutItem(text: string, at: readonly (string | number)[]) {
+  const doc = parseDocument(text);
+  const list = doc.getIn(at.slice(0, -1), true);
+  if (!isSeq(list)) return text;
+  const place = Number(at.at(-1));
+  const rangeOf = (i: number) => (list.items[i] as Node | undefined)?.range;
+  const own = rangeOf(place);
+  if (!own || !list.range) return text;
+  if (list.flow) {
+    const before = rangeOf(place - 1);
+    const from = before ? before[1] : own[0];
+    return text.slice(0, from) + text.slice(before ? own[1] : (rangeOf(place + 1)?.[0] ?? own[1]));
+  }
+  const [first] = list.range;
+  const dash = text.slice(text.lastIndexOf('\n', first - 1) + 1, first);
+  const lineEnd = text.indexOf('\n', own[1] - 1) + 1 || text.length;
+  return text.slice(0, text.lastIndexOf(`\n${dash}-`, own[0]) + 1) + text.slice(lineEnd);
+}
+
 /**
- * The YAML `text` with each text of `set` in place of the one at its keys, its comment and its quotes kept, then each list item of
- * `dropped` taken out, its comment handed to the item after it, or to the list's end. For a name changed in a file a person keeps.
+ * The YAML `text` with each text of `set` in place of the one at its keys, in its quotes, then each list item of `dropped` taken out;
+ * every other character is kept, comments and indentation with them. For a name changed in a file a person keeps, and merged by its lines.
  * @param text The YAML document's text.
- * @param set Each text set, with the keys and the places in a list that lead to it.
- * @param dropped Each item taken out, by the keys and the place in a list that lead to it, before any is.
+ * @param set Each text set, with the keys and the places in a list that lead to the text it replaces, in the text's order.
+ * @param dropped Each item taken out, by the keys and the place in a list that lead to it, before any is, in the list's order.
  */
 export function withTextAt(
   text: string,
@@ -281,24 +307,15 @@ export function withTextAt(
   dropped: ReadonlyArray<readonly (string | number)[]>,
 ) {
   const doc = parseDocument(text);
-  for (const [at, value] of set) {
+  const cuts = set.flatMap(([at, value]) => {
     const node = doc.getIn(at, true);
-    if (isScalar(node)) node.value = value;
-    else doc.setIn(at, value);
-  }
-  const items = dropped.map((at) => ({ list: doc.getIn(at.slice(0, -1), true), item: doc.getIn(at, true) }));
-  for (const { list, item } of items) {
-    if (!isSeq(list)) continue;
-    const at = list.items.indexOf(item);
-    list.items.splice(at, 1);
-    const comment = isMap(item) ? item.commentBefore : undefined;
-    const next = list.items[at];
-    const joined = (after: string | null | undefined) => [comment, after].filter((one) => one).join('\n');
-    if (!comment) continue;
-    if (isMap(next)) next.commentBefore = joined(next.commentBefore);
-    else list.comment = joined(list.comment);
-  }
-  return doc.toString({ lineWidth: 0 });
+    return isScalar(node) && node.range ? [{ from: node.range[0], to: node.range[1], value }] : [];
+  });
+  const named = cuts.reduceRight(
+    (now, { from, to, value }) => now.slice(0, from) + inQuotesOf(now.slice(from, to), value) + now.slice(to),
+    text,
+  );
+  return dropped.reduceRight<string>(withoutItem, named);
 }
 
 /**

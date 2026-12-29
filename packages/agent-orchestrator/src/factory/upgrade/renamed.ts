@@ -141,15 +141,33 @@ function bindingRenamed(factory: string, file: TreeFile, due: readonly ProgramRe
   return { ...file, bytes: Buffer.from(text) };
 }
 
-/**
- * The wiring `file` (`factory.json`) with each program renamed under its new name, in its place: the same file where it holds none, where
- * the new name is there already, and for programs that became one, whose merge is the render's.
- */
-function wiringRenamed(file: TreeFile, due: readonly ProgramRename[]) {
+/** The programs the wiring `file` (`factory.json`) holds, with the rest of it; undefined where it does not read. */
+function wiringOf(file: TreeFile) {
   const wiring = valuesOf(file);
-  if (!isMap(wiring) || !isMap(wiring.programs)) return file;
-  const { programs } = wiring;
-  const alone = due.filter((one) => due.every((other) => other === one || other.to !== one.to) && !Object.hasOwn(programs, one.to));
+  return isMap(wiring) && isMap(wiring.programs) ? { wiring, programs: wiring.programs } : undefined;
+}
+
+/**
+ * The renames of `due` that the wiring takes, one answer for every side `files` of the merge: none for programs that became one, whose
+ * merge is the render's, nor where a side holds both names, its new one being a program of the person's own, which the merge then says.
+ */
+function wiringDue(files: readonly TreeFile[], due: readonly ProgramRename[]) {
+  const sides = files.flatMap((file) => {
+    const held = file.path === 'factory.json' ? wiringOf(file) : undefined;
+    return held === undefined ? [] : [held.programs];
+  });
+  return due.filter(
+    (one) =>
+      due.every((other) => other === one || other.to !== one.to) &&
+      !sides.some((programs) => Object.hasOwn(programs, one.from) && Object.hasOwn(programs, one.to)),
+  );
+}
+
+/** The wiring `file` with each program of `alone` under its new name, in its place; the same file where it holds none. */
+function wiringRenamed(file: TreeFile, alone: readonly ProgramRename[]) {
+  const held = wiringOf(file);
+  if (held === undefined) return file;
+  const { wiring, programs } = held;
   if (!alone.some((one) => Object.hasOwn(programs, one.from))) return file;
   const renamed = Object.fromEntries(Object.entries(programs).map(([name, spec]) => [programNow(name, 0, alone), spec]));
   return { ...file, bytes: Buffer.from(`${JSON.stringify({ ...wiring, programs: renamed }, null, 2)}\n`) };
@@ -157,7 +175,8 @@ function wiringRenamed(file: TreeFile, due: readonly ProgramRename[]) {
 
 /**
  * The base and the tree of an upgrade with the programs renamed under their new names, before the three-way merge: in each binding's
- * subjects and among the programs of `factory.json`. Both sides are written alike, so what is left between them is the person's own edits.
+ * subjects and among the programs of `factory.json`. Which renames
+ * apply is decided once for both, and only the names change in a file, so what is left between them is the person's own edits.
  * A file that names no old name, or does not read, is handed back as it is.
  * @param factory The factory's name, whose programs the bindings name.
  * @param base The files of the base.
@@ -165,11 +184,12 @@ function wiringRenamed(file: TreeFile, due: readonly ProgramRename[]) {
  * @param due The renames the upgrade follows (`renamesDue`).
  */
 export function sidesRenamed<F extends TreeFile>(factory: string, base: readonly F[], ours: readonly F[], due: readonly ProgramRename[]) {
+  const alone = wiringDue([...base, ...ours], due);
   const side = (files: readonly F[]) =>
     due.length
       ? files.map((file) => ({
           ...file,
-          ...(file.path === 'factory.json' ? wiringRenamed(file, due) : bindingRenamed(factory, file, due)),
+          ...(file.path === 'factory.json' ? wiringRenamed(file, alone) : bindingRenamed(factory, file, due)),
         }))
       : files;
   const now = side(ours);
@@ -177,7 +197,8 @@ export function sidesRenamed<F extends TreeFile>(factory: string, base: readonly
 }
 
 /**
- * Each binding of the tree `files` that names a program the factory has not, a line each: what no run would find until it was refused.
+ * Each binding of the tree `files` that names a program the factory has not, a line each: what no run would find until it was refused. A
+ * line says the file and the program alone, so one broken before an upgrade reads the same after it (`mergeBreaks`).
  * @param factory The factory's name.
  * @param files The files of the tree.
  * @param programs The names of the programs the tree holds.
@@ -186,8 +207,5 @@ export const unheldPrograms = (factory: string, files: readonly TreeFile[], prog
   files.flatMap((file) =>
     programsBound(factory, file)
       .filter(({ name }) => !programs.includes(name))
-      .map(
-        ({ name }) =>
-          `${file.path} names the program ${name}, which the factory has not: name one it has${programs.length ? ` (${programs.join(', ')})` : ''}, or remove the subject.`,
-      ),
+      .map(({ name }) => `${file.path} names the program ${name}, which the factory has not: name one it has, or remove the subject.`),
   );

@@ -315,6 +315,28 @@ describe('an upgrade across a rename an add-on declares', () => {
     assert.deepEqual(at.subjects(LIGHTS), ['watch', 'land']);
   });
 
+  test('a binding that named no program of the factory before the upgrade does not hold it', async () => {
+    const at = await lit('dangling');
+    const own = 'rolebindings/own/rolebinding.yaml';
+    fs.mkdirSync(path.dirname(at.inTree(own)), { recursive: true });
+    fs.writeFileSync(at.inTree(own), binding('own', ['ghost']));
+    at.ships({ beacon: BEACON });
+    assert.equal((await at.filed('--add-on', 'beacon')).breaks, undefined);
+    assert.equal((await at.pass()).conditions[0]?.reason, 'Upgraded');
+  });
+
+  test('every rename a binding of the store is behind on is said at once', async () => {
+    const at = await lit('apart');
+    const programs = { watch: 'lamp', land: 'beacon' };
+    at.ships({ beacon: addOn('beacon', '2.0.0', ['lamp', 'beacon'], [{ ...RENAMED, programs }]) });
+    await written('apart', ['watch', 'land']);
+    const behind = await at.refusal('--add-on', 'beacon');
+    assert.match(behind.message, /name: lamp \}.*name: beacon \}/);
+    assert.match(fixesOf(behind)[0]?.[1] ?? '', /name: lamp \}.*name: beacon \}/);
+    await written('apart', ['watch', 'land', 'lamp', 'beacon']);
+    assert.equal((await at.preview('--add-on', 'beacon')).merge.conflicts.length, 0);
+  });
+
   test("a line both sides changed is resolved at the preview's address, so every merge reads the same sides", async () => {
     const at = await lit('asked');
     const role = (name: string) => fs.readFileSync(at.inTree(LIGHTS), 'utf8').replace('name: view', `name: ${name}`);
@@ -370,6 +392,24 @@ describe('an upgrade across a rename an add-on declares', () => {
     respecified(at.template, (spec) => Object.assign(spec, { version: '1.0.0', upgrade: { addOns: [{ name: 'beacon' }] } }));
     const plan = await at.preview('--to', '1.0.0');
     assert.equal(plan.addOns, undefined);
+  });
+
+  test('a declaration that names the add-on by its former name: one the factory has, or left out by the one way offered', async () => {
+    const names = (template: string) =>
+      respecified(template, (spec) => Object.assign(spec, { version: '1.0.0', upgrade: { addOns: [{ name: 'lantern' }] } }));
+    const has = await lit('formerly', { beacon: BEACON });
+    names(has.template);
+    assert.equal((await has.preview('--to', '1.0.0')).addOns, undefined);
+
+    const none = await lit('neither', {});
+    none.ships({ beacon: BEACON });
+    names(none.template);
+    const err = await none.refusal('--to', '1.0.0');
+    assert.equal(err._tag, 'NotFound');
+    const [[, command = ''] = [], ...others] = fixesOf(err);
+    assert.deepEqual(command.split(' ').slice(3), ['neither', '--to', '1.0.0', '--detach', 'lantern', '--dry-run']);
+    assert.deepEqual(others, []);
+    assert.equal((await none.preview('--to', '1.0.0', '--detach', 'lantern')).addOns, undefined);
   });
 
   test('a catalog that lists the new name alone refuses the old with it, and the new one takes its place at the commit', async () => {

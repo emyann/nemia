@@ -14,7 +14,7 @@ import { wallOf } from '../../wall/read.verb.ts';
 import type { Status } from '../applied/applied.store.ts';
 import { templateRead } from '../applied/from-catalog.verb.ts';
 import type { Factory, FactoryTemplate, TemplateAt } from '../factory.ts';
-import { successorOf } from '../applied/successor.verb.ts';
+import { builtinGone, successorOf } from '../applied/successor.verb.ts';
 import { addOnHeld, mergeBaseOf } from './index.ts';
 import { crossesMajor, upgradeHolds, upgradePicks } from './picked.ts';
 
@@ -38,7 +38,7 @@ export const declaredAt = Effect.fn('declaredAt')(function* (at: TemplateAt) {
  * status's decides before any render; else the add-ons it
  * picks on the settings the factory held (`upgradePicks`) with the words each was picked by, the names of every entry that holds (what
  * `--detach` may name before the factory has it), the settings it declares removed, and whether it counts on the wall. An add-on the
- * factory has under a former name (`successorOf`) is one it has. None where the
+ * factory has under a former name, or that a declaration names by one (`successorOf`), is one it has. None where the
  * upgrade does not cross into a higher major, which reads no declaration.
  * @param at The template asked: its source and its pin.
  * @param asked The factory, the versions it goes between, its status, and the add-ons the person detaches.
@@ -68,7 +68,14 @@ export const declaredFor = Effect.fn('declaredFor')(function* (
       entries.map((entry) => entry.name),
     ),
   );
-  const had = [...addOns.map((one) => one.name), ...now.flatMap((one) => one?.name ?? [])];
+  const former = yield* Effect.filter(entries, ({ name }) =>
+    Effect.gen(function* () {
+      if (!(yield* builtinGone(name))) return false;
+      const called = addOns.map((one) => one.name);
+      return (yield* successorOf({ name, major: 0 }, called)) !== undefined;
+    }),
+  );
+  const had = [...[...addOns, ...former].map((one) => one.name), ...now.flatMap((one) => one?.name ?? [])];
   const holding = entries.filter((one) => upgradeHolds(one, held));
   const picks = upgradePicks(entries, held, had, asked.detach).map((name) => {
     const when = holding

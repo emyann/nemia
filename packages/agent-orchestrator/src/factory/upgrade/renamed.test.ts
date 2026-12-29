@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
+import { mergeTrees } from './merge.ts';
 import { sidesRenamed, unheldPrograms } from './renamed.ts';
 
 const PATH = 'rolebindings/lights/rolebinding.yaml';
@@ -38,6 +39,21 @@ describe('a binding', () => {
       bound(program('"watch" # first'), program('land', '      namespace: g\n')),
       bound(program('"beacon" # first'), program('land', '      namespace: g\n')),
     ],
+    [
+      'the layout stays as it is written, items level with their key',
+      'spec:\n  subjects:\n  # ours\n  - kind: Program\n    name:   watch\n\n  - {kind: Program, name: land}\n  - kind: Agent\n    name: a\n',
+      'spec:\n  subjects:\n  # ours\n  - kind: Program\n    name:   beacon\n\n  - kind: Agent\n    name: a\n',
+    ],
+    [
+      'a list on one line loses the subject with its comma',
+      'spec: {subjects: [{kind: Program, name: watch}, {kind: Program, name: land}, {kind: Agent, name: a}]}\n',
+      'spec: {subjects: [{kind: Program, name: beacon}, {kind: Agent, name: a}]}\n',
+    ],
+    [
+      'every subject before the new name goes',
+      `spec: {subjects: [{kind: Program, name: watch}, {kind: Program, name: land}, {kind: Program, name: 'beacon'}]}\n`,
+      `spec: {subjects: [{kind: Program, name: 'beacon'}]}\n`,
+    ],
   ])('%s', (_said, was, now) => {
     const { text, rewrites, now: once } = followed(file(was));
     assert.equal(text, now);
@@ -61,6 +77,12 @@ describe('the programs of factory.json', () => {
   test("one renamed alone keeps its place and the person's edit", () => {
     const { text } = followed(wiring({ watch: { run: 'mine' }, land: { run: 'x' } }), ONE);
     assert.equal(text, wiring({ lamp: { run: 'mine' }, land: { run: 'x' } }).bytes.toString('utf8'));
+  });
+
+  test("a program of the person's own under the new name is a conflict, never taken for the add-on's", () => {
+    const [was, now] = [wiring({ watch: { run: 'x' } }), wiring({ lamp: { run: 'x' } })];
+    const { base, ours } = sidesRenamed('f', [was], [wiring({ watch: { run: 'x' }, lamp: { run: 'mine' } })], ONE);
+    assert.equal(mergeTrees(base, ours, [now]).conflicts.length, 1);
   });
 
   test('two that became one, and a new name there already, are left for the merge', () => {

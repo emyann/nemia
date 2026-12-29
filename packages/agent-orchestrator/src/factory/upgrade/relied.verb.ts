@@ -81,7 +81,7 @@ const subjectLine = (factory: string, { namespace }: Held, program: string) =>
 
 /**
  * The refusal of the upgrade `asked` where a RoleBinding or ClusterRoleBinding a person wrote names a program the upgrade renames and not
- * its new name, each named with the subject to add; undefined where every one follows, or nothing is renamed.
+ * its new name, each named with every subject to add; undefined where every one follows, or nothing is renamed.
  * @param asked The factory and the call refused.
  * @param due The programs renamed (`renamesSince`).
  * @param verb The verb the refusal speaks as.
@@ -98,15 +98,17 @@ export const bindingsBehind = Effect.fn('bindingsBehind')(function* (
   const behind = (kind: BindingToEdit['kind'], held: readonly Held[]) =>
     held.flatMap((binding) => {
       if (binding.origin === 'template') return [];
-      const rename = bindingBehind(programsNamed(asked.factory, binding), due);
+      const programs = programsNamed(asked.factory, binding);
+      const renames = due.flatMap((one) => bindingBehind(programs, [one]) ?? []);
       const { name, namespace } = binding;
-      return rename === null ? [] : [{ kind, name, namespace, rename, line: subjectLine(asked.factory, binding, rename.to) }];
+      const lines = [...new Set(renames.map((one) => subjectLine(asked.factory, binding, one.to)))];
+      return renames.length ? [{ kind, name, namespace, renames, lines }] : [];
     });
   const found = [...behind('RoleBinding', bindings), ...behind('ClusterRoleBinding', clusterBindings)];
   if (!found.length) return undefined;
   const words = found.map(
-    ({ kind, name, namespace, rename, line }) =>
-      `the ${kind} ${name}${namespace === null ? '' : ` of ${namespace}`} names the program ${rename.from}, called ${rename.to} at this version: add ${line} beside it`,
+    ({ kind, name, namespace, renames, lines }) =>
+      `the ${kind} ${name}${namespace === null ? '' : ` of ${namespace}`} names ${renames.map((one) => `the program ${one.from}, called ${one.to} at this version`).join(', and ')}: add ${lines.join(' and ')} beside the old name`,
   );
   return new Conflict({
     message: `${verb}: ${words.join('; ')}. ${notDone}`,

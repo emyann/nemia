@@ -62,7 +62,7 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
   'an add-on typed by its old name': [newNameFixes(ASKED.call, 'lantern', 'beacon'), [[`${UP} --add-on beacon --dry-run`]]],
   'an add-on held under two names': [heldTwiceFixes(ASKED, 'lantern'), [[`${UP} --detach lantern --dry-run`]]],
   'a binding of the store to edit first, in words': [
-    bindingFixes(ASKED, [{ kind: 'RoleBinding', name: 'mine', namespace: 'mill', line: '- { kind: Program, name: beacon }' }]),
+    bindingFixes(ASKED, [{ kind: 'RoleBinding', name: 'mine', namespace: 'mill', lines: ['- { kind: Program, name: beacon }'] }]),
     [[]],
   ],
   'one add-on to move, by its path': [moveFixes(ASKED, [{ source: '/srv/lint', block: false }]), [[`${UP} --add-on /srv/lint --dry-run`]]],

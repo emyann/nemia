@@ -408,20 +408,20 @@ export type BindingToEdit = {
   readonly kind: 'RoleBinding' | 'ClusterRoleBinding';
   readonly name: string;
   readonly namespace: string | null;
-  readonly line: string;
+  readonly lines: readonly string[];
 };
 
 /**
  * Bindings a person wrote that name a program by the name an upgrade changes: each opened, to add the line that names the new one beside
  * the old, then the upgrade asked again.
  * @param asked The factory and the call refused.
- * @param bindings The bindings, each with the subject to add.
+ * @param bindings The bindings, each with the subjects to add.
  */
 export const bindingFixes = (asked: UpgradeAsked, bindings: readonly BindingToEdit[]) =>
   served(
-    bindings.map(({ kind, name, namespace, line }) => ({
+    bindings.map(({ kind, name, namespace, lines }) => ({
       name: named(`Edit ${name}`),
-      hint: `Add ${line} to spec.subjects of the ${kind} ${name}${namespace === null ? '' : ` of ${namespace}`}, beside the old name, then try again.`,
+      hint: `Add ${lines.join(' and ')} to spec.subjects of the ${kind} ${name}${namespace === null ? '' : ` of ${namespace}`}, beside the old name, then try again.`,
     })),
     asked.factory,
   );

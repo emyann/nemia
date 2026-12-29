@@ -60,7 +60,7 @@ import {
 } from '../../fixes/index.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import { askedWords, attachGiven, renamesGiven, setsGiven, textOf, wordsGiven } from './words-given.ts';
-import { unrenderedRefusal } from './unrendered.ts';
+import { picksSaid, unpickedRefusal, unrenderedRefusal } from './unrendered.ts';
 import { sameVersionOf, setsMove, switchOf } from './same-version.verb.ts';
 import { offeredSettings } from '../settings/declared.verb.ts';
 import { catalogFollowing, catalogTrust, templateTaken, trustedMoves } from '../applied/from-catalog.verb.ts';
@@ -269,7 +269,7 @@ const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
         verb,
         notDone,
         call,
-      })
+      }).pipe(Effect.mapError((error) => unpickedRefusal({ factory: factory.name, call }, source, declared.picks, error)))
     : [];
   const attached = [...picked, ...addOns.filter((one) => !picked.some((other) => other.name === one.name))];
 
@@ -278,7 +278,7 @@ const renderedWith = Effect.fn('renderedWith')(function* (asked: RenderAsked) {
     Effect.mapError((error) =>
       error instanceof Invalid && declared.picks.length
         ? new Invalid({
-            message: `${error.message}\nThe declaration of ${source} attaches ${declared.picks.map((one) => `${one.name} (${one.when})`).join(', ')} on this upgrade.`,
+            message: `${error.message}\n${picksSaid(source, declared.picks)}`,
             details: error.details,
           })
         : error,

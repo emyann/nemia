@@ -100,8 +100,8 @@ function Merged({ merge }: { merge: FactoryUpgradePlan['merge'] }) {
 
 /**
  * An upgrade plan drawn whole: the wall this machine lacks where the version counts on one, the add-ons it moves or renames and the files
- * that follow, what it would break, what it installs, the settings it drops, its conflicts and the files that merge cleanly. Each section is marked `data-plan-section`; a
- * section with nothing to say is not drawn.
+ * that follow, what it would break, what it installs, the settings it drops, its conflicts and the files that merge cleanly. Each section
+ * is marked `data-plan-section`; a section with nothing to say is not drawn.
  * @param props.plan What the api's dry run answered.
  * @param props.versions Holds the line of its versions, for the caller that gives it the focus; none where nobody does.
  */

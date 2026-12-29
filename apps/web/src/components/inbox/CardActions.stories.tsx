@@ -16,6 +16,7 @@ import { mayAll, pickWorkflow, waysOut } from '../../../.storybook/fixtures/reme
 import { noRuns } from '../../../.storybook/fixtures/runs';
 import { FACTORY, factoryView, queuedCard, seeded, unstartedCard } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
+import { takenForGood } from 'ui/stories/play';
 import { CardActions } from './CardActions';
 import { Refused } from './InboxParts';
 
@@ -189,6 +190,7 @@ export const AfterRefused: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'More actions on decode-the-reads' }));
     await userEvent.click(await within(document.body).findByRole('menuitem', { name: 'Run it after…' }));
+    await takenForGood(await within(document.body).findByRole('dialog'));
     const list = await within(document.body).findByRole('list', { name: 'Runs after' });
     await userEvent.click(within(list).getByRole('button', { name: 'Take first-slice off' }));
     await waitFor(() =>

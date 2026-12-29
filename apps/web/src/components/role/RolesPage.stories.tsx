@@ -162,6 +162,7 @@ export const Added: Story = {
     await userEvent.type(bind.getByRole('combobox', { name: 'User' }), 'sam');
     await expect(await saidBy(() => userEvent.keyboard('{Enter}'))).toEqual([]);
     await expect(boundOn(page)).toContainEqual(['user sam', 'nemia']);
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Add access' })).toHaveFocus());
     await settled(canvasElement);
   },
 };

@@ -85,15 +85,18 @@ export const FromItsPress: Story = {
       ['slider', 'Wipe line'],
       ['button', 'page-at-rest, shown'],
     ] as const) {
-      await userEvent.click(canvas.getByRole('link', { name: 'Open wide' }));
+      const press = canvas.getByRole('link', { name: 'Open wide' });
+      await userEvent.click(press);
       const sheet = await sheetOpen();
       await compared(sheet);
       within(sheet).getByRole(role, { name }).focus();
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       await expect(address(canvasElement)).not.toContain('view=');
+      await waitFor(() => expect(press).toHaveFocus());
     }
     atRest();
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
   },
 };
 

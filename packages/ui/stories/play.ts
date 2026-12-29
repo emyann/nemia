@@ -11,8 +11,37 @@ import { expect, waitFor, within } from 'storybook/test';
 /** What of the user a play function is handed these drive: its Tab key. */
 type User = { tab: (options?: { shift?: boolean }) => Promise<void> };
 
-/** Takes the focus off what has it, so the story a play function leaves behind is pictured at rest, as it was drawn. */
-export const atRest = () => (document.activeElement as HTMLElement | null)?.blur();
+/** Whether `element` stands in an open dialog, which keeps the focus inside it. */
+const inDialog = (element: Element | null) => (element?.closest('[role="dialog"], [role="alertdialog"]') ?? null) !== null;
+
+/**
+ * Takes the focus off what has it, so the story a play function leaves behind is pictured at rest, as it was drawn. What stands in an open
+ * dialog is given it back at once: the dialog would do so a frame later, but would take it itself where half a second had passed since it
+ * opened just then (React Aria's own dialog), so which of the two had the ring in the picture was a race.
+ */
+export const atRest = () => {
+  const holder = document.activeElement as HTMLElement | null;
+  holder?.blur();
+  if (inDialog(holder)) holder?.focus();
+};
+
+/** How many times each element has taken the focus itself, since the page was loaded. */
+const taken = new WeakMap<EventTarget, number>();
+document.addEventListener('focusin', ({ target }) => {
+  if (target) taken.set(target, (taken.get(target) ?? 0) + 1);
+});
+
+/**
+ * Waits until `dialog` has taken the focus for good, before a play presses anything in it that goes away: an option of a list, a button
+ * its answer removes. React Aria's dialog takes the focus as it opens, and again half a second later where it or the page's body has it;
+ * what was pressed and is gone at that moment has let the focus go and nothing has it yet, so whether the dialog or the control it goes
+ * back to had the ring in the picture was a race. For a dialog that takes the focus itself: one that opens on a field never does.
+ * @param dialog The open dialog.
+ */
+export const takenForGood = (dialog: HTMLElement) =>
+  waitFor(() => {
+    if ((taken.get(dialog) ?? 0) < 2) throw new Error('the dialog has not taken the focus a second time');
+  });
 
 /**
  * What `find` finds, once the page draws it: asked at once, then at each change of the page. It keeps no clock of its own, so a slow
@@ -37,11 +66,13 @@ export const onceDrawn = <T>(root: HTMLElement, find: () => T | null) =>
 /**
  * Puts the focus down once a press has settled, as `atRest` does, and waits until nothing in `root` draws the focus ring: whether the
  * ring of a button pressed by a script is drawn when the picture is taken is the browser's timing, and a person who presses it with the
- * mouse sees none, nor one with the keyboard once its write took the button off and gave it back.
+ * mouse sees none, nor one with the keyboard once its write took the button off and gave it back. In an open dialog the focus stays where
+ * the dialog keeps it, and there is nothing to wait for.
  * @param root The story's canvas, read for what still draws the ring.
  */
 export async function settled(root: HTMLElement) {
   atRest();
+  if (inDialog(document.activeElement)) return;
   await waitFor(() => {
     if (document.activeElement !== document.body || root.querySelector(':focus-visible'))
       throw new Error('the focus is still up: what holds it draws its ring');

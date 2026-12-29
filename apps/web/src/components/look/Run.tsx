@@ -55,8 +55,8 @@ export type RunProps = {
   /** At md as a row, one cell, its graph under its text; at sm, two lines, `action` at the end of the second. */
   stacked?: boolean;
   /**
-   * At md as a stacked row or a card, whether its graph at S is wider than it: it is then drawn at XS, its names in its nodes' tooltips, and
-   * a card names the step now by its chip, its cost under the graph where the two do not fit a line.
+   * At md as a stacked row or a card, whether its graph at S is wider than it: it is then drawn at XS, its names in its nodes' tooltips,
+   * and a card names the step now by its chip, its cost under the graph where the two do not fit a line.
    */
   tight?: boolean;
   /** Whether it fills the height it is given, at sm and as a card at md: the frame as tall, the card's foot at its foot. */

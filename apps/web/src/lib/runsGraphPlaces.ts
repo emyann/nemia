@@ -343,7 +343,8 @@ const CARD_OWN = CARD_WIDTH / WIDTH;
 const isNarrow = (room: Room) => insideOf(room).across < WIDTH * PICKED_LEAST;
 
 /**
- * How wide a picked run's card is drawn, before it is scaled: as every card, or as wide as the room where that is too narrow to read one in.
+ * How wide a picked run's card is drawn, before it is scaled: as every card, or as wide as the room where that is too narrow to read
+ * one in.
  * @param room The room it is drawn in.
  */
 export const pickedWideOf = (room: Room) => (isNarrow(room) ? Math.max(1, insideOf(room).across) : CARD_WIDTH);

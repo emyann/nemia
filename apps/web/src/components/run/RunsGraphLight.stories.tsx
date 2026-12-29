@@ -223,9 +223,8 @@ export const ByKeyboard: Story = {
 };
 
 /** Picks a run, and checks its card and its action are whole in the room, its title is read, and nothing its card holds is cut. */
-const pickedWhole =
-  (id: string): Story['play'] =>
-  async ({ canvasElement, userEvent }) => {
+const pickedWhole = (id: string) =>
+  (async ({ canvasElement, userEvent }) => {
     const graph = await graphIn(canvasElement);
     await userEvent.click(runIn(graph, id));
     await resting(graph);
@@ -238,13 +237,35 @@ const pickedWhole =
     await expect(farthestEnd(graph)).toBeLessThan(1);
     const room = graph.parentElement!;
     await expect(room.scrollWidth).toBeLessThanOrEqual(room.clientWidth);
-  };
+  }) satisfies Story['play'];
 
-/** A run picked in a column of 360 pixels: its card is as wide as the room and drawn at its own size, its step named beside its words. */
-export const PickedNarrow: Story = { args: { width: 360, height: 720 }, play: pickedWhole('csan') };
+/**
+ * A run picked in a column of 360 pixels: its card is as wide as the room and drawn at its own size, its step named beside its words. Let
+ * go by the keyboard, the view stays.
+ */
+export const PickedNarrow: Story = {
+  args: { width: 360, height: 720 },
+  play: async (context) => {
+    await pickedWhole('csan')(context);
+    const graph = await graphIn(context.canvasElement);
+    const view = viewIn(graph);
+    await real.tab();
+    await expect(within(actionIn(graph)).getByRole('button')).toHaveFocus();
+    await real.keyboard('{Escape}');
+    await expect(runIn(graph, 'csan')).toHaveFocus();
+    await resting(graph);
+    await expect(viewIn(graph), 'letting go moves nothing').toBe(view);
+    await real.keyboard('{Enter}');
+    await resting(graph);
+  },
+};
 
 /** The tallest card a run has, picked in the same column: a title on two lines, a condition it waits on, and steps on two lanes. */
-export const TallestNarrow: Story = { ...PickedNarrow, parameters: { msw: tallestRuns }, play: pickedWhole('f821') };
+export const TallestNarrow: Story = {
+  args: { width: 360, height: 720 },
+  parameters: { msw: tallestRuns },
+  play: pickedWhole('f821'),
+};
 
 /** A run picked in a room 2200 pixels wide. */
 export const PickedWide: Story = {

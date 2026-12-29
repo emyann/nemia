@@ -427,7 +427,7 @@ const afterOneFrame = (page: Page) =>
       }),
   );
 
-/** Presses the arrow `name` of `SIDE` three times, a frame apart: the second aims at the end, and the third comes while the box goes there. */
+/** Presses the arrow `name` of `SIDE` three times, a frame apart: the third comes while the box is on its way to the end. */
 const hurried = (page: Page, name: string) =>
   page.evaluate(async (label) => {
     for (let press = 0; press < 3; press++) {

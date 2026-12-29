@@ -9,17 +9,20 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { beforeEach, describe, test } from 'vitest';
-import { millBuiltins } from '../../../test/starting.ts';
+import { millBuiltins, respecified } from '../../../test/starting.ts';
 import { templated, withBuiltins } from '../../../test/templated.ts';
 import { createFactoryAt, readFactoryAt, readStatus } from '../../../testing.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { TemplateReadings, templateReadingsMemo, type TemplateReadingsMemo } from '../../template/readings.verb.ts';
+import { Invalid } from '../../refusal/refusal.ts';
 import { START_CALL } from '../../fixes/index.ts';
 import { addOnsWanted } from './add-ons.verb.ts';
-import { appliedDir, treeDir } from './applied.store.ts';
+import { appliedDir, treeDir, treeWiringOf } from './applied.store.ts';
+import { BUILTIN_STEPS } from '../../folder/folder.store.ts';
+import { lintedTemplate } from '../../template/template.verb.ts';
 import { FactoryDoor, factoryOrNone } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
-import { reconcileOnce } from './applied.verb.ts';
+import { mergeBreaks, reconcileOnce } from './applied.verb.ts';
 import { renderedAt } from './rendered.verb.ts';
 import type { TemplateAt } from '../factory.ts';
 
@@ -74,6 +77,79 @@ beforeEach(() => {
   changed('add-ons/polish/nemia.yaml', renamed);
   changed('add-ons/polish/agents/polish-agent/agent.yaml', renamed);
   changed('add-ons/proof/agents/proof-agent/instructions.md', () => 'You proof with ${{ settings.proofCommand }}.\n');
+});
+
+describe('what a program listens to is held to the whole the factory is made of', () => {
+  const listening = (entry: string, heard = '') => {
+    const file = path.join(builtins, 'mill/programs/keeper/program.yaml');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      `apiVersion: nemia.dev/v1alpha1\nkind: Program\nmetadata:\n  name: keeper\nspec:\n  run: node keeper.ts\n  listens:\n    - ${entry}\n`,
+    );
+    respecified(path.join(builtins, 'mill'), (spec) => {
+      spec.settings = { ...spec.settings, heard: { type: 'string', description: 'What it hears.', default: heard } };
+    });
+  };
+  const made = (...sets: string[]) => run(renderedAt({ source: 'mill' }, { sets, offered: {} }));
+  const listensIn = (read: Awaited<ReturnType<typeof made>>) => {
+    assert.ok('entries' in read, 'problems' in read ? read.problems.join('\n') : '');
+    const wiring = treeWiringOf(read.entries);
+    assert.ok('wiring' in wiring);
+    return wiring.wiring.programs?.keeper;
+  };
+  const refusedNaming = async (word: string) => {
+    const read = await made();
+    assert.ok('problems' in read);
+    assert.equal(read.problems.length, 1, read.problems.join('\n'));
+    assert.ok(read.problems[0]?.includes(word), read.problems[0]);
+    await assert.rejects(run(lintedTemplate(path.join(builtins, 'mill'), undefined)), Invalid);
+  };
+
+  test('its own workflows and steps, and the builtin ones, are heard, and it writes nothing', async () => {
+    listening('{ event: StepSignedOff, workflow: dev, step: review, labels: { team: web } }');
+    await run(lintedTemplate(path.join(builtins, 'mill'), undefined));
+    assert.deepEqual(listensIn(await made()), {
+      run: 'node keeper.ts',
+      writes: [],
+      listens: [{ event: 'StepSignedOff', workflow: 'dev', step: 'review', labels: { team: 'web' } }],
+    });
+    const [builtin] = BUILTIN_STEPS;
+    listening(`{ event: StepStarted, workflow: ${builtin?.workflow}, step: ${builtin?.name} }`);
+    assert.equal(listensIn(await made())?.listens?.length, 1);
+  });
+
+  test('REFUSED at the make and at the lint: a workflow, or a step, the factory does not have', async () => {
+    listening('{ event: RunFailed, workflow: nowhere }');
+    await refusedNaming('nowhere');
+    listening('{ event: StepStarted, workflow: triage, step: review }');
+    await refusedNaming('triage');
+  });
+
+  test('a setting gives the event, refused once rendered where it is none; a narrowing it renders blank is left out', async () => {
+    listening("{ event: '${{ settings.heard }}' }", 'RunDone');
+    await refusedNaming('RunDone');
+    assert.deepEqual(listensIn(await made('heard=RunFailed'))?.listens, [{ event: 'RunFailed' }]);
+    listening("{ event: RunFailed, workflow: '${{ settings.heard }}', labels: { team: '${{ settings.heard }}' } }");
+    assert.deepEqual(listensIn(await made())?.listens, [{ event: 'RunFailed' }]);
+  });
+
+  test('an upgrade is refused what its merge would leave a program listening to, and not what it already did', async () => {
+    listening('{ event: RunFailed, workflow: dev }');
+    const now = await made();
+    assert.ok('entries' in now);
+    const detached = now.entries.map((entry) =>
+      entry.path === 'factory.json' ? { ...entry, bytes: Buffer.from(entry.bytes.toString('utf8').replace('"dev",', '')) } : entry,
+    );
+    const moved = detached.map((entry) => {
+      if (entry.path !== 'factory.json') return entry;
+      const wiring = JSON.parse(entry.bytes.toString('utf8')) as { programs: { keeper: { listens: unknown[] } } };
+      wiring.programs.keeper.listens.unshift({ event: 'RunStarted' });
+      return { ...entry, bytes: Buffer.from(JSON.stringify(wiring)) };
+    });
+    assert.equal(mergeBreaks('press', detached, now.entries, now).length, 1);
+    assert.deepEqual(mergeBreaks('press', moved, detached, now), [], 'an entry that moved is no new break');
+  });
 });
 
 describe('a render is kept by each part it is made from', () => {

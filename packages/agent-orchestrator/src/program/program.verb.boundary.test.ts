@@ -4,8 +4,9 @@
  * admission counts it at that, where a session with none of its own keeps the store's default ask (`WF_MEMORY_REQUEST`), and it starts
  * under the store's default limit (`WF_MEMORY_LIMIT`); and on a host with no limit set, whose harness refuses a limited start as the
  * runtime's host backend does on a host that makes no scope, the program starts bare; and it goes before the steps and checks that wait
- * for memory (`PROGRAM_PRIORITY`). And, on the runtime's own program harness, a program stopped on request runs again under its own id
- * once declared again, by a daemon started since. A boundary test: the engine's stand-in has no pass that admits, and files an id twice.
+ * for memory (`PROGRAM_PRIORITY`). And, on the runtime's own program harness, a program finds what it kept in its state folder after a
+ * restart and an upgrade, and one stopped on request runs again under its own id once declared again, by a daemon started since. A
+ * boundary test: the engine's stand-in has no pass that admits, and files an id twice.
  */
 import { secretsStandIn } from '../../test/promised.ts';
 import fs from 'node:fs';
@@ -80,6 +81,32 @@ const engineAt = (root: string, env: Env, h: AsyncRunner) => {
       defaultHarness: 'claude',
       ...storeAdmission(root, settingsOf(env), () => 4 * GI),
       ...storeLimits(settingsOf(env)),
+      machine: () => ({ totalBytes: 4 * GI, availableBytes: 4 * GI }),
+    }),
+  );
+};
+
+/**
+ * The runtime's own engine at `root` on its own program harness, whose programs are real processes.
+ * @param root The store's root.
+ */
+const programEngine = (root: string) => {
+  const env: Env = {
+    ...process.env,
+    WF_ROOT: root,
+    WF_MAX_CONCURRENT: '3',
+    WF_MEMORY_LIMIT: undefined,
+    WF_MEMORY_REQUEST: '256Mi',
+    WF_MEMORY_RESERVED: '1Gi',
+    WF_KEPT_TURNS: '0',
+  };
+  return engineOf(
+    RuntimeEngine.layer({
+      secrets: secretsStandIn,
+      root: path.join(root, 'engine'),
+      harnesses: { program: HARNESSES.program },
+      defaultHarness: 'program',
+      ...storeAdmission(root, settingsOf(env), () => 4 * GI),
       machine: () => ({ totalBytes: 4 * GI, availableBytes: 4 * GI }),
     }),
   );
@@ -220,28 +247,50 @@ test('a program filed behind a step on a retry and a check that wait for memory 
   for (const id of ahead) assert.equal(views.find((v) => v.id === id)?.waits?.for, 'memory');
 });
 
+test(
+  'a file a program keeps in its state folder is there after a restart, and after an upgrade that files it under a new id',
+  WAITED,
+  async (t) => {
+    const root = fs.realpathSync(scratch('wf-programs-state-'));
+    const e = programEngine(root);
+    const starts = path.join(root, 'factories/mill/state/ci-writer/starts');
+    const run = 'echo "$$" >> "$STATE_DIRECTORY/starts"; [ "$(wc -l < "$STATE_DIRECTORY/starts")" -gt 1 ] && exec sleep 600; exit 1';
+    const at = (generation: number) =>
+      ({ ...listed('mill'), tree: root, generation, programs: { 'ci-writer': { run, writes: [] } } }) as FactoryListing;
+    const startsAt = (generation: number, count: number) =>
+      until(
+        t,
+        async () => {
+          await beatOn(root, e, [at(generation)]);
+          await Effect.runPromise(e.tick());
+          const lines = fs.existsSync(starts) ? fs.readFileSync(starts, 'utf8').trim().split('\n') : [];
+          return lines.length === count && lines;
+        },
+        () => `${count} starts kept`,
+        { everyMs: 100 },
+      );
+    const [first, second] = await startsAt(1, 2);
+    const upgraded = await startsAt(2, 3);
+    assert.deepEqual(upgraded.slice(0, 2), [first, second], 'the upgrade kept what the starts before it wrote');
+    const filed = JSON.parse(fs.readFileSync(path.join(root, 'programs.json'), 'utf8')) as string[];
+    assert.equal(filed.includes(declaredPrograms([at(1)], root)[0]?.id ?? ''), false, 'it runs under a new id');
+    await beatOn(root, e, []);
+    await until(
+      t,
+      async () => {
+        await Effect.runPromise(e.tick());
+        return (await Effect.runPromise(e.view(filed.at(-1) ?? ''))).phase === 'stopped';
+      },
+      () => 'the program stopped',
+      { everyMs: 100 },
+    );
+    assert.equal(fs.readFileSync(starts, 'utf8').trim().split('\n').length, 3, 'a program no longer declared leaves its state');
+  },
+);
+
 test('a program stopped on request, then declared again to a daemon started since, runs again under its own id', WAITED, async (t) => {
   const root = fs.realpathSync(scratch('wf-programs-again-'));
-  const env: Env = {
-    ...process.env,
-    WF_ROOT: root,
-    WF_MAX_CONCURRENT: '3',
-    WF_MEMORY_LIMIT: undefined,
-    WF_MEMORY_REQUEST: '256Mi',
-    WF_MEMORY_RESERVED: '1Gi',
-    WF_KEPT_TURNS: '0',
-  };
-  const daemon = () =>
-    engineOf(
-      RuntimeEngine.layer({
-        secrets: secretsStandIn,
-        root: path.join(root, 'engine'),
-        harnesses: { program: HARNESSES.program },
-        defaultHarness: 'program',
-        ...storeAdmission(root, settingsOf(env), () => 4 * GI),
-        machine: () => ({ totalBytes: 4 * GI, availableBytes: 4 * GI }),
-      }),
-    );
+  const daemon = () => programEngine(root);
   const mill = { ...listed('mill'), tree: root, programs: { 'ci-writer': { run: 'exec sleep 600', writes: ['ci'] } } } as FactoryListing;
   const [id] = declaredPrograms([mill], root).map((d) => d.id);
   assert.ok(id);

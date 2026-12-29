@@ -13,9 +13,10 @@ import { loadRefusals } from './loads.ts';
 import type { Unrendered } from './pins.ts';
 import { LOCK_FILE, lockedDigestIn, lockText } from './packages.ts';
 import { acceptedInto } from './accepted-wiring.store.ts';
-import { addOnRenamesIn, declaredSettings, type FactorySpec } from '../../template/index.ts';
-import { templateDigestOf, type Entry, type Status } from './applied.store.ts';
-import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
+import { addOnRenamesIn, declaredSettings, listensUnheld, type FactorySpec } from '../../template/index.ts';
+import { templateDigestOf, treeWiringOf, type Entry, type Status } from './applied.store.ts';
+import { stepFiles } from '../../folder/folder.ts';
+import { BUILTIN_STEPS, BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 import { overlaid, renderFactory, resolveSettings, settingWords, type Settings } from './index.ts';
 import type { SettingsDeclared } from '../../setting/setting.ts';
 import type { AddOnRenamed } from '../upgrade/index.ts';
@@ -69,7 +70,8 @@ export const setsOf = (params: Settings) => Object.entries(params).map(([key, va
  * it is not: its problems (`nemia template lint`), a setting refused (`resolveSettings`) and what the render refuses (`renderFactory`),
  * every one a line, with the template's version where it was read. With `addOns`, or for a template taken from a catalog, the template
  * and they are assembled first (`assembledFrom`), and the files hold the lock file that says so, and a workflow of the result that does not
- * load is a problem too (`loadRefusals`). The files are read each time; what was made of them is kept by all it was made from
+ * load is a problem too (`loadRefusals`), as is, of every template, a program that listens to a workflow or a step the whole has not
+ * (`unheardOf`). The files are read each time; what was made of them is kept by all it was made from
  * (`templateReads`), and handed to many readers, so none writes it. Nothing is written. Refused as `templatePlace` refuses a name, and as
  * the door refuses a read.
  */
@@ -96,13 +98,12 @@ const renderMade = Effect.fnUntraced(function* (
   yield* Effect.yieldNow;
   const rendered = yield* tried(() => renderOpened(read.opened, read.digest, asked));
   if ('problems' in rendered) return rendered satisfies RenderedAt | Unrendered;
+  const unheard = unheardOf(rendered.entries);
+  if (unheard.length) return refusedWhole(rendered, unheard) satisfies RenderedAt | Unrendered;
   if (!addOns.length && template.from === undefined) return acceptedInto(rendered, template.accepts) satisfies RenderedAt | Unrendered;
   yield* Effect.yieldNow;
   const problems = loadRefusals(rendered.entries, rendered.hires, rendered.params);
-  if (problems.length) {
-    const { version, name, declared, offered } = rendered;
-    return { problems, version, name, settings: { declared, offered } } satisfies RenderedAt | Unrendered;
-  }
+  if (problems.length) return refusedWhole(rendered, problems) satisfies RenderedAt | Unrendered;
   const { source, from } = template;
   const lock = lockText(
     { name: rendered.name, source, version: rendered.version, digest: read.digest, ...(from === undefined ? {} : { from }) },
@@ -139,6 +140,27 @@ export const recordedDigest = Effect.fn('recordedDigest')(function* (
   const locked = lockedDigestIn(base.find((entry) => entry.path === LOCK_FILE)?.bytes.toString('utf8'));
   return locked === now.digest ? templateDigestOf(base) : undefined;
 });
+
+/** The render `rendered` refused for what it is whole, `problems`, a line each. */
+const refusedWhole = ({ version, name, declared, offered }: RenderedAt, problems: string[]) =>
+  ({ problems, version, name, settings: { declared, offered } }) satisfies Unrendered;
+
+/**
+ * Why the programs of the tree `files` listen to a workflow or a step its factory has not, a line each (`listensUnheld`): its workflows
+ * are those its wiring lists, and their steps the tree's and the builtin workflows'. None where its wiring does not read.
+ * @param files The files of a tree or a render.
+ */
+export function unheardOf(files: readonly Entry[]) {
+  const read = treeWiringOf(files);
+  if (!('wiring' in read)) return [];
+  const steps = files.flatMap(({ path: at }) => {
+    const [, workflow, file] = /^workflows\/([^/]+)\/([^/]+)$/.exec(at) ?? [];
+    return workflow === undefined || file === undefined
+      ? []
+      : stepFiles([file]).map((step) => ({ workflow, name: step.slice(0, -'.md'.length) }));
+  });
+  return listensUnheld(read.wiring.programs ?? {}, read.wiring.workflows, [...steps, ...BUILTIN_STEPS]);
+}
 
 /** The template opened as `read`, rendered with what is asked, or why it is not (`renderedAt`). */
 function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, offered }: RenderWith) {
@@ -177,7 +199,8 @@ function renderOpened(read: OpenTemplate, digest: string, { sets: given, held, o
 }
 
 /**
- * Why the workflows of the template `read` do not load, each setting at its default, a line each (`loadRefusals`): none where they do, and
+ * Why the workflows of the template `read` do not load, or its programs listen to a workflow or a step it has not, each setting at its
+ * default, a line each (`loadRefusals`, `unheardOf`): none where they do, and
  * none where a setting has no default, since no value is known to fill it with. What `nemia template lint` says past the files alone.
  * @param read The template opened, which passes its check.
  */
@@ -185,7 +208,9 @@ export function unloadedWorkflows(read: OpenTemplate) {
   const { settings, refusals } = resolveSettings(declaredSettings(read.folder, read.text), [], {});
   if (refusals.length) return [];
   const rendered = renderOpened(read, '', { sets: setsOf(settings), offered: {} });
-  return 'problems' in rendered ? rendered.problems : loadRefusals(rendered.entries, rendered.hires, rendered.params);
+  return 'problems' in rendered
+    ? rendered.problems
+    : [...loadRefusals(rendered.entries, rendered.hires, rendered.params), ...unheardOf(rendered.entries)];
 }
 
 /**

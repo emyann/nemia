@@ -3,16 +3,15 @@
  * again (`declaredPrograms`: each factory whose template declares some, from its tree's wiring), the controller's record of the tasks
  * it filed (`<home>/programs.json`) read against the engine, and what is owed done (`programsDue`): a program declared and held by no
  * task is filed, a task whose declaration, factory or filing is gone is asked to stop: its id holds a digest of everything it is filed
- * with (`programTaskId`), so a daemon that files a program another way (its environment, its secrets, its command) stops the old task
- * and files it again. A program's task is the program harness (the
- * runtime's command harness
- * under a name of its own, in a pool no session ceiling bounds), long-lived (`restartPolicy: 'Always'`): its restart and its
- * back-off are the runtime's, never this controller's. A task that settled after a stop was asked of it is forgotten by the engine, which
- * files an id once, and filed again where its id is declared again; one that settled with no stop asked is not filed again under its id.
- * The program runs in its factory's tree with the factory's carried files
- * (`WF_CARRIED_FILES`) and its own session token (`WF_SESSION_TOKEN`), minted as it is filed, in the factory and no run's, so what it
- * writes through the api (`nemia condition`) is a token holder's. Level-triggered: it carries nothing between beats, so a restart owes
- * what the record and the engine say.
+ * with (`programTaskId`), so a daemon that files a program another way (its environment, its secrets, its command) stops the old task,
+ * and files the new one on the beat after the old has ended: one process at a time writes the program's state folder. A program's task
+ * is the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds), long-lived
+ * (`restartPolicy: 'Always'`): its restart and its back-off are the runtime's, never this controller's. A task that settled after a stop
+ * was asked of it is forgotten by the engine, which files an id once, and filed again where its id is declared again; one that settled
+ * with no stop asked is not filed again under its id. The program runs in its factory's tree with the factory's carried files
+ * (`WF_CARRIED_FILES`), a folder of its own to keep state in (`STATE_DIRECTORY`, state.store.ts) and its own session token
+ * (`WF_SESSION_TOKEN`), minted as it is filed, in the factory and no run's, so what it writes through the api (`nemia condition`) is a
+ * token holder's. Level-triggered: it carries nothing between beats, so a restart owes what the record and the engine say.
  *
  * A verb: it reaches the runtime through the client (`EngineService`), run by the program controller (`controller/program.verb.ts`,
  * which `up` starts), and the token door (`TokenDoor`) at the store root `up` is given.
@@ -31,6 +30,8 @@ import { ownBin } from '../nemia/nemia.store.ts';
 import { apiUrlOn } from '../daemon/daemon.store.ts';
 import { PROGRAM_PRIORITY } from '../status/status.ts';
 import { CARRIED_FOLDER } from '../step/step.ts';
+import { writesPublished } from '../pace/pace.store.ts';
+import { programStateDir, programStateMade, STATE_DIRECTORY } from './state.store.ts';
 import {
   PROGRAM_HARNESS,
   PROGRAM_RESOURCES,
@@ -45,7 +46,12 @@ import {
 import { admissionWords, type HeldBack } from '../list/list.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
 import type { Run } from '../record/record.ts';
+import { writeWhole } from '../whole-file/whole-file.store.ts';
+import type { FiledProgram } from '../../contracts/programs-due.contract.ts';
 import { DEFAULT_NAMESPACE, type FactoryListing, type Program } from '../factory/factory.ts';
+
+/** The name a beat says where it filed or stopped a task, so the engine's next move is made at once and not on the backstop. */
+export const PROGRAMS_MOVED = '/programs';
 
 /** The controller's record of the tasks it filed: its file in the store. */
 const recordFile = (home: string) => path.join(home, 'programs.json');
@@ -59,17 +65,20 @@ const filedIds = (home: string) => {
   }
 };
 
-/** The record, written whole. */
+/**
+ * The record, written whole: a daemon killed while it writes leaves the one before, never an empty one, which would forget the tasks it
+ * filed and leave their processes running beside their successors.
+ */
 const recorded = (home: string, ids: readonly string[]) => {
-  fs.writeFileSync(recordFile(home), `${JSON.stringify(ids, null, 2)}\n`);
+  writeWhole(recordFile(home), `${JSON.stringify(ids, null, 2)}\n`);
 };
 
 /**
  * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell in the factory's tree,
- * its stdout and stderr one stream, the tools folder and the daemon's own bin first on its path, the factory's name and carried files
- * and its session token named as a secret the engine gives it, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a
- * session's defaults, at a priority above every step and check (`PROGRAM_PRIORITY`). Where an api ticks the store, its url too, as
- * `NEMIA_SERVER`, so a program reaches the api without a CLI.
+ * its stdout and stderr one stream, the tools folder and the daemon's own bin first on its path, the factory's name and carried files,
+ * the program's state folder and its session token named as a secret the engine gives it, and the memory a program asks
+ * (`PROGRAM_RESOURCES`) in place of a session's defaults, at a priority above every step and check (`PROGRAM_PRIORITY`). Where an api
+ * ticks the store, its url too, as `NEMIA_SERVER`, so a program reaches the api without a CLI.
  * @param factory The factory's name.
  * @param name The program's name.
  * @param tree The folder the factory runs from.
@@ -82,6 +91,7 @@ const programFiling = (factory: string, name: string, tree: string, program: Pro
   const base = {
     PATH: bin === undefined ? process.env.PATH : `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
     ...(server === undefined ? {} : { NEMIA_SERVER: server }),
+    [STATE_DIRECTORY]: programStateDir(home, factory, name),
   };
   return {
     harness: PROGRAM_HARNESS,
@@ -121,7 +131,7 @@ export const declaredPrograms = (listing: readonly FactoryListing[], home: strin
     return Object.entries(programs).map(([program, one]) => {
       const filing = programFiling(name, program, tree, one, home, server);
       return {
-        id: programTaskId(name, program, filing, one.writes, generation),
+        id: programTaskId(name, program, filing, one, generation),
         name: program,
         factory: name,
         program: one,
@@ -162,13 +172,25 @@ export const heldOfView = (view: {
     words: view.waits === undefined ? undefined : admissionWords(view.waits),
   }) satisfies ProgramHeld;
 
-/** The engine's view of the tasks `ids`, a task it holds none under left out. */
-const heldOf = (e: Engine, ids: readonly string[]) =>
+/**
+ * The id the program filed as the task `id`, run from `cwd`, is declared under now, or undefined where it is declared no more. Two
+ * programs may spell one name (`a` of `mill-b`, `b-a` of `mill`), so the one run from that folder is taken first.
+ */
+const successorOf = (declared: readonly Declared[], id: string, cwd: string) => {
+  const named = declared.filter((d) => isProgramTaskOf(d.factory, d.name, id));
+  return (named.find((d) => d.filing.cwd === cwd) ?? named[0])?.id;
+};
+
+/** The engine's view of the tasks `ids`, each with the id its program is declared under now; a task it holds none under left out. */
+const heldOf = (e: Engine, ids: readonly string[], declared: readonly Declared[]) =>
   Effect.gen(function* () {
-    const held: { id: string; settled: boolean; stopRequested: boolean }[] = [];
+    const held: FiledProgram[] = [];
     for (const id of ids) {
       const { state } = yield* asked('view', e.view(id));
-      if (state.filedAt) held.push({ id, settled: Boolean(state.settled), stopRequested: Boolean(state.stopRequested) });
+      if (!state.filedAt) continue;
+      const successor = successorOf(declared, id, state.cwd);
+      const stood = { id, settled: Boolean(state.settled), stopRequested: Boolean(state.stopRequested) };
+      held.push(successor === undefined ? stood : { ...stood, successor });
     }
     return held;
   });
@@ -188,14 +210,15 @@ const forgotten = (e: Engine, id: string) =>
 /**
  * One beat over the programs `declared`: the tasks of the record and those declared read off the engine (a program restored has left the
  * record and may still have its stopped task there), each task owed filed (its id recorded first, so a filing that fails is tried again
- * under the same id; a stopped one forgotten first) and each owed a stop asked. Answers what was owed: what to file and what to stop.
+ * under the same id; a stopped one forgotten first, its state folder made) and each owed a stop asked, and the
+ * engine woken where any was (`PROGRAMS_MOVED`). Answers what was owed: what to file and what to stop.
  * @param declared The programs the factories' templates declare now (`declaredPrograms`).
  */
 export const programsBeat = Effect.fn('programsBeat')(function* (declared: readonly Declared[]) {
   const home = yield* StoreRoot;
   const e = yield* EngineService;
   const ids = filedIds(home);
-  const held = yield* heldOf(e, [...new Set([...ids, ...declared.map((d) => d.id)])]);
+  const held = yield* heldOf(e, [...new Set([...ids, ...declared.map((d) => d.id)])], declared);
   const due = programsDue(
     declared.map((d) => d.id),
     held,
@@ -206,6 +229,7 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
   for (const id of due.file) {
     const d = declared.find((one) => one.id === id);
     if (d !== undefined && (!held.some((h) => h.id === id) || (yield* forgotten(e, id)))) {
+      yield* Effect.sync(() => programStateMade(home, d.factory, d.name));
       yield* programToken(d);
       yield* asked('file', e.file({ id: d.id, ...d.filing }));
     }
@@ -213,6 +237,7 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
   for (const h of held.filter((one) => one.settled && !one.stopRequested && declared.some((d) => d.id === one.id)))
     yield* Effect.logWarning(programDownMessage(h.id, false));
   for (const id of due.stop) yield* asked('stop', e.stop(id).pipe(Effect.catchTag('StopRefused', () => Effect.void)));
+  if (due.file.length + due.stop.length > 0) yield* writesPublished([PROGRAMS_MOVED]);
   return due;
 });
 

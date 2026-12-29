@@ -5,7 +5,7 @@ import { factoryProgramsQuery } from '@/lib/api/factories';
 import { ProgramsCard } from './ProgramsCard';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
-import { programs } from '../../../.storybook/fixtures/settings';
+import { listening, programs } from '../../../.storybook/fixtures/settings';
 
 /** A factory's programs, a card of its settings: one line each, its state in one word. */
 const meta: Meta<typeof ProgramsCard> = {
@@ -32,6 +32,30 @@ export const States: Story = {
     for (const word of ['Running', 'Waiting', 'Down']) await expect(page.getByText(word)).toBeVisible();
   },
 };
+
+/** The card over programs that listen, in a column of `width` px. */
+const heardAt = (width: number) =>
+  ({
+    render: (args) => (
+      <QueryClientProvider client={seeded([[factoryProgramsQuery(FACTORY).queryKey, listening]])}>
+        <div style={{ width }}>
+          <ProgramsCard {...args} />
+        </div>
+      </QueryClientProvider>
+    ),
+    play: async ({ canvasElement }) => {
+      const lines = [...canvasElement.querySelectorAll('[data-program-listens]')];
+      await expect(lines.length).toBe(2);
+      for (const line of lines) await expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
+      await expect(within(canvasElement).queryByText(/no condition/)).toBeNull();
+    },
+  }) satisfies Story;
+
+/** One that writes and listens, and one that only listens, in a narrow column (360 px): what each listens to wraps. Nothing moves. */
+export const ListensNarrow: Story = heardAt(360);
+
+/** The same two in a wide column. */
+export const ListensWide: Story = heardAt(960);
 
 /** A template that declares none. */
 export const None: Story = {

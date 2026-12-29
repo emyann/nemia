@@ -16,13 +16,13 @@ import { nemiaStatus } from './agents';
 import { homeLine, rendered, volumes } from './factories';
 import { factoryView, FACTORY, seeded } from './proposals';
 
-/** A program of the factory, writing `writes`, its status as given. */
-const program = (name: string, writes: string[], status: Program['status']) =>
+/** A program of the factory, writing `writes`, its status as given, listening to `listens` where given. */
+const program = (name: string, writes: string[], status: Program['status'], listens?: Program['spec']['listens']) =>
   ({
     apiVersion: 'nemia/v1',
     kind: 'Program',
     metadata: { name, namespace: FACTORY, creationTimestamp: '2026-11-19T00:00:00.000Z', resourceVersion: 'v1' },
-    spec: { run: 'node $WF_CARRIED_FILES/writer.ts', writes, duties: [] },
+    spec: { run: 'node $WF_CARRIED_FILES/writer.ts', writes, duties: [], ...(listens === undefined ? {} : { listens }) },
     status,
   }) satisfies Program;
 
@@ -31,6 +31,15 @@ export const programs = (down: boolean) => [
   program('ci-watch', ['ci'], { phase: 'Running', restarts: 0, since: '2026-12-10T08:00:00.000Z' }),
   program('land', ['merged', 'turn'], { phase: 'Waiting', restarts: 0, since: '2026-12-10T08:00:00.000Z', message: 'waiting for a slot' }),
   ...(down ? [program('base-ci', ['base-ci'], { phase: 'Down', restarts: 3, since: '2026-12-10T09:00:00.000Z', message: 'base-ci exited 1: gh is not logged in' })] : []),
+];
+
+/** Two programs that listen: one that writes a condition too, running, and one that writes none and has not run yet. */
+export const listening = [
+  program('counter', ['counted'], { phase: 'Running', restarts: 0, since: '2026-12-10T08:00:00.000Z' }, [
+    { event: 'StepSignedOff', workflow: 'publish', step: 'proofread', labels: { shelf: 'novels' } },
+    { event: 'RunFailed' },
+  ]),
+  program('teller', [], { phase: 'Pending', restarts: 0 }, [{ event: 'RunStarted' }, { event: 'RunFailed' }]),
 ];
 
 /** Its rules file, as it reads. */

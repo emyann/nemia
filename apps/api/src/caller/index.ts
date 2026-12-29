@@ -6,4 +6,5 @@
 export { answered, callerGate, onPort } from './caller.ts';
 export { callKept } from './entry.ts';
 export { reviewedCallOf, unnamedIn } from './reviewed.ts';
-export { grantCallerOf, grantRequestOf, heldUnnamedWords, userUngrantedWords, ungrantedWords } from './grant.ts';
+export { runFactoryOf } from './run-factory.ts';
+export { grantCallerOf, grantRequestOf, heldUnnamedWords, runNamedAlone, userUngrantedWords, ungrantedWords } from './grant.ts';

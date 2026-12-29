@@ -149,7 +149,8 @@ export { CATALOGS_ADD_WORDS, CATALOGS_TRUST_WORDS, CATALOGS_UPDATE_WORDS } from 
 export { PLUGINS_ADD_WORDS, PLUGINS_UPDATE_WORDS } from './commands-definitions-plugins.ts';
 export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from './commands-library.ts';
 export { READ_WORDS, RECORD_WORDS, STEP_WORDS, WATCH_WORDS } from './commands-reads.ts';
-export { CHECK_OUTPUT_WORDS, INBOX_SORTS } from './commands-reads.ts';
+export { CHECK_OUTPUT_WORDS } from './commands-reads.ts';
+export { INBOX_SORTS } from './inbox-sorts.ts';
 export { REPO_FILES_WORDS, REPO_LOG_WORDS, REPO_LINES_WORDS, REPO_SEARCH_WORDS, REPO_WORDS } from './commands-repo.ts';
 export { DAEMON_LOG_WORDS, DAEMON_WORDS } from './commands-daemon.ts';
 export { PROGRAM_WORDS, PROGRAMS_LOG_WORDS } from './commands-programs.ts';

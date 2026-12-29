@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { AgentList, AgentSource, McpServer, SkillList, WorkflowList } from 'objects';
+import { LOCAL_TRANSPORT, type AgentList, type AgentSource, type McpServer, type SkillList, type WorkflowList } from 'objects';
+import type { BuiltinServer } from './factories.ts';
 import { library, libraryAdds } from './objects.ts';
 
 /** The kinds the store's library holds, in the order its page draws them. */
@@ -165,16 +166,18 @@ export const importAgent = async (file: string) => {
 };
 
 /**
- * One thing a factory has added from the library, named `<kind>.<name>`: whether it resolves, is shadowed by the factory's own or is
- * missing, with the words that say why.
+ * One thing a factory has added from the library, named `<kind>.<name>`: whether it resolves, is shadowed by the factory's own, is
+ * missing or is behind the library, with the words that say why. `server` is the local MCP server the factory runs, copied at the add;
+ * absent on an agent and on a remote server, which are read from the library.
  */
 export type FactoryAdd = {
   name: string;
   kind: 'Agent' | 'McpServer';
   item: string;
-  state: 'resolved' | 'shadowed' | 'missing';
+  state: 'resolved' | 'shadowed' | 'missing' | 'behind';
   shadowedBy: string | null;
   message: string | null;
+  server?: BuiltinServer;
 };
 
 /**
@@ -195,6 +198,7 @@ export const libraryAddsQuery = (factory: string) =>
         state: one.status.state,
         shadowedBy: one.status.shadowedBy ?? null,
         message: one.status.message ?? null,
+        ...(one.spec.server === undefined ? {} : { server: { name: one.spec.name, ...one.spec.server } }),
       })) satisfies FactoryAdd[];
     },
   });
@@ -209,6 +213,18 @@ type AddRef = { kind: 'Agent' | 'McpServer'; name: string };
  * @param item the library item added, by its kind and its name
  */
 export const addToFactory = (factory: string, item: AddRef) => libraryAdds.add(factory, `${item.kind}.${item.name}`);
+
+/**
+ * The add of the MCP server `shown` to `factory`, or its update. A local server is sent as the person was shown it, so the api refuses
+ * the add where the library holds something else by now; a remote one is a link, and sends nothing.
+ *
+ * @param factory the factory the server is added to
+ * @param shown the library's server, as the box drew it
+ */
+export const addServerToFactory = (factory: string, shown: BuiltinServer) => {
+  const { name, ...server } = shown;
+  return libraryAdds.add(factory, `McpServer.${name}`, server.type === LOCAL_TRANSPORT ? server : undefined);
+};
 
 /**
  * The add of `item` taken off the factory `factory`.

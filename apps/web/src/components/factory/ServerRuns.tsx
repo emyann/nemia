@@ -113,26 +113,51 @@ export function ServerStart({ server }: { server: BuiltinServer }) {
   );
 }
 
+/** What a server is compared with, and how what the other lacks is drawn: put in (`ins`) or taken out (`del`). */
+type Against = { server: BuiltinServer; as: 'ins' | 'del' };
+
+/** How each mark is drawn, as a diff's changed words are: what goes in rose and struck, what comes in green and underlined. */
+const MARK = {
+  span: undefined,
+  del: 'bg-diff-removed-word line-through decoration-diff-removed-mark',
+  ins: 'bg-diff-added-word underline decoration-diff-added-mark underline-offset-2',
+} as const;
+
+/** The element `item` of the list `word` is drawn in: the mark of `against` where the server compared with lacks it, else plain text. */
+const markOf = (against: Against | undefined, word: string, item: string) => {
+  if (against === undefined) return 'span';
+  const theirs = startOf(against.server).find((list) => list.word === word)?.items ?? [];
+  return theirs.includes(item) ? 'span' : against.as;
+};
+
 /**
  * All a tile says of a server before it is chosen: what it runs from and, for one that runs on this machine, that it does and everything it
  * is started with. A tile is a label, so its lists are lines of text.
  * @param props.server The server offered.
+ * @param props.against The server it replaces, or is replaced by: each line the other lacks is marked. Absent where nothing is replaced.
  */
-export function ServerInTile({ server }: { server: BuiltinServer }) {
-  if (server.type !== LOCAL_TRANSPORT) return runsLine(server);
+export function ServerInTile({ server, against }: { server: BuiltinServer; against?: Against }) {
+  const Runs = against === undefined || runsLine(against.server) === runsLine(server) ? 'span' : against.as;
+  if (server.type !== LOCAL_TRANSPORT) return <Runs className={MARK[Runs]}>{runsLine(server)}</Runs>;
   return (
     <span className="flex min-w-0 flex-col gap-1">
-      <span>{`${runsLine(server)} · ${ON_THIS_MACHINE}`}</span>
+      <span>
+        <Runs className={MARK[Runs]}>{runsLine(server)}</Runs>
+        {` · ${ON_THIS_MACHINE}`}
+      </span>
       {startOf(server).map(({ word, items }) => (
         <span key={word} className="flex min-w-0 flex-col">
           <Label size="medium" component="span" colorRole="on-surface-variant">
             {word}{' '}
           </Label>
-          {items.map((item, at) => (
-            <Body key={`${at} ${item}`} size="small" component="span" className="font-mono break-all">
-              {item}{' '}
-            </Body>
-          ))}
+          {items.map((item, at) => {
+            const Mark = markOf(against, word, item);
+            return (
+              <Body key={`${at} ${item}`} size="small" component="span" className="font-mono break-all">
+                <Mark className={MARK[Mark]}>{item}</Mark>{' '}
+              </Body>
+            );
+          })}
         </span>
       ))}
     </span>

@@ -86,6 +86,18 @@ const unfiled = () => run({ slotHeldAt: undefined, steps: { plan: { taskId: null
 
 const UNTIL = Date.parse(at(12));
 
+const CHECKS = [
+  { name: 'local', run: 'npm test', after: [] },
+  { name: 'ci', condition: 'ci', after: ['local'] },
+];
+const CHECKED = [{ name: 'ship', kind: 'step', after: [], body: '', checks: CHECKS }] as unknown as StepSpec[];
+/** The step `ship`, which ran 10:00 → 10:20, its check `local` ended at `local`, and `ci` after it, filed at `ci` where it was. */
+const checking = (local: string, ci?: string) => ({
+  steps: CHECKED,
+  views: new Map([['s', ran(at(10), at(10, 20))], ['sl', ran(at(10, 20), local)], ...(ci ? [['sc', ran(ci, at(11, 45))] as const] : [])]),
+  filed: new Map([['s', at(10)], ['sl', at(10, 20)], ...(ci ? [['sc', ci] as const] : [])]),
+});
+
 /** The seven parts of a clock, added up. */
 const partsOf = (c: RunClock) => c.sessionsMs + c.checksMs + c.personMs + c.slotMs + c.runsMs + c.cardsMs + c.restMs;
 
@@ -537,7 +549,43 @@ describe('the time a run was held is the part of its clock that what the hold wa
   const span = { from: at(11, 20), to: at(11, 50) };
   const nothing = { plan: { taskId: null }, side: { taskId: null }, build: { taskId: null } };
   type Says = [person: number, slot: number, runs: number, cards: number, rest: number, growing: string];
-  const rows: { name: string; of: Partial<RepositoryRun>; says: Says }[] = [
+  const shipped = {
+    after: undefined,
+    slotHeldAt: undefined,
+    steps: { ship: { taskId: 's', check: { taskId: 'sl', tasks: { local: 'sl', ci: 'sc' } } } },
+  };
+  const waiting = { ...shipped, steps: { ship: { taskId: 's', check: { taskId: 'sl', tasks: { local: 'sl' } } } } };
+  const rows: { name: string; of: Partial<RepositoryRun>; on?: ReturnType<typeof checking>; says: Says }[] = [
+    {
+      name: 'held for a run still, while a check waits on its condition: the hold is the wait on the run',
+      of: { ...waiting, hold: { at: at(10, 30), until: ['r-9'] } },
+      on: checking(at(10, 25)),
+      says: [0, 0, 90, 0, 0, 'runsMs'],
+    },
+    {
+      name: "held for a run while a check waited on its condition, which was filed after the lift: the wait but for the hold is the checks'",
+      of: { ...shipped, lifted: [{ from: at(10, 30), to: at(11, 30), until: ['r-9'] }] },
+      on: checking(at(10, 25), at(11, 40)),
+      says: [0, 0, 60, 0, 15, 'restMs'],
+    },
+    {
+      name: 'held for a run no longer, while a check waits on its condition still: its wait grows again',
+      of: { ...waiting, lifted: [{ from: at(10, 30), to: at(11, 30), until: ['r-9'] }] },
+      on: checking(at(10, 25)),
+      says: [0, 0, 60, 0, 0, 'checksMs'],
+    },
+    {
+      name: "held for a run while a check ran: the time it ran is the checks', and the wait on the condition after it the run's",
+      of: { ...waiting, hold: { at: at(10, 30), until: ['r-9'] } },
+      on: checking(at(10, 50)),
+      says: [0, 0, 70, 0, 0, 'runsMs'],
+    },
+    {
+      name: "held until a person lifts it, while a check waits on its condition: the hold is the person's",
+      of: { ...waiting, hold: { at: at(10, 30), until: [] } },
+      on: checking(at(10, 25)),
+      says: [90, 0, 0, 0, 0, 'personMs'],
+    },
     {
       name: "held for a run while its step was at its gate: the hold is the run's, the rest of the gate the person's",
       of: { approvals, lifted: [{ ...span, until: ['r-9'] }] },
@@ -579,14 +627,17 @@ describe('the time a run was held is the part of its clock that what the hold wa
       says: [0, 18, 10, 0, 50, 'restMs'],
     },
   ];
-  for (const { name, of, says } of rows)
+  for (const { name, of, on, says } of rows)
     test(name, () => {
-      const [r, views] = [run(of), filedViews(of.steps === undefined ? VIEWS : new Map(), FILED)];
-      const { clock, growing } = clockReadingOf(r, views, STEPS, [], UNTIL);
+      const { steps, views: seen, filed } = on ?? { steps: STEPS, views: of.steps === undefined ? VIEWS : new Map(), filed: FILED };
+      const [r, views] = [run(of), filedViews(seen, filed)];
+      const { clock, growing } = clockReadingOf(r, views, steps, [], UNTIL);
       assert.deepEqual([...[clock.personMs, clock.slotMs, clock.runsMs, clock.cardsMs, clock.restMs].map((ms) => ms / MIN), growing], says);
       assert.equal(partsOf(clock), clock.wallMs);
+      const worked = atWork(r, views, checkWaitsOf(r, views, steps, []).checks);
+      assert.equal(worked.ms + (worked.since === null ? 0 : UNTIL - Date.parse(worked.since)), workedMs(clock));
       const later = UNTIL + 7 * MIN;
-      assert.deepEqual(clockNow(clock, growing, UNTIL, later), clockOf(r, views, STEPS, [], later));
+      assert.deepEqual(clockNow(clock, growing, UNTIL, later), clockOf(r, views, steps, [], later));
     });
 });
 

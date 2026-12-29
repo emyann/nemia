@@ -7,14 +7,14 @@
  * step waits at its gate is a session at work. `TimelineTotal` sums durations instead, and a fan-out's sum is more than its wall.
  */
 import type { ClockPart } from '../../contracts/run-clock.contract.ts';
-import { gateApproval, gateWait, holdOf } from '../wait-point/wait-point.ts';
-import { runTasks, type Hold, type Run } from '../record/record.ts';
+import { gateApproval, gateWait } from '../wait-point/wait-point.ts';
+import { runTasks, type Run } from '../record/record.ts';
 import { hasGate, sessionTasks } from '../status/status.ts';
 import type { StepSpec } from '../step/step.ts';
 import { hasStarted } from '../wait/wait.ts';
 import { finishedAtOf } from '../run-state/run-state.ts';
 import { firstFiledAt, timeline, type TaskClock, type TaskSpan, type Timeline, type TimelineTry } from './timeline.ts';
-import { atWork, checkWaitsOf, gateWaitOf, ranIn, tryEndOf, unionMs, type Ran } from './took.ts';
+import { atWork, checkWaitsOf, gateWaitOf, holdWaitsOf, outside, ranIn, tryEndOf, unionMs, type Ran } from './took.ts';
 
 /**
  * A run's wall time and its parts, in ms: `wallMs` is created → `until`, and the seven others add up to it exactly. `sessionsMs` is the
@@ -25,7 +25,8 @@ import { atWork, checkWaitsOf, gateWaitOf, ranIn, tryEndOf, unionMs, type Ran } 
  * the runs it was started after (`after`), or was held until other runs succeed, and none of the four before held; `cardsMs` the time it
  * was held until a card is done, on a hold that names no run, and none of the five before held; `restMs` what none of the six covers: the
  * passes between two steps, and a wait of the run itself on a person, which the record does not date. While a hold stands on a run or a
- * card nothing is asked of a person and the run takes no slot, so their waits leave its time out (`outside`).
+ * card nothing is asked of a person and the run takes no slot, so their waits leave its time out (`outside`); while any hold stands no
+ * check is filed, so a check's wait on its condition leaves it out too (`checkWaitsOf`), and one already running is a check at work.
  */
 export type RunClock = {
   wallMs: number;
@@ -135,36 +136,6 @@ const runsWaits = (run: Run, views: ReadonlyMap<string, TaskClock>) => {
   return until === null && hasStarted(run) ? [] : spanOf(run.createdAt, until);
 };
 
-/** The part of the clock a hold's time is: a wait on the runs it names, else on its cards, else on the person who alone lifts it. */
-const holdPart = ({ until, cards }: Pick<Hold, 'until' | 'cards'>) =>
-  (until.length ? 'runsMs' : cards?.length ? 'cardsMs' : 'personMs') satisfies ClockPart;
-
-/**
- * When the run was held, by what each hold waited on (`holdPart`): the holds lifted, and the one standing, open until it lifts, or until
- * the run's cancellation, past which nothing waits on it. One that says no moment it was put is dated by none.
- */
-const holdWaits = (run: Run) => {
-  const standing = holdOf(run);
-  const held = [
-    ...(run.lifted ?? []).map((hold) => ({ part: holdPart(hold), spans: spanOf(hold.from, hold.to) })),
-    ...(standing ? [{ part: holdPart(standing), spans: spanOf(standing.at, run.cancelledAt ?? null) }] : []),
-  ];
-  const of = (part: ClockPart) => held.flatMap((hold) => (hold.part === part ? hold.spans.filter((s) => Number.isFinite(s.from)) : []));
-  return { person: of('personMs'), runs: of('runsMs'), cards: of('cardsMs') };
-};
-
-/** `spans` with the time `holes` cover taken out, a span cut in two where one falls inside it. */
-const outside = (spans: readonly Ran[], holes: readonly Ran[]) =>
-  holes.reduce<readonly Ran[]>(
-    (left, hole) =>
-      left.flatMap((s) => {
-        const [end, back] = [s.to ?? Infinity, hole.to ?? Infinity];
-        if (back <= s.from || hole.from >= end) return [s];
-        return [...(hole.from > s.from ? [{ from: s.from, to: hole.from }] : []), ...(back < end ? [{ from: back, to: s.to }] : [])];
-      }),
-    spans,
-  );
-
 /** Whether an interval of `spans` is still open. */
 const anyOpen = (spans: readonly Ran[]) => spans.some((s) => s.to === null);
 
@@ -194,7 +165,7 @@ export function clockReadingOf(
   const sessionRan = ranOf([...sessionIds], views);
   const waited = checkWaitsOf(run, views, steps, waiting);
   const checkRan = [...ranOf(checkIds, views), ...waited.checks];
-  const holds = holdWaits(run);
+  const holds = holdWaitsOf(run);
   const held = [...holds.runs, ...holds.cards];
   const personWaits = [...gateWaits(run, tl, steps), ...answerWaits(tl), ...openWaits(run, tl, steps, waiting), ...waited.person];
   const parts = [

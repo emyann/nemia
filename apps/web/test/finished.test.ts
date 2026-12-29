@@ -13,7 +13,7 @@ import { finishedSearch, newerOf, olderTrailOf, pageSaid, pastLast, rowsSaid, tr
 import { detail, runList, runObject } from './run.fixture.ts';
 import { apiAnswers } from './network.ts';
 
-/** Where a finished run's wall time went, as the api answers it: six parts that add up to its `wallMs`. */
+/** Where a finished run's wall time went, as the api answers it: seven parts that add up to its `wallMs`. */
 const CLOCK = {
   wallMs: 1_660_000,
   sessionsMs: 1_200_000,

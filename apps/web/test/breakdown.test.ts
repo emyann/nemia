@@ -27,7 +27,7 @@ const [S, M] = [1_000, 60_000];
 
 const spent = (usd: number) => ({ usd, measured: 1, unmeasured: 0, said: `$${usd.toFixed(2)}` });
 
-/** A run at its last gate, as the api answers it: a clock whose six parts add up, a cost beyond its steps', tokens beyond their kinds. */
+/** A run at its last gate, as the api answers it: a clock whose seven parts add up, a cost beyond its steps', tokens beyond their kinds. */
 const answered = () =>
   waitingRun(
     summary(

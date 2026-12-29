@@ -561,7 +561,7 @@ describe("a store's runs read on the list and on a run's page: each summarized w
         3600000,
         { checksMs: 0, personMs: 0, restMs: 3600000, runsMs: 0, cardsMs: 0, sessionsMs: 0, slotMs: 0, wallMs: 3600000 },
       ],
-      'finished, as the list asked by state has it: when its work stopped, how, and its wall time in six parts',
+      'finished, as the list asked by state has it: when its work stopped, how, and its wall time in seven parts',
     );
   });
   s.test("a run in full: the brief, each step's spec and prose, what it was told, and how it went", async () => {

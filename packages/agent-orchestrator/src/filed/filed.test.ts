@@ -23,14 +23,14 @@ import {
   workflowMounts,
 } from './filed.ts';
 import type { Run } from '../record/record.ts';
-import type { FactoryServers } from '../factory/servers/servers.ts';
+import type { RemoteServer } from '../factory/servers/servers.ts';
 import { configRefusal } from '../runtime-client.ts';
 import { filedRefusal, lineOf, type FiledFlags, type FiledStep } from '../keys/index.ts';
 import { names } from '../../test/assessed.ts';
 import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 
 const stepOf = (lines = '') => parseWorkflow('look', `---\nkind: step\nplace: git\n${lines}---\nLook.\n`);
-const filed = (step: StepSpec, servers?: FactoryServers, labels?: Run['labels']) =>
+const filed = (step: StepSpec, servers?: Readonly<Record<string, RemoteServer>>, labels?: Run['labels']) =>
   filedConfig(
     step,
     [step],
@@ -41,7 +41,7 @@ const filed = (step: StepSpec, servers?: FactoryServers, labels?: Run['labels'])
       runArtifacts: '/runs/r/artifacts',
       inbox: '/inbox',
       own: {},
-      ...(servers === undefined ? {} : { servers }),
+      ...(servers === undefined ? {} : { servers: Object.fromEntries(Object.entries(servers).map(([name, server]) => [name, { server }])) }),
     },
   );
 

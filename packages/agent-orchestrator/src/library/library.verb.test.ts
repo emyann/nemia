@@ -96,7 +96,7 @@ test("a factory's added library servers: the person's record of each, else Nemia
   ]);
   const servers = addedServers(home, 'acme');
   assert.deepEqual(servers.notes, { type: 'http', url: 'https://notes.example/mcp' });
-  assert.equal(typeof servers.github?.url, 'string', "Nemia's builtin github, by name");
+  assert.equal(servers.github?.type, 'http', "Nemia's builtin github, by name");
   assert.equal(servers.gone, undefined, 'an add the library no longer holds hands nothing to a run');
 });
 

@@ -2,7 +2,7 @@
  * A factory's MCP server record: what it refuses, what its store keeps, and how an agent's `mcp:` names split against it.
  *
  * The two refusals the card rests on are each proven by the fixture that would pass without them: an `Authorization` header, against
- * the same entry with a toolset header, which is kept; and a local server, against the same entry given a `url`. And the split's
+ * the same entry with a toolset header, which is kept; and a bare command, against the same command given its package. And the split's
  * precedence is proven by a name that is on both the record and the checkout's list, which must leave `projectMcp` altogether.
  *
  * The store takes its root as a required `home: string`, so every call here names this file's own scratch root and nothing reads the
@@ -15,7 +15,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { storeGiven } from '../../../test/config-given.ts';
 import { DEFAULT_NAMESPACE } from '../factory.ts';
-import { factoryServerRefusal, factoryServersRefusal, serverNameRefusal, splitServers } from './servers.ts';
+import { factoryServerRefusal, factoryServersRefusal, isLocalServer, serverNameRefusal, splitServers } from './servers.ts';
 import { builtinServers } from './servers.store.ts';
 import { factoryText, plantKey, readFactoryServers, recordText, writeFactoryServers } from '../../../testing.ts';
 import { serversKey } from '../door/index.ts';
@@ -141,21 +141,30 @@ test('REFUSED: an Authorization header, by name — and the same entry with a to
   assert.equal(factoryServerRefusal(GITHUB), undefined, 'the same entry with a toolset header is kept — the next card needs it');
 });
 
-test('REFUSED: a local server, and the same entry given a url is kept', () => {
-  const refused = factoryServerRefusal({ command: 'npx', args: ['-y', '@playwright/mcp'] });
-  assert.match(refused!, /A factory records a remote server alone/);
-  assert.match(refused!, /this one has a `command`/);
-  assert.match(refused!, /Declare it in the checkout's `\.mcp\.json`/, 'the road for one');
-  assert.match(refused!, /name it on the agent's `mcp:` line/);
+test('REFUSED: a bare command, told to give its package; the same command as a program of a package at an exact version is kept', () => {
+  assert.match(factoryServerRefusal({ command: 'npx', args: ['-y', 'some-server'] })!, /"package"/);
+  const pkg = { registryType: 'npm', identifier: 'some-server', version: '1.2.3' };
+  assert.equal(factoryServerRefusal({ type: 'stdio', package: pkg, command: 'some-server', args: ['--headless'] }), undefined);
+  assert.match(factoryServerRefusal({ type: 'stdio', package: { ...pkg, version: 'latest' } })!, /"package\.version"/, 'read by the local rules');
+});
 
-  assert.equal(factoryServerRefusal({ type: 'http', url: 'https://e.example/mcp' }), undefined);
+test("a local server's record round-trips beside a remote one's", () => {
+  const files = {
+    type: 'stdio',
+    package: { registryType: 'npm', identifier: 'some-server', version: '1.2.3' },
+    command: 'some-server',
+    args: ['--output', '${WF_STEP_FILES}'],
+    env: { LOG_LEVEL: 'debug' },
+  } as const;
+  writeFactoryServers(ROOT, 'local', { files, github: GITHUB });
+  assert.deepEqual(readFactoryServers(ROOT, 'local'), { files, github: GITHUB });
 });
 
 test("REFUSED: a url that is no address, a transport the harness loads nothing from, headers that are not strings, and a name that is no server's", () => {
   assert.match(factoryServerRefusal({ type: 'http', url: 'api.githubcopilot.com' })!, /`url` is the address it is reached at/);
   assert.match(factoryServerRefusal({ type: 'http', url: '' })!, /`url` is the address it is reached at/);
   assert.match(factoryServerRefusal({ url: 'https://e.example/mcp' })!, /transport is "http" or "sse".*Give "type": "http"/s);
-  assert.match(factoryServerRefusal({ type: 'stdio', url: 'https://e.example/mcp' })!, /transport is "http" or "sse"/);
+  assert.match(factoryServerRefusal({ type: 'ftp', url: 'https://e.example/mcp' })!, /transport is "http" or "sse"/);
   assert.match(factoryServerRefusal({ type: 'http', url: 'https://e.example/mcp', headers: { X: 1 } })!, /`headers` are strings by name/);
   assert.match(factoryServerRefusal('github')!, /A server is \{ "type": "http"/);
   assert.match(serverNameRefusal('two words')!, /is not a server's name: letters, digits, - and _/);
@@ -201,23 +210,22 @@ describe("a server's headers are served masked, and a mask sent back keeps the v
       (err: { _tag?: string }) => ({ refused: err._tag }),
     );
   };
-  const stored = () => readFactoryServers(root, DEFAULT_NAMESPACE);
+  const headersOf = (name: string) => {
+    const server = readFactoryServers(root, DEFAULT_NAMESPACE)[name];
+    return server === undefined || isLocalServer(server) ? undefined : server.headers;
+  };
   test('a read masks every value', () => {
-    assert.deepEqual(
-      listedOf('docs', { type: 'http', url: 'https://docs.example/mcp', headers: { 'X-Key': 'secret' } }, undefined).headers,
-      {
-        'X-Key': HEADER_MASK,
-      },
-    );
+    const read = listedOf('docs', { type: 'http', url: 'https://docs.example/mcp', headers: { 'X-Key': 'secret' } }, {});
+    assert.deepEqual('headers' in read && read.headers, { 'X-Key': HEADER_MASK });
   });
   test('an add answers the server masked, and writes the values sent', async () => {
     const answer = await add('docs', 'X-Key=secret', 'X-Toolsets=repos');
     assert.deepEqual('server' in answer && answer.server.headers, { 'X-Key': HEADER_MASK, 'X-Toolsets': HEADER_MASK });
-    assert.deepEqual(stored().docs?.headers, { 'X-Key': 'secret', 'X-Toolsets': 'repos' });
+    assert.deepEqual(headersOf('docs'), { 'X-Key': 'secret', 'X-Toolsets': 'repos' });
   });
   test('a mask sent for a stored header keeps the stored value on disk, beside a value sent anew', async () => {
     await add('docs', `X-Key=${HEADER_MASK}`, 'X-Toolsets=actions');
-    assert.deepEqual(stored().docs?.headers, { 'X-Key': 'secret', 'X-Toolsets': 'actions' });
+    assert.deepEqual(headersOf('docs'), { 'X-Key': 'secret', 'X-Toolsets': 'actions' });
   });
   test('REFUSED Invalid: a mask sent for a header the server holds no value of, and nothing is written', async () => {
     const before = recordText(root, serversKey(DEFAULT_NAMESPACE));

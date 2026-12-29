@@ -179,7 +179,7 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.match(await out(['apply', '-f', await server('https://a.example/mcp')]), /^mcpservers\/docs created$/m);
     assert.match(await out(['apply', '-f', await server('https://b.example/mcp')]), /^mcpservers\/docs configured$/m);
     const listed = await out(['get', 'mcpservers', '-n', 'mill']);
-    assert.match(listed, /^NAME +ORIGIN +TYPE +URL +STATE +TOOLS +ERROR/m);
+    assert.match(listed, /^NAME +ORIGIN +TYPE +RUNS +STATE +TOOLS +ERROR/m);
     assert.match(listed, /^docs +http +https:\/\/b\.example\/mcp +\S+/m);
     assert.equal(await out(['get', 'mcpservers/docs', '-n', 'mill', '-o', 'name']), 'mcpservers/docs\n');
     const seen: Array<{ url: string; accept: string }> = [];

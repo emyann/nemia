@@ -152,3 +152,14 @@ test("the factory's own server wins a name it shares with an added one", async (
   assert.equal((await before()).refuses('claude', ['github']), null, 'its own entry has no oauth: pending files');
   assert.deepEqual(engine().mcpReads, [['github']], 'one name, not two');
 });
+
+test('a pass asks no state of a local server, which the harness would start, and never waits on its sign-in', async () => {
+  const files = { type: 'stdio', package: { registryType: 'npm', identifier: 'some-server', version: '1.2.3' } } as const;
+  writeFactoryServers(ROOT, factory(), { files });
+  assert.equal((await before()).refuses('claude', ['files']), null);
+  assert.deepEqual(engine().mcpReads, [], 'only a local one: nothing is asked');
+  writeFactoryServers(ROOT, factory(), { files, docs: DOCS });
+  engine().plantMcpState('docs', { status: 'connected' });
+  assert.equal((await before()).refuses('claude', ['files', 'docs']), null);
+  assert.deepEqual(engine().mcpReads, [['docs']], 'the remote one alone');
+});

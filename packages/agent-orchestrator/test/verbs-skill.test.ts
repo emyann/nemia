@@ -107,6 +107,7 @@ test('the verbs the api serves beside the table are said once, each with its cla
       ['factory move', 'ask'],
       ['factory home', 'none'],
       ['workflows keys', 'read'],
+      ['views catalog', 'read'],
       ['inbox files', 'read'],
       ['skills use', 'ask'],
       ['skills drop', 'ask'],

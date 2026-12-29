@@ -76,6 +76,7 @@ import { linksHandlers, pairingsHandlers } from '../pairing/pairing.ts';
 import { tokensHandlers, usersHandlers } from '../tokens/index.ts';
 import { auditHandlers } from '../audit/index.ts';
 import { authHandlers } from '../auth/auth.ts';
+import { viewsHandlers } from '../views/views.ts';
 
 /** Where every path the api serves is listed, with what each takes. */
 const DOCUMENT = 'GET /openapi/v3/nemia/v1';
@@ -313,6 +314,7 @@ const objectsHandler = (runtime: ApiRuntime) =>
         usersHandlers,
         ungrantedCallsHandlers,
         authHandlers,
+        viewsHandlers,
         auditHandlers,
         sessionHandlers,
       ]),

@@ -30,7 +30,7 @@ import type { StepState } from '@/lib/status';
 import { markInHand, stepMark, waitsNow, type StepMark } from '@/lib/stepMark';
 import { EACH_WORD, NODE_WORDS } from '@/lib/words';
 import { Body, Label } from 'ui/ds';
-import { CutTag } from 'ui/parts';
+import { CutTag, SideArrows } from 'ui/parts';
 import { Glyph } from 'ui/parts';
 import { Told } from 'ui/parts';
 import { JoinBars, JoinLines } from './JoinMark';
@@ -232,7 +232,7 @@ function Written({
   );
 }
 
-type GraphMarkProps = { size: MarkSize; className?: string } & (
+type GraphMarkProps = { size: MarkSize; className?: string; arrows?: boolean } & (
   | {
       run: GraphRun;
       wrap?: GraphWrap;
@@ -714,7 +714,8 @@ const fitted = (run: GraphRun, size: MarkSize, width: number) => {
  * solid violet for a loop gone round (`markLine`). A run's graph is read aloud as one group (`railSaid`). With `wrap`, each run node is
  * put inside what it gives (a button that opens the step); without, each says its name and word in the kit's tooltip. A run listed
  * without its graph says what to do (`UNGRAPHED`).
- * @param props `size` how large it is drawn and `className` the box's class (`nodrag` on a canvas); then either `run` (a run to paint, with
+ * @param props `size` how large it is drawn, `className` the box's class (`nodrag` on a canvas) and `arrows`, an arrow to each side under
+ * a graph wider than its box, for one that stands on its own and not in a row or a card; then either `run` (a run to paint, with
  * `wrap` for what wraps its nodes, at M `named` for each step's agent and the line of its own, `picked` for the step whose handoffs are
  * drawn as arcs with a chip of the thing's name each, solid where declared and handed, dashed where the loop handed, dotted where not
  * handed on yet (null keeps their room with none drawn; the room is kept whatever is picked, so a pick moves no node), and `fit` to
@@ -737,6 +738,14 @@ function Fitted({ props }: { props: GraphMarkProps }) {
     </div>
   );
 }
+
+/** Why a run's graph could not be drawn, under it, in the run's own words; nothing where it could. */
+const Failed = ({ error }: { error: ReturnType<typeof factsOf>['error'] }) =>
+  error && (
+    <Body size="small" data-graph-error title={error} className="m-0 line-clamp-2 text-failure">
+      {error}
+    </Body>
+  );
 
 /** A graph drawn at `props.size`. */
 function GraphMarkAt({ props }: { props: GraphMarkProps }) {
@@ -810,11 +819,8 @@ function GraphMarkAt({ props }: { props: GraphMarkProps }) {
           <PickedHandoffs facts={facts} props={props} />
         </div>
       </div>
-      {facts.error && (
-        <Body size="small" data-graph-error title={facts.error} className="m-0 line-clamp-2 text-failure">
-          {facts.error}
-        </Body>
-      )}
+      {props.arrows && <SideArrows box={box} />}
+      <Failed error={facts.error} />
     </div>
   );
 }

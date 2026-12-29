@@ -10,7 +10,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { Effect, Option } from 'effect';
 import type { CatalogItemKind } from 'objects';
-import { Invalid, NotFound } from '../../refusal/refusal.ts';
+import { Invalid, isRefusal, NotFound } from '../../refusal/refusal.ts';
 import { PlaceService } from '../../place/place.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { heldCatalog } from '../../skills/catalog.verb.ts';
@@ -21,13 +21,30 @@ import type { AddOnMove } from './packages.ts';
 import { CatalogDoor } from '../../skills/catalog.store.ts';
 import { templatePlace } from '../../template/door/templates.store.ts';
 import { catalogNamed, sourceGiven, type BlockKind } from '../../template/door/templates.ts';
-import { fetchFixes, type RefusedCall, templateFixes, unheldFixes, unlistedFixes } from '../../fixes/index.ts';
+import { fetchFixes, newNameFixes, type RefusedCall, templateFixes, unheldFixes, unlistedFixes } from '../../fixes/index.ts';
+import { successorAmong } from './successor.verb.ts';
 import { withValuesAt } from '../../frontmatter/frontmatter.ts';
+
+/** The name of the add-on that `read`, a catalog as last read, lists and that declares it was `name`; undefined where none does. */
+const renamedInCatalog = Effect.fn('renamedInCatalog')(function* (
+  name: string,
+  read: { readonly url: string; readonly commit: string; readonly items: readonly { kind: string; path: string | null }[] },
+) {
+  const places: string[] = [];
+  for (const item of read.items) {
+    if (item.kind !== 'add-on' || item.path === null) continue;
+    const from = { repository: read.url, path: item.path, commit: read.commit } satisfies PackageFrom;
+    const place = yield* fetchedPackage(from).pipe(Effect.catchIf(isRefusal, () => Effect.succeed(undefined)));
+    if (place !== undefined) places.push(place);
+  }
+  return (yield* successorAmong({ name, major: 0 }, places))?.name;
+});
 
 /**
  * The package `given` names in a catalog, of the kind `asked`, or the block it names (`<kind>/<name>@<catalog>`), pinned to the commit
  * the catalog read: its repository, its folder there and the commit; undefined where `given` names nothing in a catalog. Refused
- * `NotFound` where the store holds no such catalog, or the catalog lists no such package or block, naming those it lists.
+ * `NotFound` where the store holds no such catalog, or the catalog lists no such package or block, naming those it lists, or
+ * what an add-on it lists says the one named is called now.
  * @param given The source as the person typed it.
  * @param asked The kind of package asked for, where `given` names no block.
  * @param call The call that names it, which the refusal's way out makes again.
@@ -45,6 +62,14 @@ export const catalogPackage = Effect.fn('catalogPackage')(function* (
   const item = record.read.items.find((one) => one.kind === kind && one.name === name);
   if (item === undefined || item.path === null) {
     const listed = record.read.items.filter((one) => one.kind === kind).map((one) => one.name);
+    const now = kind === 'add-on' ? yield* renamedInCatalog(name, record.read) : undefined;
+    if (now !== undefined)
+      return yield* Effect.fail(
+        new NotFound({
+          message: `the catalog ${catalog} lists no ${kind} named ${name} at ${record.read.commit.slice(0, 7)}: it is called ${now} now.`,
+          details: { kind: 'Catalog', name: catalog, remedies: newNameFixes(call, given, `${now}@${catalog}`) },
+        }),
+      );
     return yield* Effect.fail(
       new NotFound({
         message: `the catalog ${catalog} lists no ${kind} named ${name} at ${record.read.commit.slice(0, 7)}: ${listed.length ? `its ${kind}s are ${listed.join(', ')}` : `it lists no ${kind}`}.`,

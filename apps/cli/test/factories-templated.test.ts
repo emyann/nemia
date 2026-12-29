@@ -279,8 +279,16 @@ test('an upgrade that attaches a declared add-on says the settings that picked i
     addOns: [
       { name: 'proof', to: '1.0.0', when: 'remote=true' },
       { name: 'rival', to: '1.0.0', when: '' },
+      { name: 'beacon', was: 'lantern', from: '1.0.0', to: '2.0.0', programs: [{ from: 'watch', to: 'beacon' }] },
     ],
+    rewrites: ['rolebindings/lights/rolebinding.yaml'],
   });
+  for (const line of [
+    'renames: lantern 1.0.0 → beacon 2.0.0',
+    'renames: program watch → beacon',
+    'rewrites: rolebindings/lights/rolebinding.yaml',
+  ])
+    assert.ok(lines.includes(line), lines.join('\n'));
   assert.ok(lines.includes('attaches: rival 1.0.0 (declared)'), lines.join('\n'));
   assert.ok(lines.includes('attaches: proof 1.0.0 (declared: remote=true)'), lines.join('\n'));
   assert.ok(lines.includes('removed: remote'), lines.join('\n'));

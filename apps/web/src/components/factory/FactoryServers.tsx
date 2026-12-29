@@ -11,9 +11,10 @@
 import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { CutFrame, FRAMED_BOX, PendingButton, PendingLine, Plate, ReadTrouble } from '@/components/look';
+import { CutFrame, PendingButton, PendingLine, Plate, ReadTrouble } from '@/components/look';
 import { ServerForm } from './ServerForm';
 import { ServerRuns, ServerStanding, ServerStart } from './ServerRuns';
+import { SideScroll } from 'ui/parts';
 import { ServerSignIn } from './ServerSignIn';
 import { LOCAL_TRANSPORT } from 'objects';
 import { factoryServersQuery, recordServer, removeServer, type FactoryServer, type McpServerWrite } from '../../lib/api/factories.ts';
@@ -105,23 +106,25 @@ function ServerList({
 }) {
   if (servers.length === 0) return null;
   return (
-    <CutFrame className={FRAMED_BOX}>
-      <ul className="divide-y divide-outline-variant">
-        {servers.map((server) => (
-          <ServerRow
-            key={server.name}
-            server={server}
-            pending={pending}
-            removing={server.name === removing}
-            onRemove={onRemove}
-            signIn={
-              server.type !== LOCAL_TRANSPORT && (
-                <ServerSignIn factory={factory} server={server.name} state={server.state} oauth={server.oauth !== undefined} />
-              )
-            }
-          />
-        ))}
-      </ul>
+    <CutFrame>
+      <SideScroll label="Servers" cut={28}>
+        <ul className="divide-y divide-outline-variant">
+          {servers.map((server) => (
+            <ServerRow
+              key={server.name}
+              server={server}
+              pending={pending}
+              removing={server.name === removing}
+              onRemove={onRemove}
+              signIn={
+                server.type !== LOCAL_TRANSPORT && (
+                  <ServerSignIn factory={factory} server={server.name} state={server.state} oauth={server.oauth !== undefined} />
+                )
+              }
+            />
+          ))}
+        </ul>
+      </SideScroll>
     </CutFrame>
   );
 }

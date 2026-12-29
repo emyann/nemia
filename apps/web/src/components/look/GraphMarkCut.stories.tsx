@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { GraphMark } from './GraphMark';
 
 /** A line of steps with a round between two of them, its last one gated. */
@@ -22,12 +22,12 @@ const LINE = {
  * GraphMark where something stands against what it writes: a gate's tick beside a name, and the edge of a box too narrow for it, at any
  * place it is scrolled to.
  */
-const meta: Meta<{ width: number }> = {
+const meta: Meta<{ width: number; arrows: boolean }> = {
   title: 'Look/GraphMarkCut',
-  args: { width: 480 },
-  render: ({ width }) => (
+  args: { width: 480, arrows: false },
+  render: ({ width, arrows }) => (
     <div style={{ width, padding: 24 }}>
-      <GraphMark size="s" workflow={LINE} />
+      <GraphMark size="s" arrows={arrows} workflow={LINE} />
     </div>
   ),
 };
@@ -75,5 +75,20 @@ export const Narrow: Story = {
     box.scrollLeft = 0;
     await waitFor(() => expect(getComputedStyle(box.querySelector('[data-named="gather"]')!).opacity).toBe('1'));
     await expect(getComputedStyle(box).maskImage, 'its edge fades where more lies beyond it').toContain('linear-gradient');
+  },
+};
+
+/** On its own in a narrow page, an arrow to each side under it: a press moves it, cuts no name, and it stays where it was put. */
+export const NarrowWithArrows: Story = {
+  args: { width: 280, arrows: true },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const box = canvasElement.querySelector<HTMLElement>('[data-scrolls]')!;
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Scroll right' }));
+    await waitFor(() => expect(box.scrollLeft).toBe(box.clientWidth - 48));
+    await waitFor(() => expect(cutThrough(box)).toEqual([]));
+    box.parentElement!.style.width = '200px';
+    await waitFor(() => expect(box.clientWidth).toBe(200));
+    await expect(box.scrollLeft, 'its room changed and it did not go back').toBeGreaterThan(0);
   },
 };

@@ -80,6 +80,7 @@ export function RunOverview({ run }: { run: RunDetail }) {
         <GraphMark
           size="m"
           fit
+          arrows
           run={{ ...run, taken: takenRoutes(run.steps) }}
           named={named}
           picked={picked}

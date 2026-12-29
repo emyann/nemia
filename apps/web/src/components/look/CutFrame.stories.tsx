@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
 import { Cell, Column, Row, Table, TableBody, TableHeader } from 'ui/ds';
 import { durationWords } from '@/lib/duration';
 import { waitSentence } from '@/lib/runWords';
@@ -162,9 +163,14 @@ export const TableOfSeveralRows: StoryObj = {
   ),
 };
 
-/** A framed table narrower than its columns: it scrolls sideways, its bar past the bottom-left cut. */
+/** A framed table narrower than its columns: it scrolls sideways under its arrows, its bar past the bottom-left cut. */
 export const TableNarrowerThanItsColumns: StoryObj = {
   render: () => <Framed name="narrow" rows={['the-tool-errors-panels-2e13', 'lay-the-diamond-top-e2e4']} width={390} />,
+  play: async ({ canvasElement }) => {
+    const right = within(canvasElement).getByRole('button', { name: 'Scroll right' }).getBoundingClientRect();
+    const frame = canvasElement.querySelector('[data-cut-frame]')!.getBoundingClientRect();
+    await expect(right.right, 'the arrow stands clear of the cut corner').toBeLessThanOrEqual(frame.right - 24);
+  },
 };
 
 /**

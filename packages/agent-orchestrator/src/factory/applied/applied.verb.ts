@@ -64,6 +64,7 @@ import {
   type Status,
 } from './applied.store.ts';
 import { type Settings } from './index.ts';
+import { renamesSince } from './packages.ts';
 import { transitionedAt } from './condition-time.ts';
 import { generationOf } from '../door/index.ts';
 import {
@@ -74,6 +75,8 @@ import {
   conflictOwners,
   mergeBaseOf,
   mergeTrees,
+  sidesRenamed,
+  unheldPrograms,
   resolveLine,
   keptChoiceLine,
   sameVersionChange,
@@ -237,27 +240,31 @@ export type UpgradeMerge = {
 };
 
 /**
- * The tree `ours` of the factory `factory` merged with `base` and the render `theirs` three ways, or, for a switch, with `theirs` alone:
+ * The files `tree` of the factory `factory` merged with its base and the render `theirs` three ways, or, for a switch, with `theirs` alone:
  * where an owner with conflicts has a resolution that applied (`taken`), merged again with that owner's files taken from the tree for
  * the render's (`takenFromTree`), so its conflicts are settled by what the proposal wrote. Each owner's files are its own, so the order
  * its proposals applied in changes nothing. Pure.
  * @param factory The factory's name, which the owners of conflicts are keyed under.
- * @param base The files of the base, the template as last applied.
- * @param ours The files of the factory's tree.
+ * @param baseHeld The files of the base, the template as last applied.
+ * @param tree The files of the factory's tree.
  * @param theirs The files of the template rendered now.
  * @param switched Whether the upgrade switches to another template, so the base takes no part.
  * @param proposals The name of the proposal that resolves each owner's conflicts, by the owner's key.
  * @param phases Each proposal's phase now, by its name, `gone` where the store holds it no more.
+ * @param due The programs renamed since the base (`renamesSince`), whose old names the base and the tree are read with rewritten
+ *   (`sidesRenamed`).
  */
 export function upgradeMerge(
   factory: string,
-  base: readonly TreeFile[],
-  ours: readonly TreeFile[],
+  baseHeld: readonly TreeFile[],
+  tree: readonly TreeFile[],
   theirs: readonly TreeFile[],
   switched: boolean,
   proposals: Readonly<Record<string, string>>,
   phases: ProposalPhases,
+  due: ReturnType<typeof renamesSince>,
 ) {
+  const { base, ours } = sidesRenamed(factory, baseHeld, tree, due);
   const mergeOf = (render: readonly TreeFile[]) => (switched ? switchTrees(ours, render) : mergeTrees(base, ours, render));
   const sides = [switched ? [] : base, ours, theirs];
   const first = mergeOf(theirs);
@@ -404,7 +411,8 @@ function upgradeRead(
     last.template !== undefined && mergeBaseOf(last.template, now.name) === 'none' ? { from: last.template, to: now.name } : undefined;
   const merging = { from: last.version, to: template.version, template: now.name, base: digestOf(base) };
   const resolutions = readResolutions(home, name);
-  const read = upgradeMerge(name, base, ours, now.entries, switched !== undefined, proposalsFor(resolutions, merging), phases);
+  const due = renamesSince(base, now.renames);
+  const read = upgradeMerge(name, base, ours, now.entries, switched !== undefined, proposalsFor(resolutions, merging), phases, due);
   return { ours, switched, choices: choicesHeld(choicesFor(resolutions, merging), resolutions?.seen, read.merge.conflicts), read };
 }
 
@@ -440,10 +448,10 @@ const upgradePass = Effect.fn('upgradePass')(function* (
     };
     return stamped(status, last, at, factory);
   }
-  const broken = mergeBreaks(composed.entries, ours, now);
+  const broken = mergeBreaks(name, composed.entries, ours, now);
   if (broken.length) {
     const more = broken.length > 1 ? ` (and ${broken.length - 1} more)` : '';
-    const own = mergeBreaks(now.entries, ours, now).includes(broken[0] ?? '');
+    const own = mergeBreaks(name, now.entries, ours, now).includes(broken[0] ?? '');
     const why = own ? `the template at ${template.version} breaks a workflow` : 'merged with your changes, it breaks a workflow';
     const status: Status = {
       version: last.version,
@@ -480,14 +488,16 @@ const upgradePass = Effect.fn('upgradePass')(function* (
 });
 
 /**
- * What the merged tree `merged` breaks that the tree `ours` now does not, a line each: a workflow that does not load, and a file that
- * still names a closeout field the version removed (`removedOutputLines`). What an upgrade must not break, the whole factory checked
+ * What the merged tree `merged` breaks that the tree `ours` now does not, a line each: a workflow that does not load, a file that
+ * still names a closeout field the version removed (`removedOutputLines`), and a binding that names a program the factory has not
+ * (`unheldPrograms`). What an upgrade must not break, the whole factory checked
  * after the merge, so what was already broken before it does not hold the upgrade back.
+ * @param factory The factory's name.
  * @param merged The files of the tree the upgrade composed.
  * @param ours The files of the tree now.
  * @param now The template rendered at the version wanted, whose hires and settings fill the steps and which says what it removed.
  */
-export function mergeBreaks(merged: readonly Entry[], ours: readonly Entry[], now: RenderedAt) {
+export function mergeBreaks(factory: string, merged: readonly Entry[], ours: readonly Entry[], now: RenderedAt) {
   const broken = (files: readonly Entry[]) => [
     ...loadRefusals(
       files.map((file) => ({ path: file.path, bytes: file.bytes, mode: file.mode ?? 0o644 })),
@@ -495,6 +505,7 @@ export function mergeBreaks(merged: readonly Entry[], ours: readonly Entry[], no
       now.params,
     ),
     ...removedOutputLines(files, now.removedOutputs),
+    ...unheldPrograms(factory, files, [...programsOf(files).keys()]),
   ];
   const before = new Set(broken(ours));
   return broken(merged).filter((line) => !before.has(line));

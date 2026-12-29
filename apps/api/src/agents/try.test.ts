@@ -27,7 +27,7 @@ import { Invalid, startRun, tryFolder } from 'agent-orchestrator';
 import type { Status } from 'objects';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { addFactory, dropRun, plantRun, runText, stepsOfRecord, testPlace } from 'agent-orchestrator/testing';
+import { addFactory, dropRun, plantRun, runText, stepsOfRecord, testPlace, writeFactoryServers } from 'agent-orchestrator/testing';
 import { appOver, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { story } from 'test-kit/checkpoints';
 import { listedRuns, objectOf } from '../../test/run-reads.ts';
@@ -268,9 +268,6 @@ describe('a person tries an agent of theirs: a folder run fenced with a dollar, 
   });
 });
 
-const SERVERS_UNTRIED =
-  "browsing names MCP servers (`mcp: playwright`), which a session loads from its checkout's `.mcp.json`, and a try runs with no repository, in a folder of its own, which has none. Delete the line to try it, and name the server on the step that needs it: a step's own `mcp:` adds to its agent's.";
-
 describe('what a try refuses, and what it is fenced to: the default factory, rules outside its folder, a run that is no try, a repository agent, an agent the fence does not reach, MCP servers, a brief, a name, a place, a folder that is a link — and the listing says why in the same words', () => {
   test('a try is the one start made in the default factory: as shipped, with WF_DEFAULT_FACTORY_STARTS unset, it starts and records no factory', async (t) => {
     const was = process.env.WF_DEFAULT_FACTORY_STARTS;
@@ -339,16 +336,16 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
     for (const name of ['coder', 'faraway', 'bridged'])
       assert.equal(fs.existsSync(path.join(TRIES, name)), false, `no try folder for ${name}`);
   });
-  test('an agent that names MCP servers is refused a try before anything is written, and its listing says the same words', async () => {
-    const res = await tryIt('browsing', { brief: 'Look.' });
-    assert.equal(res.status, 422, await res.clone().text());
-    assert.equal(((await res.json()) as Status).reason, 'Invalid');
+  test('an agent that names an MCP server the default factory lacks is refused a try before anything is written, its listing saying the same; recorded there, it is tried', async () => {
+    const why = await refused(tryIt('browsing', { brief: 'Look.' }), 422, 'Invalid');
     assert.equal(fs.existsSync(path.join(TRIES, 'browsing')), false, 'no try folder for it');
     const agents = await everyOrigin<AgentListing>(app(), 'agents', 'default', ON_REPO);
-    assert.deepEqual(agents.find((agent) => agent.from === 'user' && agent.name === 'browsing')?.untried, {
-      why: SERVERS_UNTRIED,
-      copy: null,
-    });
+    const untried = agents.find((agent) => agent.from === 'user' && agent.name === 'browsing')?.untried;
+    assert.deepEqual(untried, { why: why.message, copy: null });
+    writeFactoryServers(root, 'default', { playwright: { type: 'http', url: 'https://browser.example.test/mcp' } });
+    const id = await idOf(await tryIt('browsing', { brief: 'Look.' }));
+    ended(id);
+    assert.equal((await remove(id)).status, 200);
   });
   test("an agent whose `overridable:` line leaves out `fence` is refused a try before anything is written, in the try's words, and its listing says the same; offered, it is tried", async () => {
     fs.writeFileSync(path.join(YOURS, 'closed.md'), '---\noverridable: skills\nmodel: sonnet\n---\nSay what you see.\n');

@@ -3,7 +3,7 @@
  * every folder and file of it without a write bit, and still removed by the sweep; a run's factory's home (`runHomeAt`): the one
  * kept in the
  * store, else the run's own copy of before, none for a run that froze none, a link refused before anything is kept; and what a filing finds
- * of it (`startFoundAt`): its `.mcp.json` and the skills of the home and of each folder a session in it may be added.
+ * of it (`startFoundAt`): its path and the skills of the home and of each folder a session in it may be added.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -97,7 +97,7 @@ describe("a run's factory's home (runHomeAt), and what a filing finds of it", ()
     fs.writeFileSync(path.join(workspace, '.claude', 'skills', 'repo', 'SKILL.md'), '---\nname: repo\n---\n');
     fs.mkdirSync(path.join(workspace, '.claude', 'skills', 'nothing'), { recursive: true });
     const found = startFoundAt(store, { ...run, frozenHome: hex }, workspace).start;
-    assert.deepEqual(found, { home: copy, mcp: true, skills: { [copy]: ['steer'], [workspace]: ['repo'] } });
+    assert.deepEqual(found, { home: copy, skills: { [copy]: ['steer'], [workspace]: ['repo'] } });
   });
   test('a run started before the store kept homes is found at its own copy, and a record naming the store wins', async () => {
     const store = scratch('wf-home-store-');
@@ -115,11 +115,7 @@ describe("a run's factory's home (runHomeAt), and what a filing finds of it", ()
     assert.equal(homeFilesOf(undefined), undefined);
     assert.equal(homeFilesOf(scratch('wf-home-bare-')), undefined);
     assert.equal(runHomeAt(store, { id: 'r-2' }), undefined);
-    assert.deepEqual(
-      startFoundAt(store, { id: 'r-2' }, '/wt').start,
-      { mcp: false, skills: { '/wt': [] } },
-      'no home: the workspace still answers',
-    );
+    assert.deepEqual(startFoundAt(store, { id: 'r-2' }, '/wt').start, { skills: { '/wt': [] } }, 'no home: the workspace still answers');
   });
   test("a run's dependency skills are kept as a plugin once, a refused one left out, and found again by every run's filing", async () => {
     const store = scratch('wf-dep-store-');

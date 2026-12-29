@@ -852,11 +852,11 @@ export function serversRefusal(named: string, mcp: readonly string[] | undefined
   if (!mcp?.length || !isRemoteHarness(step.harness)) return undefined;
   return {
     key: 'mcp' as const,
-    message: `${named}: \`mcp: ${mcp.join(', ')}\` names servers of the checkout's \`.mcp.json\` for the sessions a run starts here, and \`harness: ${step.harness}\` is a remote A2A agent, which loads the servers its operator configured and none of ours. Delete the line, or run the step on a harness of this machine.`,
+    message: `${named}: \`mcp: ${mcp.join(', ')}\` names servers of the factory for the sessions a run starts here, and \`harness: ${step.harness}\` is a remote A2A agent, which loads the servers its operator configured and none of ours. Delete the line, or run the step on a harness of this machine.`,
   };
 }
 
-/** An MCP server's name, as a `.mcp.json` keys one: letters, digits, `-` and `_`. */
+/** An MCP server's name, as a factory records one: letters, digits, `-` and `_`. */
 export const SERVER_NAME = /^[\w-]+$/;
 
 /**
@@ -869,7 +869,7 @@ export function serverNamesOf(file: string, written: string | undefined) {
   if (written === undefined) return undefined;
   const named = `${file}: \`mcp: ${written}\``;
   const shape =
-    "Each is a server's name in the checkout's `.mcp.json` — letters, digits, - and _ — comma-separated: `mcp: playwright, docs`. Delete the line where it adds no server.";
+    'Each is the name of a server the factory holds — letters, digits, - and _ — comma-separated: `mcp: playwright, docs`. Delete the line where it adds no server.';
   const names = written.split(',').map((s) => s.trim());
   if (!names.length || names.includes(''))
     refuse({

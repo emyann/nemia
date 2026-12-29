@@ -1,9 +1,8 @@
 /**
- * A factory's MCP server record: what it refuses, what its store keeps, and how an agent's `mcp:` names split against it.
+ * A factory's MCP server record: what it refuses, what its store keeps, and what its writes keep.
  *
  * The two refusals the card rests on are each proven by the fixture that would pass without them: an `Authorization` header, against
- * the same entry with a toolset header, which is kept; and a bare command, against the same command given its package. And the split's
- * precedence is proven by a name that is on both the record and the checkout's list, which must leave `projectMcp` altogether.
+ * the same entry with a toolset header, which is kept; and a bare command, against the same command given its package.
  *
  * The store takes its root as a required `home: string`, so every call here names this file's own scratch root and nothing reads the
  * person's: that is what `test/root-given.test.ts` holds for the whole package, and this file is the fixture that shows it.
@@ -15,7 +14,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { storeGiven } from '../../../test/config-given.ts';
 import { DEFAULT_NAMESPACE } from '../factory.ts';
-import { factoryServerRefusal, factoryServersRefusal, isLocalServer, serverNameRefusal, splitServers } from './servers.ts';
+import { factoryServerRefusal, factoryServersRefusal, isLocalServer, serverNameRefusal } from './servers.ts';
 import { builtinServers } from './servers.store.ts';
 import { factoryText, plantKey, readFactoryServers, recordText, writeFactoryServers } from '../../../testing.ts';
 import { serversKey } from '../door/index.ts';
@@ -177,24 +176,6 @@ test("REFUSED: a url that is no address, a transport the harness loads nothing f
   assert.equal(serverNameRefusal('local_docs'), undefined);
   assert.match(factoryServersRefusal({ github: GITHUB, 'two words': GITHUB })!, /`two words`: .*is not a server's name/);
   assert.equal(factoryServersRefusal({ github: GITHUB }), undefined);
-});
-
-test('the split gives the factory precedence: a name it records leaves projectMcp altogether', () => {
-  const record = { github: GITHUB };
-  assert.deepEqual(
-    splitServers(['github', 'repo'], record),
-    { mcp: { github: GITHUB }, checkout: ['repo'] },
-    "the factory's server rides the task's own mcp; the rest stay the checkout's",
-  );
-  assert.deepEqual(
-    splitServers(['github'], record).checkout,
-    [],
-    'and the name is NOT left on projectMcp too: both lists would trip the runtime\'s "one would hide the other" refusal and refuse the step',
-  );
-  assert.deepEqual(splitServers(['repo', 'docs'], record), { checkout: ['repo', 'docs'] }, 'a name it does not record resolves as it did');
-  assert.deepEqual(splitServers(['repo'], undefined), { checkout: ['repo'] }, 'a factory with no record changes nothing');
-  assert.deepEqual(splitServers([], record), { checkout: [] });
-  assert.deepEqual(splitServers(undefined, record), { checkout: [] }, 'an agent frozen before it named any still loads the whole file');
 });
 
 describe("a server's headers are served masked, and a mask sent back keeps the value the record holds", () => {

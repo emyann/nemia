@@ -1,0 +1,180 @@
+/**
+ * The wiring of a server's name to the factory that holds it (`named-servers.verb.ts`), on a scratch store over a factory made from a
+ * template that records the server `a`: each door that writes a name asks before it writes, a proposal is judged over all its objects
+ * together, at its filing and at its apply, and a server steps still name is not taken off. Which names are missing is proved
+ * (`contracts/unheld-servers.contract.ts`). Kinds, codes and fields are asserted, never a sentence.
+ */
+import { describe, test } from 'vitest';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Effect } from 'effect';
+import type { ProposedObject, StatusDetails } from 'objects';
+import { testEngine } from 'agent-runtime/testing';
+import { scratch } from 'test-kit/scratch';
+import { testPlace } from '../../place/memory/index.ts';
+import { eachTest, runOver } from '../../test/placed.ts';
+import { plantFactory, readFactoryServers, writeFactoryServers } from '../../testing.ts';
+import { AGENTS_WRITE } from '../agents/library.verb.ts';
+import { objectWritten } from '../apply/write.verb.ts';
+import { OWNER } from '../caller/index.ts';
+import type { Env } from '../config/config.store.ts';
+import { FACTORY_HIRE } from '../factory/factory.verb.ts';
+import { FACTORY_SERVER_RM } from '../factory/servers/servers.verb.ts';
+import { libraryAddWritten } from '../library/library.verb.ts';
+import { readLibraryAdds, writeLibraryAdds, writeLibraryServers } from '../library/library.store.ts';
+import { currentOf } from '../propose/current.verb.ts';
+import { proposalMade } from '../propose/propose.verb.ts';
+import { engineOf } from '../runtime-client.ts';
+import { runWith as runEngine } from '../runner.ts';
+import { WORKFLOWS_WRITE } from './workflows.verb.ts';
+
+const ROOT = scratch('wf-named-servers-');
+const ENV: Env = { ...process.env, WF_ROOT: ROOT };
+const stand = eachTest(testPlace);
+const engine = eachTest(testEngine);
+const runWith = runOver(runEngine, () => stand().layer, ENV);
+const run = <A, E>(program: Effect.Effect<A, E, any>) => runWith(engineOf(engine().layer), program) satisfies Promise<A>;
+const PLACE = { home: ROOT, repo: ROOT };
+const SERVER = { type: 'http', url: 'https://mcp.example.test' } as const;
+
+/** The step `plan` as its file, filled by `scout`, its own `mcp:` line naming `mcp`. */
+const stepNaming = (mcp: string) => `---\nkind: step\nplace: folder\nagent: scout\n${mcp && `mcp: ${mcp}\n`}---\nPlan the change.\n`;
+const agentNaming = (mcp: string) => `---\nharness: claude\n${mcp && `mcp: ${mcp}\n`}---\nYou look.\n`;
+
+/** A factory `name` that records `a`, its workflow `dev` one step `plan` that names `own`: its tree's workflows folder. */
+function factory(name: string, own = 'a') {
+  plantFactory(
+    ROOT,
+    name,
+    JSON.stringify({
+      volumes: [{ path: scratch('wf-named-servers-repo-'), readOnly: false }],
+      template: { source: '/t/team', version: '0.1.0', params: {} },
+    }),
+  );
+  const tree = path.join(ROOT, 'factories', name, 'tree');
+  const workflows = path.join(tree, 'workflows');
+  for (const at of ['dev', 'late', 'agents']) fs.mkdirSync(path.join(workflows, at), { recursive: true });
+  fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
+  for (const at of ['dev', 'late']) fs.writeFileSync(path.join(workflows, at, 'WORKFLOW.md'), '---\ndescription: Plan.\n---\n');
+  fs.writeFileSync(path.join(workflows, 'dev', 'plan.md'), stepNaming(own));
+  fs.writeFileSync(path.join(workflows, 'dev', 'open.md'), '---\nkind: step\nplace: folder\nafter: plan\n---\nGo on.\n');
+  fs.writeFileSync(path.join(workflows, 'late', 'plan.md'), stepNaming('b'));
+  fs.writeFileSync(path.join(workflows, 'agents', 'scout.md'), agentNaming(''));
+  fs.writeFileSync(path.join(workflows, 'agents', 'seer.md'), agentNaming('b'));
+  writeFactoryServers(ROOT, name, { a: SERVER });
+  return workflows;
+}
+
+/** The refusal `program` fails with, and its first cause's field. */
+const refusalOf = async (program: Effect.Effect<unknown, unknown, any>) => {
+  const err = (await run(Effect.flip(program))) as { _tag: string; details?: StatusDetails };
+  return { kind: err._tag, field: err.details?.causes?.[0]?.field, users: err.details?.users };
+};
+
+const dev = (mcp: string) =>
+  ({
+    kind: 'Workflow',
+    metadata: { name: 'dev' },
+    verb: 'update',
+    spec: { nodes: [{ name: 'plan', file: stepNaming(mcp) }] },
+  }) satisfies ProposedObject;
+const recorded = (name: string) => ({ kind: 'McpServer', metadata: { name }, verb: 'create', spec: SERVER }) satisfies ProposedObject;
+const takenOff = (name: string) => ({ kind: 'McpServer', metadata: { name }, verb: 'delete' }) satisfies ProposedObject;
+
+/** `objects` proposed in `name` at the versions they stand at, and then each applied in the order given. */
+const filed = async (name: string, objects: readonly ProposedObject[]) => {
+  const read: ProposedObject[] = [];
+  for (const object of objects) {
+    const { version } = await run(currentOf(PLACE, name, object.kind, object.metadata.name));
+    read.push({ ...object, metadata: { ...object.metadata, ...(version !== null && { resourceVersion: version }) } });
+  }
+  return proposalMade(OWNER, name, { title: 'Change', objects: read }, PLACE);
+};
+const applied = async (name: string, objects: readonly ProposedObject[]) => {
+  await run(await filed(name, objects));
+  for (const object of objects) await run(objectWritten(PLACE, name, object, { together: objects }));
+};
+
+describe('a server a factory does not hold is refused where it is named', () => {
+  test('REFUSED: a Workflow and an Agent written straight, a hire, an attach, each at its line, nothing written', async () => {
+    const workflows = factory('straight');
+    const before = fs.readFileSync(path.join(workflows, 'dev', 'plan.md'), 'utf8');
+    const at = { from: 'factory', factory: 'straight' };
+    const steps = [{ name: 'plan', text: stepNaming('b') }];
+    assert.deepEqual(await refusalOf(WORKFLOWS_WRITE.handler({ ...at, name: 'dev', draft: steps })), {
+      kind: 'Invalid',
+      field: 'steps[plan].mcp',
+      users: undefined,
+    });
+    const agent = { ...at, draft: { name: 'fresh', keys: {}, mcp: 'b', body: 'You look.' } };
+    assert.deepEqual(await refusalOf(AGENTS_WRITE.handler(agent as never)), { kind: 'Invalid', field: 'mcp', users: undefined });
+    assert.equal(fs.existsSync(path.join(workflows, 'agents', 'fresh.md')), false);
+    const hire = FACTORY_HIRE.handler({ factory: 'straight', step: 'dev/open', agent: 'seer' });
+    assert.equal((await refusalOf(hire)).field, 'steps[open].mcp');
+    const attach: ProposedObject = {
+      kind: 'Factory',
+      metadata: { name: 'straight' },
+      verb: 'update',
+      spec: { workflows: ['dev', 'late'] },
+    };
+    assert.equal((await refusalOf(objectWritten(PLACE, 'straight', attach))).field, 'steps[plan].mcp');
+    assert.equal(fs.readFileSync(path.join(workflows, 'dev', 'plan.md'), 'utf8'), before);
+  });
+  test('each is written once the factory holds the name, by its record or from the library', async () => {
+    factory('library');
+    writeLibraryServers(ROOT, { b: SERVER });
+    writeLibraryAdds(ROOT, 'library', [{ kind: 'McpServer', name: 'b' }]);
+    await run(objectWritten(PLACE, 'library', dev('a, b')));
+    await run(FACTORY_HIRE.handler({ factory: 'library', step: 'dev/open', agent: 'seer' }));
+  });
+  test('REFUSED at its filing: a proposal whose step names a server nobody holds, a hired agent of the same proposal among them', async () => {
+    factory('filing');
+    assert.equal((await refusalOf(await filed('filing', [dev('b')]))).field, 'steps[plan].mcp');
+    const agent: ProposedObject = {
+      kind: 'Agent',
+      metadata: { name: 'fresh' },
+      verb: 'create',
+      spec: { keys: {}, mcp: 'b', instructions: 'Look.' },
+    };
+    assert.equal((await refusalOf(await filed('filing', [agent]))).kind, 'Invalid');
+  });
+});
+
+describe('what one proposal writes together', () => {
+  test('a server and the step that names it apply in either order', async () => {
+    factory('first');
+    await applied('first', [recorded('b'), dev('a, b')]);
+    const workflows = factory('second');
+    await applied('second', [dev('a, b'), recorded('b')]);
+    assert.match(fs.readFileSync(path.join(workflows, 'dev', 'plan.md'), 'utf8'), /mcp: .*b/);
+    assert.deepEqual(Object.keys(readFactoryServers(ROOT, 'second')).sort(), ['a', 'b']);
+  });
+  test('the name taken off its step and the server removed apply in either order', async () => {
+    factory('off');
+    await applied('off', [dev(''), takenOff('a')]);
+    factory('off-first');
+    await applied('off-first', [takenOff('a'), dev('')]);
+    assert.deepEqual(readFactoryServers(ROOT, 'off-first'), {});
+  });
+});
+
+describe('a server steps still name is not taken off', () => {
+  const HELD = { kind: 'Conflict', field: 'metadata.name', users: ['dev/plan'] };
+  test('REFUSED: off the record straight and by a proposal, naming the step; let go where a library server stands behind it', async () => {
+    factory('named');
+    assert.deepEqual(await refusalOf(FACTORY_SERVER_RM.handler({ factory: 'named', server: 'a' })), HELD);
+    assert.deepEqual(await refusalOf(await filed('named', [takenOff('a')])), HELD);
+    assert.deepEqual(Object.keys(readFactoryServers(ROOT, 'named')), ['a']);
+    writeLibraryServers(ROOT, { a: SERVER });
+    writeLibraryAdds(ROOT, 'named', [{ kind: 'McpServer', name: 'a' }]);
+    await run(FACTORY_SERVER_RM.handler({ factory: 'named', server: 'a' }));
+    assert.deepEqual(await refusalOf(libraryAddWritten('named', 'remove', 'McpServer.a')), HELD, 'the add is now the last to hold it');
+    assert.equal(readLibraryAdds(ROOT, 'named')?.length, 1);
+  });
+  test('a server no step names goes', async () => {
+    factory('unnamed', '');
+    await run(FACTORY_SERVER_RM.handler({ factory: 'unnamed', server: 'a' }));
+    assert.deepEqual(readFactoryServers(ROOT, 'unnamed'), {});
+  });
+});

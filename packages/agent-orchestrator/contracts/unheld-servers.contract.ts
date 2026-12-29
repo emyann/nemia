@@ -1,5 +1,5 @@
 /**
- * The MCP servers named on `mcp:` lines that a factory does not hold (agent-orchestrator, src/factory/servers/named/named.ts): what refuses
+ * The MCP servers named on `mcp:` lines that a factory does not hold (agent-orchestrator, src/factory/servers/named.ts): what refuses
  * a write that names one, the removal of a server steps still name, an upgrade that brings a step naming one, a start, and a try; and
  * what keeps a pass from filing a step whose server was taken off after its run started.
  *

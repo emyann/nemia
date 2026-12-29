@@ -347,8 +347,8 @@ export const FrozenDoor = Context.Reference<FrozenDoorShape>('agent-orchestrator
 });
 
 /**
- * What a filing finds on disk of where a step's session starts (`StartFound`), for every run: the copy of the home's path and whether it
- * holds a `.mcp.json`, where the run froze a home; the skills of the home, of the workspace and of each shared folder (`run.volumes`),
+ * What a filing finds on disk of where a step's session starts (`StartFound`), for every run: the copy of the home's path,
+ * where the run froze a home; the skills of the home, of the workspace and of each shared folder (`run.volumes`),
  * read now; and the run's plugin of dependency skills where it holds one. Not another repository's (`run.mounts`): those are named, not
  * offered.
  * @param home The store's root.
@@ -371,7 +371,6 @@ export const startFoundAt = (
   return {
     start: {
       ...(at === undefined ? {} : { home: at }),
-      mcp: at !== undefined && fs.statSync(path.join(at, '.mcp.json'), { throwIfNoEntry: false })?.isFile() === true,
       skills: Object.fromEntries(folders.map((folder) => [folder, projectSkillsIn(folder)])),
       ...(plugin !== undefined && names.length ? { dependencies: { plugin, names } } : {}),
       ...(givenPlugin !== undefined && givenNames.length ? { given: { plugin: givenPlugin, names: givenNames } } : {}),

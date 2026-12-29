@@ -24,7 +24,7 @@ import { declaredAt, declaredFor, unwalledNow, type Unwalled } from './declared.
 import { ownerObjects } from './owner-spec.ts';
 import { acceptedAtOf, startsWanted, type Suggested } from './suggested.ts';
 import type { Relied } from './relied.ts';
-import { bindingsBehind, reliedOn } from './relied.verb.ts';
+import { bindingsBehind, broughtServersHeld, reliedOn } from './relied.verb.ts';
 import { ResolutionProposer } from './proposer.verb.ts';
 import { textIn } from '../../folder/folder.ts';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -643,6 +643,7 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
         details: { kind: 'Factory', name, remedies: previewFixes(asOf(name, args)) },
       }),
     );
+  yield* broughtServersHeld(factory, [], render.entries, verb, notDone);
   const file = yield* firstAddOnsTaken(asked);
   return {
     name,
@@ -683,6 +684,7 @@ const upgradeFiled = Effect.fn('upgradeFiled')(function* (args: Args) {
   const { factory, from, to, source, render, base, switched, addOns, moves, accepts } = yield* tried(() =>
     planHeld(home, asked, args, verb, notDone),
   );
+  yield* broughtServersHeld(factory, base, render.entries, verb, notDone);
   const conflicts = yield* tried(() => mergeOf(home, factory.name, base, render, switched).merge.conflicts.length);
   const door = yield* FactoryDoor;
   const now = yield* filedFactory(factory.name, 'upgrade');

@@ -85,8 +85,13 @@ export function stepsFilled(repo: string | undefined, home: string, factory?: Fa
   });
 }
 
-/** The folders of the workflows `factory` fills on `repo`, each with its place and name, as `stepsFilled` reads them. */
-function workflowsFilled(repo: string | undefined, home: string, factory: Factory | undefined) {
+/**
+ * The folders of the workflows `factory` fills on `repo`, each with its place and name, as `stepsFilled` reads them.
+ * @param repo The repository whose `workflows/` is read, or undefined to read the store's alone.
+ * @param home The store's root.
+ * @param factory The factory whose attached workflows are read, or undefined for every workflow.
+ */
+export function workflowsFilled(repo: string | undefined, home: string, factory: Factory | undefined) {
   const tree = factory?.tree;
   const sources: Array<{ from: FillPlace; dir: string }> = [
     ...(tree === undefined ? [] : [{ from: 'factory' as const, dir: path.join(tree, 'workflows') }]),

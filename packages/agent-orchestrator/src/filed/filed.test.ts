@@ -2,15 +2,17 @@
  * What a step's session is filed (`filedConfig`), and the runtime's refusal of it said as the step's (`filedRefusal`). Two tables.
  *
  * The first: every local step is filed `STEP_FILES` naming the run's artifacts folder of that step, mounted read-only where its mode
- * writes outside its directory only by rule (`ownMounts`), and the MCP servers it is filed: a
- * name the factory records rides the task's own `mcp`, as the servers themselves, and is left out of `projectMcp`, which is what keeps
- * the runtime's "one would hide the other" refusal untripped.
+ * writes outside its directory only by rule (`ownMounts`), and the MCP servers it is filed:
+ * those its agent names that its factory holds, and no other, whatever `.mcp.json` its workspace or its home has.
  *
  * The second: a refusal after the line a person wrote, the flag a retry typed, or none, where two fields refuse together or the field
  * came from no line of the step's.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { scratch } from 'test-kit/scratch';
 import { parseWorkflow, type StepSpec } from '../workflow.ts';
 import {
   CARRIED_FILES,
@@ -235,23 +237,35 @@ describe('filedConfig: what a local step is filed beside its fence, its files di
     );
     assert.equal(Object.hasOwn(withBeside(stepOf('harness: a2a:far\n'), beside), 'mounts'), false, 'a remote agent is given neither');
   });
-  test("a name the factory records is filed as the server, and left off projectMcp; the rest stay the checkout's", () => {
+  test('a name the factory holds is filed as the server, and one it does not is filed nothing', () => {
     const config = filed(withAgent('github, repo'), { github: GITHUB });
-    assert.deepEqual(config.mcp, { github: GITHUB }, "the factory's server rides the task's own mcp, spelled by the one producer");
-    assert.deepEqual(config.projectMcp, ['repo'], 'and `github` is off projectMcp: on both lists the runtime refuses the step');
+    assert.deepEqual(config.mcp, { github: GITHUB }, "the factory's server, spelled by the one producer");
+    for (const none of [filed(withAgent('repo'), { github: GITHUB }), filed(withAgent('repo'), {}), filed(withAgent('repo'))])
+      assert.equal(Object.hasOwn(none, 'mcp'), false);
   });
-  test('a name the factory does not record resolves against the checkout exactly as it did', () => {
-    const config = filed(withAgent('repo, docs'), { github: GITHUB });
-    assert.equal(Object.hasOwn(config, 'mcp'), false, 'no server of its own');
-    assert.deepEqual(config.projectMcp, ['repo', 'docs']);
-    assert.deepEqual(filed(withAgent('repo'), {}).projectMcp, ['repo'], 'a factory that records none changes nothing');
-    assert.deepEqual(filed(withAgent('repo')).projectMcp, ['repo'], 'nor does a caller handed no record at all');
-  });
-  test("a step with no agent loads no server, and an agent frozen before it named any still loads the checkout's file whole", () => {
-    assert.deepEqual(filed(stepOf(), { github: GITHUB }).projectMcp, [], 'no agent, no server');
-    const older = filed(withAgent(undefined), { github: GITHUB });
-    assert.equal(Object.hasOwn(older, 'projectMcp'), false, 'no key at all: its sessions load the whole file as they did');
-    assert.equal(Object.hasOwn(older, 'mcp'), false);
+  test('REFUSED: a .mcp.json of the workspace and of the home gives no server to an agent frozen with no mcp key, one that names it, nor a step with no agent', () => {
+    const [workspace, home] = [scratch('wf-filed-ws-'), scratch('wf-filed-home-')];
+    for (const dir of [workspace, home])
+      fs.writeFileSync(path.join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { repo: { command: 'repo-server' } } }));
+    for (const step of [withAgent(undefined), withAgent('repo'), stepOf()])
+      for (const start of [undefined, { home, skills: {} }]) {
+        const config = filedConfig(
+          step,
+          [step],
+          { gates: [] },
+          {
+            model: undefined,
+            budgetUsd: undefined,
+            runArtifacts: '/runs/r/artifacts',
+            inbox: '/inbox',
+            workspace,
+            servers: { github: { server: GITHUB } },
+            own: {},
+            ...(start === undefined ? {} : { start }),
+          },
+        );
+        assert.doesNotMatch(JSON.stringify(config), /repo-server|"mcp"|projectMcp/);
+      }
   });
 });
 

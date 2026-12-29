@@ -14,7 +14,9 @@ import { eachTest, runGiven } from '../../test/placed.ts';
 import { startRun } from './start.verb.ts';
 import { startedFacts } from './commands.verb.ts';
 import type { Env } from '../config/config.store.ts';
-import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory } from '../../testing.ts';
+import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory, writeFactoryServers } from '../../testing.ts';
+import { writeLibraryServers } from '../library/library.store.ts';
+import type { StatusDetails } from 'objects';
 import { dropSkillUse, putSkillUse } from '../skills/skill-list.store.ts';
 
 const ROOT = scratch('wf-start-labels-');
@@ -197,5 +199,48 @@ describe("a run freezes the skills its factory's list withholds at its start: a 
     dropSkillUse(ROOT, 'sk', 'zeta');
     dropSkillUse(ROOT, 'sk', 'alpha');
     assert.deepEqual(run.skillsOff, ['alpha', 'zeta'], 'the record read from the start keeps what the list said then');
+  });
+});
+
+describe('a start whose step names a server its factory does not hold', () => {
+  test('REFUSED before a run is written, though the repository declares it in a .mcp.json, with a way out for each; started once held', async () => {
+    const repo = aRepo();
+    fs.writeFileSync(path.join(repo, '.mcp.json'), JSON.stringify({ mcpServers: { docs: { command: 'docs-server' } } }));
+    addFactoryAt(ROOT, { name: 'serverless', volumes: [`${repo}:rw`] });
+    const team = scratch('wf-start-servers-');
+    const dev = path.join(team, 'dev');
+    fs.mkdirSync(dev);
+    fs.mkdirSync(path.join(team, 'agents'));
+    fs.writeFileSync(path.join(team, 'agents', 'implementer.md'), '---\nmcp: docs, wiki\n---\nDo it.\n');
+    fs.writeFileSync(path.join(dev, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+    fs.writeFileSync(path.join(dev, 'work.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nwork it\n');
+    attachWorkflowAt(ROOT, { factory: 'serverless', workflow: 'dev' });
+    const server = { type: 'http', url: 'https://mcp.example.test' } as const;
+    writeLibraryServers(ROOT, { wiki: server });
+    const started = () => runPlaced(startRun({ brief: 'look', repo, factory: 'serverless', workflowDir: dev }));
+    const err = (await started().then(
+      () => assert.fail('started'),
+      (thrown: unknown) => thrown,
+    )) as { _tag: string; details: StatusDetails };
+    assert.equal(err._tag, 'Invalid');
+    assert.deepEqual(
+      err.details.causes?.map(({ reason, field }) => [reason, field]),
+      [
+        ['FieldValueNotFound', 'steps[work].mcp'],
+        ['FieldValueNotFound', 'steps[work].mcp'],
+      ],
+    );
+    assert.deepEqual(
+      err.details.remedies?.map((fix) => ('acts' in fix ? fix.acts.map(({ command }) => command) : [])),
+      [[], ['library add']],
+      'docs is recorded, wiki added from the library that holds it',
+    );
+    assert.equal(
+      (fs.existsSync(RUNS_DIR) ? fs.readdirSync(RUNS_DIR) : []).some((id) => runText(ROOT, id)?.includes('serverless') === true),
+      false,
+      'no run is written',
+    );
+    writeFactoryServers(ROOT, 'serverless', { docs: server, wiki: server });
+    assert.equal((await started()).factory, 'serverless');
   });
 });

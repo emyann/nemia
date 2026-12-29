@@ -176,7 +176,7 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
     before.push({ kind: object.kind, metadata: { name: object.metadata.name, resourceVersion: now.version }, spec });
   }
   const beside = objects.flatMap(({ object }) => (object.kind === 'Role' && object.spec !== undefined ? [object.spec as RoleSpec] : []));
-  const given: WriteGiven = { against, beside, approver: approverOf(factory, proposal) };
+  const given: WriteGiven = { against, beside, approver: approverOf(factory, proposal), together: proposal.spec.objects };
   const revisions: string[] = [];
   const written: string[] = [];
   for (const { object } of objects) {

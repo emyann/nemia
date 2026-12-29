@@ -321,6 +321,33 @@ export const libraryServerFixes = (factory: string, server: string) =>
   );
 
 /**
+ * Servers steps name that their factory does not hold: each the library has added from it, any other recorded.
+ * @param factory The factory's name, `default` among them.
+ * @param servers Each server, and whether the library has one of its name.
+ * @param call The start refused.
+ */
+export const unheldServerFixes = (
+  factory: string,
+  servers: readonly { readonly name: string; readonly library: boolean }[],
+  call?: RefusedCall,
+) =>
+  served(
+    servers.map(({ name, library }) =>
+      library
+        ? {
+            name: `Add ${name} from the library`.slice(0, 60),
+            acts: [{ command: 'library add', args: { kind: { value: 'McpServer' }, name: { value: name }, factory: { value: factory } } }],
+            ...again(call),
+          }
+        : {
+            name: `Record ${name}`.slice(0, 60),
+            hint: `Write an McpServer named ${name} in a file, record it with nemia apply -f server.yaml -n ${factory}, then start again.`,
+          },
+    ),
+    factory,
+  );
+
+/**
  * A tool nothing allows, in a repository its harness does not trust: the tool allowed, then the trust, which may be all that was missing.
  * @param factory The factory whose places are trusted; undefined for a run in none, whose person trusts the folder at its harness's prompt.
  * @param call The start refused.

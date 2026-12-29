@@ -24,6 +24,7 @@ import { FactoryName } from './factory.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { skillListsWritten } from '../skills/skill-list.verb.ts';
 import { wire } from './wiring/wire.verb.ts';
+import { objectServersJudged } from '../workflows/named-servers.verb.ts';
 import { removeInstructionFolder } from './instruction.store.ts';
 import { nemiaWrites } from '../audit/ledger.store.ts';
 import { FACTORY_WORDS } from './words.verb.ts';
@@ -35,7 +36,7 @@ import { BUILTIN_WORKFLOW_NAMES } from '../folder/folder.store.ts';
 /**
  * A factory's own MCP servers, kept beside it as its row of the `servers` table, not in its own: one entry per server, with the
  * server's wire facts and the facts of the OAuth client it signs in through, and never a secret. An agent's `mcp:` line resolves a name
- * against that record before the checkout's `.mcp.json`, and the record's servers are handed to a step's session inline, byte for byte as
+ * against that record and the library servers added, and the record's servers are handed to a step's session inline, byte for byte as
  * `mcpServerOf` spells them, so the sign-in the harness filed is found. `nemia get mcpservers -n <factory>` lists them with the state the
  * harness reports; `server add` records a remote one and `server rm` takes one off (`servers/servers.verb.ts`).
  */
@@ -122,6 +123,7 @@ export const FACTORY_HIRE: Handled<{ file: string; replaced: string | null }, Hi
   handler: ({ factory: named, agent, step }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
+      yield* objectServersJudged(named, { kind: 'Hire', metadata: { name: step.replace('/', '.') }, spec: { agent } });
       const { was, file } = yield* wire(named, { verb: 'hire', step, agent }, (factory) => ownAgentRefusal(root, factory, step));
       const replaced = was.hires[step];
       return { file, replaced: replaced !== undefined && replaced !== agent ? replaced : null };

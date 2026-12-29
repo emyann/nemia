@@ -325,7 +325,7 @@ const stepKeyFields = {
     Strings.annotate({ description: "The skills the step adds to its agent's, each a folder in a skills folder beside the agents." }),
   ),
   mcp: Schema.optionalKey(
-    Strings.annotate({ description: "The MCP servers the step adds to its agent's, each by its name in the repository's .mcp.json." }),
+    Strings.annotate({ description: "The MCP servers the step adds to its agent's, each by the name its factory holds it under." }),
   ),
   harness: Schema.optionalKey(
     Text.annotate({ description: 'What runs the session: claude, codex, or a2a:<name>, a remote A2A agent the store declares.' }),

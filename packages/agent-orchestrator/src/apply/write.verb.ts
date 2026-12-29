@@ -49,6 +49,7 @@ import { AGENTS_FOLDER } from '../step/step.ts';
 import { treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
 import { fillsOf } from '../factory/factory.ts';
 import { gateRolesJudged } from '../workflows/gate-roles.verb.ts';
+import { namedServersJudged, objectServersJudged } from '../workflows/named-servers.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';
 import { settingsJudged, type SettingsSent } from '../factory/settings/judged.verb.ts';
 import { proposedAt } from '../propose/settings.verb.ts';
@@ -133,12 +134,14 @@ const agentsFoundIn = <A, E, R>(against: readonly Entry[] | undefined, program: 
 /**
  * What a write of a proposal's object is judged by beside the store: the tree whose agents a Workflow is judged against (`against`; absent,
  * the factory's tree), the Roles the same proposal writes (`beside`), and who approved it (`approver`), whom a write of access is judged
- * for; absent where nobody is known, who holds no gate's role.
+ * for; absent where nobody is known, who holds no gate's role; and every object the proposal carries (`together`), whose servers and
+ * steps count as written (`objectServersJudged`).
  */
 export type WriteGiven = {
   readonly against?: readonly Entry[] | undefined;
   readonly beside?: readonly RoleSpec[];
   readonly approver?: ProposalCaller | undefined;
+  readonly together?: readonly ProposedObject[];
 };
 
 /**
@@ -150,7 +153,7 @@ export type WriteGiven = {
  * agents, the hires and the roles of `against` where it is given (`agentsFoundIn`, the wiring its `factory.json` holds, `rolesAmong`),
  * the tree an upgrade composes, else against the factory's tree, its hires and its roles.
  */
-const workflowWritten = (place: ProposalPlace, factory: string, object: ProposedObject, { against, beside }: WriteGiven) =>
+const workflowWritten = (place: ProposalPlace, factory: string, object: ProposedObject, { against, beside, together }: WriteGiven) =>
   Effect.gen(function* () {
     const name = object.metadata.name;
     const holder = yield* treeDir(place.home, factory, 'workflows');
@@ -168,12 +171,14 @@ const workflowWritten = (place: ProposalPlace, factory: string, object: Proposed
     const spec = object.spec as WorkflowWriteSpec;
     const page = workflowPageOf(dir, spec);
     yield* gateRolesJudged(factory, name, spec.nodes, beside, against && rolesAmong(against));
+    const steps = spec.nodes.map(nodeDraftOf);
+    yield* agentsFoundIn(against, namedServersJudged(factory, { name, dir, steps, places, fills }, together));
     yield* agentsFoundIn(
       against,
       door.write(
         dir,
         {
-          steps: spec.nodes.map(nodeDraftOf),
+          steps,
           ...(page !== undefined && { page }),
           ...(spec.files !== undefined && { files: spec.files, whole: true }),
         },
@@ -368,5 +373,6 @@ export const objectWritten = (place: ProposalPlace, factory: string, object: Pro
         return accessWritten(factory, object, given.approver);
     }
   })();
-  return Effect.provideService(written, StoreRoot, place.home);
+  const judged = Effect.andThen(objectServersJudged(factory, object, given.together), written);
+  return Effect.provideService(judged, StoreRoot, place.home);
 };

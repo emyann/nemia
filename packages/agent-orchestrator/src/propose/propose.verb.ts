@@ -45,6 +45,7 @@ import { libraryServerHeld } from '../library/library.store.ts';
 import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, thereRefusal, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { objectsWhole } from './edited.verb.ts';
+import { proposedServersJudged } from './servers-judged.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { PROPOSAL_INITIAL } from '../proposal/index.ts';
 import type { ProposalCaller } from '../caller/index.ts';
@@ -416,6 +417,7 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
   const judged =
     saved || (!spec.objects.some((object) => JUDGED_AGAINST.has(object.kind)) && readResolutions(place.home, factory) === undefined);
   for (const object of spec.objects) changes.push(yield* changeOf(place, factory, object, judged));
+  yield* proposedServersJudged(place, factory, spec.objects);
   const proposal: ProposalMade = {
     apiVersion: API_VERSION,
     kind: 'Proposal',

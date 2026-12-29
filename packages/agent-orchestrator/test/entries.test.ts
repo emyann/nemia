@@ -662,6 +662,7 @@ const PINNED: Record<string, string[]> = {
     'withUpgradeCaller',
     'serverSignInState',
     'serverSignOut',
+    'serversHeldBy',
     'servesOnStore',
     'builtinServers',
     'BUILTIN_SERVERS',

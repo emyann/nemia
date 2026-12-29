@@ -1,7 +1,7 @@
 /**
  * A factory's MCP servers, as its record holds them: the shape of one, remote or local, the refusals that keep a secret out of the store
- * and a bare command out of a factory (`../local-servers/local.ts`), and the split that gives a factory's server precedence over the
- * checkout's `.mcp.json`.
+ * and a bare command out of a factory (`../local-servers/local.ts`), and
+ * what a write keeps of its headers. A step's sessions are handed these and the library's it added, and no other.
  *
  * One entry per server, fenced per agent: a read-only or toolset variant of a server is a different wire identity and so a different
  * sign-in, so a factory keeps one entry and an agent's `allowedTools:`/`disallowedTools:` over `mcp__<server>__<tool>` names the tools
@@ -55,9 +55,8 @@ type StartedServer = {
 export type HandedServer = { readonly server: RemoteServer | StartedServer; readonly folder?: string };
 
 /**
- * Why `name` is no name for a factory's server, or `undefined`: the same name a `.mcp.json` keys one by (`SERVER_NAME`), since an
- * agent's `mcp:` line resolves a name against the record and the checkout's file alike, and one a session's tool names are built from
- * (`mcp__<name>__<tool>`).
+ * Why `name` is no name for a factory's server, or `undefined`: the name an agent's `mcp:` line asks for
+ * and a session's tool names are built from (`SERVER_NAME`, `mcp__<name>__<tool>`).
  * @param name The server's name as given.
  */
 export const serverNameRefusal = (name: string) => {
@@ -175,32 +174,6 @@ export const factoryServersRefusal = (servers: Readonly<Record<string, unknown>>
     if (bad) return name ? `\`${name}\`: ${bad}` : bad;
   }
   return undefined;
-};
-
-/**
- * An agent's `mcp:` names split against the factory's record: those the **factory** supplies, as servers to hand the session, and
- * those left to the checkout's `.mcp.json`, as names.
- *
- * The factory comes first: a name it records is taken out of `projectMcp` altogether, which both gives the factory precedence and
- * keeps the runtime's existing "one would hide the other" refusal (`projectMcpRefusalOf`) untripped — a name on both lists would
- * otherwise refuse the step rather than resolve. A name the factory does not record resolves against the checkout exactly as it did,
- * and is still refused there when the file does not declare it.
- *
- * It hands a server on as it is given; the one producer of the bytes a harness sees (`mcpServerOf`) is applied once, by the
- * one reader of the record (`recordedServers`, `tick/told.verb.ts`), so a session is handed the same spelling a state read was: the
- * harness files a sign-in under those bytes, and two spellings are two servers to it. Pure.
- * @param named The servers the agent's `mcp:` line names, or undefined where it names none.
- * @param record The factory's servers by name, or undefined where it records none.
- */
-export const splitServers = <S>(named: readonly string[] | undefined, record: Readonly<Record<string, S>> | undefined) => {
-  if (!named?.length) return { checkout: [] };
-  const mine = named.flatMap((name) => {
-    if (record === undefined || !Object.hasOwn(record, name)) return [] satisfies Array<[string, S]>;
-    const server = record[name];
-    return (server === undefined ? [] : [[name, server]]) satisfies Array<[string, S]>;
-  });
-  const checkout = named.filter((name) => !mine.some(([own]) => own === name));
-  return { ...(mine.length ? { mcp: Object.fromEntries(mine) } : {}), checkout };
 };
 
 /**

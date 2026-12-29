@@ -6,6 +6,7 @@
  * so a key the api renames fails the typecheck here first. Each story seeds its own query client with them (`seeded`, `proposals.ts`),
  * its queries never asked of the network.
  */
+import { NOTHING_BESIDE } from '../../src/lib/api/library';
 import type { AgentListing } from '../../src/lib/api/agents';
 import type { FactoryAdd } from '../../src/lib/api/storeLibrary';
 
@@ -47,7 +48,7 @@ export const scribe: WholeAgent = {
   description: 'Use this when a change needs its notes written.',
   keys: { harness: 'claude', model: 'sonnet', tools: 'Read, Grep' },
   body: '## How you work\n\nRead the change, then write its notes.\n',
-  schema: null,
+  beside: NOTHING_BESIDE,
   card: [{ id: 'write-a-note', name: 'Write a note', description: 'Writes the notes of a change.', tags: ['notes'] }],
   cardError: null,
   skills: 'write-a-note',

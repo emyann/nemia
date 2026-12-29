@@ -2,6 +2,7 @@
  * An agent's page (src/lib/agents.ts): its form read and sent back, its keys and their choices, the form kept across a copy until the save
  * reads back — told as a story — and its latest try.
  */
+import { NOTHING_BESIDE } from '../src/lib/api/library.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -46,7 +47,7 @@ const listing = (fields: Partial<AgentListing> = {}) =>
     description: 'Use this when a change needs its notes written.',
     keys: { model: 'sonnet', effort: 'low' },
     body: 'You write the notes.\n',
-    schema: null,
+    beside: NOTHING_BESIDE,
     card: null,
     cardError: null,
     skills: null,
@@ -97,24 +98,24 @@ describe('formOf, draftOf, edited: an agent read into the form and sent back', (
   });
   test('a schema pasted with no file is named after the agent, and travels', () => {
     const form = formOf(listing());
-    form.schemaText = '{ "type": "object" }';
+    form.texts.output = '{ "type": "object" }';
     const draft = draftOf(form);
     assert.equal(draft.keys.output, 'scribe.schema.json');
-    assert.deepEqual(draft.schema, { file: 'scribe.schema.json', text: '{ "type": "object" }' });
+    assert.deepEqual(draft.beside.output, { file: 'scribe.schema.json', text: '{ "type": "object" }' });
     assert.equal(schemaFileFor('  '), 'agent.schema.json');
   });
   test('a schema read with the agent travels only once its text or its file changes — one shared with another agent is otherwise left alone', () => {
     const read = listing({
       keys: { output: 'notes.schema.json' },
-      schema: { file: 'notes.schema.json', text: '{ "type": "object" }\n' },
+      beside: { ...NOTHING_BESIDE, output: { file: 'notes.schema.json', text: '{ "type": "object" }\n' } },
     });
     assert.equal('schema' in draftOf(formOf(read)), false);
     const moved = formOf(read);
     moved.keys.output = 'other.schema.json';
-    assert.deepEqual(draftOf(moved).schema, { file: 'other.schema.json', text: '{ "type": "object" }\n' });
+    assert.deepEqual(draftOf(moved).beside.output, { file: 'other.schema.json', text: '{ "type": "object" }\n' });
     const typed = formOf(read);
-    typed.schemaText = '{ "type": "object", "required": [] }';
-    assert.equal(draftOf(typed).schema?.file, 'notes.schema.json');
+    typed.texts.output = '{ "type": "object", "required": [] }';
+    assert.equal(draftOf(typed).beside.output?.file, 'notes.schema.json');
   });
   test('the views an agent names are kept by a save of the form, which sends no text of them', () => {
     const read = listing({ keys: { output: 'notes.schema.json', view: 'notes.view.json', gateView: 'notes.gate-view.json' } });
@@ -298,7 +299,11 @@ describe("an agent's form kept across a copy, then let go once the save reads ba
   let kept!: ReturnType<typeof keptAfterCopy>;
   beforeAll(() => {
     const t = teardowns();
-    was = listing({ source: 'scribe file', version: 'v1', schema: { file: 'scribe.schema.json', text: '{"type":"object"}' } });
+    was = listing({
+      source: 'scribe file',
+      version: 'v1',
+      beside: { ...NOTHING_BESIDE, output: { file: 'scribe.schema.json', text: '{"type":"object"}' } },
+    });
     kept = null;
     return t.end;
   });
@@ -320,11 +325,19 @@ describe("an agent's form kept across a copy, then let go once the save reads ba
       'the file changed: the form is read again',
     );
     assert.equal(
-      keptAfterCopy(was, { ...was, schema: { file: 'scribe.schema.json', text: '{"type":"string"}' }, version: 'v2' }, 'v1'),
+      keptAfterCopy(
+        was,
+        { ...was, beside: { ...NOTHING_BESIDE, output: { file: 'scribe.schema.json', text: '{"type":"string"}' } }, version: 'v2' },
+        'v1',
+      ),
       null,
       'the schema changed: the form is read again',
     );
-    assert.equal(keptAfterCopy(was, { ...was, schema: null, version: 'v2' }, 'v1'), null, 'the schema went: the form is read again');
+    assert.equal(
+      keptAfterCopy(was, { ...was, beside: NOTHING_BESIDE, version: 'v2' }, 'v1'),
+      null,
+      'the schema went: the form is read again',
+    );
   });
   s.test(
     "a save lets the form a copy kept go only once the agent reads at the save's version, and keeps it where that read has not landed",

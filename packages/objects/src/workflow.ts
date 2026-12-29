@@ -843,7 +843,11 @@ export type SchemaFile = typeof SchemaFile.Type;
 export const WorkflowWrite = Schema.Struct({
   metadata: Schema.optionalKey(WriteMeta),
   spec: WorkflowWriteSpec,
-  schemas: Schema.optionalKey(Schema.Array(SchemaFile).annotate({ description: 'The JSON files beside the steps that output:, view: or gateView: name, each a schema or a view.' })),
+  schemas: Schema.optionalKey(
+    Schema.Array(SchemaFile).annotate({
+      description: 'The JSON files beside the steps that output:, view: or gateView: name, each a schema or a view.',
+    }),
+  ),
 });
 export type WorkflowWrite = typeof WorkflowWrite.Type;
 

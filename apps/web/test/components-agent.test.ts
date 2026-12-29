@@ -11,6 +11,7 @@
  * Node runs a test's TypeScript as it is, and not a component's JSX: `./tsx.ts` registers the hooks that load one. Registered before
  * the components are imported, so every import of one below is dynamic. `npm run e2e` looks at the same components on the pages.
  */
+import { NOTHING_BESIDE } from '../src/lib/api/library.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readsOf } from './run.fixture.ts';
@@ -33,7 +34,7 @@ test("an agent's form shows its card read-only, generated from its skills: an en
     description: 'Writes notes.',
     keys: { tools: 'Read, Skill' },
     body: 'Write.\n',
-    schema: null,
+    beside: NOTHING_BESIDE,
     skills: 'write-a-note, file-it',
     harnessPrompt: null,
     mcp: null,
@@ -153,7 +154,7 @@ const composing = {
   description: 'Writes notes.',
   keys: { tools: 'Read' },
   body: 'Write.\n',
-  schema: null,
+  beside: NOTHING_BESIDE,
   skills: 'write-a-note, ask-first, gone',
   harnessPrompt: null,
   mcp: null,

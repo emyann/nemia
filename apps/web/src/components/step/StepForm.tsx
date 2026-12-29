@@ -8,9 +8,9 @@ import {
   listUnsetWords,
   offeredAs,
   removeStep,
+  setBeside,
   setBody,
   setKey,
-  setSchema,
   tokensOf,
   type DraftStep,
 } from '../../lib/builder';
@@ -538,7 +538,7 @@ function SchemaInput({
   update: DraftUpdate;
   given: string | null;
 }) {
-  const pasted = step.schema;
+  const pasted = step.beside.output;
   const value = pasted ? PASTE : given !== null ? '' : (step.spec.output ?? '');
   const stray = step.spec.output && !pasted && given === null && !schemas.includes(step.spec.output) ? step.spec.output : null;
 
@@ -551,8 +551,8 @@ function SchemaInput({
           const picked = key === UNSET || key == null ? '' : String(key);
           update((all) =>
             picked === PASTE
-              ? setSchema(all, step.name, { file: `${step.name}.schema.json`, text: '' })
-              : setKey(setSchema(all, step.name, null), step.name, 'output', picked || null, form),
+              ? setBeside(all, step.name, 'output', { file: `${step.name}.schema.json`, text: '' })
+              : setKey(setBeside(all, step.name, 'output', null), step.name, 'output', picked || null, form),
           );
         }}
       >
@@ -568,7 +568,7 @@ function SchemaInput({
           <FormField
             label="Saved as"
             value={pasted.file}
-            onChange={(file) => update((all) => setSchema(all, step.name, { ...pasted, file }))}
+            onChange={(file) => update((all) => setBeside(all, step.name, 'output', { ...pasted, file }))}
             mono
           />
           <FormField
@@ -576,7 +576,7 @@ function SchemaInput({
             area="medium"
             value={pasted.text}
             placeholder={'{ "type": "object", "properties": { … }, "required": [ … ], "additionalProperties": false }'}
-            onChange={(text) => update((all) => setSchema(all, step.name, { ...pasted, text }))}
+            onChange={(text) => update((all) => setBeside(all, step.name, 'output', { ...pasted, text }))}
             mono
           />
         </div>

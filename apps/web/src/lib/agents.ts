@@ -2,6 +2,7 @@ import type { AgentAddOfferOf, AgentRemoveOf } from '../../contracts/agent-add.c
 import type { HarnessModels } from './api/models.ts';
 import type { AgentListing, AgentRoleKey } from './api/agents.ts';
 import type { KeyForm } from './api/builder.ts';
+import { NOTHING_BESIDE, type Beside, type BesideFile, type BesideKey } from './api/library.ts';
 import { remoteRefuses } from './builder.ts';
 
 /**
@@ -42,10 +43,10 @@ export const KEY_LABELS: Readonly<Record<AgentRoleKey, string>> = {
 };
 
 /**
- * An agent's form as it is being edited: each field as typed, `''` for a key unset. `schemaText` is the result schema's text, read from the
- * file its `output:` names, and `schemaWas` what that file held when read — a schema is sent with a save only when it changed. `skills` —
- * the skills its sessions are given, by name, which its card is generated from — `harnessPrompt` and `mcp`, the MCP servers its sessions
- * load, are its own lines as typed. None of
+ * An agent's form as it is being edited: each field as typed, `''` for a key unset. `texts` is the text of each file
+ * beside it, its result schema's and its views', and `was` what each file held when read — one is sent with a save only when it changed.
+ * `skills` — the skills its sessions are given, by name, which its card is generated from — `harnessPrompt` and `mcp`, the MCP servers its
+ * sessions load, are its own lines as typed. None of
  * those is a role key.
  */
 export type AgentForm = {
@@ -54,12 +55,19 @@ export type AgentForm = {
   description: string;
   keys: Record<AgentRoleKey, string>;
   body: string;
-  schemaText: string;
-  schemaWas: { file: string; text: string } | null;
+  texts: Record<BesideKey, string>;
+  was: Beside;
   skills: string;
   harnessPrompt: string;
   mcp: string;
 };
+
+/** The text of each file, empty for none. */
+const textsOf = (was: Beside) => ({
+  output: was.output?.text ?? '',
+  view: was.view?.text ?? '',
+  gateView: was.gateView?.text ?? '',
+});
 
 /**
  * A form for a new agent, or for the agent `listing` as it reads.
@@ -67,14 +75,15 @@ export type AgentForm = {
  */
 export function formOf(listing: AgentListing | null) {
   const keys = Object.fromEntries(ROLE_KEYS.map((key) => [key, listing?.keys[key] ?? ''])) as Record<AgentRoleKey, string>;
+  const was = listing?.beside ?? NOTHING_BESIDE;
   return {
     name: listing?.name ?? '',
     role: listing?.role ?? '',
     description: listing?.description ?? '',
     keys,
     body: listing?.body ?? '',
-    schemaText: listing?.schema?.text ?? '',
-    schemaWas: listing?.schema ?? null,
+    texts: textsOf(was),
+    was,
     skills: listing?.skills ?? '',
     harnessPrompt: listing?.harnessPrompt ?? '',
     mcp: listing?.mcp ?? '',
@@ -98,9 +107,13 @@ export const HARNESS_PROMPTS = ['keep', 'no-coding', 'replace'] as const;
  */
 export function draftOf(form: AgentForm) {
   const keys = Object.fromEntries(ROLE_KEYS.map((key) => [key, form.keys[key].trim() || null])) as Record<AgentRoleKey, string | null>;
-  const text = form.schemaText.trim();
+  const beside: Partial<Record<BesideKey, BesideFile>> = {};
+  const text = form.texts.output.trim();
+  const was = form.was.output;
   if (text && !keys.output) keys.output = schemaFileFor(form.name);
-  const changed = text && keys.output && (form.schemaWas?.file !== keys.output || form.schemaWas.text.trim() !== text);
+  if (text && keys.output && (was?.file !== keys.output || was.text.trim() !== text)) {
+    beside.output = { file: keys.output, text: form.texts.output };
+  }
   return {
     name: form.name.trim(),
     role: form.role.trim() || null,
@@ -110,7 +123,7 @@ export function draftOf(form: AgentForm) {
     mcp: form.mcp.trim() || null,
     keys,
     body: form.body,
-    ...(changed ? { schema: { file: keys.output!, text: form.schemaText } } : {}),
+    beside,
   };
 }
 
@@ -281,18 +294,18 @@ export const formKeyOf = (version: string, kept: KeptForm | null) => (kept && ke
 
 /**
  * What the page keeps once its copy of a skill is written: the form under `key`, at the version the agent reads at now (`now`) — but only
- * when its file and its schema read as they did when the form was drawn (`was`). A change to either since is someone else's, and the form
- * is drawn again from it, as for any other change, rather than saved over it.
- * @param was The agent's file and schema as they read when the form was drawn.
+ * when its file and the files beside it read as they did when the form was drawn (`was`). A change to either since is someone else's, and
+ * the form is drawn again from it, as for any other change, rather than saved over it.
+ * @param was The agent's file and those beside it as they read when the form was drawn.
  * @param now The agent as it reads once the copy is written, its version included.
  * @param key The key the form is drawn under.
  */
 export function keptAfterCopy(
-  was: Pick<AgentListing, 'source' | 'schema'>,
-  now: Pick<AgentListing, 'source' | 'schema' | 'version'>,
+  was: Pick<AgentListing, 'source' | 'beside'>,
+  now: Pick<AgentListing, 'source' | 'beside' | 'version'>,
   key: string,
 ) {
-  if (now.source !== was.source || JSON.stringify(now.schema ?? null) !== JSON.stringify(was.schema ?? null)) return null;
+  if (now.source !== was.source || JSON.stringify(now.beside) !== JSON.stringify(was.beside)) return null;
   return { key, version: now.version };
 }
 

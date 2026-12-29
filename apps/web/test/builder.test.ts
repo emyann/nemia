@@ -2,6 +2,7 @@
  * The workflow builder's draft (src/lib/builder.ts): a folder drafted, edges drawn and taken away, steps added and removed, keys and
  * schemas set, the steps placed, the list fields, what a save sends, and a step's keys beside the agent attached to it.
  */
+import { NOTHING_BESIDE } from '../src/lib/api/library.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { KeyField, KeyForm } from '../src/lib/api/builder.ts';
@@ -25,10 +26,10 @@ import {
   orderOf,
   placesOf,
   removeStep,
-  schemasOf,
+  besideFilesOf,
   setBody,
   setKey,
-  setSchema,
+  setBeside,
   takes,
   tokensOf,
   toPut,
@@ -79,12 +80,12 @@ const written = (steps: readonly ListedStep[]) =>
 
 const specOf = (steps: readonly DraftStep[], name: string) => steps.find((s) => s.name === name)!.spec;
 
-describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setSchema: a workflow drafted on the canvas', () => {
+describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setBeside: a workflow drafted on the canvas', () => {
   test('a folder as a draft is as it is listed, unsaved nowhere, and puts back as it was listed', () => {
     const draft = draftOf(folder);
     assert.deepEqual(
-      draft.map((s) => s.schema),
-      [null, null],
+      draft.map((s) => s.beside),
+      [NOTHING_BESIDE, NOTHING_BESIDE],
     );
     assert.equal(unsaved(draft, folder), false);
     assert.deepEqual(unsavedSteps(draft, folder), []);
@@ -131,7 +132,7 @@ describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setSchema: 
   test("a step added has a name and a body and sets nothing but the place the draft's steps say; a name there is none of or one taken is refused and adds nothing", () => {
     const draft = draftOf(folder);
     const added = addStep(draft, 'ship', 'Ship it.');
-    assert.deepEqual(added.at(-1), { name: 'ship', spec: spec(), body: 'Ship it.', own: null, schema: null });
+    assert.deepEqual(added.at(-1), { name: 'ship', spec: spec(), body: 'Ship it.', own: null, beside: NOTHING_BESIDE });
     const folders = draftOf({ steps: [listed('take', { place: 'folder' }), listed('write', { place: 'folder' })] });
     assert.equal(addStep(folders, 'file', 'File it.').at(-1)?.spec.place, 'folder', 'a step of a folder team works in folders too');
     assert.equal(
@@ -193,18 +194,18 @@ describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setSchema: 
   });
   test('a schema pasted names its file in `output:`, is a change until saved, and taken back leaves `output:` as it is', () => {
     const draft = draftOf(folder);
-    const pasted = setSchema(draft, 'implement', { file: 'implement.schema.json', text: '{}' });
+    const pasted = setBeside(draft, 'implement', 'output', { file: 'implement.schema.json', text: '{}' });
     assert.equal(specOf(pasted, 'implement').output, 'implement.schema.json');
     assert.deepEqual(unsavedSteps(pasted, folder), ['implement']);
     assert.equal(toPut(pasted)[0].spec.output, 'implement.schema.json');
     assert.equal('schema' in toPut(pasted)[0], false, 'a step put carries no paste: the save carries the schemas beside the steps');
     assert.deepEqual(
-      schemasOf(pasted),
+      besideFilesOf(pasted),
       [{ file: 'implement.schema.json', text: '{}' }],
       'and here they are, to be judged with the steps and written with them',
     );
-    assert.deepEqual(schemasOf(draft), [], 'none pasted, none carried');
-    const back = setSchema(pasted, 'implement', null);
+    assert.deepEqual(besideFilesOf(draft), [], 'none pasted, none carried');
+    const back = setBeside(pasted, 'implement', 'output', null);
     assert.equal(specOf(back, 'implement').output, 'implement.schema.json');
     assert.equal(setKey(back, 'implement', 'output', null)[0].spec.output, null);
   });
@@ -368,7 +369,7 @@ describe("a step with an agent: what it owns, what its agent gives it, and the k
     );
     assert.deepEqual(unsavedSteps(noted, attached), ['build']);
 
-    const pasted = setSchema(draft, 'build', { file: 'build.schema.json', text: '{}' });
+    const pasted = setBeside(draft, 'build', 'output', { file: 'build.schema.json', text: '{}' });
     assert.ok(pasted[0].own!.keys.includes('output'), 'a schema pasted is its own output');
   });
   test('an agent attached to a step makes what it has its own; taken away, the step keeps what its agent gave it, words and all', () => {
@@ -470,7 +471,10 @@ describe("a step with an agent: what it owns, what its agent gives it, and the k
 
 test("a save's files, as the board says them: each step changed or added and each schema pasted written, the rest left, a step gone removed", () => {
   const draft = draftOf(folder);
-  const changed = setSchema(setBody(draft, 'implement', 'Implement it twice.'), 'implement', { file: 'implement.schema.json', text: '{}' });
+  const changed = setBeside(setBody(draft, 'implement', 'Implement it twice.'), 'implement', 'output', {
+    file: 'implement.schema.json',
+    text: '{}',
+  });
   assert.deepEqual(filesSaved(changed, false, folder), {
     written: ['implement.md', 'implement.schema.json'],
     kept: ['review.md'],

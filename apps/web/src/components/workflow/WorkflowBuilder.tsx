@@ -5,6 +5,7 @@ import { BuildRefusal, saveWorkflow, workflowQuery, workflowsQuery, type Workflo
 import { keyFormQuery } from '../../lib/api/builder.ts';
 import {
   addStep,
+  besideFilesOf,
   connect,
   disconnect,
   draftGraph,
@@ -17,7 +18,6 @@ import {
   placesOf,
   bodySent,
   descriptionSent,
-  schemasOf,
   toPut,
   unsaved,
   pageUnsaved,
@@ -419,7 +419,7 @@ async function savedOf(base: WorkflowListing, draft: { steps: DraftStep[]; descr
   const workflow = await saveWorkflow(base.name, {
     base,
     steps: toPut(draft.steps),
-    schemas: schemasOf(draft.steps),
+    beside: besideFilesOf(draft.steps),
     ...(description === undefined ? {} : { description }),
     ...(body === undefined ? {} : { body }),
   });

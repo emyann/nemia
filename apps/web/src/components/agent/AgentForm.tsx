@@ -251,8 +251,8 @@ function ResultSchema({ form, setForm, listing }: { form: Draft; setForm: Dispat
         <FormField
           label="Fields"
           hint="Empty: none."
-          value={form.schemaText}
-          onChange={(schemaText) => setForm((f) => ({ ...f, schemaText }))}
+          value={form.texts.output}
+          onChange={(output) => setForm((f) => ({ ...f, texts: { ...f.texts, output } }))}
           mono
           area="medium"
         />

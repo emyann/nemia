@@ -22,7 +22,7 @@ import { files, library, proposals, runs, workflows as served, type Refuse, type
 import { namespaceOf } from './namespace.ts';
 import { WriteRefusal } from './read.ts';
 import type { EditPress } from '../stepEdit.ts';
-import { sourceOf, type SchemaFile, NodeKeySchema, WorkflowStepSpecSchema, type NodeKey, type WorkflowStepSpec } from './library.ts';
+import { sourceOf, type BesideFile, NodeKeySchema, WorkflowStepSpecSchema, type NodeKey, type WorkflowStepSpec } from './library.ts';
 
 /**
  * A step as the board reads it, off a Workflow's `status.steps`: `spec` and `body` are the step resolved; `own` is what a step with an
@@ -441,7 +441,8 @@ const refused: Refuse = (words, status, answer) => {
  * (409), or the api's own about the request; and with an `UnreadAnswer` for an answer the board does not read, saying the folder may be
  * written.
  * @param name The folder's name, the workflow's.
- * @param save Its steps, the schemas pasted for them, its description and body where they changed, and `base`, the folder as it was
+ * @param save Its steps, the files written beside them (sent as `schemas`), its description and body where they changed, and `base`, the
+ * folder as it was
  *   read, whose version the save is held to.
  */
 export const saveWorkflow = async (
@@ -449,7 +450,7 @@ export const saveWorkflow = async (
   save: {
     base: Pick<WorkflowListing, 'version' | 'steps' | 'nodes'>;
     steps: readonly StepWritten[];
-    schemas: readonly SchemaFile[];
+    beside: readonly BesideFile[];
     description?: string;
     body?: string;
   },
@@ -464,7 +465,7 @@ export const saveWorkflow = async (
           ...(save.description === undefined ? {} : { description: save.description }),
           ...(save.body === undefined ? {} : { body: save.body }),
         },
-        ...(save.schemas.length ? { schemas: save.schemas } : {}),
+        ...(save.beside.length ? { schemas: save.beside } : {}),
       },
       refused,
     ),

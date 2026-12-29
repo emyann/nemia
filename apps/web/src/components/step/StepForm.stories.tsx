@@ -1,3 +1,4 @@
+import { NOTHING_BESIDE } from '@/lib/api/library';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -31,7 +32,7 @@ const stepOf = (budget: number | null, retries: number | null) =>
     spec: { ...UNSET, budget, retries },
     body: 'Build the change.',
     own: null,
-    schema: null,
+    beside: NOTHING_BESIDE,
   }) satisfies DraftStep as DraftStep;
 
 /** The amounts a step's form follows, as the builder's draft holds them. */
@@ -162,7 +163,7 @@ const withAgent = {
   spec: { ...UNSET, agent: 'scribe', skills: [] },
   body: 'Build the change.',
   own: { keys: ['skills'], body: 'Mind the cache.' },
-  schema: null,
+  beside: NOTHING_BESIDE,
 } satisfies DraftStep as DraftStep;
 
 /** The form of a step with an agent over a draft of one step, and the skills the draft holds. */

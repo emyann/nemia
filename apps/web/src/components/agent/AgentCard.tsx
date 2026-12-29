@@ -25,7 +25,7 @@ export function AgentCard({
   place = {},
   foot,
 }: {
-  agent: Omit<AgentListing, 'body' | 'schema' | 'source'> & { factories?: readonly string[] };
+  agent: Omit<AgentListing, 'body' | 'beside' | 'source'> & { factories?: readonly string[] };
   place?: PagePlace;
   foot?: ReactNode;
 }) {

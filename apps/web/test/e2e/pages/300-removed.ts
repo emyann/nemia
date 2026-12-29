@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { fed, photograph, stepPageOf, themeOf, trailLevel } from '../board.ts';
+import { fed, openRunsTab, photograph, stepPageOf, themeOf, trailLevel } from '../board.ts';
 import { expectCount, expectVisible, idle, literal, Refused, settled, watch } from '../checks.ts';
 import { LANDED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -90,6 +90,7 @@ export default {
       }
       for (const other of opened) await other.close();
     }
+    await openRunsTab(page, 'finished');
     await expectCount(page.locator(`a[href="/runs/${id}"]`), 1, 'put back: the run is in the list again');
   },
 } satisfies PageSpec;

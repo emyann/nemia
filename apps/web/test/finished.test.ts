@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
 import { UnreadAnswer } from '../src/lib/api/read.ts';
 import { FINISHED_SELECTOR, FINISHED_SIZE, finishedRunsQuery, type FinishedPage } from '../src/lib/api/runs.ts';
-import { loadRuns } from '../src/lib/routeLoads.ts';
+import { loadRuns, runsSearch } from '../src/lib/routeLoads.ts';
+import { runsTab } from '../src/lib/runsTab.ts';
 import { finishedSearch, newerOf, olderTrailOf, pageSaid, pastLast, rowsSaid, trailOf, trailSearch } from '../src/lib/finished.ts';
 import { detail, runList, runObject } from './run.fixture.ts';
 import { apiAnswers } from './network.ts';
@@ -102,6 +103,14 @@ describe('finishedSearch, trailOf, newerOf, olderTrailOf, pageSaid and rowsSaid:
     assert.equal(pageSaid({ trail: ['f.a'], next: 'f.b', count: 9, total: 30, size: 9 }), 'Page 2 / 4');
     assert.equal(pageSaid({ trail: [], next: null, count: 0, total: 0, size: 9 }), 'Page 1 / 1');
   });
+});
+
+test("runsSearch: a link written with a trail alone names Finished, so Newer's way back to the first page stays on it", () => {
+  const old = runsSearch({ older: 'f.a', l: 'team=core' });
+  assert.deepEqual({ ...old }, { tab: 'finished', older: 'f.a', l: 'team=core' });
+  assert.equal(runsTab(runsSearch(trailSearch(old, []))), 'finished', 'the first page, reached by Newer');
+  assert.equal(runsTab(runsSearch({ older: 'bogus' })), 'in-flight', 'a trail that is no token opens the page as it opens');
+  assert.equal(runsTab(runsSearch({ tab: 'files' })), 'in-flight', 'and so does a tab the page has not');
 });
 
 describe('finishedRunsQuery: the RunList asked by state read as a page, nine at a time, from the last token of the trail', () => {

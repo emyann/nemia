@@ -16,7 +16,8 @@ import { judged } from '../../../src/lib/api/judged.ts';
 import type { WorkflowPageAddress } from '../../../src/lib/api/address.ts';
 import { rowsSaid } from '../../../src/lib/finished.ts';
 import { workflowNameOf } from '../../../src/lib/api/workflows.ts';
-import { runClock, titleOf } from '../../../src/lib/factory.ts';
+import { runClock, titleOf, waitsOnYou } from '../../../src/lib/factory.ts';
+import { bellRows } from '../../../src/lib/bell.ts';
 import { tokensBreakdown } from '../../../src/lib/breakdown.ts';
 import { durationWords } from '../../../src/lib/duration.ts';
 import { agoWords, nowOf, pieceWords, presentWait } from '../../../src/lib/runWords.ts';
@@ -32,8 +33,11 @@ import {
   litOf,
   finishedAnswered,
   openAnswered,
+  openRunsTab,
   passTaken,
+  rowsAnswered,
   runListPath,
+  runsTabOf,
   tipsOf,
   widthPast,
 } from '../board.ts';
@@ -116,7 +120,7 @@ async function twoReads(page: Page) {
     throw new Refused(`the Runs page asks for no run's record — of ${asked.length} requests, it asked ${records.join(', ')}`);
 }
 
-/** The three sections, by their names. */
+/** What waits on you, or the section of one of the two tabs, drawn while its tab is open. */
 const section = (page: Page, name: 'waiting' | 'in-flight' | 'finished') =>
   page.locator(`section[data-section="${name}"]`) satisfies Locator;
 
@@ -124,52 +128,94 @@ const section = (page: Page, name: 'waiting' | 'in-flight' | 'finished') =>
 const cardOf = (page: Page, id: string) => section(page, 'waiting').locator(`article[data-run="${id}"]`) satisfies Locator;
 
 /**
- * The three parts as the api counts them: a card for every run that waits and no row of it, a row for every run in flight, a page of
- * the finished, each under a count chip that says the api's count in the section's colour, quiet at zero, and stands alone on its
- * line; and nothing of the list the page was.
+ * The board's own rule (`waitsOnYou`), which the pages still on the whole list keep, names the runs the api says wait: the one place the
+ * two rules are compared, on the seeded store.
+ */
+async function agrees(page: Page, open: OpenRuns) {
+  const said = bellRows(open.waiting).map((row) => row.run);
+  if (!said.length) throw new Refused('the seeded store has runs waiting on you: the api lists none');
+  const own = bellRows((await rowsAnswered(page)).filter(waitsOnYou)).map((row) => row.run);
+  if (own.join() !== said.join())
+    throw new Refused(`the api says ${said.join(', ')} wait on you — the board's rule over the whole list says ${own.join(', ')}`);
+}
+
+/** The two tabs of the page, the one open on a visit first. */
+const TABS = ['in-flight', 'finished'] as const;
+
+/** The words the page itself writes, on the tab that is open, say nothing of git and repeat no command. */
+async function wordsPlain(page: Page) {
+  const said = (await page.locator('[data-now-word], [data-now-words], th, [data-ended], [data-pager]').allInnerTexts()).join('\n');
+  const told = /\bgit\b|\bbranch|\bmerge|\bcommit|worktree|--|\bnemia [a-z]+ /i.exec(said);
+  if (told) throw new Refused(`the page's own words say nothing of git and repeat no command — it says "${told[0]}"`);
+}
+
+/** Where each tab stands and what it says: its left and top edges, its count and the tone of its count. */
+const tabsDrawn = (page: Page) =>
+  Promise.all(
+    TABS.map((name) =>
+      runsTabOf(page, name).evaluate((tab) => {
+        const box = tab.getBoundingClientRect();
+        return {
+          at: `${Math.round(box.left)},${Math.round(box.top + document.querySelector('main[data-frame-page]')!.scrollTop)}`,
+          chip: `${tab.getAttribute('data-count-chip')} ${tab.getAttribute('data-count-tone')}`,
+        };
+      }),
+    ),
+  );
+
+/**
+ * The three parts as the api counts them: a card for every run that waits and no row of it, and beneath them two tabs, In flight, open on
+ * a visit, with a row for every run in flight or open on the runs it started, and Finished with a page of the finished. The waiting runs'
+ * chip says the api's count in their colour, and each tab its own, lit while it is open and quiet while it is closed; neither tab moves
+ * when the other opens, only the open one's table is drawn, and nothing is left of the list the page was.
  */
 async function threeParts(page: Page, open: OpenRuns, finished: FinishedPage) {
+  await agrees(page, open);
   await expectTexts(page.getByRole('heading', { level: 1 }), ['Runs'], "the page's header is its name");
   const heads = (await page.getByRole('heading', { level: 2 }).allTextContents()).map((head) => head.replace(/^\d+/, '').trim());
-  if (heads.join('|') !== 'Waiting on you|In flight|Finished')
-    throw new Refused(`its three sections, what waits on you first, each headed by its count — ${heads.join(', ')}`);
-  for (const [name, count, tone] of [
-    ['waiting', open.counts.waiting, 'yours'],
-    ['in-flight', open.counts.inFlight, 'rest'],
-    ['finished', open.counts.finished, 'rest'],
-  ] as const) {
-    const chip = section(page, name).locator('[data-count-chip]');
-    const said = await chip.evaluate((tag) => `${tag.getAttribute('data-count-chip')} ${tag.getAttribute('data-count-tone')}`);
-    if (said !== `${count} ${count === 0 ? 'quiet' : tone}`)
-      throw new Refused(`the count chip of ${name} says the api's count, ${count}, in its colour, ${tone} — it says ${said}`);
-    const beside = await chip
-      .locator('xpath=ancestor::h2/..')
-      .evaluate((line) => [...line.children].filter((other) => other.tagName !== 'H2').map((other) => other.outerHTML));
-    if (name !== 'waiting' && beside.length) throw new Refused(`the count chip of ${name} stands alone on its line — ${beside.join(' ')}`);
-  }
-  if (open.counts.waiting < 2 || open.counts.inFlight < 2 || open.counts.finished < 2)
+  if (heads.join('|') !== 'Waiting on you') throw new Refused(`what waits on you is the one part under a heading — ${heads.join(', ')}`);
+  const flying = open.counts.inFlight + open.counts.onParts;
+  if (open.counts.waiting < 2 || flying < 2 || open.counts.finished < 2)
     throw new Refused(`the seed holds runs of each part — ${JSON.stringify(open.counts)}`);
+  const waiting = await section(page, 'waiting')
+    .locator('[data-count-chip]')
+    .evaluate((tag) => `${tag.getAttribute('data-count-chip')} ${tag.getAttribute('data-count-tone')}`);
+  if (waiting !== `${open.counts.waiting} yours`)
+    throw new Refused(`the waiting chip says the api's count, ${open.counts.waiting}, in your colour — it says ${waiting}`);
   await expectCount(section(page, 'waiting').locator('article[data-run]'), open.counts.waiting, 'every run the bell counts gets a card');
-  await expectCount(section(page, 'in-flight').locator('tr[data-run]'), open.counts.inFlight, 'every run in flight gets a row');
-  await expectCount(
-    section(page, 'finished').locator('tr[data-run]'),
-    Math.min(FINISHED_SIZE, finished.total),
-    'the finished runs are one page of nine',
-  );
-  for (const run of open.waiting) {
-    await expectCount(cardOf(page, run.id), 1, `${run.id}, which waits on you, has one card`);
-    await expectCount(page.locator(`tr[data-run="${run.id}"]`), 0, `and no row: ${run.id} is a card and only a card`);
+  if ((await runsTabOf(page, 'in-flight').getAttribute('aria-selected')) !== 'true')
+    throw new Refused('a visit of the page opens In flight — its tab is not the open one');
+  const places: string[] = [];
+  for (const [name, rows, chips, what] of [
+    ['in-flight', flying, `${flying} rest|${open.counts.finished} quiet`, 'every run in flight gets a row'],
+    [
+      'finished',
+      Math.min(FINISHED_SIZE, finished.total),
+      `${flying} quiet|${open.counts.finished} rest`,
+      'the finished runs are one page of nine',
+    ],
+  ] as const) {
+    await openRunsTab(page, name);
+    await expectCount(section(page, name).locator('tr[data-run]'), rows, what);
+    await expectCount(page.locator('[data-runs-page] table'), 1, `with ${name} open, its table is the only one drawn`);
+    await expectBeneath(section(page, name), section(page, 'waiting'), `the ${name} runs are beneath what waits on you`);
+    for (const run of open.waiting) {
+      await expectCount(cardOf(page, run.id), 1, `${run.id}, which waits on you, has one card`);
+      await expectCount(page.locator(`tr[data-run="${run.id}"]`), 0, `and no row: ${run.id} is a card and only a card`);
+    }
+    const tabs = await tabsDrawn(page);
+    const said = tabs.map((tab) => tab.chip).join('|');
+    if (said !== chips) throw new Refused(`with ${name} open, the tabs say the api's counts, ${chips} — they say ${said}`);
+    places.push(tabs.map((tab) => tab.at).join(' '));
+    await wordsPlain(page);
   }
-  await expectBeneath(section(page, 'in-flight'), section(page, 'waiting'), 'the runs in flight are beneath what waits on you');
-  await expectBeneath(section(page, 'finished'), section(page, 'in-flight'), 'and the finished beneath those');
+  if (places[0] !== places[1]) throw new Refused(`neither tab moves when the other opens — ${places.join(', then ')}`);
+  await openRunsTab(page, 'in-flight');
   await expectCount(
     page.locator('[data-in-flight], [data-to-decide], [data-filtered-out], [data-torn-down], main [role="switch"]'),
     0,
     'no switch, nothing to decide from the list',
   );
-  const said = (await page.locator('[data-now-word], [data-now-words], th, [data-ended], [data-pager]').allInnerTexts()).join('\n');
-  const told = /\bgit\b|\bbranch|\bmerge|\bcommit|worktree|--|\bnemia [a-z]+ /i.exec(said);
-  if (told) throw new Refused(`the page's own words say nothing of git and repeat no command — it says "${told[0]}"`);
   if (/\d+s\b/.test(await section(page, 'in-flight').innerText()))
     throw new Refused('no time on the page counts seconds: each is a fact to the minute');
 }
@@ -337,12 +383,13 @@ const copyOf = (holder: Locator) =>
  */
 async function copyDrawn(page: Page, open: OpenRuns, finished: FinishedPage) {
   const card = cardOf(page, open.waiting[0].id);
-  const holders: Array<[Locator, string]> = [
-    [card.locator('[data-copy-id]'), 'a card'],
-    [section(page, 'in-flight').locator('tr[data-run] [data-copy-id]').first(), 'a row in flight'],
-    [section(page, 'finished').locator(`tr[data-run="${finished.runs[0].id}"] [data-copy-id]`), 'a finished row'],
+  const holders: Array<[Locator, string, (typeof TABS)[number]]> = [
+    [card.locator('[data-copy-id]'), 'a card', 'in-flight'],
+    [section(page, 'in-flight').locator('tr[data-run] [data-copy-id]').first(), 'a row in flight', 'in-flight'],
+    [section(page, 'finished').locator(`tr[data-run="${finished.runs[0].id}"] [data-copy-id]`), 'a finished row', 'finished'],
   ];
-  for (const [holder, where] of holders) {
+  for (const [holder, where, tab] of holders) {
+    await openRunsTab(page, tab);
     const drawn = await copyOf(holder);
     if (drawn.glyph !== '12 by 12' || drawn.gap !== 7)
       throw new Refused(`the copy control of ${where} draws its glyph 12 pixels across, 7 from the id — ${JSON.stringify(drawn)}`);
@@ -448,19 +495,26 @@ async function byKeyboard(page: Page, run: WaitingRun) {
 }
 
 /**
- * In a table the keyboard reaches a row, then, with the arrow keys, the title's link and the copy control, which Enter presses: no
- * pointer.
+ * From the table in flight the keyboard goes back to the tabs, reaches Finished with an arrow, opens it with Enter and goes down into its
+ * table; there it reaches a row, then, with the arrow keys, the title's link and the copy control, which Enter presses: no pointer.
  */
 async function tableByKeyboard(page: Page, finished: FinishedPage) {
   const run = finished.runs[0];
   const row = section(page, 'finished').locator(`tr[data-run="${run.id}"]`);
-  await row.scrollIntoViewIfNeeded();
+  await openRunsTab(page, 'in-flight');
   await section(page, 'in-flight').locator('tr[data-run]').last().focus();
+  await page.keyboard.press('Shift+Tab');
+  await expectVisible(runsTabOf(page, 'in-flight').and(focused(page)), 'Shift and Tab from the table in flight reach its tab');
+  await page.keyboard.press('ArrowRight');
+  await expectVisible(runsTabOf(page, 'finished').and(focused(page)), 'the arrow moves to Finished');
+  await page.keyboard.press('Enter');
+  await expectVisible(row, 'and Enter opens it');
+  await row.scrollIntoViewIfNeeded();
   await page.keyboard.press('Tab');
   await expectNone(async () => {
     const at = await focused(page).evaluate((element) => element.closest('section')?.getAttribute('data-section') ?? null);
     return at === 'finished' ? null : `the keyboard is in ${at}`;
-  }, 'Tab from the table in flight reaches the finished table');
+  }, 'and Tab from its tab reaches the finished table');
   const reach = async (target: Locator, what: string) => {
     for (let pressed = 0; pressed < 12 && (await target.evaluate((element) => element !== document.activeElement)); pressed += 1)
       await page.keyboard.press('ArrowRight');
@@ -511,17 +565,25 @@ const missed = (control: Locator, across: number, up: number, down: number) =>
  * target something clips.
  */
 async function finger(page: Page, open: OpenRuns, finished: FinishedPage) {
-  const controls: Array<[Locator, number, number, string]> = [
-    [cardOf(page, open.waiting[0].id).locator('[data-copy-id] button'), 23, 11, 'a card'],
-    [section(page, 'in-flight').locator('tr[data-run] [data-copy-id] button').first(), 23, 15, 'a row in flight'],
-    [section(page, 'finished').locator(`tr[data-run="${finished.runs[1].id}"] [data-copy-id] button`), 23, 15, 'a finished row'],
+  const controls: Array<[Locator, number, number, string, (typeof TABS)[number]]> = [
+    [cardOf(page, open.waiting[0].id).locator('[data-copy-id] button'), 23, 11, 'a card', 'in-flight'],
+    [section(page, 'in-flight').locator('tr[data-run] [data-copy-id] button').first(), 23, 15, 'a row in flight', 'in-flight'],
+    [
+      section(page, 'finished').locator(`tr[data-run="${finished.runs[1].id}"] [data-copy-id] button`),
+      23,
+      15,
+      'a finished row',
+      'finished',
+    ],
   ];
   await page.mouse.move(0, 0);
   await page.keyboard.press('Escape');
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await expectCount(page.locator('[data-slot="tooltip"]'), 0, 'no tooltip left open by an earlier step, over a control it probes');
   await expectCount(page.locator('[data-slot="tooltip"] [data-step-glance]'), 0, 'no glance left open by a pointer resting on a bar');
-  for (const [control, up, down, where] of controls) {
+  for (const [control, up, down, where, tab] of controls) {
+    await openRunsTab(page, tab);
+    await page.mouse.move(0, 0);
     await control.evaluate((button) => button.scrollIntoView({ block: 'center' }));
     const off = await missed(control, 23, up, down);
     if (off.length)
@@ -544,8 +606,7 @@ async function finger(page: Page, open: OpenRuns, finished: FinishedPage) {
  */
 async function clocksSay(page: Page, finished: FinishedPage, given: () => Given) {
   type Clocked = ListedRun | FinishedPage['runs'][number];
-  const tables = ['in-flight', 'finished'] as const;
-  const drawnWith = (where: (typeof tables)[number]) => {
+  const drawnWith = (where: (typeof TABS)[number]) => {
     if (where === 'finished')
       return { at: Date.parse(finished.asOf), done: true, runs: finished.runs } satisfies {
         at: number;
@@ -560,7 +621,8 @@ async function clocksSay(page: Page, finished: FinishedPage, given: () => Given)
     } | null;
   };
   let wallsDiffered = 0;
-  for (const where of tables) {
+  for (const where of TABS) {
+    await openRunsTab(page, where);
     let said: { words: string[]; runs: readonly Clocked[] } = { words: [], runs: [] };
     await expectNone(async () => {
       const drawn = drawnWith(where);
@@ -578,7 +640,8 @@ async function clocksSay(page: Page, finished: FinishedPage, given: () => Given)
   if (!wallsDiffered)
     throw new Refused("the seed holds a run whose wall time is not its time at work: without one the column's words prove nothing");
 
-  for (const where of tables) {
+  for (const where of TABS) {
+    await openRunsTab(page, where);
     const row = section(page, where).locator('tr[data-run]').first();
     const id = await row.getAttribute('data-run');
     const asked: string[] = [];
@@ -707,6 +770,7 @@ async function costSays(page: Page, where: 'in-flight' | 'finished', runs: reado
   const run = runs.find((r) => r.cost && r.tokens);
   if (!run?.cost || !run.tokens) throw new Refused(`a ${where} row has a cost and tokens, for its preview to be read`);
   const want = tokensBreakdown(run.tokens, run.cost.said);
+  await openRunsTab(page, where);
   const row = section(page, where).locator(`tr[data-run="${run.id}"]`);
   const over = await row.locator('[data-cost] [data-cost-words]').evaluate((text) => {
     const cell = text.closest('td')!;
@@ -771,12 +835,22 @@ function answersDrawn(page: Page) {
   return { last: () => ({ ...last }), stop: () => page.off('response', seen) } satisfies { last: () => Given; stop: () => void };
 }
 
+/** How each heading of the table that is open is written: its case, its size and its weight. */
+const headsDrawn = (page: Page) =>
+  page.locator('[data-runs-page] th').evaluateAll((all) =>
+    all.map((th) => {
+      const style = getComputedStyle(th.querySelector('[data-slot=typography]') ?? th);
+      return `${style.textTransform} ${style.fontSize} ${style.fontWeight}`;
+    }),
+  );
+
 /**
  * A row in flight and a finished row say their plain facts: the id's end, the factory and workflow; in flight
  * the chip of what it does now in the tone `nowOf` gives it, its words never cut, and its rail; finished, how it ended, red only when it
  * failed, and when.
  */
 async function rowsSay(page: Page, open: OpenRuns, finished: FinishedPage, given: () => Given) {
+  await openRunsTab(page, 'in-flight');
   const flying = open.inFlight.filter(judged)[0];
   const row = section(page, 'in-flight').locator(`tr[data-run="${flying.id}"]`);
   await expectTexts(row.locator(`a[href="/runs/${flying.id}"]`), [titleOf(flying)], 'a row in flight says its title, a link to the run');
@@ -800,6 +874,8 @@ async function rowsSay(page: Page, open: OpenRuns, finished: FinishedPage, given
     .evaluateAll((all) => all.filter((words) => words.scrollWidth > words.clientWidth + 1).map((words) => words.textContent));
   if (cut.length) throw new Refused(`what a run does now is never cut — ${cut.join(', ')}`);
   await expectTexts(section(page, 'in-flight').locator('th'), ['Run', 'Now'], 'the table in flight has its two columns');
+  const heads = await headsDrawn(page);
+  await openRunsTab(page, 'finished');
   await expectTexts(
     section(page, 'finished').locator('th'),
     ['Run', 'Finished', 'Time', 'Cost', 'Outcome'],
@@ -813,12 +889,7 @@ async function rowsSay(page: Page, open: OpenRuns, finished: FinishedPage, given
   );
   if (restInk.size > 1 || failedInk.size > 1 || [...failedInk].some((ink) => restInk.has(ink)))
     throw new Refused(`an outcome is a plain word, red only when the run failed — ${inks.join(', ')}`);
-  const heads = await page.locator('[data-runs-page] th').evaluateAll((all) =>
-    all.map((th) => {
-      const style = getComputedStyle(th.querySelector('[data-slot=typography]') ?? th);
-      return `${style.textTransform} ${style.fontSize} ${style.fontWeight}`;
-    }),
-  );
+  heads.push(...(await headsDrawn(page)));
   if (heads.length !== 7 || heads.some((head) => head !== 'uppercase 11px 600'))
     throw new Refused(
       `every heading of the two tables is in the look's small caps, the small label role in capitals — ${heads.join(', ')}`,
@@ -891,9 +962,10 @@ const addressParts = (href: string) => {
 /**
  * Each finished row names the workflow it ran, by its folder's name, the folder whole on hover, linked as `WorkflowLink` links a run's
  * workflow, and its title, where cut to its room, is whole on hover too; the first row's workflow link, pressed, leads to that
- * workflow's page, and the page comes back to Runs.
+ * workflow's page, and the page comes back to Runs, on Finished.
  */
 async function workflowsSay(page: Page, finished: FinishedPage) {
+  await openRunsTab(page, 'finished');
   const links = section(page, 'finished').locator('tr[data-run] a[data-workflow]');
   await expectTexts(
     links,
@@ -931,7 +1003,7 @@ async function workflowsSay(page: Page, finished: FinishedPage) {
   await idle(page);
   await page.goBack();
   await page.waitForURL((url) => url.pathname === '/runs', { timeout: WAIT_MS });
-  await expectCount(section(page, 'finished').locator('tr[data-run]'), finished.runs.length, 'back on Runs, its finished rows are drawn');
+  await expectCount(section(page, 'finished').locator('tr[data-run]'), finished.runs.length, 'back on Runs, Finished is still open');
 }
 
 /** What the browser draws of each element `marks` finds under the runs page: the facts of its type, and how it is cut and lit. */
@@ -942,12 +1014,12 @@ const drawnOf = (page: Page, marks: string) =>
     .evaluateAll((all) =>
       all.map((element) => {
         const style = getComputedStyle(element);
+        const shape =
+          element.closest('[data-cut-tag] [data-cut-shape]') ?? element.querySelector(':scope[role="tab"] [data-slot="tab-content"]');
         return {
           face: style.fontFamily,
           tracking: style.letterSpacing,
-          cut: element.closest('[data-cut-tag] [data-cut-shape]')
-            ? getComputedStyle(element.closest('[data-cut-tag] [data-cut-shape]')!).clipPath
-            : 'none',
+          cut: shape ? getComputedStyle(shape).clipPath : 'none',
           bars: style.backgroundImage,
           glow: style.boxShadow,
         };
@@ -962,8 +1034,8 @@ async function expectDrawn(page: Page, marks: string, fact: 'tracking' | 'cut', 
 
 const TAG_CUT = 'polygon(0px 0px, calc(100% - 7px) 0px, 100% 7px, 100% 100%, 0px 100%)';
 
-/** What the browser draws of a run's titles, the short ids with no box, the rule under the page's name and the bars of steps done. */
-async function lookRules(page: Page) {
+/** What the browser draws, on the tab that is open, of a run's titles and of the short ids, which stand in no box. */
+async function titlesAndIds(page: Page) {
   await page.mouse.move(0, 0);
   const titles = await page
     .locator('[data-runs-page] [data-text-link]')
@@ -974,6 +1046,10 @@ async function lookRules(page: Page) {
     .locator('[data-runs-page] [data-run-id]')
     .evaluateAll((all) => all.map((id) => `${getComputedStyle(id).borderTopWidth} ${getComputedStyle(id).paddingLeft}`));
   if (!ids.length || ids.some((box) => box !== '0px 0px')) throw new Refused(`a short id stands in no box — ${ids.join(', ') || 'no id'}`);
+}
+
+/** What the browser draws of the rule under the page's name and of the bars of steps done, in the rails of the cards and in flight. */
+async function lookRules(page: Page) {
   const rule = await page.locator('[data-page-name]').evaluate((name) => {
     const text = document.createRange();
     text.selectNodeContents(name.querySelector('[data-page-name-text]')!.firstChild!);
@@ -1005,29 +1081,19 @@ async function lookRules(page: Page) {
  * count cut, the pager's buttons in the face of a heading, and only the step at work alive with a pulse.
  */
 async function lookDetails(page: Page) {
-  await expectDrawn(
-    page,
-    'th [data-slot=typography]',
-    'tracking',
-    '1.1px',
-    'a heading is the small label, tracked by a tenth of its 11 pixels',
-  );
-  await expectDrawn(page, '[data-cut-button] [data-cut-shape]', 'tracking', '0.84px', 'the cut button, by six hundredths of its 14');
-  await expectDrawn(
-    page,
-    '[data-pager-newer] [data-slot=typography], [data-pager-older] [data-slot=typography]',
-    'tracking',
-    '0.84px',
-    "the pager's buttons, as the cut button",
-  );
-  await expectDrawn(page, '[data-count-chip]', 'cut', TAG_CUT, 'a chip that says a count has its top-right corner cut');
-  const [head] = await drawnOf(page, 'th [data-slot=typography]');
-  const buttons = await drawnOf(page, '[data-pager-newer] [data-slot=typography], [data-pager-older] [data-slot=typography]');
-  const [count] = await drawnOf(page, '[data-pager-rows]');
-  if (buttons.length !== 2 || buttons.some((button) => button.face !== head.face || button.face === count.face))
-    throw new Refused(
-      `the pager's buttons are in the face of a heading, not the mono of its counts — ${buttons.map((b) => b.face).join(' | ')}; a heading ${head.face}; a count ${count.face}`,
+  for (const name of ['finished', 'in-flight'] as const) {
+    await openRunsTab(page, name);
+    await expectDrawn(
+      page,
+      'th [data-slot=typography]',
+      'tracking',
+      '1.1px',
+      'a heading is the small label, tracked by a tenth of its 11 pixels',
     );
+    await expectDrawn(page, '[data-count-chip]', 'cut', TAG_CUT, 'a chip that says a count has its top-right corner cut');
+    await titlesAndIds(page);
+  }
+  await expectDrawn(page, '[data-cut-button] [data-cut-shape]', 'tracking', '0.84px', 'the cut button, by six hundredths of its 14');
   if ((await page.locator('[data-step][data-state="working"] [data-step-pulse]').count()) === 0)
     throw new Refused('the step at work pulses, on a layer of its own — no step at work has its pulse');
   await lookRules(page);
@@ -1035,6 +1101,21 @@ async function lookDetails(page: Page) {
   if (stray > 0) throw new Refused(`no node but the step at work, or its check, pulses — ${stray} others do`);
   const rest = (await drawnOf(page, '[data-step]')).map((drawn) => drawn.glow);
   if (rest.some((glow) => glow !== 'none')) throw new Refused(`no node's holder casts a glow of its own — ${rest.join(' | ')}`);
+  await openRunsTab(page, 'finished');
+  await expectDrawn(
+    page,
+    '[data-pager-newer] [data-slot=typography], [data-pager-older] [data-slot=typography]',
+    'tracking',
+    '0.84px',
+    "the pager's buttons, as the cut button",
+  );
+  const [head] = await drawnOf(page, 'th [data-slot=typography]');
+  const buttons = await drawnOf(page, '[data-pager-newer] [data-slot=typography], [data-pager-older] [data-slot=typography]');
+  const [count] = await drawnOf(page, '[data-pager-rows]');
+  if (buttons.length !== 2 || buttons.some((button) => button.face !== head.face || button.face === count.face))
+    throw new Refused(
+      `the pager's buttons are in the face of a heading, not the mono of its counts — ${buttons.map((b) => b.face).join(' | ')}; a heading ${head.face}; a count ${count.face}`,
+    );
 }
 
 /** The parts of the page this change draws, each as a picture of its own, three times the size: `runs-<what>-<theme>.png`. */
@@ -1063,6 +1144,7 @@ async function closeUps(page: Page) {
     await idle(near);
     await expectVisible(near.locator('[data-runs-page="loaded"]'), 'the page is drawn in the window that pictures it enlarged');
     for (const [what, part] of Object.entries(CLOSE_UPS)) {
+      await openRunsTab(near, what === 'finished-row' ? 'finished' : 'in-flight');
       await part(near).scrollIntoViewIfNeeded();
       await photograph(part(near), path.join(OUT, `runs-${what}-${theme}.png`));
     }
@@ -1275,24 +1357,28 @@ async function narrow(page: Page) {
   const size = page.viewportSize() ?? { width: 1280, height: 800 };
   await page.setViewportSize({ width: 390, height: 844 });
   try {
-    await expectNone(async () => {
-      const past = await widthPast(page);
-      return past <= 0 ? null : `the page runs ${past}px past its window`;
-    }, 'at 390 wide the page does not scroll sideways');
+    for (const name of ['finished', 'in-flight'] as const) {
+      await openRunsTab(page, name);
+      await expectNone(async () => {
+        const past = await widthPast(page);
+        return past <= 0 ? null : `the page runs ${past}px past its window`;
+      }, `at 390 wide the page does not scroll sideways, ${name} open`);
+    }
     const lefts = await section(page, 'waiting')
       .locator('article[data-run]')
       .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
     if (new Set(lefts).size !== 1)
       throw new Refused(`at 390 wide the cards stack in one column — their left edges are ${lefts.join(', ')}`);
     const read = (all: Element[]) => all.map((box) => [box.scrollWidth, box.clientWidth, getComputedStyle(box).overflowX] as const);
-    const flight = await section(page, 'in-flight').locator('[data-table-box]').evaluateAll(read);
+    const flight = await page.locator('[data-table-box]').evaluateAll(read);
     if (flight.length !== 1 || flight.some(([wide, shown]) => wide > shown + 1))
       throw new Refused(`at 390 wide the runs in flight stack and the table does not scroll sideways — ${JSON.stringify(flight)}`);
-    const boxes = await page.locator('[data-table-box]').evaluateAll(read);
-    if (boxes.length !== 2 || boxes.slice(1).some(([wide, shown, how]) => wide <= shown || how !== 'auto'))
-      throw new Refused(`at 390 wide the finished table scrolls sideways inside its frame — ${JSON.stringify(boxes)}`);
     await flightWhole(page);
     await rowsAlign(page);
+    await openRunsTab(page, 'finished');
+    const finished = await page.locator('[data-table-box]').evaluateAll(read);
+    if (finished.length !== 1 || finished.some(([wide, shown, how]) => wide <= shown || how !== 'auto'))
+      throw new Refused(`at 390 wide the finished table scrolls sideways inside its frame — ${JSON.stringify(finished)}`);
   } finally {
     await page.setViewportSize(size);
   }
@@ -1335,14 +1421,17 @@ async function withRegated(page: Page, drawn: () => Given) {
   await secondGate(page, open);
   await tableByKeyboard(page, finished);
   await finger(page, open, finished);
+  await openRunsTab(page, 'in-flight');
   await rowsAlign(page);
   await midWidth(page);
   await rowsSay(page, open, finished, drawn);
   await clocksSay(page, finished, drawn);
   await costsSay(page);
+  await openRunsTab(page, 'in-flight');
   await flightAligned(page);
   await lookDetails(page);
   await narrow(page);
+  await openRunsTab(page, 'in-flight');
   await contrastHolds(page, ['[data-now-words]']);
 
   await enterOnPlace(page, 'Library', '/templates');
@@ -1362,7 +1451,7 @@ async function withRegated(page: Page, drawn: () => Given) {
 export default {
   /**
    * The runs page, "Your move first": on two reads and never the whole list, a card for every run that waits on a person and no row of
-   * it, the runs in flight and one page of the finished as quiet tables, each under a plate that says the api's count. A card says its
+   * it, and under them the runs in flight and one page of the finished as two tabs, each saying the api's count. A card says its
    * plain words, how long it has waited this time, and opens its run; its button stands at the card's right, under its tiles or beside
    * them; its tiles open their breakdowns, and its id is copied, from the keyboard; a finger finds the copy control, and the title
    * above it keeps its box; 390 wide breaks nothing; and no text pair is under 4.5:1 in either scheme. The menu's places are reached
@@ -1375,7 +1464,10 @@ export default {
     const drawn = answersDrawn(page);
     try {
       await withRegated(page, drawn.last);
-      await expectTwoDeep(page, 'the page is two boxes deep at most: a third box is a rule or a gap');
+      for (const name of TABS) {
+        await openRunsTab(page, name);
+        await expectTwoDeep(page, `the page is two boxes deep at most, ${name} open: a third box is a rule or a gap`);
+      }
     } finally {
       drawn.stop();
       await regatedBack(page);

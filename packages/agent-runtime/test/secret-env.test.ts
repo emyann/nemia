@@ -225,7 +225,7 @@ test(
     const { root, planted } = leftBehind('completed');
     const attached = attachedSessions(root, STAND_IN);
     const late = { ...planted, name: 'ae/t3/1' };
-  plantRun(root, late);
+    plantRun(root, late);
     const { secretEnv: _, ...request } = planted.request;
     const other = { ...planted, name: 'ae/t2/1', request };
     plantRun(root, other);
@@ -235,7 +235,7 @@ test(
     t.onTestFinished(() => Effect.runPromise(Scope.close(scope, Exit.void)));
     await Effect.runPromise(Scope.provide(attached.hold, scope));
     assert.deepEqual(run(root), { ...planted, request });
-  assert.deepEqual(everyRun(root).get(late.name), { ...late, request }, 'left there after the holder was built');
+    assert.deepEqual(everyRun(root).get(late.name), { ...late, request }, 'left there after the holder was built');
     assert.deepEqual(holdingAny(root, ['stale-value']), []);
     assert.equal(fs.statSync(otherFile).ino, inode, 'a file with no value is not written again');
   },

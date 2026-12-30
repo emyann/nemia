@@ -1437,33 +1437,29 @@ async function menuOpened(page: Page) {
   });
 }
 
-test(
-  "a FAB menu's items come out from its button and end within 350 ms, with no bounce; under reduced motion they are drawn at once",
-  WAITED,
-  async () => {
-    await opened('look-floatingaction--menu', false, async (page) => {
-      const { ran, whole } = await menuOpened(page);
-      const slid = ran.filter(({ part, what }) => part === 'fab-menu-item' && what === 'translate');
-      assert.equal(slid.length, 2, `each item slides once: ${JSON.stringify(ran)}`);
-      assert.ok(
-        ran.every(({ ends }) => ends <= 350),
-        `none runs past 350 ms: ${JSON.stringify(ran)}`,
-      );
-      const past = (curve: string) => (curve.match(/cubic-bezier\((.*)\)/)?.[1] ?? '').split(',').some((at) => Number(at) > 1);
-      assert.deepEqual(
-        ran.filter(({ curve }) => past(curve)),
-        [],
-        'no curve passes its end',
-      );
-      assert.deepEqual(whole, ['1 none', '1 none'], 'and both stand whole');
-    });
-    await opened('look-floatingaction--menu', true, async (page) => {
-      const { ran, whole } = await menuOpened(page);
-      assert.deepEqual(ran, [], 'nothing moves');
-      assert.deepEqual(whole, ['1 none', '1 none'], 'and both stand whole at once');
-    });
-  },
-);
+test("a FAB menu's items slide in and end within 350 ms, with no bounce; under reduced motion they are drawn at once", WAITED, async () => {
+  await opened('look-floatingaction--menu', false, async (page) => {
+    const { ran, whole } = await menuOpened(page);
+    const slid = ran.filter(({ part, what }) => part === 'fab-menu-item' && what === 'translate');
+    assert.equal(slid.length, 2, `each item slides once: ${JSON.stringify(ran)}`);
+    assert.ok(
+      ran.every(({ ends }) => ends <= 350),
+      `none runs past 350 ms: ${JSON.stringify(ran)}`,
+    );
+    const past = (curve: string) => (curve.match(/cubic-bezier\((.*)\)/)?.[1] ?? '').split(',').some((at) => Number(at) > 1);
+    assert.deepEqual(
+      ran.filter(({ curve }) => past(curve)),
+      [],
+      'no curve passes its end',
+    );
+    assert.deepEqual(whole, ['1 none', '1 none'], 'and both stand whole');
+  });
+  await opened('look-floatingaction--menu', true, async (page) => {
+    const { ran, whole } = await menuOpened(page);
+    assert.deepEqual(ran, [], 'nothing moves');
+    assert.deepEqual(whole, ['1 none', '1 none'], 'and both stand whole at once');
+  });
+});
 
 test('a dialog opened from an item of a FAB menu grows out of its floating button', WAITED, async () => {
   await opened('factory-addaccess--both', false, async (page) => {

@@ -1,5 +1,5 @@
 import type { RunDetail, StepView } from '../../lib/runView';
-import { spentTitle } from '../../lib/cost';
+import { spentTitle, tryCostText } from '../../lib/cost';
 
 import { instantWhole } from 'ui/facts/instant';
 import { timeToTheSecond } from 'ui/facts/timeOfDay';
@@ -10,7 +10,7 @@ import { SideScroll } from 'ui/parts';
 const HEADING_TITLES: Readonly<Partial<Record<string, string>>> = {
   queued: 'Filed to spawned: the wait for a slot.',
   ran: 'Spawned to ended.',
-  cost: 'Priced per session once it ends; checks are free.',
+  cost: 'Priced per try once it ends; checks are free.',
 };
 
 /** One try of a step on the clock, as its object's status holds it. */
@@ -22,7 +22,7 @@ type TimelineTotal = RunDetail['timeline']['run'];
 
 /**
  * Where a run's time went: a row for each try's session and each try's check of every step, in the order
- * the run keeps its steps — when it was filed, spawned and ended, how long it queued for a slot and ran, what its session used and what it
+ * the run keeps its steps — when it was filed, spawned and ended, how long it queued for a slot and ran, what it used itself and what it
  * cost — then each round's total when its loop went round, named by its looping step where more than one loop did, and the run's, each with
  * what its sessions cost. The words are the api's, which are the package's; the times are the engine's instants, shown in this browser's
  * clock. Nothing is drawn for a run with nothing filed.
@@ -89,25 +89,39 @@ const CELL = 'px-2 py-1 whitespace-nowrap';
 const tryLabel = (t: StepTimelineTry) => `try ${t.try}${t.round > 1 ? ` · round ${t.round}` : ''}`;
 
 function TryRow({ step, t }: { step: string; t: StepTimelineTry }) {
-  if (t.session)
-    return (
-      <SpanRow step={step} label={tryLabel(t)} task="session" span={t.session} used={t.used?.used ?? null} cost={t.used?.cost ?? null} />
-    );
+  const used = t.used?.used ?? null;
+  const cost = tryCostText(t);
+  if (t.session) return <SpanRow step={step} label={tryLabel(t)} task="session" span={t.session} used={used} cost={cost} />;
   return (
     <tr data-step={step} data-try={t.try} data-task="session" data-at={t.turn ? 'answered' : 'rechecked'}>
       <td className={`${CELL} font-medium`}>{step}</td>
       <td className={`${CELL} font-mono`}>{tryLabel(t)}</td>
-      <td colSpan={7} className={`${CELL} text-on-surface-variant`}>
+      <td colSpan={5} className={`${CELL} text-on-surface-variant`}>
         {t.said}
       </td>
+      <SpendCells cost={cost} used={used} />
     </tr>
   );
 }
 
 /**
- * A task's row: its instants and times, and for a session what it used and what it cost, in the api's words — `not measured`,
- * never $0. The cost comes before what it used, which runs long, so a cost is in view without scrolling the table.
+ * What a row cost and what it used, in the api's words — `not measured`, never $0 — both empty for a check. The cost comes before what
+ * it used, which runs long, so a cost is in view without scrolling the table.
  */
+function SpendCells({ cost, used }: { cost: string | null; used: string | null }) {
+  return (
+    <>
+      <td data-cell="cost" className={`${CELL} font-mono ${cost?.startsWith('$') ? '' : 'text-on-surface-variant'}`}>
+        {cost ?? ''}
+      </td>
+      <td data-cell="used" className={`${CELL} font-mono text-on-surface-variant`}>
+        {used ?? ''}
+      </td>
+    </>
+  );
+}
+
+/** A task's row: its instants and times, and for a session what the try that filed it cost and used itself (`SpendCells`). */
 function SpanRow({
   step,
   label,
@@ -143,12 +157,7 @@ function SpanRow({
           <td data-cell="ran" className={`${CELL} font-mono ${span.at === 'running' ? 'text-alive' : ''}`}>
             {span.ran}
           </td>
-          <td data-cell="cost" className={`${CELL} font-mono ${cost === 'not measured' ? 'text-on-surface-variant' : ''}`}>
-            {cost ?? ''}
-          </td>
-          <td data-cell="used" className={`${CELL} font-mono text-on-surface-variant`}>
-            {used ?? ''}
-          </td>
+          <SpendCells cost={cost} used={used} />
         </>
       )}
     </tr>

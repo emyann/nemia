@@ -233,7 +233,7 @@ describe("`timelineRows`: a run's timeline as rows, each the timeline's own fiel
     assert.equal(valueOf(rows, 'run', 'check'), 0, 'no check, no time in one');
     assert.equal(valueOf(rows, 'run', 'answer'), 0, 'no answer, no time waiting on one');
   });
-  test("a run answered then approved: its wait on the answer and its wait at the gate are two parts, and its session's rows are one", () => {
+  test("a run answered then approved: its wait on the answer and its wait at the gate are two parts, its session's times are one row and its cost one a try", () => {
     const tl = timeline(ANSWERED, filedViews(new Map([['ask', HELD]]), new Map([['ask', at('10:00')]])), [ASK]);
     const rows = timelineRows(ANSWERED, tl, [ASK]);
     assert.deepEqual(
@@ -241,7 +241,8 @@ describe("`timelineRows`: a run's timeline as rows, each the timeline's own fiel
       [
         ['try', 1, 'queued', MIN],
         ['try', 1, 'ran', 13 * MIN],
-        ['try', 1, 'cost', 4],
+        ['try', 1, 'cost', 3],
+        ['try', 2, 'cost', 1],
         ['step', null, 'tries', 2],
         ['run', null, 'wall', 20 * MIN],
         ['run', null, 'queued', MIN],

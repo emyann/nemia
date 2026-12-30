@@ -7,6 +7,7 @@
 import { parseCloseout } from '../closeout/index.ts';
 import { checkAlone } from '../record/record.ts';
 import type { TryCause } from '../retry/index.ts';
+import type { TriesTurns, TryOfTurn } from '../../contracts/try-of-turn.contract.ts';
 
 /** A try of a step as a turn is read off it: its session's task, and what replaced it; `cause` absent on the step's current try. */
 export type TurnTry = { taskId: string | null; cause?: TryCause };
@@ -38,6 +39,42 @@ export function turnOf(tries: readonly TurnTry[], i: number) {
   if (answered === undefined || checkAlone(answered)) return null;
   return behind.filter((t) => !checkAlone(t.cause)).length;
 }
+
+/**
+ * The try, by its index, that an attempt of a session falls to: the latest whose turn the attempt's own had reached. Its laws are
+ * `contracts/try-of-turn.contract.ts`'s.
+ * @param turns The turn each try ran of that session (`turnsOn`).
+ * @param turn The turn the attempt ran, from 0.
+ */
+export const tryOfTurn: TryOfTurn = (turns, turn) => turns.flatMap((t, i) => (t !== null && t <= turn ? [i] : [])).at(-1) ?? 0;
+
+/**
+ * The turn each try of a step ran of the session of task `taskId`, in the tries' order (`TriesTurns`): 0 for the try that filed it,
+ * `turnOf` for one that answered it, and null for a try of another task or one a recheck reached.
+ * @param tries A step's tries, in the order they were filed.
+ * @param taskId The session's task.
+ */
+export function turnsOn(tries: readonly TurnTry[], taskId: string) {
+  const first = tries.findIndex((t) => t.taskId === taskId);
+  return tries.map((t, i) => {
+    if (t.taskId !== taskId) return null;
+    return i === first ? 0 : turnOf(tries, i);
+  }) satisfies TriesTurns;
+}
+
+/**
+ * How many of a step's tries were filed to run a turn of a session, their own or an earlier try's: every try but one a recheck reached.
+ * @param tries A step's tries, in the order they were filed.
+ */
+export const triesThatRan = (tries: readonly TurnTry[]) =>
+  tries.filter((t, i) => t.taskId !== null && turnsOn(tries, t.taskId)[i] !== null).length;
+
+/**
+ * Whether a try of the timeline ran anything itself: the session it filed, or a turn, once spawned, of an earlier try's. Not a try a
+ * recheck reached, nor one whose turn has not started or was heard with another's.
+ * @param t The try, with its session and the span of its turn where it has them.
+ */
+export const ranItself = (t: { session: object | null; turn?: TurnSpan }) => t.session !== null || Boolean(t.turn?.spawnedAt);
 
 /** Whether an attempt signed off blocked: its closeout, as `parseCloseout` reads it, says so. An attempt that signed none did not. */
 const signedBlocked = (a: TurnAttempt | undefined) => {

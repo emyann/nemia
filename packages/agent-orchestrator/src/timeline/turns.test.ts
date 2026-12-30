@@ -1,11 +1,11 @@
 /**
- * Which turn of a session a try is, that turn's span and its wait on an answer: read off the record's tries and the task's attempts. One
- * table, each case a row. Pure: no disk, no engine.
+ * Which turn of a session a try is, that turn's span, its wait on an answer and what each try of a session consumed: read off the record's
+ * tries and the task's attempts. One table, each case a row. Pure: no disk, no engine.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Run } from '../record/record.ts';
-import { timeline, type AttemptClock, type TaskClock } from './timeline.ts';
+import { taskUsage, timeline, type AttemptClock, type TaskClock } from './timeline.ts';
 import { answerWaitOf, turnOf, turnSpanOf, type TurnTry } from './turns.ts';
 import type { TryCause } from '../retry/index.ts';
 
@@ -148,4 +148,56 @@ describe("`turnOf`, `turnSpanOf` and `answerWaitOf`: which turn of a session a t
     assert.equal(answerWaitOf({ turn: { ...answered, spawnedAt: null } }), null);
     assert.equal(answerWaitOf({}), null);
   });
+});
+
+/** An attempt of `turn` that ended having cost `costUsd`, or that nobody priced. */
+const paid = (turn: number, spawned: string, ended: string, costUsd: number | null) => ({
+  ...attempt(turn, spawned, ended, DONE),
+  usage: costUsd === null ? null : { costUsd },
+});
+/** What each try of a step cost, the tries behind the current one replaced as `causes` says, all on one task; and what the task did. */
+const costsOf = (causes: TryCause[], attempts: AttemptClock[]) => {
+  const view: TaskClock = { phase: 'input-required', state: { brief: 'Do it.', settled: null, attempts } };
+  const run = {
+    id: 'r-1',
+    createdAt: at('09:59'),
+    steps: { ask: { taskId: 'T', tries: causes.map((cause) => ({ taskId: 'T', cause })) } },
+  } as unknown as Run;
+  const { ask } = timeline(run, new Map([['T', view]]), []).steps;
+  return { tries: ask.map((t) => t.used?.costUsd), session: taskUsage(view)?.costUsd };
+};
+
+describe("a try's `used`: what it consumed itself, of a session several tries ran, the tries' adding up to the session's", () => {
+  for (const [name, causes, attempts, tries, session] of [
+    [
+      'a session answered twice: each try its own turn, an attempt more of a turn included',
+      ['continue', 'continue'],
+      [paid(0, '10:00', '10:05', 2), paid(1, '10:10', '10:12', 0.25), paid(1, '10:13', '10:20', 0.25), paid(2, '10:24', '10:30', 1)],
+      [2, 0.5, 1],
+      3.5,
+    ],
+    [
+      'two answers heard as one turn: on the try that heard both, and none on the try whose turn never ran',
+      ['continue', 'continue'],
+      [paid(0, '10:00', '10:05', 2), paid(2, '10:10', '10:20', 1)],
+      [2, undefined, 1],
+      3,
+    ],
+    [
+      'a recheck between two turns consumed nothing, and the try after it has its own',
+      ['recheck', 'continue'],
+      [paid(0, '10:00', '10:05', 2), paid(1, '10:10', '10:20', 1)],
+      [2, undefined, 1],
+      3,
+    ],
+    [
+      'a turn nobody priced leaves its own try without a cost, and the other with its own',
+      ['continue'],
+      [paid(0, '10:00', '10:05', null), paid(1, '10:10', '10:20', 1)],
+      [undefined, 1],
+      undefined,
+    ],
+  ] as Array<[string, TryCause[], AttemptClock[], Array<number | undefined>, number | undefined]>) {
+    test(name, () => assert.deepEqual(costsOf(causes, attempts), { tries, session }));
+  }
 });

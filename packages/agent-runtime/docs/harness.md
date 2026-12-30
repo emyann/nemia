@@ -82,7 +82,7 @@ the orchestrator's code holds a fact today, it is named beside it.
 - **`Bash(claude *--bg*)`, `Bash(claude *--background*)` and `Bash(claude *remote-control*)` refuse an `auto` job's own session, a
   `cd … &&` before it included, by the rule** (2.1.291, 2026-10-06): a step starts a probe through `packages/templates/sdlc/workflows/build/probe.ts` alone.
 - **A path inside `Read(//…)` or `Edit(//…)` carries a space, a comma and braces; `*`, `?` and `[` widen it, and a `\` misses its own
-  folder** (2.1.291, 2026-10-06, allow and deny alike): `CLAUDE_UNRULED` holds the set, with `(`/`)` the runtime's `RULE` refuses;
+  folder** (2.1.291, 2026-10-06, allow and deny alike): `CLAUDE_UNRULED` holds the set, with `(`/`)` the runtime's `fileableRule` refuses;
   `\*` is read as an escape, unused yet.
 - **A project's allow rules are dropped in a directory Claude Code has not trusted**: measure a rule in a trusted checkout. A run's
   frozen home is trusted by the orchestrator before its first session, so its settings' allows apply, and its records are taken back at
@@ -424,7 +424,8 @@ at the edge of the rule is said to be at the edge. Ten sessions tell a large gap
 What Claude Code hands `canUseTool` (`sdk.d.ts:259`) for a call it would prompt for, and what it does with an always allow, measured
 on **SDK 0.3.316 / Claude Code 2.1.316, 2026-11-04**, by a throwaway probe kept outside the repository: one `query()` on haiku from
 an empty folder under `/tmp`, `settingSources: ['project']`, its `canUseTool` logging every option it was given and answering allow
-with `updatedPermissions` set to the `suggestions` it was handed, as an always allow does (`permission.ts`, `permissionAnswered`).
+with `updatedPermissions` set to the `suggestions` it was handed, their destinations as given. The runtime's own always allow sends them
+to `session` (the last bullet).
 
 - **A prompt an ask rule forces comes with no suggestion, no `title` and no `decisionReason`**: with `permissions.ask:
   ["Bash(echo nemia-probe*)"]` in the folder's `.claude/settings.json`, each of two `echo nemia-probe` calls was handed `displayName:
@@ -445,6 +446,12 @@ with `updatedPermissions` set to the `suggestions` it was handed, as an always a
   `mkdir nemia-probe-b`, which that rule does not match, ran without a prompt, which the `setMode` suggestion to `acceptEdits`
   accounts for (not measured apart). An always allow returns every suggestion, as the SDK's comment on them asks (`sdk.d.ts:259-270`), and so can change
   more than the one rule its choice's description names first.
+- **A suggestion returned with the destination `session` holds for the rest of the session, and writes no file** (SDK 0.3.358 / Claude
+  Code 2.1.358, 2026-12-30, the bundled CLI against a local stand-in of the Messages API that asked for the same call twice, in `default`
+  mode): `touch nemia-probe-a` allowed once prompted twice; answered with its `addRules` suggestion alone, sent to `session`, it
+  prompted once, the second call ran, and no `.claude/settings.local.json` was written. It was the same in a start folder read-only by its
+  mode. So `permissionAnswered` sends every suggestion to `session`, and the ask says the rules that would have outlived it (`saves`),
+  for the layer that filed the session to keep.
 
 ## The quota of a token
 

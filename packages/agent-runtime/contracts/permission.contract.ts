@@ -14,6 +14,7 @@
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
 import type { PermissionUpdate } from '@anthropic-ai/claude-agent-sdk';
+import { outlives } from './rules-saved.contract.ts';
 import type { SessionAsk } from '../src/core/index.ts';
 import {
   ASK_CUT,
@@ -69,6 +70,10 @@ const said = (s: string | undefined): s is string => s !== undefined && s !== ''
 const alwaysAllowed = (offer: PermissionOffer) =>
   offer.suppressAlwaysAllowRule !== true && offer.suggestions !== undefined && offer.suggestions.length > 0;
 
+/** Whether some rule of the SDK's suggestions outlives the session. */
+const keepsSome = (offer: PermissionOffer) =>
+  (offer.suggestions ?? []).some((u) => u.type === 'addRules' && outlives(u) && u.rules.length > 0);
+
 /**
  * Whether `given` returns the SDK's `suggested` updates, one for one in their order, each of its kind and for the session alone. The
  * verifier models no identity of an object (`===` of two records or two arrays is refused as not modeled), so this says what of the
@@ -117,6 +122,11 @@ const permissionAskSpec = spec<
       description: 'Always allow is offered exactly where the SDK suggests a rule and does not suppress the choice',
       condition: ({ input: [, , , , offer], output }) =>
         offers(output, PERMISSION_ALWAYS) === alwaysAllowed(offer) && output.permission.always === alwaysAllowed(offer),
+    },
+    whatAlwaysKeepsIsSaid: {
+      description: 'Rules to keep are said exactly where always allow is offered and a suggestion saves one past the session',
+      condition: ({ input: [, , , , offer], output }) =>
+        (output.permission.saves !== undefined) === (alwaysAllowed(offer) && keepsSome(offer)),
     },
     denyIsTheDefaultWhereTheSdkSaysSo: {
       description: 'Deny is the default exactly where the SDK says the ask must not be approved by a stray keystroke',

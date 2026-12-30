@@ -10,8 +10,11 @@
 import type { PermissionUpdate } from '@anthropic-ai/claude-agent-sdk';
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** Whether the suggestion adds rules that let calls run to a settings file, the one kind that outlives the session. */
-const outlives = (u: PermissionUpdate) =>
+/**
+ * Whether the suggestion adds rules that let calls run to a settings file, the one kind that outlives the session.
+ * @param u The suggestion.
+ */
+export const outlives = (u: PermissionUpdate) =>
   u.type === 'addRules' && u.behavior === 'allow' && u.destination !== 'session' && u.destination !== 'cliArg';
 
 const rulesSavedSpec = spec<(suggestion: PermissionUpdate) => string[]>({

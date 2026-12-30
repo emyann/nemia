@@ -216,6 +216,12 @@ const pastOf = (after: string | { readonly name: string; readonly finishedAt: st
 /** The place a page continues after, as its token says it, or why the token is refused. */
 const continuedPast = (token: string, finishedOrder: boolean) => (finishedOrder ? finishedAfter(token) : continuedAfter(token));
 
+/**
+ * The namespace every row of `runs` is in, said so that a page is searched by the primary key and read in its order. The count by state
+ * goes without it: it walks `runs_state_index`, already in the order of its groups, and the key would have it sort them.
+ */
+const KEYED = "runs.namespace = ''";
+
 /** One page of the runs kept and taken, read as queries: the names of the page, its rows, what is after it and the token of the next. */
 const pagedOf = Effect.fnUntraced(function* (
   keyspace: { readonly rows: { readonly all: <A extends object>(text: string, params?: readonly Cell[]) => Effect.Effect<readonly A[]> } },
@@ -228,7 +234,7 @@ const pagedOf = Effect.fnUntraced(function* (
   const after = asked.continue === undefined ? undefined : continuedPast(asked.continue, finishedOrder);
   if (after instanceof Invalid) return after;
   const past = pastOf(after);
-  const cond: string[] = [where.text, ...past.text];
+  const cond: string[] = [KEYED, where.text, ...past.text];
   const params: Cell[] = [...where.params, ...past.params];
   const order = finishedOrder ? 'runs.finished_ms DESC, runs.name' : 'runs.name';
   const listed = yield* keyspace.rows.all<{ readonly name: string; readonly finished_ms: number | null }>(
@@ -242,7 +248,7 @@ const pagedOf = Effect.fnUntraced(function* (
   if (more && last !== undefined) {
     const tail = pastOf(finishedOrder ? { name: last.name, finishedAt: new Date(last.finished_ms ?? 0).toISOString() } : last.name);
     const [count] = yield* keyspace.rows.all<{ readonly n: number }>(
-      `SELECT COUNT(*) AS n FROM runs WHERE ${[where.text, ...tail.text].join(' AND ')}`,
+      `SELECT COUNT(*) AS n FROM runs WHERE ${[KEYED, where.text, ...tail.text].join(' AND ')}`,
       [...where.params, ...tail.params],
     );
     remaining = count?.n ?? 0;

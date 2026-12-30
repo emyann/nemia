@@ -54,7 +54,8 @@ type TranscriptEvent = Effect.Success<ReturnType<EngineShape['transcript']>>['ev
 import { ForgetRefused } from './forget.ts';
 import type { TaskSpec } from './options.ts';
 import type { McpSignInStarted, McpSignInState } from './mcp-sign-in.ts';
-import { keptVerbOf, type TestKeeps } from './test-kept.ts';
+import { RecordsRefused } from './records.ts';
+import { keptVerbOf, recordsGone, type TestKeeps } from './test-kept.ts';
 import { mcpHeld, type TestMcpState } from './test-mcp-state.ts';
 import { accountSignInHeld, signInHeld } from './test-sign-in.ts';
 
@@ -324,7 +325,7 @@ export type TestEngine = {
   readonly filings: string[];
   readonly specs: TestFiling[];
   readonly stopped: string[];
-  readonly forgets: { taskIds: string[]; yes: boolean }[];
+  readonly forgets: { taskIds: string[]; yes: boolean; records?: true }[];
   readonly said: { taskId: string; text: string }[];
   /** Each task an interrupt was asked of, in the order asked, whether or not it was refused. */
   readonly interrupts: string[];
@@ -403,25 +404,46 @@ export type TestEngine = {
 
 /**
  * `forget` over the tasks a stand-in holds: each call kept in `forgets`, a task not held or not settled (`settledIn`) refused as
- * the engine refuses it, and, with `yes`, the tasks dropped; its report names each task with no size.
+ * the engine refuses it, and, with `yes`, the tasks dropped; its report names each task with no size, and with `records` what was planted
+ * of its sessions' records. And `removeRecords` over the same, refused the same (`recordsGone`).
  */
-const forgetVerbOf = (tasks: Map<string, TestTask>, forgets: TestEngine['forgets'], settledIn: (id: string) => unknown) =>
-  ((taskIds, options) =>
-    Effect.gen(function* () {
-      const yes = options?.yes === true;
-      forgets.push({ taskIds: [...taskIds], yes });
-      for (const id of taskIds)
-        if (!settledIn(id))
-          return yield* Effect.fail(
-            new ForgetRefused({
-              reason: tasks.has(id) ? 'WrongState' : 'UnknownTask',
-              taskId: id,
-              message: tasks.has(id) ? `${id} has not settled: stop it first` : `no task ${id} in this store`,
-            }),
-          );
-      if (yes) for (const id of taskIds) tasks.delete(id);
-      return { forgotten: yes, tasks: taskIds.map((taskId) => ({ taskId, journalBytes: 0, feedLines: 0, sessions: [] })) };
-    })) satisfies EngineShape['forget'];
+const forgetVerbsOf = (
+  tasks: Map<string, TestTask>,
+  forgets: TestEngine['forgets'],
+  sizes: Map<string, TestKeeps>,
+  settledIn: (id: string) => unknown,
+) => {
+  const unsettled = (taskIds: readonly string[]) => {
+    const id = taskIds.find((each) => !settledIn(each));
+    if (id === undefined) return undefined;
+    return tasks.has(id)
+      ? { reason: 'WrongState' as const, taskId: id, message: `${id} has not settled: stop it first` }
+      : { reason: 'UnknownTask' as const, taskId: id, message: `no task ${id} in this store` };
+  };
+  return {
+    forget: (taskIds, options) =>
+      Effect.gen(function* () {
+        const yes = options?.yes === true;
+        forgets.push({ taskIds: [...taskIds], yes, ...(options?.records ? { records: true } : {}) });
+        const refused = unsettled(taskIds);
+        if (refused) return yield* Effect.fail(new ForgetRefused(refused));
+        const gone = options?.records ? recordsGone(taskIds, sizes, yes) : undefined;
+        if (yes) for (const id of taskIds) tasks.delete(id);
+        const sessionsOf = (i: number) =>
+          gone?.[i]?.sessions.map(({ name, ...records }) => ({ name, files: [], left: [], records: [records] })) ?? [];
+        return {
+          forgotten: yes,
+          tasks: taskIds.map((taskId, i) => ({ taskId, journalBytes: 0, feedLines: 0, sessions: sessionsOf(i) })),
+        };
+      }),
+    removeRecords: (taskIds, options) =>
+      Effect.suspend(() => {
+        const refused = unsettled(taskIds);
+        if (refused) return Effect.fail(new RecordsRefused(refused));
+        return Effect.succeed({ removed: options?.yes === true, tasks: recordsGone(taskIds, sizes, options?.yes === true) });
+      }),
+  } satisfies Pick<EngineShape, 'forget' | 'removeRecords'>;
+};
 
 /**
  * `interrupt` over what a stand-in holds: every ask noted in `interrupts`, whether it was taken or refused, and refused in the engine's
@@ -619,7 +641,7 @@ const keptOf = (
     answerAsk: answerAskedOf(tasks, answered, settledIn, harnesses),
     answer: answerVerbOf(tasks),
     transcript: transcriptOf(tasks),
-    forget: forgetVerbOf(tasks, forgets, settledIn),
+    ...forgetVerbsOf(tasks, forgets, sizes, settledIn),
     kept: keptVerbOf(tasks, sizes, keptFailures),
   } satisfies Partial<EngineShape>;
 };
@@ -659,7 +681,7 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
     filings: [] as string[],
     specs: [] as TestFiling[],
     stopped: [] as string[],
-    forgets: [] as { taskIds: string[]; yes: boolean }[],
+    forgets: [] as TestEngine['forgets'],
     said: [] as { taskId: string; text: string }[],
     interrupts: [] as string[],
     answered: [] as TestAnswer[],

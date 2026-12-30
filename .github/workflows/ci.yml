@@ -411,13 +411,28 @@ jobs:
       # change that touches one leg's files proves that leg again alone. Restored after the install, since npm ci empties node_modules.
       # A pull request restores its own saves and main's alone, so what it saves here serves its own next runs, and the artifact below is
       # what carries its verdicts to main.
+      #
+      # Main's and the branch's own are both restored, into the one folder: a verdict's file is named by its key, so neither takes the
+      # other's place. One step would find the branch's alone, however old, since GitHub looks through a branch's own saves by every key it is
+      # given before it looks at main's: a branch that had just merged main proved 127 contracts again in 411 s, though main's save of
+      # the merged commit was four minutes old (run 52730078355, leg web). So main saves under a name of its own, tsverify-main-<leg>-,
+      # which no other ref saves by. The first step asks for the commit of main this tree holds, then for main's newest: a landing whose
+      # leg was not due saved none, and changed no file of it.
+      - name: Restore main's verdicts
+        if: steps.due.outputs.due == 'true' && (github.ref != 'refs/heads/main')
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: node_modules/.cache/tsverify
+          key: tsverify-main-${{ matrix.leg }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          restore-keys: tsverify-main-${{ matrix.leg }}-
       - uses: actions/cache@v6
         if: steps.due.outputs.due == 'true'
         timeout-minutes: 5
         with:
           path: node_modules/.cache/tsverify
-          key: tsverify-${{ matrix.leg }}-${{ github.sha }}
-          restore-keys: tsverify-${{ matrix.leg }}-
+          key: ${{ github.ref == 'refs/heads/main' && 'tsverify-main' || 'tsverify' }}-${{ matrix.leg }}-${{ github.sha }}
+          restore-keys: ${{ github.ref == 'refs/heads/main' && 'tsverify-main' || 'tsverify' }}-${{ matrix.leg }}-
       # Measured from job 145073171906's proofs, cold, the slowest leg takes about 8 minutes: 30 is room for the legs to grow, and a leg
       # that nears it is split again (ORCHESTRATOR_LEGS in tools/contracts/legs.ts). A leg proves its files whole, never one contract
       # by tsverify's one-contract form, which asks too which ends its result reaches and took observe past 30 minutes here. One worker a

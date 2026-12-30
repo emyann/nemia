@@ -2,7 +2,7 @@ import { type ComponentProps, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { delay, http, HttpResponse } from 'msw';
-import { expect, fn, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { Card } from 'objects';
 import { SnackbarRegion } from 'ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
@@ -10,12 +10,14 @@ import { cardBodyQuery } from '@/lib/api/inbox';
 import { storeQuery } from '@/lib/api/store';
 import { factoryWorkflowsQuery } from '@/lib/api/workflows';
 import type { CardRefusal } from '@/lib/inbox';
+import { buttonsRight } from '../../../.storybook/buttonsRight';
 import { yourStore } from '../../../.storybook/fixtures/agents';
 import { listing, offering } from '../../../.storybook/fixtures/factories';
 import { mayAll, pickWorkflow, waysOut } from '../../../.storybook/fixtures/remedies';
 import { noRuns } from '../../../.storybook/fixtures/runs';
 import { FACTORY, factoryView, queuedCard, seeded, unstartedCard } from '../../../.storybook/fixtures/proposals';
 import { refusal } from '../../../.storybook/fixtures/refusal';
+import { phone } from 'ui/stories/phone';
 import { takenForGood } from 'ui/stories/play';
 import { CardActions } from './CardActions';
 import { Refused } from './InboxParts';
@@ -142,6 +144,52 @@ export const MenuChainOpen: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'More actions on second-slice' }));
     const menu = await within(document.body).findByRole('menu');
     await expect(within(menu).getByRole('menuitem', { name: 'Start chain…' })).toBeVisible();
+  },
+};
+
+/** Opens Start chain… of `second-slice` from its menu, and answers its sheet once it stands still. */
+const chainSheet = async (canvas: HTMLElement) => {
+  const page = within(document.body);
+  await userEvent.click(within(canvas).getByRole('button', { name: 'More actions on second-slice' }));
+  await userEvent.click(await page.findByRole('menuitem', { name: 'Start chain…' }));
+  const sheet = await page.findByRole('dialog');
+  await takenForGood(sheet);
+  return sheet;
+};
+
+/** Start chain… open: the cards to start, each chosen, then Cancel and Start the chosen at the right. */
+export const ChainOpen: Story = {
+  tags: ['network', 'overlay'],
+  decorators: [
+    (Story) => (
+      <div style={{ minHeight: 420 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  args: { entry: SECOND, chain: [FIRST, SECOND] },
+  play: async ({ canvasElement }) => {
+    const sheet = await chainSheet(canvasElement);
+    await expect(within(sheet).getByRole('checkbox')).toBeChecked();
+    await buttonsRight(sheet, ['Cancel', 'Start the chosen']);
+  },
+};
+
+/** The same in a phone's window. */
+export const ChainOpenNarrow: Story = { ...ChainOpen, beforeEach: phone };
+
+/** Cancel closes the sheet and queues nothing; Start the chosen queues each chosen card and closes it. */
+export const ChainStarted: Story = {
+  args: { entry: SECOND, chain: [FIRST, SECOND] },
+  play: async ({ canvasElement }) => {
+    sent.queue.length = 0;
+    const page = within(document.body);
+    await userEvent.click(within(await chainSheet(canvasElement)).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
+    await expect(sent.queue).toEqual([]);
+    await userEvent.click(within(await chainSheet(canvasElement)).getByRole('button', { name: 'Start the chosen' }));
+    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
+    await expect(sent.queue).toEqual(['first-slice']);
   },
 };
 

@@ -237,7 +237,8 @@ line, `Facts` for labels and their values, a row each, and `Fold` for a line tha
 (`packages/ui/DESIGN.md`, *How a form is laid out*); with no `action` it draws no press and sends nothing, for fields that write as they are typed. Its action's `onCancel` draws Cancel, for a
 form in what closes. Where the buttons stand is the surface's: at the left in a page, the press first; at the right in a React Aria dialog (the
 kit's dialog, popover, modal side sheet and grown surface) and in `FormsFloat`, which `BarPanel` draws around a bar's body, Cancel first and the
-press last. A story that draws such a form alone takes the decorator `floating` (`.storybook/floating.tsx`). Its action's
+press last. A story that draws such a form alone takes the decorator `floating` (`.storybook/floating.tsx`). A sheet that
+files an upgrade's plan is no `Form`, since its refusal is a `RefusalBox`: its foot is `SheetOffer` (`factory/template/UpgradePreview.tsx`), in the same order. Its action's
 `quiet` outlines the press, for a page whose filled press is another's. A form drawn by hand is refused unless
 `OWN_FORMS` (`apps/web/test/destinations.ts`) lists its file with why: a composer, one line, a gate's answer. In it
 `FormFields` for a grid of up to three columns by the form's own room, `FormSection` for a part under its legend, and `FormField` for a text

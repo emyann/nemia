@@ -13,7 +13,7 @@
   },
   "sdlc": {
     "version": "22.1.0",
-    "digest": "sha256:a2a86d5d2cdab0977385f0671e6704de0d33581b2d5ca932ae1e8c8ad3446dea"
+    "digest": "sha256:45657edd6df6ab3d3c03d98ad6385a6c32cff23b0648b5eea5547faaf8cd3508"
   },
   "add-ons/local-landing": {
     "version": "4.0.0",

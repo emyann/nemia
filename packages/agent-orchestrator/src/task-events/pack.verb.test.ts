@@ -1,19 +1,15 @@
 /**
  * The sweep that packs settled tasks' journals (`journalsPackedOnce`), at times handed to it, over a scratch store: which journals it
- * packs and which it leaves whole, that a second pass finds nothing, and that a run is judged the same once its tasks are packed. When
- * it packs is `packDue`'s, proved by `contracts/pack-due.contract.ts`; what a pack keeps is held by `task-events.store.test.ts`.
+ * packs and which it leaves whole, and that a second pass finds nothing. When it packs is `packDue`'s, proved by
+ * `contracts/pack-due.contract.ts`; what a pack keeps is held by `task-events.store.test.ts`, and that a run is judged the same after by
+ * `pack.verb.boundary.test.ts`.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { testPlace } from '../../place/memory/index.ts';
-import { runOver } from '../../test/placed.ts';
-import { journalsPackedAt, keepSteps, plantRun, runRecord, taskEntriesOf, taskEntriesWritten } from '../../testing.ts';
+import { journalsPackedAt, taskEntriesOf, taskEntriesWritten } from '../../testing.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { engine, runWith as runEngine } from '../runtime-client.ts';
-import { judgedNow } from '../summary/summary.verb.ts';
 import { packsOf } from './packs.ts';
 import { taskEventRows } from './task-events.store.ts';
 
@@ -34,7 +30,6 @@ const ran = (taskId: string, ms: number, closeout: object) => {
   ];
 };
 const DONE = { outcome: 'done', summary: 'It is done.', needs: null, artifacts: [] };
-const BLOCKED = { outcome: 'blocked', summary: 'Half of it is done.', needs: 'Which database?', artifacts: [] };
 
 /** The tasks' rows of the store `root`. */
 const rowsAt = (root: string) => taskEventRows(keyspaceAt(keyspaceFile(root)));
@@ -69,40 +64,4 @@ test('a pack holds the tasks that fit it, in their order, and a task larger than
     cut.map((pack) => pack.map((task) => task.id)),
     [['a', 'b'], ['c'], ['d'], ['e', 'f']],
   );
-});
-
-test('a run judged again by a new engine once its tasks are packed answers as it did', async () => {
-  const root = scratch('wf-pack-judged-');
-  const env = { ...process.env, WF_ROOT: root };
-  const steps = [
-    { name: 'plan', kind: 'step' as const, after: [], body: 'Plan it.', harness: 'codex' },
-    { name: 'build', kind: 'step' as const, after: ['plan'], body: 'Build it.', harness: 'codex' },
-  ];
-  const step = (name: string) => ({ taskId: `r-old-${name}`, workspace: root, branch: '', filedAt: said(T0), try: 1, triesBefore: 0 });
-  plantRun(
-    root,
-    'r-old',
-    JSON.stringify({
-      id: 'r-old',
-      brief: 'Judge it again',
-      createdAt: said(T0),
-      workflowDir: path.join(root, 'no-such-workflow'),
-      stepsFiles: keepSteps(root, steps),
-      workspace: root,
-      place: { kind: 'folder' },
-      steps: { plan: step('plan'), build: step('build') },
-    }),
-  );
-  taskEntriesWritten(root, 'r-old-plan', ran('r-old-plan', T0, DONE));
-  taskEntriesWritten(root, 'r-old-build', ran('r-old-build', T0, BLOCKED));
-  marked(root, ['r-old-plan', 'r-old-build']);
-  const runWith = runOver(runEngine, () => testPlace().layer, env);
-  const judged = async () => {
-    const e = engine(env);
-    return runWith(e, judgedNow(e, root, [runRecord(root, 'r-old')]));
-  };
-  const before = await judged();
-  assert.match(JSON.stringify(before), /Which database/, 'the judgement rests on what the journal says');
-  assert.equal((await journalsPackedAt(root, T0 + 5 * DAY)).journals, 2);
-  assert.deepEqual(await judged(), before);
 });

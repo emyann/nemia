@@ -418,9 +418,9 @@ export const checkMemoryRequest = (env: Env) => {
 
 /**
  * The memory the install of a run's packages asks of the machine, which the runtime admits it by: `INSTALL_REQUEST`, or what a session
- * asks by default (`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`) where that is lower, so an install fits wherever the step it is for does.
- * Where a session asks nothing, what a check asks (`checkMemoryRequest`): a machine nobody sized is not held to an amount it may never
- * have.
+ * asks by default (`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`) where that is lower, so an install fits wherever a step on that default
+ * does; a step that names a lower `memoryRequest:` of its own may fit where its install waits. Where a session asks nothing, what a check
+ * asks (`checkMemoryRequest`): a machine nobody sized is not held to an amount it may never have.
  * @param env The environment the variables are read from, as `process.env` holds it.
  */
 export const installMemoryRequest = (env: Env) => {

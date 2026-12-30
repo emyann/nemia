@@ -1954,7 +1954,7 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   and keep their rendered agent, however often the run's own move. Everything filed for a step reads them by `stepFilesAt`.
 - **A script that is missing is named.** Where a check, a command node or a script condition is filed and a file it names in
   `WF_WORKFLOW_FILES` or `WF_CARRIED_FILES` is not in its folders (`lineSaid`, `src/script-gone/`), its line, if it fails, prints
-  one sentence last on stderr: the script, the step, and the add-on that brings the step, or that none attached now does. A file
+  one sentence last on stderr: the script, the step, and the add-on that brings the step, or that none attached now does (`StepBringer`, given by the api's app, `stepBringerLayer`, since the engine imports no packaging). A file
   the line tests for with `-f` or `-e` is its own to answer for, and a line that ends well says nothing.
 - **The command reads the files its workflows share as the run took them**, in `WF_CARRIED_FILES`: a folder `carried/` beside the
   workflows (a template's own `carried/`, rendered byte for byte into a factory's `workflows/carried/`, any file at any depth), copied by

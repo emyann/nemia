@@ -13,11 +13,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { stringify } from 'yaml';
+import { Effect } from 'effect';
 import { readFactoryAt, runRecord } from '../testing.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { frozenDir } from '../src/record/places.store.ts';
 import { treeDir } from '../src/factory/applied/applied.store.ts';
-import { advanceRun } from '../src/runner.ts';
+import { advanceRun, stepBringerLayer } from '../src/runner.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { factoryTyped } from './factory-typed.ts';
 import { followed } from './factory-planted.ts';
@@ -105,8 +106,8 @@ async function signedOff(name: string, addOn: string) {
   return id;
 }
 
-/** One pass of the tick over the run `id`. */
-const advance = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
+/** One pass of the tick over the run `id`, given what names a step's add-on, as the api's app gives it. */
+const advance = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)).pipe(Effect.provide(stepBringerLayer)));
 
 describe('an add-on detached under a run in flight: the step it brought still finds its script', () => {
   const s = story(test);

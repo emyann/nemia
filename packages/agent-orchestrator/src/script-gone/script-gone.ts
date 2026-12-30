@@ -41,21 +41,28 @@ export const scriptsNamed = (line: string) => {
 /** What each folder is, as a person knows it. */
 const FOLDER = { [WORKFLOW_FILES]: "the workflow's files", [CARRIED_FILES]: 'the carried files' } as const;
 
+/** What brings a step into its workflow now: an attached add-on, by its name; none of them; or `unknown`, where that could not be read. */
+export type Brought = { readonly addOn: string } | 'none' | 'unknown';
+
+/** Why a script is missing, and what mends it, by what brings the step now. */
+const whyGone = (by: Brought) => {
+  if (by === 'unknown')
+    return 'The workflow or the add-on that brings this step changed, or never held it. Put it back where the step reads it';
+  if (by === 'none')
+    return 'No add-on of the factory brings this step now: one that did was detached or changed, or the workflow never held it. Put it back where the step reads it';
+  return `The add-on ${by.addOn} brings this step without it. Move ${by.addOn} to a version that carries it`;
+};
+
 /**
  * The one line said of a step whose scripts are missing: the step, each script and the folder it is not in, the add-on that brings the
  * step, and what to do.
  * @param step The step's name.
  * @param missing The scripts it names that are not there.
- * @param addOn The name of the add-on attached now that inserts the step, or undefined where none does.
+ * @param by What brings the step now.
  */
-export const scriptGoneWords = (step: string, missing: readonly ScriptNamed[], addOn: string | undefined) => {
+export const scriptGoneWords = (step: string, missing: readonly ScriptNamed[], by: Brought) => {
   const scripts = missing.map(({ variable, file }) => `${file} (${FOLDER[variable]}, $${variable})`).join(' and ');
-  const why =
-    addOn === undefined
-      ? 'No add-on of the factory brings this step now, so one that did was detached or changed'
-      : `The add-on ${addOn} brings this step without it`;
-  const them = addOn === undefined ? 'Put the script back where the step reads it' : `Move ${addOn} to a version that carries it`;
-  return `[nemia] the step ${step} runs ${scripts}, which this run does not have. ${why}. ${them}, then start the run again.`;
+  return `[nemia] the step ${step} runs ${scripts}, which this run does not have. ${whyGone(by)}, then start the run again.`;
 };
 
 /**

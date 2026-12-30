@@ -4,7 +4,7 @@
  * version and the digest of its files: one read at another version, or with other files under its version, is said as a fault
  * (`pins.ts`), so nothing a factory runs changes by itself.
  */
-import { Effect } from 'effect';
+import { Effect, Layer } from 'effect';
 import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid, isRefusal, NotFound } from '../../refusal/refusal.ts';
 import { openedTree, problemLine } from '../../template/template.store.ts';
@@ -26,6 +26,8 @@ import {
   undetachedFixes,
 } from '../../fixes/index.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
+import type { Brought } from '../../script-gone/script-gone.ts';
+import { StepBringer, type StepBrought } from '../../script-gone/script-gone.verb.ts';
 import { addOnsUnfit, addOnsUnready, faultWords, type PinRead } from './pins.ts';
 import { renamesRefusal } from './renames.ts';
 import { builtinGone, successorOf } from './successor.verb.ts';
@@ -88,25 +90,29 @@ export const treesRead = Effect.fn('treesRead')(function* (template: TemplateAt,
 });
 
 /**
- * The name of the add-on attached to the factory `factory` that inserts the step `step` into its workflow `workflow`, the first of them;
- * undefined where none does, and where the factory or one of its add-ons does not read: it is asked to say more of a failure, never to
- * refuse.
+ * The add-on attached to the factory `factory` that inserts the step `step` into its workflow `workflow`, the first of them; `none` where
+ * none does, and `unknown` where the factory or one of its add-ons does not read: it is asked to say more of a failure, never to refuse.
  * @param factory The factory's name, or undefined for the default factory.
  * @param workflow The workflow's name.
  * @param step The step's name.
  */
-export const addOnInserting = Effect.fn('addOnInserting')(
+export const addOnInserting: StepBrought = Effect.fn('addOnInserting')(
   function* (factory: string | undefined, workflow: string, step: string) {
     const reads = yield* templateReads();
+    let brought: Brought = 'none';
     for (const pin of (yield* factoryOrNone(factory))?.template?.addOns ?? []) {
       const { tree } = yield* pinRead(pin);
-      const inserts = tree === undefined ? [] : (addOnSpec(reads.checked(tree).folder).insert ?? []);
-      if (inserts.some((one) => one.node === step && one.workflow.includes(workflow))) return pin.name;
+      if (tree === undefined) brought = 'unknown';
+      else if (addOnSpec(reads.checked(tree).folder).insert?.some((one) => one.node === step && one.workflow.includes(workflow)))
+        return { addOn: pin.name };
     }
-    return undefined;
+    return brought;
   },
-  Effect.catchCause(() => Effect.succeed(undefined)),
+  Effect.catchCause(() => Effect.succeed('unknown' as const)),
 );
+
+/** What names the add-on that brings a step (`StepBringer`), for a program that files the steps of a factory's runs: the api's app. */
+export const stepBringerLayer = Layer.succeed(StepBringer)(addOnInserting);
 
 /** The trees a render is made of, as `treesRead` read them. */
 type TreesRead = Effect.Success<ReturnType<typeof treesRead>>;

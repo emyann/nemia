@@ -21,7 +21,11 @@ const ROWS: readonly (readonly [name: string, line: string, named: readonly stri
     ['WF_CARRIED_FILES x.ts', 'WF_WORKFLOW_FILES x.ts'],
   ],
   ['one the line tests with -f', 'if [ -f "$WF_CARRIED_FILES/x.ts" ]; then node "$WF_CARRIED_FILES/x.ts"; fi', []],
-  ['one the line tests with -e, beside one it does not', 'test -e $WF_CARRIED_FILES/x.ts || node "$WF_CARRIED_FILES/y.ts"', ['WF_CARRIED_FILES y.ts']],
+  [
+    'one the line tests with -e, beside one it does not',
+    'test -e $WF_CARRIED_FILES/x.ts || node "$WF_CARRIED_FILES/y.ts"',
+    ['WF_CARRIED_FILES y.ts'],
+  ],
   ['a path that holds a variable', 'node "$WF_CARRIED_FILES/$name.ts"', []],
   ['a variable of a longer name', 'node "$WF_CARRIED_FILES_OLD/x.ts"', []],
   ['the folder alone', 'ls "$WF_CARRIED_FILES"', []],

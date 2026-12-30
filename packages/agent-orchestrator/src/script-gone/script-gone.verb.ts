@@ -1,16 +1,25 @@
 /**
  * Whether the scripts a step is filed to run are in the folders it is told, asked as a check, a command node or a script condition is
- * filed. Only where one is missing is the factory's add-on that brings the step looked for (`addOnInserting`), to name it. A verb: it
- * reads the frozen folders and the factory's add-ons.
+ * filed. Only where one is missing is what brings the step looked for, to name it, through a service (`StepBringer`) and not an import:
+ * add-ons are packaging, which the run engine imports none of (`docs/architecture.md`, rule 6), so whoever composes a program gives it.
+ * A verb: it reads the frozen folders.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect } from 'effect';
-import { addOnInserting } from '../factory/applied/add-ons.verb.ts';
+import { Context, Effect } from 'effect';
+import type { StoreRoot } from '../config/root.store.ts';
 import { WORKFLOW_FILES } from '../filed/filed.ts';
 import type { Run } from '../record/record.ts';
 import type { stepFilesAt } from '../record/places.store.ts';
-import { sayingOnFailure, scriptGoneWords, scriptsNamed, type ScriptNamed } from './script-gone.ts';
+import { sayingOnFailure, scriptGoneWords, scriptsNamed, type Brought, type ScriptNamed } from './script-gone.ts';
+
+/** What brings the step `step` into the workflow `workflow` of the factory `factory`, undefined for the default one. */
+export type StepBrought = (factory: string | undefined, workflow: string, step: string) => Effect.Effect<Brought, never, StoreRoot>;
+
+/** What a missing script's sentence asks the step's add-on of: `unknown` of every step, for a program composed without one. */
+export const StepBringer = Context.Reference<StepBrought>('agent-orchestrator/StepBringer', {
+  defaultValue: () => () => Effect.succeed('unknown'),
+});
 
 /** The run a step is of, by what names its workflow and its factory. */
 type RunOf = Pick<Run, 'workflowDir' | 'factory'>;
@@ -33,7 +42,7 @@ export const scriptGone = Effect.fn('scriptGone')(function* (
     return folder === undefined || !fs.existsSync(path.join(folder, file));
   });
   if (missing.length === 0) return undefined;
-  return scriptGoneWords(step, missing, yield* addOnInserting(run.factory, path.basename(run.workflowDir), step));
+  return scriptGoneWords(step, missing, yield* (yield* StepBringer)(run.factory, path.basename(run.workflowDir), step));
 });
 
 /**

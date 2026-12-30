@@ -206,6 +206,9 @@ export type Pruned = { at: string; worktrees: ReadonlyArray<{ path: string; byte
 /** When `nemia prune --artifacts` removed a run's files directory, and the bytes that freed. */
 export type PrunedFiles = { at: string; bytes: number };
 
+/** What recent runs of a workflow measured of a step's cost, by step: how many did, their median and their 90th percentile, in dollars. */
+export type MeasuredCosts = Readonly<Record<string, { readonly runs: number; readonly median: number; readonly p90: number }>>;
+
 /**
  * A person's word at a gate, as its file says it (`nemia approve`): the step, the try it approves, when, and what they said with it — the
  * words every step after the gate is handed under `## Approved` (`approvedSection`). `message` is absent on an approval given without any.
@@ -213,6 +216,8 @@ export type PrunedFiles = { at: string; bytes: number };
  * data where `message` says them; absent on an approval that answered none and on a file older code wrote, and never read off its words.
  * `budgets`: the caps it sets for the steps after the gate, by step, in dollars — the budgets the gated step proposed, with the amounts the
  * person gave over them (`approvedCaps`) — read on every pass as those steps' caps (`budgetOf`); absent where it sets none.
+ * `measured`: what recent runs had measured of those steps as it was given, by step, so the figures it was approved on stay readable;
+ * absent where none measured one, where they could not be read, and on a file older code wrote.
  * `declined`: the changes it says no to, each by its applying node and its name in that node's list (`answersFor`); absent where it
  * declines none. `accepted`: the changes that widen access it says yes to by name, which a bare approve leaves unanswered; absent where
  * none. `files`: at a gate that lists files, each it accepts at its content; absent at any other. `filesAnswer`: beside them, the answer
@@ -227,6 +232,7 @@ export type Approval = {
   answers?: readonly Answer[];
   note?: string;
   budgets?: Record<string, number>;
+  measured?: MeasuredCosts;
   declined?: { node: string; name: string }[];
   accepted?: { node: string; name: string }[];
   files?: readonly FileAt[];

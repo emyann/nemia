@@ -201,6 +201,15 @@ describe("gateBudgets: a gate's budgets, proposed before its approval and approv
       [{ runs: 4, median: 7.5, p90: 12.75 }, null],
     );
   });
+  test('once approved, a row carries what its approval kept of them, whatever is read since, and null where it kept none', () => {
+    const kept = { implement: { runs: 4, median: 7.5, p90: 12.75 } };
+    const approval = { step: 'design', try: 1, at: '2026-01-01T00:00:00Z', budgets: { implement: 60, review: 4 } };
+    const costs = [{ step: 'implement', runs: 9, median: 1, p90: 2, tries: { median: 1, max: 1 } }];
+    const measuredOf = (approvals: Run['approvals']) =>
+      gateBudgets(gated(approvals), DESIGN, STEPS, said, spent, costs)?.steps.map((b) => b.measured);
+    assert.deepEqual(measuredOf([{ ...approval, measured: kept }]), [kept.implement, null]);
+    assert.deepEqual(measuredOf([approval]), [null, null]);
+  });
   test("a row says what its step's tries have cost, and the whole what the run has spent", () => {
     const ran = run({ intake: 'i1', design: 'd1', implement: 'm1', review: null });
     const at = gateBudgets(ran, DESIGN, STEPS, said, spent);

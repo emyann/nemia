@@ -168,7 +168,8 @@ default: the daemon, a CLI command, the api's layer and each test give one by na
 (`src/place/place.store.test.ts`). Git is one place, in code outside `src` (`packages/agent-orchestrator/place/git`), one object for
 every factory and repository of its process, a question a call that runs git and no process between
 (`test/git-ask.boundary.test.ts`); it is given as `gitPlaceLayer` by `src/place/builtin.store.ts`, the one file of `src` that imports it (`placeBreaks` in `test/boundary.test.ts`),
-so no `src` names git (`test/git-calls.test.ts`). What commits hold at paths is its verb `read`: for each commit and path asked at once,
+so no `src` names git (`test/git-calls.test.ts`). A place declares its own name and what it is for (`PlaceDeclared`), and is served read only as the kind `Place`
+(`src/place/object/place.verb.ts`), with the factories that use it (`contracts/place-users.contract.ts`). What commits hold at paths is its verb `read`: for each commit and path asked at once,
 whether a file is there, an id its content alone gives, so two versions are compared with no bytes read, its size, and its bytes up to
 the size asked, in as many processes for fifty paths as for one. The test place is a second one, beside it (`packages/agent-orchestrator/place/memory`,
 `testPlace()`): it answers the same verbs from memory, in real directories and with no process, new for each test, and no file of `src`

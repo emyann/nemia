@@ -3,8 +3,9 @@
 import type { Opens } from '../facts/opens.ts';
 import type { FileRead } from '../facts/viewContext.ts';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { Body, Chip, Title } from '../ds/index.ts';
+import { Body, Chip, Label, Title } from '../ds/index.ts';
 import { cn, focusRing } from '../ds/utils.ts';
+import { bytesWord } from '../facts/bytesWord.ts';
 import { fileLines } from '../facts/fileLines.ts';
 import { blinked, fileAfter, linesDrawn, type Compared, type CompareMode, type PictureSize } from '../facts/filesFrame.ts';
 import { markScrolls } from './useScrollMark.ts';
@@ -178,9 +179,9 @@ const MODES: readonly (readonly [CompareMode, string])[] = [
 ];
 
 /**
- * A list of files in one frame, one shown at a time over a strip of them all: a picture whole, a pair compared (`PairCompare`), a text by
- * its first lines and a log by its last. Under the frame, the file's place in the list, its whole name, its size and a link to each of its
- * pictures at its full size, then the step's sentence for it.
+ * A list of files in one frame, one shown at a time beside a strip of them all, over it where there is less than 48rem: a picture whole, a
+ * pair compared (`PairCompare`), a text by its first lines and a log by its last. Under the frame, the step's sentence for the file, led by
+ * the word of how it changed; then its place in the list, its whole name, its size and a link to each of its pictures at its full size.
  * Files that cannot be shown are chips under it all. One file alone has no strip and no number, and no file draws nothing.
  *
  * Anywhere in it but on the wipe's line and in the modes, the left and right arrows show the file beside the one shown, and B swaps a
@@ -224,6 +225,25 @@ function Modes({ compared, onCompared }: { compared: Compared; onCompared: (next
 /** A picture at its full size, by the words of its link. */
 type FullSize = { readonly words: string; readonly href: string };
 
+/**
+ * What is said of a file: the word of how it changed, then its step's sentence, each where there is one; nothing where there is neither.
+ * @param props.mark The word of how it changed.
+ * @param props.says The sentence.
+ */
+export function FileSaid({ mark, says }: { mark?: string | undefined; says: string | null }) {
+  if (mark === undefined && says === null) return null;
+  return (
+    <Body size="medium" data-file-said className="min-w-0 wrap-anywhere">
+      {mark !== undefined && (
+        <Label size="medium" component="span" data-file-mark className="mr-2 uppercase">
+          {mark}
+        </Label>
+      )}{' '}
+      {says}
+    </Body>
+  );
+}
+
 type FileLineProps = {
   place: string | null;
   file: FrameFile;
@@ -233,12 +253,13 @@ type FileLineProps = {
 };
 
 /**
- * What is said under the frame: the file's place in the list (null for one alone), its whole name, its size, its pictures at their full
- * size and the step's sentence; and the caller's `action` at the line's end.
+ * What is said under the frame: the step's sentence, led by the word of how the file changed; then the file's place in the list (null for
+ * one alone), its whole name, its size and its pictures at their full size, with the caller's `action` at that line's end.
  */
 function FileLine({ place, file, fact, fulls, action }: FileLineProps) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
+      <FileSaid mark={file.mark} says={file.says} />
       <div className="flex items-center gap-1">
         <Body
           size="small"
@@ -265,11 +286,6 @@ function FileLine({ place, file, fact, fulls, action }: FileLineProps) {
         </Body>
         {action}
       </div>
-      {file.says !== null && (
-        <Body size="medium" className="wrap-anywhere">
-          {file.says}
-        </Body>
-      )}
     </div>
   );
 }
@@ -287,7 +303,9 @@ const hasEnded = (file: FrameFile, read: FileRead | null, pictures: PicturesRead
 const factOf = (file: FrameFile, read: FileRead | null, pictures: PicturesRead | undefined) => {
   if (file.kind === 'text') return textWord(file.name, read);
   if (pictures === undefined) return null;
-  return 'pair' in pictures ? pairWord(pictures.pair) : pictures.size && sizeWord(pictures.size);
+  if ('pair' in pictures) return pairWord(pictures.pair);
+  if (pictures.size === null) return null;
+  return [sizeWord(pictures.size), ...(file.size === undefined ? [] : [bytesWord(file.size)])].join(' · ');
 };
 
 /** The links to the pictures of a file at their full size: of those read, none while one is out or where it failed. */
@@ -374,6 +392,20 @@ function FileDrawn({ file, first, read, markdown, compared, onCompared, onRead }
   );
 }
 
+/** The line over the frame: the caller's head, and the modes of a pair, which keep their room while no pair is compared. */
+function HeadLine({ head, modes, comparing }: { head: ReactNode; modes: ReactNode; comparing: boolean }) {
+  return (
+    <div className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-2', modes && 'min-h-10')}>
+      <div className="min-w-0">{head}</div>
+      {modes && (
+        <div className={cn(!comparing && 'invisible')} inert={!comparing}>
+          {modes}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The file shown in its frame, what is said of it, and the strip. */
 function Shown({
   label,
@@ -429,28 +461,34 @@ function Shown({
       onKeyDown={keyed}
     >
       {(head !== undefined || pairs) && (
-        <div className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-2', pairs && 'min-h-10')}>
-          <div className="min-w-0">{head}</div>
-          {pairs && (
-            <div className={cn(!comparing && 'invisible')} inert={!comparing}>
-              <Modes compared={compared} onCompared={setCompared} />
-            </div>
-          )}
-        </div>
+        <HeadLine head={head} modes={pairs && <Modes compared={compared} onCompared={setCompared} />} comparing={comparing} />
       )}
-      <TickedFrame>
-        {[file, ...ahead].map((one) => (
-          <div key={one.id} hidden={one !== file} data-ahead={one === file ? undefined : ''} className="absolute inset-0">
-            {one === file && !drawn ? (
-              <Awaited name={one.name} />
-            ) : (
-              <FileDrawn file={one} first={one === file} onRead={(said) => keep(one.id, said)} {...drawing} />
-            )}
+      <div
+        className={cn(
+          'grid grid-cols-[minmax(0,1fr)] gap-3',
+          files.length > 1 && '@3xl/files:grid-cols-[minmax(0,1fr)_10.5rem] @3xl/files:gap-x-4',
+        )}
+      >
+        <TickedFrame>
+          {[file, ...ahead].map((one) => (
+            <div key={one.id} hidden={one !== file} data-ahead={one === file ? undefined : ''} className="absolute inset-0">
+              {one === file && !drawn ? (
+                <Awaited name={one.name} />
+              ) : (
+                <FileDrawn file={one} first={one === file} onRead={(said) => keep(one.id, said)} {...drawing} />
+              )}
+            </div>
+          ))}
+        </TickedFrame>
+        <FileLine place={place} file={file} fact={fact} fulls={fullsOf(file, pictures)} action={action} />
+        {files.length > 1 && (
+          <div className="min-w-0 @3xl/files:relative @3xl/files:col-start-2 @3xl/files:row-start-1">
+            <div className="@3xl/files:absolute @3xl/files:inset-0">
+              <FileStrip label={`All ${label.toLowerCase()}`} files={files} shown={file.id} onShow={onShow} />
+            </div>
           </div>
-        ))}
-      </TickedFrame>
-      <FileLine place={place} file={file} fact={fact} fulls={fullsOf(file, pictures)} action={action} />
-      {files.length > 1 && <FileStrip label={`All ${label.toLowerCase()}`} files={files} shown={file.id} onShow={onShow} />}
+        )}
+      </div>
     </div>
   );
 }

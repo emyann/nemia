@@ -175,6 +175,8 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'addOns.listAll': LIST,
   'addOns.get': ONE,
   'addOns.icon': { shape: 'bytes', why: "an add-on's picture, of 64 KiB at most, served as its bytes, never as JSON" },
+  'places.listAll': LIST,
+  'places.get': ONE,
   'templates.listAll': LIST,
   'templates.get': ONE,
   'templates.workflows': LIST,

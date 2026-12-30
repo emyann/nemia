@@ -1,7 +1,8 @@
 /**
  * What recent runs cost a step, served on the budgets of a gate: a run waiting at its gate, behind finished runs of the same workflow,
- * serves each row's median and p90 (`costsRead`, once for the run), null for a step no run measured; the same run in a list, and once
- * its gate is approved, serves none. The figures themselves are `src/costs/costs.test.ts`'s tables, and what else a row says is
+ * serves each row's median and p90 (`costsRead`, once for the run), null for a step no run measured; the same run in a list serves none.
+ * Its approval keeps the figures it was given on, served from then on whatever runs finish after it, and is written without them where
+ * they cannot be read. The figures themselves are `src/costs/costs.test.ts`'s tables, and what else a row says is
  * `src/budget/budget.test.ts`'s; this holds the wiring from the store's rows to the served one. Finished runs are planted by hand, as
  * `costs-brief.test.ts` plants them, on the engine's stand-in.
  */
@@ -18,6 +19,7 @@ import { engineOf } from '../src/runtime-client.ts';
 import { typed } from './typed.ts';
 import { runObject } from '../src/object/run.verb.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
+import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-gate-costs-');
@@ -90,24 +92,33 @@ const measuredAt = async (id: string, listed = false) => {
   return budgets?.steps.map((row) => [row.step, row.measured]);
 };
 
-describe("what recent runs cost a step is served on its gate's budgets while the gate waits", () => {
+/** The caps design proposes. */
+const PROPOSED = [
+  { step: 'implement', usd: 9, why: 'p90' },
+  { step: 'review', usd: 5, why: 'a guess' },
+];
+
+/** A run of `costed` whose design has signed off, at its gate: its id. */
+async function atItsGate() {
+  const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
+  stage.place().world.repository(repo, {});
+  const { id } = await stage.runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: WORKFLOW, isolate: false }));
+  const pass = () => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
+  await pass();
+  stage
+    .board()
+    .settle(`${id}-design`, 'succeeded', { outcome: 'done', summary: 'designed', artifacts: [], needs: null, budgets: PROPOSED });
+  await pass();
+  return id;
+}
+
+describe("what recent runs cost a step is served on its gate's budgets, and kept by its approval", () => {
   const s = story(test);
   let id = '';
   s.test('behind three finished runs: implement carries their median and p90, and review, which none measured, null', async () => {
     for (const [i, cost] of [4, 6, 11].entries()) await finished(`old-${i}`, i, cost);
     await stage.runWith(stage.board().e, statsRecorded());
-    const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
-    stage.place().world.repository(repo, {});
-    const run = await stage.runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: WORKFLOW, isolate: false }));
-    id = run.id;
-    const pass = () => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
-    await pass();
-    const budgets = [
-      { step: 'implement', usd: 9, why: 'p90' },
-      { step: 'review', usd: 5, why: 'a guess' },
-    ];
-    stage.board().settle(`${id}-design`, 'succeeded', { outcome: 'done', summary: 'designed', artifacts: [], needs: null, budgets });
-    await pass();
+    id = await atItsGate();
     assert.deepEqual(await measuredAt(id), [
       ['implement', { runs: 3, median: 6, p90: 11 }],
       ['review', null],
@@ -119,11 +130,21 @@ describe("what recent runs cost a step is served on its gate's budgets while the
       ['review', null],
     ]);
   });
-  s.test('once the gate is approved, none is read either', async () => {
+  s.test('once approved, the figures are those of the approval, though one more run finished at another cost', async () => {
     await stage.runWith(stage.board().e, approveRun(id, 'design'));
+    await finished('later', 4, 90);
+    await stage.runWith(stage.board().e, statsRecorded());
     assert.deepEqual(await measuredAt(id), [
-      ['implement', null],
+      ['implement', { runs: 3, median: 6, p90: 11 }],
       ['review', null],
     ]);
+  });
+  s.test('where the recent costs cannot be read, the approval is written with its caps and no figure', async () => {
+    const other = await atItsGate();
+    const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
+    await Effect.runPromise(keyspace.within((tx) => tx.rows.run("UPDATE run_facts SET doc = '{' WHERE run = 'later'", [])));
+    const { approval } = await stage.runWith(stage.board().e, approveRun(other, 'design'));
+    assert.deepEqual([approval.budgets, approval.measured], [{ implement: 9, review: 5 }, undefined]);
+    assert.equal(runRecord(ROOT, other).approvals?.length, 1);
   });
 });

@@ -28,11 +28,12 @@ steps' caps, with any amount you change:
 nemia approve <run> <step> --budget implement=20 --budget review=8
 ```
 
-The board shows each amount beside the one the workflow gives, and says when a cap is above it.
+The board draws each step's budget on a bar: what the step has spent, its cap, and the median and p90 of what recent runs cost. It says when a
+cap is above the one the workflow gives. The bar reads the same once the gate is approved, with the figures the approval was given on.
 
 <div class="board">
 
-![The budgets an approval set, on the board with sample data: two steps, one of them above the budget its workflow gives, and the most the run can still cost](../../../../../web/test/approved/run-budgets--approved.png)
+![The budgets an approval set, on the board with sample data: two steps, each with what it spent, its cap, its median and its p90 on a bar, one of them above the budget its workflow gives, and the most the run can still cost](../../../../../web/test/approved/run-budgets--approved.png)
 
 </div>
 

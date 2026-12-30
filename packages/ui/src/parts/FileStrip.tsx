@@ -13,6 +13,7 @@ import { CheckIcon, XIcon } from '../ds/icons.tsx';
 import { cutShape } from './cut.ts';
 import { PairMark } from './PairMark.tsx';
 import { Picture } from './Picture.tsx';
+import { SideArrows } from './SideScroll.tsx';
 import { stripRecipe } from './strip.recipe.ts';
 
 /**
@@ -25,6 +26,10 @@ export type FrameFile = {
   readonly name: string;
   /** What the step says of it, in a sentence. */
   readonly says: string | null;
+  /** The word of how it changed, before that sentence; none where nothing says. */
+  readonly mark?: string;
+  /** Its size in bytes, where known. */
+  readonly size?: number;
   /** What the person said of it, where they are asked; none while they have not. */
   readonly answered?: 'accepted' | 'declined';
 } & (
@@ -59,8 +64,12 @@ const wordOf = ({ kind, name }: FrameFile) => {
   return viewerOf({ kind: 'text', extension }) === 'log' ? 'log' : extension || 'text';
 };
 
-/** The arrows that step along the strip, and which way. */
-const STEP_OF: Readonly<Record<string, 'previous' | 'next' | undefined>> = { ArrowLeft: 'previous', ArrowRight: 'next' };
+/** The arrows that step along a list, and which way. */
+type StepOf = Readonly<Record<string, 'previous' | 'next' | undefined>>;
+const STEP_OF: StepOf = { ArrowLeft: 'previous', ArrowRight: 'next' };
+
+/** Those that step along the strip besides, while it is laid out as a column. */
+const DOWN_STEP_OF: StepOf = { ArrowUp: 'previous', ArrowDown: 'next' };
 
 /**
  * A file's number as it is written, from 1, every one of a strip as long as its last and two digits at least: `07`.
@@ -83,6 +92,12 @@ export const stepOf = (event: KeyboardEvent) => (modified(event) || event.shiftK
 
 /** Whether a key is an arrow held with another, which the kit's carousel would step on all the same. */
 const heldArrow = (event: KeyboardEvent) => event.key.startsWith('Arrow') && (modified(event) || event.shiftKey);
+
+/** Whether the strip that `scroller` scrolls is laid out as a column, which its stylesheet alone decides, by the room it has. */
+const runsDown = (scroller: HTMLElement | null) => {
+  const layer = scroller?.querySelector('[data-slot="carousel-layer"]');
+  return layer ? getComputedStyle(layer).flexDirection === 'column' : false;
+};
 
 /**
  * What a plate draws inside its button: its number, and its picture or its word. The two are drawn by the stylesheet, as a tile's number
@@ -185,7 +200,7 @@ function useNear(strip: RefObject<HTMLElement | null>, files: readonly FrameFile
           );
         }
       },
-      { root: scroller, rootMargin: '0px 100%' },
+      { root: scroller, rootMargin: '100%' },
     );
     for (const item of scroller.querySelectorAll('[data-slot="carousel-item"]')) watch.observe(item);
     return () => {
@@ -196,7 +211,10 @@ function useNear(strip: RefObject<HTMLElement | null>, files: readonly FrameFile
   return near;
 }
 
-/** Keeps the plate at `at` whole in view, and marks the strip while it scrolls: it travels there, but at once as it is first drawn. */
+/**
+ * Keeps the plate at `at` whole in view, along whichever way the strip is laid out, and marks the strip while it scrolls: it travels there,
+ * but at once as it is first drawn.
+ */
 function useFollowed(strip: RefObject<HTMLElement | null>, at: number) {
   const placed = useRef(false);
   useEffect(() => {
@@ -208,23 +226,27 @@ function useFollowed(strip: RefObject<HTMLElement | null>, at: number) {
     const item = scroller?.querySelector(`[data-index="${at}"]`);
     if (!scroller || !item) return;
     const box = laidOutIn(scroller, item);
+    const down = runsDown(scroller);
     const to = centredScroll(
-      { start: 0, size: scroller.clientWidth },
-      { start: Math.round(box.left), size: Math.round(box.width) },
-      Math.round(scroller.scrollLeft),
+      { start: 0, size: down ? scroller.clientHeight : scroller.clientWidth },
+      { start: Math.round(down ? box.top : box.left), size: Math.round(down ? box.height : box.width) },
+      Math.round(down ? scroller.scrollTop : scroller.scrollLeft),
     );
     const still = !placed.current || matchMedia('(prefers-reduced-motion: reduce)').matches;
     placed.current = true;
-    if (typeof to === 'number') scroller.scrollTo({ left: to, behavior: still ? 'instant' : 'smooth' });
+    const behavior = still ? 'instant' : 'smooth';
+    if (typeof to === 'number') scroller.scrollTo(down ? { top: to, behavior } : { left: to, behavior });
   }, [strip, at]);
 }
 
 /**
  * A list of files as a strip of plates that scrolls, one of them shown: the kit's `Carousel`, whose arrows move the focus along it, and
- * here the file shown with it. A plate at rest is dim, and the one shown is full and cut, in ink. A pair's plate shows its after and
- * wears `PairMark`; a text's says its extension. One the person answered has a check or a cross beside its number. A plate loads its
- * small picture only once it has stayed within a strip's width of view, after what the page asks first, and the strip scrolls to the
- * plate of the file shown. It stands in a `@container/files`, whose room its plates are sized by.
+ * here the file shown with it. In 48rem or more it is a column that scrolls down, as tall as its place, where Up and Down step as Left and
+ * Right do; in less a row, with an arrow to each side under it while it holds more than it shows. A plate at rest is dim, and the one
+ * shown is full and cut, in ink. A pair's plate shows its after and wears `PairMark`; a text's says its extension. One the person answered
+ * has a check or a cross beside its number. A plate loads its small picture only once it has stayed within a strip's width of view, after
+ * what the page asks first, and the strip scrolls to the plate of the file shown. It stands in a
+ * `@container/files`, whose room its plates are sized by.
  */
 export function FileStrip({
   label = 'All files',
@@ -242,29 +264,40 @@ export function FileStrip({
   onShow: (id: string) => void;
 }) {
   const strip = useRef<HTMLElement>(null);
+  const box = useRef<HTMLElement>(null);
   const near = useNear(strip, files);
   const at = files.findIndex((file) => file.id === shown);
 
   useFollowed(strip, at);
 
   const stepped = (event: KeyboardEvent<HTMLElement>) => {
-    const step = stepOf(event);
+    const scroller = scrollerOf(strip.current);
+    const down = runsDown(scroller);
+    const step = stepOf(event) ?? (down ? DOWN_STEP_OF[event.key] : undefined);
     const from = Number((event.target as Element).closest('[data-index]')?.getAttribute('data-index') ?? at);
     if (!step || !files[from]) return;
-    const next = files[fileAfter(from, files.length, step)];
+    const to = fileAfter(from, files.length, step);
+    if (down) {
+      event.preventDefault();
+      scroller?.querySelector<HTMLElement>(`[data-index="${to}"] [data-slot="carousel-item-container"]`)?.focus({ preventScroll: true });
+    }
+    const next = files[to];
     if (next && next.id !== shown) onShow(next.id);
   };
 
   return (
     <CarouselRecipeContext value={stripRecipe}>
       <div
-        className="-mx-1.5"
+        className="-mx-1.5 @3xl/files:-my-1.5 @3xl/files:h-[calc(100%+0.75rem)]"
         onKeyDownCapture={(event) => {
           if (heldArrow(event)) event.stopPropagation();
         }}
       >
         <Carousel
-          ref={strip}
+          ref={(section) => {
+            strip.current = section;
+            box.current = scrollerOf(section);
+          }}
           layout="uncontained"
           aria-label={label}
           className="h-auto"
@@ -282,6 +315,9 @@ export function FileStrip({
             </CarouselItem>
           ))}
         </Carousel>
+        <div className="px-1.5">
+          <SideArrows box={box} />
+        </div>
       </div>
     </CarouselRecipeContext>
   );

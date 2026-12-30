@@ -63,7 +63,7 @@ export const workedOf = (root: string) => {
   const schema = JSON.parse(spec.output.text) as OutputSchema;
   const step = { step: 'survey', schema, output: SURVEYED, made: MADE };
   return {
-    survey: { ...step, draws: 'reads', view: JSON.parse(spec.view.text) as WrittenView },
+    survey: { ...step, draws: 'moves', view: JSON.parse(spec.view.text) as WrittenView },
     surveyGate: { ...step, draws: 'gate', gate: true, view: JSON.parse(spec.gateView.text) as WrittenView },
     surveyDefault: { ...step, draws: 'moves', view: null },
   } satisfies Record<string, Example>;

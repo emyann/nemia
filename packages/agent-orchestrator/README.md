@@ -3514,7 +3514,7 @@ what a gate needs — a closeout to read, and a run that files nothing until it 
     opens again for the rest.
   - *What a landing checks.* The gate holds the run, **not a merge already under way**. sdlc's landing merges only a head each gate of files
     before it has read (`head`, on the gate as it is served) with every item accepted, and takes in first a base that changed an accepted
-    file (`items` and `kept`, `packages/templates/sdlc/carried/accepted.ts`). Another landing must check the same, or it can merge a file
+    file (`items` and `kept`, `packages/templates/programs/landing/accepted.ts`). Another landing must check the same, or it can merge a file
     changed between two passes. **A rename is a removal and an addition**: with `added`
     left out, the new path is not asked about, and lands unasked.
   - *Where it may stand.* On a `step` or a `command` node that works on the run's branch, outside every loop; a `command` node needs a loop

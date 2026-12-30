@@ -125,7 +125,7 @@ export const listed = (at: string, more: Record<string, unknown> = {}) =>
   JSON.stringify([{ number: PR.number, url: PR.url, isDraft: false, baseRefName: 'main', headRefOid: at, ...more }]);
 
 /** A head's checks holding one `ci` entry in the state `rest` says, as `gh pr view --json statusCheckRollup` gives them. */
-export const rollup = (rest: Record<string, unknown>, ...others: Record<string, unknown>[]) =>
+const rollup = (rest: Record<string, unknown>, ...others: Record<string, unknown>[]) =>
   JSON.stringify({
     statusCheckRollup: [{ name: 'ci', detailsUrl: CI_URL, ...rest }, ...others],
   });

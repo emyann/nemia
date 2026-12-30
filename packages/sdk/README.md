@@ -63,7 +63,8 @@ gate.condition('quota', { states: ['Free', 'Full'] }, async ({ run, step, was, s
 - `True` lets the step go on. `False` refuses it. `Unknown` leaves it waiting, and you are asked again.
 - `states` are the codes the answer may give as its `reason`, and your editor refuses any other. Leave it out to give any code, or none.
 - A condition's answer may also say what it is about (`subject`, `link`), and with a `False` who mends it (`unblock`) and how (`remedies`).
-- Once a condition is `True` or `False` it is not asked again for that try of the step.
+- Once a condition is `True` or `False` it is not asked again for that try of the step. With `revisit: true` beside `states`, you are
+  asked again every 30 seconds while that try stands, and another answer replaces the first: use it where what you judged can change.
 - Return nothing to write nothing. You are asked again.
 
 ## Build it

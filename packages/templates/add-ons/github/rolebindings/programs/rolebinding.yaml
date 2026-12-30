@@ -1,0 +1,12 @@
+apiVersion: nemia.dev/v1alpha1
+kind: RoleBinding
+metadata:
+  name: programs
+  description: "The program github, which writes the conditions a step waits on."
+spec:
+  roleRef:
+    kind: Role
+    name: condition-writer
+  subjects:
+    - kind: Program
+      name: github

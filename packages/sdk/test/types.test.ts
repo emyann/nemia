@@ -23,6 +23,7 @@ test('the settings, the states, the event and the narrowing are inferred, and a 
     same<Same<typeof settings, { readonly region: string; readonly most: number; readonly on: boolean }>>(true);
     return { status: 'True', reason: 'Passed' };
   });
+  p.condition('again', { revisit: true }, () => ({ status: 'True' }));
   // @ts-expect-error -- Done is none of the states
   p.condition('turn', { states: ['Passed'] }, () => ({ status: 'True', reason: 'Done' }));
   // @ts-expect-error -- a declared state is given at every answer

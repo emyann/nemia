@@ -71,7 +71,7 @@ export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (obs
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
   const held = new Map(
     (yield* keyspace.rows.all<{ readonly name: string; readonly fingerprint: string | null }>(
-      'SELECT name, fingerprint FROM runs WHERE name IN (SELECT value FROM json_each(?))',
+      "SELECT name, fingerprint FROM runs WHERE namespace = '' AND name IN (SELECT value FROM json_each(?))",
       [JSON.stringify([...observed.keys()])],
     )).map((r) => [r.name, r.fingerprint]),
   );

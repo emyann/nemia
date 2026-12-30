@@ -24,7 +24,7 @@ export const reached: Reached = (checking, ahead) => checking && ahead.every((pa
  * Whether the hook of a question is called now.
  * @param q What the program knows of the question.
  */
-export const askDue: AskDue = (q) => q.asked && !decided(q) && !q.calling && q.now >= q.notBefore;
+export const askDue: AskDue = (q) => (decided(q) ? q.revisit : q.asked) && !q.calling && q.now >= q.notBefore;
 
 /**
  * How long a question waits before it is asked again, in milliseconds.

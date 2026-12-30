@@ -18,6 +18,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 20 | `run_clock_recounted` |
 | 21 | `run_holds_lifted` |
 | 22 | `run_events` |
+| 23 | `read_indexes` |
 
 ## access
 
@@ -390,6 +391,12 @@ The files the store keeps, one row for each, with their digest, size and documen
 | `created_at` | TEXT | no |  |  |
 | `doc` | TEXT | no |  |  |
 
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `files_name_index` | `name` | no |  |
+
 ## frozen
 
 What runs froze, kept once under the digest of its content, which each run that names it points to.
@@ -475,12 +482,6 @@ The proposals, one row for each, with their phase, title and the files they use.
 | --- | --- | --- |
 | `namespace`, `result_file` | `files` (`namespace`, `name`) | no action |
 | `namespace`, `objects_file` | `files` (`namespace`, `name`) | no action |
-
-### Indexes
-
-| Name | Columns | Unique | Condition |
-| --- | --- | --- | --- |
-| `proposals_phase_index` | `namespace`, `phase` | no |  |
 
 ## role_bindings
 
@@ -568,12 +569,6 @@ The duties each run holds of its factory’s programs, one row for each, with ho
 | `tries` | INTEGER | no |  |  |
 | `asked_ms` | INTEGER | yes |  |  |
 | `answer` | TEXT | yes |  |  |
-
-### Indexes
-
-| Name | Columns | Unique | Condition |
-| --- | --- | --- | --- |
-| `run_duties_owed_index` | `name`, `run` | no | `mark IN ('asked', 'failed')` |
 
 ## run_events
 
@@ -708,9 +703,12 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
-| `runs_card_index` | `card` | no |  |
+| `runs_card_index` | `card`, `name` | no | `card IS NOT NULL` |
+| `runs_finished_index` | `state`, `finished_ms`, `name` | no | `status IS NOT NULL` |
+| `runs_namespace_finished_index` | `run_namespace`, `state`, `finished_ms`, `name` | no | `status IS NOT NULL` |
 | `runs_namespace_index` | `run_namespace`, `name` | no |  |
 | `runs_open` | `name` | no | `open = 1` |
+| `runs_stamps_index` | `namespace`, `name`, `stamp_revision` | no |  |
 | `runs_state_index` | `state`, `name` | no |  |
 | `runs_teardown_index` | `teardown_due` | no | `teardown_due IS NOT NULL` |
 
@@ -918,12 +916,6 @@ The tries of each run, one row for each try of a step, with the task it filed an
 | `gate_wait_ms` | INTEGER | yes |  |  |
 | `denials` | INTEGER | yes |  |  |
 | `doc` | TEXT | yes |  |  |
-
-### Indexes
-
-| Name | Columns | Unique | Condition |
-| --- | --- | --- | --- |
-| `tries_task_index` | `task` | no |  |
 
 ## ungranted_calls
 

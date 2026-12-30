@@ -102,7 +102,7 @@ const walled = (dirs: ReturnType<typeof planted>, script: string, own: readonly 
   const placed = backend.place(request, own);
   assert.ok(placed !== undefined && 'wrap' in placed && placed.wrap !== undefined, 'the wall backend places a request with a wrap');
   const wrapped = placed.wrap({ cmd, args });
-  const ran = spawnSync(wrapped.cmd, wrapped.args, { cwd: dirs.work, encoding: 'utf8' });
+  const ran = spawnSync(wrapped.cmd, wrapped.args, { cwd: dirs.work, encoding: 'utf8', env: { ...process.env, ...wrapped.env } });
   return { status: ran.status, out: ran.stdout, said: ran.stderr };
 };
 

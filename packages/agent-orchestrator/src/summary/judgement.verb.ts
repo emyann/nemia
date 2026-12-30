@@ -66,8 +66,8 @@ type JudgedRun = Extract<Effect.Success<ReturnType<typeof judge>>, object>;
 /**
  * A run judged: the run as it was read, its steps by name in the order the run started with them (`stepNames`), the steps it is judged by
  * (`judgedSteps`), the views of its tasks — and of the runs it waits on, and of no other run's — it was judged off, each with its brief
- * left out (`BRIEF_LEFT_OUT`), the judgement, and the branches git was asked
- * about for it (`GitAsked`), which the informer keeps it against.
+ * left out (`BRIEF_LEFT_OUT`), the judgement, and what the informer keeps it against besides: the branches git was asked about for it
+ * (`GitAsked`), and where the programs of its factory stood, undefined where what is said of it names none (`namesPrograms`).
  */
 export type Judgement = {
   readonly run: Run;
@@ -76,6 +76,7 @@ export type Judgement = {
   readonly views: Views;
   readonly judged: JudgedRun;
   readonly asked: GitAsked;
+  readonly programs: readonly ProgramStanding[] | undefined;
 };
 
 /** A step of a run left unjudged: its word off the views that did read (`unjudgedWord`), and its branch, null where it has none. */
@@ -136,7 +137,9 @@ const judgedOne = Effect.fnUntraced(function* (
     }),
   );
   return 'judged' in one
-    ? ({ judgement: { run, names, steps: judgedSteps(run, held), views, judged: one.judged, asked } } satisfies JudgedOrWhy)
+    ? ({
+        judgement: { run, names, steps: judgedSteps(run, held), views, judged: one.judged, asked, programs: standing },
+      } satisfies JudgedOrWhy)
     : ({ unjudged: one.unreadable, saidBy: one.saidBy, steps: unjudgedSteps(run, names, views, unreadable) } satisfies JudgedOrWhy);
 });
 

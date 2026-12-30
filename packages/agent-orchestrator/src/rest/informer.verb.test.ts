@@ -8,7 +8,7 @@
  * On a store of its own at `ROOT`, given as `ENV`, with `WF_VERIFY_REST=1`, as every test that ticks a store, and a read that counts
  * what it judged turns it off for itself (`unverified`), since a verified read judges each answer afresh.
  */
-import { emptyRuns, runRecord } from '../../testing.ts';
+import { addFactoryAt, attachWorkflowAt, emptyRuns, factoryText, plantFactory, runRecord } from '../../testing.ts';
 import { beforeEach, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -34,6 +34,8 @@ import {
 } from './informer.verb.ts';
 import { NeedsMemory, needsMemo } from '../needs/needs.verb.ts';
 import { engineOf } from '../runtime-client.ts';
+import { treeDir, writeTreeWiring } from '../factory/applied/applied.store.ts';
+import { programsOnce } from '../program/program.verb.ts';
 
 const ROOT = scratch('wf-informer-');
 const RUNS_DIR = path.join(ROOT, 'runs');
@@ -237,6 +239,96 @@ test('REFUSED: a judgement the informer holds otherwise than a fresh one makes a
   assert.ok(!('unjudged' in served));
   assert.deepEqual(served.status.waitingOnYou, [], 'unverified, the informer answers what it holds');
   await assert.rejects(objectOf(id, informer), (err: Error) => err.message.includes(id) && /WF_VERIFY_REST/.test(err.message));
+});
+
+/**
+ * A run of a factory whose one step waits on the condition `ci-green`, which the factory's program `watcher` writes and
+ * whose task runs: its id and the program's task.
+ */
+const waitingOnProgram = async () => {
+  const repo = scratch('wf-informer-repo-');
+  stand().world.repository(repo, { 'a.ts': 'export const a = 1;\n' });
+  addFactoryAt(ROOT, { name: 'forge', volumes: [`${repo}:rw`] });
+  attachWorkflowAt(ROOT, { factory: 'forge', workflow: 'waits' });
+  const { workflows: _w, hires: _h, ...rest } = JSON.parse(factoryText(ROOT, 'forge') ?? '{}') as Record<string, unknown>;
+  fs.mkdirSync(treeDir(ROOT, 'forge'), { recursive: true });
+  writeTreeWiring(ROOT, 'forge', {
+    workflows: ['waits'],
+    hires: {},
+    programs: { watcher: { run: 'node watcher.ts', writes: ['ci-green'] } },
+  });
+  plantFactory(ROOT, 'forge', JSON.stringify({ ...rest, template: { source: path.join(ROOT, 'template'), version: '1.0.0', params: {} } }));
+  const dir = path.join(scratch('wf-informer-team-'), 'waits');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+  fs.writeFileSync(path.join(dir, 'work.md'), '---\nkind: wait\nplace: git\nwaitsFor: ci-green\n---\n');
+  const { id } = await runPlaced(startRun({ brief: 'wait on ci', repo, workflowDir: dir, factory: 'forge' }));
+  await runWith(e(), advanceRun(runRecord(ROOT, id)));
+  await runWith(e(), programsOnce());
+  const program = engine().specs.find((spec) => spec.id.startsWith('program-forge-'))?.id;
+  assert.ok(program, "the factory's program is filed");
+  engine().settle(program, 'working');
+  return { id, program };
+};
+
+test('a run waiting on a condition is judged again when the program that writes it stands elsewhere, with nothing of the run moved', async () => {
+  const { id, program } = await waitingOnProgram();
+  const informer = informerMemo();
+  await tick(informer);
+  const offered = async () => {
+    const object = await objectOf(id, informer);
+    assert.ok(!('unjudged' in object));
+    return object.status.steps[0]?.check?.condition?.byHand?.reason;
+  };
+  assert.equal(await offered(), undefined, 'its program runs');
+  assert.equal(await judges((traced) => objectOf(id, informer, traced)), 0, 'served as judged while its program stands as it did');
+  engine().settle(program, 'failed');
+  fed(program);
+  assert.equal(await unverified(offered), 'Down', 'its program is down');
+  assert.equal(await offered(), 'Down', 'and a verified read agrees');
+  assert.equal(await judges((traced) => objectOf(id, informer, traced)), 0, 'judged again once');
+});
+
+/**
+ * The run `id` as one object through `informer`, its task settled at the moment the read has followed the feed: what a session's end
+ * landing between the two judgements of a verified read does.
+ * @param line Whether the settling writes its line on the feed, as every append to a journal does.
+ */
+const settledWithinRead = (id: string, informer: InformerMemo, line: boolean) => {
+  const over = e();
+  let settled = false;
+  const feed = (after?: number) =>
+    Effect.tap(over.feed(after), () =>
+      Effect.sync(() => {
+        if (settled) return;
+        settled = true;
+        engine().settle(`${id}-work`, 'succeeded', { closeout: SIGNED, startedAt: AT, spawnedAt: AT });
+        if (line) fed(`${id}-work`);
+      }),
+    );
+  return runWith({ ...over, feed }, informed(runObject(runRecord(ROOT, id), { memo: { said: new Map() } }), informer));
+};
+
+test('a verified read answers what stood when it began where a write lands before it judges afresh, and the next read answers the write', async () => {
+  const id = await atWork();
+  const informer = informerMemo();
+  await tick(informer);
+  const during = await settledWithinRead(id, informer, true);
+  assert.ok(!('unjudged' in during));
+  assert.equal(during.status.phase, 'running');
+  const next = await objectOf(id, informer);
+  assert.ok(!('unjudged' in next));
+  assert.notEqual(next.status.steps[0]?.phase, during.status.steps[0]?.phase, 'the settling is read');
+});
+
+test('REFUSED: a verified read whose run moved with nothing the informer watches saying so', async () => {
+  const id = await atWork();
+  const informer = informerMemo();
+  await tick(informer);
+  await assert.rejects(
+    settledWithinRead(id, informer, false),
+    (err: Error) => err.message.includes(id) && /WF_VERIFY_REST/.test(err.message),
+  );
 });
 
 test('a read begun while the first pass has not ended waits for it, then answers from what the pass kept, judging nothing', async () => {

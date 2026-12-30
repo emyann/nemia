@@ -68,7 +68,10 @@ export const STORE_PATHS_BASELINE: Readonly<Record<string, { readonly sites: num
     sites: 5,
     why: "the files folder of a step and the folder of a check's logs, made as each is filed",
   },
-  'packages/agent-orchestrator/src/tick/told.verb.ts': { sites: 2, why: 'whether a run has files and inputs, told to a program' },
+  'packages/agent-orchestrator/src/tick/told.verb.ts': {
+    sites: 4,
+    why: "whether a run has files and inputs, and the names of its steps' folders and its inputs, told to a program",
+  },
   'packages/agent-orchestrator/src/workspace/worktree.store.ts': {
     sites: 4,
     why: 'dependencies moved aside to be cleared, under the worktrees',

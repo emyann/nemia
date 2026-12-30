@@ -798,7 +798,8 @@ const activitySpans = Effect.gen(function* () {
 
 /**
  * The files folders of runs' steps (`product_folders`), each with who owns it, what its last listing was taken at and the try Nemia
- * began to remove its files at (`removing`), and a row for each file in one (`products`), written by
+ * began to remove its files at (`removing`), and how many writes it had (`version`), which tells a listing that another came between;
+ * and a row for each file in one (`products`), written by
  * `src/store-files/products.store.ts`. An owner is held by what a name used again does not move: the revision its row was made at. A
  * run's row gains the revision the sweep last looked at it (`products_seen`), so each run of before is due for a look.
  * No key points at `runs`: the rows can outlive their run.
@@ -816,9 +817,11 @@ const productRows = Effect.gen(function* () {
 	try INTEGER NOT NULL,
 	task TEXT,
 	ended INTEGER NOT NULL,
+	checked INTEGER NOT NULL,
 	removed INTEGER NOT NULL,
 	removing INTEGER,
 	listed_at TEXT,
+	version INTEGER NOT NULL DEFAULT 0,
 	UNIQUE (run, run_created, step)
 )`;
   yield* sql`CREATE TABLE products

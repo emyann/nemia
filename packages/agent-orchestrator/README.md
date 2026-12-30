@@ -3169,8 +3169,8 @@ it files the step.
 
 **Each file a step leaves there has a row.** Such a file is a *product*: any regular file at any depth of the folder, named in the closeout or
 not, but what the run writes there itself (`closeout.json`, and `given/` and `checks/` at its top) and links. The daemon lists a folder
-(`productSweep`, `src/store-files/products.verb.ts`) once its step has signed off, again once its try and its checks have ended, and after
-`nemia prune --artifacts`; a run from before the rows is listed the same way, a few runs a pass. A folder with no `listed_at` was not
+(`productSweep`, `src/store-files/products.verb.ts`) once its step has signed off, again as its session and each of its checks ends, and after
+`nemia prune --artifacts`; the folder of a node that files no task, each time the run is over; a run from before the rows is listed the same way, a few runs a pass. A folder with no `listed_at` was not
 listed yet, which is not the same as an empty one. The rows are `products`, under a row of `product_folders` for each folder, read by the
 Run door's `products.of`, and a listing that changed something is announced once, under its run. Each row has a state: `kept`, `removed`
 where Nemia removed the file, `lost` where a closeout names a file that is not there. A file its step itself deleted later loses its row.

@@ -140,7 +140,7 @@ export const runRemoved = (tx: KeyTxn, id: string) =>
     return there;
   });
 
-/** What a listing of the run's files reads of its row: which run it is, whose, and what is said of all its folders. */
+/** What a listing of the run's files reads of its row: which run it is, whose, how many tasks it filed, what is said of its folders. */
 export type RunToList = {
   readonly revision: number;
   readonly seen: number;
@@ -148,6 +148,7 @@ export type RunToList = {
   readonly factory: string;
   readonly factoryCreated: number | null;
   readonly finished: number;
+  readonly filed: number;
   readonly removed: number;
 };
 
@@ -162,6 +163,8 @@ export const runToList = (tx: RowReads, id: string) =>
       `SELECT r.revision, r.products_seen AS seen, r.created_revision AS created, r.run_namespace AS factory,
          (SELECT f.created_revision FROM factories AS f WHERE f.namespace = '' AND f.name = r.factory) AS factoryCreated,
          COALESCE(r.state = 'finished', 0) AS finished,
+         (SELECT COALESCE(SUM(COALESCE(json_array_length(e.value, '$.tries'), 0) + (e.value ->> '$.taskId' IS NOT NULL)), 0)
+          FROM json_each(CASE WHEN json_valid(r.doc) THEN r.doc ELSE '{}' END, '$.steps') AS e WHERE e.type = 'object') AS filed,
          CASE WHEN json_valid(r.pruned) THEN json_type(r.pruned, '$.artifacts') IS NOT NULL ELSE 0 END AS removed
        FROM runs AS r WHERE r.namespace = '' AND r.name = ?`,
       [id],
@@ -169,13 +172,18 @@ export const runToList = (tx: RowReads, id: string) =>
     ([row]) => row,
   );
 
-/** A step that filed a task, as the run's record and the try's row say it: 1 for signed once what it named was collected, and for ended. */
+/**
+ * A step that filed a task, as the run's record and the rows of its try say it: 1 for signed once what it named was collected, and for
+ * ended once its session did; and how many of its checks ended. A check at work reads `unfinished`, as one stopped does, so that word is
+ * counted once the run is over, when none is at work.
+ */
 export type StepFiled = {
   readonly step: string;
   readonly task: string;
   readonly try: number;
   readonly signed: number;
   readonly ended: number;
+  readonly checked: number;
 };
 
 /**
@@ -186,8 +194,10 @@ export type StepFiled = {
 export const stepsFiled = (tx: RowReads, id: string) =>
   tx.rows.all<StepFiled>(
     `SELECT s.step, s.task, s.try, s.signed,
-       COALESCE((SELECT t.ended FROM tries AS t WHERE t.run = ?1 AND t.step = s.step AND t.try = s.try), 0) AS ended
-     FROM (SELECT e.key AS step, e.value ->> '$.taskId' AS task, COALESCE(json_array_length(e.value, '$.tries'), 0) + 1 AS try,
+       COALESCE((SELECT t.ended FROM tries AS t WHERE t.run = ?1 AND t.step = s.step AND t.try = s.try), 0) AS ended,
+       (SELECT COUNT(*) FROM checks AS c WHERE c.run = ?1 AND c.step = s.step AND c.try = s.try
+         AND (c.verdict <> 'unfinished' OR (c.verdict = 'unfinished' AND s.over))) AS checked
+     FROM (SELECT COALESCE(r.state = 'finished', 0) AS over, e.key AS step, e.value ->> '$.taskId' AS task, COALESCE(json_array_length(e.value, '$.tries'), 0) + 1 AS try,
          COALESCE(e.value ->> '$.handedOff' = e.value ->> '$.taskId', 0)
            OR COALESCE(e.value ->> '$.filesRead.taskId' = e.value ->> '$.taskId', 0) AS signed
        FROM runs AS r, json_each(CASE WHEN json_valid(r.doc) THEN r.doc ELSE '{}' END, '$.steps') AS e

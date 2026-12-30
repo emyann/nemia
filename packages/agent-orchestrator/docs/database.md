@@ -497,9 +497,11 @@ The files folders of each run’s steps, one row for each: which try and task it
 | `try` | INTEGER | no |  |  |
 | `task` | TEXT | yes |  |  |
 | `ended` | INTEGER | no |  |  |
+| `checked` | INTEGER | no |  |  |
 | `removed` | INTEGER | no |  |  |
 | `removing` | INTEGER | yes |  |  |
 | `listed_at` | TEXT | yes |  |  |
+| `version` | INTEGER | no | 0 |  |
 
 ### Indexes
 

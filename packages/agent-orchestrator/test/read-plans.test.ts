@@ -142,7 +142,7 @@ describe('a read of the runs searches by a key', () => {
     await runtime.runPromise(
       ks.within((tx) =>
         tx.rows.run(
-          "INSERT INTO product_folders (run, run_created, step, factory, try, ended, removed) SELECT name, created_revision, 'x', run_namespace, 1, 0, 0 FROM runs WHERE name = 'aaaa'",
+          "INSERT INTO product_folders (run, run_created, step, factory, try, ended, checked, removed) SELECT name, created_revision, 'x', run_namespace, 1, 0, 0, 0 FROM runs WHERE name = 'aaaa'",
           [],
         ),
       ),

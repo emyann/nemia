@@ -144,6 +144,39 @@ describe('when a folder is listed', () => {
     assert.deepEqual(await s.rows(), { make: { 'both.png': 'kept', 'gone.png': 'lost', 'new.png': 'kept' } });
   });
 
+  test('a try that ended without signing off is owed nothing by the closeout of the try before it', async () => {
+    const s = await aStore();
+    await run(s.door.runs.create(runOf({ make: stepAt('make', true) })));
+    s.left('make', { 'shot.png': '1' });
+    s.closed('make', ['shot.png', 'never.png']);
+    await s.pass();
+    assert.deepEqual(await s.rows(), { make: { 'never.png': 'lost', 'shot.png': 'kept' } });
+    await run(s.door.runs.rewrite(runOf({ make: stepAt('make', false, { n: 2 }) })));
+    fs.rmSync(path.join(s.folder('make'), 'shot.png'));
+    await s.over();
+    await s.pass();
+    assert.deepEqual(await s.rows(), { make: {} });
+  });
+
+  test('the folder of a node with no task is listed again once a run that went on after its end is over again', async () => {
+    const s = await aStore();
+    const all = { taskId: null };
+    await run(s.door.runs.create(runOf({ make: stepAt('make', true), all })));
+    s.left('all', { 'parts.json': '[]' });
+    await s.over();
+    await s.pass();
+    await run(s.door.runs.rewrite(runOf({ make: stepAt('make', true, { n: 2 }), all })));
+    s.left('all', { 'parts.json': '[1]', 'more.json': '[]' });
+    await s.over();
+    assert.equal(await s.pass(), 1);
+    const sizes = (await run(s.door.products.of(ID))).flatMap((f) => (f.step === 'all' ? f.products.map((p) => [p.path, p.size]) : []));
+    assert.deepEqual(sizes, [
+      ['more.json', 2],
+      ['parts.json', 3],
+    ]);
+    assert.equal(await s.pass(), 0);
+  });
+
   test('a second pass writes nothing, and a listing of many files is announced once, under its run', async () => {
     const s = await aStore();
     await run(s.door.runs.create(runOf({ make: stepAt('make', true) })));
@@ -230,7 +263,7 @@ describe('the runs of a pass', () => {
       }
     };
     await opened(async (s) => {
-      await run(s.door.runs.create(runOf({ make: stepAt('make', false), idle: stepAt('idle', false) })));
+      await run(s.door.runs.create(runOf({ make: stepAt('make', true), idle: stepAt('idle', false) })));
       s.left('make', { a: '1' });
       s.closed('make', ['a', 'gone.png']);
       fs.mkdirSync(s.folder('idle'));
@@ -248,6 +281,54 @@ describe('the runs of a pass', () => {
       assert.equal(await s.pass(), 1);
       assert.deepEqual(await s.rows(), { idle: {}, make: { a: 'kept', 'gone.png': 'lost' } });
     });
+  });
+});
+
+/** `s` whose door does `act` once, `before` or `after` its write at `n`, from 0. */
+const acting = (s: Store, when: 'before' | 'after', n: number, act: () => Promise<unknown>) => {
+  let writes = 0;
+  const acted = Effect.promise(() => act());
+  return storeOf(s.ks, s.home, {
+    ...s.ks,
+    within: (body) =>
+      Effect.suspend(() => {
+        if (writes++ !== n) return s.ks.within(body);
+        return when === 'before' ? Effect.andThen(acted, s.ks.within(body)) : Effect.tap(s.ks.within(body), () => acted);
+      }),
+  });
+};
+
+/** A run of two steps with files, said pruned of them, as `nemia prune --artifacts` says before any goes. */
+const saidPruned = async () => {
+  const s = await aStore();
+  await run(s.door.runs.create(runOf({ make: stepAt('make', true), more: stepAt('more', true) })));
+  s.left('make', { a: '1' });
+  s.left('more', { b: '2' });
+  const pruned = JSON.stringify({ at: AT, worktrees: [], artifacts: { at: AT, bytes: 2 } });
+  await run(s.ks.within((tx) => runPut(tx, ID, 'pruned', { pruned })));
+  return s;
+};
+
+describe('two listings of a run at once', () => {
+  const REMOVED = { make: { a: 'removed' }, more: { b: 'removed' } };
+
+  test('the files removed between what a listing saw and its write are said removed', async () => {
+    const s = await saidPruned();
+    await acting(s, 'before', 0, () => run(s.door.runs.dropFiles(ID))).pass();
+    assert.deepEqual(await s.rows(), REMOVED);
+  });
+
+  test.each([
+    ['before', 0],
+    ['after', 0],
+    ['after', 1],
+    ['before', 2],
+  ] as const)('a listing taken while Nemia removes the files, %s its write %i, hides no file gone after it', async (when, n) => {
+    const s = await saidPruned();
+    await run(acting(s, when, n, s.pass).door.runs.dropFiles(ID));
+    assert.deepEqual(await s.rows(), REMOVED);
+    await s.pass();
+    assert.deepEqual(await run(s.door.products.due()), []);
   });
 });
 

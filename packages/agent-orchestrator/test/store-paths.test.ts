@@ -85,7 +85,7 @@ const KEPT = ['runs', 'worktrees', 'checks', 'caches', 'clones', 'frozen', 'file
 const FS_MODULES = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'];
 
 /** `record.store.ts`'s wrappers of `fs`: each hands its first argument to `fs`. */
-const WRAPPERS = ['lstatOf', 'isDirectory', 'fileNames'];
+const WRAPPERS = ['lstatOf', 'isDirectory', 'fileNames', 'filesUnder', 'foldersIn', 'statUnder'];
 
 /** The `fs` calls whose second argument is a path too. */
 const TWO_PATHS = ['copyFile', 'cp', 'rename', 'link', 'symlink'].flatMap((name) => [name, `${name}Sync`]);
@@ -353,6 +353,9 @@ const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
   ],
   wrappers: [
     "import path from 'node:path';\nimport { lstatOf, runsDir } from '../record/record.store.ts';\nlstatOf(path.join(runsDir(), id, 'artifacts'));\n",
+    "import { filesUnder, inputsDir } from '../record/record.store.ts';\nfilesUnder(inputsDir(home, run));\n",
+    "import { foldersIn, runsDir } from '../record/record.store.ts';\nfoldersIn(runsDir(home));\n",
+    "import { inputsDir, statUnder } from '../record/record.store.ts';\nstatUnder(inputsDir(home, run), 'notes.md');\n",
   ],
   targets: [
     `${HEAD}fs.copyFileSync(given, path.join(runsDir(), id, 'inputs', 'notes.md'), fs.constants.COPYFILE_EXCL);\n`,

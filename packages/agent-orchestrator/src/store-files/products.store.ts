@@ -51,29 +51,34 @@ export type ProductMethods = {
   readonly of: (id: RunId) => Effect.Effect<readonly ProductFolder[], Refusal>;
 };
 
-/** A folder's row: what its last listing was taken at, and the try at which Nemia began to remove its files, null where it did not. */
+/**
+ * A folder's row: what its last listing was taken at, the try at which Nemia began to remove its files, null where it did not, and how many
+ * writes it had.
+ */
 type FolderAt = {
   readonly id: number;
   readonly step: string;
   readonly try: number;
   readonly task: string | null;
   readonly ended: number;
+  readonly checked: number;
   readonly removed: number;
   readonly removing: number | null;
   readonly listedAt: string | null;
+  readonly version: number;
 };
 
 const foldersAt = (tx: RowReads, id: string, created: number) =>
   tx.rows.all<FolderAt>(
-    'SELECT id, step, try, task, ended, removed, removing, listed_at AS listedAt FROM product_folders WHERE run = ? AND run_created = ? ORDER BY step',
+    'SELECT id, step, try, task, ended, checked, removed, removing, listed_at AS listedAt, version FROM product_folders WHERE run = ? AND run_created = ? ORDER BY step',
     [id, created],
   );
 
 const productsAt = (tx: RowReads, folder: number) =>
   tx.rows.all<Product>('SELECT path, state, size, written_ms AS writtenMs FROM products WHERE folder = ? ORDER BY path', [folder]);
 
-/** A files folder of a run, where its step stands, and its row where it has one. */
-type Facing = { readonly step: string; readonly facts: ListingFacts; readonly row: FolderAt | undefined };
+/** A files folder of a run, where its step stands, whether its closeout is of the try it is on, and its row where it has one. */
+type Facing = { readonly step: string; readonly facts: ListingFacts; readonly named: boolean; readonly row: FolderAt | undefined };
 
 /** Whether the folder is due a listing (`listingDue`). */
 const isDue = ({ facts, row }: Facing) =>
@@ -81,13 +86,13 @@ const isDue = ({ facts, row }: Facing) =>
     facts,
     row === undefined || row.listedAt === null
       ? null
-      : { try: row.try, task: row.task, ended: row.ended === 1, removed: row.removed === 1 },
+      : { try: row.try, task: row.task, ended: row.ended === 1, checked: row.checked, removed: row.removed === 1 },
   );
 
 /**
  * Every files folder of the run and where its step stands: each step that filed a task; once the run is over, each other folder there is,
- * which a node that files no task wrote; each that has a row already; and the folder of what was beside its worktrees, whose try is how
- * many moves it holds. `over` says the run is over whatever its row says.
+ * which a node that files no task wrote, whose try is how many tasks the run has filed; each that has a row already; and the folder of what
+ * was beside its worktrees, whose try is how many moves it holds. `over` says the run is over whatever its row says.
  */
 const facing = (
   run: RunToList,
@@ -98,19 +103,23 @@ const facing = (
 ) => {
   const byStep = new Map(rows.map((row) => [row.step, row]));
   const filed = new Set(steps.map((s) => s.step));
-  const facingOf = (step: string, at: Omit<ListingFacts, 'removed'>) => {
+  const facingOf = (step: string, at: Omit<ListingFacts, 'removed'>, named: boolean) => {
     const row = byStep.get(step);
     const removed = run.removed === 1 || (row !== undefined && row.removing === at.try);
-    return { step, facts: { ...at, removed }, row } satisfies Facing;
+    return { step, facts: { ...at, removed }, named, row } satisfies Facing;
   };
   const others = new Set([...(over ? there.steps : []), ...byStep.keys()].filter((step) => step !== BESIDE_STEP && !filed.has(step)));
   const moves = Math.max(there.moves, byStep.get(BESIDE_STEP)?.try ?? 0);
   return [
-    ...steps.map((s) => facingOf(s.step, { try: s.try, task: s.task, signed: over || s.signed === 1, ended: s.ended === 1 })),
-    ...[...others].map((step) =>
-      facingOf(step, { try: byStep.get(step)?.try ?? 0, task: byStep.get(step)?.task ?? null, signed: over, ended: false }),
+    ...steps.map((s) =>
+      facingOf(
+        s.step,
+        { try: s.try, task: s.task, signed: over || s.signed === 1, ended: s.ended === 1, checked: s.checked },
+        s.signed === 1,
+      ),
     ),
-    ...(moves > 0 ? [facingOf(BESIDE_STEP, { try: moves, task: null, signed: true, ended: true })] : []),
+    ...[...others].map((step) => facingOf(step, { try: run.filed, task: null, signed: over, ended: false, checked: 0 }, true)),
+    ...(moves > 0 ? [facingOf(BESIDE_STEP, { try: moves, task: null, signed: true, ended: true, checked: 0 }, false)] : []),
   ] satisfies Facing[];
 };
 
@@ -166,8 +175,8 @@ const foldersMade = (tx: KeyTxn, id: string, run: RunToList, folders: readonly F
     folders.filter((folder) => folder.row === undefined),
     ({ step, facts }) =>
       tx.rows.run(
-        `INSERT INTO product_folders (run, run_created, step, factory, factory_created, try, task, ended, removed)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0) ON CONFLICT (run, run_created, step) DO NOTHING`,
+        `INSERT INTO product_folders (run, run_created, step, factory, factory_created, try, task, ended, checked, removed)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0) ON CONFLICT (run, run_created, step) DO NOTHING`,
         [id, run.created, step, run.factory, run.factoryCreated, facts.try, facts.task],
       ),
     { discard: true },
@@ -177,49 +186,75 @@ const foldersMade = (tx: KeyTxn, id: string, run: RunToList, folders: readonly F
 const stillAt = (tx: KeyTxn, id: string, run: RunToList) =>
   Effect.map(runRow(tx, id), (now) => ({ same: now?.created === run.created, unmoved: now?.revision === run.revision }));
 
+/** Whether each of the folders `due` had no write but the listing's own `writes` since its row was read. */
+const untouched = (tx: KeyTxn, id: string, run: RunToList, due: readonly Facing[], writes: number) =>
+  Effect.map(foldersAt(tx, id, run.created), (rows) => {
+    const now = new Map(rows.map((row) => [row.step, row.version]));
+    return due.every(({ step, row }) => (now.get(step) ?? 0) === (row?.version ?? 0) + writes);
+  });
+
 /**
  * The listing of the folders `due` of the run, written: its rows in transactions of at most `ROWS_A_WRITE`, the last of which marks each
  * folder listed at what it was judged by and puts the run's row once, where a row changed or a folder was listed for the first time. It
- * stops where the run is gone, or another was made under its id.
+ * stops where the run is gone, or another was made under its id, and answers false where another write of a folder came between: what was
+ * seen is then of before it. A folder listed as removed whose files were still there is not marked so, and is due again.
  */
-const listingWritten = ({ inside }: Marking, id: string, run: RunToList, due: readonly Facing[], changes: readonly Change[]) =>
+const listingWritten = (
+  { inside }: Marking,
+  id: string,
+  run: RunToList,
+  due: readonly Facing[],
+  changes: readonly Change[],
+  still: ReadonlySet<string>,
+) =>
   Effect.gen(function* () {
     const early = Math.max(0, Math.ceil(changes.length / ROWS_A_WRITE) - 1) * ROWS_A_WRITE;
-    const written = (some: readonly Change[], last: boolean) =>
+    const written = (some: readonly Change[], writes: number, last: boolean) =>
       inside((tx) =>
         Effect.gen(function* () {
           const { same, unmoved } = yield* stillAt(tx, id, run);
-          if (!same) return false;
+          if (!same) return 'gone' as const;
+          if (!(yield* untouched(tx, id, run, due, writes))) return 'overtaken' as const;
           yield* foldersMade(tx, id, run, due);
           yield* changesWritten(tx, id, run, some);
-          if (!last) return true;
+          for (const { step } of due)
+            yield* tx.rows.run('UPDATE product_folders SET version = version + 1 WHERE run = ? AND run_created = ? AND step = ?', [
+              id,
+              run.created,
+              step,
+            ]);
+          if (!last) return 'written' as const;
           for (const { step, facts } of due)
             yield* tx.rows.run(
-              `UPDATE product_folders SET try = ?, task = ?, ended = ?, removed = ?, listed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+              `UPDATE product_folders SET try = ?, task = ?, ended = ?, checked = ?, removed = ?, listed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
                WHERE run = ? AND run_created = ? AND step = ?`,
-              [facts.try, facts.task, facts.ended ? 1 : 0, facts.removed ? 1 : 0, id, run.created, step],
+              [facts.try, facts.task, facts.ended ? 1 : 0, facts.checked, facts.removed && !still.has(step) ? 1 : 0, id, run.created, step],
             );
           if (some.length > 0 || due.some((folder) => (folder.row?.listedAt ?? null) === null)) yield* runPutIfThere(tx, id, 'products');
           yield* runLookedAt(tx, id, unmoved ? undefined : run.revision);
-          return true;
+          return 'written' as const;
         }),
       );
-    for (let from = 0; from < early; from += ROWS_A_WRITE) if (!(yield* written(changes.slice(from, from + ROWS_A_WRITE), false))) return;
-    yield* written(changes.slice(early), true);
+    for (let from = 0; from < early; from += ROWS_A_WRITE) {
+      const wrote = yield* written(changes.slice(from, from + ROWS_A_WRITE), from / ROWS_A_WRITE, false);
+      if (wrote !== 'written') return wrote === 'gone';
+    }
+    return (yield* written(changes.slice(early), early / ROWS_A_WRITE, true)) !== 'overtaken';
   });
 
 /** What a read of the disk rejects with, as the defect it is: the caller says it and goes on to the next run. */
 const read = <A>(ask: () => Promise<A>) => Effect.promise(ask);
 
 /**
- * List each files folder of the run that is due, whatever pass or verb asks: whether one was. `over` says the run is over whatever its row
- * says, as a removal of its files knows. A run with nothing due is said looked at, and announced to nobody.
+ * One look at the run's files folders, each that is due listed: `overtaken` where another write came between, to be looked at afresh.
+ * `over` says the run is over whatever its row says, as a removal of its files knows. A run with nothing due is said looked at, and
+ * announced to nobody.
  */
-const listed = (home: string, marking: Marking, id: string, over = false) =>
+const lookedAt = (home: string, marking: Marking, id: string, over = false) =>
   Effect.gen(function* () {
     const ks = yield* marking.held;
     const run = ks === undefined ? undefined : yield* runToList(ks, id);
-    if (ks === undefined || run === undefined) return false;
+    if (ks === undefined || run === undefined) return 'rests' as const;
     const steps = yield* stepsFiled(ks, id);
     const rows = yield* foldersAt(ks, id, run.created);
     const due = facing(run, steps, rows, yield* read(() => foldersThere(home, id)), over || run.finished === 1).filter(isDue);
@@ -228,15 +263,27 @@ const listed = (home: string, marking: Marking, id: string, over = false) =>
         yield* marking.inside((tx) =>
           Effect.flatMap(stillAt(tx, id, run), ({ same }) => (same ? runLookedAt(tx, id, run.revision) : Effect.void)),
         );
-      return false;
+      return 'rests' as const;
     }
+    const still = new Set<string>();
     const changes: Change[] = [];
     for (const folder of due) {
-      const seen = yield* read(() => folderListed(home, id, folder.step));
+      const seen = yield* read(() => folderListed(home, id, folder.step, folder.named));
+      if (seen.files.size > 0) still.add(folder.step);
       changes.push(...changesOf(folder, folder.row === undefined ? [] : yield* productsAt(ks, folder.row.id), seen));
     }
-    yield* listingWritten(marking, id, run, due, changes);
-    return true;
+    return (yield* listingWritten(marking, id, run, due, changes, still)) ? ('listed' as const) : ('overtaken' as const);
+  });
+
+/**
+ * List each files folder of the run that is due, whatever pass or verb asks: whether one was. A listing another write overtook is taken
+ * again, so the last word on a folder is of a walk no write came after.
+ */
+const listed = (home: string, marking: Marking, id: string, over = false) =>
+  Effect.gen(function* () {
+    let look = yield* lookedAt(home, marking, id, over);
+    while (look === 'overtaken') look = yield* lookedAt(home, marking, id, over);
+    return look === 'listed';
   });
 
 /** What the rows say of the run's files folders, in `ks`. */
@@ -285,7 +332,10 @@ export const filesDropped = (home: string, marking: Marking, id: string) =>
     yield* listedBeside(home, marking, id);
     yield* asked(marking, id, (tx) =>
       Effect.flatMap(runRow(tx, id), (run) =>
-        tx.rows.run('UPDATE product_folders SET removing = try, removed = 0 WHERE run = ? AND run_created = ?', [id, run?.created ?? null]),
+        tx.rows.run('UPDATE product_folders SET removing = try, removed = 0, version = version + 1 WHERE run = ? AND run_created = ?', [
+          id,
+          run?.created ?? null,
+        ]),
       ),
     );
     const why = yield* fromThrow(() => dropFiles(home, id));

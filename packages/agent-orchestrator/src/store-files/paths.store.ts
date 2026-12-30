@@ -184,15 +184,16 @@ const namedIn = async (home: string, id: string, step: string) => {
  * @param home The store's root folder.
  * @param id The run's id.
  * @param step The step whose folder it is, or `BESIDE_STEP`.
+ * @param named Whether its closeout is of the try listed: an earlier try's names nothing this one owes.
  */
-export const folderListed = async (home: string, id: string, step: string) => {
+export const folderListed = async (home: string, id: string, step: string, named: boolean) => {
   const top = folderOf(home, id, step);
   const ofStep = step !== BESIDE_STEP;
   if (!(await orGone(fs.promises.lstat(top), undefined))?.isDirectory())
     return { files: new Map<string, FileSeen>(), missed: [] as string[] };
   const files = await walked(top, ofStep);
   const missed: string[] = [];
-  for (const rel of ofStep ? await namedIn(home, id, step) : [])
+  for (const rel of ofStep && named ? await namedIn(home, id, step) : [])
     if (!files.has(rel) && (await orGone(fs.promises.lstat(path.join(top, rel)), undefined)) === undefined) missed.push(rel);
   return { files, missed };
 };

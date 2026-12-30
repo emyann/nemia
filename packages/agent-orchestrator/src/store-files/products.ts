@@ -60,7 +60,7 @@ export const productWritten: ProductWritten = (held, seen) => {
  */
 export const listingDue: ListingDue = (facts, listed) => {
   if (!facts.signed && !facts.ended && !facts.removed) return false;
-  if (listed === null || listed.try !== facts.try || listed.task !== facts.task) return true;
+  if (listed === null || listed.try !== facts.try || listed.task !== facts.task || listed.checked !== facts.checked) return true;
   return (facts.ended && !listed.ended) || (facts.removed && !listed.removed);
 };
 

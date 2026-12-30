@@ -157,7 +157,7 @@ async function callerBy(c: Parameters<MiddlewareHandler<ApiEnv>>[0], token: stri
         home: yield* StoreRoot,
         config: yield* StoreConfig,
         trace: yield* traceOf(c),
-        reads: yield* FileReads,
+        reads: c.var.reads ?? (yield* FileReads),
       };
       return { e: yield* Engine, placed };
     }),

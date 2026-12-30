@@ -3,8 +3,8 @@
  * layers so a request asks the disk for each path once.
  *
  * - **A look** (`lookOpened`): what one request has asked, each call of each path answered once, absence and the error thrown among the
- *   answers. The api opens one around each GET and closes it as its handler answers, so nothing is carried from one request to the next,
- *   and what outlives the handler (a stream, a watch) reads the disk.
+ *   answers. The api opens one around each GET and closes it as the request is answered, so nothing is carried from one request to the
+ *   next, and what outlives the answer (a stream, a watch) reads the disk.
  * - **The memory** (`FileReadsMemo`): a file's bytes and a folder's entries by the mark of their `stat`, one per app. A look asks one
  *   `stat` of a path and `keptFileOf` (`kept-file.ts`, proved by `contracts/kept-file.contract.ts`) whether what is kept is handed back.
  *   A cache of a read, which a restart empties and never a source of truth: a file edited by hand shows on the next request.
@@ -31,12 +31,18 @@ const ONE_MOST = 1024 * 1024;
 const ENTRY_WEIGHT = 256;
 
 const PACKAGE = path.join(import.meta.dirname, '..', '..');
+const CODE = path.join(PACKAGE, '..', '..');
 
-/** The files and folders that ship with the running code, which change with a release, and so with another process. */
+/**
+ * The files and folders that ship with the running code, which change with a release, and so with another process: what this package
+ * ships, the templates, the client, and the manifests that say which code runs, at each folder they are looked for in.
+ */
 const SHIPPED = [
-  ...['skills', 'workflows', 'servers', 'nemia', 'package.json'].map((name) => path.join(PACKAGE, name)),
+  ...['skills', 'workflows', 'servers', 'nemia'].map((name) => path.join(PACKAGE, name)),
+  ...[PACKAGE, path.join(PACKAGE, '..'), CODE, path.join(CODE, 'apps', 'api')].map((dir) => path.join(dir, 'package.json')),
+  path.join(CODE, 'release.json'),
   path.join(PACKAGE, '..', 'templates'),
-  path.join(PACKAGE, '..', '..', 'apps', 'cli'),
+  path.join(CODE, 'apps', 'cli'),
 ];
 
 const isShipped = (at: string) => SHIPPED.some((root) => at === root || at.startsWith(`${root}${path.sep}`));

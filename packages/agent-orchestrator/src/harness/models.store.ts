@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { Option, Schema } from 'effect';
 import path from 'node:path';
 import type { ListedModel } from 'agent-runtime/vocabulary';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 
 /** The file, in the store's root (`$WF_ROOT`). */
 const MODELS_FILE = 'models.json';
@@ -95,4 +96,3 @@ export function recordModels(home: string, harness: string, models: readonly Lis
   fs.writeFileSync(temporary, `${JSON.stringify(next, null, 2)}\n`);
   fs.renameSync(temporary, file);
 }
-import { fileReads } from '../file-reads/file-reads.store.ts';

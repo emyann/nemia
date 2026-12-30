@@ -6,6 +6,7 @@
  * environment (`StoreRoot` and `StoreConfig`, store.ts; `storeConfigLayer` at `app.ts`), the one root every read of the package's is
  * handed: it keeps none of its own as it loads.
  */
+import type { MiddlewareHandler } from 'hono';
 import { Context, type Duration, Effect, Layer, type ManagedRuntime, Metric, Tracer } from 'effect';
 import type { Context as RequestContext } from 'hono';
 import {
@@ -144,9 +145,39 @@ export type ApiRuntime = ManagedRuntime.ManagedRuntime<Services, never>;
 /**
  * The api's Hono environment: the app's runtime on every request, the request's server span (`span`, put there by `saidRequest`,
  * request/request.ts, none before it), and who the request is from (`caller`, by the session token it presents, and `presented`, where that
- * token came from, none for a request that presented none, caller/caller.ts), each put there by app.ts before any router is reached.
+ * token came from, none for a request that presented none, caller/caller.ts), each put there by app.ts before any router is reached; and
+ * what the request reads the store's files through (`reads`, `looking`), none before a look of it is opened.
  */
-export type ApiEnv = { Variables: { runtime: ApiRuntime; span?: Tracer.Span; caller: ProposalCaller; presented: Presented } };
+export type ApiEnv = {
+  Variables: { runtime: ApiRuntime; span?: Tracer.Span; caller: ProposalCaller; presented: Presented; reads?: ReadsHeld };
+};
+
+/**
+ * `run` given what the request reads the store's files through: the app's memory, and for a GET or a HEAD one look that asks the disk for
+ * each path once, the one open on the request already, else a new one, closed once `run` answered or threw. So a stream that outlives the
+ * answer reads the disk, and each list a watch reads again is a look of its own. A write opens none.
+ * @param c The request's context, carrying the app's runtime.
+ * @param run What is run, its code that runs on no fiber reading through the same.
+ */
+export const looking = async <A>(c: RequestContext<ApiEnv>, run: (reads: ReadsHeld | undefined) => Promise<A>) => {
+  if (c.var.reads?.look?.open === true) return readingIn(c.var.reads, () => run(c.var.reads));
+  const app = await c.var.runtime.runPromise(Effect.map(FileReads, (held) => held));
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return readingIn(app, () => run(app));
+  const reads = lookOpened(app);
+  c.set('reads', reads);
+  try {
+    return await readingIn(reads, () => run(reads));
+  } finally {
+    lookClosed(reads);
+  }
+};
+
+/**
+ * One look for all that answers a request: who it is from, what its handler reads, and the revisions its answer is stamped with.
+ * @param c The request's context.
+ * @param next The rest of the request's handling.
+ */
+export const lookedOnce: MiddlewareHandler<ApiEnv> = (c, next) => looking(c, next);
 
 /**
  * The trace the request's programs join (`RequestTrace`, store.ts): the tracer of the runtime `trace` is read on, and the request's server
@@ -200,7 +231,7 @@ export type Served = {
   trace: RequestTrace | undefined;
   /**
    * What the request reads the store's files through (`FileReads`, the package's): the app's memory, and for a GET or a HEAD a look that
-   * asks the disk for each path once, closed as the handler answers; none in an app whose layer gives none.
+   * asks the disk for each path once (`looking`); none in an app whose layer gives none.
    */
   reads: ReadsHeld | undefined;
   /**
@@ -259,58 +290,54 @@ function placeQueryOf(c: RequestContext<ApiEnv>) {
  * counted into `POLL_READS`, whether it answered or threw. It runs under the request's server span, so a program it runs on the app's
  * runtime (`inRequest`) is that span's child, and one run apart (`runPlaced`) is made so by `trace`.
  *
- * A GET or a HEAD looks at each file of the store once (`lookOpened`): its programs, and the handler's own code, read through one look,
- * closed once the handler answered or threw, so a stream that outlives it reads the disk. A write opens none.
+ * Its programs, and the handler's own code, read the store's files through the request's look (`looking`).
  * @param c The request's context, carrying the app's runtime and the request's span.
  * @param handle The handler's body, given the request's services.
  */
 export const served = <A>(c: RequestContext<ApiEnv>, handle: (s: Served) => A | Promise<A>) =>
-  c.var.runtime.runPromise(
-    underRequest(
-      c,
-      Effect.gen(function* () {
-        const { env, running } = yield* ApiConfig;
-        const app = yield* FileReads;
-        const reads = c.req.method === 'GET' || c.req.method === 'HEAD' ? lookOpened(app) : app;
-        const context = Context.add(yield* Effect.context<Services>(), FileReads, reads);
-        const e = yield* Engine;
-        const inRequest = <A, E>(program: Effect.Effect<A, E, Services | EngineService>) =>
-          Effect.runPromiseWith(context)(underRequest(c, Effect.provideService(program, EngineService, e)));
-        const home = yield* StoreRoot;
-        const placedIn = (namespace: string) => placeFor({ factory: namespace, repo: c.req.query('repo') }, home, inRequest);
-        const services = {
-          env,
-          running,
-          e,
-          placeService: yield* PlaceService,
-          home,
-          config: yield* StoreConfig,
-          quota: yield* QuotaAsker,
-          memo: yield* ReadMemo,
-          informer: yield* Informer,
-          followings: yield* Followings,
-          forgotten: yield* Forgotten,
-          beats: yield* Beats,
-          answerMost: yield* AnswerBound,
-          caller: c.var.caller,
-          trace: yield* traceOf(c),
-          reads,
-          inRequest,
-          placedIn,
-        };
-        const before = yield* readsOf(services.e);
-        const answered = async () => handle({ ...services, ...(await placeFor(placeQueryOf(c), home, inRequest)) });
-        return yield* Effect.promise(() => readingIn(reads, answered)).pipe(
-          Effect.provideService(FileReads, reads),
-          Effect.ensuring(Effect.sync(() => lookClosed(reads))),
-          Effect.ensuring(
-            Effect.flatMap(readsOf(services.e), (after) =>
-              before === undefined || after === undefined
-                ? Effect.void
-                : Metric.update(Metric.withAttributes(POLL_READS, { route: routeOf(c) ?? '/*' }), after - before),
+  looking(c, (reads) =>
+    c.var.runtime.runPromise(
+      underRequest(
+        c,
+        Effect.gen(function* () {
+          const { env, running } = yield* ApiConfig;
+          const context = yield* Effect.context<Services>();
+          const e = yield* Engine;
+          const inRequest = <A, E>(program: Effect.Effect<A, E, Services | EngineService>) =>
+            Effect.runPromiseWith(context)(underRequest(c, Effect.provideService(program, EngineService, e)));
+          const home = yield* StoreRoot;
+          const placedIn = (namespace: string) => placeFor({ factory: namespace, repo: c.req.query('repo') }, home, inRequest);
+          const services = {
+            env,
+            running,
+            e,
+            placeService: yield* PlaceService,
+            home,
+            config: yield* StoreConfig,
+            quota: yield* QuotaAsker,
+            memo: yield* ReadMemo,
+            informer: yield* Informer,
+            followings: yield* Followings,
+            forgotten: yield* Forgotten,
+            beats: yield* Beats,
+            answerMost: yield* AnswerBound,
+            caller: c.var.caller,
+            trace: yield* traceOf(c),
+            reads,
+            inRequest,
+            placedIn,
+          };
+          const before = yield* readsOf(services.e);
+          return yield* Effect.promise(async () => handle({ ...services, ...(await placeFor(placeQueryOf(c), home, inRequest)) })).pipe(
+            Effect.ensuring(
+              Effect.flatMap(readsOf(services.e), (after) =>
+                before === undefined || after === undefined
+                  ? Effect.void
+                  : Metric.update(Metric.withAttributes(POLL_READS, { route: routeOf(c) ?? '/*' }), after - before),
+              ),
             ),
-          ),
-        );
-      }),
+          );
+        }).pipe(Effect.provideService(FileReads, reads)),
+      ),
     ),
   );

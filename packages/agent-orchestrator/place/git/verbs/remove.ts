@@ -18,10 +18,10 @@ import type { PlaceRequests } from '../../../src/place/place.ts';
 /** Why the branch kept as `ref` is not deleted, or undefined where it may be: it is not there, or a worktree of `checkedOut` is on it. */
 function* keptWords(repo: string, ref: string, checkedOut: ReadonlyMap<string, string>) {
   const at = checkedOut.get(ref);
-  if (at !== undefined) return `it is checked out at ${at}`;
+  if (at !== undefined) return `${ref} is checked out at ${at}`;
   const there =
     (yield* gitSays(repo, ['rev-parse', '--verify', '--quiet', ref])) ?? (yield* gitSays(repo, ['symbolic-ref', '--quiet', ref]));
-  return there === undefined ? `${repo} has no branch of that name` : undefined;
+  return there === undefined ? `${repo} has no ${ref}` : undefined;
 }
 
 /** The worktree each branch is checked out in, by the branch's whole name, off git's own list. */

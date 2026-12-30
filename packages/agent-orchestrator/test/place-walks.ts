@@ -930,7 +930,7 @@ const HANDOFF: readonly Walk[] = [
       fs.mkdirSync(path.join(at, 'dir'));
       fs.writeFileSync(path.join(at, 'dir', 'new.txt'), 'new\n');
       fs.rmSync(path.join(at, 'gone.txt'));
-      const request = { workspace: at, step: 'one', why: ', before its run was forgotten', run: 'r-1' };
+      const request = { workspace: at, step: 'one', why: ', before its run was forgotten', run: 'r' };
       const first = side.place.askNow('handoff', request);
       const report = { repo: root, baseRef: base, onto: 'main', branches: [name], diffOf: [], atBase: [] };
       return {

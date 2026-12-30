@@ -9,7 +9,7 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { journalsOfPack, packWritten } from './packs.store.ts';
+import { journalsOfPack, packWritten, quietTasks } from './packs.store.ts';
 import { FilingCheck, FORGOTTEN_SQL, taskEntriesInserted, taskEventRows, TaskRefused } from './task-events.store.ts';
 
 /** A fresh store's rows layer, and a second over the same keyspace, as another process's would be. */
@@ -267,6 +267,26 @@ test('a settled task packed reads back entry for entry, a line that is no JSON a
   assert.deepEqual([...done(s.rows.summaries)], [['a', { stamp: stamps.get('a'), summary: '3' }]]);
   assert.deepEqual(done(s.rows.feedLines(['a'])), { a: 3 });
   assert.equal(packed(s, ['a']).journals, 0, 'packed already, it is not packed again');
+});
+
+test('a task that moved after it was found quiet is left whole by the packing, and the one beside it is packed', () => {
+  const s = rows();
+  done(s.rows.append('a', filed));
+  done(s.rows.append('b', filed));
+  done(s.rows.mark(['a', 'b'].map((taskId) => ({ taskId, attempts: 1 }))));
+  const found = done(Effect.flatMap(s.open, (k) => quietTasks(k.rows)));
+  assert.deepEqual(
+    found.map(({ id }) => id),
+    ['a', 'b'],
+  );
+  done(s.rows.append('a', event(1)));
+  const pack = (tasks: readonly { id: string; events: number }[]) =>
+    done(Effect.flatMap(s.open, (k) => packWritten(k, tasks, () => null))).journals;
+  assert.equal(pack(found), 1);
+  assert.equal(pack([{ id: 'a', events: 2 }]), 0, 'nor is it packed as it stands now, since it is not settled');
+  assert.deepEqual(packs(s), [{ b: [JSON.stringify(filed)] }]);
+  assert.deepEqual(counts(s), { tasks: 2, events: 2 }, 'its rows are where they were');
+  assert.deepEqual(done(s.another.read('a')), [filed, event(1)]);
 });
 
 test('an entry appended to a packed task reads after the packed ones, and a start out of its order is refused by the starts packed', () => {

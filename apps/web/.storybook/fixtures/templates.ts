@@ -2,12 +2,24 @@
  * The reads and writes of the form that creates a factory as the api answers them, for the stories of the New factory page and of the
  * welcome's factory step: the templates Nemia builds in typed by `objects`' own `Template` and `TemplateList`, a filing, from a template
  * or by hand, answered by its `FactoryCreated`, so a key the api renames fails the typecheck here; and the MSW handlers a story names in
- * `parameters.msw`, each write's body kept in `sent` for its play to read; and the factories listed, the default one and those a person
- * made (`factoriesHeld`).
+ * `parameters.msw`, each write's body kept in `sent` for its play to read; the preview and the filing of a factory made from a catalog's
+ * template (`planned`), by a plan typed by its `FactoryAddPlan`; and the factories listed, the default one and those a person made
+ * (`factoriesHeld`).
  */
 import { delay, http, HttpResponse } from 'msw';
-import type { Factory, FactoryList, Template, TemplateList } from 'objects';
+import {
+  type Act,
+  type AllFactoryCommands,
+  Conflict,
+  type Factory,
+  type FactoryAddPlan,
+  type FactoryCreate,
+  type FactoryList,
+  type Template,
+  type TemplateList,
+} from 'objects';
 import { refusal } from './refusal';
+import { waysOut } from './remedies';
 
 /** sdlc, as the api serves it: a team that builds software, its workflows and agents read. */
 export const SDLC: Template = {
@@ -100,7 +112,7 @@ type RefusedWith = { status: number; body: object };
 const nameRefusal = (name: string) =>
   name === MISNAMED
     ? { status: 422, body: refusal(422, BAD_NAME, { causes: [{ reason: 'FieldValueInvalid', field: 'payload.name' }] }) }
-    : { status: 409, body: refusal(409, TAKEN) };
+    : { status: 409, body: new Conflict({ message: TAKEN, reason: 'AlreadyExists' }) };
 
 /** The handlers of a store that serves `items` and answers each write, or, given `refusedFor`, refuses each as it says of the name. */
 const answering = (items: readonly Template[], refusedFor?: (name: string) => RefusedWith) => [
@@ -128,6 +140,98 @@ export const templateRefused = answering([SDLC], () => ({ status: 422, body: ref
 /** sdlc served, and every write refused: the person's role may not create a factory. */
 export const createRefused = answering([SDLC], () => ({ status: 403, body: refusal(403, NOT_ALLOWED) }));
 
+/** The template `mill` of the unreviewed catalog alice-packages, by the name the api makes it by. */
+export const MILL_SOURCE = 'mill@alice-packages';
+
+/**
+ * What the api's dry run answers for my-app made from `mill` of alice-packages: its commit, what it installs, one add-on it starts with.
+ * @param over What the plan says other than this.
+ */
+export const factoryPlan = (over: Partial<FactoryAddPlan> = {}) =>
+  ({
+    kind: 'add',
+    name: 'my-app',
+    template: {
+      source: MILL_SOURCE,
+      version: '1.4.0',
+      from: {
+        repository: 'https://github.com/alice/packages',
+        path: 'templates/mill',
+        commit: '1234567890abcdef1234567890abcdef12345678',
+      },
+      addOns: [{ name: 'night-shift', source: 'night-shift', version: '2.2.0', digest: 'sha256:3' }],
+    },
+    installs: {
+      runs: ['carried file furnace-temperature-and-floor-check.ts', 'a command of grind/pour'],
+      roles: [],
+      servers: ['github'],
+      steps: ['adds grind/pack', 'adds grind/pour'],
+      reads: ['miller'],
+      settings: ['heat=3'],
+    },
+    trust: 'unreviewed',
+    digest: 'sha256-plan',
+    line: `nemia factory add my-app --template ${MILL_SOURCE} --plan sha256-plan`,
+    ...over,
+  }) satisfies FactoryAddPlan;
+
+/** The refused call of `body` made again with `args`, as the api's way out `name` offers it. */
+const madeAgain = (name: string, body: FactoryCreate, args: Act['args']) =>
+  waysOut([{ name, again: { command: 'factory add', args: { name: { value: body.name }, template: { value: MILL_SOURCE }, ...args } } }]);
+
+/** What the api refuses a preview that gives no `region` with: its way out sets it. */
+export const UNSET = `${MILL_SOURCE} cannot make my-app, with 1 problem:\nregion is required and has no default\nNothing was filed.`;
+
+/** What the api refuses a filing whose plan has moved with: its way out previews it again. */
+export const PLAN_MOVED = 'The plan of my-app changed since it was previewed. Nothing was filed.';
+
+/** A write of a planned make refused, by the body it sent; null where it is not. */
+type RefusedMake = (body: FactoryCreate) => RefusedWith | null;
+
+/** Refuses a preview until it gives `region`. */
+export const regionUnset: RefusedMake = (body) =>
+  (body.sets ?? []).some((set) => set.startsWith('region='))
+    ? null
+    : {
+        status: 422,
+        body: refusal(422, UNSET, { remedies: madeAgain('Set region', body, { sets: { open: 'text', before: 'region=' } }) }),
+      };
+
+/** Refuses a filing: the plan it names is the plan no more. */
+export const planMoved: RefusedMake = (body) => ({
+  status: 409,
+  body: refusal(409, PLAN_MOVED, { remedies: madeAgain('Preview it', body, { dryRun: { value: 'All' } }) }),
+});
+
+/** Refuses a write for its name, as `writesRefused` does. */
+export const nameHeld: RefusedMake = (body) => nameRefusal(body.name);
+
+/** Refuses a create with no plan for the person's role, and the filing of a plan for its name. */
+export const notAllowedThenHeld: RefusedMake = (body) =>
+  body.plan === undefined ? { status: 403, body: refusal(403, NOT_ALLOWED) } : nameHeld(body);
+
+/**
+ * The api's create as a template a catalog lists asks it: the plan under `?dryRun=All`, the filing else, each write kept in `sent`; and
+ * the factories as they are read again once it is made, my-app not among them yet.
+ * @param plan What the dry run answers.
+ * @param refuses What refuses the dry run, and the filing; none for one that is answered.
+ * @param refuses.dry What refuses the dry run.
+ * @param refuses.filing What refuses the filing.
+ */
+export const planned = (plan: FactoryAddPlan, { dry, filing }: { dry?: RefusedMake; filing?: RefusedMake } = {}) => [
+  http.post('/api/factories', async ({ request }) => {
+    const body = (await request.json()) as FactoryCreate;
+    const { search } = new URL(request.url);
+    const isDry = search === '?dryRun=All';
+    sent.push({ route: `POST /api/factories${search}`, body });
+    await delay(50);
+    const refused = (isDry ? dry : filing)?.(body) ?? null;
+    if (refused !== null) return HttpResponse.json(refused.body, { status: refused.status });
+    return HttpResponse.json(isDry ? plan : created(body.name, true));
+  }),
+  ...factoriesHeld([]),
+  http.get('/api/factorycommands', () => HttpResponse.json({ items: [] } satisfies AllFactoryCommands)),
+];
 
 /** The factory `name` as the api serves it, on no volume. */
 const factoryNamed = (name: string) => ({

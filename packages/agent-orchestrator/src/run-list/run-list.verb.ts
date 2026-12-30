@@ -200,7 +200,7 @@ const takenBy = (field: RunSelector) => {
   if ('owes' in field) return { text: field.equal ? OWES : `NOT ${OWES}`, params: [field.owes] as Cell[] };
   if ('state' in field) return { text: field.equal ? 'runs.state = ?' : 'runs.state != ?', params: [field.state] as Cell[] };
   return {
-    text: field.equal ? `${OUTCOME} = ?` : `(${OUTCOME} IS NULL OR ${OUTCOME} != ?)`,
+    text: field.equal ? "runs.state = 'finished' AND runs.outcome = ?" : `(${OUTCOME} IS NULL OR ${OUTCOME} != ?)`,
     params: [field.outcome] as Cell[],
   };
 };
@@ -217,28 +217,45 @@ const pastOf = (after: string | { readonly name: string; readonly finishedAt: st
 const continuedPast = (token: string, finishedOrder: boolean) => (finishedOrder ? finishedAfter(token) : continuedAfter(token));
 
 /**
- * The namespace every row of `runs` is in, said so that a page is searched by the primary key and read in its order. The count by state
- * goes without it: it walks `runs_state_index`, already in the order of its groups, and the key would have it sort them.
+ * What a count by state and a page of finished runs say after the table they read, which holds them to the index that is already in the
+ * order they ask (state, then newest first), of one factory where the list names one: SQLite, left to choose, takes another once it has
+ * statistics, which looks up every row or sorts them. A list that names its runs reads those rows alone, by their names.
+ * @param query What the list is asked.
  */
+const byState = (query: RunQuery) => {
+  if (query.names !== undefined) return '';
+  return ` INDEXED BY ${query.namespace === undefined ? 'runs_finished_index' : 'runs_namespace_finished_index'}`;
+};
+
+/** The namespace every row of `runs` is in, said so that a page in the order of names is searched by the primary key, in its order. */
 const KEYED = "runs.namespace = ''";
 
-/** One page of the runs kept and taken, read as queries: the names of the page, its rows, what is after it and the token of the next. */
+/**
+ * One page of the runs kept and taken, read as queries: the names of the page, its rows, what is after it and the token of the next.
+ * @param keyspace The keyspace read.
+ * @param where The condition the runs are kept and taken by.
+ * @param asked The page's limit, and the token it continues from.
+ * @param finished What a page of finished runs, newest first, says after the table (`byState`), or undefined for one in the order of names.
+ */
 const pagedOf = Effect.fnUntraced(function* (
   keyspace: { readonly rows: { readonly all: <A extends object>(text: string, params?: readonly Cell[]) => Effect.Effect<readonly A[]> } },
   where: { readonly text: string; readonly params: readonly Cell[] },
   asked: { readonly limit: number | null; readonly continue: string | undefined },
-  finishedOrder: boolean,
+  finished: string | undefined,
 ) {
+  const finishedOrder = finished !== undefined;
+  const by = finished ?? '';
+  const kept = finishedOrder ? where.text : `${KEYED} AND ${where.text}`;
   const size = pageSizeOf(asked.limit, LIST_PAGE);
   if (size === undefined) return badLimit(asked.limit);
   const after = asked.continue === undefined ? undefined : continuedPast(asked.continue, finishedOrder);
   if (after instanceof Invalid) return after;
   const past = pastOf(after);
-  const cond: string[] = [KEYED, where.text, ...past.text];
+  const cond: string[] = [kept, ...past.text];
   const params: Cell[] = [...where.params, ...past.params];
   const order = finishedOrder ? 'runs.finished_ms DESC, runs.name' : 'runs.name';
   const listed = yield* keyspace.rows.all<{ readonly name: string; readonly finished_ms: number | null }>(
-    `SELECT runs.name, runs.finished_ms FROM runs WHERE ${cond.join(' AND ')} ORDER BY ${order} LIMIT ?`,
+    `SELECT runs.name, runs.finished_ms FROM runs${by} WHERE ${cond.join(' AND ')} ORDER BY ${order} LIMIT ?`,
     [...params, size + 1],
   );
   const more = listed.length > size;
@@ -248,7 +265,7 @@ const pagedOf = Effect.fnUntraced(function* (
   if (more && last !== undefined) {
     const tail = pastOf(finishedOrder ? { name: last.name, finishedAt: new Date(last.finished_ms ?? 0).toISOString() } : last.name);
     const [count] = yield* keyspace.rows.all<{ readonly n: number }>(
-      `SELECT COUNT(*) AS n FROM runs WHERE ${[KEYED, where.text, ...tail.text].join(' AND ')}`,
+      `SELECT COUNT(*) AS n FROM runs${by} WHERE ${[kept, ...tail.text].join(' AND ')}`,
       [...where.params, ...tail.params],
     );
     remaining = count?.n ?? 0;
@@ -287,7 +304,7 @@ export const runList = Effect.fn('runList')(function* (query: RunQuery) {
   const head = yield* keyspace.head;
   const asked = { limit: query.limit ?? null, continue: query.continue };
   if (field === undefined) {
-    const page = yield* pagedOf(keyspace, kept, asked, false);
+    const page = yield* pagedOf(keyspace, kept, asked, undefined);
     if (page instanceof Invalid) return yield* Effect.fail(page);
     const { items, unjudged } = yield* pageAnswered(page.names, page.rows, undefined);
     const answered: RunList = { ...listOf('Run', page, items, String(head)), ...(unjudged.length ? { unjudged } : {}) };
@@ -296,7 +313,7 @@ export const runList = Effect.fn('runList')(function* (query: RunQuery) {
   const now = Date.now();
   const counts = { waiting: 0, inFlight: 0, onParts: 0, finished: 0 };
   for (const row of yield* keyspace.rows.all<{ readonly state: RunState; readonly n: number }>(
-    `SELECT runs.state, COUNT(*) AS n FROM runs WHERE ${kept.text} GROUP BY runs.state`,
+    `SELECT runs.state, COUNT(*) AS n FROM runs${byState(query)} WHERE ${kept.text} GROUP BY runs.state`,
     kept.params,
   ))
     counts[row.state] = row.n;
@@ -306,7 +323,7 @@ export const runList = Effect.fn('runList')(function* (query: RunQuery) {
     keyspace,
     { text: `${kept.text} AND ${taken.text}`, params: [...kept.params, ...taken.params] },
     asked,
-    finishedOrder,
+    finishedOrder ? byState(query) : undefined,
   );
   if (page instanceof Invalid) return yield* Effect.fail(page);
   const { items, unjudged } = yield* pageAnswered(page.names, page.rows, now);

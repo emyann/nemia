@@ -23,8 +23,8 @@ const BOARD = 'apps/web/';
 const KEPT: Readonly<Record<string, string>> = {
   'apps/web/src/components/library/AddOnSheet.tsx#Adding or removing it files a change you approve. Runs already started keep what they have.':
     "the sheet's one warning, in the owner's own words: what pressing files, and that started runs keep what they have",
-  'apps/web/src/components/library/CatalogAddSheet.tsx#A person approves this: it runs code from a catalog nobody vouched for.':
-    'the one warning of the Add sheet, in the words design gave it and a person approved: why only a person files it',
+  'apps/web/src/components/factory/template/UpgradePreview.tsx#A person approves this: it runs code from a catalog nobody vouched for.':
+    'the one warning of a plan from a catalog, in the words design gave it and a person approved: why only a person files it',
   'apps/web/src/lib/words.ts#Nobody has looked at it. What it runs is filed by you alone.':
     "the warning of an unreviewed catalog, in the owner's own words: nobody vouched for it, and only a person files what it runs",
   'apps/web/src/lib/inUse.ts#Close to its limit. Past it, a program it runs is killed.':

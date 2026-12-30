@@ -3,7 +3,7 @@
   "properties": {
     "report": {
       "type": "string",
-      "description": "The report, in markdown, short: what was read, each finding with the words that disagree quoted and where each is, what it proposes, and what must be fixed somewhere no proposal reaches."
+      "description": "The report, in markdown, short: what was read, each finding with the words that disagree quoted and where each is, what it proposes, what must be fixed somewhere no proposal reaches, and how many corrections were left out as declined before, 0 included."
     },
     "findings": {
       "type": "array",

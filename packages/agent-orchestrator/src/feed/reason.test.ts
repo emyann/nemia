@@ -71,6 +71,7 @@ const STEP_STATUS = {
   stopped: { word: 'stopped', reason: 'Stopped' },
   lost: { word: 'lost', reason: 'Failed' },
   skipped: { word: 'skipped (triage: web)', reason: 'Skipped' },
+  omitted: { word: 'omitted · failed ✗ check (exit 1)', reason: 'Omitted' },
   sent: { word: 'sent → r-1-handoff', reason: 'Sent' },
   joining: { word: 'joining', reason: 'Waiting', on: 'parts' },
   'part stopped': { word: 'part stopped', reason: 'AwaitingPart' },
@@ -325,10 +326,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      86,
-      "the table the owner named has 86 entries: the lifecycle events add ten, a proposal's lines add six (AwaitingApproval, Approved, Declined, Applied, NotApplied, ApprovalLapsed), a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), and a call nobody judged one (ToolUnchecked)",
+      87,
+      "the table the owner named has 87 entries: the lifecycle events add ten, a proposal's lines add six (AwaitingApproval, Approved, Declined, Applied, NotApplied, ApprovalLapsed), a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), a call nobody judged one (ToolUnchecked), and a step the run goes on without one (Omitted)",
     );
-    assert.equal(REASON_CODES.length, 70, 'of 70 distinct codes');
+    assert.equal(REASON_CODES.length, 71, 'of 71 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],
@@ -357,6 +358,9 @@ const PERSON = [
 const wokenByNoteAlone = (line: FeedLine) =>
   wokenByFormerWake(line, FORMER_DEFAULT_WAKE) && !wokenByFormerWake({ ...line, note: undefined }, FORMER_DEFAULT_WAKE);
 
+/** The lines a run wrote while a stored list woke by its words: an omitted step's is newer than those lists, and waits on nobody. */
+const FORMER_CASES = CASES.filter((c) => c.reason !== 'Omitted');
+
 describe('waitsOf: the lines that wait on a person are those of the Awaiting reasons, the stops beside them and a step broke, never a note', () => {
   test('waits is true of exactly the reasons of phase waiting, and Failed and CheckFailed', () => {
     assert.deepEqual(REASON_CODES.filter(waitsOf).sort(), [...PERSON].sort());
@@ -384,7 +388,7 @@ describe('waitsOf: the lines that wait on a person are those of the Awaiting rea
     );
   });
   test('every one of the 256 stored wake lists converts to selectors that take every line it woke on but by a note alone, and more', () => {
-    const lines = CASES.map(lineOf);
+    const lines = FORMER_CASES.map(lineOf);
     const subsets = Array.from({ length: 1 << FORMER_NEMIA_WAKE.length }, (_, mask) =>
       FORMER_NEMIA_WAKE.filter((_word, i) => (mask & (1 << i)) !== 0),
     );

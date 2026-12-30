@@ -36,6 +36,7 @@ const OWN_ASKS: Readonly<Record<StepStatusWord, boolean>> = {
   stopped: false,
   lost: false,
   skipped: false,
+  omitted: false,
   sent: false,
   joining: false,
   'part stopped': false,

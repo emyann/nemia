@@ -28,6 +28,19 @@ const CHECKED: ReadonlySet<StepWord> = new Set<StepWord>(['checking', 'verified'
 /** Whether `word` is one of `words`: over plain strings, so a law may name a word the status does not carry yet. */
 const is = (word: string, words: readonly string[]) => words.includes(word);
 
+/** The words no step is omitted from: nothing of it filed, its work done or at its gate, or a node that is no work of its own. */
+const NEVER_OMITTED: readonly string[] = [
+  'pending',
+  'skipped',
+  'sent',
+  'verified',
+  'unverified',
+  'awaiting approval',
+  'joining',
+  'part stopped',
+  'joined',
+];
+
 /** The words a join alone reads. */
 const JOIN: readonly string[] = ['joining', 'part stopped', 'joined'];
 
@@ -79,6 +92,10 @@ const stepMoveSpec = spec<(from: StepWord, to: StepWord) => StepTransition>({
       description:
         'A workflow node reads sent exactly from pending: the card it files is its whole work, with no session, check or gate before it',
       condition: ({ input: [from, to], output }) => to !== 'sent' || from === to || (output.kind === 'edge') === (from === 'pending'),
+    },
+    onlyAStoppedStepIsOmitted: {
+      description: 'A step is omitted only from work or a stop: never one unfiled, skipped, done, sent, at its gate, or a join',
+      condition: ({ input: [from, to], output }) => !is(to, ['omitted']) || !is(from, NEVER_OMITTED) || output.kind === 'refused',
     },
     aCardFiledStaysFiled: {
       description:

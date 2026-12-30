@@ -38,6 +38,7 @@ const STEP_STATES = {
   'budget exhausted': { id: 'budget_exhausted' },
   'over budget': { id: 'over_budget' },
   skipped: { id: 'skipped' },
+  omitted: { id: 'omitted' },
   sent: { id: 'sent' },
   joining: { id: 'joining' },
   'part stopped': { id: 'part_stopped' },
@@ -55,7 +56,8 @@ const isStepStatus = (word: string): word is StepStatus => word in STEP_STATES;
  *
  * Routing adds a node's moves before it is filed: a table condition answers unfiled (`unverified`, or `unsigned` where its table names no
  * route), a node off the route taken reads `skipped` until a new route takes it, and a workflow node reads `sent` once its card is filed.
- * A join, which files nothing, moves on its parts' runs alone.
+ * A join, which files nothing, moves on its parts' runs alone. A step the run goes on without (`omitted`) goes into it from
+ * work or from each stop `STEP_MEANS` calls `passable`, and leaves it only until a step after it is filed.
  */
 export const STEP_EDGES: readonly StepEdge[] = [
   { from: 'pending', to: 'running', event: 'filed' },
@@ -110,6 +112,32 @@ export const STEP_EDGES: readonly StepEdge[] = [
   { from: 'budget exhausted', to: 'checking', event: 'its check run on your word' },
   { from: 'over budget', to: 'running', event: 'tried again, with a budget' },
   { from: 'over budget', to: 'pending', event: 'a round on your word, with a budget' },
+  { from: 'running', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'checking', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'blocked', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'unsigned', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'exhausted', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'over budget', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'budget exhausted', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'denied', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'failed (check)', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'failed', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'stopped', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'lost', to: 'omitted', event: 'the run goes on without it' },
+  { from: 'omitted', to: 'blocked', event: 'no step before its follower is done' },
+  { from: 'omitted', to: 'unsigned', event: 'no step before its follower is done' },
+  { from: 'omitted', to: 'exhausted', event: 'no step before its follower is done' },
+  { from: 'omitted', to: 'over budget', event: 'no step before its follower is done' },
+  { from: 'omitted', to: 'budget exhausted', event: 'no step before its follower is done' },
+  { from: 'omitted', to: 'denied', event: 'no step before its follower is done' },
+  { from: 'omitted', to: 'failed (check)', event: 'no step before its follower is done' },
+  { from: 'omitted', to: 'failed', event: 'no step before its follower is done' },
+  { from: 'omitted', to: 'stopped', event: 'no step before its follower is done' },
+  { from: 'omitted', to: 'lost', event: 'no step before its follower is done' },
+  { from: 'omitted', to: 'running', event: 'tried again, its follower not filed' },
+  { from: 'omitted', to: 'checking', event: 'checked again, its follower not filed' },
+  { from: 'omitted', to: 'unverified', event: 'accepted at its rounds, its follower not filed' },
+  { from: 'omitted', to: 'pending', event: 'a round on your word, its follower not filed' },
 ];
 
 /**

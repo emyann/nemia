@@ -12,6 +12,7 @@ import { realReleasesDir } from '../release/release.store.ts';
 import { type RaiseReads, stepRaise } from '../retry/index.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
+import { isOmitted } from '../omitted/omitted.ts';
 import { loopSentBack } from '../step-stop/step-stop.verb.ts';
 import { bare, type FolderRead, type Views, workflowsOf } from '../summary/reads.verb.ts';
 import { stepSaid } from '../summary/judged.verb.ts';
@@ -113,8 +114,13 @@ const offeredFor =
  * Whether a step of a run torn down with its files kept stands on a check that did not pass: nobody is named as waited on there, and a
  * person's try still cuts its worktree again, as it does for a step that stops for itself (`stepStop`).
  */
-const tornDownOnCheck = (run: Run, stood: { readonly own: StepStatus } | undefined) =>
-  !run.cancelledAt && run.pruned !== undefined && !run.pruned.artifacts && stood !== undefined && stepMeaningOf(stood.own).checkFailed;
+const tornDownOnCheck = (run: Run, stood: { readonly status: StepStatus; readonly own: StepStatus } | undefined) =>
+  !run.cancelledAt &&
+  run.pruned !== undefined &&
+  !run.pruned.artifacts &&
+  stood !== undefined &&
+  !isOmitted(stood.status) &&
+  stepMeaningOf(stood.own).checkFailed;
 
 /**
  * The run's steps read once (`StepsReading`) off its judgement in hand (`one`, or why it is not judged) and its `folder` as it loads now,

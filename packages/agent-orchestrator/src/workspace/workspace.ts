@@ -527,7 +527,8 @@ export function cutName(steps: readonly StepSpec[], step: StepSpec) {
 /**
  * The workflow as its workspaces are cut: each condition (`routes:`) left out and a step after one waiting on the condition's first parent
  * instead, its own workspace being that parent's, a step after a join on all the work before its split; and `step` waiting only
- * on the parents that ran — filed, or a condition's first parent that was — so a skipped one, never filed, is no line of work to merge. A
+ * on the parents that ran — filed, or a condition's first parent that was — so a skipped one, never filed, is no line of work to merge, nor
+ * one the step was filed without (`StepRecord.without`), whose work it does not take. A
  * follower that can never work beside `step` (`routedApart`: both run on routes of one condition, sharing none, or one of them has no
  * workspace) is left out too: `step` is then its parent's only follower and continues its worktree and branch. A workflow of steps with no
  * condition is the workflow. Pure.
@@ -554,6 +555,8 @@ export function ranShape(run: Pick<Run, 'steps'>, steps: readonly StepSpec[], st
     .filter((s) => s.routes === undefined && (s.name === step.name || !routedApart(routedOf(s), routedOf(step))))
     .map((s) => ({ ...s, after: parents(s) }));
   const filed = (name: string) => Boolean(run.steps[name]?.taskId || run.steps[name]?.workspace);
-  const ran = { ...step, after: parents(step).filter(filed) };
+  const without = run.steps[step.name]?.without ?? [];
+  const onIt = { ...step, after: step.after.filter((name) => !without.includes(name)) };
+  const ran = { ...onIt, after: parents(onIt).filter(filed) };
   return { steps: shaped.map((s) => (s.name === step.name ? ran : s)), step: ran };
 }

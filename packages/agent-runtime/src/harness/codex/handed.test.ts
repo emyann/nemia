@@ -66,9 +66,9 @@ cat > /dev/null
     bin,
     plant,
     file,
-    copy: (withinMs?: number) => {
+    copy: (withinMs?: number, rereadMs?: number) => {
       fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-      return codexSignInCopy(() => program, withinMs)(root);
+      return codexSignInCopy(() => program, withinMs, rereadMs)(root);
     },
     copied: () => JSON.parse(fs.readFileSync(file, 'utf8')) as { tokens?: { access_token: string }; OPENAI_API_KEY?: string },
     asked: () => (fs.existsSync(asks) ? fs.readFileSync(asks, 'utf8').trim().split('\n') : []),
@@ -106,7 +106,7 @@ describe('codexSignInCopy: the copy carries what signs a session in, and no refr
     test(`REFUSED: ${name} hands nothing`, async () => {
       const { plant, copy, file } = machine();
       plant(held);
-      await copy().settled();
+      await copy(undefined, 1).settled();
       assert.equal(fs.existsSync(file), false);
     });
 
@@ -126,7 +126,7 @@ describe('codexSignInCopy: the copy carries what signs a session in, and no refr
 
 describe('codexSignInCopy: a sign-in Codex is writing in place is waited for', () => {
   test('caught half written at a start, it leaves the copy running sessions read, which then says what was written', async () => {
-    const { plant, copy, file, copied } = machine();
+    const { plant, copy, copied } = machine();
     plant(chatgpt(FRESH));
     await copy().settled();
     plant('');
@@ -135,9 +135,6 @@ describe('codexSignInCopy: a sign-in Codex is writing in place is waited for', (
     plant(chatgpt(FRESH + 1));
     await settling;
     assert.equal(copied().tokens?.access_token, tokenOf(FRESH + 1));
-    plant('{"auth_mode":');
-    await copy().settled();
-    assert.equal(fs.existsSync(file), false, 'one that stays so hands nothing');
   });
 });
 

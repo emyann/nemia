@@ -86,12 +86,15 @@ const codexStored = () => {
 /** How often a sign-in file that is there and does not decode is read again before it stands as no sign-in, and how far apart, in ms. */
 const [REREADS, REREAD_MS] = [10, 50];
 
-/** What the host's own sign-in file holds: Codex writes it in place, so one caught half written is read again until it is whole. */
-const codexStoredWhole = async () => {
+/**
+ * What the host's own sign-in file holds: Codex writes it in place, so one caught half written is read again, `rereadMs` apart, until it
+ * is whole.
+ */
+const codexStoredWhole = async (rereadMs: number) => {
   for (let left = REREADS; ; left--) {
     const stored = codexStored();
     if (stored !== undefined || left === 0 || !fs.existsSync(authFile())) return stored;
-    await pause(REREAD_MS);
+    await pause(rereadMs);
   }
 };
 
@@ -181,22 +184,30 @@ const renewalAsked = (program: string, root: string, stop: AbortSignal) =>
  * The copy of Codex's sign-in every walled session reads (`HandedCopy`), kept by the engine whose store is the root it is asked for.
  * @param program Which Codex renews the host's sign-in, asked at each renewal.
  * @param withinMs How long one renewal may take, in milliseconds, `RENEW_MS` where absent.
+ * @param rereadMs How far apart a sign-in file caught half written is read again, in milliseconds.
  */
-export const codexSignInCopy = (program: () => string, withinMs?: number) => (root: string) => {
-  const copy = signInCopy(root);
-  const handing: Handing<Stored> = { copy, stored: codexStoredWhole, withinMs, ask: (stop) => renewalAsked(program(), root, stop) };
-  return {
-    file: copy.file,
-    settled: () => settled(handing),
-    leftMs: (now) => leftMsOf(copy, codexStored(), now),
-    watched: {
-      folder: codexHome,
-      file: AUTH_FILE,
-      handedIn: path.dirname(copy.file),
-      sync: () => {
-        const stored = codexStored();
-        if (stored !== undefined || !fs.existsSync(authFile())) synced(copy, stored);
+export const codexSignInCopy =
+  (program: () => string, withinMs?: number, rereadMs = REREAD_MS) =>
+  (root: string) => {
+    const copy = signInCopy(root);
+    const handing: Handing<Stored> = {
+      copy,
+      stored: () => codexStoredWhole(rereadMs),
+      withinMs,
+      ask: (stop) => renewalAsked(program(), root, stop),
+    };
+    return {
+      file: copy.file,
+      settled: () => settled(handing),
+      leftMs: (now) => leftMsOf(copy, codexStored(), now),
+      watched: {
+        folder: codexHome,
+        file: AUTH_FILE,
+        handedIn: path.dirname(copy.file),
+        sync: () => {
+          const stored = codexStored();
+          if (stored !== undefined || !fs.existsSync(authFile())) synced(copy, stored);
+        },
       },
-    },
-  } satisfies HandedCopy;
-};
+    } satisfies HandedCopy;
+  };

@@ -146,7 +146,9 @@ export const draftReadQuery = {
 };
 
 /** A template, by its name, and one of its documents, by the template's name and the document's. */
-export const templateParams = { name: Schema.String.annotate({ description: "The template's name." }) };
+export const templateParams = {
+  name: Schema.String.annotate({ description: "The template's name: one Nemia ships, or <name>@<catalog> for one a catalog lists." }),
+};
 export const documentParams = {
   ...templateParams,
   doc: Schema.String.annotate({ description: "The name of the document in the template, as the template's list of that kind names it." }),

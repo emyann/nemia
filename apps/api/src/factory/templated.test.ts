@@ -572,6 +572,40 @@ describe("an agent's session is refused what only a person files, whatever its r
   });
 });
 
+test("a catalog's template and its documents are read by its name and catalog, at its catalog's revision, and the list holds none", async () => {
+  const shelf = scratch('nemia-api-templated-shelf-');
+  stand().world.repository(shelf, {});
+  template(path.join(shelf, 'kit', 'templates'), 'wildmill');
+  stand().world.commit(shelf, 'the template');
+  await answered(send('POST', '/api/catalogs', { source: shelf, name: 'wild3' }), 201);
+  type Named = { metadata: { name: string; resourceVersion: string }; status: import('objects').Template['status'] };
+  type List = { items: Named[] };
+  const got = <T>(url: string) => answered<T>(Promise.resolve(app().request(url)));
+  const read = async (name: string) => {
+    const at = `/api/templates/${name}`;
+    const one = await got<Named>(at);
+    const lists = await Promise.all(['workflows', 'agents'].map((kind) => got<List>(`${at}/${kind}`)));
+    const documents = await Promise.all(['workflows/press', 'agents/drafter'].map((doc) => got<Named>(`${at}/${doc}`)));
+    assert.equal(one.metadata.name, 'wildmill@wild3');
+    assert.ok(lists[0]?.items.some((item) => item.metadata.name === 'press'));
+    assert.ok(lists[1]?.items.some((item) => item.metadata.name === 'drafter'));
+    const all = [one, ...lists.flatMap((list) => list.items), ...documents];
+    assert.deepEqual([...new Set(all.map((object) => object.metadata.resourceVersion))], [one.metadata.resourceVersion]);
+    return { trust: one.status.catalog?.trust, at: Number(one.metadata.resourceVersion) };
+  };
+  const before = await read('wildmill@wild3');
+  assert.deepEqual(await read('wildmill%40wild3'), before);
+  assert.equal(before.trust, 'unreviewed');
+  const held = await got<import('objects').Catalog>('/api/catalogs/wild3');
+  await answered(send('PUT', '/api/catalogs/wild3', { ...held, spec: { ...held.spec, trust: 'trusted' } }));
+  const after = await read('wildmill@wild3');
+  assert.equal(after.trust, 'trusted');
+  assert.ok(after.at > before.at);
+  const listed = await got<List>('/api/templates');
+  assert.ok(!listed.items.some((item) => item.metadata.name.startsWith('wildmill')));
+  await answered(Promise.resolve(app().request('/api/templates/nope@wild3')), 404);
+});
+
 test("the app's reads of a factory's template make nothing again while its files stand, and a changed file is in the next answer", async () => {
   const folder = scratch('nemia-api-templated-kept-');
   const mill = template(folder, 'mill');

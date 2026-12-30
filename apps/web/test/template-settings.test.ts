@@ -7,7 +7,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { TemplateSetting } from 'objects';
-import { settingReadsOf, setsOf, setWordOf, startWordOf } from '../src/lib/templateSettings.ts';
+import { settingReadsOf, setsOf, setWordOf, startWordOf, valuesWith } from '../src/lib/templateSettings.ts';
 
 /** A template's settings: one a volume sets, one it asks, a string and a switch with defaults, and a number with none. */
 const SETTINGS: Record<string, TemplateSetting> = {
@@ -49,4 +49,14 @@ test("the words sent are setWordOf's for each declared field, in the template's 
       return word === null ? [] : [word];
     }),
   );
+});
+
+test("a way out's words are laid over the fields: the last of a setting wins, the rest stay, and one no setting declares is left out", () => {
+  const values = { label: 'route', check: 'ci' };
+  for (const [sets, wanted] of [
+    [[], values],
+    [['budget=5'], { ...values, budget: '5' }],
+    [['label=a', 'nowhere=x', 'label=b=c'], { ...values, label: 'b=c' }],
+  ] as const)
+    assert.deepEqual(valuesWith(READS, values, sets), wanted);
 });

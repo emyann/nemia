@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { packagesSeeded } from '../../../.storybook/fixtures/addOns';
+import { MILL_SOURCE } from '../../../.storybook/fixtures/templates';
 import { saysReading } from '../../../.storybook/unread';
 import { templateQuery, templatesQuery } from '@/lib/api/templates';
 import { TemplatePage } from './TemplatePage';
@@ -52,6 +53,41 @@ export const Blank: Story = {
     await expect(canvasElement.querySelector('[data-template-page="blank"]')).toBeVisible();
     await expect(within(canvasElement).queryByRole('link', { name: 'Create a factory' })).toBeNull();
   },
+};
+
+/**
+ * One a catalog lists: marked with its catalog's trust and not as Nemia's, the way back its catalog's, and Create on it by its whole
+ * name.
+ */
+export const FromCatalog: Story = {
+  args: { name: MILL_SOURCE },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveTextContent(/^mill$/);
+    await expect(page.getByRole('link', { name: 'alice-packages' })).toHaveAttribute('href', '/catalogs/alice-packages');
+    await expect([...canvasElement.querySelectorAll('[data-trust]')].map((tag) => tag.getAttribute('data-trust'))).toEqual(['unreviewed']);
+    const create = new URL(page.getByRole('link', { name: 'Create a factory' }).getAttribute('href')!, location.origin);
+    await expect([create.pathname, create.searchParams.get('template')]).toEqual(['/new-factory', MILL_SOURCE]);
+    await expect(canvasElement.querySelector('[data-template-workflow="grind"]')).toBeVisible();
+    await expect(
+      canvasElement.querySelector('[data-template-add-on="inspect"]'),
+      "an add-on's need is matched by its own name",
+    ).toBeVisible();
+    const article = canvasElement.querySelector('[data-template-page]')!;
+    await expect(article.scrollWidth, 'nothing runs past its room').toBeLessThanOrEqual(article.clientWidth);
+  },
+};
+
+/** The same at a phone's width: the head wraps, and what stands beside the sections stacks under them. */
+export const FromCatalogNarrow: Story = {
+  ...FromCatalog,
+  render: (args) => (
+    <Suspense>
+      <div className="@container/page" style={{ width: 360 }}>
+        <TemplatePage {...args} />
+      </div>
+    </Suspense>
+  ),
 };
 
 /** Only the template read: what is read beside it holds its place. */

@@ -551,6 +551,7 @@ export {
   templateObject,
   templatePrograms,
   templateProgram,
+  templateRevision,
   templateTree,
   TemplateRenders,
   type TemplateTreeRendered,

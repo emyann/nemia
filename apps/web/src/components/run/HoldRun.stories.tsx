@@ -7,6 +7,7 @@ import { noRuns, oneWaits, TARGET_RUNS } from '../../../.storybook/fixtures/runs
 import { snackbarShown } from 'ui/stories/play';
 import { CODES, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
 import { saysReading, Unread } from '../../../.storybook/unread';
+import { floating } from '../../../.storybook/floating';
 
 /** A run at work, which a hold may hold. */
 const AT_WORK = runOf(stepOf(CODES.work, [tryOf(1, CODES.work, false, null)]));
@@ -18,6 +19,7 @@ const AT_WORK = runOf(stepOf(CODES.work, [tryOf(1, CODES.work, false, null)]));
 const meta: Meta<typeof HoldQuestion> = {
   title: 'Run/HoldRun',
   component: HoldQuestion,
+  decorators: [floating],
   args: { run: AT_WORK, onClose: fn() },
   render: (args) => (
     <Unread>

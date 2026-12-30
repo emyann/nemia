@@ -11,7 +11,7 @@ import { CutPress, PendingButton } from '@/components/look';
 import { Moving, MovingGroup } from 'ui/parts';
 import { RefusalBox } from '@/components/remedy/RefusalBox';
 import { WallFixes } from '@/components/setup/WallRow';
-import { Body, Title } from 'ui/ds';
+import { Body, Button, Title } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
 import { upgradeOffer } from '@/lib/upgradeOffer';
 import { usePreviewed } from './usePreviewed';
@@ -204,26 +204,11 @@ export function UpgradePlanView({ plan, versions }: { plan: FactoryUpgradePlan; 
   );
 }
 
-/**
- * The offer under a plan: the words that say what the press does, or why there is none, and the press. The offer is the one
- * `upgradeOffer` decides.
- * @param props.plan The plan the offer is under.
- * @param props.press Files the upgrade.
- * @param props.pending Whether the filing is still out.
- * @param props.label The press's words.
- */
-export function PlanOffer({
-  plan,
-  press,
-  pending,
-  label,
-}: {
-  plan: FactoryUpgradePlan;
-  press: () => void;
-  pending: boolean;
-  label: string;
-}) {
-  const offer = upgradeOffer({ breaks: plan.breaks?.length ?? 0, conflicts: plan.merge.conflicts.length });
+/** What a plan offers, as `upgradeOffer` decides it. */
+const offerOf = (plan: FactoryUpgradePlan) => upgradeOffer({ breaks: plan.breaks?.length ?? 0, conflicts: plan.merge.conflicts.length });
+
+/** The words of an offer: what its press does, or why there is none. */
+function OfferWords({ offer }: { offer: ReturnType<typeof offerOf> }) {
   if (offer.kind === 'held')
     return (
       <div className="flex flex-col gap-1 text-failure" data-upgrade-held>
@@ -236,12 +221,72 @@ export function PlanOffer({
       </div>
     );
   return (
+    <Body size="medium" component="p" className={offer.kind === 'conflicts' ? 'text-yours' : undefined} data-upgrade-offer={offer.kind}>
+      {offer.kind === 'conflicts'
+        ? `${offer.conflicts} ${offer.conflicts === 1 ? 'conflict waits' : 'conflicts wait'} for your choice once filed.`
+        : 'Merged on the next pass.'}
+    </Body>
+  );
+}
+
+/**
+ * The foot of a side sheet that files a plan, laid out as a form's in a floating surface (`DESIGN.md`, *How a form is laid out*): the
+ * offer's words at the left, or over the buttons where one line does not hold both, then Cancel and the press last, at the right. Cancel
+ * keeps its place as the plan comes and goes, so it keeps the focus.
+ * @param props.plan The plan it files; null while there is none to file, which leaves Cancel alone.
+ * @param props.press Files the upgrade.
+ * @param props.pending Whether the filing is still out.
+ * @param props.label The press's words.
+ * @param props.onCancel Closes the sheet.
+ */
+export function SheetOffer({
+  plan,
+  press,
+  pending,
+  label,
+  onCancel,
+}: {
+  plan: FactoryUpgradePlan | null;
+  press: () => void;
+  pending: boolean;
+  label: string;
+  onCancel: () => void;
+}) {
+  const offer = plan && offerOf(plan);
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-3">
+      {offer && (
+        <div className="mr-auto min-w-0">
+          <OfferWords offer={offer} />
+        </div>
+      )}
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
+        <Button variant="outlined" onPress={onCancel}>
+          Cancel
+        </Button>
+        {offer && offer.kind !== 'held' && (
+          <CutPress data-upgrade-press pending={pending} onPress={press}>
+            {label}
+          </CutPress>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The offer under a plan in a page: the words that say what the press does, or why there is none, and the press.
+ * @param props.plan The plan the offer is under.
+ * @param props.press Files the upgrade.
+ * @param props.pending Whether the filing is still out.
+ * @param props.label The press's words.
+ */
+function PlanOffer({ plan, press, pending, label }: { plan: FactoryUpgradePlan; press: () => void; pending: boolean; label: string }) {
+  const offer = offerOf(plan);
+  if (offer.kind === 'held') return <OfferWords offer={offer} />;
+  return (
     <div className="flex flex-col gap-2">
-      <Body size="medium" component="p" className={offer.kind === 'conflicts' ? 'text-yours' : undefined} data-upgrade-offer={offer.kind}>
-        {offer.kind === 'conflicts'
-          ? `${offer.conflicts} ${offer.conflicts === 1 ? 'conflict waits' : 'conflicts wait'} for your choice once filed.`
-          : 'Merged on the next pass.'}
-      </Body>
+      <OfferWords offer={offer} />
       <div>
         <CutPress data-upgrade-press pending={pending} onPress={press}>
           {label}

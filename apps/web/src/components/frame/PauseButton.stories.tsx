@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { pauseQuery, type Paused } from '@/lib/api/pause';
 import { NowForm, PauseButton } from './PauseButton';
+import { floating } from '../../../.storybook/floating';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { PAUSED, RUNNING } from '../../../.storybook/fixtures/frame';
 import { seeded } from '../../../.storybook/fixtures/proposals';
@@ -87,6 +88,7 @@ export const PausedWithAParkedStep: Story = {
 
 /** Stop now… while what runs is read: the shape of what it says it stops. */
 export const ReadingWhatRuns: Story = {
+  decorators: [floating],
   render: () => (
     <Unread>
       <div style={{ width: 360 }}>

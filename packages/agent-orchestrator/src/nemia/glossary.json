@@ -25,7 +25,7 @@
     },
     {
       "term": "Kept allow",
-      "meaning": "a rule the person allowed Nemia at a prompt with Always allow, which the keeper writes to `nemia/allows.json` (`allowsKept`) and files each later session of hers with; her session cannot write it. `nemia status` lists them.",
+      "meaning": "a rule the person allowed Nemia at a prompt with Always allow, which the keeper writes to `<WF_ROOT>/nemia/allows.json` (`allowsKept`) and files each later session of hers with; her session cannot write it. `nemia status` lists them.",
       "type": "AllowsKept"
     },
     {

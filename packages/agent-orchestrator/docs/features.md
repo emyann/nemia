@@ -2124,7 +2124,7 @@ whether the board follows the feed (`data-feed`). An e2e page that edits the sto
   `waitingFor` and a finished run's git standing (`to decide`) are in no feed.
 - **An e2e page of its own** that writes a run's change into the seed's store and sees the Factory move without waiting out a poll; it
   shifts no count (CLAUDE.md), since it writes no run.
-- **If a first connection's replay measures large** (about 150 bytes a line, and the feed only grows), list-then-watch: `/api/runs` hands
+- **If a first connection's replay measures large** (about 150 bytes a line, and the feed keeps its newest 30,000), list-then-watch: `/api/runs` hands
   back the feed's cursor read before its listing, and the board opens the stream from it.
 
 ## Shipped: one `wf up` per store, and a heartbeat that says it is ticking

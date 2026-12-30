@@ -54,7 +54,7 @@ async function printed(body: ReadableStream<Uint8Array>) {
 
 /**
  * The exit code of a line taken back before it started, since the machine had no room for it in the time it was given to wait:
- * `sysexits.h`'s `EX_TEMPFAIL`, try again later, and no code a common tool fails with, as 123 is `xargs`'s.
+ * the code BSD's list of exits keeps for a failure that may pass if tried again, and not 123, which xargs fails with.
  */
 const NOT_ADMITTED = 75;
 

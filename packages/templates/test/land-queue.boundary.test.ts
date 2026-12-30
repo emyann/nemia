@@ -1,10 +1,10 @@
 /**
  * sdlc's landing program on a base with a merge queue (`programs/github/turn.ts` and `landed.ts`), one pass at a time over a fixture
- * of runs against the stub `gh` (`test/land.ts`, `test/origin.ts`), whose GraphQL answers the queue read and the enqueue. The pure decisions
- * are proved by `contracts/land-write.contract.ts`; here is only that the program reads the queue and the branch from the world and acts on
- * them: a pair of runs queued in parallel with no push and no serial CI run each, then merged, an entry GitHub removed read back as False
- * with its reason, runs that change a derived path still taking the one slot, and a queue that squashes refused. The landing on a base
- * with no queue is `land.boundary.test.ts`'s.
+ * of runs against the stub `gh` (`test/land.ts`, `test/origin.ts`), whose GraphQL answers the queue read and the enqueue. The pure
+ * decisions are proved by `contracts/land-write.contract.ts`; here is only that the program reads the queue and the branch from the
+ * world and acts on them: a pair of runs queued in parallel with no push and no serial CI run each, then merged, an entry GitHub
+ * removed read back as False with its reason, runs that change a derived path still taking the one slot, and a queue that squashes
+ * refused. The landing on a base with no queue is `land.boundary.test.ts`'s.
  *
  * Its subject is a spawned program, git and `gh`: a boundary file.
  */

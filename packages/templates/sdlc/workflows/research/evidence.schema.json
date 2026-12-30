@@ -3,11 +3,11 @@
   "properties": {
     "question": {
       "type": "string",
-      "description": "The question and the leading option, word for word from the brief."
+      "description": "The question, the leading option and the criteria that would settle it, word for word from the brief."
     },
     "evidence": {
       "type": "array",
-      "description": "What this angle found, each with its source. Empty where it had nothing to do or found nothing.",
+      "description": "What this angle found, each with its source. Empty where it had nothing to do or found nothing, and `unchecked` then says which.",
       "items": {
         "type": "object",
         "properties": {
@@ -46,7 +46,7 @@
     },
     "unchecked": {
       "type": "array",
-      "description": "What could not be read, run or settled, why, and what would settle it. Empty when nothing is.",
+      "description": "What could not be read, run or settled, why, and what would settle it. An angle with nothing to do gives one line that opens with `Nothing to do:` and says why; one that looked and found nothing says where it looked. Empty when none of these holds.",
       "items": {
         "type": "string"
       }

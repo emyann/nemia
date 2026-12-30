@@ -57,7 +57,6 @@ export const runRecordOf = (run: ReturnType<typeof endedRun>) => run && leftReco
  * The runner `ops` of `spec`, its release taking the session's conversation back into the host's folder and removing the session's own,
  * once the inner release has succeeded: nothing of the session runs any more then. A session still at work, which a release leaves alone,
  * is left whole.
- * @param ops The runner.
  * @param spec The harness its runs are of.
  * @param root The runtime's store, whose `runs` folder keeps each harness's runs.
  * @param takenBack How the harness has a conversation taken back (`takenBackBy`).

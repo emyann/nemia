@@ -20,8 +20,8 @@ import { withoutTelemetry } from '../telemetry.ts';
 import { AUTH_FILE, codexHome, FILE_SIGN_IN } from './folder.ts';
 
 /**
- * What the copy of a sign-in carries (`contracts/codex-copied.contract.ts`).
- * @param held Codex's sign-in as its file holds it: its mode, and whether it holds a key and ChatGPT's access token.
+ * What the copy of a sign-in carries (`contracts/codex-copied.contract.ts`), given Codex's sign-in as its file holds it: its mode, and
+ * whether it holds a key and ChatGPT's access token.
  * @public
  */
 export const codexCopyOf: CodexCopyOf = ({ mode, key, tokens }) => {

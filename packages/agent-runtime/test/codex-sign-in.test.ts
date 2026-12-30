@@ -11,7 +11,6 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { codexSignIn } from '../src/index.ts';
 import { codexHarness } from '../src/harness/codex/codex.ts';
-import { CODEX_FILE_SIGN_IN_COMMAND } from '../src/harness/codex/vocabulary.ts';
 
 /** A folder holding a `codex` whose body is `script`, and the environment that finds it first. */
 const stubbed = (script: string) => {
@@ -31,7 +30,7 @@ test('codexSignIn: signed in, signed out with its last line, unknown past the bo
   assert.deepEqual(codexSignIn({ PATH: scratch('ae-codex-none-') }, 5_000), { state: 'unknown' });
 });
 
-test('REFUSED: a walled session of a machine signed in to the keychain, naming the one command that signs in to the file', (t) => {
+test('REFUSED: a walled session of a machine signed in to the keychain, until it is signed in to the file', (t) => {
   const { PATH } = stubbed('[ -s "$CODEX_HOME/auth.json" ] || [ "$2" != -c ]');
   const [host, own] = [scratch('ae-codex-keychain-'), scratch('ae-codex-keychain-own-')];
   vi.stubEnv('CODEX_HOME', host);
@@ -39,9 +38,11 @@ test('REFUSED: a walled session of a machine signed in to the keychain, naming t
   const { prepare } = codexHarness({ harnessBin: PATH.split(':')[0] });
   const request = { name: 'ae/t/1', brief: 'x', cwd: host };
   assert.doesNotThrow(() => prepare!(request, () => ''), 'an unwalled one runs on the keychain');
-  const walled = { ...request, sessionFolder: path.join(own, 'codex'), credentialsFolder: path.join(own, 'login') };
-  assert.throws(
-    () => prepare!(walled, () => ''),
-    (e: Error) => e.message.includes(CODEX_FILE_SIGN_IN_COMMAND) && e.message.includes(path.join(host, 'auth.json')),
-  );
+  const [sessionFolder, credentialsFolder] = [path.join(own, 'codex'), path.join(own, 'login')];
+  const walled = { ...request, sessionFolder, credentialsFolder };
+  assert.throws(() => prepare!(walled, () => ''));
+  fs.rmSync(sessionFolder, { recursive: true });
+  fs.mkdirSync(credentialsFolder);
+  fs.writeFileSync(path.join(credentialsFolder, 'auth.json'), '{}');
+  assert.doesNotThrow(() => prepare!(walled, () => ''));
 });

@@ -2,6 +2,8 @@
  * The home a walled Codex session runs under (`home.ts`), on real files: what the host puts there and never does, what a session can leave
  * there that is not followed, waited on or taken, and a conversation's way through the runner on a stand-in `codex`. Whether a record is
  * taken, kept or left is `recordTaken`'s, proved by `contracts/record-taken.contract.ts`.
+ *
+ * A boundary test: a FIFO made by `mkfifo`, and a stand-in `codex` run by the real worker.
  */
 import { afterEach, describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';

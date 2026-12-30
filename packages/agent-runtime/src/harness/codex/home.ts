@@ -44,10 +44,9 @@ const rolloutCopied = (from: string, to: string) => {
 };
 
 /**
- * The home of the walled session of `r` made ready on the host, in the run's own folder, which is made anew at each spawn; nothing for a
+ * The home of a walled session made ready on the host, in the run's own folder, which is made anew at each spawn; nothing for a
  * session that has none. Never copied: the host's sign-in, its servers' credentials, its databases and logs, and another conversation.
  * Throws where it cannot be written, and for a task that asks Codex for a worktree, which Codex makes inside its home.
- * @param r The spawn request the session is started on.
  */
 export const codexHomeReady = ({ sessionFolder, credentialsFolder, config, resumeFrom }: SpawnRequest) => {
   if (sessionFolder === undefined) return;

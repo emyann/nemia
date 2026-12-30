@@ -72,9 +72,8 @@ export const codexKeptRollout = (threadId: string, home: string) => hostRollout(
  * A Codex thread's rollout, where Codex keeps its own record of the conversation:
  * `<home>/sessions/YYYY/MM/DD/rollout-<local time>-<thread id>.jsonl`. Found by the thread
  * id — the `thread_id` of `exec --json`'s first event, which the worker keeps as the run's `nativeId` — in the session's own home while it
- * is there, then the host's its run names, then the host's now, where a run that names none wrote it.
+ * is there, then the host's its run file names, then the host's now, where a run that names none wrote it.
  * @param threadId The thread's id, as `exec --json` gave it.
- * @param folders The homes the thread's run file names; absent, the host's now alone.
  */
 export const codexRolloutFile = (threadId: string, { sessionFolder, harnessFolder }: RecordFolders = {}) => {
   const own = sessionFolder === undefined ? undefined : codexOwnRollout(sessionFolder, threadId);

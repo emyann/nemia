@@ -6,11 +6,10 @@
  * `~/.agent-engine/parent/ae_t_1.json` on the person's own machine while a test ran.
  *
  * And `os.homedir()` is read in four files and no more (`HOMEDIR_ALLOWED`): the CLI's entry, for the store's default, the wall backend,
- * for the empty home it gives a walled session, and the two that
- * find a harness's own configuration — Claude Code's `~/.claude` and `~/.claude.json`, Codex's `~/.codex`. Those are the
- * harness's home and not the engine's store: a harness really does keep its sessions there, and `CLAUDE_CONFIG_DIR` and `CODEX_HOME`
- * are what move them. A new `os.homedir()` in a store, a service or a core file is refused here, since that is where a silent fallback
- * to the person's own store would live.
+ * for the empty home it gives a walled session, and the two that find a harness's own configuration — Claude Code's `~/.claude` and
+ * `~/.claude.json`, Codex's `~/.codex`. Those are the harness's home and not the engine's store: a harness really does keep its sessions
+ * there, and `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are what move them. A new `os.homedir()` in a store, a service or a core file is refused
+ * here, since that is where a silent fallback to the person's own store would live.
  *
  * Each rule is a pure function over a file's text, proven first on planted sources it must refuse.
  */
@@ -99,8 +98,8 @@ test("src/cli/main.ts is the one module that reads AE_ROOT or names the engine's
 test("os.homedir() is read in the CLI's entry and the harnesses' own homes, and nowhere else", () => {
   assert.equal(
     Object.keys(HOMEDIR_ALLOWED).length,
-    5,
-    "this file's own words say five: a file taken out of the allow-list is said there too",
+    4,
+    "this file's own words say four: a file taken out of the allow-list is said there too",
   );
   const refused = sources()
     .filter((f) => !(f in HOMEDIR_ALLOWED))

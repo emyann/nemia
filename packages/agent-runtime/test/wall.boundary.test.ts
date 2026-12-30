@@ -37,6 +37,7 @@ import { pathWithWall } from 'test-kit/unwalled';
 import { Effect } from 'effect';
 import { commandHarness } from '../src/harness/command/command.ts';
 import { codex } from '../src/harness/codex/codex.ts';
+import { CODEX_FILE_SIGN_IN_COMMAND } from '../src/harness/codex/vocabulary.ts';
 import { CODEX_START } from '../src/harness/codex/stream.ts';
 import { liftSessionDrain, putSessionDrain, sessionDrainFile } from '../src/core/engine/drain.ts';
 import { claudeCodeOps } from '../src/harness/claude/code.ts';
@@ -364,11 +365,9 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('the home of a walled C
           'the walled Codex session settled',
           { everyMs: 100 },
         );
-        const last = (await state()).attempts.at(-1);
-        assert.equal(last?.exitCode, 0, JSON.stringify(last));
+        return (await state()).attempts.at(-1);
       };
-      await run();
-      await run();
+      for (const last of [await run(), await run()]) assert.equal(last?.exitCode, 0, JSON.stringify(last));
       const noted = fs.readdirSync(dirs.work).filter((f) => /^(login|session)\./.test(f));
       assert.deepEqual(noted.sort(), ['login.0', 'login.1', 'session.0', 'session.1']);
       for (const f of noted) {
@@ -383,6 +382,10 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('the home of a walled C
       assert.equal(fs.readFileSync(path.join(host, 'config.toml'), 'utf8'), 'model = "mine"\n');
       assert.deepEqual(fs.readdirSync(copy), ['auth.json'], 'the copy is there, with nothing beside it');
       assert.equal(fs.readFileSync(path.join(copy, 'auth.json'), 'utf8').includes('planted'), false);
+      fs.rmSync(path.join(host, 'auth.json'));
+      const refused = await run();
+      assert.equal(refused?.reason, 'unstartable', 'signed out, the next is not started');
+      assert.ok(refused.error?.includes(CODEX_FILE_SIGN_IN_COMMAND), 'and is told the one command that signs in to the file');
     },
   );
 });

@@ -10,8 +10,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { Effect } from 'effect';
 import { AgentList, Template, WorkflowList } from 'objects';
-import { sourceParts } from '../catalogTemplates.ts';
-import { CATALOGS_KEY } from './catalogs.ts';
+import { CATALOGS_KEY, sourceParts } from './catalogSource.ts';
 import { call, factoryTemplate, listed, read, templates } from './objects.ts';
 import { everyPage } from './read.ts';
 

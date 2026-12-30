@@ -142,7 +142,6 @@
   "packages/agent-orchestrator/src/template/door/templates.store.ts": 2,
   "packages/agent-orchestrator/src/template/given.store.ts": 2,
   "packages/agent-orchestrator/src/template/object/applied-template.verb.ts": 4,
-  "packages/agent-orchestrator/src/template/object/template.verb.ts": 1,
   "packages/agent-orchestrator/src/template/template.store.ts": 1,
   "packages/agent-orchestrator/src/tick/commands.verb.ts": 1,
   "packages/agent-orchestrator/src/token/commands.verb.ts": 1,

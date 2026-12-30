@@ -5,7 +5,7 @@ import { Body, Skeleton } from 'ui/ds';
 import { addOnsQuery } from '@/lib/api/addOns';
 import { factoriesQuery } from '@/lib/api/factories';
 import { templateAgentsQuery, templateQuery, templateWorkflowsQuery } from '@/lib/api/templates';
-import { sourceParts } from '@/lib/catalogTemplates';
+import { sourceParts } from '@/lib/api/catalogSource';
 import { addOnsFor, madeFrom, offeredTemplates } from '@/lib/packages';
 import { gatesOf } from '@/lib/stepTags';
 import { PackageHead, PackageProblems, PackageRow, PackageSection, ReadBeside } from './PackageParts';

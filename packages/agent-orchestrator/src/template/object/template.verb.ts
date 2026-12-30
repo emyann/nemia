@@ -28,6 +28,7 @@ import { renderedAt } from '../../factory/applied/rendered.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 import { catalogPackage, fetchedPackage } from '../../factory/applied/from-catalog.verb.ts';
+import { unlistedFixes } from '../../fixes/upgrade-fixes.ts';
 import { kindRevisions } from '../../list-watch/kind-revisions.verb.ts';
 import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { heldCatalog } from '../../skills/catalog.verb.ts';
@@ -326,14 +327,11 @@ export const templateTree = Effect.fn('templateTree')(function* (name: string) {
   const wiring = 'problems' in read ? undefined : treeWiringOf(read.entries);
   if ('problems' in read || wiring === undefined || !('wiring' in wiring) || tree.digest === undefined) {
     const problems = 'problems' in read ? read.problems : wiring !== undefined && 'error' in wiring ? [wiring.error] : [];
-    const fix =
-      listed === undefined
-        ? `Give each setting a default in its nemia.yaml and fix each problem; nemia template lint ${place} checks it.`
-        : `Its repository, ${listed.from.repository}, is where each setting is given a default and each problem fixed; then read it again with nemia catalogs update ${listed.catalog.name}.`;
+    const where = listed === undefined ? `the nemia.yaml of ${place}` : `its nemia.yaml, in ${listed.from.repository}`;
     return yield* Effect.fail(
       new Invalid({
-        message: `the template ${name} does not render with its settings' defaults${problems.length ? `:\n${problems.join('\n')}\n` : '. '}${fix}`,
-        details: { kind: 'Template', name },
+        message: `the template ${name} does not render with its settings' defaults${problems.length ? `:\n${problems.join('\n')}\n` : '. '}Give each setting a default in ${where}, and fix each problem.`,
+        details: { kind: 'Template', name, ...(listed && { remedies: unlistedFixes(undefined, listed.catalog.name) }) },
       }),
     );
   }

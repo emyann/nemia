@@ -5,7 +5,8 @@ import { CATALOG_SHAPE_WORDS, type Catalog } from 'objects';
 import { CutFrame, PendingButton, TextLink, TrustTag } from '@/components/look';
 import { Glyph, Refusal, Instant } from 'ui/parts';
 import { Body, Button, GrowSurface, type GrowSurfacePlacement, GrowTrigger } from 'ui/ds';
-import { catalogQuery, CATALOGS_KEY, catalogsQuery, removeCatalog, updateCatalog } from '@/lib/api/catalogs';
+import { catalogQuery, catalogsQuery, removeCatalog, updateCatalog } from '@/lib/api/catalogs';
+import { CATALOGS_KEY } from '@/lib/api/catalogSource';
 import { countsLine, staysLine } from '@/lib/catalogWords';
 import { cn } from '@/lib/utils';
 

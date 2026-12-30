@@ -5,9 +5,9 @@ import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogItem, type CatalogShap
 import { CutSelect, TextLink, TrustTag } from '@/components/look';
 import { Refusal, Instant, SideScroll } from 'ui/parts';
 import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader, Title } from 'ui/ds';
-import { catalogQuery, CATALOGS_KEY, setCatalogTrust } from '@/lib/api/catalogs';
+import { catalogQuery, setCatalogTrust } from '@/lib/api/catalogs';
+import { CATALOGS_KEY, templateSource } from '@/lib/api/catalogSource';
 import { catalogAddAsk } from '@/lib/catalogAdd';
-import { templateSource } from '@/lib/catalogTemplates';
 import { CatalogAddSheet } from './CatalogAddSheet';
 import { CatalogActions } from './CatalogCard';
 

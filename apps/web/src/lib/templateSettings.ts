@@ -73,6 +73,7 @@ export const setsOf = (reads: readonly TemplateSettingRead[], given: Readonly<Re
  * none.
  * @param name The setting's name.
  * @param set A `--set` word, `<name>=<value>`.
+ * @public tsverify proves it through this export.
  */
 export const wordGivenOf: WordGivenOf = (name, set) => (set.startsWith(name + '=') ? set.slice(name.length + 1) : null);
 

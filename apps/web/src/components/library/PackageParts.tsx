@@ -56,7 +56,7 @@ export function BroughtLine({ brought, none = 'Brings no block' }: { brought: re
 
 /**
  * A package's head on its own page: the way back to its tab or its catalog, its mark where it has one, its name, version and origin (its
- * catalog's trust label, or official for one Nemia ships), what it is, and its one action.
+ * catalog's trust label, or official for one Nemia builds in), what it is, and its one action.
  */
 export function PackageHead({
   back,
@@ -71,7 +71,7 @@ export function PackageHead({
   mark?: ReactNode;
   name: string;
   version: string | undefined;
-  /** The trust label of the catalog that lists it; none for a package Nemia ships. */
+  /** The trust label of the catalog that lists it; none for one Nemia builds in. */
   trust?: CatalogTrust;
   line: string | undefined;
   action?: ReactNode;

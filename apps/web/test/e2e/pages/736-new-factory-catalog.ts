@@ -76,7 +76,7 @@ async function opensItsPage(page: Page) {
   const its = page.locator(`[data-template-page="${SOURCE}"]`);
   await expectVisible(its.locator('[data-template-workflow="grind"]'), 'its page shows its workflow');
   await expectVisible(its.locator('[data-trust="unreviewed"]'), "and its catalog's trust label");
-  await expectCount(its.locator('[data-trust="official"]'), 0, 'never as one Nemia ships');
+  await expectCount(its.locator('[data-trust="official"]'), 0, 'never as one Nemia builds in');
   const past = await pastNarrow(page);
   if (past > 0) throw new Refused(`the template's page fits a phone's width — it runs ${past} px past it`);
 }

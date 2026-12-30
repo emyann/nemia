@@ -58,7 +58,7 @@ export const STORE_PATHS_BASELINE: Readonly<Record<string, { readonly sites: num
   },
   'packages/agent-orchestrator/src/setup/setup.verb.ts': { sites: 1, why: "whether a step's worktree is there" },
   'packages/agent-orchestrator/src/start/files.store.ts': {
-    sites: 18,
+    sites: 17,
     why: 'the bytes of the Files a person uploads, and the ones of before Files had rows',
   },
   'packages/agent-orchestrator/src/start/start.verb.ts': { sites: 4, why: 'the inputs and the cards a start copies beside its run' },

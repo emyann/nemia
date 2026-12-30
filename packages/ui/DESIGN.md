@@ -125,9 +125,9 @@ follows the spec.
   and its words are in capitals, as every filled action's are. It stays at
   elevation 3 under the pointer, where Material raises it to 4: what floats
   has one height (*The floating layer*).
-- **A cap in a table row** (the gate's Budgets) is the filled field at 32
-  pixels tall with no floating label, where Material's is 56: its column's
-  head and its name to a reader say what it is, and a row stays a row.
+- **A cap in a budget's row** (the gate's Budgets) is the filled field at 32
+  pixels tall with no floating label, where Material's is 56: the bar beside it
+  and its name to a reader say what it is, and a row stays a row.
 - **Secondary and tertiary** are written as neutral ink, not derived from
   accent keys. So selection, state and the kit's tonal parts are ink, and
   colour is kept for the four meanings.
@@ -183,7 +183,8 @@ follows the spec.
   (m3.material.io/components/button-groups/guidelines, read 2026-12-24).
 - **The files strip** (`FileStrip`), the kit's carousel in its uncontained
   layout: square plates 104 by 65 pixels, or 160 by 100 where there is the
-  room, where Material rounds an item to 28 and lays one per place; no state
+  room, where Material rounds an item to 28 and lays one per place, and from
+  48rem of room a column that scrolls down, where Material's only runs across; no state
   layer and no shadow under the pointer, since a layer over a picture tints
   it. The one shown is cut and in ink (`strip.recipe.ts`).
 - **The wipe's line** (`PairCompare`), the kit's slider: a hairline as tall as
@@ -478,6 +479,13 @@ it where the page has a rule that says near; at the limit exactly it is ink. Its
 figures stand in words beside it. The kit's `Meter` ends at its limit, so the
 board does not use it, and `RuleBar` is a chart's.
 
+A step's budget at a gate is read against what recent runs cost too, so it has
+a bar of its own, `BudgetBar`: the fill is what was spent, a thick ink mark the
+cap, and two thin quiet ones the median and the p90, each said under its own
+mark. Each row has a scale of its own, whose largest amount stands at nine
+tenths of the track, so none runs off. The fill turns to the failure hue past
+the cap. It moves nothing: a cap typed is drawn at once.
+
 ### The names the board writes
 
 One name for one colour. The board's own parts write the meanings
@@ -599,9 +607,12 @@ Three small rules hold for every page.
 
 A step's files are looked at in one frame, one at a time (`FilesFrame`): cut
 at its top right, a tick at each other corner, 16 by 9 and at most 70% of the
-window tall. Under it stand, in mono, the file's place, its whole name, its
-size or its lines and a link to a picture's full size, then the step's sentence. A strip of plates follows, and a
-chip for each file that cannot be shown.
+window tall. Under it stands the step's sentence, after New or Removed where a
+gate asks about the file; then, in mono, the file's place, its whole name, its
+size or its lines and a link to a picture's full size. A
+strip of plates follows, and a chip for each file that cannot be shown. From
+48rem of room the strip is a column to the right of the frame, as tall as it,
+that scrolls down.
 
 The same frame stands in the step's panel and at its gate right after the head.
 The icon button at the end of the line under it opens the viewer's sheet, where
@@ -793,8 +804,9 @@ theme change alone cannot say it:
    roles in both schemes. The four meanings are written by hand beside the
    theme until then.
 2. **A carousel with one tab stop.** Each item is a tab stop its props cannot
-   change, so Tab passes every plate of a long files strip. Up and Down leave
-   it at once until then.
+   change, so Tab passes every plate of a long files strip. Where the strip is
+   a row, Up and Down leave it at once until then; where it is a column, they
+   step along it.
 
 ## Elevation
 
@@ -989,7 +1001,7 @@ starting past the frame's cut.
 
 **What holds more sideways than it shows has an arrow to each side**, since a
 bar that fades is easily missed. The two stand in a row above the box, one at
-each end, or under a graph. Where a section's head stands over the box they
+each end, or under a graph and the files strip. Where a section's head stands over the box they
 share its line, together at its right with what they say between them, and
 nothing in the head moves as they come or go; in a narrow column they take the
 next line. A row of whole cards under such a head draws no bar. There are none where all is shown. The one that

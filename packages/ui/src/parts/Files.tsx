@@ -31,7 +31,7 @@ import { Body, Button, Chip, Disclosure, DisclosurePanel, TextField } from '../d
 import { Actor } from './Actor.tsx';
 import { Choice, ChoiceGroup } from './ChoiceGroup.tsx';
 import { FileLabel } from './FileName.tsx';
-import { FilesFrame, type OtherFile } from './FilesFrame.tsx';
+import { FileSaid, FilesFrame, type OtherFile } from './FilesFrame.tsx';
 import { Instant } from './Instant.tsx';
 import { Markdown } from './Markdown.tsx';
 import { OpenWide } from './OpenWide.tsx';
@@ -133,25 +133,25 @@ function Handed({ context }: { context: ViewContext }) {
 }
 
 /**
- * A file with no preview: a chip that opens it in a new tab, a word where it was added or removed, and what is said or asked of it.
- * @param props.path The file's path, from the root of the repository.
- * @param props.url Where it is read.
- * @param props.says The word of how the branch changed it; undefined for a modified one.
+ * A file with no preview: a chip that opens it in a new tab, the word of how it changed and its step's sentence, and what is asked of it.
+ * @param props.file The file: its path from the root of the repository, where it is read, and what is said of it.
  * @param props.children What stands under it: its answers, or the answer it got.
  */
-function OwedRow({ path, url, says, children }: { path: string; url: string; says: string | undefined; children: ReactNode }) {
+function OwedRow({
+  file: { path, url, mark, says },
+  children,
+}: {
+  file: Pick<ReturnType<typeof owedFiles>[number], 'path' | 'url' | 'mark' | 'says'>;
+  children: ReactNode;
+}) {
   return (
     <li data-owed-row={path} title={path} className="flex min-w-0 flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div>
         <Chip href={url} target="_blank" rel="noreferrer" className="max-w-full" classNames={{ label: 'min-w-0' }}>
           <FileLabel name={path} />
         </Chip>
-        {says !== undefined && (
-          <Body size="small" component="span" colorRole="on-surface-variant">
-            {says}
-          </Body>
-        )}
       </div>
+      <FileSaid mark={mark} says={says ?? null} />
       {children}
     </li>
   );
@@ -359,7 +359,7 @@ function Judging({ context }: { context: ViewContext }) {
       {chips.length > 0 && (
         <ul className="flex flex-col gap-4">
           {chips.map((file) => (
-            <OwedRow key={file.path} path={file.path} url={file.url} says={file.says}>
+            <OwedRow key={file.path} file={file}>
               {answerOf(file.path, rowOf(file.path))}
             </OwedRow>
           ))}
@@ -410,7 +410,7 @@ function Answered({ context }: { context: ViewContext }) {
       {chips.length > 0 && (
         <ul className="flex flex-col gap-4">
           {chips.map((file) => (
-            <OwedRow key={file.path} path={file.path} url={file.url} says={file.says}>
+            <OwedRow key={file.path} file={file}>
               <Said file={file} />
             </OwedRow>
           ))}

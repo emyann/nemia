@@ -36,12 +36,13 @@ const YOURS: LibraryItem[] = [
   item('McpServer', 'tracker', null),
 ];
 
-/** What Nemia comes with: a skill, an agent, a server and a workflow, the workflow used by one factory. */
+/** What Nemia comes with: a skill, an agent, a server, a workflow and a place, the last two used by one factory. */
 const BUILT_IN: LibraryItem[] = [
   builtin('Skill', 'grilling', 'Interviews a person until the plan is clear.'),
   builtin('Agent', 'argus', 'Reads the stats and says what to change.'),
   builtin('McpServer', 'github', null),
   builtin('Workflow', 'stats-review', 'A weekly review of what the factory spent and where it stalled.', ['nemia']),
+  builtin('Place', 'git', 'Gives each step of a run its own git worktree, on a branch of the repository its factory works on.', ['forge']),
 ];
 
 /** The tab over the library's groups and the two catalogs of packages the person added, the harness's agents none. */
@@ -103,6 +104,10 @@ export const Every: Story = {
     await expect(await page.findByRole('searchbox', { name: 'Filter' })).toHaveValue('');
     await expect(page.queryByRole('button', { name: 'Clear search' }), 'nothing typed, nothing to clear').toBeNull();
     await expect(cards(canvasElement)).toContain('Workflow.stats-review');
+    const place = canvasElement.querySelector<HTMLElement>('[data-library-item="Place.git"]')!;
+    await expect(place).toHaveTextContent('Built in');
+    await expect(within(place).queryByRole('link', { name: 'git' }), 'a place has no page').toBeNull();
+    await expect(within(place).getByRole('link', { name: 'forge' })).toHaveAttribute('href', '/factories/forge/settings');
     const writers = cards(canvasElement).filter((card) => card?.startsWith('workflow/writer@'));
     await expect(writers, 'one name from two catalogs is two cards').toEqual([
       'workflow/writer@alice-packages',
@@ -125,12 +130,20 @@ export const Every: Story = {
   },
 };
 
-/** At 360 px: the cards stack in one column, and nothing scrolls sideways. */
+/** At 360 px: the cards stack in one column, nothing scrolls sideways, and every kind and source is seen, on as many lines as it takes. */
 export const EveryNarrow: Story = {
   beforeEach: phone,
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole('searchbox', { name: 'Filter' });
+    const page = within(canvasElement);
+    await page.findByRole('searchbox', { name: 'Filter' });
     await fits();
+    for (const name of ['Kind', 'Source']) {
+      const row = page.getByRole('radiogroup', { name });
+      const { right } = row.getBoundingClientRect();
+      await expect(right, `${name} ends inside the page`).toBeLessThanOrEqual(document.documentElement.clientWidth);
+      for (const chip of within(row).getAllByRole('radio'))
+        await expect(chip.getBoundingClientRect().right, `${chip.textContent} is in view`).toBeLessThanOrEqual(right);
+    }
   },
 };
 
@@ -142,6 +155,8 @@ export const ByKind: Story = {
     await waitFor(() => expect(cards(canvasElement)).toEqual(['workflow/writer@alice-packages']));
     await expect(page.getByRole('radio', { name: 'Workflows' })).toBeChecked();
     await expect(page.getByRole('radio', { name: 'alice-packages' })).toBeChecked();
+    await userEvent.click(page.getByRole('radio', { name: 'Places' }));
+    await expect(args.onView).toHaveBeenLastCalledWith({ kind: 'place', source: '@alice-packages' });
     await userEvent.click(page.getByRole('radio', { name: 'Agents' }));
     await expect(args.onView).toHaveBeenLastCalledWith({ kind: 'agent', source: '@alice-packages' });
     await userEvent.click(page.getByRole('radio', { name: 'nemia-packages' }));

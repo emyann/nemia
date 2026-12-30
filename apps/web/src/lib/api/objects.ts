@@ -71,6 +71,7 @@ import {
   type VolumeSpec,
   Hire,
   HireList,
+  PlaceList,
   ProgramList,
   LibraryAdd,
   LibraryAddList,
@@ -843,6 +844,9 @@ export const mcpServers = {
 /** What an agent's copy into the library may have done, and what to look at before sending it again. */
 const AGENT_COPY_WRITTEN = "The copy may be written: read the library's agents again before copying it again.";
 
+/** The part of a list's query that asks the builtins alone, empty where every item is asked. */
+const from = (origin?: 'builtin') => (origin ? { origin } : {});
+
 /**
  * The store's library, in no namespace: its MCP servers (`GET /api/mcpservers`), the user library's beside Nemia's own, which a factory
  * adds; and each kind's items with the factories that add each, every page.
@@ -852,7 +856,7 @@ export const library = {
     everyPage((asked) => call((c) => c.mcpservers.listLibrary({ query: asked }).pipe(Effect.flatMap(listed)), read(McpServerList))),
   skills: (origin?: 'builtin') =>
     everyPage((asked) =>
-      call((c) => c.skills.listLibrary({ query: { ...(origin && { origin }), ...asked } }).pipe(Effect.flatMap(listed)), read(SkillList)),
+      call((c) => c.skills.listLibrary({ query: { ...from(origin), ...asked } }).pipe(Effect.flatMap(listed)), read(SkillList)),
     ).then((l) => [...l.items]),
   /** The library's skill `name` of `origin`, with the factories that use it. */
   skill: (name: string, origin: 'user' | 'builtin') =>
@@ -865,15 +869,14 @@ export const library = {
     ),
   agents: (origin?: 'builtin') =>
     everyPage((asked) =>
-      call((c) => c.agents.listLibrary({ query: { ...(origin && { origin }), ...asked } }).pipe(Effect.flatMap(listed)), read(AgentList)),
+      call((c) => c.agents.listLibrary({ query: { ...from(origin), ...asked } }).pipe(Effect.flatMap(listed)), read(AgentList)),
     ).then((l) => [...l.items]),
   workflows: (origin?: 'builtin') =>
     everyPage((asked) =>
-      call(
-        (c) => c.workflows.listLibrary({ query: { ...(origin && { origin }), ...asked } }).pipe(Effect.flatMap(listed)),
-        read(WorkflowList),
-      ),
+      call((c) => c.workflows.listLibrary({ query: { ...from(origin), ...asked } }).pipe(Effect.flatMap(listed)), read(WorkflowList)),
     ).then((l) => [...l.items]),
+  /** The places Nemia comes with, each with the factories that use it. */
+  places: () => everyPage((asked) => call((c) => c.places.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(PlaceList))),
   agentSources: () => call((c) => c.agents.sources({ query: {} }), read(AgentSources)),
   /** The agent file `file` of the daemon's machine copied into your library as `name`. */
   copyAgent: (name: string, file: string) =>

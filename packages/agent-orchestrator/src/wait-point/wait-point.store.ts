@@ -11,12 +11,12 @@ import type { FilesAnswer } from '../../contracts/files-answered.contract.ts';
 import type { GateWait, HoldWait, ReleaseWait } from '../../contracts/wait-point.contract.ts';
 import { RunId } from '../record/record.model.ts';
 import type { Answer } from '../../contracts/answer.contract.ts';
-import type { ApprovalHoldPut, TakenBack, TakesMark } from '../record/record.ts';
+import type { ApprovalHoldPut, MeasuredCosts, TakenBack, TakesMark } from '../record/record.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
 
 /**
  * What completes a gate, as the approval's file says it: when a person approved, the words they gave, their answers and note as data, the
- * caps they set, and who they are.
+ * caps they set with what recent runs had measured of those steps, and who they are.
  */
 export type GateResult = {
   at: string;
@@ -24,6 +24,7 @@ export type GateResult = {
   answers?: readonly Answer[];
   note?: string;
   budgets?: Record<string, number>;
+  measured?: MeasuredCosts;
   declined?: { node: string; name: string }[];
   accepted?: { node: string; name: string }[];
   files?: readonly FileAt[];

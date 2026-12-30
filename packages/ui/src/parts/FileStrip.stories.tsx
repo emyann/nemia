@@ -32,20 +32,22 @@ const FIFTY: FrameFile[] = Array.from({ length: 50 }, (_, i) => ({
   says: null,
 }));
 
-/** A strip that shows the file it is told to, in the container its plates are sized by. */
-function Kept({ shown: first, onShow, files, width }: Parameters<typeof FileStrip>[0] & { width: number }) {
+/** A strip that shows the file it is told to, in the container its plates are sized by; `height` is that of a frame it stands beside. */
+function Kept({ shown: first, onShow, files, width, height }: Parameters<typeof FileStrip>[0] & { width: number; height?: number }) {
   const [shown, setShown] = useState(first);
   return (
     <div style={{ ...ON_CARD, display: 'block', width }}>
       <div className="@container/files">
-        <FileStrip
-          files={files}
-          shown={shown}
-          onShow={(id) => {
-            onShow(id);
-            setShown(id);
-          }}
-        />
+        <div style={height === undefined ? undefined : { height, width: 168 }}>
+          <FileStrip
+            files={files}
+            shown={shown}
+            onShow={(id) => {
+              onShow(id);
+              setShown(id);
+            }}
+          />
+        </div>
       </div>
     </div>
   );
@@ -132,6 +134,36 @@ export const Fifty: Story = {
     await expect(middle.querySelector('img')).toBeNull();
     await expect(canvasElement.querySelectorAll('img').length).toBeLessThan(50);
     await expect(first.getBoundingClientRect().right).toBeLessThan(strip.left);
+  },
+};
+
+/**
+ * Beside a frame, in 48rem or more: a column that scrolls down and never sideways, with no arrows. Down shows the plate under the one shown
+ * and brings it whole into view, Up the one above, and at an end neither leaves the strip.
+ */
+export const Column: Story = {
+  args: { files: FIFTY, shown: 'p3' },
+  render: (args) => <Kept {...args} width={800} height={420} />,
+  play: async ({ canvas, canvasElement, args, userEvent }) => {
+    const scroller = canvasElement.querySelector<HTMLElement>('[data-slot="carousel-scroller"]')!;
+    const whole = (at: number) => {
+      const [strip, plate] = [scroller, platesOf(canvasElement)[at]].map((part) => part.getBoundingClientRect());
+      return plate.top >= strip.top && plate.bottom <= strip.bottom;
+    };
+    await expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
+    await expect(canvas.queryByRole('button', { name: 'Scroll right' })).toBeNull();
+    await waitFor(() => expect(whole(2)).toBe(true));
+    platesOf(canvasElement)[2].querySelector('button')!.focus();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    await expect(args.onShow).toHaveBeenLastCalledWith('p5');
+    await waitFor(() => expect(whole(4)).toBe(true));
+    await expect(platesOf(canvasElement)[4]).toContainElement(document.activeElement as HTMLElement);
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}');
+    await expect(args.onShow).toHaveBeenLastCalledWith('p1');
+    await expect(platesOf(canvasElement)[0]).toContainElement(document.activeElement as HTMLElement);
+    await waitFor(() => expect(scroller.scrollTop).toBeLessThanOrEqual(6));
+    await waitFor(() => expect(platesOf(canvasElement)[0].querySelector('img')).not.toBeNull());
+    (document.activeElement as HTMLElement).blur();
   },
 };
 

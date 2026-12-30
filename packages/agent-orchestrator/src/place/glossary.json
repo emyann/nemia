@@ -29,7 +29,7 @@
     },
     {
       "term": "Place",
-      "meaning": "where a run's steps keep their work: the git place gives each step a worktree on a branch of its own, and reads and acts on the repository for it.",
+      "meaning": "where a run's steps keep their work: the git place gives each step a worktree on a branch of its own, and reads and acts on the repository for it. A place names itself and says what it is for (`PlaceDeclared`), and is served read-only as the kind `Place` (`GET /api/places`, `nemia get places`), with the factories that use it: for the git place, each one with a volume its steps may write (`placeUsersOf`, `packages/agent-orchestrator/src/place/object/place-users.ts`).",
       "type": "PlaceService",
       "see": {
         "label": "The orchestrator",
@@ -69,7 +69,13 @@
       "retired": [
         {
           "spelling": "head",
-          "card": "decision 9: the place speaks its own words; git's stay in the adapter"
+          "card": "decision 9: the place speaks its own words; git's stay in the adapter",
+          "kept": [
+            {
+              "path": "packages/agent-orchestrator/src/place/object/place.verb.ts",
+              "why": "the keyspace's head a served list was read at (`AtRevisions`), no branch's"
+            }
+          ]
         },
         {
           "spelling": "heads",

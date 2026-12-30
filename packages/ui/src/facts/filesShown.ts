@@ -14,8 +14,11 @@ import { extensionOf, viewerOf } from './viewers.ts';
 /** A file the api serves: its name, its link and its kind. */
 export type ServedFile = Extract<StepArtifact, { url: string }>;
 
-/** What is read of a file served: its size is only its reader's, so a file listed with none, as a gate lists its files, is shown too. */
-type ServedFacts = Omit<ServedFile, 'size'> & { readonly size?: number | undefined };
+/**
+ * What is read of a file served: its size is only its reader's, so a file listed with none, as a gate lists its files, is shown too. `mark`
+ * is the word of how it changed, where the list says it.
+ */
+type ServedFacts = Omit<ServedFile, 'size'> & { readonly size?: number | undefined; readonly mark?: string | undefined };
 
 /** What is read of any file. */
 export type FileFacts = ServedFacts | StepArtifact;
@@ -23,12 +26,14 @@ export type FileFacts = ServedFacts | StepArtifact;
 /**
  * A file the frame shows, known by its key (`fileKey`), as the look's `FrameFile` takes it: a text's `src` is where it is read, a
  * picture's and a pair's where their previews are, `full` where the originals are, and `thumb` where the small picture of a plate is, a
- * pair's being its after's.
+ * pair's being its after's. `mark` is the word of how it changed and `size` its bytes, a pair's being its after's, each where known.
  */
 export type FramedFile = {
   readonly id: string;
   readonly name: string;
   readonly says: string | null;
+  readonly mark?: string;
+  readonly size?: number;
 } & (
   | { readonly kind: 'picture'; readonly src: string; readonly thumb: string; readonly full: string }
   | {
@@ -99,7 +104,13 @@ const rankOf = (file: ServedFacts) => {
 
 /** A served file as the frame takes it. */
 function framedOf(file: ServedFacts) {
-  const said = { id: fileKey(file), name: file.name, says: file.says ?? null };
+  const said = {
+    id: fileKey(file),
+    name: file.name,
+    says: file.says ?? null,
+    ...(file.mark === undefined ? {} : { mark: file.mark }),
+    ...(file.size === undefined ? {} : { size: file.size }),
+  };
   const before = beforeOfFile(file);
   const thumb = thumbnailOf(file.url);
   if (before) {

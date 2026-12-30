@@ -52,9 +52,14 @@ test('runFileRows: each file under the folders its path names, each folder once,
 });
 
 /** A picture listed with no size, as a gate lists it. */
-const sizeless = (rel: string, says?: string) => ({ ...served(rel), kind: 'image' as const, size: undefined, ...(says ? { says } : {}) });
+const sizeless = (rel: string, mark?: 'New' | 'Removed') => ({
+  ...served(rel),
+  kind: 'image' as const,
+  size: undefined,
+  ...(mark ? { mark } : {}),
+});
 
-test('runFileRows: a file listed with no size says what is said of it, or nothing', () => {
+test('runFileRows: a file listed with no size says how it changed, or nothing', () => {
   assert.deepEqual(shape([sizeless('a.png'), sizeless('b.png', 'Removed')]), [
     [0, 'a.png', null],
     [0, 'b.png', 'Removed'],

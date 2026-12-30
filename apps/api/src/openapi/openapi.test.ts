@@ -123,6 +123,7 @@ test('the document is the one Effect writes of the Api, and holds, for each of K
     Skill: '/api/namespaces/{namespace}/skills/{name}',
     Template: '/api/templates/{name}',
     AddOn: '/api/addons/{name}',
+    Place: '/api/places/{name}',
     Subscription: '/api/subscriptions/{name}',
     Event: '/api/events/{name}',
     UngrantedCall: '/api/ungrantedcalls/{name}',

@@ -77,6 +77,7 @@ export const WATCHED_KIND_NAMES = [
   'Skill',
   'Workflow',
   'Template',
+  'Place',
   'Run',
 ] as const;
 
@@ -109,6 +110,9 @@ const definitionOf = (kind: string) => (rest: string) => {
  * every skill's revision and a watch sends them again.
  */
 const everySkill = (_namespace: string, _name: string) => ({ namespace: null, name: null }) satisfies Target;
+
+/** Every place, for a factory's record: which factories use a place is read off each one's volumes, so a write of any may change it. */
+const everyPlace = (_namespace: string, _name: string) => ({ namespace: null, name: null }) satisfies Target;
 
 /** The index's record of what a factory's rules and instruction hold, which the Factory is made of: named by the factory's own name. */
 const wordsOfFactory = (rest: string) => {
@@ -176,6 +180,7 @@ export const WATCHED_KINDS = {
   ],
   Workflow: [{ table: 'definitions', own: true, target: ofRow(definitionOf('workflow')) }],
   Template: [{ table: 'definitions', own: true, target: ofRow(definitionOf('template')) }],
+  Place: [{ table: 'factories', own: false, target: everyPlace }],
   Run: [{ table: 'runs', own: true, target: tableTarget }],
 } as const satisfies Record<WatchedKind, readonly Source[]>;
 

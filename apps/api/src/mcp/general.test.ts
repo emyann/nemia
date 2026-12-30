@@ -129,6 +129,19 @@ test("get of a factory's library adds, of the factories, and of a namespace's ag
   assert.ok(agents.seen[0]?.path.includes('repo=%2Fsome%2Frepo'));
 });
 
+test('get of places, listed and one by its name, reads the store-wide routes and answers the place, as `nemia get places` does', async () => {
+  const list = await asked('get', { resource: 'places' });
+  const one = await asked('get', { resource: 'places', name: 'test' });
+  assert.deepEqual(
+    [list, one].map(({ seen }) => seen.map((r) => [r.method, r.path.split('?')[0]])),
+    [[['GET', '/api/places']], [['GET', '/api/places/test']]],
+  );
+  for (const { result } of [list, one]) {
+    assert.equal(result.isError, undefined);
+    assert.ok(textOf(result).includes('builtin'), 'the answer holds the place, with its origin');
+  }
+});
+
 test('delete of cards by a name, and label of runs, ask the routes of their kinds in default where no namespace is given', async () => {
   const dropped = await asked('delete', { resource: 'cards', name: 'idea' });
   assert.deepEqual(

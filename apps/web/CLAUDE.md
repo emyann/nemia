@@ -170,14 +170,14 @@ link or text is drawn, a list past 12 folded behind its count, a key's meaning o
 in Source the file as written by `fileLines` and `frontmatterLines`, `packages/ui/src/facts/fileLines.ts`, proved by
 `packages/ui/contracts/frontmatter-lines.contract.ts`), which names no workflow or agent: a page builds its rows (`cardKeysOf`, `stepFileKeys`,
 `agentFileKeys`, `skillFileKeys`, `pageFileKeys`);
-`FilesFrame` for a list of files shown one at a time in one frame over a strip of them all, from props alone (a picture whole, a pair
+`FilesFrame` for a list of files shown one at a time in one frame, over a strip of them all or, from the container's `@3xl`, beside it, from props alone (a picture whole, a pair
 compared, a text by its first forty lines, a log by its last; its caller holds which file is shown, hands the one `read` of the text
 shown and draws its `markdown`; its arrows and B work while the focus is in it, so a sheet that opens on it gives it `takesFocus`;
 `action` stands at the end of its line, and a chip opens in the page or in a tab, `opens`), and its four parts where one is wanted
 alone: `TickedFrame` for the frame, cut with three ticks, what fills it `absolute inset-0`;
 `PairCompare` for a before and an after by Wipe, Side or Blink;
 `PairMark` for the mark of a pair;
-`FileStrip` for the strip, inside a `@container/files`, whose plates load their pictures only once near and whose number tag carries a
+`FileStrip` for the strip, inside a `@container/files`, a row with an arrow to each side under it, or a column from `@3xl`, whose plates load their pictures only once near and whose number tag carries a
 check or a cross where the file is `answered`, so no picture is covered (what they decide is `packages/ui/src/facts/filesFrame.ts`, proved by
 `packages/ui/contracts/files-frame.contract.ts`);
 `FileName` for a file's name too long for its place, cut in its middle with its extension and the six characters before it whole and the
@@ -208,7 +208,7 @@ scale, flat pips before its word (`rungOf` and `levelOf`, `packages/ui/src/facts
 `packages/ui/contracts/rank.contract.ts`; `packages/ui/DESIGN.md`, *A rank*; an effort or a permission mode is drawn by `agent/RankWord.tsx`, which reads its
 scale from the key form and the models and draws `Level`, so no page works one out, and a story that draws it holds `scales` or `Scaled`
 of `.storybook/scales.tsx`), and `LimitBar` for an amount against its limit, a step's spend and memory, its tick at four fifths and room
-past it (`limitFillOf`, `lib/limitBar.ts`, proved by `contracts/limit-bar.contract.ts` for whole figures: dollars go in as millionths,
+past it (a step's budget at a gate, with its median and p90, is `BudgetBar`'s, `packages/ui/src/parts/BudgetBar.tsx`) (`limitFillOf`, `lib/limitBar.ts`, proved by `contracts/limit-bar.contract.ts` for whole figures: dollars go in as millionths,
 `millionthsOf`);
 `Glyph` for one of the navigation's glyphs by its `GlyphName` (with `folder`, `schema`, braces for a schema file, `picture`, `doc` and
 `code` for a file's row, `template` and `program` for those two kinds, `packet`, a page with a folded corner, for a handoff's chip, and

@@ -102,7 +102,8 @@ test("the run page's timeline: a row per try's session and per check, in the api
             said: null,
             skills: null,
             used,
-            session: span('t-1', 'ended', '12s', '19m42s', { filedAt: T(0), spawnedAt: T(0, 12), endedAt: T(19, 54) }),
+            ran: { spawnedAt: T(0, 12), endedAt: T(19, 54), ms: 1_182_000, said: '19m42s' },
+            session: span('t-1', 'running', '12s', 'still running, no end yet', { filedAt: T(0), spawnedAt: T(0, 12) }),
             check: span('c-1', 'ended', '1s', '58s', { filedAt: T(19, 56) }),
           },
           {
@@ -110,6 +111,7 @@ test("the run page's timeline: a row per try's session and per check, in the api
             round: 1,
             sessionOf: 1,
             said: "its session is try 1's, checked again",
+            ran: null,
             skills: null,
             used: null,
             session: null,
@@ -119,9 +121,10 @@ test("the run page's timeline: a row per try's session and per check, in the api
             try: 3,
             round: 1,
             sessionOf: 1,
-            said: "answered try 1's session: waited 6m00s for the answer, ran 9m00s",
+            said: "answered try 1's session: waited 6m00s for the answer",
+            ran: { spawnedAt: T(42), endedAt: null, ms: null, said: 'still running, no end yet' },
             skills: null,
-            turn: { asked: true, heldFrom: T(36), spawnedAt: T(42), endedAt: T(51) },
+            turn: { asked: true, heldFrom: T(36), spawnedAt: T(42), endedAt: null },
             used: { ...UNMEASURED, cost: '$0.40', costUsd: 0.4 },
             session: null,
             check: null,
@@ -137,6 +140,7 @@ test("the run page's timeline: a row per try's session and per check, in the api
             round: 1,
             sessionOf: null,
             said: null,
+            ran: null,
             skills: null,
             used: null,
             session: span('t-lost', 'unknown', 'not on the record', 'not on the record'),
@@ -168,7 +172,8 @@ test("the run page's timeline: a row per try's session and per check, in the api
   );
   const cell = (name: string) => [...html.matchAll(new RegExp(`data-cell="${name}"[^>]*>([^<]*)<`, 'g'))].map((m) => unescaped(m[1]));
   assert.deepEqual(cell('queued'), ['12s', '1s', '1s', '14s']);
-  assert.deepEqual(cell('ran'), ['19m42s', '58s', 'still running, no end yet', '20m40s, 1 still running']);
+  assert.deepEqual(cell('ran'), ['19m42s', '58s', 'still running, no end yet', 'still running, no end yet', '20m40s, 1 still running']);
+  assert.ok(html.includes(`dateTime="${T(19, 54)}"`), 'a try answered ended with its own turn, though its session still runs');
   assert.ok(
     html.includes(`<time dateTime="${T(0, 12)}"`) || html.includes(`datetime="${T(0, 12)}"`),
     'each instant as the engine wrote it, on its <time>',
@@ -180,7 +185,7 @@ test("the run page's timeline: a row per try's session and per check, in the api
   );
   assert.match(timeToTheSecond(filed), /^\d{1,2}:00:12 [AP]M$/);
   assert.match(unescaped(html), /try 2<\/td><td colSpan="5"[^>]*>its session is try 1's, checked again/i);
-  assert.match(unescaped(html), /try 3<\/td><td colSpan="5"[^>]*>answered try 1's session: waited 6m00s for the answer, ran 9m00s/i);
+  assert.match(unescaped(html), /try 3<\/td><td colSpan="4"[^>]*>answered try 1's session: waited 6m00s for the answer</i);
   assert.deepEqual(
     cell('cost').slice(2, 5),
     ["in try 1's session", '', '$0.40'],
@@ -264,8 +269,18 @@ test("the timeline has a cost column: what each try cost, `not measured` where n
       {
         ...base.steps[0],
         timeline: [
-          { try: 1, round: 1, session: span('t-1'), sessionOf: null, said: null, check: span('t-1-check'), used: used(1.75), skills: null },
-          { try: 2, round: 2, session: span('t-2'), sessionOf: null, said: null, check: null, used: used(null), skills: null },
+          {
+            try: 1,
+            round: 1,
+            session: span('t-1'),
+            sessionOf: null,
+            said: null,
+            check: span('t-1-check'),
+            used: used(1.75),
+            ran: null,
+            skills: null,
+          },
+          { try: 2, round: 2, session: span('t-2'), sessionOf: null, said: null, check: null, used: used(null), ran: null, skills: null },
         ],
       },
     ],

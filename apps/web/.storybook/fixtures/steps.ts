@@ -8,8 +8,9 @@ import { FLAG_PNG } from './flag';
 
 /** The instant the stories read the run at. */
 export const NOW = new Date('2026-10-12T17:11:00.000Z');
-const AT = '2026-10-12T17:02:00.000Z';
-const ENDED = '2026-10-12T17:06:30.000Z';
+/** When a try of these fixtures started, and when it ended. */
+export const AT = '2026-10-12T17:02:00.000Z';
+export const ENDED = '2026-10-12T17:06:30.000Z';
 
 
 export const CODES = {

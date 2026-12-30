@@ -112,7 +112,7 @@ describe("`timelineRows`: a run's timeline as rows, each the timeline's own fiel
       const label = `0${i + 1} ${step.name}`;
       for (const t of tl.steps[step.name]) {
         assert.equal(valueOf(rows, label, 'queued', t.try), t.session!.queuedMs!, `${label} queued`);
-        assert.equal(valueOf(rows, label, 'ran', t.try), t.session!.ranMs!, `${label} ran`);
+        assert.equal(valueOf(rows, label, 'ran', t.try), t.ran!.ms!, `${label} ran`);
         assert.equal(valueOf(rows, label, 'cost', t.try), t.used?.costUsd, `${label} cost`);
         assert.equal(valueOf(rows, `${label} check`, 'queued', t.try), t.check?.queuedMs ?? undefined, `${label} check queued`);
         assert.equal(valueOf(rows, `${label} check`, 'ran', t.try), t.check?.ranMs ?? undefined, `${label} check ran`);
@@ -233,15 +233,16 @@ describe("`timelineRows`: a run's timeline as rows, each the timeline's own fiel
     assert.equal(valueOf(rows, 'run', 'check'), 0, 'no check, no time in one');
     assert.equal(valueOf(rows, 'run', 'answer'), 0, 'no answer, no time waiting on one');
   });
-  test("a run answered then approved: its wait on the answer and its wait at the gate are two parts, its session's times are one row and its cost one a try", () => {
+  test("a run answered then approved: its wait on the answer and its wait at the gate are two parts, its session's queue is one row, and its run time and its cost one a try", () => {
     const tl = timeline(ANSWERED, filedViews(new Map([['ask', HELD]]), new Map([['ask', at('10:00')]])), [ASK]);
     const rows = timelineRows(ANSWERED, tl, [ASK]);
     assert.deepEqual(
       rows.map((r) => [r.of, r.try, r.part, r.value]),
       [
         ['try', 1, 'queued', MIN],
-        ['try', 1, 'ran', 13 * MIN],
+        ['try', 1, 'ran', 4 * MIN],
         ['try', 1, 'cost', 3],
+        ['try', 2, 'ran', 9 * MIN],
         ['try', 2, 'cost', 1],
         ['step', null, 'tries', 2],
         ['run', null, 'wall', 20 * MIN],
@@ -252,7 +253,8 @@ describe("`timelineRows`: a run's timeline as rows, each the timeline's own fiel
       ],
     );
     const run = (part: TimelineRow['part']) => valueOf(rows, 'run', part);
-    assert.equal(valueOf(rows, '01 ask', 'ran', 1) + run('queued') + run('answer'), run('wall'), 'what ran, queued and waited is the wall');
+    const ran = [1, 2].map((n) => valueOf(rows, '01 ask', 'ran', n));
+    assert.equal(ran[0] + ran[1] + run('queued') + run('answer'), run('wall'), 'what ran, queued and waited is the wall');
     const signedDone: TaskClock = { ...HELD, state: { ...HELD.state, attempts: [turn(0, '10:01', '10:05'), turn(1, '10:11', '10:20')] } };
     const back = timelineRows(
       ANSWERED,

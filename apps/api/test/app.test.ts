@@ -303,6 +303,7 @@ const settledTimeline = (taskId: string) => [
     said: null,
     check: null,
     skills: null,
+    ran: { spawnedAt: at, endedAt: at, ms: 0, said: '0s' },
     session: {
       taskId,
       at: 'ended',

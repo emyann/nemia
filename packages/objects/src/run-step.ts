@@ -171,7 +171,7 @@ export const TimelineTry = Schema.Struct({
   }),
   said: NullString.annotate({
     description:
-      "The sentence of a try that ran no session of its own, in the package's words: that it answered try N's session, how long the step waited for the answer where it asked one and how long the turn ran, or that a recheck reached it; null on a try that owns its session.",
+      "The sentence of a try that ran no session of its own, in the package's words: that it answered try N's session, how long the step waited for the answer where it asked one, and that its turn has not spawned where it has not, or that a recheck reached it; null on a try that owns its session.",
   }),
   check: Schema.NullOr(TaskSpanSchema).annotate({
     description: "Its check's task on the clock; null for a try whose check was never filed.",
@@ -179,6 +179,17 @@ export const TimelineTry = Schema.Struct({
   used: Schema.NullOr(StepUsed).annotate({
     description:
       "What the try itself used, in nemia decide's words: the tries of one session add up to what the session used. Null on a try that ran no turn, `sessionOf` naming the try whose session it is in.",
+  }),
+  ran: Schema.NullOr(
+    Schema.Struct({
+      spawnedAt: Schema.String.annotate({ description: 'When its own turn was first spawned, an ISO 8601 time.' }),
+      endedAt: NullString.annotate({ description: 'When its own turn last ended; null while it runs, or where it is not known.' }),
+      ms: NullNumber.annotate({ description: 'The milliseconds it ran; null while it runs, or where it cannot be measured.' }),
+      said: Schema.String.annotate({ description: 'The time it ran, in words: a duration, or why there is none.' }),
+    }),
+  ).annotate({
+    description:
+      "How long the try itself ran: the tries of one session add up to the session's ranMs. Null on a try that ran no turn, or whose turn has not spawned.",
   }),
   skills: Schema.NullOr(List(LoadedSkill)).annotate({
     description:

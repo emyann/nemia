@@ -195,6 +195,7 @@ const triedWith = () => {
     said: null,
     check: null,
     used: cost === null ? null : usedAt(cost),
+    ran: null,
     skills,
   });
   return runOf({

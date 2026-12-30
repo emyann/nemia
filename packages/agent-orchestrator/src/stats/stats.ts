@@ -80,11 +80,11 @@ export type RunKeys = { run: string; factory: string; workflow: string; repo: st
 
 /**
  * One try of one step that ended, on the UTC day it ended: its check's end, or its session's where it has no check. `agent` is the
- * step's agent, null where it names none. `ranMs` is its session's and its checks' run times, `checkMs` its checks' alone, together
- * with their waits on a condition (`checksMsOf`), `costUsd`
+ * step's agent, null where it names none. `ranMs` is how long it ran itself and its checks' run times, `checkMs` its checks' alone,
+ * together with their waits on a condition (`checksMsOf`), `costUsd`
  * what it cost itself, `check` its check's verdict, null with no check, and `gateWaitMs` the wait for a person's approval of this try:
  * each null where not measured. A try that answered an earlier try's session is a fact of its own, ended when its turn did, with its own
- * cost, tokens and tool calls and no run time, which stays whole on the try that filed the session; a recheck's try has none of them.
+ * run time, cost, tokens and tool calls; a recheck's try has none of them, and its `ranMs` is its checks' alone.
  * `denied` names each call its session was refused, one per call, one nobody judged left out (`deniedApart`); null for a try that ran no
  * session of its own (a recheck's), and for a session an end of which does not say its denials (`deniedCallsOf`: a harness that cannot
  * say, an older journal). `skills` names each skill its session loaded, one per load, `[]` for none; null for a try with no session of
@@ -389,7 +389,7 @@ function tryFactsOf(r: RunRead) {
           step: step.name,
           try: t.try,
           agent: step.agent?.name ?? null,
-          ranMs: knownSum([t.session?.ranMs, checkMs]),
+          ranMs: knownSum([t.ran?.ms, checkMs]),
           checkMs,
           costUsd: t.used?.costUsd ?? null,
           ...consumedFacts(t.used),

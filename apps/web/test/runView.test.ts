@@ -236,7 +236,10 @@ const clock = () => ({
   run: total,
   slot: null,
   steps: [
-    { name: 'implement', tries: [{ try: 2, round: 1, session: null, sessionOf: null, said: null, check: null, used: null, skills: null }] },
+    {
+      name: 'implement',
+      tries: [{ try: 2, round: 1, session: null, sessionOf: null, said: null, check: null, used: null, ran: null, skills: null }],
+    },
   ],
 });
 

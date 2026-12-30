@@ -186,21 +186,24 @@ function placeOf(step: StepView, steps: readonly StepView[], kind: StepKind) {
   return rounds === null ? tries : `${tries} · round ${current.round} of ${rounds}`;
 }
 
-/** When the step's last session started and ended and how long it ran, from its timeline, else from its latest attempt. */
+/**
+ * When the step's last try to run or to file a session started and ended and how long it ran itself, from its timeline, else from its
+ * latest attempt.
+ */
 function sessionOf(step: StepView) {
-  const session = [...step.timeline].reverse().find((entry) => entry.session !== null)?.session ?? null;
+  const own = [...step.timeline].reverse().find((entry) => entry.session !== null || entry.ran !== null)?.ran ?? null;
   const latest = step.attempts.latest;
   return {
-    start: session?.spawnedAt ?? latest?.startedAt ?? null,
-    end: session?.endedAt ?? latest?.endedAt ?? null,
-    ranMs: session?.ranMs ?? null,
+    start: own?.spawnedAt ?? latest?.startedAt ?? null,
+    end: own?.endedAt ?? latest?.endedAt ?? null,
+    ranMs: own?.ms ?? null,
   };
 }
 
 /** A time box whose instant is not known: its label and a dash. */
 const untimed = (label: string, ink: CardTime['ink']) => ({ label, value: '—', note: '', ink });
 
-/** How long its last session ran, said under an ended step's instant. */
+/** How long its last try ran, said under an ended step's instant. */
 const ranNote = (step: StepView, ranMs: number | null) =>
   ranMs === null ? '' : `${(step.current?.try ?? 0) > 1 ? 'its last try ran' : 'ran'} ${durationWords(ranMs, 'minute')}`;
 

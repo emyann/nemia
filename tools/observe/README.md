@@ -401,7 +401,7 @@ Measured 2026-10-11 on Claude Code 2.1.296, over the 7 days this stack held:
   series in no order. A workflow whose steps were renamed or moved inside the range shows the old rows beside the new.
 - **A run's `answer` is the time it waited on a person's answer** to a step that signed off blocked, drawn `waiting: answer` beside
   `waiting: gate`: for each try a person's answer started as a turn of the session that asked, from the end of the turn before it to
-  that turn's first spawn. So it holds the pass that heard the answer and the turn's wait for a slot, and a session's `ran` and the
+  that turn's first spawn. So it holds the pass that heard the answer and the turn's wait for a slot, and the `ran` of a session's tries and the
   answers it waited on add up to its first spawn to its last end. 0 on a run nobody answered. Not in it: work sent back from a gate
   with words, and an answer filed as a task of its own (a step not held open, or a turn that failed).
 - **A gate approved after an answer waited from the end of that answer's turn** to the approval (`gateWaitOf`), in the run's `gate`
@@ -413,10 +413,10 @@ Measured 2026-10-11 on Claude Code 2.1.296, over the 7 days this stack held:
   numbers it sent: its `answer`, and its gate after an answer, are not sent again.
 - **A span is stamped when it is made, not when its run ended**: a run that ended while the daemon was down is in the range of the
   restart. The span has no length; its number is `span.value`, never its duration.
-- **The means are per session, and a cost's per try**, `avg_over_time(span.value) by (span.row)`: a step whose three tries each ran a
-  session spends three times its bar a run, and **Tries a run** says how many. A try that answered an earlier try's session adds one to
-  **Tries a run** and a `cost` of its own, and no `ran`: the session's `ran` holds every turn of it, once. A span made before each try
-  said its own cost holds the whole session's on its first try, until it ages out. A range holding one run
+- **The means are per try, and a queue's per session**, `avg_over_time(span.value) by (span.row)`: a step whose three tries each ran
+  spends three times its bar a run, and **Tries a run** says how many. A try that answered an earlier try's session adds one to
+  **Tries a run**, with a `ran` and a `cost` of its own, and no `queued`: the session was filed once. A span made before each try
+  said its own cost, or its own time, holds the whole session's on its first try, until it ages out. A range holding one run
   shows that run's own numbers (`agent-orchestrator/test/measured-run.test.ts` holds the spans equal to the page's rows).
 - **Tempo answers 7 days back**, where Prometheus keeps 90: no month over month here. The `factory` and `workflow` choices are read from
   Prometheus (`step_tries_total`), so a workflow is offered once a session of it has settled.

@@ -64,17 +64,17 @@ export function stepTakesOf(run: RunDetail, step: StepView) {
 }
 
 /**
- * When the try the step shows ran, and for how long: from its place on the run's clock, else from its latest attempt, and to `now` while
- * it is at work (`end` null). Null where no session of it has started.
+ * When the try the step shows ran, and for how long itself: from its own time on the run's clock, else from its latest attempt, and
+ * to `now` while it is at work (`end` null). Null where no session of it has started.
  * @param step The step, as the run's view has it.
  * @param now The instant now.
  */
 export function ranOf(step: StepView, now: Date) {
-  const session = step.timeline.find((t) => t.try === step.shown)?.session ?? null;
+  const own = step.timeline.find((t) => t.try === step.shown)?.ran ?? null;
   const latest = step.tries.find((t) => t.try === step.shown)?.attempts.latest ?? null;
-  const start = session?.spawnedAt ?? latest?.startedAt ?? null;
+  const start = own?.spawnedAt ?? latest?.startedAt ?? null;
   if (start === null) return null;
-  const end = session?.endedAt ?? latest?.endedAt ?? null;
-  const ms = session?.ranMs ?? (end === null ? now.getTime() : Date.parse(end)) - Date.parse(start);
+  const end = own?.endedAt ?? latest?.endedAt ?? null;
+  const ms = own?.ms ?? (end === null ? now.getTime() : Date.parse(end)) - Date.parse(start);
   return { start, end, ms };
 }

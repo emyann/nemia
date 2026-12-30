@@ -44,19 +44,22 @@ export const EarlierRound: Story = {
   },
 };
 
-/** A try that answered an earlier try's session: what it cost itself, under which try it is. */
+/** A try that answered an earlier try's session: when it ran and what it cost itself, under which try it is. */
 export const TryCost: Story = {
   args: { place: 'tryAnswered' },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-fact="Cost"]')).toHaveTextContent('$0.40');
+    await expect(canvasElement.querySelector('[data-tile="time"]')).toHaveTextContent('2m');
   },
 };
 
-/** A try already answered, shown while the try that answered it still works in its session: its own cost is known, and said. */
+/** A try already answered, shown while the try that answered it still works in its session: its own time and cost are known, and said. */
 export const TryCostWhileAnswered: Story = {
   args: { place: 'tryAnsweredAtWork' },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-fact="Cost"]')).toHaveTextContent('$1.10');
+    await expect(canvasElement.querySelector('[data-tile="time"]')).toHaveTextContent('4m');
+    await expect(canvasElement.querySelector('[data-fact="Ran"]')).toHaveTextContent(/ to /);
   },
 };
 

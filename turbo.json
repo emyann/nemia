@@ -10,7 +10,12 @@
     },
     "templates#test": {
       "dependsOn": ["^transit"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/cli/**", "$TURBO_ROOT$/apps/api/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/cli/**",
+        "$TURBO_ROOT$/apps/api/**",
+        "$TURBO_ROOT$/packages/sdk/**"
+      ]
     },
     "design-system#test": {
       "dependsOn": ["^transit"],
@@ -74,6 +79,7 @@
         "$TURBO_ROOT$/packages/*/place/**",
         "$TURBO_ROOT$/packages/*/contracts/**",
         "$TURBO_ROOT$/packages/templates/sdlc/carried/**",
+        "$TURBO_ROOT$/packages/templates/programs/**",
         "$TURBO_ROOT$/packages/agent-orchestrator/workflows/**",
         "$TURBO_ROOT$/.oxlintrc.json",
         "$TURBO_ROOT$/vite.config.ts",
@@ -216,6 +222,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/*/README.md",
+        "$TURBO_ROOT$/packages/sdk/examples/**",
         "$TURBO_ROOT$/packages/templates/*/nemia.yaml",
         "$TURBO_ROOT$/packages/agent-orchestrator/skills/build-a-step/example.yaml",
         "$TURBO_ROOT$/packages/agent-orchestrator/wf-examples/**",

@@ -21,5 +21,6 @@
     "contracts",
     "bin",
     "pack.ts",
-    "test"
+    "test",
+    "examples"
   ]}

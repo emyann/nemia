@@ -16,7 +16,8 @@
     "packages/ui/src/ds/**",
     "packages/ui/.claude/**",
     "apps/web/src/routeTree.gen.ts",
-    "apps/web/.storybook/public/**"
+    "apps/web/.storybook/public/**",
+    "packages/templates/add-ons/*/carried/*.mjs"
   ],
   "jsPlugins": [
     { "name": "comments", "specifier": "./lint/comments.ts" },
@@ -581,6 +582,38 @@
               {
                 "group": ["@anthropic-ai/claude-agent-sdk", "@anthropic-ai/claude-agent-sdk/**", "@a2a-js/sdk", "@a2a-js/sdk/**"],
                 "message": "Only agent-runtime reaches a harness: the sdk speaks to the api"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    // A landing add-on's program is an author's, bundled whole: it takes the sdk by its entry, the objects' types and a contract's types,
+    // and reaches nothing else of Nemia but by the api.
+    {
+      "files": ["packages/templates/programs/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["objects"],
+                "allowTypeImports": true,
+                "message": "A program takes the objects' types alone: write import type, and read a value off the api's answer"
+              },
+              {
+                "regex": "^(?:agent-orchestrator|agent-runtime|templates|ui|api|cli|web|docs|objects|effect|@nemia/sdk)/|^(?:agent-orchestrator|agent-runtime|templates|ui|api|cli|web|docs|effect)$",
+                "message": "A program imports @nemia/sdk and the objects' types alone: ask the api for the rest, through a hook's nemia"
+              },
+              {
+                "regex": "^(?:\\.\\.?/)+(?:apps|packages|objects|ui|sdk|agent-orchestrator|agent-runtime|sdlc)/",
+                "message": "A program imports no file of another workspace or of a template: ask the api for it"
+              },
+              {
+                "regex": "^(?:\\.\\.?/)+contracts/",
+                "allowTypeImports": true,
+                "message": "A contract gives its types alone: write import type"
               }
             ]
           }

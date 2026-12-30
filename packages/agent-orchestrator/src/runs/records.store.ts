@@ -369,7 +369,9 @@ const rowsOfRuns = (ks: Keyspace, ids: readonly string[]) =>
     for (const part of chunked(ids)) {
       const marks = `(${part.map(() => '?').join(', ')})`;
       const params = part;
-      runs.push(...(yield* ks.rows.all<RunRead>(`SELECT ${RUN_COLUMNS} FROM runs WHERE name IN ${marks} ORDER BY name`, params)));
+      runs.push(
+        ...(yield* ks.rows.all<RunRead>(`SELECT ${RUN_COLUMNS} FROM runs WHERE namespace = '' AND name IN ${marks} ORDER BY name`, params)),
+      );
       for (const r of yield* ks.rows.all<AskRow>(`SELECT run, name, spent, doc FROM run_asks WHERE run IN ${marks}`, params))
         asks.set(r.run, [...(asks.get(r.run) ?? []), r]);
       for (const r of yield* ks.rows.all<{ readonly run: string; readonly text: string }>(

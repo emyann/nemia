@@ -36,3 +36,8 @@ CLAUDE.md merge=union
 /packages/agent-orchestrator/docs/database.md linguist-generated
 # The command reference, written from the CLI's help by `node packages/agent-orchestrator/test/cli-reference.ts`: written again, never edited.
 /packages/agent-orchestrator/docs/cli.md linguist-generated
+
+# What `nemia-sdk build` writes from packages/templates/programs (`npm run programs` there): the bundle and the document of each landing
+# add-on's program. No person writes a line of either.
+/packages/templates/add-ons/*/carried/*.mjs linguist-generated
+/packages/templates/add-ons/*/programs/*/program.yaml linguist-generated

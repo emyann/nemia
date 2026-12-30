@@ -20,6 +20,7 @@ const drawn = (value: string) => {
     'packages/templates/t/step.md': STEP,
     'packages/agent-orchestrator/wf-examples/e/plan.schema.json': '{}\n',
     'packages/agent-orchestrator/skills/s/example.yaml': 'kind: Agent\n',
+    'packages/sdk/examples/teller.ts': 'export {};\n',
     'packages/agent-orchestrator/src/secret.md': STEP,
   };
   for (const [name, text] of Object.entries(files)) {
@@ -43,18 +44,22 @@ test('a fence becomes the file it names, in its language and titled by its path'
   });
   assert.deepEqual(drawn(schema), { type: 'code', lang: 'json', meta: `title="${schema}"`, value: '{}' });
   const worked = 'packages/agent-orchestrator/skills/s/example.yaml';
+  const program = 'packages/sdk/examples/teller.ts';
+  assert.deepEqual(drawn(program), { type: 'code', lang: 'ts', meta: `title="${program}"`, value: 'export {};' });
   assert.deepEqual(drawn(worked), { type: 'code', lang: 'yaml', meta: `title="${worked}"`, value: 'kind: Agent' });
 });
 
 test('REFUSED: a fence that names what it may not show, or asks for what the file has not, each naming the page', () => {
   const secret = 'packages/agent-orchestrator/src/secret.md';
   const climbing = 'packages/templates/../agent-orchestrator/src/secret.md';
+  const source = 'packages/sdk/src/program.ts';
   const gone = 'packages/templates/t/none.md';
   const step = 'packages/templates/t/step.md';
   const schema = 'packages/agent-orchestrator/wf-examples/e/plan.schema.json';
   const table = [
     { value: secret, named: secret, refused: 'folder' },
     { value: climbing, named: climbing, refused: 'folder' },
+    { value: source, named: source, refused: 'folder' },
     { value: gone, named: gone, refused: 'missing' },
     { value: `${step}\nbody`, named: step, refused: 'lines' },
     { value: `${step}\nfrontmatter\nmore`, named: step, refused: 'lines' },

@@ -1232,14 +1232,14 @@ type Rules = { allow: readonly string[]; ask: readonly string[]; deny: readonly 
 
 /**
  * Her rules as her keeper files them (`nemiaSpec`) in the store `root`: her own allow list and deny, the fence derived from the table
- * and the verbs the api serves beside it (`nemiaFence`, `CLI_VERBS`) less each prompt `local` allows by its own rule (`widened`) and
- * the store's denies (`storeDenies`), her memory allowed her; with the person's own allows `local` besides, in her folder's local settings.
+ * and the verbs the api serves beside it (`nemiaFence`, `CLI_VERBS`) less each prompt `kept` allows by its own rule (`widened`) and
+ * the store's denies (`storeDenies`), her memory allowed her; with the rules `kept` from the person's prompts besides, last.
  */
-function herRules(root: string, local: readonly string[] = []) {
+function herRules(root: string, kept: readonly string[] = []) {
   const her = nemia();
-  const fence = widened(nemiaFence([...TABLE, ...CLI_VERBS]), local);
+  const fence = widened(nemiaFence([...TABLE, ...CLI_VERBS]), kept);
   return {
-    allow: [...(her.allowedTools ?? []), ...fence.allow, `Edit(/${path.join(root, 'nemia', 'memory')}/**)`, ...local],
+    allow: [...(her.allowedTools ?? []), ...fence.allow, `Edit(/${path.join(root, 'nemia', 'memory')}/**)`, ...kept],
     ask: fence.ask,
     deny: [...(her.disallowedTools ?? []), ...fence.deny, ...storeDenies(root)],
   } satisfies Rules;

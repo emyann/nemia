@@ -22,7 +22,7 @@
  * `rest` took 252 s so (run 52307323679), 3 s of them proof, and at four 197 s, 5 s of them proof (run 52328530342): more
  * workers save far less than their number. The board's files were half of that, 113 s of the 241 s at one worker, so they are a leg of
  * their own, which also leaves `rest` not due where the board alone changed. With its verdicts kept each has since taken under two
- * minutes: `rest` 69 to 116 s and `web` 66 to 112 s, over the runs of 2026-12-28 to 30 that proved no contract again. With 451 s
+ * minutes: `rest` 69 to 116 s and `web` 66 to 112 s, over the 30 and 48 runs that proved no contract again. With 451 s
  * of proof, summed over its workers, `rest` took 210 s, and `web`, with no verdict kept and 775 s, 274 s (run 52337524170).
  *
  * Each leg is proved by tsverify's own CLI, the command a person types to prove one file (`npx tsverify <file>`), so a leg's verdict is

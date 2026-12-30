@@ -344,7 +344,7 @@ jobs:
     # 7 s in the other two. At four workers, with 5 s of proof at most (run 52328530342), it took 51 to 87 s in an orchestrator leg, 5 and
     # 6 s in those two, and 197 s in rest, which held the board's files too: hence the leg web.
     # Those two apart, over the runs of 2026-12-28 to 30 that proved no contract again: rest took 69 to 116 s (30 runs) and web 66 to 112 s
-    # (48), beside 45 to 119 s in orchestrator-1 to 4 and 71 to 131 s in orchestrator-5, past two minutes in 5 of its 46. Read where many
+    # (48), beside 45 to 119 s in orchestrator-1 to 4 and 71 to 131 s in orchestrator-5, past two minutes in 4 of its 46. Read where many
     # contracts were proved again (run 52337524170), rest took 210 s, with 451 s of proof summed over its four workers, and web, which had
     # no verdict kept, 274 s, with 775 s.
     # Where many were proved again, one file at a time, rest took up to 1040 s, 675 of them proof (run 52309529496), and orchestrator-2

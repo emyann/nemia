@@ -81,11 +81,36 @@ function passingGone<T>(act: () => T) {
   }
 }
 
-/** One entry copied from `source` to `dest`: a link as a link, a file counted into `copied`, anything else passed over. */
+/** How much of a file with no block on the disk is read to tell a hollow one, in bytes. */
+const HOLLOW_READ = 4096;
+
+/** Whether `source` is hollow: a size, no block on the disk, and nothing but zeros where it starts. */
+function isHollow(source: string, stat: fs.Stats) {
+  if (stat.size === 0 || stat.blocks > 0) return false;
+  const start = Buffer.alloc(Math.min(stat.size, HOLLOW_READ));
+  const file = fs.openSync(source, 'r');
+  try {
+    fs.readSync(file, start, 0, start.length, 0);
+  } finally {
+    fs.closeSync(file);
+  }
+  return start.every((byte) => byte === 0);
+}
+
+/**
+ * One entry copied from `source` to `dest`: a link as a link, a file counted into `copied`, anything else passed over. A hollow file
+ * (`isHollow`), as a store copied with only the names and sizes of its bulk holds, is made hollow again and takes no room. The owner may
+ * write what is copied, whatever the source says: a copy read off a read-only volume is still written by the daemon measured on it.
+ */
 function copyOne(source: string, dest: string, entry: fs.Dirent, copied: Copied) {
   if (entry.isSymbolicLink()) fs.symlinkSync(fs.readlinkSync(source), dest);
   else if (entry.isFile()) {
-    fs.copyFileSync(source, dest);
+    const stat = fs.statSync(source);
+    if (isHollow(source, stat)) {
+      fs.writeFileSync(dest, '');
+      fs.truncateSync(dest, stat.size);
+    } else fs.copyFileSync(source, dest);
+    fs.chmodSync(dest, stat.mode | 0o200);
     copied.files++;
     copied.bytes += fs.statSync(dest).size;
   }
@@ -249,6 +274,10 @@ export type Fence = {
   readonly spawned: Spawned[];
   /** How many times each read of the disk was made while armed, by `<call> <path>` (`READS`). */
   readonly reads: Map<string, number>;
+  /** How many times a path was asked whether it is there or where it leads while armed, by `<call> <path>` (`LOOKS`): not in `reads`. */
+  readonly looks: Map<string, number>;
+  /** How many rows each table answered while armed, by the first table each statement names. */
+  readonly tables: Map<string, number>;
   /** How many rows of the keyspace each key was read in while armed, by the row's `name` (`node:sqlite`'s statements). */
   readonly rows: Map<string, number>;
   /** The reads and rows of each class so far: a read counts only where its path is under the folders the fence guards, a row always. */
@@ -319,12 +348,20 @@ const commandOf = (name: string, args: unknown[]) => {
 /** The calls of `fs` that read the disk's names and sizes, counted by the fence while it is armed: what a pass costs the disk. */
 export const READS = ['readdirSync', 'lstatSync', 'statSync'] as const;
 
+/** The calls of `fs.promises` that read what `READS` reads, off the loop, counted with them. */
+const READS_LATER = ['readdir', 'lstat', 'stat'] as const;
+
+/** The calls of `fs` that ask whether a path is there or where it leads, and read nothing of it. */
+const LOOKS = ['existsSync', 'accessSync', 'realpathSync', 'readlinkSync'] as const;
+
 /** What a fence holds while it is installed: what it is armed for, what it saw and refused, the processes it saw started. */
 type FenceState = {
   mode: FenceMode | undefined;
   refusals: Refusal[];
   spawned: Spawned[];
   reads: Map<string, number>;
+  looks: Map<string, number>;
+  tables: Map<string, number>;
   rows: Map<string, number>;
   roots: string[];
   totals: ClassTotals;
@@ -431,22 +468,29 @@ function tallied(state: FenceState, key: string, file: string) {
   if (state.roots.some((root) => at === root || at.startsWith(`${root}${path.sep}`))) state.totals[readClassOf(at)].reads += 1;
 }
 
-/** Each call of `READS` counted by its path while the fence is armed, and made as it was. */
+/** `on[name]` made as it was, and `counted` told the path of each call made while the fence is armed. */
+const watched = (state: FenceState, on: object, name: string, counted: (file: string) => void) =>
+  replace(
+    state,
+    on,
+    name,
+    (original) =>
+      function (this: unknown, ...args: unknown[]) {
+        const file = state.mode === undefined ? undefined : pathOf(args[0]);
+        if (file !== undefined) counted(file);
+        return original.apply(this, args);
+      },
+  );
+
+/** Each call of `READS` and `READS_LATER` counted by its path while the fence is armed, and each of `LOOKS` apart. */
 function fenceReads(state: FenceState) {
-  for (const name of READS)
-    replace(
-      state,
-      fs,
-      name,
-      (original) =>
-        function (this: unknown, ...args: unknown[]) {
-          const file = state.mode === undefined ? undefined : pathOf(args[0]);
-          if (file !== undefined) {
-            tallied(state, `${name.replace('Sync', '')} ${file}`, file);
-          }
-          return original.apply(this, args);
-        },
-    );
+  for (const name of READS) watched(state, fs, name, (file) => tallied(state, `${name.replace('Sync', '')} ${file}`, file));
+  for (const name of READS_LATER) watched(state, fs.promises, name, (file) => tallied(state, `${name} ${file}`, file));
+  for (const name of LOOKS)
+    watched(state, fs, name, (file) => {
+      const key = `${name.replace('Sync', '')} ${file}`;
+      state.looks.set(key, (state.looks.get(key) ?? 0) + 1);
+    });
 }
 
 /**
@@ -484,7 +528,10 @@ export function readClassOf(keyOrPath: string) {
   return 'store';
 }
 
-/** Each read of a file's content (`readFileSync`, `fs.promises.readFile`, an `openSync` that reads) counted by its path while armed. */
+/**
+ * Each read of a file's content (`readFileSync`, `fs.promises.readFile`, `createReadStream`, an `openSync` that reads) counted by its path
+ * while armed.
+ */
 function fenceContent(state: FenceState) {
   const counted = (call: string, file: unknown) => {
     const at = state.mode === undefined ? undefined : pathOf(file);
@@ -511,6 +558,7 @@ function fenceContent(state: FenceState) {
         return original.apply(this, args);
       },
   );
+  watched(state, fs, 'createReadStream', (file) => counted('read', file));
   replace(
     state,
     fs,
@@ -522,6 +570,10 @@ function fenceContent(state: FenceState) {
       },
   );
 }
+
+/** The first table the text of a statement reads, in lower case, or `no table` for one that names none (a pragma, a bare value). */
+const tableOf = (sql: unknown) =>
+  (typeof sql === 'string' ? /\bfrom\s+["`[]?(\w+)/i.exec(sql)?.[1]?.toLowerCase() : undefined) ?? 'no table';
 
 /** Whether a statement's text reads the runtime's tasks (`tasks`, `task_events`), whose rows have no `name` column. */
 const readsTasks = (sql: unknown) => typeof sql === 'string' && /\b(?:tasks|task_events)\b/.test(sql);
@@ -546,6 +598,10 @@ const taskRowClass = (row: unknown, args: readonly unknown[]) => {
 function fenceRows(state: FenceState) {
   const statement = Object.getPrototypeOf(new DatabaseSync(':memory:').prepare('SELECT 1')) as object;
   const counted = (row: unknown, statementOf: unknown, args: readonly unknown[]) => {
+    if (state.mode !== undefined && row !== undefined) {
+      const table = tableOf((statementOf as { sourceSQL?: unknown } | undefined)?.sourceSQL);
+      state.tables.set(table, (state.tables.get(table) ?? 0) + 1);
+    }
     const name = state.mode === undefined ? undefined : (row as { name?: unknown } | undefined)?.name;
     if (typeof name !== 'string') {
       const sql = (statementOf as { sourceSQL?: unknown } | undefined)?.sourceSQL;
@@ -609,6 +665,8 @@ export function installFence(roots: readonly string[]) {
     refusals: [],
     spawned: [],
     reads: new Map(),
+    looks: new Map(),
+    tables: new Map(),
     rows: new Map(),
     roots: roots.flatMap((r) => [path.resolve(r), real(r)]),
     totals: emptyTotals(),
@@ -633,6 +691,8 @@ export function installFence(roots: readonly string[]) {
     refusals: state.refusals,
     spawned: state.spawned,
     reads: state.reads,
+    looks: state.looks,
+    tables: state.tables,
     rows: state.rows,
     totals: state.totals,
     uninstall: () => {

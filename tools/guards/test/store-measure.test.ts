@@ -18,6 +18,7 @@
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -53,6 +54,9 @@ import { tasksIn } from '../../store-measure/served.ts';
 import { entriesIn, programsForgotten, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
+import { countedNow, kindsOf, mostOf, readsByKind, storeKindOf } from '../../store-measure/paths.ts';
+import type { CountsSaid } from '../../store-measure/counting.ts';
+import { keptArgsOf, keptIn, namedFile } from '../../store-measure/kept.ts';
 import { entryArgsOf } from '../../store-measure/entry.ts';
 import { holderOf, pagesOf, sourceSizes } from '../../store-measure/entry-figures.ts';
 import { watchArgsOf, type WatchMeasure } from '../../store-measure/watch.ts';
@@ -80,6 +84,8 @@ const WARM = path.join(import.meta.dirname, '..', '..', 'store-measure', 'warm.t
 const SEED = path.join(import.meta.dirname, '..', '..', 'store-measure', 'seed.ts');
 const WATCH = path.join(import.meta.dirname, '..', '..', 'store-measure', 'watch.ts');
 const PAGE = path.join(import.meta.dirname, '..', '..', 'store-measure', 'page.ts');
+const COUNTING = path.join(import.meta.dirname, '..', '..', 'store-measure', 'counting.ts');
+const KEPT = path.join(import.meta.dirname, '..', '..', 'store-measure', 'kept.ts');
 const ENTRY = path.join(import.meta.dirname, '..', '..', 'store-measure', 'entry.ts');
 const PAGE_BASELINE = path.join(import.meta.dirname, '..', '..', 'store-measure', 'baselines', 'page1.json');
 const DAEMON = path.join(import.meta.dirname, '..', '..', 'store-measure', 'daemon.ts');
@@ -171,6 +177,21 @@ test('the copy leaves the checkouts, the logs, the daemon file and the holder to
   assert.ok(LEFT_OUT.some((l) => l.path === 'worktrees'));
   assert.equal(copied.files, 5);
   assert.deepEqual([...copied.leftOut].sort(), ['api.log', 'daemon.json', 'engine/a2a', 'engine/runs/program', 'worktrees']);
+});
+
+test('a hollow file is copied hollow, a file that starts with zeros and has bytes whole, and what a read-only store holds may be written', () => {
+  const from = scratch('store-measure-hollow-');
+  const size = 64 * 1024 * 1024;
+  fs.writeFileSync(path.join(from, 'hollow.jsonl'), '');
+  fs.truncateSync(path.join(from, 'hollow.jsonl'), size);
+  fs.writeFileSync(path.join(from, 'kept.txt'), 'kept', { mode: 0o444 });
+  const to = path.join(scratch('store-measure-copy-'), 'wf');
+  assert.equal(copyStore(from, to).bytes, size + 4);
+  const hollow = fs.statSync(path.join(to, 'hollow.jsonl'));
+  assert.equal(hollow.size, size);
+  assert.ok(hollow.blocks * 512 < size, 'its bytes were not written out');
+  assert.equal(fs.readFileSync(path.join(to, 'kept.txt'), 'utf8'), 'kept');
+  assert.ok((fs.statSync(path.join(to, 'kept.txt')).mode & 0o200) !== 0);
 });
 
 test('the keyspace is copied as one snapshot SQLite takes, what its log holds included, and its log and index files left', () => {
@@ -866,11 +887,23 @@ test("on an empty store the warm measure profiles each pass's allocation, and it
   assert.ok((written.daemon?.samples.count ?? 0) >= 1);
   assert.ok((written.daemon?.resident.rssMb.p50 ?? 1) <= (written.daemon?.resident.rssMb.peak ?? 0));
   assert.equal(written.daemon?.idle?.seconds, 2);
+  assert.ok(Number.isInteger(written.daemon?.idle?.passes), 'the passes of the window are counted');
+  assert.ok((written.passes[0]?.kinds?.reads ?? 0) > 0, 'what a pass read is told by what it is');
   assert.equal(written.daemon?.lists?.runList.ms.count, 2);
   assert.equal(written.bars.length, 8, 'every bar is judged or says it was not measured');
   assert.deepEqual(written.refusals, []);
   assert.deepEqual(fs.readdirSync(from), [], 'the store itself was not written');
   assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
+});
+
+test('with no idle window, probe or list asked, the warm measure starts no daemon and judges no bar', () => {
+  const stores = ['--from', scratch('store-measure-warm-wf-'), '--engine', scratch('store-measure-warm-ae-')];
+  const json = path.join(scratch('store-measure-warm-out-'), 'warm.json');
+  const alone = ['--warmup', '0', '--passes', '1', '--idle', '0', '--probes', '0', '--lists', '0', '--json', json];
+  const ran = report([...stores, ...alone], { TMPDIR: scratch('store-measure-warm-tmp-') }, false, WARM);
+  assert.equal(ran.status, 0, ran.stderr);
+  const written = JSON.parse(fs.readFileSync(json, 'utf8')) as WarmMeasure;
+  assert.deepEqual([written.passes.length, written.daemon, written.bars], [1, null, []]);
 });
 
 test('the sampling profiler counts the objects a pass allocated and collected, and names the function that allocated them', () => {
@@ -944,6 +977,217 @@ test('the fence counts the reads of the disk it is armed over, by call and path,
       [`stat ${copy}`, 1],
     ],
   );
+});
+
+test('the fence counts a read made off the loop with the others, an existence check apart, and each row by its table', async () => {
+  const copy = scratch('store-measure-later-');
+  const db = new DatabaseSync(':memory:');
+  db.exec("CREATE TABLE tasks (id TEXT); INSERT INTO tasks VALUES ('a'), ('b')");
+  const fence = installFence([copy]);
+  try {
+    fence.arm('read');
+    const was = countedNow(fence);
+    await fs.promises.readdir(copy);
+    fs.existsSync(path.join(copy, 'cordon'));
+    db.prepare('SELECT id FROM tasks').all();
+    db.prepare('SELECT id FROM "tasks" WHERE id = ?').get('nobody');
+    fence.disarm();
+    const { reads, looks, looksByKind, rows, byTable } = readsByKind(fence, was, [copy]);
+    assert.deepEqual(
+      { reads, looks, looksByKind, rows, byTable },
+      { reads: 1, looks: 1, looksByKind: { '<store>/cordon': 1 }, rows: 2, byTable: { tasks: 2 } },
+    );
+  } finally {
+    fence.uninstall();
+    db.close();
+  }
+});
+
+test("a path of the store is told by what it is: a step's files from its closeout, a run's folders, a transcript, the runtime's own", () => {
+  for (const [rel, kind] of [
+    ['', 'store root'],
+    ['standing.json', '<store>/standing.json'],
+    ['metrics/hour/1.json', '<store>/metrics/…'],
+    ['runs/r-1.asks/done', 'run marks'],
+    ['runs/r-1/steps/x', 'run folders: the rest'],
+    ['runs/r-1/artifacts/plan', 'step files: folders'],
+    ['runs/r-1/artifacts/plan/closeout.json', 'step files: closeouts'],
+    ['runs/r-1/artifacts/plan/copy/closeout.json', 'step files: handed over'],
+    ['runs/r-1/artifacts/plan/checks/t.log', 'step files: check logs'],
+    ['runs/r-1/work/plan/node_modules/a.js', 'work folders'],
+    ['runs/r-1/cache/npm/x', 'run caches'],
+    ['worktrees/r-1/run/src/a.ts', 'worktrees'],
+    ['worktrees/r-1/run/apps/web/node_modules/a.js', 'installed dependencies'],
+    ['factories/f/tree/NEMIA.md', 'factory trees'],
+    ['factories/f/harness/claude/projects/p/s.jsonl', 'transcripts'],
+    ['factories/f/harness/claude/sessions/1.json', 'harness folders: the rest'],
+    ['engine/bodies/ab', 'runtime bodies'],
+    ['engine/runs/claude/ae_r_1_plan_1.request.json', 'runtime claude: requests'],
+    ['engine/runs/claude/ae_r_1_plan_1.json', 'runtime claude: run files'],
+    ['engine/runs/claude/ae_r_1_plan_1.own/heard/x.log', 'runtime claude: own folders'],
+  ] as const)
+    assert.equal(storeKindOf(rel), kind, rel);
+});
+
+test("a counted path is a kind of the copy, of the store it came from, or else the code's, beside the copy or outside", () => {
+  const checkout = path.resolve(import.meta.dirname, '..', '..', '..');
+  const live = path.dirname(checkout);
+  const root = path.join(live, 'runs', 'r-1', 'copied');
+  const counted = new Map([
+    [`stat ${path.join(root, 'wf', 'inbox')}`, 2],
+    [`stat ${path.join(root, 'volume', 'a.md')}`, 3],
+    [`stat ${path.join(live, 'inbox')}`, 1],
+    [`read ${path.join(checkout, 'package.json')}`, 4],
+    ['read /etc/hosts', 5],
+  ]);
+  assert.deepEqual(kindsOf(counted, [path.join(root, 'wf'), path.join(root, 'ae'), live]), {
+    'outside the store': 5,
+    'the code running': 4,
+    '<store>/inbox': 3,
+    'beside the copy: volume': 3,
+  });
+  assert.deepEqual(mostOf(counted, [path.join(root, 'wf'), path.join(root, 'ae'), live])['the code running'], {
+    'read <checkout>/package.json': 4,
+  });
+});
+
+const AT = Date.parse('2026-12-30T00:00:00Z');
+
+/** A store of a run finished ten days before `AT`, one a day before it and one in flight, its tables holding what the walk reads. */
+const walkedStore = () => {
+  const from = scratch('store-measure-kept-');
+  const plant = (file: string, text = 'four') => {
+    fs.mkdirSync(path.dirname(path.join(from, file)), { recursive: true });
+    fs.writeFileSync(path.join(from, file), text);
+  };
+  plant('db/state.db', '');
+  const db = new DatabaseSync(path.join(from, 'db', 'state.db'));
+  db.exec(
+    'CREATE TABLE factories (name TEXT); CREATE TABLE runs (name TEXT, factory TEXT, state TEXT, finished_ms INTEGER, doc TEXT);' +
+      'CREATE TABLE tries (task TEXT, run TEXT, step TEXT); CREATE TABLE task_events (task TEXT, doc TEXT)',
+  );
+  db.prepare('INSERT INTO factories VALUES (?)').run('acme');
+  const day = 86_400_000;
+  for (const [name, factory, state, finished, doc] of [
+    ['old-1', 'acme', 'finished', AT - 10 * day, '{}'],
+    ['new-1', 'gone', 'finished', AT - day, '{"repo":"/r"}'],
+    ['open-1', 'acme', 'inFlight', AT - 10 * day, '{"repo":"/r"}'],
+  ] as const)
+    db.prepare('INSERT INTO runs VALUES (?, ?, ?, ?, ?)').run(name, factory, state, finished, doc);
+  db.prepare('INSERT INTO tries VALUES (?, ?, ?)').run('old-1-plan', 'old-1', 'plan');
+  const closeout = {
+    artifacts: [{ path: '/live/runs/old-1/artifacts/plan/first.md' }, { path: 'lost.md' }, { name: 'a value', value: '1' }],
+  };
+  db.prepare('INSERT INTO task_events VALUES (?, ?)').run('old-1-plan', JSON.stringify({ kind: 'ended', nativeId: 's-1', closeout }));
+  db.close();
+  plant('runs/old-1/artifacts/plan/closeout.json', JSON.stringify({ artifacts: [{ path: 'sub/last.md' }] }));
+  for (const file of ['first.md', 'sub/last.md', 'scratch.txt', 'checks/c.log']) plant(`runs/old-1/artifacts/plan/${file}`);
+  for (const file of [
+    'runs/old-1/artifacts/review/checks/c.log',
+    'runs/old-1/work/plan/a.txt',
+    'runs/new-1/work/plan/a.txt',
+    'runs/nobody-1/work/plan/a.txt',
+    'runs/nobody-1.asks/done',
+    'worktrees/open-1/run/a.ts',
+    'worktrees/open-1/run/node_modules/b.js',
+    'factories/acme/harness/claude/projects/-frozen-ab/s-1.jsonl',
+    'factories/acme/harness/claude/projects/-live-runs-new-1-home-ab/s-2.jsonl',
+    'engine/runs/claude/ae_old_1_plan_1.stdout',
+    'files/gone/a.png',
+    'files/acme/b.png',
+  ])
+    plant(file);
+  return from;
+};
+
+test("the walk tells the files a closeout of any try names, and what is left by a run's age, by an unfinished run and by none", () => {
+  const from = walkedStore();
+  const before = fs.readdirSync(from, { recursive: true }).length;
+  const kept = keptIn({ from, at: AT, json: undefined });
+  assert.deepEqual(kept.handed, {
+    files: 3,
+    bytes: 12,
+    named: { files: 2, bytes: 8 },
+    unnamed: { files: 1, bytes: 4 },
+    namedAndGone: 1,
+    closeouts: 1,
+    steps: 1,
+  });
+  assert.equal(kept.kinds['step files: check logs']?.files, 2, 'a step that left a check log alone handed nothing over');
+  assert.deepEqual(kept.runs, { known: 3, finished: 2, folderRuns: 1, ofNoFactory: 1 });
+  assert.deepEqual(kept.strays, { runFolders: 1, runMarks: 1, worktrees: 0 });
+  assert.deepEqual(kept.uploadsOfNoFactory, { files: 1, bytes: 4 });
+  const work = kept.left['work folders'];
+  assert.deepEqual([work?.runs, work?.over['3'].runs, work?.over['7'].runs, work?.over['30'].runs], [2, 1, 1, 0]);
+  assert.deepEqual(work?.noRun, { names: 1, files: 1, bytes: 4 });
+  assert.equal(kept.left['worktrees']?.unfinished.runs, 1, 'a run in flight is of no age, whatever its row says it last finished');
+  assert.equal(kept.left['worktrees']?.over['3'].runs, 0);
+  assert.equal(kept.left['installed dependencies']?.files, 1);
+  assert.deepEqual(kept.left['transcripts']?.over['3'], { runs: 1, files: 1, bytes: 4 }, 'by its session, whatever its folder is named');
+  assert.equal(kept.left['transcripts']?.runs, 2, "and by its folder's name where the journal names no session");
+  assert.equal(kept.left['runtime files of its tasks']?.over['7'].runs, 1);
+  assert.equal(kept.left['run caches']?.runs, 0, 'a kind nobody left is said, at none');
+  assert.equal(fs.readdirSync(from, { recursive: true }).length, before, 'the store itself was not written');
+});
+
+test("a closeout's file is found under its step's folder, and one elsewhere is no file of the step", () => {
+  const folder = 'runs/r-1/artifacts/plan';
+  assert.equal(namedFile({ path: './a.md' }, folder), `${folder}/a.md`);
+  assert.equal(namedFile({ path: `/srv/x/${folder}/a.md` }, folder), `${folder}/a.md`);
+  assert.equal(namedFile({ path: '/tmp/a.md' }, folder), undefined);
+  assert.equal(namedFile({ name: 'pr', value: 'https://x.test' }, folder), undefined);
+});
+
+test('a process loaded with the counting preload answers with its reads by path, and with a write outside its root it was refused', async () => {
+  const root = scratch('store-measure-counting-');
+  const inside = path.join(root, 'in.txt');
+  fs.writeFileSync(inside, 'in');
+  const outside = path.join(scratch('store-measure-counting-out-'), 'out.txt');
+  const script = path.join(scratch('store-measure-counted-'), 'counted.mjs');
+  fs.writeFileSync(
+    script,
+    `import fs from 'node:fs';
+fs.readFileSync(${JSON.stringify(inside)});
+let refused = false;
+try {
+  fs.writeFileSync(${JSON.stringify(outside)}, 'x');
+} catch {
+  refused = true;
+}
+process.channel.ref();
+process.send({ refused });`,
+  );
+  const child = spawn(process.execPath, ['--import', COUNTING, script], {
+    env: { ...process.env, STORE_MEASURE_ROOT: root },
+    stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+  });
+  try {
+    assert.deepEqual((await once(child, 'message'))[0], { refused: true });
+    child.send('counts');
+    const said = (await once(child, 'message'))[0] as CountsSaid;
+    assert.equal(new Map(said.reads).get(`read ${inside}`), 1);
+    assert.deepEqual(
+      said.refusals.map((r) => [r.kind, r.what]),
+      [['write', outside]],
+    );
+    assert.equal(fs.existsSync(outside), false);
+  } finally {
+    child.kill('SIGKILL');
+  }
+});
+
+test('the walk refuses what it cannot be called with, exit 2, a report inside the store it reads among it', () => {
+  const from = walkedStore();
+  for (const args of [
+    [],
+    ['--bogus'],
+    ['--from'],
+    ['--from', scratch('store-measure-kept-none-')],
+    ['--from', from, '--at', 'then'],
+    ['--from', from, '--json', path.join(from, 'kept.json')],
+  ])
+    assert.equal(typeof keptArgsOf(args), 'string', `refused: ${args.join(' ')}`);
+  assert.equal(report([], { WF_ROOT: from }, false, KEPT).status, 2, 'the store of the environment is never walked unasked');
 });
 
 test('the warm report carries what each profiled pass read of the disk and spawned, and says it beside an earlier report', () => {
@@ -1169,6 +1413,8 @@ test("a small seed is read by the daemon's own code as its counts say, and nothi
   assert.equal(record.statsRecords.count, 12, 'each finished run holds the run_facts row a daemon leaves');
   assert.ok(record.bytes.db > 0 && record.bytes.frozen > 0, 'the database and the frozen store are sized apart');
   assert.deepEqual(fs.readdirSync(out).sort(), ['ae', 'seed.json', 'volume', 'wf']);
+  const kept = keptIn({ from: path.join(out, 'wf'), at: Date.now(), json: undefined });
+  assert.deepEqual(kept.runs, { known: 14, finished: 12, folderRuns: 14, ofNoFactory: 0 }, "the walk reads the real store's tables");
   const tmp = scratch('store-measure-seeded-tmp-');
   const json = path.join(scratch('store-measure-seeded-json-'), 'start.json');
   const ran = report(
@@ -1419,9 +1665,11 @@ test('the page measure refuses what it cannot be called with, exit 2, before it 
     ['--json'],
     ['--board', bare],
     ['--compare', path.join(bare, 'not-there.json')],
+    ['--run', 'r-1'],
+    ['--from', bare, '--run', 'r-1'],
   ])
     assert.equal(typeof pageArgsOf(args), 'string', `refused: ${args.join(' ')}`);
-  assert.deepEqual(pageArgsOf([]), { rounds: 5, repeat: 5, board: undefined, json: undefined, compare: undefined });
+  assert.deepEqual(pageArgsOf([]), { rounds: 5, repeat: 5, board: undefined, json: undefined, compare: undefined, of: undefined });
   const tmp = scratch('store-measure-page-tmp-');
   const spawned = report(['--bogus'], { TMPDIR: tmp }, false, PAGE);
   assert.equal(spawned.status, 2, 'an unknown flag, spawned');
@@ -1584,7 +1832,7 @@ test('a page measure beside a baseline says each figure, the baseline and their 
     .find((line) => line.startsWith('| requests, picture'));
   assert.ok(dash?.endsWith('| — | — |'), 'a figure the baseline lacks is a dash');
   const baseline = pageMeasureRead(PAGE_BASELINE);
-  assert.equal(baseline.seed.rounds, 5);
+  assert.equal(baseline.seed?.rounds, 5);
   assert.ok(baseline.visits.length >= 1);
   const planted = path.join(scratch('store-measure-page-planted-'), 'page.json');
   fs.writeFileSync(planted, JSON.stringify({ ...baseline, figures: undefined }));

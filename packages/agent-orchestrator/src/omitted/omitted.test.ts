@@ -204,7 +204,7 @@ describe('a loop over its budget, its looping step asking for a round', () => {
     type: 'object' as const,
     properties: { again: { type: 'boolean' as const } },
     required: ['again'],
-    additionalProperties: false,
+    additionalProperties: false as const,
   };
   const loopWith = (after: string[]) => [
     { ...step('implement'), budget: 3 },

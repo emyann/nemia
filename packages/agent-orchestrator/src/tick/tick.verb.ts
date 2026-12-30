@@ -22,6 +22,7 @@ import { reportedEngine } from '../views/views.verb.ts';
 import type { ScheduleStarted } from '../factory/schedule/schedule.ts';
 import { meteredPass, noteSeen } from '../meter/tally.store.ts';
 import { RECENT_KEPT, sessionsOf, type PassCost, type Reading, type RecentPass } from '../meter/index.ts';
+import { importsAskedOnce } from '../keyspace/import.store.ts';
 import { keepSeries } from '../series/series.store.ts';
 import type { Advanced } from './advance.verb.ts';
 import type { ForgettingLine } from '../forget/forgetting/forgetting.verb.ts';
@@ -219,7 +220,8 @@ export const tickRun = Effect.fn('tick')(function* (options: TickOptions = {}) {
  * Metered as it goes (`meteredPass`), and its cost written down (`recordPassCost`), kept among the recent passes (`recordRecentPass`)
  * with the quota `quota` reads, the disk's reading `disk` hands and the checks the step filed, rolled from there into the series
  * (`keepSeries`), put into the step's metrics (`recordPassMetrics`) and returned. A step run inside another's meter is counted as part of
- * that one and carries no cost of its own.
+ * that one and carries no cost of its own. The folders the records' old files came from are asked about once in it
+ * (`importsAskedOnce`), so a file dropped there while it runs is imported by the next.
  * @param options What the step is given (`TickOptions`).
  * @param plan What the step does (`TickPlan`).
  */
@@ -238,7 +240,7 @@ export const tickStep = Effect.fn('tickStep')(function* (options: TickOptions, p
     e,
     Effect.gen(function* () {
       const io0 = yield* ioOf(e);
-      return { io0, ...(yield* meteredPass(stepped(meteredEngine(e), ws, given, plan))), io1: yield* ioOf(e) };
+      return { io0, ...(yield* meteredPass(importsAskedOnce(stepped(meteredEngine(e), ws, given, plan)))), io1: yield* ioOf(e) };
     }),
   );
   yield* recordStepMetrics(value.pass.runs.flatMap((advanced) => advanced.facts ?? []));

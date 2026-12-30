@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { atRest } from '../../stories/play.ts';
 import { budgetsOf } from '../../stories/asked.ts';
 import { Budgets } from './Budgets.tsx';
@@ -22,11 +22,20 @@ type Story = StoryObj<PartArgs>;
 const fieldOf = (root: HTMLElement) => within(root).getByRole('textbox', { name: 'The budget of review, in dollars' });
 const aboveIn = (root: HTMLElement) => root.querySelector('[data-budget="review"] [data-above-words]');
 
-/** Read only: each cap with its reason, and no field. */
+/** That review's row is drawn whole: its bar with its cap and what recent runs measured, each figure in words. */
+const drawsReview = async (root: HTMLElement) => {
+  const row = root.querySelector('[data-budget="review"]')!;
+  await expect([...row.querySelectorAll('[data-mark]')].map((mark) => mark.getAttribute('data-mark'))).toEqual(['median', 'p90', 'cap']);
+  await expect(row.querySelector('[data-median]')).toHaveTextContent('median $21.40');
+  await expect(row.querySelector('[data-p90]')).toHaveTextContent('p90 $48.00');
+};
+
+/** Read only: each cap as an amount beside its bar, and no field. */
 export const Read: Story = {
   play: async ({ canvasElement, canvas }) => {
     await expect(canvas.queryByRole('textbox')).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-amount]')).toHaveLength(2);
+    await drawsReview(canvasElement);
     await fits(canvasElement);
   },
 };
@@ -40,12 +49,15 @@ export const Answer: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     const field = fieldOf(canvasElement);
     await expect(field).toHaveValue('$60.00');
+    await drawsReview(canvasElement);
     await expect(aboveIn(canvasElement)).not.toBeNull();
     await userEvent.clear(field);
     await expect(args.onWrite).toHaveBeenLastCalledWith('amounts', { review: '' });
     await userEvent.type(field, '35');
     await expect(field).toHaveFocus();
     await expect(aboveIn(canvasElement)).toBeNull();
+    const bar = canvasElement.querySelector('[data-budget="review"] [role="meter"]')!;
+    await expect(bar, 'the bar follows the cap as it is typed').toHaveAttribute('aria-valuetext', expect.stringContaining('of $35.00'));
     await expect(args.onWrite).toHaveBeenLastCalledWith('amounts', { review: '35' });
     await userEvent.type(field, '0');
     await expect(aboveIn(canvasElement)).not.toBeNull();
@@ -54,12 +66,13 @@ export const Answer: Story = {
   },
 };
 
-/** Answered in a phone's column: each step and its cap, the measured figures left out. */
+/** Answered in a phone's column: each step and its cap on one line, the bar and its figures under them. */
 export const AnswerNarrow: Story = {
   args: { answers: true, width: 360 },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-median]')).not.toBeVisible();
-    await expect(canvasElement.querySelector('[data-p90]')).not.toBeVisible();
+    await drawsReview(canvasElement);
+    const bar = canvasElement.querySelector('[data-budget="review"] [role="meter"]')!.getBoundingClientRect();
+    await expect(bar.top).toBeGreaterThanOrEqual(fieldOf(canvasElement).getBoundingClientRect().bottom);
     await fits(canvasElement);
   },
 };
@@ -87,18 +100,34 @@ export const PastTheLine: Story = {
   },
 };
 
-/** Approved: the caps the approval set, read only though the viewer may answer. */
+/**
+ * Approved: the same rows with the caps the approval set, read only though the viewer may answer, what each has spent under its cap, and
+ * why each was proposed a press away.
+ */
 export const Approved: Story = {
-  args: { answers: true, width: 560 },
+  args: { answers: true },
   render: (args) => (
     <PartAt {...args} data={{ budgets: budgetsOf('approved') }}>
       {(context) => <Budgets context={context} />}
     </PartAt>
   ),
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await expect(canvas.queryByRole('textbox')).toBeNull();
+    await drawsReview(canvasElement);
+    await expect(canvasElement.querySelector('[data-budget="review"] [data-spent]')).toHaveTextContent('spent $31.20');
+    await expect(canvasElement, 'nothing says a figure is still to come').not.toHaveTextContent('not measured yet');
+    await fits(canvasElement);
+    const why = canvas.getByRole('button', { name: 'Why these caps' });
+    await userEvent.click(why);
+    await waitFor(() => expect(canvas.getByText('Five parts, as the two wide runs took.')).toBeVisible());
+    await userEvent.click(why);
+    await waitFor(() => expect(why).toHaveAttribute('aria-expanded', 'false'));
+    atRest();
   },
 };
+
+/** Approved, in a phone's column. */
+export const ApprovedNarrow: Story = { ...Approved, args: { answers: true, width: 360 } };
 
 /** With no gate, a closeout's own field: each amount and its reason, and nothing worked out from a gate. */
 export const NoGate: Story = {

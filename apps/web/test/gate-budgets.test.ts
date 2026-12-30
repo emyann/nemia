@@ -87,6 +87,8 @@ test("the gate's budgets are drawn per step: its cap, the 'above' words where it
   const approved = drawn(proposal('approved'), {});
   assert.match(approved, /data-gate-budgets="approved"/);
   assert.doesNotMatch(approved, /<input/, 'read only once approved');
+  const marks = (drawnAs: string) => drawnAs.match(/data-mark="[^"]*" [^>]*style="[^"]*"/g);
+  assert.deepEqual(marks(approved), marks(html), 'the same marks at the same places as at the open gate');
   assert.match(approved, /\$60\.00/);
 });
 

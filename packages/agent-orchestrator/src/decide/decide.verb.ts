@@ -358,7 +358,7 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
     ),
     budgets: gatesBudgets(run, steps, reader, spendOf),
     changes: gatesChanges(run, steps, reader, judgedItems),
-    gateFiles: gatesFilesServed(run, steps, (name) => approvalOf(run, name)),
+    gateFiles: gatesFilesServed(run, steps, (name) => approvalOf(run, name), reader),
     accepted: saidBy(acceptedLines(steps, run), (name) => acceptanceOf(run, name)?.actor),
     waitingOn: waitingOnOf(run.id, run, views),
     denied: deniedLinesOf(run, views),

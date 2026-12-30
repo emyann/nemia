@@ -339,6 +339,39 @@ describe('the answers a gate of files was given are read off its tries, each wit
     ]);
   });
 
+  test('each file keeps the sentence its step gave it then, though a later round says another', async () => {
+    const run = await started();
+    commit(run.work().workspace!, { 'docs/a.md': 'a2\n', 'docs/b.md': 'b2\n' });
+    const naming = (says: string) => ({ ...SIGNED, artifacts: [{ path: 'docs/b.md', says }] });
+    const toTheGate = async (says: string) => {
+      await run.done('implement', naming(says));
+      await run.done('review', { ...SIGNED, again: false });
+      await run.done('publish');
+    };
+    await toTheGate('Shorter.');
+    await run.approve({ acceptFile: ['docs/a.md'], declineFile: ['docs/b.md=say it plainly'] });
+    await run.tick();
+    commit(run.work().workspace!, { 'docs/b.md': 'b3\n' });
+    await toTheGate('Plainer.');
+    const read = await runWith(run.e, decisionRead(run.id));
+    assert.ok('decision' in read && 'gateFiles' in read.decision);
+    assert.deepEqual(
+      read.decision.gateFiles?.flatMap((g) => g.files.items.map((f) => [f.path, f.says])),
+      [['docs/b.md', 'Plainer.']],
+    );
+    await run.approve();
+    assert.deepEqual(
+      (await run.answers()).flat().map((a) => a.items.map((f) => [f.path, f.answer, f.says])),
+      [
+        [
+          ['docs/a.md', 'accept', undefined],
+          ['docs/b.md', 'decline', 'Shorter.'],
+        ],
+        [['docs/b.md', 'accept', 'Plainer.']],
+      ],
+    );
+  });
+
   test('a no at a gate with no loop before it', async () => {
     const run = await started({
       'implement.md': `---\nkind: step\nplace: git\n${GATE}\n---\nimplement it\n`,

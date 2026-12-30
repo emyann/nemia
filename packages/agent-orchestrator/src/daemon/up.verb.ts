@@ -57,6 +57,7 @@ import { frozenSweep } from '../frozen/sweep.verb.ts';
 import { tokenSweep } from '../token/sweep.verb.ts';
 import { ownTasksSweep } from '../forget/own/sweep.verb.ts';
 import { retain } from '../retention/retention.verb.ts';
+import { journalPacking } from '../task-events/pack.verb.ts';
 import { raiseStoreFloor } from '../release/archive.store.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { skillListsWritten } from '../skills/skill-list.verb.ts';
@@ -403,7 +404,8 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * and the copy of the runtime's journals once the import is fourteen days old (`retain`), pinning the one this process runs: by then
  * each session it adopted has recorded what it runs on. On another, once the
  * first pass has answered and every `FROZEN_SWEEP_EVERY` after, or when a run is deleted, it removes the frozen content no run names
- * (`frozenSweep`). On another, once the first pass has answered, when a run finishes and every `TOKEN_SWEEP_EVERY` after,
+ * (`frozenSweep`). On another, once the first pass has answered and every hour after, it packs the journals of the tasks that settled
+ * days ago (`journalPacking`). On another, once the first pass has answered, when a run finishes and every `TOKEN_SWEEP_EVERY` after,
  * it deletes the records of the session tokens whose sessions ended (`tokenSweep`). On another, once the first pass has answered and
  * every `OWN_TASKS_EVERY` after, it forgets the tasks it filed for itself, of no run, once they are old or replaced
  * (`ownTasksSweep`). On another, once the first pass has answered,
@@ -538,7 +540,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     const answered = yield* Deferred.make<void>();
     let measured: DiskReading | undefined;
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(disk(held, (read) => void (measured = read))), over(e)));
-    const sweeps = [retain([leaseRelease(runningRelease())]), frozenSweep(), tokenSweep(finished), ownTasksSweep()];
+    const sweeps = [retain([leaseRelease(runningRelease())]), frozenSweep(), journalPacking(), tokenSweep(finished), ownTasksSweep()];
     yield* Effect.all(sweeps.map((sweep) => Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(sweep), over(e)))));
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(releaseCheck(runningRelease()))));
     let ready: Readiness | undefined;

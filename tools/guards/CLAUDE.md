@@ -39,8 +39,10 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   `test/ci-workflow.test.ts` holds the lines, so a new job of work carries both.
 - **A landing's contract verdicts reach main by a workflow of their own.** A pull request restores its own saves and main's alone, and a push
   that stands runs no contracts leg, so each green leg of a run that is no push uploads its verdicts (`tsverify-<leg>`), and
-  `.github/workflows/verdicts.yml`, on every push to main, saves those of the run the push stands on under the key `ci.yml` restores. It
-  finds that run by `stand.ts`'s output `run`, its id, empty where nothing stands. One job for every leg; `verdictsDrift` in
+  `.github/workflows/verdicts.yml`, on every push to main, saves those of the run the push stands on under main's key,
+  `tsverify-main-<leg>-<commit>`. It finds that run by `stand.ts`'s output `run`, its id, empty where nothing stands. Off main a leg
+  restores main's by that key, in a step of its own, then its branch's (`tsverify-<leg>-`), into one folder: in one step GitHub finds the
+  branch's, however old, before main's (`contractsDrift`). One job for every leg; `verdictsDrift` in
   `test/contracts.test.ts` holds it to the legs and to `ci.yml`'s cache step, so a new leg has its two steps there.
 - **A release head that stands runs the guards alone.** `stand` runs too on a dispatch of the `release` branch, and on no other dispatch.
   Where the head is one commit that changes the version alone, on a commit a run on main judged green and none red (`standOnMain`, in the

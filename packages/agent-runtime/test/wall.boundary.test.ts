@@ -14,7 +14,9 @@
  * A job told of the store's pause holds its call while the pause stands and goes on once it is lifted, whether it was put before the job
  * started or after, and can neither lift it nor reach the attached sessions' files. A file the runner names that is not there refuses the
  * start. A file of the user's temp folder is neither read nor written; on macOS, where the system gives a session no private one, each
- * finds a folder of its own as `TMPDIR`, short enough for a socket's path and gone once its session is released. Skipped,
+ * finds a folder of its own as `TMPDIR`, short enough for a socket's path and gone once its session is released. The real Claude Code the
+ * Agent SDK bundles, against a stand-in Messages API on this machine, runs its Bash call and its
+ * subagent's, and on macOS keeps its own temp files in that folder. Skipped,
  * with the probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
@@ -849,5 +851,119 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session and t
     const { root, store, request } = await browserSignedIn(t);
     const placed = wallBackend({ root, denied: () => [store] }).place(request, [store]);
     assert.ok(placed !== undefined && 'refused' in placed);
+  });
+});
+
+/** A block of a message as Claude Code sends it, of which the stand-in API reads the words and a tool's answer. */
+type SentBlock = { type: string; text?: string; tool_use_id?: string; is_error?: boolean; content?: unknown };
+
+/** A request to the Messages API, as far as the stand-in reads it. */
+type Sent = { messages: { role: string; content: string | SentBlock[] }[] };
+
+/** What a tool call came to, as Claude Code sent it back: its words, and whether it was an error. */
+type Answered = { failed: boolean; said: string };
+
+/** A tool call the stand-in API has Claude Code make. */
+type Asked = { id: string; name: string; input: object };
+
+/** The words of a block's content, which is text or blocks of it. */
+const wordsOf = (content: unknown) => (typeof content === 'string' ? content : JSON.stringify(content ?? ''));
+
+/** The blocks of each message of `sent`, in order. */
+const blocksOf = (sent: Sent) =>
+  sent.messages.flatMap((m) => (typeof m.content === 'string' ? [{ type: 'text', text: m.content } satisfies SentBlock] : m.content));
+
+/** The events of one answer of the Messages API, as a stream: a tool call, or the last words. */
+const streamed = (call: Asked | undefined) => {
+  const block = call === undefined ? { type: 'text', text: '' } : { type: 'tool_use', id: call.id, name: call.name, input: {} };
+  const delta =
+    call === undefined ? { type: 'text_delta', text: 'over' } : { type: 'input_json_delta', partial_json: JSON.stringify(call.input) };
+  const usage = { input_tokens: 1, output_tokens: 1 };
+  const message = { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [], stop_reason: null, usage };
+  const events = [
+    { type: 'message_start', message },
+    { type: 'content_block_start', index: 0, content_block: block },
+    { type: 'content_block_delta', index: 0, delta },
+    { type: 'content_block_stop', index: 0 },
+    { type: 'message_delta', delta: { stop_reason: call === undefined ? 'end_turn' : 'tool_use', stop_sequence: null }, usage },
+    { type: 'message_stop' },
+  ];
+  return events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
+};
+
+/** The one word that opens the subagent's conversation, by which its requests are told from the session's. */
+const SUBAGENT = 'subagent-conversation';
+
+/**
+ * A stand-in Messages API on this machine, over `node:http` because a child process is out of MSW's reach. It has the session call Bash
+ * with `command`, then start a subagent whose own conversation calls it once; `answers` is what each call came to, by its id.
+ */
+const messagesApi = async (t: TestContext, command: string) => {
+  const answers: Record<string, Answered> = {};
+  const bash = (id: string) => ({ id, name: 'Bash', input: { command, description: id } }) satisfies Asked;
+  const agent = { description: 'one call', prompt: SUBAGENT, subagent_type: 'general-purpose' };
+  const session = [bash('session'), { id: 'agent', name: 'Agent', input: agent }];
+  const next = (sent: Sent) => {
+    const blocks = blocksOf(sent);
+    for (const b of blocks)
+      if (b.type === 'tool_result' && b.tool_use_id !== undefined)
+        answers[b.tool_use_id] = { failed: b.is_error === true, said: wordsOf(b.content) };
+    const opened = sent.messages.find((m) => m.role === 'user');
+    const calls = wordsOf(opened?.content).includes(SUBAGENT) ? [bash('subagent')] : session;
+    return calls.find((call) => !blocks.some((b) => b.tool_use_id === call.id));
+  };
+  const server = http.createServer((request, response) => {
+    let text = '';
+    request.on('data', (d) => (text += String(d)));
+    request.on('end', () => {
+      if (request.method !== 'POST' || !(request.url ?? '').startsWith('/v1/messages?'))
+        return void response.writeHead(404, { 'content-type': 'application/json' }).end('{}');
+      response.writeHead(200, { 'content-type': 'text/event-stream' }).end(streamed(next(JSON.parse(text) as Sent)));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.onTestFinished(() => {
+    server.closeAllConnections();
+    return new Promise<void>((resolve) => void server.close(() => resolve()));
+  });
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, answers };
+};
+
+/**
+ * What each Bash call of a job on the Agent SDK's own Claude Code came to behind the wall: the session's and its subagent's, each running
+ * `command`. No sign-in and no money: its API is on this machine.
+ */
+const realCalls = async (t: TestContext, command: string) => {
+  const dirs = planted(t);
+  vi.stubEnv('CLAUDE_SECURESTORAGE_CONFIG_DIR', scratch('ae-wall-claude-'));
+  vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', undefined);
+  const api = await messagesApi(t, command);
+  const ops = claudeCodeOps({ root: dirs.root, backend: wallBackend({ root: dirs.root }) });
+  const env = { ANTHROPIC_BASE_URL: api.url, ANTHROPIC_API_KEY: 'none', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  const config = { permissionMode: 'dontAsk', allowedTools: ['Bash', 'Agent'], env };
+  await Effect.runPromise(ops.spawn(await withClaudeHanded({ root: dirs.root }, { name: 'ae/t/1', brief: 'x', cwd: dirs.work, config })));
+  const ended = await sighted(t, ops, 'ae/t/1', (s) => s.state !== 'working');
+  const said = JSON.stringify({ answers: api.answers, ended }, null, 1);
+  assert.deepEqual(Object.keys(api.answers).sort(), ['agent', 'session', 'subagent'], said);
+  return { calls: ['session', 'subagent'].map((id) => api.answers[id]), said };
+};
+
+describe.skipIf(cannot !== undefined && !process.env.CI)('the real Claude Code, behind the wall', () => {
+  test('its Bash call and its subagent’s each run', WAITED, async (t) => {
+    const { calls, said } = await realCalls(t, 'echo it-ran');
+    assert.deepEqual(
+      calls.map((c) => [c?.failed, c?.said.includes('it-ran')]),
+      calls.map(() => [false, true]),
+      said,
+    );
+  });
+
+  test.skipIf(process.platform !== 'darwin')('on macOS its own temp files are in the temp folder the wall gave it', WAITED, async (t) => {
+    const { calls, said } = await realCalls(t, 'test -d "$TMPDIR/claude-$(id -u)" && echo it-is-there');
+    assert.deepEqual(
+      calls.map((c) => c?.said.includes('it-is-there')),
+      calls.map(() => true),
+      said,
+    );
   });
 });

@@ -192,7 +192,7 @@ describe('`ae forget`: a settled task is counted, then removed with its feed lin
       done.tasks.map((task) => [task.taskId, task.feedLines]),
       [[x, lines]],
     );
-    assert.deepEqual(Object.keys(done.feed ?? {}), ['linesForgotten', 'bytesBefore', 'bytesAfter'], 'the feed is told as it was');
+    assert.deepEqual(Object.keys(done.feed ?? {}), ['linesForgotten', 'bytesForgotten'], 'what the feed lost');
     assert.equal(done.feed?.linesForgotten, lines, 'every line of the task left the feed');
     forgotten.add(x);
     linesForgottenSoFar += lines;
@@ -395,8 +395,8 @@ describe('ae forget and ae sweep: what each takes, and the lines it prints', () 
       'nothing was forgotten: `ae forget t1 --yes` removes it',
     ]);
     assert.equal(
-      forgetLines({ forgotten: true, tasks, feed: { linesForgotten: 4, bytesBefore: 900, bytesAfter: 500 } }).at(-1),
-      'forgotten; the feed lost 4 line(s), 900 bytes to 500',
+      forgetLines({ forgotten: true, tasks, feed: { linesForgotten: 4, bytesForgotten: 400 } }).at(-1),
+      'forgotten; the feed lost 4 line(s), 400 bytes',
     );
   });
   test('ae sweep --yes says the bytes of the bodies it removed, not of those it found removable', () => {

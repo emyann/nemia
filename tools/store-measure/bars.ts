@@ -2,7 +2,7 @@
  * The owner's bars for the daemon at 10,000 finished runs, as one table (`BARS`) that both commands judge their figures against
  * (`barsOf`) and print after them (`barsRendered`), so every part that follows is held to the same numbers. A bar is `held`, `missed`,
  * or `unmeasured` where the figure it reads was not taken (a start has no idle window; bar 3 needs a report of the same store with its
- * finished runs removed; a start starts no probe, so bar 8 is read by a warm measure alone).
+ * finished runs removed; a start starts no probe and does no work after it, so bars 8 and 9 are read by a warm measure alone).
  */
 
 /** What a bar says of a report. */
@@ -28,6 +28,8 @@ export type Figures = {
   startApart: { journal: number; status: number; keys: number } | null;
   /** What a finished probe run added (the largest probe): its folder's bytes bar artifacts and inputs, its record's, the folders met. */
   finishedRun: { diskBytes: number; recordBytes: number; names: string[] } | null;
+  /** The bytes of the store's write-ahead log, once the daemon's measured work had ended. */
+  logBytes: number | null;
 };
 
 /** One bar: its number, its words, its limit as the owner says it, and how it reads `figures`, beside `against` where it needs one. */
@@ -44,6 +46,8 @@ const SECOND_MS = 1000;
 const KB = 1024;
 const RUN_DISK_LIMIT = 16 * KB;
 const RUN_RECORD_LIMIT = 32 * KB;
+const LOG_HEADER = 32;
+const LOG_LIMIT = 8 * KB * KB + LOG_HEADER;
 
 const unmeasured = { state: 'unmeasured', figure: '—' } as const;
 const verdict = (held: boolean, figure: string) => ({ state: held ? 'held' : 'missed', figure }) as const;
@@ -136,6 +140,12 @@ export const BARS: readonly Bar[] = [
         `${disk}; record ${(r.recordBytes / KB).toFixed(1)} KB`,
       );
     },
+  },
+  {
+    id: 9,
+    name: "the store's write-ahead log at rest",
+    limit: 'at most 8 MiB and its header',
+    judge: (f) => (f.logBytes === null ? unmeasured : verdict(f.logBytes <= LOG_LIMIT, `${(f.logBytes / KB / KB).toFixed(1)} MiB`)),
   },
 ];
 

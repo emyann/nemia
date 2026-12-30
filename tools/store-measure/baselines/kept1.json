@@ -1,0 +1,667 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v26.15.1",
+    "platform": "linux",
+    "load": 7.71
+  },
+  "commit": "dbfd598a4c6092e9a0284f8f9c7a3ad445a1784a",
+  "date": "2026-12-30T08:56:43.787Z",
+  "from": "~/store-copy-measure/store",
+  "at": "2026-12-30T05:56:57.205Z",
+  "whole": {
+    "files": 2580058,
+    "bytes": 66187095762
+  },
+  "kinds": {
+    "installed dependencies": {
+      "files": 1213294,
+      "bytes": 16259294446
+    },
+    "transcripts": {
+      "files": 11170,
+      "bytes": 15879990368
+    },
+    "<store>/clones/…": {
+      "files": 344656,
+      "bytes": 7984960687
+    },
+    "step files: handed over": {
+      "files": 71915,
+      "bytes": 6294468809
+    },
+    "worktrees": {
+      "files": 150483,
+      "bytes": 4464096415
+    },
+    "<store>/tools/…": {
+      "files": 13706,
+      "bytes": 3970891945
+    },
+    "<store>/imported/…": {
+      "files": 295823,
+      "bytes": 3929914487
+    },
+    "<store>/releases/…": {
+      "files": 233414,
+      "bytes": 2784251209
+    },
+    "runtime claude: supervisor logs": {
+      "files": 6602,
+      "bytes": 867142511
+    },
+    "runtime claude: output": {
+      "files": 13204,
+      "bytes": 867142511
+    },
+    "<store>/frozen/…": {
+      "files": 34985,
+      "bytes": 505313037
+    },
+    "<store>/metrics/…": {
+      "files": 80,
+      "bytes": 425411598
+    },
+    "<store>/db/…": {
+      "files": 2,
+      "bytes": 399278080
+    },
+    "runtime claude: requests": {
+      "files": 6602,
+      "bytes": 292075234
+    },
+    "runtime claude: run files": {
+      "files": 6602,
+      "bytes": 242065855
+    },
+    "<store>/caches/…": {
+      "files": 29,
+      "bytes": 167912707
+    },
+    "runtime check: supervisor logs": {
+      "files": 19250,
+      "bytes": 92534296
+    },
+    "runtime check: output": {
+      "files": 38500,
+      "bytes": 92534296
+    },
+    "runtime bodies": {
+      "files": 17272,
+      "bytes": 88478296
+    },
+    "<store>/files/…": {
+      "files": 895,
+      "bytes": 85791934
+    },
+    "runtime claude: marks": {
+      "files": 19254,
+      "bytes": 69617426
+    },
+    "runtime claude: own folders": {
+      "files": 1651,
+      "bytes": 63899994
+    },
+    "inputs": {
+      "files": 587,
+      "bytes": 62893169
+    },
+    "check closeouts": {
+      "files": 14028,
+      "bytes": 62161811
+    },
+    "runtime check: run files": {
+      "files": 19250,
+      "bytes": 57743736
+    },
+    "run folders: the rest": {
+      "files": 6199,
+      "bytes": 46817383
+    },
+    "step files: closeouts": {
+      "files": 3015,
+      "bytes": 36823263
+    },
+    "runtime claude: closeout schemas": {
+      "files": 6602,
+      "bytes": 26752955
+    },
+    "harness folders: the rest": {
+      "files": 62,
+      "bytes": 23444630
+    },
+    "runtime command: supervisor logs": {
+      "files": 781,
+      "bytes": 12255344
+    },
+    "runtime command: output": {
+      "files": 1562,
+      "bytes": 12255344
+    },
+    "factory folders: the rest": {
+      "files": 717,
+      "bytes": 3836893
+    },
+    "runtime command: run files": {
+      "files": 781,
+      "bytes": 3697604
+    },
+    "step files: check logs": {
+      "files": 2174,
+      "bytes": 3322224
+    },
+    "factory trees": {
+      "files": 351,
+      "bytes": 2040666
+    },
+    "runtime check: marks": {
+      "files": 19260,
+      "bytes": 1553519
+    },
+    "runtime program: run files": {
+      "files": 666,
+      "bytes": 1379478
+    },
+    "runtime program: supervisor logs": {
+      "files": 666,
+      "bytes": 861074
+    },
+    "runtime program: output": {
+      "files": 1332,
+      "bytes": 861074
+    },
+    "<store>/sources/…": {
+      "files": 85,
+      "bytes": 407576
+    },
+    "<store>/tick-recent.json": {
+      "files": 1,
+      "bytes": 346926
+    },
+    "<store>/standing.json": {
+      "files": 1,
+      "bytes": 113997
+    },
+    "runtime program: marks": {
+      "files": 1325,
+      "bytes": 113772
+    },
+    "runtime command: marks": {
+      "files": 836,
+      "bytes": 75026
+    },
+    "session homes": {
+      "files": 22,
+      "bytes": 62236
+    },
+    "runtime machine: run files": {
+      "files": 36,
+      "bytes": 56867
+    },
+    "runtime attached: run files": {
+      "files": 5,
+      "bytes": 43090
+    },
+    "<store>/upgrades/…": {
+      "files": 137,
+      "bytes": 28228
+    },
+    "runtime machine: supervisor logs": {
+      "files": 36,
+      "bytes": 22074
+    },
+    "runtime machine: output": {
+      "files": 72,
+      "bytes": 22074
+    },
+    "<store>/nemia/…": {
+      "files": 13,
+      "bytes": 14825
+    },
+    "runtime attached: marks": {
+      "files": 14,
+      "bytes": 10162
+    },
+    "step files: folders": {
+      "files": 4,
+      "bytes": 3506
+    },
+    "runtime machine: marks": {
+      "files": 36,
+      "bytes": 2909
+    },
+    "<store>/daemon.json": {
+      "files": 1,
+      "bytes": 2075
+    },
+    "<store>/tick-stats.json": {
+      "files": 1,
+      "bytes": 1382
+    },
+    "<store>/models.json": {
+      "files": 1,
+      "bytes": 1213
+    },
+    "<store>/fixes/…": {
+      "files": 3,
+      "bytes": 601
+    },
+    "<store>/programs.json": {
+      "files": 1,
+      "bytes": 270
+    },
+    "runtime quota": {
+      "files": 1,
+      "bytes": 255
+    },
+    "<store>/turns/…": {
+      "files": 1,
+      "bytes": 141
+    },
+    "<store>/cordon.lifted": {
+      "files": 1,
+      "bytes": 103
+    },
+    "<store>/custom-instructions/…": {
+      "files": 1,
+      "bytes": 82
+    },
+    "<store>/store.json": {
+      "files": 1,
+      "bytes": 32
+    },
+    "<store>/tick.json": {
+      "files": 1,
+      "bytes": 32
+    }
+  },
+  "handed": {
+    "files": 71915,
+    "bytes": 6294468809,
+    "named": {
+      "files": 8953,
+      "bytes": 1058862030
+    },
+    "unnamed": {
+      "files": 62962,
+      "bytes": 5235606779
+    },
+    "namedAndGone": 12,
+    "closeouts": 3015,
+    "steps": 2285
+  },
+  "left": {
+    "installed dependencies": {
+      "runs": 13,
+      "files": 1213294,
+      "bytes": 16259294446,
+      "over": {
+        "3": {
+          "runs": 3,
+          "files": 481,
+          "bytes": 96708226
+        },
+        "7": {
+          "runs": 0,
+          "files": 0,
+          "bytes": 0
+        },
+        "30": {
+          "runs": 0,
+          "files": 0,
+          "bytes": 0
+        }
+      },
+      "unfinished": {
+        "runs": 9,
+        "files": 1094844,
+        "bytes": 14642228172
+      },
+      "noRun": {
+        "names": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "transcripts": {
+      "runs": 840,
+      "files": 11170,
+      "bytes": 15879990368,
+      "over": {
+        "3": {
+          "runs": 704,
+          "files": 8324,
+          "bytes": 12443420000
+        },
+        "7": {
+          "runs": 518,
+          "files": 4678,
+          "bytes": 8363617705
+        },
+        "30": {
+          "runs": 0,
+          "files": 0,
+          "bytes": 0
+        }
+      },
+      "unfinished": {
+        "runs": 8,
+        "files": 56,
+        "bytes": 40435221
+      },
+      "noRun": {
+        "names": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "handed files": {
+      "runs": 1055,
+      "files": 71915,
+      "bytes": 6294468809,
+      "over": {
+        "3": {
+          "runs": 960,
+          "files": 63438,
+          "bytes": 5762768672
+        },
+        "7": {
+          "runs": 805,
+          "files": 53194,
+          "bytes": 5148100829
+        },
+        "30": {
+          "runs": 348,
+          "files": 45561,
+          "bytes": 4213735355
+        }
+      },
+      "unfinished": {
+        "runs": 5,
+        "files": 15,
+        "bytes": 1758386
+      },
+      "noRun": {
+        "names": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "worktrees": {
+      "runs": 17,
+      "files": 150483,
+      "bytes": 4464096415,
+      "over": {
+        "3": {
+          "runs": 5,
+          "files": 40585,
+          "bytes": 1164655788
+        },
+        "7": {
+          "runs": 0,
+          "files": 0,
+          "bytes": 0
+        },
+        "30": {
+          "runs": 0,
+          "files": 0,
+          "bytes": 0
+        }
+      },
+      "unfinished": {
+        "runs": 9,
+        "files": 83436,
+        "bytes": 2504310423
+      },
+      "noRun": {
+        "names": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "runtime files of its tasks": {
+      "runs": 1273,
+      "files": 159870,
+      "bytes": 2676629366,
+      "over": {
+        "3": {
+          "runs": 1136,
+          "files": 143636,
+          "bytes": 1680211126
+        },
+        "7": {
+          "runs": 950,
+          "files": 118483,
+          "bytes": 906742298
+        },
+        "30": {
+          "runs": 393,
+          "files": 39204,
+          "bytes": 434813780
+        }
+      },
+      "unfinished": {
+        "runs": 9,
+        "files": 243,
+        "bytes": 144791738
+      },
+      "noRun": {
+        "names": 162,
+        "files": 867,
+        "bytes": 24716285
+      }
+    },
+    "inputs": {
+      "runs": 113,
+      "files": 587,
+      "bytes": 62893169,
+      "over": {
+        "3": {
+          "runs": 104,
+          "files": 559,
+          "bytes": 60623915
+        },
+        "7": {
+          "runs": 87,
+          "files": 509,
+          "bytes": 55769558
+        },
+        "30": {
+          "runs": 46,
+          "files": 125,
+          "bytes": 16744529
+        }
+      },
+      "unfinished": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      },
+      "noRun": {
+        "names": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "check closeouts": {
+      "runs": 1084,
+      "files": 14010,
+      "bytes": 62157160,
+      "over": {
+        "3": {
+          "runs": 965,
+          "files": 12855,
+          "bytes": 54002246
+        },
+        "7": {
+          "runs": 806,
+          "files": 10782,
+          "bytes": 40260549
+        },
+        "30": {
+          "runs": 346,
+          "files": 3336,
+          "bytes": 12461098
+        }
+      },
+      "unfinished": {
+        "runs": 2,
+        "files": 9,
+        "bytes": 56907
+      },
+      "noRun": {
+        "names": 18,
+        "files": 18,
+        "bytes": 4651
+      }
+    },
+    "check logs": {
+      "runs": 487,
+      "files": 2174,
+      "bytes": 3322224,
+      "over": {
+        "3": {
+          "runs": 444,
+          "files": 2048,
+          "bytes": 3262103
+        },
+        "7": {
+          "runs": 369,
+          "files": 1796,
+          "bytes": 3159408
+        },
+        "30": {
+          "runs": 95,
+          "files": 638,
+          "bytes": 2365838
+        }
+      },
+      "unfinished": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      },
+      "noRun": {
+        "names": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "session homes": {
+      "runs": 2,
+      "files": 22,
+      "bytes": 62236,
+      "over": {
+        "3": {
+          "runs": 2,
+          "files": 22,
+          "bytes": 62236
+        },
+        "7": {
+          "runs": 2,
+          "files": 22,
+          "bytes": 62236
+        },
+        "30": {
+          "runs": 2,
+          "files": 22,
+          "bytes": 62236
+        }
+      },
+      "unfinished": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      },
+      "noRun": {
+        "names": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "work folders": {
+      "runs": 0,
+      "files": 0,
+      "bytes": 0,
+      "over": {
+        "3": {
+          "runs": 0,
+          "files": 0,
+          "bytes": 0
+        },
+        "7": {
+          "runs": 0,
+          "files": 0,
+          "bytes": 0
+        },
+        "30": {
+          "runs": 0,
+          "files": 0,
+          "bytes": 0
+        }
+      },
+      "unfinished": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      },
+      "noRun": {
+        "names": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "run caches": {
+      "runs": 0,
+      "files": 0,
+      "bytes": 0,
+      "over": {
+        "3": {
+          "runs": 0,
+          "files": 0,
+          "bytes": 0
+        },
+        "7": {
+          "runs": 0,
+          "files": 0,
+          "bytes": 0
+        },
+        "30": {
+          "runs": 0,
+          "files": 0,
+          "bytes": 0
+        }
+      },
+      "unfinished": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      },
+      "noRun": {
+        "names": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    }
+  },
+  "transcripts": {
+    "sessions": 2529
+  },
+  "runs": {
+    "known": 1303,
+    "finished": 1294,
+    "folderRuns": 0,
+    "ofNoFactory": 0
+  },
+  "strays": {
+    "runFolders": 0,
+    "runMarks": 0,
+    "worktrees": 2
+  },
+  "uploadsOfNoFactory": {
+    "files": 7,
+    "bytes": 118145
+  }
+}

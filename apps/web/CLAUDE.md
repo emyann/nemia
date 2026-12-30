@@ -468,8 +468,10 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   `useViewedRun`. In the viewer's sheet (`ViewedFile`) what a file opens as is `runFileOpens` (`lib/runFiles.ts`, proved by
   `contracts/run-file.contract.ts`): a picture or a pair in the files frame, any other in `FileView`, beside a tree of them all
   (`runFileRows`). A gate's changed file opens in the same sheet, its address `?view=.gate/<step>/<path>` (`lib/viewAddress.ts`, proved by
-  `contracts/view-address.contract.ts`), its files the gate's own list and those it was answered on (`gateFilesOf`, `lib/gateAnswered.ts`). Where a file opens, over the page or in a new tab, is
-  `useViewer` (`lib/useViewer.ts`), and the button is `OpenWide` (`packages/ui/src/parts/OpenWide.tsx`), for a step's files and a gate's alike.
+  `contracts/view-address.contract.ts`), its files the gate's own list and those it was answered on (`gateFilesOf`, `lib/gateAnswered.ts`).
+  A picture a branch of the run changed opens there too, at `?view=.changed/<branch>:<path>`, its files that branch's `pictures` of the run's
+  record (`branchPictures`, `lib/branchPictures.ts`), which `BranchPictures` draws under Changed on the run's page. Where a file opens, over the page or in a new tab, is
+  `useViewer` (`lib/useViewer.ts`), and the button is `OpenWide` (`packages/ui/src/parts/OpenWide.tsx`), for a step's files, a gate's and a branch's alike.
 - An agent's file is read by `AgentFile` (`components/agent/AgentFile.tsx`), on its own page and in a factory; a skill the board does not
   write is read in `FileView` on its page, from the `source` the api serves.
 - A loader's read is taken by the readers that mount just after it (`askOnMount`, `lib/api/mounted.ts`, proved by

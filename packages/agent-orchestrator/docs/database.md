@@ -19,6 +19,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 21 | `run_holds_lifted` |
 | 22 | `run_events` |
 | 23 | `read_indexes` |
+| 24 | `feed_folded` |
 
 ## access
 
@@ -179,7 +180,7 @@ The skill catalogs a factory reads, one row for each, with when each was last re
 
 ## changes
 
-A log of every write to the store, one row each, which clients that follow changes read.
+A log of every write to the store, one row each, which clients that follow changes read. `was` keeps what they ask of the row as it was before: a card’s document, a run’s namespace and labels, nothing for any other kind.
 
 ### Columns
 
@@ -352,7 +353,7 @@ The factories whose definition files are watched for edits made outside Nemia, o
 
 ## feed
 
-The workflow feed, one row for each line, whose id is what a feed cursor names.
+The workflow feed, one row for each line, whose id is what a feed cursor names. It keeps its newest lines.
 
 ### Columns
 
@@ -360,6 +361,17 @@ The workflow feed, one row for each line, whose id is what a feed cursor names.
 | --- | --- | --- | --- | --- |
 | `id` | INTEGER | no |  | primary key, autoincrement |
 | `line` | TEXT | no |  |  |
+
+## feed_folded
+
+What the feed carries of the older lines it dropped, one row at most: the id of the last of them, and what they last said of each thing.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `floor` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
 
 ## feed_imports
 

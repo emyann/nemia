@@ -62,6 +62,13 @@ export const readFeed = (home: string, after = 0) => at(home, (door) => door.lin
 export const feedEnd = (home: string) => at(home, (door) => door.lines.end());
 
 /**
+ * The feed of the store `home` dropped but for its newest `lines`, as the tick drops it past its room: how many lines went.
+ * @param home The store's root folder.
+ * @param lines How many lines are kept.
+ */
+export const dropFeed = (home: string, lines: number) => at(home, (door) => door.lines.drop({ lines, slack: 0 }));
+
+/**
  * The feed of the store `home` emptied, its ids counted from 1 again: a test that starts from no feed, in a store it shares.
  * @param home The store's root folder.
  */
@@ -69,10 +76,10 @@ export const emptyFeed = (home: string) =>
   ran(
     Effect.flatMap(keyspaceAt(keyspaceFile(home)), (keyspace) =>
       keyspace.within((tx) =>
-        Effect.andThen(
-          Effect.andThen(tx.rows.run('DELETE FROM feed'), tx.rows.run('DELETE FROM feed_imports')),
-          tx.rows.run("DELETE FROM sqlite_sequence WHERE name = 'feed'"),
-        ),
+        Effect.gen(function* () {
+          for (const table of ['feed', 'feed_folded', 'feed_imports']) yield* tx.rows.run(`DELETE FROM ${table}`);
+          yield* tx.rows.run("DELETE FROM sqlite_sequence WHERE name = 'feed'");
+        }),
       ),
     ).pipe(Effect.orDie),
   );

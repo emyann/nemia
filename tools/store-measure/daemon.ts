@@ -19,6 +19,8 @@
  *   reads the move cost, which include what the polling costs;
  * - **lists**: `lists` calls of each run read the board makes, timed, with the reads made during each.
  *
+ * After any phase but the start, the bytes of the store's write-ahead log as that work left it, the daemon still up (`logBytesOf`).
+ *
  * It samples the used heap and the current resident memory every 50 ms, with the processor time, and never forces a collection. At the end
  * it lets `up` go, kills what it started, and writes `done`; the parent kills, by the folder it worked in, whatever the child left.
  * A child that runs out of heap dies with its lines written: the parent reads them (`daemonReportOf`) and calls it `crashed`.
@@ -38,10 +40,18 @@ import { FINISHED, getJson } from './report.ts';
 import { gapOf, watchResident, type Resident } from './sample.ts';
 import { listedWithin, serving, tasksIn, type Served } from './served.ts';
 import { bytesUnder, PROBE_WORKFLOW, SEEDED_FACTORY } from './seed.ts';
+import { countedNow, readsByKind, type ReadsByKind } from './paths.ts';
 import type { Entry } from './test/store.ts';
 
 /** What the daemon child is asked to measure. */
-export type DaemonAsked = { boards: number; idle: number; probes: number; lists: number };
+export type DaemonAsked = {
+  boards: number;
+  idle: number;
+  probes: number;
+  lists: number;
+  /** The roots a path of the store may start with (`storesOf`), what the idle window read being said by kind of path under them. */
+  stores?: readonly string[];
+};
 
 /** How often a probe's run is read for its end, in ms. */
 export const POLL_MS = 50;
@@ -111,9 +121,10 @@ export type DaemonLine =
     } & BoardsRead)
   | { kind: 'converted'; ms: number; reads: Totals }
   | { kind: 'sessions'; ms: number | null; spawned: number; wanted: number; why?: string }
-  | { kind: 'idle'; seconds: IdleSecond[] }
+  | { kind: 'idle'; seconds: IdleSecond[]; passes?: number; kinds?: ReadsByKind }
   | ({ kind: 'probe' } & ProbeMove)
   | ({ kind: 'listed' } & ListedRead)
+  | { kind: 'log'; bytes: number }
   | { kind: 'done'; maxRssMb: number; spawned: Record<string, number>; refusals: Refusal[] }
   | { kind: 'failed'; message: string; refusals: Refusal[] };
 
@@ -145,6 +156,9 @@ export type DaemonReport = {
     perSecond: IdleSecond[];
     reads: Totals;
     storeReadSeconds: number;
+    /** The passes the daemon recorded in the window (`tick-recent.json`), and all the window read by kind of path and by table. */
+    passes?: number;
+    kinds?: ReadsByKind;
   } | null;
   probes: {
     queuedToStarted: Spread;
@@ -153,6 +167,8 @@ export type DaemonReport = {
     kept: RunKept;
   } | null;
   lists: Record<ListedRead['read'], { ms: Spread; reads: Spread }> | null;
+  /** The bytes of the store's write-ahead log once the phases after the start had ended; null where none was asked. */
+  logBytes: number | null;
   spawned: Record<string, number>;
   maxRssMb: number | null;
   refusals: Refusal[];
@@ -202,6 +218,8 @@ function idleOf(idle: Extract<DaemonLine, { kind: 'idle' }> | undefined) {
     perSecond: idle.seconds,
     reads,
     storeReadSeconds: idle.seconds.filter((s) => s.reads.store.reads + s.reads.store.rows > 0).length,
+    ...(idle.passes === undefined ? {} : { passes: idle.passes }),
+    ...(idle.kinds === undefined ? {} : { kinds: idle.kinds }),
   } satisfies NonNullable<DaemonReport['idle']>;
 }
 
@@ -277,6 +295,7 @@ export function daemonReportOf(lines: readonly DaemonLine[], exit: DaemonExit) {
     idle: idleOf(of(lines, 'idle')[0]),
     probes: probesOf(of(lines, 'probe')),
     lists: listsOf(of(lines, 'listed')),
+    logBytes: of(lines, 'log')[0]?.bytes ?? null,
     spawned: done?.spawned ?? {},
     maxRssMb: done?.maxRssMb ?? null,
     refusals: (done ?? of(lines, 'failed')[0])?.refusals ?? [],
@@ -307,6 +326,7 @@ export function figuresOf(d: DaemonReport, finishedRuns: number) {
     probes: d.probes ? { queuedToStartedP95Ms: d.probes.queuedToStarted.p95, endedToActedP95Ms: d.probes.endedToActed.p95 } : null,
     lists: d.lists ? { p95Ms: d.lists.runList.ms.p95 } : null,
     finishedRun: d.probes?.kept ?? null,
+    logBytes: d.logBytes ?? null,
     startFinishedReads: d.startReads ? counted(d.startReads, ['finished']) : null,
     startApart: d.startReads
       ? { journal: counted(d.startReads, ['journal']), status: counted(d.startReads, ['status']), keys: counted(d.startReads, ['keys']) }
@@ -431,6 +451,14 @@ export function recordBytesOf(dbFile: string, id: string) {
   }
 }
 
+/**
+ * The bytes of the store's write-ahead log, 0 where the store has none.
+ * @param root The folder holding the copy's `wf`.
+ */
+export function logBytesOf(root: string) {
+  return fs.statSync(path.join(root, 'wf', 'db', 'state.db-wal'), { throwIfNoEntry: false })?.size ?? 0;
+}
+
 /** The entries of a task's journal, in order, none where it has none. */
 const journalOf = async (c: Child, task: string) => {
   const { entriesIn } = await import('./test/store.ts');
@@ -508,11 +536,20 @@ async function sessionsPhase(c: Child, open: readonly string[]) {
   c.append({ kind: 'sessions', ms: all ? performance.now() - began : null, spawned, wanted: open.length, ...(why ? { why } : {}) });
 }
 
-/** The idle phase: `idle` seconds of nothing, each second's processor time, resident memory and reads written down. */
+/** The passes the daemon of the store `wf` recorded since `began`, in ms since the epoch, by its own file of recent passes. */
+function passesSince(wf: string, began: number) {
+  const file = path.join(wf, 'tick-recent.json');
+  if (!fs.existsSync(file)) return 0;
+  return (JSON.parse(fs.readFileSync(file, 'utf8')) as { at: string }[]).filter((pass) => Date.parse(pass.at) >= began).length;
+}
+
+/** The idle phase: `idle` seconds of nothing, each second's processor time, memory and reads written down, and the whole by kind. */
 async function idlePhase(c: Child) {
   const seconds: IdleSecond[] = [];
   let cpuWas = c.cpu();
   let was = totalsOf(c.fence);
+  const counted = countedNow(c.fence);
+  const began = Date.now();
   for (let i = 0; i < c.asked.idle; i++) {
     await c.within(sleep(1000));
     const cpuNow = c.cpu();
@@ -521,7 +558,8 @@ async function idlePhase(c: Child) {
     was = now;
     cpuWas = cpuNow;
   }
-  c.append({ kind: 'idle', seconds });
+  const kinds = readsByKind(c.fence, counted, c.asked.stores ?? [path.join(c.root, 'wf')]);
+  c.append({ kind: 'idle', seconds, passes: quietly(c.fence, () => passesSince(path.join(c.root, 'wf'), began)), kinds });
 }
 
 /** The run `id` read until it is finished, polled every `POLL_MS`: the time it was first read finished, in ms since the epoch. */
@@ -651,11 +689,13 @@ export async function daemonIn(root: string, asked: DaemonAsked) {
       const within = <T>(work: Promise<T>) => Promise.race([work, failedEarly]) as Promise<T>;
       const c: Child = { root, ae: path.join(root, 'wf', 'engine'), fence, s, asked, append, cpu, within };
       const open = await startPhase(c);
-      if (asked.idle > 0 || asked.probes > 0 || asked.lists > 0) await sessionsPhase(c, open);
+      const worked = asked.idle > 0 || asked.probes > 0 || asked.lists > 0;
+      if (worked) await sessionsPhase(c, open);
       if (asked.idle > 0) await idlePhase(c);
       for (let i = 0; i < asked.probes; i++) await probePhase(c);
       await listsPhase(c);
       fence.disarm();
+      if (worked) append({ kind: 'log', bytes: logBytesOf(root) });
       stop();
       control.abort();
       await Promise.race([upExit, sleep(10_000)]);

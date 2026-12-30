@@ -225,7 +225,7 @@ const rowNamed = (sources: readonly Source[], row: RowFrom) => {
 
 /**
  * The value an own table change's object held as of `after`, from the first change of its own row after it: none where it did not stand
- * then, the `doc` the write found there (the empty text where the log kept none).
+ * then, what the log kept of the row the write found there (the empty text where it kept none).
  * @param after The revision the watch starts after.
  * @param first The first change of the object's own row after `after`, or null where none moved.
  */

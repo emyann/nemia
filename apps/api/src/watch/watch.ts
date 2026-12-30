@@ -165,8 +165,8 @@ async function readAll(list: Listed, c: RequestContext<ApiEnv>, url: URL, page: 
   } satisfies Read;
 }
 
-/** The id of the feed's last row, read on the app's runtime. */
-const feedEnd = (c: RequestContext<ApiEnv>) => c.var.runtime.runPromise(Effect.flatMap(FeedDoor, (door) => door.lines.end()));
+/** Where the feed stands, read on the app's runtime: the id of the last line it dropped and of its last row. */
+const feedSpan = (c: RequestContext<ApiEnv>) => c.var.runtime.runPromise(Effect.flatMap(FeedDoor, (door) => door.lines.span()));
 
 /** The frames of what changed from `sent` to `now`: ADDED and MODIFIED with the new object, DELETED with the last read's that held it. */
 const changedFrames = (sent: Read, now: Read, frames: Framer) =>
@@ -238,10 +238,11 @@ async function openedAt(c: RequestContext<ApiEnv>, list: Listed, follows: boolea
     );
   const url = new URL(c.req.url);
   url.searchParams.delete('watch');
-  const end = await feedEnd(c);
+  const span = await feedSpan(c);
+  const { end } = span;
   let from: number | undefined;
   if (start.kind === 'from') {
-    const read = feedCursorRead(start.cursor, end);
+    const read = feedCursorRead(start.cursor, span);
     if (read.kind === 'refused')
       return answeredWith(
         c,
@@ -254,7 +255,7 @@ async function openedAt(c: RequestContext<ApiEnv>, list: Listed, follows: boolea
       return answeredWith(
         c,
         new Gone({
-          message: `resourceVersion ${JSON.stringify(start.cursor)} is of a feed that is gone (the feed moved, or the store was rebuilt): watch again without resourceVersion for the state whole`,
+          message: `resourceVersion ${JSON.stringify(start.cursor)} is older than the lines the feed keeps, or of a feed that is gone (the store was rebuilt): watch again without resourceVersion for the state whole`,
         }),
       );
     from = read.id;
@@ -616,7 +617,7 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, kind: str
     const caughtUp = { due: start.kind === 'from' && initial.at < end };
     if (start.kind === 'from' && !caughtUp.due) await send(feedBookmarkOf(kind, initial.at));
     const again = Effect.gen(function* () {
-      const now = yield* Effect.promise(() => feedEnd(c).then((now) => readAll(list, c, url, page, now)));
+      const now = yield* Effect.promise(() => feedSpan(c).then((now) => readAll(list, c, url, page, now.end)));
       if (now instanceof Response) return yield* new WatchRefused({ status: yield* Effect.promise(() => statusAnswered(now)) });
       const changed = changedFrames(state.sent, now, frames);
       state.sent = now;
@@ -677,7 +678,7 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, kind: str
  * the feed's own lines: after the initial state each line the list keeps is sent ADDED as it is followed, once, and the list is never
  * read again. A `resourceVersion` asked is read by
  * `watchStartOf`: of a list that follows the feed, the watch starts at that cursor and sends no state (a cursor of the feed of
- * before or past its end, refused 410, Kubernetes' expired one,
+ * before, older than the lines the feed keeps or past its end, refused 410, Kubernetes' expired one,
  * and a word that is no cursor 400; the list's own refusals answered from a first page of one); of
  * a kind the keyspace watches, a revision (`revisionWatch`: 410 past the compaction window, 400 past the head); of any other list, or a
  * word that is no number, refused 400. Such a watch sends a BOOKMARK once it has sent every line written before it

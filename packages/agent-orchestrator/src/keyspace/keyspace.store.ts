@@ -13,7 +13,8 @@
  * One revision counter serves every table (`store_revision`: the head, which every write moves, and the revision compacted up to), and
  * every write adds a row to the change log (`changes`), which a watch of a kind replays (`sinceKind`); `watchStart` says where it
  * starts and a watch from before the revision compacted up to is refused `gone`. The heads of the sweeps are in `sweeps`. Beside them the
- * file holds the workflow feed (`feed` and `feed_imports`: the Feed door's, `src/feed/feed.store.ts`) and the runtime's tasks (`tasks`,
+ * file holds the workflow feed (`feed`, `feed_folded` and `feed_imports`: the Feed door's, `src/feed/feed.store.ts`) and the runtime's
+ * tasks (`tasks`,
  * `task_events` and `task_imports`: `src/task-events/task-events.store.ts`) and the long-lived sessions' attempts (`session_attempts`, the
  * stats': `src/stats/rows.store.ts`), which are no kind and move no revision.
  *
@@ -29,6 +30,12 @@
  * (`schemaDue`), inside the Migrator's own transaction, and the open is refused `Invalid`, naming the command to type, the file untouched.
  * The file gives back the space deleted rows left only when it is rebuilt (`shrink`, SQLite's `VACUUM`), which the daemon's compaction
  * asks when `shrinkDue` says so, from `space`.
+ *
+ * The write-ahead log is held near its checkpoint's size. SQLite never shrinks the log by itself: a checkpoint starts it over from its
+ * beginning, and the file stays as large as the largest transaction since the last connection closed. A rebuild is such a transaction,
+ * the whole file written to the log at once, as a large delete or a migration is; that is how a file of 371 MB came to keep a log of
+ * 272 MB. So each connection sets `LOG_LIMIT` (`journal_size_limit`), to which SQLite cuts the log at the first write that starts it
+ * over. A reader holding a transaction open still lets the log grow, until it ends.
  *
  * One client per file per process (`keyspaceAt`), kept until the process's command ends (`keyspacesClosed`); a failed open is not kept,
  * so the next asks again, and `:memory:` is a fresh database each time. A client brings SQLite's statistics up to date as it closes. A
@@ -57,6 +64,19 @@ export type { Cell, DocRecord } from './tables.store.ts';
 export { tableKeyOf } from './keyspace.ts';
 import { writesPublished } from '../pace/pace.store.ts';
 import { compactTo, schemaDue, watchStart, type FileSpace, type PointerRefusal, type WriteRefusal, type WriteVerb } from './keyspace.ts';
+
+/**
+ * What the write-ahead log is cut back to, in bytes, once a checkpoint starts it over: 8 MiB, twice the 1,000 pages SQLite checkpoints at,
+ * so a log of ordinary writes is never cut and written again, and what a rebuild or a large delete left is given back.
+ */
+export const LOG_LIMIT = 8 * 1024 * 1024;
+
+/**
+ * The page cache of a connection, in KiB: 32 MiB, taken only as pages are read. SQLite's own 2 MB has a daemon read the same pages again
+ * and again, and no smaller size reads as little; a larger one reads less of a large store but gains little time, since the machine's
+ * file cache answers these reads, and it is the daemon's memory (`tools/store-measure/baselines/log1.txt` holds the figures).
+ */
+export const CACHE_KIB = 32 * 1024;
 
 /** The largest record the keyspace holds, in bytes: 1.5 MiB, etcd's limit. */
 export const RECORD_CEILING = 1_572_864;
@@ -121,7 +141,7 @@ type TableChange = {
 /** A kind's watch answer: the change log's rows after the revision, or why not. */
 type SinceKind = { readonly tableChanges: readonly TableChange[]; readonly head: number } | { readonly refused: 'gone' | 'ahead' };
 
-/** The keyspace of one file, each method an Effect; `settings` its connection's journal mode and synchronous level, as SQLite says. */
+/** The keyspace of one file, each method an Effect; `settings` its connection's settings, as SQLite says them. */
 export type Keyspace = {
   readonly head: Effect.Effect<number>;
   /** The record of a doc table's row named by its key, undefined where none. */
@@ -157,7 +177,13 @@ export type Keyspace = {
   readonly shrink: Effect.Effect<boolean>;
   /** The file's size and the space its free pages hold, as SQLite says them now. */
   readonly space: Effect.Effect<FileSpace>;
-  readonly settings: Effect.Effect<{ readonly journal: string; readonly synchronous: number }>;
+  /** The journal mode, the synchronous level, the write-ahead log's limit in bytes and the page cache in KiB. */
+  readonly settings: Effect.Effect<{
+    readonly journal: string;
+    readonly synchronous: number;
+    readonly logLimit: number;
+    readonly cacheKiB: number;
+  }>;
 };
 
 /** The highest revision the store has given: `store_revision`'s head, 0 for a new file. */
@@ -174,12 +200,19 @@ const compactedNow = Effect.gen(function* () {
   return rows[0]?.compacted ?? 0;
 });
 
-/** The connection's journal mode and synchronous level, as SQLite says them. */
+/** The connection's settings, as SQLite says them: a page cache sized in KiB is said as a negative number. */
 const settingsNow = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const [journal] = yield* sql<{ journal_mode: string }>`PRAGMA journal_mode`;
   const [synchronous] = yield* sql<{ synchronous: number }>`PRAGMA synchronous`;
-  return { journal: journal?.journal_mode ?? '', synchronous: synchronous?.synchronous ?? -1 };
+  const [limit] = yield* sql<{ journal_size_limit: number }>`PRAGMA journal_size_limit`;
+  const [cache] = yield* sql<{ cache_size: number }>`PRAGMA cache_size`;
+  return {
+    journal: journal?.journal_mode ?? '',
+    synchronous: synchronous?.synchronous ?? -1,
+    logLimit: limit?.journal_size_limit ?? -1,
+    cacheKiB: -(cache?.cache_size ?? 0),
+  };
 });
 
 /** The file's size and the space its free pages hold, in bytes, as SQLite says them: its pages, the free ones and the size of a page. */
@@ -516,6 +549,8 @@ const opened = (file: string, scope: Scope.Scope) =>
       const sql = yield* SqlClient.SqlClient;
       yield* sql`PRAGMA synchronous = FULL`;
       yield* sql`PRAGMA foreign_keys = ON`;
+      yield* sql.unsafe(`PRAGMA journal_size_limit = ${LOG_LIMIT}`);
+      yield* sql.unsafe(`PRAGMA cache_size = -${CACHE_KIB}`);
       yield* SqliteMigrator.run({ loader });
     }).pipe(Effect.provide(client));
     yield* Scope.addFinalizer(scope, Effect.provide(optimized, client));

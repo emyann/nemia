@@ -56,7 +56,7 @@ import { feedCursorText } from '../src/feed/index.ts';
 import { FeedDoor, feedDoorAt } from '../src/feed/feed.store.ts';
 import { feedDoorMemory } from '../src/feed/memory.store.ts';
 import { emitFeed, FEED_FOLLOW_LINES, FEED_FOLLOWERS, feedHubLayer } from '../src/feed/feed.verb.ts';
-import { addFactoryAt, bindNemia, keepSteps, plantRow } from '../testing.ts';
+import { addFactoryAt, bindNemia, dropFeed, keepSteps, plantRow } from '../testing.ts';
 import { over, engineOf } from '../src/runtime-client.ts';
 import { RunDoor, runDoorKeyspace } from '../src/runs/runs.store.ts';
 import { runWith } from '../src/runner.ts';
@@ -500,6 +500,25 @@ describe(
       assert.deepEqual(fieldsOf(toldTo(task)[1]), ['r-11 build blocked']);
       await held(outer, () => deliveryAtRoot(ROOT, 'cut')?.cursor === feedCursorText(feedEnd(w)), 'the cursor at the end of the feed');
     });
+    s.test(
+      'a delivery whose cursor is older than the lines the feed keeps is expired the same way, and keeps the cursor of the end',
+      async () => {
+        await d.stop();
+        const kept = deliveryAtRoot(ROOT, 'cut');
+        assert.ok(kept !== undefined);
+        plantRow(ROOT, 'deliveries', 'cut', JSON.stringify({ ...kept, cursor: 'f1' }));
+        appended(w, line('r-12', 'blocked'));
+        assert.ok(dropFeed(ROOT, 1) > 1);
+        d.start();
+        await d.quiet(3);
+        assert.equal(toldTo(task).length, 2, 'the line written while it was stopped is not told');
+        assert.equal(deliveryAtRoot(ROOT, 'cut')?.cursor, feedCursorText(feedEnd(w)));
+        appended(w, line('r-13', 'blocked'));
+        await d.clock.adjust('1 second');
+        await held(outer, () => toldTo(task).length === 3, 'the line after the end is told');
+        assert.deepEqual(fieldsOf(toldTo(task)[2]), ['r-13 build blocked']);
+      },
+    );
     s.test("unsubscribed through nemia, its file and the deliverer's gone from the files", async () => {
       await typed(w, UNSUBSCRIBE, ['cut']);
       assert.deepEqual(listedIn(w), [], 'its file removed');

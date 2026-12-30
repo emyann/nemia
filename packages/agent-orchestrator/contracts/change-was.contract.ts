@@ -4,14 +4,15 @@
  * namespace or labels held the object (`heldBefore`, apps/api/src/watch/watch.ts; a card by `cardHeld`, which parses it).
  *
  * A kind that moved into a table of its own has no Kine rows to read a value as of a revision from: each row of the change log
- * (`changes`) carries the row's `doc` as the write found it (`was`, none for a create, and none on a row logged before the log kept it).
+ * (`changes`) carries what a watch reads of the row as the write found it (`was`: a card's `doc`, a run's namespace and labels, none for
+ * a row of any other table, for a create, or for a run with no status that reads).
  * The first change of the object's own row after the revision is the one whose `was` is what the object held at that revision. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
  * The first change of an object's own row logged after the revision a watch starts after: the revision the row's life began at
- * (`createRevision`), and the `doc` the write found there (`was`), null for a create or a change logged before the log kept it.
+ * (`createRevision`), and what the log kept of the row the write found there (`was`), null where it kept nothing.
  */
 export type FirstOwnChange = { readonly createRevision: number; readonly was: string | null };
 

@@ -311,7 +311,7 @@ logs it at Info with its labels, its reason, its type and its word, and publishe
 `feedHubLayer`). A live reader in that process, `followFeed`, takes the hub's items and reads from the table what none brought — a line
 the hub dropped, or one another process wrote — on a beat that reads the table's end: the api's `GET /api/feed/stream`, on the hub its daemon
 publishes to, which takes a repeated `?selector=` in the same grammar as `nemia watch`'s `-l` and selects at the source, and says where
-it has read to as a `bookmark` event carrying that cursor as its id. A cursor is opaque text over the id of a row (`f<id>`, `feedCursorText`, `src/feed/cursor.ts`, proved by `contracts/feed-cursor.contract.ts`): one of the byte-offset feed of before the table, or past the end, is answered `expired` — the stream says so once and follows from the feed's end — and a reader starts again from the end it is given. A reader in another process, `nemia watch`, follows that stream over the api, and reads the lease at a pace beside it,
+it has read to as a `bookmark` event carrying that cursor as its id. A cursor is opaque text over the id of a row (`f<id>`, `feedCursorText`, `src/feed/cursor.ts`, proved by `contracts/feed-cursor.contract.ts`): one of the byte-offset feed of before the table, one before the feed's floor (its lines dropped), or one past the end is answered `expired` — the stream says so once and follows from the feed's end — and a reader starts again from the end it is given. A reader in another process, `nemia watch`, follows that stream over the api, and reads the lease at a pace beside it,
 printing `daemon down` and `daemon up` as the store's liveness changes (`livenessLines`, `src/cli/main.ts`): its own output, never a
 line of the feed. `--json` prints each line whole with its cursor; `-l` keeps the lines a selector takes — `-l waits=person` the lines that wait on a
 person.
@@ -525,10 +525,21 @@ closeout's word: so an address is of one content, one no answer was given at is 
 and one that was answered is read after the landing too, until git drops the commit. What the commit holds there is `GATE_FILE`'s
 (`src/gate-files/gate-file.verb.ts`), by the same `baseFileVerdict`. What a commit holds never changes, so the browser keeps the answer
 for a day (`private, max-age=86400, immutable`), even once the file is accepted and leaves the list. A step's own file is
-`private, no-cache`, since a step that runs again writes its files again. Each of the three reads carries the tag of its bytes (Hono's
-`etag`, mounted on them alone in `app.ts`), so one asked again while it is the same is a 304 with no body.
+`private, no-cache`, since a step that runs again writes its files again.
 
-**Each of the three is answered small where `?as=` asks it** (`apps/api/src/objects/served-as.ts`), so a picture holds up no other read of
+**A picture a run changed is read before and after** at `GET /api/runs/:name/changed/files/:file?at=<commit>`
+(`apps/api/src/runs/changed-file.ts`), the addresses the record's `changed` part gives for each branch's `pictures`, merged or not. It reads
+only a picture a branch of the run changed, and only at the two commits that branch's counts lie between, by the same `gateFileAsked` over a
+list for each branch, and what the commit holds there is said as for a gate's file (`fileAtCommit`, `src/base-file/commit-file.verb.ts`); so
+its answer is kept for a day too. Which pictures a changed file gives is `changedPicturesOf`'s (`contracts/changed-pictures.contract.ts`): a
+rename is its old path removed and its new one added. The list behind a read is the place's `report`, several git commands, and a page asks
+for each picture on its own, so the app keeps the lists of the runs read last (`ReadMemo.changed`, 32 of them): one kept may only say yes,
+since what lies between two commits never changes, and anything else asks the place again before it is refused.
+
+Each of these four reads of a run's file carries the tag of its bytes (Hono's `etag`, mounted on them and an add-on's picture alone in
+`app.ts`), so one asked again while it is the same is a 304 with no body.
+
+**Each of the four is answered small where `?as=` asks it** (`apps/api/src/objects/served-as.ts`), so a picture holds up no other read of
 the page on a slow road. A `thumbnail` is a WebP of at most 320 by 200 pixels cut from the picture's top, for a strip or a row that draws
 many. A `preview` is the whole picture, fitted in 2560 by 1440 and tried smaller until its WebP is within 48 KiB
 (`contracts/picture-preview.contract.ts`), in an SVG of the original's width and height, by which an `<img>` still reports the file's own
@@ -832,17 +843,28 @@ that is not there `NotFound` — and a delivery written is decoded through the m
 apart (`left`), and the deliverer says each once: the store writes no stderr. A delivery's cursor is the text of a feed cursor; one of the feed of before the table, a number, is read as text and answered expired once, and the deliverer starts again from the feed's end. What once called its module spellings is paid, and its store test refuses any use.
 
 **The Feed door.** The feed is read and appended to through `FeedDoor` (`packages/agent-orchestrator/src/feed/feed.store.ts`), one
-group of lines, append-only, rooted as the Factory door is: the `feed` table of the keyspace (`feedRowsAt(root)`, `<root>/db/state.db`, a row's id the position, its end `sqlite_sequence`) and a memory stand-in over a keyspace in `:memory:`, so a row id is the cursor on both
+group of lines, none ever rewritten, rooted as the Factory door is: the `feed` table of the keyspace (`feedRowsAt(root)`, `<root>/db/state.db`, a row's id the position, its end `sqlite_sequence`) and a memory stand-in over a keyspace in `:memory:`, so a row id is the cursor on both
 (`feedDoorMemory`, `src/feed/memory.store.ts`, in `STAND_INS`), held to one table of walks (`test/feed-walks.ts`). A read is refused `Invalid` from a cursor that is no row id, and an append whose line the model's `FeedLine`
-refuses writes none of it. A feed file of before the table (`<root>/feed.jsonl`) is imported once, level-triggered (`feedImported`): its complete lines that read are inserted, in file order, and its sha256 digest recorded in `feed_imports`, in one transaction, and the file is deleted after the commit, so a restart between the two finishes it; a line that does not read is counted skipped. The layer carries nothing between passes: the fold's memo is the caller's (`emitFeed`, `feedPass`), started
-afresh when the feed's end falls below its cursor. `src/feed/feed.verb.ts` reaches the store through the
+refuses writes none of it. A feed file of before the table (`<root>/feed.jsonl`) is imported once, level-triggered (`feedImported`): its complete lines that read are inserted, in file order, and its sha256 digest recorded in `feed_imports`, in one transaction, and the file is deleted after the commit, so a restart between the two finishes it; a line that does not read is counted skipped. The layer carries nothing between passes: the fold's memo is the caller's (`emitFeed`, `feedPass`).
+The feed is bounded: past its room, its newest 30,000 lines and 3,000 more (`FEED_ROOM`, `src/feed/floor.ts`), the tick (`feedSwept`, beside
+`auditSwept`) drops the oldest, up to the floor `feedFloor` answers (`contracts/feed-floor.contract.ts`). A pass compares with the fold of every
+line ever written, so the lines dropped are first folded onto the one row of `feed_folded` (the floor and the fold,
+`src/feed/folded.model.ts`), in the transaction that deletes them, and a memo with no line read, before the floor or past the end starts from
+that row: a restarted daemon says no old word again. The row is the only record of what those lines said, so a change of the fold's shape
+is a migration of it. A reader's cursor before the floor is answered `expired` with the feed's end, as one of the feed of before is
+(`feedCursorRead`, `contracts/feed-cursor.contract.ts`): the stream and `nemia wait` say so and go on from the end, a watch of the Events is
+refused 410, a subscription starts again from the end, and the Event of a dropped line is `NotFound`. `src/feed/feed.verb.ts` reaches the store through the
 door alone and the runtime not at all, so it is the one verb that needs no client (`DOORED_ONLY`, `test/boundary.test.ts`); no module spelling of the feed is left.
 
 **The keyspace, and the Proposal door on it.** The orchestrator's store of records is one SQLite file, `<root>/db/state.db`, opened
 through Effect's SQL client (`@effect/sql-sqlite-node`, over `node:sqlite`, no native addon), with a table for each kind of record
 (`packages/agent-orchestrator/src/keyspace/keyspace.store.ts`; `docs/database.md` lists them). Each write is decided by `keyspaceWrite`
 (`src/keyspace/keyspace.ts`, proved by `contracts/keyspace.contract.ts`) inside the `BEGIN IMMEDIATE` transaction that read its row and
-the head, so the check and the write are one step; the file is in write-ahead-log mode with `synchronous=FULL`. Its tables change by
+the head, so the check and the write are one step; the file is in write-ahead-log mode with `synchronous=FULL`. SQLite never shrinks that
+log by itself: it stays as large as the largest transaction since the last connection closed, and a rebuild of the file (`VACUUM`) is one that
+writes the whole file to it. So each connection, `audit.db`'s too, sets `journal_size_limit` to 8 MiB, to which the log is cut at the next
+write that starts it over (`LOG_LIMIT`), and a page cache of 32 MiB in place of SQLite's 2 MB (`CACHE_KIB`; both measured in
+`tools/store-measure/baselines/log1.txt`). Its tables change by
 Effect's Migrator (`KEYSPACE_MIGRATIONS`, `src/keyspace/schema.store.ts`): a baseline, `0013_tables`, holds every table as the last
 release that kept Kine's table (the keyspace's first layout, one table of versioned rows) wrote it, and `0014_kine_dropped` drops that
 table with its pointers and the record of each kind's move, after it carries a run's pointers to its frozen records into `run_frozen`
@@ -850,7 +872,8 @@ and refuses the file, naming the release to open it with first, where a record o
 `0015_run_facts_recounted` opens again each run that succeeded but whose `run_facts` row says it never finished, its row removed, so
 the daemon's pass counts it again; `0020_run_clock_recounted` gives each run's clock its wait on other runs (`runsMs`), keeps a finished
 run's clock in the `doc` of its `run_facts` row in place of `wall_ms`, and has the pass judge every run again; `0021_run_holds_lifted`
-adds from when to when each hold stood on a run to its row (`lifted`) and a wait on a card to its clock (`cardsMs`). A file
+adds from when to when each hold stood on a run to its row (`lifted`) and a wait on a card to its clock (`cardsMs`); `0024_feed_folded`
+adds the row the feed carries of the lines it dropped, none until it drops some. A file
 of a migration below the baseline is refused `older` and one a newer release wrote `newer`, each by the Migrator's loader inside the
 Migrator's transaction, naming the command to type; a new migration is appended there, never an edit of one. A file that dropped its
 first table is rebuilt once (`VACUUM`), by the sweep's rule on free space: a quarter of it or more, and at least 10 MiB (`shrinkDue`).
@@ -860,7 +883,8 @@ applies and the objects it replaced are Files of its factory, named by columns t
 rows (`proposal_objects`) carry the lines an applied proposal added and removed, so a list reads rows alone. The file holds one
 revision counter (`store_revision`: the head and the revision compacted up to), the change log (`changes`, a row for each write of a
 table, in the write's own transaction, by the shared `tableWrite` in `src/keyspace/tables.store.ts`, which decides by `keyspaceWrite`,
-judges Files by `pointersHold` and leaves SQL's foreign keys behind them). Unlike the doors above, it has no synchronous layer: its
+judges Files by `pointersHold` and leaves SQL's foreign keys behind them, and which keeps in `was` what a watch resumed from a revision asks
+of the row as it stood: a card's `doc`, a run's namespace and labels, nothing for any other kind). Unlike the doors above, it has no synchronous layer: its
 shape's Effects are the keyspace's, its stand-in (`proposalDoorMemory`) the same code over a keyspace in memory, and no `doorOf`
 reaches it. A store's proposal files of before it were imported by the releases that kept them, then moved aside under
 `<root>/imported/proposals/`, never deleted.

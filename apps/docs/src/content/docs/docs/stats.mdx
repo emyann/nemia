@@ -27,7 +27,7 @@ Below them, **Insights** names what stands out, such as runs that take much long
 
 <div class="board-top" style="--height: 440">
 
-![The Steps tab with sample data: each step's tries, spend, session time, share of checks that pass, blocked actions, time waiting on you and memory, with last week's figures under this week's](../../../../../web/test/approved/pages-statssteps--week.png)
+![The Steps tab with sample data: each step's tries, spend, session time, blocked actions and time waiting on you, each over last week's figure, then the share of checks that pass and the memory, for this week alone](../../../../../web/test/approved/pages-statssteps--week.png)
 
 </div>
 
@@ -52,15 +52,16 @@ Say you edited the instructions of the agent that fills `implement`, because its
 
 1. **Find the day.** **Changes**, beside the Overview, lists the days your steps, agents and skills changed. A change is listed on the day of
    the first run that started with it, not the day you saved it.
-2. **Wait for enough runs.** A week later, **Week** compares the days since the change with the week before it. With only a few runs, one
-   long run can move every average. A run counts on the day it finishes and keeps the instructions it started with, so the first days can
-   still hold runs from before the change.
+2. **Wait for enough runs.** Read the stats on the seventh day, counting the day of the change. **Week** is today and the six days before
+   it, so it then starts on the day of the change and compares with the week before. To read them later, choose the days on the
+   [command line](#from-the-command-line). With only a few runs, one long run can move every average.
 3. **Read what you meant to change.** Here, that's how often the checks of `implement` fail, in **Checks**.
 4. **Then read what it cost.** In **Steps**, compare the tries, the spend and the session time of the same step. Fewer failed checks at twice
    the cost may not be a win.
 
-Two things can mislead you. A period with bigger cards costs more, whatever you changed. And if you change two things in the same week, the
-numbers can't tell you which one helped, so change one at a time.
+Three things can mislead you. A run keeps the instructions it started with, and its tries count on the day each one ends, so the first days
+can still hold work from before the change. A period with bigger cards costs more, whatever you changed. And if you change two things in
+the same week, the numbers can't tell you which one helped, so change one at a time.
 
 ## From the command line
 
@@ -77,9 +78,10 @@ nemia stats --factory pipao --from 2026-12-08 --to 2026-12-14 --view checks
 ```
 
 - Always give `--from`. Without it, the count starts on the first day that has any work, so there's nothing before it to compare with.
-- In words, the totals show the period before in parentheses, and the steps show only the days you asked for. In a view, each row holds its
-  period before under `before`.
-- In words, cost and time are those of a merged run. For a finished run, as on the board, read `--view overview`.
+- In words, the totals show the period before in parentheses, and the steps show only the days you asked for. In the steps and
+  checks views, each row holds its period before under `before`.
+- In words, cost and time are those of a merged run. For a finished run, as on the board, read `--view overview`, which
+  holds the period before under `previous`.
 - Days are UTC, on the board too.
 
 Every flag is on the [commands page](/docs/cli/#nemia-stats).
@@ -95,3 +97,6 @@ nemia start "review the stats" --workflows stats-review --factory pipao
 Its agent compares the time since its last review with the same length of time before, and writes a short report. It proposes each
 correction as a [card](/docs/cards/), such as a permission to allow or a line to add to an agent. You approve the report at its gate and
 decline any card you don't want. The others go to your factory's inbox, not started.
+
+If your factory works on a repository, the report also covers the cards already in the inbox: approving it removes the ones it found done or
+replaced, and updates the ones that are out of date. Decline any of those changes you don't want too.

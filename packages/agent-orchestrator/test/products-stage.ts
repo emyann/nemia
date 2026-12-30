@@ -78,8 +78,7 @@ export const storeOf = (ks: Keyspace, home = fs.mkdtempSync(path.join(ROOT, 's-'
       ),
     /** The run over, as the run controller writes it. */
     over: (id: string = ID) => run(ks.within((tx) => runPut(tx, id, 'status', { state: 'finished', open: 0 }))),
-    pass: (said?: Map<string, string>) =>
-      run(productsOnce(said).pipe(Effect.provideService(RunDoor, door), Effect.provide(engine))),
+    pass: (said?: Map<string, string>) => run(productsOnce(said).pipe(Effect.provideService(RunDoor, door), Effect.provide(engine))),
     /** Each folder with a row: `null` where it was not listed yet, else each path and its state. */
     rows: async (id: string = ID) =>
       Object.fromEntries(

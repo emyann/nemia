@@ -11,7 +11,7 @@ Nemia ships this workflow, and every new factory lists it from the start. Take i
 
 **Takes:** no card; started on demand. Worth a run after a template's upgrade or a change to an agent, a step or the rules. To run it on a schedule, add one with `nemia schedule`. A brief that names workflows, steps or agents narrows it to them.
 
-**Runs:** the instructions reviewer reads each step as its agent meets it: the agent's instructions, the factory's rules, the step's own words, its skills, its fence and its checks. It looks for texts that contradict each other, that say what is no longer so, that ask for what the fence refuses, or that repeat a rule kept elsewhere, and lists the corrected text as changes, one per workflow, agent or skill it corrects. A person answers each at the gate, yes or no, and a yes applies it through the proposal machinery. Where it cannot tell which of two texts the person means, it asks. Nemia's own workflows are not read.
+**Runs:** the instructions reviewer reads each step as its agent meets it: the agent's instructions, the factory's rules, the step's own words, its skills, its fence and its checks. It looks for texts that contradict each other, that say what is no longer so, that ask for what the fence refuses, or that repeat a rule kept elsewhere, and lists the corrected text as changes, one per workflow, agent or skill it corrects. A person answers each at the gate, yes or no, and a yes applies it through the proposal machinery. Where it cannot tell which of two texts the person means, it asks. A change declined at an earlier review is not proposed again unless its evidence changed, and the report counts those left out. Nemia's own workflows are not read.
 
 **Costs:** one session, not measured yet.
 

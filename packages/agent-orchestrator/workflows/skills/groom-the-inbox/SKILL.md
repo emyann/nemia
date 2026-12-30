@@ -27,9 +27,14 @@ no longer there. You say which is which; a person decides.
    - `stale`: facts it says have moved, and its idea holds. Each fact is a `was`, quoted exactly as the card's body reads now and found
      there once (quote more around it where it is found twice), a `now`, what the repository says now, and a `why`, where it moved. The
      check applies them in order, each to the body as the facts before it left it, and refuses one it cannot place.
-   - `standing`: it holds as written.
-   Leave `commit`, `by` and `facts` empty where the verdict takes none. List each `done` or `replaced` card in `remove`, and each `stale` card in `amend` with its whole body as you read it and each fact applied, each at the `resourceVersion` `nemia get cards -n <factory> -o json` served when you read it; a standing card is in neither.
+   - `standing`: it holds as written, or a person declined its removal or this amendment at an earlier review and nothing newer moved it.
+     Take the declined `delete` and `patch` items from `leave-out-the-declined`, and read what was judged of the card then:
+     `nemia step <run> <step> --try <n> --keys tries.closeout.output.verdicts`. Only a commit, a decision or a fact newer than that decline
+     changes the evidence. Until one does, the `why` names the run that declined it; once one does, the `why` says what changed, and a
+     stale card's `facts` hold only what is new.
+   Leave `commit`, `by` and `facts` empty where the verdict takes none. List each `done` or `replaced` card as a `delete` item of `changes`, and each `stale` card as a `patch` item with its whole body as you read it and each fact applied, each at the `resourceVersion` `nemia get cards -n <factory> -o json` served when you read it; a standing card is in neither.
 6. **Change nothing.** You remove, amend and start no card. The check holds your lists to your verdicts and writes the report; once a person approves it at your gate,
    the run's card nodes remove each card you judged done or replaced and amend each one you judged stale by your facts, skipping a card written or started since. A card filed from your corrections this run
    is not in play before the period's last day, and needs no verdict.
-7. **Say the grooming in your report**: how many cards were in play, how many read closely, and each verdict that is not standing.
+7. **Say the grooming in your report**: how many cards were in play, how many read closely, and each verdict that is not standing. A removal or an
+   amendment left out as declined counts on the report's one line of what was left out, and is listed under it.

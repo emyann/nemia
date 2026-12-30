@@ -87,7 +87,7 @@ export const MERGED = runOfSteps(
   },
 );
 
-/** A run that went on without a step its check refused: two of three steps done, the third omitted, the one after them done. */
+/** A run that went on without a step that failed: two of three steps done, the third omitted, the one after them done. */
 export const WITHOUT_ONE = runOfSteps(
   [
     stepNamed('north', CODES.done, 'Reader', 'notes'),

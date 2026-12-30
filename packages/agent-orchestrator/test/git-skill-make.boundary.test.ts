@@ -4,7 +4,7 @@
  * that file, which `open` and `make` share (`worktreeInclude` in `place/git/git.ts`). Git runs with no user or system configuration and
  * a fixed identity, so a machine's hooks, default branch or signing change nothing here.
  */
-import { test } from 'vitest';
+import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -160,6 +160,100 @@ test('make copies what .worktreeinclude lists and git ignores, never over a file
   assert.ok(!fs.existsSync(path.join(at, 'escape')), 'nor a link that leads out');
   assert.ok(!fs.existsSync(path.join(at, 'node_modules')), 'nor a node_modules, which the orchestrator makes');
   assert.equal(git(at, 'status', '--porcelain'), '', 'so the cut leaves nothing for the hand-off to commit');
+});
+
+/** A branch `linked` off main that commits a link at `at` of `dir` leading to `target`, main checked out again. */
+function linkedBranch(dir: string, at: string, target: string) {
+  git(dir, 'switch', '-q', '-c', 'linked');
+  fs.mkdirSync(path.dirname(path.join(dir, at)), { recursive: true });
+  fs.symlinkSync(target, path.join(dir, at));
+  git(dir, 'add', '-f', at);
+  git(dir, 'commit', '-q', '-m', `links ${at}`);
+  git(dir, 'switch', '-q', 'main');
+}
+
+/**
+ * Where the branch holds a link to a folder outside, what `.worktreeinclude` lists before `beside`, the copy left out, and what arrives
+ * all the same.
+ */
+const LINKED = [
+  {
+    name: 'a folder on the way to a listed file',
+    link: 'config',
+    to: '',
+    list: 'config/local/a.json',
+    left: 'config/local/a.json',
+    arrives: ['beside'],
+  },
+  {
+    name: 'a folder inside a listed folder',
+    link: 'config/local/deeper',
+    to: '',
+    list: 'config/local',
+    left: 'config/local/deeper',
+    arrives: ['config/local/b.json', 'beside'],
+  },
+  {
+    name: 'a listed file, the link leading to none',
+    link: '.env.local',
+    to: 'new',
+    list: '.env.local',
+    left: '.env.local',
+    arrives: ['beside'],
+  },
+];
+
+describe('make writes no file .worktreeinclude lists through a link the branch holds: it is left out by name, and the rest is copied', () => {
+  for (const { name, link, to, list, left, arrives } of LINKED)
+    test(name, () => {
+      const repo = repository();
+      const outside = scratch('wf-git-make-outside-');
+      linkedBranch(repo, link, path.join(outside, to));
+      fs.mkdirSync(path.join(repo, 'config/local/deeper'), { recursive: true });
+      for (const file of ['.env.local', 'config/local/a.json', 'config/local/b.json', 'config/local/deeper/c.json'])
+        fs.writeFileSync(path.join(repo, file), 'main\n');
+      fs.writeFileSync(path.join(repo, '.gitignore'), '.env.local\nconfig/local/\nbeside\n');
+      fs.writeFileSync(path.join(repo, 'beside'), 'main\n');
+      fs.writeFileSync(path.join(repo, '.worktreeinclude'), `${list}\nbeside\n`);
+      const at = atOf('a');
+      const made = madeOf(make({ repo, at, run: 'r-1', leaf: 'a', from: 'linked', also: [] }));
+      assert.deepEqual(fs.readdirSync(outside), [], 'nothing is written where the link leads');
+      assert.equal(made.notes.length, 1, made.notes.join('\n'));
+      assert.ok(made.notes[0].startsWith(`.worktreeinclude: left out ${left} — ${link} is a link`), made.notes[0]);
+      assert.ok(fs.lstatSync(path.join(at, link)).isSymbolicLink(), "the branch's link stays as it was");
+      for (const file of arrives) assert.equal(fs.readFileSync(path.join(at, file), 'utf8'), 'main\n', file);
+    });
+});
+
+test('make where the branch holds a file in place of a folder on the way to a listed file answers all the same: that copy is a note, and the rest is copied', () => {
+  const repo = repository();
+  git(repo, 'switch', '-q', '-c', 'filed');
+  fs.writeFileSync(path.join(repo, 'config'), 'a file\n');
+  git(repo, 'add', 'config');
+  git(repo, 'commit', '-q', '-m', 'config is a file');
+  git(repo, 'switch', '-q', 'main');
+  fs.mkdirSync(path.join(repo, 'config/local'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'config/local/a.json'), '{}\n');
+  fs.writeFileSync(path.join(repo, '.env.local'), 'TOKEN=main\n');
+  fs.writeFileSync(path.join(repo, '.worktreeinclude'), 'config/local/a.json\n.env.local\n');
+  const at = atOf('a');
+  const made = madeOf(make({ repo, at, run: 'r-1', leaf: 'a', from: 'filed', also: [] }));
+  assert.equal(made.notes.length, 1, made.notes.join('\n'));
+  assert.ok(made.notes[0].startsWith('.worktreeinclude: could not copy config/local/a.json — ENOTDIR'), made.notes[0]);
+  assert.equal(fs.readFileSync(path.join(at, 'config'), 'utf8'), 'a file\n', "the branch's file stays as it was");
+  assert.equal(fs.readFileSync(path.join(at, '.env.local'), 'utf8'), 'TOKEN=main\n');
+});
+
+test('make asked again of a worktree that holds a listed folder with a link of its own says nothing of the link, which it copied itself', () => {
+  const repo = repository();
+  fs.mkdirSync(path.join(repo, 'config/local'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'config/local/a.json'), '{}\n');
+  fs.symlinkSync('a.json', path.join(repo, 'config/local/now.json'));
+  fs.writeFileSync(path.join(repo, '.worktreeinclude'), 'config/local\n');
+  const asked = { repo, at: atOf('a'), run: 'r-1', leaf: 'a', from: 'main', also: [] };
+  assert.deepEqual(madeOf(make(asked)).notes, []);
+  assert.deepEqual(madeOf(make(asked)).notes, []);
+  assert.equal(fs.readlinkSync(path.join(asked.at, 'config/local/now.json')), 'a.json');
 });
 
 test('a .worktreeinclude that is no file is a note of make, which cuts all the same', () => {

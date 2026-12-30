@@ -36,8 +36,8 @@ export const sayStandOf: SayStandOf = (read) => {
 /** Why nothing is taken, of the step `name`, by what stands in the way, and where a person acts instead. */
 const WHY: Record<Exclude<SayStand, 'kept' | 'live'>, (name: string) => string> = {
   calledOff: (name) => `The run was called off; ${name}'s session is stopping.`,
-  pruned: () => 'The run was pruned. Retry a step from the run first.',
-  between: (name) => `${name} is between two tries. Say it once the next one runs.`,
+  pruned: () => 'The run was pruned. Retry a step first.',
+  between: (name) => `${name} is between two tries. Say it then.`,
   passed: (name) => `${name} was passed by, so nothing will read it.`,
   paused: (name) => `${name} is paused. Resume it first.`,
   unknown: (name) => `No record of ${name}'s task.`,

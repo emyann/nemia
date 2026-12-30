@@ -86,7 +86,7 @@ export const Sending: Story = {
     sent = 0;
   },
   play: async ({ canvasElement, canvas, userEvent }) => {
-    await expect(canvas.getByText('Not filed yet.')).toBeVisible();
+    await waitFor(() => expect(canvas.getByText('Not filed yet.')).toBeVisible());
     const box = canvas.getByRole('textbox', { name: 'Message' });
     await userEvent.type(box, 'Keep the old address working for one release, then drop it with its redirect.{Enter}');
     await waitFor(() => expect(canvas.getByText(/You said, kept until it starts/)).toBeVisible());

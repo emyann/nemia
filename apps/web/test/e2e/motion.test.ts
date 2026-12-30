@@ -289,7 +289,7 @@ test('words said to a step not filed rise in once from their send; under reduced
   const story = 'run-sessionnotfiled--sending';
   await stepped(story, false, async (page) => {
     await page.getByRole('textbox', { name: 'Message' }).fill('And say so in the notes.');
-    const came = await pressed(page, 'Send', '[data-session-arriving]', '[data-session-talk]', 40);
+    const came = await pressed(page, '[aria-label="Send"]', '[data-session-arriving]', '[data-session-talk]', 40);
     assert.ok(
       came.some((frame) => frame.opacity.some((opacity) => opacity < 1) && risen(frame.transform.at(-1)) > 0),
       `the words fade and rise in: ${came.map((frame) => frame.transform.at(-1))}`,
@@ -298,7 +298,7 @@ test('words said to a step not filed rise in once from their send; under reduced
   });
   await stepped(story, true, async (page) => {
     await page.getByRole('textbox', { name: 'Message' }).fill('And say so in the notes.');
-    const came = await pressed(page, 'Send', '[data-session-arriving]', '[data-session-talk]', 20);
+    const came = await pressed(page, '[aria-label="Send"]', '[data-session-arriving]', '[data-session-talk]', 20);
     assert.ok(
       came.every((frame) => frame.opacity.every((opacity) => opacity === 1) && frame.transform.every((at) => at === 'none')),
       'under reduced motion the words are drawn at once',

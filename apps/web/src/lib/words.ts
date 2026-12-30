@@ -210,6 +210,7 @@ export const PERSON: Record<StepState, PersonWords> = {
   },
   cancelled: { rail: 'cancelled', meaning: 'The run was called off.', ...NONE },
   skipped: { rail: 'skipped', meaning: 'Its route was not taken.', ...NONE },
+  omitted: { rail: 'omitted', meaning: 'It stopped; the run went on without it.', ...NONE },
   sent: { rail: 'sent', meaning: 'Filed a card; another run carries on.', ...NONE },
   unreadable: {
     rail: 'unreadable',

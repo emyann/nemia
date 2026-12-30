@@ -25,6 +25,7 @@ import { conditionOf, hasChecks, routesTo, type StepSpec } from '../step/step.ts
 import { isWaitNode, waitFiled } from '../wait-node/index.ts';
 import type { CheckEnding } from '../check/index.ts';
 import type { Consumed } from '../usage/usage.ts';
+import { filedWithout } from '../omitted/omitted.ts';
 import { addSpend, askedAgain, sessionTasks, type SpendOf } from '../status/status.ts';
 import { routeTaken } from '../route/routed/index.ts';
 import { nodeFate } from '../route/index.ts';
@@ -455,12 +456,12 @@ function skippedNode(r: RunRead, step: StepSpec): boolean {
 /**
  * Whether a step's current try ended as work that is done: its session succeeded and did not sign off blocked nor, looping, ask for another
  * round nobody accepted (`askedAgain`), and its check, where the step has one, passed. A wait node, which runs no session, is done once
- * its checks, its conditions, passed, and a join once it passed.
+ * its checks, its conditions, passed, and a join once it passed. A step one after it was filed without (`filedWithout`) holds nothing up.
  */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it is recursive through `skippedNode`, whose type cannot be inferred
 function doneStep(r: RunRead, step: StepSpec): boolean {
   const record = r.run.steps[step.name];
-  if (record?.sent !== undefined) return true;
+  if (record?.sent !== undefined || filedWithout(r.run, step.name) !== undefined) return true;
   if (record?.join !== undefined) return record.join.passedAt !== undefined;
   if (record === undefined || !waitFiled(step, record)) return skippedNode(r, step);
   const checked = record.check ? checkTasksOf(record.check).every(([, id]) => r.verdictOf(id) === 'passed') : !hasChecks(step);

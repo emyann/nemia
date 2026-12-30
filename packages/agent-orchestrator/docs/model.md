@@ -184,6 +184,7 @@ erDiagram
     object earlierConditions "optional"
     object route "optional"
     unknown sent "optional"
+    list without FK "optional"
     object join "optional"
     object refused "optional"
     list pinned "optional"
@@ -461,6 +462,7 @@ erDiagram
   FolderRun ||--o| Actor : cancelledBy
   FolderRun ||--o{ Step : steps
   TaskId ||--o{ Step : taskId
+  WorkflowNode ||--o{ Step : without
   Step ||--o{ Try : tries
   TaskId ||--o{ Step : handedOff
   TaskId ||--o{ Try : taskId

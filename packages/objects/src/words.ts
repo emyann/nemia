@@ -145,6 +145,7 @@ export const STEP_REASONS = [
   'UnreadableCloseout',
   'Stopped',
   'Skipped',
+  'Omitted',
   'Sent',
   'Unknown',
 ] as const;
@@ -210,6 +211,15 @@ export const PLACE_KINDS = ['git', 'folder'] as const;
 /** One of `PLACE_KINDS`. */
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
+/**
+ * When a step that waits on several is filed, as its `triggerRule:` says it: `all_done_min_one_success`, once every one of them is over
+ * and one at least is done, the ones that stopped omitted. Airflow's word for the rule. A step that says none is filed once all are done.
+ */
+export const TRIGGER_RULES = ['all_done_min_one_success'] as const;
+
+/** One of `TRIGGER_RULES`. */
+export type TriggerRule = (typeof TRIGGER_RULES)[number];
+
 /** Why a try was moved behind the one that replaced it: the run's word, a person's mode, a round, a merge, a condition written
  * again, a sending back. */
 export const TRY_CAUSES = ['retries', 'signoff', 'continue', 'fresh', 'recheck', 'round', 'merge', 'condition', 'back'] as const;
@@ -248,6 +258,7 @@ export const STEP_STATUSES = [
   'stopped',
   'lost',
   'skipped',
+  'omitted',
   'sent',
   'joining',
   'part stopped',
@@ -938,6 +949,7 @@ export const EVENT_REASONS = [
   'OverBudget',
   'Stopped',
   'Skipped',
+  'Omitted',
   'Sent',
   'Paused',
   'Unsigned',

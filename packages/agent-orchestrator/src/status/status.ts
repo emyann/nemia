@@ -917,7 +917,7 @@ export const owedFields = (step: StepSpec, run: Run, steps: readonly StepSpec[],
  * @param steps The run's steps.
  * @param rounds The rounds due now.
  */
-export const roundSpans = (steps: readonly StepSpec[], rounds: readonly Round[]) =>
+export const roundSpans = (steps: readonly StepSpec[], rounds: readonly Pick<Round, 'step'>[]) =>
   new Set(
     rounds.flatMap((r) => {
       const looping = steps.find((s) => s.name === r.step);

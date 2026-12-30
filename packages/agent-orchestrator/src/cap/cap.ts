@@ -43,7 +43,7 @@ export type RunSlot = { inFlight: number; cap: number };
 export function slotNeed(
   run: Run,
   phaseOf: (taskId: string) => TaskPhase,
-  a: Pick<Assessment, 'ready' | 'check' | 'retry' | 'round' | 'waitingOnPause' | 'dueOnNeeds' | 'waitingOnSetup'>,
+  a: Pick<Assessment, 'ready' | 'omit' | 'check' | 'retry' | 'round' | 'waitingOnPause' | 'dueOnNeeds' | 'waitingOnSetup'>,
   released: (runId: string) => boolean,
   steps: readonly Pick<StepSpec, 'slot'>[] = [],
 ) {
@@ -51,7 +51,9 @@ export function slotNeed(
   const started = hasStarted(run);
   const held = new Set(a.waitingOnSetup?.map((w) => w.step));
   const ready = a.ready.filter((name) => !held.has(name));
-  const filing = [...ready, ...a.check, ...a.retry.map((r) => r.step), ...a.round.map((r) => r.target)].some((name) => !held.has(name));
+  const filing = [...ready, ...a.omit, ...a.check, ...a.retry.map((r) => r.step), ...a.round.map((r) => r.target)].some(
+    (name) => !held.has(name),
+  );
   const due = filing || ((a.waitingOnPause ?? a.dueOnNeeds)?.steps.length ?? 0) > 0;
   return {
     inFlight: inFlight(run, phaseOf).length > 0 || (started && !run.cancelledAt && due),

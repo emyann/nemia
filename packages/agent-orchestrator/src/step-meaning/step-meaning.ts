@@ -11,6 +11,7 @@ import type { StepStatus } from '../record/record.ts';
 const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   pending: {
     follows: 'waits',
+    passable: false,
     breaksRun: false,
     tried: null,
     atWork: 'unfiled',
@@ -29,6 +30,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   running: {
     follows: 'waits',
+    passable: false,
     breaksRun: false,
     tried: null,
     atWork: 'session',
@@ -47,6 +49,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   checking: {
     follows: 'waits',
+    passable: false,
     breaksRun: false,
     tried: null,
     atWork: 'check',
@@ -65,6 +68,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   blocked: {
     follows: 'stops',
+    passable: true,
     breaksRun: false,
     tried: 'question',
     atWork: null,
@@ -83,6 +87,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   unsigned: {
     follows: 'stops',
+    passable: true,
     breaksRun: false,
     tried: 'session',
     atWork: null,
@@ -101,6 +106,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   verified: {
     follows: 'satisfies',
+    passable: false,
     breaksRun: false,
     tried: null,
     atWork: null,
@@ -119,6 +125,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   unverified: {
     follows: 'satisfies',
+    passable: false,
     breaksRun: false,
     tried: null,
     atWork: null,
@@ -137,6 +144,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   'awaiting approval': {
     follows: 'stops',
+    passable: false,
     breaksRun: false,
     tried: null,
     atWork: null,
@@ -155,6 +163,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   exhausted: {
     follows: 'stops',
+    passable: true,
     breaksRun: false,
     tried: null,
     atWork: null,
@@ -173,6 +182,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   'over budget': {
     follows: 'stops',
+    passable: true,
     breaksRun: false,
     tried: null,
     atWork: null,
@@ -191,6 +201,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   'budget exhausted': {
     follows: 'stops',
+    passable: true,
     breaksRun: false,
     tried: null,
     atWork: null,
@@ -209,6 +220,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   denied: {
     follows: 'stops',
+    passable: true,
     breaksRun: false,
     tried: 'session',
     atWork: null,
@@ -227,6 +239,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   'failed (check)': {
     follows: 'stops',
+    passable: true,
     breaksRun: true,
     tried: 'check',
     atWork: null,
@@ -245,6 +258,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   failed: {
     follows: 'stops',
+    passable: true,
     breaksRun: true,
     tried: 'session',
     atWork: null,
@@ -263,6 +277,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   stopped: {
     follows: 'stops',
+    passable: true,
     breaksRun: true,
     tried: 'session',
     atWork: null,
@@ -281,6 +296,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   lost: {
     follows: 'stops',
+    passable: true,
     breaksRun: true,
     tried: 'fresh',
     atWork: null,
@@ -299,6 +315,26 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   skipped: {
     follows: 'passes',
+    passable: false,
+    breaksRun: false,
+    tried: null,
+    atWork: null,
+    atGate: false,
+    outOfRounds: false,
+    budget: null,
+    asks: false,
+    closeoutRefused: false,
+    deniedACall: false,
+    checkFailed: false,
+    checkPassed: false,
+    onItsWord: false,
+    cardFiled: false,
+    sessionFailed: false,
+    taskLost: false,
+  },
+  omitted: {
+    follows: 'without',
+    passable: false,
     breaksRun: false,
     tried: null,
     atWork: null,
@@ -317,6 +353,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   sent: {
     follows: 'satisfies',
+    passable: false,
     breaksRun: false,
     tried: null,
     atWork: null,
@@ -335,6 +372,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   joining: {
     follows: 'waits',
+    passable: false,
     breaksRun: false,
     tried: null,
     atWork: 'parts',
@@ -353,6 +391,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   'part stopped': {
     follows: 'stops',
+    passable: false,
     breaksRun: false,
     tried: null,
     atWork: null,
@@ -371,6 +410,7 @@ const STEP_MEANS: Readonly<Record<StepStatus, StepMeaning>> = {
   },
   joined: {
     follows: 'satisfies',
+    passable: false,
     breaksRun: false,
     tried: null,
     atWork: null,

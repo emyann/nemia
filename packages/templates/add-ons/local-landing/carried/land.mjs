@@ -258,6 +258,12 @@ var MENDS = {
     hint: `Read why the remote declined \`${branch}\`. Where it holds commits the branch here lacks, merge \`origin/${branch}\` into it.`,
     once: "it can be pushed"
   }),
+  /** A ref kept in `file` that leads to a branch it should not, or is a link. */
+  stray: (file) => ({
+    name: "Remove the ref",
+    hint: `Remove ${file}: it is a name git follows to another branch, and the work it hides is on that branch.`,
+    once: "it is removed"
+  }),
   /** Repositories `nested` inside the run's worktree. */
   nested: (nested) => ({
     name: "Move the inner repository away",
@@ -325,7 +331,8 @@ var GIT_CONFIG = [
   ["core.hooksPath", "/dev/null"],
   ["core.fsmonitor", "false"],
   ["submodule.recurse", "false"],
-  ["fetch.recurseSubmodules", "false"]
+  ["fetch.recurseSubmodules", "false"],
+  ["gc.packRefs", "false"]
 ];
 var ENTERS_NONE = "--ignore-submodules=dirty";
 var keepsRepository = (dir) => ["HEAD", "objects", "refs"].every((name) => fs.existsSync(path.join(dir, name)));

@@ -120,7 +120,7 @@ export const Cancels: Story = {
         <Form label="Nothing to send" action={action}>
           <Typed label="Name" hint="Lowercase, dashes." start="corner-shop" />
         </Form>
-        <Form label="Being sent" action={action && { ...action, isDisabled: false, pending: true }}>
+        <Form label="Being sent" action={action && { ...action, isDisabled: false, pending: true, quiet: true }}>
           <Typed label="Name" hint="Lowercase, dashes." start="corner-shop" />
         </Form>
       </div>

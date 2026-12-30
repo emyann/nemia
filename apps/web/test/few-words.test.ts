@@ -16,11 +16,17 @@ import { longTextIn, measureOf, textsOf } from './text.ts';
 /** The board's folder, from the workspace root. */
 const BOARD = 'apps/web/';
 
+/** Why a form's long name stays: the look's `Form` writes its `label` as an `aria-label`, which no page draws. */
+const FORM_NAME = "a form's name for a screen reader, drawn nowhere";
+
 /**
  * The long texts that stay, each by its entry (`<path>#<text>`) and why it is no debt: a concept of Nemia's own told once in a
  * short sentence, a line that warns or says a format, an error's next step. Empty until an area keeps one.
  */
 const KEPT: Readonly<Record<string, string>> = {
+  'apps/web/src/components/factory/RulesTab.tsx#The whole rules file': FORM_NAME,
+  'apps/web/src/components/run/StartRun.tsx#Start a run of {}': FORM_NAME,
+  'apps/web/src/components/step/CustomInstructions.tsx#Custom instructions for {}': FORM_NAME,
   'apps/web/src/components/library/AddOnSheet.tsx#Adding or removing it files a change you approve. Runs already started keep what they have.':
     "the sheet's one warning, in the owner's own words: what pressing files, and that started runs keep what they have",
   'apps/web/src/components/factory/template/UpgradePreview.tsx#A person approves this: it runs code from a catalog nobody vouched for.':

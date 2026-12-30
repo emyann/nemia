@@ -4,9 +4,9 @@
  * given no args (`argless`), a title outside the board's categories (`offCategory`), an import of a second component system
  * (`secondSystem`), a control drawn by hand (`handDrawn`), a form drawn by hand (`ownForms`), a story whose axe only warns
  * (`a11yTodos`), a play that reads a part visible the moment it is found (`seenOnceFound`), and where the map of destinations
- * (`destinations.ts`) falls short of what the board takes (`mapGaps`). And what a story is for (`apps/web/CLAUDE.md`, *The ladder*): a story file beside a feature that only composes parts
- * (`composed`), a file that holds more stories than a part's states come to (`crowdedStories`), and a story named by our own team
- * (`teamNamed`).
+ * (`destinations.ts`) falls short of what the board takes (`mapGaps`). And what a story is for (`apps/web/CLAUDE.md`, *The ladder*): a story
+ * file beside a feature that only composes parts (`composed`), a file that holds more stories than a part's states come to
+ * (`crowdedStories`), and a story named by our own team (`teamNamed`).
  * Paths are from the workspace root.
  */
 import path from 'node:path';

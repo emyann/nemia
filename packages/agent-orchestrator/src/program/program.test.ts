@@ -1,8 +1,9 @@
 /**
  * The programs of a factory's template as the controller reads them: a task's id says what it is filed with, so each change of the
  * declaration, the factory's generation or the filing (its environment, its secrets, its command, its folder) is a new task
- * (`programTaskId`), its id the one the daemons before gave it, so an upgrade restarts no program for nothing, and each factory's programs are the ones its tree's wiring declares (`declaredPrograms`). What a beat files and
- * stops is the laws of `contracts/programs-kept.contract.ts`.
+ * (`programTaskId`), its id the one the daemons before gave it, so an upgrade restarts no program for nothing, and each factory's
+ * programs are the ones its tree's wiring declares (`declaredPrograms`). What a beat files and stops is the laws of
+ * `contracts/programs-kept.contract.ts`.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

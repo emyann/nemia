@@ -36,6 +36,7 @@ test('standsOf: done, skipped, waiting on you, failed, at work, waiting on a con
       [
         'verified',
         'skipped',
+        'omitted',
         'awaiting-approval',
         'failed',
         'working',
@@ -46,7 +47,7 @@ test('standsOf: done, skipped, waiting on you, failed, at work, waiting on a con
         'waiting',
       ] as const
     ).map(standsOf),
-    ['done', 'skipped', 'yours', 'failed', 'working', 'working', 'awaiting', 'paused', 'yours', 'toCome'],
+    ['done', 'skipped', 'skipped', 'yours', 'failed', 'working', 'working', 'awaiting', 'paused', 'yours', 'toCome'],
   );
 });
 test('resultStepsOf: a done final step whose closeout said only its summary gave, so the box draws it', () => {

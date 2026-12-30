@@ -87,6 +87,23 @@ export const MERGED = runOfSteps(
   },
 );
 
+/** A run that went on without a step its check refused: two of three steps done, the third omitted, the one after them done. */
+export const WITHOUT_ONE = runOfSteps(
+  [
+    stepNamed('north', CODES.done, 'Reader', 'notes'),
+    {
+      ...stepNamed('east', CODES.failed, 'Reader', 'letters'),
+      phase: 'stopped',
+      reason: 'Omitted',
+      message: 'omitted · failed ✗ check (exit 1)',
+    },
+    stepNamed('south', CODES.done, 'Reader', 'maps'),
+    { ...stepNamed('gather', CODES.done, 'Writer', 'report'), without: ['east'], note: 'without east' },
+  ],
+  {},
+  { status: 'succeeded', atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } },
+);
+
 /** An intake that ended on its closeout: one step that made a thing, and nothing sent. */
 export const ENDS_ON_ITS_CLOSEOUT = runOfSteps([stepNamed('intake', CODES.done, 'Iris', 'intent')], {}, { status: 'succeeded', atWork: { ms: 300000, since: null, endedAt: '2026-10-12T17:30:00.000Z' } });
 

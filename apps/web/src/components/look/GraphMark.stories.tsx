@@ -24,8 +24,8 @@ type Shape = RunView['graph'];
 
 /**
  * The workflows the stories draw, made up, as the api serves a graph: `main`, a chain with a condition, a loop, a wait and a node that
- * runs once for each item; `short`, the tail of it, three nodes and the loop; `fan`, a condition with five lanes; and `alphabet`, one node
- * of each kind.
+ * runs once for each item; `short`, the tail of it, three nodes and the loop; `fan`, a condition with five lanes; `gathered`, three steps
+ * side by side and one after them; and `alphabet`, one node of each kind.
  */
 const GRAPHS: Record<string, Shape> = {
   main: {
@@ -76,6 +76,20 @@ const GRAPHS: Record<string, Shape> = {
       { from: 'sort', to: 'to-letters', kind: 'route', route: 'letters' },
       { from: 'sort', to: 'to-parcels', kind: 'route', route: 'parcels' },
       { from: 'sort', to: 'to-returns', kind: 'route', route: 'returns' },
+    ],
+  },
+  gathered: {
+    roots: ['north', 'east', 'south'],
+    nodes: [
+      { name: 'north', kind: 'step' },
+      { name: 'east', kind: 'step' },
+      { name: 'south', kind: 'step' },
+      { name: 'gather', kind: 'step' },
+    ],
+    edges: [
+      { from: 'north', to: 'gather', kind: 'after' },
+      { from: 'east', to: 'gather', kind: 'after' },
+      { from: 'south', to: 'gather', kind: 'after' },
     ],
   },
   alphabet: {
@@ -219,6 +233,27 @@ export const States: Story = {
     await expect(canvasElement.querySelectorAll('[data-step-pulse]').length, 'only a node at work is ringed').toBe(7);
     await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(63);
     await expect(canvasElement.querySelectorAll('[data-mark="half"] [data-half]').length, 'each kind has its own half fill').toBe(7);
+  },
+};
+
+/** A step the run went on without, drawn as one passed by, beside those the next step runs on: wide, and in a 360 pixel column. */
+export const Omitted: Story = {
+  args: { size: 'm' },
+  render: ({ size }) => {
+    const run = runOf('gathered', { north: 'done', east: 'omitted', south: 'done', gather: 'alive' });
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {onCard(<GraphMark size={size} run={run} />)}
+        <div data-column style={{ ...ON_CARD, width: 360 }}>
+          <GraphMark size={size} run={run} />
+        </div>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-step="east"]')?.getAttribute('data-mark')).toBe('off');
+    await expect(canvasElement.querySelector('[data-step="gather"]')?.getAttribute('data-mark')).toBe('alive');
+    await expect(document.documentElement.scrollWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(window.innerWidth);
   },
 };
 

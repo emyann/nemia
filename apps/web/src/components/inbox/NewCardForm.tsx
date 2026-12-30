@@ -7,7 +7,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { X } from 'lucide-react';
 import { CARD_FILES_MOST } from 'objects';
 import { Body, Checkbox, IconButton } from 'ui/ds';
-import { CutComboBox, CutSelect, CutTextArea, CutTextField, Form, ReadTrouble } from '@/components/look';
+import { CutComboBox, CutSelect, CutTextArea, CutTextField, Form, FormFields, ReadTrouble } from '@/components/look';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { fileCard, inboxPageQuery, queueCard } from '@/lib/api/inbox';
 import { cardFiling, factoriesOffered, factoryPreset, labelsMissingSaid } from '@/lib/inbox';
@@ -230,21 +230,23 @@ export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDo
           isDisabled: title.trim() === '',
         }}
       >
-        <CutTextField label="Title" value={title} onChange={setTitle} isRequired />
-        <CutTextArea label="Details" value={details} onChange={setDetails} placeholder="What it is about." />
-        <PlaceFields
-          read={factories}
-          offered={offered}
-          factory={factory}
-          picked={picked}
-          onFactory={(name) => {
-            setChosen(name);
-            setWorkflow('');
-          }}
-          onWorkflow={setWorkflow}
-        />
-        <AfterField after={after} onChange={setAfter} />
-        <LabelsField labels={labels} onChange={setLabels} />
+        <FormFields>
+          <CutTextField label="Title" value={title} onChange={setTitle} isRequired />
+          <CutTextArea label="Details" value={details} onChange={setDetails} placeholder="What it is about." />
+          <PlaceFields
+            read={factories}
+            offered={offered}
+            factory={factory}
+            picked={picked}
+            onFactory={(name) => {
+              setChosen(name);
+              setWorkflow('');
+            }}
+            onWorkflow={setWorkflow}
+          />
+          <AfterField after={after} onChange={setAfter} />
+          <LabelsField labels={labels} onChange={setLabels} />
+        </FormFields>
         <StartInputs
           label="Files"
           note={`A picture its text names, ![shot](shot.png), is shown on its page. ${CARD_FILES_MOST} files at most.`}

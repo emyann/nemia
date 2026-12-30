@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import type { Trigger } from 'objects';
-import { CutFrame, CutSelect, CutTextField, Form } from '@/components/look';
+import { CutFrame, CutSelect, CutTextField, Form, FormFields } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { Body, Button, IconButton, ModalDialog, Title } from 'ui/ds';
 import { factoryTriggersQuery } from '@/lib/api/factories';
@@ -85,21 +85,23 @@ export function AddTriggerForm({
         onCancel,
       }}
     >
-      <CutTextField
-        label="Labels"
-        description="key=value, separated by commas; a card needs all."
-        placeholder="area=cli, work=fix"
-        value={labels}
-        onChange={setLabels}
-        data-add-trigger-labels
-      />
-      <CutSelect
-        label="Starts"
-        choices={workflows.map((one) => ({ id: one, label: one }))}
-        value={workflow}
-        onChange={setWorkflow}
-        placeholder="Pick a workflow"
-      />
+      <FormFields>
+        <CutTextField
+          label="Labels"
+          description="key=value, separated by commas; a card needs all."
+          placeholder="area=cli, work=fix"
+          value={labels}
+          onChange={setLabels}
+          data-add-trigger-labels
+        />
+        <CutSelect
+          label="Starts"
+          choices={workflows.map((one) => ({ id: one, label: one }))}
+          value={workflow}
+          onChange={setWorkflow}
+          placeholder="Pick a workflow"
+        />
+      </FormFields>
     </Form>
   );
 }

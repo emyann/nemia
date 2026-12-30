@@ -177,6 +177,33 @@ export const CheckedAfterARefusal: StoryObj = {
   },
 };
 
+/** A record the api refuses: its words stand in the form, above Record, what was typed stays, and nothing is said under the form. */
+export const RecordRefused: StoryObj = {
+  args: {},
+  tags: ['network'],
+  parameters: {
+    msw: [
+      ...record(() => page([])),
+      http.put('/api/namespaces/:namespace/mcpservers/:name', () =>
+        HttpResponse.json(refusal(422, 'the address is not one the server can reach'), { status: 422 }),
+      ),
+    ],
+  },
+  beforeEach: readsAnew,
+  render: section,
+  play: async ({ canvasElement, userEvent }) => {
+    const name = await within(canvasElement).findByRole('textbox', { name: 'Name' });
+    await userEvent.type(name, 'docs');
+    await userEvent.type(within(canvasElement).getByRole('textbox', { name: 'Address' }), 'https://docs.example/mcp{Enter}');
+    const form = canvasElement.querySelector<HTMLElement>('[data-server-form]')!;
+    const said = await within(form).findByText('the address is not one the server can reach');
+    const button = within(form).getByRole('button', { name: 'Record' });
+    await expect(said.getBoundingClientRect().bottom).toBeLessThanOrEqual(button.getBoundingClientRect().top);
+    await expect(name).toHaveValue('docs');
+    await expect(canvasElement.querySelector('[data-servers-refused]')).toBeNull();
+  },
+};
+
 /** Sign out pressed, the servers being read again after it: Sign out alone waits, and Check again is off with no wait. */
 export const SignedOutOf: StoryObj = {
   args: {},

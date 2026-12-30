@@ -38,16 +38,18 @@ type Doing = 'reading' | 'editing' | 'adding';
 /** A segment's text as the reader shows it: a list entry's marker taken off, its lead kept. */
 const shown = (text: string) => text.replace(/^(?:[-*+]|\d+[.)])\s+/, '').trimEnd();
 
-/** The outline: each group's title over its items, the picked one marked, a press picking one. */
+/** The outline: each group's title over its items, the picked one marked, a press picking one; none is taken while `isDisabled`. */
 function OutlineNav({
   outline,
   label,
   at,
+  isDisabled,
   onPick,
 }: {
   outline: Outline;
   label: string;
   at: number | undefined;
+  isDisabled: boolean;
   onPick: (number: number) => void;
 }) {
   return (
@@ -69,6 +71,7 @@ function OutlineNav({
               aria-current={at === it.number ? 'true' : undefined}
               className={`h-auto min-h-10 justify-start py-2 text-left ${at === it.number ? 'bg-secondary-container' : ''}`}
               classNames={{ label: 'min-w-0 break-words' }}
+              isDisabled={isDisabled}
               onPress={() => onPick(it.number)}
             >
               {it.number}. {it.title}
@@ -251,6 +254,7 @@ export function OutlineReader({
           outline={outline}
           label={label}
           at={item?.number}
+          isDisabled={writing.isPending}
           onPick={(number) => {
             setPicked(number - 1);
             setDoing('reading');

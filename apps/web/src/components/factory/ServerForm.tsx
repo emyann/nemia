@@ -9,7 +9,7 @@
 import { useState, type ReactNode } from 'react';
 import { HEADER_MASK } from 'objects';
 import { Body, Button } from 'ui/ds';
-import { Choice, ChoiceGroup } from 'ui/parts';
+import { Choice, ChoiceGroup, Refusal } from 'ui/parts';
 import { Form, FormField, FormFields, SlideAlong } from '@/components/look';
 import type { BuiltinServer, McpServerWrite } from '@/lib/api/factories';
 import { draftOf, EMPTY_DRAFT, envOf, SERVER_KINDS, transportOf, writeOf, type ServerDraft, type ServerKind } from '@/lib/serverDraft';
@@ -156,6 +156,7 @@ function Fill({
  * @param props.recorded The factory's recorded servers, the same.
  * @param props.pending Whether a change is out.
  * @param props.recording Whether the change out is this form's.
+ * @param props.error Why the last record was refused, said above Record.
  * @param props.onRecord Called with the server's name and what is recorded of it.
  */
 export function ServerForm({
@@ -163,12 +164,14 @@ export function ServerForm({
   recorded = [],
   pending,
   recording = false,
+  error = null,
   onRecord,
 }: {
   builtin: readonly BuiltinServer[];
   recorded?: readonly BuiltinServer[];
   pending: boolean;
   recording?: boolean;
+  error?: Error | null;
   onRecord: (server: string, body: McpServerWrite) => void;
 }) {
   const [draft, setDraft] = useState<ServerDraft>(EMPTY_DRAFT);
@@ -181,19 +184,32 @@ export function ServerForm({
   };
   const Fields = draft.kind === 'local' ? LocalFields : RemoteFields;
   return (
-    <Form data-server-form action={{ label: 'Record', onSend: send, pending: recording, isDisabled: held }}>
+    <Form
+      data-server-form
+      refusal={error && <Refusal error={error} not="Not recorded" />}
+      action={{ label: 'Record', onSend: send, pending: recording, isDisabled: held }}
+    >
       <Fill data-server-builtin word="Built in:" servers={builtin} onFill={(one) => setDraft(draftOf(one))} />
       <Fill data-server-recorded word="Recorded:" servers={recorded} onFill={(one) => setDraft(draftOf(one))} />
       <ChoiceGroup<ServerKind> aria-label="Kind of server" value={draft.kind} onChange={(kind) => setDraft((was) => ({ ...was, kind }))}>
         <Choice id="remote">Remote</Choice>
         <Choice id="local">Local</Choice>
       </ChoiceGroup>
-      <FormField label="Name" name="name" value={draft.name} onChange={set('name')} placeholder="github" hint="Letters, digits, - and _." />
-      <SlideAlong at={draft.kind} strip={SERVER_KINDS}>
-        <FormFields>
-          <Fields draft={draft} set={set} />
-        </FormFields>
-      </SlideAlong>
+      <FormFields>
+        <FormField
+          label="Name"
+          name="name"
+          value={draft.name}
+          onChange={set('name')}
+          placeholder="github"
+          hint="Letters, digits, - and _."
+        />
+        <SlideAlong at={draft.kind} strip={SERVER_KINDS}>
+          <FormFields>
+            <Fields draft={draft} set={set} />
+          </FormFields>
+        </SlideAlong>
+      </FormFields>
     </Form>
   );
 }

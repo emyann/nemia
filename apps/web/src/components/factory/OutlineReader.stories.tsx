@@ -76,6 +76,35 @@ export const Saved: Story = {
   },
 };
 
+/** What a story's held save is answered with. */
+const save = { refuse: (_why: Error) => {} };
+
+/**
+ * A save the api refuses while a person presses another rule: the outline takes no press until it is answered, and the refusal is said
+ * above Save.
+ */
+export const Refused: Story = {
+  args: {
+    save: () =>
+      new Promise((_done, refuse) => {
+        save.refuse = refuse;
+      }),
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement);
+    await userEvent.click(page.getByRole('button', { name: 'Edit' }));
+    await userEvent.type(page.getByRole('textbox', { name: 'Words' }), ' Always.');
+    await userEvent.click(page.getByRole('button', { name: 'Save' }));
+    const other = page.getByRole('button', { name: /Ask first/ });
+    await waitFor(() => expect(other).toBeDisabled());
+    other.click();
+    save.refuse(new Error('the file changed since you read it'));
+    await expect(await page.findByText('Not saved: the file changed since you read it')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Words' })).toHaveValue('Told to every agent hired here. Always.');
+    await expect(other).toBeEnabled();
+  },
+};
+
 /** Add a rule: an empty box, with the new rule typed in and Save ready. */
 export const Adding: Story = {
   play: async ({ canvasElement, userEvent }) => {

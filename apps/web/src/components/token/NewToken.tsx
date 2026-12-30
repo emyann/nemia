@@ -4,7 +4,7 @@ import { getLocalTimeZone, today, type CalendarDate } from '@internationalized/d
 import { expiresAtOf, OWNER_USER, type TokenMinted } from 'objects';
 import { Body, Button, DatePicker } from 'ui/ds';
 import { CopyId, RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
-import { CutTextField, Form, FormSection } from '@/components/look';
+import { CutTextField, Form, FormFields, FormSection } from '@/components/look';
 import { BarPanel } from '../frame/BarPanel';
 import { mintToken, tokensQuery, whoamiQuery } from '@/lib/api/tokens';
 
@@ -110,8 +110,10 @@ function NewToken() {
         refusal={create.isError && <Refusal error={create.error} not="Not created" />}
         action={{ label: 'Create token', onSend: press, pending: create.isPending, isDisabled: !ready }}
       >
-        <CutTextField label="Name" value={name} onChange={setName} placeholder="ops-laptop" />
-        <CutTextField label="User" value={user} onChange={setUser} placeholder={OWNER_USER} />
+        <FormFields>
+          <CutTextField label="Name" value={name} onChange={setName} placeholder="ops-laptop" />
+          <CutTextField label="User" value={user} onChange={setUser} placeholder={OWNER_USER} />
+        </FormFields>
         <ExpiresField expiry={expiry} onExpiry={setExpiry} date={date} onDate={setDate} />
       </Form>
       {made && (

@@ -245,6 +245,33 @@ export const regionUnset: RefusedMake = (body) =>
         body: refusal(422, UNSET, { remedies: madeAgain('Set region', body, { sets: { open: 'text', before: 'region=' } }) }),
       };
 
+/** `mill` with a switch besides, which a factory's first volume sets and which has no default: the form draws no field for it. */
+export const MILL_GATED: Template = {
+  ...MILL_LISTED,
+  spec: {
+    ...MILL_LISTED.spec,
+    settings: { ...MILL_LISTED.spec.settings, gated: { type: 'boolean', description: 'Whether a gate stands.', whenOrigin: 'github.com' } },
+  },
+};
+
+/**
+ * What the api refuses a preview that gives no `gated` with: its way out sets it.
+ * @param name The factory's name.
+ */
+export const gatedUnsetFor = (name: string) =>
+  `${MILL_SOURCE} cannot make ${name}, with 1 problem:\ngated is required and has no default\nNothing was filed.`;
+
+/** Refuses a preview until it gives `gated`. */
+export const gatedUnset: RefusedMake = (body) =>
+  (body.sets ?? []).some((set) => set.startsWith('gated='))
+    ? null
+    : {
+        status: 422,
+        body: refusal(422, gatedUnsetFor(body.name), {
+          remedies: madeAgain('Set gated', body, { sets: { choice: ['true', 'false'], before: 'gated=' } }),
+        }),
+      };
+
 /** Refuses a filing: the plan it names is the plan no more. */
 export const planMoved: RefusedMake = (body) => ({
   status: 409,

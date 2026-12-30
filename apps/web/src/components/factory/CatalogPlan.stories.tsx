@@ -1,6 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { asks, catalogForm, type CatalogFormArgs, millTile, nameIn, planIn, pressIn, regionIn } from '../../../.storybook/catalogForm';
+import {
+  asks,
+  catalogForm,
+  type CatalogFormArgs,
+  millTile,
+  nameIn,
+  planIn,
+  pressIn,
+  refusedFor,
+  regionIn,
+  waysOutLoaded,
+} from '../../../.storybook/catalogForm';
 import {
   factoryPlan,
   MILL_SOURCE,
@@ -15,12 +26,6 @@ import {
   TAKEN,
   UNSET,
 } from '../../../.storybook/fixtures/templates';
-
-/** Loads the ways out before the story draws, since a refusal draws them lazily (`LazyBlocked`). */
-const waysOutLoaded = async () => {
-  await import('../remedy/Blocked');
-  return {};
-};
 
 /**
  * The form that creates a factory on a template a catalog lists, a story a state: the tiles, the plan the api previews, and where each
@@ -51,12 +56,6 @@ const previewed = async (canvas: HTMLElement, user: User) => {
   await user.type(nameIn(canvas), 'my-app{Enter}');
   await waitFor(() => expect(planIn(canvas)).not.toBeNull());
   return planIn(canvas)!;
-};
-
-/** The refusal in the plan's place, once its words are `words`. */
-const refusedFor = async (canvas: HTMLElement, words: string) => {
-  await waitFor(() => expect(canvas.querySelector('[data-refused="factory"] [data-blocked-message]')?.textContent).toBe(words));
-  return canvas.querySelector<HTMLElement>('[data-refused="factory"]')!;
 };
 
 /** Listed after those Nemia builds in, each with its catalog and trust label, two of one name apart; Preview waits on a name. */

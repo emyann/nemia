@@ -2,8 +2,8 @@
  * What the form that creates a factory asks of a template's settings, off `Template.spec.settings` as the api serves it: where each is
  * drawn (`settingFieldOf`), the `--set` word each field sends (`setWordOf`) and the value such a word gives a field (`wordGivenOf`),
  * proved by `contracts/template-settings.contract.ts`; each of a template's settings as the form reads it (`settingReadsOf`), the words a
- * form sends (`setsOf`), and the fields once such words are laid over them (`valuesWith`). Pure: the drawing is
- * components/factory/TemplateSettings.tsx.
+ * form sends (`setsOf`), and what a way out's words do to it: the fields once they are laid over them (`valuesWith`), and those no field
+ * can hold (`fieldlessOf`). Pure: the drawing is components/factory/TemplateSettings.tsx.
  */
 import type { TemplateSetting } from 'objects';
 import type { SettingFieldOf, TemplateSettingRead, SetWordOf, WordGivenOf } from '../../contracts/template-settings.contract.ts';
@@ -95,3 +95,11 @@ export const valuesWith = (reads: readonly TemplateSettingRead[], values: Readon
     ),
   ),
 });
+
+/**
+ * The `--set` words no field of the form holds, as they were given: of a setting drawn nowhere, or of one the template does not declare.
+ * @param reads The template's settings as the form reads them.
+ * @param sets The `--set` words, as a way out of a refusal gives them.
+ */
+export const fieldlessOf = (reads: readonly TemplateSettingRead[], sets: readonly string[]) =>
+  sets.filter((set) => !reads.some((read) => settingFieldOf(read) !== 'none' && wordGivenOf(read.name, set) !== null));

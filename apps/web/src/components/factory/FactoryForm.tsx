@@ -11,7 +11,7 @@ import type { CatalogTemplate } from '@/lib/catalogTemplates';
 import { templateChoiceOf, type RefusalPlace, type TemplateChoice } from '@/lib/factoryForm';
 import type { FactoryMade } from '@/lib/factoryStep';
 import { offeredTemplates } from '@/lib/packages';
-import { settingReadsOf, setsOf, startWordOf, valuesWith } from '@/lib/templateSettings';
+import { fieldlessOf, settingReadsOf, setsOf, startWordOf, valuesWith } from '@/lib/templateSettings';
 import { CatalogPlan, placeOf, rereadFactories, useCatalogPlan } from './CatalogPlan';
 import { TemplateSettings } from './TemplateSettings';
 
@@ -83,20 +83,29 @@ function Refused({ place, words }: { place: Exclude<RefusalPlace, 'name' | 'plan
   );
 }
 
-/** The settings of the template `chosen` with what the person gave them, each at its default until then; another template starts again. */
+/** What a person gave a template's settings: each field's value, and the `--set` words of a way out no field holds. */
+type Given = { readonly template: string; readonly values: Record<string, string>; readonly fieldless: readonly string[] };
+
+/** Nothing given, of no template. */
+const NOTHING: Given = { template: '', values: {}, fieldless: [] };
+
+/**
+ * The settings of the template `chosen` with what the person gave them, each at its default until then; another template starts again. A
+ * way out may give a setting the form draws no field for: its word is kept beside the fields' and sent with them.
+ */
 function useSettings(chosen: Template | undefined) {
-  const [given, setGiven] = useState<{ template: string; values: Record<string, string> }>({ template: '', values: {} });
+  const [given, setGiven] = useState(NOTHING);
   const reads = settingReadsOf(chosen?.spec.settings ?? {});
-  const kept = given.template === chosen?.metadata.name ? given.values : {};
-  const values = Object.fromEntries(reads.map((read) => [read.name, kept[read.name] ?? startWordOf(read)]));
-  const keep = (next: Record<string, string>) => setGiven({ template: chosen?.metadata.name ?? '', values: next });
+  const kept = given.template === chosen?.metadata.name ? given : NOTHING;
+  const values = Object.fromEntries(reads.map((read) => [read.name, kept.values[read.name] ?? startWordOf(read)]));
+  const keep = (next: Omit<Given, 'template'>) => setGiven({ template: chosen?.metadata.name ?? '', ...next });
   return {
     reads,
     values,
-    sets: setsOf(reads, values),
-    give: (setting: string, value: string) => keep({ ...values, [setting]: value }),
-    lay: (sets: readonly string[]) => keep(valuesWith(reads, values, sets)),
-    clear: () => setGiven({ template: '', values: {} }),
+    sets: [...setsOf(reads, values), ...kept.fieldless],
+    give: (setting: string, value: string) => keep({ values: { ...values, [setting]: value }, fieldless: kept.fieldless }),
+    lay: (sets: readonly string[]) => keep({ values: valuesWith(reads, values, sets), fieldless: fieldlessOf(reads, sets) }),
+    clear: () => setGiven(NOTHING),
   };
 }
 

@@ -1,11 +1,25 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { asks, catalogForm, type CatalogFormArgs, millTile, nameIn, planIn, pressIn, regionIn } from '../../../.storybook/catalogForm';
+import {
+  asks,
+  catalogForm,
+  type CatalogFormArgs,
+  millTile,
+  nameIn,
+  planIn,
+  pressIn,
+  refusedFor,
+  regionIn,
+  waysOutLoaded,
+} from '../../../.storybook/catalogForm';
 import {
   factoryPlan,
+  gatedUnset,
+  gatedUnsetFor,
   listedOut,
   listedServed,
   listedUnread,
+  MILL_GATED,
   MILL_LISTED,
   MILL_SOURCE,
   planned,
@@ -77,6 +91,41 @@ export const Picked: Story = {
     await expect(await regionIn(canvasElement)).toHaveValue('');
     await expect(pressIn(canvasElement, 'Preview')).toBeEnabled();
     await expect(sent).toEqual([]);
+  },
+};
+
+/**
+ * A way out that gives a setting the form draws no field for: every preview after it gives the setting too, whatever else is edited, until
+ * another template is picked.
+ */
+export const FieldlessThenSet: Story = {
+  loaders: [waysOutLoaded],
+  parameters: { msw: [listedServed(MILL_GATED), ...planned(factoryPlan(), { dry: gatedUnset })] },
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.type(await regionIn(canvasElement), 'eu');
+    await expect(canvasElement.querySelector('[data-template-setting="gated"]')).toBeNull();
+    await userEvent.type(nameIn(canvasElement), 'my-app{Enter}');
+    const box = await refusedFor(canvasElement, gatedUnsetFor('my-app'));
+    await userEvent.click(box.querySelector('button[aria-haspopup="listbox"]')!);
+    await userEvent.click(await within(document.body).findByRole('option', { name: 'true' }));
+    await userEvent.click(pressIn(canvasElement, 'Set gated')!);
+    await waitFor(() => expect(planIn(canvasElement)).not.toBeNull());
+    await userEvent.type(nameIn(canvasElement), '2{Enter}');
+    await waitFor(() => expect(sent).toHaveLength(3));
+    await waitFor(() => expect(planIn(canvasElement)).not.toBeNull());
+    await userEvent.click(canvasElement.querySelector('[data-template-offer="sdlc"]')!);
+    await userEvent.click(millTile(canvasElement));
+    await userEvent.type(await regionIn(canvasElement), 'eu');
+    await userEvent.click(pressIn(canvasElement, 'Preview')!);
+    await refusedFor(canvasElement, gatedUnsetFor('my-app2'));
+    const { route, body } = asks().preview;
+    const both = ['region=eu', 'gated=true'];
+    await expect(sent).toEqual([
+      asks(['region=eu']).preview,
+      asks(both).preview,
+      { route, body: { ...body, name: 'my-app2', sets: both } },
+      { route, body: { ...body, name: 'my-app2', sets: ['region=eu'] } },
+    ]);
   },
 };
 

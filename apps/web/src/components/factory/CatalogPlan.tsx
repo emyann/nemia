@@ -69,7 +69,7 @@ const remadeOf = (make: PlannedMake, preview: (make: PlannedMake) => void, out: 
  * @param name The factory's name, as typed.
  * @param onMade Told the factory's name once it is filed and the factories are read again, unless the person has left the form.
  * @param onNameRefused Called when a refusal is the name's, which the form says under it.
- * @param onSets Told the `--set` words a way out previews with, for the form's fields to hold.
+ * @param onSets Told the `--set` words a way out previews with, for the form to hold.
  */
 export function useCatalogPlan(
   name: string,

@@ -57,6 +57,22 @@ export const regionIn = async (canvas: HTMLElement) => {
 };
 
 /**
+ * The refusal in the plan's place, once its words are `words`.
+ * @param canvas Where the story is drawn.
+ * @param words What the api refused with.
+ */
+export const refusedFor = async (canvas: HTMLElement, words: string) => {
+  await waitFor(() => expect(canvas.querySelector('[data-refused="factory"] [data-blocked-message]')?.textContent).toBe(words));
+  return canvas.querySelector<HTMLElement>('[data-refused="factory"]')!;
+};
+
+/** Loads the ways out before the story draws, since a refusal draws them lazily (`LazyBlocked`). */
+export const waysOutLoaded = async () => {
+  await import('../src/components/remedy/Blocked');
+  return {};
+};
+
+/**
  * The writes a make of my-app sends: its preview and its filing.
  * @param sets The settings sent, none where every field is left at its start.
  */

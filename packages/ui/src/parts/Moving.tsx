@@ -2,8 +2,8 @@
  * What moves in a list, by the motion rule (`DESIGN.md`, *Motion*), decided by `motionOf`: `MovingGroup` holds the items of one list and
  * `Moving` is one of them, a card that rises in and closes the gap by its place, or a row that rises in and folds; and `useEmptied` says
  * when the list's empty form may be drawn, after the last item has gone. They need Motion's features over them: with none, what comes
- * stands where its motion starts, out of sight. The board loads them for itself, and `MovingRoot` holds them for a view drawn alone. Whoever
- * asked their system for reduced motion sees none of it: items come and go at once.
+ * stands where its motion starts, out of sight. The board loads them for itself, and `MovingRoot` holds them for a view drawn alone.
+ * Whoever asked their system for reduced motion sees none of it: items come and go at once.
  */
 'use client';
 

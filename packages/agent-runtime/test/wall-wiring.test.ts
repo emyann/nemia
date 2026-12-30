@@ -2,7 +2,8 @@
  * The wiring the wall's proof does not see: a detached run's harness command is the backend's `wrap` of it, written into the run file's
  * plan so the worker, which stays outside the wall, spawns the wrapped command; the harness's own folders, and what a task has it read,
  * reach `place`; a backend that wraps with no scope leaves the run unscoped; and a variable the wrap adds reaches the session beside its
- * task's own, the temp folder it names gone once the session is released or forgotten.
+ * task's own, the temp folder it names gone once the session is released or forgotten; and Claude Code, a job's or a held session's, is told
+ * of that folder by its own variable, whatever the daemon's environment gives it.
  */
 import { test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -18,7 +19,8 @@ import type { RunnerOps } from '../src/harness/seam.ts';
 import { sessionTempMade, sessionTempOf } from '../src/harness/session-temp.ts';
 import { until } from '../src/waits/index.ts';
 import { filesOf } from '../src/harness/claude/attached-file.ts';
-import { holder, kept, NAME, run } from './attached-held.ts';
+import { claudeCodeOps } from '../src/harness/claude/code.ts';
+import { holder, kept, NAME, run, STAND_IN } from './attached-held.ts';
 
 /** What a backend was asked to give back beside the session's folder. */
 type Given = { own: readonly string[] | undefined; reads: readonly string[] | undefined };
@@ -74,8 +76,17 @@ test("a held session starts Claude Code's command wrapped, with the config folde
 const temping = (root: string) =>
   ({
     declared: hostBackend().declared,
-    place: (r) => ({ argv: [], wrap: ({ cmd, args }) => ({ cmd, args, env: { TMPDIR: sessionTempMade(root, r.name) } }) }),
+    place: (r) => ({
+      argv: [],
+      wrap: ({ cmd, args }) => {
+        const temp = sessionTempMade(root, r.name);
+        return { cmd, args, env: { TMPDIR: temp }, temp };
+      },
+    }),
   }) satisfies Backend;
+
+/** The environment the stand-in Claude Code told of `dir` was started with. */
+const startedWith = (dir: string) => JSON.parse(fs.readFileSync(path.join(dir, 'env.json'), 'utf8')) as NodeJS.ProcessEnv;
 
 /** The session `name` released by `ops`, asked again until nothing of it runs. */
 const released = (t: TestContext, ops: RunnerOps, name: string) => {
@@ -108,17 +119,33 @@ test("a detached run has the wall's variable beside its task's own, and its temp
   assert.deepEqual([forgotten.files.includes(temp), fs.existsSync(temp)], [true, false]);
 });
 
+test("a Claude Code job is told of the wall's temp folder by Claude Code's own variable, over the daemon's", async (t) => {
+  vi.stubEnv('TMPDIR', scratch('ae-wall-wiring-tmp-'));
+  vi.stubEnv('CLAUDE_CODE_TMPDIR', '/the/daemons');
+  t.onTestFinished(() => void vi.unstubAllEnvs());
+  const root = scratch('ae-wall-wiring-');
+  const dir = scratch('ae-wall-wiring-cwd-');
+  const ops = claudeCodeOps({ root, claudeExecutable: STAND_IN, backend: temping(root) });
+  const plan = JSON.stringify({ id: '5e551011-0000-4000-8000-0000000000e3' });
+  const env = { STANDIN_DIR: dir, STANDIN_PLAN: plan, STANDIN_NO_BRIDGE: '1' };
+  await Effect.runPromise(ops.spawn({ name: 'ae/wall/1', brief: 'x', cwd: dir, config: { env } }));
+  await until(t, () => fs.existsSync(path.join(dir, 'initialize.jsonl')), 'the session started', { everyMs: 50 });
+  assert.equal(startedWith(dir).CLAUDE_CODE_TMPDIR, sessionTempOf(root, 'ae/wall/1'));
+  await released(t, ops, 'ae/wall/1');
+});
+
 test("a held session has the wall's variable beside its task's own, and its temp folder goes at its release alone", async (t) => {
   vi.stubEnv('TMPDIR', scratch('ae-wall-wiring-tmp-'));
+  vi.stubEnv('CLAUDE_CODE_TMPDIR', '/the/daemons');
   t.onTestFinished(() => void vi.unstubAllEnvs());
   const { root, dir, request } = kept({});
   const h = await holder(root, undefined, undefined, { backend: temping(root) });
   t.onTestFinished(h.close);
   await Effect.runPromise(h.attached.ops.spawn(request));
   await until(t, () => run(root)?.state === 'idle', 'the session idle after its first turn', { everyMs: 50 });
-  const env = JSON.parse(fs.readFileSync(path.join(dir, 'env.json'), 'utf8')) as NodeJS.ProcessEnv;
+  const env = startedWith(dir);
   const temp = sessionTempOf(root, NAME);
-  assert.deepEqual([env.TMPDIR, env.STANDIN_DIR], [temp, dir]);
+  assert.deepEqual([env.TMPDIR, env.CLAUDE_CODE_TMPDIR, env.STANDIN_DIR], [temp, temp, dir]);
   await released(t, h.attached.ops, NAME);
   assert.equal(fs.existsSync(temp), true, 'nothing is taken of a session at work');
   await Effect.runPromise(h.attached.ops.stop(NAME));

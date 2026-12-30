@@ -111,7 +111,9 @@ home between sessions (`docs/open-issues.md`, 42).
 **Each session has a temp folder of its own.** On Linux it is the empty `/tmp` bubblewrap makes. Seatbelt makes none, so on macOS the wall
 makes a folder as it wraps the command, `ae-` and 12 characters inside the user's temp folder (`src/harness/session-temp.ts`), names it to
 the session as `TMPDIR` and grants it to write; the rest of the user's temp folder is a denied folder, so the session neither reads nor
-writes what other sessions and programs keep there. Where the folder cannot be made the start is refused. A task whose `env` or
+writes what other sessions and programs keep there. The wall names the folder to the harness too
+(`Wrap`'s `temp`), which sets a variable of its own where its program does not follow `TMPDIR` (`HarnessSpec.tempEnv`): Claude Code's is
+`CLAUDE_CODE_TMPDIR`. Where the folder cannot be made the start is refused. A task whose `env` or
 `secretEnv` names a `TMPDIR` keeps the one it names. `DIRHELPER_USER_DIR_SUFFIX`, the folder's name, is set beside it for a program that asks
 macOS for the temp folder and not `TMPDIR`, as `mktemp` with no template does. The folder is not in `<run>.own`, since a Unix socket's path
 holds 103 characters on macOS and that one takes about 102 of them: in the user's temp folder it takes about 64, which leaves 38 for a

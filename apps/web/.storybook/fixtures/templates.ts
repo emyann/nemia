@@ -206,6 +206,10 @@ export const planMoved: RefusedMake = (body) => ({
 /** Refuses a write for its name, as `writesRefused` does. */
 export const nameHeld: RefusedMake = (body) => nameRefusal(body.name);
 
+/** Refuses a create with no plan for the person's role, and the filing of a plan for its name. */
+export const notAllowedThenHeld: RefusedMake = (body) =>
+  body.plan === undefined ? { status: 403, body: refusal(403, NOT_ALLOWED) } : nameHeld(body);
+
 /**
  * The api's create as a template a catalog lists asks it: the plan under `?dryRun=All`, the filing else, each write kept in `sent`; and
  * the factories as they are read again once it is made, my-app not among them yet.

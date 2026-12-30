@@ -5,6 +5,8 @@ import {
   factoryPlan,
   MILL_SOURCE,
   nameHeld,
+  NOT_ALLOWED,
+  notAllowedThenHeld,
   PLAN_MOVED,
   planMoved,
   planned,
@@ -188,6 +190,25 @@ export const NameHeld: Story = {
     await waitFor(() => expect(nameIn(canvasElement)).toHaveAccessibleDescription(TAKEN));
     await expect(nameIn(canvasElement)).toHaveFocus();
     await expect(canvasElement.querySelector('[data-refused]')).toBeNull();
+  },
+};
+
+/** A create refused at the foot, then a catalog's template picked: the old refusal goes, and its filing's own is said under the name. */
+export const RefusedThenPicked: Story = {
+  args: { asked: 'sdlc' },
+  parameters: { msw: planned(factoryPlan(), { filing: notAllowedThenHeld }) },
+  play: async ({ canvasElement, userEvent }) => {
+    const foot = () => canvasElement.querySelector('[data-factory-refused]');
+    await userEvent.type(nameIn(canvasElement), 'my-app{Enter}');
+    await waitFor(() => expect(foot()).toHaveTextContent(NOT_ALLOWED));
+    await userEvent.click(canvasElement.querySelector(`[data-template-offer="${MILL_SOURCE}"]`)!);
+    await waitFor(() => expect(planIn(canvasElement)).not.toBeNull());
+    await expect(foot()).toBeNull();
+    await userEvent.click(pressIn(canvasElement, 'Create factory')!);
+    await waitFor(() => expect(nameIn(canvasElement)).toHaveAccessibleDescription(TAKEN));
+    await expect(nameIn(canvasElement)).toHaveAttribute('aria-invalid', 'true');
+    await expect(nameIn(canvasElement)).toHaveFocus();
+    await expect(foot()).toBeNull();
   },
 };
 

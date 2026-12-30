@@ -114,8 +114,9 @@ function useCreate(onNameRefused: () => void) {
 /**
  * What the form holds and does: the name and the template chosen, its settings' values, the create that is out or refused, where the
  * refusal is said, and for a catalog's template its plan (`useCatalogPlan`), previewed by the form's press or by picking it with a name
- * typed. The choice is read again from the templates each time (`templateChoiceOf`); an edit of what caused a refusal takes it away, and
- * an edit of the name or another pick drops the plan.
+ * typed. The choice is read again from the templates each time (`templateChoiceOf`); an edit of what caused a refusal takes it away,
+ * another pick takes any away, and either an edit of the name or another pick drops the plan. The refusal said is the one of what the
+ * form is on: the plan's for a catalog's template, the create's for any other.
  */
 function useFactoryForm(
   { templates, catalogs, asked, onMade }: Pick<FormProps, 'templates' | 'catalogs' | 'asked' | 'onMade'>,
@@ -169,7 +170,7 @@ function useFactoryForm(
     onPick: (tile: string) => {
       setPicked(tile === NONE ? { kind: 'none' } : { kind: 'template', name: tile });
       settings.clear();
-      edited('template');
+      create.reset();
       planned.forget();
       if (name.trim() !== '' && listed.some((t) => t.source === tile)) planned.preview(tile, 'pick');
     },
@@ -179,7 +180,7 @@ function useFactoryForm(
       settings.give(setting, value);
       edited('template');
     },
-    refused: refused ?? planned.refused,
+    refused: source === undefined ? refused : planned.refused,
     creating: create.isPending,
     out,
     planned,
@@ -268,8 +269,8 @@ type FormProps = {
  * lists is made only by the plan the api previews, drawn under the form with the press that files it (`CatalogPlan`): the form's own press
  * is then Preview, and it has none while a plan stands. A refusal is said in the api's words beside what caused it (`refusalPlaceOf`):
  * under the name, which takes the focus, under the template, in the plan's place, or beside Create; it goes once what caused it is
- * edited. Once the api answered, the factories are read again and `onMade` is told the factory's name and how it was made, unless the
- * person has left the form by then: they stay where they went.
+ * edited or another template is picked. Once the api answered, the factories are read again and `onMade` is told the factory's name and
+ * how it was made, unless the person has left the form by then: they stay where they went.
  */
 export function FactoryForm({ startsOnName = false, ...given }: FormProps) {
   const nameBox = useRef<HTMLDivElement>(null);

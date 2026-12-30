@@ -41,7 +41,7 @@ import type { UnjudgedStep } from '../summary/judgement.verb.ts';
 import { resultBranches } from '../branches/branches.store.ts';
 import { runLabels } from '../telemetry/telemetry.ts';
 import { metadataLabels } from '../labels/labels.ts';
-import { runStartedAt } from '../timeline/index.ts';
+import { ranItself, runStartedAt } from '../timeline/index.ts';
 import { stepAsksServed } from '../step-asks/served.verb.ts';
 import { closeoutReader, consumption } from '../views/views.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
@@ -230,7 +230,7 @@ const runRead = ({ clock, steps, names }: RunReading) =>
   readOf(
     totalOf(
       steps,
-      names.flatMap((name) => (clock.steps[name] ?? []).flatMap((t) => (t.session ? [[name, t.used] as const] : []))),
+      names.flatMap((name) => (clock.steps[name] ?? []).flatMap((t) => (ranItself(t) ? [[name, t.used] as const] : []))),
     ),
   );
 

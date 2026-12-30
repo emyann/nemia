@@ -220,6 +220,67 @@ beforeEachTest(() => {
   refusedCheck('t-lint-check', 70);
 });
 
+/**
+ * R3: tries that share a session. `ask` has `budget: 3`, and its one session signed off blocked three times and was answered twice, its
+ * turns costing $1.25, $1 and $0.90: no turn is near the cap, and together they are past it. `fix` was answered once, its turns costing
+ * $2 and $0.50, then its check was run again, which ran no turn.
+ */
+const R3 = 'r-cost-shared';
+plantRun(
+  root,
+  R3,
+  JSON.stringify({
+    id: R3,
+    repo: '/code/app',
+    workspace: '/code/app',
+    baseRef: 'abc123',
+    branch: 'main',
+    isolate: true,
+    brief: 'Tries that share a session',
+    workflowDir: path.join(root, 'no-such-workflow'),
+    createdAt: at(0),
+    stepsFiles: keepSteps(root, [
+      { name: 'ask', after: [], body: 'Ask.', harness: 'claude', budget: 3 },
+      { name: 'fix', after: [], body: 'Fix it.', harness: 'claude', check: 'npm test' },
+    ]),
+    steps: {
+      ask: {
+        taskId: 't-ask',
+        tries: [
+          { taskId: 't-ask', cause: 'continue' },
+          { taskId: 't-ask', cause: 'continue' },
+        ],
+      },
+      fix: {
+        taskId: 't-fix',
+        check: { taskId: 't-fix-check-2' },
+        tries: [
+          { taskId: 't-fix', cause: 'continue' },
+          { taskId: 't-fix', check: { taskId: 't-fix-check' }, cause: 'recheck' },
+        ],
+      },
+    },
+  }),
+);
+/** A session held open whose turns cost `usd`, each but the last answered by a person: every turn signs `closeout`. */
+const heldSession = (taskId: string, usd: number[], closeout: object) => {
+  Effect.runSync(engine().file({ id: taskId, brief: 'Do it.', cwd: '/code/app', harness: 'claude', holdOpen: true }));
+  usd.forEach((costUsd, turn) => {
+    if (turn) Effect.runSync(engine().answer(taskId, 'Go on.'));
+    standIn().settle(taskId, 'input-required', {
+      closeout,
+      exitCode: 0,
+      usage: { costUsd, cacheReadTokens: 1000, cacheWriteTokens: 100, uncachedTokens: 10, peakContextTokens: 500 },
+    });
+  });
+};
+beforeEachTest(() => {
+  heldSession('t-ask', [1.25, 1, 0.9], { outcome: 'blocked', summary: 'Asked.', needs: 'Which one?', artifacts: [] });
+  heldSession('t-fix', [2, 0.5], { outcome: 'blocked', summary: 'Asked.', needs: 'Which one?', artifacts: [] });
+  refusedCheck('t-fix-check', 70);
+  refusedCheck('t-fix-check-2', 170);
+});
+
 const record = runText(root, R) ?? '';
 
 /** The run object `GET /api/runs/:id` answers. */
@@ -695,5 +756,46 @@ describe('steps past their budget on their own work: one that signed off blocked
     assert.deepEqual(after.status.waitingOnYou, [], 'and neither waited on');
     assert.deepEqual(after.status.waitingOnYou, words.waitingOnYou);
     for (const name of askNames(root, R2)) dropAsk(root, R2, name);
+  });
+});
+
+describe('tries that share a session: each says what it cost itself, and the step is held to its cap on what they cost together', () => {
+  test("the served timeline gives each turn's try its own cost and a recheck's none, with whose session it is; the run read every turn", async () => {
+    const { steps } = await timelineOf(app(), R3);
+    const costs = steps.map(({ name, tries }) => [name, tries.map((t) => [t.sessionOf, t.used?.costUsd ?? null])]);
+    assert.deepEqual(costs, [
+      [
+        'ask',
+        [
+          [null, 1.25],
+          [1, 1],
+          [1, 0.9],
+        ],
+      ],
+      [
+        'fix',
+        [
+          [null, 2],
+          [1, 0.5],
+          [1, null],
+        ],
+      ],
+    ]);
+    assert.equal(steps[1].tries[2].used, null, 'a recheck ran no turn: nothing of it, rather than not measured');
+    const run = await detail(R3);
+    assert.match(run.status.read?.said ?? '', /^read 5k · wrote 500/, 'five turns, each once');
+    assert.equal(stepOf(run, 'fix').used?.costUsd, 0.5, 'the current try, rechecked, is the last turn of its session');
+    assert.equal(stepOf(run, 'fix').spent?.usd, 2.5);
+  });
+  test('REFUSED: a step answered twice, no turn of it at the cap and all of them past it, is over budget, though its `used` is its last turn alone', async () => {
+    const ask = stepOf(await detail(R3), 'ask');
+    assert.equal(ask.used?.costUsd, 0.9);
+    assert.equal(ask.spent?.usd, 3.15);
+    assert.equal(ask.budget?.over, true);
+    assert.equal(ask.reason, 'OverBudget');
+    assert.equal(ask.raise?.above, 3.15, 'and a raise is asked above what every try spent');
+    const res = await askTry('ask', { mode: 'continue', budget: 2, message: 'The first.' }, BOARD, R3);
+    assert.equal(res.status, 409, 'a raise above the last turn and below the three is refused');
+    assert.equal(askNames(root, R3).length, 0);
   });
 });

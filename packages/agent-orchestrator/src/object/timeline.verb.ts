@@ -1,13 +1,13 @@
 /**
  * A run's timeline, as its record read serves it (`RunTimeline`, run.model.ts): each round of its loops with what it cost, the run in
- * total with what it cost, its slot, and each step's tries on the clock with what their sessions used and the skills they loaded. Off the
+ * total with what it cost, its slot, and each step's tries on the clock with what each used itself and the skills they loaded. Off the
  * one read of the run (`runReading`) its object is built from, and worked out when asked: the object's status holds none of it.
  */
 import { Effect } from 'effect';
 import { addSpend, type Run, type SpendOf } from '../run.ts';
 import { loopSpan, type StepSpec } from '../workflow.ts';
 import { spentOf } from '../summary/judged.verb.ts';
-import type { Timeline, TimelineTotal, TimelineTry } from '../timeline/index.ts';
+import { ranItself, type Timeline, type TimelineTotal, type TimelineTry } from '../timeline/index.ts';
 import { usedOf } from '../resource/index.ts';
 import { loadedSkillsOf } from '../skills/loaded.verb.ts';
 import { runReading } from './read.verb.ts';
@@ -73,7 +73,7 @@ export const runTimelineOf = Effect.fn('runTimelineOf')(function* (run: Run) {
       tried,
     );
     const context = steps.find((s) => s.name === name)?.context;
-    return { name, tries: tried.map((t, i) => ({ ...t, used: t.session ? usedOf(t.used, context) : null, skills: loaded[i] ?? null })) };
+    return { name, tries: tried.map((t, i) => ({ ...t, used: ranItself(t) ? usedOf(t.used, context) : null, skills: loaded[i] ?? null })) };
   });
   const timeline: RunTimelineAnswer = {
     rounds: clock.rounds.map((r) => ({ ...r, cost: spentOf(roundSpend(clock, steps, r, judged.spendOf)) })),

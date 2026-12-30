@@ -10,7 +10,7 @@ import { ACCEPTED, ANSWERED, asking, budgets, gateRun, handing } from './gate';
 import { OWED, owed } from 'ui/stories/asked';
 import { KEEP } from 'ui/stories/questions';
 import { INTENT } from './closeout';
-import { specOf } from './side';
+import { clock, specOf } from './side';
 import { CHOICE, CHOICE_GRAPH, choiceAt } from './nodes';
 import { CODES, conditionCheck, measured, NOW, PLAN, runOf, stepOf, tryOf, waitingTry, waitNode } from './steps';
 import { PAGE_PICTURE, PHONE_PICTURE } from 'ui/stories/grounds';
@@ -212,6 +212,41 @@ const approved = {
   },
 } as StepView;
 
+/** A session on the clock whose latest turn has not ended. */
+const AT_WORK = {
+  taskId: 't-design-1',
+  at: 'running',
+  filedAt: null,
+  spawnedAt: null,
+  endedAt: null,
+  attempts: 2,
+  queuedMs: null,
+  ranMs: null,
+  queued: '1s',
+  ran: 'still running, no end yet',
+} as const;
+
+/** The design step on its second try, in its first try's session: it answered it at a cost of its own, or a recheck reached it. */
+const sharing = (cost: number | null) =>
+  ({
+    ...design,
+    ...remembered(measured(stepOf(CODES.done, [tryOf(1, CODES.done, true, DESIGNED, false), tryOf(2, CODES.done, true, DESIGNED)]))),
+    spec: design.spec,
+    timeline: [clock(1, 1.1), clock(2, cost, 1, cost === null ? "its session is try 1's, checked again" : "answered try 1's session: ran 2m00s")],
+  }) satisfies StepView;
+
+/** The design step whose first try, shown, was answered in its session and paid for, while the second still works there. */
+const answeredAtWork = {
+  ...design,
+  ...remembered(measured(stepOf(CODES.work, [tryOf(1, CODES.done, true, DESIGNED, false), tryOf(2, CODES.work, false, null)]))),
+  spec: design.spec,
+  shown: 1,
+  timeline: [
+    { ...clock(1, 1.1), session: AT_WORK },
+    { ...clock(2, null, 1, "answers in try 1's session"), turn: { asked: true, heldFrom: null, spawnedAt: NOW.toISOString(), endedAt: null } },
+  ],
+} satisfies StepView;
+
 /** The same, the files its gate listed accepted with it. */
 const filesAccepted = { ...approved, tries: approved.tries.map((t) => ({ ...t, filesAnswered: ACCEPTED })) } satisfies StepView;
 
@@ -350,6 +385,9 @@ export const PAGES = {
   unreadable: { run: lineOf([intake, garbled]), step: 'design' },
   heavy: { run: lineOf([design, heavy, toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   approved: { run: lineOf([intake, approved, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
+  tryAnswered: { run: lineOf([intake, sharing(0.4), toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
+  tryRechecked: { run: lineOf([intake, sharing(null), toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
+  tryAnsweredAtWork: { run: lineOf([intake, answeredAtWork, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
   filesAccepted: { run: lineOf([intake, filesAccepted, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
   published: { run: lineOf([design, published], { publish: 'command' }), step: 'publish' },
   declinedBefore: { run: declinedBefore, step: 'design' },

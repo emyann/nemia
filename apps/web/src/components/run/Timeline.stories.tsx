@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import type { StepView } from '../../lib/runView';
 import { CODES, runOf, stepOf } from '../../../.storybook/fixtures/steps';
+import { usedAt } from '../../../.storybook/fixtures/side';
 import { Timeline } from './Timeline';
 
 type Try = StepView['timeline'][number];
@@ -26,12 +27,12 @@ const span = (taskId: string, from: number, to: number, queued: string, ran: str
   }) satisfies Span;
 
 /** A try that owns its session. */
-const owns = (n: number, session: Span, check: Span | null) =>
-  ({ try: n, round: 1, session, sessionOf: null, said: null, check, used: null, skills: null }) satisfies Try;
+const owns = (n: number, session: Span, check: Span | null, cost: number) =>
+  ({ try: n, round: 1, session, sessionOf: null, said: null, check, used: usedAt(cost), skills: null }) satisfies Try;
 
-/** A try that ran no session of its own: the sentence the api serves for it, and its turn where it answered. */
-const shares = (n: number, said: string, turn?: Try['turn']) =>
-  ({ try: n, round: 1, session: null, sessionOf: 1, said, check: null, used: null, skills: null, ...(turn ? { turn } : {}) }) satisfies Try;
+/** A try that ran no session of its own: the sentence the api serves for it, and its turn, with what that used, where it answered. */
+const shares = (n: number, said: string, answered?: { turn: Try['turn']; used: Try['used'] }) =>
+  ({ try: n, round: 1, session: null, sessionOf: 1, said, check: null, used: null, skills: null, ...answered }) satisfies Try;
 
 const answered = stepOf(CODES.checking, []);
 const rechecked = { ...stepOf(CODES.checking, []), name: 'review' };
@@ -43,32 +44,31 @@ const run = {
       ...answered,
       name: 'interview',
       timeline: [
-        owns(1, span('t-1', 0, 5, '5s', '4m55s'), null),
+        owns(1, span('t-1', 0, 5, '5s', '4m55s'), null, 2.1),
         shares(2, "answered try 1's session: waited 6m00s for the answer, ran 9m00s", {
-          asked: true,
-          heldFrom: at(5),
-          spawnedAt: at(11),
-          endedAt: at(20),
+          turn: { asked: true, heldFrom: at(5), spawnedAt: at(11), endedAt: at(20) },
+          used: usedAt(0.5),
         }),
         shares(3, "answered try 1's session: waited 4m00s for the answer, still running", {
-          asked: true,
-          heldFrom: at(20),
-          spawnedAt: at(24),
-          endedAt: null,
+          turn: { asked: true, heldFrom: at(20), spawnedAt: at(24), endedAt: null },
+          used: { ...usedAt(0), cost: 'not measured', costUsd: null },
         }),
       ],
     },
     {
       ...rechecked,
       timeline: [
-        owns(1, span('t-2', 0, 12, '5s', '11m55s'), span('c-2', 12, 13, '5s', '55s')),
+        owns(1, span('t-2', 0, 12, '5s', '11m55s'), span('c-2', 12, 13, '5s', '55s'), 1.35),
         shares(2, "its session is try 1's, checked again"),
       ],
     },
   ],
 };
 
-/** A step's tries where one answered an earlier try's session, and a step where a recheck reached a try: each says which it is. */
+/**
+ * A step's tries where one answered an earlier try's session, and a step where a recheck reached a try: each says which it is and what it
+ * cost itself.
+ */
 const meta: Meta<typeof Timeline> = {
   title: 'Run/Timeline',
   component: Timeline,

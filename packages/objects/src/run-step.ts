@@ -105,8 +105,7 @@ export const PeakMark = Schema.NullOr(Schema.Literals(PEAK_MARKS));
 /** What a step's try consumed, in `nemia decide`'s words, its peak against its `context:` (`StepUsed`, usage.ts). */
 export const StepUsed = Schema.Struct({
   usage: Schema.NullOr(Consumed).annotate({
-    description:
-      'Each count its sessions consumed where it was measured: responses, tool calls, tokens, cost and time; null where none was.',
+    description: 'Each count it consumed where it was measured: responses, tool calls, tokens, cost and time; null where none was.',
   }),
   used: Schema.String.annotate({ description: "What was used, in nemia decide's words." }),
   cost: Schema.String.annotate({ description: "What it cost, in nemia decide's words." }),
@@ -121,7 +120,7 @@ export const StepUsed = Schema.Struct({
   rebuilt: Schema.Finite.annotate({ description: 'How many times a context was rebuilt.' }),
 }).annotate({
   identifier: 'StepUsed',
-  description: "What a step's tries consumed, in nemia decide's words: tokens, cost, time, and its peak context.",
+  description: "What a step's try consumed itself, in nemia decide's words: tokens, cost, time, and its peak context.",
 });
 export type StepUsed = typeof StepUsed.Type;
 
@@ -160,7 +159,7 @@ export const LoadedSkill = Schema.Struct({
 }).annotate({ identifier: 'LoadedSkill' });
 export type LoadedSkill = typeof LoadedSkill.Type;
 
-/** One try of a step on the clock (`TimelineTry`, timeline.ts), with what its session used in `nemia decide`'s words (null for none). */
+/** One try of a step on the clock (`TimelineTry`, timeline.ts), with what it used itself in `nemia decide`'s words (null for none). */
 export const TimelineTry = Schema.Struct({
   try: Schema.Finite.annotate({ description: "The try's number, from 1." }),
   round: Schema.Finite.annotate({ description: "The round of the step's loop it was filed in, from 1." }),
@@ -177,7 +176,10 @@ export const TimelineTry = Schema.Struct({
   check: Schema.NullOr(TaskSpanSchema).annotate({
     description: "Its check's task on the clock; null for a try whose check was never filed.",
   }),
-  used: Schema.NullOr(StepUsed).annotate({ description: "What its session used, in nemia decide's words; null for none." }),
+  used: Schema.NullOr(StepUsed).annotate({
+    description:
+      "What the try itself used, in nemia decide's words: the tries of one session add up to what the session used. Null on a try that ran no turn, `sessionOf` naming the try whose session it is in.",
+  }),
   skills: Schema.NullOr(List(LoadedSkill)).annotate({
     description:
       'The skills its session loaded, one row each; empty where it loaded none, and null where its session did not say or it ran none of its own.',

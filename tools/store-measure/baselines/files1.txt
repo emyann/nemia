@@ -3,7 +3,7 @@
 Taken on the read-only copy of 2026-12-30T05:56:57Z (1,303 runs, 1,294 finished), never on the live store, before the database
 indexes the store's files. The copy's bulk (worktrees, clones, installed dependencies) keeps its names and sizes, not its bytes.
 The reports are `warm9.json`, `page3.json`, `page3-many-files.json`, `page3-folder.json` and `kept1.json`, stamped 8b02ab6a0, the
-commit before the last edits to the tools. A read is one call that opens, reads, lists or stats a path; an existence check is apart.
+commit before the last edits to the tools; their paths were rewritten after to name no machine (`<checkout>`, `<store>`). A read is one call that opens, reads, lists or stats a path; an existence check is apart.
 
 ## The three largest sources of file reads
 

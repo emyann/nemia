@@ -63,11 +63,13 @@ export const TryCostWhileAnswered: Story = {
   },
 };
 
-/** A try a recheck reached, which ran nothing of its own: whose session it is in, in place of a blank. */
+/** A try a recheck reached, which ran nothing of its own: whose session it is in, and no time, since that would be the earlier try's. */
 export const TryInASession: Story = {
   args: { place: 'tryRechecked' },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-fact="Cost"]')).toHaveTextContent("in try 1's session");
+    await expect(canvasElement.querySelector('[data-fact="Ran"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-tile="time"]')).toBeNull();
   },
 };
 

@@ -201,14 +201,18 @@ const triedWith = () => {
   return runOf({
     ...base,
     timeline: [
-      tried(
-        1,
-        [
-          { skill: 'look', by: 'tool', origin: 'repository', file: null },
-          { skill: 'grill-me', by: 'path', origin: null, file: '/h/grill-me/SKILL.md' },
-        ],
-        2.1,
-      ),
+      {
+        ...tried(
+          1,
+          [
+            { skill: 'look', by: 'tool', origin: 'repository', file: null },
+            { skill: 'grill-me', by: 'path', origin: null, file: '/h/grill-me/SKILL.md' },
+          ],
+          2.1,
+        ),
+        session: { ...SPAN, ran: '5m30s' },
+        ran: ranAt('2026-10-12T17:00:00.000Z', '2026-10-12T17:01:00.000Z', '1m'),
+      },
       tried(2, [], 0.4),
       tried(3, null, null),
       { ...tried(4, null, 0.3), session: null, sessionOf: 1, ran: ranAt(AT, ENDED, '4m30s') },
@@ -238,6 +242,9 @@ export const Skills: StoryObj<typeof Detail> = {
     await expect(cost(2)?.textContent).toBe('cost: $0.40');
     await expect(cost(3)?.textContent).toBe("cost: in try 1's session");
     const ran = (n: number) => canvasElement.querySelector(`[data-timeline-try="${n}"] [data-try-ran]`);
+    await expect(canvasElement.querySelector('[data-timeline-try="1"]'), "its own, not its session's 5m30s").toHaveTextContent(
+      'session: queued 1s, ran 1m',
+    );
     await expect(ran(3)).toBeNull();
     await expect(ran(4)?.textContent).toMatch(/^ran 4m30s · /);
   },

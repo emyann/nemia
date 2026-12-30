@@ -64,12 +64,24 @@ export function stepTakesOf(run: RunDetail, step: StepView) {
 }
 
 /**
- * When the try the step shows ran, and for how long itself: from its own time on the run's clock, else from its latest attempt, and
- * to `now` while it is at work (`end` null). Null where no session of it has started.
+ * Whether the try the step shows is in an earlier try's session and ran nothing of its own there: a recheck, or an answer whose turn has
+ * not started. The attempts it is served are then the earlier try's.
+ * @param step The step, as the run's view has it.
+ */
+export function ranNothing(step: StepView) {
+  const shown = step.timeline.find((t) => t.try === step.shown);
+  return shown !== undefined && shown.sessionOf !== null && shown.ran === null;
+}
+
+/**
+ * When the try the step shows ran, and for how long itself: from its own time on the run's clock, else, for a try the clock does not hold
+ * yet, from its latest attempt, and to `now` while it is at work (`end` null). Null where it ran nothing of its own (`ranNothing`), or
+ * no session of it has started.
  * @param step The step, as the run's view has it.
  * @param now The instant now.
  */
 export function ranOf(step: StepView, now: Date) {
+  if (ranNothing(step)) return null;
   const own = step.timeline.find((t) => t.try === step.shown)?.ran ?? null;
   const latest = step.tries.find((t) => t.try === step.shown)?.attempts.latest ?? null;
   const start = own?.spawnedAt ?? latest?.startedAt ?? null;

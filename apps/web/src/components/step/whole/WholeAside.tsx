@@ -23,7 +23,7 @@ import { atCurrentTry, shownTryOf, useChosenTries, type RunDetail, type StepView
 import { sessionStandIn } from '@/lib/sessionStand';
 import { sentenceOf } from '@/lib/stepNews';
 import { stepPartOf, type StepPartModel } from '@/lib/stepPart';
-import { ranOf } from '@/lib/stepSide';
+import { ranNothing, ranOf } from '@/lib/stepSide';
 import { cn } from '@/lib/utils';
 import { RankWord } from '../../agent/RankWord';
 import { Approved, nextOf } from '../../gate/Gate';
@@ -261,12 +261,15 @@ function Facts({
   );
 }
 
-/** How long the step took, or, for a node with no session, how long it decided or waited, nothing where that is not known. */
+/**
+ * How long the try shown ran, or, for a node with no session, how long it decided or waited, nothing where that is not known, nor for a
+ * try that ran nothing of its own: the step's time would say an earlier try's.
+ */
 function TimeTile({ step, head, node, now }: { step: StepView; head: StepPartModel['head']; node: ReturnType<typeof nodeOf>; now: Date }) {
   const ran = ranOf(step, now);
   const took = node === null ? ran && durationWords(ran.ms, 'minute') : nodeTook(node.kind, node.span, now);
   if (took !== null) return <Tile name="Time" value={took} />;
-  if (node !== null || head.time === 'none') return null;
+  if (node !== null || head.time === 'none' || ranNothing(step)) return null;
   return <Tile name={head.time.label} value={head.time.value} words={head.kind === 'come'} note={head.time.note} />;
 }
 

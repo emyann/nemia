@@ -411,9 +411,10 @@ describe('a step that signed off, whose work its place refuses to hand off', () 
       assert.deepEqual([ticked.checked, ticked.filed, place.asked()], [[], [], pass], `pass ${pass}`);
       assert.deepEqual(runRecord(ROOT, id).steps.implement.handOffRefused, { taskId: `${id}-implement`, message: WHY });
       const { runs } = (await typed(['ls', id], stage.board().e, undefined, stage.place().place, ENV)) as RunsListed;
-      const row = runs[0]?.listed.steps.find((step) => step.name === 'implement');
-      namesFor('its row', row?.note ?? '', WHY);
-      assert.ok(runs[0]?.listed.waitingOnYou.includes('implement'), 'the run waits on a person');
+      const listed = runs[0]?.listed;
+      assert.ok(listed && 'waitingOnYou' in listed, 'the run is judged');
+      namesFor('its row', listed.steps.find((step) => step.name === 'implement')?.note ?? '', WHY);
+      assert.ok(listed.waitingOnYou.includes('implement'), 'the run waits on a person');
     }
   });
   s.test('once the place takes it, the work is committed, the refusal is gone and the check is filed on that pass', async () => {

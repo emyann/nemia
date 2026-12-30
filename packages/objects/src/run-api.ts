@@ -361,7 +361,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     error: [BadRequest, NotFound, Invalid, Unjudged],
   }).annotate(
     OpenApi.Description,
-    "Reads a run's record as the store keeps it, its brief cut short and its frozen steps named by their digest (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded); and where its time went, each round of its loops, the run in total, its wait for a run slot and each step's tries on the clock, worked out when asked (timeline; one whose tasks do not all read is Unjudged); and what it changed, before it is merged and after: for each branch of its result the files changed, the lines added and removed, its groups, its commit and the commit it is measured from, read from its repository when asked (changed; one whose steps do not read is Unjudged). The parts named by include, record where none is. Answers RunRecordRead.",
+    "Reads a run's record as the store keeps it, its brief cut short and its frozen steps named by their digest (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded); and where its time went, each round of its loops, the run in total, its wait for a run slot and each step's tries on the clock, worked out when asked (timeline; one whose tasks do not all read is Unjudged); and what it changed, before it is merged and after: for each branch of its result the files changed, the lines added and removed, its groups, its commit and the commit it is measured from, and each picture it changed with the addresses it is read at before and after, read from its repository when asked (changed; one whose steps do not read is Unjudged). The parts named by include, record where none is. Answers RunRecordRead.",
   ),
   HttpApiEndpoint.get('baseFile', '/api/runs/:name/base/files/:file', {
     params: {
@@ -377,6 +377,27 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
   }).annotate(
     OpenApi.Description,
     "Reads one file of the run's repository as it was at the run's recorded base, whatever the run changed since: the bytes as they were committed, with the headers that serve a repository's file safely, or a small picture of it where as asks one (thumbnail or preview). The base is the run's own and no request names another; it moves when a later base is merged into the run, so the browser that keeps the answer asks again each time. NotFound, its cause naming which, where the run works in folders and has no base, where its base can no longer be read, and where the base has no file at the path (nothing, a directory or a link); Invalid for a file past 64 MiB; ReadFailed where the repository was not heard in time, to be asked again.",
+  ),
+  HttpApiEndpoint.get('changedFile', '/api/runs/:name/changed/files/:file', {
+    params: {
+      ...nameParams,
+      file: Schema.String.annotate({
+        description:
+          "The picture's path from the repository's root, encoded whole as one segment of the request's path, its `/` as `%2F` (`docs%2Fbar.png`). One that climbs out (`..`) or is absolute is refused, and a link is never followed.",
+      }),
+    },
+    query: {
+      ...servedAs,
+      at: Schema.String.annotate({
+        description:
+          'The commit the picture is read at: the one its branch is measured from, or the one the branch is at, as the addresses of the record name them.',
+      }),
+    },
+    success: ServedFile,
+    error: [BadRequest, NotFound, Invalid, ReadFailed],
+  }).annotate(
+    OpenApi.Description,
+    "Reads one picture a branch of the run's result changed, before or after: the bytes as they were committed at the commit named, with the headers that serve a repository's file safely, or a small picture of it where as asks one (thumbnail or preview). Only a picture the record's changed part lists is served, and only at the two commits its branch lies between; what a commit holds never changes, so the browser keeps the answer for a day. NotFound, its cause naming which, where the run works in folders, where none of its branches can be read, where none changed that picture, where the commit is neither of the two, where it can no longer be read, and where it has no file at the path; Invalid for a file past 64 MiB; ReadFailed where the repository was not heard in time, to be asked again.",
   ),
   HttpApiEndpoint.get('decision', '/api/runs/:runId/decision', {
     params: { runId: Schema.String.annotate({ description: "The run's id." }) },

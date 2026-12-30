@@ -3,8 +3,11 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useViewedRun } from './useViewedRun';
 import { type ViewedAt, viewOpened, viewValue } from './viewAddress';
 
-/** Whose files are opened: a step's own, or those its gate asks a yes for, and the run they are of. */
-type Of = Pick<ViewedAt, 'of' | 'step'> & { readonly run: string };
+/** Whose a file is, by what the address says beside its path. */
+type Whose<V> = V extends unknown ? Omit<V, 'path'> : never;
+
+/** Whose files are opened: a step's own, those its gate asks a yes for, or the pictures a branch changed, and the run they are of. */
+type Of = Whose<ViewedAt> & { readonly run: string };
 
 /**
  * Where a file opens in the viewer's sheet, by its path, as the props a link takes: over this page by its address (`?view=`, a push that
@@ -13,12 +16,12 @@ type Of = Pick<ViewedAt, 'of' | 'step'> & { readonly run: string };
  * @param files Whose files they are.
  */
 export function useViewer(files: Of) {
-  const { run, of, step } = files;
+  const { run, ...whose } = files;
   const router = useRouter();
   const here = useViewedRun() === run;
   const search = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
   return (path: string) => {
-    const view = { of, step, path };
+    const view: ViewedAt = { ...whose, path };
     return (
       here
         ? {

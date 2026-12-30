@@ -4,10 +4,10 @@
  * app's informer (`runObject`), its revision and its wall time and clock off its row (`runRowOf`);
  * what is read beside it — its lines (`runLines`), what it concludes (`concludedOf`), where its
  * time went (`runTimelineOf`), what it changed (`runChangedOf`), its record (`recordOf`,
- * raw), a file of its repository at its base (`baseFileOf`); its four sub-resources, the entries `tries`, `try`, `closeout` and `told`; a
- * run started (`create`, `runStart`); and the run's named actions, each its body decoded by its endpoint (`objects`' `RunRetry`,
- * `RunApprove`, …) and handed with the path's names to the orchestrator's typed entry `nemia` runs (`RETRY`, `APPROVE`, `ROUTE`, `SAY`,
- * `REFRESH`, `HOLD`, `ASSIGN`, `CANCEL`, `RM`, `PRUNE`, `LABEL_RUN`).
+ * raw), a file of its repository at its base (`baseFileOf`), a picture it changed (`changedFileOf`); its four sub-resources, the entries
+ * `tries`, `try`, `closeout` and `told`; a run started (`create`, `runStart`); and the run's named actions, each its body decoded by its
+ * endpoint (`objects`' `RunRetry`, `RunApprove`, …) and handed with the path's names to the orchestrator's typed entry `nemia` runs
+ * (`RETRY`, `APPROVE`, `ROUTE`, `SAY`, `REFRESH`, `HOLD`, `ASSIGN`, `CANCEL`, `RM`, `PRUNE`, `LABEL_RUN`).
  *
  * A run's namespace is its factory, `default` for one that names none (`runNamespace`): a run read or acted on under another is
  * `NotFound`, a 404, as one the store does not list is, and so is a step the run does not have; one a task of which does not read is
@@ -80,7 +80,7 @@ import { namedFor } from '../factory/named.ts';
 import { workflowPageOf } from '../step/step.ts';
 import { findRun, noSuchRun, taskOfStep } from '../store.ts';
 import { forgottenOf } from './forgotten.ts';
-import { baseFileOf, runStart } from '../runs/index.ts';
+import { baseFileOf, changedFileOf, runStart } from '../runs/index.ts';
 import { answered, type ApiError, locatedAt, refusedAs, ServedNow } from './refused.ts';
 import { wantsTable } from './table.ts';
 import { decisionHandler } from '../decide/decide.ts';
@@ -559,5 +559,6 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
     .handle('show', ({ params: { name }, query: { keys } }) => oneRead(name, keys))
     .handle('record', ({ params: { name }, query: { include } }) => recordRead(name, include))
     .handle('baseFile', ({ params: { name, file }, query }) => baseFileOf(name, file, query))
+    .handle('changedFile', ({ params: { name, file }, query: { at, ...asked } }) => changedFileOf(name, file, at, asked))
     .handle('decision', ({ params: { runId }, query }) => decisionHandler(runId, query.sensitive, query.diffs)),
 );

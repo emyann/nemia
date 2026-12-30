@@ -120,10 +120,10 @@ const nemiaSkills = () => {
 };
 
 /**
- * Where the files a browser keeps are read (`objects`' `ServedFile`): a run's, which are a step's, those its gate compared and those of the
- * run's base, and an add-on's picture.
+ * Where the files a browser keeps are read (`objects`' `ServedFile`): a run's, which are a step's, those its gate compared, those of the
+ * run's base and the pictures its branches changed, and an add-on's picture.
  */
-const KEPT_FILE = /^\/api\/(?:runs\/[^/]+\/(?:steps\/[^/]+\/(?:gate\/)?|base\/)files\/[^/]+|addons\/[^/]+\/icon)$/;
+const KEPT_FILE = /^\/api\/(?:runs\/[^/]+\/(?:steps\/[^/]+\/(?:gate\/)?|base\/|changed\/)files\/[^/]+|addons\/[^/]+\/icon)$/;
 
 /** The board's folder read off the disk, afresh on each request: a rebuild is served at once. */
 const boardFiles: BoardFiles = {

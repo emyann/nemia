@@ -23,7 +23,7 @@ import { MOMENTUM } from '../status/status.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { artifactsDir } from '../record/record.store.ts';
 import { stepFilesAt } from '../record/places.store.ts';
-import { lineSaid } from '../script-gone/script-gone.verb.ts';
+import { lineSaid } from '../script-gone/script-gone.store.ts';
 import { checkCloseout, writeCheckCloseout } from '../check/check.store.ts';
 import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionTokenFor } from '../token/token.store.ts';

@@ -2,7 +2,7 @@
  * Whether the scripts a step is filed to run are in the folders it is told, asked as a check, a command node or a script condition is
  * filed. Only where one is missing is what brings the step looked for, to name it, through a service (`StepBringer`) and not an import:
  * add-ons are packaging, which the run engine imports none of (`docs/architecture.md`, rule 6), so whoever composes a program gives it.
- * A verb: it reads the frozen folders.
+ * It reads the frozen folders, and writes nothing.
  */
 import fs from 'node:fs';
 import path from 'node:path';

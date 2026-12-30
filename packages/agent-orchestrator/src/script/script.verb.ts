@@ -22,7 +22,7 @@ import { artifactsDir } from '../record/record.store.ts';
 import { stepFilesAt } from '../record/places.store.ts';
 import { WORKFLOW_FILES } from '../filed/filed.ts';
 import { failingWith } from '../script-gone/script-gone.ts';
-import { scriptGone } from '../script-gone/script-gone.verb.ts';
+import { scriptGone } from '../script-gone/script-gone.store.ts';
 import { attemptIn, isScript, scriptRead } from './script.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { besideHeard } from '../workspace/beside.store.ts';

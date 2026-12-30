@@ -81,7 +81,7 @@ import { joinedHanded } from '../joined/conclusions.store.ts';
 import { isWaitNode, waitCheck, waitFiled, waitRecord } from '../wait-node/index.ts';
 import { isCommandNode } from '../command-node/index.ts';
 import { isScript } from '../script/script.store.ts';
-import { lineSaid } from '../script-gone/script-gone.verb.ts';
+import { lineSaid } from '../script-gone/script-gone.store.ts';
 import {
   filedAt,
   sessionCwd,

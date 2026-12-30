@@ -27,7 +27,7 @@ import {
 } from '../../fixes/index.ts';
 import type { Rename } from '../../../contracts/workflow-renames.contract.ts';
 import type { Brought } from '../../script-gone/script-gone.ts';
-import { StepBringer, type StepBrought } from '../../script-gone/script-gone.verb.ts';
+import { StepBringer, type StepBrought } from '../../script-gone/script-gone.store.ts';
 import { addOnsUnfit, addOnsUnready, faultWords, type PinRead } from './pins.ts';
 import { renamesRefusal } from './renames.ts';
 import { builtinGone, successorOf } from './successor.verb.ts';

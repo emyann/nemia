@@ -1,7 +1,7 @@
 /**
  * A script a step names in the folders its run froze that is not there: which files a shell line names (`scriptsNamed`), the sentence that
  * says one is missing (`scriptGoneWords`), and the line that says it when it fails (`sayingOnFailure`), so a person reads which script,
- * which add-on and why, and not a program's stack trace alone. Pure: `script-gone.verb.ts` looks at the disk.
+ * which add-on and why, and not a program's stack trace alone. Pure: `script-gone.store.ts` looks at the disk.
  */
 import { shellArg } from '../command/command.ts';
 import { CARRIED_FILES, WORKFLOW_FILES } from '../filed/filed.ts';

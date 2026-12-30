@@ -29,6 +29,8 @@ on:
       - apps/web/test/approved/pages-run--merged.png
       - apps/web/test/approved/pages-runs--every-state.png
       - apps/web/test/approved/pages-runs--one-waits-on-you.png
+      - apps/web/test/approved/pages-statschecks--wide.png
+      - apps/web/test/approved/pages-statsoverview--week.png
       - apps/web/test/approved/pages-statssteps--week.png
       - apps/web/test/approved/pages-welcome--fresh.png
       - apps/web/test/approved/pages-welcome-factory--choose.png

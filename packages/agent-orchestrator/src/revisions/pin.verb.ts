@@ -25,7 +25,7 @@ import { lookupRoots, type Places } from '../skills/read.store.ts';
 import { placesOf } from '../folder/lookup.store.ts';
 import { agentFilesOf } from '../agents/agents.store.ts';
 import { carriedFilesOf, FrozenDoor } from '../frozen/frozen.store.ts';
-import { workflowFilesOf } from '../frozen/files.store.ts';
+import { workflowFilesDigest, workflowFilesOf } from '../frozen/files.store.ts';
 import { stepsFilesOf } from '../frozen/steps.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { workflowVersion } from '../folder/version.store.ts';
@@ -48,13 +48,27 @@ import type { SkillsFound } from '../agents/agents.ts';
 import { setAside, type Run, type Spent } from '../record/record.ts';
 import { repoAllows, untrustedSaid, type Allows } from '../trust/allows.verb.ts';
 import { definitionRevisionsNow, definitionsSwept } from '../definition-index/definition-index.store.ts';
-import { followedSteps, gatesKept, kindsDrift, stepsDrift, takenOnFollow, type Drift, type KindName, type Pin } from './revisions.ts';
+import type { FrozenFolders } from '../../contracts/step-folders.contract.ts';
+import {
+  foldersKept,
+  followedSteps,
+  gatesKept,
+  kindsDrift,
+  stepsDrift,
+  takenOnFollow,
+  type Drift,
+  type KindName,
+  type Pin,
+} from './revisions.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { firstPiece } from '../piece/piece.ts';
 
-/** What a run resolved on a pass: the steps it now holds, and the revision of each kind they were read at. */
-export type Resolved = { steps: StepSpec[]; pins: Pin[] };
+/**
+ * What a run resolved on a pass: the steps it now holds, the names of those that took the folder's copy, every other being kept as the run
+ * froze it, and the revision of each kind they were read at.
+ */
+export type Resolved = { steps: StepSpec[]; taken: readonly string[]; pins: Pin[] };
 
 /** Why a pass took nothing of the world and the run keeps what it froze, in one line, for the note the pass says. */
 export type Kept = { kept: string };
@@ -343,7 +357,9 @@ export const resolvedNow = Effect.fn('resolvedNow')(function* (
   if (!steps) return undefined;
   const allows = read.allows(run);
   const refused = stepSetRefusal(steps, run.isolate ?? true) ?? unallowedRefusal(steps, allows.rules, () => untrustedSaid(allows));
-  return refused ? ({ kept: firstLine(refused) } satisfies Kept) : ({ steps, pins: yield* pinsOf(run, steps, read) } satisfies Resolved);
+  return refused
+    ? ({ kept: firstLine(refused) } satisfies Kept)
+    : ({ steps, taken: steps.map((step) => step.name), pins: yield* pinsOf(run, steps, read) } satisfies Resolved);
 });
 
 /**
@@ -355,15 +371,21 @@ export const resolvedNow = Effect.fn('resolvedNow')(function* (
  */
 const refreshedNow = Effect.fn('refreshedNow')(function* (run: Run, taken: readonly string[], given?: PassRevisions) {
   const read = yield* readOr(given);
-  const steps = yield* refreshedSteps(run, read, taken);
-  return steps && ({ steps, pins: yield* pinsOf(run, steps, read) } satisfies Resolved);
+  const next = yield* refreshedSteps(run, read, taken);
+  return next && ({ ...next, pins: yield* pinsOf(run, next.steps, read) } satisfies Resolved);
 });
 
-/** The steps a filed run's next filing would take (`refreshedNow`'s, `followedSteps`): undefined where the folder does not load. */
+/**
+ * The steps a filed run's next filing would take (`refreshedNow`'s, `followedSteps`), and those of `taken` the folder holds, which took its
+ * copy: undefined where the folder does not load.
+ */
 const refreshedSteps = (run: Run, read: PassRevisions, taken: readonly string[]) =>
   Effect.flatMap(folderNow(run, read), (found) =>
     found
-      ? Effect.map(Effect.orDie(stepsOf(run)), (frozen) => gatesKept(frozen, followedSteps(frozen, found, taken)))
+      ? Effect.map(Effect.orDie(stepsOf(run)), (frozen) => ({
+          steps: gatesKept(frozen, followedSteps(frozen, found, taken)),
+          taken: taken.filter((name) => found.some((step) => step.name === name)),
+        }))
       : Effect.succeed(undefined),
   );
 
@@ -391,8 +413,8 @@ const pinsNow = (run: Run, read: PassRevisions) =>
   !hasStarted(run) || !run.pinned?.length
     ? Effect.succeed([])
     : Effect.gen(function* () {
-        const steps = yield* refreshedSteps(run, read, yield* everyStep(run));
-        return steps ? yield* pinsOf(run, steps, read, read.looked) : [];
+        const next = yield* refreshedSteps(run, read, yield* everyStep(run));
+        return next ? yield* pinsOf(run, next.steps, read, read.looked) : [];
       }).pipe(Effect.catchCause(() => Effect.succeed<Pin[]>([])));
 
 /** One kind a pinned run is behind on (`behindNow`): its drift, and the digest of what the files hold now, which tells two edits apart. */
@@ -418,15 +440,47 @@ export const behindNow = Effect.fn('behindNow')(function* (run: Run, succeeded: 
 });
 
 /**
- * Render the steps' agent files again (`agentFilesOf`), so a pin the run took reaches the prompt its next filing is given; and read the
- * workflow folder again, setting `run.workflowFiles` to its digest, so a check line the run took and the scripts it runs are the one
- * revision: a refresh can no longer give a run a check whose scripts are not where its line reads them. Each is kept in the frozen
- * store (`FrozenDoor`) under the digest of its content, new content under a new digest, and never written over: a step at work keeps
+ * The folders each step of `steps` holds of its own (`Run.stepFolders`, `foldersKept`) once the run's own are `now`: undefined where every
+ * step reads the run's.
+ */
+const stepFoldersOf = (run: Run, steps: readonly StepSpec[], taken: readonly string[], now: FrozenFolders) => {
+  const held = steps.flatMap(({ name }) => {
+    const own = run.stepFolders?.[name];
+    const kept = foldersKept(
+      taken.includes(name),
+      own && { workflow: own.workflowFiles, carried: own.carriedFiles },
+      { workflow: run.workflowFiles, carried: run.carriedFiles },
+      now,
+    );
+    return kept === undefined
+      ? []
+      : [
+          [
+            name,
+            {
+              ...(kept.workflow === undefined ? {} : { workflowFiles: kept.workflow }),
+              ...(kept.carried === undefined ? {} : { carriedFiles: kept.carried }),
+            },
+          ] as const,
+        ];
+  });
+  return held.length === 0 ? undefined : Object.fromEntries(held);
+};
+
+/**
+ * Render again the agent files (`agentFilesOf`) of each step that took the folder's copy (`taken`), so a pin the run took reaches the
+ * prompt its next filing is given; and read the workflow folder again, setting `run.workflowFiles` to its digest, so a check line the run
+ * took and the scripts it runs are the one revision: a refresh can no longer give a run a check whose scripts are not where its line reads
+ * them. A step the run kept as it froze it keeps what its definition was read with: the folders it read (`Run.stepFolders`) and its
+ * rendered agent, rendered only where it has none, so an add-on detached or a skill removed takes nothing from it. Each is kept in the
+ * frozen store (`FrozenDoor`) under the digest of its content, new content under a new digest, and never written over: a step at work keeps
  * the folder it was filed with. The record's fields are set last, so a write that throws leaves the run the copies it had. The carried
  * folder beside the workflow is kept again with it, and `run.carriedFiles` set to what is there now: none where the folder is gone. A
  * folder that is no directory on the disk — a workflow read through another door — keeps the copies the run had.
  */
-const renderAgain = Effect.fn('renderAgain')(function* (run: Run, steps: readonly StepSpec[], given?: PassRevisions) {
+const renderAgain = Effect.fn('renderAgain')(function* (run: Run, resolved: Pick<Resolved, 'steps' | 'taken'>, given?: PassRevisions) {
+  const { steps, taken } = resolved;
+  const agentKept = (name: string) => (taken.includes(name) ? undefined : run.agentFiles?.[name]);
   const found = yield* (yield* readOr(given)).skills(run);
   const door = yield* FrozenDoor;
   const folders = yield* Effect.try({
@@ -435,7 +489,7 @@ const renderAgain = Effect.fn('renderAgain')(function* (run: Run, steps: readonl
         workflow: isDirectory(run.workflowDir) ? workflowFilesOf(run.workflowDir) : undefined,
         carried: isDirectory(run.workflowDir) ? carriedFilesOf(run.workflowDir) : undefined,
         agents: steps.flatMap((step) => {
-          const files = agentFilesOf(step, found);
+          const files = agentKept(step.name) === undefined ? agentFilesOf(step, found) : undefined;
           return files === undefined ? [] : [[step.name, files] as const];
         }),
       })),
@@ -448,12 +502,20 @@ const renderAgain = Effect.fn('renderAgain')(function* (run: Run, steps: readonl
       ? undefined
       : yield* door.frozen.keep(folders.carried);
   const agentFiles: Record<string, string> = {};
+  for (const { name } of steps) {
+    const hex = agentKept(name);
+    if (hex !== undefined) agentFiles[name] = hex;
+  }
   for (const [name, files] of folders.agents) agentFiles[name] = yield* door.frozen.keep(files);
+  const stepsFiles = yield* door.frozen.keep(stepsFilesOf(steps));
+  const stepFolders = stepFoldersOf(run, steps, taken, { workflow: workflowFiles, carried: carriedFiles });
+  if (stepFolders !== undefined) run.stepFolders = stepFolders;
+  else delete run.stepFolders;
   if (workflowFiles !== undefined) run.workflowFiles = workflowFiles;
   if (carriedFiles !== undefined) run.carriedFiles = carriedFiles;
   else delete run.carriedFiles;
   run.agentFiles = agentFiles;
-  run.stepsFiles = yield* door.frozen.keep(stepsFilesOf(steps));
+  run.stepsFiles = stepsFiles;
 });
 
 /** What one pass did about the run's revisions: whether it changed the record, what to say, and whether a refresh ask is spent. */
@@ -471,7 +533,7 @@ const NOTHING: PinnedPass = { wrote: false, notes: [], lift: false };
  * is the digests against the run's own pins.
  *
  * Writes nothing where no digest moved, so a run resolved twice with no edit leaves the record alone. A run a person called off is
- * left alone: it files nothing, so there is nothing for a revision to reach. The steps' agent files are
+ * left alone: it files nothing, so there is nothing for a revision to reach. The agent files of the steps that took the folder's copy are
  * rendered again wherever the pins moved (`renderAgain`), since a pin the board shows and a prompt the session reads must be the one
  * content.
  *
@@ -519,7 +581,7 @@ const firstResolve = Effect.fnUntraced(function* (run: Run, read: PassRevisions)
   const names = resolved.steps.map((s) => s.name);
   const moved = !isDeepStrictEqual([...(run.pinned ?? [])], resolved.pins) || !isDeepStrictEqual(Object.keys(run.steps), names);
   if (!moved) return NOTHING;
-  yield* renderAgain(run, resolved.steps, read);
+  yield* renderAgain(run, resolved, read);
   run.pinned = resolved.pins;
   run.steps = Object.fromEntries(names.map((name) => [name, run.steps[name] ?? { taskId: null }]));
   return { wrote: true, notes: [`took the revisions of ${resolved.pins.length} kinds: nothing of it is filed yet`], lift: false };
@@ -553,9 +615,27 @@ const refreshDue = Effect.fnUntraced(function* (run: Run, read: PassRevisions) {
       notes: ["nemia refresh: the run's workflow folder does not load, so it keeps the revisions it had"],
       lift: true,
     } satisfies PinnedPass;
-  yield* renderAgain(run, resolved.steps, read);
+  yield* renderAgain(run, resolved, read);
   run.pinned = resolved.pins;
   return { wrote: true, notes: ['nemia refresh: every filing after this takes the new revisions'], lift: true } satisfies PinnedPass;
+});
+
+/**
+ * Whether a step of `names` reads what an earlier move of the run kept for it and not what the run would give it now: folders of its own
+ * (`Run.stepFolders`), or an agent rendered from other files (`Run.agentFiles`). The run's pins do not say it, since they moved on the pass
+ * that kept the step. A step the folder no longer holds takes nothing, so it is never behind.
+ */
+const keptBehind = Effect.fnUntraced(function* (run: Run, resolved: Resolved, names: readonly string[], read: PassRevisions) {
+  const asked = names.filter((name) => resolved.taken.includes(name));
+  if (asked.some((name) => run.stepFolders?.[name] !== undefined)) return true;
+  const found = yield* read.skills(run);
+  return within('act', () =>
+    resolved.steps.some((step) => {
+      const held = asked.includes(step.name) ? run.agentFiles?.[step.name] : undefined;
+      const files = held === undefined ? undefined : agentFilesOf(step, found);
+      return files !== undefined && workflowFilesDigest(files) !== held;
+    }),
+  );
 });
 
 /**
@@ -566,8 +646,8 @@ const refreshDue = Effect.fnUntraced(function* (run: Run, read: PassRevisions) {
  * A run takes new content, never a new shape, and a step takes it at its own filing (`takenOnFollow`, `followedSteps`): the steps due, and
  * those whose place holds no task, read the folder's copy; a step whose task the run holds keeps the definition it was filed on, so a
  * signed-off step is not asked to sign off again, an approved gate stays approved with the caps it set, and no step is added or linked
- * to another the run never filed. The run is re-pinned where the pins moved, or where a step that takes the folder's copy differs from
- * the one it holds.
+ * to another the run never filed. The run is re-pinned where the pins moved, where a step that takes the folder's copy differs from
+ * the one it holds, or where a step filed again still reads what an earlier move kept for it (`keptBehind`).
  *
  * A run with nothing due is never resolved: a finished run, or one stopped on a person, keeps the pins and the prompts its steps were
  * given, whatever reaches it a full pass (a restarted daemon, a stamp moved), and a run at rest acts on no pass a memo would have
@@ -588,13 +668,15 @@ export const followPass = Effect.fn('followPass')(function* (run: Run, due: read
     const names = frozen.map((step) => step.name);
     const filed = names.filter((name) => run.steps[name]?.taskId != null);
     const resolved = yield* refreshedNow(run, takenOnFollow(names, filed, due), read);
+    if (!resolved) return NOTHING;
+    const again = filed.filter((name) => due.includes(name));
     if (
-      !resolved ||
-      (isDeepStrictEqual([...(run.pinned ?? [])], resolved.pins) &&
-        isDeepStrictEqual(JSON.parse(JSON.stringify(resolved.steps)), JSON.parse(JSON.stringify(frozen))))
+      isDeepStrictEqual([...(run.pinned ?? [])], resolved.pins) &&
+      isDeepStrictEqual(JSON.parse(JSON.stringify(resolved.steps)), JSON.parse(JSON.stringify(frozen))) &&
+      !(yield* keptBehind(run, resolved, again, read))
     )
       return NOTHING;
-    yield* renderAgain(run, resolved.steps, read);
+    yield* renderAgain(run, resolved, read);
     run.pinned = resolved.pins;
     return { wrote: true, notes: ['the factory follows revisions: the next pass files on the new ones'], lift: false } satisfies PinnedPass;
   }).pipe(Effect.catchCause((cause) => Effect.succeed(unread(Cause.squash(cause), false))));

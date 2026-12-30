@@ -33,19 +33,31 @@ export const HOME_CONVERTED_KEY = '/registry/conversions/home';
  */
 export const frozenKey = (hex: string) => FROZEN_PREFIX + hex;
 
+/** The fields of a run's record that name frozen content. */
+type FrozenFields = Pick<
+  Run,
+  'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'frozenHome' | 'agentFiles' | 'stepsFiles' | 'stepFolders'
+>;
+
 /**
  * The digests a run's record names, as `frozenKeysOf` reads them: none of its agents where it does not hold `agentFiles`, which is the
- * mark of a record kept in the frozen store.
+ * mark of a record kept in the frozen store. With its agents go the folders its steps hold of their own (`stepFolders`).
  * @param run The run, or the fields of it that name frozen content.
  */
-const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'frozenHome' | 'agentFiles' | 'stepsFiles'>) =>
+const frozenNamedOf = (run: FrozenFields) =>
   ({
     workflow: run.workflowFiles,
     carried: run.carriedFiles,
     dependencies: run.dependencyFiles,
     steps: run.stepsFiles,
     home: run.frozenHome,
-    agents: run.agentFiles === undefined ? undefined : Object.values(run.agentFiles),
+    agents:
+      run.agentFiles === undefined
+        ? undefined
+        : [
+            ...Object.values(run.agentFiles),
+            ...Object.values(run.stepFolders ?? {}).flatMap((own) => [own.workflowFiles ?? [], own.carriedFiles ?? []].flat()),
+          ],
   }) satisfies FrozenNamed;
 
 /**
@@ -69,10 +81,7 @@ export const frozenKeysOf: FrozenKeysOf = (named) => {
  * @param write The write, as `create` or `overwrite` makes it.
  * @param run The run whose record it is.
  */
-export const pointing = <W extends object>(
-  write: W,
-  run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'frozenHome' | 'agentFiles' | 'stepsFiles'>,
-) => ({ ...write, points: frozenKeysOf(frozenNamedOf(run)) });
+export const pointing = <W extends object>(write: W, run: FrozenFields) => ({ ...write, points: frozenKeysOf(frozenNamedOf(run)) });
 
 /**
  * Whether a run is at work: any task of it — a step's session or a check, its id the run's then a dash — has not settled.

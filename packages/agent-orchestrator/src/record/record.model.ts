@@ -484,17 +484,30 @@ const runFields = {
   /**
    * The digest's hex of the run's workflow folder, kept once in the store (`frozenDir` in frozen.store.ts: `frozen/<hex>`, shared
    * and read-only), which its next filings take:
-   * every check and session is told the folder as `WF_WORKFLOW_FILES`. Kept at `nemia start` (`FrozenDoor`) and again wherever
-   * the run's pins move (`renderAgain`), so a check line and the scripts it runs are the one revision. Absent on a run started before
-   * the copy was taken.
+   * every check and session is told the folder as `WF_WORKFLOW_FILES`, but one of a step that holds folders of its own (`stepFolders`).
+   * Kept at `nemia start` (`FrozenDoor`) and again wherever the run's pins move (`renderAgain`), so a check line and the scripts it runs
+   * are the one revision. Absent on a run started before the copy was taken.
    */
   workflowFiles: Schema.optional(Schema.String),
   /**
    * The digest's hex of the carried folder beside its workflow's, kept once in the store (`frozenDir` in frozen.store.ts): every check
    * and session is told it as `WF_CARRIED_FILES`. Taken with `workflowFiles`, at `nemia start` and wherever the run's pins move
-   * (`renderAgain`); absent where no `carried/` stands beside the workflow's folder.
+   * (`renderAgain`), and a step that holds folders of its own (`stepFolders`) is told its own; absent where no `carried/` stands beside
+   * the workflow's folder.
    */
   carriedFiles: Schema.optional(Schema.String),
+  /**
+   * The digests' hexes of the workflow's and the carried folder a step reads in place of the run's, whole, by step name: held by a step the
+   * run kept as it froze it when its own two moved (`foldersKept`), so its line and the scripts it runs stay one revision once the add-on
+   * that brought it is detached or the workflow edited. Written by `renderAgain`, read by `stepFilesAt`; absent where every step reads
+   * the run's.
+   */
+  stepFolders: Schema.optional(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({ workflowFiles: Schema.optional(Schema.String), carriedFiles: Schema.optional(Schema.String) }),
+    ),
+  ),
   /**
    * The digest's hex of the plugin of the skills the run's repository's dependencies ship, kept once in the store (`frozen/<hex>`): where
    * no harness lists a skill that sits in `node_modules`, so `nemia start` copies them. Absent where the run has none.
@@ -503,7 +516,8 @@ const runFields = {
   /**
    * The digest's hex of each step's rendered agent folder (its prompt and its plugin), by step name, kept once in the store
    * (`frozen/<hex>`).
-   * `renderAgain` writes new content under a new digest and moves the step's hex here. Holding this field, `{}` where no step renders an
+   * `renderAgain` writes new content under a new digest and moves the step's hex here, but that of a step the run keeps as it froze it,
+   * which keeps its folder. Holding this field, `{}` where no step renders an
    * agent, is what says the record is kept in the frozen store: the run's record then points to the key of each digest it names, and a
    * record without it points to none (`frozenKeysOf`).
    */

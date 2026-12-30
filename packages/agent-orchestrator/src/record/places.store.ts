@@ -9,7 +9,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FolderRun } from './record.ts';
+import type { FolderRun, Run } from './record.ts';
 import { GIVEN, givenPlan, type WorkspacePlan } from '../workspace/index.ts';
 import { Conflict } from '../refusal/refusal.ts';
 
@@ -69,6 +69,21 @@ export const cloneCache = (home: string, name: string) => path.join(home, 'cache
  * @param hex The digest of one content, or undefined for the folder of every one.
  */
 export const frozenDir = (home: string, hex?: string) => (hex === undefined ? path.join(home, 'frozen') : path.join(home, 'frozen', hex));
+
+/**
+ * The folders the files a step's definition names are in: the workflow's and the carried one, each only where a digest of it is named.
+ * The step's own where it holds any (`Run.stepFolders`), whole, else the run's: what everything filed for a step is told and mounted.
+ * @param home The store's home folder.
+ * @param run The run, by the digests of its folders and of its steps' own.
+ * @param step The step's name.
+ */
+export const stepFilesAt = (home: string, run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'stepFolders'>, step: string) => {
+  const { workflowFiles, carriedFiles } = run.stepFolders?.[step] ?? run;
+  return {
+    ...(workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, workflowFiles) }),
+    ...(carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, carriedFiles) }),
+  };
+};
 
 /**
  * Replaces `to` with a copy of the directory `from`, taken now, or with nothing when `from` is not there. The copy leaves out:

@@ -2,11 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { NewWorkflowForm } from './NewWorkflowForm';
+import { floating } from '../../../.storybook/floating';
 
 /** The new workflow's form, which the dialog of New workflow loads as it first opens, one story a state. */
 const meta: Meta<typeof NewWorkflowForm> = {
   title: 'Factory/NewWorkflowForm',
   component: NewWorkflowForm,
+  decorators: [floating],
   tags: ['network'],
   args: { folder: '/work/nemia/mine', onCreated: fn(), onClose: fn() },
   render: (args) => (

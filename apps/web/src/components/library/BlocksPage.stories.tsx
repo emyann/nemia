@@ -130,20 +130,20 @@ export const Every: Story = {
   },
 };
 
-/** At 360 px: the cards stack in one column, nothing scrolls sideways, and the last kind is reached by scrolling its row alone. */
+/** At 360 px: the cards stack in one column, nothing scrolls sideways, and every kind and source is seen, on as many lines as it takes. */
 export const EveryNarrow: Story = {
   beforeEach: phone,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await page.findByRole('searchbox', { name: 'Filter' });
     await fits();
-    const row = page.getByRole('radiogroup', { name: 'Kind' });
-    const edge = document.documentElement.clientWidth;
-    await expect(row.getBoundingClientRect().right, 'the row ends inside the page').toBeLessThanOrEqual(edge);
-    row.scrollLeft = row.scrollWidth;
-    await expect(page.getByRole('radio', { name: 'Places' }).getBoundingClientRect().right).toBeLessThanOrEqual(edge);
-    row.scrollLeft = 0;
-    await fits();
+    for (const name of ['Kind', 'Source']) {
+      const row = page.getByRole('radiogroup', { name });
+      const { right } = row.getBoundingClientRect();
+      await expect(right, `${name} ends inside the page`).toBeLessThanOrEqual(document.documentElement.clientWidth);
+      for (const chip of within(row).getAllByRole('radio'))
+        await expect(chip.getBoundingClientRect().right, `${chip.textContent} is in view`).toBeLessThanOrEqual(right);
+    }
   },
 };
 

@@ -270,15 +270,14 @@ function BlockRow({ block, onAdd }: { block: Block; onAdd: (block: Block) => voi
 /** What the address keeps of the tab's view beside the text: the kind and the source chosen, absent for All. */
 export type BlocksView = { kind?: BlockKind; source?: Source };
 
-/** The filter chips of the tab: a kind, and a source, each a single choice with All first. */
+/** The filter chips of the tab: a kind, and a source, each a single choice with All first, its chips on more lines where they do not fit. */
 function Filters({ view, sources, onView }: { view: BlocksView; sources: readonly Source[]; onView: (view: BlocksView) => void }) {
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-5 @3xl/page:gap-3">
       <ChipGroup
         aria-label="Kind"
         selectionMode="single"
         disallowEmptySelection
-        isScrollable
         selectedKeys={[view.kind ?? 'all']}
         onSelectionChange={(keys) => onView({ ...view, kind: BLOCK_KINDS.find((kind) => keys.has(kind)) })}
       >
@@ -295,7 +294,6 @@ function Filters({ view, sources, onView }: { view: BlocksView; sources: readonl
         aria-label="Source"
         selectionMode="single"
         disallowEmptySelection
-        isScrollable
         selectedKeys={[view.source ?? 'all']}
         onSelectionChange={(keys) => onView({ ...view, source: sources.find((source) => keys.has(source)) })}
       >

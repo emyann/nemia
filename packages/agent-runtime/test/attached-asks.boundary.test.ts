@@ -429,6 +429,7 @@ describe('a person answers the permissions a session holds: allow once, always a
       blockedPath: PROMPT.blocked_path,
       always: true,
       defaultToNo: false,
+      saves: ['Bash(nemia agents custom *)'],
     };
     assert.deepEqual(ask.kind === 'permission' && ask.permission, facts, 'it carries the SDK’s words as it gave them');
     const seen = (await Effect.runPromise(h.attached.ops.observe)).get(NAME)!;
@@ -440,15 +441,18 @@ describe('a person answers the permissions a session holds: allow once, always a
     const after = (await Effect.runPromise(h.attached.ops.observe)).get(NAME)!;
     assert.deepEqual(after.asksTaken, ['asked-1'], 'its held call took the answer');
   });
-  s.test('always allowed, the call runs and the SDK’s suggestions are returned to be saved, as it gave them', async (st) => {
-    await again();
-    assert.deepEqual(await answer(st, 'asked-2', PERMISSION_ALWAYS), {
-      behavior: 'allow',
-      updatedInput: BASH,
-      updatedPermissions: SUGGESTED,
-      toolUseID: 'asked-2',
-    });
-  });
+  s.test(
+    'always allowed, the call runs and the SDK’s suggestions are returned as it gave them, each for the session and none for a file',
+    async (st) => {
+      await again();
+      assert.deepEqual(await answer(st, 'asked-2', PERMISSION_ALWAYS), {
+        behavior: 'allow',
+        updatedInput: BASH,
+        updatedPermissions: SUGGESTED.map((u) => ({ ...u, destination: 'session' })),
+        toolUseID: 'asked-2',
+      });
+    },
+  );
   s.test('answered in the person’s own words, the call is denied, and their words are what the session reads', async (st) => {
     await again();
     const words = 'Not that one, file the reviewer first';

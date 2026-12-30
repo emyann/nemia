@@ -1032,8 +1032,8 @@ argument. `file()` refuses a value that is neither `'default'` nor a list of nam
 
 Every Claude Code session — a job, or a session held attached — is spawned reading the project's setting sources alone
 (`settingSources: ['project']`). It reads the
-`.claude/settings.json` of its `cwd`, and neither that folder's `.claude/settings.local.json`, where Claude Code's "don't ask again" writes a
-person's allow rules, so a job in a person's checkout is fenced as it would be in a worktree, nor the operator's `~/.claude/settings.json`: not their
+`.claude/settings.json` of its `cwd`, and neither that folder's `.claude/settings.local.json`, where a Claude Code used by hand writes a
+person's "don't ask again", so a job in a person's checkout is fenced as it would be in a worktree, nor the operator's `~/.claude/settings.json`: not their
 default mode, allow and deny rules, `additionalDirectories`, enabled plugins, `~/.claude/skills`, hooks, `statusLine`, `outputStyle`, `model`,
 `effortLevel`, `env`, `attribution` or `autoMode` profile. So a job does the same whoever runs the engine, and an agent's own skills do
 not share Claude Code's 8,000-character skill listing with a person's (the owner's decision of 2026-09-25). What the runtime gives on the
@@ -2396,7 +2396,7 @@ of pure code sits beside it.
 | `src/harness/claude/startup-failure.ts` | why Claude Code refused a session its start, from its result's `startup_failure_reason` (`startupRefusalOf`): the updated Consumer Terms in words that say what to do, any other reason in Claude Code's word and text; a job ends with it on stderr |
 | `src/harness/claude/code-mode.ts` | Code Mode's start check over a session's messages: the refusal Claude Code says before `init` (`code-mode-opt-in`), or its notice that a continued session goes on without Code Mode, judged for a task that asked (`codeModeStartOf`), handed to the job and the held session |
 | `src/harness/claude/attached-session.ts` | one attached session over `query()`: its input, its hooks for the call in flight and the drain, `canUseTool`, its capture |
-| `src/harness/claude/permission.ts` | a call Claude Code would prompt for, held as an ask (`permissionAskOf`) and the person's answer turned into `canUseTool`'s result (`permissionAnswered`), proved by `contracts/permission.contract.ts` |
+| `src/harness/claude/permission.ts` | a call Claude Code would prompt for, held as an ask (`permissionAskOf`) and the person's answer turned into `canUseTool`'s result (`permissionAnswered`), with the rules an always allow keeps (`rulesSaved`), proved by `contracts/permission.contract.ts` |
 | `src/harness/claude/permission-words.ts` | the words a permission ask is shown in and answered by, and the command a shell call was typed with (`commandOf`), read by `permission.ts` and its contract |
 | `src/harness/claude/attached-follow.ts` | an attached session followed live (`pushesOf`): the fan-out its message loop feeds, what each follower is said — its state, its text as it is written, its transcript's events with their cursor — and when a follow ends |
 | `src/harness/claude/attached-file.ts` | the store of an attached session's run file (its one writer, `writeRun`), its stop, the drain, and the two notes a resumed session is told |

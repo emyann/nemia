@@ -65,9 +65,7 @@ export function statusLines(data: Status) {
   const trust = data.untrusted === null ? [] : [untrustedLine(data.untrusted)];
   const unkept = data.unkept === null ? [] : [unkeptLine(data.unkept)];
   const reach = data.reach.length ? ['reach her:', ...data.reach.map((line) => `  ${line}`)] : [];
-  const allows = data.allows.length
-    ? ['allowed at a prompt, beyond what is built in (her folder’s local settings):', ...data.allows.map((rule) => `  ${rule}`)]
-    : [];
+  const allows = data.allows.length ? ['allowed at a prompt, beyond what is built in:', ...data.allows.map((rule) => `  ${rule}`)] : [];
   return [head, ...bound, ...sessionLines(data), ...trust, ...unkept, ...spent, ...state, ...reach, ...allows];
 }
 

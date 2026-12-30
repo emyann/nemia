@@ -8,7 +8,8 @@
  * the event loop, and what the database grows by once its log is written back. A second look at the store then has to write nothing.
  *
  * On a copy of the same store it does the same with what an open client reads held open: a watch of every run, and the feed's stream,
- * which is what the board follows, and a second between two passes as the daemon rests. It counts the events and the bytes each is sent, and what one pass of the daemon writes after.
+ * which is what the board follows, and a second between two passes as the daemon rests. It counts the events and the bytes each is
+ * sent, and what one pass of the daemon writes after.
  *
  * It writes in a temp folder alone, under the fence. It exits 1 where the fence refused anything, a file has no row, or the second look
  * wrote; 2 for what it cannot be called with.
@@ -172,7 +173,7 @@ async function heldOpen(s: Served, url: string) {
       const events = decoder
         .decode(value, { stream: true })
         .split('\n')
-        .filter((line) => line.startsWith('data:') && !line.includes('"BOOKMARK"'));
+        .filter((line) => /^data: *\S/.test(line) && !line.includes('"BOOKMARK"'));
       if (events.length === 0) continue;
       last = performance.now();
       sent.bytes += value.byteLength;

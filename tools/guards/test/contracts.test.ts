@@ -2,9 +2,10 @@
  * The legs CI proves the contracts in (`tools/contracts/legs.ts`), and the `contracts` job of `.github/workflows/ci.yml` that runs
  * them: every file a contract may be in proved by exactly one leg, a leg of its own whose file is gone refused by every leg, the files
  * a contract may be in found as tsverify's CLI finds them, and the job wired to the legs — a matrix of every leg, each with its own
- * verdict cache, none cancelled by another, its verdicts handed on where the run is no push — while `npm run contracts` still proves them
- * all; and `.github/workflows/verdicts.yml`, which saves what a landing's legs handed on under main. `prove.ts` ends a failed run on the
- * contracts not proved, on a planted report; its commands are proved by running it: CI's job does on every push.
+ * verdict cache and main's restored under it, none cancelled by another, its verdicts handed on where the run is no push — while
+ * `npm run contracts` still proves them all; and `.github/workflows/verdicts.yml`, which saves what a landing's legs handed on under
+ * main. `prove.ts` ends a failed run on the contracts not proved, on a planted report; its commands are proved by running it: CI's job
+ * does on every push.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -56,6 +57,18 @@ const LEG = '${{ matrix.leg }}';
 /** One worker a core of the job's runner. */
 const WORKERS = '4';
 
+/** What the key of every save main keeps of `leg` starts with: no other ref saves by it, so it finds main's from any of them. */
+const mainKeyOf = (leg: string) => `tsverify-main-${leg}-`;
+
+/** What the key of a ref's own saves starts with: main's on main, where they are the ones every other ref restores. */
+const OWN_KEY = `\${{ github.ref == 'refs/heads/main' && 'tsverify-main' || 'tsverify' }}-${LEG}-`;
+
+/** The commit of main the tree under test holds: the first parent of the merge a pull request or a merge group is tested as. */
+const BASE = '${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}';
+
+/** Where a leg restores main's verdicts besides its own: due, and off main, whose own are main's. */
+const OFF_MAIN = `${DUE_IF} && (github.ref != 'refs/heads/main')`;
+
 /** Where a leg hands its verdicts on: due, and on no push, whose own cache step saves under main. */
 const HANDS_ON = `${DUE_IF} && (github.event_name != 'push')`;
 
@@ -81,9 +94,18 @@ const contractsDrift = (workflow: Workflow, script: string | undefined) => {
   const steps = job.steps ?? [];
   if (!steps.some((s) => s.run === RUN))
     drift.push(`the ${JOB} job runs no step \`${RUN}\`: each leg proves its own contracts, by that command`);
-  const cache = steps.find((s) => s.with?.path === CACHE);
-  if (cache === undefined || !String(cache.with?.key).includes(LEG) || !String(cache.with?.['restore-keys']).includes(LEG))
-    drift.push(`the ${JOB} job keeps no verdict cache of each leg's own at ${CACHE}: put ${LEG} in its cache step's key and restore-keys`);
+  const restores = (s: Step, action: string, key: string, prefix: string) =>
+    s.uses?.startsWith(action) === true && s.with?.path === CACHE && s.with.key === key && s.with['restore-keys'] === prefix;
+  if (!steps.some((s) => s.if === DUE_IF && restores(s, 'actions/cache@', `${OWN_KEY}\${{ github.sha }}`, OWN_KEY)))
+    drift.push(
+      `the ${JOB} job keeps no verdict cache of each leg's own at ${CACHE}: give it an actions/cache step with restore-keys ${OWN_KEY} and that and the commit as its key`,
+    );
+  const mains = steps.findIndex((s) => s.if === OFF_MAIN && restores(s, 'actions/cache/restore@', mainKeyOf(LEG) + BASE, mainKeyOf(LEG)));
+  const proof = steps.findIndex((s) => s.run === RUN);
+  if (mains < 0 || (proof >= 0 && mains > proof))
+    drift.push(
+      `the ${JOB} job does not restore main's verdicts before it proves: GitHub finds a branch's own save before main's, so give it an actions/cache/restore step of its own, with key ${mainKeyOf(LEG)}${BASE}, restore-keys ${mainKeyOf(LEG)} and if: ${OFF_MAIN}`,
+    );
   if (steps.some((s) => s.run === RUN && s.env?.CONTRACTS_WORKERS !== WORKERS))
     drift.push(`the ${JOB} job's step \`${RUN}\` asks no worker a core: give it env CONTRACTS_WORKERS: '${WORKERS}'`);
   if (!steps.some((s) => s.run === packOf(LEG) && s.if === HANDS_ON))
@@ -102,12 +124,11 @@ const contractsDrift = (workflow: Workflow, script: string | undefined) => {
 const VERDICTS_FILE = '.github/workflows/verdicts.yml';
 
 /**
- * Where the workflow that saves a landing's verdicts drifts from the legs and from the `contracts` job that restores them.
+ * Where the workflow that saves a landing's verdicts drifts from the legs and from the path and key the `contracts` job restores main's by.
  *
  * @param workflow `VERDICTS_FILE`, parsed.
- * @param ci `ci.yml`, parsed, whose cache step says by what path and key a leg's verdicts are found.
  */
-const verdictsDrift = (workflow: Workflow, ci: Workflow) => {
+const verdictsDrift = (workflow: Workflow) => {
   const drift: string[] = [];
   if (JSON.stringify(workflow.on) !== JSON.stringify({ push: { branches: ['main'] } }))
     drift.push(`${VERDICTS_FILE} does not run on every push to main: write on: push: branches: [main], and no paths`);
@@ -120,7 +141,6 @@ const verdictsDrift = (workflow: Workflow, ci: Workflow) => {
     drift.push(
       `${VERDICTS_FILE} takes verdicts of a run ${STAND_COMMAND} did not name: give the download run-id from that step's output run`,
     );
-  const kept = ci.jobs[JOB]?.steps?.find((s) => s.with?.path === CACHE)?.with;
   const saves = steps.filter((s) => s.uses?.startsWith('actions/cache/save@'));
   for (const leg of LEGS) {
     const taken = `hashFiles('verdicts/${artifactOf(leg)}.tgz') != ''`;
@@ -130,11 +150,11 @@ const verdictsDrift = (workflow: Workflow, ci: Workflow) => {
       save === undefined ||
       !saves.includes(save) ||
       save.if !== taken ||
-      save.with?.path !== kept?.path ||
-      save.with?.key !== String(kept?.key).replace(LEG, leg)
+      save.with?.path !== CACHE ||
+      save.with.key !== `${mainKeyOf(leg)}\${{ github.sha }}`
     )
       drift.push(
-        `${VERDICTS_FILE} does not save the ${leg} leg's verdicts as the ${JOB} job restores them: give it \`${unpackOf(leg)}\`, then a save by that job's path and key, each with if: ${taken}`,
+        `${VERDICTS_FILE} does not save the ${leg} leg's verdicts as the ${JOB} job restores them: give it \`${unpackOf(leg)}\`, then a save of ${CACHE} by the key ${mainKeyOf(leg)}\${{ github.sha }}, each with if: ${taken}`,
       );
   }
   if (saves.length > LEGS.length) drift.push(`${VERDICTS_FILE} saves more than the legs of tools/contracts/legs.ts: take the others off`);
@@ -258,7 +278,7 @@ test('the contracts job runs every leg with a verdict cache of its own, and npm 
   assert.deepEqual(contractsDrift(readWorkflow(), rootScript()), []);
 });
 
-test("REFUSED: a leg left out of the matrix, legs cancelled by one, a leg's command, a cache shared by the legs, no workers, verdicts handed on by no leg, by one name or on a push, and a script of one leg", () => {
+test("REFUSED: a leg left out of the matrix, legs cancelled by one, a leg's command, a cache shared by the legs, main's verdicts not restored, by the branch's key, after the proof or on main, main's own saves under a branch's key, no workers, verdicts handed on by no leg, by one name or on a push, and a script of one leg", () => {
   const shipped = readWorkflow();
   const broken = (edit: (job: NonNullable<Workflow['jobs'][string]>) => void) => {
     const copy = structuredClone(shipped);
@@ -268,15 +288,38 @@ test("REFUSED: a leg left out of the matrix, legs cancelled by one, a leg's comm
     return copy;
   };
   const isUpload = (step: Step) => step.uses?.startsWith('actions/upload-artifact@') === true;
+  const isOwn = (step: Step) => step.with?.path === CACHE && step.uses?.startsWith('actions/cache@') === true;
+  const isMains = (step: Step) => step.with?.path === CACHE && step.uses?.startsWith('actions/cache/restore@') === true;
   const cases: [string, Workflow, string | undefined][] = [
     ['a leg left out', broken((job) => job.strategy?.matrix?.leg?.splice(LEGS.indexOf('observe'), 1)), SCRIPT],
     ['fail-fast', broken((job) => delete job.strategy?.['fail-fast']), SCRIPT],
     ['every contract in each leg', broken((job) => job.steps?.forEach((s) => s.run === RUN && (s.run = 'npm run contracts'))), SCRIPT],
     [
       'one cache for every leg',
-      broken((job) => job.steps?.forEach((s) => s.with?.path === CACHE && (s.with.key = 'tsverify-${{ github.sha }}'))),
+      broken((job) => job.steps?.forEach((s) => isOwn(s) && (s.with = { ...s.with, key: 'tsverify-${{ github.sha }}' }))),
       SCRIPT,
     ],
+    [
+      "main's saves under a branch's key",
+      broken((job) =>
+        job.steps?.forEach(
+          (s) => isOwn(s) && (s.with = { ...s.with, key: `tsverify-${LEG}-\${{ github.sha }}`, 'restore-keys': `tsverify-${LEG}-` }),
+        ),
+      ),
+      SCRIPT,
+    ],
+    ["main's not restored", broken((job) => (job.steps = job.steps?.filter((s) => !isMains(s)))), SCRIPT],
+    [
+      "main's by the branch's key",
+      broken((job) => job.steps?.forEach((s) => isMains(s) && (s.with = { ...s.with, 'restore-keys': `tsverify-${LEG}-` }))),
+      SCRIPT,
+    ],
+    [
+      "main's restored after the proof",
+      broken((job) => (job.steps = [...(job.steps ?? []).filter((s) => !isMains(s)), ...(job.steps ?? []).filter(isMains)])),
+      SCRIPT,
+    ],
+    ["main's restored on main", broken((job) => job.steps?.forEach((s) => isMains(s) && (s.if = DUE_IF))), SCRIPT],
     ['no workers', broken((job) => job.steps?.forEach((s) => s.run === RUN && delete s.env)), SCRIPT],
     ['a pack on a push', broken((job) => job.steps?.forEach((s) => s.run === packOf(LEG) && (s.if = DUE_IF))), SCRIPT],
     ['no upload', broken((job) => (job.steps = job.steps?.filter((s) => !isUpload(s)))), SCRIPT],
@@ -293,11 +336,10 @@ test("REFUSED: a leg left out of the matrix, legs cancelled by one, a leg's comm
 
 test("REFUSED: a landing's verdicts kept on some pushes alone, a leg left out, taken from another run, saved under another key or path, and saved where none was unpacked", () => {
   const text = fs.readFileSync(path.join(ROOT, VERDICTS_FILE), 'utf8');
-  const ci = readWorkflow();
   const shipped = readWorkflow(text);
   assert.deepEqual(
     [
-      ...verdictsDrift(shipped, ci),
+      ...verdictsDrift(shipped),
       ...stallDrift(shipped, VERDICTS_FILE),
       ...actionDrift(shipped, VERDICTS_FILE),
       ...setupCacheDrift(shipped, VERDICTS_FILE),
@@ -308,20 +350,20 @@ test("REFUSED: a landing's verdicts kept on some pushes alone, a leg left out, t
   );
   assert.deepEqual(shipped.permissions, { contents: 'read', actions: 'read' }, 'its token reads and writes nothing');
   const saveOf = (steps: Step[], leg: string) => {
-    const save = steps.find((s) => String(s.with?.key).startsWith(`tsverify-${leg}-`));
+    const save = steps.find((s) => String(s.with?.key).startsWith(mainKeyOf(leg)));
     assert.ok(save !== undefined, `${leg} is saved today`);
     return save;
   };
   const cases: [why: string, change: (workflow: Workflow, steps: Step[]) => void][] = [
     ['some pushes alone', (workflow) => (workflow.on = { push: { branches: ['main'], paths: ['packages/**'] } })],
     ['a leg left out', (_, steps) => steps.splice(steps.indexOf(saveOf(steps, 'observe')), 1)],
-    ['another key', (_, steps) => (saveOf(steps, 'rest').with = { path: CACHE, key: 'tsverify-rest-main' })],
+    ['another key', (_, steps) => (saveOf(steps, 'rest').with = { path: CACHE, key: 'tsverify-rest-${{ github.sha }}' })],
     ['another path', (_, steps) => (saveOf(steps, 'rest').with = { ...saveOf(steps, 'rest').with, path: `./${CACHE}` })],
     ['nothing unpacked', (_, steps) => delete saveOf(steps, 'rest').if],
     ['a second job', (workflow) => (workflow.jobs.more = { ...Object.values(workflow.jobs)[0], steps: [] })],
     [
       'a save of no leg',
-      (_, steps) => steps.push({ ...saveOf(steps, 'rest'), with: { path: CACHE, key: 'tsverify-more-${{ github.sha }}' } }),
+      (_, steps) => steps.push({ ...saveOf(steps, 'rest'), with: { path: CACHE, key: 'tsverify-main-more-${{ github.sha }}' } }),
     ],
     ['another run', (_, steps) => steps.forEach((s) => s.with?.['run-id'] !== undefined && (s.with['run-id'] = '${{ github.run_id }}'))],
   ];
@@ -329,7 +371,7 @@ test("REFUSED: a landing's verdicts kept on some pushes alone, a leg left out, t
     const workflow = structuredClone(shipped);
     const [job] = Object.values(workflow.jobs);
     change(workflow, job.steps ?? []);
-    assert.equal(verdictsDrift(workflow, ci).length, 1, why);
+    assert.equal(verdictsDrift(workflow).length, 1, why);
   }
 });
 

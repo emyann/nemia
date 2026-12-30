@@ -40,7 +40,7 @@ import { spreadOf, type Spread } from './loop.ts';
 import { commitHere, FINISHED, machineNow, rootAsWritten } from './report.ts';
 import { tabled } from './sample.ts';
 import { removedStore } from './clean.ts';
-import { countedNow, countsSaid, readsByKind, storesOf, type ReadsByKind } from './paths.ts';
+import { countedNow, countsSaid, pathAsWritten, readsByKind, storesOf, type ReadsByKind } from './paths.ts';
 import { SEEDED_FACTORY } from './seed.ts';
 import { factoryHeld, inClaudeConfig, listedWithin, passOf, serving, tasksIn } from './served.ts';
 
@@ -154,16 +154,16 @@ export type WarmMeasure = {
 };
 
 /**
- * What the fence counted since `reads` and `spawned` were taken: the reads by call, the ten paths read most, relative to `root`, and
- * the commands spawned by their first two words.
+ * What the fence counted since `reads` and `spawned` were taken: the reads by call, the ten paths read most, as a report writes
+ * them (`pathAsWritten`), and the commands spawned by their first two words.
  */
-function readsSince(fence: Fence, reads: ReadonlyMap<string, number>, spawned: number, root: string) {
+function readsSince(fence: Fence, reads: ReadonlyMap<string, number>, spawned: number, stores: readonly string[]) {
   const counted = [...fence.reads].map(([key, n]) => ({ key, n: n - (reads.get(key) ?? 0) })).filter((r) => r.n > 0);
   const total = (call: string) => counted.filter((r) => r.key.startsWith(`${call} `)).reduce((sum, r) => sum + r.n, 0);
   const top = [...counted]
     .sort((a, b) => b.n - a.n)
     .slice(0, 10)
-    .map((r) => ({ call: r.key.split(' ')[0] ?? '', path: path.relative(root, r.key.slice(r.key.indexOf(' ') + 1)), count: r.n }));
+    .map((r) => ({ call: r.key.split(' ')[0] ?? '', path: pathAsWritten(r.key.slice(r.key.indexOf(' ') + 1), stores), count: r.n }));
   const commands: Record<string, number> = {};
   for (const s of fence.spawned.slice(spawned)) {
     const name = s.command.split(' ').slice(0, 2).join(' ');
@@ -214,14 +214,14 @@ function heldOut(pass: { runs?: { run: { id: string }; blockers?: string[] }[] }
 }
 
 /** The passes of the allocation measure: each under the profiler, with nothing else running, and what each read and spawned. */
-async function profiled(pass: () => Promise<unknown>, passes: number, fence: Fence, root: string, stores: readonly string[]) {
+async function profiled(pass: () => Promise<unknown>, passes: number, fence: Fence, stores: readonly string[]) {
   const taken: (Awaited<ReturnType<typeof allocationOf>> & ReturnType<typeof readsSince> & { kinds: ReadsByKind })[] = [];
   for (let i = 0; i < passes; i++) {
     const reads = new Map(fence.reads);
     const was = countedNow(fence);
     const spawned = fence.spawned.length;
     const done = await allocationOf(pass);
-    taken.push({ ...done, ...readsSince(fence, reads, spawned, root), kinds: readsByKind(fence, was, stores) });
+    taken.push({ ...done, ...readsSince(fence, reads, spawned, stores), kinds: readsByKind(fence, was, stores) });
   }
   const checkout = path.resolve(import.meta.dirname, '..', '..');
   return {
@@ -245,7 +245,7 @@ async function measured(asked: WarmAsked, root: string, fence: Fence) {
     const finishedRuns = listed.items.filter((r) => FINISHED.has(r.status.status)).length;
     const counts = { runs, finishedRuns, openRuns: runs - finishedRuns, tasks: await tasksIn(root) };
     timer.times.length = 0;
-    const cost = await profiled(pass, asked.passes, fence, root, storesOf(root, asked.from, process.env));
+    const cost = await profiled(pass, asked.passes, fence, storesOf(root, asked.from, process.env));
     const statusStep = spreadOf(timer.times);
     const judgedInFull = heldOut(await pass());
     return { counts, ...cost, statusStep, judgedInFull };

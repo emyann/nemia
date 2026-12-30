@@ -77,12 +77,12 @@
         },
         {
           "call": "read",
-          "path": "../../../../../../worktrees/run-core-measure-file-reads-ownx/run/apps/cli/bin/package.json",
+          "path": "<checkout>/apps/cli/bin/package.json",
           "count": 14
         },
         {
           "call": "read",
-          "path": "../../../../../../worktrees/run-core-measure-file-reads-ownx/run/apps/cli/package.json",
+          "path": "<checkout>/apps/cli/package.json",
           "count": 14
         }
       ],
@@ -139,12 +139,12 @@
             "read wf/factories/default/library.json": 1
           },
           "the code running": {
-            "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/apps/cli/bin/package.json": 14,
-            "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/apps/cli/package.json": 14,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 3
+            "read <checkout>/apps/cli/bin/package.json": 14,
+            "read <checkout>/apps/cli/package.json": 14,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 3
           },
           "factory trees": {
             "read wf/factories/nemia/tree/factory.json": 16,
@@ -272,12 +272,12 @@
         },
         {
           "call": "read",
-          "path": "../../../../../../worktrees/run-core-measure-file-reads-ownx/run/apps/cli/bin/package.json",
+          "path": "<checkout>/apps/cli/bin/package.json",
           "count": 14
         },
         {
           "call": "read",
-          "path": "../../../../../../worktrees/run-core-measure-file-reads-ownx/run/apps/cli/package.json",
+          "path": "<checkout>/apps/cli/package.json",
           "count": 14
         }
       ],
@@ -334,12 +334,12 @@
             "read wf/factories/default/library.json": 1
           },
           "the code running": {
-            "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/apps/cli/bin/package.json": 14,
-            "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/apps/cli/package.json": 14,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 3
+            "read <checkout>/apps/cli/bin/package.json": 14,
+            "read <checkout>/apps/cli/package.json": 14,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 3
           },
           "factory trees": {
             "read wf/factories/nemia/tree/factory.json": 16,
@@ -467,12 +467,12 @@
         },
         {
           "call": "read",
-          "path": "../../../../../../worktrees/run-core-measure-file-reads-ownx/run/apps/cli/bin/package.json",
+          "path": "<checkout>/apps/cli/bin/package.json",
           "count": 14
         },
         {
           "call": "read",
-          "path": "../../../../../../worktrees/run-core-measure-file-reads-ownx/run/apps/cli/package.json",
+          "path": "<checkout>/apps/cli/package.json",
           "count": 14
         }
       ],
@@ -529,12 +529,12 @@
             "read wf/factories/default/library.json": 1
           },
           "the code running": {
-            "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/apps/cli/bin/package.json": 14,
-            "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/apps/cli/package.json": 14,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 3
+            "read <checkout>/apps/cli/bin/package.json": 14,
+            "read <checkout>/apps/cli/package.json": 14,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 3
           },
           "factory trees": {
             "read wf/factories/nemia/tree/factory.json": 16,
@@ -662,12 +662,12 @@
         },
         {
           "call": "read",
-          "path": "../../../../../../worktrees/run-core-measure-file-reads-ownx/run/apps/cli/bin/package.json",
+          "path": "<checkout>/apps/cli/bin/package.json",
           "count": 14
         },
         {
           "call": "read",
-          "path": "../../../../../../worktrees/run-core-measure-file-reads-ownx/run/apps/cli/package.json",
+          "path": "<checkout>/apps/cli/package.json",
           "count": 14
         }
       ],
@@ -724,12 +724,12 @@
             "read wf/factories/default/library.json": 1
           },
           "the code running": {
-            "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/apps/cli/bin/package.json": 14,
-            "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/apps/cli/package.json": 14,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 3
+            "read <checkout>/apps/cli/bin/package.json": 14,
+            "read <checkout>/apps/cli/package.json": 14,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 3
           },
           "factory trees": {
             "read wf/factories/nemia/tree/factory.json": 16,
@@ -857,12 +857,12 @@
         },
         {
           "call": "read",
-          "path": "../../../../../../worktrees/run-core-measure-file-reads-ownx/run/apps/cli/bin/package.json",
+          "path": "<checkout>/apps/cli/bin/package.json",
           "count": 14
         },
         {
           "call": "read",
-          "path": "../../../../../../worktrees/run-core-measure-file-reads-ownx/run/apps/cli/package.json",
+          "path": "<checkout>/apps/cli/package.json",
           "count": 14
         }
       ],
@@ -919,12 +919,12 @@
             "read wf/factories/default/library.json": 1
           },
           "the code running": {
-            "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/apps/cli/bin/package.json": 14,
-            "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/apps/cli/package.json": 14,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 3,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 3
+            "read <checkout>/apps/cli/bin/package.json": 14,
+            "read <checkout>/apps/cli/package.json": 14,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 3
           },
           "factory trees": {
             "read wf/factories/nemia/tree/factory.json": 16,

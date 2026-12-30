@@ -83,7 +83,7 @@ export type Counts = Record<string, number>;
  * `counts` with the largest first, and by name where two are the same.
  * @param counts The counts, in any order.
  */
-export const largestFirst = (counts: Counts) =>
+const largestFirst = (counts: Counts) =>
   Object.fromEntries(Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) satisfies Counts;
 
 /**
@@ -91,7 +91,7 @@ export const largestFirst = (counts: Counts) =>
  * @param now The counts later.
  * @param was The counts earlier.
  */
-export const countsSince = (now: ReadonlyMap<string, number>, was: ReadonlyMap<string, number>) =>
+const countsSince = (now: ReadonlyMap<string, number>, was: ReadonlyMap<string, number>) =>
   new Map([...now].map(([key, n]) => [key, n - (was.get(key) ?? 0)] as const).filter(([, n]) => n > 0));
 
 /** The kind of `at` under `store`, or outside every one. */
@@ -135,18 +135,36 @@ export function kindsOf(counted: ReadonlyMap<string, number>, stores: readonly s
 const NAMED = { kinds: 8, paths: 6 };
 
 /**
- * The most counted paths of each of the largest kinds of `counted`, as the fence keys them, a path under the copy from its folder.
+ * A path as a report writes it, naming no folder of one machine: `<checkout>/…`, a path under the copy from its folder, one of the store it
+ * came from `<store>/…`, and one of the home `~/…`.
+ * @param at The path, whole.
+ * @param stores The roots a path of the store may start with (`kindsOf`).
+ */
+export function pathAsWritten(at: string, stores: readonly string[]) {
+  const roots: (readonly [string, string])[] = [
+    [`${path.dirname(stores[0] ?? path.sep)}${path.sep}`, ''],
+    [`${CHECKOUT}${path.sep}`, '<checkout>/'],
+    ...stores.slice(2).map((store) => [`${store}${path.sep}`, '<store>/'] as const),
+    [`${os.homedir()}${path.sep}`, '~/'],
+  ];
+  const [root, word] = roots.find(([folder]) => at.startsWith(folder)) ?? ['', ''];
+  return `${word}${at.slice(root.length)}`;
+}
+
+/**
+ * The most counted paths of each of the largest kinds of `counted`, as the fence keys them, each path as a report writes it
+ * (`pathAsWritten`).
  * @param counted The fence's counts.
  * @param stores The roots a path of the store may start with (`kindsOf`).
  */
 export function mostOf(counted: ReadonlyMap<string, number>, stores: readonly string[]) {
-  const copy = `${path.dirname(stores[0] ?? path.sep)}${path.sep}`;
   const keys = [...counted].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const named = (kind: string) => keys.filter(([key]) => kindOfPath(pathOf(key), stores) === kind).slice(0, NAMED.paths);
+  const written = (key: string) => `${key.slice(0, key.indexOf(' '))} ${pathAsWritten(pathOf(key), stores)}`;
   return Object.fromEntries(
     Object.keys(kindsOf(counted, stores))
       .slice(0, NAMED.kinds)
-      .map((kind) => [kind, Object.fromEntries(named(kind).map(([key, n]) => [key.replace(copy, ''), n]))]),
+      .map((kind) => [kind, Object.fromEntries(named(kind).map(([key, n]) => [written(key), n]))]),
   ) satisfies Record<string, Counts>;
 }
 

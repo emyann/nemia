@@ -1044,7 +1044,7 @@ test("a counted path is a kind of the copy, of the store it came from, or else t
     'beside the copy: volume': 3,
   });
   assert.deepEqual(mostOf(counted, [path.join(root, 'wf'), path.join(root, 'ae'), live])['the code running'], {
-    [`read ${path.join(checkout, 'package.json')}`]: 4,
+    'read <checkout>/package.json': 4,
   });
 });
 
@@ -1128,7 +1128,7 @@ test("the walk tells the files a closeout of any try names, and what is left by 
 test("a closeout's file is found under its step's folder, and one elsewhere is no file of the step", () => {
   const folder = 'runs/r-1/artifacts/plan';
   assert.equal(namedFile({ path: './a.md' }, folder), `${folder}/a.md`);
-  assert.equal(namedFile({ path: `/home/x/${folder}/a.md` }, folder), `${folder}/a.md`);
+  assert.equal(namedFile({ path: `/srv/x/${folder}/a.md` }, folder), `${folder}/a.md`);
   assert.equal(namedFile({ path: '/tmp/a.md' }, folder), undefined);
   assert.equal(namedFile({ name: 'pr', value: 'https://x.test' }, folder), undefined);
 });

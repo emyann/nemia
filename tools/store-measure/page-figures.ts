@@ -37,7 +37,7 @@ export type ServedRead = { route: string; bytes: number; read: ReadsByKind };
 /**
  * What the api's process read of the store, counted in it by the fence: during each visit, the first over a server that has answered
  * nothing yet; in `quietSeconds` with no page open; for each address of the api the last visit asked, then for the run list, each asked
- * alone and `listCalls` times for the list.
+ * alone and several times for the list.
  */
 export type Served = {
   visits: ReadsByKind[];

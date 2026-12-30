@@ -329,12 +329,12 @@
         },
         "most": {
           "the code running": {
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 23,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 23,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 23,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 23,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grilling": 23,
-            "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills": 21
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 23,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 23,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 23,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 23,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grilling": 23,
+            "readdir <checkout>/packages/agent-orchestrator/skills": 21
           },
           "beside the copy: dist": {
             "stat dist/index.html": 113,
@@ -461,12 +461,12 @@
             "read dist/assets/archivo-latin-wdth-normal-DY7AcnAa.woff2": 1
           },
           "the code running": {
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
-            "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 7,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 7,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 7,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 7
+            "lstat <checkout>/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+            "readdir <checkout>/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 7,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 7,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 7,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 7
           },
           "beside the copy: volume": {
             "readdir volume/workflows/agents": 7,
@@ -580,12 +580,12 @@
             "read dist/assets/archivo-latin-wdth-normal-DY7AcnAa.woff2": 1
           },
           "the code running": {
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
-            "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 7,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 7,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 7,
-            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 7
+            "lstat <checkout>/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+            "readdir <checkout>/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 7,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 7,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 7,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 7
           },
           "beside the copy: volume": {
             "readdir volume/workflows/agents": 7,
@@ -680,12 +680,12 @@
           },
           "most": {
             "the code running": {
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
-              "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/groom-the-inbox": 6,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/judge-the-instructions": 6,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/read-the-stats": 6,
-              "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined/SKILL.md": 6
+              "lstat <checkout>/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+              "readdir <checkout>/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+              "lstat <checkout>/packages/agent-orchestrator/workflows/skills/groom-the-inbox": 6,
+              "lstat <checkout>/packages/agent-orchestrator/workflows/skills/judge-the-instructions": 6,
+              "lstat <checkout>/packages/agent-orchestrator/workflows/skills/read-the-stats": 6,
+              "read <checkout>/packages/agent-orchestrator/workflows/skills/leave-out-the-declined/SKILL.md": 6
             },
             "beside the copy: volume": {
               "lstat volume/workflows/agents/measurer.md": 4,
@@ -767,12 +767,12 @@
               "lstat wf/runs/measure-rounds-01/artifacts/implement/round-2-2.png": 2
             },
             "the code running": {
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grilling": 1,
-              "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills": 1
+              "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/grilling": 1,
+              "readdir <checkout>/packages/agent-orchestrator/skills": 1
             },
             "beside the copy: volume": {
               "read volume/workflows/measure-seed/WORKFLOW.md": 3,
@@ -856,12 +856,12 @@
           },
           "most": {
             "the code running": {
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grilling": 1,
-              "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/package.json": 1
+              "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/grilling": 1,
+              "read <checkout>/package.json": 1
             },
             "beside the copy: volume": {
               "read volume/workflows/measure-probe/WORKFLOW.md": 4,
@@ -879,12 +879,12 @@
             "outside the store": {
               "stat /.git": 1,
               "stat /home/.git": 1,
-              "stat /home/nemia/.git": 1
+              "stat ~/.git": 1
             },
             "step files: handed over": {
-              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/.git": 1,
-              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/.git": 1,
-              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/store-measure-page-KfCYlq/.git": 1
+              "stat <store>/runs/run-core-measure-file-reads-ownx/artifacts/implement/.git": 1,
+              "stat <store>/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/.git": 1,
+              "stat <store>/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/store-measure-page-KfCYlq/.git": 1
             },
             "<store>/factories": {
               "readdir wf/factories": 1,
@@ -935,12 +935,12 @@
           },
           "most": {
             "the code running": {
-              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/.claude-plugin/plugin.json": 1,
-              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/agents/nemia.md": 1,
-              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/skills/bring-what-waits/SKILL.md": 1,
-              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/skills/commission-a-workflow/SKILL.md": 1,
-              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/skills/create-a-factory/SKILL.md": 1,
-              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/skills/first-meeting/SKILL.md": 1
+              "open <checkout>/packages/agent-orchestrator/nemia/.claude-plugin/plugin.json": 1,
+              "open <checkout>/packages/agent-orchestrator/nemia/agents/nemia.md": 1,
+              "open <checkout>/packages/agent-orchestrator/nemia/skills/bring-what-waits/SKILL.md": 1,
+              "open <checkout>/packages/agent-orchestrator/nemia/skills/commission-a-workflow/SKILL.md": 1,
+              "open <checkout>/packages/agent-orchestrator/nemia/skills/create-a-factory/SKILL.md": 1,
+              "open <checkout>/packages/agent-orchestrator/nemia/skills/first-meeting/SKILL.md": 1
             },
             "<store>/nemia/…": {
               "read wf/nemia/chat/answers.jsonl": 2,
@@ -1018,19 +1018,19 @@
             "outside the store": {
               "stat /.git": 1,
               "stat /home/.git": 1,
-              "stat /home/nemia/.git": 1,
+              "stat ~/.git": 1,
               "stat /registry/factories/measure": 1
             },
             "step files: handed over": {
-              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/.git": 1,
-              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/.git": 1,
-              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/store-measure-page-KfCYlq/.git": 1
+              "stat <store>/runs/run-core-measure-file-reads-ownx/artifacts/implement/.git": 1,
+              "stat <store>/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/.git": 1,
+              "stat <store>/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/store-measure-page-KfCYlq/.git": 1
             },
             "harness folders: the rest": {
               "read wf/factories/measure/harness/claude/.claude.json": 2
             },
             "<store>/.git": {
-              "stat /home/nemia/.agent-workflows/.git": 1
+              "stat <store>/.git": 1
             },
             "<store>/person-tokens": {
               "stat wf/person-tokens": 1
@@ -1077,12 +1077,12 @@
           },
           "most": {
             "the code running": {
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 1,
-              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grilling": 1,
-              "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills": 1
+              "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 1,
+              "lstat <checkout>/packages/agent-orchestrator/skills/grilling": 1,
+              "readdir <checkout>/packages/agent-orchestrator/skills": 1
             },
             "beside the copy: volume": {
               "read volume/workflows/measure-seed/WORKFLOW.md": 3,

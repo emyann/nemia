@@ -173,9 +173,6 @@ const owned = {
   spec: design.spec,
 } satisfies StepView;
 
-/** The run of `owned`, whose workflow the board has no page of. */
-const OWNED = lineOf([intake, owned, toCome('implement', 'builder', ['spec'], 'change')]);
-
 /** The command node that lands the change, which failed. */
 const landing = {
   ...stepOf(CODES.failed, [{ ...tryOf(1, CODES.failed, true, null), message: 'exit 1: the branch does not hold its base' }]),
@@ -218,6 +215,26 @@ const reviewing = (name: string) =>
     name,
     spec: specOf('reviewer', ['spec'], 'findings', 'opus', 'high'),
   }) satisfies StepView;
+
+/** The reviewing step with nothing found: the field of the thing it makes is empty, and its closeout says who asked for each. */
+const foundNone = {
+  ...measured(
+    stepOf(CODES.done, [
+      tryOf(1, CODES.done, true, {
+        ...REVIEWED,
+        summary: 'Nothing found.',
+        output: { ...REVIEWED.output, findings: [], again: 'no' },
+        owners: {
+          findings: { by: 'agent', name: 'reviewer', file: 'reviewer.schema.json' },
+          read: { by: 'agent', name: 'reviewer', file: 'reviewer.schema.json' },
+          again: { by: 'step', name: 'review', file: 'review.schema.json' },
+        },
+      }),
+    ]),
+  ),
+  name: 'review',
+  spec: specOf('reviewer', ['spec'], 'findings', 'opus', 'high'),
+} satisfies StepView;
 
 /** Two reviews of one spec, and the step that takes the findings of both. */
 const REVIEWS = lineOf([design, reviewing('review'), reviewing('security'), toCome('respond', 'builder', ['findings'], 'change')]);
@@ -400,8 +417,14 @@ const ANSWERED_IN_CLOSEOUT = gateRun({
 export const PAGES = {
   closeoutAnswers: { run: ANSWERED_IN_CLOSEOUT, step: 'design' },
   closeout: { run: lineOf([intake, design, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
-  fields: { run: { ...OWNED, workflowPage: { from: 'factory', workflow: 'build', factory: FACTORY, repo: null } } as RunDetail, step: 'design' },
-  fieldsNoPage: { run: OWNED, step: 'design' },
+  fields: {
+    run: {
+      ...lineOf([intake, owned, toCome('implement', 'builder', ['spec'], 'change')]),
+      workflowPage: { from: 'factory', workflow: 'build', factory: FACTORY, repo: null },
+    } as RunDetail,
+    step: 'design',
+  },
+  fieldsNoPage: { run: lineOf([design, foundNone, toCome('respond', 'builder', ['findings'], 'change')]), step: 'review' },
   rounds: { run: lineOf([design, implementAt(3), toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   older: { run: lineOf([design, implementAt(2), toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   running: { run: lineOf([design, working, toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },

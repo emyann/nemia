@@ -1,6 +1,7 @@
 /**
  * The fields of a step's closeout by who asked for them: those its agent asked for, then those the step did, each group under its declarer
- * and its schema file, and each field with what it holds on one line. A field's name leads to the chip that draws it whole.
+ * and its schema file, and each field with what it holds on one line. The name of a field that holds something leads to the chip that
+ * draws it whole.
  */
 import { digestFieldOf, type OutputDeclarer } from 'objects';
 import { ToChip, type ChipWay } from '@/components/look';
@@ -81,7 +82,7 @@ export function WholeFields({
           <dl className="m-0 min-w-0">
             {group.fields.map((name) => {
               const { said, none } = heldBy(fields.find((field) => field.name === name));
-              const chip = outs.find((out) => out.holds.includes(name));
+              const chip = none ? undefined : outs.find((out) => out.holds.includes(name));
               return (
                 <div
                   key={name}

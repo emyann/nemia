@@ -53,12 +53,19 @@ export const Narrow: Story = {
   },
 };
 
-/** A run whose workflow the board has no page of: the schema file is named, with no link. */
+/**
+ * A run whose workflow the board has no page of: the schema file is named, with no link. Nor is an empty field a link, though it is the
+ * thing the step makes, which a link asks its first chip for.
+ */
 export const NoPage: Story = {
   args: { place: 'fieldsNoPage' },
+  parameters: { at: `${stepAt('review')}?chip=fields` },
   play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.getByText('planner.schema.json')).toBeVisible();
-    await expect(canvas.queryByRole('link', { name: 'planner.schema.json' })).toBeNull();
+    await expect(canvas.getByText('reviewer.schema.json')).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'reviewer.schema.json' })).toBeNull();
+    const agent = askedBy(canvasElement, 'agent');
+    await expect(agent.getByRole('link', { name: 'read' })).toBeVisible();
+    await expect(agent.queryByRole('link', { name: 'findings' }), 'no chip draws an empty field').toBeNull();
     await fits(canvasElement);
   },
 };

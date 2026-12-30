@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import type { Trigger } from 'objects';
-import { CutFrame, CutPress, CutSelect, CutTextField } from '@/components/look';
+import { CutFrame, CutSelect, CutTextField, Form } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { Body, Button, IconButton, ModalDialog, Title } from 'ui/ds';
 import { factoryTriggersQuery } from '@/lib/api/factories';
@@ -20,7 +20,7 @@ import { REFUSAL_WORDS, triggerAddRefusal, triggerNameFor, type CardTriggerHeld 
 
 /**
  * The form: the labels and the workflow, and Add, pending while the write is out. A press of Add that the form refuses says why under
- * the fields; a refusal of the api is shown in its words under the buttons.
+ * the fields; a refusal of the api is shown there too, in its words.
  * @param props.workflows The workflows the factory offers.
  * @param props.held The card triggers the factory has, as the form compares them.
  * @param props.pending Whether the write is out.
@@ -61,14 +61,28 @@ export function AddTriggerForm({
       </div>
     );
   return (
-    <form
+    <Form
       data-add-trigger
-      className="flex min-w-0 flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (pending) return;
-        setTried(true);
-        if (refusal === null) onAdd({ labels: labels.trim(), workflow });
+      refusal={
+        <>
+          {tried && refusal !== null && (
+            <Body size="medium" role="alert" colorRole="on-surface-variant" data-add-trigger-refusal={refusal}>
+              {REFUSAL_WORDS[refusal]}
+            </Body>
+          )}
+          {error !== null && <Refusal error={error} not="Not added" />}
+        </>
+      }
+      action={{
+        label: 'Add',
+        onSend: () => {
+          if (pending) return;
+          setTried(true);
+          if (refusal === null) onAdd({ labels: labels.trim(), workflow });
+        },
+        pending,
+        isDisabled: false,
+        onCancel,
       }}
     >
       <CutTextField
@@ -86,21 +100,7 @@ export function AddTriggerForm({
         onChange={setWorkflow}
         placeholder="Pick a workflow"
       />
-      {tried && refusal !== null && (
-        <Body size="medium" role="alert" colorRole="on-surface-variant" data-add-trigger-refusal={refusal}>
-          {REFUSAL_WORDS[refusal]}
-        </Body>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <CutPress type="submit" data-add-trigger-press pending={pending}>
-          Add
-        </CutPress>
-        <Button variant="outlined" data-add-trigger-cancel onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-      {error !== null && <Refusal error={error} not="Not added" />}
-    </form>
+    </Form>
   );
 }
 

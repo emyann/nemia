@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { CATALOG_TRUSTS, type CatalogTrust } from 'objects';
-import { CutPress, CutTextField, FloatingAction, TextLink } from '@/components/look';
+import { CutTextField, FloatingAction, Form, TextLink } from '@/components/look';
 import { RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
 import { Body, Button, GrowSurface, GrowTrigger } from 'ui/ds';
 import { WriteRefusal } from '@/lib/api/read';
@@ -27,21 +27,39 @@ function CatalogForm({
   error,
   refused,
   onAdd,
+  onCancel,
 }: {
   pending: boolean;
   error: Error | null;
   refused?: string;
   onAdd: (asked: Asked) => void;
+  onCancel: () => void;
 }) {
   const [source, setSource] = useState('');
   const [trust, setTrust] = useState<CatalogTrust>('unreviewed');
   return (
-    <form
+    <Form
       data-add-catalog
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onAdd({ source: source.trim(), trust });
+      refusal={
+        error && (
+          <>
+            <Refusal error={error} not="Not added" />
+            {namesOneSkill(error) && (
+              <Body size="medium" component="p" className="m-0" data-add-catalog-skill>
+                <TextLink to="/library" search={{ add: 'skill', from: refused }}>
+                  Add to Library
+                </TextLink>
+              </Body>
+            )}
+          </>
+        )
+      }
+      action={{
+        label: 'Add',
+        onSend: () => onAdd({ source: source.trim(), trust }),
+        pending,
+        isDisabled: source.trim() === '',
+        onCancel,
       }}
     >
       {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- the person pressed the FAB to type here */}
@@ -62,23 +80,7 @@ function CatalogForm({
           />
         ))}
       </RadioTileGroup>
-      {error && <Refusal error={error} not="Not added" />}
-      {namesOneSkill(error) && (
-        <Body size="medium" component="p" className="m-0" data-add-catalog-skill>
-          <TextLink to="/library" search={{ add: 'skill', from: refused }}>
-            Add to Library
-          </TextLink>
-        </Body>
-      )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="outlined" slot="close" isDisabled={pending}>
-          Cancel
-        </Button>
-        <CutPress type="submit" pending={pending} isDisabled={source.trim() === ''}>
-          Add
-        </CutPress>
-      </div>
-    </form>
+    </Form>
   );
 }
 
@@ -112,7 +114,13 @@ export function AddCatalog() {
           Add a catalog
         </Button>
         <GrowSurface title="Add a catalog" placement="top end" className="w-115">
-          <CatalogForm pending={add.isPending} error={add.error} refused={add.variables?.source} onAdd={(asked) => add.mutate(asked)} />
+          <CatalogForm
+            pending={add.isPending}
+            error={add.error}
+            refused={add.variables?.source}
+            onAdd={(asked) => add.mutate(asked)}
+            onCancel={() => setOpen(false)}
+          />
         </GrowSurface>
       </GrowTrigger>
     </FloatingAction>

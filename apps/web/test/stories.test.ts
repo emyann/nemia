@@ -15,7 +15,7 @@ import { FOLDER, LISTS, misfiled, readBaseline, shardOf } from './baseline.ts';
 import { against, heldTo } from './held.ts';
 import { rungOf } from '../.storybook/ladder.ts';
 import { composesOnly } from './composes.ts';
-import { DESTINATIONS, EXEMPT } from './destinations.ts';
+import { DESTINATIONS, EXEMPT, OWN_FORMS } from './destinations.ts';
 import {
   a11yTodos,
   argless,
@@ -24,6 +24,7 @@ import {
   handDrawn,
   mapGaps,
   offCategory,
+  ownForms,
   secondSystem,
   seenOnceFound,
   storyless,
@@ -213,6 +214,16 @@ test("REFUSED: a control drawn by hand, by its element, an input by the look's C
   assert.equal(handDrawn('packages/ui/src/ds/components/X.tsx', source).length, 0, 'so does the kit');
 });
 
+test("REFUSED: a feature that draws a form of its own; the look's Form, and a form the look or a vendored part draws, pass", () => {
+  const own = "// @ts-nocheck\nconst X = () => (<div><form aria-label='X'><b /></form></div>);";
+  const theirs = "import { Form } from '@/components/look';\nconst say = 'a <form> of its own';\nconst X = () => <Form label='X'>{say}</Form>;";
+  const feature = 'apps/web/src/components/run/X.tsx';
+  assert.equal(ownForms(feature, own), true);
+  assert.equal(ownForms(feature, theirs), false, "the look's Form, and the word in a text");
+  assert.equal(ownForms('apps/web/src/components/look/X.tsx', own), false, 'the look draws its own');
+  assert.equal(ownForms('apps/web/src/components/ai-elements/X.tsx', own), false, 'a vendored part');
+});
+
 test('REFUSED: a story whose axe is todo, by its meta or itself', () => {
   const own = storyModuleOf(
     STORY(
@@ -344,6 +355,11 @@ test("the board's stories: every story titled in a category, and each other rule
   heldTo(
     drawn.map(({ file, key }) => `${file}#${key}`),
     'handDrawn',
+  );
+  assert.deepEqual(
+    sources.flatMap(({ file, source }) => (ownForms(file, source) ? [file.replace('apps/web/src/components/', '')] : [])).sort(),
+    Object.keys(OWN_FORMS).sort(),
+    "build a form of fields and one action on the look's Form; one that is neither is in OWN_FORMS (test/destinations.ts), with why",
   );
   const { unmapped, unused } = mapGaps([...new Set([...imported, ...drawn].map(({ key }) => key))], Object.keys(DESTINATIONS));
   assert.deepEqual([...unmapped], [], 'give each of these its destination in test/destinations.ts');

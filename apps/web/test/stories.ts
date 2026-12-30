@@ -2,7 +2,7 @@
  * The rules the board's stories are held to, as pure functions over file lists and sources, which `stories.test.ts` runs on fixtures
  * and on the tree against the baseline, `test/baseline/`: a component or page body with no story beside it (`storyless`), a story
  * given no args (`argless`), a title outside the board's categories (`offCategory`), an import of a second component system
- * (`secondSystem`), a control drawn by hand (`handDrawn`), a story whose axe only warns (`a11yTodos`), a play that reads a part visible
+ * (`secondSystem`), a control drawn by hand (`handDrawn`), a form drawn by hand (`ownForms`), a story whose axe only warns (`a11yTodos`), a play that reads a part visible
  * the moment it is found (`seenOnceFound`), and where the map of destinations (`destinations.ts`) falls short of what the board takes
  * (`mapGaps`). And what a story is for (`apps/web/CLAUDE.md`, *The ladder*): a story file beside a feature that only composes parts
  * (`composed`), a file that holds more stories than a part's states come to (`crowdedStories`), and a story named by our own team
@@ -357,6 +357,20 @@ export const handDrawn = (file: string, source: string) => {
     if (canonicalOf(file, spec) === '@/lib/classes')
       for (const name of names) if (strings.includes(name)) found.add(`@/lib/classes:${name}`);
   return [...found] satisfies string[];
+};
+
+/**
+ * Whether `source` draws a `<form>` of its own, where the look's `Form` lays out a form of fields and one action: judged in every file of
+ * `src` but the look's, which draws it, and the vendored folders'.
+ * @param file the file's path from the workspace root.
+ * @param source its text.
+ */
+export const ownForms = (file: string, source: string) => {
+  if (!file.startsWith(`${SRC}/`) || ofAnotherSystem(file) || !source.includes('<form')) return false;
+  const drawsOne = (node: Node): boolean =>
+    ((isJsxOpeningElement(node) || isJsxSelfClosingElement(node)) && isIdentifier(node.tagName) && node.tagName.text === 'form') ||
+    node.forEachChild((child) => drawsOne(child) || undefined) === true;
+  return drawsOne(parsed('x.tsx', source));
 };
 
 /** The names that are the kit's button in the module `spec`; null for any other module. */

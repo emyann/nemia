@@ -5,8 +5,10 @@ import { CutPress } from './CutButton';
 
 /**
  * A form's one action, the press at its foot that sends it: its word, what it does, and whether it is out or off. `onDiscard`, given once
- * there is something to throw away, draws Discard changes after it; `note` is a quiet line on what a send does, and `beside` what else the
- * row holds. `quiet` draws it outlined, for a send that writes nothing yet: a preview, whose answer holds the filled press.
+ * there is something to throw away, draws Discard changes after it; `onCancel`, given where the form stands in what closes, draws Cancel
+ * after both, off while the send is out alone. `note` is a quiet line on what a send does, and `beside` what else the row holds. `quiet`
+ * draws it outlined, for a send that writes nothing yet (a preview, whose answer holds the filled press), or for a form on a page whose
+ * filled press is another's.
  */
 export interface FormAction {
   readonly label: string;
@@ -15,13 +17,14 @@ export interface FormAction {
   /** Whether it is off for a reason other than its own send being out, which `pending` says. */
   readonly isDisabled: boolean;
   readonly onDiscard?: (() => void) | undefined;
+  readonly onCancel?: () => void;
   readonly note?: string;
   readonly beside?: ReactNode;
   readonly quiet?: boolean;
 }
 
-/** The row at a form's foot: the press that sends it, filled unless quiet, Discard changes, the note, and what stands beside them. */
-function ActionRow({ action: { label, pending, isDisabled, onDiscard, note, beside, quiet = false } }: { action: FormAction }) {
+/** The row at a form's foot: the press that sends it, filled unless quiet, Discard changes, Cancel, the note, and what stands beside them. */
+function ActionRow({ action: { label, pending, isDisabled, onDiscard, onCancel, note, beside, quiet = false } }: { action: FormAction }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <CutPress type="submit" pending={pending} isDisabled={isDisabled} quiet={quiet} beside={quiet}>
@@ -30,6 +33,11 @@ function ActionRow({ action: { label, pending, isDisabled, onDiscard, note, besi
       {onDiscard && (
         <Button variant="outlined" onPress={onDiscard} isDisabled={pending || isDisabled}>
           Discard changes
+        </Button>
+      )}
+      {onCancel && (
+        <Button variant="outlined" onPress={onCancel} isDisabled={pending}>
+          Cancel
         </Button>
       )}
       {note !== undefined && (

@@ -13,8 +13,7 @@ import { FileChips } from '../run/HandedOn';
 import { runsMoved } from '@/lib/runWrites';
 import { openRows } from '@/lib/factory';
 import { Reading, ReadingLines } from 'ui/parts';
-import { PendingButton, RouteLink, CopyButton, StatusChip, ReadTrouble } from '@/components/look';
-import { TextField } from 'ui/ds';
+import { Form, FormField, RouteLink, CopyButton, StatusChip, ReadTrouble } from '@/components/look';
 
 const code = (text: string) => <code className="font-mono text-body-small break-all">{text}</code>;
 
@@ -62,34 +61,26 @@ function TryForm({ agent }: { agent: AgentListing }) {
           {TRY_FENCE}: {TRY_TERMS}.
         </p>
       </div>
-      <form
-        aria-label={`Try ${agent.name}`}
-        className="space-y-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!held) start.mutate(brief);
-        }}
-      >
-        <TextField
-          label="Brief"
-          multiline
-          value={brief}
-          onChange={setBrief}
-          placeholder="Summarise README.md in three lines."
-          className="w-full"
-        />
-        <div className="flex flex-wrap items-center gap-3">
-          <PendingButton pending={start.isPending} variant="outlined" type="submit" isDisabled={held !== null}>
-            {start.isPending ? 'Starting…' : 'Try it'}
-          </PendingButton>
-          {held && (
+      <Form
+        label={`Try ${agent.name}`}
+        refusal={start.isError && <AgentRefused message={start.error.message} users={[]} from="user" verb="Not started" />}
+        action={{
+          label: 'Try it',
+          onSend: () => {
+            if (!held) start.mutate(brief);
+          },
+          pending: start.isPending,
+          isDisabled: held !== null,
+          quiet: true,
+          beside: held && (
             <span data-try-held className="text-body-small text-on-surface-variant">
               {held}
             </span>
-          )}
-        </div>
-        {start.isError && <AgentRefused message={start.error.message} users={[]} from="user" verb="Not started" />}
-      </form>
+          ),
+        }}
+      >
+        <FormField label="Brief" area="small" value={brief} onChange={setBrief} placeholder="Summarise README.md in three lines." />
+      </Form>
       {shown && <TryRun id={shown} />}
     </section>
   );

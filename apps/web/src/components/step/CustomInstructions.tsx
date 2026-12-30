@@ -8,8 +8,8 @@ import {
 } from '../../lib/api/agents.ts';
 import { AgentRefused } from '../agent/AgentParts';
 import { Reading } from 'ui/parts';
-import { PendingButton, ReadTrouble } from '@/components/look';
-import { Button, Skeleton, TextField } from 'ui/ds';
+import { Form, FormField, PendingButton, ReadTrouble } from '@/components/look';
+import { Button, Skeleton } from 'ui/ds';
 
 /**
  * What a panel of custom instructions says of where the words reach and when a save takes effect: `told`, who is told them; `takes`, when
@@ -106,6 +106,13 @@ export function CustomInstructions({ name, repo, reach = HIRED }: { name: string
           custom={data}
           reach={reach}
           out={save.isPending ? 'save' : clear.isPending ? 'clear' : null}
+          refusal={
+            failed && (
+              <div data-custom-refused>
+                <AgentRefused message={failed.message} users={[]} from="user" verb={failed.verb} />
+              </div>
+            )
+          }
           onSave={(words) => {
             clear.reset();
             save.mutate(words);
@@ -128,29 +135,27 @@ export function CustomInstructions({ name, repo, reach = HIRED }: { name: string
           {done}
         </p>
       )}
-      {failed && (
-        <div data-custom-refused>
-          <AgentRefused message={failed.message} users={[]} from="user" verb={failed.verb} />
-        </div>
-      )}
     </section>
   );
 }
 
 /**
  * The file, the words and the buttons, drawn anew whenever the words read change: Save while the draft holds words other than those kept,
- * and Clear, asked twice, while there is a file. The one of the two still `out` waits, and the other is off.
+ * and Clear, asked twice, while there is a file. The one of the two still `out` waits, and the other is off; `refusal` says why the last of
+ * either was refused.
  */
 function CustomForm({
   custom,
   reach,
   out,
+  refusal,
   onSave,
   onClear,
 }: {
   custom: Words;
   reach: Reach;
   out: 'save' | 'clear' | null;
+  refusal: ReactNode;
   onSave: (words: string) => void;
   onClear: () => void;
 }) {
@@ -160,12 +165,27 @@ function CustomForm({
   const held = custom.words !== null || custom.error !== null;
 
   return (
-    <form
-      aria-label={`Custom instructions for ${custom.name}`}
-      className="space-y-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (draft.trim() && !unchanged) onSave(draft);
+    <Form
+      label={`Custom instructions for ${custom.name}`}
+      refusal={refusal}
+      action={{
+        label: 'Save',
+        onSend: () => {
+          if (draft.trim() && !unchanged) onSave(draft);
+        },
+        pending: out === 'save',
+        isDisabled: out !== null || !draft.trim() || unchanged,
+        quiet: true,
+        beside: held && (
+          <Clear
+            asks={reach.clearAsks}
+            asking={asking}
+            pending={out === 'clear'}
+            held={out === 'save'}
+            onAsk={setAsking}
+            onClear={onClear}
+          />
+        ),
       }}
     >
       <p data-custom-file className="font-mono text-body-small break-all text-on-surface-variant">
@@ -178,23 +198,8 @@ function CustomForm({
           <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{custom.error}</p>
         </div>
       )}
-      <TextField label="Words" multiline value={draft} onChange={setDraft} placeholder={reach.placeholder(custom.name)} />
-      <div className="flex flex-wrap items-center gap-2">
-        <PendingButton pending={out === 'save'} variant="outlined" type="submit" isDisabled={out !== null || !draft.trim() || unchanged}>
-          {out === 'save' ? 'Writing…' : 'Save'}
-        </PendingButton>
-        {held && (
-          <Clear
-            asks={reach.clearAsks}
-            asking={asking}
-            pending={out === 'clear'}
-            held={out === 'save'}
-            onAsk={setAsking}
-            onClear={onClear}
-          />
-        )}
-      </div>
-    </form>
+      <FormField label="Words" area="small" value={draft} onChange={setDraft} placeholder={reach.placeholder(custom.name)} />
+    </Form>
   );
 }
 

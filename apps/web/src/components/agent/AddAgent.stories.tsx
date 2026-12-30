@@ -89,7 +89,7 @@ export const Nothing: Story = {
   },
 };
 
-/** The api refused the add: its words are shown under the buttons. */
+/** The api refused the add: its words are shown above the buttons. */
 export const Refused: Story = {
   args: { error: new Error('scribe is held by the factory already.') },
   play: async ({ canvasElement }) => {

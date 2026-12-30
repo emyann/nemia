@@ -217,7 +217,7 @@ export const NoCatalogs: Story = {
   },
 };
 
-/** The install refused after the look: the api's words are under the buttons. */
+/** The install refused after the look: the api's words are above the buttons. */
 export const Refused: Story = {
   args: { plan: read(FROM_LINK), error: new Error('main moved since it was looked up: look it up again.') },
   play: async ({ canvasElement }) => {

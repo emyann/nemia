@@ -8,8 +8,8 @@
  */
 import { useMutation } from '@tanstack/react-query';
 import { Fragment, useState, type ReactNode } from 'react';
-import { CutPress } from '@/components/look';
-import { Body, Button, Label, TextField } from 'ui/ds';
+import { Form, FormField } from '@/components/look';
+import { Body, Button, Label } from 'ui/ds';
 import { ink } from 'ui/facts/meaning';
 import { itemsOf, outlineOf, withAdded, withSegment, type Outline, type Segment } from '@/lib/outline';
 import { Markdown } from 'ui/parts';
@@ -80,7 +80,7 @@ function OutlineNav({
   );
 }
 
-/** What a person types to change the file: the box, Save the one filled action, Cancel and the line beside them. */
+/** What a person types to change the file: the box, why the last save was refused, Save the one filled action, Cancel and the line beside them. */
 function ItemForm({
   doing,
   noun,
@@ -88,6 +88,7 @@ function ItemForm({
   draft,
   unchanged,
   pending,
+  error,
   onDraft,
   onSubmit,
   onCancel,
@@ -98,42 +99,36 @@ function ItemForm({
   draft: string;
   unchanged: boolean;
   pending: boolean;
+  error: Error | null;
   onDraft: (draft: string) => void;
   onSubmit: () => void;
   onCancel: () => void;
 }) {
   const adding = doing === 'adding';
   return (
-    <form
-      aria-label={adding ? `Add a ${noun ?? 'item'}` : 'Edit in place'}
-      className="flex flex-col gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!unchanged) onSubmit();
+    <Form
+      label={adding ? `Add a ${noun ?? 'item'}` : 'Edit in place'}
+      refusal={error && <Refused message={error.message} />}
+      action={{
+        label: 'Save',
+        onSend: () => {
+          if (!unchanged) onSubmit();
+        },
+        pending,
+        isDisabled: unchanged,
+        onCancel,
+        ...(note === undefined ? {} : { note }),
       }}
     >
-      <TextField
-        multiline
+      <FormField
+        mono
+        area="medium"
         label={adding ? `New ${noun ?? 'item'}` : 'Words'}
         value={draft}
         onChange={onDraft}
-        inputClassName="min-h-40 font-mono"
         placeholder={adding ? '- **Its lead.** What it says.' : undefined}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <CutPress type="submit" pending={pending} isDisabled={unchanged}>
-          Save
-        </CutPress>
-        <Button variant="outlined" isDisabled={pending} onPress={onCancel}>
-          Cancel
-        </Button>
-        {note !== undefined && (
-          <Body component="span" size="small" className="text-on-surface-variant">
-            {note}
-          </Body>
-        )}
-      </div>
-    </form>
+    </Form>
   );
 }
 
@@ -279,12 +274,12 @@ export function OutlineReader({
             draft={draft}
             unchanged={doing === 'adding' ? draft.trim() === '' : draft.trim() === was}
             pending={writing.isPending}
+            error={writing.error}
             onDraft={setDraft}
             onSubmit={() => writing.mutate(writeOf(doing, words, outline, range, draft))}
             onCancel={() => setDoing('reading')}
           />
         )}
-        {writing.isError && <Refused message={writing.error.message} />}
         {reading && items.length > 1 && <Steps at={at} count={items.length} onStep={setPicked} />}
       </section>
     </div>

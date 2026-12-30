@@ -217,14 +217,14 @@ const pastOf = (after: string | { readonly name: string; readonly finishedAt: st
 const continuedPast = (token: string, finishedOrder: boolean) => (finishedOrder ? finishedAfter(token) : continuedAfter(token));
 
 /**
- * The table a count by state and a page of finished runs read, held to the index that is already in the order they ask (state, then
+ * What a count by state and a page of finished runs say after the table they read, which holds them to the index that is already in the order they ask (state, then
  * newest first), of one factory where the list names one: SQLite, left to choose, takes another once it has statistics, which looks up
  * every row or sorts them. A list that names its runs reads those rows alone, by their names.
  * @param query What the list is asked.
  */
 const byState = (query: RunQuery) => {
-  if (query.names !== undefined) return 'runs';
-  return `runs INDEXED BY ${query.namespace === undefined ? 'runs_finished_index' : 'runs_namespace_finished_index'}`;
+  if (query.names !== undefined) return '';
+  return ` INDEXED BY ${query.namespace === undefined ? 'runs_finished_index' : 'runs_namespace_finished_index'}`;
 };
 
 /** The namespace every row of `runs` is in, said so that a page in the order of names is searched by the primary key, in its order. */
@@ -235,7 +235,7 @@ const KEYED = "runs.namespace = ''";
  * @param keyspace The keyspace read.
  * @param where The condition the runs are kept and taken by.
  * @param asked The page's limit, and the token it continues from.
- * @param finished The table a page of finished runs, newest first, is read from (`byState`), or undefined for a page in the order of names.
+ * @param finished What a page of finished runs, newest first, says after the table (`byState`), or undefined for one in the order of names.
  */
 const pagedOf = Effect.fnUntraced(function* (
   keyspace: { readonly rows: { readonly all: <A extends object>(text: string, params?: readonly Cell[]) => Effect.Effect<readonly A[]> } },
@@ -244,7 +244,7 @@ const pagedOf = Effect.fnUntraced(function* (
   finished: string | undefined,
 ) {
   const finishedOrder = finished !== undefined;
-  const from = finished ?? 'runs';
+  const by = finished ?? '';
   const kept = finishedOrder ? where.text : `${KEYED} AND ${where.text}`;
   const size = pageSizeOf(asked.limit, LIST_PAGE);
   if (size === undefined) return badLimit(asked.limit);
@@ -255,7 +255,7 @@ const pagedOf = Effect.fnUntraced(function* (
   const params: Cell[] = [...where.params, ...past.params];
   const order = finishedOrder ? 'runs.finished_ms DESC, runs.name' : 'runs.name';
   const listed = yield* keyspace.rows.all<{ readonly name: string; readonly finished_ms: number | null }>(
-    `SELECT runs.name, runs.finished_ms FROM ${from} WHERE ${cond.join(' AND ')} ORDER BY ${order} LIMIT ?`,
+    `SELECT runs.name, runs.finished_ms FROM runs${by} WHERE ${cond.join(' AND ')} ORDER BY ${order} LIMIT ?`,
     [...params, size + 1],
   );
   const more = listed.length > size;
@@ -265,7 +265,7 @@ const pagedOf = Effect.fnUntraced(function* (
   if (more && last !== undefined) {
     const tail = pastOf(finishedOrder ? { name: last.name, finishedAt: new Date(last.finished_ms ?? 0).toISOString() } : last.name);
     const [count] = yield* keyspace.rows.all<{ readonly n: number }>(
-      `SELECT COUNT(*) AS n FROM ${from} WHERE ${[kept, ...tail.text].join(' AND ')}`,
+      `SELECT COUNT(*) AS n FROM runs${by} WHERE ${[kept, ...tail.text].join(' AND ')}`,
       [...where.params, ...tail.params],
     );
     remaining = count?.n ?? 0;
@@ -313,7 +313,7 @@ export const runList = Effect.fn('runList')(function* (query: RunQuery) {
   const now = Date.now();
   const counts = { waiting: 0, inFlight: 0, onParts: 0, finished: 0 };
   for (const row of yield* keyspace.rows.all<{ readonly state: RunState; readonly n: number }>(
-    `SELECT runs.state, COUNT(*) AS n FROM ${byState(query)} WHERE ${kept.text} GROUP BY runs.state`,
+    `SELECT runs.state, COUNT(*) AS n FROM runs${byState(query)} WHERE ${kept.text} GROUP BY runs.state`,
     kept.params,
   ))
     counts[row.state] = row.n;

@@ -160,7 +160,9 @@ export function runListsOf(held: Held) {
         ks === undefined
           ? Effect.succeed(new Map<string, string>())
           : Effect.map(
-              ks.rows.all<{ readonly name: string; readonly stamp: number }>('SELECT name, stamp_revision AS stamp FROM runs'),
+              ks.rows.all<{ readonly name: string; readonly stamp: number }>(
+                "SELECT name, stamp_revision AS stamp FROM runs WHERE namespace = ''",
+              ),
               (rows) => {
                 sweepKept(
                   ks,
@@ -191,7 +193,7 @@ export function runListsOf(held: Held) {
       Effect.flatMap(held, (ks) =>
         ks === undefined
           ? Effect.succeed([] as string[])
-          : Effect.map(ks.rows.all<{ readonly name: string }>('SELECT name FROM runs ORDER BY name'), (rows) =>
+          : Effect.map(ks.rows.all<{ readonly name: string }>("SELECT name FROM runs WHERE namespace = '' ORDER BY name"), (rows) =>
               rows.map((row) => row.name),
             ),
       ),

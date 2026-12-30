@@ -174,6 +174,7 @@ test('a pass with no fold of its own, after a drop, says no word the lines dropp
 
 test('a drop that dies once the fold is written, before the lines go, leaves the lines and the floor as they were, and the next one finishes', () => {
   const { root, door } = store();
+  const killed = new Error('killed');
   done(door.lines.append(EVERY_KIND));
   const dying = feedDoorOver(
     feedRows(
@@ -185,8 +186,7 @@ test('a drop that dies once the fold is written, before the lines go, leaves the
               ...tx,
               rows: {
                 ...tx.rows,
-                run: (sql, params) =>
-                  sql.startsWith('DELETE FROM feed WHERE') ? Effect.die(new Error('killed')) : tx.rows.run(sql, params),
+                run: (sql, params) => (sql.startsWith('DELETE FROM feed WHERE') ? Effect.die(killed) : tx.rows.run(sql, params)),
               },
             }),
           ),
@@ -194,7 +194,10 @@ test('a drop that dies once the fold is written, before the lines go, leaves the
     ),
   );
   const room = { lines: 3, slack: 0 };
-  assert.throws(() => act(dying.lines.drop(room)), /killed/);
+  assert.throws(
+    () => act(dying.lines.drop(room)),
+    (thrown) => thrown === killed,
+  );
   assert.deepEqual(done(door.lines.span()), { floor: 0, end: EVERY_KIND.length });
   assert.equal(done(door.lines.read(0)).lines.length, EVERY_KIND.length);
   assert.equal(done(door.lines.drop(room)), EVERY_KIND.length - 3);

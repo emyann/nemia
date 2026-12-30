@@ -233,7 +233,7 @@ const filesNamed = (tx: KeyTxn, text: string) => {
   const ids = [...new Set(text.match(FILE_IDS) ?? [])];
   if (ids.length === 0) return Effect.succeed([] as readonly { readonly namespace: string; readonly name: string }[]);
   return tx.rows.all<{ readonly namespace: string; readonly name: string }>(
-    `SELECT namespace, name FROM files WHERE name IN (${ids.map(() => '?').join(', ')}) ORDER BY namespace, name`,
+    `SELECT namespace, name FROM files WHERE name IN (${ids.map(() => '?').join(', ')})`,
     ids,
   );
 };

@@ -31,14 +31,14 @@
  * The file gives back the space deleted rows left only when it is rebuilt (`shrink`, SQLite's `VACUUM`), which the daemon's compaction
  * asks when `shrinkDue` says so, from `space`.
  *
- * One client per file per process (`keyspaceAt`), kept for the process's life; a failed open is not kept, so the next asks again, and
- * `:memory:` is a fresh database each time. A `SqlError` is a defect: the program dies of it, as `fromThrow` treats any throw that is
- * not a refusal.
+ * One client per file per process (`keyspaceAt`), kept until the process's command ends (`keyspacesClosed`); a failed open is not kept,
+ * so the next asks again, and `:memory:` is a fresh database each time. A client brings SQLite's statistics up to date as it closes. A
+ * `SqlError` is a defect: the program dies of it, as `fromThrow` treats any throw that is not a refusal.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
-import { Context, Data, Duration, Effect, Layer, Scope, Semaphore } from 'effect';
+import { Context, Data, Duration, Effect, Exit, Layer, Scope, Semaphore } from 'effect';
 import { SqlClient, SqlError } from 'effect/sql';
 import { Invalid } from '../refusal/refusal.ts';
 import { KEYSPACE_FLOOR, KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, KineNotMoved } from './schema.store.ts';
@@ -483,10 +483,23 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
   } satisfies Keyspace;
 }
 
+/** How long a closing client waits for another process's write before it leaves the statistics as they are, in milliseconds. */
+const CLOSING_WAIT_MS = 1_000;
+
 /**
- * Opens `file`, sets its pragmas and migrates it, into `scope`; refused `Invalid` where a newer release wrote it. Its folder and file are
- * made its owner's alone (`db/` 0700, `state.db` 0600), as a token's record was, whether it makes them or an older release made them at
- * the umask's modes.
+ * SQLite's statistics brought up to date (`PRAGMA optimize`), as a client closes: it reads a sample of the tables this client asked that
+ * have none or have changed much, so the planner knows how many rows an index leaves. What it cannot write is left for the next close.
+ */
+const optimized = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql.unsafe(`PRAGMA busy_timeout = ${CLOSING_WAIT_MS}`);
+  yield* sql`PRAGMA optimize`;
+}).pipe(Effect.ignore);
+
+/**
+ * Opens `file`, sets its pragmas and migrates it, into `scope`, its statistics brought up to date (`optimized`) as the scope closes;
+ * refused `Invalid` where a newer release wrote it. Its folder and file are made its owner's alone (`db/` 0700, `state.db` 0600), as a
+ * token's record was, whether it makes them or an older release made them at the umask's modes.
  */
 const opened = (file: string, scope: Scope.Scope) =>
   Effect.gen(function* () {
@@ -506,6 +519,7 @@ const opened = (file: string, scope: Scope.Scope) =>
       yield* sql`PRAGMA foreign_keys = ON`;
       yield* SqliteMigrator.run({ loader });
     }).pipe(Effect.provide(client));
+    yield* Scope.addFinalizer(scope, Effect.provide(optimized, client));
     return client;
   }).pipe(
     Effect.catchTag('MigrationError', (err) =>
@@ -533,8 +547,8 @@ const opened = (file: string, scope: Scope.Scope) =>
  */
 export const keyspaceIn = (file: string, scope: Scope.Scope) => Effect.map(opened(file, scope), keyspaceOver);
 
-/** The scope every keyspace's client lives in: the process's, never closed. */
-const PROCESS_SCOPE = Scope.makeUnsafe();
+/** The scope every keyspace's client lives in: the process's, closed as its command ends (`keyspacesClosed`). */
+let processScope = Scope.makeUnsafe();
 
 /** The keyspaces opened in this process, by file: one client each, kept once it opened. */
 const OPENED = new Map<string, Keyspace>();
@@ -549,18 +563,31 @@ const OPENING = Semaphore.makeUnsafe(1);
  */
 export const keyspaceAt = (file: string) =>
   file === ':memory:'
-    ? Effect.map(opened(file, PROCESS_SCOPE), keyspaceOver)
+    ? Effect.suspend(() => Effect.map(opened(file, processScope), keyspaceOver))
     : OPENING.withPermits(1)(
         Effect.suspend(() => {
           const kept = OPENED.get(file);
           if (kept !== undefined) return Effect.succeed(kept);
-          return Effect.map(opened(file, PROCESS_SCOPE), (client) => {
+          return Effect.map(opened(file, processScope), (client) => {
             const keyspace = keyspaceOver(client);
             OPENED.set(file, keyspace);
             return keyspace;
           });
         }),
       );
+
+/**
+ * Every keyspace this process opened closed, each one's statistics brought up to date: the last thing a command that lives as long as its
+ * process does (`runMain`). One asked for afterwards is opened again.
+ */
+export const keyspacesClosed = OPENING.withPermits(1)(
+  Effect.suspend(() => {
+    const scope = processScope;
+    processScope = Scope.makeUnsafe();
+    OPENED.clear();
+    return Scope.close(scope, Exit.void);
+  }),
+);
 
 /**
  * The keyspace's file in the store `home`.

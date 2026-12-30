@@ -9,6 +9,11 @@ import { CutFrame } from './CutFrame';
 import { CutTextField } from './CutTextField';
 import { Form, type FormAction, FormFields, FormsFloat } from './Form';
 
+/** What a story draws: the action its form is given. */
+interface Args {
+  action: FormAction;
+}
+
 const NAME = 'Add a line';
 
 /** The action of a form in what closes. */
@@ -33,9 +38,9 @@ const opener = (inside: ReactNode) => <div className="flex justify-center pt-16"
  * One form in each surface that floats: its buttons stand at the right, Cancel first and the action last. In a page they are
  * `Look/Form`'s. Each stands on a ground tall enough to picture what opens over it.
  */
-const meta: Meta<typeof Form> = {
+const meta: Meta<Args> = {
   title: 'Look/FormSurface',
-  component: Form,
+  args: { action: ACTION },
   tags: ['overlay'],
   decorators: [
     (Story) => (
@@ -47,7 +52,7 @@ const meta: Meta<typeof Form> = {
 };
 export default meta;
 
-type Story = StoryObj<typeof Form>;
+type Story = StoryObj<Args>;
 
 /** Reads the form in `surface`: its buttons, in the order of `names`, end at its right edge, and nothing runs past it. */
 const standsRight = async (surface: HTMLElement, names: readonly string[] = ['Cancel', 'Add']) => {
@@ -67,14 +72,15 @@ const opened = async () => {
 
 /** In a dialog, with a note and Discard changes: the note at the left, then Cancel, Discard changes and the action. */
 export const InDialog: Story = {
-  render: () => (
+  args: { action: FULL },
+  render: ({ action }) => (
     <ModalDialog isOpen title={NAME} className={CUT_MODAL}>
       <CutFrame size={24} className="w-[560px] max-w-full">
         <div className="flex flex-col gap-4 p-4">
           <Title size="medium" component="h2" className="m-0">
             {NAME}
           </Title>
-          {form(FULL)}
+          {form(action)}
         </div>
       </CutFrame>
     </ModalDialog>
@@ -89,12 +95,12 @@ export const InDialogNarrow: Story = { ...InDialog, beforeEach: phone };
 
 /** In a popover. */
 export const InPopover: Story = {
-  render: () =>
+  render: ({ action }) =>
     opener(
       <PopoverTrigger>
         <Button variant="outlined">{NAME}</Button>
         <Popover aria-label={NAME} className="w-80">
-          {form(ACTION)}
+          {form(action)}
         </Popover>
       </PopoverTrigger>,
     ),
@@ -109,9 +115,9 @@ export const InPopoverNarrow: Story = { ...InPopover, beforeEach: phone };
 
 /** In a side sheet over the page. */
 export const InSheet: Story = {
-  render: () => (
+  render: ({ action }) => (
     <SideSheet variant="modal" title={NAME} isOpen className="ml-auto min-w-0">
-      {form(ACTION)}
+      {form(action)}
     </SideSheet>
   ),
   play: async () => {
@@ -125,9 +131,9 @@ export const InSheetNarrow: Story = { ...InSheet, beforeEach: phone };
 /** In the frame's side sheet docked beside the page, which is no dialog and says so itself (`FormsFloat`). */
 export const Docked: Story = {
   tags: ['!overlay'],
-  render: () => (
+  render: ({ action }) => (
     <SideSheet isOpen className="w-[400px]">
-      <FormsFloat>{form(ACTION)}</FormsFloat>
+      <FormsFloat>{form(action)}</FormsFloat>
     </SideSheet>
   ),
   play: async ({ canvasElement }) => {
@@ -137,12 +143,12 @@ export const Docked: Story = {
 
 /** In the surface a button grows into. */
 export const Grown: Story = {
-  render: () =>
+  render: ({ action }) =>
     opener(
       <GrowTrigger>
         <Button variant="outlined">{NAME}</Button>
         <GrowSurface head="title" title={NAME} className="w-96">
-          {form(ACTION)}
+          {form(action)}
         </GrowSurface>
       </GrowTrigger>,
     ),

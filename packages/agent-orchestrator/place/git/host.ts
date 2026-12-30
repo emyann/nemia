@@ -13,7 +13,7 @@ import path from 'node:path';
  * What a git of the host is configured with, over every file it reads: no hook, no file monitor, no command that goes on into a
  * repository inside this one, whose configuration may name programs, and no packing of refs when it tidies up. Packing replaces
  * `packed-refs`, which on Linux drops the mount that keeps a session at work from writing it, and moves branches out of the folders
- * whose mounts hold.
+ * whose mounts hold. Git packs them in `gc`, and newer git as a task of `git maintenance`, which reads a key of its own.
  */
 const HOST_CONFIG = [
   ['core.hooksPath', '/dev/null'],
@@ -21,6 +21,7 @@ const HOST_CONFIG = [
   ['submodule.recurse', 'false'],
   ['fetch.recurseSubmodules', 'false'],
   ['gc.packRefs', 'false'],
+  ['maintenance.pack-refs.enabled', 'false'],
 ] as const;
 
 /** Whether `dir` is a folder git keeps a repository in. */

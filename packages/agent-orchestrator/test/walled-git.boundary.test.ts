@@ -231,9 +231,14 @@ true`,
           ['gc.auto', '1'],
           ['gc.autoDetach', 'false'],
           ['gc.packRefs', 'true'],
+          ['maintenance.geometric-repack.auto', '1'],
+          ['maintenance.pack-refs.enabled', 'true'],
         ] as const)
           execFileSync('git', ['config', key, value], { cwd: repo });
         for (let i = 0; i < 400; i++) execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo, input: `loose ${i}` });
+        const base = gitWorld.tip(repo, 'wf/r-9/run');
+        const loose = Array.from({ length: 40 }, (_, i) => `create refs/heads/wf/r-9/l${i} ${base}\n`);
+        execFileSync('git', ['update-ref', '--stdin'], { cwd: repo, input: loose.join('') });
       });
       const [ready, go] = ['ready', 'go'].map((name) => path.join(at.own, name)) as [string, string];
       const running = session(
@@ -256,11 +261,17 @@ true`,
       const place = gitPlace();
       const packs = () => fs.readdirSync(path.join(at.repo, '.git', 'objects', 'pack')).sort();
       const packed = packs();
+      const refs = () => {
+        const file = path.join(at.repo, '.git', 'packed-refs');
+        return [fs.statSync(file).ino, fs.readFileSync(file, 'utf8')];
+      };
+      const refsPacked = refs();
       const removed = place.askNow('remove', { repo: at.repo, workspaces: [], branches: ['wf/r-9/run'] });
       assert.ok('answer' in removed && removed.answer.deleted.length === 1, JSON.stringify(removed));
       const followed = place.askNow('follow', { repo: at.repo });
       assert.ok('answer' in followed, JSON.stringify(followed));
       assert.notDeepEqual(packs(), packed, 'git tidied the repository up');
+      assert.deepEqual(refs(), refsPacked, 'and packed no branch, which would replace the file the session is held from');
       fs.writeFileSync(go, '');
       const ran = await running;
       assert.ok(ran.ok, ran.said);

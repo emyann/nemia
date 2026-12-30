@@ -36,7 +36,7 @@ import {
 } from './land.ts';
 import { SEND_BACKS as SENT_BACKS } from '../programs/landing/land-write.ts';
 import type { Nemia } from '@nemia/sdk';
-import { within } from '../programs/landing/command.ts';
+import { run as started, within } from '../programs/landing/command.ts';
 import { forwarded } from '../programs/landing/send-back.ts';
 
 /** What a pass did. */
@@ -300,6 +300,17 @@ test("REFUSED: a fetch while the remote's branches are a link to the repository'
   const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f' };
   assert.ok((await within(at, async () => await forwarded(w.repo, 'main'))).includes(remote));
   assert.deepEqual([tipIn(w.repo, 'main'), tipIn(w.bare, RESULT), fs.existsSync(w.marker)], [base, w.runs[RUN].tip, false]);
+});
+
+test('git started here packs no branch when it tidies up, by either way it has to, whatever the repository asks', async () => {
+  const w = world('held');
+  for (const key of ['gc.packRefs', 'maintenance.pack-refs.enabled']) gitIn(w.repo, 'config', key, 'true');
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f' };
+  for (const tidy of [['gc'], ['maintenance', 'run']]) {
+    const ran = await within(at, async () => await started('git', [...tidy, '--quiet']));
+    assert.equal(ran.status, 0, ran.err);
+    assert.ok(fs.existsSync(path.join(w.repo, '.git', 'refs', 'heads', 'main')), `${tidy.join(' ')} leaves the branch in its own file`);
+  }
 });
 
 test("the factory's install runs on the merged tree before the refresh, which reads what it installed", () => {

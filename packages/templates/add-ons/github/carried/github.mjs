@@ -471,7 +471,8 @@ var GIT_CONFIG = [
   ["core.fsmonitor", "false"],
   ["submodule.recurse", "false"],
   ["fetch.recurseSubmodules", "false"],
-  ["gc.packRefs", "false"]
+  ["gc.packRefs", "false"],
+  ["maintenance.pack-refs.enabled", "false"]
 ];
 var ENTERS_NONE = "--ignore-submodules=dirty";
 var keepsRepository = (dir) => ["HEAD", "objects", "refs"].every((name) => fs2.existsSync(path2.join(dir, name)));

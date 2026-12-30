@@ -75,7 +75,7 @@ export type Ran = { status: number | null; out: string; err: string; missing: bo
 /**
  * What git is configured with here, over every file it reads: no hook, no file monitor, no command that goes on into a repository
  * inside this one, whose configuration may name programs, and no packing of refs when it tidies up: that replaces `packed-refs`, which on
- * Linux a session at work, given it to read, could then write.
+ * Linux a session at work, given it to read, could then write. Newer git packs them as a task of `git maintenance`, by a key of its own.
  */
 const GIT_CONFIG = [
   ['core.hooksPath', '/dev/null'],
@@ -83,6 +83,7 @@ const GIT_CONFIG = [
   ['submodule.recurse', 'false'],
   ['fetch.recurseSubmodules', 'false'],
   ['gc.packRefs', 'false'],
+  ['maintenance.pack-refs.enabled', 'false'],
 ] as const;
 
 /** What a `status` or a `diff` of a worktree is given, so it enters no repository inside it. */

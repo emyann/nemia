@@ -127,7 +127,7 @@ is run or read as configuration (`host.ts`):
 - **Nothing is written through a ref a session led elsewhere.** A session writes its worktree's `HEAD`, its run's branches and a remote's
   refs, and could make one a symbolic ref or a link to a branch it may not write. `handoff`, `make`, `follow` and `fetch` look first and
   refuse, naming the file and the command that puts it right (`strays.ts`).
-- **Tidying up packs no refs** (`gc.packRefs`). Git packs by replacing `packed-refs`, and on Linux a file replaced under a session is no
+- **Tidying up packs no refs** (`gc.packRefs`, and `maintenance.pack-refs.enabled`, which newer git reads in its place). Git packs by replacing `packed-refs`, and on Linux a file replaced under a session is no
   longer held from it.
 
 Three things are left to the person. A command their own configuration names is run as written, so it must be no file a session writes, such as

@@ -198,7 +198,7 @@ function CustomForm({
           <p className="font-mono text-body-small whitespace-pre-wrap break-words text-on-failure-container">{custom.error}</p>
         </div>
       )}
-      <FormField label="Words" area="small" value={draft} onChange={setDraft} placeholder={reach.placeholder(custom.name)} />
+      <FormField label="Words" area="medium" value={draft} onChange={setDraft} placeholder={reach.placeholder(custom.name)} />
     </Form>
   );
 }

@@ -97,7 +97,7 @@ function LocalFields({ draft, set }: Fills) {
       <FormField
         label="Arguments"
         name="args"
-        area="small"
+        area="medium"
         value={draft.args}
         onChange={set('args')}
         hint={
@@ -109,7 +109,7 @@ function LocalFields({ draft, set }: Fills) {
       <FormField
         label="Environment"
         name="env"
-        area="small"
+        area="medium"
         value={draft.env}
         onChange={set('env')}
         hint={

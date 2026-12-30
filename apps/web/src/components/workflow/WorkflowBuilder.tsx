@@ -596,7 +596,7 @@ function AddStep({
             placeholder="verify"
             {...(refused ? { isInvalid: true, errorMessage: refused } : {})}
           />
-          <FormField label="Instructions" area="small" value={body} onChange={setBody} />
+          <FormField label="Instructions" area="medium" value={body} onChange={setBody} />
         </FormFields>
       </Form>
     </div>

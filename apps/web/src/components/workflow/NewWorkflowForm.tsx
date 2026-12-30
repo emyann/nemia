@@ -101,7 +101,7 @@ export function NewWorkflowForm({
           <FormField label="Description" value={description} onChange={setDescription} placeholder="What it is for" />
           <FormField mono label="Workflow name" value={name} onChange={setName} placeholder="triage" />
           <FormField mono label="First step" value={step} onChange={setStep} placeholder="plan" />
-          <FormField label="Instructions" area="small" value={body} onChange={setBody} />
+          <FormField label="Instructions" area="medium" value={body} onChange={setBody} />
           <PlaceChoice place={place} onChange={setPlace} />
         </FormFields>
       </Form>

@@ -79,7 +79,7 @@ function TryForm({ agent }: { agent: AgentListing }) {
           ),
         }}
       >
-        <FormField label="Brief" area="small" value={brief} onChange={setBrief} placeholder="Summarise README.md in three lines." />
+        <FormField label="Brief" area="medium" value={brief} onChange={setBrief} placeholder="Summarise README.md in three lines." />
       </Form>
       {shown && <TryRun id={shown} />}
     </section>

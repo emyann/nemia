@@ -64,7 +64,7 @@ export function StartRun({ repo, ...asks }: Asks & { repo?: string }) {
             beside: <Where workflow={workflow} repo={repo} factory={place?.factory} card={!!card} />,
           }}
         >
-          <FormField label={card ? 'Brief' : 'Start a run'} area="small" value={brief} onChange={setBrief} placeholder="What to do" />
+          <FormField label={card ? 'Brief' : 'Start a run'} area="medium" value={brief} onChange={setBrief} placeholder="What to do" />
           <StartInputs {...handed.drawn(start.isPending)} />
           <AfterPicker selected={after} onChange={setAfter} />
           <ContextPicker selected={context} onChange={setContext} />

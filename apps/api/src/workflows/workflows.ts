@@ -434,6 +434,7 @@ const listsOf = (step: StepSpec) => ({
  */
 const wiringOf = (step: StepSpec, steps: readonly StepSpec[]) => ({
   after: writtenAfter(step, steps),
+  triggerRule: step.triggerRule ?? null,
   produces: step.produces ?? null,
   resume: step.resume ?? null,
   place: step.place ?? null,

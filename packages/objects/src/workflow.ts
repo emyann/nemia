@@ -16,7 +16,7 @@ import { ObjectGraph } from './graph.ts';
 import { WriteMeta, definitionStatus } from './definition.ts';
 import { StepOutputServed, WorkflowSetting } from './workflow-output.ts';
 import { NodeGate } from './node-gate.ts';
-import { FIX_KINDS, NEED_SCOPES, NODE_KINDS, type NodeKind, PLACE_KINDS } from './words.ts';
+import { FIX_KINDS, NEED_SCOPES, NODE_KINDS, type NodeKind, PLACE_KINDS, TRIGGER_RULES } from './words.ts';
 
 const Strings = Schema.Array(Schema.String);
 const Text = Schema.NullOr(Schema.String);
@@ -29,6 +29,7 @@ const Text = Schema.NullOr(Schema.String);
 export const NODE_KEYS = [
   'kind',
   'after',
+  'triggerRule',
   'resume',
   'consumes',
   'place',
@@ -112,13 +113,14 @@ export type NodeKeyForm = (typeof NODE_KEY_FORMS)[number];
 
 /**
  * Each key's form (`NODE_KEY_FORMS`), in `NODE_KEYS`' order: a key added to `NODE_KEYS` without one does not typecheck. `place` is a
- * `choice` of its words, `git` and `folder`; `slot` of one, `none`, and `denials` of one, `fail`, since a
+ * `choice` of its words, `git` and `folder`; `triggerRule` and `slot` of one, and `denials` of one, `fail`, since a
  * step either says it or says nothing; `agent` a `choice` of the agents offered. The `count`s are the parser's counts, whose keys are
  * typed by these.
  */
 export const NODE_KEY_FORM = {
   kind: 'choice',
   after: 'steps',
+  triggerRule: 'choice',
   resume: 'step',
   consumes: 'list',
   place: 'choice',
@@ -176,6 +178,7 @@ export const NODE_KEY_FORM = {
 export const NODE_KIND_KEYS = {
   step: [
     'after',
+    'triggerRule',
     'resume',
     'consumes',
     'place',
@@ -283,6 +286,11 @@ const stepKeyFields = {
   after: Schema.optionalKey(
     Strings.annotate({
       description: 'The steps that must finish first, verified, or unverified where one has no check; none, and it starts at once.',
+    }),
+  ),
+  triggerRule: Schema.optionalKey(
+    Schema.NullOr(Schema.Literals(TRIGGER_RULES)).annotate({
+      description: 'When it is filed, where it waits on several: once all are over and one is done; unset, once all are done.',
     }),
   ),
   resume: Schema.optionalKey(

@@ -5,10 +5,10 @@
     "memoryBytes": 16366510080,
     "node": "v26.15.1",
     "platform": "linux",
-    "load": 5.38
+    "load": 7.71
   },
-  "commit": "8b02ab6a0d407cf1b60fdbfbb256f506d732b3ea",
-  "date": "2026-12-30T07:43:35.846Z",
+  "commit": "dbfd598a4c6092e9a0284f8f9c7a3ad445a1784a",
+  "date": "2026-12-30T08:56:43.787Z",
   "from": "~/store-copy-measure/store",
   "at": "2026-12-30T05:56:57.205Z",
   "whole": {
@@ -290,7 +290,7 @@
     },
     "namedAndGone": 12,
     "closeouts": 3015,
-    "steps": 3852
+    "steps": 2285
   },
   "left": {
     "installed dependencies": {

@@ -72,7 +72,7 @@ export type KeptMeasure = {
   at: string;
   whole: Held;
   kinds: Record<string, Held>;
-  /** The files steps handed over: how many a closeout names, how many none does, how many names have no file, and how many steps left one. */
+  /** The files steps handed over: how many a closeout names or none does, the names with no file, and the steps that left a file. */
   handed: Held & { named: Held; unnamed: Held; namedAndGone: number; closeouts: number; steps: number };
   left: Record<string, LeftBehind>;
   transcripts: { sessions: number };

@@ -38,7 +38,10 @@ a loop took to its approval, the share of merged runs that merged on their first
 run, and per step its tries, their time and cost, its checks' verdicts and its waits at a gate. It prints tiles, the
 range (--from, the first day with a fact by default, to --to, today by default) against the same number of days just before it, a row per UTC day, and a row per
 step and agent. --view asks for one view instead: headline, factories (every factory side by side, with the machine), or a tab of the Stats page (overview, steps, agents,
-skills, checks), printed as JSON, each against the days before it; the overview carries the Insights its fixed rules find. A number nothing measured is
+skills, checks), printed as JSON, each against the days before it; the overview carries the Insights its fixed rules find.
+--view idle says how long no session and no check was at work, all factories together and each on its own, and why: nothing queued,
+waiting on a person, waiting outside (CI, a program, another run) or held (paused, or short of memory). Its share is of the time
+measured, so time the daemon was down is in neither; only --factory filters it, and it is printed in words, a line per factory. A number nothing measured is
 absent, "—" in words and null in JSON, never 0. A tally that counts each value of a key keeps the 10 most counted
 values of each step, and says how many it left out; --tally answers one key whole, and only the whole read (--view all)
 carries tallies.
@@ -58,8 +61,11 @@ const textIn = (args: Args, key: string) => {
 const isDay = (text: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().slice(0, 10) === text;
 
+/** The filters the idle time cannot be kept by: no run, step or agent has one. */
+const IDLE_KEEPS_NOT = ['agent', 'step', 'workflow', 'repo', 'selector'] as const;
+
 /**
- * What `--view` refuses: a view that is none, and a flag only the whole read takes given with another view.
+ * What `--view` refuses: a view that is none, a flag only the whole read takes given with another view, and a filter the idle time takes none of.
  * @param args The command line's arguments, by key.
  */
 function viewRefusal(args: Args) {
@@ -69,7 +75,10 @@ function viewRefusal(args: Args) {
     return `--view takes one of ${STATS_VIEWS.join(', ')}, not ${JSON.stringify(view)}.`;
   if (view === 'all') return null;
   const dropped = (['by', 'tally'] as const).find((key) => textIn(args, key) !== undefined) ?? (args.line === true ? 'line' : undefined);
-  return dropped ? `--${dropped} goes with the whole read: drop it, or drop --view ${view}.` : null;
+  if (dropped) return `--${dropped} goes with the whole read: drop it, or drop --view ${view}.`;
+  if (view !== 'idle') return null;
+  const kept = IDLE_KEEPS_NOT.find((key) => args[key] !== undefined);
+  return kept ? `--${kept} does not go with the idle time, which is a factory's: drop it, or keep one with --factory.` : null;
 }
 
 /**
@@ -110,7 +119,8 @@ export const STATS_WORDS = {
     "and each step's",
     'tries, time, cost, checks and gate waits; first the range against',
     'the same number of days before it. --view: one tab of the Stats',
-    'page, as JSON. A number nothing measured reads —, never 0.',
+    'page, as JSON, or idle: how long each factory sat idle, and why.',
+    'A number nothing measured reads —, never 0.',
     '--line: one line, for a recap; --json: the whole answer; -l: the',
     'runs whose labels it takes, as nemia get runs -l takes them',
   ],

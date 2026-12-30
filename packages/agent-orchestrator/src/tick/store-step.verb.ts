@@ -142,13 +142,15 @@ const phaseOfStatus = (status: RunStatusWord | undefined) =>
 
 /**
  * What the inbox owes the feed (`inboxNow`): its cards' clashes and their stalled waits, each run's wait read through `released` and its
- * phase as the working set judged it; none of either where the inbox does not read.
+ * phase as the working set judged it; none of either where the inbox does not read. The factories a card waits to start a run in are kept in
+ * the working set, as they were where it does not read.
  */
 const inboxOfStep = (entries: PassRead, ws: WorkingSet, released: RunReleased) =>
   (Exit.isSuccess(entries)
     ? inboxNow(entries.value, openRuns(ws), released, (id) => phaseOfStatus(ws.advanced.get(id)?.status), ws.cardRuns)
     : Effect.failCause(entries.cause)
   ).pipe(
+    Effect.tap(({ queuedIn }) => Effect.sync(() => void (ws.queuedIn = queuedIn))),
     Effect.map(({ clashes, stalled }) => ({ clashes, waits: stalled }) satisfies { clashes?: FeedClashes; waits?: FeedWaits }),
     Effect.orElseSucceed(() => ({}) satisfies { clashes?: FeedClashes; waits?: FeedWaits }),
   );

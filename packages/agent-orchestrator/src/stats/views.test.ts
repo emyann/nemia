@@ -61,7 +61,7 @@ const runOn = (day: string) =>
     clock: { wallMs: 10, sessionsMs: 6, checksMs: 2, personMs: 1, slotMs: 0, runsMs: 0, cardsMs: 0, restMs: 1 },
   }) satisfies RunFact;
 
-const viewOf = (facts: Partial<Facts>, view: StatsQuery['view'], query: StatsQuery = {}) =>
+const viewOf = (facts: Partial<Facts>, view: Exclude<StatsQuery['view'], 'idle'>, query: StatsQuery = {}) =>
   statsViewOf({ tries: [], runs: [], frozen: [], ...facts }, { view, ...RANGE, ...query }, NOW);
 
 /** Each field a view of a tab answers that the whole read keeps for itself. */

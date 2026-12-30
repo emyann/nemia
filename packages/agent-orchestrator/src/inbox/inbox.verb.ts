@@ -620,10 +620,26 @@ const waitedOnNow = Effect.fnUntraced(function* (card: InboxCard, released: RunR
 type StalledWait = { factory: string; card: string; waits: string[] };
 
 /**
+ * The factories a card queued by hand waits to start a run in, the default one for a card that names none: a card whose run holds it still
+ * is left out.
+ * @param files The inbox folder's entries.
+ * @param claims Each card's claim, by its name.
+ */
+const queuedByHand = (files: PassCards, claims: ReadonlyMap<string, CardClaim>) =>
+  new Set(
+    files.flatMap(({ file, text, read }) => {
+      const claim = claims.get(file.slice(0, -'.md'.length));
+      if (!file.endsWith('.md') || (claim !== undefined && !claim.released)) return [];
+      const card = read ?? cardOrWhy(file, text);
+      return 'card' in card && card.card.queued !== undefined ? [card.card.factory ?? DEFAULT_NAMESPACE] : [];
+    }),
+  ) satisfies ReadonlySet<string> as ReadonlySet<string>;
+
+/**
  * What the inbox owes the feed now: each card of a factory that the card triggers of its factory would send to two workflows (`clash`),
  * its factory, its name and the triggers that clash; and each card whose wait only a person can release (`StalledWait`). It reads no run
  * record of its own: a card's runs are the pass's `runs`, so a pass costs what is in flight; no clash where no factory has a card
- * trigger, and no wait where no card names one.
+ * trigger, and no wait where no card names one. With them, the factories a card waits to start a run in (`queuedIn`).
  * @param files The inbox folder's entries the pass read once (`passCards`).
  * @param held The runs the pass holds, which with the runs of the cards that left it say which cards were started and what each passed
  * its work on to.
@@ -645,7 +661,7 @@ export const inboxNow = Effect.fn('inboxNow')(function* (
   const triggering = yield* triggeringOf(files, factories.values());
   const claims = yield* (yield* RunDoor).runs.claims();
   const waiting = yield* waitingOf(files, runs, released, phaseOf, undefined, claims);
-  if (triggering === undefined && waiting === undefined) return { clashes: [], stalled: [] };
+  if (triggering === undefined && waiting === undefined) return { clashes: [], stalled: [], queuedIn: queuedByHand(files, claims) };
   const listed = cardsListed(files, runs, yield* door.tries.list(), factories, triggering, waiting, claims);
   const clashes = listed.flatMap((l) =>
     l.clash !== undefined && l.factory !== null ? [{ factory: l.factory, card: l.name, by: [...l.clash] }] : [],
@@ -654,7 +670,8 @@ export const inboxNow = Effect.fn('inboxNow')(function* (
     const held = (l.waits ?? []).filter((w) => w.stalled);
     return held.length ? [{ factory: l.factory ?? DEFAULT_NAMESPACE, card: l.name, waits: held.map((w) => waitSaid(l.name, w)) }] : [];
   }) satisfies StalledWait[];
-  return { clashes, stalled };
+  const queued = listed.flatMap((l) => (l.queued && !l.startedAs.length ? [l.factory ?? DEFAULT_NAMESPACE] : []));
+  return { clashes, stalled, queuedIn: new Set(queued) as ReadonlySet<string> };
 });
 
 /**

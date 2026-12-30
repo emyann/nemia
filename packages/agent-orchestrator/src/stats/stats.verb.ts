@@ -36,13 +36,14 @@ import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
 import { bareSkillOf, deniedApart } from '../keys/index.ts';
 import type { SeriesMemo } from '../series/series.ts';
 import { seriesHealth } from '../series/series.store.ts';
-import { dayOf, factsOf, keysOf, type RunFact, type StatsQuery, type TryFact } from './stats.ts';
+import { dayOf, factsOf, idleKeepsNot, keysOf, type RunFact, type StatsQuery, type TryFact } from './stats.ts';
 import { statsViewOf } from './views.ts';
 import { frozenOf, type RunFrozen } from './marks.ts';
 import { deniedCallsOf, filesTouchedOf, refusedOf, skillsLoadedOf, skillsOfferedOf } from './discipline.ts';
 import { metadataLabels, type Labels } from '../labels/labels.ts';
 import { selectsLabels } from '../watch/selector.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { idleOver } from './idle.verb.ts';
 import { sessionRowsRead, statsRowsRead } from './rows.store.ts';
 
 /**
@@ -248,9 +249,14 @@ const mergedNow = Effect.fnUntraced(function* (id: string, git: BranchReader) {
  * The stats of every run in the store for `query`, as of `now` (`statsOf`), each run's facts off its rows (`statsRowsRead`). A run whose
  * row says a journal of it did not read is left out of the facts and named in `unreadable`, and what it froze is still compared. A selector
  * is judged on the labels each run holds (`selectsLabels`). The long-lived sessions' rows are read for the views that answer them alone.
- * The system's health is read over the days answered (`seriesHealth`).
+ * The system's health is read over the days answered (`seriesHealth`). The idle time is read off its own rows (`idleOver`), and no run's.
  */
 const statsOver = Effect.fnUntraced(function* (query: StatsQuery, now: Date, { series }: StatsOptions) {
+  const { view } = query;
+  if (view === 'idle') {
+    if (query.selectors?.length) return yield* Effect.fail(idleKeepsNot('selector', 'a label query'));
+    return yield* idleOver(query, now);
+  }
   const home = yield* StoreRoot;
   const { facts, unreadable } = yield* statsRowsRead();
   if (query.view === undefined || query.view === 'all' || query.view === 'steps')
@@ -272,7 +278,14 @@ const statsOver = Effect.fnUntraced(function* (query: StatsQuery, now: Date, { s
   }
   const taken = selectors.length ? (((run: string) => ids.has(run)) satisfies (run: string) => boolean) : undefined;
   const reads = query.view === undefined || query.view === 'all' || query.view === 'overview' || query.view === 'factories';
-  return statsViewOf(facts, query, now, unreadable, reads ? (from, to) => seriesHealth(home, from, to, series) : undefined, taken);
+  return statsViewOf(
+    facts,
+    { ...query, view },
+    now,
+    unreadable,
+    reads ? (from, to) => seriesHealth(home, from, to, series) : undefined,
+    taken,
+  );
 });
 
 /**

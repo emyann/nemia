@@ -275,6 +275,11 @@ const REFUSALS: readonly Refused[] = [
   ['stats, a view with --by', 'stats', ['--view', 'steps', '--by', 'agent'], ['--by', 'drop it']],
   ['stats, a view with --tally', 'stats', ['--view', 'agents', '--tally', 'x'], ['--tally', 'drop it']],
   ['stats, a view with --line', 'stats', ['--view', 'checks', '--line'], ['--line', 'drop it']],
+  ...['agent', 'step', 'workflow', 'repo'].map(
+    (key) => [`stats, the idle time with --${key}`, 'stats', ['--view', 'idle', `--${key}`, 'x'], [`--${key}`, 'drop it']] satisfies Refused,
+  ),
+  ['stats, the idle time with a label', 'stats', ['--view', 'idle', '-l', 'team=core'], ['drop it']],
+  ['stats, the idle time of one factory', 'stats', ['--view', 'idle', '--factory', 'x'], null],
   ['stats, the whole read with --by', 'stats', ['--view', 'all', '--by', 'agent'], null],
   ['stats, a whole query', 'stats', ['--from', '2026-09-01', '--to', '2026-09-30', '--by', 'agent', '--repo', '/r'], null],
 

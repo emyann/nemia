@@ -1421,10 +1421,17 @@ export type StatsBy = (typeof STATS_BY)[number];
 
 /**
  * The views `GET /api/stats` answers: the whole read (`all`, the default), a light `headline`, `factories` (every factory side by side),
- * and one for each Stats tab.
+ * one for each Stats tab, and `idle`, how long each factory sat idle and why.
  */
-export const STATS_VIEWS = ['all', 'headline', 'overview', 'factories', 'steps', 'agents', 'skills', 'checks'] as const;
+export const STATS_VIEWS = ['all', 'headline', 'overview', 'factories', 'steps', 'agents', 'skills', 'checks', 'idle'] as const;
 export type StatsView = (typeof STATS_VIEWS)[number];
+
+/**
+ * What a factory is doing, as its idle time counts it: at work (`busy`), or idle for one reason: Nemia keeps its work back (`held`), a run
+ * asks something of a person (`person`), what is open waits on something else (`outside`), or nothing is open (`empty`).
+ */
+export const STATS_ACTIVITIES = ['busy', 'held', 'person', 'outside', 'empty'] as const;
+export type StatsActivity = (typeof STATS_ACTIVITIES)[number];
 
 /**
  * The rules that work out an Insight of the Stats overview: an agent refused more calls, runs taking longer, a step's checks failing,

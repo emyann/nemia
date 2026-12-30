@@ -1,8 +1,8 @@
 /**
- * A file of a run's answered as it was asked (`?as=` of `steps.file`, `steps.gateFile` and `runs.baseFile`), and what makes a kept file's
- * preview (`files.content`, files/files.ts): the file, or a smaller picture made of it with sharp on each request and kept by nobody
- * here: a `thumbnail`, for a strip or a row (about 11 ms and 2 KB), or a `preview`, the whole picture for a frame, held to `PreviewMost`
- * bytes so that a pair of them holds up nothing on a slow road.
+ * A file of a run's answered as it was asked (`?as=` of `steps.file`, `steps.gateFile`, `runs.baseFile` and `runs.changedFile`), and what
+ * makes a kept file's preview (`files.content`, files/files.ts): the file, or a smaller picture made of it with sharp on each request and
+ * kept by nobody here: a `thumbnail`, for a strip or a row (about 11 ms and 2 KB), or a `preview`, the whole picture for a frame, held to
+ * `PreviewMost` bytes so that a pair of them holds up nothing on a slow road.
  *
  * sharp is loaded at the first one asked, so a process nobody asks for one never holds its library. The pictures it decodes are held
  * outside the JavaScript heap, so what it takes is bounded here: two at a time for the app (`SmallPictures`), one thread each, none of them
@@ -170,7 +170,7 @@ export type PictureAsked = { readonly as?: 'thumbnail' | 'preview'; readonly bes
  * @param cacheControl How long the answer may be kept, whichever it is.
  */
 export const servedAs = async (
-  s: Pick<Served, 'inRequest'>,
+  s: Pick<Served, 'inRequest' | 'memo'>,
   name: string,
   file: Uint8Array,
   asked: PictureAsked,

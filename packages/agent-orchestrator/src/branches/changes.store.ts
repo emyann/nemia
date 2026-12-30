@@ -1,7 +1,7 @@
 /**
  * What a repository run's branches changed, as its place's `report` says it on each read: for a decision, with the diffs it shows
- * (`changesOf`), and in counts alone (`branchesChanged`). Nothing is kept between reads: each reads the place live, and an answer the
- * place refuses or never gives is said as not known (`notKnown`), never as a branch that changed nothing.
+ * (`changesOf`), and with none, its files and what they touched (`branchesChanged`). Nothing is kept between reads: each reads the
+ * place live, and an answer the place refuses or never gives is said as not known (`notKnown`), never as a branch that changed nothing.
  *
  * Beneath the verbs, beside `branches.store.ts`: it asks the place it is handed and reads nothing else, and `runner.ts`
  * re-exports `changesOf`.
@@ -65,10 +65,11 @@ const requestOf = (run: RepositoryRun, ask: Ask) =>
     ...ask,
   }) satisfies PlaceRequests['report'];
 
-/** The answer of a `report`, or what the place said instead: its refusal, or why it was not heard. */
+/** The answer of a `report`, or what the place said instead: its refusal, or why it was not heard, and which. */
 function heardOf(outcome: PlaceOutcome<'report'>) {
   if ('answer' in outcome) return outcome.answer;
-  return { unknown: 'refused' in outcome ? outcome.refused : `the place's report was not heard: ${outcome.unread.said}` };
+  if ('refused' in outcome) return { unknown: outcome.refused, why: 'refused' } as const;
+  return { unknown: `the place's report was not heard: ${outcome.unread.said}`, why: 'unheard' } as const;
 }
 
 /**
@@ -92,7 +93,8 @@ const addedText = (diff: string) =>
 
 /**
  * One branch as a `report` read it: its commit, the commit it was measured from, its files and what it touched; or the sentence saying it
- * is not known, `gone` where the place has no branch of the name.
+ * is not known, and why: `gone` where the place has no branch of the name, `refused` where it refused the read, `unheard` where it gave no
+ * answer, so asking again may.
  */
 type BranchRead =
   | {
@@ -102,7 +104,7 @@ type BranchRead =
       readonly files: readonly ChangedFile[];
       readonly radius: Radius;
     }
-  | { readonly branch: string; readonly error: string; readonly gone: boolean };
+  | { readonly branch: string; readonly error: string; readonly why: 'gone' | 'refused' | 'unheard' };
 
 /**
  * Each of `branches`, a name or a commit, read by one `report` that asks no diff: its files, grouped by the workspaces of the base's
@@ -114,30 +116,32 @@ const branchesRead = Effect.fnUntraced(function* (place: Place, run: RepositoryR
   const report = yield* reportOf(place, run, { branches, atBase: ['package.json'] });
   const workspaces = 'unknown' in report ? [] : workspacesIn(report.atBase['package.json']);
   const read: BranchRead[] = branches.map((branch) => {
-    if ('unknown' in report) return { branch, error: notKnown(report.unknown), gone: false };
+    if ('unknown' in report) return { branch, error: notKnown(report.unknown), why: report.why };
     const [files, commit, from] = [report.files[branch], report.at.tips[branch], report.at.from[branch]];
     if (files === undefined || commit === undefined || from === undefined)
-      return { branch, error: notKnown(`the place has no branch ${branch} in ${run.repo}`), gone: true };
+      return { branch, error: notKnown(`the place has no branch ${branch} in ${run.repo}`), why: 'gone' };
     return { branch, commit, from, files, radius: radius(files, workspaces, globs) };
   });
   return read;
 });
 
 /**
- * What each of `branches` changed, in counts, under the branch's name: read by its name, or by the tip the run recorded (`run.tips`) where
- * the place no longer has the branch. One the place cannot read either way is not known, in the place's words.
+ * What each of `branches` changed, its files and what they touched, under the branch's name: read by its name, or by the tip the
+ * run recorded (`run.tips`) where the place no longer has the branch. One the place cannot read either way is not known, in the place's
+ * words.
  * @param place The run's place, which reads the repository.
  * @param run The repository run, whose base the branches are read against.
  * @param branches The branches read.
  */
 export const branchesChanged = Effect.fnUntraced(function* (place: Place, run: RepositoryRun, branches: readonly string[]) {
   const named = yield* branchesRead(place, run, [...new Set(branches)], NO_RADIUS);
-  const tipOf = (one: BranchRead) => ('error' in one && one.gone ? run.tips?.[one.branch] : undefined);
+  const tipOf = (one: BranchRead) => ('error' in one && one.why === 'gone' ? run.tips?.[one.branch] : undefined);
   const tips = named.map(tipOf).filter((tip) => tip !== undefined);
   const kept = yield* branchesRead(place, run, [...new Set(tips)], NO_RADIUS);
   return named.map((one) => {
     const at = kept.find(({ branch }) => branch === tipOf(one));
-    return at === undefined || 'error' in at ? one : { ...at, branch: one.branch };
+    if (at === undefined || ('error' in at && at.why !== 'unheard')) return one;
+    return { ...at, branch: one.branch };
   });
 });
 

@@ -1,7 +1,7 @@
 /**
  * The run's panel at rest, beside the step list where there is room and under it where there is not: only what the record fills.
- * Changed, the files and lines of its result, merged or not, by the part of the repository; Made, each thing a done step made, what
- * consumes it and its one line, with the way to it on the step's page; Sent, the runs and cards its nodes started
+ * Changed, the files and lines of its result, merged or not, by the part of the repository, and the pictures it changed; Made, each thing a
+ * done step made, what consumes it and its one line, with the way to it on the step's page; Sent, the runs and cards its nodes started
  * and filed; and Spent, each capped step's cost against its cap.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { Body, Label } from 'ui/ds';
 import { CutTag, DiffCount, Reading, ReadingLines } from 'ui/parts';
 import { Rereading, LimitBar, TextLink, ReadTrouble } from '../look';
+import { BranchPictures } from './BranchPictures';
 import { CardsDone } from './CardsDone';
 
 /** A block of the panel: its name over what it holds, held back whole while `reading`, since it may turn out to hold nothing. */
@@ -38,10 +39,10 @@ function Block({ name, reading = false, children }: { name: string; reading?: bo
 type BranchChanged = RunChanged['branches'][number];
 
 /**
- * One branch's change: its name where the run has several, its files and lines, and its groups, the one with most files first. One that
- * could not be read says so.
+ * One branch's change: its name where the run has several, its files and lines, its groups, the one with most files first, and the
+ * pictures it changed. One that could not be read says so.
  */
-function BranchLines({ change, named }: { change: BranchChanged; named: boolean }) {
+function BranchLines({ run, change, named }: { run: string; change: BranchChanged; named: boolean }) {
   return (
     <div data-changed-branch={change.branch} className="min-w-0 space-y-2">
       {named && (
@@ -74,6 +75,7 @@ function BranchLines({ change, named }: { change: BranchChanged; named: boolean 
                 </Body>
               ))}
           </ul>
+          <BranchPictures run={run} change={change} named={named} />
         </>
       )}
     </div>
@@ -111,7 +113,7 @@ function Changed({ run }: { run: RunDetail }) {
     <Block name="Changed">
       <Rereading rereading={shown === 'rereading'} label="Reading files…" className="space-y-4">
         {branches.map((change) => (
-          <BranchLines key={change.branch} change={change} named={(data?.branches.length ?? 0) > 1} />
+          <BranchLines key={change.branch} run={run.id} change={change} named={(data?.branches.length ?? 0) > 1} />
         ))}
       </Rereading>
     </Block>

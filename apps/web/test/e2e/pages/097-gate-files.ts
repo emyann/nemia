@@ -17,9 +17,10 @@ export default {
    * A gate that asks a yes for each file its branch changed: REGATED is written with two pictures its build changed in a repository of its
    * own. Each is drawn before against after, both read from the api at the gate's two commits. The first is accepted, which shows the
    * second; Open wide shows that pair in the viewer's sheet, at an address of its own, and one Back closes it on the gate with its one
-   * file still left: on the run's page, and in the window its card opens on the runs page with the same run in the side sheet beside it.
-   * On the run's page the second is then declined with words, and the press, which waited, then sends the work back. The store holds the
-   * ask for build's next try, with the words, the path declined and the file accepted. The run is then taken back, from the runs page.
+   * file still left: on the run's page, which compares the same pictures under Changed, and in the window its card opens on the runs page
+   * with the same run in the side sheet beside it. On the run's page the second is then declined with words, and the press, which waited,
+   * then sends the work back. The store holds the ask for build's next try, with the words, the path declined and the file accepted. The
+   * run is then taken back, from the runs page.
    */
   name: 'gate-files',
   route: '/runs',
@@ -63,6 +64,10 @@ export default {
       await goTo(`/runs/${REGATED.id}`);
       await expectVisible(owed.locator('[data-files-left="2"]'), 'the gate says two files are left');
       await expectVisible(pair(first), `${first} is drawn before against after, both read`);
+      await expectVisible(
+        page.locator('[data-at-rest="changed"] :not([data-ahead]) > [data-pair-state="compared"]'),
+        'under Changed, the first picture is compared too, both sides read from the api at the commits its branch lies between',
+      );
       await settled(page);
       await photograph(gate, path.join(OUT, `gate-files-${await themeOf(page)}.png`));
 

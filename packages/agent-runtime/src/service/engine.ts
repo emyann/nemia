@@ -378,8 +378,8 @@ export type EngineShape = {
    * given, to the session of the attempt in flight through the task's own harness, and then journalled as a
    * `said` entry — `at`, `attempt`, `text`, `after` — which is returned, and which `view` carries as `state.said`. `after` is
    * the last event the session's transcript held, read before the words go (`transcriptEndOf`): what the session writes of
-   * them comes after it in its transcript, whatever either clock reads. `options.by` is who says them, in the caller's words: it is
-   * journalled with them, and never read by `decide`.
+   * them comes after it in its transcript, whatever either clock reads. `options.by` is who says them, in the caller's words, and
+   * `options.actor` the same as the caller's own fields: both are journalled with them, and never read by `decide`.
    *
    * A task that has started no attempt has no session to hand them to, and they are kept for its first: journalled as a `said` with
    * `ahead: true`, for attempt 1, and held by the brief that attempt is spawned with, under `## Said before you started`, with who said

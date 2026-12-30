@@ -1691,8 +1691,9 @@ record whose whole use is to be believed.
 **Words said before the session begins are kept.** A task that has started no attempt — queued for a slot, say — has no session to
 hand them to, so `say` journals them as a `said` with `ahead: true`, for attempt 1, and answers with that entry. The attempt is spawned
 with the filed brief and, after it, `## Said before you started`: each word in a fence, under who said it and when (`briefWithSaid`,
-`src/core/said-ahead.ts`). Who said it is `by`, which the caller gives (`engine.say(id, text, { by: 'owner, on laptop' })`); it is
-journalled on every `said`. The journal's order keeps them exactly once: the store refuses an `ahead` entry once the attempt's
+`src/core/said-ahead.ts`). Who said it is `by`, which the caller gives (`engine.say(id, text, { by: 'owner, on laptop' })`),
+and `actor`, the caller's own fields for the same, which the runtime keeps as given and never reads; both are journalled on every
+`said`. The journal's order keeps them exactly once: the store refuses an `ahead` entry once the attempt's
 `starting` entry is there (`AttemptOutOfOrder`, judged inside its own lock or transaction), and `say` then hands the words to the
 session. Between that entry and the harness listing the session, `say` looks again every 100 ms, for at most 15 s from the start: 104 ms
 at the median and 184 ms at the most, in 40 starts of the stand-in Claude Code. A task stopped before it started has the words on its

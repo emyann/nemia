@@ -7,9 +7,10 @@
  * Each is absolute, there and named once, by the name git reads it by, a link as the link. An entry git would obey if it appeared is made
  * first, empty, since what is not there cannot be mounted: a `config.worktree` in each folder, and the folders of hooks, attributes,
  * submodules, remotes and worktrees. Branches are read but those of `run`, the run the workspace was cut for, whose folder is written; with
- * `run` null, for a session in the checkout itself, the checkout's are written and no run's. A file an include names is read too where the session could write it, whether git takes it now or
- * not. A folder in no repository answers none. Refuses a `workspace` that is no directory, a file an include names that is not there and
- * that the session could make, a repository that keeps its branches in no files, and a file to read reached through a link the session could replace.
+ * `run` null, for a session in the checkout itself, the checkout's are written and no run's. A file an include names is read too where the
+ * session could write it, whether git takes it now or not. A folder in no repository answers none. Refuses a `workspace` that is no
+ * directory, a file an include names that is not there and that the session could make, a repository that keeps its branches in no files,
+ * and a file to read reached through a link the session could replace.
  *
  * No credential is among them: a key and a credential helper's store are read by other programs, and the place names neither.
  */

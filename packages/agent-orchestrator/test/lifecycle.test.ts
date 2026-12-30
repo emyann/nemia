@@ -395,6 +395,35 @@ describe("a run on a clone works from its remote's base: the checkout is brought
   );
 });
 
+describe('a step that signed off, whose work its place refuses to hand off', () => {
+  const s = story(test);
+  const WHY = "the session ended on another run's branch";
+  let id = '';
+  s.test('nothing after it starts, its check included, and the run says why until the work is handed off', async () => {
+    const dir = folderOf({ implement: ['check: npm test'], review: ['after: implement'] });
+    id = (await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir }))).id;
+    await tick(id);
+    fs.writeFileSync(path.join(ROOT, 'worktrees', id, LINE_NAME, 'left.txt'), 'work\n');
+    stage.board().settle(`${id}-implement`, 'succeeded', SIGNED);
+    const place = placeAnswering('handoff', { refused: WHY });
+    for (const pass of [1, 2]) {
+      const ticked = await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)).pipe(Effect.provide(place.layer)));
+      assert.deepEqual([ticked.checked, ticked.filed, place.asked()], [[], [], pass], `pass ${pass}`);
+      assert.deepEqual(runRecord(ROOT, id).steps.implement.handOffRefused, { taskId: `${id}-implement`, message: WHY });
+      const { runs } = (await typed(['ls', id], stage.board().e, undefined, stage.place().place, ENV)) as RunsListed;
+      const row = runs[0]?.listed.steps.find((step) => step.name === 'implement');
+      namesFor('its row', row?.note ?? '', WHY);
+      assert.ok(runs[0]?.listed.waitingOnYou.includes('implement'), 'the run waits on a person');
+    }
+  });
+  s.test('once the place takes it, the work is committed, the refusal is gone and the check is filed on that pass', async () => {
+    assert.deepEqual((await tick(id)).checked, ['implement']);
+    const { handOffRefused, handedOff } = runRecord(ROOT, id).steps.implement;
+    assert.deepEqual([handOffRefused, handedOff], [undefined, `${id}-implement`]);
+    assert.equal(uncommitted(path.join(ROOT, 'worktrees', id, LINE_NAME)), '');
+  });
+});
+
 describe('a failed step, then a cancelled run', () => {
   const s = story(test);
   let failed = '';

@@ -221,41 +221,54 @@ true`,
     assert.notEqual(gitWorld.tip(at.repo, at.branch), before[0], 'its own it moves');
   });
 
-  test('git on the host tidies up and removes another run while a session works, and the session still commits and moves no other', WAITED, async (t) => {
-    const at = cut(t, '', [], (repo) => {
-      gitWorld.branch(repo, 'wf/r-9/run', { 'nine.txt': 'nine\n' });
-      for (const [key, value] of [['gc.auto', '1'], ['gc.autoDetach', 'false'], ['gc.packRefs', 'true']] as const)
-        execFileSync('git', ['config', key, value], { cwd: repo });
-      for (let i = 0; i < 400; i++) execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo, input: `loose ${i}` });
-    });
-    const [ready, go] = ['ready', 'go'].map((name) => path.join(at.own, name)) as [string, string];
-    const running = session(
-      t,
-      at,
-      `touch "$WF_STEP_FILES/ready"
+  test(
+    'git on the host tidies up and removes another run while a session works, and the session still commits and moves no other',
+    WAITED,
+    async (t) => {
+      const at = cut(t, '', [], (repo) => {
+        gitWorld.branch(repo, 'wf/r-9/run', { 'nine.txt': 'nine\n' });
+        for (const [key, value] of [
+          ['gc.auto', '1'],
+          ['gc.autoDetach', 'false'],
+          ['gc.packRefs', 'true'],
+        ] as const)
+          execFileSync('git', ['config', key, value], { cwd: repo });
+        for (let i = 0; i < 400; i++) execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo, input: `loose ${i}` });
+      });
+      const [ready, go] = ['ready', 'go'].map((name) => path.join(at.own, name)) as [string, string];
+      const running = session(
+        t,
+        at,
+        `touch "$WF_STEP_FILES/ready"
 until test -e "$WF_STEP_FILES/go"; do sleep 0.1; done
 ${COMMIT}
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 set +e
 for file in packed-refs config; do echo '# written' >> "$common/$file" && echo "$file is written"; done
 true`,
-    );
-    await until(t, () => fs.existsSync(ready), () => 'the session is at work', { everyMs: 50 });
-    const place = gitPlace();
-    const tidied = () => fs.readdirSync(path.join(at.repo, '.git', 'objects', 'pack')).length > 0;
-    assert.equal(tidied(), false);
-    const removed = place.askNow('remove', { repo: at.repo, workspaces: [], branches: ['wf/r-9/run'] });
-    assert.ok('answer' in removed && removed.answer.deleted.length === 1, JSON.stringify(removed));
-    const followed = place.askNow('follow', { repo: at.repo });
-    assert.ok('answer' in followed, JSON.stringify(followed));
-    assert.equal(tidied(), true, 'git tidied the repository up');
-    fs.writeFileSync(go, '');
-    const ran = await running;
-    assert.ok(ran.ok, ran.said);
-    assert.equal(ran.said.includes('is written'), false, ran.said);
-    assert.notEqual(gitWorld.tip(at.repo, at.branch), null);
-    assert.equal(gitWorld.read(at.repo, at.branch).message, 'made behind the wall');
-  });
+      );
+      await until(
+        t,
+        () => fs.existsSync(ready),
+        () => 'the session is at work',
+        { everyMs: 50 },
+      );
+      const place = gitPlace();
+      const packs = () => fs.readdirSync(path.join(at.repo, '.git', 'objects', 'pack')).sort();
+      const packed = packs();
+      const removed = place.askNow('remove', { repo: at.repo, workspaces: [], branches: ['wf/r-9/run'] });
+      assert.ok('answer' in removed && removed.answer.deleted.length === 1, JSON.stringify(removed));
+      const followed = place.askNow('follow', { repo: at.repo });
+      assert.ok('answer' in followed, JSON.stringify(followed));
+      assert.notDeepEqual(packs(), packed, 'git tidied the repository up');
+      fs.writeFileSync(go, '');
+      const ran = await running;
+      assert.ok(ran.ok, ran.said);
+      assert.equal(ran.said.includes('is written'), false, ran.said);
+      assert.notEqual(gitWorld.tip(at.repo, at.branch), null);
+      assert.equal(gitWorld.read(at.repo, at.branch).message, 'made behind the wall');
+    },
+  );
 });
 
 /**

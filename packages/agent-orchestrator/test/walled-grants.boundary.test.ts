@@ -131,7 +131,20 @@ const filed = async (t: TestContext) => {
   );
   const workspaceOf = (step: string) => run.steps[step].workspace ?? run.workspace;
   const artifacts = path.join(root, 'runs', id, 'artifacts');
-  return { root, repo, codexHome, tmp, artifacts, workspaceOf, turn: turn.id, homed, placed, turned, frozen: runHomeAt(root, run) ?? '' };
+  return {
+    run: id,
+    root,
+    repo,
+    codexHome,
+    tmp,
+    artifacts,
+    workspaceOf,
+    turn: turn.id,
+    homed,
+    placed,
+    turned,
+    frozen: runHomeAt(root, run) ?? '',
+  };
 };
 
 /** A path a session may write: why it is safe, or, where it is not yet, what is wrong with it and the part or card that owes closing it. */
@@ -150,12 +163,23 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
     [
       {
         path: shared,
-        why: 'every worktree of the clone shares it: what git obeys in it is read-only, and the host runs no hook and refuses a commondir',
-        owed: "card: A session moves only its own run's branches",
+        why: 'every worktree of the clone shares it: what git obeys in it and every branch is read-only, and the host runs no hook, refuses a commondir and writes through no ref that leads to a branch',
       },
       {
         path: path.join(shared, 'objects'),
         why: 'its commits are written there; named alone, it cannot be moved from around objects/info',
+      },
+      ...(process.platform === 'darwin'
+        ? []
+        : [
+            {
+              path: path.join(shared, 'refs'),
+              why: 'the wall binds it so the folder of branches is not moved: tags, stashes and what a fetch reads are written there',
+            },
+          ]),
+      {
+        path: path.join(shared, 'refs', 'heads', 'wf', at.run),
+        why: "its own run's branches, in a folder of their own: every other branch lies outside it",
       },
       {
         path: path.join(shared, 'worktrees', path.basename(at.workspaceOf(step))),

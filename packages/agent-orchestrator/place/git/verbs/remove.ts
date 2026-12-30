@@ -1,8 +1,9 @@
 /**
  * `remove`: take away what a run left in a repository. Takes `{ repo, workspaces, branches }`; removes each worktree of `workspaces` by
  * `git worktree remove`, never forced, so git refuses one that holds a change; then prunes git's list of worktrees whose directory is gone;
- * then deletes each branch of `branches`, and a run's folder of branches once none is left in it. Answers `{ removed, left, deleted, kept }`:
- * what went, and what git would not remove or delete, each with why. Refuses a repository that is no directory.
+ * then deletes each branch of `branches`, and a run's folder of branches once none is left in it. Answers
+ * `{ removed, left, deleted, kept }`: what went, and what git would not remove or delete, each with why. Refuses a repository that is no
+ * directory.
  *
  * A branch is deleted by `git update-ref`: `git branch -D` rewrites git's configuration and `packed-refs` each time, and on Linux a session
  * at work given either to read could then write the new one. A branch packed before is still taken out of `packed-refs`, which rewrites it.

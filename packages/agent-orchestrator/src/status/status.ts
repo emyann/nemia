@@ -192,7 +192,8 @@ export const branchWord = (run: Pick<Run, 'branch'>, s: BranchStanding) =>
  * handed a name with no file behind it. Read off the record, never the disk: a file a check or a prune removes later unsigns nothing.
  *
  * **So is the work it left uncommitted.** Where the run's place refuses to commit it (`StepRecord.handOffRefused`), as when the session
- * ended on a branch that is not the run's, the step is `unsigned` until it is: a check, and the step after, would judge or start without it.
+ * ended on a branch that is not the run's, the step is `unsigned` until it is: a check, and the step after, would judge or start
+ * without it.
  *
  * **The check's own phase is the verdict.** The detached worker maps the command's exit code to
  * `done` or `failed`; the exit code its attempt recorded is the number shown to a person, and

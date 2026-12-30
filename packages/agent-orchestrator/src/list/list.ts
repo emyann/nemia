@@ -507,9 +507,15 @@ const notedSaid = (run: Run, name: string, saidTo: NonNullable<ListingInput['sai
   return [saidWord(heard), saidBeforeWord(unfiled + ahead)].filter(Boolean).join(' · ');
 };
 
-/** What a step's note says of the pass: the need that holds it, and the steps it runs without. */
+/** What a step's note says of the pass: why its work is not handed off, the need that holds it, and the steps it runs without. */
 const besidesNote = (assessed: Assessment, run: Run, step: StepSpec) =>
-  [neededNote(assessed, run, step), withoutNote(run, step.name)].filter(Boolean).join(' · ');
+  [
+    ...unhandedOf(run.steps[step.name]).map((why) => `its work is not handed off: ${why}`),
+    neededNote(assessed, run, step),
+    withoutNote(run, step.name),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 /** The row of a step neither its task nor its gate words: idle (`idleRow`), or omitted, with how it ended as its own row said it before. */
 const restingRow = (
@@ -635,10 +641,7 @@ function listedSteps(
               ? acceptedNote(step, run, accepted)
               : tryNote(step, run.steps[step.name], steps, Boolean(answerOf(run, step.name, answers)));
     const gate = atGates.has(step.name) && !retry ? gateNote(run, step.name, sendBackTo(step, run)) : '';
-    const unhanded = unhandedOf(run.steps[step.name]).map((why) => `its work is not handed off: ${why}`);
-    const note = [...unhanded, tried, gate, besidesNote(assessed, run, step), row.note, notedSaid(run, step.name, saidTo)]
-      .filter(Boolean)
-      .join(' · ');
+    const note = [tried, gate, besidesNote(assessed, run, step), row.note, notedSaid(run, step.name, saidTo)].filter(Boolean).join(' · ');
     const roundDue = round && !retry ? { roundDue: true as const } : {};
     return { ...row, ...(note ? { note } : {}), ...roundDue, ...taskRow(run.steps[step.name]?.taskId, ranOnOf, deniedOf), ...cost };
   });

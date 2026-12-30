@@ -40,10 +40,13 @@ export const gitAccess: GitAccessOf = (entry, ours) => {
  * folder, since a mount of a file is lost once the host's git replaces the file, and one of a folder is not.
  * @param ours The folder of the run's branches, or null for a session in the checkout itself.
  */
-export const namedFor = (ours: string | null): readonly GitEntry[] => [
-  ...['objects', 'objects/info', 'config', 'config.worktree', 'hooks', 'info', 'modules', 'remotes', 'branches', 'worktrees'].map(
-    (name) => ({ folder: 'shared', name }) as const,
-  ),
-  ...['packed-refs', ...(ours === null ? [EVERY_RUN] : ['HEAD', 'refs/heads', ours])].map((name) => ({ folder: 'shared', name }) as const),
-  ...['commondir', 'gitdir', 'config', 'config.worktree'].map((name) => ({ folder: 'own', name }) as const),
-];
+export const namedFor = (ours: string | null) =>
+  [
+    ...['objects', 'objects/info', 'config', 'config.worktree', 'hooks', 'info', 'modules', 'remotes', 'branches', 'worktrees'].map(
+      (name) => ({ folder: 'shared', name }) as const,
+    ),
+    ...['packed-refs', ...(ours === null ? [EVERY_RUN] : ['HEAD', 'refs/heads', ours])].map(
+      (name) => ({ folder: 'shared', name }) as const,
+    ),
+    ...['commondir', 'gitdir', 'config', 'config.worktree'].map((name) => ({ folder: 'own', name }) as const),
+  ] satisfies readonly GitEntry[];

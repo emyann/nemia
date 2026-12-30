@@ -64,6 +64,7 @@ const strayWords = (file: string, to: string) =>
   `${file} leads to ${to}, and git would write there in its place: a session may have left it. Remove it (rm '${file}'), then ask again`;
 
 /** Every entry under `dir` that is no folder, a link included, those under the folder `but` left out. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
 function* filesUnder(dir: string, but?: string): Generator<string> {
   for (const entry of unlessGone(() => fs.readdirSync(dir, { withFileTypes: true })) ?? []) {
     const at = path.join(dir, entry.name);

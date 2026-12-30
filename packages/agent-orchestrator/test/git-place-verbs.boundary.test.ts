@@ -699,7 +699,7 @@ test("beside names each file git read its configuration from once, by the name g
     assert.ok(fs.existsSync(path.join(shared, made)), `${made} is made, so it can be mounted`);
 });
 
-/** The file git keeps the ref `ref` of the repository `dir` in, and that ref made to lead to `to` there, as a session that writes the file can. */
+/** The file git keeps the ref `ref` of the repository `dir` in, and that ref made to lead to `to` there, as a session can. */
 const refFile = (dir: string, ref: string) => path.join(fs.realpathSync(dir), '.git', ref);
 const leads = (dir: string, ref: string, to: string) => {
   fs.mkdirSync(path.dirname(refFile(dir, ref)), { recursive: true });

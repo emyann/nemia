@@ -284,18 +284,7 @@ export const advancePass = Effect.fn('advancePass')(
     const wrote =
       noteOmissions(ran, steps, assessed) ||
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
-      [
-        tips,
-        heldFirst,
-        handed.marked,
-        handed.refused,
-        lacking.read,
-        asksJudged.read,
-        joins.wrote,
-        gateFiles.wrote,
-        marked.length,
-        timed,
-      ].some(Boolean) ||
+      [tips, heldFirst, handed.wrote, lacking.read, asksJudged.read, joins.wrote, gateFiles.wrote, marked.length, timed].some(Boolean) ||
       Boolean(settled.marks.settlesCounted) ||
       [ran.setup, ran.installs].some((now, i) => now !== before[i]);
     yield* pinsWritten(ran, pinned, wrote, {
@@ -474,9 +463,9 @@ const stopCancelled = Effect.fnUntraced(function* (e: Engine, run: Run, r: RunRe
 /**
  * Hand off every step owed it (`handOffOwed`) while the run is there, collect what each named, and write its closeout beside them
  * (`handCloseout`): answers with the notes collecting said,
- * and with why a hand-off was not made, whether a hand-off was marked on the record, and whether a refusal was written there or taken off
- * (`refusalKept`). A repository run's step is handed off by its `handoff`, asked of `place`, and marked only on its answer: one refused or
- * not heard is asked again on the next pass, and one refused holds what comes after the step until it is made.
+ * and with why a hand-off was not made, whether a hand-off was marked on the record, and whether the record was written, a refusal
+ * kept there included (`refusalKept`). A repository run's step is handed off by its `handoff`, asked of `place`, and marked only on its
+ * answer: one refused or not heard is asked again on the next pass, and one refused holds what comes after the step until it is made.
  */
 const handOffAll = Effect.fnUntraced(function* (run: Run, r: RunRead, place: Place) {
   const home = yield* StoreRoot;
@@ -504,7 +493,7 @@ const handOffAll = Effect.fnUntraced(function* (run: Run, r: RunRead, place: Pla
     const [paired = []] = yield* filesPaired(home, place, run, name, [filesNamed(home, run, name, said)]);
     collected.push(...handCloseout(home, run, step, said, paired));
   }
-  return { collected, marked, refused };
+  return { collected, marked, wrote: marked || refused };
 });
 
 /** Why the place refused to hand off the task `name` is on, kept on its record: whether it was not there already. */

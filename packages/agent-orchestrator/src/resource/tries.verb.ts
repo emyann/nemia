@@ -27,8 +27,8 @@ import {
   type Run,
   tryNote,
 } from '../run.ts';
-import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
-import type { StepOutput, StepView } from '../step/step.ts';
+import { LOOP_REPLIES, outputFields, outputOwners, type StepSpec } from '../workflow.ts';
+import type { OutputOwner, StepOutput, StepView } from '../step/step.ts';
 import { closeoutRefusals, questionRefusals } from '../question/index.ts';
 import { asksRefusals, stepAsksOf } from '../step-asks/step-asks.ts';
 import type { TryAsked } from '../../contracts/try-asked.contract.ts';
@@ -124,7 +124,8 @@ export type StepReply = { finding: string; answer: string; why: string };
  * `tallies` is each count its step declares (`tally:`), valued by `tallyValuesIn` off this closeout, in the step's order,
  * empty where it declares
  * none. `shapes` is the shape (objects' `FIELD_SHAPES`) of each field of `schema` its step's output marked by `x-shape`, absent where it
- * marked none — as on a run frozen before shapes were kept.
+ * marked none — as on a run frozen before shapes were kept. `owners` is who declares each field of `schema` (`outputOwners`), its agent
+ * or the step, with the schema file, off the same frozen step; absent where that is not known, as on a run frozen before it was kept.
  *
  * `questions` is what it asks a person through its question fields (`askedQuestions`): each field whose schema is the package's shape
  * of questions and whose value decodes as them, in the schema's order. Empty for a closeout that asks none; a field that does not decode
@@ -152,6 +153,7 @@ export type StepCloseout = {
   replies: StepReply[] | null;
   schema: Record<string, unknown>;
   shapes?: Record<string, FieldShape>;
+  owners?: Record<string, OutputOwner>;
   tallies: { tally: string; value: number | null }[];
   questions: Asked[];
   raw: unknown;
@@ -306,6 +308,7 @@ export function closeoutIn(
     replies: Array.isArray(replies) ? replies.map(replyOf) : null,
     schema: Object.fromEntries(fields.map((field) => [field, declared[field]])),
     ...shapesServed(step, fields),
+    ...ownersServed(step, fields),
     tallies: (step.tally ?? []).flatMap((tally) => tallyValuesIn(tally, c.output)),
     questions,
     raw: said,
@@ -440,6 +443,12 @@ function shapesServed(step: StepSpec, fields: readonly string[]) {
   const marked = step.output?.shapes ?? {};
   const shapes = Object.fromEntries(fields.flatMap((field) => (marked[field] === undefined ? [] : [[field, marked[field]]])));
   return Object.keys(shapes).length ? { shapes } : {};
+}
+
+/** Who declares each of `fields` (`outputOwners`), as a closeout serves it: none where none is known. */
+function ownersServed(step: StepSpec, fields: readonly string[]) {
+  const owners = outputOwners(step, fields);
+  return Object.keys(owners).length ? { owners } : {};
 }
 
 /**

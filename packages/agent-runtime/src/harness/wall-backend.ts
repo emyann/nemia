@@ -5,7 +5,9 @@
  * mechanisms of Anthropic's sandbox runtime (`@anthropic-ai/sandbox-runtime`), whose profile and argv this renders for one session.
  * What the session may reach is the pure decision `wallOf` (`wall.ts`): its folder, mounts and the harness's own folders, the system's
  * folders and the programs it runs; not the rest of the home, the stores or the client's config. `readOnly` is the system's for every
- * process. The network is left open. On Linux bubblewrap gives the session a pid namespace of its own and keeps its process group
+ * process. The network is left open. Each session has a temp folder of its own: an empty `/tmp` on Linux, and on macOS, where Seatbelt
+ * gives none, a folder made for it inside the user's (`session-temp.ts`), the rest of which it neither reads nor writes. On Linux
+ * bubblewrap gives the session a pid namespace of its own and keeps its process group
  * (no `--new-session`, since a detached session has no terminal to inject into), so the worker's SIGTERM to the group still reaches it.
  * The worker is not walled: it writes the run file and the log under the runtime's store. The cgroup scope stays outside the wall, around
  * the worker, and is the memory wall on Linux.
@@ -21,6 +23,7 @@ import { instantNow } from '../core/engine/now.ts';
 import { askedOf, placementOf, wallsOf, type AskedWord, type Backend, type Holds, type Wrap, type WrapFile } from './backend.ts';
 import { hostBackend, type ScopeAt } from './host.ts';
 import type { SpawnRequest } from './seam.ts';
+import { sessionTempMade } from './session-temp.ts';
 import { holds } from './wall-holds.ts';
 import { wallOf } from './wall.ts';
 
@@ -340,9 +343,8 @@ const machineOf = (r: SpawnRequest, own: readonly string[], told: readonly strin
   const darwin = process.platform === 'darwin';
   const tokens = Object.values(r.mcpTokenFiles ?? {}).map((file) => path.dirname(file));
   const login = r.credentialsFolder === undefined ? [] : [r.credentialsFolder];
-  const tmp = darwin && process.env.TMPDIR ? [realOf(process.env.TMPDIR)] : [];
   return {
-    writes: [...own, ...tmp].filter(exists).map(realOf),
+    writes: own.filter(exists).map(realOf),
     reads: [
       ...(darwin ? [] : [...LINUX_READS, ...resolverOf()]),
       ...programsOf(process.env),
@@ -353,6 +355,30 @@ const machineOf = (r: SpawnRequest, own: readonly string[], told: readonly strin
       ...(at.reads ?? []),
     ].filter(exists),
   };
+};
+
+/** The folders no walled session may read, asked at each start: those `KEPT` says. */
+const deniedNow = (home: string, at: WallAt) => [
+  home,
+  realOf(at.root),
+  ...(process.platform === 'darwin' ? [realOf(os.tmpdir())] : []),
+  ...(typeof at.denied === 'function' ? at.denied() : (at.denied ?? [])).map(realOf),
+];
+
+/** What no walled session may read, as a refusal says it. */
+const KEPT = "the home, the stores, the client's config and, on macOS, the user's temp folder";
+
+/**
+ * The temp folder of the session `r` asks for, made anew where the system's wall gives it no private `/tmp` (macOS), and the variables
+ * that name it: `TMPDIR`, and the one macOS's own answer to where the user's temp folder is ends with, for a program that asks the system
+ * and not `TMPDIR` (`mktemp`). A task that names a `TMPDIR` of its own is told of neither. Undefined on Linux.
+ */
+const tempFor = (r: SpawnRequest, root: string) => {
+  if (process.platform !== 'darwin') return undefined;
+  const folder = sessionTempMade(root, r.name);
+  const named = [r.config?.env, r.secretEnv].some((env) => env !== undefined && Object.hasOwn(env, 'TMPDIR'));
+  const env: Record<string, string> = named ? {} : { TMPDIR: folder, DIRHELPER_USER_DIR_SUFFIX: path.basename(folder) };
+  return { folder, env };
 };
 
 /**
@@ -442,7 +468,7 @@ export const bwrapArgvOf = (
  * alone is given: a program that resolves its paths folder by folder, as git does, reads that and nothing in the folder. No network
  * rule: the network is open.
  * @param grants What the session may reach, parents first (`wallOf`).
- * @param denied The folders the session may not read: the home, the stores and the client config.
+ * @param denied The folders the session may not read: the home, the stores, the client config and the user's temp folder.
  * @param links Each mount that is a link, as the path it names and its own, whose own path is given to read beside the grant.
  */
 export const seatbeltProfileOf = (
@@ -477,7 +503,6 @@ export const seatbeltProfileOf = (
 export const wallBackend = (at: WallAt) => {
   const host = hostBackend(at);
   const home = realOf(os.homedir());
-  const deniedNow = () => [home, realOf(at.root), ...(typeof at.denied === 'function' ? at.denied() : (at.denied ?? [])).map(realOf)];
   const holds = () =>
     ({
       memoryLimit: host.declared.holds.memoryLimit,
@@ -514,7 +539,7 @@ export const wallBackend = (at: WallAt) => {
       if (placement.kind === 'refused') return { refused: refusals(placement.word) };
       const scoped = host.place(r);
       if (scoped !== undefined && 'refused' in scoped) return scoped;
-      const denied = deniedNow();
+      const denied = deniedNow(home, at);
       const cwd = realOf(r.cwd);
       const machine = machineOf(r, own, reads, at);
       const mounts = mountsThere(
@@ -527,16 +552,23 @@ export const wallBackend = (at: WallAt) => {
       const first = wallOf(given);
       if (first.kind === 'refused') {
         return {
-          refused: `The wall cannot give a session \`${first.path}\`: it holds \`${first.holds}\`, which a walled session may not read (the home, the stores and the client's config). Give the task a folder inside it, such as its own worktree.`,
+          refused: `The wall cannot give a session \`${first.path}\`: it holds \`${first.holds}\`, which a walled session may not read (${KEPT}). Give the task a folder inside it, such as its own worktree.`,
         };
       }
       const wrap: Wrap = (p) => {
         const extra = filesOf(p.files);
-        const plan = wallOf({ ...given, writes: [...given.writes, ...extra.writes], reads: [...given.reads, ...extra.reads] });
-        if (plan.kind === 'refused') throw new Error(`The wall cannot give a session \`${plan.path}\`: it holds \`${plan.holds}\`.`);
-        const links = linksOf(plan.grants, [...(r.config?.mounts ?? []).map((m) => m.path), ...reads]);
-        if (process.platform === 'darwin') {
-          return { cmd: SEATBELT, args: ['-p', seatbeltProfileOf(plan.grants, denied, links), p.cmd, ...p.args] };
+        const temp = tempFor(r, at.root);
+        const temps = temp === undefined ? [] : [temp.folder];
+        const writes = [...given.writes, ...extra.writes, ...temps.map(realOf)];
+        const plan = wallOf({ ...given, writes, reads: [...given.reads, ...extra.reads] });
+        if (plan.kind === 'refused')
+          throw new Error(
+            `The wall cannot give a session \`${plan.path}\`: it holds \`${plan.holds}\`, which a walled session may not read (${KEPT}).`,
+          );
+        const links = linksOf(plan.grants, [...(r.config?.mounts ?? []).map((m) => m.path), ...reads, ...temps]);
+        if (temp !== undefined) {
+          const args = ['-p', seatbeltProfileOf(plan.grants, denied, links), p.cmd, ...p.args];
+          return { cmd: SEATBELT, args, env: temp.env };
         }
         const [cmd = 'bwrap', ...args] = bwrapArgvOf(plan.grants, home, cwd, [p.cmd, ...p.args], links);
         return { cmd, args };

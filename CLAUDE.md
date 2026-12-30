@@ -146,12 +146,12 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   precedence, and the routing rule that says which layer owns a new instruction (*Where a new instruction goes*).
 - An agent's questions are an output field `{ "x-shape": "questions" }`, expanded by `packages/agent-orchestrator/src/question/question.ts`.
 - Its checks are *Check your work*; a new agent of sdlc is named in *Where things are*.
-- **Every agent of sdlc's team runs `auto` with no allow list, no `tools:` list and a short deny list**, the same for all five: what reaches past the step and the wall does not hold is in
+- **Every agent of sdlc's team runs `auto` with no allow list, no `tools:` list and a short deny list**, the same for all six: what reaches past the step and the wall does not hold is in
   `packages/templates/sdlc/fences/every-agent.deny.yaml`, each rule with its reason beside it (a push, a kill by name, a session by
-  hand, the workspace's harness settings, GitHub's merge); Seldon, Agora and Grace deny `gh` whole besides. The store, its definitions and the client's config are the wall's to
+  hand, the workspace's harness settings, GitHub's merge); Seldon, Agora, Grace and Hypatia deny `gh` whole besides. The store, its definitions and the client's config are the wall's to
   hold (`packages/agent-orchestrator/test/check-wall.boundary.test.ts`), and no fence names them. **Add a deny only for harm outside the step's
   own workspace that the wall lets through**: a rule that stops ordinary work costs more than it saves. Iris, Agora
-  and Usher are read-only, and Seldon writes only what his step names (a contract), by their instructions, not by their fence. A refused call goes at the top of a sign-off (sdlc's `RULES.md`).
+  and Usher are read-only, Seldon writes only what his step names (a contract), and Hypatia only in her own files folder, by their instructions, not by their fence. A refused call goes at the top of a sign-off (sdlc's `RULES.md`).
   `packages/templates/test/fences.test.ts` proves on their rendered fences, through the test kit's matcher (`test-kit/fence`), that ordinary work
   runs and each call past the step is refused; `packages/agent-orchestrator/test/agent-fences.test.ts` proves what such rules reach
   spelling by spelling, its read set being Argus's, the stats reviewer Nemia ships on `dontAsk`. The set is on the agents, not in
@@ -196,9 +196,9 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   (`packages/templates/CLAUDE.md`). The nemia factory runs on it; its overlays (pictures, this repository's fences, checks and
   skills) live in the factory's own tree, out of git. sdlc's `agents/`: Iris (product engineer), Seldon (software architect), Grace
   (lead software engineer, who builds a card herself in one session and fills implement in `build` and `quick`), Agora (code
-  reviewer), Usher (who fills front-door's `door` and only routes, on a small model). And four workflows: `front-door` (a raw card labelled for it, routed with no gate to the workflow it needs), `intake` (an idea to an intent), `build` (an intent to main,
+  reviewer), Usher (who fills front-door's `door` and only routes, on a small model), Hypatia (researcher, who fills every step of `research`). And five workflows: `front-door` (a raw card labelled for it, routed with no gate to the workflow it needs), `intake` (an idea to an intent), `build` (an intent to main,
   started `--after` the intake run: a spec a person approves, then implement and a review whose pass files an ungated land), `quick` (a card that settles its change, whatever its size, to main: implement, then a review whose
-  pass files an ungated land, as `packages/templates/sdlc/workflows/quick/WORKFLOW.md` says). The stats review is Nemia's, not sdlc's (`stats-review`, above). Beside it, `add-ons/`: the add-ons Nemia ships for it, which a factory attaches by name, and `programs/`: the sources of the programs its two landing add-ons ship, built with `@nemia/sdk`. The orchestrator never imports it: it finds a builtin template or add-on by path.
+  pass files an ungated land, as `packages/templates/sdlc/workflows/quick/WORKFLOW.md` says), `research` (a question to a report: evidence by angle and a proposed decision a person accepts or declines, with no code changed). The stats review is Nemia's, not sdlc's (`stats-review`, above). Beside it, `add-ons/`: the add-ons Nemia ships for it, which a factory attaches by name, and `programs/`: the sources of the programs its two landing add-ons ship, built with `@nemia/sdk`. The orchestrator never imports it: it finds a builtin template or add-on by path.
 - `apps/cli/` — `nemia` and `wf`, the client of the api: the moved reads over HTTP, every other verb and `--local` on the
   orchestrator's own CLI, spawned (`apps/cli/CLAUDE.md`).
 - `apps/docs/` — the documentation site (Astro Starlight) for a person who will use Nemia: landed material only, the state diagrams read

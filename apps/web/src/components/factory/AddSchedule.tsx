@@ -28,7 +28,7 @@ function NothingToSchedule({ none, onCancel }: { none: boolean; onCancel: () => 
       <Body size="medium" colorRole="on-surface-variant" data-add-schedule-none>
         {none ? 'No workflows' : 'Every workflow has a schedule. Remove one first.'}
       </Body>
-      <div>
+      <div className="flex justify-end">
         <Button variant="outlined" onPress={onCancel}>
           Cancel
         </Button>

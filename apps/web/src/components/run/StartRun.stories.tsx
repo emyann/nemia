@@ -8,6 +8,7 @@ import { noRuns } from '../../../.storybook/fixtures/runs';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { mayAll, pickWorkflow, waysOut } from '../../../.storybook/fixtures/remedies';
+import { floating } from '../../../.storybook/floating';
 
 /** A file named `name` of `size` bytes, as a browser hands one; its size set, so a story lists a large one without holding it. */
 const fileOf = (name: string, size: number, type = 'image/png') => {
@@ -41,6 +42,7 @@ const meta: Meta<typeof StartRun> = {
   tags: ['network'],
   title: 'Run/StartRun',
   component: StartRun,
+  decorators: [floating],
   args: { workflow: NOTE },
   parameters: { msw: noRuns },
   render: (args) => (

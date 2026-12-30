@@ -1,14 +1,33 @@
-import type { ReactNode } from 'react';
-import { Form as AriaForm } from 'react-aria-components';
+import { createContext, useContext, type ReactNode } from 'react';
+import { Form as AriaForm, HeadingContext } from 'react-aria-components';
 import { Body, Button, Label } from 'ui/ds';
 import { CutPress } from './CutButton';
 
+/** Whether what is drawn here stands in a surface that floats over the page or beside it, as `FormsFloat` says. */
+const Floats = createContext(false);
+
+/**
+ * The surface that is no React Aria dialog and holds forms as one does (the frame's side sheet, docked beside the page): every `Form` under
+ * it stands its buttons at the right. A dialog, a popover, a modal side sheet and a grown surface need none: each is a React Aria dialog.
+ * @param props.children What the surface holds.
+ */
+export function FormsFloat({ children }: { children: ReactNode }) {
+  return <Floats value>{children}</Floats>;
+}
+
+/** Whether a form stands in a floating surface: in `FormsFloat`, or in a React Aria dialog, which alone hands a title's slot down. */
+function useFloats() {
+  const heading = useContext(HeadingContext);
+  const inDialog = !!heading && 'slots' in heading && heading.slots?.title !== undefined;
+  return useContext(Floats) || inDialog;
+}
+
 /**
  * A form's one action, the press at its foot that sends it: its word, what it does, and whether it is out or off. `onDiscard`, given once
- * there is something to throw away, draws Discard changes after it; `onCancel`, given where the form stands in what closes, draws Cancel
- * after both, off while the send is out alone. `note` is a quiet line on what a send does, and `beside` what else the row holds. `quiet`
- * draws it outlined, for a send that writes nothing yet (a preview, whose answer holds the filled press), or for a form on a page whose
- * filled press is another's.
+ * there is something to throw away, draws Discard changes; `onCancel`, given where the form stands in what closes, draws Cancel, off while
+ * the send is out alone, or while `busy` says another write of its surface is. Where they stand is the surface's (`ActionRow`). `note` is
+ * a quiet line on what a send does, and `beside` what else the row holds. `quiet` draws it outlined, for a send that writes nothing yet
+ * (a preview, whose answer holds the filled press), or for a form on a page whose filled press is another's.
  */
 export interface FormAction {
   readonly label: string;
@@ -18,34 +37,66 @@ export interface FormAction {
   readonly isDisabled: boolean;
   readonly onDiscard?: (() => void) | undefined;
   readonly onCancel?: () => void;
+  readonly busy?: boolean;
   readonly note?: string;
   readonly beside?: ReactNode;
   readonly quiet?: boolean;
 }
 
-/** The row at a form's foot: the press that sends it, filled unless quiet, Discard changes, Cancel, the note, and what else it holds. */
-function ActionRow({ action: { label, pending, isDisabled, onDiscard, onCancel, note, beside, quiet = false } }: { action: FormAction }) {
+/**
+ * The row at a form's foot, by the surface the form is in (`DESIGN.md`, *How a form is laid out*). In a page, from the left: the press that
+ * sends it, filled unless quiet, Discard changes, Cancel, the note, and what else the row holds. In a floating surface, at the right:
+ * Cancel, Discard changes and the press last, the note and the rest at the left, or over them where one line does not hold both.
+ */
+function ActionRow({
+  action: { label, pending, isDisabled, onDiscard, onCancel, busy = false, note, beside, quiet = false },
+}: {
+  action: FormAction;
+}) {
+  const floats = useFloats();
+  const send = (
+    <CutPress type="submit" pending={pending} isDisabled={isDisabled} quiet={quiet} beside={quiet}>
+      {label}
+    </CutPress>
+  );
+  const discard = onDiscard && (
+    <Button variant="outlined" onPress={onDiscard} isDisabled={pending || isDisabled}>
+      Discard changes
+    </Button>
+  );
+  const cancel = onCancel && (
+    <Button variant="outlined" onPress={onCancel} isDisabled={pending || busy}>
+      Cancel
+    </Button>
+  );
+  const said = note !== undefined && (
+    <Body component="p" size="small" colorRole="on-surface-variant" className="m-0">
+      {note}
+    </Body>
+  );
+  if (!floats)
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        {send}
+        {discard}
+        {cancel}
+        {said}
+        {beside}
+      </div>
+    );
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <CutPress type="submit" pending={pending} isDisabled={isDisabled} quiet={quiet} beside={quiet}>
-        {label}
-      </CutPress>
-      {onDiscard && (
-        <Button variant="outlined" onPress={onDiscard} isDisabled={pending || isDisabled}>
-          Discard changes
-        </Button>
+    <div className="flex flex-wrap items-center justify-end gap-3">
+      {(said || beside) && (
+        <div className="mr-auto flex min-w-0 flex-wrap items-center gap-3">
+          {said}
+          {beside}
+        </div>
       )}
-      {onCancel && (
-        <Button variant="outlined" onPress={onCancel} isDisabled={pending}>
-          Cancel
-        </Button>
-      )}
-      {note !== undefined && (
-        <Body component="p" size="small" colorRole="on-surface-variant" className="m-0">
-          {note}
-        </Body>
-      )}
-      {beside}
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
+        {cancel}
+        {discard}
+        {send}
+      </div>
     </div>
   );
 }

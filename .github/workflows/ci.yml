@@ -343,8 +343,10 @@ jobs:
     # with every verdict kept but 10 s of proof at most, the step took 252 to 327 s in rest, 61 to 154 s in an orchestrator leg and 4 to
     # 7 s in the other two. At four workers, with 5 s of proof at most (run 52328530342), it took 51 to 87 s in an orchestrator leg, 5 and
     # 6 s in those two, and 197 s in rest, which held the board's files too: hence the leg web.
-    # Those two apart are not measured with their verdicts kept. Read where many contracts were proved again (run 52337524170), rest took
-    # 210 s, with 451 s of proof summed over its four workers, and web, which had no verdict kept, 274 s, with 775 s.
+    # Those two apart, over the runs of 2026-12-28 to 30 that proved no contract again: rest took 69 to 116 s (30 runs) and web 66 to 112 s
+    # (48), beside 45 to 119 s in orchestrator-1 to 4 and 71 to 131 s in orchestrator-5, past two minutes in 4 of its 46. Read where many
+    # contracts were proved again (run 52337524170), rest took 210 s, with 451 s of proof summed over its four workers, and web, which had
+    # no verdict kept, 274 s, with 775 s.
     # Where many were proved again, one file at a time, rest took up to 1040 s, 675 of them proof (run 52309529496), and orchestrator-2
     # 722 s (run 52290313042). Hence verdicts.yml, which keeps a landing's verdicts under main.
     name: contracts ${{ matrix.leg }}
@@ -411,13 +413,28 @@ jobs:
       # change that touches one leg's files proves that leg again alone. Restored after the install, since npm ci empties node_modules.
       # A pull request restores its own saves and main's alone, so what it saves here serves its own next runs, and the artifact below is
       # what carries its verdicts to main.
+      #
+      # Main's and the branch's own are both restored, into the one folder: a verdict's file is named by its key, so neither takes the
+      # other's place. One step would find the branch's alone, however old, since GitHub looks through a branch's own saves by every key it is
+      # given before it looks at main's: a branch that had just merged main proved 127 contracts again in 411 s, though main's save of
+      # the merged commit was four minutes old (run 52730078355, leg web). So main saves under a name of its own, tsverify-main-<leg>-,
+      # which no other ref saves by. The first step asks for the commit of main this tree holds, then for main's newest: a landing whose
+      # leg was not due saved none, and changed no file of it.
+      - name: Restore main's verdicts
+        if: steps.due.outputs.due == 'true' && (github.ref != 'refs/heads/main')
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: node_modules/.cache/tsverify
+          key: tsverify-main-${{ matrix.leg }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          restore-keys: tsverify-main-${{ matrix.leg }}-
       - uses: actions/cache@v6
         if: steps.due.outputs.due == 'true'
         timeout-minutes: 5
         with:
           path: node_modules/.cache/tsverify
-          key: tsverify-${{ matrix.leg }}-${{ github.sha }}
-          restore-keys: tsverify-${{ matrix.leg }}-
+          key: ${{ github.ref == 'refs/heads/main' && 'tsverify-main' || 'tsverify' }}-${{ matrix.leg }}-${{ github.sha }}
+          restore-keys: ${{ github.ref == 'refs/heads/main' && 'tsverify-main' || 'tsverify' }}-${{ matrix.leg }}-
       # Measured from job 145073171906's proofs, cold, the slowest leg takes about 8 minutes: 30 is room for the legs to grow, and a leg
       # that nears it is split again (ORCHESTRATOR_LEGS in tools/contracts/legs.ts). A leg proves its files whole, never one contract
       # by tsverify's one-contract form, which asks too which ends its result reaches and took observe past 30 minutes here. One worker a

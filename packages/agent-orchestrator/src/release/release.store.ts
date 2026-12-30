@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { Option, Result, Schema } from 'effect';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { CURRENT, RELEASE_FILE, RELEASE_PLATFORMS, type ReleaseFile, type Running } from './release.ts';
 
 /** `release.json` as an upgrade writes it (`ReleaseFile`). */
@@ -56,7 +57,7 @@ export const releaseDir = (tag: string, root: string) => path.join(releasesDir(r
 export function releaseFileOf(dir: string) {
   let text: string;
   try {
-    text = fs.readFileSync(path.join(dir, RELEASE_FILE), 'utf8');
+    text = fileReads.readFileSync(path.join(dir, RELEASE_FILE), 'utf8');
   } catch {
     return undefined;
   }

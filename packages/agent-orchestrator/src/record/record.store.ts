@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema, type Effect } from 'effect';
 import { Actor, GATE_FILE_ANSWERS, GATE_FILE_CHANGES, refusedIn } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { StoredActor } from '../caller/stored-actor.model.ts';
 import {
   BY_CAP,
@@ -233,7 +234,7 @@ export function firstRefusal(schema: Schema.ConstraintDecoder<unknown>, value: u
 export function readJson<S extends Schema.ConstraintDecoder<unknown>>(file: string, schema: S, fix: string) {
   let text: string;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = fileReads.readFileSync(file, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw err;
@@ -1060,7 +1061,7 @@ export function statUnder(dir: string, rel: string) {
  * Whether a path is a directory, a link to one followed: false where nothing is there.
  * @param at The path.
  */
-export const isDirectory = (at: string) => Boolean(fs.statSync(at, { throwIfNoEntry: false })?.isDirectory());
+export const isDirectory = (at: string) => Boolean(fileReads.statSync(at, { throwIfNoEntry: false })?.isDirectory());
 
 /**
  * The files under a folder, each by its path in it, in name order: none where the folder is not there.

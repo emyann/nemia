@@ -4,9 +4,9 @@
  * (`renderedAt`), what a change of a setting is judged by (`settingsJudged`) and what the read of a factory's settings lists
  * (`factorySettings`), said once. Writes nothing.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
+import { fileReads } from '../../file-reads/file-reads.store.ts';
 import { BUILTIN_WORKFLOWS, BUILTIN_WORKFLOW_NAMES, workflowSettings } from '../../folder/folder.store.ts';
 import type { SettingDeclaration, SettingsDeclared } from '../../setting/setting.ts';
 import { appliedDir } from '../applied/applied.store.ts';
@@ -56,7 +56,7 @@ export const builtinSettings = () =>
  */
 export const offeredSettings = Effect.fn('offeredSettings')(function* (factory: Factory, home: string) {
   const { name, template, tree } = factory;
-  if (template !== undefined && (tree === undefined || !fs.existsSync(tree))) return builtinSettings();
+  if (template !== undefined && (tree === undefined || !fileReads.existsSync(tree))) return builtinSettings();
   const base = path.join(appliedDir(home, name), 'workflows');
   const pages = [...(yield* offeredDirs(factory, home))].map(([workflow, dir]) => {
     const page: SettingsDeclared = workflowSettings(dir);

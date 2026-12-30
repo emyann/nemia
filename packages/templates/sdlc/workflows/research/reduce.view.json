@@ -1,0 +1,83 @@
+{
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {},
+      "children": [
+        "decided",
+        "disagree",
+        "gaps",
+        "found",
+        "field:question"
+      ]
+    },
+    "decided": {
+      "type": "Group",
+      "props": {
+        "title": "Decision"
+      },
+      "children": [
+        "field:title",
+        "field:decision",
+        "field:status",
+        "field:context",
+        "field:options",
+        "field:consequences"
+      ]
+    },
+    "disagree": {
+      "type": "Group",
+      "props": {
+        "title": "Where the angles disagree"
+      },
+      "children": [
+        "field:disagreements"
+      ]
+    },
+    "gaps": {
+      "type": "Group",
+      "props": {
+        "title": "Not checked"
+      },
+      "children": [
+        "field:unchecked"
+      ]
+    },
+    "found": {
+      "type": "Group",
+      "props": {
+        "title": "Evidence"
+      },
+      "children": [
+        "field:evidence"
+      ]
+    },
+    "field:options": {
+      "type": "Items",
+      "props": {
+        "items": {
+          "$state": "/output/options"
+        },
+        "name": [
+          "option"
+        ],
+        "tag": null
+      },
+      "children": []
+    },
+    "field:evidence": {
+      "type": "Items",
+      "props": {
+        "items": {
+          "$state": "/output/evidence"
+        },
+        "name": [
+          "finding"
+        ],
+        "tag": "angle"
+      },
+      "children": []
+    }
+  }
+}

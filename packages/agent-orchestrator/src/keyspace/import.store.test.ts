@@ -2,7 +2,9 @@
  * What a kind's import does on disk (`kindKeyspace`, `import.store.ts`), on a toy kind over a scratch store: a file becomes its record and
  * is moved aside under `imported/`, a file at a held key is moved aside unwritten, a file over the ceiling stops the import whole naming
  * it, a file that does not read stays where it is, a file planted after the first open is imported by the next, and a read of a store
- * with nothing to import makes no file. Which act each file gets is `importAct`'s, proved by `contracts/kind-import.contract.ts`.
+ * with nothing to import makes no file. In a program run under `importsAskedOnce` the folders are asked about once, so a file planted
+ * after waits for the next run of it, and a refused import is asked again. Which act each file gets is `importAct`'s, proved by
+ * `contracts/kind-import.contract.ts`.
  */
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
@@ -10,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { asideOf, IMPORT_FRESH, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from './import.store.ts';
+import { asideOf, IMPORT_FRESH, importsAskedOnce, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from './import.store.ts';
 import { keyspaceFile, RECORD_CEILING } from './keyspace.store.ts';
 
 /**
@@ -169,6 +171,53 @@ test('a file planted while the mark was fresh is imported though the change time
   planted(root, 'b', '{"b":1}');
   fs.utimesSync(path.join(root, 'toys'), before.atime, before.mtime);
   assert.equal(await valueAt(root, '/registry/conversions/b'), '{"b":1}');
+});
+
+/** The times the folder `toys/` of `root` was stat while `program` ran. */
+const statsOf = <A, E>(root: string, program: Effect.Effect<A, E>) =>
+  Effect.gen(function* () {
+    const spy = vi.spyOn(fs, 'statSync');
+    return yield* program.pipe(
+      Effect.map(() => spy.mock.calls.filter(([at]) => String(at) === path.join(root, 'toys')).length),
+      Effect.ensuring(Effect.sync(() => spy.mockRestore())),
+    );
+  });
+
+test('under importsAskedOnce the second open stats no folder and leaves a file planted since, which the next run of the program imports', async () => {
+  const root = scratch('wf-import-');
+  const open = Effect.asVoid(kindKeyspace(root, TOYS));
+  const pass = importsAskedOnce(
+    Effect.gen(function* () {
+      yield* open;
+      const late = planted(root, 'b', '{"b":1}');
+      const stats = yield* statsOf(root, open);
+      return { stats, waits: fs.existsSync(late) };
+    }),
+  );
+  planted(root, 'a', '{"a":1}');
+  const aside = (name: string) => fs.existsSync(path.join(root, 'imported', 'toys', name));
+  assert.deepEqual(await Effect.runPromise(pass), { stats: 0, waits: true });
+  assert.deepEqual([aside('a.json'), aside('b.json')], [true, false]);
+  await Effect.runPromise(pass);
+  assert.equal(aside('b.json'), true);
+});
+
+test('under importsAskedOnce a refused import is asked again by the next open', async () => {
+  const root = scratch('wf-import-');
+  const small = planted(root, 'a', '{"a":1}');
+  const big = planted(root, 'b', JSON.stringify({ b: 'x'.repeat(RECORD_CEILING) }));
+  const refused = await Effect.runPromise(
+    importsAskedOnce(
+      Effect.gen(function* () {
+        const first = yield* Effect.flip(kindKeyspace(root, TOYS));
+        fs.rmSync(big);
+        yield* kindKeyspace(root, TOYS);
+        return first;
+      }),
+    ),
+  );
+  assert.equal(refused._tag, 'Invalid');
+  assert.equal(fs.existsSync(small), false);
 });
 
 test('REFUSED: a file whose key is under no doc table dies naming the door, and nothing is moved', async () => {

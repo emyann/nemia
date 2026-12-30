@@ -114,6 +114,14 @@ const STEP_HOLDS: Record<string, string> = {
   answer: 'change nothing',
   backlog: 'naming no workflow',
   'file-cards': 'No agent runs here',
+  'to-research': 'workflow: research',
+  'frame-question': 'leadingOption',
+  'own-code': 'a file and its line',
+  'prior-art': "the page's address",
+  measure: 'WF_STEP_FILES',
+  'case-against': 'leadingOption',
+  reduce: 'triggerRule',
+  'proposed-decision': 'nemia route',
 };
 
 /** The name each file of sdlc must hold, by its path from the template: the first rule whose pattern takes the path. */
@@ -126,6 +134,7 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
   [/^agents\/[\w-]+\/instructions\.md$/, () => 'You are '],
   [/\.schema\.json$/, () => '"properties"'],
   [/^agents\/[\w-]+\/gate-view\.json$/, () => '"elements"'],
+  [/^workflows\/[\w-]+\/[\w-]+\.(?:gate-)?view\.json$/, () => '"elements"'],
   [/^skills\/([\w-]+)\/SKILL\.md$/, (file) => `name: ${file.split('/')[1]}\n`],
   [/^skills\/[\w-]+\/rules\.json$/, () => '"breaks"'],
   [/^skills\/[\w-]+\/traps\.md$/, () => '# Traps of a test\n'],
@@ -236,6 +245,6 @@ test('REFUSED: an agent that names a skill not its role’s, or an MCP server', 
 
 test("each agent of sdlc names only its role's skills, and no MCP server", () => {
   const files = sdlc();
-  assert.equal([...files.keys()].filter((file) => file.endsWith('/agent.yaml')).length, 5, 'the five agents are read');
+  assert.equal([...files.keys()].filter((file) => file.endsWith('/agent.yaml')).length, 6, 'the six agents are read');
   assert.deepEqual(foreign(files), []);
 });

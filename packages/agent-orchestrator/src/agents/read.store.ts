@@ -6,6 +6,7 @@
  * only the skill reads (`skills/read.store.ts`, `test/boundary.test.ts`), so the workflow folder read (`folder/folder.store.ts`) and the
  * one writer of custom instructions (`src/custom/custom.store.ts`) both read through it.
  */
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { valueVersion } from '../digest/digest.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,7 +58,7 @@ export function readCopyRecord(home: string, name: string) {
   const file = copyRecordFile(home, name);
   let text: string;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = fileReads.readFileSync(file, 'utf8');
   } catch {
     return null;
   }
@@ -111,7 +112,7 @@ export const notAFileRefusal = (file: string, name: string) =>
  */
 export function readCustomInstructions(home: string, name: string) {
   const file = customInstructionsFile(home, name);
-  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+  const stat = fileReads.lstatSync(file, { throwIfNoEntry: false });
   if (!stat) return undefined;
   if (stat.isSymbolicLink())
     throw new WorkflowError([
@@ -125,7 +126,7 @@ export function readCustomInstructions(home: string, name: string) {
     ]);
   if (!stat.isFile())
     throw new WorkflowError([{ reason: 'FieldValueInvalid', field: 'customInstructions', message: notAFileRefusal(file, name) }]);
-  const text = fs.readFileSync(file, 'utf8');
+  const text = fileReads.readFileSync(file, 'utf8');
   const refused = customInstructionsRefusal(file, text);
   if (refused !== undefined)
     throw new WorkflowError([
@@ -195,13 +196,13 @@ export function loadAgents(dir: string) {
   const agents = new Map<string, Agent | WorkflowError>();
   let entries: fs.Dirent[];
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    entries = fileReads.readdirSync(dir, { withFileTypes: true });
   } catch {
     return agents;
   }
   const read = (file: string) => {
     try {
-      return fs.readFileSync(path.resolve(dir, file), 'utf8');
+      return fileReads.readFileSync(path.resolve(dir, file), 'utf8');
     } catch {
       return undefined;
     }
@@ -221,7 +222,7 @@ export function loadAgents(dir: string) {
           },
         ]);
       }
-      agents.set(name, parseAgent(name, fs.readFileSync(at, 'utf8'), read));
+      agents.set(name, parseAgent(name, fileReads.readFileSync(at, 'utf8'), read));
     } catch (err) {
       if (!(err instanceof WorkflowError)) throw err;
       agents.set(name, err);
@@ -247,7 +248,7 @@ export function loadAgents(dir: string) {
  */
 export function agentVersion(dir: string, name: string, skills?: SkillsFound) {
   const at = path.join(dir, `${name}.md`);
-  if (!fs.lstatSync(at, { throwIfNoEntry: false })) return null;
+  if (!fileReads.lstatSync(at, { throwIfNoEntry: false })) return null;
   const text = readForVersion(at);
   const beside = typeof text === 'string' ? ['output', 'view', 'gateView'].flatMap((key) => frontmatterKey(text, key) ?? []) : [];
   const given = typeof text === 'string' ? skillNamesIn(text) : [];

@@ -76,7 +76,7 @@ harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-ex
 **What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; what the
 harness writes of its own (`HarnessSpec.own`, Codex's home; Claude Code's config folder is in the run's own folder, or a held session's alone)
 and the run's own folder, `<run>.own` beside its run file (`src/harness/detached/own-folder.ts`), where it writes its closeout, its hold, its
-bridge and what it heard of the plan: nothing else of `runs/`, which holds every session's run and request file; and, to read, what the task has the harness read outside its folder (`HarnessSpec.reads`: for
+bridge and what it heard of the plan: nothing else of `runs/`, which holds every session's run and request file; a temp folder of its own (below); and, to read, what the task has the harness read outside its folder (`HarnessSpec.reads`: for
 Claude Code its prompt's file, its plugins' folders and a settings file), the system's folders and the file that names its name servers, the folders of `PATH`, the program's, the runtime's install, the
 folder of each of its own remote servers' tokens, the folder of its login's copy and the engine's `EngineOptions.wall.reads`. That folder holds `token.json` alone, the access
 token and its expiry; the refresh token stays in the runtime's store, outside the wall, and only the host spends it (`mcp-token.ts`). It is the folder
@@ -108,6 +108,19 @@ left where it is, with a warning, and never replaces the other's (`recordTaken`,
 session left there is its word: no link is followed, no FIFO waited on, and an id that is no plain one names no file. Codex still shares its
 home between sessions (`docs/open-issues.md`, 42).
 
+**Each session has a temp folder of its own.** On Linux it is the empty `/tmp` bubblewrap makes. Seatbelt makes none, so on macOS the wall
+makes a folder as it wraps the command, `ae-` and 12 characters inside the user's temp folder (`src/harness/session-temp.ts`), names it to
+the session as `TMPDIR` and grants it to write; the rest of the user's temp folder is a denied folder, so the session neither reads nor
+writes what other sessions and programs keep there. The wall names the folder to the harness too
+(`Wrap`'s `temp`), which sets a variable of its own where its program does not follow `TMPDIR` (`HarnessSpec.tempEnv`): Claude Code's is
+`CLAUDE_CODE_TMPDIR`. Where the folder cannot be made the start is refused. A task whose `env` or
+`secretEnv` names a `TMPDIR` keeps the one it names. `DIRHELPER_USER_DIR_SUFFIX`, the folder's name, is set beside it for a program that asks
+macOS for the temp folder and not `TMPDIR`, as `mktemp` with no template does. The folder is not in `<run>.own`, since a Unix socket's path
+holds 103 characters on macOS and that one takes about 102 of them: in the user's temp folder it takes about 64, which leaves 38 for a
+socket's name. The engine's `release` removes it once nothing of the session runs, and `forget` where no release did; its name is worked out
+from the store and the session, so both find it with no record. A daemon restarted under another `TMPDIR` does not find those made before,
+which macOS removes itself once unread for 3 days.
+
 - **Linux and WSL2.** `bwrap --die-with-parent --unshare-pid --proc /proc --dev /dev --tmpfs /tmp --tmpfs $HOME`, then a bind per grant,
   parents first, so a read-only mount inside the session's folder is bound after it. Nothing else of the filesystem exists. The session has a
   pid namespace of its own and cannot list or signal a process outside it (`processes: 'own'`). `--new-session` is left out on purpose: a
@@ -116,7 +129,7 @@ home between sessions (`docs/open-issues.md`, 42).
 - **macOS.** `sandbox-exec -p <profile>`: everything allowed, the denied folders unreadable, nothing writable, then each grant read or read
   and written, the later rule winning. A folder between a writable grant and a read-only path inside it can be neither moved nor removed,
   since a rule holds a path by its name; bubblewrap binds each such folder on itself, which a move refuses too. Seatbelt has no pid namespace, so a session still sees the host's processes
-  (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, which includes `TMPDIR`.
+  (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, as it does the session's own temp folder.
 - **The network is left open**: no `--unshare-net`, no network rule. `network: 'none'` is still refused.
 - **Which bubblewrap.** The machine's own, the `bwrap` an absolute `PATH` entry finds, runs first: its distribution mends it, and Ubuntu's
   profile names its path. Where there is none, the copy a Linux release carries runs, `bwrap/bwrap` at the install's root
@@ -143,6 +156,45 @@ git behind the wall is proved by the orchestrator's `test/walled-git.boundary.te
 `test/check-wall.boundary.test.ts`, on that job's orchestrator legs and `wall-macos`. Beside them `test/walled-grants.boundary.test.ts`
 lists every path a filed session may write, each with why it is safe or which part or card still owes its closing: a grant no row names fails it.
 
+## Why Landlock makes no wall here
+
+The kernel's Landlock restricts a process and all its children with nothing to install and no root, and Nemia does not use it. So a Linux
+or WSL2 machine without bubblewrap refuses sessions unless a person allows bare. A wall that cannot keep `.git/hooks` and `.git/config`
+read-only is not one, and a weaker state is easy to trust too much.
+
+**It cannot keep a path read-only inside a folder the session writes.** A rule on a folder gives its rights to everything below it, and no
+rule takes one back (the kernel's `Documentation/userspace-api/landlock.rst`). A session that commits in a git worktree needs exactly that:
+it writes git's folders, and only reads the names git obeys in them (`packages/agent-orchestrator/place/git/access.ts`). Both ways to grant it
+were tried in a worktree:
+
+- With only the parts a commit writes granted (`refs`, `objects`, `logs`, and the worktree's own `index`, `HEAD` and `logs`), git cannot
+  create `index.lock` in the worktree's folder of `.git`, and there is no commit.
+- With the whole `.git` written, and `hooks`, `config` and `commondir` granted to read alone, the commit is made. The session also wrote a
+  hook and set `core.fsmonitor`, a command git runs, in `config`: outside the wall, the person's own git would run both.
+
+**It leaves ways to act outside the session's folders.** A session still changes the mode of a file outside, which no version restricts
+(`include/uapi/linux/landlock.h` lists `chmod` among what it cannot); signals a process outside, which ABI 6 (Linux 6.12) can restrict; and
+reaches a unix socket outside by its path, which ABI 9 (Linux 7.1) can restrict.
+
+Measured 2026-12-30 on Ubuntu 24.04.5, Linux 6.8, Landlock ABI 4 and bubblewrap 0.9.0, by a script that tried each act, itself run inside a
+bubblewrap wall and not on a bare host. The grants were the same for both: a folder to write, the folder `hooks` inside it to read, and the
+system's folders to read. No whole Claude Code session was started under Landlock, and what later versions restrict was read in the kernel's
+sources and documentation, not run.
+
+| What the session tried | Landlock | bubblewrap |
+| --- | --- | --- |
+| write in its folder | allowed | allowed |
+| write in the read-only folder inside it | **allowed** | refused |
+| write a file outside | refused | refused |
+| read a file outside | refused | refused |
+| change the mode of a file outside | **allowed** | refused |
+| signal a process outside | **allowed** | refused |
+| connect to a unix socket a process outside serves | **allowed**, and it answered | refused |
+| write in `/tmp` | refused (not granted) | allowed (its own, empty) |
+
+**What would reopen the question** is a kernel whose Landlock can take back, below a folder, a right that folder was given, and can restrict
+`chmod`. A launcher is not the obstacle: `setpriv` of util-linux 2.42 takes Landlock rules (its release notes, read and not run).
+
 ## A privileged harness
 
 A `HarnessSpec` in the engine's `harnesses` may say `privileged: true`: its tasks are placed by the host backend, under the same slice,
@@ -168,6 +220,8 @@ metadata alone, so a program that resolves its paths folder by folder reaches th
 
 ## What a walled session cannot do
 
+- **Name a long socket on macOS.** In its temp folder a Unix socket's name has about 38 characters, 16 fewer than in the user's. The way
+  around: a shorter name.
 - **Keep a sign-in it makes itself.** The copies it reads are the host's to write, so a `/login` or a server's sign-in made from inside is
   lost as the session ends. The way around: sign in through the engine (`mcpSignIn`, `harnessSignIn`) or in your own Claude Code, which
   every session is then handed.

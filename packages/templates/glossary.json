@@ -8,13 +8,21 @@
   "terms": [
     {
       "term": "Front door",
-      "meaning": "sdlc's workflow that routes a raw card to the workflow it needs, with no gate: the factory's `front-door` trigger, which sdlc ships, queues each card in the sprint and ready to work (`sdlc/stage=sprint,sdlc/state=ready-to-work`) that names no workflow; Iris, as a read-only judge, sends the card as given to intake, build or quick, answers it, or files it back to the backlog (`relabel: [sdlc/stage=backlog]`), and asks a person only where she cannot tell (`packages/templates/sdlc/workflows/front-door/WORKFLOW.md`).",
+      "meaning": "sdlc's workflow that routes a raw card to the workflow it needs, with no gate: the factory's `front-door` trigger, which sdlc ships, queues each card in the sprint and ready to work (`sdlc/stage=sprint,sdlc/state=ready-to-work`) that names no workflow; Usher, as a read-only judge, sends the card as given to intake, build, quick or research, answers it, or files it back to the backlog (`relabel: [sdlc/stage=backlog]`), and asks a person only where she cannot tell (`packages/templates/sdlc/workflows/front-door/WORKFLOW.md`).",
       "retired": [
         {
           "spelling": "frontDoorLabel",
           "card": "front-door: sdlc ships its own labels and the trigger that reads them"
         }
       ]
+    },
+    {
+      "term": "Research",
+      "meaning": "sdlc's workflow that gathers evidence on a question before a decision and changes no code: the question is framed, four angles look at it side by side (the repository's own code, prior art, a measure, the case against the leading option), and a last session writes the report, which a person accepts or declines at the run's one gate; the route of its condition `proposed-decision` keeps the answer (`packages/templates/sdlc/workflows/research/WORKFLOW.md`)."
+    },
+    {
+      "term": "Report",
+      "meaning": "what a run of research ends in: the evidence by angle, each with the source it was read in, where the angles disagree, what could not be checked, and a proposed decision in the fields of an architecture decision record (`packages/templates/sdlc/workflows/research/report.schema.json`). Never `findings`, which are what a review sends back to be fixed."
     },
     {
       "term": "Accepted file",

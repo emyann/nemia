@@ -1,0 +1,66 @@
+{
+  "root": "root",
+  "elements": {
+    "root": {
+      "type": "Stack",
+      "props": {},
+      "children": [
+        "answer",
+        "decision",
+        "disagreements",
+        "unchecked",
+        "evidence",
+        "field:cards"
+      ]
+    },
+    "answer": {
+      "type": "Prose",
+      "props": {
+        "text": "Approving accepts this decision. To decline it, first run `nemia route <run> proposed-decision declined`, then approve."
+      },
+      "children": []
+    },
+    "decision": {
+      "type": "Prose",
+      "props": {
+        "text": {
+          "$state": "/output/decision"
+        }
+      },
+      "children": []
+    },
+    "disagreements": {
+      "type": "First",
+      "props": {
+        "title": "Where the angles disagree",
+        "items": {
+          "$state": "/output/disagreements"
+        },
+        "most": 3
+      },
+      "children": []
+    },
+    "unchecked": {
+      "type": "First",
+      "props": {
+        "title": "Not checked",
+        "items": {
+          "$state": "/output/unchecked"
+        },
+        "most": 3
+      },
+      "children": []
+    },
+    "evidence": {
+      "type": "Count",
+      "props": {
+        "items": {
+          "$state": "/output/evidence"
+        },
+        "one": "finding",
+        "many": "findings"
+      },
+      "children": []
+    }
+  }
+}

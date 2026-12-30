@@ -6,7 +6,7 @@
  * of the pull request's labels in each implement check, the areas in RULES.md, and no expression left in any file. Its way, `github`,
  * is the branch each implement and land check takes and the answer each of their notes opens with: on GitHub where it is set true, and
  * in the checkout by default, where the local check judges each round and the merged tree; a `github` that is no boolean is refused at
- * apply. Each step that writes its own `output:` has its schema beside it in the tree, the template's own bytes; the team is five
+ * apply. Each step that writes its own `output:` has its schema beside it in the tree, the template's own bytes; the team is six
  * agents, Ada none of them. Applied with no `--set`, each setting takes its default. Build's design, read with its agent as a run
  * reads it, declares the budgets of the later steps, its asks and its cards by their shapes, and a view of its gate that shows a spec
  * and a cut alike; the cards are filed behind that gate on both of its routes. Quick's review note says both cases of its land, gated or
@@ -128,7 +128,7 @@ const checkOf = (tree: string, workflow: string, step: string) => {
 };
 
 /** A file of a workflow's own folder, which keeps each setting expression as it is written until the workflow loads. */
-const WORKFLOW_FILE = /^workflows\/(build|front-door|intake|quick)\/[^/]+$/;
+const WORKFLOW_FILE = /^workflows\/(build|front-door|intake|quick|research)\/[^/]+$/;
 
 /** The steps whose check and note differ by way. */
 const WAYS = [
@@ -352,6 +352,17 @@ const ORDER: Readonly<Record<string, Readonly<Record<string, readonly string[]>>
     'to-build': ['door'],
     'to-intake': ['door'],
     'to-quick': ['door'],
+    'to-research': ['door'],
+  },
+  research: {
+    'frame-question': [],
+    'own-code': ['frame-question'],
+    'prior-art': ['frame-question'],
+    measure: ['frame-question'],
+    'case-against': ['frame-question'],
+    reduce: ['own-code', 'prior-art', 'measure', 'case-against'],
+    'proposed-decision': ['reduce'],
+    'file-cards': ['proposed-decision'],
   },
 };
 
@@ -387,7 +398,7 @@ test("a build run's graph draws each hand-off: the spec, the change implement ma
 });
 
 test('after: is written only where nothing is handed on: the landing of build and quick', () => {
-  for (const workflow of ['build', 'quick', 'intake', 'front-door']) {
+  for (const workflow of ['build', 'quick', 'intake', 'front-door', 'research']) {
     const steps = loaded('plain', workflow);
     const written = steps.filter((s) => writtenAfter(s, steps).length > 0).map((s) => s.name);
     assert.deepEqual(written, workflow === 'build' || workflow === 'quick' ? ['land'] : [], workflow);
@@ -440,10 +451,10 @@ test('every condition the implement and land steps wait on is written by exactly
   for (const name of ['pushed', 'ci']) assert.deepEqual(writers(name), ['github'], `implement waits on ${name}`);
 });
 
-test('nemia.yaml hires five agents and no release engineer, and its settings keep no memory for a land check', () => {
+test('nemia.yaml hires six agents and no release engineer, and its settings keep no memory for a land check', () => {
   const manifest = fs.readFileSync(path.join(SDLC, 'nemia.yaml'), 'utf8');
   assert.ok(!manifest.includes('landingCheckMemory'));
-  assert.match(manifest, /Five agents fill their steps/);
+  assert.match(manifest, /Six agents fill their steps/);
   assert.ok(manifest.includes('--gate review'), 'the description says where a person approves before a landing');
   assert.ok(!/^ {4}(build|quick)\/land:/m.test(manifest), 'no hire for a land step');
   assert.ok(!/\botto\b/i.test(manifest));
@@ -454,6 +465,11 @@ test("each step with a session asks the memory the factory sets for it and no ot
     ['front-door', 'door', '1Gi', '768Mi'],
     ['front-door', 'answer', '1Gi', '768Mi'],
     ['intake', 'intake', '1Gi', '768Mi'],
+    ['research', 'frame-question', '1Gi', '768Mi'],
+    ['research', 'own-code', '1Gi', '768Mi'],
+    ['research', 'prior-art', '1Gi', '768Mi'],
+    ['research', 'case-against', '1Gi', '768Mi'],
+    ['research', 'reduce', '1Gi', '768Mi'],
     ['build', 'implement', '4Gi', '3Gi'],
     ['quick', 'implement', '4Gi', '3Gi'],
     ['build', 'design', '3Gi', '2816Mi'],
@@ -471,7 +487,7 @@ test("each step with a session asks the memory the factory sets for it and no ot
       `${workflow}/${step} is loaded with its ask`,
     );
   }
-  const asking = ['front-door', 'intake', 'build', 'quick'].flatMap((workflow) =>
+  const asking = ['front-door', 'intake', 'build', 'quick', 'research'].flatMap((workflow) =>
     loaded('set', workflow).flatMap((step) => (step.memoryRequest === undefined ? [] : [`${workflow}/${step.name} ${step.memoryRequest}`])),
   );
   assert.deepEqual(asking.sort(), asks.map(([workflow, step, , set]) => `${workflow}/${step} ${set}`).sort(), 'no other step names an ask');
@@ -527,7 +543,7 @@ test('every workflow sdlc ships loads as a start loads it, each way, every step 
     .sort();
   assert.deepEqual(
     workflows,
-    ['build', 'front-door', 'intake', 'quick'],
+    ['build', 'front-door', 'intake', 'quick', 'research'],
     "the stats review is Nemia's, shipped by the package, and sdlc ships none of it",
   );
   for (const name of ['set', 'plain', 'own'])
@@ -540,7 +556,7 @@ test('every workflow sdlc ships loads as a start loads it, each way, every step 
 });
 
 test('each workflow sdlc ships says what it is for in one line of at most 120 characters, and its rendered page holds that line and the body the template ships, with no README beside it', () => {
-  for (const workflow of ['build', 'front-door', 'intake', 'quick']) {
+  for (const workflow of ['build', 'front-door', 'intake', 'quick', 'research']) {
     const source = path.join(SDLC, 'workflows', workflow);
     const page = path.join(source, 'WORKFLOW.md');
     const description = (
@@ -624,7 +640,7 @@ test("unset, the factory's own check is a clause that does nothing, and setting 
 
 test("each step that writes its own output has its schema beside it, the template's bytes, and so has each agent", () => {
   const tree = treeOf('set');
-  const owned = ['build', 'quick', 'intake', 'front-door'].flatMap((workflow) =>
+  const owned = ['build', 'quick', 'intake', 'front-door', 'research'].flatMap((workflow) =>
     fs
       .readdirSync(path.join(tree, 'workflows', workflow))
       .filter((leaf) => leaf.endsWith('.md') && leaf !== 'README.md' && leaf !== 'WORKFLOW.md')
@@ -641,11 +657,17 @@ test("each step that writes its own output has its schema beside it, the templat
       'workflows/intake/route.schema.json',
       'workflows/front-door/answer.schema.json',
       'workflows/front-door/door.schema.json',
+      'workflows/research/evidence.schema.json',
+      'workflows/research/frame.schema.json',
+      'workflows/research/evidence.schema.json',
+      'workflows/research/evidence.schema.json',
+      'workflows/research/evidence.schema.json',
+      'workflows/research/report.schema.json',
     ],
-    "build's and quick's implement, intake's intake and the front door's door and answer write their own output, and no other step",
+    "build's and quick's implement, intake's intake, the front door's door and answer and research's six steps write their own output, and no other step",
   );
   for (const file of owned) assert.ok(fs.readFileSync(path.join(tree, file)).equals(fs.readFileSync(path.join(SDLC, file))), file);
-  for (const agent of ['agora', 'iris', 'seldon'])
+  for (const agent of ['agora', 'hypatia', 'iris', 'seldon'])
     assert.ok(
       fs
         .readFileSync(path.join(tree, 'workflows', 'agents', `${agent}.schema.json`))
@@ -788,13 +810,13 @@ test('an intake that starts build without handing the intent it has is refused, 
   );
 });
 
-test('the team is five agents, and Ada is none of them', () => {
+test('the team is six agents, and Ada is none of them', () => {
   const agents = fs
     .readdirSync(path.join(treeOf('set'), 'workflows', 'agents'))
     .filter((leaf) => leaf.endsWith('.md'))
     .map((leaf) => leaf.slice(0, -'.md'.length))
     .sort();
-  assert.deepEqual(agents, ['agora', 'grace', 'iris', 'seldon', 'usher']);
+  assert.deepEqual(agents, ['agora', 'grace', 'hypatia', 'iris', 'seldon', 'usher']);
 });
 
 test("build's design, read with Seldon, declares the later steps' budgets as data: the budgets shape, expanded and required", () => {

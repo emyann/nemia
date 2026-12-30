@@ -847,6 +847,17 @@ export const RunExec = Schema.Struct({
   timeoutSeconds: Schema.optionalKey(
     describedNumber('How long it may run, in whole seconds from 1, before it is ended. The bound of a check where not given.'),
   ),
+  startTimeoutSeconds: Schema.optionalKey(
+    describedNumber(
+      "How long it may wait for the machine's room before it starts, in whole seconds from 1: past it the line is taken back, never run, and its end is NotAdmitted. As long as it takes where not given.",
+    ),
+  ),
+  memoryRequest: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The memory it asks of the machine, which it is admitted by: a Kubernetes quantity, such as 1Gi, no more than the daemon's WF_MEMORY_LIMIT. What a check asks where not given.",
+    }),
+  ),
 }).annotate({ identifier: 'RunExec' });
 export type RunExec = typeof RunExec.Type;
 
@@ -861,9 +872,12 @@ export type ExecOutput = typeof ExecOutput.Type;
 export const ExecEnded = Schema.Struct({
   reason: Schema.Literals(EXEC_ENDS).annotate({
     description:
-      'How it ended: Exited, with the code beside it; DeadlineExceeded, past its time; Stopped, by a person or by its caller going; Killed, by a signal; Lost by the runtime; or NotStarted. Only Exited says anything of the work.',
+      'How it ended: Exited, with the code beside it; DeadlineExceeded, past its time; Stopped, by a person or by its caller going; Killed, by a signal; Lost by the runtime; NotStarted; or NotAdmitted, not started within the time its caller gave it to wait. Only Exited says anything of the work.',
   }),
   exitCode: Schema.NullOr(Schema.Finite).annotate({ description: 'The code it exited with; null unless it Exited.' }),
+  message: Schema.optionalKey(
+    Schema.String.annotate({ description: 'What it waited for, with what it needs and what is free. Only where it was NotAdmitted.' }),
+  ),
 }).annotate({ identifier: 'ExecEnded' });
 export type ExecEnded = typeof ExecEnded.Type;
 

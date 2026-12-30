@@ -241,9 +241,10 @@ triggerRule: all_done_min_one_success
 ```
 
 The step starts once each step before it is over and at least one is done. A step that failed shows as `omitted`: the next step's brief
-says which are missing and why, nobody is asked, and the run can succeed. Three things still stop it:
+says which are missing and why, nobody is asked, and the run can succeed. A step that stopped on a question for you, or over its budget,
+is omitted in the same way. Three things still stop it:
 
-- A gate waiting for your approval, or a question waiting for your answer. The step starts once you have answered.
+- A gate waiting for your approval. The step starts once you have approved.
 - A step that never ran, because one before it failed.
 - Every step before it failing.
 

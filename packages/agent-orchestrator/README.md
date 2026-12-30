@@ -1424,8 +1424,9 @@ Review the change in this workspace as a second engineer would, and look at it a
   Airflow's name (`contracts/join.contract.ts`, `contracts/omitted.contract.ts`). A failed one is noted `omitted` in the
   run's record on one pass, and the step is filed on a later one (`src/omitted/omitted.ts`), so a person who tries the
   failed step again in between is not overtaken. Its brief says each one missing and why (`## Omitted`), it takes none of
-  their branches, and the run can succeed. A gate or a question is waited for, and a step that never ran, because one
-  before it failed, is not over: the run stops. Once a step was filed without it, an omitted step takes no try, no round
+  their branches, and the run can succeed. A step that signed off `blocked`, its question unanswered, is omitted as a
+  failed one is, and so is a loop out of rounds or budget, whose done steps then keep their own endings; only a gate is
+  waited for. A step that never ran, because one before it failed, is not over: the run stops. Once a step was filed without it, an omitted step takes no try, no round
   and no acceptance. Load refuses the key where it could not be kept (`src/workflow/trigger-rule.ts`).
 - **A producer whose closeout lacks a declared field, or cannot be read, is `unsigned`.** It did not
   say what it was asked to say, and nothing that waits on it is filed.

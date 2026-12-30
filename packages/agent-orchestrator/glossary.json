@@ -1226,7 +1226,7 @@
     },
     {
       "term": "Shared program",
-      "meaning": "a program that says `shared: true`: one process of it serves every factory whose declaration of it and carried files are the same, each with its own settings, access, state folder and place in the events. It is told them in `factories.json` and says those it works for in `serving.json`, in its task's folder, `RUNTIME_DIRECTORY` (`packages/agent-orchestrator/src/program/serving.store.ts`)."
+      "meaning": "a program that says `shared: true`: one process of it serves every factory whose declaration of it and carried files are the same, each with its own settings, access, state folder and place in the events. It is told them, and says those it works for, in its task's folder, `RUNTIME_DIRECTORY` (`packages/agent-orchestrator/src/program/serving.store.ts`)."
     },
     {
       "term": "Program claim",

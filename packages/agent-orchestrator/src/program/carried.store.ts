@@ -21,12 +21,6 @@ const lookOf = (dir: string) =>
     .join('\n');
 
 /**
- * The files of a carried folder, none where it is absent. Refused (`Invalid`) where it holds a symbolic link, as a run's are.
- * @param dir The carried folder.
- */
-export const carriedFilesOf = (dir: string) => (fs.existsSync(dir) ? workflowFilesOf(dir) : []);
-
-/**
  * The digest of a carried folder's files, of no file where it is absent. Refused (`Invalid`) where it holds a symbolic link.
  * @param dir The carried folder.
  */

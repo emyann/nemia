@@ -3710,7 +3710,8 @@ var aboutFactory = (log2, factory) => (message) => {
 var settled2 = async (atWork) => {
   while (atWork.size > 0) await Promise.allSettled(atWork);
 };
-var attached = (running, { name, stateDirectory }, log2) => {
+var attached = (running, factory, log2) => {
+  const { name, stateDirectory } = factory;
   const left = new AbortController();
   const signal = AbortSignal.any([running.signal, left.signal]);
   const { said, server, token, clock } = running;

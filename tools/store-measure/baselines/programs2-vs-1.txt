@@ -12,8 +12,11 @@ processes map once among them; `resident` counts it in each, as `ps` does.
 | 8 | 8 | 24 → 3 | 1272 → 160 | 513 → 88 |
 
 One factory holds what it held. Eight hold 1,112 MB resident less (425 MB pss), and each factory after the first adds nothing at rest that
-this reads. The owner's machine held about 840 MB resident for its factories' programs on 2026-12-24, before the two programs of the GitHub
-landing became one: at the figures here the factories that run one version of an add-on hold about 160 MB together.
+this reads. 
+Beside the 840 MB of 2026-12-24: that counted the programs' own node processes on the owner's server with `ps`, eight of 105 MB (four
+factories, `ci-watch` and `land` each), workers and shells left out. One program `github` for each factory since then made it four; shared by
+the four, on one version of the add-on, it is one, of about 75 MB at rest (below), so 840 MB becomes about 75 MB. The server itself was not
+measured again: it runs the released version, and the live daemon is never used to measure.
 
 ## In use
 

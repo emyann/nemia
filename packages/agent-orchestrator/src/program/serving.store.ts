@@ -8,9 +8,8 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { Schema } from 'effect';
 import { ProgramServing, type ProgramFactories } from 'objects';
-import { workflowFilesDigest } from '../frozen/files.store.ts';
+import { workflowFilesDigest, workflowFilesOf } from '../frozen/files.store.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
-import { carriedFilesOf } from './carried.store.ts';
 
 /** The variable a shared program reads its folder's path from. */
 export const RUNTIME_DIRECTORY = 'RUNTIME_DIRECTORY';
@@ -42,7 +41,7 @@ export const sharedCarried = (home: string, task: string) => path.join(sharedDir
 export const carriedPut = (home: string, task: string, carried: { readonly dir: string; readonly digest: string }) => {
   const to = sharedCarried(home, task);
   if (fs.existsSync(to)) return true;
-  const files = carriedFilesOf(carried.dir);
+  const files = fs.existsSync(carried.dir) ? workflowFilesOf(carried.dir) : [];
   if (workflowFilesDigest(files) !== carried.digest) return false;
   const hidden = path.join(sharedDir(home, task), `.carried.${process.pid}.${randomBytes(4).toString('hex')}`);
   try {

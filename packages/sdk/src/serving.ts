@@ -67,7 +67,8 @@ const settled = async (atWork: Working['atWork']) => {
  * @param factory The factory, and the folder the program keeps its files in.
  * @param log Prints a line of the program's log about this factory.
  */
-export const attached = (running: Running, { name, stateDirectory }: Factory, log: Running['log']) => {
+export const attached = (running: Running, factory: Factory, log: Running['log']) => {
+  const { name, stateDirectory } = factory;
   const left = new AbortController();
   const signal = AbortSignal.any([running.signal, left.signal]);
   const { said, server, token, clock } = running;

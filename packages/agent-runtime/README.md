@@ -418,7 +418,9 @@ Three are wired:
 the attempt ends `unstartable` in words quoting Codex's last line and naming `codex login --device-auth`, typed as the user the
 daemon runs as, after which the step is tried again; an answer past `CODEX_SIGN_IN_MS` (15s), or a `codex` that does not start,
 refuses nothing. Measured at codex-cli 0.154.0 (2026-11-11): signed in, it prints `Logged in using ChatGPT` on stderr and exits 0;
-under a `CODEX_HOME` with no sign-in, `Not logged in` on stderr, exit 1.
+under a `CODEX_HOME` with no sign-in, `Not logged in` on stderr, exit 1. A walled session is asked under the home of its own it runs in,
+which reads the sign-in from the host's `auth.json` and never from the system's keychain: signed in to the keychain alone, it is refused in
+words naming `codex login --device-auth -c 'cli_auth_credentials_store="file"'`, which signs in to the file.
 
 **Where a harness's program is found.** A layer above names a folder, `EngineOptions.harnessBin` (the orchestrator's tools folder's
 `bin/`, where a person activates a harness), and the runtime looks there first, at every spawn and every ask, so a harness put there
@@ -1610,7 +1612,7 @@ the attempt began — decides what to show.
 | harness | read from | what it cannot give |
 |---|---|---|
 | `claude` | the session's transcript — a job's while it runs, found by the id its stream names first: the raw JSONL the closeout is read from, not `getSessionMessages`, whose messages carry no time | the text of thinking Claude Code wrote empty — three blocks in four, in the transcripts measured — which is a thinking event with no `text` |
-| `codex` | the thread's rollout, `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-…-<thread id>.jsonl`, found by the thread id the worker reads off `exec --json` | below |
+| `codex` | the thread's rollout, `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-…-<thread id>.jsonl`, in a walled session's own home while it is there, then the host's, found by the thread id the worker reads off `exec --json` | below |
 | a `RunnerOps` brought as its own | its own `transcript`, when it has one | — |
 
 Claude Code's lines are read as it writes them, measured on the 150 transcripts last written on this
@@ -2427,6 +2429,9 @@ of pure code sits beside it.
 | `src/harness/claude/scope-fallback.ts` | a held session's Claude Code started behind an unlimited scope's argv, or bare where the scope is refused after the probe passed (`scopedOrBare`) |
 | `src/harness/command/command.ts` | a process as a harness: the program a task's `config.command` names, its `env` and `niceness`, its streams kept whole, and what it refuses |
 | `src/harness/codex/codex.ts` | Codex through `codex exec`: the trust it is extended, and its spec |
+| `src/harness/codex/folder.ts` | the host's Codex home, its sign-in file's name, and the setting that has Codex read that file alone |
+| `src/harness/codex/handed.ts` | the copy of Codex's sign-in a walled session reads, with no refresh token (`codexSignInCopy`; what it carries, `codexCopyOf`, is proved by `contracts/codex-copied.contract.ts`), and its renewal by the host's Codex |
+| `src/harness/codex/home.ts` | the home of a walled Codex session's own: made ready on the host (`codexHomeReady`), and its rollout taken back once nothing of it runs (`codexRecordsTaken`) |
 | `src/harness/codex/vocabulary.ts` | Codex's sandboxes, narrowest first, its efforts and its default sandbox, with no I/O |
 | `src/harness/codex/stream.ts` | what a Codex session prints under `exec --json`: each event the runtime reads decoded by `CodexEventSchema`, a stream that does not decode refused, its usage, and what a follow reads of it (`codexPartials`: no pieces of text, its lines decoded) |
 | `src/harness/codex/rollout.ts` | the Codex rollout records the runtime reads, each decoded by its schema in `ROLLOUT`, a record that does not decode refused |
@@ -2441,6 +2446,7 @@ of pure code sits beside it.
 | `src/harness/detached/output.ts` | what a detached session's output says: a Claude Code job's result and stream, decoded by `stream.ts` or refused, read for closeout, usage (every model's, `modelUsage`, else the main thread's), cost, a spent budget and denials, and the stream for the skills loaded and the files touched |
 | `src/harness/detached/harness-io.ts` | what a detached harness's command is told of the files its runner named for it (`HarnessIO`): the closeout's schema and answer, the MCP config, the spawn request, a Claude Code job's bridge file, and its hold file, the sessions' drain and the hold's bounds |
 | `src/harness/detached/spawn-files.ts` | the files a spawn clears and writes beside a run before the worker is launched, and what they say to the harness (`spawnFiles`, `HarnessIO`): the closeout's schema, the MCP config, what the spec prepares, and the spawn request a spec that reads one is given (`needsRequest`); and the stdin the worker writes (`spawnInput`) |
+| `src/harness/detached/own-home.ts` | the runner of a detached harness whose walled sessions each have a home of their own (`ownHomeOps`, `HarnessSpec.home`): its request handed the home and the copy of the sign-in at its spawn, its conversation taken back at its release and its forget |
 | `src/harness/detached/own-folder.ts` | a run's own folder, `<run>.own/`, the one place under `runs/` its walled session writes: its name, its making anew at a spawn (`ownFolderMade`), and where a file of it is read (`writtenFile`) |
 | `src/harness/detached/run-file.ts` | a detached run's file as the worker and the spawn write it: its schema (`RunFileSchema`), its read (`runFileIn`), the first one a spawn writes, and its state as a sighting says it, its heartbeat's lease (`STALE_MS`, `leaseWord`, proved by `contracts/lease.contract.ts`) included |
 | `src/harness/detached/launched.ts` | who a detached run's worker is: the process the spawn launched, by its pid, start and boot (`writeLaunched`, `.launched`), and whether a look finds it running, gone or cannot tell (`workerSeen`) |

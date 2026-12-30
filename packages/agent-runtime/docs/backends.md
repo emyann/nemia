@@ -73,9 +73,9 @@ command it writes into the run file's plan (`detached.ts`), and the attached hol
 `spawnClaudeCodeProcess` door of `sdk.d.ts`; the SDK's `sandbox` option walls Claude Code's commands, not Claude Code, its servers or the other
 harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-exec` with a generated profile on macOS, bubblewrap on Linux and WSL2.
 
-**What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; what the
-harness writes of its own (`HarnessSpec.own`, Codex's home; Claude Code's config folder is in the run's own folder, or a held session's alone)
-and the run's own folder, `<run>.own` beside its run file (`src/harness/detached/own-folder.ts`), where it writes its closeout, its hold, its
+**What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; the
+run's own folder, `<run>.own` beside its run file (`src/harness/detached/own-folder.ts`), which holds the home its harness runs under (a
+held session's config folder is granted by itself), where it writes its closeout, its hold, its
 bridge and what it heard of the plan: nothing else of `runs/`, which holds every session's run and request file; and, to read, what the task has the harness read outside its folder (`HarnessSpec.reads`: for
 Claude Code its prompt's file, its plugins' folders and a settings file), the system's folders and the file that names its name servers, the folders of `PATH`, the program's, the runtime's install, the
 folder of each of its own remote servers' tokens, the folder of its login's copy and the engine's `EngineOptions.wall.reads`. That folder holds `token.json` alone, the access
@@ -83,7 +83,8 @@ token and its expiry; the refresh token stays in the runtime's store, outside th
 and not the file, since a bound file stays the one that was there at the start and a file the host renames into a bound folder is seen. For the same
 reason a Claude Code job is given to read the folder of the store's sessions' drain, `sessions-drain/`, which holds the drain alone
 (`src/core/engine/drain.ts`): a pause put or lifted while the job runs is seen, and the job cannot write it. It keeps the rest of the home, the runtime's store and the engine's
-`wall.denied` (the orchestrator hands its store root and Nemia's client config), and the folder Claude Code keeps every sign-in in. What a session needs outside its folder is a mount the layer above hands it. A folder the session is handed that holds one of those is
+`wall.denied` (the orchestrator hands its store root and Nemia's client config), the folder Claude Code keeps every sign-in in, and
+Codex's own home. What a session needs outside its folder is a mount the layer above hands it. A folder the session is handed that holds one of those is
 **refused** with words naming both, never started with a weaker wall. A file or folder the runner names, to read or to write, is one it has made: one that is
 not there refuses the start, never left out and never widened to the folder around it. A read-only mount may name the session's own folder, which it then
 reads and does not write: the orchestrator mounts so the frozen home a step starts in. `readOnly` is the system's for every process the session starts.
@@ -105,8 +106,22 @@ session's folder ready (`claudeFolderReady`, `src/harness/claude/taken.ts`): the
 the session resumes. Once nothing of the session runs, the engine's `release` takes that one conversation back into the host's folder and
 removes the session's (`recordsTaken`), again at each pass until it is done. A session that names another conversation's id has its record
 left where it is, with a warning, and never replaces the other's (`recordTaken`, proved by `contracts/record-taken.contract.ts`). What a
-session left there is its word: no link is followed, no FIFO waited on, and an id that is no plain one names no file. Codex still shares its
-home between sessions (`docs/open-issues.md`, 42).
+session left there is its word: no link is followed, no FIFO waited on, and an id that is no plain one names no file.
+
+**Each walled Codex session runs under a home of its own too** (`HarnessSpec.home`, `ownHomeOps` in `src/harness/detached/own-home.ts`):
+`<run>.own/codex`, its `CODEX_HOME`. The host's home, `$CODEX_HOME` or `~/.codex`, is kept from every walled session. Before the start the
+host makes the session's ready (`codexHomeReady`, `src/harness/codex/home.ts`): the person's settings, instructions, rules, skills, prompts and
+plugins as copies, `auth.json` as a link to the copy of the sign-in, and the rollout of the thread it resumes; never a server's credentials, a
+database or another thread. The rollout is taken back as Claude Code's transcript is, by the same code (`src/harness/taken.ts`).
+
+**Codex's sign-in is copied without its refresh token** (`src/harness/codex/handed.ts`; what the copy carries is `codexCopyOf`, proved by
+`contracts/codex-copied.contract.ts`), alone in `codex-login` in the store, which a session may read. A ChatGPT sign-in is copied as its access
+token, in the mode Codex never renews; a key as it is; a mode this runtime does not know not at all. The host's own Codex renews
+it on the host's home, through its app-server and outside the wall, before a session starts and on the engine's tick, and a session under way
+reads the new token on its next 401; with no engine running, its token lapses. The sign-in is read from `auth.json` alone: one kept in the
+system's keychain leaves a walled session refused, in words naming the command that signs in to the file. A task whose `env` or `secretEnv` sets
+`CODEX_HOME` runs under the home it names and is handed nothing, and one that asks for a `worktree` is refused. What this rests on is measured
+at Codex's pin (`docs/harness.md`, *Codex's home, per walled session*).
 
 - **Linux and WSL2.** `bwrap --die-with-parent --unshare-pid --proc /proc --dev /dev --tmpfs /tmp --tmpfs $HOME`, then a bind per grant,
   parents first, so a read-only mount inside the session's folder is bound after it. Nothing else of the filesystem exists. The session has a

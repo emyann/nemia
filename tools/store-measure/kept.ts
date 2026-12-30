@@ -20,6 +20,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { destinationRefusal } from './fence.ts';
 import { storeKindOf } from './paths.ts';
 import { commitHere, machineNow, rootAsWritten } from './report.ts';
+import { journalsOfPack } from './test/store.ts';
 
 /** What the walk was asked. */
 export type KeptAsked = { from: string; at: number; json: string | undefined };
@@ -138,6 +139,21 @@ function namesAdded(named: Set<string>, closeout: unknown, folder: string) {
   }
 }
 
+/** An attempt's end as a journal says it, as far as the walk reads it. */
+type Ended = { kind?: unknown; nativeId?: unknown; closeout?: unknown };
+
+/** Every attempt's end in the runtime's journals with its task: those in rows of their own, then those packed. */
+function* endsIn(db: DatabaseSync) {
+  const rows = db.prepare("SELECT task, doc FROM task_events WHERE json_extract(doc, '$.kind') = 'ended'").iterate();
+  for (const row of rows as Iterable<{ task: string; doc: string }>) yield { task: row.task, ended: JSON.parse(row.doc) as Ended };
+  for (const row of db.prepare('SELECT doc FROM task_packs').iterate() as Iterable<{ doc: Uint8Array }>)
+    for (const [task, docs] of journalsOfPack(row.doc))
+      for (const doc of docs) {
+        const ended = JSON.parse(doc) as Ended | null;
+        if (ended?.kind === 'ended') yield { task, ended };
+      }
+}
+
 /** The store's database read once, read-only. */
 function knownOf(from: string) {
   const db = new DatabaseSync(path.join(from, 'db', 'state.db'), { readOnly: true });
@@ -164,16 +180,11 @@ function knownOf(from: string) {
       step: string;
     }>)
       steps.set(row.task, row);
-    for (const row of db
-      .prepare(
-        "SELECT task, json_extract(doc, '$.nativeId') AS session, json_extract(doc, '$.closeout') AS closeout FROM task_events WHERE json_extract(doc, '$.kind') = 'ended'",
-      )
-      .iterate() as Iterable<{ task: string; session: string | null; closeout: string | null }>) {
-      const of = steps.get(row.task);
-      const run = of?.run ?? runBefore(row.task, known.runs);
-      if (run !== undefined && row.session !== null) known.sessions.set(row.session, run);
-      if (of !== undefined && row.closeout?.startsWith('{'))
-        namesAdded(known.named, JSON.parse(row.closeout), `runs/${of.run}/artifacts/${of.step}`);
+    for (const { task, ended } of endsIn(db)) {
+      const of = steps.get(task);
+      const run = of?.run ?? runBefore(task, known.runs);
+      if (run !== undefined && typeof ended.nativeId === 'string') known.sessions.set(ended.nativeId, run);
+      if (of !== undefined) namesAdded(known.named, ended.closeout, `runs/${of.run}/artifacts/${of.step}`);
     }
     return known;
   } finally {

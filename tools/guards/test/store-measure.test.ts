@@ -51,7 +51,7 @@ import {
 } from '../../store-measure/daemon.ts';
 import { seedArgsOf, type SeedRecord } from '../../store-measure/seed.ts';
 import { tasksIn } from '../../store-measure/served.ts';
-import { entriesIn, programsForgotten, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
+import { entriesIn, packBytesOf, programsForgotten, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
 import { countedNow, kindsOf, mostOf, readsByKind, storeKindOf } from '../../store-measure/paths.ts';
@@ -1057,8 +1057,11 @@ test("a counted path is a kind of the copy, of the store it came from, or else t
 
 const AT = Date.parse('2026-12-30T00:00:00Z');
 
-/** A store of a run finished ten days before `AT`, one a day before it and one in flight, its tables holding what the walk reads. */
-const walkedStore = () => {
+/**
+ * A store of a run finished ten days before `AT`, one a day before it and one in flight, its tables holding what the walk reads; the
+ * finished run's journal in its rows, or packed.
+ */
+const walkedStore = (journal: 'whole' | 'packed' = 'whole') => {
   const from = scratch('store-measure-kept-');
   const plant = (file: string, text = 'four') => {
     fs.mkdirSync(path.dirname(path.join(from, file)), { recursive: true });
@@ -1068,7 +1071,8 @@ const walkedStore = () => {
   const db = new DatabaseSync(path.join(from, 'db', 'state.db'));
   db.exec(
     'CREATE TABLE factories (name TEXT); CREATE TABLE runs (name TEXT, factory TEXT, state TEXT, finished_ms INTEGER, doc TEXT);' +
-      'CREATE TABLE tries (task TEXT, run TEXT, step TEXT); CREATE TABLE task_events (task TEXT, doc TEXT)',
+      'CREATE TABLE tries (task TEXT, run TEXT, step TEXT); CREATE TABLE task_events (task TEXT, doc TEXT);' +
+      'CREATE TABLE task_packs (doc BLOB)',
   );
   db.prepare('INSERT INTO factories VALUES (?)').run('acme');
   const day = 86_400_000;
@@ -1082,7 +1086,10 @@ const walkedStore = () => {
   const closeout = {
     artifacts: [{ path: '/live/runs/old-1/artifacts/plan/first.md' }, { path: 'lost.md' }, { name: 'a value', value: '1' }],
   };
-  db.prepare('INSERT INTO task_events VALUES (?, ?)').run('old-1-plan', JSON.stringify({ kind: 'ended', nativeId: 's-1', closeout }));
+  const ended = JSON.stringify({ kind: 'ended', nativeId: 's-1', closeout });
+  if (journal === 'packed')
+    db.prepare('INSERT INTO task_packs VALUES (?)').run(packBytesOf([{ task: 'old-1-plan', docs: ['{"kind":"filed"}', ended] }]));
+  else db.prepare('INSERT INTO task_events VALUES (?, ?)').run('old-1-plan', ended);
   db.close();
   plant('runs/old-1/artifacts/plan/closeout.json', JSON.stringify({ artifacts: [{ path: 'sub/last.md' }] }));
   for (const file of ['first.md', 'sub/last.md', 'scratch.txt', 'checks/c.log']) plant(`runs/old-1/artifacts/plan/${file}`);
@@ -1132,6 +1139,14 @@ test("the walk tells the files a closeout of any try names, and what is left by 
   assert.equal(kept.left['runtime files of its tasks']?.over['7'].runs, 1);
   assert.equal(kept.left['run caches']?.runs, 0, 'a kind nobody left is said, at none');
   assert.equal(fs.readdirSync(from, { recursive: true }).length, before, 'the store itself was not written');
+});
+
+test('a journal that was packed says the same closeouts and sessions to the walk as one in its rows', () => {
+  const kept = (journal: 'whole' | 'packed') => {
+    const { handed, left } = keptIn({ from: walkedStore(journal), at: AT, json: undefined });
+    return { handed, left };
+  };
+  assert.deepEqual(kept('packed'), kept('whole'));
 });
 
 test("a closeout's file is found under its step's folder, and one elsewhere is no file of the step", () => {

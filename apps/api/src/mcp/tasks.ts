@@ -130,12 +130,23 @@ export const createdOf = (task: PortTask) => {
   return { ...created, content: [] } satisfies CallToolResult;
 };
 
+/** A refusal of the api, as its body says it: a sentence, and the fields beside it. */
+const RefusalBody = Schema.StructWithRest(Schema.Struct({ message: Schema.String }), [Schema.Record(Schema.String, Schema.Unknown)]);
+type Refusal = typeof RefusalBody.Type;
+
+/** The refusal a body holds, none where it holds no such thing. */
+const refusalIn = Schema.decodeUnknownOption(RefusalBody);
+
 /**
  * The refusal of an id no task of the caller's has: -32602, as the extension asks of `tasks/get`, `tasks/update` and `tasks/cancel`, with
- * the api's own words (`said`) where a followed task's read found nothing under the id.
+ * the api's refusal (`refusal`) where a followed task's read found nothing under the id: its words in the message, and whole as `data`.
  */
-const unknownTask = (taskId: string, said = 'it ended long ago or was lost at a restart; call the tool again') =>
-  new ProtocolError(INVALID_PARAMS, `no task ${taskId} of yours is held: ${said}`);
+const unknownTask = (taskId: string, refusal?: Refusal) =>
+  new ProtocolError(
+    INVALID_PARAMS,
+    `no task ${taskId} of yours is held: ${refusal?.message ?? 'it ended long ago or was lost at a restart; call the tool again'}`,
+    refusal,
+  );
 
 /** Who owns a task: the SHA-256 of the `Authorization` the request presented, never the token itself. */
 const ownerOf = (from: Request) =>
@@ -156,11 +167,13 @@ type TaskBase = Pick<PortTask, 'taskId' | 'createdAt' | 'lastUpdatedAt' | 'ttlMs
 const completedOf = (base: TaskBase, result: CallToolResult) =>
   DetailedTaskV2Schema.parse({ ...base, status: 'completed', result: jsonOf(JSON.stringify(result)) });
 
-/** What a read of a followed task answers: the task, the read refused (`unknown`, the api's words where it says
- * nothing is under the id), or the read failed (`failed`, the api's words). */
+/**
+ * What a read of a followed task answers: the task, the read refused (`unknown`, the api's refusal where it says nothing is under the id),
+ * or the read failed (`failed`, the api's words).
+ */
 type FollowedRead =
   | { readonly kind: 'task'; readonly task: PortTask }
-  | { readonly kind: 'unknown'; readonly message?: string }
+  | { readonly kind: 'unknown'; readonly refusal?: Refusal }
   | { readonly kind: 'failed'; readonly message: string };
 
 /**
@@ -182,8 +195,8 @@ export async function followedTask(taskId: string, task: Followed, id: string, f
   const text = await res.text();
   const json = jsonOf(text);
   if (res.status >= 400 && res.status < 500) {
-    const said = res.status === 404 && Predicate.isObject(json) ? json.message : undefined;
-    return { kind: 'unknown', ...(typeof said === 'string' ? { message: said } : {}) } satisfies FollowedRead as FollowedRead;
+    const refusal = res.status === 404 ? Option.getOrUndefined(refusalIn(json)) : undefined;
+    return { kind: 'unknown', ...(refusal === undefined ? {} : { refusal }) } satisfies FollowedRead as FollowedRead;
   }
   if (!res.ok || !Predicate.isObject(json))
     return { kind: 'failed', message: `GET ${url.pathname} answered ${res.status}: ${text}` } satisfies FollowedRead as FollowedRead;
@@ -383,7 +396,7 @@ async function taskOf(taskId: string, from: Request, tools: readonly PortTool[],
   const followed = held.has(taskId) ? undefined : followedOf(tools, taskId);
   if (followed === undefined) throw unknownTask(taskId);
   const read = await followedTask(taskId, followed.task, followed.id, from, app);
-  if (read.kind === 'unknown') throw unknownTask(taskId, read.message);
+  if (read.kind === 'unknown') throw unknownTask(taskId, read.refusal);
   if (read.kind === 'failed') throw new ProtocolError(INTERNAL_ERROR, `${read.message}: read the task again`);
   return read.task;
 }

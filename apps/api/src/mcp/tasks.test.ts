@@ -49,7 +49,7 @@ const agentToken = userToken('tasks-ops', 'operator', 'edit');
 type Answering = { readonly request: (input: string, init?: RequestInit) => Response | Promise<Response> };
 
 /** A JSON-RPC answer: its result, or its error's code. */
-type Rpc = { readonly result?: Record<string, unknown>; readonly error?: { readonly code: number; readonly message: string } };
+type Rpc = { readonly result?: Record<string, unknown>; readonly error?: { readonly code: number; readonly data?: unknown } };
 
 /** The JSON-RPC answer of a response's text, as JSON or as the last `data:` line of a stream. */
 const answerOf = (text: string, contentType: string) => {
@@ -200,8 +200,7 @@ test('REFUSED -32602: an unknown id to get, cancel and update; an upgrade that i
   const gone = await rpc(app(), 'tasks/get', { taskId: 'upgrade:upgrade-none' });
   assert.equal(gone.error?.code, -32602, 'an upgrade not filed, or forgotten');
   const read = await app().request('/api/upgrades/upgrade-none', { headers: { authorization: `Bearer ${PERSON_TOKEN}` } });
-  const { message } = (await read.json()) as { message: string };
-  assert.ok(gone.error?.message.includes(message), "the api's own words say why there is none");
+  assert.deepEqual(gone.error?.data, await read.json(), "the api's own refusal says why there is none");
   assert.equal((await rpc(app(), 'tasks/get', { taskId: 'ls:x' })).error?.code, -32602, 'a tool that follows nothing');
   const res = await app().request('/mcp', {
     method: 'POST',

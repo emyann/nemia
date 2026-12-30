@@ -19,7 +19,7 @@ import { INSTALL_PREFIX, installFiled, installOf } from '../../factory/local-ser
 import { removeTurnRecord, turnRecords } from '../../harness-turn/harness-turn.store.ts';
 import { fixRecords, removeFixRecord } from '../../needs/fix.store.ts';
 import { paced } from '../../pace/paced.verb.ts';
-import { isProgramTask, PROGRAM_PREFIX } from '../../program/program.ts';
+import { isProgramTask, PROGRAM_PREFIX } from '../../program/index.ts';
 import { declaredPrograms, filedIds } from '../../program/program.verb.ts';
 import { removeUpgradeRecord, upgradeRecords } from '../../release/upgrade-job.store.ts';
 import { EngineService, tried } from '../../runtime-client.ts';

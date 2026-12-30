@@ -496,9 +496,7 @@ export const forgetLines = (report: ForgetReport) => {
   const ids = report.tasks.map((t) => t.taskId).join(' ');
   if (!report.forgotten) lines.push(`nothing was forgotten: \`ae forget ${ids} --yes\` removes it`);
   else if (report.feed)
-    lines.push(
-      `forgotten; the feed lost ${report.feed.linesForgotten} line(s), ${report.feed.bytesBefore} bytes to ${report.feed.bytesAfter}`,
-    );
+    lines.push(`forgotten; the feed lost ${report.feed.linesForgotten} line(s), ${report.feed.bytesForgotten} bytes`);
   else lines.push('forgotten');
   return lines;
 };

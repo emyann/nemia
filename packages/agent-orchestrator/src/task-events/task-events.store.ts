@@ -42,11 +42,10 @@ export const FilingCheck = Context.Reference<(tx: KeyTxn) => Effect.Effect<void,
 /** A mark of a settled task: its attempts. */
 export type TaskMark = { readonly taskId: string; readonly attempts: number };
 
-/** What `forget` took: the lines (rows), the bytes of every row before it and after it, and the lines of each task. */
+/** What `forget` took: the lines (rows), the bytes of their entries, and the lines of each task. */
 export type TaskForgotten = {
   readonly linesForgotten: number;
-  readonly bytesBefore: number;
-  readonly bytesAfter: number;
+  readonly bytesForgotten: number;
   readonly linesByTask: Readonly<Record<string, number>>;
 };
 
@@ -62,6 +61,14 @@ const chunks = <A>(items: readonly A[]) => {
   for (let i = 0; i < items.length; i += CHUNK) out.push(items.slice(i, i + CHUNK));
   return out;
 };
+
+/**
+ * The SQL of what a forget of tasks takes, the ids its parameters: the rows of each task and the bytes of their entries, read through the
+ * tasks' index (`task`, `seq`), so a forget costs what those tasks wrote and not what the journal holds.
+ * @param ids The tasks to forget.
+ */
+export const FORGOTTEN_SQL = (ids: readonly string[]) =>
+  `SELECT task, COUNT(*) AS n, SUM(LENGTH(CAST(doc AS BLOB))) AS bytes FROM task_events WHERE task IN (${marks(ids)}) GROUP BY task`;
 
 /** The kind an entry names, or undefined where it names none. */
 const kindOf = (entry: unknown) =>
@@ -221,17 +228,11 @@ const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
         .within((tx) =>
           Effect.gen(function* () {
             const linesByTask: Record<string, number> = {};
-            const size = () =>
-              tx.rows
-                .all<{ b: number }>('SELECT COALESCE(SUM(LENGTH(CAST(doc AS BLOB))), 0) AS b FROM task_events')
-                .pipe(Effect.map(([row]) => row?.b ?? 0));
-            const bytesBefore = yield* size();
+            let bytesForgotten = 0;
             for (const ids of chunks(taskIds)) {
-              for (const row of yield* tx.rows.all<{ task: string; n: number }>(
-                `SELECT task, COUNT(*) AS n FROM task_events WHERE task IN (${marks(ids)}) GROUP BY task`,
-                ids,
-              )) {
+              for (const row of yield* tx.rows.all<{ task: string; n: number; bytes: number }>(FORGOTTEN_SQL(ids), ids)) {
                 linesByTask[row.task] = row.n;
+                bytesForgotten += row.bytes;
               }
               yield* tx.rows.run(`DELETE FROM task_events WHERE task IN (${marks(ids)})`, ids);
               yield* tx.rows.run(`DELETE FROM tasks WHERE id IN (${marks(ids)})`, ids);
@@ -241,9 +242,8 @@ const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
               kept.firsts.delete(id);
               kept.readAt.delete(id);
             }
-            const bytesAfter = yield* size();
             const linesForgotten = Object.values(linesByTask).reduce((a, b) => a + b, 0);
-            return { linesForgotten, bytesBefore, bytesAfter, linesByTask } satisfies TaskForgotten;
+            return { linesForgotten, bytesForgotten, linesByTask } satisfies TaskForgotten;
           }),
         )
         .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err))),

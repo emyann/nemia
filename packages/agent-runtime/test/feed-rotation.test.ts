@@ -84,7 +84,7 @@ describe('a feed is rotated by two forgets while readers are parked in it: each 
     async () => {
       const rotated = await forget(ops, ['a']);
       assert.equal(rotated?.linesForgotten, linesAfterOf(['a']), "every line of a's");
-      assert.ok(rotated && rotated.bytesAfter < rotated.bytesBefore, `the feed shrank: ${JSON.stringify(rotated)}`);
+      assert.ok(rotated && rotated.bytesForgotten > 0, `the feed shrank: ${JSON.stringify(rotated)}`);
       assert.ok(fs.readFileSync(head, 'utf8').startsWith('{"feedBase":'), 'the head begins with its first cursor');
       assert.equal(fs.readFileSync(head, 'utf8').indexOf('\n'), HEADER_BYTES - 1);
       assert.ok(fs.existsSync(sealed), 'the lines before it are sealed');

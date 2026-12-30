@@ -26,6 +26,7 @@ export const STATES = {
     'Failed',
     'SentBack',
     'Rejudged',
+    'NotRun',
   ],
   'base-ci': [
     'Passed',

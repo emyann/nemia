@@ -7,15 +7,16 @@
  * write that names no run wakes it. Between two backstops, a store nothing writes to is read
  * not at all.
  *
- * Four wakes are not store writes. The programs' beat says it filed or stopped a program's task (`PROGRAMS_MOVED`), so the engine starts
- * or ends it then. A detached session's end reaches it on the runtime's stream of ended task ids (`Engine.ended`), which names the runs
- * that own the tasks, and a look at the live sessions' run files every `LOOK_EVERY` (`Engine.look`) names the same where a message was
- * lost, so a lost message costs that long at most. And each key's next due instant arms one timer for that key (`WorkQueue.armAt`): a
- * step answers, for each key it judged, the instants at which only the clock changes its judgement — a condition's overdue time, an
- * assignee's return, a pause's timeout, a schedule's fire, the runtime's own next move by its clock (a step's deadline, a grace window,
- * a respawn gap, a restart backoff) — and the controller arms the earliest after the step's judgement (`nextWake`), so nothing polls for
- * what is due. A run held by a hold or a wait on another run is woken when a run's status changes, not by a timer. The wakes decide when
- * a key is reconciled and never what its reconcile does: a key woken early or twice reads the store afresh.
+ * Four wakes are not store writes. What files or stops a task outside a pass, the programs' beat or a command asked in a run, says so
+ * (`ENGINE_MOVED`), so the engine starts or ends it then. A detached session's end reaches it on the runtime's stream of ended task ids
+ * (`Engine.ended`), which names the runs that own the tasks, and a look at the live sessions' run files every `LOOK_EVERY` (`Engine.look`)
+ * names the same where a message was lost, so a lost message costs that long at most. And each key's next due instant arms one timer for
+ * that key (`WorkQueue.armAt`): a step answers, for each key it judged, the instants at which only the clock changes its judgement — a
+ * condition's overdue time, an assignee's return, a pause's timeout, a schedule's fire, the runtime's own next move by its clock (a step's
+ * deadline, a grace window, a respawn gap, a restart backoff) — and the controller arms the earliest after the step's judgement
+ * (`nextWake`), so nothing polls for what is due. A run held by a hold or a wait on another run is woken when a run's status changes, not
+ * by a timer. The wakes decide when a key is reconciled and never what its reconcile does: a key woken early or twice reads the store
+ * afresh.
  *
  * It is the one writer of each run's status columns (`runStatusesWritten`) and of a proposal's phase. A step that fails with a refusal
  * is said in the log and tried again key by key (each run alone, the step across runs and the engine's tick together), so a run that
@@ -32,10 +33,9 @@
 import { Clock, Duration, Effect, PubSub, Schedule, Stream } from 'effect';
 import { EngineService } from '../runtime-client.ts';
 import { evictedBy } from '../rest/index.ts';
-import { StoreWrites } from '../pace/pace.store.ts';
+import { ENGINE_MOVED, StoreWrites } from '../pace/pace.store.ts';
 import { RUNSTATUS_PREFIX, runOfKey } from '../runs/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { PROGRAMS_MOVED } from '../program/program.verb.ts';
 import { ENGINE_KEY, STORE_KEY, tickStep, type Pass, type TickOptions, type TickPlan } from '../tick/tick.verb.ts';
 import { workingSetOf } from '../tick/working-set.verb.ts';
 import { withProposalsPass } from '../apply/pass.verb.ts';
@@ -173,7 +173,7 @@ export const runController = <E>(
               const name = yield* PubSub.take(writes);
               const run = runOfKey(name);
               if (run !== null) yield* queue.add(run);
-              else if (name === PROGRAMS_MOVED) yield* queue.add(ENGINE_KEY);
+              else if (name === ENGINE_MOVED) yield* queue.add(ENGINE_KEY);
               else if (name.startsWith('/registry/') && !QUIET.some((p) => name.startsWith(p))) yield* queue.add(STORE_KEY);
             }),
           ),

@@ -25,6 +25,7 @@ import {
   BASE_RULE,
   DERIVED,
   DOC,
+  HELD_WORDS,
   type Files,
   type World,
   docWith,
@@ -519,17 +520,37 @@ test('with no remote, a local check that fails writes False, takes the merge bac
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
 });
 
-test('REFUSED: the program never runs the local check itself: where `nemia exec` cannot, nothing is written and the merge is taken back', () => {
+test('REFUSED: the program never runs the local check itself: where `nemia exec` cannot, landed says so and the merge is taken back', () => {
   const w = world('held');
   const before = gitIn(w.repo, 'rev-parse', 'main').trim();
   const marker = path.join(scratch('wf-land-checked-'), 'ran');
-  const flags = { github: false, localCheck: `touch '${marker}'` } as const;
-  const unread = pass([run(w, 'r-1', '00', {}, false)], [], { ...flags, execExit: 125 });
-  assert.deepEqual([unread.code, unread.written], [0, []], unread.err);
+  const flags = { github: false, localCheck: `touch '${marker}'`, localCheckMemory: '2560Mi' } as const;
+  const unrun = only(pass([run(w, 'r-1', '00', {}, false)], [], { ...flags, execExit: 125 }));
+  assert.deepEqual(stateOf(unrun), ['landed', 'Unknown', 'NotRun']);
+  assert.ok(unrun.message.includes('2560Mi (landingCheckMemoryRequest)'), unrun.message);
   const slow = only(pass([run(w, 'r-1', '00', {}, false)], [], { ...flags, execExit: 124 }));
   assert.deepEqual([...stateOf(slow), slow.unblock], ['landed', 'False', 'Failed', 'person']);
   assert.equal(fs.existsSync(marker), false);
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
+});
+
+test('with no remote, a local check that waits for the machine says so of landed, asks the memory it is set, and lands once it ran', () => {
+  const w = world('held');
+  const flags = { github: false, localCheck: 'true', localCheckMemory: '2560Mi', execHeld: 1 } as const;
+  const r = pass([run(w, 'r-1', '00', {}, false)], [], flags);
+  assert.deepEqual(r.written.map(stateOf), [
+    ['landed', 'Unknown', 'AwaitingRoom'],
+    ['landed', 'True', 'Merged'],
+  ]);
+  assert.ok(r.written[0]?.message.includes(HELD_WORDS), r.written[0]?.message);
+  for (const argv of r.execs) assert.equal(argv[argv.indexOf('--memory-request') + 1], '2560Mi');
+});
+
+test.each([75, 123])('with no remote, a local check that itself exits %i has failed: it is run once, and never read as waiting', (code) => {
+  const w = world('held');
+  const r = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: `echo no good >&2; exit ${code}` });
+  assert.deepEqual(stateOf(only(r)), ['landed', 'False', 'Failed']);
+  assert.equal(r.execs.length, 1);
 });
 
 test('with no remote, a conflict is taken back and sent back to the implementer, naming the path', () => {

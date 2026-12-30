@@ -21,10 +21,9 @@ import { typed } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { runController } from '../src/controller/run.verb.ts';
-import { PROGRAMS_MOVED } from '../src/program/program.verb.ts';
 import type { TickOptions } from '../src/tick/tick.verb.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
-import { StoreWrites } from '../src/pace/pace.store.ts';
+import { ENGINE_MOVED, StoreWrites } from '../src/pace/pace.store.ts';
 import { putPause } from '../src/pause/pause.store.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { startRun, tickRun } from '../src/runner.ts';
@@ -179,12 +178,12 @@ test('a write that names no run brings the step across runs alone, reconciling n
   });
 });
 
-test('a program filed or stopped brings the engine’s own pass at the floor, reading no run', WAITED, async (t) => {
+test('a task filed or stopped outside a pass brings the engine’s own pass at the floor, reading no run', WAITED, async (t) => {
   await plantedRuns();
   await controlled(t, [{}], async ({ clock, passes, ticks, seen, publish }) => {
     await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
     const before = ticks();
-    publish(PROGRAMS_MOVED);
+    publish(ENGINE_MOVED);
     await clock.adjust(1_000);
     await until(t, () => passes() === 2, 'a pass at one second', { bell: clock.bell });
     assert.deepEqual([ticks() > before, seen()[1]], [true, []]);

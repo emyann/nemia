@@ -1,18 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
-import { Effect } from 'effect';
-import {
-  LOCAL_TRANSPORT,
-  type AgentList,
-  type AgentSource,
-  type McpServer,
-  type Place,
-  PlaceList,
-  type SkillList,
-  type WorkflowList,
-} from 'objects';
+import { LOCAL_TRANSPORT, type AgentList, type AgentSource, type McpServer, type Place, type SkillList, type WorkflowList } from 'objects';
 import type { BuiltinServer } from './factories.ts';
-import { call, library, libraryAdds, listed, read } from './objects.ts';
-import { everyPage } from './read.ts';
+import { library, libraryAdds } from './objects.ts';
 
 /** The kinds the Library lists of the store: what your library holds, and the places Nemia comes with. */
 export type LibraryKind = 'Skill' | 'Agent' | 'McpServer' | 'Workflow' | 'Place';
@@ -99,10 +88,6 @@ export function libraryItemsOf(served: Lists, builtins: Omit<Lists, 'servers' | 
   return { user, builtin } satisfies LibraryGroups;
 }
 
-/** The places Nemia comes with, each with the factories that use it, every page. */
-const placesRead = async () =>
-  (await everyPage((asked) => call((c) => c.places.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(PlaceList)))).items;
-
 /** The store's library, every kind, read once for the Library page. */
 export const libraryQuery = () =>
   queryOptions({
@@ -113,13 +98,13 @@ export const libraryQuery = () =>
         library.agents(),
         library.mcpServers(),
         library.workflows(),
-        placesRead(),
+        library.places(),
         library.skills('builtin'),
         library.agents('builtin'),
         library.workflows('builtin'),
       ]);
       return libraryItemsOf(
-        { skills, agents, servers: servers.items, workflows, places },
+        { skills, agents, servers: servers.items, workflows, places: places.items },
         { skills: builtinSkills, agents: builtinAgents, workflows: builtinWorkflows },
       ) satisfies LibraryGroups;
     },

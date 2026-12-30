@@ -18,6 +18,7 @@ import { typed } from '../../test/typed.ts';
 import { aRead, phases, refusedFor, run as aRun, step } from '../../test/assessed.ts';
 import type { Env } from '../config/config.store.ts';
 import { assess } from '../tick/assess.ts';
+import { composeBrief } from '../brief/index.ts';
 import { decision } from '../run.ts';
 import type { StepSpec } from '../step/step.ts';
 
@@ -171,4 +172,20 @@ test('a run that went on without a step succeeds, and names it among nothing a p
   assert.equal(decided.kind, 'awaiting');
   assert.ok(decided.kind === 'awaiting');
   assert.deepEqual([decided.outcome, decided.failed], ['succeeded', []]);
+});
+
+test('a step that reads what an omitted step makes is told it was not made, and handed what the others made', () => {
+  const steps = [
+    { ...step('b'), produces: 'letters' },
+    { ...step('c'), produces: 'maps' },
+    { ...step('d', ['b', 'c']), consumes: ['letters', 'maps'], triggerRule: 'all_done_min_one_success' as const },
+  ];
+  const record = aRun({ b: 't-b', c: 't-c', d: null });
+  record.steps.d = { taskId: null, without: ['b'] };
+  const brief = composeBrief(steps[2], record, steps, (name) =>
+    name === 'c' ? { outcome: 'done', summary: 'drew them', artifacts: [] } : undefined,
+  );
+  assert.match(brief, /## From b\n\n[^#]*`letters` was not made/);
+  assert.doesNotMatch(brief, /`maps` was not made/);
+  assert.match(brief, /## From c\n/);
 });

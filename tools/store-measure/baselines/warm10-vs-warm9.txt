@@ -1,0 +1,36 @@
+warm10 against warm9: the passes alone, on the same copy of the live store, before and after a pass asked once whether the folders the
+records' old files came from moved (`importsAskedOnce`, packages/agent-orchestrator/src/keyspace/import.store.ts).
+
+Command, for warm10 (warm9's, with an empty folder as the runtime's store):
+  node --max-old-space-size=4096 tools/store-measure/warm.ts --from ~/store-copy-measure/store --engine <an empty folder>
+    --idle 0 --probes 0 --lists 0 --compare tools/store-measure/baselines/warm9.json --json tools/store-measure/baselines/warm10.json
+
+warm9 was taken at an older commit, so the same command was run once more on warm10's commit with tickStep's `importsAskedOnce` taken
+out: the column "without". What differs between it and warm10 is this change's; what differs between warm9 and it is not. Each figure is
+the same in all five passes, but the times. 5 factories, 1,303 runs, 9 of them open; no refusal of the fence in any of the three.
+
+| a pass | warm9 | without | warm10 |
+|---|---|---|---|
+| stats of each factory's folder | 24 | 26 | 2 |
+| opens that listed `factories/` (a stat and a listing each) | 12 | 13 | 1 |
+| files and folders read | 568 | 586 | 438 |
+| of them, factory folders: the rest | 125 | 135 | 15 |
+| of them, `factories/` | 24 | 26 | 2 |
+| of them, `inbox/` and `queue/` | 6 | 6 | 2 |
+| of them, factory trees | 64 | 68 | 68 |
+| stat, readdir, lstat | 175, 62, 76 | 188, 63, 76 | 52, 51, 76 |
+| existence checks | 392 | 395 | 395 |
+| database rows | 4,258 | 4,291 | 4,291 |
+| pass p50, ms (max) | 457.9 (486.2) | 456.0 (493.0) | 453.8 (462.5) |
+| pass allocated p50, MB | 169.2 | 171.6 | 170.7 |
+
+- The two stats left are of one open: one tells the entry is a folder, one reads its change time. The report lists the paths of a pass's
+  largest kinds only, and the factories' folders are no longer one, so the 2 is worked out: 15 reads of the kind, less the 5 that are
+  not stats of a folder in the other two runs too (125 less 5 x 24, 135 less 5 x 26), over 5 folders. A test holds it at 2 at most
+  (packages/agent-orchestrator/src/tick/imports-pass.test.ts).
+- The change takes 148 reads out of a pass. The time does not move by more than the passes differ among themselves: a stat is cheap.
+- Design expected, for each row it worked out from warm9: 2 stats of each factory's folder, 2 reads of `factories/`, 1 stat each of
+  `inbox/` and `queue/`, and about 432 files read in all. The first three are met; the total is 438, 6 over: 4 reads of factory trees
+  (64 to 68), 1 of `feed.jsonl` and 1 of `feed.jsonl.importing` (2 to 3 each). All 6 are in "without" too.
+- The other rises since warm9 (one more open of the factories, 33 rows, 3 existence checks) are in "without" as well: like those 6
+  reads, they came with the commits between.

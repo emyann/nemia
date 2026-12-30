@@ -8,7 +8,7 @@
  * the event loop, and what the database grows by once its log is written back. A second look at the store then has to write nothing.
  *
  * On a copy of the same store it does the same with what an open client reads held open: a watch of every run, and the feed's stream,
- * which is what the board follows. It counts the events and the bytes each is sent, and what one pass of the daemon writes after.
+ * which is what the board follows, and a second between two passes as the daemon rests. It counts the events and the bytes each is sent, and what one pass of the daemon writes after.
  *
  * It writes in a temp folder alone, under the fence. It exits 1 where the fence refused anything, a file has no row, or the second look
  * wrote; 2 for what it cannot be called with.
@@ -37,6 +37,9 @@ const STEPS = ['plan', 'make', 'check', 'finish'] as const;
 
 /** How many runs the daemon's sweep lists a pass. */
 const RUNS_A_PASS = 8;
+
+/** How long the daemon's sweep rests between two passes. */
+const FLOOR_MS = 1_000;
 
 /** How long a stream is quiet before what it was sent is counted. */
 const QUIET_MS = 3_000;
@@ -127,8 +130,8 @@ const productsOf = ({ orch, env }: Served) => {
   return { due: () => Effect.runPromise(due), list: (id: string) => Effect.runPromise(list(id)) };
 };
 
-/** Every run due listed, a pass at a time as the sweep takes them, the loop's delay read over each pass. */
-async function filled(s: Served) {
+/** Every run due listed, a pass at a time as the sweep takes them, `rest` ms after each, the loop's delay read over both. */
+async function filled(s: Served, rest: number) {
   const { due, list } = productsOf(s);
   const delay = monitorEventLoopDelay({ resolution: 1 });
   const passes: number[] = [];
@@ -140,7 +143,7 @@ async function filled(s: Served) {
     const t0 = performance.now();
     for (const id of ids.slice(0, RUNS_A_PASS)) await list(id);
     passes.push(performance.now() - t0);
-    await sleep(2);
+    await sleep(rest);
     delay.disable();
     held.push(delay.max / 1e6);
   }
@@ -201,7 +204,7 @@ async function aloneOn(root: string, fence: Fence) {
   const s = await serving(root, fence);
   try {
     const before = databaseBytes(s.wf);
-    const alone = await filled(s);
+    const alone = await filled(s, 2);
     const after = databaseBytes(s.wf);
     const head = readOf(s.wf, HEAD);
     const { list } = productsOf(s);
@@ -233,7 +236,7 @@ async function watchedOn(root: string, fence: Fence) {
     await pass();
     const runs = await heldOpen(s, '/api/runs?watch=true');
     const feed = await heldOpen(s, '/api/feed/stream?from=end');
-    const watched = await filled(s);
+    const watched = await filled(s, FLOOR_MS);
     const sent = { runs: await runs.counted(), feed: await feed.counted() };
     const [head, lines] = [readOf(s.wf, HEAD), readOf(s.wf, LINES)];
     await pass();
@@ -257,7 +260,10 @@ export function fillRendered(report: FillMeasure) {
     ['the longest hold of the loop in a pass', `p50 ${alone.held.p50.toFixed(0)} ms, max ${alone.held.max.toFixed(0)} ms`],
     ['the database', `${(db.before / 1e6).toFixed(1)} MB, then ${(db.after / 1e6).toFixed(1)} MB`],
     ['revisions a second look at every run moved', String(report.again)],
-    ['the fill, read by a watch and a feed stream', `${(watched.ms / 1000).toFixed(1)} s, longest hold ${watched.held.max.toFixed(0)} ms`],
+    [
+      'the fill at the daemon’s pace, read by a watch and a feed stream',
+      `${(watched.ms / 1000).toFixed(1)} s, longest hold ${watched.held.max.toFixed(0)} ms`,
+    ],
     ['sent to a watch of every run', `${sent.runs.events} events, ${(sent.runs.bytes / 1e6).toFixed(2)} MB`],
     ['sent to the feed stream a board follows', `${sent.feed.events} events, ${sent.feed.bytes} bytes`],
     ['a daemon pass after the fill', `${passAfter.revisions} revisions, ${passAfter.feedLines} feed lines`],

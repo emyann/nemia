@@ -32,14 +32,24 @@ export const growPlateRecipe = extendGrowSurfaceRecipe({
   ],
 });
 
+/** An item's words in the label role the FAB's are in: the kit sets them in `title-medium`, whose values are the label's on an item. */
+const WORDS = [
+  '[--md-sys-typescale-title-medium-font:var(--md-sys-typescale-label-large-font)]',
+  '[--md-sys-typescale-title-medium-size:var(--md-sys-typescale-label-large-size)]',
+  '[--md-sys-typescale-title-medium-line-height:var(--md-sys-typescale-label-large-line-height)]',
+  '[--md-sys-typescale-title-medium-tracking:var(--md-sys-typescale-label-large-tracking)]',
+  '[--md-sys-typescale-title-medium-weight:var(--md-sys-typescale-label-large-weight)]',
+].join(' ');
+
 /** An item's number, 01 nearest the button: a cell before its icon, yellow under the pointer, and said to no screen reader. */
 const NUMBER = [
   '[counter-reset:fab-menu-item_calc(var(--fab-menu-index)_+_1)] after:content-[counter(fab-menu-item,decimal-leading-zero)_/_""]',
   'after:relative after:-order-1 after:flex after:h-full after:w-10 after:items-center after:justify-center',
-  'after:border-e after:border-outline-variant after:font-mono after:text-body-small after:text-on-surface-variant',
+  'after:border-e after:border-outline-variant after:text-on-surface-variant',
+  'after:font-mono after:text-(length:--md-sys-typescale-body-small-size) after:font-normal after:tracking-normal',
   'after:[corner-shape:bevel] supports-[corner-shape:bevel]:after:rounded-bl-[8px]',
   'after:transition-colors after:duration-short-2 after:ease-standard motion-reduce:after:transition-none',
-  'hover:after:border-primary hover:after:bg-primary hover:after:text-on-primary',
+  'hover:after:border-yours hover:after:bg-yours hover:after:text-on-yours',
 ].join(' ');
 
 /**
@@ -73,7 +83,7 @@ export const fabMenuCutRecipe = extendFabMenuRecipe({
     fab: 'hover:shadow-elevation-3',
     list: 'gap-2 pe-11',
     connector: TRACE,
-    item: `h-11 gap-3 ps-0 pe-6 font-label-large text-label-large shadow-elevation-3 hover:shadow-elevation-3 ${NUMBER}`,
+    item: `h-11 gap-3 ps-0 pe-6 ${WORDS} ${NUMBER} shadow-elevation-3 hover:shadow-elevation-3`,
     icon: '[&>svg]:size-4',
     label: 'uppercase',
   },
@@ -89,7 +99,7 @@ export const fabMenuCutRecipe = extendFabMenuRecipe({
     { color: 'primary', class: { item: 'bg-surface-container-high text-on-surface', itemStateLayer: 'bg-on-surface' } },
     {
       state: 'open',
-      class: { fab: 'bg-on-surface text-surface supports-[corner-shape:bevel]:rounded-tr-[0px]', fabStateLayer: 'bg-surface' },
+      class: { fab: 'bg-on-surface text-background supports-[corner-shape:bevel]:rounded-tr-[0px]', fabStateLayer: 'bg-background' },
     },
     {
       motion: 'grow',

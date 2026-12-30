@@ -17,6 +17,9 @@ import { served } from './land.ts';
 const waiting = (id: string, at: string) =>
   served(id, { repo: '/r', workspace: null, startedAt: `2026-01-01T00:${at}:00Z` }) as unknown as ServedRun;
 
+/** What a world's invariants found broken, by the thing it holds, so a planted bug is told by what broke. */
+type Broken = ('slot' | 'base' | 'checkout')[];
+
 /** Whether an actor failed, in words: a world where one does says nothing. */
 const failedIn = (ended: (actor: never) => { ok: boolean }, actors: readonly string[]) =>
   actors.flatMap((actor) => (ended(actor as never).ok ? [] : [`${actor} failed: ${inspect(ended(actor as never))}`])).at(0) ?? null;
@@ -24,7 +27,7 @@ const failedIn = (ended: (actor: never) => { ok: boolean }, actors: readonly str
 type Bug = 'none' | 'a slot given is not recorded' | 'no lock';
 
 /** Two runs ask for the slot side by side, one that waits asking once more, and the one it is given to writes its turn. */
-const slots = (bug: Bug) =>
+const slots = (bug: Bug, broken: Broken = []) =>
   exploreOrders(({ through }) => {
     const runs = [waiting('r-1', '01'), waiting('r-2', '02')] as const;
     const api = through('api', {
@@ -46,13 +49,17 @@ const slots = (bug: Bug) =>
     };
     return {
       actors: { younger: () => ask(runs[1]), older: () => ask(runs[0]) },
-      invariant: (ended) =>
-        failedIn(ended, ['younger', 'older']) ?? (given.length === 1 ? null : `the slot is held by ${given.join(' and ') || 'nobody'}`),
+      invariant: (ended) => {
+        const failed = failedIn(ended, ['younger', 'older']);
+        if (failed !== null || given.length === 1) return failed;
+        broken.push('slot');
+        return `the slot is held by ${given.join(' and ') || 'nobody'}`;
+      },
     };
   });
 
 /** Two runs merge into one base, each once it judged its change on the base as it stood. */
-const merges = (bug: Bug) =>
+const merges = (bug: Bug, broken: Broken = []) =>
   exploreOrders(({ through }) => {
     let base = 0;
     const github = through('github', { base: async () => base, checks: async () => {}, merge: async () => void (base += 1) });
@@ -68,13 +75,17 @@ const merges = (bug: Bug) =>
     };
     return {
       actors: { first: () => land('r-1'), second: () => land('r-2') },
-      invariant: (ended) =>
-        failedIn(ended, ['first', 'second']) ?? (moved.length === 0 ? null : `${moved.join()} merged on a base moved since its check`),
+      invariant: (ended) => {
+        const failed = failedIn(ended, ['first', 'second']);
+        if (failed !== null || moved.length === 0) return failed;
+        broken.push('base');
+        return `${moved.join()} merged on a base moved since its check`;
+      },
     };
   });
 
 /** Two runs write one checkout, a merge begun and then ended. */
-const checkouts = (bug: Bug) =>
+const checkouts = (bug: Bug, broken: Broken = []) =>
   exploreOrders(({ through }) => {
     const git = through('git', { merge: async () => {}, commit: async () => {} });
     let writing = 0;
@@ -91,14 +102,21 @@ const checkouts = (bug: Bug) =>
     };
     return {
       actors: { second: () => land('2'), first: () => land('1') },
-      invariant: (ended) => failedIn(ended, ['second', 'first']) ?? (most === 1 ? null : `${most} gits were writing one checkout`),
+      invariant: (ended) => {
+        const failed = failedIn(ended, ['second', 'first']);
+        if (failed !== null || most === 1) return failed;
+        broken.push('checkout');
+        return `${most} gits were writing one checkout`;
+      },
     };
   });
 
 test('REFUSED: a slot not recorded as it is given, a base merged into with no lock and a checkout written with none', async () => {
-  await assert.rejects(slots('a slot given is not recorded'), /r-1 and r-2|r-2 and r-1/);
-  await assert.rejects(merges('no lock'), /moved since its check/);
-  await assert.rejects(checkouts('no lock'), /gits were writing/);
+  const broken: Broken = [];
+  await assert.rejects(slots('a slot given is not recorded', broken));
+  await assert.rejects(merges('no lock', broken));
+  await assert.rejects(checkouts('no lock', broken));
+  assert.deepEqual([...new Set(broken)], ['slot', 'base', 'checkout']);
 });
 
 test('in every order tried one run holds the slot, no run merges on a base moved since its check, and one git writes a checkout', async () => {

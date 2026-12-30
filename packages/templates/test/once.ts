@@ -23,18 +23,18 @@ const execs: { run: string; line: string; options: Record<string, unknown> }[] =
 const refused = (given: { reason: 'Raced' | 'Conflict'; message: string }) => new NemiaError(409, given.reason, given.message);
 
 /** A condition written, as the api takes it at its path, and shown from then on in its list of runs. */
-const wrote = ([run, , step, , name]: string[], body: Record<string, unknown>) => {
+const wrote = ([run, , step, , name]: string[], said: Record<string, unknown>) => {
   const served = now.find((one) => one.metadata.name === run)?.status.steps.find((one) => one.name === step);
   const check = served?.checks?.find((one) => one.condition?.name === name);
-  if (check?.condition) Object.assign(check.condition, { reason: null }, body);
+  if (check?.condition) Object.assign(check.condition, { reason: null }, said);
   written.push({
     run,
     step,
     name,
-    status: body.status,
-    message: body.message ?? '',
-    tried: String(body.try),
-    ...Object.fromEntries(['unblock', 'reason', 'subject', 'link', 'remedies'].map((field) => [field, body[field] ?? null])),
+    status: said.status,
+    message: said.message ?? '',
+    tried: String(said.try),
+    ...Object.fromEntries(['unblock', 'reason', 'subject', 'link', 'remedies'].map((field) => [field, said[field] ?? null])),
   });
 };
 

@@ -267,7 +267,8 @@ export function heardIn<S extends Said>(events: readonly TranscriptEvent[], said
  * each a turn of its own, "you said" (or another's, under their name, `who`), placed where its words reached the session when its
  * transcript shows that, and otherwise when they were said — before the first turn that came after, and after a fold that began before,
  * since a fold is one line. Words after everything the transcript has are last. Nothing said leaves the turns as they were. Placed by
- * time, since a turn holds no mark to stand after: an arrival by the session's own clock, as its turns are, and only words not seen yet by the api's.
+ * time, since a turn holds no mark to stand after: an arrival by the session's own clock, as its turns are,
+ * and only words not seen yet by the api's.
  * @param turns The conversation's turns, in order.
  * @param said What was said to the session, each with when it reached it where `heardIn` found that, null or absent where not.
  */

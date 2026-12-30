@@ -104,8 +104,9 @@ settings changes, so expect a hook at work to be stopped, and called again.
 
 - `nemia.run(name)` reads a run.
 - `nemia.step(run, step)` reads the last try of a step, with what it signed off with.
-- `nemia.exec(run, command, { workdir, timeoutSeconds })` runs a shell line in a folder of the run, inside the wall. Run a branch's own code
-  only this way. It answers `reason`, `exitCode`, `stdout` and `stderr`; only `Exited` says anything of the work.
+- `nemia.exec(run, command, { workdir, timeoutSeconds, startTimeoutSeconds, memoryRequest })` runs a shell line in a folder of the run,
+  inside the wall. Run a branch's own code only this way. It answers `reason`, `exitCode`, `stdout` and `stderr`; only `Exited` says
+  anything of the work. `NotAdmitted` means it did not start within `startTimeoutSeconds`, and `message` says what it waited for.
 - `nemia.request(method, path, body)` makes any other call of the api.
 
 A refused call throws a `NemiaError`, with the `code` and the `reason` the api gave.

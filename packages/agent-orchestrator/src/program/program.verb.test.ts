@@ -23,8 +23,8 @@ import { SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionSecrets, TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { heldUrl, takeStore } from '../daemon/daemon.store.ts';
-import { StoreWrites, storeWritesLayer } from '../pace/pace.store.ts';
-import { declaredPrograms, programsBeat, PROGRAMS_MOVED, standingOf } from './program.verb.ts';
+import { ENGINE_MOVED, StoreWrites, storeWritesLayer } from '../pace/pace.store.ts';
+import { declaredPrograms, programsBeat, standingOf } from './program.verb.ts';
 
 const listed = (run: string, name = 'mill') =>
   ({
@@ -314,5 +314,5 @@ test('a beat that files or stops a task says so to the loops, and one that owes 
       Effect.provide(StoreRoot.layer(root)),
     ),
   );
-  assert.deepEqual(said, [[PROGRAMS_MOVED], [], [PROGRAMS_MOVED]]);
+  assert.deepEqual(said, [[ENGINE_MOVED], [], [ENGINE_MOVED]]);
 });

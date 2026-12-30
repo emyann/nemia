@@ -33,7 +33,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { assetName, pack, PLATFORMS, SDK_PLATFORM_PREFIX, type Platform } from '../../release/archive.ts';
 import { BWRAP_DIR } from '../../release/bwrap.ts';
-import { fetched, Refusal, sha256Of } from '../../release/pinned.ts';
+import { fetched, sha256Of, Unpinned } from '../../release/pinned.ts';
 
 const INSTALL = path.join(import.meta.dirname, '..', '..', 'release', 'install.sh');
 
@@ -125,12 +125,11 @@ test('REFUSED: a pinned download that changed names the sum expected and the one
       () => undefined,
       (reason: unknown) => reason,
     );
-    assert.ok(error instanceof Refusal);
-    return error.message;
+    assert.ok(error instanceof Unpinned);
+    return { expected: error.expected, received: error.received };
   };
-  const changed = await refusedFor('data:,changed');
-  assert.ok(changed.includes(pinned) && changed.includes(sha256Of(came)), changed);
-  assert.ok((await refusedFor('data:nothing')).includes(pinned));
+  assert.deepEqual(await refusedFor('data:,changed'), { expected: pinned, received: sha256Of(came) });
+  assert.deepEqual(await refusedFor('data:nothing'), { expected: pinned, received: undefined });
   assert.equal(await fetched({ url: 'data:,changed', sha256: sha256Of(came), pin: 'bwrap.json' }, file), file);
 });
 

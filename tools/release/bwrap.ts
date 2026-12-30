@@ -25,10 +25,10 @@ export const BWRAP_DIR = 'bwrap';
 /** The file that pins the sources, beside this one. */
 const PIN = 'bwrap.json';
 
-/** The sources of `meson.build`'s `bwrap` executable. */
+/** The files bubblewrap's own build compiles into the program. */
 const SOURCES = ['bubblewrap.c', 'bind-mount.c', 'network.c', 'utils.c', 'chroot_realpath.c', 'safe_openat.c'];
 
-/** The folder of the kernel's `asm` headers on Debian and Ubuntu, by `process.arch`. */
+/** The folder of the kernel's headers of one architecture on Debian and Ubuntu, by `process.arch`. */
 const TRIPLES: Partial<Record<NodeJS.Architecture, string>> = { x64: 'x86_64-linux-gnu', arm64: 'aarch64-linux-gnu' };
 
 /** Where Debian and Ubuntu keep the licence of the musl the binary is linked with. */

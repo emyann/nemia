@@ -32,6 +32,17 @@ export const run = (command: string, args: string[], cwd: string) => {
     );
 };
 
+/** A pinned download that changed or never came: the sha256 it is held to, and the one received, undefined where nothing was. */
+export class Unpinned extends Refusal {
+  readonly expected: string;
+  readonly received: string | undefined;
+  constructor(what: string, expected: string, received: string | undefined, next: string) {
+    super(`${what}: expected sha256 ${expected}, received ${received ?? 'none'}. ${next}`);
+    this.expected = expected;
+    this.received = received;
+  }
+}
+
 /** What a download is held to: its address, the sha256 pinned for it, and the file of this folder that pins it. */
 export type Pinned = { url: string; sha256: string; pin: string };
 
@@ -42,7 +53,7 @@ export type Pinned = { url: string; sha256: string; pin: string };
  */
 export const fetched = async ({ url, sha256, pin }: Pinned, file: string) => {
   const absent = (why: string) =>
-    new Refusal(`${url} ${why}: expected sha256 ${sha256}, received none. Run again, or check the address in tools/release/${pin}`);
+    new Unpinned(`${url} ${why}`, sha256, undefined, `Run again, or check the address in tools/release/${pin}`);
   const body = await fetch(url, { signal: AbortSignal.timeout(CALL_MS) })
     .then(async (answer) => {
       if (!answer.ok) throw absent(`answered ${answer.status}`);
@@ -54,8 +65,6 @@ export const fetched = async ({ url, sha256, pin }: Pinned, file: string) => {
   fs.writeFileSync(file, body);
   const got = sha256Of(file);
   if (got !== sha256)
-    throw new Refusal(
-      `${url} changed: expected sha256 ${sha256}, received ${got}. Move the pin in tools/release/${pin} only to a sum its publisher gives`,
-    );
+    throw new Unpinned(`${url} changed`, sha256, got, `Move the pin in tools/release/${pin} only to a sum its publisher gives`);
   return file;
 };

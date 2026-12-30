@@ -17,8 +17,8 @@ stamped 8b02ab6a0, the commit before the last edits to the tools; their paths we
 The reports split the runtime's store by harness and by kind of file, so its kinds are added up here. A page reads it 74 times.
 
 The five passes read exactly the same. Next in a pass come 64 reads of the factories' own trees (52 are four `factory.json`), 39 of
-handed-over files (of runs in flight) and 28 of frozen definitions; its rows are card_claims 1,856, cards 978, ungranted_calls 598. A page also reads the board's
-own files 565 times, 113 of them a stat of `index.html`, one a request.
+handed-over files (of runs in flight) and 28 of frozen definitions; its rows are card_claims 1,856, cards 978, ungranted_calls 598. A
+page also reads the board's own files 565 times, 113 of them a stat of `index.html`, one a request.
 
 The files steps handed over are not among the three. The page of a run with 8 of them read 8; that of a run whose steps
 left 2,710 read 58 of 7,136. No read was of a finished run's folder in the run list.
@@ -52,7 +52,7 @@ The list of runs in flight the page asks: 20 files, 29 rows.
 
 ## The files kept
 
-2,580,058 files, 66.2 GB. Handed over by 2,285 steps: 71,915 files, 6,294.5 MB; the other 1,567 step folders hold none. Beside them are
+2,580,058 files, 66.2 GB. Handed over by 2,285 steps: 71,915 files, 6,294.5 MB; the other 1,563 step folders hold none. Beside them are
 3,015 closeouts. A closeout names 8,953 of the files (1,058.9 MB); none names the other 62,962 (5,235.6 MB); 12 are named and not there.
 
 What the known runs leave, each as runs, MB:

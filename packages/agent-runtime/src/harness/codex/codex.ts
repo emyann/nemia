@@ -9,7 +9,9 @@ import type { McpServer, SpawnRequest } from '../seam.ts';
 import type { HarnessIO, HarnessSpec } from '../detached/detached.ts';
 import { CODEX_START, codexOutput, codexPartials } from './stream.ts';
 import { CODEX_DECLARATION, CODEX_DEFAULT_SANDBOX, CODEX_EFFORTS, CODEX_SANDBOXES, CODEX_SIGN_IN_COMMAND } from './vocabulary.ts';
-import { codexRolloutEvents, codexRolloutFile } from './transcript.ts';
+import { setsFolderVariable } from '../args.ts';
+import { resumeGoneWords } from '../records.ts';
+import { codexRecords, codexRolloutEvents, codexRolloutFile } from './transcript.ts';
 import { codexMcpServerNames, codexMcpServers } from '../mcp.ts';
 import { programIn } from '../harness-bin.ts';
 import { harnessMounts } from '../pass.ts';
@@ -190,6 +192,8 @@ const codexExecArgs = (r: SpawnRequest, io?: HarnessIO) => [
 const codexPrepare = (r: SpawnRequest, signInMs: number, program: string) => {
   const signedOut = signedOutRefusal(r, signInMs, program);
   if (signedOut) throw new Error(signedOut);
+  if (r.resumeFrom !== undefined && !setsFolderVariable(r.config, 'CODEX_HOME') && !codexRolloutFile(r.resumeFrom))
+    throw new Error(resumeGoneWords('Codex', r.resumeFrom, codexRecords.home()));
   const config = path.join(process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'), 'config.toml');
   let toml: string;
   try {
@@ -292,7 +296,7 @@ export const codexHarness = (o: { signInMs?: number; harnessBin?: string } = {})
   readOutput: codexOutput,
   streams: true,
   partials: codexPartials,
-  transcript: { file: codexRolloutFile, events: codexRolloutEvents },
+  transcript: { file: codexRolloutFile, events: codexRolloutEvents, records: codexRecords },
   noChannel:
     '`codex exec` reads its prompt once and takes nothing while it runs: there is no channel into a running Codex session. Continue its thread with a new task that carries the words, its `resumeFrom` naming this session (`ae file`).',
   start: CODEX_START,

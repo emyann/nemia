@@ -1,8 +1,8 @@
 /**
  * Codex as an A2A agent: the `codex` harness's detached driver behind its handler, asked through the SDK's `Client`, with
  * the REAL worker running a fake `codex` first on PATH — a node script that answers as `codex exec --json` does, and does
- * what the session's `fake.json` in its working directory tells it. Every session runs under an empty `CODEX_HOME`, so no
- * operator's config trusts or serves anything to it.
+ * what the session's `fake.json` in its working directory tells it. Every session runs under a `CODEX_HOME` that holds
+ * the fake thread's empty rollout alone, so no operator's config trusts or serves anything to it, and the thread can be continued.
  *
  * What maps, each proved here: the Task's context is the Codex thread (`thread.started`), empty until Codex prints it; the
  * closing statement written to `-o` is the Task's one Artifact, data or prose; `cancelTask` ends the harness and what it
@@ -134,6 +134,9 @@ beforeAll(() => {
   });
   process.env.PATH = `${bin}:${prev.PATH}`;
   process.env.CODEX_HOME = scratch('ae-codex-agent-home-');
+  const day = path.join(process.env.CODEX_HOME, 'sessions', '2026', '12', '30');
+  fs.mkdirSync(day, { recursive: true });
+  fs.writeFileSync(path.join(day, `rollout-2026-12-30T10-00-00-${THREAD}.jsonl`), '');
 });
 afterAll(() => {
   process.env.PATH = prev.PATH;
@@ -353,6 +356,8 @@ describe(
             'observeSessions',
             'forgetSession',
             'sessionKept',
+            'sessionRecordsIn',
+            'removeSessionRecords',
           ],
           say: false,
         });

@@ -37,6 +37,8 @@ import {
   type ExpectedSession,
   type RunnerOps,
   type SpawnRequest,
+  type RecordsAsked,
+  type SessionAsked,
   type Transcript,
   type TranscriptCursor,
 } from '../harness/index.ts';
@@ -47,6 +49,7 @@ import {
   MOST_PER_PAGE,
   type ForgetRequest,
   type KeptRequest,
+  type RecordsInRequest,
   type RuntimeExtensionParams,
   type SessionMethods,
   type OutputPageRequest,
@@ -173,6 +176,14 @@ export class InProcessTransport implements Transport {
     return this.handler.sessionKept(params, new ServerCallContext());
   }
 
+  sessionRecordsIn(params: RecordsInRequest) {
+    return this.handler.sessionRecordsIn(params, new ServerCallContext());
+  }
+
+  removeSessionRecords(params: RecordsAsked) {
+    return this.handler.removeSessionRecords(params, new ServerCallContext());
+  }
+
   compactSessions(params: { dry: boolean }) {
     return this.handler.compactSessions(params, new ServerCallContext());
   }
@@ -221,12 +232,20 @@ const findThrough = (transport: InProcessTransport) => (name: string) =>
   call('find', () => transport.findSession({ name })).pipe(Effect.map((found) => found ?? undefined));
 
 /** `forget` through the seam: what the harness keeps of a session, removed, or with `dry` only listed. */
-const forgetThrough = (transport: InProcessTransport) => (session: { name: string; nativeId?: string }, options: { dry: boolean }) =>
+const forgetThrough = (transport: InProcessTransport) => (session: SessionAsked, options: { dry: boolean }) =>
   call('forget', () => transport.forgetSession({ session, dry: options.dry }));
 
 /** `kept` through the seam: where the harness keeps what it has of each session asked, by the session's name. */
-const keptThrough = (transport: InProcessTransport) => (sessions: readonly { name: string; nativeId?: string }[]) =>
+const keptThrough = (transport: InProcessTransport) => (sessions: readonly SessionAsked[]) =>
   call('kept', () => transport.sessionKept({ sessions }));
+
+/** `recordsIn` through the seam: the harness's records under the folders handed and the runtime's own. */
+const recordsInThrough = (transport: InProcessTransport) => (folders: readonly string[]) =>
+  call('recordsIn', () => transport.sessionRecordsIn({ folders }));
+
+/** `removeRecords` through the seam: the harness's records of the sessions asked, removed from the folders handed alone. */
+const removeRecordsThrough = (transport: InProcessTransport) => (asked: RecordsAsked) =>
+  call('removeRecords', () => transport.removeSessionRecords(asked));
 
 /** `inUse` through the seam: what the session under a name holds of the machine now; `undefined` when it runs in no scope of its own. */
 const inUseThrough = (transport: InProcessTransport) => (name: string) =>
@@ -266,6 +285,8 @@ const askedOfTransport = (offered: RuntimeExtensionParams, transport: InProcessT
   ...(offered.methods.includes('harnessModels') ? { models: call('models', () => transport.harnessModels({})) } : {}),
   ...(offered.methods.includes('forgetSession') ? { forget: forgetThrough(transport) } : {}),
   ...(offered.methods.includes('sessionKept') ? { kept: keptThrough(transport) } : {}),
+  ...(offered.methods.includes('sessionRecordsIn') ? { recordsIn: recordsInThrough(transport) } : {}),
+  ...(offered.methods.includes('removeSessionRecords') ? { removeRecords: removeRecordsThrough(transport) } : {}),
   ...(offered.methods.includes('compactSessions')
     ? { compact: (options: { dry: boolean }) => call('compact', () => transport.compactSessions({ dry: options.dry })) }
     : {}),

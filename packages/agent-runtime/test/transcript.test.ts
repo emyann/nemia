@@ -233,7 +233,7 @@ test('a cursor past the end of a file that shrank reads again from the start; so
 
   assert.deepEqual(
     await claudeRead(randomUUID(), whole.cursor),
-    { events: [], cursor: (await claudeRead(randomUUID())).cursor },
+    { events: [], cursor: (await claudeRead(randomUUID())).cursor, gone: 'missing' },
     'no transcript at all: nothing, from the start',
   );
 });
@@ -1093,8 +1093,8 @@ describe('claudeTranscriptEvents: a line of a Claude transcript as the events it
   });
 });
 
-test('a transcript named but not on disk reads as none: no events, and a cursor at the start', async () => {
+test('a transcript named but not on disk reads as missing: no events, and a cursor at the start', async () => {
   const { readTranscript, noTranscript } = await import('../src/harness/transcript.ts');
   const missing = path.join(scratch('ae-transcript-missing-'), 'gone.jsonl');
-  assert.deepEqual(await readTranscript(missing, undefined, () => []), noTranscript());
+  assert.deepEqual(await readTranscript(missing, undefined, () => []), { ...noTranscript(), gone: 'missing' });
 });

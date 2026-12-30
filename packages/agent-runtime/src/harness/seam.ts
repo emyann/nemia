@@ -26,6 +26,8 @@ import { argsRefusalOf, type HarnessArgs } from './args.ts';
 import { causeWords, RunnerError } from './error.ts';
 import type { Telemetry } from './telemetry.ts';
 import type { ListedModel } from '../../contracts/listed-models.contract.ts';
+import type { RecordPlace } from '../../contracts/record-fate.contract.ts';
+import type { TranscriptGone } from '../../contracts/transcript-gone.contract.ts';
 import type { OriginOf } from '../../contracts/origin.contract.ts';
 import type { TranscriptOriginKind } from './origin-kinds.ts';
 import { ORIGIN_KINDS } from './origin-kinds.ts';
@@ -178,7 +180,7 @@ export type TranscriptMark = { kind: TranscriptEvent['kind']; id: string };
 export type TranscriptCursor = string;
 
 /** A read of a session's conversation: the events from the cursor asked with, and the cursor to ask again with. */
-export type Transcript = { events: TranscriptEvent[]; cursor: TranscriptCursor };
+export type Transcript = { events: TranscriptEvent[]; cursor: TranscriptCursor; gone?: TranscriptGone };
 
 /**
  * One moment of a session followed live (`RunnerOps.follow`): its state, the first moment and again at each change; whole events of
@@ -408,23 +410,31 @@ export type RunnerOps = {
    */
   readonly bridgeAsked?: (task: { readonly harness?: string; readonly config?: HarnessArgs }) => boolean;
   /**
-   * Remove what this harness keeps of a session whose task is settled and forgotten: optional, for a harness that keeps files
-   * of its own per session. Given the name the engine gave the session and the id the harness knew it by, when it had one;
-   * with `dry`, nothing is removed and the answer says what would be. Answers the files removed, and what it leaves that is
-   * not its own to remove (a conversation's transcript, a remote party's Task). Idempotent: a file already gone is no error,
-   * and not in the answer.
+   * Remove what this harness keeps of a session whose task is settled and forgotten, but its record: optional, for a harness that keeps
+   * files of its own per session. Given the name the engine gave the session and the id the harness knew it by, when it had one; with
+   * `dry`, nothing is removed and the answer says what would be. Answers the files removed, and what it leaves that is not its own to
+   * remove (a conversation's transcript, a remote party's Task). Idempotent: a file already gone is no error, and not in the answer.
    */
-  readonly forget?: (
-    session: { name: string; nativeId?: string },
-    options: { dry: boolean },
-  ) => Effect.Effect<SessionForgotten, RunnerError>;
+  readonly forget?: (session: SessionAsked, options: { dry: boolean }) => Effect.Effect<SessionForgotten, RunnerError>;
   /**
    * Where this harness keeps what it has of each of `sessions`, by the session's name: optional, for a harness that keeps files
    * of its own per session. Given every session asked of this harness at once, each by the name the engine gave it and the id
    * the harness knew it by, when it had one, so a harness lists a folder once an ask and never once a session. It removes
    * nothing and reads no file's content. A session it keeps nothing of has no key, and a path is one that was there when asked.
    */
-  readonly kept?: (sessions: readonly { name: string; nativeId?: string }[]) => Effect.Effect<Record<string, SessionKept>, RunnerError>;
+  readonly kept?: (sessions: readonly SessionAsked[]) => Effect.Effect<Record<string, SessionKept>, RunnerError>;
+  /**
+   * Every record this harness finds under `folders`, harness folders a caller hands, and under the runtime's own, whatever session it is
+   * of: optional, for a harness that takes a harness folder. A folder that is the machine user's own is not looked in, and is named on
+   * `left`. It removes nothing and reads no file's content.
+   */
+  readonly recordsIn?: (folders: readonly string[]) => Effect.Effect<RecordsIn, RunnerError>;
+  /**
+   * Remove this harness's records of the sessions `asked.ids`: optional, for a harness that keeps records on this disk. Each is looked
+   * for again, and its place judged again, as it goes: only one in a folder handed or the runtime's own is removed (`RecordPlace`), and
+   * any other is left and named. A record already gone is no error, and not in the answer.
+   */
+  readonly removeRecords?: (asked: RecordsAsked) => Effect.Effect<RecordsRemoved, RunnerError>;
   /**
    * Rewrite each capture this harness keeps of a session whose worker has ended to what its readers read, as a capture is once its
    * session ends: optional, for a harness that keeps less of an ended capture (`HarnessSpec.keepOutput`). With `dry`, nothing is
@@ -451,11 +461,31 @@ export type SessionForgotten = { files: string[]; left: string[] };
 
 /**
  * Where a harness keeps what it has of a session (`RunnerOps.kept`), by path: `files`, what its `forget` would remove, and
- * `records`, its own record of the session, which `forget` leaves, a file or a folder found by the session's id; and `output`, the
- * session's streams as the runtime keeps them, which its `forget` removes too and which are in no `files`, absent from a harness that
- * keeps none apart.
+ * `records`, its own records of the session and of those it continued, which `forget` leaves, each a file or a folder found by the
+ * session's id; and `output`, the session's streams as the runtime keeps them, which its `forget` removes too and which are in no
+ * `files`, absent from a harness that keeps none apart.
  */
-export type SessionKept = { files: string[]; records: string[]; output?: string[] };
+export type SessionKept = { files: string[]; records: SessionRecord[]; output?: string[] };
+
+/**
+ * A session a harness is asked about: the name the engine gave it, the id the harness knew it by, when it had one, the harness folder its
+ * task was handed, when it was handed one, and the ids of the sessions its task continued.
+ */
+export type SessionAsked = { name: string; nativeId?: string; harnessFolder?: string; continued?: readonly string[] };
+
+/**
+ * One file or folder a harness recorded of the session `sessionId`: where it really is, each link on the way followed, and whose folder.
+ */
+export type SessionRecord = { sessionId: string; path: string; place: RecordPlace };
+
+/** The records under the folders asked, each with the folder it was found in and when it was last written, in ms, and the folders left. */
+export type RecordsIn = { records: (SessionRecord & { folder: string; writtenAt: number })[]; left: string[] };
+
+/** The sessions whose records are to go, by `ids`, looked for where `sessions` left theirs and under `folders`. */
+export type RecordsAsked = { ids: readonly string[]; sessions: readonly SessionAsked[]; folders: readonly string[] };
+
+/** What `removeRecords` removed, and what it found and left for its place. */
+export type RecordsRemoved = { removed: SessionRecord[]; left: SessionRecord[] };
 
 export class Runner extends Context.Service<Runner, RunnerOps>()('engine/Runner') {
   /**

@@ -8,7 +8,9 @@ import path from 'node:path';
 import { originOf, type TranscriptEvent, type TranscriptOriginKind } from '../seam.ts';
 import { ownOpened } from '../../core/own-bytes.ts';
 import { isoTime, type RecordFolders } from '../transcript.ts';
+import type { RecordsLayout } from '../records.ts';
 import { claudeFolderOf } from './folder.ts';
+import { claudeHome } from './trust.ts';
 import { Attachments, Blocks, type ContentBlock, decodeLine, type Line, lineOf, ResultTexts, writtenAt } from './lines.ts';
 
 /**
@@ -122,28 +124,35 @@ const listed = (dir: string) => {
   }
 };
 
-/**
- * Claude Code's record of each session of `sessionIds`, by id: its transcript, and the folder beside it named by the same id
- * where it keeps one. Found in one pass over the project folders, each listed once, whatever the count of ids; an id no folder
- * holds has no key, and a record under an id not asked is never named.
- */
-const transcriptRecords = (sessionIds: readonly string[], folders: readonly RecordFolders[] = []) => {
-  const asked = new Set(sessionIds);
-  const found = new Map<string, string[]>();
-  if (!asked.size) return found;
-  const own = folders.flatMap(({ sessionFolder }) => (sessionFolder === undefined ? [] : ownProjects(sessionFolder)));
-  const hosts = folders.flatMap(({ harnessFolder }) => (harnessFolder === undefined ? [] : [path.join(harnessFolder, 'projects')]));
-  const kept = [...new Set([...hosts, ...projectsOf(undefined)])].flatMap((projects) =>
-    listed(projects).map((d) => path.join(projects, d)),
+/** The records in the project folders `projects`: each transcript and each folder beside it, named by a session's id that `takes` takes. */
+const recordsUnder = (projects: readonly string[], takes: (id: string) => boolean) =>
+  projects.flatMap((project) =>
+    listed(project).flatMap((name) => {
+      const sessionId = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
+      return takes(sessionId) ? [{ sessionId, path: path.join(project, name) }] : [];
+    }),
   );
-  for (const project of new Set([...own, ...kept])) {
-    for (const name of listed(project)) {
-      const id = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
-      if (asked.has(id)) found.set(id, [...(found.get(id) ?? []), path.join(project, name)]);
-    }
-  }
-  return found;
-};
+
+/** The shape of the ids Claude Code gives its sessions, which a record under no id asked is known by: a project folder holds more. */
+const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * Where Claude Code keeps its records of its sessions: a transcript, and the folder beside it named by the same id where it keeps one,
+ * under each project of a config folder. The machine user's own are the one in their home and the one this process's
+ * `CLAUDE_CONFIG_DIR` names.
+ */
+export const claudeRecords = {
+  in: (folder, ids) => {
+    const projects = path.join(folder, 'projects');
+    return recordsUnder(
+      listed(projects).map((d) => path.join(projects, d)),
+      (id) => ids?.has(id) ?? SESSION_ID.test(id),
+    );
+  },
+  own: (sessionFolder, ids) => recordsUnder(ownProjects(sessionFolder), (id) => ids.has(id)),
+  home: () => claudeFolderOf(undefined),
+  users: () => [claudeHome(), claudeFolderOf(undefined)].flatMap((folder) => [folder, path.join(folder, 'projects')]),
+} satisfies RecordsLayout;
 
 /**
  * When a Claude Code session's transcript was last written: its file's mtime in whole milliseconds, as the Agent SDK's
@@ -174,14 +183,6 @@ type BlockOf<T extends string> = Extract<ContentBlock, { type: T }>;
  * @param folders The folders its run file names, looked in before the engine's own; absent, the engine's own alone.
  */
 export const claudeTranscriptFile = (sessionId: string, folders?: RecordFolders) => transcriptFile(sessionId, folders);
-
-/**
- * A detached spec's `transcript.records` for Claude Code: `transcriptRecords`.
- * @param sessionIds The Claude Code sessions' ids whose transcript files are looked for.
- * @param folders The folders their run files name, searched beside the engine's own.
- */
-export const claudeTranscriptRecords = (sessionIds: readonly string[], folders?: readonly RecordFolders[]) =>
-  transcriptRecords(sessionIds, folders);
 
 /** A tool result's content as text: a string as it is, a list of blocks as their text, naming any that is not text. */
 const resultText = (content: BlockOf<'tool_result'>['content']) =>

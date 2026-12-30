@@ -38,7 +38,9 @@ export const RUNTIME_EXTENSION = 'urn:agent-runtime:session:v1';
  * `interruptSession` ends the turn the session is in and leaves it open, which only a harness that runs its sessions on streaming
  * input can do, and which A2A has no call for: cancelling a Task ends it.
  * `forgetSession` removes what the harness keeps of a settled session, or, dry, lists it.
- * `sessionKept` names where the harness keeps what it has of many sessions at once, and removes nothing. `compactSessions` rewrites
+ * `sessionKept` names where the harness keeps what it has of many sessions at once, and removes nothing. `sessionRecordsIn`
+ * lists the harness's records under the folders it is handed, and `removeSessionRecords` removes those of the sessions named from the
+ * folders handed alone. `compactSessions` rewrites
  * the captures of every ended session to what their readers read, or, dry, counts them.
  */
 const SESSION_METHODS = [
@@ -55,6 +57,8 @@ const SESSION_METHODS = [
   'harnessModels',
   'forgetSession',
   'sessionKept',
+  'sessionRecordsIn',
+  'removeSessionRecords',
   'compactSessions',
 ] as const;
 export type SessionMethod = (typeof SESSION_METHODS)[number];

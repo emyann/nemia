@@ -45,6 +45,7 @@ import {
   UnsupportedOperationError,
 } from '@a2a-js/sdk/errors';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import type { ListedModel } from '../../contracts/listed-models.contract.ts';
 import {
   fold,
@@ -64,6 +65,10 @@ import {
   type ExpectedSession,
   type HarnessQuota,
   type SessionForgotten,
+  type RecordsAsked,
+  type RecordsIn,
+  type RecordsRemoved,
+  type SessionAsked,
   type SessionKept,
   type SessionsCompacted,
   type RunnerOps,
@@ -147,6 +152,8 @@ export const cardOf = (harness: string, ops: RunnerOps) => ({
             ...(ops.models ? ['harnessModels' as const] : []),
             ...(ops.forget ? ['forgetSession' as const] : []),
             ...(ops.kept ? ['sessionKept' as const] : []),
+            ...(ops.recordsIn ? ['sessionRecordsIn' as const] : []),
+            ...(ops.removeRecords ? ['removeSessionRecords' as const] : []),
             ...(ops.compact ? ['compactSessions' as const] : []),
           ],
           say: ops.say !== undefined,
@@ -162,6 +169,13 @@ export const cardOf = (harness: string, ops: RunnerOps) => ({
   signatures: [],
 });
 
+/** Whether `folders` is a list of absolute folders. */
+const areFolders = (folders: unknown): folders is readonly string[] =>
+  Array.isArray(folders) && folders.every((f) => typeof f === 'string' && path.isAbsolute(f));
+
+const NO_FOLDERS =
+  'the request names no folders: send `{ folders: ["/an/absolute/folder"] }`, or an empty list for the runtime\'s own alone.';
+
 /**
  * The runtime extension's methods, beside A2A's. Each keeps the driver's own key — a name, a session id, the session as
  * the pass's listing saw it — and the transcript takes either: by name it finds the session's id itself, and by id it is
@@ -173,11 +187,17 @@ export type TranscriptRequest =
   | { name: string; sessionId?: undefined; after?: TranscriptCursor }
   | { sessionId: string; name?: undefined; after?: TranscriptCursor };
 
-/** A session to forget, by its name and the id its attempt ended with; `dry` lists what would go and removes nothing. */
-export type ForgetRequest = { session: { name: string; nativeId?: string }; dry: boolean };
+/**
+ * A session to forget, by its name, the id its attempt ended with and where its records may be; `dry` lists what would go and removes
+ * nothing.
+ */
+export type ForgetRequest = { session: SessionAsked; dry: boolean };
 
-/** The sessions whose kept paths are asked, each by its name and the id its attempt ended with. */
-export type KeptRequest = { sessions: readonly { name: string; nativeId?: string }[] };
+/** The sessions whose kept paths are asked, each by its name, the id its attempt ended with and where its records may be. */
+export type KeptRequest = { sessions: readonly SessionAsked[] };
+
+/** The harness folders whose records are asked, absolute. */
+export type RecordsInRequest = { folders: readonly string[] };
 
 /** A stream of a session asked for by the session's name: `stdout` or `stderr`, whole or its last `lastBytes` bytes. */
 export type OutputRequest = { name: string; stream: 'stdout' | 'stderr'; lastBytes?: number };
@@ -238,6 +258,13 @@ export interface SessionMethods {
    * asked of every session at once, removing nothing. A session it keeps nothing of has no key.
    */
   sessionKept(params: KeptRequest, context: ServerCallContext): Promise<Record<string, SessionKept>>;
+  /** Every record of the harness's under the folders asked and the runtime's own, whatever session it is of (`RunnerOps.recordsIn`). */
+  sessionRecordsIn(params: RecordsInRequest, context: ServerCallContext): Promise<RecordsIn>;
+  /**
+   * The harness's records of the sessions asked, removed where they are in a folder handed or the runtime's own, and any other left and
+   * named (`RunnerOps.removeRecords`).
+   */
+  removeSessionRecords(params: RecordsAsked, context: ServerCallContext): Promise<RecordsRemoved>;
   /**
    * The captures of every session the harness keeps whose worker has ended, rewritten to what their readers read, or with `dry` only
    * counted (`RunnerOps.compact`): asked of the harness and of no session.
@@ -647,6 +674,30 @@ export class HarnessHandler implements A2ARequestHandler, SessionMethods {
       );
     }
     return this.run(this.ops.kept(params.sessions));
+  }
+
+  async sessionRecordsIn(params: RecordsInRequest, _context: ServerCallContext) {
+    if (!this.ops.recordsIn) {
+      throw new UnsupportedOperationError(`the \`${this.harness}\` harness lists no records of its sessions by folder.`);
+    }
+    if (!areFolders(params.folders)) throw new RequestMalformedError(NO_FOLDERS);
+    return this.run(this.ops.recordsIn(params.folders));
+  }
+
+  async removeSessionRecords(params: RecordsAsked, _context: ServerCallContext) {
+    if (!this.ops.removeRecords) {
+      throw new UnsupportedOperationError(`the \`${this.harness}\` harness removes no record of its sessions.`);
+    }
+    if (!areFolders(params.folders)) throw new RequestMalformedError(NO_FOLDERS);
+    if (!Array.isArray(params.ids) || !params.ids.every((id) => typeof id === 'string' && id !== '')) {
+      throw new RequestMalformedError('the request names no session ids: send `{ ids: ["<id>"] }`, the ids the harness gave its sessions.');
+    }
+    if (!Array.isArray(params.sessions) || !params.sessions.every((s) => typeof s?.name === 'string' && nameParts(s.name))) {
+      throw new RequestMalformedError(
+        'the request names no sessions: send `{ sessions: [{ name }] }`, each name `ae/<task>/<n>`, n from 1.',
+      );
+    }
+    return this.run(this.ops.removeRecords(params));
   }
 
   async compactSessions(params: { dry: boolean }, _context: ServerCallContext) {

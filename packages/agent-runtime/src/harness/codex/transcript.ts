@@ -7,9 +7,13 @@ import os from 'node:os';
 import path from 'node:path';
 import type { TranscriptEvent } from '../seam.ts';
 import { isoTime } from '../transcript.ts';
+import type { RecordsLayout } from '../records.ts';
 import { Items, type RolloutItem, rolloutRecordOf } from './rollout.ts';
 
 const rollouts = new Map<string, string>();
+
+/** The folder Codex keeps its own under: the one this process's `CODEX_HOME` names, else the one in the machine user's home. */
+const codexFolder = () => process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex');
 
 /**
  * A Codex thread's rollout, where Codex keeps its own record of the conversation:
@@ -23,7 +27,7 @@ export const codexRolloutFile = (threadId: string) => {
   if (!/^[0-9a-f-]+$/.test(threadId)) return undefined;
   const known = rollouts.get(threadId);
   if (known && fs.existsSync(known)) return known;
-  const sessions = path.join(process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'), 'sessions');
+  const sessions = path.join(codexFolder(), 'sessions');
   const newestFirst = (...dir: string[]) => {
     try {
       return fs
@@ -46,6 +50,22 @@ export const codexRolloutFile = (threadId: string) => {
       }
   return undefined;
 };
+
+/**
+ * Where Codex keeps its records of its threads: a rollout for each, in the machine user's own Codex folder alone, since no task hands
+ * Codex a folder. So no verb removes one, and one is found by its thread's id alone.
+ */
+export const codexRecords = {
+  in: (folder, ids) =>
+    folder === codexFolder()
+      ? [...(ids ?? [])].flatMap((sessionId) => {
+          const file = codexRolloutFile(sessionId);
+          return file ? [{ sessionId, path: file }] : [];
+        })
+      : [],
+  home: codexFolder,
+  users: () => [path.join(os.homedir(), '.codex'), codexFolder()].flatMap((folder) => [folder, path.join(folder, 'sessions')]),
+} satisfies RecordsLayout;
 
 /** The text of a list of content blocks, as far as each has any. */
 const textsOf = (blocks: readonly (string | { readonly text?: string })[] | undefined) =>

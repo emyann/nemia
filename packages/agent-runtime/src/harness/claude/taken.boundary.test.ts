@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { claudeFolderReady, leftRecordOf, recordsTaken } from './taken.ts';
-import { claudeTranscriptFile, claudeTranscriptRecords } from './transcript.ts';
+import { claudeRecords, claudeTranscriptFile } from './transcript.ts';
 
 afterEach(() => void vi.unstubAllEnvs());
 
@@ -192,7 +192,7 @@ describe('recordsTaken: the conversation is taken back as data, and the sessionâ
     const outside = path.join(root, 'outside');
     plant(at(outside), 'secret');
     fs.symlinkSync(path.join(outside, 'projects'), path.join(sessionFolder, 'projects'));
-    assert.deepEqual(claudeTranscriptRecords([ID], [{ sessionFolder }]), new Map());
+    assert.deepEqual(claudeRecords.own(sessionFolder, new Set([ID])), []);
   });
 
   test('a copy alone leaves the sessionâ€™s folder, and the take-back after it finds the record held', () => {

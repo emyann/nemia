@@ -46,7 +46,7 @@ import { type Consumed } from '../usage/usage.ts';
 import { waitedOn, waitStanding, type ParentRun } from '../wait/wait.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { parseCloseout, type Closeout } from '../closeout/index.ts';
-import { taskUsage } from '../timeline/index.ts';
+import { currentUsage } from '../timeline/index.ts';
 import { stepsOrWhy } from '../steps/steps.verb.ts';
 import { parentRecord } from '../steps/steps.verb.ts';
 import { continuesFrom, retryRefusal } from '../retry/index.ts';
@@ -926,9 +926,9 @@ export const parentsRead = Effect.fnUntraced(function* (run: Run, parents: Paren
 });
 
 /**
- * What each step's current task consumed, summed over its attempts (`sumUsage`): the try whose closeout
- * and check `nemia decide` prints beside it. A settled attempt's usage is on the engine's record, the one in
- * flight on the view; an attempt that never started consumed nothing, and is left out.
+ * What each step's current try consumed itself, summed over its own attempts (`currentUsage`): the try whose closeout
+ * and check `nemia decide` prints beside it, and, where a recheck reached it, the try whose work it checked again. A settled attempt's
+ * usage is on the engine's record, the one in flight on the view; an attempt that never started consumed nothing, and is left out.
  *
  * Off views already read, not a view of its own: each `e.view` is a harness observe, so `decide` reads
  * each task once and hands its views here.
@@ -937,10 +937,10 @@ export const parentsRead = Effect.fnUntraced(function* (run: Run, parents: Paren
  */
 export function consumption(views: ReadonlyMap<string, TaskView>, run: Run) {
   const used: Record<string, Consumed | undefined> = {};
-  for (const [name, { taskId }] of Object.entries(run.steps)) {
+  for (const [name, { taskId, tries = [] }] of Object.entries(run.steps)) {
     const v = taskId ? views.get(taskId) : undefined;
     if (!v) continue;
-    used[name] = taskUsage(v);
+    used[name] = currentUsage([...tries, { taskId }], v);
   }
   return used;
 }

@@ -592,15 +592,15 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
       },
     },
     {
-      name: "a gate approved on a try that answered a session waits from that answer's end, the try with no time or cost of its own",
+      name: "a gate approved on a try that answered a session waits from that answer's end, the try with its own cost and no time of its own",
       check: () => {
         const approved = readOf('a', [step('design', [], { gate: true, by: 'planner' })], answered, {
           approvals: [{ step: 'design', try: 2, at: minus(at(3), 30 * MIN) }],
         });
         const [one, two, ...more] = factsOf(approved).tries;
         assert.deepEqual(more, []);
-        assert.deepEqual([one.gateWaitMs, one.costUsd, one.ranMs], [null, 1.5, 70 * MIN]);
-        assert.deepEqual([two.gateWaitMs, two.ranMs, two.costUsd, two.day], [30 * MIN, null, null, DAY]);
+        assert.deepEqual([one.gateWaitMs, one.costUsd, one.ranMs], [null, 1, 70 * MIN]);
+        assert.deepEqual([two.gateWaitMs, two.ranMs, two.costUsd, two.day], [30 * MIN, null, 0.5, DAY]);
         assert.deepEqual(
           factsOf(approved).runs.map((r) => r.costUsd),
           [1.5],

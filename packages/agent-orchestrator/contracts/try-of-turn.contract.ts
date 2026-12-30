@@ -16,7 +16,9 @@ export type TriesTurns = ReadonlyArray<number | null>;
 /** Whether `turns` are one session's: a try filed it, on turn 0, and each later try that ran a turn of it ran a later one. */
 const ofOneSession = (turns: TriesTurns) =>
   turns.some((t) => t === 0) &&
-  turns.every((t, i) => t === null || (Number.isInteger(t) && t >= 0 && turns.slice(0, i).every((before) => before === null || before < t)));
+  turns.every(
+    (t, i) => t === null || (Number.isInteger(t) && t >= 0 && turns.slice(0, i).every((before) => before === null || before < t)),
+  );
 
 /** The turn try `at` ran, null for a try that ran none and for an index that is no try's. */
 const turnAt = (turns: TriesTurns, at: number) => (Number.isInteger(at) && at >= 0 ? (turns.at(at) ?? null) : null);

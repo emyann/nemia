@@ -1348,6 +1348,12 @@ describe("costLine and runCostLines: a step's cost on `nemia decide`, beside the
       'cost  $2.00',
     ],
     [
+      "one session, its second try a person's answer: this turn, and both together",
+      () =>
+        costLine(step('implement'), onTry([{ taskId: 't1', cause: 'continue' }], null), 'implement', { costUsd: 0.5 }, spends({ t1: 2.6 })),
+      'cost  $0.50 this try · $2.60 over 2 tries',
+    ],
+    [
       'what the try read, after what it cost',
       () => costLine({ ...B5, context: 200_000 }, three, 'implement', read, all),
       'cost  $1.19 this try · read 21.4M · wrote 412k · peak 167k · $4.20 over 3 tries · budget $10',

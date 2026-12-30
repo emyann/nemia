@@ -2,8 +2,8 @@
  * The wiring the wall's proof does not see: a detached run's harness command is the backend's `wrap` of it, written into the run file's
  * plan so the worker, which stays outside the wall, spawns the wrapped command; the harness's own folders, and what a task has it read,
  * reach `place`; a backend that wraps with no scope leaves the run unscoped; and a variable the wrap adds reaches the session beside its
- * task's own, the temp folder it names gone once the session is released or forgotten; and Claude Code, a job's or a held session's, is told
- * of that folder by its own variable, whatever the daemon's environment gives it.
+ * task's own, the temp folder it names gone once the session is released or forgotten; and Claude Code, a job's or a held session's, is
+ * told of that folder by its own variable, whatever the daemon's environment gives it.
  */
 import { test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';

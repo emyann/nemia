@@ -309,6 +309,9 @@ export const FilesAnswered = Schema.Struct({
       message: Schema.optionalKey(
         Schema.String.annotate({ description: 'What was wrong with the file, in the words given for it alone; absent where none were.' }),
       ),
+      says: Schema.optionalKey(
+        Schema.String.annotate({ description: 'What a step had said of the file as it was answered, in a sentence; absent where none had.' }),
+      ),
     }),
   ).annotate({ description: 'The files the gate listed, each with its answer.' }),
 }).annotate({ identifier: 'FilesAnswered' });

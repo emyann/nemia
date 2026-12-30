@@ -3,13 +3,15 @@
  * written. A verb, reaching the runtime through the client (`runtime-client.ts`): an Effect program that requires the engine as a
  * service (`approveRun`, over `EngineService`), run by a caller with `runWith`.
  */
-import { Effect } from 'effect';
+import { Cause, Effect } from 'effect';
 import type { CauseCode } from 'objects';
 import { tried } from '../runtime-client.ts';
 import type { StepSpec } from '../step/step.ts';
 import { actorOf, type ProposalCaller } from '../caller/index.ts';
 import { filesAnsweredAt, type FileSaid } from '../gate-files/answers.verb.ts';
-import { filesGranted } from '../gate-files/gate-files.ts';
+import { fileSaysOf, filesGranted } from '../gate-files/gate-files.ts';
+import { measuredCosts } from '../gate-budgets/gate-budgets.ts';
+import { costsRead } from '../stats/rows.store.ts';
 import { answerJudged } from './answer.verb.ts';
 import { tryOf, WHY_CAP, type Approval, type ApprovalHoldPut, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
@@ -152,6 +154,27 @@ const answersOwed = Effect.fnUntraced(function* (run: Run, gated: StepSpec | und
   );
 });
 
+/**
+ * What recent runs measured of the steps `caps` are for, as an approval keeps it: nothing where none measured one, and nothing, logged,
+ * where it cannot be read, however that read fails, since an approval never fails for it.
+ */
+const measuredKept = (run: Run, caps: readonly StepBudget[]) =>
+  Effect.gen(function* () {
+    if (caps.length === 0) return {};
+    const { steps } = yield* costsRead(run);
+    const measured = measuredCosts(
+      steps,
+      caps.map((c) => c.step),
+    );
+    return Object.keys(measured).length ? { measured } : {};
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Cause.hasInterrupts(cause)
+        ? Effect.interrupt
+        : Effect.as(Effect.logWarning(`the approval of ${run.id} keeps no recent costs, which could not be read`, cause), {}),
+    ),
+  );
+
 /** What `answersRefused` says of the answers given at `stepName`'s gate, over the changes listed there as the machinery judges them now. */
 const answersJudged = Effect.fnUntraced(function* (
   run: Run,
@@ -240,6 +263,8 @@ const runToApprove = Effect.fnUntraced(function* (id: string) {
  * The approval carries the caps it sets for the steps after the gate (`budgets`): the budgets the step's closeout proposes (`"x-shape":
  * "budgets"`), with each amount the person gave (`given`, `nemia approve --budget <step>=<amount>`) over them (`approvedCaps`). A given
  * amount that names no step after the gate, is given twice, or is no amount is refused `Invalid`, exit 2, before anything is written.
+ * Beside them it keeps what recent runs measured of those steps (`measured`), as the person was shown it; where that cannot be read the
+ * approval is written without it, never refused for it.
  *
  * The approval carries the changes it declines and accepts (`declined`, `accepted`, each an applying node and an item's name,
  * `nemia approve --decline`, `--accept`): each must name an item listed behind the gate (`gateChanges`, a definition item judged by the
@@ -324,9 +349,16 @@ export const approveRun = Effect.fn('approve')(function* (
     ...(message !== undefined ? { message } : {}),
     ...answersKept(said),
     ...(caps.length ? { budgets: Object.fromEntries(caps.map((c) => [c.step, c.usd])) } : {}),
+    ...(yield* measuredKept(run, caps)),
     ...(declined.length ? { declined: declined.map((d) => ({ node: d.node, name: d.name })) } : {}),
     ...(accepted.length ? { accepted: accepted.map((d) => ({ node: d.node, name: d.name })) } : {}),
-    ...filesGranted(run.steps[stepName], filesSaid?.accepted ?? [], { try: wait.try, at, message, actor }),
+    ...filesGranted(run.steps[stepName], filesSaid?.accepted ?? [], {
+      try: wait.try,
+      at,
+      message,
+      actor,
+      says: fileSaysOf(steps, stepName, closeoutReader(views, run, steps)),
+    }),
     ...(actor ? { actor } : {}),
   };
   const approval: Approval = { step: wait.step, try: wait.try, ...granted };

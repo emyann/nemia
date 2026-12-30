@@ -1273,7 +1273,9 @@ step at the larger of its cap and its cost — is read against the line (`pastTh
 one sentence the board and `nemia decide` show as it is (`GateBudgets.line`), and no rule of auto approves that gate unasked
 (`withinBudget`). The line cuts nothing: a step's cap still ends its session, and a rule's `under` keeps its own amount of what the run
 has spent. While a gate's proposed budgets wait, the Run also says beside each cap the median and p90 of what recent finished runs of
-the workflow cost that step (`GateBudget.measured`, `costsRead`): null where none measured it, in a list, and once the gate is approved.
+the workflow cost that step (`GateBudget.measured`, `costsRead`): null where none measured it, and in a list. The approval keeps those figures
+(`Approval.measured`), and the gate serves them from there afterwards; one given before they were kept, or whose read of them failed,
+serves null.
 
 **A resumed session is charged its own spend.** A try, a round or a gate's answer that continues a session is a new task filed with
 `resumeFrom` — a resumed job on the Agent SDK — and handed what is left of the cap. A resume's cap bounds its own spend, not its

@@ -9,8 +9,11 @@ import { type Implementation, spec } from '@emyann/tsverify';
 import type { Actor } from 'objects';
 import type { FileOwed } from './gate-files.contract.ts';
 
-/** What was said of one file at a gate, at the content it was listed at, with the words of a no that had its own. */
-export type FileAnswered = FileOwed & { readonly answer: 'accept' | 'decline'; readonly message?: string };
+/**
+ * What was said of one file at a gate, at the content it was listed at, with the words of a no that had its own; and `says`, the sentence
+ * a step before the gate had said of the file, where one had.
+ */
+export type FileAnswered = FileOwed & { readonly answer: 'accept' | 'decline'; readonly message?: string; readonly says?: string };
 
 /** What tells an answer from the others of its step: a try may be answered again once the branch moved after a yes. */
 export type AnswerMark = { readonly try: number; readonly at: string };

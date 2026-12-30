@@ -27,6 +27,7 @@ import { approvalOf } from '../wait-point/wait-point.ts';
 import {
   declinedWords,
   fileAnswersRefused,
+  fileSaysOf,
   filesAnswered,
   filesAnswerOf,
   filesReadOf,
@@ -164,7 +165,7 @@ export const filesAnsweredAt = Effect.fnUntraced(function* (
 
 /**
  * Send a gate's work back: the ask of the loop before it, on the round it is on, with the files accepted beside it and the answer whole,
- * kept once a pass files it; or, with no loop before it, a try of the gated step itself. Written only while the run is at the stamp the
+ * each file with what was said of it before the gate, kept once a pass files it; or, with no loop before it, a try of the gated step itself. Written only while the run is at the stamp the
  * gate was judged at, and refused as raced otherwise (`unlessRaced`): what follows the gate may have been filed, and finished, since.
  * @param run The run's record.
  * @param steps The run's steps.
@@ -183,7 +184,9 @@ export const sentBackWith = Effect.fnUntraced(function* (
 ) {
   const message = declinedWords(gate, said.message, said.declined);
   const by = caller === undefined ? {} : { actor: actorOf(caller) };
-  const given = { try: tryOf(run, gate), at: new Date().toISOString(), ...by, ...(said.message?.trim() ? { message: said.message } : {}) };
+  const { views } = yield* taskPhasesRead(run);
+  const says = fileSaysOf(steps, gate, closeoutReader(views, run, steps));
+  const given = { says, try: tryOf(run, gate), at: new Date().toISOString(), ...by, ...(said.message?.trim() ? { message: said.message } : {}) };
   const answer = said.declined.length ? filesAnswerOf(filesReadOf(run.steps[gate]), { ...given, declined: said.declined }) : undefined;
   const files = { gate, accepted: said.accepted, ...(answer === undefined ? {} : { answer }) };
   const looping = loopBefore(steps, gate);

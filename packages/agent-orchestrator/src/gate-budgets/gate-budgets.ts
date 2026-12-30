@@ -3,10 +3,11 @@
  * caps the approval set — each with the step's own `budget:` and whether the amount is above it — and the run's line: what it has spent,
  * and the most it may cost under these caps — and, where that most passes the cost line its factory set for its workflow (`Run.costLine`,
  * `pastTheLine`), the line in a sentence a person reads as it is. Read by the Run object's gate (`gateOf`, tries.verb.ts) and by `nemia
- * decide`. What recent runs of the workflow cost is handed in (`StepCost`), read by the Run object alone while a gate waits. Pure.
+ * decide`. What recent runs of the workflow cost is handed in (`StepCost`), read by the Run object alone while a gate waits; once approved,
+ * it is what the approval kept. Pure.
  */
 import type { Closeout } from '../closeout/index.ts';
-import type { Run } from '../record/record.ts';
+import type { MeasuredCosts, Run } from '../record/record.ts';
 import { budgetOf, hasGate, runSpend, spentWord, stepSpend, type SpendOf } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { dollars } from '../money/money.ts';
@@ -19,7 +20,7 @@ import type { GateBudgetsFrom } from 'objects';
 /**
  * One budget at a gate: the step, the amount and its words, why the step proposed it (null where the person gave the amount), the step's
  * own `budget:` (null where it has none), whether the amount is above it, what recent runs of the workflow measured of the step (null
- * where none did, or none was read), and what its tries have cost this run in dollars.
+ * where none did, none was read, or its approval kept none), and what its tries have cost this run in dollars.
  */
 export type GateBudget = {
   step: string;
@@ -63,7 +64,8 @@ export type GateBudgets = {
  * @param steps The workflow's steps.
  * @param said The step's closeout, an error where it did not read, or undefined where it has none.
  * @param spendOf What each try of a step has cost, read from its task.
- * @param costs What recent runs of the workflow cost, a line per step measured; none where nobody read them.
+ * @param costs What recent runs of the workflow cost, a line per step measured, which an approval's own figures replace; none where nobody
+ * read them.
  */
 export function gateBudgets(
   run: Run,
@@ -93,7 +95,7 @@ export function gateBudgets(
     why: r.why,
     workflow: steps.find((s) => s.name === r.step)?.budget ?? null,
     above: above.includes(r.step),
-    measured: measuredOf(costs, r.step),
+    measured: (approval ? approval.measured : measuredCosts(costs, [r.step]))?.[r.step] ?? null,
     spent: stepSpend(run, r.step, spendOf).usd,
   }));
   const bound = runBound(run, steps, budgets, spendOf);
@@ -109,11 +111,15 @@ export function gateBudgets(
   };
 }
 
-/** What recent runs measured of `step`, or null where none did. */
-const measuredOf = (costs: readonly StepCost[], step: string) => {
-  const cost = costs.find((c) => c.step === step);
-  return cost ? { runs: cost.runs, median: cost.median, p90: cost.p90 } : null;
-};
+/**
+ * What recent runs measured of `steps`, by step, as an approval keeps it: a step none measured is not there.
+ * @param costs What recent runs of the workflow cost, a line per step measured.
+ * @param steps The steps asked about.
+ */
+export const measuredCosts = (costs: readonly StepCost[], steps: readonly string[]) =>
+  Object.fromEntries(
+    costs.filter((c) => steps.includes(c.step)).map(({ step, runs, median, p90 }) => [step, { runs, median, p90 }]),
+  ) satisfies MeasuredCosts;
 
 /**
  * What the sessions after the gate that have no budget in `budgets` may still spend: each one's cap in force less what its tries have cost,

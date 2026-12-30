@@ -14,6 +14,7 @@ import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { Option, Result, Schema } from 'effect';
 import { ConditionReason, ProgramDuty, ProgramListen, PROPOSAL_PHASES } from 'objects';
+import { fileReads } from '../../file-reads/file-reads.store.ts';
 import {
   FACTORY_CONDITION_REASONS,
   FACTORY_CONDITION_STATUSES,
@@ -145,7 +146,7 @@ export function treeTriggersOn(tree: string, workflow: string) {
 function wiringIn(file: string) {
   let text: string;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = fileReads.readFileSync(file, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT')
       return { absent: true } satisfies { wiring: TreeWiring } | { absent: true } | { error: string };
@@ -348,16 +349,16 @@ function ownWiring(bytes: Buffer, held: ReadonlySet<string>) {
 export function entriesIn(dir: string, under = ''): Entry[] {
   let names: string[];
   try {
-    names = fs.readdirSync(path.join(dir, under)).sort();
+    names = fileReads.readdirSync(path.join(dir, under)).sort();
   } catch {
     return [];
   }
   return names.flatMap((name) => {
     const rel = under ? `${under}/${name}` : name;
-    const stat = fs.lstatSync(path.join(dir, rel));
+    const stat = fileReads.lstatSync(path.join(dir, rel));
     if (stat.isDirectory()) return entriesIn(dir, rel);
     if (!stat.isFile()) return [];
-    return [{ path: rel, bytes: fs.readFileSync(path.join(dir, rel)), mode: stat.mode & 0o777 }];
+    return [{ path: rel, bytes: fileReads.readFileSync(path.join(dir, rel)), mode: stat.mode & 0o777 }];
   });
 }
 
@@ -501,7 +502,7 @@ export const resolutionsFile = (home: string, name: string) => path.join(folderA
  */
 export function readResolutions(home: string, name: string) {
   try {
-    const text = fs.readFileSync(resolutionsFile(home, name), 'utf8');
+    const text = fileReads.readFileSync(resolutionsFile(home, name), 'utf8');
     return Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(ResolutionsSchema))(text));
   } catch {
     return undefined;
@@ -586,7 +587,7 @@ export function schedulesOf(home: string, factory: Pick<Factory, 'name' | 'templ
   const out: Record<string, Schedule> = {};
   const tree = factory.template === undefined ? undefined : readTreeWiring(home, factory.name);
   if (tree !== undefined && 'wiring' in tree && Object.keys(tree.wiring.schedules ?? {}).length) {
-    const written = fs.statSync(wiringFile(home, factory.name)).mtime.toISOString();
+    const written = fileReads.statSync(wiringFile(home, factory.name)).mtime.toISOString();
     for (const [workflow, s] of Object.entries(tree.wiring.schedules ?? {}))
       out[workflow] = {
         cron: s.cron,

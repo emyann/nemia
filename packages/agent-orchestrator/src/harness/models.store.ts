@@ -56,7 +56,7 @@ export function recordedModels(home: string) {
   if (home === '') return {} satisfies ModelRecord as ModelRecord;
   let text: string;
   try {
-    text = fs.readFileSync(modelsFile(home), 'utf8');
+    text = fileReads.readFileSync(modelsFile(home), 'utf8');
   } catch {
     return {} satisfies ModelRecord as ModelRecord;
   }
@@ -95,3 +95,4 @@ export function recordModels(home: string, harness: string, models: readonly Lis
   fs.writeFileSync(temporary, `${JSON.stringify(next, null, 2)}\n`);
   fs.renameSync(temporary, file);
 }
+import { fileReads } from '../file-reads/file-reads.store.ts';

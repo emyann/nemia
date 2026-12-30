@@ -875,7 +875,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
       (
         await listWorkflows(
           engine(process.env),
-          { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined },
+          { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined, reads: undefined },
           repo,
           root,
           inRoot,

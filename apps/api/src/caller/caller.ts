@@ -27,6 +27,7 @@ import type { MiddlewareHandler } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import {
   exportLinkClaimed,
+  FileReads,
   OWNER,
   PlaceService,
   sessionCaller,
@@ -151,7 +152,13 @@ async function callerBy(c: Parameters<MiddlewareHandler<ApiEnv>>[0], token: stri
   if (token === undefined && need === 'none') return OWNER;
   const { e, placed } = await c.var.runtime.runPromise(
     Effect.gen(function* () {
-      const placed = { placeService: yield* PlaceService, home: yield* StoreRoot, config: yield* StoreConfig, trace: yield* traceOf(c) };
+      const placed = {
+        placeService: yield* PlaceService,
+        home: yield* StoreRoot,
+        config: yield* StoreConfig,
+        trace: yield* traceOf(c),
+        reads: yield* FileReads,
+      };
       return { e: yield* Engine, placed };
     }),
   );

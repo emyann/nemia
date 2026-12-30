@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Semaphore } from 'effect';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { fromThrow } from '../door/door.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import { importAct, type FileRead } from './import.ts';
@@ -68,7 +69,7 @@ export type ImportKind = {
  */
 export const entriesIn = (dir: string) => {
   try {
-    return fs.readdirSync(dir).sort();
+    return fileReads.readdirSync(dir).sort();
   } catch {
     return [];
   }
@@ -81,7 +82,7 @@ export const entriesIn = (dir: string) => {
  */
 export const namesIn = (dir: string, end: string) => {
   try {
-    return fs
+    return fileReads
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isFile() && d.name.endsWith(end) && !d.name.startsWith('.'))
       .map((d) => d.name.slice(0, -end.length))
@@ -244,9 +245,9 @@ const markOf = (home: string, kind: ImportKind) => {
   return kind
     .folders(home)
     .map((dir) => {
-      const mtimeNs = fs.statSync(dir, { bigint: true, throwIfNoEntry: false })?.mtimeNs ?? 0n;
-      const fresh = now - Number(mtimeNs / 1_000_000n) < IMPORT_FRESH;
-      return `${mtimeNs}/${fresh ? entriesIn(dir).join('/') : ''}`;
+      const mtimeMs = fileReads.statSync(dir, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+      const fresh = now - mtimeMs < IMPORT_FRESH;
+      return `${mtimeMs}/${fresh ? entriesIn(dir).join('/') : ''}`;
     })
     .join(':');
 };
@@ -295,5 +296,5 @@ export const kindKeyspace = (home: string, kind: ImportKind) =>
  */
 export const kindKeyspaceHeld = (home: string, kind: ImportKind) =>
   Effect.suspend(() =>
-    !fs.existsSync(keyspaceFile(home)) && kind.files(home).length === 0 ? Effect.succeed(undefined) : kindKeyspace(home, kind),
+    !fileReads.existsSync(keyspaceFile(home)) && kind.files(home).length === 0 ? Effect.succeed(undefined) : kindKeyspace(home, kind),
   ) satisfies Effect.Effect<Keyspace | undefined, Refusal>;

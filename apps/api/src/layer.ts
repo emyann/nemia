@@ -17,6 +17,7 @@ import {
   type Factory,
   type FetchMemo,
   fetchMemo,
+  FileReads,
   Informer,
   type InformerMemo,
   recordMemo,
@@ -27,6 +28,10 @@ import {
   type ProposalCaller,
   EngineService,
   type LastSaid,
+  lookClosed,
+  lookOpened,
+  readingIn,
+  type ReadsHeld,
 } from 'agent-orchestrator';
 import { ANSWER_MOST } from 'objects';
 import type { Presented } from '../contracts/cookie-renewal.contract.ts';
@@ -194,6 +199,11 @@ export type Served = {
   /** The trace the request's programs join (`runPlaced`, store.ts): the app's tracer and the request's server span; none outside one. */
   trace: RequestTrace | undefined;
   /**
+   * What the request reads the store's files through (`FileReads`, the package's): the app's memory, and for a GET or a HEAD a look that
+   * asks the disk for each path once, closed as the handler answers; none in an app whose layer gives none.
+   */
+  reads: ReadsHeld | undefined;
+  /**
    * `program` run over the request's own services — the app's, the orchestrator's engine (`EngineService`, the request's `e`), its place
    * and its store's root among them — under the request's server span: its answer, or its rejection with the failure itself, as `served`
    * rejects. The one way a handler runs a program of the package's: a verb, a command entry's handler, a door (`AgentDoor`, `SkillDoor`).
@@ -248,6 +258,9 @@ function placeQueryOf(c: RequestContext<ApiEnv>) {
  * `Effect.gen` never reaches a `try` around it, and the routes catch what they word themselves. The files the runtime read for it are
  * counted into `POLL_READS`, whether it answered or threw. It runs under the request's server span, so a program it runs on the app's
  * runtime (`inRequest`) is that span's child, and one run apart (`runPlaced`) is made so by `trace`.
+ *
+ * A GET or a HEAD looks at each file of the store once (`lookOpened`): its programs, and the handler's own code, read through one look,
+ * closed once the handler answered or threw, so a stream that outlives it reads the disk. A write opens none.
  * @param c The request's context, carrying the app's runtime and the request's span.
  * @param handle The handler's body, given the request's services.
  */
@@ -257,12 +270,14 @@ export const served = <A>(c: RequestContext<ApiEnv>, handle: (s: Served) => A | 
       c,
       Effect.gen(function* () {
         const { env, running } = yield* ApiConfig;
-        const context = yield* Effect.context<Services>();
+        const app = yield* FileReads;
+        const reads = c.req.method === 'GET' || c.req.method === 'HEAD' ? lookOpened(app) : app;
+        const context = Context.add(yield* Effect.context<Services>(), FileReads, reads);
         const e = yield* Engine;
         const inRequest = <A, E>(program: Effect.Effect<A, E, Services | EngineService>) =>
           Effect.runPromiseWith(context)(underRequest(c, Effect.provideService(program, EngineService, e)));
         const home = yield* StoreRoot;
-        const placedIn = (namespace: string) => placeFor({ factory: namespace, repo: c.req.query('repo') }, home);
+        const placedIn = (namespace: string) => placeFor({ factory: namespace, repo: c.req.query('repo') }, home, inRequest);
         const services = {
           env,
           running,
@@ -279,11 +294,15 @@ export const served = <A>(c: RequestContext<ApiEnv>, handle: (s: Served) => A | 
           answerMost: yield* AnswerBound,
           caller: c.var.caller,
           trace: yield* traceOf(c),
+          reads,
           inRequest,
           placedIn,
         };
         const before = yield* readsOf(services.e);
-        return yield* Effect.promise(async () => handle({ ...services, ...(await placeFor(placeQueryOf(c), home)) })).pipe(
+        const answered = async () => handle({ ...services, ...(await placeFor(placeQueryOf(c), home, inRequest)) });
+        return yield* Effect.promise(() => readingIn(reads, answered)).pipe(
+          Effect.provideService(FileReads, reads),
+          Effect.ensuring(Effect.sync(() => lookClosed(reads))),
           Effect.ensuring(
             Effect.flatMap(readsOf(services.e), (after) =>
               before === undefined || after === undefined

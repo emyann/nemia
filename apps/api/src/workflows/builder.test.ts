@@ -519,7 +519,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       const read = (
         await listWorkflows(
           engine(process.env),
-          { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined },
+          { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined, reads: undefined },
           repo,
           root,
           inRoot,
@@ -565,7 +565,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       const listing = (
         await listWorkflows(
           engine(process.env),
-          { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined },
+          { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined, reads: undefined },
           repo,
           root,
           inRoot,
@@ -629,7 +629,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       const listing = (
         await listWorkflows(
           engine(process.env),
-          { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined },
+          { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined, reads: undefined },
           repo,
           root,
           inRoot,
@@ -893,7 +893,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
         const listing = (
           await listWorkflows(
             engine(process.env),
-            { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined },
+            { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined, reads: undefined },
             repo,
             root,
             inRoot,
@@ -1002,7 +1002,7 @@ describe("versionOf: what moves a folder's version — the agents its steps name
       const listing = (
         await listWorkflows(
           engine(process.env),
-          { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined },
+          { placeService: builtinGitPlace, config: settingsOf(process.env), trace: undefined, reads: undefined },
           repo,
           root,
           inRoot,

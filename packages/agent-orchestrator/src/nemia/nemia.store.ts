@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
 import { CONFIG_FOLDERS } from 'agent-runtime/vocabulary';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { parseAgent } from '../agents/agents.ts';
 import { stepFrom } from '../workflow/index.ts';
 import { POLICY_FOLDER } from '../auto/index.ts';
@@ -155,7 +156,7 @@ const PACKAGE = path.join(import.meta.dirname, '..', '..');
 /** A path's real path, or undefined where it is not there. */
 const realOf = (at: string) => {
   try {
-    return fs.realpathSync(at);
+    return fileReads.realpathSync(at);
   } catch {
     return undefined;
   }
@@ -173,7 +174,7 @@ const declaredNemia = (file: string) => {
   for (let dir = path.dirname(file); path.dirname(dir) !== dir; dir = path.dirname(dir)) {
     let text: string;
     try {
-      text = fs.readFileSync(path.join(dir, 'package.json'), 'utf8');
+      text = fileReads.readFileSync(path.join(dir, 'package.json'), 'utf8');
     } catch {
       continue;
     }

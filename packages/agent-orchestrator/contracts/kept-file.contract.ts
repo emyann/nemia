@@ -11,7 +11,7 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** What the process keeps of a path, beside its content: the mark it had, when that changed and when it was read, in milliseconds. */
+/** What the process keeps of a path, beside its content: the mark it had, when that changed and when it was read, in whole milliseconds. */
 export type KeptMark = { readonly mark: string; readonly changedAt: number; readonly readAt: number };
 
 /** What a read of a path knows before it reads the content. */
@@ -34,11 +34,11 @@ export type KeptFileVerdict = 'kept' | 'read';
 /** Whether the path had been left alone for `settling` when it was read; a change dated after the read is none. */
 const settled = (kept: KeptMark, settling: number) => kept.readAt - kept.changedAt >= settling;
 
+/** A time or a span as the store gives it: whole milliseconds, whose difference is exact. */
+const wholeMs = (at: number) => Number.isSafeInteger(at) && at >= 0;
+
 const keptFileSpec = spec<(inputs: KeptFileInputs) => KeptFileVerdict>({
-  requires: ({ input: [i] }) =>
-    Number.isFinite(i.settling) &&
-    i.settling >= 0 &&
-    (i.kept === undefined || (Number.isFinite(i.kept.readAt) && Number.isFinite(i.kept.changedAt))),
+  requires: ({ input: [i] }) => wholeMs(i.settling) && (i.kept === undefined || (wholeMs(i.kept.readAt) && wholeMs(i.kept.changedAt))),
   ensures: {
     nothingKeptIsRead: {
       description: 'A path the process keeps nothing of is read from the disk',

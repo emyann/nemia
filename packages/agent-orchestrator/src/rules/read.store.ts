@@ -3,10 +3,10 @@
  * and of each volume. Each rule comes with where it is held and its file, and each file with which sessions read it
  * (`rulesReadBy`). Only `settings.json`, which a run's worktree and its frozen home carry, never `settings.local.json`.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Schema } from 'effect';
 import type { PermissionEffect, RulesHeldIn, RulesReadBy } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { REPOSITORY_HOLDER } from '../skills/read.store.ts';
 import { rulesOfSettings, rulesReadBy } from './rules.ts';
 
@@ -35,7 +35,7 @@ export type FactoryRule = {
 function readSettings(file: string, heldIn: RulesHeldIn, volume: string | null) {
   let text: string;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = fileReads.readFileSync(file, 'utf8');
   } catch (error) {
     if (typeof error === 'object' && error !== null && Reflect.get(error, 'code') === 'ENOENT') return undefined;
     return {

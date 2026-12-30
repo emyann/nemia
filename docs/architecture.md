@@ -525,10 +525,21 @@ closeout's word: so an address is of one content, one no answer was given at is 
 and one that was answered is read after the landing too, until git drops the commit. What the commit holds there is `GATE_FILE`'s
 (`src/gate-files/gate-file.verb.ts`), by the same `baseFileVerdict`. What a commit holds never changes, so the browser keeps the answer
 for a day (`private, max-age=86400, immutable`), even once the file is accepted and leaves the list. A step's own file is
-`private, no-cache`, since a step that runs again writes its files again. Each of the three reads carries the tag of its bytes (Hono's
-`etag`, mounted on them alone in `app.ts`), so one asked again while it is the same is a 304 with no body.
+`private, no-cache`, since a step that runs again writes its files again.
 
-**Each of the three is answered small where `?as=` asks it** (`apps/api/src/objects/served-as.ts`), so a picture holds up no other read of
+**A picture a run changed is read before and after** at `GET /api/runs/:name/changed/files/:file?at=<commit>`
+(`apps/api/src/runs/changed-file.ts`), the addresses the record's `changed` part gives for each branch's `pictures`, merged or not. It reads
+only a picture a branch of the run changed, and only at the two commits that branch's counts lie between, by the same `gateFileAsked` over a
+list for each branch, and what the commit holds there is said as for a gate's file (`fileAtCommit`, `src/base-file/commit-file.verb.ts`); so
+its answer is kept for a day too. Which pictures a changed file gives is `changedPicturesOf`'s (`contracts/changed-pictures.contract.ts`): a
+rename is its old path removed and its new one added. The list behind a read is the place's `report`, several git commands, and a page asks
+for each picture on its own, so the app keeps the lists of the runs read last (`ReadMemo.changed`, 32 of them): one kept may only say yes,
+since what lies between two commits never changes, and anything else asks the place again before it is refused.
+
+Each of these four reads of a run's file carries the tag of its bytes (Hono's `etag`, mounted on them and an add-on's picture alone in
+`app.ts`), so one asked again while it is the same is a 304 with no body.
+
+**Each of the four is answered small where `?as=` asks it** (`apps/api/src/objects/served-as.ts`), so a picture holds up no other read of
 the page on a slow road. A `thumbnail` is a WebP of at most 320 by 200 pixels cut from the picture's top, for a strip or a row that draws
 many. A `preview` is the whole picture, fitted in 2560 by 1440 and tried smaller until its WebP is within 48 KiB
 (`contracts/picture-preview.contract.ts`), in an SVG of the original's width and height, by which an `<img>` still reports the file's own

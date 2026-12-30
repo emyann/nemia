@@ -95,10 +95,14 @@ const runOf = (caller: GrantCaller) => (caller.kind === 'user' ? null : caller.r
 /**
  * Whether a session in no factory (`caller.factory` null: a store-wide session, Nemia's) is held where `subject` names its factory: by a
  * ClusterRoleBinding's subject that names none, as before; and by a RoleBinding's subject that names none or the binding's own, so a
- * RoleBinding in one factory binds a store-wide agent there, its grant kept to that factory by the binding's scope (`inScope`).
+ * RoleBinding in one factory binds a store-wide agent there, its grant kept to that factory by the binding's scope (`inScope`). A program
+ * in no factory is a shared one that acts in a factory it does not serve, or in none (`program-acts.contract.ts`): no RoleBinding holds
+ * it, since the factory that wrote one means its own program.
  */
 const storeWideHeld = (subject: Exclude<GrantSubject, { kind: 'Group' | 'User' }>, binding: GrantBinding) =>
-  subject.namespace === undefined || (binding.namespace !== null && subject.namespace === binding.namespace);
+  subject.kind === 'Program'
+    ? subject.namespace === undefined && binding.namespace === null
+    : subject.namespace === undefined || (binding.namespace !== null && subject.namespace === binding.namespace);
 
 /**
  * Whether `subject`, a subject of `binding`, is `caller`: the group of every caller is; a User subject is the user of its name and no
@@ -176,6 +180,17 @@ const grantOfSpec = spec<(request: GrantRequest, caller: GrantCaller, bound: rea
             grant.rules.some((rule) => covers(rule, request, caller)),
         ) ||
         output.decision === 'granted',
+    },
+    noRoleBindingHoldsAProgramOutsideItsFactories: {
+      description:
+        'A program in no factory (a shared one, acting where it does not serve) is granted by no RoleBinding, but where one binds every caller',
+      condition: ({ input: [, caller, bound], output }) =>
+        caller.kind === 'user' ||
+        caller.holds !== 'program' ||
+        caller.factory !== null ||
+        output.decision === 'ungranted' ||
+        output.by.binding.namespace === null ||
+        bound.some((grant) => sameBinding(grant.binding, output.by.binding) && grant.subjects.some((s) => s.kind === 'Group')),
     },
     noCoveringRuleIsUngranted: {
       description: 'A caller no rule bound to it covers is ungranted, the owner as any other: rules only add, and nothing else grants',

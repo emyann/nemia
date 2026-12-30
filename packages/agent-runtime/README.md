@@ -2430,6 +2430,7 @@ of pure code sits beside it.
 | `src/harness/command/command.ts` | a process as a harness: the program a task's `config.command` names, its `env` and `niceness`, its streams kept whole, and what it refuses |
 | `src/harness/codex/codex.ts` | Codex through `codex exec`: the trust it is extended, and its spec |
 | `src/harness/codex/folder.ts` | the host's Codex home, its sign-in file's name, and the setting that has Codex read that file alone |
+| `src/harness/codex/program.ts` | what a walled session reads of the host's Codex home where its program lies there: the program's release alone (`codexProgramReads`) |
 | `src/harness/codex/handed.ts` | the copy of Codex's sign-in a walled session reads, with no refresh token (`codexSignInCopy`; what it carries, `codexCopyOf`, is proved by `contracts/codex-copied.contract.ts`), and its renewal by the host's Codex |
 | `src/harness/codex/home.ts` | the home of a walled Codex session's own: made ready on the host (`codexHomeReady`), and its rollout taken back once nothing of it runs (`codexRecordsTaken`) |
 | `src/harness/codex/vocabulary.ts` | Codex's sandboxes, narrowest first, its efforts and its default sandbox, with no I/O |

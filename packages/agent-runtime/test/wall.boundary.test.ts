@@ -336,6 +336,22 @@ rm -f '${copy}/auth.json' 2>/dev/null
 printf '%s\\n' '${threadStarted(THREAD)}'
 `;
 
+/** One session on Codex in `cwd`, filed on `engine` and ticked to its end; its last attempt. */
+const codexRun = async (t: TestContext, engine: ReturnType<typeof builtEngine>, cwd: string) => {
+  const id = await Effect.runPromise(engine.file({ brief: 'x', cwd, harness: 'codex' }));
+  const state = async () => (await Effect.runPromise(engine.view(id))).state;
+  await until(
+    t,
+    async () => {
+      await Effect.runPromise(engine.tick());
+      return (await state()).settled !== null;
+    },
+    'the walled Codex session settled',
+    { everyMs: 100 },
+  );
+  return (await state()).attempts.at(-1);
+};
+
 describe.skipIf(cannot !== undefined && !process.env.CI)('the home of a walled Codex session', () => {
   test(
     'REFUSED: a setting, a rule and a skill it leaves there reach no next session nor any `codex` the engine runs, and it reads its access token alone',
@@ -353,20 +369,7 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('the home of a walled C
       fs.writeFileSync(path.join(host, 'auth.json'), signIn);
       fs.writeFileSync(path.join(host, 'config.toml'), 'model = "mine"\n');
       const engine = builtEngine(Engine.layer({ root: dirs.root, harnesses: { codex }, harnessBin: bin, wall: { reads: [bin] } }));
-      const run = async () => {
-        const id = await Effect.runPromise(engine.file({ brief: 'x', cwd: dirs.work, harness: 'codex' }));
-        const state = async () => (await Effect.runPromise(engine.view(id))).state;
-        await until(
-          t,
-          async () => {
-            await Effect.runPromise(engine.tick());
-            return (await state()).settled !== null;
-          },
-          'the walled Codex session settled',
-          { everyMs: 100 },
-        );
-        return (await state()).attempts.at(-1);
-      };
+      const run = () => codexRun(t, engine, dirs.work);
       for (const last of [await run(), await run()]) assert.equal(last?.exitCode, 0, JSON.stringify(last));
       const noted = fs.readdirSync(dirs.work).filter((f) => /^(login|session)\./.test(f));
       assert.deepEqual(noted.sort(), ['login.0', 'login.1', 'session.0', 'session.1']);
@@ -386,6 +389,41 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('the home of a walled C
       const refused = await run();
       assert.equal(refused?.reason, 'unstartable', 'signed out, the next is not started');
       assert.ok(refused.error?.includes(CODEX_FILE_SIGN_IN_COMMAND), 'and is told the one command that signs in to the file');
+    },
+  );
+
+  test(
+    "a `codex` on PATH that its installer keeps inside the host's home runs, and the rest of that home stays unreadable",
+    WAITED,
+    async (t) => {
+      const dirs = planted(t);
+      const [host, local] = [inHome(t, '.ae-wall-codex-'), inHome(t, '.ae-wall-local-')];
+      const standalone = path.join(host, 'packages', 'standalone');
+      const release = path.join(standalone, 'releases', '1.2.3');
+      fs.mkdirSync(path.join(release, 'bin'), { recursive: true });
+      fs.symlinkSync(release, path.join(standalone, 'current'));
+      fs.symlinkSync(path.join(standalone, 'current', 'bin', 'codex'), path.join(local, 'codex'));
+      fs.writeFileSync(path.join(release, 'beside'), 'its own\n');
+      const script = `#!/bin/sh
+[ "$1" = login ] && exit 0
+cat '${release}/beside' > '${dirs.work}/beside'
+{ cat '${host}/auth.json' '${host}/config.toml'; ls '${standalone}/releases'; } > '${dirs.work}/reached' 2>/dev/null
+(echo planted > '${release}/bin/codex') 2>/dev/null
+printf '%s\\n' '${threadStarted(THREAD)}'
+`;
+      fs.writeFileSync(path.join(release, 'bin', 'codex'), script, { mode: 0o755 });
+      fs.writeFileSync(path.join(host, 'auth.json'), JSON.stringify({ auth_mode: 'apikey', OPENAI_API_KEY: 'sk-mine' }));
+      fs.writeFileSync(path.join(host, 'config.toml'), 'model = "mine"\n');
+      fs.mkdirSync(path.join(standalone, 'releases', '1.2.2'));
+      vi.stubEnv('CODEX_HOME', host);
+      vi.stubEnv('PATH', [local, process.env.PATH].join(path.delimiter));
+      t.onTestFinished(() => void vi.unstubAllEnvs());
+      const last = await codexRun(t, builtEngine(Engine.layer({ root: dirs.root, harnesses: { codex } })), dirs.work);
+      assert.equal(last?.exitCode, 0, JSON.stringify(last));
+      const said = (name: string) => fs.readFileSync(path.join(dirs.work, name), 'utf8');
+      assert.equal(said('beside'), 'its own\n', 'it reads what lies beside it in its release');
+      for (const word of ['sk-mine', 'model', '1.2.2']) assert.equal(said('reached').includes(word), false, said('reached'));
+      assert.equal(fs.readFileSync(path.join(release, 'bin', 'codex'), 'utf8'), script);
     },
   );
 });

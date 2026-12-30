@@ -113,13 +113,16 @@ session left there is its word: no link is followed, no FIFO waited on, and an i
 host makes the session's ready (`codexHomeReady`, `src/harness/codex/home.ts`): the person's settings, instructions, rules, skills, prompts and
 plugins as copies, `auth.json` as a link to the copy of the sign-in, and the rollout of the thread it resumes; never a server's credentials, a
 database or another thread. The rollout is taken back as Claude Code's transcript is, by the same code (`src/harness/taken.ts`).
+OpenAI's installer keeps the program itself in the host's home (`packages/standalone`), with only a link to it on `PATH`: a session is given
+that program's release to read, and nothing else of the home (`codexProgramReads`, `src/harness/codex/program.ts`).
 
 **Codex's sign-in is copied without its refresh token** (`src/harness/codex/handed.ts`; what the copy carries is `codexCopyOf`, proved by
 `contracts/codex-copied.contract.ts`), alone in `codex-login` in the store, which a session may read. A ChatGPT sign-in is copied as its access
 token, in the mode Codex never renews; a key as it is; a mode this runtime does not know not at all. The host's own Codex renews
 it on the host's home, through its app-server and outside the wall, before a session starts and on the engine's tick, and a session under way
 reads the new token on its next 401; with no engine running, its token lapses. The sign-in is read from `auth.json` alone: one kept in the
-system's keychain leaves a walled session refused, in words naming the command that signs in to the file. A task whose `env` or `secretEnv` sets
+system's keychain leaves a walled session refused, in words naming the command that signs in to the file. Codex writes that file in place, so one that does
+not decode is read again for half a second before it stands as no sign-in. A task whose `env` or `secretEnv` sets
 `CODEX_HOME` runs under the home it names and is handed nothing, and one that asks for a `worktree` is refused. What this rests on is measured
 at Codex's pin (`docs/harness.md`, *Codex's home, per walled session*).
 

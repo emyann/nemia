@@ -669,7 +669,7 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
   const sayRefusals = { left: 0 };
   const sizes = new Map<string, TestKeeps>();
   const keptFailures = { left: 0 };
-  const machine: { wall: WallRead } = { wall: { kind: 'walls' } };
+  const machine: { wall: WallRead } = { wall: { kind: 'walls', program: '/usr/bin/bwrap' } };
   const mcp = mcpHeld();
   const signIn = signInHeld();
   const account = accountSignInHeld(harnesses.declared.map((h) => h.name));

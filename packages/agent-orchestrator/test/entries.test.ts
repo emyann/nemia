@@ -1055,6 +1055,7 @@ const PINNED: Record<string, string[]> = {
     'agentDirOf',
     'appendFeed',
     'BuiltinTemplates',
+    'dropFeed',
     'emptyFeed',
     'feedEnd',
     'freshMemo',

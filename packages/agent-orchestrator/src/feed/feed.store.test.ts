@@ -1,7 +1,8 @@
 /**
  * The Feed door over the store's table: the door's walks (`test/feed-walks.ts`) on a fresh scratch store each, and what only the store can
  * be asked — the import of the feed file of before (`feedImported`), the fold a pass keeps read afresh where its cursor is past the end
- * (`feedPass`), and the default door's root. The malformed-line reads are `feed.test.ts`'s.
+ * (`feedPass`), what a drop carries of each kind of line, a drop cut short and a carried row that does not read, and the default door's
+ * root. The malformed-line reads are `feed.test.ts`'s.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -11,8 +12,8 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { act, done, doorFrom, walksOn } from '../../test/door-walks.ts';
 import { FEED_WALKS } from '../../test/feed-walks.ts';
-import { FeedDoor, feedDoorAt, feedPass } from './feed.store.ts';
-import { freshMemo } from './feed.ts';
+import { FeedDoor, feedDoorAt, feedDoorOver, feedPass, feedRows } from './feed.store.ts';
+import { foldFeed, freshFold, freshMemo, upgraded, type FeedLine } from './feed.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 
@@ -111,6 +112,106 @@ test('a fold kept across passes is read again from the start where its cursor is
   memo.cursor = 500;
   assert.deepEqual(pass(), [], 'a memo past the end is of another feed: the fold starts afresh, and finds the word in the feed');
   assert.equal(memo.cursor, 1, "its cursor is back at the feed's end");
+});
+
+const AT = '2026-11-01T00:00:00.000Z';
+/**
+ * One line of each kind the fold keeps apart: words that stand, one-shots counted, a denial, a hold put, a run removed, the store's and a
+ * factory's.
+ */
+const EVERY_KIND: readonly FeedLine[] = [
+  { at: AT, run: 'r-1', word: 'running' },
+  { at: AT, run: 'r-1', step: 'build', word: 'working', note: 'try 1' },
+  { at: AT, run: 'r-1', step: 'build', word: 'denied: Bash(git push)', note: 'try 1', call: 'Bash(git push)', try: 1 },
+  { at: AT, run: 'r-1', step: 'build', word: 'denied: Bash(git push)', note: 'try 1', call: 'Bash(git push)', try: 1 },
+  { at: AT, run: 'r-1', word: 'hold put', note: AT },
+  { at: AT, run: 'r-2', word: 'running' },
+  { at: AT, run: 'r-2', word: 'hold put', note: AT },
+  { at: AT, store: 'store', word: 'store paused', note: AT },
+  { at: AT, store: 'store', word: 'not ready', note: 'git: install it', reason: 'NotReady' } as FeedLine,
+  { at: AT, factory: 'mill', word: 'conflicts pending', note: 'two files', reason: 'ConflictsPending' } as FeedLine,
+  { at: AT, factory: 'mill', word: 'triggers clash', reason: 'TriggersClash', labels: { factory: 'mill', card: 'c-1' } } as FeedLine,
+  { at: AT, factory: 'mill', word: 'triggers clash', reason: 'TriggersClash', labels: { factory: 'mill', card: 'c-2' } } as FeedLine,
+  { at: AT, factory: 'mill', word: 'clash settled', reason: 'ClashSettled', labels: { factory: 'mill', card: 'c-1' } } as FeedLine,
+  { at: AT, run: 'r-2', word: 'removed' },
+  { at: AT, daemon: 42, word: 'daemon started' },
+  {
+    at: AT,
+    run: 'r-1',
+    step: 'build',
+    word: 'blocked',
+    blockers: [{ reason: 'CheckFailed', message: 'no label', remedy: 'Label it' }],
+    questions: 2,
+    toDo: 1,
+  } as FeedLine,
+].map((line) => upgraded(line as FeedLine));
+
+test('the fold carried and moved on by the lines kept is the fold of every line, wherever the drops fell', () => {
+  const whole = foldFeed(freshFold(), EVERY_KIND);
+  assert.ok(
+    Object.values(whole).every((part) => part.size > 0),
+    'each part of the fold holds something',
+  );
+  for (let kept = 0; kept < EVERY_KIND.length; kept++) {
+    const { door } = store();
+    for (const line of EVERY_KIND) {
+      done(door.lines.append([line]));
+      done(door.lines.drop({ lines: kept, slack: 2 }));
+    }
+    const { cursor, fold } = done(door.lines.folded());
+    assert.deepEqual(foldFeed(fold, done(door.lines.read(cursor)).lines), whole, `${kept} lines kept`);
+  }
+});
+
+test('a pass with no fold of its own, after a drop, says no word the lines dropped said again', () => {
+  const { door } = store();
+  const now = new Map(['r-1', 'r-2', 'r-3'].map((id) => [id, { run: { word: 'running' }, steps: [{ name: 'build', word: 'working' }] }]));
+  const pass = () => done(feedPass(door, freshMemo(), now, { at: AT })).lines.length;
+  assert.equal(pass(), 6);
+  assert.equal(done(door.lines.drop({ lines: 1, slack: 0 })), 5);
+  assert.equal(pass(), 0);
+});
+
+test('a drop that dies once the fold is written, before the lines go, leaves the lines and the floor as they were, and the next one finishes', () => {
+  const { root, door } = store();
+  done(door.lines.append(EVERY_KIND));
+  const dying = feedDoorOver(
+    feedRows(
+      Effect.map(keyspaceAt(keyspaceFile(root)), (keyspace) => ({
+        ...keyspace,
+        within: (body) =>
+          keyspace.within((tx) =>
+            body({
+              ...tx,
+              rows: {
+                ...tx.rows,
+                run: (sql, params) =>
+                  sql.startsWith('DELETE FROM feed WHERE') ? Effect.die(new Error('killed')) : tx.rows.run(sql, params),
+              },
+            }),
+          ),
+      })),
+    ),
+  );
+  const room = { lines: 3, slack: 0 };
+  assert.throws(() => act(dying.lines.drop(room)), /killed/);
+  assert.deepEqual(done(door.lines.span()), { floor: 0, end: EVERY_KIND.length });
+  assert.equal(done(door.lines.read(0)).lines.length, EVERY_KIND.length);
+  assert.equal(done(door.lines.drop(room)), EVERY_KIND.length - 3);
+});
+
+test('a carried fold that does not read refuses the pass, which writes nothing, rather than start from none', () => {
+  const { root, door } = store();
+  done(door.lines.append(EVERY_KIND));
+  done(door.lines.drop({ lines: 1, slack: 0 }));
+  done(
+    Effect.flatMap(keyspaceAt(keyspaceFile(root)), (k) => k.within((tx) => tx.rows.run("UPDATE feed_folded SET doc = '{}'"))).pipe(
+      Effect.orDie,
+    ),
+  );
+  const now = new Map([['r-1', { run: { word: 'running' }, steps: [] }]]);
+  assert.deepEqual(act(feedPass(door, freshMemo(), now, { at: AT })), { refused: 'Invalid' });
+  assert.equal(done(door.lines.end()), EVERY_KIND.length);
 });
 
 test('the default door reads the feed at the store root the program is given, and refuses Invalid where it was given none', () => {

@@ -3,9 +3,9 @@
  * the keyspace (`keyspace.store.ts`) on the same client, one revision counter (`store_revision`) serving them all. A write is
  * decided by `keyspaceWrite` against the row's revision (a table keeps no tombstone: a
  * deleted row reads as none), its pointers by `pointersHold` (SQL foreign keys to `files` stand behind it), and it adds one row to the
- * change log (`changes`) that a watch of the kind replays, with what a watch reads of the row as the write found it (`was`, `WAS_OF`). Rows are keyed by
- * (`namespace`, `name`); a cluster-scoped row has the empty namespace. The keyspace imports nothing of a kind: the doors own what a
- * row's columns say.
+ * change log (`changes`) that a watch of the kind replays, with what a watch reads of the row as the write found it (`was`, `WAS_OF`).
+ * Rows are keyed by (`namespace`, `name`); a cluster-scoped row has the empty namespace. The keyspace imports nothing of a kind: the
+ * doors own what a row's columns say.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';

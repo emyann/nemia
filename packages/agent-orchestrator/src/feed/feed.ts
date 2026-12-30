@@ -17,13 +17,16 @@
  * restarted daemon would not have, and not the run's record, which `nemia record` prints and the tick would then rewrite on every change. A
  * process keeps the fold it has read so far with the id of the last row it read (`FeedMemo`), so a pass reads only the lines written
  * since —
- * its own and any other writer's — and a process with no fold reads the whole feed once. So a restart writes nothing for what did not
- * change, and a `nemia tick` typed beside `nemia up` is read by the daemon's next pass rather than said again. A run at rest whose words
- * stand writes nothing when only its notes are worded anew, so a new wording does not say again every run long finished.
+ * its own and any other writer's. The feed keeps its newest lines alone, and carries the fold of those it dropped (`feed_folded`), so a
+ * process with no fold starts from that one and reads the lines kept once: what it holds is the fold of every line ever written. So a
+ * restart writes nothing for what did not change, and a `nemia tick` typed beside `nemia up` is read by the daemon's next pass rather
+ * than said again. A run at rest whose words stand writes nothing when only its notes are worded anew, so a new wording does not say
+ * again every run long finished.
  *
  * **The cursor is the row's**: the id of the last row a read has read, 0 before the first, handed to a reader as opaque text
  * (`feedCursorText`, `cursor.ts`). A row is whole or not there, so a read never passes a line half written. A cursor of the feed of
- * before the table, a byte offset, or one past the end, is `expired` (`feedCursorRead`): the reader starts again from the end it is given.
+ * before the table, a byte offset, or one past the end or before the lines the feed keeps, is `expired` (`feedCursorRead`): the reader
+ * starts again from the end it is given.
  *
  * Pure: the line, the fold, what a pass owes and what it judged of a run in the feed's words (`feedWords`). The table — read, appended to
  * and followed — is `feed.store.ts`'s, and the verbs hand the rest of the package what it needs.
@@ -381,7 +384,8 @@ export const freshFold = () =>
 
 /**
  * A process's fold of the feed, as far as it has read it: the id of the row it read to (`cursor`). A memo whose cursor is past the feed's
- * end is of another feed, and is read again from the start (`feedPass`).
+ * end is of another feed, and one whose cursor is before the floor has lines it never read gone: each starts again from the fold the feed
+ * carries (`feedPass`).
  */
 export type FeedMemo = { cursor: number; fold: FeedFold };
 
@@ -591,7 +595,7 @@ type About = (o: Once) => Involved;
  * **The count is read off the feed, not remembered.** The fold counts the lines written under each occurrence's key (`shots`), and this
  * takes the rest. Two offers that come to one key are two occurrences, counted by their place among them, so a second denial of the same
  * call in the same try, or a second attempt of it lost, gets its own line and a repeat of the first gets none. So a pass writes a fact
- * once however many passes read it, and a restarted daemon, which reads the whole feed, writes it neither again nor never.
+ * once however many passes read it, and a restarted daemon, whose fold is the whole feed, writes it neither again nor never.
  *
  * **One occurrence is offered once.** Nothing here can tell two offers of one occurrence from two occurrences — that is what counting by
  * place means — so whoever offers is what keeps them apart: `holdOnce` leaves the absence rule silent about the hold the pass itself

@@ -15,6 +15,7 @@
  * keeps a finished run's clock in its `run_facts` row, in place of `wall_ms`; the pass then judges every run again.
  * `0021_run_holds_lifted` adds the holds lifted off a run to its row, and gives each run's clock its wait on a card.
  * `0022_run_events` adds the table of what was told of each run's lifecycle events, with no row for a run already there.
+ * `0023_feed_folded` adds what the feed carries of the lines it dropped, with no row until it first drops some.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -739,6 +740,19 @@ const runEvents = Effect.gen(function* () {
 )`;
 });
 
+/**
+ * What the workflow feed carries of the lines it dropped, one row at most (`src/feed/feed.store.ts`): the id of the last line dropped, and
+ * the fold of every line up to it. No row is there until the first drop, so a feed already there keeps every line it has.
+ */
+const feedFolded = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE feed_folded
+(
+	floor INTEGER NOT NULL,
+	doc TEXT NOT NULL
+)`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -751,6 +765,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0020_run_clock_recounted': runClockRecounted,
   '0021_run_holds_lifted': runHoldsLifted,
   '0022_run_events': runEvents,
+  '0023_feed_folded': feedFolded,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

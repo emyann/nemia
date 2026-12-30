@@ -345,7 +345,7 @@ const WAIT_BOUND_MS = 300_000;
 export const waitLines = ({ ended, lines, cursor }: FeedWait) => [
   ...(ended === 'expired'
     ? [
-        "the cursor given is of a feed that is gone (the feed moved, or the store was rebuilt): the lines written since are not told. Wait again from the cursor below, the feed's end",
+        "the cursor given is older than the lines the feed keeps, or of a feed that is gone (the store was rebuilt): the lines written since are not told. Wait again from the cursor below, the feed's end",
       ]
     : []),
   ...lines.map(eventLine),

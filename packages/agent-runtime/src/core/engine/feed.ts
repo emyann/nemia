@@ -44,8 +44,8 @@ export const FEED_FILE_BYTES = 16 * 1024 * 1024;
 export const HEADER_BYTES = 34;
 
 /**
- * What a rotation forgot: the lines, and the bytes the feed lost of them, both files counted; and, where the store counts them, the lines it
- * forgot of each task (`linesByTask`), a task with none left out.
+ * What a rotation forgot: the lines, and the bytes the feed lost of them, both files counted; and, where the store counts them, the lines
+ * it forgot of each task (`linesByTask`), a task with none left out.
  */
 export type ForgottenFeed = {
   linesForgotten: number;

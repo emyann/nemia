@@ -2,8 +2,9 @@
  * The Feed door's contract (`FeedDoor`, `src/feed/feed.store.ts`), as walks (`door-walks.ts`): every method's rows, run on the store's
  * table by `src/feed/feed.store.test.ts` and on the memory stand-in by `src/feed/memory.store.test.ts`. A feed not written ends at 0;
  * lines appended are read back from 0 with the id of each row and the cursor to read on from, which is the feed's end; a read at the end
- * reads none. And the door's checks: a cursor that is no whole number from 0 is refused `Invalid`; a line the model's `FeedLine` refuses
- * is refused `Invalid`, and nothing of its append is written.
+ * reads none. Past its room a drop takes the oldest lines, folded into what the feed carries, and moves the floor, the end where it was;
+ * within it, nothing is written. And the door's checks: a cursor that is no whole number from 0 is refused `Invalid`; a line the model's
+ * `FeedLine` refuses is refused `Invalid`, and nothing of its append is written.
  *
  * Each walk is on a side of its own: a fresh store, or a fresh stand-in. What only the store can be asked — the import of the file of
  * before — is its own test's, never a walk.
@@ -21,6 +22,19 @@ const aLine = (word: string, run = 'r-1') => ({ at: '2026-11-01T00:00:00.000Z', 
 
 const TWO = [aLine('running'), aLine('done · a note with a dash — in it')];
 
+/** The room these walks keep: two lines, and one more before a drop. */
+const SMALL = { lines: 2, slack: 1 };
+
+/** `count` lines appended on `door`, one run each. */
+const many = (door: Door, count: number) =>
+  done(door.lines.append(Array.from({ length: count }, (_, i) => aLine('running', `r-${i + 1}`))));
+
+/** The runs the fold the feed carries has a word of, and the row it is folded to. */
+const carried = (door: Door) => {
+  const { cursor, fold } = done(door.lines.folded());
+  return { cursor, said: [...fold.said.keys()] };
+};
+
 /** `TWO` appended on `door`, and the ids of their rows. */
 const appended = (door: Door) => done(door.lines.append(TWO)).ids;
 
@@ -36,6 +50,60 @@ export const FEED_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         return [first, done(door.lines.end())];
       },
       says: [1, 2],
+    },
+  ],
+  'lines.span': [
+    { name: 'a feed not written stands at 0', walk: ({ door }) => done(door.lines.span()), says: { floor: 0, end: 0 } },
+    {
+      name: 'its end moves with each line, its floor where nothing was dropped at 0',
+      walk: ({ door }) => {
+        appended(door);
+        return done(door.lines.span());
+      },
+      says: { floor: 0, end: 2 },
+    },
+  ],
+  'lines.folded': [
+    { name: 'a feed that dropped nothing carries a fresh fold, from 0', walk: ({ door }) => carried(door), says: { cursor: 0, said: [] } },
+    {
+      name: 'the fold of the lines dropped, its cursor the floor',
+      walk: ({ door }) => {
+        many(door, 4);
+        done(door.lines.drop(SMALL));
+        return carried(door);
+      },
+      says: { cursor: 2, said: ['Run/r-1', 'Run/r-2'] },
+    },
+  ],
+  'lines.drop': [
+    {
+      name: 'within its room nothing goes and nothing is carried',
+      walk: ({ door }) => {
+        many(door, 3);
+        return [done(door.lines.drop(SMALL)), done(door.lines.span()), carried(door)];
+      },
+      says: [0, { floor: 0, end: 3 }, { cursor: 0, said: [] }],
+    },
+    {
+      name: 'past it the newest lines stay, read from 0, and the end does not move; the next line follows it',
+      walk: ({ door }) => {
+        many(door, 5);
+        const dropped = done(door.lines.drop(SMALL));
+        const kept = done(door.lines.read(0));
+        const span = done(door.lines.span());
+        return [dropped, kept.ids, kept.cursor, span, done(door.lines.append([aLine('done')])).ids];
+      },
+      says: [3, [4, 5], 5, { floor: 3, end: 5 }, [6]],
+    },
+    {
+      name: 'a second drop folds onto the first',
+      walk: ({ door }) => {
+        many(door, 4);
+        done(door.lines.drop(SMALL));
+        many(door, 2);
+        return [done(door.lines.drop(SMALL)), carried(door)];
+      },
+      says: [2, { cursor: 4, said: ['Run/r-1', 'Run/r-2', 'Run/r-3', 'Run/r-4'] }],
     },
   ],
   'lines.read': [

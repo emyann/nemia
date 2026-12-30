@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer, Metric, Schema } from 'effect';
 import { FEED_FOLLOWERS, feedCursorText, type KindChange } from 'agent-orchestrator';
-import { feedEnd, taskJournalWritten } from 'agent-orchestrator/testing';
+import { dropFeed, feedEnd, taskJournalWritten } from 'agent-orchestrator/testing';
 import { Table, TABLE_ACCEPT, WatchedObject, watchEventOf, type Status } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ENDPOINTS } from '../objects/endpoints.ts';
@@ -774,7 +774,7 @@ test('a watch resumed from the resourceVersion of the last event it was sent rep
   }
 });
 
-test('a resourceVersion that is no cursor is refused 400 naming it; one of the feed of before the table or past the end 410; a bad selector 422', async () => {
+test('a resourceVersion that is no cursor is refused 400 naming it; one of the feed of before the table, past the end or before the lines kept 410; a bad selector 422', async () => {
   for (const url of ['/api/events?watch=true&resourceVersion=abc', '/api/events?watch=true&resourceVersion=f007']) {
     const res = await app.request(url);
     assert.equal(res.status, 400, url);
@@ -782,7 +782,8 @@ test('a resourceVersion that is no cursor is refused 400 naming it; one of the f
   }
   const rows = feedEnd(root);
   const end = feedCursorText(rows);
-  for (const at of ['4096', feedCursorText(rows + 100)]) {
+  assert.ok(dropFeed(root, 1) > 1);
+  for (const at of ['4096', feedCursorText(rows + 100), 'f1']) {
     const res = await app.request(`/api/events?watch=true&resourceVersion=${at}`);
     assert.equal(res.status, 410, `resourceVersion ${at} of a feed of ${rows} rows`);
     assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string');

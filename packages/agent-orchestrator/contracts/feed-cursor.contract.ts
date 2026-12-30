@@ -57,5 +57,8 @@ const feedCursorReadSpec = spec<(word: CursorWord, end: number, floor: number) =
   },
 });
 
-/** `feedCursorOf`'s type, which `src/feed/cursor.ts` takes: a cursor's word, read against the feed's end (`end`, its last id) and its floor (`floor`, the id of the last line dropped, 0 for none). */
+/**
+ * `feedCursorOf`'s type, which `src/feed/cursor.ts` takes: a cursor's word, read against the feed's end (`end`, its last id) and its
+ * floor (`floor`, the id of the last line dropped, 0 for none).
+ */
 export type FeedCursorOf = Implementation<typeof feedCursorReadSpec>;

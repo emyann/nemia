@@ -31,7 +31,7 @@ import {
   parseSelectors,
   type Selectors,
 } from 'agent-orchestrator';
-import { appendFeed, emptyFeed as emptyFeedAt, feedEnd, freshMemo, readFeed } from 'agent-orchestrator/testing';
+import { appendFeed, dropFeed, emptyFeed as emptyFeedAt, feedEnd, freshMemo, readFeed } from 'agent-orchestrator/testing';
 import { PERSON_TOKEN, root } from '../../test/harness.ts';
 
 type FeedWords = import('agent-orchestrator').FeedWords;
@@ -479,17 +479,19 @@ describe(
 );
 
 describe(
-  'a cursor of the feed of before the table, or past its end, is expired once: the stream says so with the end to read on from, and follows from there',
+  'a cursor of the feed of before the table, past its end or before the lines it keeps, is expired once: the stream says so with the end to read on from, and follows from there',
   WAITED,
   () => {
     const s = story(test);
     for (const [name, after] of [
       ['a byte offset', () => '4096'],
       ['a row past the end', () => feedCursorText(feedEnd(root) + 10)],
+      ['a row dropped', () => (dropFeed(root, 1), 'f1')],
     ] as const)
       s.test(name, async (t) => {
         const pass = emptyFeed();
         await pass({ 'r-1': planAt('running') });
+        await pass({ 'r-1': planAt('verified ✓') });
         const { reader, text } = await open(`?after=${after()}`);
         try {
           const said = await readUntil(t, reader, text, (s) => s.length >= 1);

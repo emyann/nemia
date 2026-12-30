@@ -214,6 +214,26 @@ test('a capture that changed since it was read is not written over: left whole, 
   assert.equal(fs.readFileSync(file, 'utf8'), kept);
 });
 
+test('a run whose cut could not be made is left as it is, and the next pass cuts it, then keeps it once', async () => {
+  const dir = scratch('ae-compact-');
+  writeRun(dir, 'ended', 'done', GONE, { log: LOGGED, stdout: CONVERSATION_STREAM, stderr: WARNING });
+  const textsIn = () => Object.fromEntries(Object.entries(filesIn(dir)).map(([name, [text]]) => [name, text]));
+  const before = textsIn();
+  let touched = 0;
+  const touching = (output: string) => {
+    touched++;
+    for (const end of ['log', 'stdout']) fs.utimesSync(path.join(dir, `ended.${end}`), touched, touched);
+    return claudeStreamKept(output);
+  };
+  const failed = await compactRuns({ ...spec, keepOutput: touching }, dir, { dry: false, alive });
+  assert.deepEqual([failed.compacted, failed.left.map((l) => l.name)], [0, ['ended.log', 'ended.stdout']]);
+  assert.deepEqual(textsIn(), before, 'no order is written, and no stream goes');
+  assert.deepEqual((await compactRuns(spec, dir, { dry: false, alive })).left, []);
+  assert.equal(fs.readFileSync(path.join(dir, 'ended.log'), 'utf8'), claudeStreamKept(LOGGED));
+  assert.equal(fs.readFileSync(path.join(dir, 'ended.order'), 'utf8'), ORDER);
+  assert.equal(fs.existsSync(path.join(dir, 'ended.stdout')), false);
+});
+
 test('a capture that changes while compact reads it is left whole, and named', async () => {
   const dir = runsIn();
   const log = path.join(dir, 'ended.log');

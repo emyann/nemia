@@ -651,7 +651,9 @@ export class HarnessHandler implements A2ARequestHandler, SessionMethods {
 
   async compactSessions(params: { dry: boolean }, _context: ServerCallContext) {
     if (!this.ops.compact) {
-      throw new UnsupportedOperationError(`the \`${this.harness}\` harness keeps every capture whole: it has none to compact.`);
+      throw new UnsupportedOperationError(
+        `the \`${this.harness}\` harness keeps no session's output on this disk: it has nothing to compact.`,
+      );
     }
     if (typeof params.dry !== 'boolean') {
       throw new RequestMalformedError(

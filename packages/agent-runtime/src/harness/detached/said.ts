@@ -198,7 +198,7 @@ export const replaceCapture = (file: string, key: SaidKey, kept: string) => {
 
 /**
  * Rewrites the capture `file`, known by `key`, to what `keep` keeps of its `text` (`keptText`, `replaceCapture`), and answers its key
- * now; or answers nothing and leaves it whole, where either says so, or `keep` keeps all of it.
+ * now, the same where it is left whole, and whether the cut is still owed (`isOwed`): due, and not written.
  */
 const keepCapture = (
   reader: NonNullable<HarnessSpec['readOutput']>,
@@ -208,7 +208,9 @@ const keepCapture = (
   read?: HarnessOutput,
 ) => {
   const told = keptText(reader, keep, capture.text, read);
-  return 'kept' in told && told.kept !== capture.text ? replaceCapture(file, capture.key, told.kept) : undefined;
+  const isDue = 'kept' in told && told.kept !== capture.text;
+  const now = isDue ? replaceCapture(file, capture.key, told.kept) : capture.key;
+  return { key: now ?? capture.key, isOwed: now === undefined };
 };
 
 /**
@@ -268,9 +270,26 @@ const onceEnded = (files: OutputFiles) => {
 };
 
 /**
+ * The log of an ended run, known by `capture.key`, and its stdout rewritten to what `keep` keeps (`keepCapture`), then its output kept once
+ * (`onceEnded`), unless a cut is still owed: that run is left for the pass that compacts. Answers the log's key now.
+ */
+const reducedEnded = (
+  reader: NonNullable<HarnessSpec['readOutput']>,
+  keep: (output: string) => string,
+  { log, output }: SaidFiles,
+  capture: { key: SaidKey; text: string },
+  read: HarnessOutput,
+) => {
+  const cut = keepCapture(reader, keep, log, capture, read);
+  const stdout = output && captureAt(output.stdout);
+  const isStdoutOwed = output && stdout ? keepCapture(reader, keep, output.stdout, stdout).isOwed : false;
+  if (output && !cut.isOwed && !isStdoutOwed) onceEnded(output);
+  return cut.key;
+};
+
+/**
  * What the capture `log`, known by `key`, says, and the key it is known by now: kept in `kept`, else read; once the run is `over`,
- * what was read is kept there, after the capture and its stdout are rewritten to what `keep` keeps, once `ended` (`keepCapture`), and its
- * output is kept once (`onceEnded`).
+ * what was read is kept there, after its output is reduced, once `ended` (`reducedEnded`).
  */
 const saidAt = (reader: NonNullable<HarnessSpec['readOutput']>, files: SaidFiles, key: SaidKey, when: SaidWhen) => {
   const kept = keptSaid(files.kept, key);
@@ -283,13 +302,7 @@ const saidAt = (reader: NonNullable<HarnessSpec['readOutput']>, files: SaidFiles
   }
   const said = saidOf(reader, text);
   if (!when.over || !('read' in said)) return { said, key };
-  let now = key;
-  if (when.ended && when.keep) {
-    now = keepCapture(reader, when.keep, files.log, { key, text }, said.read) ?? key;
-    const stdout = files.output && captureAt(files.output.stdout);
-    if (files.output && stdout) keepCapture(reader, when.keep, files.output.stdout, stdout);
-    if (files.output) onceEnded(files.output);
-  }
+  const now = when.ended && when.keep ? reducedEnded(reader, when.keep, files, { key, text }, said.read) : key;
   keepSaid(files.kept, now, said.read);
   return { said, key: now };
 };

@@ -69,18 +69,19 @@ type Cut = Required<Pick<HarnessSpec, 'readOutput' | 'keepOutput'>>;
 
 /**
  * One capture `file` cut to what `cut` keeps of it, unless `dry` (`keptText`, `replaceCapture`): the kept text, undefined where it kept all
- * of it already, or why it is left whole. `saidFile`, for a log, is kept anew.
+ * of it already, or why it is left whole, and whether the cut is still owed (`isOwed`): a later pass may make it.
+ * `saidFile`, for a log, is kept anew.
  */
 const cutOne = (cut: Cut, file: string, dry: boolean, saidFile: string | undefined) => {
   const capture = captureAt(file);
-  if (!capture) return { why: 'it could not be read' };
+  if (!capture) return { why: 'it could not be read', isOwed: true };
   const told = keptText(cut.readOutput, cut.keepOutput, capture.text);
   if ('why' in told) return { why: told.why };
   if (told.kept === capture.text) return undefined;
   const kept = Buffer.from(told.kept);
   if (dry) return { kept };
   const now = replaceCapture(file, capture.key, told.kept);
-  if (!now) return { why: 'it changed while it was read, or could not be written' };
+  if (!now) return { why: 'it changed while it was read, or could not be written', isOwed: true };
   if (saidFile) keepSaid(saidFile, now, told.read);
   return { kept };
 };
@@ -120,22 +121,27 @@ type Found = {
 /** Says that the `end` of a run is left, and why. */
 const leave = ({ report }: Pass, { base }: Found, end: End, why: string) => void report.left.push({ name: `${base}.${end}`, why });
 
-/** Cuts the captures of an ended run whose spec keeps less of one, unless an order is read against its log; answers what each holds now. */
+/**
+ * Cuts the captures of an ended run whose spec keeps less of one, unless an order is read against its log; answers what each holds now, or
+ * nothing where a cut is still owed: once an order is written, no pass could make it.
+ */
 const cutRun = (pass: Pass, found: Found) => {
   const { readOutput, keepOutput } = pass.spec;
   const { files, ends, at, sizes, reduced } = found;
   const cut: { log?: Buffer; stdout?: Buffer } = {};
+  let isOwed = false;
   if (!readOutput || !keepOutput || at.writer !== 'Ended' || at.inParts || ends.has('order')) return cut;
   for (const end of READ_ENDS.filter((e) => ends.has(e))) {
     const saidFile = end === 'log' ? saidFilesAt(path.join(pass.dir, found.base)).kept : undefined;
     const told = cutOne({ readOutput, keepOutput }, files[end], pass.dry, saidFile);
     if (told?.why !== undefined) leave(pass, found, end, told.why);
+    isOwed ||= told?.isOwed === true;
     if (told?.kept === undefined) continue;
     cut[end] = told.kept;
     sizes.set(end, told.kept.length);
     reduced.add(end);
   }
-  return cut;
+  return isOwed ? undefined : cut;
 };
 
 /** Keeps the output of a run once, or, dry, says what that would leave, its captures as `cut`. */
@@ -179,7 +185,8 @@ const compactRun = (pass: Pass, base: string, ends: ReadonlySet<End>) => {
     const run = runAt(path.join(dir, `${base}.json`));
     const at = { writer: writerOf(run, pass.alive), inParts: run?.keep !== undefined };
     const found: Found = { base, files, ends, at, sizes, reduced: new Set() };
-    onceRun(pass, found, cutRun(pass, found));
+    const cut = cutRun(pass, found);
+    if (cut) onceRun(pass, found, cut);
     report.compacted += found.reduced.size;
   }
   report.after += totalOf(sizes);
@@ -192,7 +199,8 @@ const thrown = <A>(f: () => A) => Effect.try({ try: f, catch: (cause) => cause }
 /**
  * Reduces the output of every run of `spec` in `dir` whose worker has ended, or with `dry` says what it would, and answers what it found
  * (`SessionsCompacted`): each capture cut to what `keepOutput` keeps of it, where the spec has one, what was read of a log kept anew under
- * its kept key (`.said`); then, for a spec that keeps its `streams`, the run's output kept once (`keepOnce`). A run file's worker has ended
+ * its kept key (`.said`); then, for a spec that keeps its `streams`, the run's output kept once (`keepOnce`), unless a cut is still owed.
+ * A run file's worker has ended
  * when it says so, or says `working` with a pid `alive` does not find. Left, and named: a capture its reader refuses, or reads otherwise
  * once kept; output whose worker is at work, or has no pid yet; what no run file names; output in parts; a log that is not its two streams;
  * and what changed while it was read, or could not be. A run already kept once is not opened. The thread is given back after each run

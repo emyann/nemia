@@ -428,6 +428,20 @@ describe("an ended job's capture on a look: rewritten to what its readers read, 
     assert.equal(fs.readFileSync(log, 'utf8'), claudeStreamKept(LOGGED));
     assert.deepEqual([fs.existsSync(stdout), fs.existsSync(kept)], [false, true]);
   });
+  test('an ended job whose captures could not be cut keeps its streams, and the next process to look cuts it and keeps it once', async () => {
+    const dir = scratch('ae-said-');
+    const { log, stdout } = conversationRun(dir, 'ae/k6/1');
+    let touched = 0;
+    const touching = (output: string) => {
+      touched++;
+      for (const file of [log, stdout]) fs.utimesSync(file, touched, touched);
+      return claudeStreamKept(output);
+    };
+    assert.equal((await observe(keeping(touching).spec, dir)).get('ae/k6/1')?.state, 'completed');
+    assert.deepEqual([fs.readFileSync(log, 'utf8'), fs.existsSync(stdout)], [LOGGED, true]);
+    assert.equal((await observe(keeping().spec, dir)).get('ae/k6/1')?.state, 'completed');
+    assert.deepEqual([fs.readFileSync(log, 'utf8'), fs.existsSync(stdout)], [claudeStreamKept(LOGGED), false]);
+  });
   test('a capture its reader refuses is left whole, its run failed', async () => {
     const dir = scratch('ae-said-');
     const { spec } = keeping();

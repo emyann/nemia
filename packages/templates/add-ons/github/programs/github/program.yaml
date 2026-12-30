@@ -1,0 +1,110 @@
+# Written by `nemia-sdk build` from github.ts: change that file and build again.
+apiVersion: nemia.dev/v1alpha1
+kind: Program
+metadata:
+  name: github
+  description: Pushes each change, opens its pull request, watches its CI and merges it.
+spec:
+  run: node "$WF_CARRIED_FILES/github.mjs"
+  writes:
+    - pushed
+    - ci
+    - turn
+    - landed
+    - base-ci
+  states:
+    pushed:
+      - Pushed
+      - Pushing
+      - Waiting
+      - Unread
+      - Refused
+      - Blocked
+    ci:
+      - Passed
+      - Merged
+      - Skipped
+      - Missing
+      - Several
+      - Expected
+      - Queued
+      - Running
+      - Cancelled
+      - Dispatched
+      - Stuck
+      - Rerunning
+      - Refreshed
+      - RefreshRefused
+      - Conflicting
+      - Failed
+      - SentBack
+      - Rejudged
+      - NotRun
+    turn:
+      - Merged
+      - Slot
+      - Parallel
+      - Refreshed
+      - Behind
+      - AwaitingPush
+      - NoPullRequest
+      - NotOwn
+      - SeveralPullRequests
+      - Missing
+      - Squashed
+      - RefreshRefused
+      - PushRejected
+      - SentBack
+      - AwaitingRoom
+      - NotRun
+    landed:
+      - Merged
+      - Queued
+      - Testing
+      - Merging
+      - Unmergeable
+      - AwaitingPush
+      - AwaitingCi
+      - AwaitingMergeable
+      - Refreshed
+      - CiRed
+      - SentBack
+      - AwaitingFiles
+      - Behind
+      - NoPullRequest
+      - NotOwn
+      - SeveralPullRequests
+      - Missing
+      - Squashed
+      - LeftOut
+      - Ejected
+      - QueueMergeMethod
+      - Conflicting
+      - CiCancelled
+      - RefreshRefused
+      - EnqueueDeclined
+      - MergeDeclined
+      - AwaitingRoom
+      - NotRun
+    base-ci:
+      - Passed
+      - Skipped
+      - Unmerged
+      - Several
+      - Missing
+      - Squashed
+      - Expected
+      - Queued
+      - Running
+      - Cancelled
+      - Rerunning
+      - Failed
+  settings:
+    - ciCheck
+    - landingWaitsOnCi
+    - landingRefresh
+    - landingDerives
+    - landingInstall
+    - landingInstallMemoryRequest
+    - landingParallel
+    - pullRequestLabels

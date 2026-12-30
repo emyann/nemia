@@ -25,11 +25,13 @@ program's own token, and no package of ours imports it but the api's tests, whic
   the states it is checked against. `test/types.test.ts` holds what is refused.
 - **An event may be watched again after it was settled** when the watch reopens at an older cursor: `src/place.ts` remembers the last
   cursors it passed, and a change to the reopening reads `test/hearing.test.ts` first.
-- **A settled `False` is not asked again for the same try.** A program that judges again when something moves writes the condition
-  `Unknown` for that try by `nemia.request`: the step's check is made again, on a new try, and the hook is asked for it.
+- **A settled answer is not asked again for the same try, unless the condition says `revisit`.** The hook is then asked again while the
+  step stands `Checking` or `CheckFailed` on that try, and an `Unknown` it answers replaces the settled answer, so the step's check is
+  made again. A hook that revisits reads `was` first: it is called with a `True` in place too.
 - **A setting that changes starts the factory's programs again**, whether they read it or not: the change is a new generation of the
   factory, which each program's task id holds (`programTaskId`, in the orchestrator). A hook must bear being stopped and called again.
 - **A hook that throws is called again, more slowly each time, and writes nothing.** The run says only that it waits; the reason is in
   the program's log (`nemia programs log <factory> <program>`).
 - **The README's programs are compiled and built by the tests** (`test/readme.ts`): change an example there and run `build.boundary` and
-  `pack.boundary`.
+  `pack.boundary`. `examples/teller.ts` is the README's first one as a file, run by `test/teller.test.ts`, which holds the two equal, and
+  shown whole by the docs site: change both.

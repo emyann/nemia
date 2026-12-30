@@ -2,7 +2,8 @@
  * When a program written with `@nemia/sdk` is asked for an answer, and when what it answers is sent (packages/sdk, `src/asks.ts`). A
  * question is a condition one try of a step waits on, or one asking of a duty. Level-triggered: a frame of the watch, a pause's end and
  * the backstop only wake the program; what is asked is decided here from the run as it stands, so a missed or repeated frame changes
- * nothing. A new try, and a new asking, is a new question, with no pause of the one before.
+ * nothing. A new try, and a new asking, is a new question, with no pause of the one before. A decided answer ends its question, but for a
+ * condition whose program asked to look at its own answer again (`revisit`) while the step's checks stand.
  *
  * Every time is in whole milliseconds.
  */
@@ -28,6 +29,11 @@ export type Question = {
   readonly kind: 'condition' | 'duty';
   /** The run waits on it now: the condition's checks ahead passed (`Reached`), or the duty was asked and is not done. */
   readonly asked: boolean;
+  /**
+   * The program asked to look at this condition's answer again once it is decided, and the step's checks stand: it is on them still, or
+   * one of them refused its try. False for a duty.
+   */
+  readonly revisit: boolean;
   /** What is written for this try or this asking; null while nothing is. */
   readonly status: WrittenStatus | null;
   /** A hook of this program is answering a question of the same run. */
@@ -39,6 +45,12 @@ export type Question = {
 
 /** Nothing is left to answer. */
 const decided = (q: Question) => q.status === 'True' || (q.status === 'False' && q.kind === 'condition');
+
+/** The program is to look at a decided answer again. */
+const revisited = (q: Question) => decided(q) && q.revisit;
+
+/** Something is left to ask: an answer the run waits on, or a decided one the program looks at again. */
+const open = (q: Question) => (q.asked && !decided(q)) || revisited(q);
 
 const reachedSpec = spec<(checking: boolean, ahead: readonly boolean[]) => boolean>({
   ensures: {
@@ -54,12 +66,13 @@ export type Reached = Implementation<typeof reachedSpec>;
 const askDueSpec = spec<(question: Question) => boolean>({
   ensures: {
     onlyWhatTheRunWaitsOnIsAsked: {
-      description: 'A question the run does not wait on now is not asked',
-      condition: ({ input: [q], output }) => q.asked || !output,
+      description: 'A question the run does not wait on now is not asked, but for a decided one its program looks at again',
+      condition: ({ input: [q], output }) => q.asked || revisited(q) || !output,
     },
-    aDecidedQuestionIsNeverAskedAgain: {
-      description: 'Once True is written, or False for a condition, the question is not asked again for that try',
-      condition: ({ input: [q], output }) => !decided(q) || !output,
+    aDecidedQuestionIsAskedAgainOnlyWhereItsProgramAsksTo: {
+      description:
+        'Once True is written, or False for a condition, the question is not asked again for that try, unless its program looks at it again',
+      condition: ({ input: [q], output }) => !decided(q) || q.revisit || !output,
     },
     oneAnswerAtATimeForARun: {
       description: 'No question of a run is asked while a hook answers another of the same run',
@@ -70,8 +83,9 @@ const askDueSpec = spec<(question: Question) => boolean>({
       condition: ({ input: [q], output }) => q.now >= q.notBefore || !output,
     },
     askedWhereNothingHoldsIt: {
-      description: 'A question the run waits on, not decided, is asked once its pause ended and no hook answers another of its run',
-      condition: ({ input: [q], output }) => !(q.asked && !decided(q) && !q.calling && q.now >= q.notBefore) || output,
+      description:
+        'A question the run waits on, not decided, or decided and looked at again, is asked once its pause ended and no hook answers another of its run',
+      condition: ({ input: [q], output }) => !(open(q) && !q.calling && q.now >= q.notBefore) || output,
     },
   },
 });

@@ -12,6 +12,25 @@ nemia factory upgrade myapp --to <version> --dry-run
 
 A version that isn't listed asks nothing special.
 
+## Upgrading to 22.0.0
+
+In version 22.0.0, the add-on github-landing is named github, and one program, `github`, does what `ci-watch` and `land` did. The upgrade
+follows the new name by itself and keeps your settings and roles. No setting changes.
+
+accept-files moves to 1.2.0, security-review to 2.5.0, and github and local-landing to 4.0.0. The two landings need sdlc 22 and Nemia
+1.122.1 or later.
+
+1. Install that Nemia release and restart the daemon.
+2. Upgrade while nothing is landing, the landing and your other add-ons in the same command:
+
+```bash
+nemia factory upgrade myapp --to 22.0.0 --add-on github --dry-run
+```
+
+3. Run the command the preview prints. If a script of yours names `ci-watch` or `land`, as in `nemia programs log`, name `github` instead.
+
+Runs already started go on: each condition keeps its name.
+
 ## Upgrading to 21.2.0
 
 In version 21.2.0, build's design step and the review step of build and quick each ask for 3Gi of memory, near what they use. Before,

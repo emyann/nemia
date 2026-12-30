@@ -6,9 +6,11 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "vp test run"
+    "test": "vp test run",
+    "programs": "nemia-sdk build programs/github/github.ts --to add-ons/github && nemia-sdk build programs/local-landing/land.ts --to add-ons/local-landing"
   },
   "dependencies": {
+    "@nemia/sdk": "*",
     "agent-orchestrator": "*",
     "objects": "*"
   },

@@ -46,6 +46,7 @@ import { clones } from '../factory/clones/clones.verb.ts';
 import { serverPackages } from '../factory/local-servers/keep.verb.ts';
 import { outsideEditSweep } from '../audit/outside-edit.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
+import { keyspacesClosed } from '../keyspace/keyspace.store.ts';
 import { journalsMoved } from '../task-events/task-events.store.ts';
 import { proposalKeyspace } from '../proposal/proposal.store.ts';
 import { disk } from '../disk/disk.verb.ts';
@@ -680,7 +681,7 @@ const SIGNALS = [
  * 143 or 129, by the signal that came. Otherwise the promise resolves with its value, or rejects with what it failed or died with, that
  * very value, so a refusal's `exitCode` reaches the caller. The handlers are its own, taken before the program starts, since its fiber
  * runs at once as far as it can without yielding — the store taken, the first pass begun — and taken off as it ends: a second signal
- * while the finalizers run is Node's to handle.
+ * while the finalizers run is Node's to handle. The keyspaces the process opened are closed last (`keyspacesClosed`).
  *
  * Not the `runMain` of `@effect/platform-node`'s NodeRuntime: its teardown exits 130 on any interruption, whatever signal came, it
  * handles no SIGHUP, and it hands no failure back to the caller.
@@ -697,7 +698,7 @@ export function runMain<A, E>(program: Effect.Effect<A, E>) {
       process.once(signal, stop);
       return [signal, stop] as const;
     });
-    const fiber = Effect.runFork(program);
+    const fiber = Effect.runFork(program.pipe(Effect.ensuring(keyspacesClosed)));
     fiber.addObserver((exit) => {
       for (const [signal, stop] of stops) process.off(signal, stop);
       if (stoppedWith !== undefined) process.exit(stoppedWith);

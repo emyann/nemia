@@ -15,6 +15,8 @@
  * keeps a finished run's clock in its `run_facts` row, in place of `wall_ms`; the pass then judges every run again.
  * `0021_run_holds_lifted` adds the holds lifted off a run to its row, and gives each run's clock its wait on a card.
  * `0022_run_events` adds the table of what was told of each run's lifecycle events, with no row for a run already there.
+ * `0023_read_indexes` gives the lists of runs, their stamps, the runs of a card and the Files a card names an index each, and drops
+ * the indexes no statement reads by.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -739,6 +741,24 @@ const runEvents = Effect.gen(function* () {
 )`;
 });
 
+/**
+ * The indexes the store's lists are read by, each held to its statement by `test/read-plans.test.ts`: the stamps of every run off the
+ * index alone, never the row past its `doc`; the finished runs newest first, of every factory and of one, which also count the runs by
+ * state; the runs of a card by name; and a File by its name in any namespace. The four dropped are read by no statement.
+ */
+const readIndexes = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`DROP INDEX runs_card_index`;
+  yield* sql`DROP INDEX tries_task_index`;
+  yield* sql`DROP INDEX run_duties_owed_index`;
+  yield* sql`DROP INDEX proposals_phase_index`;
+  yield* sql`CREATE INDEX runs_stamps_index ON runs (namespace, name, stamp_revision)`;
+  yield* sql`CREATE INDEX runs_finished_index ON runs (state, finished_ms DESC, name) WHERE status IS NOT NULL`;
+  yield* sql`CREATE INDEX runs_namespace_finished_index ON runs (run_namespace, state, finished_ms DESC, name) WHERE status IS NOT NULL`;
+  yield* sql`CREATE INDEX runs_card_index ON runs (card, name) WHERE card IS NOT NULL`;
+  yield* sql`CREATE INDEX files_name_index ON files (name)`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -751,6 +771,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0020_run_clock_recounted': runClockRecounted,
   '0021_run_holds_lifted': runHoldsLifted,
   '0022_run_events': runEvents,
+  '0023_read_indexes': readIndexes,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

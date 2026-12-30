@@ -32,7 +32,11 @@ describe('fileSaysOf: the sentence of each file, from the gated step and those b
 test('an approval keeps the sentence of each file it accepts, and none for a file nothing was said of', () => {
   const owed = ['a', 'b'].map((path) => ({ path, content: path, change: 'modified' as const }));
   const record: StepRecord = { taskId: 't', gateFiles: { taskId: 't', base: 'x', head: 'y', asked: 'z', owed } };
-  const granted: { filesAnswer?: FilesAnswer } = filesGranted(record, owed, { try: 1, at: 'now', says: new Map([['a', 'A calmer page.']]) });
+  const granted: { filesAnswer?: FilesAnswer } = filesGranted(record, owed, {
+    try: 1,
+    at: 'now',
+    says: new Map([['a', 'A calmer page.']]),
+  });
   assert.deepEqual(
     granted.filesAnswer?.files.map((f) => [f.path, f.says]),
     [

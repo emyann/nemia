@@ -89,6 +89,13 @@ function approvedAlready(id: string, stepName: string, tryNo: number, file: stri
       } as const);
 }
 
+/** The refusal of the budgets given at a gate, naming the command that gives them right: `refused` is what `approvedCaps` said. */
+const budgetsRefusal = (id: string, stepName: string, refused: string) =>
+  new Invalid({
+    details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'payload.budgets' }] },
+    message: `${refused}. Give each step after ${stepName} at most one amount: nemia approve ${id} ${stepName} --budget <step>=<amount>, once for each step.`,
+  });
+
 /**
  * The refusal of answers at a gate: one that names no change listed behind it, one given both ways, a widening change left unanswered
  * (`Invalid`), or one accepted by no person (`Forbidden`), each naming the command that answers it.
@@ -160,7 +167,6 @@ const answersOwed = Effect.fnUntraced(function* (run: Run, gated: StepSpec | und
  */
 const measuredKept = (run: Run, caps: readonly StepBudget[]) =>
   Effect.gen(function* () {
-    if (caps.length === 0) return {};
     const { steps } = yield* costsRead(run);
     const measured = measuredCosts(
       steps,
@@ -174,6 +180,12 @@ const measuredKept = (run: Run, caps: readonly StepBudget[]) =>
         : Effect.as(Effect.logWarning(`the approval of ${run.id} keeps no recent costs, which could not be read`, cause), {}),
     ),
   );
+
+/** The caps an approval sets as it keeps them, with what recent runs measured of their steps; nothing where it sets none. */
+const budgetsKept = Effect.fnUntraced(function* (run: Run, caps: readonly StepBudget[]) {
+  if (caps.length === 0) return {};
+  return { budgets: Object.fromEntries(caps.map((c) => [c.step, c.usd])), ...(yield* measuredKept(run, caps)) };
+});
 
 /** What `answersRefused` says of the answers given at `stepName`'s gate, over the changes listed there as the machinery judges them now. */
 const answersJudged = Effect.fnUntraced(function* (
@@ -331,14 +343,7 @@ export const approveRun = Effect.fn('approve')(function* (
   const filesSaid = yield* filesAnsweredAt(run, steps, gated, files, message);
   const proposed = proposedBudgets(gated, closeoutReader(views, run, steps)(stepName)).map((p) => ({ step: p.step, usd: p.usd }));
   const set = approvedCaps(proposed, given, laterSteps(steps, stepName));
-  if ('refused' in set) {
-    return yield* Effect.fail(
-      new Invalid({
-        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'payload.budgets' }] },
-        message: `${set.refused}. Give each step after ${stepName} at most one amount: nemia approve ${id} ${stepName} --budget <step>=<amount>, once for each step.`,
-      }),
-    );
-  }
+  if ('refused' in set) return yield* Effect.fail(budgetsRefusal(id, stepName, set.refused));
   const refusedAnswers = yield* answersJudged(run, steps, stepName, closeoutReader(views, run, steps), answers, actor?.kind !== 'agent');
   if (refusedAnswers !== null) return yield* Effect.fail(answersRefusal(id, stepName, refusedAnswers));
   const caps = set.caps.map((c) => ({ step: c.step, usd: c.usd }));
@@ -348,8 +353,7 @@ export const approveRun = Effect.fn('approve')(function* (
     at,
     ...(message !== undefined ? { message } : {}),
     ...answersKept(said),
-    ...(caps.length ? { budgets: Object.fromEntries(caps.map((c) => [c.step, c.usd])) } : {}),
-    ...(yield* measuredKept(run, caps)),
+    ...(yield* budgetsKept(run, caps)),
     ...(declined.length ? { declined: declined.map((d) => ({ node: d.node, name: d.name })) } : {}),
     ...(accepted.length ? { accepted: accepted.map((d) => ({ node: d.node, name: d.name })) } : {}),
     ...filesGranted(run.steps[stepName], filesSaid?.accepted ?? [], {

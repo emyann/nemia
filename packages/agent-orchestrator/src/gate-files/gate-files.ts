@@ -5,8 +5,8 @@
  * (`gateFileAsked`, proved by `contracts/gate-file-asked.contract.ts`); the answers it was given, each kept once (`answersKept`, proved
  * by `contracts/files-answered.contract.ts`); and what follows of them on a run: when the gate holds nothing (`noFileOwed`), the branch
  * it reads (`gateBranchOf`), the loop its no goes to (`loopBefore`), the yeses and the answers kept (`filesKept`, `approvalsKept`), the
- * list as it is served (`gateFilesServed`), what a step said of each (`fileSaysOf`), and the answers of a try as they are (`filesAnsweredServed`). Its reads and writes are
- * `gate-files.verb.ts`'s, `gate-file.verb.ts`'s and `answers.verb.ts`'s. Pure.
+ * list as it is served (`gateFilesServed`), what a step said of each (`fileSaysOf`), and the answers of a try as they are
+ * (`filesAnsweredServed`). Its reads and writes are `gate-files.verb.ts`'s, `gate-file.verb.ts`'s and `answers.verb.ts`'s. Pure.
  */
 import type {
   ApprovalCovers,
@@ -370,6 +370,19 @@ export const filesAnsweredServed = (run: Run, step: string, tryNo: number, appro
       return { ...answer, items: files.map((f) => ({ ...f, ...served(f) })) };
     });
 
+/** Why the files of a gate are not read, for the try its record is on. */
+const unreadWhy = (record: Run['steps'][string] | undefined) => {
+  const unread = record?.gateFilesUnread;
+  if (unread !== undefined && unread.taskId === record?.taskId) return unread.message;
+  return 'The files the branch changed are not read yet: the next pass reads them once the step has signed off.';
+};
+
+/** What was said of the file at `path`, as a list of files serves it: no field where nothing was. */
+const saidAt = (says: FileSays, path: string) => {
+  const said = says.get(path);
+  return said === undefined ? {} : { says: said };
+};
+
 /**
  * The files a gate asks about, as the Run object and `nemia decide` serve them: each still owed a yes or accepted by the approval that
  * stands, with where it is read before and after and what a step said of it, those accepted earlier in the run (`kept`), or why they are
@@ -383,28 +396,19 @@ export function gateFilesServed(run: Run, step: StepSpec, approval: Approval | u
   if (step.gateFiles === undefined) return undefined;
   const record = run.steps[step.name];
   const read = filesReadOf(record);
-  const unread = record?.gateFilesUnread;
   const yes = approval?.files ?? [];
   const served = servedAt(run.id, step.name, read?.base, read?.head);
   return {
     base: read?.base ?? null,
     head: read?.head ?? null,
-    items: (read?.owed ?? []).map((f) => {
-      const said = says.get(f.path);
-      return {
-        ...f,
-        ...served(f),
-        accepted: yes.some((a) => a.path === f.path && a.content === f.content),
-        ...(said === undefined ? {} : { says: said }),
-      };
-    }),
+    items: (read?.owed ?? []).map((f) => ({
+      ...f,
+      ...served(f),
+      accepted: yes.some((a) => a.path === f.path && a.content === f.content),
+      ...saidAt(says, f.path),
+    })),
     ...(record?.filesAccepted?.length ? { kept: record.filesAccepted } : {}),
-    message:
-      read !== undefined
-        ? null
-        : unread !== undefined && unread.taskId === record?.taskId
-          ? unread.message
-          : 'The files the branch changed are not read yet: the next pass reads them once the step has signed off.',
+    message: read === undefined ? unreadWhy(record) : null,
   };
 }
 
@@ -423,7 +427,9 @@ export const gatesFilesServed = (
 ) =>
   Object.fromEntries(
     steps.flatMap((step) => {
-      const files = run.steps[step.name]?.taskId ? gateFilesServed(run, step, approvalOf(step.name), fileSaysOf(steps, step.name, closeoutOf)) : undefined;
+      const files = run.steps[step.name]?.taskId
+        ? gateFilesServed(run, step, approvalOf(step.name), fileSaysOf(steps, step.name, closeoutOf))
+        : undefined;
       return files === undefined ? [] : [[step.name, files] as const];
     }),
   );

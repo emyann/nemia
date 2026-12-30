@@ -15,6 +15,7 @@ import { runOver } from '../../test/placed.ts';
 import { type Env } from '../config/config.store.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
+import { IMPORT_FRESH } from '../keyspace/import.store.ts';
 import { engineOf, runWith as runEngine } from '../runtime-client.ts';
 import { tickRun } from './tick.verb.ts';
 import { freshWorkingSet } from './working-set.verb.ts';
@@ -57,6 +58,8 @@ test("a pass stats each factory's folder at most twice", async () => {
   dropped('acme');
   dropped('mill');
   await pass();
+  const settled = new Date(Date.now() - IMPORT_FRESH * 10);
+  for (const folder of [path.join(ROOT, 'factories'), ...folders]) fs.utimesSync(folder, settled, settled);
   await pass();
   const spy = vi.spyOn(fs, 'statSync');
   const counts = await pass()

@@ -59,6 +59,7 @@ import type { CountsSaid } from '../../store-measure/counting.ts';
 import { keptArgsOf, keptIn, namedFile } from '../../store-measure/kept.ts';
 import { entryArgsOf } from '../../store-measure/entry.ts';
 import { holderOf, pagesOf, sourceSizes } from '../../store-measure/entry-figures.ts';
+import { fillArgsOf, type FillMeasure } from '../../store-measure/fill.ts';
 import { watchArgsOf, type WatchMeasure } from '../../store-measure/watch.ts';
 import {
   classOf,
@@ -75,6 +76,7 @@ import { findingsRendered, heapFindings, REGISTRY } from '../../store-measure/sn
 import { RESIDENT_KINDS, residentOf } from '../../store-measure/smaps.ts';
 import { engine, type Place } from 'agent-orchestrator';
 
+const FILL = path.join(import.meta.dirname, '..', '..', 'store-measure', 'fill.ts');
 const REPORT = path.join(import.meta.dirname, '..', '..', 'store-measure', 'report.ts');
 const LOOP = path.join(import.meta.dirname, '..', '..', 'store-measure', 'loop.ts');
 const HEAP = path.join(import.meta.dirname, '..', '..', 'store-measure', 'heap.ts');
@@ -1633,6 +1635,23 @@ test('the watch measure refuses what it cannot be called with, exit 2, before it
   const planted = path.join(scratch('store-measure-watch-planted-'), 'watch.json');
   fs.writeFileSync(planted, '{}');
   assert.equal(report([...stores, '--compare', planted], {}, false, WATCH).status, 2, 'a file that is no watch report');
+});
+
+test('the fill measure refuses what it cannot be called with, and says what it was asked', () => {
+  for (const args of [['--from', 'x'], ['--runs'], ['--runs', '0'], ['--files', 'x'], ['--files', '10', '--most', '11']])
+    assert.equal(typeof fillArgsOf(args), 'string', `refused: ${args.join(' ')}`);
+  assert.deepEqual(fillArgsOf([]), { runs: 575, files: 72_000, most: 2710 });
+});
+
+test('on a small seed the fill gives each file its row, writes nothing at a second look, and tells a watch each run once and a board nothing', () => {
+  const tmp = scratch('store-measure-fill-tmp-');
+  const json = path.join(scratch('store-measure-fill-json-'), 'fill.json');
+  const ran = report(['--runs', '3', '--files', '40', '--most', '20', '--json', json], { TMPDIR: tmp }, false, FILL);
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.deepEqual(fs.readdirSync(tmp), [], 'the seed was not left in the temp folder');
+  const { alone, again, sent } = JSON.parse(fs.readFileSync(json, 'utf8')) as FillMeasure;
+  assert.deepEqual([alone.folders, alone.products, again], [12, 40, 0]);
+  assert.deepEqual([sent.runs.events, sent.feed], [3, { events: 0, bytes: 0 }]);
 });
 
 test.for([

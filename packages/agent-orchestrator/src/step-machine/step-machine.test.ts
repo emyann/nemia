@@ -14,6 +14,8 @@ import type { OutputSchema, StepSpec } from '../workflow.ts';
 import { run, step } from '../../test/assessed.ts';
 import { STEP_EDGES, stepDiagram, stepMachineGraph, stepMove } from './step-machine.ts';
 import { runWords } from '../route/routed/index.ts';
+import { omittedSteps } from '../omitted/omitted.ts';
+import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 
 /** Every fact `stepStatus` reads: the workflow, the run's record, and what the engine, the closeouts and the checks say. */
 type World = {
@@ -72,6 +74,7 @@ const wordOf = (w: World, name: string) => {
     (id) => w.spend[id],
     (s) => w.verdict[s],
   );
+  if (omittedSteps(w.steps, w.run, words).includes(def.name)) return 'omitted' as const satisfies StepStatus;
   return (words.get(def.name) ?? ('pending' as const)) satisfies StepStatus;
 };
 
@@ -527,8 +530,46 @@ const JOIN_WALKS = ([['at work', 'failed', 'done'], ['failed', 'at work', 'done'
   walk(`a join, its part read ${read.join(', then ')}`, 'gather', JOINING, ...read.map((part) => joinRead('gather', part))),
 );
 
+/** `w` with a step `other` beside the walk's own, standing `phase`, and one after both that runs on what finished (`triggerRule:`). */
+const beside = (w: World, own: string, phase: TaskPhase) => {
+  const steps: StepSpec[] = [...w.steps, step('other'), { ...step('last', [own, 'other']), triggerRule: 'all_done_min_one_success' }];
+  return {
+    ...withRecord(w, 'other', { taskId: 'o1' }),
+    steps,
+    phase: { ...w.phase, o1: phase },
+  } satisfies World;
+};
+
+/** Every walk again beside a step at work, so each stop of it is one the run goes on without. */
+const BESIDE_WALKS: Walk[] = WALKS.map((w) => ({
+  ...w,
+  name: `${w.name}, before a step that runs on what finished`,
+  worlds: w.worlds.map(([label, at]) => [label, beside(at, w.step, 'running')]),
+}));
+
+/**
+ * Each stop a run can go on without, as each walk comes to it: first with the step beside it stopped too, then that one tried again, then
+ * stopped again.
+ */
+const OMITTED_WALKS: Walk[] = WALKS.flatMap((w) =>
+  w.worlds
+    .filter(([, at]) => stepMeaningOf(wordOf(at, w.step)).passable)
+    .map(([label, at]) => ({
+      name: `${w.name}, ${label}, beside a step stopped, tried and stopped again`,
+      step: w.step,
+      worlds: [
+        ['both stopped', beside(at, w.step, 'failed')],
+        ['the other tried again', beside(at, w.step, 'running')],
+        ['the other stopped again', beside(at, w.step, 'failed')],
+      ],
+    })),
+);
+
 /** Each walk's words, and the move that made each. */
-const READ = [...WALKS, ...JOIN_WALKS].map((w) => ({ ...w, words: w.worlds.map(([label, at]) => [label, wordOf(at, w.step)] as const) }));
+const READ = [...WALKS, ...JOIN_WALKS, ...BESIDE_WALKS, ...OMITTED_WALKS].map((w) => ({
+  ...w,
+  words: w.worlds.map(([label, at]) => [label, wordOf(at, w.step)] as const),
+}));
 
 /** Every pair a walk makes, `from → to`, each with the walk and move that made it. */
 const PAIRS = READ.flatMap((w) =>
@@ -550,7 +591,7 @@ test('every pair of words a walk reads through stepStatus is a move the step mac
 test('a step reads unverified or unsigned unfiled only as a condition its table answered', () => {
   for (const p of PAIRS.filter((x) => x.from === 'pending' && (x.to === 'unverified' || x.to === 'unsigned'))) {
     const walked = READ.find((w) => w.name === p.walk);
-    const def = WALKS.find((w) => w.name === p.walk)?.worlds[0]?.[1].steps.find((s) => s.name === walked?.step);
+    const def = [...WALKS, ...BESIDE_WALKS].find((w) => w.name === p.walk)?.worlds[0]?.[1].steps.find((s) => s.name === walked?.step);
     assert.equal(def?.route?.kind, 'table', `${p.walk}, on ${p.label}: ${key(p.from, p.to)} of a step no table answers`);
   }
 });

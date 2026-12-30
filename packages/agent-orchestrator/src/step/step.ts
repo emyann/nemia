@@ -20,6 +20,7 @@ import type {
   NODE_KEYS as SERVED_NODE_KEYS,
   NODE_KIND_KEYS as SERVED_NODE_KIND_KEYS,
   NODE_KINDS as SERVED_NODE_KINDS,
+  TriggerRule,
 } from 'objects';
 
 /**
@@ -85,6 +86,8 @@ export type StepSpec = {
   kind: NodeKind;
   /** What must have SUCCEEDED before this may run. `[]` means it starts at once. */
   after: string[];
+  /** When it is filed, where it waits on several: once all are over and one is done (`TRIGGER_RULES`). Unset, once all are done. */
+  triggerRule?: TriggerRule;
   /**
    * Continue that step's session instead of starting cold — the author coming back to answer,
    * with their own memory of why they did it that way.
@@ -563,6 +566,7 @@ export type OutputSchema = {
 export const NODE_KEYS: typeof SERVED_NODE_KEYS = [
   'kind',
   'after',
+  'triggerRule',
   'resume',
   'consumes',
   'place',
@@ -647,6 +651,7 @@ const SESSION_KEYS = [
 export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
   step: [
     'after',
+    'triggerRule',
     'resume',
     'consumes',
     'place',
@@ -742,6 +747,8 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
   kind: 'what the node is: `step` runs a session, `condition` routes, `workflow` starts a run, `card` acts on cards, `command` runs a script, `wait` waits on conditions',
   after:
     'the steps that must finish first, verified, or unverified where one has no check — the step `resume:` names included; none, and it starts at once',
+  triggerRule:
+    '`all_done_min_one_success`: a step that waits on several is filed once every one of them is over and one at least is done, told which were omitted and why; unset, once all of them are done',
   resume: 'the step whose session this one continues instead of starting cold, which implies waiting on it',
   consumes:
     'the handoffs this node reads, each by the name of the thing and never the node that made it: handed in its brief, as data, and the node waits on each producer',

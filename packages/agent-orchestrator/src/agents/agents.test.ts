@@ -269,6 +269,7 @@ const WIRING = [
   'run',
   'retries',
   'checkFailurePolicy',
+  'triggerRule',
   'checkMemory',
   'gate',
   'loop',

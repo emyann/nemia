@@ -39,6 +39,7 @@ export const STEP_PHASE_OF = {
   UnreadableCloseout: 'failed',
   Stopped: 'stopped',
   Skipped: 'stopped',
+  Omitted: 'stopped',
   Sent: 'succeeded',
 } as const satisfies Readonly<Record<StepReason, StepPhase>>;
 

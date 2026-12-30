@@ -3,7 +3,7 @@
  * on or was handed as context concluded (`ParentCloseout`). Pure; the sections a brief is made of are `brief-sections.ts`'s.
  */
 import { producerOf, stepChecks, type StepSpec } from '../step/step.ts';
-import { fenced, isRepositoryRun, placeOf, type RepositoryRun, type Run } from '../record/record.ts';
+import { fenced, isRepositoryRun, placeOf, type RepositoryRun, type Run, type StepStatus } from '../record/record.ts';
 import type { FiledFolders } from '../filed/filed.ts';
 import { closeoutContract, isLoopTarget, type Closeout } from '../closeout/index.ts';
 import { handedSection, type Handed } from './handed.ts';
@@ -23,6 +23,7 @@ import {
   type RetryBriefing,
   type RoundBriefing,
 } from './brief-sections.ts';
+import { filedOnSteps, notMadeSection, omittedSection, withoutOf } from './omitted.ts';
 import { merged, owesReplies } from '../status/status.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { mergeReviewSection, mergeSection } from '../merge/merge.ts';
@@ -231,6 +232,7 @@ function filesSaid(step: Pick<StepSpec, 'harness'>, run: Run, inputsDir: string 
  *   sentence of how to see them (`say.conflicts`). Conflicts are named under what is in the workspace; none, and nothing is said of them.
  * @param answers Every answer a person gave with `nemia retry --message` on the run, waiting or consumed (`asks.answers`): those to the
  *   steps this one comes after are handed on under `## Answered` (`answeredSection`). Absent, and nothing is said of them.
+ * @param endedAs The word a step this one was filed without stopped on, by its name (`omittedSection`). Absent, the brief names it alone.
  */
 export function composeBrief(
   step: StepSpec,
@@ -249,21 +251,25 @@ export function composeBrief(
   place: BriefPlace = {},
   merge?: { readonly conflicts: readonly string[]; readonly say: string },
   answers: readonly RetryAsk[] = [],
+  endedAs?: (step: string) => StepStatus | undefined,
 ) {
   const inFolder = placeOf(run) === 'folder';
   const contracts = contractsOf(step, run, steps, { artifactsDir, round, inFolder });
   const again = againSection(step, run, steps, closeoutOf, inFolder, place.say, retry, round);
   const tree = depsLines(deps);
   if (retry?.resumed || round?.resumed) return again.slice(1) + resumedLook(tree) + contracts;
-  const given = givenSections(step, run, steps, closeoutOf, checked, place.say) + again + judgeSection(step, steps, place.targets);
+  const given =
+    omittedSection(step, run, closeoutOf, endedAs) +
+    givenSections(step, run, steps, closeoutOf, checked, place.say) +
+    again +
+    judgeSection(step, steps, place.targets);
   const handed = handedOf(step, run, steps, closeoutOf, parents, costs, answers);
   const saidBefore = saidBeforeOf(step, run, retry, round);
 
   if (step.resume && !retry && !round) return resumedBrief(step, [saidBefore.join('\n'), ...handed.decided], tree) + given + contracts;
 
-  const earlier = step.after.length
-    ? step.after
-    : steps.filter((s) => s.name !== step.name && run.steps[s.name]?.taskId).map((s) => s.name);
+  const before = filedOnSteps(run, step);
+  const earlier = before.length ? before : steps.filter((s) => s.name !== step.name && run.steps[s.name]?.taskId).map((s) => s.name);
 
   const files = filesSaid(step, run, inputsDir, folders);
   const workspace = place.contract === undefined ? [] : ['', headingOf('Your workspace'), '', place.contract];
@@ -280,13 +286,13 @@ export function composeBrief(
     ...workspace,
   ];
 
-  if (step.after.length > 1 && !inFolder) {
+  if (before.length > 1 && !inFolder) {
     return [
       ...parts,
       '',
       headingOf('What is in this workspace'),
       '',
-      `The work of ${step.after.join(' and ')} has been merged into this branch.`,
+      `The work of ${before.join(' and ')} has been merged into this branch.`,
       ...conflictLines(merge),
       ...(tree.length ? ['', ...tree] : []),
       ...(given ? [given] : []),
@@ -407,23 +413,25 @@ const handedThing = (thing: string, by: { readonly run: string; readonly node: s
     : `\n## Handed: ${thing}\n\n\`${thing}\` is not made in this run: the node ${by.node} of run ${by.run} started it and hands it where it had it. Read it in that run's closeouts (\`## From run ${by.run}\`); where none says it, that run did not have it and it was not handed.\n`;
 
 /**
- * `## From <producer>` for each thing a step consumes: the closeout of the node that produces it, handed as data.
+ * `## From <producer>` for each thing a step consumes: the closeout of the node that produces it, handed as data, or that it was
+ * not made where the step was filed without that node.
  * @param step The step whose brief is written.
  * @param steps The run's steps.
  * @param closeoutOf How each step signed off.
- * @param by The run and node that started this run, if one did.
+ * @param run The run: the node that started it, if one did, and what the step was filed without.
  */
 function consumedSections(
   step: StepSpec,
   steps: readonly StepSpec[],
   closeoutOf: (step: string) => Closeout | undefined,
-  by: { readonly run: string; readonly node: string } | undefined,
+  run: Pick<Run, 'steps' | 'startedBy'>,
 ) {
-  return (step.consumes ?? []).flatMap((thing) => {
+  const without = withoutOf(run, step);
+  return (step.consumes ?? []).map((thing) => {
     const from = producerOf(steps, thing)?.name;
-    return from === undefined
-      ? [handedThing(thing, by)]
-      : [fromSection(from, steps, closeoutOf, { because: `this step consumes \`${thing}\``, omit: [] })];
+    if (from === undefined) return handedThing(thing, run.startedBy);
+    if (without.includes(from)) return notMadeSection(from, thing);
+    return fromSection(from, steps, closeoutOf, { because: `this step consumes \`${thing}\``, omit: [] });
   });
 }
 
@@ -440,7 +448,7 @@ function givenSections(
   say?: PlaceSay,
 ) {
   return (
-    consumedSections(step, steps, closeoutOf, run.startedBy).join('\n') +
+    consumedSections(step, steps, closeoutOf, run).join('\n') +
     checked.map((c) => checkHandedSection(c)).join('') +
     (step.loop
       ? merged(run.steps[step.name])
@@ -467,6 +475,7 @@ function givenSections(
  * @param retry For a step tried again: the try, and what became of the one before it; absent for a first try.
  * @param parents For a root of a run that waited on runs or was handed them as context: what each concluded; absent for any other.
  * @param answers Every answer a person gave with `nemia retry --message` on the run; none where absent.
+ * @param endedAs The word a step this one was filed without stopped on, by its name; left out, the brief names it alone.
  */
 export function remoteBrief(
   step: StepSpec,
@@ -476,6 +485,7 @@ export function remoteBrief(
   retry?: RetryBriefing,
   parents?: readonly Handed[],
   answers: readonly RetryAsk[] = [],
+  endedAs?: (step: string) => StepStatus | undefined,
 ) {
   const opening = [opened(step), ''];
   const inputs = run.inputs?.length
@@ -497,7 +507,7 @@ export function remoteBrief(
     acceptedSection(step, run, steps, closeoutOf),
     gatesAfterSection(step, run, steps),
   ].filter(Boolean);
-  const given = consumedSections(step, steps, closeoutOf, run.startedBy);
+  const given = [omittedSection(step, run, closeoutOf, endedAs), ...consumedSections(step, steps, closeoutOf, run)].filter(Boolean);
   return [
     ...opening,
     headingOf('What was asked for'),

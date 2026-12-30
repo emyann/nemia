@@ -691,6 +691,8 @@ const PINNED: Record<string, string[]> = {
     'startPlan',
     'startQueued',
     'statsQueryOf',
+    'StepBringer',
+    'stepBringerLayer',
     'stepNamesOf',
     'stepsFilled',
     'stepSpend',

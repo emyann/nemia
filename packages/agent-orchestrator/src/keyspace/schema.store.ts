@@ -17,6 +17,8 @@
  * `0022_run_events` adds the table of what was told of each run's lifecycle events, with no row for a run already there.
  * `0023_read_indexes` gives the lists of runs, their stamps, the runs of a card and the Files a card names an index each, and drops
  * the indexes no statement reads by.
+ * `0024_feed_folded` adds what the feed carries of the lines it dropped, with no row until it first drops some.
+ * `0025_activity_spans` adds the table of how long each factory was at work or idle, and why, which the stats read; it starts empty.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -759,6 +761,40 @@ const readIndexes = Effect.gen(function* () {
   yield* sql`CREATE INDEX files_name_index ON files (name)`;
 });
 
+/**
+ * What the workflow feed carries of the lines it dropped, one row at most (`src/feed/feed.store.ts`): the id of the last line dropped, and
+ * the fold of every line up to it. No row is there until the first drop, so a feed already there keeps every line it has.
+ */
+const feedFolded = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE feed_folded
+(
+	floor INTEGER NOT NULL,
+	doc TEXT NOT NULL
+)`;
+});
+
+/**
+ * How long each factory was in each state, one row for each stretch of one state, written by the pass (`src/stats/idle.verb.ts`): at
+ * work, or idle for one reason. All the factories together are the one named `''`. A stretch still going on has no end, and says when it
+ * was last seen; a factory has at most one. Nothing says what a factory did before, so a store of before starts with none.
+ */
+const activitySpans = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE activity_spans
+(
+	factory TEXT NOT NULL,
+	from_ms INTEGER NOT NULL,
+	to_ms INTEGER,
+	seen_ms INTEGER NOT NULL,
+	state TEXT NOT NULL,
+	idle_since_ms INTEGER,
+	PRIMARY KEY (factory, from_ms)
+)`;
+  yield* sql`CREATE UNIQUE INDEX activity_spans_open_index ON activity_spans (factory) WHERE to_ms IS NULL`;
+  yield* sql`CREATE INDEX activity_spans_ended_index ON activity_spans (to_ms)`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -772,6 +808,8 @@ export const KEYSPACE_MIGRATIONS = {
   '0021_run_holds_lifted': runHoldsLifted,
   '0022_run_events': runEvents,
   '0023_read_indexes': readIndexes,
+  '0024_feed_folded': feedFolded,
+  '0025_activity_spans': activitySpans,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

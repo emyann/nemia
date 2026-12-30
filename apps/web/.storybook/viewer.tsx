@@ -1,6 +1,6 @@
 /**
  * What the stories of the viewer's sheet share: a run whose first step's files are of every kind, its page, and the sheet over it; and the
- * same run with that step at a gate that asks a yes for files, its gate, and the sheet over that.
+ * same run with that step at a gate that asks a yes for files, its gate, and the sheet over that, or over the pictures its branch changed.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Run } from 'objects';
@@ -11,6 +11,7 @@ import { VIEW_LENDS } from '@/components/closeout/viewLends';
 import { readContextOf } from 'ui/facts/viewContext';
 import { Files } from 'ui/parts';
 import { WaitAction } from '@/components/run/ApproveModal';
+import { BranchPictures } from '@/components/run/BranchPictures';
 import { ViewerSheet } from '@/components/view/ViewerSheet';
 import { agentsQuery } from '@/lib/api/agents';
 import { stepFileQuery } from '@/lib/api/steps';
@@ -19,6 +20,7 @@ import { whoamiQuery } from '@/lib/api/tokens';
 import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
 import { barValue } from '@/lib/bar';
 import { stepsStamp, stepStamp } from '@/lib/lifecyclePath';
+import { changedBranch, PICTURES } from './fixtures/changed';
 import { ACCEPTED } from './fixtures/gate';
 import { OWED, OWED_TEXT, owed, owedAt } from 'ui/stories/asked';
 import { EVERY_KIND, IN_FOLDERS } from 'ui/stories/handed';
@@ -153,10 +155,22 @@ export const ON_GATE = `/?bar=${barValue({ kind: 'run', run: GATED.run })}`;
  */
 export const gateOn = (path: string) => `${ON_GATE}&view=.gate/${GATED.step}/${path}`;
 
-/** A client that holds every read of the gated run. */
-const gatedClient = () =>
+/** The same run sent back to work, so it waits on nobody and its page draws nothing of what it changed. */
+const WORKING_RUN: Run = {
+  ...GATED_RUN,
+  status: {
+    ...GATED_RUN.status,
+    phase: 'running',
+    reason: 'Running',
+    waitingOnYou: [],
+    steps: [{ ...STEP, name: GATED.step, phase: 'running', reason: 'Running', message: 'running', approve: null, gate: null }],
+  },
+};
+
+/** A client that holds every read of the gated run, or of `run` in its place. */
+const gatedClient = (run: Run = GATED_RUN) =>
   seeded([
-    ...readsOf(GATED_RUN),
+    ...readsOf(run),
     [stepFileQuery(owedAt(OWED.text.path)).queryKey, OWED_TEXT],
     [whoamiQuery.queryKey, signedIn('owner')],
     [agentsQuery.queryKey, []],
@@ -165,7 +179,7 @@ const gatedClient = () =>
 
 /** The gate of files on its run's page, and the sheet over it, which reads the run for itself. */
 export function GatePage() {
-  const [client] = useState(gatedClient);
+  const [client] = useState(() => gatedClient());
   return (
     <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
       <Placed files={GATE_FILES} place="page" width={720} />
@@ -176,9 +190,42 @@ export function GatePage() {
   );
 }
 
+/** What the gated run's branch changed: a picture of each way. */
+export const CHANGED = changedBranch(PICTURES.modified, PICTURES.added, PICTURES.removed);
+
+/**
+ * The address of that run's page with the sheet open on a picture its branch changed.
+ * @param path The picture's path, from the root of the repository.
+ */
+export const changedOn = (path: string) => `${ON_GATE}&view=.changed/${CHANGED.branch}:${path}`;
+
+/** The pictures that branch changed, in the column of the run's page, and the sheet over them, which reads them for itself. */
+export function ChangedPage() {
+  const [client] = useState(() => gatedClient());
+  return (
+    <QueryClientProvider client={client}>
+      <div style={{ width: 360, maxWidth: '100%', minHeight: 'calc(100dvh - 3rem)' }}>
+        <BranchPictures run={GATED.run} change={CHANGED} named={false} />
+      </div>
+      <ViewerSheet />
+    </QueryClientProvider>
+  );
+}
+
+/** The sheet alone over that run's page while the run works, when the page draws no Changed. */
+export function WorkingPage() {
+  const [client] = useState(() => gatedClient(WORKING_RUN));
+  return (
+    <QueryClientProvider client={client}>
+      <div style={{ minHeight: 'calc(100dvh - 3rem)' }} />
+      <ViewerSheet />
+    </QueryClientProvider>
+  );
+}
+
 /** A waiting card's Approve, whose window holds that gate, on a page whose side sheet has the same run open. */
 export function GateWindow() {
-  const [client] = useState(gatedClient);
+  const [client] = useState(() => gatedClient());
   return (
     <QueryClientProvider client={client}>
       <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
@@ -189,6 +236,6 @@ export function GateWindow() {
   );
 }
 
-/** The sheet, once it is open: a step's by its name, a gate's as its files. */
+/** The sheet, once it is open: a step's by its name, a gate's or a branch's as its files. */
 export const sheetOpen = () => screen.findByRole('dialog', { name: STEP.name });
 export const gateSheetOpen = () => screen.findByRole('dialog', { name: 'Changed files' });

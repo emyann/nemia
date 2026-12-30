@@ -53,6 +53,7 @@ export default {
       );
       await expectVisible(page.locator('[data-stats-across]').getByText('Factories', { exact: true }), 'the page shows its Factories');
       await expectVisible(page.locator('[data-stats-machine]').getByText('This machine', { exact: true }), 'and the machine');
+      await expectVisible(page.locator('[data-stats-idle]').getByText('Idle', { exact: true }), 'and how long no factory was at work');
       for (const factory of RAN)
         await expectVisible(page.locator(`[data-stats-factory="${factory}"]`), `the Factories table has a row for ${factory}`);
       const across = page.locator('[data-stats-across]');

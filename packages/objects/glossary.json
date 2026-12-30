@@ -22,7 +22,7 @@
     },
     {
       "term": "Changed",
-      "meaning": "what a run changed, before it is merged and after: for each branch of its result, the files changed, the lines added and removed, its groups, the commit it is at and the commit it is measured from, or why that is not known; read from the run's place when asked (`GET /api/runs/<run>/record?include=changed`, `nemia record <run> --include changed`), and in no status or list (`RunChanged`, `packages/objects/src/run-changed.ts`).",
+      "meaning": "what a run changed, before it is merged and after: for each branch of its result, the files changed, the lines added and removed, its groups, the commit it is at and the commit it is measured from, and each picture it changed with where it is read before and after (`runs.changedFile`), or why that is not known; read from the run's place when asked (`GET /api/runs/<run>/record?include=changed`, `nemia record <run> --include changed`), and in no status or list (`RunChanged`, `packages/objects/src/run-changed.ts`).",
       "type": "RunChanged"
     },
     {
@@ -130,6 +130,10 @@
             {
               "path": "packages/objects/src/commands-flags.ts",
               "why": "another sense: what a command line's `-l` takes, kubectl's word for it, and the key its words parse it under; the query key a client sends it as is `labelSelector`"
+            },
+            {
+              "path": "packages/objects/src/commands-rest-stats.ts",
+              "why": "another sense: the key a command line's `-l` parses under (`commands-flags.ts`), listed among the flags `nemia stats --view idle` refuses"
             },
             {
               "path": "packages/objects/src/commands-general-get.ts",

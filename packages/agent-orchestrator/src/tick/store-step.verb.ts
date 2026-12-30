@@ -32,7 +32,7 @@ import { ceilings, identify, recordCeilings } from '../daemon/daemon.store.ts';
 import { setting, StoreConfig } from '../config/config.store.ts';
 import { keyspaceFile } from '../keyspace/keyspace.store.ts';
 import type { FeedClashes, FeedConflicts, FeedMissing, FeedNemia, FeedReadiness, FeedWaits } from '../feed/index.ts';
-import { emitFeed } from '../feed/feed.verb.ts';
+import { emitFeed, feedSwept } from '../feed/feed.verb.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { auditSwept } from '../audit/audit.verb.ts';
 import { ungrantedOf, ungrantedSwept } from '../role/ungranted.verb.ts';
@@ -142,13 +142,15 @@ const phaseOfStatus = (status: RunStatusWord | undefined) =>
 
 /**
  * What the inbox owes the feed (`inboxNow`): its cards' clashes and their stalled waits, each run's wait read through `released` and its
- * phase as the working set judged it; none of either where the inbox does not read.
+ * phase as the working set judged it; none of either where the inbox does not read. The factories a card waits to start a run in are kept
+ * in the working set, as they were where it does not read.
  */
 const inboxOfStep = (entries: PassRead, ws: WorkingSet, released: RunReleased) =>
   (Exit.isSuccess(entries)
     ? inboxNow(entries.value, openRuns(ws), released, (id) => phaseOfStatus(ws.advanced.get(id)?.status), ws.cardRuns)
     : Effect.failCause(entries.cause)
   ).pipe(
+    Effect.tap(({ queuedIn }) => Effect.sync(() => void (ws.queuedIn = queuedIn))),
     Effect.map(({ clashes, stalled }) => ({ clashes, waits: stalled }) satisfies { clashes?: FeedClashes; waits?: FeedWaits }),
     Effect.orElseSucceed(() => ({}) satisfies { clashes?: FeedClashes; waits?: FeedWaits }),
   );
@@ -368,6 +370,7 @@ export const storeStep = Effect.fn('storeStep')(function* (
   const missing = yield* addsMissingNow(home).pipe(Effect.orElseSucceed(() => undefined));
   yield* withinEffect('act', ungrantedSwept(new Date())).pipe(Effect.orElseSucceed(() => 0));
   yield* withinEffect('act', auditSwept(new Date())).pipe(Effect.orElseSucceed(() => 0));
+  yield* withinEffect('act', feedSwept()).pipe(Effect.orElseSucceed(() => 0));
   const ungranted = yield* ungrantedOf.pipe(Effect.orElseSucceed(() => undefined));
   const judging = judgingOf();
   const standing = ws.stood ?? (yield* passStanding(runs, ws.standing));

@@ -237,19 +237,20 @@ const GATHERED = 1024;
 
 /**
  * Where the feed is followed from: the row the cursor kept names, or, for a cursor that expired — one of the feed of before the table,
- * or past the feed's end — the feed's end, said once in the log and kept as the cursor (`feedCursorRead`).
+ * older than the lines the feed keeps, or past the feed's end — the feed's end, said once in the log and kept as the cursor
+ * (`feedCursorRead`).
  */
 const startOf = (d: Delivering) =>
   Effect.gen(function* () {
     const at = yield* Ref.get(d.state);
-    const end = yield* (yield* FeedDoor).lines.end();
-    const read = feedCursorRead(at.cursor, end);
+    const span = yield* (yield* FeedDoor).lines.span();
+    const read = feedCursorRead(at.cursor, span);
     if (read.kind === 'at') return read.id;
     yield* Effect.logWarning(
-      `the subscription ${d.name} starts again from the end of the feed: its cursor ${JSON.stringify(at.cursor)} is of a feed that is gone, and the lines written since are not told`,
+      `the subscription ${d.name} starts again from the end of the feed: its cursor ${JSON.stringify(at.cursor)} is older than the lines the feed keeps, or of a feed that is gone, and the lines written since are not told`,
     );
-    yield* d.lock.withPermit(keep(d, { ...at, cursor: feedCursorText(end) }));
-    return end;
+    yield* d.lock.withPermit(keep(d, { ...at, cursor: feedCursorText(span.end) }));
+    return span.end;
   });
 
 /**

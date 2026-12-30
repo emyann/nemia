@@ -57,7 +57,8 @@ export const TABLE_ABOUT: Record<string, string> = {
   factories: 'The factories, one row for each, with the document that says their volumes, workflows and hires.',
   frozen: 'What runs froze, kept once under the digest of its content, which each run that names it points to.',
   servers: 'The MCP servers of each factory, one row for each factory.',
-  changes: 'A log of every write to the store, one row each, which clients that follow changes read.',
+  changes:
+    'A log of every write to the store, one row each, which clients that follow changes read. `was` keeps what they ask of the row as it was before: a card’s document, a run’s namespace and labels, nothing for any other kind.',
   audit_events:
     'The writes the api took and the edits of factories’ files made outside Nemia, one row for each, by day and by who made a write, kept 30 days.',
   factory_ledgers: 'The factories whose definition files are watched for edits made outside Nemia, one row for each.',
@@ -71,7 +72,9 @@ export const TABLE_ABOUT: Record<string, string> = {
   deliveries: 'Where each subscription has delivered the feed up to, one row for each subscription.',
   subscriptions: 'The subscriptions to the feed, one row for each, with what wakes them and the task they file.',
   effect_sql_migrations: 'The migrations this file has applied. Each release applies the ones it is missing.',
-  feed: 'The workflow feed, one row for each line, whose id is what a feed cursor names.',
+  feed: 'The workflow feed, one row for each line, whose id is what a feed cursor names. It keeps its newest lines.',
+  feed_folded:
+    'What the feed carries of the older lines it dropped, one row at most: the id of the last of them, and what they last said of each thing.',
   feed_imports: 'The old feed files this store has taken into the feed table, each by its digest, so that none is taken twice.',
   tasks: "The runtime's tasks, one row each, with how many events it holds and the settled mark the engine kept of it.",
   task_events: "The runtime's tasks' events, one row each in order, whose id is the cursor the engine's feed is read by.",
@@ -95,6 +98,8 @@ export const TABLE_ABOUT: Record<string, string> = {
     'The figures of each run that is over, one row for each: what it froze, its cost, its clock and whether it merged, which the stats and the costs read.',
   session_attempts:
     'The attempts of each long-lived session run under a memory limit, one row for each: who the session is, whether the attempt ended and on which day, what it asked and the most memory it used.',
+  activity_spans:
+    'How long each factory was at work or idle, and why, one row for each stretch of one state; all the factories together are the one with no name. A stretch still going on has no end, and says when it was last seen.',
   run_children: 'The runs a run started from a node of its own, one row for each, with the node and the run it started.',
   run_forgetting: 'The runs that are being forgotten, one row for each, so that a forget cut short is finished at the next open.',
   run_said: 'The words said to each run, in order, one row for each.',

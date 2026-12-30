@@ -55,13 +55,23 @@
     },
     {
       "term": "Feed cursor",
-      "meaning": "the id of a row of the feed, from 0: where a read, or a subscription's news, starts; handed to a reader as opaque text (`f<id>`).",
+      "meaning": "the id of a row of the feed, from 0: where a read, or a subscription's news, starts; handed to a reader as opaque text (`f<id>`). One before the feed's floor, past its end or of the feed of before is answered `expired`, with the end to start again from.",
       "type": "FeedCursor"
     },
     {
       "term": "Feed door",
-      "meaning": "the one way the feed is read and appended to: `FeedDoor`, one group `lines` (`end`, `read`, `append`), append-only; the `feed` table of the keyspace at the store's root a program is given, or a test's memory stand-in over a keyspace in memory. It refuses a cursor that is no row id and a line the model's `FeedLine` refuses, writing nothing of that append. The fold a pass reads it by is its caller's (`emitFeed`), never the layer's.",
+      "meaning": "the one way the feed is read and appended to: `FeedDoor`, one group `lines` (`end`, `span`, `read`, `append`, `folded`, `drop`), which rewrites no line and drops the oldest past the feed's room; the `feed` table of the keyspace at the store's root a program is given, or a test's memory stand-in over a keyspace in memory. It refuses a cursor that is no row id and a line the model's `FeedLine` refuses, writing nothing of that append. The fold a pass reads it by is its caller's (`emitFeed`), never the layer's.",
       "type": "FeedDoorShape"
+    },
+    {
+      "term": "Feed floor",
+      "meaning": "the id of the last line the feed dropped, 0 for none: the lines after it are the ones kept. It moves when the feed is past its room (`FEED_ROOM`), decided by `feedFloor`, and never back.",
+      "type": "FeedSpan"
+    },
+    {
+      "term": "Feed's carried fold",
+      "meaning": "what the lines the feed dropped last said of each thing, kept with the floor in the one row of `feed_folded`: what a pass with no fold of its own starts from, so a restarted daemon says no old word again.",
+      "type": "FeedFold"
     },
     {
       "term": "Lifecycle event",

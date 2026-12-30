@@ -85,7 +85,8 @@ export const RunRecordRead = Schema.Struct({
   ),
   changed: Schema.optionalKey(
     RunChanged.annotate({
-      description: 'What the run changed, before it is merged and after: the files, lines and groups of each branch of its result.',
+      description:
+        'What the run changed, before it is merged and after: the files, lines and groups of each branch of its result, and the pictures it changed.',
     }),
   ),
 }).annotate({ identifier: 'RunRecordRead' });

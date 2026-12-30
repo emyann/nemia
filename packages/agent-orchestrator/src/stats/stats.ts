@@ -924,8 +924,22 @@ const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNa
 /** A key of what a person gives a query: the days, the key to go by, and a filter per key. */
 export type QueryKey = 'view' | 'from' | 'to' | 'by' | 'tally' | ByKey;
 
+/** The filters the idle time cannot be kept by: it is a factory's, and no run, step or agent has one. */
+const IDLE_KEEPS_NOT = ['agent', 'step', 'workflow', 'repo'] as const;
+
 /**
- * Refuses a `view` that is none, and a `by` or `tally` given with a view but `all`.
+ * The refusal of a filter the idle time is not kept by.
+ * @param key The query's key, as the cause names it.
+ * @param named What the person calls it.
+ */
+export const idleKeepsNot = (key: string, named: string) =>
+  new Invalid({
+    details: { causes: [{ reason: 'FieldValueNotSupported', field: `query.${key}` }] },
+    message: `${named} does not go with the idle time, which is a factory's: drop it, or keep one factory instead.`,
+  });
+
+/**
+ * Refuses a `view` that is none, a `by` or `tally` given with a view but `all`, and a filter the idle time is not kept by.
  * @param given What the person gave, by the query's key.
  * @param nameOf What the person calls a key, as a refusal names it.
  */
@@ -943,6 +957,8 @@ function viewKept(given: Partial<Record<QueryKey, string>>, nameOf: (key: QueryK
       details: { causes: [{ reason: 'FieldValueNotSupported', field: `query.${dropped}` }] },
       message: `${nameOf(dropped)} goes with the whole read: drop it, or drop ${nameOf('view')} ${view}.`,
     });
+  const kept = view === 'idle' ? IDLE_KEEPS_NOT.find((key) => given[key] !== undefined) : undefined;
+  if (kept) throw idleKeepsNot(kept, nameOf(kept));
 }
 
 /**

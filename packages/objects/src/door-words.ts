@@ -242,6 +242,8 @@ export {
   STATS_BY,
   type StatsBy,
   STATS_VIEWS,
+  STATS_ACTIVITIES,
+  type StatsActivity,
   type StatsView,
   STATS_INSIGHT_RULES,
   type StatsInsightRule,

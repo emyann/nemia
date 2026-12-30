@@ -5,7 +5,16 @@
  * row per rule a step's skills declare, a row per day and count a step declares (`tally:`), and the one line the morning recap quotes. A
  * number with nothing measured under it reads `—`, never 0. Pure.
  */
-import { memoryBytesWord, type StatsGroup, type StatsHeadline, type StatsHealth, type StatsSession, type StatsStepRow } from 'objects';
+import {
+  memoryBytesWord,
+  type StatsActivity,
+  type StatsGroup,
+  type StatsHeadline,
+  type StatsHealth,
+  type StatsIdle,
+  type StatsSession,
+  type StatsStepRow,
+} from 'objects';
 
 /** The stats as this file reads them: the answer's keys, its groups and health decoded. */
 export type StatsRead = {
@@ -339,3 +348,40 @@ export function statsLine(s: StatsRead) {
     `${was('refused')} checks refused, ${was('gate wait')} at a gate, ${was('denied')} calls denied, ${was('skills')} skills loaded`
   );
 }
+
+/** What a factory is doing, in words. */
+const DOING: Readonly<Record<StatsActivity, string>> = {
+  busy: 'at work',
+  empty: 'nothing queued',
+  person: 'waiting on you',
+  outside: 'waiting outside',
+  held: 'held',
+};
+
+/**
+ * A factory's idle time in one line: how long, its share of the time measured, each reason that took any of it, and what it does now.
+ * @param name What the line is of.
+ * @param of Its figures and its state now.
+ */
+const idleLineOf = (name: string, { range, now }: Pick<StatsIdle['total'], 'range' | 'now'>) => {
+  const reasons = [
+    [DOING.empty, range.emptyMs],
+    [DOING.person, range.personMs],
+    [DOING.outside, range.outsideMs],
+    [DOING.held, range.heldMs],
+  ] as const;
+  const why = reasons.flatMap(([word, ms]) => (ms > 0 ? [`${word} ${durationWord(ms)}`] : []));
+  const idle = range.share === null ? `idle ${NONE}` : `idle ${durationWord(range.idleMs)} (${oneDecimal(range.share * 100)}%)`;
+  const standing = now === null ? 'now: not seen' : `now: ${DOING[now.state]} since ${now.since}`;
+  return [name, idle, ...why, standing].join(' · ');
+};
+
+/**
+ * The idle time in words: the days, all the factories together, and a line per factory.
+ * @param s The answer of `view=idle`.
+ */
+export const idleLines = (s: StatsIdle) => [
+  `${s.from} to ${s.to}, of the time measured`,
+  idleLineOf('all together', s.total),
+  ...s.factories.map((f) => idleLineOf(f.factory, f)),
+];

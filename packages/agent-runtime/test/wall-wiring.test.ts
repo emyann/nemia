@@ -1,11 +1,12 @@
 /**
  * The wiring the wall's proof does not see: a detached run's harness command is the backend's `wrap` of it, written into the run file's
  * plan so the worker, which stays outside the wall, spawns the wrapped command; the harness's own folders, and what a task has it read,
- * reach `place`; and a backend that wraps with no scope leaves the run unscoped.
+ * reach `place`; a backend that wraps with no scope leaves the run unscoped; and a variable the wrap adds reaches the session beside its
+ * task's own, the temp folder it names gone once the session is released or forgotten.
  */
-import { test, type TestContext } from 'vitest';
+import { test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
-import { Effect } from 'effect';
+import { Effect, Exit } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
@@ -13,6 +14,8 @@ import { commandHarness } from '../src/harness/command/command.ts';
 import { detachedOps, type HarnessSpec } from '../src/harness/detached/detached.ts';
 import type { Backend, Placed } from '../src/harness/backend.ts';
 import { hostBackend } from '../src/harness/host.ts';
+import type { RunnerOps } from '../src/harness/seam.ts';
+import { sessionTempMade, sessionTempOf } from '../src/harness/session-temp.ts';
 import { until } from '../src/waits/index.ts';
 import { filesOf } from '../src/harness/claude/attached-file.ts';
 import { holder, kept, NAME, run } from './attached-held.ts';
@@ -65,4 +68,61 @@ test("a held session starts Claude Code's command wrapped, with the config folde
   await until(t, () => run(root)?.state === 'idle', 'the wrapped session idle after its first turn', { everyMs: 50 });
   assert.equal(fs.existsSync(marker), true);
   assert.deepEqual(seen, [{ own: [sessionFolder], reads: [plugin] }], 'its config folder to write, and the plugin its task names to read');
+});
+
+/** A backend whose wrap leaves the command as it is and gives each session a temp folder, as the wall does on macOS. */
+const temping = (root: string) =>
+  ({
+    declared: hostBackend().declared,
+    place: (r) => ({ argv: [], wrap: ({ cmd, args }) => ({ cmd, args, env: { TMPDIR: sessionTempMade(root, r.name) } }) }),
+  }) satisfies Backend;
+
+/** The session `name` released by `ops`, asked again until nothing of it runs. */
+const released = (t: TestContext, ops: RunnerOps, name: string) => {
+  const release = ops.release;
+  assert.ok(release !== undefined, 'the runner releases its sessions');
+  const asked = Effect.exit(release({ sessionId: name, state: 'completed' }, {}));
+  return until(t, async () => Exit.isSuccess(await Effect.runPromise(asked)), `${name} released`, { everyMs: 50 });
+};
+
+test("a detached run has the wall's variable beside its task's own, and its temp folder goes at its release and its forget", async (t) => {
+  vi.stubEnv('TMPDIR', scratch('ae-wall-wiring-tmp-'));
+  t.onTestFinished(() => void vi.unstubAllEnvs());
+  const root = scratch('ae-wall-wiring-');
+  const cwd = scratch('ae-wall-wiring-cwd-');
+  const ops = detachedOps(commandHarness, root, { backend: temping(root) });
+  const command = ['sh', '-c', 'printf "%s" "$MINE $TMPDIR" > said.new && mv said.new said'];
+  await Effect.runPromise(ops.spawn({ name: 'ae/wall/1', brief: '', cwd, harness: 'command', config: { command, env: { MINE: 'mine' } } }));
+  await until(t, () => fs.existsSync(path.join(cwd, 'said')), 'the command to run', { everyMs: 50 });
+  const temp = sessionTempOf(root, 'ae/wall/1');
+  assert.equal(fs.readFileSync(path.join(cwd, 'said'), 'utf8'), `mine ${temp}`);
+  const state = () =>
+    (JSON.parse(fs.readFileSync(path.join(root, 'runs', 'command', 'ae_wall_1.json'), 'utf8')) as { state: string }).state;
+  await until(t, () => state() !== 'working', 'the run ended', { everyMs: 50 });
+  await released(t, ops, 'ae/wall/1');
+  assert.equal(fs.existsSync(temp), false);
+  sessionTempMade(root, 'ae/wall/1');
+  const forget = ops.forget;
+  assert.ok(forget !== undefined, 'the runner forgets its sessions');
+  const forgotten = await Effect.runPromise(forget({ name: 'ae/wall/1' }, { dry: false }));
+  assert.deepEqual([forgotten.files.includes(temp), fs.existsSync(temp)], [true, false]);
+});
+
+test("a held session has the wall's variable beside its task's own, and its temp folder goes at its release alone", async (t) => {
+  vi.stubEnv('TMPDIR', scratch('ae-wall-wiring-tmp-'));
+  t.onTestFinished(() => void vi.unstubAllEnvs());
+  const { root, dir, request } = kept({});
+  const h = await holder(root, undefined, undefined, { backend: temping(root) });
+  t.onTestFinished(h.close);
+  await Effect.runPromise(h.attached.ops.spawn(request));
+  await until(t, () => run(root)?.state === 'idle', 'the session idle after its first turn', { everyMs: 50 });
+  const env = JSON.parse(fs.readFileSync(path.join(dir, 'env.json'), 'utf8')) as NodeJS.ProcessEnv;
+  const temp = sessionTempOf(root, NAME);
+  assert.deepEqual([env.TMPDIR, env.STANDIN_DIR], [temp, dir]);
+  await released(t, h.attached.ops, NAME);
+  assert.equal(fs.existsSync(temp), true, 'nothing is taken of a session at work');
+  await Effect.runPromise(h.attached.ops.stop(NAME));
+  await until(t, () => run(root)?.state === 'canceled', 'the session canceled', { everyMs: 50 });
+  await released(t, h.attached.ops, NAME);
+  assert.equal(fs.existsSync(temp), false);
 });

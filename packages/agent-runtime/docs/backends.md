@@ -76,7 +76,7 @@ harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-ex
 **What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; what the
 harness writes of its own (`HarnessSpec.own`, Codex's home; Claude Code's config folder is in the run's own folder, or a held session's alone)
 and the run's own folder, `<run>.own` beside its run file (`src/harness/detached/own-folder.ts`), where it writes its closeout, its hold, its
-bridge and what it heard of the plan: nothing else of `runs/`, which holds every session's run and request file; and, to read, what the task has the harness read outside its folder (`HarnessSpec.reads`: for
+bridge and what it heard of the plan: nothing else of `runs/`, which holds every session's run and request file; a temp folder of its own (below); and, to read, what the task has the harness read outside its folder (`HarnessSpec.reads`: for
 Claude Code its prompt's file, its plugins' folders and a settings file), the system's folders and the file that names its name servers, the folders of `PATH`, the program's, the runtime's install, the
 folder of each of its own remote servers' tokens, the folder of its login's copy and the engine's `EngineOptions.wall.reads`. That folder holds `token.json` alone, the access
 token and its expiry; the refresh token stays in the runtime's store, outside the wall, and only the host spends it (`mcp-token.ts`). It is the folder
@@ -108,6 +108,17 @@ left where it is, with a warning, and never replaces the other's (`recordTaken`,
 session left there is its word: no link is followed, no FIFO waited on, and an id that is no plain one names no file. Codex still shares its
 home between sessions (`docs/open-issues.md`, 42).
 
+**Each session has a temp folder of its own.** On Linux it is the empty `/tmp` bubblewrap makes. Seatbelt makes none, so on macOS the wall
+makes a folder as it wraps the command, `ae-` and 12 characters inside the user's temp folder (`src/harness/session-temp.ts`), names it to
+the session as `TMPDIR` and grants it to write; the rest of the user's temp folder is a denied folder, so the session neither reads nor
+writes what other sessions and programs keep there. Where the folder cannot be made the start is refused. A task whose `env` or
+`secretEnv` names a `TMPDIR` keeps the one it names. `DIRHELPER_USER_DIR_SUFFIX`, the folder's name, is set beside it for a program that asks
+macOS for the temp folder and not `TMPDIR`, as `mktemp` with no template does. The folder is not in `<run>.own`, since a Unix socket's path
+holds 103 characters on macOS and that one takes about 102 of them: in the user's temp folder it takes about 64, which leaves 38 for a
+socket's name. The engine's `release` removes it once nothing of the session runs, and `forget` where no release did; its name is worked out
+from the store and the session, so both find it with no record. A daemon restarted under another `TMPDIR` does not find those made before,
+which macOS removes itself once unread for 3 days.
+
 - **Linux and WSL2.** `bwrap --die-with-parent --unshare-pid --proc /proc --dev /dev --tmpfs /tmp --tmpfs $HOME`, then a bind per grant,
   parents first, so a read-only mount inside the session's folder is bound after it. Nothing else of the filesystem exists. The session has a
   pid namespace of its own and cannot list or signal a process outside it (`processes: 'own'`). `--new-session` is left out on purpose: a
@@ -116,7 +127,7 @@ home between sessions (`docs/open-issues.md`, 42).
 - **macOS.** `sandbox-exec -p <profile>`: everything allowed, the denied folders unreadable, nothing writable, then each grant read or read
   and written, the later rule winning. A folder between a writable grant and a read-only path inside it can be neither moved nor removed,
   since a rule holds a path by its name; bubblewrap binds each such folder on itself, which a move refuses too. Seatbelt has no pid namespace, so a session still sees the host's processes
-  (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, which includes `TMPDIR`.
+  (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, as it does the session's own temp folder.
 - **The network is left open**: no `--unshare-net`, no network rule. `network: 'none'` is still refused.
 - **The need.** `declared.need` reads missing where the probe finds no wall, with the exact commands: `sudo apt-get install
   bubblewrap` (or `dnf`, `pacman`), and on Ubuntu 23.10+, where AppArmor restricts unprivileged user namespaces, first a profile
@@ -198,6 +209,8 @@ metadata alone, so a program that resolves its paths folder by folder reaches th
 
 ## What a walled session cannot do
 
+- **Name a long socket on macOS.** In its temp folder a Unix socket's name has about 38 characters, 16 fewer than in the user's. The way
+  around: a shorter name.
 - **Keep a sign-in it makes itself.** The copies it reads are the host's to write, so a `/login` or a server's sign-in made from inside is
   lost as the session ends. The way around: sign in through the engine (`mcpSignIn`, `harnessSignIn`) or in your own Claude Code, which
   every session is then handed.

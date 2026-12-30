@@ -27,6 +27,7 @@ const STANDS: Record<StepState, NowStands> = {
   queued: 'atRest',
   cancelled: 'atRest',
   skipped: 'atRest',
+  omitted: 'atRest',
   unknown: 'atRest',
   sent: 'atRest',
   verified: 'atRest',

@@ -295,7 +295,8 @@ const askedFor = (r: Retry) => r.by === 'ask' || r.by === 'pause';
 /** What a pass would file now, each said: the steps ready, unless the run waits on runs (`waits`), the checks, tries and rounds due. */
 function dueOf(a: Assessment, steps: readonly StepSpec[], waits: boolean) {
   const due: string[] = [];
-  if (!waits && a.ready.length) due.push(`${andList(a.ready)} ${a.ready.length > 1 ? 'are' : 'is'} ready to be filed`);
+  const ready = [...a.ready, ...a.omit];
+  if (!waits && ready.length) due.push(`${andList(ready)} ${ready.length > 1 ? 'are' : 'is'} ready to be filed`);
   for (const name of a.check) due.push(`${name}'s check is due`);
   for (const r of a.retry) {
     const step = steps.find((s) => s.name === r.step);

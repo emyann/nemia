@@ -114,6 +114,7 @@ export const stepSpec = (extra: Partial<WorkflowStepSpec> = {}) =>
     effort: 'high',
     context: 200_000,
     after: ['review'],
+    triggerRule: null,
     resume: null,
     consumes: ['verdict'],
     produces: null,

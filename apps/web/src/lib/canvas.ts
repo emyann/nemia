@@ -104,7 +104,8 @@ export type EdgeStep = { name: string; state: StepState; note: string | null; ro
 /**
  * The run's graph as the api gives it, between the steps the run has: an `after` edge done when the work at both ends is
  * done — verified, or on its own word — and a `loop` edge from the looping step back to its target. A `route` edge is drawn as an `after`
- * one labelled with its route, and untaken where its condition took another route (`taken`, by condition) or its target was skipped.
+ * one labelled with its route, and untaken where its condition took another route (`taken`, by condition) or its target was skipped; an
+ * edge that leaves an omitted step is untaken too.
  * @param graph The run's graph as the api gives it.
  * @param steps The steps the run has, each with its state, its note and whether its next round is due.
  * @param taken The route each step's condition took, by the step's name; none by default.
@@ -119,7 +120,7 @@ export function edgesOf(graph: Frozen<RunGraph>, steps: readonly EdgeStep[], tak
     const was = drawn.get(id);
     if (!source || !target) continue;
     if (was) {
-      if (edge.kind === 'route') drawn.set(id, joinRoute(was, edge.route, untaken(edge, target.state, taken)));
+      if (edge.kind === 'route') drawn.set(id, joinRoute(was, edge.route, untaken(edge, source.state, target.state, taken)));
       continue;
     }
     drawn.set(id, edgeOf(id, edge, source, target, taken));
@@ -127,9 +128,12 @@ export function edgesOf(graph: Frozen<RunGraph>, steps: readonly EdgeStep[], tak
   return [...drawn.values()];
 }
 
-/** Whether a route edge is off the route: its condition took another route, or its target was skipped. */
-const untaken = (edge: Frozen<GraphEdge>, target: StepState, taken: ReadonlyMap<string, string>) =>
-  edge.kind === 'route' && (target === 'skipped' || (taken.get(edge.from) ?? edge.route) !== edge.route);
+/**
+ * Whether nothing travels an edge: the step it leaves was omitted, or, of a route edge, its condition took another route or its target was
+ * skipped.
+ */
+const untaken = (edge: Frozen<GraphEdge>, source: StepState, target: StepState, taken: ReadonlyMap<string, string>) =>
+  source === 'omitted' || (edge.kind === 'route' && (target === 'skipped' || (taken.get(edge.from) ?? edge.route) !== edge.route));
 
 /** A second route between the same two steps, on the edge drawn for the first: both routes on its label, taken where either is. */
 const joinRoute = (edge: CanvasEdge, route: string, off: boolean) => ({
@@ -157,7 +161,7 @@ function edgeOf(id: string, edge: Frozen<GraphEdge>, source: EdgeStep, target: E
     kind: 'after',
     state: edgeState(satisfiesAfter(source.state), target.state),
     label: edge.kind === 'route' ? edge.route : null,
-    untaken: untaken(edge, target.state, taken),
+    untaken: untaken(edge, source.state, target.state, taken),
   } satisfies CanvasEdge;
 }
 

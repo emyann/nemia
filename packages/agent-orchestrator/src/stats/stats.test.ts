@@ -492,6 +492,17 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
       name: 'an unfinished check waits for nemia retry --recheck',
       check: () => assert.equal(finished({ end: at(2), check: 'unfinished' }), 0),
     },
+    {
+      name: 'a failed session a step after it was filed without holds the run open no more',
+      check: () => {
+        const fan = [step('east', []), step('west', []), step('gather', ['east', 'west'])];
+        const read = readOf('g', fan, { east: [{ end: at(1), failed: true }], west: [{ end: at(1) }], gather: [{ end: at(2) }] });
+        assert.equal(factsOf(read).runs.length, 0);
+        const gathered = { ...read.run.steps.gather, taskId: 'g-gather-1', without: ['east'] };
+        const run = { ...read.run, steps: { ...read.run.steps, gather: gathered } };
+        assert.equal(factsOf({ ...read, run }).runs.length, 1);
+      },
+    },
     { name: 'a failed session waits for nemia retry', check: () => assert.equal(finished({ end: at(2), failed: true }), 0) },
     {
       name: 'a wait node whose conditions passed is done: the run finished, on the day they were answered',

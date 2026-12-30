@@ -184,6 +184,13 @@ describe('acceptAsk: what `nemia approve` takes', () => {
       'nemia retry r-1 review --round --budget <amount>',
     );
   });
+  test('REFUSED: a loop a step after it was filed without, for an acceptance and a round, naming that step', () => {
+    const settled = inRound(3);
+    settled.steps.ship = { taskId: 's1', without: ['review'] };
+    const refused = { cause: 'HandedOn', field: 'steps[ship]' };
+    for (const asking of [accept(settled, 'review', ENOUGH), roundAsk(LOOP, settled, 'review', ALL_SUCCEEDED, said, asked, [])])
+      assert.deepEqual('refusal' in asking && { cause: asking.cause, field: asking.field }, refused);
+  });
   test('REFUSED: a loop that ended `again: false`, and a round still running', () => {
     names(
       refusalOf(accept(inRound(2), 'review', ENOUGH, { s: saidIn(2, false) })),

@@ -49,8 +49,10 @@ export const nodeFate: NodeFate = (routes, answered, parents) => {
   if (routes !== undefined && answered !== undefined && !routes.includes(answered)) return 'skipped';
   if (parents.length > 0 && parents.every((p) => stepMeaningOf(p).follows === 'passes')) return 'skipped';
   if (parents.some((p) => stopsFollowers(p))) return 'unreachable';
+  const passedBy = (p: StepStatus) => stepMeaningOf(p).follows === 'passes' || stepMeaningOf(p).follows === 'without';
+  if (parents.length > 0 && parents.every(passedBy)) return 'unreachable';
   if (routes !== undefined && answered === undefined) return 'waits';
   const satisfied = (p: StepStatus) => stepMeaningOf(p).follows === 'satisfies';
-  if (!parents.every((p) => satisfied(p) || stepMeaningOf(p).follows === 'passes')) return 'waits';
+  if (!parents.every((p) => satisfied(p) || passedBy(p))) return 'waits';
   return parents.length === 0 || parents.some(satisfied) ? 'ready' : 'waits';
 };

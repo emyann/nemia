@@ -84,6 +84,7 @@ export const STEP_REASONS = [
   'UnreadableCloseout',
   'Stopped',
   'Skipped',
+  'Omitted',
   'Sent',
   'Unknown',
 ] as const satisfies readonly (StepReason & Reason)[];
@@ -167,6 +168,7 @@ export const REASON_OF: Record<StepStatus, QualifiedStep> = {
   stopped: { reason: 'Stopped' },
   lost: { reason: 'Failed' },
   skipped: { reason: 'Skipped' },
+  omitted: { reason: 'Omitted' },
   sent: { reason: 'Sent' },
   joining: { reason: 'Waiting', on: 'parts' },
   'part stopped': { reason: 'AwaitingPart' },
@@ -228,6 +230,7 @@ export const PHASE_OF: typeof STEP_PHASE_OF = {
   UnreadableCloseout: 'failed',
   Stopped: 'stopped',
   Skipped: 'stopped',
+  Omitted: 'stopped',
   Sent: 'succeeded',
 };
 

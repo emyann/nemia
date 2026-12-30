@@ -171,6 +171,7 @@ export const refused = [http.get('/api/runs', () => HttpResponse.json(refusal(50
 const frozen = (name: string, agent: string, rounds: number | null = null) => ({
   name,
   after: [],
+  triggerRule: null,
   consumes: [],
   produces: null,
   loop: null,

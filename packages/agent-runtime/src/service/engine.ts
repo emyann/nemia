@@ -1027,7 +1027,8 @@ const heldOf = (options: EngineOptions) => {
   const host = hostBackend({ cgroupParent: options.cgroupParent });
   const denied = () => [...(options.wall?.denied ?? []), ...(claudeKeepsFile() ? [claudeCredentialsHome()] : [])];
   const backend = chosenBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall, denied });
-  const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin: options.harnessBin });
+  const { harnessBin, secrets } = options;
+  const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin, secrets });
   return { backend, host, attached };
 };
 

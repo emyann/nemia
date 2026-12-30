@@ -16,7 +16,8 @@
  *   Claude Code's process group, unless that pid is another process's now (`childOf`), and resumes it under the same session id, told
  *   it was paused (`CARRY_ON`), or, when its holder ended mid-call, which call did not finish (`crashNote`). It is handed what is
  *   left of its attempt's spend cap, never the whole cap again (`capLeft`, `src/core/cap.ts`), and one that has spent it all is
- *   ended `failed` at its budget rather than resumed.
+ *   ended `failed` at its budget rather than resumed. The secrets its task names are asked for again (`secretsGiven`), since its run file
+ *   keeps no value, and one not given ends it `failed`, its run file naming the variable.
  * - **The drain.** A file naming the holder's pid and when it started, and the process that put it (`putDrain`): while it names this
  *   process and its putter runs, the new calls of each session with none in flight wait at their hook, so a restart can wait for the
  *   calls in flight before it signals, and a restart killed before it lifts the drain leaves nothing held.
@@ -37,6 +38,7 @@ import { capLeft, capSpent } from '../../core/cap.ts';
 import type { Sighting, Usage } from '../../core/index.ts';
 import { RunnerError } from '../error.ts';
 import { withTokensGiven } from '../mcp-token.ts';
+import { secretsGiven, type Secrets } from '../secret-env.ts';
 import { claudeHandedOn } from './handed.ts';
 import type { RunnerOps, SpawnRequest } from '../seam.ts';
 import { readTranscript } from '../transcript.ts';
@@ -218,6 +220,7 @@ const sightingOf = (root: string, run: AttachedRun) => {
     ...(run.calling && IN_TURN[run.state] ? { calling: run.calling } : {}),
     ...heldBackOf(run),
     ...(run.limit ? { limit: run.limit } : {}),
+    ...(run.error === undefined ? {} : { error: run.error }),
     ...(run.memory ? { memory: run.memory } : {}),
     ...asksOf(root, run),
   } satisfies Sighting;
@@ -379,7 +382,8 @@ const requestTakenUp = (run: AttachedRun, given: SpawnRequest) => {
  * How a holder takes up a session left behind under `root` (*Taken up*): what is left of its Claude Code's process group and of its
  * scope killed (`endScopeOf`), then
  * ended `canceled` where it was stopped, `failed` where it never named its session, `failed` with `limit: 'budget'` where its attempt
- * has spent its cap (`resumedRequest`), and else resumed by `start` under the same session id, with what is left of its cap — or
+ * has spent its cap (`resumedRequest`), `failed` with `error` where a secret its task names is not given now (`secretsGiven`), and else
+ * resumed by `start` under the same session id, with what is left of its cap — or
  * ended `failed` where `start` refuses it (a memory limit this host can no longer hold), so the next look does not take it up again. Its
  * servers' tokens and its login's copy are worked out again and refreshed where due (`withTokensGiven`, `handed`), never read off the
  * request it kept, and so is its config folder, made anew with the conversation of the one it ran under (`claudeFolderReady`), or that
@@ -394,6 +398,7 @@ const adoptIn =
     stopped: (run: AttachedRun) => boolean,
     gonePollMs: number,
     holds: () => boolean,
+    secrets: Secrets | undefined,
   ) =>
   async (run: AttachedRun) => {
     cutAsks(root, run.name);
@@ -404,8 +409,10 @@ const adoptIn =
     const { childPid: _, childStart: __, calling: ___, ownerStart: ____, cut: _____, hold: ______, cgroup: _______, ...rest } = run;
     const mine: AttachedFacts = { ...rest, ...thisHolder() };
     const resumed = resumedRequest(root, run);
-    const given = resumed && (await handed(await withTokensGiven(root, resumed)));
+    const asked = resumed && secretsGiven(secrets, resumed);
+    const given = asked?.kind === 'given' ? await handed(await withTokensGiven(root, asked.request)) : undefined;
     if (stopped(run) || !run.sessionId) return void writeRun(root, mine, stopped(run) ? 'canceled' : 'failed');
+    if (asked?.kind === 'refused') return void writeRun(root, { ...mine, error: asked.message }, 'failed');
     if (given === undefined) return void writeRun(root, { ...mine, limit: 'budget' }, 'failed');
     if (!holds()) return;
     const left = attachedRecordOf(run);
@@ -441,7 +448,25 @@ const interruptAsked = (root: string, at: Live | undefined, run: AttachedRun, re
     .catch(record);
 };
 
-/** The bounds a test shortens and the harness's bin, on top of the backend (`attachedSessions`'s `options`). */
+/**
+ * The secrets' values taken out of the run files of the sessions under `root` that have ended, which nothing else writes again: those
+ * written by a runtime that knew `config.secretEnv` and whose `writeRun` did not leave the values out. Each is written again as it stands
+ * (`noted`). An open session's is written as it is taken up. A write that fails is said, and the next holder tries again. To be removed
+ * once every store in use has been held once since (the card `drop-run-file-clearing`).
+ */
+const endedCleared = (root: string) =>
+  Effect.suspend(() =>
+    Effect.forEach(
+      [...everyRun(root).values()].filter((run) => !isOpen(run.state) && 'secretEnv' in run.request),
+      (run) =>
+        Effect.try({ try: () => writeRun(root, run, 'noted'), catch: failed('hold') }).pipe(
+          Effect.catch((e) => Effect.logWarning(`${run.name}'s run file still holds a secret's value: ${e.message}`)),
+        ),
+      { discard: true },
+    ),
+  );
+
+/** The bounds a test shortens, the harness's bin and the engine's secrets, on top of the backend (`attachedSessions`'s `options`). */
 type HolderBounds = {
   letGoMs?: number;
   callsShare?: number;
@@ -449,6 +474,7 @@ type HolderBounds = {
   gonePollMs?: number;
   memoryBeatMs?: number;
   harnessBin?: string;
+  secrets?: Secrets | undefined;
 };
 
 /**
@@ -464,7 +490,7 @@ type HolderBounds = {
  * @param root The engine's store root, under which each session's files are kept.
  * @param executable The Claude Code every session runs, a test's stand-in; absent, each session's start finds its own.
  * @param options The let-go's bound and share, the polls, the harness's bin and the backend, each its default
- *   where absent.
+ *   where absent, and `secrets`, what a session taken up is given its task's secrets by.
  */
 export const attachedSessions = (root: string, executable?: string, options: HolderBounds & { backend?: Backend } = {}) => {
   const live = new Map<string, Live>();
@@ -485,7 +511,7 @@ export const attachedSessions = (root: string, executable?: string, options: Hol
   const stopped = (run: AttachedRun) => fs.existsSync(filesOf(root, run.name).stop);
 
   const handed = claudeHandedOn(options.backend, { root, executable, harnessBin: options.harnessBin });
-  const adopt = adoptIn(root, handed, start, stopped, gonePollMs, () => holding && !draining);
+  const adopt = adoptIn(root, handed, start, stopped, gonePollMs, () => holding && !draining, options.secrets);
 
   const paused = (at: Live) => {
     if (!at.abort || at.letGo) return;
@@ -533,7 +559,7 @@ export const attachedSessions = (root: string, executable?: string, options: Hol
 
   return {
     hold: Effect.acquireRelease(
-      Effect.flatMap(Effect.context(), (held) =>
+      Effect.flatMap(Effect.andThen(endedCleared(root), Effect.context()), (held) =>
         Effect.sync(() => {
           context = held;
           holding = true;

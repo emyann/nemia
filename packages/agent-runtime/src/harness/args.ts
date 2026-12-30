@@ -118,7 +118,8 @@ export type HarnessArgs = {
   /**
    * Variables the session's process holds from secrets, as a Pod's container gives `env[].valueFrom.secretKeyRef`: the variable, and
    * the name of the secret its value is, `{ "API_TOKEN": "api-token" }`. Only names are journalled with the task; the engine's
-   * `secrets` gives each value at every spawn and it is written nowhere. Read and refused as `env` is, and a variable may not be in both.
+   * `secrets` gives each value at every spawn, and again each time a held session is taken up, and it is written nowhere. Read and
+   * refused as `env` is, and a variable may not be in both.
    * Refused unless an object whose keys are variable names and whose values are non-empty strings with no NUL in them.
    */
   secretEnv?: Record<string, string>;

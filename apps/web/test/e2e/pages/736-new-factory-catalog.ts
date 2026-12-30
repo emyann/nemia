@@ -21,7 +21,10 @@ const MADE = 'ground';
 /** A phone's window. */
 const NARROW = { width: 360, height: 800 };
 
-/** A scratch repository of packages holding one template: a workflow of one step, whose check runs a command on the machine. */
+/**
+ * A scratch repository of packages holding one template that asks one setting: a workflow of one step, whose check runs a command on the
+ * machine.
+ */
 function repository(repo: string) {
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.email=e@e', '-c', 'user.name=e', ...args], { cwd: repo, encoding: 'utf8' }).trim();
@@ -30,7 +33,7 @@ function repository(repo: string) {
   fs.mkdirSync(flow, { recursive: true });
   fs.writeFileSync(
     path.join(kit, 'nemia.yaml'),
-    `apiVersion: nemia.dev/v1alpha1\nkind: FactoryTemplate\nmetadata:\n  name: ${TEMPLATE}\n  description: Grinds a backlog into small changes.\nspec:\n  version: 1.0.0\n  hires: {}\n`,
+    `apiVersion: nemia.dev/v1alpha1\nkind: FactoryTemplate\nmetadata:\n  name: ${TEMPLATE}\n  description: Grinds a backlog into small changes.\nspec:\n  version: 1.0.0\n  settings:\n    grain: { type: string, description: How fine it grinds., default: coarse, ask: true }\n  hires: {}\n`,
   );
   fs.writeFileSync(path.join(flow, 'WORKFLOW.md'), '---\ndescription: Grinds one card.\n---\n\nGrind.\n');
   fs.writeFileSync(path.join(flow, 'pour.md'), '---\nkind: step\nplace: git\nbudget: 2\ncheck: npm run weigh\n---\n\nPour it.\n');
@@ -56,12 +59,31 @@ async function created(page: Page, dry: boolean, press: () => Promise<unknown>) 
   return { sent: answer.request().postDataJSON() as object, said: (await answer.json()) as { digest?: string } };
 }
 
-/** From the catalog's page: Create opens the form with the template chosen, after sdlc, its catalog and trust label on its tile. */
+/** How far the page runs past a phone's window, the window put back after. */
+async function pastNarrow(page: Page) {
+  const before = page.viewportSize();
+  await page.setViewportSize(NARROW);
+  const past = await widthPast(page);
+  if (before !== null) await page.setViewportSize(before);
+  return past;
+}
+
+/** From the catalog's row: the template's name opens its page, which shows its workflow and its catalog's trust, at a phone's width too. */
+async function opensItsPage(page: Page) {
+  await page.locator(`[data-item="${TEMPLATE}"]`).getByRole('link', { name: TEMPLATE, exact: true }).click();
+  await page.waitForURL((url) => decodeURIComponent(url.pathname) === `/templates/${SOURCE}`);
+  await idle(page);
+  const its = page.locator(`[data-template-page="${SOURCE}"]`);
+  await expectVisible(its.locator('[data-template-workflow="grind"]'), 'its page shows its workflow');
+  await expectVisible(its.locator('[data-trust="unreviewed"]'), "and its catalog's trust label");
+  await expectCount(its.locator('[data-trust="official"]'), 0, 'never as one Nemia builds in');
+  const past = await pastNarrow(page);
+  if (past > 0) throw new Refused(`the template's page fits a phone's width — it runs ${past} px past it`);
+}
+
+/** From its page: Create opens the form with the template chosen, after sdlc, its catalog and trust label on its tile. */
 async function opensOnTheTemplate(page: Page) {
-  await page
-    .locator(`[data-item="${TEMPLATE}"]`)
-    .getByRole('link', { name: `Create a factory from ${TEMPLATE}` })
-    .click();
+  await page.getByRole('link', { name: 'Create a factory' }).click();
   await page.waitForURL((url) => url.pathname === '/new-factory' && url.searchParams.get('template') === SOURCE);
   await idle(page);
   const tile = page.locator(`[data-template-offer="${SOURCE}"]`);
@@ -70,9 +92,13 @@ async function opensOnTheTemplate(page: Page) {
   await expectVisible(page.locator('[data-template-offer="sdlc"]'), 'beside the templates Nemia builds in');
 }
 
-/** Previewed by the real dry run, which files nothing: what it installs, its trust and who may approve, and Create in Preview's place. */
+/**
+ * Its setting filled and previewed by the real dry run, which files nothing: what it installs, its trust and who may approve, and Create
+ * in Preview's place.
+ */
 async function previews(page: Page) {
   await page.getByRole('textbox', { name: /^Name/ }).fill(MADE);
+  await page.locator('[data-template-setting="grain"]').getByRole('textbox').fill('fine');
   const { sent, said } = await created(page, true, () => page.getByRole('button', { name: 'Preview' }).click());
   const plan = page.locator('[data-factory-plan]');
   await expectVisible(plan.locator('[data-plan-installs="runs"]').getByText('grind/pour'), 'the plan says what it runs on the machine');
@@ -82,10 +108,7 @@ async function previews(page: Page) {
   const filed = await asked(page, 'GET', `/api/factories/${MADE}`);
   if (filed.status !== 404) throw new Refused(`a preview files nothing — the api reads ${MADE}, ${filed.status}`);
   await photographBothWidths(page, OUT, 'new-factory-catalog', 'plan');
-  const before = page.viewportSize();
-  await page.setViewportSize(NARROW);
-  const past = await widthPast(page);
-  if (before !== null) await page.setViewportSize(before);
+  const past = await pastNarrow(page);
   if (past > 0) throw new Refused(`the plan fits a phone's width — it runs ${past} px past it`);
   return { sent, digest: said.digest };
 }
@@ -100,14 +123,18 @@ async function makes(page: Page, { sent, digest }: { sent: object; digest: strin
   await idle(page);
   const read = await asked(page, 'GET', `/api/factories/${MADE}`);
   const source = (read.body as { spec?: { template?: { source?: string } } } | undefined)?.spec?.template?.source;
+  const { sets } = sent as { sets?: readonly string[] };
+  if (sets?.join() !== 'grain=fine') throw new Refused(`the setting filled is sent — the create sent ${JSON.stringify(sent)}`);
+  if (!/"grain":\s*"fine"/.test(JSON.stringify(read.body)))
+    throw new Refused(`${MADE} holds the setting — the api answered ${JSON.stringify(read.body)}`);
   if (source !== SOURCE) throw new Refused(`${MADE} is made from ${SOURCE} — the api answered ${read.status} ${source}`);
 }
 
 export default {
   /**
    * A factory made from a template a catalog lists, through the real api: a scratch repository holding one is added as an unreviewed
-   * catalog; its row on the catalog's page opens the form on it, the form previews it and Create files the plan's digest. The page takes
-   * back the factory, the catalog and the repository.
+   * catalog; its row on the catalog's page opens its page, which opens the form on it, the form previews it with its setting filled and
+   * Create files the plan's digest. The page takes back the factory, the catalog and the repository.
    */
   name: 'new-factory-catalog',
   route: '/',
@@ -122,6 +149,7 @@ export default {
       if (!added.ok()) throw new Refused(`the scratch catalog is added — the api answered ${added.status()} ${await added.text()}`);
       await page.goto(api(`/catalogs/${CATALOG}`), { waitUntil: 'load' });
       await idle(page);
+      await opensItsPage(page);
       await opensOnTheTemplate(page);
       await makes(page, await previews(page));
     } finally {

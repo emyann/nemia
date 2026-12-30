@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Template } from 'objects';
-import { Form, FormField, FormFields, TrustTag } from '@/components/look';
-import { RadioTile, RadioTileGroup } from 'ui/parts';
-import { Body } from 'ui/ds';
+import { PackageProblems } from '@/components/library/PackageParts';
+import { Form, FormField, FormFields, ReadTrouble, TrustTag } from '@/components/look';
+import { RadioTile, RadioTileGroup, Reading } from 'ui/parts';
+import { Body, Skeleton } from 'ui/ds';
 import { applyTemplate, createFactory } from '@/lib/api/factories';
+import { templateQuery } from '@/lib/api/templates';
 import type { CatalogTemplate } from '@/lib/catalogTemplates';
 import { templateChoiceOf, type RefusalPlace, type TemplateChoice } from '@/lib/factoryForm';
 import type { FactoryMade } from '@/lib/factoryStep';
 import { offeredTemplates } from '@/lib/packages';
-import { settingReadsOf, setsOf, startWordOf } from '@/lib/templateSettings';
+import { fieldlessOf, settingReadsOf, setsOf, startWordOf, valuesWith } from '@/lib/templateSettings';
 import { CatalogPlan, placeOf, rereadFactories, useCatalogPlan } from './CatalogPlan';
 import { TemplateSettings } from './TemplateSettings';
 
@@ -81,18 +83,36 @@ function Refused({ place, words }: { place: Exclude<RefusalPlace, 'name' | 'plan
   );
 }
 
-/** The settings of the template `chosen` with what the person gave them, each at its default until then; another template starts again. */
+/** What a person gave a template's settings: each field's value, and the `--set` words of a way out no field holds. */
+type Given = { readonly template: string; readonly values: Record<string, string>; readonly fieldless: readonly string[] };
+
+/** Nothing given, of no template. */
+const NOTHING: Given = { template: '', values: {}, fieldless: [] };
+
+/**
+ * The settings of the template `chosen` with what the person gave them, each at its default until then; another template starts again. A
+ * way out may give a setting the form draws no field for: its word is kept beside the fields' and sent with them.
+ */
 function useSettings(chosen: Template | undefined) {
-  const [given, setGiven] = useState<{ template: string; values: Record<string, string> }>({ template: '', values: {} });
+  const [given, setGiven] = useState(NOTHING);
   const reads = settingReadsOf(chosen?.spec.settings ?? {});
-  const kept = given.template === chosen?.metadata.name ? given.values : {};
-  const values = Object.fromEntries(reads.map((read) => [read.name, kept[read.name] ?? startWordOf(read)]));
+  const kept = given.template === chosen?.metadata.name ? given : NOTHING;
+  const values = Object.fromEntries(reads.map((read) => [read.name, kept.values[read.name] ?? startWordOf(read)]));
+  const keep = (next: Omit<Given, 'template'>) => setGiven({ template: chosen?.metadata.name ?? '', ...next });
   return {
     reads,
     values,
-    give: (setting: string, value: string) => setGiven({ template: chosen?.metadata.name ?? '', values: { ...values, [setting]: value } }),
-    clear: () => setGiven({ template: '', values: {} }),
+    sets: [...setsOf(reads, values), ...kept.fieldless],
+    give: (setting: string, value: string) => keep({ values: { ...values, [setting]: value }, fieldless: kept.fieldless }),
+    lay: (sets: readonly string[]) => keep({ values: valuesWith(reads, values, sets), fieldless: fieldlessOf(reads, sets) }),
+    clear: () => setGiven(NOTHING),
   };
+}
+
+/** The template a catalog lists that is chosen, read once it is: none while it is out, and why where it could not be read. */
+function useListed(source: string | undefined) {
+  const { data, error } = useQuery({ ...templateQuery(source ?? ''), enabled: source !== undefined });
+  return { template: data, error };
 }
 
 /** The create of an empty factory or of one from a template Nemia builds in, and where its refusal is said. */
@@ -113,10 +133,10 @@ function useCreate(onNameRefused: () => void) {
 
 /**
  * What the form holds and does: the name and the template chosen, its settings' values, the create that is out or refused, where the
- * refusal is said, and for a catalog's template its plan (`useCatalogPlan`), previewed by the form's press or by picking it with a name
- * typed. The choice is read again from the templates each time (`templateChoiceOf`); an edit of what caused a refusal takes it away,
- * another pick takes any away, and either an edit of the name or another pick drops the plan. The refusal said is the one of what the
- * form is on: the plan's for a catalog's template, the create's for any other.
+ * refusal is said, and for a catalog's template what the api read of it and its plan (`useCatalogPlan`), previewed by the form's press
+ * once it is read. The choice is read again from the templates each time (`templateChoiceOf`); an edit of what caused a refusal takes it
+ * away, another pick takes any away, and an edit of the name or of a setting, or another pick, drops the plan. The refusal said is the
+ * one of what the form is on: the plan's for a catalog's template, the create's for any other.
  */
 function useFactoryForm(
   { templates, catalogs, asked, onMade }: Pick<FormProps, 'templates' | 'catalogs' | 'asked' | 'onMade'>,
@@ -134,20 +154,21 @@ function useFactoryForm(
   const chosenName = choice.kind === 'template' ? choice.name : undefined;
   const chosen = offered.find((t) => t.metadata.name === chosenName && readable(t));
   const source = listed.find((t) => t.source === chosenName)?.source;
-  const settings = useSettings(chosen);
+  const read = useListed(source);
+  const from = chosen ?? (read.template && readable(read.template) ? read.template : undefined);
+  const settings = useSettings(from);
   const { create, refused } = useCreate(onNameRefused);
-  const planned = useCatalogPlan(name, (made) => onMade(made, 'template'), onNameRefused);
+  const planned = useCatalogPlan(name, (made) => onMade(made, 'template'), onNameRefused, settings.lay);
   const edited = (place: RefusalPlace) => {
     if (refused?.place === place) create.reset();
   };
   const out = create.isPending || planned.out;
-  const ready = name.trim() !== '' && (choice.kind === 'none' || chosen !== undefined || source !== undefined) && !out;
+  const ready = name.trim() !== '' && (choice.kind === 'none' || from !== undefined) && !out;
   const send = () => {
     if (!ready) return;
-    if (source !== undefined) return planned.preview(source, 'press');
-    const from = chosen && { template: chosen.metadata.name, sets: setsOf(settings.reads, settings.values) };
+    if (source !== undefined) return planned.preview(source, settings.sets);
     create.mutate(
-      { name: name.trim(), from },
+      { name: name.trim(), from: from && { template: from.metadata.name, sets: settings.sets } },
       { onSuccess: (_answer, sent) => onMade(sent.name, sent.from === undefined ? 'scratch' : 'template') },
     );
   };
@@ -165,20 +186,21 @@ function useFactoryForm(
     offered,
     listed,
     choice,
-    chosen,
+    from,
+    read: source === undefined ? undefined : read,
     unknown: choice.kind === 'unchosen' && !offered.some((t) => t.metadata.name === asked) ? asked : undefined,
     onPick: (tile: string) => {
       setPicked(tile === NONE ? { kind: 'none' } : { kind: 'template', name: tile });
       settings.clear();
       create.reset();
-      planned.forget();
-      if (name.trim() !== '' && listed.some((t) => t.source === tile)) planned.preview(tile, 'pick');
+      planned.drop();
     },
     reads: settings.reads,
     values: settings.values,
     onValue: (setting: string, value: string) => {
       settings.give(setting, value);
       edited('template');
+      planned.dropPlan();
     },
     refused: source === undefined ? refused : planned.refused,
     creating: create.isPending,
@@ -188,13 +210,25 @@ function useFactoryForm(
   };
 }
 
+/** What stands for a catalog's chosen template that cannot be filled in: its read still out, why it failed, or the problems it has. */
+function Unfilled({ read: { template, error } }: { read: ReturnType<typeof useListed> }) {
+  if (template !== undefined) return <PackageProblems problems={template.status.problems} />;
+  if (error !== null) return <ReadTrouble what="the template" error={error} />;
+  return (
+    <Reading label="Reading template…" className="flex flex-col gap-3">
+      <Skeleton className="h-12" />
+      <Skeleton className="h-14" />
+    </Reading>
+  );
+}
+
 /**
  * The template the factory is made from: a tile for each offered, one Nemia cannot read disabled with its problems, then one for each a
- * catalog lists, and No template last; under them what the chosen one gives and its settings, then its refusal. The tiles take no pick
- * while a preview or a create is out, and keep the focus while it is a preview.
+ * catalog lists, and No template last; under them what the chosen one gives and its settings, or what stands for a catalog's not read,
+ * then its refusal. The tiles take no pick while a preview or a create is out, and keep the focus while it is a preview.
  */
 function TemplateField({ form }: { form: ReturnType<typeof useFactoryForm> }) {
-  const { chosen, refused } = form;
+  const { from, refused } = form;
   return (
     <FormFields>
       <RadioTileGroup
@@ -232,16 +266,17 @@ function TemplateField({ form }: { form: ReturnType<typeof useFactoryForm> }) {
           {`No template named ${form.unknown}.`}
         </Body>
       )}
-      {chosen !== undefined && (
+      {from === undefined && form.read !== undefined && <Unfilled read={form.read} />}
+      {from !== undefined && (
         <>
-          <Gives template={chosen} />
+          <Gives template={from} />
           <TemplateSettings
-            key={chosen.metadata.name}
-            template={chosen}
+            key={from.metadata.name}
+            template={from}
             reads={form.reads}
             values={form.values}
             onChange={form.onValue}
-            isDisabled={form.creating}
+            isDisabled={form.out}
           />
         </>
       )}
@@ -263,14 +298,14 @@ type FormProps = {
 };
 
 /**
- * The one form that creates a factory, of the New factory page and of the welcome's factory step: a name, the template it is made from
- * or none, and that template's settings, those it asks open and the rest folded. It starts on the template the address asks, or the
- * first one offered. A setting left at its default is not sent, and another template picked starts its fields again. A template a catalog
- * lists is made only by the plan the api previews, drawn under the form with the press that files it (`CatalogPlan`): the form's own press
- * is then Preview, and it has none while a plan stands. A refusal is said in the api's words beside what caused it (`refusalPlaceOf`):
- * under the name, which takes the focus, under the template, in the plan's place, or beside Create; it goes once what caused it is
- * edited or another template is picked. Once the api answered, the factories are read again and `onMade` is told the factory's name and
- * how it was made, unless the person has left the form by then: they stay where they went.
+ * The one form that creates a factory, of the New factory page and of the welcome's factory step: a name, the template it is made from or
+ * none, and that template's settings, those it asks open and the rest folded. It starts on the template the address asks, or the first
+ * one offered. A setting left at its default is not sent, and another template picked starts its fields again. A template a catalog lists
+ * is read once chosen, and is made only by the plan the api previews, drawn under the form with the press that files it (`CatalogPlan`):
+ * the form's own press is then Preview, and it has none while a plan stands. A refusal is said in the api's words beside what caused it
+ * (`refusalPlaceOf`): under the name, which takes the focus, under the template, in the plan's place, or beside Create; it goes once what
+ * caused it is edited or another template is picked. Once the api answered, the factories are read again and `onMade` is told the
+ * factory's name and how it was made, unless the person has left the form by then: they stay where they went.
  */
 export function FactoryForm({ startsOnName = false, ...given }: FormProps) {
   const nameBox = useRef<HTMLDivElement>(null);

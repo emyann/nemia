@@ -1,11 +1,12 @@
 /**
  * What the form that creates a factory asks of a template's settings, off `Template.spec.settings` as the api serves it: where each is
- * drawn (`settingFieldOf`) and the `--set` word each field sends (`setWordOf`), both proved by
- * `contracts/template-settings.contract.ts`; each of a template's settings as the form reads it (`settingReadsOf`), and the words
- * a form sends (`setsOf`). Pure: the drawing is components/factory/TemplateSettings.tsx.
+ * drawn (`settingFieldOf`), the `--set` word each field sends (`setWordOf`) and the value such a word gives a field (`wordGivenOf`),
+ * proved by `contracts/template-settings.contract.ts`; each of a template's settings as the form reads it (`settingReadsOf`), the words a
+ * form sends (`setsOf`), and what a way out's words do to it: the fields once they are laid over them (`valuesWith`), and those no field
+ * can hold (`fieldlessOf`). Pure: the drawing is components/factory/TemplateSettings.tsx.
  */
 import type { TemplateSetting } from 'objects';
-import type { SettingFieldOf, TemplateSettingRead, SetWordOf } from '../../contracts/template-settings.contract.ts';
+import type { SettingFieldOf, TemplateSettingRead, SetWordOf, WordGivenOf } from '../../contracts/template-settings.contract.ts';
 
 export type { TemplateSettingRead } from '../../contracts/template-settings.contract.ts';
 
@@ -66,3 +67,39 @@ export const setsOf = (reads: readonly TemplateSettingRead[], given: Readonly<Re
     const word = setWordOf(read, given[read.name] ?? startWordOf(read));
     return word === null ? [] : [word];
   });
+
+/**
+ * The value the `--set` word `set` gives the setting `name`: all that follows its first `=`; null where it is another setting's or gives
+ * none.
+ * @param name The setting's name.
+ * @param set A `--set` word, `<name>=<value>`.
+ * @public tsverify proves it through this export.
+ */
+export const wordGivenOf: WordGivenOf = (name, set) => (set.startsWith(name + '=') ? set.slice(name.length + 1) : null);
+
+/**
+ * The fields' values with the `--set` words `sets` laid over them, the last word of a setting winning; a word of no declared setting is
+ * left out.
+ * @param reads The template's settings as the form reads them.
+ * @param values Each field's value as text, by the setting's name.
+ * @param sets The `--set` words, as a way out of a refusal gives them.
+ */
+export const valuesWith = (reads: readonly TemplateSettingRead[], values: Readonly<Record<string, string>>, sets: readonly string[]) => ({
+  ...values,
+  ...Object.fromEntries(
+    reads.flatMap(({ name }) =>
+      sets.flatMap((set) => {
+        const word = wordGivenOf(name, set);
+        return word === null ? [] : [[name, word] as const];
+      }),
+    ),
+  ),
+});
+
+/**
+ * The `--set` words no field of the form holds, as they were given: of a setting drawn nowhere, or of one the template does not declare.
+ * @param reads The template's settings as the form reads them.
+ * @param sets The `--set` words, as a way out of a refusal gives them.
+ */
+export const fieldlessOf = (reads: readonly TemplateSettingRead[], sets: readonly string[]) =>
+  sets.filter((set) => !reads.some((read) => settingFieldOf(read) !== 'none' && wordGivenOf(read.name, set) !== null));

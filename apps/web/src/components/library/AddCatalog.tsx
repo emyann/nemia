@@ -6,7 +6,8 @@ import { CutPress, CutTextField, FloatingAction, TextLink } from '@/components/l
 import { RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
 import { Body, Button, GrowSurface, GrowTrigger } from 'ui/ds';
 import { WriteRefusal } from '@/lib/api/read';
-import { addCatalog, CATALOGS_KEY } from '@/lib/api/catalogs';
+import { addCatalog } from '@/lib/api/catalogs';
+import { CATALOGS_KEY } from '@/lib/api/catalogSource';
 import { rankOn } from 'ui/facts/rank';
 import { CATALOG_TRUST_TILES } from '@/lib/words';
 

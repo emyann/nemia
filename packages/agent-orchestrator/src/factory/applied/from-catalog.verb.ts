@@ -47,12 +47,12 @@ const renamedInCatalog = Effect.fn('renamedInCatalog')(function* (
  * what an add-on it lists says the one named is called now.
  * @param given The source as the person typed it.
  * @param asked The kind of package asked for, where `given` names no block.
- * @param call The call that names it, which the refusal's way out makes again.
+ * @param call The call that names it, which the refusal's way out makes again; undefined for a read.
  */
 export const catalogPackage = Effect.fn('catalogPackage')(function* (
   given: string,
   asked: Extract<CatalogItemKind, 'template' | 'add-on'>,
-  call: RefusedCall,
+  call: RefusedCall | undefined,
 ) {
   const named = catalogNamed(given);
   if (named === undefined) return undefined;
@@ -62,8 +62,8 @@ export const catalogPackage = Effect.fn('catalogPackage')(function* (
   const item = record.read.items.find((one) => one.kind === kind && one.name === name);
   if (item === undefined || item.path === null) {
     const listed = record.read.items.filter((one) => one.kind === kind).map((one) => one.name);
-    const now = kind === 'add-on' ? yield* renamedInCatalog(name, record.read) : undefined;
-    if (now !== undefined)
+    const now = kind === 'add-on' && call !== undefined ? yield* renamedInCatalog(name, record.read) : undefined;
+    if (now !== undefined && call !== undefined)
       return yield* Effect.fail(
         new NotFound({
           message: `the catalog ${catalog} lists no ${kind} named ${name} at ${record.read.commit.slice(0, 7)}: it is called ${now} now.`,
@@ -139,13 +139,14 @@ const sourcesOf = (root: string, repository: string) =>
   path.join(root, 'sources', createHash('sha256').update(sameRepository(repository)).digest('hex').slice(0, 16));
 
 /**
- * The commit the store keeps for the repository of `from`, fetched first, by its name, where the store keeps none. Refused as the git place
- * refuses a fetch.
+ * The commit the store keeps for the repository of `from`, fetched first, by its name, where the store keeps none. A fetch refused because
+ * another reader put the commit there first is no refusal: the place moves a tree there whole. Refused as the git place refuses a fetch.
  * @param from The package's repository, its folder there and the commit it is pinned to.
  */
 const fetchedTree = Effect.fn('fetchedTree')(function* (from: PackageFrom) {
   const tree = path.join(sourcesOf(yield* StoreRoot, from.repository), from.commit);
-  if (!fs.lstatSync(tree, { throwIfNoEntry: false })?.isDirectory()) {
+  const kept = () => fs.lstatSync(tree, { throwIfNoEntry: false })?.isDirectory() === true;
+  if (!kept()) {
     const place = yield* Effect.serviceOption(PlaceService);
     if (Option.isNone(place))
       return yield* Effect.fail(
@@ -154,7 +155,10 @@ const fetchedTree = Effect.fn('fetchedTree')(function* (from: PackageFrom) {
           details: { kind: 'Catalog', causes: [{ reason: 'FieldValueInvalid', field: 'source' }], remedies: fetchFixes() },
         }),
       );
-    yield* Effect.provideService(snapshotted(from.repository, from.commit, tree, { kind: 'Catalog' }), PlaceService, place.value);
+    yield* snapshotted(from.repository, from.commit, tree, { kind: 'Catalog' }).pipe(
+      Effect.catchIf(kept, () => Effect.void),
+      Effect.provideService(PlaceService, place.value),
+    );
   }
   return tree;
 });

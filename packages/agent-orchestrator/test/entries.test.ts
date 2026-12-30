@@ -838,6 +838,7 @@ const PINNED: Record<string, string[]> = {
     'placeObject',
     'templateProgram',
     'templatePrograms',
+    'templateRevision',
     'templateTree',
     'appliedTemplateFiles',
     'appliedTemplateObject',

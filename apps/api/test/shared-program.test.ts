@@ -3,7 +3,8 @@
  * writes in the factories the program serves, each by that factory's own binding; a write in a factory it does not serve is refused, at
  * every access mode and though a RoleBinding there names a program of its name, since a token in no factory is held by none; and one in a
  * factory that has left is refused at once, a watch of it opened before ended with an ERROR. A caller that asks whether it may is answered
- * the same. Each answer is checked by its status and reason, never its words.
+ * the same. The write record names it in the factory it wrote in. Each answer is checked by its status and reason, and of its words only
+ * the command and the factory it names.
  */
 import { PERSON_TOKEN, root } from './harness.ts';
 import { test } from 'vitest';
@@ -120,7 +121,23 @@ test('a shared program writes in each factory it serves, and is refused in one i
   const everywhere = () => app().request('/api/runs', { headers: lander });
   assert.equal((await everywhere()).status, 200, 'a read across the store, at record');
   await refuses('press');
-  assert.equal(await reasonOf(await everywhere()), 'Ungranted', 'one factory it serves refuses what no role grants');
+  const refused = await everywhere();
+  assert.equal(await reasonOf(refused.clone()), 'Ungranted', 'one factory it serves refuses what no role grants');
+  assert.match(await refused.text(), /nemia access press record/, 'the factory at refuse is named, not the first it serves');
+});
+
+test('a write of a shared program is recorded under its name in the factory it wrote in, and in none where it does not serve', async () => {
+  for (const name of ['acorn', 'birch']) factory(name);
+  factory('cedar', false);
+  const lander = as(await landerToken());
+  for (const name of ['acorn', 'birch', 'cedar']) await noted(name, lander, `a note in ${name}`);
+  const res = await app().request('/api/auditevents', { headers: PERSON });
+  const { items } = (await res.json()) as { items: { user?: { username: string }; objectRef?: { namespace?: string } }[] };
+  const writerIn = (name: string) => items.find((one) => one.objectRef?.namespace === name && one.user?.username.endsWith(':lander'));
+  assert.deepEqual(
+    ['acorn', 'birch', 'cedar'].map((name) => writerIn(name)?.user?.username),
+    ['system:program:acorn:lander', 'system:program:birch:lander', 'system:program:store:lander'],
+  );
 });
 
 /** The events of a watch as they come, each read by `next`: undefined once the stream has ended. */

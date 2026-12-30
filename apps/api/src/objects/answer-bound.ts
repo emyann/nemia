@@ -223,7 +223,7 @@ const ungranted = (message: string) => new Forbidden({ details: { causes: [{ rea
  * @param who The session that called.
  * @param verdict What the call becomes (`callJudged`).
  * @param route The method and path of the request, which a refusal names.
- * @param serves The factories a shared program serves, one of which refuses what it asks in none.
+ * @param refusing The factory at refuse among those a shared program serves, which refuses what it asks in none of them.
  */
 const ungrantedAnswered = Effect.fnUntraced(function* (
   s: Effect.Success<typeof ServedNow>,
@@ -231,7 +231,7 @@ const ungrantedAnswered = Effect.fnUntraced(function* (
   who: Extract<GrantCaller, { readonly kind: 'subject' }>,
   verdict: CallVerdict,
   route: string,
-  serves: readonly string[] | undefined,
+  refusing: string | null,
 ) {
   const recorded = yield* Effect.tryPromise(() => s.inRequest(ungrantedRecorded(who, judged.request, judged.command))).pipe(Effect.exit);
   if (Exit.isFailure(recorded)) {
@@ -240,7 +240,7 @@ const ungrantedAnswered = Effect.fnUntraced(function* (
     return verdict.kind === 'refused' ? unjudged('the call could not be recorded') : undefined;
   }
   if (verdict.kind !== 'refused') return undefined;
-  const at = verdict.by === 'request' ? judged.request.factory : verdict.by === 'caller' ? (who.factory ?? serves?.[0] ?? null) : null;
+  const at = verdict.by === 'request' ? judged.request.factory : verdict.by === 'caller' ? (who.factory ?? refusing) : null;
   return ungranted(ungrantedWords(route, judged.request, judged.command, who, at, verdict.by === 'outside'));
 });
 
@@ -312,7 +312,7 @@ const grantJudged = Effect.fnUntraced(function* (
   const call = yield* Effect.promise(() => s.inRequest(callJudged(judged.request, who, held, false, serves)));
   if (call.kind === 'unread') return yield* unreadAnswered(call, endpoint, judged.command);
   if (call.verdict.kind === 'granted') return undefined;
-  if (who.kind === 'subject') return yield* ungrantedAnswered(s, judged, who, call.verdict, route, serves);
+  if (who.kind === 'subject') return yield* ungrantedAnswered(s, judged, who, call.verdict, route, call.refusing);
   return call.verdict.kind === 'refused' ? ungranted(userUngrantedWords(route, judged.request, judged.command, who.name)) : undefined;
 });
 

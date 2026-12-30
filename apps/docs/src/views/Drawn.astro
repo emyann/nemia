@@ -29,8 +29,8 @@ const plain = plainOf(example);
   <div class="beside">
     <div class="parts" data-parts>
       {example.draws === 'answers' && <p class="said">Read</p>}
-      {example.draws === 'moves' && <Moves view={view} plain={plain} client:visible />}
-      {(example.draws === 'reads' || example.draws === 'answers') && <WholeView view={view} plain={plain} />}
+      {(example.draws === 'moves' || example.draws === 'answers') && <Moves view={view} plain={plain} client:visible />}
+      {example.draws === 'reads' && <WholeView view={view} plain={plain} />}
       {example.draws === 'gate' && <Answers view={view} plain={plain} client:visible />}
       {
         example.draws === 'answers' && (

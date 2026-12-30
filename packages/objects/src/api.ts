@@ -100,8 +100,9 @@ const EventObject = Event.annotate({ identifier: 'Event' });
 const EventListObject = EventList.annotate({ identifier: 'EventList' });
 
 /**
- * The templates Nemia builds in, which no namespace holds, listed and read; and each one's documents, its workflows, agents and skills,
- * rendered with its settings' defaults and served in the Schemas a namespace serves them in, with origin `builtin`.
+ * The templates, which no namespace holds: those Nemia builds in, listed and read by name, and those a catalog lists, read alone by
+ * `<name>@<catalog>` at the commit the catalog read; and each one's documents, its workflows, agents and skills, rendered with its settings'
+ * defaults and served in the Schemas a namespace serves them in, with origin `builtin`.
  */
 class TemplatesGroup extends HttpApiGroup.make('templates').add(
   HttpApiEndpoint.get('listAll', '/api/templates', {
@@ -114,7 +115,7 @@ class TemplatesGroup extends HttpApiGroup.make('templates').add(
   ),
   HttpApiEndpoint.get('get', '/api/templates/:name', { params: templateParams, success: TemplateObject, error: objectErrors }).annotate(
     OpenApi.Description,
-    "Reads one of Nemia's templates by its name: its version, the instruction and rules it gives a factory, its settings and the agent it hires into each step. Answers the Template.",
+    "Reads one template by its name: its version, the instruction and rules it gives a factory, its settings, the agent it hires into each step, and for a catalog's its commit and trust label. Answers the Template. The template's name may be <name>@<catalog>: it is then read at the commit the catalog read, which is fetched the first time.",
   ),
   HttpApiEndpoint.get('workflows', '/api/templates/:name/workflows', {
     params: templateParams,
@@ -123,7 +124,7 @@ class TemplatesGroup extends HttpApiGroup.make('templates').add(
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Lists a template's workflows, rendered with its settings' defaults and served as a namespace serves them, with origin builtin. Answers a WorkflowList, or the same page as a Table where the request asks for one.",
+    "Lists a template's workflows, rendered with its settings' defaults and served as a namespace serves them, with origin builtin. Answers a WorkflowList, or the same page as a Table where the request asks for one. The template's name may be <name>@<catalog>: it is then read at the commit the catalog read, which is fetched the first time.",
   ),
   HttpApiEndpoint.get('workflow', '/api/templates/:name/workflows/:doc', {
     params: documentParams,
@@ -131,7 +132,7 @@ class TemplatesGroup extends HttpApiGroup.make('templates').add(
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Reads one workflow of a template, rendered with its settings' defaults, its steps filled by the template's hires as in a factory applied from it. Answers the Workflow.",
+    "Reads one workflow of a template, rendered with its settings' defaults, its steps filled by the template's hires as in a factory applied from it. Answers the Workflow. The template's name may be <name>@<catalog>: it is then read at the commit the catalog read, which is fetched the first time.",
   ),
   HttpApiEndpoint.get('agents', '/api/templates/:name/agents', {
     params: templateParams,
@@ -140,13 +141,16 @@ class TemplatesGroup extends HttpApiGroup.make('templates').add(
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Lists a template's agents, rendered with its settings' defaults and served as a namespace serves them, with origin builtin. Answers an AgentList, or the same page as a Table where the request asks for one.",
+    "Lists a template's agents, rendered with its settings' defaults and served as a namespace serves them, with origin builtin. Answers an AgentList, or the same page as a Table where the request asks for one. The template's name may be <name>@<catalog>: it is then read at the commit the catalog read, which is fetched the first time.",
   ),
   HttpApiEndpoint.get('agent', '/api/templates/:name/agents/:doc', {
     params: documentParams,
     success: AgentObject,
     error: definitionErrors,
-  }).annotate(OpenApi.Description, "Reads one agent of a template, rendered with its settings' defaults. Answers the Agent."),
+  }).annotate(
+    OpenApi.Description,
+    "Reads one agent of a template, rendered with its settings' defaults. Answers the Agent. The template's name may be <name>@<catalog>: it is then read at the commit the catalog read, which is fetched the first time.",
+  ),
   HttpApiEndpoint.get('skills', '/api/templates/:name/skills', {
     params: templateParams,
     query: listQuery,
@@ -154,13 +158,16 @@ class TemplatesGroup extends HttpApiGroup.make('templates').add(
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Lists a template's skills, rendered with its settings' defaults and served as a namespace serves them, with origin builtin. Answers a SkillList, or the same page as a Table where the request asks for one.",
+    "Lists a template's skills, rendered with its settings' defaults and served as a namespace serves them, with origin builtin. Answers a SkillList, or the same page as a Table where the request asks for one. The template's name may be <name>@<catalog>: it is then read at the commit the catalog read, which is fetched the first time.",
   ),
   HttpApiEndpoint.get('skill', '/api/templates/:name/skills/:doc', {
     params: documentParams,
     success: SkillObject,
     error: definitionErrors,
-  }).annotate(OpenApi.Description, "Reads one skill of a template, rendered with its settings' defaults. Answers the Skill."),
+  }).annotate(
+    OpenApi.Description,
+    "Reads one skill of a template, rendered with its settings' defaults. Answers the Skill. The template's name may be <name>@<catalog>: it is then read at the commit the catalog read, which is fetched the first time.",
+  ),
   HttpApiEndpoint.get('programs', '/api/templates/:name/programs', {
     params: templateParams,
     query: listQuery,
@@ -168,13 +175,16 @@ class TemplatesGroup extends HttpApiGroup.make('templates').add(
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Lists a template's programs, the long-lived commands the daemon keeps running for each factory made from it, a page at a time. Answers a ProgramList, or the same page as a Table where the request asks for one.",
+    "Lists a template's programs, the long-lived commands the daemon keeps running for each factory made from it, a page at a time. Answers a ProgramList, or the same page as a Table where the request asks for one. The template's name may be <name>@<catalog>: it is then read at the commit the catalog read, which is fetched the first time.",
   ),
   HttpApiEndpoint.get('program', '/api/templates/:name/programs/:doc', {
     params: documentParams,
     success: Program,
     error: definitionErrors,
-  }).annotate(OpenApi.Description, 'Reads one program of a template: the line it runs and the conditions it writes. Answers the Program.'),
+  }).annotate(
+    OpenApi.Description,
+    "Reads one program of a template: the line it runs and the conditions it writes. Answers the Program. The template's name may be <name>@<catalog>: it is then read at the commit the catalog read, which is fetched the first time.",
+  ),
 ) {}
 
 /**

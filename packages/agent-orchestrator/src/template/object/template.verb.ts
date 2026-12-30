@@ -1,9 +1,12 @@
 /**
- * The builtin templates as objects (`Template`, `TemplateList`, from `objects`), cluster-scoped, by name: each folder of the builtin
+ * The templates as objects (`Template`, `TemplateList`, from `objects`), cluster-scoped, by name. The list is the builtin ones: each folder of the builtin
  * templates (`builtinTemplatesIn`, at `BuiltinTemplates`) read through the Template door and checked (`templateReads`). Its `spec` is its
  * manifest's spec as written, each key kept only where it decodes as the object's (`TemplateSpec`), its `description` the manifest's
  * `metadata.description`; its `status` where it is read from, its content's digest, the names of its workflows, agents and skills, and
  * every problem, a key left out of the spec among them. A template that does not read is listed all the same, its problems saying why.
+ *
+ * A template a catalog lists is read alone, by `<name>@<catalog>` (`templateNamed`): its folder in the commit the catalog last read, fetched the
+ * first time (`catalogPackage`, `fetchedPackage`), its status saying the pin and the catalog's trust label.
  *
  * And a template's render (`templateTree`): rendered with its settings' defaults (`renderedAt`, which writes nothing), then written
  * once per content digest under the folder of renders (`TemplateRenders`, `<tmpdir>/nemia-templates-<uid>`), laid out as a factory's
@@ -23,7 +26,11 @@ import { digestOf, entriesIn, stageFolder, treeWiringOf, type Entry } from '../.
 import { renderedAt } from '../../factory/applied/rendered.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
+import { catalogPackage, fetchedPackage } from '../../factory/applied/from-catalog.verb.ts';
+import { kindRevisions } from '../../list-watch/kind-revisions.verb.ts';
 import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
+import { heldCatalog } from '../../skills/catalog.verb.ts';
+import { catalogNamed } from '../door/templates.ts';
 import { startingProblems } from '../starting.verb.ts';
 import { upgradeProblems } from '../upgrade-add-ons.verb.ts';
 import { problemLine } from '../template.store.ts';
@@ -33,7 +40,7 @@ import { isMap } from '../index.ts';
 import { TemplateSource } from '../door/templates.model.ts';
 import { BuiltinTemplates, builtinTemplatesIn, TemplateDoor } from '../door/templates.store.ts';
 
-/** A builtin template rendered on disk: its name, where it is read from, its digest, its render's folder, and the wiring it holds. */
+/** A template rendered on disk: its name, where it is read from, its digest, its render's folder, and the wiring it holds. */
 export type TemplateTreeRendered = {
   name: string;
   source: string;
@@ -240,7 +247,7 @@ const object = (at: AtRevisions, meta: { name: string; creationTimestamp: string
     status,
   }) satisfies Template;
 
-/** The folder of the builtin template `name`, or `NotFound` naming the list and the builtin templates there are. */
+/** The folder of the template `name`, or `NotFound` naming the list and the builtin templates there are. */
 const builtinNamed = Effect.fn('builtinNamed')(function* (name: string) {
   const folder = yield* BuiltinTemplates;
   const builtins = builtinTemplatesIn(folder);
@@ -248,7 +255,7 @@ const builtinNamed = Effect.fn('builtinNamed')(function* (name: string) {
   const has = builtins.length ? `the builtin templates are ${builtins.join(', ')}` : 'Nemia has no builtin template';
   return yield* Effect.fail(
     new NotFound({
-      message: `Nemia has no builtin template named ${name}: ${has}. Name one of them; GET /api/templates lists them.`,
+      message: `Nemia has no builtin template named ${name}: ${has}. Name one of them, or <name>@<catalog> for one a catalog lists; GET /api/templates lists them.`,
       details: { kind: 'Template', name },
     }),
   );
@@ -262,28 +269,69 @@ export const templateList = Effect.fn('templateList')(function* (query: ObjectQu
   return yield* objectsListed('Template', items, query, 'template', at.head);
 });
 
-/** The builtin template `name`, as a `Template`; `NotFound` where no builtin template has that name. */
-export const templateObject = Effect.fn('templateObject')(function* (name: string) {
-  return yield* templateAt(name, yield* builtinNamed(name), yield* atRevisions('Template', yield* StoreRoot));
+/** The template and catalog `name` says (`<name>@<catalog>`); undefined for a builtin's name, or a block's, which is no template. */
+const catalogOf = (name: string) => {
+  const named = catalogNamed(name);
+  return named?.block === undefined ? named : undefined;
+};
+
+/**
+ * Where the template `name` is read from: a builtin's folder, or for one a catalog lists its folder in the commit the catalog read, fetched
+ * where the store keeps none, with its pin and its catalog. `NotFound` where nothing has that name, `Invalid` where the commit cannot be
+ * fetched.
+ */
+const templateNamed = Effect.fn('templateNamed')(function* (name: string) {
+  const named = catalogOf(name);
+  const from = named === undefined ? undefined : yield* catalogPackage(name, 'template', undefined);
+  if (named === undefined || from === undefined) return { place: yield* builtinNamed(name) };
+  const { spec } = yield* heldCatalog(named.catalog);
+  return { place: yield* fetchedPackage(from), listed: { from, catalog: { name: named.catalog, trust: spec.trust } } };
 });
 
 /**
- * The builtin template `name` rendered with its settings' defaults, written once into `<TemplateRenders>/<digest>/<name>` as a
+ * The revision the template `name` and its documents stand at: a builtin's own, or for one a catalog lists its catalog's, whose record holds
+ * both the commit it is read at and its trust label. It writes nothing.
+ * @param name The template's name, a catalog's as `<name>@<catalog>`.
+ */
+export const templateRevision = Effect.fn('templateRevision')(function* (name: string) {
+  const named = catalogOf(name);
+  return named === undefined
+    ? (yield* kindRevisions('Template')).of(undefined, name)
+    : (yield* kindRevisions('Catalog')).of(undefined, named.catalog);
+});
+
+/**
+ * The template `name`, as a `Template`: a builtin's, or one a catalog lists; refused as `templateNamed` refuses.
+ * @param name The template's name, a catalog's as `<name>@<catalog>`.
+ */
+export const templateObject = Effect.fn('templateObject')(function* (name: string) {
+  const revision = String(yield* templateRevision(name));
+  const { place, listed } = yield* templateNamed(name);
+  const template = yield* templateAt(name, place, { stamp: () => revision, head: revision });
+  return { ...template, status: { ...template.status, ...listed } } satisfies Template;
+});
+
+/**
+ * The template `name`, a builtin or one a catalog lists, rendered with its settings' defaults, written once into `<TemplateRenders>/<digest>/<name>` as a
  * factory's tree is laid out (`workflows/<workflow>/`, `workflows/agents/`, `workflows/skills/`, `factory.json`, `NEMIA.md`, `RULES.md`),
- * reused untouched where it is there as this user's with the render's content (`renderStaged`); its workflows and hires. `NotFound` where
- * no builtin template has that name, `Invalid` where it does not render, its problems named, `Conflict` where the folder of renders, or
+ * reused untouched where it is there as this user's with the render's content (`renderStaged`); its workflows and hires. Refused as
+ * `templateNamed` refuses, `Invalid` where it does not render, its problems named, `Conflict` where the folder of renders, or
  * one in it on the way, is not this user's.
  */
 export const templateTree = Effect.fn('templateTree')(function* (name: string) {
-  const place = yield* builtinNamed(name);
+  const { place, listed } = yield* templateNamed(name);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
-  const read = yield* renderedAt({ source: place }, { sets: [], offered: {} });
+  const read = yield* renderedAt(listed === undefined ? { source: place } : { source: name, from: listed.from }, { sets: [], offered: {} });
   const wiring = 'problems' in read ? undefined : treeWiringOf(read.entries);
   if ('problems' in read || wiring === undefined || !('wiring' in wiring) || tree.digest === undefined) {
     const problems = 'problems' in read ? read.problems : wiring !== undefined && 'error' in wiring ? [wiring.error] : [];
+    const fix =
+      listed === undefined
+        ? `Give each setting a default in its nemia.yaml and fix each problem; nemia template lint ${place} checks it.`
+        : `Its repository, ${listed.from.repository}, is where each setting is given a default and each problem fixed; then read it again with nemia catalogs update ${listed.catalog.name}.`;
     return yield* Effect.fail(
       new Invalid({
-        message: `the template ${name} does not render with its settings' defaults${problems.length ? `:\n${problems.join('\n')}\n` : '. '}Give each setting a default in its nemia.yaml and fix each problem; nemia template lint ${place} checks it.`,
+        message: `the template ${name} does not render with its settings' defaults${problems.length ? `:\n${problems.join('\n')}\n` : '. '}${fix}`,
         details: { kind: 'Template', name },
       }),
     );
@@ -320,9 +368,9 @@ export const programObjectsOf = (tree: Pick<TemplateTreeRendered, 'source' | 'di
     );
 
 /**
- * A page of the programs the builtin template `name` declares (`programs/<name>/program.yaml`), as a `ProgramList`, sorted by name; what
+ * A page of the programs the template `name` declares (`programs/<name>/program.yaml`), as a `ProgramList`, sorted by name; what
  * `templateTree` refuses, it refuses.
- * @param name The builtin template's name.
+ * @param name The template's name, a catalog's as `<name>@<catalog>`.
  * @param query The list's query: its limit, its continue token and its label selectors.
  */
 export const templatePrograms = Effect.fn('templatePrograms')(function* (name: string, query: ObjectQuery) {
@@ -330,9 +378,9 @@ export const templatePrograms = Effect.fn('templatePrograms')(function* (name: s
 });
 
 /**
- * The program `program` of the builtin template `name`, as a `Program`; `NotFound` where the template declares none of that name, naming
+ * The program `program` of the template `name`, as a `Program`; `NotFound` where the template declares none of that name, naming
  * the list.
- * @param name The builtin template's name.
+ * @param name The template's name, a catalog's as `<name>@<catalog>`.
  * @param program The program's name.
  */
 export const templateProgram = Effect.fn('templateProgram')(function* (name: string, program: string) {

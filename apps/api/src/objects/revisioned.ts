@@ -7,7 +7,7 @@
  * numbered with no write (`kindRevisions`).
  */
 import type { Context as RequestContext } from 'hono';
-import { isWatchedKind, kindRevisions, type WatchedKind } from 'agent-orchestrator';
+import { isWatchedKind, kindRevisions, templateRevision, type WatchedKind } from 'agent-orchestrator';
 import type { ApiEnv } from '../layer.ts';
 import type { Listed } from '../watch/index.ts';
 
@@ -38,7 +38,7 @@ const API_STAMPED = new Set<string>([
  */
 const LISTED_ONLY = new Set<string>(['Role', 'ClusterRole', 'RoleBinding', 'ClusterRoleBinding', 'Catalog']);
 
-/** The template a request names (`/api/templates/<name>/…`), whose documents are served at the template's own revision. */
+/** The template a request names (`/api/templates/<name>/…`), whose documents are served at the revision the template stands at. */
 const TEMPLATE_PATH = /^\/api\/templates\/([^/]+)\//;
 
 const stampedOf = (body: unknown, asked: readonly string[] = []) => {
@@ -63,12 +63,12 @@ const withRevision = (object: unknown, revision: (namespace: string | undefined,
   return { ...object, metadata: { ...metadata, resourceVersion: String(revision(namespace, metadata.name)) } };
 };
 
-/** The revision of each object of a watched kind as the keyspace holds them now: a template's documents all at the template's own. */
+/** The revision of each object of a watched kind as the keyspace holds them now: a template's documents all at the template's (`templateRevision`). */
 async function revisionsOf(c: RequestContext<ApiEnv>, path: string, kind: WatchedKind) {
   const { of } = await c.var.runtime.runPromise(kindRevisions(kind));
   const template = TEMPLATE_PATH.exec(path)?.[1];
   if (template === undefined || kind === 'Template') return of;
-  const at = (await c.var.runtime.runPromise(kindRevisions('Template'))).of(undefined, template);
+  const at = await c.var.runtime.runPromise(templateRevision(decodeURIComponent(template)));
   return () => at;
 }
 

@@ -1,6 +1,6 @@
 /**
- * The templates group's handlers (`objects`' `Api`): the templates Nemia builds in, which no namespace holds, listed and read as objects
- * (`templateList`, `templateObject`), and each one's documents — its workflows, agents, skills and programs — served in the Schemas a
+ * The templates group's handlers (`objects`' `Api`): the templates, which no namespace holds, those Nemia builds in listed and read as
+ * objects, and those a catalog lists read by `<name>@<catalog>` (`templateList`, `templateObject`), and each one's documents — its workflows, agents, skills and programs — served in the Schemas a
  * namespace serves them in.
  *
  * A template's documents are its render with its settings' defaults (`templateTree`, written once per digest), read as a factory's tree
@@ -39,7 +39,7 @@ import { readsBounded } from '../objects/answer-bound.ts';
  * The request's services placed in the render `tree` of a template, as a factory made from it is, with the settings it was rendered with
  * where it has any: its workflows and hires the render's
  * wiring, no schedules, its tree the render's folder, on the request's repository, none where it reads none: its tree, yours and the
- * builtins are read then (`repoLayer`). the render of a builtin template (`templateTree`) or the base of a factory made from one
+ * builtins are read then (`repoLayer`). The render of a template (`templateTree`) or the base of a factory made from one
  * (`appliedTemplateTree`).
  * @param s The request's services.
  * @param tree The render's name, folder, wiring and settings.
@@ -58,7 +58,7 @@ export function placedIn(s: Served, tree: TemplateTreeRendered & { settings?: Fa
 }
 
 /** The list a template's document of `plural` is named in, said by a refusal of one it lacks. */
-const listPath = (name: string, plural: string) => `GET /api/templates/${name}/${plural}`;
+const listPath = (name: string, plural: string) => `GET /api/templates/${encodeURIComponent(name)}/${plural}`;
 
 /** The one object read of the one served, or a defect: `servedNamed` refused the name before anything was read. */
 const theOne = <T>([one]: readonly T[], doc: string) => {

@@ -172,7 +172,10 @@ function linkedBranch(dir: string, at: string, target: string) {
   git(dir, 'switch', '-q', 'main');
 }
 
-/** Where the branch holds a link to a folder outside, what `.worktreeinclude` lists before `beside`, the copy left out, and what arrives all the same. */
+/**
+ * Where the branch holds a link to a folder outside, what `.worktreeinclude` lists before `beside`, the copy left out, and what arrives
+ * all the same.
+ */
 const LINKED = [
   {
     name: 'a folder on the way to a listed file',

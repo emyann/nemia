@@ -6,10 +6,10 @@
  * in order; a merge that conflicts is left conflicted, markers and all, since resolving it is the step's work. Then what `.worktreeinclude`
  * lists in `repo` and git ignores there is copied in, never over a file already there, never through a link the worktree holds, never from
  * outside the repository, and never a `node_modules`, which the orchestrator makes. Asked with `given`, the folder `given.from` is then
- * written whole at `given.to` of the worktree, kept out of git by a `.gitignore` of `*` (`givenCopy`). Takes `{ repo, at, run, leaf, from, also, given?, again? }`; answers `{
- * workspace, branch, conflicts, notes, given? }`: `at`, `name`, the paths left unmerged, what a person should hear of the copies and of a
- * merge that failed, and `given.to` once copied. Refuses a `repo` that is no directory, an `at` that holds a worktree on another branch, a
- * cut git will not make, in git's words, and a copy `givenCopy` refuses.
+ * written whole at `given.to` of the worktree, kept out of git by a `.gitignore` of `*` (`givenCopy`). Takes `{ repo, at, run, leaf,
+ * from, also, given?, again? }`; answers `{ workspace, branch, conflicts, notes, given? }`: `at`, `name`, the paths left unmerged, what a
+ * person should hear of the copies and of a merge that failed, and `given.to` once copied. Refuses a `repo` that is no directory, an `at`
+ * that holds a worktree on another branch, a cut git will not make, in git's words, and a copy `givenCopy` refuses.
  */
 import fs from 'node:fs';
 import path from 'node:path';

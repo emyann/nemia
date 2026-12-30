@@ -36,7 +36,7 @@ import {
 } from './land.ts';
 import { SEND_BACKS as SENT_BACKS } from '../programs/landing/land-write.ts';
 import type { Nemia } from '@nemia/sdk';
-import { within } from '../programs/landing/command.ts';
+import { within } from '../programs/landing/here.ts';
 import { forwarded } from '../programs/landing/send-back.ts';
 
 /** What a pass did. */
@@ -207,7 +207,7 @@ test('the checkout is asked how it stands without entering a repository inside i
   fs.appendFileSync(path.join(nested, '.git', 'config'), `${configured}${filter}`);
   fs.writeFileSync(path.join(nested, '.git', 'info', 'attributes'), '* filter=planted\n');
   fs.writeFileSync(path.join(nested, 'x'), 'y\n');
-  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f' };
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => {} };
   const said = await within(at, async () => await forwarded(w.repo, 'main'));
   assert.ok(said.includes('is fast-forwarded to'));
   assert.ok(!fs.existsSync(ran), 'nothing its configuration names ran');

@@ -9,7 +9,8 @@
  * carries its fixes.
  */
 import { NemiaError } from '@nemia/sdk';
-import { ENTERS_NONE, Refusal, here, run } from './command.ts';
+import { ENTERS_NONE, Refusal, run } from './command.ts';
+import { here } from './here.ts';
 import { inTurn } from './in-turn.ts';
 import { fetched } from './landing.ts';
 import { SEND_BACKS, sendBackWrite } from './land-write.ts';

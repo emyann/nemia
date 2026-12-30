@@ -141,7 +141,7 @@ test('REFUSED: at the preview, a landing of now on sdlc 20 and one of the 2.x ke
     await invalid(upgrade('--to', now, '--template', COPY));
     assert.ok(await upgrade('--to', now, '--template', COPY, '--add-on', landing), name);
     const manifest = yaml.load(fs.readFileSync(path.join(landing, 'nemia.yaml'), 'utf8')) as { spec: { needs: { nemia: string } } };
-    assert.equal(manifest.spec.needs.nemia, '>=1.122.1', name);
+    assert.equal(manifest.spec.needs.nemia, '>=1.123.0', name);
   }
 });
 

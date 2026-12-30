@@ -12,7 +12,8 @@
 import fs from 'node:fs';
 import { type ConditionCall, program } from '@nemia/sdk';
 import { type Gate, acceptedHere, awaitingFiles, blendedWith, filesSaid, gatesBefore } from '../landing/accepted.ts';
-import { ENTERS_NONE, Unread, git, here, run, seconds, toItsEnd, walled } from '../landing/command.ts';
+import { ENTERS_NONE, Unread, git, run, seconds, walled } from '../landing/command.ts';
+import { here, toItsEnd } from '../landing/here.ts';
 import { type Handed, type Judging, answered, logged, orNotRun } from '../landing/hook.ts';
 import { inTurn } from '../landing/in-turn.ts';
 import { type Checkout, localWrite } from '../landing/land-write.ts';
@@ -269,6 +270,7 @@ const SETTINGS = { localCheck: 'string', landingCheckMemoryRequest: 'string' } a
 const land = program({
   name: 'land',
   description: "Lands the factory's runs one at a time in the repository's own checkout, once each change is judged there.",
+  shared: true,
   settings: SETTINGS,
 });
 

@@ -6,6 +6,7 @@ metadata:
   description: Pushes each change, opens its pull request, watches its CI and merges it.
 spec:
   run: node "$WF_CARRIED_FILES/github.mjs"
+  shared: true
   writes:
     - pushed
     - ci

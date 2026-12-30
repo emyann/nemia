@@ -3,7 +3,8 @@
  * (`tips`), what a commit leaves out of them (`leftOut`), the merge that brought them into the base (`mergeOf`), how two commits stand
  * (`descends`), and the one fetch of `origin`. A read that fails refuses.
  */
-import { Refusal, type Ran, git, here, run, sharedOf } from './command.ts';
+import { Refusal, type Ran, git, run, sharedOf } from './command.ts';
+import { here } from './here.ts';
 import { inTurn } from './in-turn.ts';
 
 /** A result branch of the run in this checkout, with its tip. */
@@ -98,7 +99,7 @@ export async function ancestry(head: string, tip: string) {
 }
 
 /**
- * The fetch of each repository asked for and not started yet, which every ask before it starts shares. A free lock starts its
+ * The fetch of each repository a factory asked for and not started yet, which every ask before it starts shares. A free lock starts its
  * work at once, so the work waits a turn before it takes its entry off: the entry is then there.
  */
 const queued = new Map<string, Promise<Ran>>();
@@ -109,13 +110,14 @@ const queued = new Map<string, Promise<Ran>>();
  */
 export const fetched = (cwd = here().cwd) => {
   const of = sharedOf(cwd) ?? cwd;
-  const asked = queued.get(of);
+  const key = `${here().factory} ${of}`;
+  const asked = queued.get(key);
   if (asked !== undefined) return asked;
   const made = inTurn({ kind: 'repository', of }, async () => {
     await Promise.resolve();
-    queued.delete(of);
+    queued.delete(key);
     return await run('git', ['fetch', 'origin'], cwd);
   });
-  queued.set(of, made);
+  queued.set(key, made);
   return made;
 };

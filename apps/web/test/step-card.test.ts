@@ -150,6 +150,19 @@ describe("stepCardOf: a step's card in each of its states, its facts, its note a
     assert.deepEqual(card.spend, { kind: 'meter', label: 'Spent', value: 3.71, max: 10, said: '$3.71 of $10' });
     assert.equal(card.note, null);
   });
+  test('a step done by a try that answered: when that try ended and how long it ran itself, not its whole session', () => {
+    const [first, second] = step().timeline;
+    const timeline = [
+      { ...first, session: { ...first.session!, endedAt: '2026-09-30T05:06:00.000Z', ranMs: 180_000, ran: '3m' } },
+      {
+        ...second,
+        said: null,
+        ran: { spawnedAt: '2026-09-30T05:04:00.000Z', endedAt: '2026-09-30T05:06:00.000Z', ms: 120_000, said: '2m' },
+      },
+    ];
+    const card = cardOf('design', STATUSES, [quiet('design', 'verified ✓', { tries: [aTry(1), aTry(2)], timeline })]);
+    assert.equal(card.time?.note, 'its last try ran 2m');
+  });
   test('a step done with no budget says its spend alone, with no meter', () => {
     const card = cardOf('design', STATUSES, [quiet('design', 'verified ✓', { tries: [aTry(1)], budget: null })]);
     assert.deepEqual(card.spend, { kind: 'words', label: 'Spent', said: '$3.71', note: '' });

@@ -16,9 +16,9 @@ import { answerWaitOf } from './turns.ts';
 export const TIMELINE_OF = ['try', 'check', 'step', 'round', 'run'] as const;
 
 /**
- * Which number a row is: the time `queued` and the time `ran`, in ms; a try's own `cost`, in dollars; a step's `tries`, a count; a `wall`
- * time, in ms; and of a run alone, its time in `check`, at a `gate`, and waiting on a person's `answer` to a step that signed off
- * blocked, in ms.
+ * Which number a row is: the time `queued` and the time `ran`, a try's its own, in ms; a try's own `cost`, in dollars; a step's `tries`, a
+ * count; a `wall` time, in ms; and of a run alone, its time in `check`, at a `gate`, and waiting on a person's `answer` to a step that
+ * signed off blocked, in ms.
  */
 export const TIMELINE_PARTS = ['queued', 'ran', 'cost', 'tries', 'wall', 'check', 'gate', 'answer'] as const;
 
@@ -47,8 +47,8 @@ const measured = (
 ) => parts.flatMap(([part, value]) => (value === null || value === undefined ? [] : [{ ...row, part, value }]));
 
 /**
- * The rows of one step of the timeline `tl`, named `label`: for each try with a session of its own, how long it was queued and how
- * long it ran; for each try, what it cost itself, where that was measured; for each try's checks, how long the first was queued and how
+ * The rows of one step of the timeline `tl`, named `label`: for each try with a session of its own, how long it was queued; for
+ * each try, how long it ran and what it cost itself, where that was measured; for each try's checks, how long the first was queued and how
  * long they ran together, a wait on a condition among it (`checksMsOf`); and how many tries the step took. None for a step with no try on
  * the clock.
  */
@@ -59,7 +59,7 @@ function stepRows(tl: Timeline, step: string, label: string, waits: readonly Con
     ...tries.flatMap((t) => [
       ...measured({ of: 'try', step, try: t.try, row: label }, [
         ['queued', t.session?.queuedMs],
-        ['ran', t.session?.ranMs],
+        ['ran', t.ran?.ms],
         ['cost', t.used?.costUsd],
       ]),
       ...measured({ of: 'check', step, try: t.try, row: `${label} check` }, [

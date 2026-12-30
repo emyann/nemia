@@ -10,7 +10,7 @@ import { ACCEPTED, ANSWERED, asking, budgets, gateRun, handing } from './gate';
 import { OWED, owed } from 'ui/stories/asked';
 import { KEEP } from 'ui/stories/questions';
 import { INTENT } from './closeout';
-import { clock, specOf } from './side';
+import { clock, ranAt, specOf } from './side';
 import { CHOICE, CHOICE_GRAPH, choiceAt } from './nodes';
 import { CODES, conditionCheck, measured, NOW, PLAN, runOf, stepOf, tryOf, waitingTry, waitNode } from './steps';
 import { PAGE_PICTURE, PHONE_PICTURE } from 'ui/stories/grounds';
@@ -232,7 +232,12 @@ const sharing = (cost: number | null) =>
     ...design,
     ...remembered(measured(stepOf(CODES.done, [tryOf(1, CODES.done, true, DESIGNED, false), tryOf(2, CODES.done, true, DESIGNED)]))),
     spec: design.spec,
-    timeline: [clock(1, 1.1), clock(2, cost, 1, cost === null ? "its session is try 1's, checked again" : "answered try 1's session: ran 2m00s")],
+    timeline: [
+      clock(1, 1.1),
+      cost === null
+        ? clock(2, null, 1, "its session is try 1's, checked again")
+        : { ...clock(2, cost, 1, "answered try 1's session"), ran: ranAt('2026-10-12T17:08:00.000Z', '2026-10-12T17:10:00.000Z', '2m00s') },
+    ],
   }) satisfies StepView;
 
 /** The design step whose first try, shown, was answered in its session and paid for, while the second still works there. */
@@ -243,7 +248,11 @@ const answeredAtWork = {
   shown: 1,
   timeline: [
     { ...clock(1, 1.1), session: AT_WORK },
-    { ...clock(2, null, 1, "answers in try 1's session"), turn: { asked: true, heldFrom: null, spawnedAt: NOW.toISOString(), endedAt: null } },
+    {
+      ...clock(2, null, 1, "answered try 1's session: the wait for the answer not known"),
+      turn: { asked: true, heldFrom: null, spawnedAt: NOW.toISOString(), endedAt: null },
+      ran: ranAt(NOW.toISOString(), null, 'still running, no end yet'),
+    },
   ],
 } satisfies StepView;
 

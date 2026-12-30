@@ -395,14 +395,17 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       [value('01 plan', 'queued'), value('01 plan', 'ran'), value('01 plan', 'cost'), value('01 plan', 'tries')],
       [
         [[1, 2 * MIN]],
-        [[1, 8 * MIN]],
+        [
+          [1, 5 * MIN],
+          [2, 3 * MIN],
+        ],
         [
           [1, 0.5],
           [2, 0.25],
         ],
         [['-', 2]],
       ],
-      "plan's session ran its two turns, 5 minutes and 3, on try 1; the answered try 2 is a turn of it, with a cost of its own and no time",
+      "plan's session ran its two turns, 5 minutes on try 1 and 3 on try 2, which answered it: each its own time and cost, queued once",
     );
     assert.deepEqual(value('02 implement', 'ran'), [
       [1, 10 * MIN],

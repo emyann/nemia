@@ -760,7 +760,7 @@ describe('steps past their budget on their own work: one that signed off blocked
 });
 
 describe('tries that share a session: each says what it cost itself, and the step is held to its cap on what they cost together', () => {
-  test("the served timeline gives each turn's try its own cost and a recheck's none, with whose session it is; the run read every turn", async () => {
+  test("the served timeline gives each turn's try its own cost and run time and a recheck's none, with whose session it is; the run read every turn", async () => {
     const { steps } = await timelineOf(app(), R3);
     const costs = steps.map(({ name, tries }) => [name, tries.map((t) => [t.sessionOf, t.used?.costUsd ?? null])]);
     assert.deepEqual(costs, [
@@ -782,6 +782,19 @@ describe('tries that share a session: each says what it cost itself, and the ste
       ],
     ]);
     assert.equal(steps[1].tries[2].used, null, 'a recheck ran no turn: nothing of it, rather than not measured');
+    assert.deepEqual(
+      steps.map(({ tries }) => tries.map((t) => t.ran === null)),
+      [
+        [false, false, false],
+        [false, false, true],
+      ],
+    );
+    for (const { name, tries } of steps)
+      assert.equal(
+        tries.reduce((ms, t) => ms + (t.ran?.ms ?? 0), 0),
+        tries[0].session?.ranMs,
+        `${name}'s tries add up to its session`,
+      );
     const run = await detail(R3);
     assert.match(run.status.read?.said ?? '', /^read 5k · wrote 500/, 'five turns, each once');
     assert.equal(stepOf(run, 'fix').used?.costUsd, 0.5, 'the current try, rechecked, is the last turn of its session');

@@ -1,8 +1,9 @@
 /**
  * When a command asked in a run's folder (`execIn`) starts, over the runtime's own engine under the store's own admission
  * (`storeAdmission`) and a planted machine, its queue full of sessions that wait for memory: ahead of every one of them whenever it was
- * asked, in the memory lent to the checks, and told what it waited for where its caller bounded the wait. A boundary test: the engine's
- * stand-in has no pass that admits, and the folder a command runs in is told by git.
+ * asked, in the memory lent to the checks, and told what it waited for where its caller bounded the wait. And when the install of a run's
+ * worktree (`treeFor`) starts behind the same queue. A boundary test: the engine's stand-in has no pass that admits, and the folder a
+ * command runs in is told by git.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +21,10 @@ import { ENGINE_MOVED, StoreWrites } from '../src/pace/pace.store.ts';
 import { gitPlaceLayer } from '../src/place/builtin.store.ts';
 import { engineOf, storeAdmission, storeLimits } from '../src/runtime-client.ts';
 import { runWith } from '../src/runner.ts';
-import { CHECK_PRIORITY, MOMENTUM } from '../src/status/status.ts';
+import { gitPlace } from '../place/git/place.ts';
+import type { Run } from '../src/record/record.ts';
+import { CHECK_PRIORITY, MOMENTUM, RAISED_AFTER_MS } from '../src/status/status.ts';
+import { treeFor } from '../src/workspace/install.verb.ts';
 import { run as aRun } from './assessed.ts';
 import { gitWorld } from './git-world.ts';
 import { runOver } from './placed.ts';
@@ -31,12 +35,13 @@ const PERSON = { kind: 'user', name: 'owner' } as const;
 
 /**
  * A store with the run `r-1` on a machine with `roomGi` above the floor, where every session that waits has waited past
- * `RAISED_AFTER_MS`, so each stands at `CHECK_PRIORITY`; its harness is by hand. What it answers with: `started`, which of some tasks
- * were started once a pass that frees what ended and one that gives it have gone; `session`, one filed as a step's next is; `finish`, a
- * task ended by its harness; `ask`, a command asked, once its task is filed; `ended`, its end, the passes going on until it is told; and
- * `woken`, what it answers while the engine passes only where it is said to have moved (`ENGINE_MOVED`), as the daemon's loop does.
+ * `RAISED_AFTER_MS`, or `raisedAfterMs` where given, so each stands at `CHECK_PRIORITY`; its harness is by hand. What it answers with:
+ * `started`, which of some tasks were started once a pass that frees what ended and one that gives it have gone; `session`, one filed as a
+ * step's next is; `finish`, a task ended by its harness; `install`, the install of the run's worktree filed as a pass files it; `ask`, a
+ * command asked, once its task is filed; `ended`, its end, the passes going on until it is told; and `woken`, what it answers while the
+ * engine passes only where it is said to have moved (`ENGINE_MOVED`), as the daemon's loop does.
  */
-const machineOf = (t: TestContext, roomGi: number, set: Env = {}) => {
+const machineOf = (t: TestContext, roomGi: number, set: Env = {}, raisedAfterMs = 0) => {
   const root = fs.realpathSync(scratch('wf-exec-admission-'));
   const repo = fs.realpathSync(scratch('wf-exec-admission-repo-'));
   gitWorld.repository(repo, { 'README.md': 'x\n' });
@@ -77,7 +82,7 @@ const machineOf = (t: TestContext, roomGi: number, set: Env = {}) => {
       defaultHarness: 'claude',
       ...storeAdmission(root, settingsOf(env), () => totalBytes),
       ...storeLimits(settingsOf(env)),
-      raiseWaiting: { priority: CHECK_PRIORITY, afterMs: 0 },
+      raiseWaiting: { priority: CHECK_PRIORITY, afterMs: raisedAfterMs },
       machine: () => ({ totalBytes, availableBytes: totalBytes }),
     }),
   );
@@ -106,6 +111,18 @@ const machineOf = (t: TestContext, roomGi: number, set: Env = {}) => {
     const name = [...sessions.keys()].find((it) => it.includes(id));
     assert.ok(name, `${id} is at work`);
     sessions.set(name, { ...sessions.get(name)!, state: 'completed', busy: false });
+  };
+  const install = async () => {
+    const workspace = path.join(root, 'worktrees', 'r-1', 'run');
+    const made = gitPlace().askNow('make', { repo, at: workspace, run: 'r-1', leaf: 'run', from: gitWorld.head(repo), also: [] });
+    assert.ok('answer' in made, JSON.stringify(made));
+    fs.writeFileSync(path.join(workspace, 'package-lock.json'), '{ this is no lockfile');
+    const run: Run = { ...aRun({}), id: 'r-1', repo, workspace, branch: 'main', isolate: true };
+    const f = { e, run, home: root, notes: [], mayFile: Effect.succeed(true), trees: new Map() };
+    assert.equal((await over(e, treeFor(f, 'build', workspace, 'cut'))).state, 'waiting');
+    const { task } = run.installs?.[workspace] ?? {};
+    assert.ok(task, 'its install is filed');
+    return task;
   };
   const ask = async (n: number, given: Partial<ExecInput> = {}) => {
     const input: ExecInput = { runId: 'r-1', command: 'true', caller: PERSON, ...given };
@@ -148,7 +165,7 @@ const machineOf = (t: TestContext, roomGi: number, set: Env = {}) => {
         }),
       ),
     );
-  return { view, pass, started, session, finish, ask, ended, woken };
+  return { view, pass, started, session, finish, install, ask, ended, woken };
 };
 
 const FULL = ['waits-1', 'waits-2', 'waits-3'];
@@ -229,6 +246,29 @@ describe('a command asked behind a full queue of sessions', () => {
       await m.ended(end);
     },
   );
+});
+
+describe("the install of a run's worktree behind a full queue of sessions", () => {
+  test('filed last, it starts before every session that waits, by an amount of its own', WAITED, async (t) => {
+    const m = machineOf(t, 4.5, {}, RAISED_AFTER_MS);
+    await m.session('at-work');
+    await m.pass();
+    for (const id of FULL) await m.session(id);
+    const id = await m.install();
+    assert.deepEqual(await m.started(id, ...FULL), []);
+    assert.deepEqual((await m.view(id)).waits, { for: 'memory', needBytes: 2.5 * GI, roomBytes: 0.5 * GI });
+    await m.finish('at-work');
+    assert.deepEqual(await m.started(id, ...FULL), [id]);
+  });
+
+  test('it starts in the memory kept for a person’s turn, where no session does', WAITED, async (t) => {
+    const m = machineOf(t, 8, { WF_KEPT_TURNS: '1' });
+    await m.session('at-work');
+    await m.pass();
+    await m.session('waits-1');
+    const id = await m.install();
+    assert.deepEqual(await m.started(id, 'waits-1'), [id]);
+  });
 });
 
 describe('REFUSED: a command given what it does not take, naming the field', () => {

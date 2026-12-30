@@ -3,8 +3,8 @@ import { expect, userEvent, within } from 'storybook/test';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { stepPartOf } from '@/lib/stepPart';
 import { PartDetail } from './PartDetail';
-import { CODES, NOW, PLAN, runOf, stepOf, toldInLayers, tryOf } from '../../../../.storybook/fixtures/steps';
-import { usedAt } from '../../../../.storybook/fixtures/side';
+import { AT, ENDED, CODES, NOW, PLAN, runOf, stepOf, toldInLayers, tryOf } from '../../../../.storybook/fixtures/steps';
+import { ranAt, usedAt } from '../../../../.storybook/fixtures/side';
 import { skippedHeadings } from 'ui/stories/play';
 import { Scaled } from '../../../../.storybook/scales';
 import { Unread } from '../../../../.storybook/unread';
@@ -184,7 +184,7 @@ const SPAN = {
   ran: '2m',
 } as const;
 
-/** The run of a done step whose three tries loaded two skills, none, and did not say, the third in the first's session. */
+/** The run of a done step whose tries loaded two skills, none, and did not say, the third and fourth in the first's session. */
 const triedWith = () => {
   const base = stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]);
   const tried = (n: number, skills: NonNullable<RunDetail['steps'][number]['timeline'][number]['skills']> | null, cost: number | null) => ({
@@ -195,28 +195,35 @@ const triedWith = () => {
     said: null,
     check: null,
     used: cost === null ? null : usedAt(cost),
+    ran: null,
     skills,
   });
   return runOf({
     ...base,
     timeline: [
-      tried(
-        1,
-        [
-          { skill: 'look', by: 'tool', origin: 'repository', file: null },
-          { skill: 'grill-me', by: 'path', origin: null, file: '/h/grill-me/SKILL.md' },
-        ],
-        2.1,
-      ),
+      {
+        ...tried(
+          1,
+          [
+            { skill: 'look', by: 'tool', origin: 'repository', file: null },
+            { skill: 'grill-me', by: 'path', origin: null, file: '/h/grill-me/SKILL.md' },
+          ],
+          2.1,
+        ),
+        session: { ...SPAN, ran: '5m30s' },
+        ran: ranAt('2026-10-12T17:00:00.000Z', '2026-10-12T17:01:00.000Z', '1m'),
+      },
       tried(2, [], 0.4),
       tried(3, null, null),
+      { ...tried(4, null, 0.3), session: null, sessionOf: 1, ran: ranAt(AT, ENDED, '4m30s') },
     ],
   });
 };
 
 /**
  * A step's tries on the clock, each saying the skills its session loaded: one by the Skill tool, one by a read of its SKILL.md, none
- * loaded, and a try whose session did not say. Each says its own cost too, or whose session it is in where it ran nothing.
+ * loaded, and a try whose session did not say. Each says how long it ran and its own cost too, one that answered an earlier try's
+ * session among them, or whose session it is in where it ran nothing.
  */
 export const Skills: StoryObj<typeof Detail> = {
   args: { run: triedWith() },
@@ -234,5 +241,11 @@ export const Skills: StoryObj<typeof Detail> = {
     await expect(cost(1)?.textContent).toBe('cost: $2.10');
     await expect(cost(2)?.textContent).toBe('cost: $0.40');
     await expect(cost(3)?.textContent).toBe("cost: in try 1's session");
+    const ran = (n: number) => canvasElement.querySelector(`[data-timeline-try="${n}"] [data-try-ran]`);
+    await expect(canvasElement.querySelector('[data-timeline-try="1"]'), "its own, not its session's 5m30s").toHaveTextContent(
+      'session: queued 1s, ran 1m',
+    );
+    await expect(ran(3)).toBeNull();
+    await expect(ran(4)?.textContent).toMatch(/^ran 4m30s · /);
   },
 };

@@ -13,4 +13,4 @@ export {
   workspacePlan,
 } from './workspace.ts';
 export type { Given, GivenInputs, Provisioned, WorkspacePlan } from './workspace.ts';
-export { installsWaited, isInstallTask, ownInstallTasks } from './install.ts';
+export { installsHolding, installsWaited, isInstallTask, judgedTasks, ownInstallTasks } from './install.ts';

@@ -1,6 +1,6 @@
 /**
- * Which turn of a session a try is, that turn's span, its wait on an answer and what each try of a session consumed: read off the record's
- * tries and the task's attempts. One table, each case a row. Pure: no disk, no engine.
+ * Which turn of a session a try is, that turn's span, its wait on an answer and what each try of a session ran and consumed: read off the
+ * record's tries and the task's attempts. One table, each case a row. Pure: no disk, no engine.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -107,11 +107,7 @@ describe("`turnOf`, `turnSpanOf` and `answerWaitOf`: which turn of a session a t
     assert.equal(three.turn!.endedAt, at('10:30'));
     assert.deepEqual(
       [one.said, two.said, three.said],
-      [
-        null,
-        "answered try 1's session: waited 6m00s for the answer, ran 9m00s",
-        "answered try 1's session: waited 4m00s for the answer, ran 6m00s",
-      ],
+      [null, "answered try 1's session: waited 6m00s for the answer", "answered try 1's session: waited 4m00s for the answer"],
     );
   });
   test('a turn sent back from a gate says it ran and waited on no answer; and a turn still running when an attempt of it ended says so, as `over` holds', () => {
@@ -126,10 +122,11 @@ describe("`turnOf`, `turnSpanOf` and `answerWaitOf`: which turn of a session a t
         [],
       ).steps.ask;
     const [, back] = filed([attempt(0, '10:00', '10:05', DONE), attempt(1, '10:11', '10:20', DONE)], 'input-required');
-    assert.equal(back.said, "answered try 1's session: ran 9m00s");
+    assert.deepEqual([back.said, back.ran?.said], ["answered try 1's session", '9m00s']);
     const [, running] = filed([attempt(0, '10:00', '10:05', BLOCKED), attempt(1, '10:10', '10:12')], 'running');
     assert.equal(running.turn!.endedAt, null, 'the task is neither settled nor signed and held: its last turn has not ended');
-    assert.equal(running.said, "answered try 1's session: waited 5m00s for the answer, still running");
+    assert.equal(running.said, "answered try 1's session: waited 5m00s for the answer");
+    assert.deepEqual(running.ran, { spawnedAt: at('10:10'), endedAt: null, ms: null, said: 'still running, no end yet' });
   });
   test('REFUSED: a turn that answers no blocked sign-off waited on no answer: work sent back from a gate, and a turn with a time missing', () => {
     const sentBack = [attempt(0, '10:00', '10:05', DONE), attempt(1, '10:11', '10:20', DONE)];
@@ -155,16 +152,20 @@ const paid = (turn: number, spawned: string, ended: string, costUsd: number | nu
   ...attempt(turn, spawned, ended, DONE),
   usage: costUsd === null ? null : { costUsd },
 });
-/** What each try of a step cost, the tries behind the current one replaced as `causes` says, all on one task; and what the task did. */
-const costsOf = (causes: TryCause[], attempts: AttemptClock[]) => {
-  const view: TaskClock = { phase: 'input-required', state: { brief: 'Do it.', settled: null, attempts } };
+/** The timeline of a step whose tries behind the current one were replaced as `causes` says, all on one task, and that task's view. */
+const heldOf = (causes: TryCause[], attempts: AttemptClock[], phase = 'input-required') => {
+  const view: TaskClock = { phase, state: { brief: 'Do it.', settled: null, attempts } };
   const run = {
     id: 'r-1',
     createdAt: at('09:59'),
     steps: { ask: { taskId: 'T', tries: causes.map((cause) => ({ taskId: 'T', cause })) } },
   } as unknown as Run;
-  const { ask } = timeline(run, new Map([['T', view]]), []).steps;
-  return { tries: ask.map((t) => t.used?.costUsd), session: taskUsage(view)?.costUsd };
+  return { tl: timeline(run, new Map([['T', view]]), []), view };
+};
+/** What each of those tries cost, and what the task did. */
+const costsOf = (causes: TryCause[], attempts: AttemptClock[]) => {
+  const { tl, view } = heldOf(causes, attempts);
+  return { tries: tl.steps.ask.map((t) => t.used?.costUsd), session: taskUsage(view)?.costUsd };
 };
 
 describe("a try's `used`: what it consumed itself, of a session several tries ran, the tries' adding up to the session's", () => {
@@ -200,4 +201,59 @@ describe("a try's `used`: what it consumed itself, of a session several tries ra
   ] as Array<[string, TryCause[], AttemptClock[], Array<number | undefined>, number | undefined]>) {
     test(name, () => assert.deepEqual(costsOf(causes, attempts), { tries, session }));
   }
+});
+
+describe("a try's `ran`: how long it ran itself, of a session several tries ran, the tries' adding up to the session's, which the run counts once", () => {
+  for (const [name, causes, attempts, tries, session] of [
+    [
+      'a session answered twice: each try its own turn, the gap between two attempts of a turn included and the waits for an answer not',
+      ['continue', 'continue'],
+      [attempt(0, '10:00', '10:05'), attempt(1, '10:10', '10:12'), attempt(1, '10:13', '10:20'), attempt(2, '10:24', '10:30')],
+      [5, 10, 6],
+      21,
+    ],
+    [
+      'two answers heard as one turn: on the try that heard both, and none on the try whose turn never ran',
+      ['continue', 'continue'],
+      [attempt(0, '10:00', '10:05'), attempt(2, '10:10', '10:20')],
+      [5, null, 10],
+      15,
+    ],
+    [
+      'a recheck between two turns ran none, and the try after it has its own',
+      ['recheck', 'continue'],
+      [attempt(0, '10:00', '10:05'), attempt(1, '10:10', '10:20')],
+      [5, null, 10],
+      15,
+    ],
+    [
+      'words said to the session past the run: a turn no try is of is on the latest try before it',
+      ['continue'],
+      [attempt(0, '10:00', '10:05'), attempt(1, '10:10', '10:20'), attempt(2, '10:30', '10:32')],
+      [5, 12],
+      17,
+    ],
+  ] as Array<[string, TryCause[], AttemptClock[], Array<number | null>, number]>) {
+    test(name, () => {
+      const { tl } = heldOf(causes, attempts);
+      assert.deepEqual(
+        tl.steps.ask.map((t) => t.ran && t.ran.ms! / MIN),
+        tries,
+      );
+      assert.deepEqual([tl.steps.ask[0].session!.ranMs, tl.run.ranMs, tl.run.tasks], [session * MIN, session * MIN, 1]);
+    });
+  }
+  test('a try answered has ended, and says how long it ran, while the turn that answered it runs or waits for a slot', () => {
+    const first = { spawnedAt: at('10:00'), endedAt: at('10:05'), ms: 5 * MIN, said: '5m00s' };
+    const answer = attempt(1, '10:10', null);
+    const running = heldOf(['continue'], [attempt(0, '10:00', '10:05', BLOCKED), answer], 'running').tl;
+    assert.deepEqual(running.steps.ask[0].ran, first);
+    assert.equal(running.steps.ask[0].session!.ranMs, null, "the session's own time is not known until it ends");
+    const waiting = heldOf(['continue'], [attempt(0, '10:00', '10:05', BLOCKED), { ...answer, spawnedAt: null }], 'running').tl;
+    assert.deepEqual(
+      waiting.steps.ask.map((t) => t.ran),
+      [first, null],
+    );
+    assert.match(waiting.steps.ask[1].said!, /not spawned$/);
+  });
 });

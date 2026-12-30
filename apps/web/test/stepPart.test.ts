@@ -484,3 +484,22 @@ test('a step the run says alone is drawn from its current try: its place words n
     'a giver not read says its label alone',
   );
 });
+
+test('a step whose next try waits for its install is at rest, says why, and dates its wait by the ask alone', () => {
+  const memory = { for: 'memory', needBytes: 2.5 * 2 ** 30, roomBytes: 2 ** 29, keptBytes: null } as const;
+  const failed = { ...coded('verified ✓'), phase: 'failed', reason: 'CheckFailed' } as const;
+  const headWith = (extra: Partial<Step>) =>
+    stepPartOf(
+      detail({ holding: null, steps: [step({ ...failed, queuedFor: { task: 'install', wait: memory }, ...extra })] }),
+      step().name,
+      NOW,
+    ).head;
+  const own = headWith({});
+  assert.deepEqual([own.state, own.kind, own.hue, own.tag.color], ['queued', 'done', 'none', 'neutral']);
+  assert.ok(own.note !== 'none' && own.note !== null && own.time !== 'none');
+  for (const fact of ['install', 'memory', '2.5Gi']) assert.ok(own.note.text.includes(fact), fact);
+  assert.deepEqual([own.time.label, own.time.value], ['Queued', '—'], 'never since its last try ended');
+  const asked = headWith({ pendingAsk: { act: 'retry', at: '2026-09-30T05:10:00.000Z' } });
+  assert.ok(asked.time !== 'none');
+  assert.deepEqual([asked.state, asked.time.label, asked.time.value], ['queued', 'Queued', '10m']);
+});

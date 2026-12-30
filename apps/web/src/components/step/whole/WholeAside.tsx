@@ -23,7 +23,7 @@ import { atCurrentTry, shownTryOf, useChosenTries, type RunDetail, type StepView
 import { sessionStandIn } from '@/lib/sessionStand';
 import { sentenceOf } from '@/lib/stepNews';
 import { stepPartOf, type StepPartModel } from '@/lib/stepPart';
-import { ranOf } from '@/lib/stepSide';
+import { ranNothing, ranOf } from '@/lib/stepSide';
 import { cn } from '@/lib/utils';
 import { RankWord } from '../../agent/RankWord';
 import { Approved, nextOf } from '../../gate/Gate';
@@ -209,16 +209,13 @@ function TryRows({ step }: { step: StepView }) {
 
 /**
  * What the try shown cost itself, or whose session it is in where it ran nothing of its own: on a step of several tries alone, whose
- * figure above is every try's, and not while the try is still at work, when nothing has priced it. A session's span is every turn's, so
- * a try a later one followed in its session has ended, whatever the session does since.
+ * figure above is every try's, and not while the try is still at work, when nothing has priced it.
  */
 function CostRow({ step }: { step: StepView }) {
   const shown = step.tries.length > 1 ? step.timeline.find((t) => t.try === step.shown) : undefined;
   const cost = shown && tryCostText(shown);
   if (!shown || !cost) return null;
-  const followed = step.timeline.some((t) => t.try > shown.try && t.sessionOf === (shown.sessionOf ?? shown.try));
-  const priced = followed || (shown.session === null ? shown.turn?.endedAt !== null : shown.session.at === 'ended');
-  return !shown.used || priced ? <Row name="Cost">{cost}</Row> : null;
+  return !shown.used || shown.ran?.endedAt ? <Row name="Cost">{cost}</Row> : null;
 }
 
 /** When the try shown ran, or a wait waited: nothing where neither its start nor its end is known. */
@@ -264,12 +261,15 @@ function Facts({
   );
 }
 
-/** How long the step took, or, for a node with no session, how long it decided or waited, nothing where that is not known. */
+/**
+ * How long the try shown ran, or, for a node with no session, how long it decided or waited, nothing where that is not known, nor for a
+ * try that ran nothing of its own: the step's time would say an earlier try's.
+ */
 function TimeTile({ step, head, node, now }: { step: StepView; head: StepPartModel['head']; node: ReturnType<typeof nodeOf>; now: Date }) {
   const ran = ranOf(step, now);
   const took = node === null ? ran && durationWords(ran.ms, 'minute') : nodeTook(node.kind, node.span, now);
   if (took !== null) return <Tile name="Time" value={took} />;
-  if (node !== null || head.time === 'none') return null;
+  if (node !== null || head.time === 'none' || ranNothing(step)) return null;
   return <Tile name={head.time.label} value={head.time.value} words={head.kind === 'come'} note={head.time.note} />;
 }
 

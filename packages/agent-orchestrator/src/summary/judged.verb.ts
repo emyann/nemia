@@ -8,6 +8,7 @@ import type { Settings } from '../config/config.store.ts';
 import { holdOf, unheldOf } from '../wait-point/wait-point.ts';
 import { Clock, Effect } from 'effect';
 import type { Actor, Blocker, QueuedFor, QueuedTask, RunAssignee, RunJoining } from 'objects';
+import { installsHolding } from '../workspace/index.ts';
 
 export type { RunAssignee };
 import { type Engine, nameFor } from '../runtime-client.ts';
@@ -199,8 +200,8 @@ export type RunHolding = {
  * neither working nor gone, and its status says nothing of it. Null for a step whose session was read — on the first request whose look
  * reads it, as nothing carries it.
  *
- * `queuedFor` is why the step's current task waits to start, its session's, else its check's, as the engine last judged it
- * (`queuedForOf`, off its view's `waits`): memory, a slot, or the store paused. Null where neither waits.
+ * `queuedFor` is why the step's current task waits to start, its session's, else its check's, else the install it waits for, as the
+ * engine last judged it (`queuedForOf`, off its view's `waits`): memory, a slot, or the store paused. Null where none waits.
  */
 export type StepNeeds = {
   needs: string | null;
@@ -752,7 +753,7 @@ export function needsOf(run: Run, name: string, views: Views, judged: Pick<Judge
 
 /**
  * Why a step's current task waits to start, as the engine last judged it: its session's wait, else that of the first
- * of its checks that waits (`queuedForOf`), with which; null where none waits.
+ * of its checks that waits, else that of the install it waits for (`queuedForOf`), with which; null where none waits.
  * @param run The run the step is of.
  * @param name The step's name.
  * @param views The engine's views of the tasks the request read.
@@ -763,5 +764,9 @@ const queuedOf = (run: Run, name: string, views: Views) => {
   const session = of(rec?.taskId);
   if (session) return { task: 'session', wait: session } satisfies StepNeeds['queuedFor'];
   const check = (rec?.check ? checkTasksOf(rec.check) : []).map(([, taskId]) => of(taskId)).find((wait) => wait !== null);
-  return check ? ({ task: 'check', wait: check } satisfies StepNeeds['queuedFor']) : null;
+  if (check) return { task: 'check', wait: check } satisfies StepNeeds['queuedFor'];
+  const install = installsHolding(run, name)
+    .map(of)
+    .find((wait) => wait !== null);
+  return install ? ({ task: 'install', wait: install } satisfies StepNeeds['queuedFor']) : null;
 };

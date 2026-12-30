@@ -160,6 +160,7 @@ test("a run's timeline decodes as its own answer, each step by its name with its
             said: null,
             check: null,
             used: null,
+            ran: { spawnedAt: '2026-10-14T09:00:01.000Z', endedAt: '2026-10-14T09:05:00.000Z', ms: 299000, said: '4m59s' },
             skills: null,
           },
         ],

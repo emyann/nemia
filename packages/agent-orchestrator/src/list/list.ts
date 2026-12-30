@@ -8,6 +8,7 @@ import { holdOf } from '../wait-point/wait-point.ts';
 import { slotWord, type RunSlot } from '../cap/cap.ts';
 import { waitingOnNeedsWord, type NeedWaited } from '../needs/index.ts';
 import { SETUP_WAIT } from '../setup/index.ts';
+import { installsHolding } from '../workspace/index.ts';
 import type { ToDecide } from '../ending/ending.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
 import { refusedCallsOf, type RefusedCalls } from '../keys/index.ts';
@@ -206,8 +207,8 @@ export interface ListingInput {
   readonly waitingOf?: (taskId: string) => string | undefined;
   /**
    * Why the runtime holds each queued task back from its admission (`admissionWaitOf` in views.verb.ts): a slot of its pool, or the memory
-   * it asks and the room there is. Said in the row's note (`admissionWords`), after its own words, for the step's task and its check's;
-   * the word and the codes stay the engine's. Left out, no row says one.
+   * it asks and the room there is. Said in the row's note (`admissionWords`), after its own words, for the step's task, its check's and
+   * its install's; the word and the codes stay the engine's. Left out, no row says one.
    */
   readonly admissionWaitOf?: (taskId: string) => HeldBack | undefined;
   /**
@@ -362,10 +363,9 @@ export const admissionWords = (wait: HeldBack) =>
       : `waits for a session slot: ${wait.pool} has ${wait.ceiling} at work (WF_MAX_CONCURRENT)`;
 
 /**
- * Each step's note with why the runtime holds its task or its checks' queued (`admissionWords`, each named check said by its
- * name), after the note's own words: read off
- * the views on every pass, so a step whose tasks wait for nothing reads as it did. In the note and not the word, so the word and the
- * codes stay the engine's and a room that moves leaves the feed's word alone.
+ * Each step's note with why the runtime holds its task, its checks' or the install it waits for queued (`admissionWords`, each named
+ * check said by its name), after the note's own words: read off the views on every pass, so a step whose tasks wait for nothing reads as it
+ * did. In the note and not the word, so the word and the codes stay the engine's and a room that moves leaves the feed's word alone.
  */
 const admissionNoted = ({ read, admissionWaitOf }: ListingInput, listed: Listing) => {
   if (!admissionWaitOf) return listed;
@@ -378,7 +378,8 @@ const admissionNoted = ({ read, admissionWaitOf }: ListingInput, listed: Listing
     steps: listed.steps.map((s) => {
       const rec = read.run.steps[s.name];
       const named = rec?.check?.tasks === undefined ? [] : Object.entries(rec.check.tasks).map(([name, id]) => said(id, `check ${name} `));
-      const words = [said(rec?.taskId, ''), ...(named.length ? named : [said(rec?.check?.taskId, 'check ')])].filter(Boolean);
+      const installs = installsHolding(read.run, s.name).map((id) => said(id, 'install '));
+      const words = [said(rec?.taskId, ''), ...(named.length ? named : [said(rec?.check?.taskId, 'check ')]), ...installs].filter(Boolean);
       return words.length ? { ...s, note: [s.note, ...words].filter(Boolean).join(' · ') } : s;
     }),
   };

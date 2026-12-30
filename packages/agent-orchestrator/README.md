@@ -595,7 +595,7 @@ for (`nemia retry`, `--round` among it: a `Retry` or a `Round` `by: 'ask'`) and 
 `ASKED_PRIORITY` (`status.ts`), above every filing of the work and below Nemia's own session; the run's own tries, a loop's `again`, a
 merge's round and every check keep their momentum. The engine keeps room for that priority (`keptRoom`, `storeAdmission`): `WF_KEPT_TURNS`
 places per pool beyond `WF_MAX_CONCURRENT` (1 when unset, 0 for none), and as many of a session's default ask of the machine's memory
-(`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), which no other work is admitted into, but that a check, or a line asked with `nemia exec`, may start in that memory, never in a
+(`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), which no other work is admitted into, but that a check, the install of a run's packages, or a line asked with `nemia exec`, may start in that memory, never in a
 kept place (`memoryLentTo`): it ends and gives it back, where a session or a program would hold it. Nothing running is stopped for it. A queued step or
 upgrade says why it waits, served as closed words (`queuedFor`: memory, a slot, or, for a step alone, the store paused) and said in `nemia get runs`'s note:
 `waits for memory: needs 2Gi, 1.5Gi free, 2.5Gi kept for a person's turn (WF_KEPT_TURNS)`, or `waits for the store to resume: paused
@@ -1733,12 +1733,17 @@ filed, it fills in the rest:
   npm said and to run it itself.
 - **An install is a task of the engine, walled** (`src/workspace/install.verb.ts`). It runs the scripts the
   branch's `package.json` and packages name, so it is never a process of the daemon: it is filed on the
-  `command` harness under `<run>-install.<folder>.<n>`, writes its folder and a cache of the run's own
+  `check` harness under `<run>-install.<folder>.<n>`, writes its folder and a cache of the run's own
   (`runs/<run>/cache`; a clone's is `caches/<clone>`), reaches the registry, and has no sign-in and an empty
   home. The pass that files it goes on: what waits on the folder is left out, the run's page says the packages
   are being installed and names `ae logs <task>`, and a later pass reads the end, tells it once and files the
   step (`installMove`, proved by `contracts/install-move.contract.ts`). `Run.installs` holds the last one of
-  each folder. It is ended after ten minutes, stopped by a cancel, and forgotten with the run. The run's cache
+  each folder. It asks `2560Mi` of the machine's memory
+  (`installMemoryRequest`), above the 2296Mi an `npm ci` of a repository of several workspaces was measured at; or what a session asks by
+  default where that is lower, and what a check asks where a session asks nothing. It is filed at `INSTALL_PRIORITY` (`src/status/status.ts`), a check's: above every session that
+  waits, but one raised after half an hour and filed before it, and it may start in the memory kept for a person's turn. While it waits to
+  start, each step it keeps from being filed says so (`installsHolding`): `install waits for memory: needs 2.5Gi, 512Mi free` in its note, and
+  `queuedFor` names the `install`. It is ended after ten minutes, stopped by a cancel, and forgotten with the run. The run's cache
   goes with its worktrees when they are torn down or pruned, or with their `node_modules` once it has rested an
   hour. A clone's stays, as the clone does: one a clone, reached by that clone's installs alone.
 - **Kept to its lockfile, at each filing.** A step merges its base, and a merge in between can move
@@ -3279,11 +3284,11 @@ kept nowhere:
   ended attempts had no cost on them.
 - **timeline** is where the step's time went (`timeline` in `src/timeline/timeline.ts`, pure): a row for each try's
   session and each try's check, in UTC — filed, spawned, ended; *queued*, filed → spawned, which is the wait
-  for a slot behind other runs; *ran*, spawned → ended; beside each try, what it used and cost itself, where that was measured, so the tries of one session add up to the session's. The spawn and the end are the engine's attempts; the
+  for a slot behind other runs; *ran*, spawned → ended; beside each try, how long it ran itself (`ran`) and what it used and cost itself, where that was measured, so the tries of one session add up to the session's. The spawn and the end are the engine's attempts; the
   filing is the one the task's view carries (`State.filedAt`), and a queue no view can
   time says `not known`, never `0s`. A try still running says `no end yet`. A try with no session of its own says so in a sentence (`said`) and names the try whose session it is in (`sessionOf`): one that
-  answered an earlier try's session says how long the step waited for the answer, where it asked one, and how long the turn ran, and one a
-  recheck reached, which used nothing, says whose session it checked again. After the steps, a total for each round of a loop that went round — the
+  answered an earlier try's session says how long the step waited for the answer, where it asked one, and one a
+  recheck reached, which ran and used nothing, says whose session it checked again. After the steps, a total for each round of a loop that went round — the
   steps that round files again, and none before or after the loop; named by its looping step when two loops
   went round — then the run's, every step's: queued and ran summed — so steps side by side add up to more than the wall — and the wall,
   first filed → last ended, `still going` while anything is in flight.
@@ -5132,11 +5137,11 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   (`deniedCounted`, each session's attempts from the first), by the pass that counts, before the span is made: a daemon restarted
   counts none twice, one that dies between the two loses that pass's, and a run started before the mark existed counts none.
 - **A finished run's timeline is spans, `run.timeline`, and no metric** (`TIMELINE_SPAN`, `timelineFacts` in `src/meter/step.ts`): one
-  for each number of the timeline its page shows (`timelineRows` in `src/timeline/rows.ts`): a try's time queued, its time at work and
+  for each number of the timeline its page shows (`timelineRows` in `src/timeline/rows.ts`): a try's time queued, its own time at work and
   its own cost, its check's two times, a step's tries, a round's wall time, and the run's wall time with its time queued, in its checks,
   at its gates and waiting on a person's answer to a step that signed off blocked (`answer`, `answerWaitOf` in `src/timeline/turns.ts`:
   from the end of the turn that asked to the first spawn of the turn the answer started). A try that answered an earlier try's session
-  has a row for its own cost and counts in the step's tries, and none for its time: the session's time is whole on the try that filed it. Each is a root of its own trace, of no length, at the moment it is made, and carries `value`, `of`, `part` and `row` (a
+  has a row for its own time at work and one for its own cost, counts in the step's tries, and has none queued: the session was filed once, by the try before it. Each is a root of its own trace, of no length, at the moment it is made, and carries `value`, `of`, `part` and `row` (a
   step's place in the workflow and its name, so the rows sort into the workflow's order), its `run`, its `try` where it has one, and
   `factory`, `workflow` and `outcome` (`succeeded` or `cancelled`), with `step` and `agent` on a step's rows. They are made once, on the
   first pass that reads the run over with nothing in flight, off every try's view (`everyTryOf`, read on that pass alone), and the run

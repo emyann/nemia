@@ -18,6 +18,7 @@ import {
   memoryLimit,
   memoryRequest,
   checkMemoryRequest,
+  installMemoryRequest,
   memoryReserved,
   metricsHourDays,
   metricsMinuteDays,
@@ -309,6 +310,16 @@ describe('each WF_ variable reads its default unset, empty or blank, and the val
         settingsOf({ WF_CHECK_MEMORY_REQUEST: '3072Mi' }).checkMemoryRequest,
       ],
       ['256Mi', '256Mi', '256Mi', '128Mi', '3Gi', '3072Mi'],
+    ],
+    [
+      "what a run's install asks: 2560Mi, or what a session asks where that is lower, or a check's where a session asks nothing",
+      () => [
+        installMemoryRequest({ WF_MEMORY_LIMIT: '8Gi', WF_MEMORY_REQUEST: '4Gi', WF_CHECK_MEMORY_REQUEST: '3Gi' }),
+        installMemoryRequest({ WF_MEMORY_LIMIT: '8Gi', WF_MEMORY_REQUEST: '2Gi' }),
+        installMemoryRequest({ WF_MEMORY_LIMIT: '1Gi' }),
+        installMemoryRequest({}),
+      ],
+      ['2560Mi', '2Gi', '1Gi', '256Mi'],
     ],
     ['WF_MEMORY_RESERVED a quantity, as written, padding trimmed', () => memoryReserved({ WF_MEMORY_RESERVED: ' 2Gi ' }), '2Gi'],
     [

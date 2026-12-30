@@ -269,8 +269,8 @@ export const SPAN_AT = ['unknown', 'queued', 'starting', 'running', 'ended', 'un
 /** One of `SPAN_AT`. */
 export type SpanAt = (typeof SPAN_AT)[number];
 
-/** Which task of a step waits to start: its session, or its check. */
-export const QUEUED_TASKS = ['session', 'check'] as const;
+/** Which task of a step waits to start: its session, its check, or the install of its packages, which comes before either. */
+export const QUEUED_TASKS = ['session', 'check', 'install'] as const;
 
 /** One of `QUEUED_TASKS`. */
 export type QueuedTask = (typeof QUEUED_TASKS)[number];
@@ -382,7 +382,7 @@ export type HandedHow = (typeof HANDED_HOW)[number];
 export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'changes', 'asks', 'link', 'commit'] as const;
 
 /**
- * What a step asks around its gate (`StepAsk`, run-step.ts): a `wait`, on a run or a card, met when that work succeeds; a `do`, something
+ * What a step asks around its gate (`StepAsk`, step-ask.ts): a `wait`, on a run or a card, met when that work succeeds; a `do`, something
  * only a person can do outside Nemia, met when a person says so.
  */
 export const STEP_ASK_KINDS = ['wait', 'do'] as const;

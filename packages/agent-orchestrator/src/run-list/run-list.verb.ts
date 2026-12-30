@@ -217,9 +217,9 @@ const pastOf = (after: string | { readonly name: string; readonly finishedAt: st
 const continuedPast = (token: string, finishedOrder: boolean) => (finishedOrder ? finishedAfter(token) : continuedAfter(token));
 
 /**
- * What a count by state and a page of finished runs say after the table they read, which holds them to the index that is already in the order they ask (state, then
- * newest first), of one factory where the list names one: SQLite, left to choose, takes another once it has statistics, which looks up
- * every row or sorts them. A list that names its runs reads those rows alone, by their names.
+ * What a count by state and a page of finished runs say after the table they read, which holds them to the index that is already in the
+ * order they ask (state, then newest first), of one factory where the list names one: SQLite, left to choose, takes another once it has
+ * statistics, which looks up every row or sorts them. A list that names its runs reads those rows alone, by their names.
  * @param query What the list is asked.
  */
 const byState = (query: RunQuery) => {

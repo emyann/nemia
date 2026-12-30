@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Schema } from 'effect';
 import { SKILL_GETS, type SkillGets } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
@@ -52,7 +53,7 @@ export function skillListFile(home: string, name: string) {
  * @param name The factory's name, `default` among them.
  */
 export const skillListStamp = (home: string, name: string) =>
-  (fs.statSync(skillListFile(home, name), { throwIfNoEntry: false })?.mtime ?? new Date(0)).toISOString();
+  (fileReads.statSync(skillListFile(home, name), { throwIfNoEntry: false })?.mtime ?? new Date(0)).toISOString();
 
 /**
  * The factory `name`'s list, `undefined` where it has no file. Refused (`Invalid`), naming the file and the fix, where the file does not
@@ -102,7 +103,7 @@ export function writeSkillList(home: string, name: string, list: SkillList) {
  * @param name The skill's name.
  */
 export function librarySkillOrigin(home: string, name: string) {
-  const holds = (dir: string) => fs.statSync(path.join(dir, name, 'SKILL.md'), { throwIfNoEntry: false })?.isFile() === true;
+  const holds = (dir: string) => fileReads.statSync(path.join(dir, name, 'SKILL.md'), { throwIfNoEntry: false })?.isFile() === true;
   if (holds(path.join(home, 'workflows', SKILLS_FOLDER))) return 'user' as const;
   return holds(BUILTIN_SKILLS) ? ('builtin' as const) : undefined;
 }

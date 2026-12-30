@@ -3,9 +3,10 @@
  * they write to her: what the keeper owes on a beat
  * (`nemiaDue`) and whether the conversation is quiet enough for her to rest (`quietOf`), both proved by
  * `contracts/nemia-keep.contract.ts`, the selectors of the feed that wake her (`NEMIA_SELECTORS`), the settings her session is filed with
- * (`nemiaSettings`), and her machine: where she is, read afresh from the facts the keeper reads (`nemiaStateOf`), what each act of
- * the keeper does to her (`nemiaMove`), both proved by `contracts/nemia-machine.contract.ts`, and her diagram, printed from those two
- * functions (`nemiaGraph`, `nemiaDiagram`).
+ * (`nemiaSettings`), the allow rules kept for her sessions once the person answered a prompt (`allowsKept`, proved by
+ * `contracts/allows-kept.contract.ts`), and her machine: where she is, read afresh from the facts the keeper reads (`nemiaStateOf`), what
+ * each act of the keeper does to her (`nemiaMove`), both proved by `contracts/nemia-machine.contract.ts`, and her diagram, printed from
+ * those two functions (`nemiaGraph`, `nemiaDiagram`).
  *
  * Pure. Her folder is `nemia.store.ts`'s, the keeper is `keep.verb.ts`, and the commands are `status.verb.ts` and `memory.verb.ts`.
  */
@@ -83,6 +84,7 @@ export function nemiaSettings(
   });
 }
 
+import type { AllowsKept } from '../../contracts/allows-kept.contract.ts';
 import type { HerSubscription, HerTask, Keeping, NemiaAct, NemiaDue, QuietOf } from '../../contracts/nemia-keep.contract.ts';
 import type { NemiaFacts, NemiaMove, NemiaMoved, NemiaState, NemiaStateOf } from '../../contracts/nemia-machine.contract.ts';
 
@@ -197,6 +199,15 @@ export const folderUnmade = (folder: string, threw: string) =>
  */
 export const nemiaPrompt = (body: string, custom: string | undefined) =>
   `${[body.trim(), ...(custom === undefined ? [] : [custom])].join('\n\n')}\n`;
+
+/**
+ * The allow rules kept for her sessions once the person answered one prompt: those kept already, and, where they chose Always allow, each
+ * rule of its ask not kept yet. An answer read twice adds nothing. Pure.
+ * @param kept The rules kept already.
+ * @param answered The prompt as the person answered it: whether they chose Always allow, and the rules its ask said that choice keeps.
+ */
+export const allowsKept: AllowsKept = (kept, answered) =>
+  answered.always ? [...kept, ...answered.saves.filter((rule) => !kept.includes(rule))] : [...kept];
 
 /** The custom words her session was last filed or told with, as the keeper records them: `words` absent for none. */
 export type ToldCustom = { words?: string };

@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Schema } from 'effect';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 
 /** A fix as its record holds it. */
 export const FixRecord = Schema.StructWithRest(
@@ -58,7 +59,7 @@ export function writeFixRecord(home: string, record: FixRecord) {
 export function fixRecords(home: string) {
   let names: string[];
   try {
-    names = fs.readdirSync(fixesDir(home));
+    names = fileReads.readdirSync(fixesDir(home));
   } catch {
     return [];
   }
@@ -104,7 +105,7 @@ export function latestFixRecord(
 export function readFixRecord(home: string, id: string) {
   if (id === '' || id.includes('/') || id.startsWith('.')) return undefined;
   try {
-    return Schema.decodeUnknownSync(Schema.fromJsonString(FixRecord))(fs.readFileSync(fixFile(home, id), 'utf8'));
+    return Schema.decodeUnknownSync(Schema.fromJsonString(FixRecord))(fileReads.readFileSync(fixFile(home, id), 'utf8'));
   } catch {
     return undefined;
   }

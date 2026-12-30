@@ -12,6 +12,26 @@ nemia factory upgrade myapp --to <version> --dry-run
 
 A version that isn't listed asks nothing special.
 
+## Upgrading to 22.1.0
+
+Version 22.1.0 adds a workflow, research, and an agent, Hypatia, who fills its steps. Research gathers evidence on a question and ends in
+a [report](/docs/sdlc/#research-before-you-decide) whose decision you accept or decline. The front door sends it the cards that need
+evidence before a decision. A build's design that lacks evidence now stops and asks for it.
+
+Its steps may spend up to $80 a run in all. Change a step's `budget` in your factory to raise or lower that.
+
+It needs Nemia 1.124.0 or later. An older Nemia can't read `triggerRule`, the line that lets a report go on without an angle that
+failed.
+
+1. Install that Nemia release and restart the daemon.
+2. Preview the upgrade, then run the command the preview prints:
+
+```bash
+nemia factory upgrade myapp --to 22.1.0 --dry-run
+```
+
+If you changed front-door, intake, build's design, or the factory's rules, the preview may ask you to settle a conflict there.
+
 ## Upgrading to 22.0.0
 
 In version 22.0.0, the add-on github-landing is named github, and one program, `github`, does what `ci-watch` and `land` did. The upgrade

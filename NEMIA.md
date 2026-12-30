@@ -8,6 +8,9 @@ team that works it is the `sdlc` template's, `packages/templates/sdlc/agents/`, 
 - Every run starts in this factory: `nemia start "<brief>" --workflows <workflow> --factory nemia`.
 - An idea that changes the model or needs more than one card goes to `intake` first (Iris interviews the person), and its build is
   started `--after` the intake run: `nemia start "<brief>" --workflows build --factory nemia --after <intake run>`.
+- A decision that rests on evidence nobody has goes to `research` first (sdlc 22.1.0 and later): `nemia start "<the question>" --workflows research
+  --factory nemia`. It ends in a report whose decision you accept or decline, by the commands of `packages/templates/sdlc/workflows/research/WORKFLOW.md`. A design
+  that stopped for that evidence is continued with the run's name: `nemia retry <build run> design --message "Research <run> is accepted. Read its report."`.
 - A change its card settles, needing no design whatever its size, goes to `quick` (`--workflows quick`, or `workflow: quick` on its card): implement, then a review,
   then a landing nobody is asked to approve — Agora's pass files it. `packages/templates/sdlc/workflows/quick/WORKFLOW.md` says what goes through it; a card that
   leaves a decision open goes straight to `build`.

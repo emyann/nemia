@@ -5,10 +5,10 @@
  * template is rendered, so who reads a setting there is read from the template's source the controller kept, by the list the render fills
  * (`filledParts`). A file that does not read is named, never passed over in silence. Writes nothing.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import type { FactorySettings, SettingReader } from 'objects';
+import { fileReads } from '../../file-reads/file-reads.store.ts';
 import type { ProposalCaller } from '../../caller/index.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { stepFiles, stepFills, workflowPageParts } from '../../folder/folder.ts';
@@ -30,9 +30,9 @@ import { readersOf, type ReadingPart } from './readers.ts';
 
 /** The parts of the workflow `workflow` in `dir` that a load fills: its page's machine needs, and each of its steps. */
 const workflowParts = (workflow: string, dir: string) => {
-  const files = fs.readdirSync(dir);
+  const files = fileReads.readdirSync(dir);
   const fileOf = (file: string) => path.posix.join('workflows', workflow, file);
-  const textOf = (file: string) => fs.readFileSync(path.join(dir, file), 'utf8');
+  const textOf = (file: string) => fileReads.readFileSync(path.join(dir, file), 'utf8');
   const needs = () => {
     const page = workflowPageParts(files.includes('WORKFLOW.md') ? textOf('WORKFLOW.md') : '');
     if (page.error !== undefined) throw new Error(page.error);

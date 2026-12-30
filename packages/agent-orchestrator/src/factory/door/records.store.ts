@@ -18,6 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
+import { fileReads } from '../../file-reads/file-reads.store.ts';
 import { fromThrow } from '../../door/door.store.ts';
 import { asideOf, entriesIn, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../../keyspace/import.store.ts';
 import { KeyRefused, type DocRecord, type Keyspace, type KeyTxn } from '../../keyspace/keyspace.store.ts';
@@ -366,7 +367,7 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
  */
 const foldersOf = (home: string) =>
   entriesIn(factoriesDirAt(home)).filter((entry) =>
-    fs.statSync(path.join(factoriesDirAt(home), entry), { throwIfNoEntry: false })?.isDirectory(),
+    fileReads.statSync(path.join(factoriesDirAt(home), entry), { throwIfNoEntry: false })?.isDirectory(),
   );
 
 /** The files of a factory's folder the kind takes up, each the record it becomes. */

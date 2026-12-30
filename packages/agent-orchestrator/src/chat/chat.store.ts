@@ -104,6 +104,7 @@ const PermissionSchema = Schema.Struct({
   blockedPath: Schema.optionalKey(Schema.String),
   always: Schema.Boolean,
   defaultToNo: Schema.Boolean,
+  saves: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
 });
 
 /** An ask's line: a line that says no kind is a question, as every line written before a permission was an ask. */

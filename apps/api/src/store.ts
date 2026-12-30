@@ -6,7 +6,18 @@
  * `workflowsOf`, `runObject`).
  */
 import { Context, Effect, Layer, Tracer } from 'effect';
-import { asked, engine, engineOf, runFound, runWith, PlaceService, type EngineService, stepNamesOf } from 'agent-orchestrator';
+import {
+  asked,
+  engine,
+  engineOf,
+  FileReads,
+  type ReadsHeld,
+  runFound,
+  runWith,
+  PlaceService,
+  type EngineService,
+  stepNamesOf,
+} from 'agent-orchestrator';
 
 /**
  * One pass of the run controller over the store, for a harness that serves the api with no daemon ticking (`--no-tick`): the board's
@@ -102,10 +113,10 @@ export async function taskOfStep(id: string, step: string, home: string) {
 
 /**
  * A package program run for a request: over the engine `e` (`runWith`), the place the app's layer gave, the store's root and its
- * settings (`at`), its
+ * settings (`at`), what the request reads files through (`at.reads`), its
  * spans children of the request's own on the app's tracer where `at.trace` names them (`RequestTrace`). Rejects with what the program
  * failed with or died of, as `runWith` does.
- * @param at The place, the store's root, its settings and the trace the program runs with.
+ * @param at The place, the store's root, its settings, what files are read through and the trace the program runs with.
  * @param e The engine the program runs over.
  * @param program The package's program.
  */
@@ -122,6 +133,7 @@ export const runPlaced = <A, E>(
         Effect.provideService(PlaceService, at.placeService),
         Effect.provideService(StoreRoot, at.home),
         Effect.provideService(StoreConfig, at.config),
+        Effect.provideService(FileReads, at.reads),
       ),
     ),
   );
@@ -138,16 +150,17 @@ const tracedIn = <A, E, R>(trace: RequestTrace | undefined, program: Effect.Effe
   trace === undefined ? program : program.pipe(Effect.withParentSpan(trace.span), Effect.withTracer(trace.tracer));
 
 /**
- * Where a request's package program runs: the place the app's layer gave, the store's root, and the trace its spans join
- * (`Served.placeService`, `Served.home`, `Served.trace`). `trace` is required, so that a site that has a request's names it, and one that
- * has none says so with `undefined`.
+ * Where a request's package program runs: the place the app's layer gave, the store's root, the trace its spans join and what it reads
+ * the store's files through (`Served.placeService`, `Served.home`, `Served.trace`, `Served.reads`). `trace` and `reads` are required, so
+ * that a site that has a request's names them, and one that has none says so with `undefined`.
  */
 export type Placed = {
   readonly placeService: PlaceService['Service'];
   readonly home: string;
   readonly config: StoreConfig['Service'];
   readonly trace: RequestTrace | undefined;
+  readonly reads: ReadsHeld | undefined;
 };
 
 /** The place a helper's package programs run on and the trace they join, without the root it takes apart: a request's `Served` is one. */
-export type RunsOn = Pick<Placed, 'placeService' | 'config' | 'trace'>;
+export type RunsOn = Pick<Placed, 'placeService' | 'config' | 'trace' | 'reads'>;

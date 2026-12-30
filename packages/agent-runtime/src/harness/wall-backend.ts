@@ -568,7 +568,7 @@ export const wallBackend = (at: WallAt) => {
         const links = linksOf(plan.grants, [...(r.config?.mounts ?? []).map((m) => m.path), ...reads, ...temps]);
         if (temp !== undefined) {
           const args = ['-p', seatbeltProfileOf(plan.grants, denied, links), p.cmd, ...p.args];
-          return { cmd: SEATBELT, args, env: temp.env };
+          return { cmd: SEATBELT, args, env: temp.env, temp: temp.folder };
         }
         const [cmd = 'bwrap', ...args] = bwrapArgvOf(plan.grants, home, cwd, [p.cmd, ...p.args], links);
         return { cmd, args };

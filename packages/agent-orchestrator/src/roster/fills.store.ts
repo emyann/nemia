@@ -6,8 +6,8 @@
  * the parser reads its `agent:` line, so a folder the loader refuses still says who fills its steps. Everything is read from disk on each
  * call; a factory's file is read, never written.
  */
-import fs from 'node:fs';
 import path from 'node:path';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { frontmatterKey } from '../former/former.ts';
 import { givenSkillOf } from '../keys/index.ts';
@@ -30,13 +30,13 @@ export function agentFileOf(workflowDir: string, name: string, places: Places) {
   if (/[\\/]/.test(name)) return undefined;
   return lookupRoots(workflowDir, places)
     .map((root) => path.resolve(root, AGENTS_FOLDER, `${name}.md`))
-    .find((file) => fs.lstatSync(file, { throwIfNoEntry: false }));
+    .find((file) => fileReads.lstatSync(file, { throwIfNoEntry: false }));
 }
 
 /** The agent a step file names (`agent:`), or none for a file that names none or cannot be read. */
 function writtenAgent(file: string) {
   try {
-    return frontmatterKey(fs.readFileSync(file, 'utf8'), 'agent');
+    return frontmatterKey(fileReads.readFileSync(file, 'utf8'), 'agent');
   } catch {
     return undefined;
   }
@@ -49,7 +49,7 @@ function writtenAgent(file: string) {
 function filledIn(from: FillPlace, dir: string, workflow: string, hires: ReadonlyMap<string, string>, places: Places) {
   let entries: string[];
   try {
-    entries = fs.readdirSync(dir);
+    entries = fileReads.readdirSync(dir);
   } catch {
     return [];
   }
@@ -128,7 +128,7 @@ const skillsLineOf = (text: string) =>
  */
 export const agentSkillsGiven = (file: string) => {
   try {
-    return skillsLineOf(fs.readFileSync(file, 'utf8'));
+    return skillsLineOf(fileReads.readFileSync(file, 'utf8'));
   } catch {
     return [];
   }
@@ -141,7 +141,7 @@ export const agentSkillsGiven = (file: string) => {
 export function agentFilesIn(root: string) {
   const agents = path.join(root, AGENTS_FOLDER);
   try {
-    return stepFiles(fs.readdirSync(agents)).map((file) => path.resolve(agents, file));
+    return stepFiles(fileReads.readdirSync(agents)).map((file) => path.resolve(agents, file));
   } catch {
     return [];
   }
@@ -194,13 +194,13 @@ export function stepSkillsNamed(repo: string | undefined, home: string, factory?
 export function stepTextsIn(dir: string) {
   let entries: string[];
   try {
-    entries = fs.readdirSync(dir);
+    entries = fileReads.readdirSync(dir);
   } catch {
     return [];
   }
   return stepFiles(entries).flatMap((entry) => {
     try {
-      return [{ step: path.basename(entry, '.md'), text: fs.readFileSync(path.join(dir, entry), 'utf8') }];
+      return [{ step: path.basename(entry, '.md'), text: fileReads.readFileSync(path.join(dir, entry), 'utf8') }];
     } catch {
       return [];
     }

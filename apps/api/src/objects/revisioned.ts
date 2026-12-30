@@ -7,8 +7,9 @@
  * numbered with no write (`kindRevisions`).
  */
 import type { Context as RequestContext } from 'hono';
-import { isWatchedKind, kindRevisions, templateRevision, type WatchedKind } from 'agent-orchestrator';
-import type { ApiEnv } from '../layer.ts';
+import { Effect } from 'effect';
+import { FileReads, isWatchedKind, kindRevisions, templateRevision, type WatchedKind } from 'agent-orchestrator';
+import { looking, type ApiEnv, type Services } from '../layer.ts';
 import type { Listed } from '../watch/index.ts';
 
 /** The kind a `<Kind>List` is of, where the keyspace watches it. */
@@ -63,15 +64,18 @@ const withRevision = (object: unknown, revision: (namespace: string | undefined,
   return { ...object, metadata: { ...metadata, resourceVersion: String(revision(namespace, metadata.name)) } };
 };
 
+/** How the stamp's programs are run: over the app's services, through the request's look. */
+type RunRead = <A, E>(program: Effect.Effect<A, E, Services>) => Promise<A>;
+
 /**
  * The revision of each object of a watched kind as the keyspace holds them now: a template's documents all at the template's
  * (`templateRevision`).
  */
-async function revisionsOf(c: RequestContext<ApiEnv>, path: string, kind: WatchedKind) {
-  const { of } = await c.var.runtime.runPromise(kindRevisions(kind));
+async function revisionsOf(run: RunRead, path: string, kind: WatchedKind) {
+  const { of } = await run(kindRevisions(kind));
   const template = TEMPLATE_PATH.exec(path)?.[1];
   if (template === undefined || kind === 'Template') return of;
-  const at = await c.var.runtime.runPromise(templateRevision(decodeURIComponent(template)));
+  const at = await run(templateRevision(decodeURIComponent(template)));
   return () => at;
 }
 
@@ -101,7 +105,8 @@ const servedAt = (
 
 /**
  * `list` answering objects of the kinds the api stamps at their revision: a list's items each, and its position the head read before it
- * was read; a single object read or written each. Any other answer as it is.
+ * was read; a single object read or written each. Any other answer as it is. A GET's revisions and its objects are read in one look at the
+ * store's files (`looking`), the head before either, so an edit by hand the head doesn't count is one a watch from it brings.
  * @param list The handler that answers a request.
  * @param kindsAt The kinds a request's endpoint answers, from its method and its path: none where it answers no object of the api's.
  */
@@ -111,16 +116,18 @@ export const revisioned =
     const path = new URL(request.url).pathname;
     const kinds = kindsAt(request.method, path);
     if (!kinds.some((kind) => stampedOf({ kind }) !== undefined)) return list(c, request);
-    const reads = request.method === 'GET';
     const listed = kinds.map(watchedListOf).find((of) => of !== undefined && API_STAMPED.has(of));
-    const head = reads && listed !== undefined ? (await c.var.runtime.runPromise(kindRevisions(listed))).head : undefined;
-    const response = await list(c, request);
-    if (!response.ok || !(response.headers.get('content-type') ?? '').includes('json')) return response;
-    const body: unknown = await response.clone().json();
-    const stamped = stampedOf(body, kinds);
-    if (stamped === undefined) return response;
-    const served = servedAt(body, stamped.list, await revisionsOf(c, path, stamped.kind), head);
-    const headers = new Headers(response.headers);
-    headers.delete('content-length');
-    return new Response(JSON.stringify(served), { status: response.status, headers });
+    return looking(c, async (reads) => {
+      const run: RunRead = (program) => c.var.runtime.runPromise(Effect.provideService(program, FileReads, reads));
+      const head = request.method === 'GET' && listed !== undefined ? (await run(kindRevisions(listed))).head : undefined;
+      const response = await list(c, request);
+      if (!response.ok || !(response.headers.get('content-type') ?? '').includes('json')) return response;
+      const body: unknown = await response.clone().json();
+      const stamped = stampedOf(body, kinds);
+      if (stamped === undefined) return response;
+      const served = servedAt(body, stamped.list, await revisionsOf(run, path, stamped.kind), head);
+      const headers = new Headers(response.headers);
+      headers.delete('content-length');
+      return new Response(JSON.stringify(served), { status: response.status, headers });
+    });
   };

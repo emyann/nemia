@@ -74,6 +74,11 @@ export type HarnessSpec = {
    */
   reads?: (r: SpawnRequest) => string[];
   /**
+   * The variables by which this harness's program is told to keep its own temp files in `folder`, the temp folder the session's wall made
+   * for it (`Wrap`), for a program that does not follow `TMPDIR`: laid over the wall's own. Absent: none.
+   */
+  tempEnv?: (folder: string, r: SpawnRequest) => Record<string, string>;
+  /**
    * The command that runs a brief to completion. Exit 0 is success; anything else is failure. `env`, when given, is laid over
    * the worker's own environment for this process alone: the engine's, less its telemetry (`withoutTelemetry`). `ranIn`, when
    * given, is the permission mode or sandbox the command runs the session in, for a harness whose output does not say it (Codex's
@@ -687,13 +692,15 @@ const forgetRunOf = (spec: HarnessSpec, root: string) =>
     })) satisfies NonNullable<RunnerOps['forget']>;
 
 /**
- * The harness's `command` behind the wall's `wrap` where the backend has one: its `cmd` and `args` wrapped, the wall's variables laid over
- * its own, the rest as it was.
+ * The command of `spec` for `r` behind the wall's `wrap` where the backend has one: its `cmd` and `args` wrapped, the wall's variables laid
+ * over its own, then the harness's for the temp folder the wall made (`tempEnv`), the rest as it was.
  */
-const walledOf = (wrap: Wrap | undefined, command: ReturnType<HarnessSpec['command']>, io: HarnessIO, own: string) => {
+const walledOf = (wrap: Wrap | undefined, spec: HarnessSpec, r: SpawnRequest, io: HarnessIO, own: string) => {
+  const command = spec.command(r, io);
   if (wrap === undefined) return command;
-  const { env, ...walled } = wrap({ cmd: command.cmd, args: command.args, files: walledFilesOf(io, own) });
-  return { ...command, ...walled, ...(env === undefined ? {} : { env: { ...command.env, ...env } }) };
+  const { cmd, args, env, temp } = wrap({ cmd: command.cmd, args: command.args, files: walledFilesOf(io, own) });
+  const added = { ...env, ...(temp === undefined ? {} : spec.tempEnv?.(temp, r)) };
+  return { ...command, cmd, args, ...(Object.keys(added).length === 0 ? {} : { env: { ...command.env, ...added } }) };
 };
 
 /**
@@ -1110,7 +1117,7 @@ const runnerOf = (spec: HarnessSpec, root: string, { keep, ...bounds }: RunnerBo
             stop: stopFile(r.name),
             launched: launchedFile(r.name),
           });
-          const { cmd, args, env, ranIn } = walledOf(wrap, spec.command(r, io), io, ownFolderOf(runPathOf(spec, root, r.name)));
+          const { cmd, args, env, ranIn } = walledOf(wrap, spec, r, io, ownFolderOf(runPathOf(spec, root, r.name)));
           const input = spawnInput(spec, r, inboxFile(r.name));
           const plan = {
             name: r.name,

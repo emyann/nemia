@@ -42,8 +42,8 @@ export const rereadFactories = async (client: QueryClient) => {
   void client.invalidateQueries({ queryKey: ['readiness'] });
 };
 
-/** What asked a preview: the form's press, a tile picked with a name typed, or a way out of a refusal, whose press goes with it. */
-type AskedBy = 'press' | 'pick' | 'fix';
+/** What asked a preview: the form's press, or a way out of a refusal, whose press goes with it. */
+type AskedBy = 'press' | 'fix';
 
 /** What was last refused, a preview or a filing, with the make it answers. */
 type Refused = { readonly make: PlannedMake; readonly of: 'preview' | 'filing'; readonly error: Error };
@@ -63,41 +63,45 @@ const remadeOf = (make: PlannedMake, preview: (make: PlannedMake) => void, out: 
 };
 
 /**
- * The preview and the filing of a factory made from a catalog's template. The settings a way out gave are kept for the previews after it,
- * until another template is picked (`forget`). A filing refused in the plan's place drops the plan, so the person previews again. What
- * answers a press takes the focus of the press that went, by `line`; what answers a pick leaves it on the tile.
+ * The preview and the filing of a factory made from a catalog's template. The settings are the form's, told those a way out gave
+ * (`onSets`). A filing refused in the plan's place drops the plan, so the person previews again. What answers a press takes the focus of
+ * the press that went, by `line`.
  * @param name The factory's name, as typed.
  * @param onMade Told the factory's name once it is filed and the factories are read again, unless the person has left the form.
  * @param onNameRefused Called when a refusal is the name's, which the form says under it.
+ * @param onSets Told the `--set` words a way out previews with, for the form to hold.
  */
-export function useCatalogPlan(name: string, onMade: (name: string) => void, onNameRefused: () => void) {
+export function useCatalogPlan(
+  name: string,
+  onMade: (name: string) => void,
+  onNameRefused: () => void,
+  onSets: (sets: readonly string[]) => void,
+) {
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState<{ make: PlannedMake; plan: FactoryAddPlan } | null>(null);
   const [refused, setRefused] = useState<Refused | null>(null);
-  const [sets, setSets] = useState<readonly string[]>([]);
   const [arrived, setArrived] = useState(0);
   const line = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (arrived > 0) line.current?.focus();
   }, [arrived]);
-  const refuse = (what: Refused, by: AskedBy) => {
+  const refuse = (what: Refused) => {
     setRefused(what);
     if (placeOf(what.error, 'catalog') === 'name') return onNameRefused();
     setAnswer(null);
-    if (by !== 'pick') setArrived((n) => n + 1);
+    setArrived((n) => n + 1);
   };
   const preview = useMutation({
     mutationFn: ({ make }: { make: PlannedMake; by: AskedBy }) => previewFactory(make),
-    onMutate: ({ make, by }) => {
-      setSets(make.sets);
+    onMutate: ({ by }) => {
       if (by !== 'fix') setRefused(null);
     },
-    onSuccess: (plan, { make, by }) => {
+    onSuccess: (plan, { make }) => {
       setRefused(null);
       setAnswer({ make, plan });
-      if (by !== 'pick') setArrived((n) => n + 1);
+      setArrived((n) => n + 1);
     },
-    onError: (error, { make, by }) => refuse({ make, of: 'preview', error }, by),
+    onError: (error, { make }) => refuse({ make, of: 'preview', error }),
   });
   const filed = useMutation({
     mutationFn: ({ make, plan }: { make: PlannedMake; plan: FactoryAddPlan }) => makePlanned(make, plan.digest),
@@ -106,7 +110,7 @@ export function useCatalogPlan(name: string, onMade: (name: string) => void, onN
       await rereadFactories(queryClient);
       rereadCatalogs(queryClient, make.name);
     },
-    onError: (error, { make }) => refuse({ make, of: 'filing', error }, 'press'),
+    onError: (error, { make }) => refuse({ make, of: 'filing', error }),
   });
   const pressing = preview.isPending && preview.variables.by === 'fix';
   const drop = () => {
@@ -115,8 +119,7 @@ export function useCatalogPlan(name: string, onMade: (name: string) => void, onN
   };
   return {
     line,
-    preview: (template: string, by: 'press' | 'pick') =>
-      preview.mutate({ make: { name: name.trim(), template, sets: by === 'pick' ? [] : sets }, by }),
+    preview: (template: string, sets: readonly string[]) => preview.mutate({ make: { name: name.trim(), template, sets }, by: 'press' }),
     reading: preview.isPending && !pressing,
     out: preview.isPending || filed.isPending,
     refused: refused && {
@@ -126,7 +129,14 @@ export function useCatalogPlan(name: string, onMade: (name: string) => void, onN
       factory: refused.make.name,
       refusal: refusalOf(
         refused.error,
-        remadeOf(refused.make, (make) => preview.mutate({ make, by: 'fix' }), pressing),
+        remadeOf(
+          refused.make,
+          (make) => {
+            onSets(make.sets);
+            preview.mutate({ make, by: 'fix' });
+          },
+          pressing,
+        ),
       ),
     },
     plan: answer?.plan ?? null,
@@ -135,9 +145,9 @@ export function useCatalogPlan(name: string, onMade: (name: string) => void, onN
     },
     filing: filed.isPending,
     drop,
-    forget: () => {
-      drop();
-      setSets([]);
+    dropPlan: () => {
+      setAnswer(null);
+      if (refused !== null && placeOf(refused.error, 'catalog') !== 'name') setRefused(null);
     },
   };
 }

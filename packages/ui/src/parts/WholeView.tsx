@@ -6,6 +6,7 @@
 
 import { readContextOf, type ViewPlain } from '../facts/viewContext.ts';
 import type { View } from '../facts/viewParts.ts';
+import { MovingRoot } from './Moving.tsx';
 import { ViewNode } from './ViewNode.tsx';
 
 /**
@@ -15,8 +16,10 @@ import { ViewNode } from './ViewNode.tsx';
  */
 export function WholeView({ view, plain }: { view: View; plain: ViewPlain }) {
   return (
-    <div className="@container/view min-w-0">
-      <ViewNode view={view} at={view.root} context={readContextOf(plain)} />
-    </div>
+    <MovingRoot>
+      <div className="@container/view min-w-0">
+        <ViewNode view={view} at={view.root} context={readContextOf(plain)} />
+      </div>
+    </MovingRoot>
   );
 }

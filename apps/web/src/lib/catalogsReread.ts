@@ -1,5 +1,5 @@
 import { QueryObserver, type QueryClient, type QueryObserverResult } from '@tanstack/react-query';
-import { CATALOGS_KEY } from './api/catalogs.ts';
+import { CATALOGS_KEY } from './api/catalogSource.ts';
 import { factoriesQuery, type Factory } from './api/factories.ts';
 
 /**

@@ -4,6 +4,7 @@
  */
 import fs from 'node:fs';
 import { spreadOf, type Spread } from './loop.ts';
+import { countsSaid, type ReadsByKind } from './paths.ts';
 import type { machineNow } from './report.ts';
 
 /** One request the browser made, as the visit saw it: its sizes only once it finished. */
@@ -30,6 +31,22 @@ export type VisitFigures = {
   failed: number;
 } & Times;
 
+/** One read of the api, asked alone with no page open, and what the server read to answer it. */
+export type ServedRead = { route: string; bytes: number; read: ReadsByKind };
+
+/**
+ * What the api's process read of the store, counted in it by the fence: during each visit, the first over a server that has answered
+ * nothing yet; in `quietSeconds` with no page open; for each address of the api the last visit asked, then for the run list, each asked
+ * alone and several times for the list.
+ */
+export type Served = {
+  visits: ReadsByKind[];
+  quietSeconds: number;
+  quiet: ReadsByKind;
+  routes: ServedRead[];
+  lists: ServedRead[];
+};
+
 /** An api or picture route and what it cost over every visit's first. */
 type RouteFigures = { route: string; count: number; bytes: number };
 
@@ -39,7 +56,10 @@ export type PageMeasure = {
   commit: string;
   date: string;
   board: { indexDigest: string };
-  seed: { run: string; rounds: number; pictures: { count: number; bytes: number } };
+  /** The run the seed wrote, or null where the page was a run of a store copied (`of`). */
+  seed: { run: string; rounds: number; pictures: { count: number; bytes: number } } | null;
+  /** The store copied and the run opened, where the page is not the seed's. */
+  of?: { from: string; run: string; steps: number };
   viewport: { width: number; height: number };
   visits: VisitFigures[];
   figures: {
@@ -50,6 +70,8 @@ export type PageMeasure = {
     settledMs: Spread;
   };
   routes: RouteFigures[];
+  /** What the server read; absent from a report written before it was counted. */
+  served?: Served;
 };
 
 const STEP_FILE = /^\/api\/runs\/[^/]+\/steps\/[^/]+\/files\//;
@@ -73,7 +95,7 @@ export function classOf(url: string, resourceType: string, origin: string) {
  * @param url The request's address.
  * @param run The run the page is of.
  */
-function routeOf(url: string, run: string) {
+export function routeOf(url: string, run: string) {
   const at = new URL(url);
   const path = at.pathname
     .split('/')
@@ -174,9 +196,14 @@ function rowsOf(m: PageMeasure) {
   return rows satisfies [string, string, number][];
 }
 
+const opened = (m: PageMeasure) =>
+  m.seed === null
+    ? `${m.of?.run} of ${m.of?.from} (${m.of?.steps} steps)`
+    : `${m.seed.run} (${m.seed.rounds} rounds, ${m.seed.pictures.count} pictures, ${kb(m.seed.pictures.bytes)})`;
+
 const header = (m: PageMeasure) =>
   [
-    `Opening the page of run ${m.seed.run} (${m.seed.rounds} rounds, ${m.seed.pictures.count} pictures, ${kb(m.seed.pictures.bytes)}) in Chromium ${m.viewport.width}x${m.viewport.height}, ${m.visits.length} cold visits, on ${m.commit.slice(0, 9)}.`,
+    `Opening the page of run ${opened(m)} in Chromium ${m.viewport.width}x${m.viewport.height}, ${m.visits.length} cold visits, on ${m.commit.slice(0, 9)}.`,
     `Machine: ${m.machine.cpu}, ${m.machine.cores} cores, load ${m.machine.load}. Times are read beside the load; requests and bytes are the figures.`,
   ].join('\n');
 
@@ -184,6 +211,19 @@ const routesRendered = (m: PageMeasure) =>
   m.routes.length === 0
     ? ''
     : `\n\nRoutes of the api and its pictures, over every visit:\n\n| route | requests | bytes |\n| --- | ---: | ---: |\n${m.routes.map((r) => `| ${r.route} | ${r.count} | ${kb(r.bytes)} |`).join('\n')}`;
+
+const readRow = (name: string, read: ReadsByKind) =>
+  `| ${name} | ${read.reads}: ${countsSaid(read.byKind, 5)} | ${read.looks}: ${countsSaid(read.looksByKind, 3)} | ${read.rows}: ${countsSaid(read.byTable, 5)} |`;
+
+const servedRendered = ({ served }: PageMeasure) => {
+  if (served === undefined) return '';
+  const rows = [
+    ...served.visits.map((read, i) => readRow(`visit ${i + 1}`, read)),
+    readRow(`${served.quietSeconds} s with no page open`, served.quiet),
+    ...[...served.routes, ...served.lists].map((one) => readRow(`${one.route}, alone`, one.read)),
+  ];
+  return `\n\nWhat the server read of the disk and the database:\n\n| when | files and folders read | existence checks | database rows |\n| --- | --- | --- | --- |\n${rows.join('\n')}`;
+};
 
 const varied = (m: PageMeasure) => {
   const counts = new Set(m.visits.map((v) => CLASSES.map((kind) => v.requests[kind]).join(',')));
@@ -196,7 +236,7 @@ const varied = (m: PageMeasure) => {
  */
 export function rendered(m: PageMeasure) {
   const rows = rowsOf(m).map(([name, value]) => `| ${name} | ${value} |`);
-  return `${header(m)}\n\n| figure | p50 |\n| --- | ---: |\n${rows.join('\n')}${varied(m)}${routesRendered(m)}\n`;
+  return `${header(m)}\n\n| figure | p50 |\n| --- | ---: |\n${rows.join('\n')}${varied(m)}${routesRendered(m)}${servedRendered(m)}\n`;
 }
 
 /**
@@ -211,7 +251,7 @@ export function comparedWith(now: PageMeasure, baseline: PageMeasure) {
     const ratio = was === undefined || was.n === 0 ? '—' : `${(n / was.n).toFixed(2)}x`;
     return `| ${name} | ${value} | ${was?.value ?? '—'} | ${ratio} |`;
   });
-  return `${header(now)}\n\nBeside the baseline taken on ${baseline.commit.slice(0, 9)}:\n\n| figure | now | baseline | ratio |\n| --- | ---: | ---: | ---: |\n${rows.join('\n')}${varied(now)}${routesRendered(now)}\n`;
+  return `${header(now)}\n\nBeside the baseline taken on ${baseline.commit.slice(0, 9)}:\n\n| figure | now | baseline | ratio |\n| --- | ---: | ---: | ---: |\n${rows.join('\n')}${varied(now)}${routesRendered(now)}${servedRendered(now)}\n`;
 }
 
 /**
@@ -225,7 +265,7 @@ export function pageMeasureRead(file: string) {
   } catch {
     read = undefined;
   }
-  if (!read?.figures || !Array.isArray(read.visits) || !read.seed || !read.machine)
+  if (!read?.figures || !Array.isArray(read.visits) || read.seed === undefined || !read.machine)
     throw new Error(`${file} is not a page measure: take one with node tools/store-measure/page.ts --json <file>`);
   return read as PageMeasure;
 }

@@ -8,8 +8,8 @@
  * files (`WF_CARRIED_FILES`, the rendered carried folder) on a base that holds none of the team, and refused, never read from the base,
  * where the variable is unset.
  *
- * Its `origin` is a bare repository and its `gh` a stub (`test/origin.ts`), so that either way, with github-landing and at sdlc's default
- * in the checkout, the check is seen to push nothing and to call no `gh`: the push is the `ci-watch` program's.
+ * Its `origin` is a bare repository and its `gh` a stub (`test/origin.ts`), so that either way, with the github add-on and at sdlc's default
+ * in the checkout, the check is seen to push nothing and to call no `gh`: the push is the program `github`'s.
  *
  * Its subject is git and a spawned script: a boundary file.
  */
@@ -215,10 +215,10 @@ const LOCAL_CHECK = chainOf(stepsOf(LOCAL, 'quick').find((step) => step.name ===
 /** sdlc rendered with a check of the factory's own, on GitHub and in the checkout. */
 const OWN_RENDERED = { github: TREES.github, local: TREES.local };
 
-/** Where a rendered check `check` branches: what runs before, what github-landing adds after, and the local branch (`; else …`). */
+/** Where a rendered check `check` branches: what runs before, what the github add-on adds after, and the local branch (`; else …`). */
 function waysOf(check: string) {
   const opens = /if \[ -f "\$WF_CARRIED_FILES\/pull-request\.ts" \] && /.exec(check);
-  assert.ok(opens, `the check branches on whether github-landing is attached:\n${check}`);
+  assert.ok(opens, `the check branches on whether the github add-on is attached:\n${check}`);
   const otherwise = check.indexOf('; else { ', opens.index);
   const closes = check.indexOf('; fi', otherwise) + '; fi'.length;
   assert.ok(otherwise > opens.index && closes > otherwise, `and has a local branch after it:\n${check}`);
@@ -573,8 +573,8 @@ test("REFUSED: a note or a README that says a bound on the size, or other clause
     `runs\\s+${ticked.join(',\\s+')},\\s+${OWN_SAID}\\s+and\\s+\`pull-request\\.ts\\s+declares-ci\`,\\s+in\\s+that\\s+order,\\s+and\\s+nothing\\s+else`,
   );
   const noted = (addOn: string) => fs.readFileSync(path.join(ADD_ONS, addOn, 'quick-implement.md'), 'utf8');
-  assert.match(noted('github-landing'), runs, 'github-landing says what the check runs');
-  assert.doesNotMatch(noted('github-landing').replace(/`probe\.ts`,\s+`parts\.ts`,/g, '`probe.ts`, `parts.ts`, `change.ts tests`,'), runs);
+  assert.match(noted('github'), runs, 'the add-on says what the check runs');
+  assert.doesNotMatch(noted('github').replace(/`probe\.ts`,\s+`parts\.ts`,/g, '`probe.ts`, `parts.ts`, `change.ts tests`,'), runs);
   assert.match(noted('local-landing'), runsHere, 'local-landing says what the check runs in the checkout');
   assert.doesNotMatch(noted('local-landing').replace(/`parts\.ts`,/g, '`parts.ts`, `change.ts tests`,'), runsHere);
   for (const made of /const GENERATED = \[([^\]]*)\];/

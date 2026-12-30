@@ -1,65 +1,18 @@
 /**
- * What the two files that drive sdlc's landing program share (`land.boundary.test.ts`, the landing itself, and
+ * What the files that drive a landing program share (`land.boundary.test.ts`, the landing itself, and
  * `refresh.boundary.test.ts`, the refresh the program makes of a branch that lacks its base): a scratch world of a checkout on the
- * base with a bare `origin` and a run's branch in its own worktree, the served runs the stub `nemia` answers with, and one pass of
- * the program (`--once`) with the stub `gh` of `origin.ts` first on the PATH. Two files and not one, since together they pass the 800
+ * base with a bare `origin` and a run's branch in its own worktree, the runs served, and one pass of
+ * a landing program (`hooks.ts`) with the stub `gh` of `origin.ts` first on the PATH. Two files and not one, since together they pass the 800
  * lines a file stops at.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Remedy } from 'objects';
 import { scratch } from 'test-kit/scratch';
+import { GITHUB, LOCAL, SETTINGS, passOf } from './hooks.ts';
 import { type Called, type Gh, type Rule, bareOrigin, ghIn, gitIn } from './origin.ts';
 
-/** The program. */
-const SCRIPT = path.join(import.meta.dirname, '..', 'sdlc', 'carried', 'land.ts');
-
-/**
- * The stub `nemia`: `get` answers the fixture of runs, `step` the tries of the land step (`NEMIA_MERGES` of them moved behind by a merge),
- * `refresh` exits 0, or 1 saying `NEMIA_REFRESH_REFUSED`, `exec` runs its line in its folder, or exits `NEMIA_EXEC_EXIT` and runs
- * nothing, the first `NEMIA_EXEC_HELD` of them exiting 75 as a machine with no room for the line does, each recorded among the lines
- * asked; every other but a write is recorded as asked, and any other call is a condition written.
- */
-const NEMIA = `#!${process.execPath}
-const fs = require('node:fs');
-const argv = process.argv.slice(2);
-if (argv[0] === 'get' && process.env.NEMIA_UNREADABLE) {
-  process.stderr.write('the api is not there');
-  process.exit(1);
-} else if (argv[0] === 'get') {
-  process.stdout.write(fs.readFileSync(process.env.NEMIA_RUNS, 'utf8'));
-} else if (argv[0] === 'step') {
-  fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
-  const merges = Number(process.env.NEMIA_MERGES || 0);
-  const tries = Array.from({ length: merges }, (_, i) => ({ try: i + 1, cause: 'merge', current: false }));
-  process.stdout.write(JSON.stringify({ tries: [...tries, { try: merges + 1, cause: null, current: true }] }));
-} else if (argv[0] === 'refresh') {
-  fs.appendFileSync(process.env.NEMIA_ASKED, JSON.stringify(argv) + '\\n');
-  if (process.env.NEMIA_REFRESH_REFUSED) {
-    process.stderr.write(process.env.NEMIA_REFRESH_REFUSED);
-    process.exit(1);
-  }
-} else if (argv[0] === 'exec') {
-  fs.appendFileSync(process.env.NEMIA_EXECS, JSON.stringify(argv) + '\\n');
-  const asks = fs.readFileSync(process.env.NEMIA_EXECS, 'utf8').split('\\n').length - 1;
-  if (asks <= Number(process.env.NEMIA_EXEC_HELD || 0)) {
-    process.stderr.write('nemia exec: ' + process.env.NEMIA_HELD_WORDS + '\\n');
-    process.exit(75);
-  }
-  const exit = Number(process.env.NEMIA_EXEC_EXIT || 0);
-  if (exit) {
-    process.stderr.write('the line has no code of its own');
-    process.exit(exit);
-  }
-  const cwd = argv[argv.indexOf('--workdir') + 1];
-  process.exit(require('node:child_process').spawnSync('sh', ['-c', argv.at(-1)], { cwd, stdio: 'inherit' }).status ?? 1);
-} else {
-  fs.appendFileSync(process.env.NEMIA_LOG, JSON.stringify(argv) + '\\n');
-}
-`;
-
-/** What the stub `nemia exec` says a line it did not start waits for. */
+/** What Nemia says a line it did not start waits for. */
 export const HELD_WORDS = 'waits for memory: needs 1.25Gi, 512Mi free';
 
 /** A condition as the api serves it for a try. */
@@ -74,31 +27,6 @@ export type Served = {
 
 /** What a served run's land step shows: the conditions it waits on, each as served, none where the step does not wait on it. */
 export type Land = { turn?: Served; ci?: Served; landed?: Served; baseCi?: Served };
-
-/** What a pass of the program did: its exit and streams, each condition it wrote, and each call it made of `gh`. */
-export type Ran = {
-  code: number | null;
-  out: string;
-  err: string;
-  written: {
-    run: string;
-    step: string;
-    name: string;
-    status: string;
-    message: string;
-    tried: string;
-    unblock: string | null;
-    reason: string | null;
-    subject: string | null;
-    link: string | null;
-    remedies: Remedy[] | null;
-  }[];
-  calls: Called[];
-  /** The calls the program made of `nemia step` and `nemia refresh`, as typed after `nemia`. */
-  asked: string[][];
-  /** Each line it asked `nemia exec` for, whole. */
-  execs: string[][];
-};
 
 /** A check of the land step that waits on the condition `name`, passed where the condition is served True. */
 const waiting = (name: string, served?: Served) => ({
@@ -189,7 +117,7 @@ export function served(
   };
 }
 
-/** The flags the program is started with, by their names; the ones not given are the factory's defaults. */
+/** The settings the program is handed, by a short name, and what Nemia answers it; the ones not given are the factory's defaults. */
 export type Flags = {
   github?: boolean;
   refresh?: string;
@@ -197,21 +125,18 @@ export type Flags = {
   install?: string;
   localCheck?: string;
   parallel?: boolean;
-  unreadable?: boolean;
   /** The git command that is to fail (exit 128), the ancestry read's, with every other as git does. */
   ancestryFails?: 'cat-file' | 'merge-base';
   /** How many tries of the land step a merge of the base already moved behind: the run was sent back that many times. */
   merges?: number;
-  /** What `nemia exec` exits with, the line not run: 125 where it ran to no end, 124 where it ran past its time. */
-  execExit?: 124 | 125;
-  /** How many of the first asks of `nemia exec` exit 75, `HELD_WORDS` said: the machine had no room for the line in the time given. */
+  /** How a line behind the wall ends, where it is not run to its end. */
+  execEnds?: 'DeadlineExceeded' | 'NotStarted';
+  /** How many of the first lines asked behind the wall find no room in the time given, `HELD_WORDS` said. */
   execHeld?: number;
   installMemory?: string;
   localCheckMemory?: string;
-  /** The words `nemia refresh` refuses with, where the stub is to refuse. */
+  /** The words a merge of the base is refused with, where it is. */
   refused?: string;
-  /** A factory's rendered `run:` line and the carried folder it freezes, run in place of the flags above, with `--once` after it. */
-  rendered?: { run: string; carried: string };
 };
 
 /** The base's merge queue as GitHub's GraphQL serves it for pull request `number`: `none` has no queue, or an entry or a removal. */
@@ -261,7 +186,6 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
   const asked = [...rules, NO_QUEUE];
   const stub = gh ?? ghIn(bin, asked);
   if (gh) gh.answers(asked);
-  fs.writeFileSync(path.join(bin, 'nemia'), NEMIA, { mode: 0o755 });
   const gitPath = path.join(bin, 'git');
   fs.rmSync(gitPath, { force: true });
   if (flags.ancestryFails) {
@@ -272,99 +196,20 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
       { mode: 0o755 },
     );
   }
-  const log = path.join(bin, 'conditions.jsonl');
-  const askedLog = path.join(bin, 'asked.jsonl');
-  const execsLog = path.join(bin, 'execs.jsonl');
-  const file = path.join(bin, 'runs.json');
-  fs.writeFileSync(file, JSON.stringify({ items: runs }));
-  fs.rmSync(log, { force: true });
-  fs.rmSync(askedLog, { force: true });
-  fs.rmSync(execsLog, { force: true });
-  const outside = fs.realpathSync(scratch('wf-land-cwd-'));
-  const github = flags.github ?? true;
-  const args = [
-    SCRIPT,
-    '--github',
-    String(github),
-    '--check',
-    'ci',
-    '--refresh',
-    flags.refresh ?? '',
-    '--derives',
-    flags.derives ?? '',
-    '--install',
-    flags.install ?? '',
-    '--install-memory',
-    flags.installMemory ?? '',
-    '--local-check',
-    flags.localCheck ?? '',
-    '--local-check-memory',
-    flags.localCheckMemory ?? '',
-    '--parallel',
-    String(flags.parallel ?? false),
-    '--once',
-  ];
-  const [command, argv, frozen]: [string, string[], Record<string, string>] = flags.rendered
-    ? ['/bin/sh', ['-c', `${flags.rendered.run} --once`], { WF_CARRIED_FILES: flags.rendered.carried }]
-    : [process.execPath, args, {}];
-  const ran = spawnSync(command, argv, {
-    cwd: outside,
-    env: {
-      ...frozen,
-      PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
-      HOME: bin,
-      GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_CONFIG_NOSYSTEM: '1',
-      GIT_AUTHOR_NAME: 't',
-      GIT_AUTHOR_EMAIL: 't@t',
-      GIT_COMMITTER_NAME: 't',
-      GIT_COMMITTER_EMAIL: 't@t',
-      NEMIA_RUNS: file,
-      NEMIA_LOG: log,
-      NEMIA_ASKED: askedLog,
-      NEMIA_MERGES: String(flags.merges ?? 0),
-      NEMIA_EXECS: execsLog,
-      NEMIA_HELD_WORDS: HELD_WORDS,
-      NEMIA_EXEC_HELD: String(flags.execHeld ?? 0),
-      ...(flags.execExit ? { NEMIA_EXEC_EXIT: String(flags.execExit) } : {}),
-      ...(flags.refused ? { NEMIA_REFRESH_REFUSED: flags.refused } : {}),
-      ...(flags.unreadable ? { NEMIA_UNREADABLE: '1' } : {}),
-      ...stub.env(),
-    },
-    encoding: 'utf8',
-    timeout: 120_000,
-  });
-  const written = (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []).map((line) => {
-    const argv = JSON.parse(line) as string[];
-    const at = (flag: string) => argv[argv.indexOf(flag) + 1] ?? '';
-    return {
-      run: argv[1] ?? '',
-      step: argv[2] ?? '',
-      name: argv[3] ?? '',
-      status: at('--status'),
-      message: at('--message'),
-      tried: at('--try'),
-      unblock: argv.includes('--unblock') ? at('--unblock') : null,
-      reason: argv.includes('--reason') ? at('--reason') : null,
-      subject: argv.includes('--subject') ? at('--subject') : null,
-      link: argv.includes('--link') ? at('--link') : null,
-      remedies: argv.includes('--remedies') ? (JSON.parse(at('--remedies')) as Remedy[]) : null,
-    };
-  });
-  const linesOf = (at: string) =>
-    (fs.existsSync(at) ? fs.readFileSync(at, 'utf8').split('\n').filter(Boolean) : []).map((line) => JSON.parse(line) as string[]);
-  return {
-    code: ran.status,
-    out: ran.stdout,
-    err: ran.stderr,
-    written,
-    calls: stub.calls(),
-    asked: linesOf(askedLog),
-    execs: linesOf(execsLog),
-    gh: stub,
-  } satisfies Ran & {
-    gh: Gh;
+  const settings = {
+    ...SETTINGS,
+    landingRefresh: flags.refresh ?? '',
+    landingDerives: flags.derives ?? '',
+    landingInstall: flags.install ?? '',
+    landingInstallMemoryRequest: flags.installMemory ?? '',
+    landingParallel: flags.parallel ?? false,
+    localCheck: flags.localCheck ?? '',
+    landingCheckMemoryRequest: flags.localCheckMemory ?? '',
   };
+  const { merges, refused, execEnds, execHeld } = flags;
+  const program = (flags.github ?? true) ? GITHUB : LOCAL;
+  const ran = passOf({ program, settings, runs, merges, refused, execEnds, execHeld, heldWords: HELD_WORDS }, bin, stub.env());
+  return { ...ran, calls: stub.calls(), gh: stub };
 }
 
 /** The calls of the stub `gh` that begin with `words`. */

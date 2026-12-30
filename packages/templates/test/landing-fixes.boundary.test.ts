@@ -1,6 +1,7 @@
 /**
- * A run whose labels match none of the factory's rules, from the refusal to its repair, on a throwaway store: the real `ci-watch`
- * program, one pass at a time (`--once`), over a run the real api serves, through the real client, its passes `nemia tick`. The step's
+ * A run whose labels match none of the factory's rules, from the refusal to its repair, on a throwaway store: the program
+ * `github`, one pass at a time (`hooks.ts`), over a run the real api serves, what it writes given to the real client, the api's passes
+ * `nemia tick`. The step's
  * session is a fake Claude Code the SDK spawns (`AE_CLAUDE_EXECUTABLE`), which signs off with a title and a description, and `gh` is the
  * stub of `test/origin.ts`; the push goes to a bare repository.
  *
@@ -15,10 +16,11 @@ import path from 'node:path';
 import type { Run } from 'objects';
 import { credentialKeptNow } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
-import { asked } from './ci-watch.ts';
-import { ruleOf, settable } from '../add-ons/github-landing/carried/label-rules.ts';
+import { asked } from './github.ts';
+import { ruleOf, settable } from '../programs/github/label-rules.ts';
+import { GITHUB, SETTINGS, passOf } from './hooks.ts';
 import { type Rule, bareOrigin, ghIn, gitIn, listed, tip } from './origin.ts';
-import { GITHUB_CARRIED, storeEnv, TEMPLATES } from './template.ts';
+import { storeEnv, TEMPLATES } from './template.ts';
 
 const APPS = path.join(TEMPLATES, '..', '..', 'apps');
 
@@ -142,24 +144,25 @@ const ran = (file: string, argv: readonly string[]) => {
 const nemia = (...argv: string[]) => ran(path.join(gh.bin, 'nemia'), argv);
 const readRun = (id: string) => JSON.parse(nemia('get', `runs/${id}`, '-o', 'json')) as Run;
 
-/** One pass of the real program, GitHub answering `lists` in turn to the reads of the run's pull requests, counted since the first pass. */
-function watched(...lists: string[]) {
+/** One pass of the program over the run `id`, GitHub answering `lists` in turn to the reads of the run's pull requests, counted since the first pass. */
+function watched(id: string, ...lists: string[]) {
   gh.answers([
     { when: 'auth status' },
     { when: 'repo view', out: JSON.stringify({ defaultBranchRef: { name: 'main' } }) },
     { when: 'repos/{owner}/{repo}/labels', out: 'fix\ninternal\ndocs' },
     { when: 'pr list', outs: lists },
   ] satisfies Rule[]);
-  return ran(process.execPath, [
-    path.join(GITHUB_CARRIED, 'ci-watch.ts'),
-    '--check',
-    'ci',
-    '--wait-on-ci',
-    'true',
-    '--labels',
-    LABELS,
-    '--once',
-  ]);
+  const settings = { ...SETTINGS, pullRequestLabels: LABELS };
+  const at = { WF_PR_HEAD_SECONDS: '0', ...gh.env() };
+  const pass = passOf({ program: GITHUB, settings, runs: [readRun(id)], closeout: TOLD }, gh.bin, at);
+  assert.equal(pass.code, 0, pass.err);
+  for (const { run, step, name, tried, ...said } of pass.written) {
+    const flags = Object.entries(said).filter(([, value]) => value !== null);
+    nemia(
+      ...['condition', run, step, name, '--try', tried],
+      ...flags.flatMap(([flag, value]) => [`--${flag}`, typeof value === 'string' ? value : JSON.stringify(value)]),
+    );
+  }
 }
 
 /**
@@ -181,7 +184,7 @@ test('a run no label rule matches stops with the whole reason and one fix, and i
     /^(\S+)\s/.exec(nemia('start', 'Cache it.', '--workflows', 'builds', '--factory', 'acme', '--label', 'work=feature'))?.[1] ?? '';
   const { branch } = ticked(id, 1, 'checking', null);
   assert.ok(branch);
-  watched('[]');
+  watched(id, '[]');
   assert.equal(tip(BARE, branch), null, 'nothing is pushed');
   const said = readRun(id).status.steps[0]?.check?.condition;
   assert.equal(said?.status, 'False');
@@ -202,7 +205,7 @@ test('a run no label rule matches stops with the whole reason and one fix, and i
   nemia('retry', id, 'implement', '--recheck');
   ticked(id, 2, 'checking', null);
   const head = gitIn(REPO, 'rev-parse', branch).trim();
-  watched('[]', '[]', listed(head, { title: TOLD.title, body: TOLD.description, labels: [{ name: 'fix' }] }));
+  watched(id, '[]', '[]', listed(head, { title: TOLD.title, body: TOLD.description, labels: [{ name: 'fix' }] }));
   assert.equal(tip(BARE, branch), head);
   assert.equal(asked(gh.calls(), 'pr create').length, 1);
   assert.equal(readRun(id).status.steps[0]?.check?.condition?.status, 'True');

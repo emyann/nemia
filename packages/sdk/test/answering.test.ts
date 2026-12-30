@@ -216,5 +216,15 @@ test('an answered condition is looked at again only by a hook that revisits, whi
   await pass(30_000);
   api.put(runOf('last', { steps: [waits('turn')] }));
   await until(() => asked.includes('last turn'));
-  assert.deepEqual(asked, ['r null', 'once turn', 'failed turn', 'r False', 'r False', 'judging turn', 'r Unknown', 'settled turn', 'last turn']);
+  assert.deepEqual(asked, [
+    'r null',
+    'once turn',
+    'failed turn',
+    'r False',
+    'r False',
+    'judging turn',
+    'r Unknown',
+    'settled turn',
+    'last turn',
+  ]);
 });

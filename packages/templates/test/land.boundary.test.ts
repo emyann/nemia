@@ -320,7 +320,12 @@ test('a restart lands nothing twice: the pull request the first pass merged read
   assert.equal(asked(again.calls, 'pr', 'merge').length, 1, 'one merge across both passes');
 
   const decided = pass([run(w, 'r-1', '00', { ...TURNED, landed: { status: 'True', message: 'by hand' } })], rules);
-  assert.deepEqual([decided.written, decided.calls], [[], []], 'a condition written by hand is left alone: no write, no gh');
+  const rewritten = decided.written.filter(({ name }) => name === 'landed');
+  assert.deepEqual(
+    [rewritten, asked(decided.calls, 'pr', 'merge')],
+    [[], []],
+    'a condition written by hand is left alone: no write, no merge',
+  );
 });
 
 test('a merge GitHub declines writes False, naming the pull request and the retry, and lands nothing', () => {
@@ -525,10 +530,10 @@ test('REFUSED: the program never runs the local check itself: where `nemia exec`
   const before = gitIn(w.repo, 'rev-parse', 'main').trim();
   const marker = path.join(scratch('wf-land-checked-'), 'ran');
   const flags = { github: false, localCheck: `touch '${marker}'`, localCheckMemory: '2560Mi' } as const;
-  const unrun = only(pass([run(w, 'r-1', '00', {}, false)], [], { ...flags, execExit: 125 }));
+  const unrun = only(pass([run(w, 'r-1', '00', {}, false)], [], { ...flags, execEnds: 'NotStarted' }));
   assert.deepEqual(stateOf(unrun), ['landed', 'Unknown', 'NotRun']);
   assert.ok(unrun.message.includes('2560Mi (landingCheckMemoryRequest)'), unrun.message);
-  const slow = only(pass([run(w, 'r-1', '00', {}, false)], [], { ...flags, execExit: 124 }));
+  const slow = only(pass([run(w, 'r-1', '00', {}, false)], [], { ...flags, execEnds: 'DeadlineExceeded' }));
   assert.deepEqual([...stateOf(slow), slow.unblock], ['landed', 'False', 'Failed', 'person']);
   assert.equal(fs.existsSync(marker), false);
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
@@ -543,7 +548,7 @@ test('with no remote, a local check that waits for the machine says so of landed
     ['landed', 'True', 'Merged'],
   ]);
   assert.ok(r.written[0]?.message.includes(HELD_WORDS), r.written[0]?.message);
-  for (const argv of r.execs) assert.equal(argv[argv.indexOf('--memory-request') + 1], '2560Mi');
+  for (const { options } of r.execs) assert.equal(options.memoryRequest, '2560Mi');
 });
 
 test.each([75, 123])('with no remote, a local check that itself exits %i has failed: it is run once, and never read as waiting', (code) => {
@@ -631,17 +636,12 @@ test('with no remote, a checkout that is a person’s is waited on and left as i
   assert.equal(stands(w.repo).branch, 'other');
 });
 
-test('a run whose land step has not reached the condition is left alone, and a program that cannot read the runs says so', () => {
+test('a run whose land step has not reached the condition is left alone', () => {
   const w = world('held');
   const notDue = run(w, 'r-1', '00', { turn: { status: 'Unknown' } });
   notDue.status.steps[1].status = 'queued';
   const r = pass([notDue], [BASE_RULE, { when: 'pr list', out: '[]' }]);
   assert.deepEqual([r.written, r.calls], [[], []]);
-
-  const unread = pass([], [], { unreadable: true });
-  assert.equal(unread.code, 0, 'a pass that cannot read the runs does not stop the program');
-  assert.ok(unread.err.includes('nemia land:'), unread.err);
-  assert.deepEqual(unread.written, []);
 });
 
 /** A pull request of `id` open at its branch's tip, as GitHub lists it, mergeable. */

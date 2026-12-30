@@ -1,6 +1,6 @@
 /**
- * sdlc's landing refresh (`sdlc/carried/refresh.ts`, which the landing program `land.ts` runs for the condition `turn` wherever the
- * branch lacks the base): a run's branch that lacks its base is brought up to it at the landing, the base merged into it in the run's own
+ * The landing's refresh (`programs/landing/refresh.ts`, which the program `github` makes for the condition `turn` wherever the branch
+ * lacks the base): a run's branch that lacks its base is brought up to it at the landing, the base merged into it in the run's own
  * worktree, the factory's command run to derive again the files it derives, and the result pushed for CI to judge, never forced; the
  * condition `ci` then waits for CI at that head, and the program merges that head once `landed` is due. Two runs that change the same
  * derived files side by side both land so, with no person sequencing them.
@@ -23,7 +23,6 @@ import {
   BASE_RULE,
   DERIVED,
   type Flags,
-  type Ran,
   type World,
   HELD_WORDS,
   asked,
@@ -35,8 +34,13 @@ import {
   stands,
   world,
 } from './land.ts';
-import { SEND_BACKS as SENT_BACKS } from '../sdlc/carried/land-write.ts';
-import { forwarded } from '../sdlc/carried/send-back.ts';
+import { SEND_BACKS as SENT_BACKS } from '../programs/landing/land-write.ts';
+import type { Nemia } from '@nemia/sdk';
+import { within } from '../programs/landing/command.ts';
+import { forwarded } from '../programs/landing/send-back.ts';
+
+/** What a pass did. */
+type Ran = ReturnType<typeof pass>;
 
 /** The run every fixture here lands, and the branch its result is on. */
 const RUN = 'r-1';
@@ -187,7 +191,7 @@ test("a refresh reads no configuration of the folder a worktree's own commondir 
   assert.ok(!fs.existsSync(ran), 'nothing that folder names ran');
 });
 
-test('the checkout is asked how it stands without entering a repository inside it, before it is fast-forwarded', () => {
+test('the checkout is asked how it stands without entering a repository inside it, before it is fast-forwarded', async () => {
   const w = world('held');
   const { ran, configured } = planted(w);
   const nested = path.join(w.repo, 'nested');
@@ -203,7 +207,9 @@ test('the checkout is asked how it stands without entering a repository inside i
   fs.appendFileSync(path.join(nested, '.git', 'config'), `${configured}${filter}`);
   fs.writeFileSync(path.join(nested, '.git', 'info', 'attributes'), '* filter=planted\n');
   fs.writeFileSync(path.join(nested, 'x'), 'y\n');
-  assert.ok(forwarded(w.repo, 'main').includes('is fast-forwarded to'));
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f' };
+  const said = await within(at, async () => await forwarded(w.repo, 'main'));
+  assert.ok(said.includes('is fast-forwarded to'));
   assert.ok(!fs.existsSync(ran), 'nothing its configuration names ran');
 });
 
@@ -290,13 +296,13 @@ test('REFUSED: an install that fails runs no refresh, and one that writes a trac
 
 test('REFUSED: the program runs neither command itself: where `nemia exec` cannot, the turn says so, nothing is pushed and the merge is taken back', () => {
   const w = world('derived');
-  const r = turn(w, { ...given(commands(w).cut, installs(w).deps), installMemory: '1280Mi', execExit: 125 });
+  const r = turn(w, { ...given(commands(w).cut, installs(w).deps), installMemory: '1280Mi', execEnds: 'NotStarted' });
   assert.deepEqual([r.code, ...stateOf(r)], [0, 'Unknown', 'NotRun'], r.err);
   assert.ok(written(r).message.includes('1280Mi (landingInstallMemoryRequest)'), written(r).message);
   assert.deepEqual([fs.existsSync(installed(w)), fs.existsSync(w.marker)], [false, false]);
   assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
   assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head: w.runs[RUN].tip, clean: true, merging: false }, r.err);
-  untouched(w, turn(w, { ...given(commands(w).cut, installs(w).deps), execExit: 124 }));
+  untouched(w, turn(w, { ...given(commands(w).cut, installs(w).deps), execEnds: 'DeadlineExceeded' }));
 });
 
 test('an install the machine has no room for at once: the turn says what it waits for, the same pass asks again, and then refreshes', () => {
@@ -311,7 +317,7 @@ test('an install the machine has no room for at once: the turn says what it wait
     r.err,
   );
   assert.ok(r.written[0]?.message.includes(HELD_WORDS), r.written[0]?.message);
-  const asks = r.execs.map((argv) => [argv.at(-1), argv.includes('--memory-request') && argv[argv.indexOf('--memory-request') + 1]]);
+  const asks = r.execs.map(({ line, options }) => [line, options.memoryRequest ?? false]);
   const { deps } = installs(w);
   assert.deepEqual(asks, [
     [deps, '1280Mi'],

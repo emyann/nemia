@@ -87,10 +87,7 @@ export function program<const S extends SettingTypes = Readonly<Record<never, ne
       const [narrowed, hook] = rest.length === 1 ? [{}, rest[0]] : rest;
       events.push({ event, narrowed, hook });
     },
-    condition: (
-      name: string,
-      ...rest: readonly [Partial<ConditionHook>, ConditionHook['hook']] | readonly [ConditionHook['hook']]
-    ) => {
+    condition: (name: string, ...rest: readonly [Partial<ConditionHook>, ConditionHook['hook']] | readonly [ConditionHook['hook']]) => {
       answers(name);
       const [says, hook] = rest.length === 1 ? [{}, rest[0]] : rest;
       conditions.push({ name, states: says.states, revisit: says.revisit ?? false, hook });

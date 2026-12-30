@@ -1,9 +1,9 @@
 /**
- * The two ways sdlc lands, as add-ons beside it (`add-ons/github-landing`, `add-ons/local-landing`): a factory starts with the one its
+ * The two ways sdlc lands, as add-ons beside it (`add-ons/github`, `add-ons/local-landing`): a factory starts with the one its
  * first volume names, the two clash where both insert `land`, accept-files goes before the landing listed ahead of it, with security-review
  * attached too, and is refused where none is, and sdlc itself holds nothing of either: no `github` setting, none of the
  * settings, programs or scripts only GitHub's landing reads. What each does in a repository is `land.boundary.test.ts`,
- * `pull-request.boundary.test.ts` and `ci-watch.boundary.test.ts`, and the rendered checks are `sdlc.test.ts`.
+ * `pull-request.boundary.test.ts` and `github-ci.boundary.test.ts`, and the rendered checks are `sdlc.test.ts`.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -22,24 +22,30 @@ const TREES = await rendered([
     name: 'github-first',
     template: COPY,
     github: true,
-    upgrades: [['--detach', 'local-landing', '--add-on', 'github-landing', '--add-on', 'accept-files', '--add-on', 'security-review']],
+    upgrades: [['--detach', 'local-landing', '--add-on', 'github', '--add-on', 'accept-files', '--add-on', 'security-review']],
   },
   { name: 'local-first', template: COPY, upgrades: [['--add-on', 'security-review', '--add-on', 'accept-files']] },
 ]);
 
-/** sdlc as it was before 21, starting with no landing, and each landing as its 2.x was: the range it needs, and no Nemia named. */
+/** sdlc as it was before 21, starting with no landing, and each landing as its 2.x was: the name it had, the range it needs, and no Nemia named. */
 const SDLC_20 = copyOf(SDLC, {
   'nemia.yaml': (text) => text.replace(/^( {2}version:) \S+$/m, '$1 20.12.0').replace(/^ {2}addOns:\n(?: {4}- .*\n)+/m, ''),
 });
-const landing2 = (name: string) =>
-  copyOf(path.join(ADD_ONS, name), {
+const landing2 = (name: string, was = name) => {
+  const now = copyOf(path.join(ADD_ONS, name), {
     'nemia.yaml': (text) =>
       text
         .replace(/^( {2}version:) \S+$/m, '$1 2.9.0')
+        .replace(/^ {2}name: github$/m, `  name: ${was}`)
+        .replace(/^ {2}upgrade:\n(?: {4}.*\n)+/m, '')
         .replace(/^ {2}needs: .*$/m, '  needs: { template: { name: sdlc, version: ">=20.12 <21" } }'),
   });
+  const dir = path.join(path.dirname(now), was);
+  if (was !== name) fs.renameSync(now, dir);
+  return dir;
+};
 const OLDER = await rendered([
-  { name: 'github', template: SDLC_20, github: true, upgrades: [['--add-on', landing2('github-landing')]] },
+  { name: 'github', template: SDLC_20, github: true, upgrades: [['--add-on', landing2('github', 'github-landing')]] },
   { name: 'local', template: SDLC_20, upgrades: [['--add-on', landing2('local-landing')]] },
 ]);
 
@@ -59,15 +65,15 @@ function loaded(name: string, workflow: string) {
 const preview = (name: string, ...words: string[]) =>
   handled(storeEnv(path.dirname((TREES[name] ?? assert.fail(name)).store)), FACTORY_UPGRADE, [name, ...words, '--dry-run']);
 
-test('sdlc lists github-landing for a factory cloned from github.com and local-landing for any other', () => {
+test('sdlc lists github for a factory cloned from github.com and local-landing for any other', () => {
   const manifest = yaml.load(fs.readFileSync(path.join(SDLC, 'nemia.yaml'), 'utf8')) as { spec: { addOns: unknown[]; upgrade: unknown } };
   assert.deepEqual(manifest.spec.addOns, [
-    { name: 'github-landing', whenOrigin: 'github.com' },
+    { name: 'github', whenOrigin: 'github.com' },
     { name: 'local-landing', unlessOrigin: 'github.com' },
   ]);
   assert.deepEqual(manifest.spec.upgrade, {
     addOns: [
-      { name: 'github-landing', whenSetting: { github: true } },
+      { name: 'github', whenSetting: { github: true } },
       { name: 'local-landing', whenSetting: { github: false } },
     ],
     removedSettings: ['github', 'storeRoot'],
@@ -83,15 +89,13 @@ test('a factory made on a folder starts with local-landing: its land step waits 
   }
   const tree = TREES.local?.tree ?? '';
   assert.deepEqual(
-    ['ci-watch.ts', 'github.ts', 'pull-request.ts', 'pushed.ts', 'rerun.ts'].filter((name) =>
-      fs.existsSync(path.join(tree, 'workflows', 'carried', name)),
-    ),
+    ['github.mjs', 'pull-request.ts', 'declares-ci.ts'].filter((name) => fs.existsSync(path.join(tree, 'workflows', 'carried', name))),
     [],
   );
-  assert.equal(fs.existsSync(path.join(tree, 'programs', 'ci-watch')), false);
+  assert.equal(fs.existsSync(path.join(tree, 'programs', 'github')), false);
 });
 
-test('github-landing in its place gives the land step its four conditions, the github server to implement and review, and the scripts it runs', () => {
+test('github in its place gives the land step its four conditions, the github server to implement and review, and the scripts it runs', () => {
   for (const workflow of ['build', 'quick']) {
     assert.deepEqual(loaded('github', workflow).find((step) => step.name === 'land')?.waitsFor, ['turn', 'ci', 'landed', 'base-ci']);
     assert.deepEqual(
@@ -105,7 +109,7 @@ test('github-landing in its place gives the land step its four conditions, the g
     );
   }
   const tree = TREES.github?.tree ?? '';
-  for (const name of ['ci-watch.ts', 'github.ts', 'pull-request.ts', 'pushed.ts', 'rerun.ts', 'land.ts'])
+  for (const name of ['github.mjs', 'pull-request.ts', 'declares-ci.ts'])
     assert.ok(fs.existsSync(path.join(tree, 'workflows', 'carried', name)), name);
 });
 
@@ -116,19 +120,16 @@ const invalid = (promise: Promise<unknown>) =>
     (e: unknown) => (e as { _tag?: string; exitCode?: number })._tag === 'Invalid' && (e as { exitCode?: number }).exitCode === 2,
   );
 
-test('REFUSED: local-landing beside github-landing, both inserting land, and swapping one for the other is not', async () => {
+test('REFUSED: local-landing beside github, both inserting land, and swapping one for the other is not', async () => {
   await invalid(preview('github', '--add-on', 'local-landing'));
-  await invalid(preview('local', '--add-on', 'github-landing'));
-  assert.ok(
-    await preview('github', '--detach', 'github-landing', '--add-on', 'local-landing'),
-    'the swap, with the one detached, is a plan',
-  );
-  assert.ok(await preview('local', '--detach', 'local-landing', '--add-on', 'github-landing'), 'and the other way');
+  await invalid(preview('local', '--add-on', 'github'));
+  assert.ok(await preview('github', '--detach', 'github', '--add-on', 'local-landing'), 'the swap, with the one detached, is a plan');
+  assert.ok(await preview('local', '--detach', 'local-landing', '--add-on', 'github'), 'and the other way');
 });
 
 test('REFUSED: at the preview, a landing of now on sdlc 20 and one of the 2.x kept with sdlc now; the two moved together are a plan', async () => {
   const now = /^ {2}version: (\S+)$/m.exec(fs.readFileSync(path.join(SDLC, 'nemia.yaml'), 'utf8'))?.[1] ?? '';
-  for (const name of ['github-landing', 'local-landing']) {
+  for (const name of ['github', 'local-landing']) {
     const landing = path.join(ADD_ONS, name);
     const { store } = OLDER[name.split('-')[0] ?? ''] ?? assert.fail(name);
     const upgrade = (...words: string[]) =>
@@ -137,7 +138,7 @@ test('REFUSED: at the preview, a landing of now on sdlc 20 and one of the 2.x ke
     await invalid(upgrade('--to', now, '--template', COPY));
     assert.ok(await upgrade('--to', now, '--template', COPY, '--add-on', landing), name);
     const manifest = yaml.load(fs.readFileSync(path.join(landing, 'nemia.yaml'), 'utf8')) as { spec: { needs: { nemia: string } } };
-    assert.equal(manifest.spec.needs.nemia, '>=1.122', name);
+    assert.equal(manifest.spec.needs.nemia, '>=1.122.1', name);
   }
 });
 
@@ -154,9 +155,9 @@ test('accept-files goes after the review and before either landing it is listed 
       assert.ok(after('review')?.includes('security-review'), `${name}: ${workflow}`);
     }
   await invalid(preview('local', '--detach', 'local-landing', '--add-on', 'accept-files'));
-  await invalid(preview('local', '--detach', 'local-landing', '--add-on', 'accept-files', '--add-on', 'github-landing'));
+  await invalid(preview('local', '--detach', 'local-landing', '--add-on', 'accept-files', '--add-on', 'github'));
   assert.ok(
-    await preview('local', '--detach', 'local-landing', '--add-on', 'github-landing', '--add-on', 'accept-files'),
+    await preview('local', '--detach', 'local-landing', '--add-on', 'github', '--add-on', 'accept-files'),
     'listed after the landing, it is a plan',
   );
 });
@@ -191,11 +192,9 @@ test('sdlc holds no github setting, none of the settings only GitHub reads, no l
     'programs',
     'rolebindings/programs',
     'rolebindings/merge-askers',
-    'carried/ci-watch.ts',
-    'carried/rerun.ts',
     'carried/pull-request.ts',
-    'carried/pushed.ts',
-    'carried/github.ts',
+    'carried/github.mjs',
+    'carried/land.mjs',
   ])
     assert.equal(fs.existsSync(path.join(SDLC, gone)), false, gone);
   const mentions = fs
@@ -204,5 +203,5 @@ test('sdlc holds no github setting, none of the settings only GitHub reads, no l
       (file) => fs.statSync(path.join(SDLC, file)).isFile() && fs.readFileSync(path.join(SDLC, file), 'utf8').includes('settings.github'),
     );
   assert.deepEqual(mentions, []);
-  for (const name of ['github-landing', 'local-landing']) assert.ok(fs.existsSync(path.join(ADD_ONS, name, 'nemia.yaml')), name);
+  for (const name of ['github', 'local-landing']) assert.ok(fs.existsSync(path.join(ADD_ONS, name, 'nemia.yaml')), name);
 });

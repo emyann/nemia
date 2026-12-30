@@ -12,7 +12,8 @@
  * digest of the content under it. The files are compared by git and linted only at the version taken, since a template whose starting
  * add-ons need its next version does not lint at its last. So two runs that
  * changed one template side by side never both claim one version. It writes the version into `nemia.yaml` and the record into
- * `released.json`, and `git add`s each, changing nothing else; it refuses, exit 1 with what to do on stderr and the merge as it was,
+ * `released.json`, and `git add`s each, changing nothing else but the landing add-ons' built programs, which it builds again from the merged
+ * sources first (`npm run programs`): a bundle of one side, or one git merged by its lines, is no build of the merged tree. It refuses, exit 1 with what to do on stderr and no manifest or record written,
  * where a file it derives conflicts outside the version line, where another file is left unmerged, or where a template changed and its
  * branch bumped nothing. A template the base does not record is new on the branch, and keeps the branch's version and record.
  *
@@ -226,6 +227,23 @@ const filesMoved = (root: string, folder: string) => {
   return ran.code === 1;
 };
 
+/** The files `npm run programs` writes into an add-on, from the workspace: the bundle and the document of its program. */
+const BUILT = /^add-ons\/[^/]+\/(?:carried\/[^/]+\.mjs|programs\/[^/]+\/program\.yaml)$/;
+
+/** The built programs of the workspace at `ws`, built again from its sources; none where it holds no source of one. */
+function rebuilt(ws: string) {
+  if (!fs.existsSync(path.join(ws, 'programs'))) return [];
+  const ran = spawnSync('npm', ['run', '--silent', 'programs'], { cwd: ws, encoding: 'utf8' });
+  if (ran.status !== 0)
+    throw new Refusal(
+      `the merged tree's programs do not build: ${(ran.error?.message ?? `${ran.stdout}${ran.stderr}`).trim()}\nMerge the base into the branch, make \`npm run programs\` pass there, then land again`,
+    );
+  return fs
+    .readdirSync(path.join(ws, 'add-ons'), { recursive: true, encoding: 'utf8' })
+    .map((file) => `add-ons/${file.split(path.sep).join('/')}`)
+    .filter((file) => BUILT.test(file));
+}
+
 /** The template `template` cut against the base: its manifest merged, and its version and record decided by `landedVersion`. */
 function cutOne(seat: Seat, template: string, records: { base: Records; head: Records }) {
   const { root, ws, fork, modes } = seat;
@@ -263,7 +281,7 @@ function cutOne(seat: Seat, template: string, records: { base: Records; head: Re
 /**
  * `cut`, run from a worktree of the repository with a merge of the base in progress: each template's version and record cut against the
  * base, written and added, a line per template returned. A template the merged tree holds no more is recorded no more. Refused with what
- * to do, having written nothing.
+ * to do, no manifest or record written.
  */
 export function cut(cwd: string) {
   const top = git(cwd, 'rev-parse', '--show-toplevel');
@@ -281,11 +299,12 @@ export function cut(cwd: string) {
   const derived = new Set([`${ws}/${RELEASED}`, ...templates.map((t) => `${ws}/${t}/nemia.yaml`)]);
   const unmerged = gitOut(root, 'diff', '--name-only', '--diff-filter=U')
     .split('\n')
-    .filter((f) => f !== '' && !derived.has(f));
+    .filter((f) => f !== '' && !derived.has(f) && !(f.startsWith(`${ws}/`) && BUILT.test(f.slice(ws.length + 1))));
   if (unmerged.length > 0)
     throw new Refusal(
       `the merge leaves ${unmerged.join(', ')} unmerged, which ${RELEASED} does not derive: merge the base into the branch and resolve them there, then land again`,
     );
+  const built = rebuilt(path.join(root, ws));
   const seat: Seat = { root, ws, fork: gitOut(root, 'merge-base', 'HEAD', 'MERGE_HEAD').trim(), modes: modesOf(path.join(root, ws)) };
   const records = {
     base: recordsOf(shown(root, 'MERGE_HEAD', `${ws}/${RELEASED}`), `the base's ${ws}/${RELEASED}`),
@@ -293,7 +312,7 @@ export function cut(cwd: string) {
   };
   const cuts = templates.map((t) => cutOne(seat, t, records));
   const record: Records = Object.fromEntries(Object.entries(records.base).filter(([template]) => templates.includes(template)));
-  const added = [`${ws}/${RELEASED}`];
+  const added = [`${ws}/${RELEASED}`, ...built.map((file) => `${ws}/${file}`)];
   for (const { template, manifest, record: r } of cuts) {
     if (r !== undefined) record[template] = r;
     if (manifest === undefined) continue;

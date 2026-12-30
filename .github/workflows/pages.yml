@@ -43,6 +43,7 @@ on:
       - apps/web/test/approved/run-steppagenode--wait-met.png
       - packages/*/README.md
       - packages/*/docs/**
+      - packages/sdk/examples/**
       - packages/templates/*/nemia.yaml
       - packages/agent-orchestrator/skills/build-a-step/example.yaml
       - packages/agent-orchestrator/wf-examples/**

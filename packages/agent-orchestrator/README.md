@@ -152,8 +152,9 @@ again, carries `waits: person`; `nemia watch -l kind=Proposal` follows them all,
 judges from the world, and a feed deleted by hand costs its history, never a decision.
 
 What a pass compares against is the feed itself, folded, not something it remembers: a daemon keeps
-its fold with the byte it read to, and reads on from there each pass — its own lines and any a
-`wf tick` beside it wrote — and a restarted one reads the feed once from the start. So a restart
+its fold with the id of the row it read to, and reads on from there each pass — its own lines and any a
+`wf tick` beside it wrote. The feed keeps its newest 30,000 lines and drops the oldest, carrying in `feed_folded`
+the fold of those it dropped, and a restarted daemon starts from that fold and reads the lines kept once. So a restart
 writes nothing for what did not change. Four things are left out of a word so that it moves only
 when the judgement does: the engine's live phases (`starting`, `working`, `quiescent`,
 `between-attempts`, `ending`, `stopping`) read `running`, a slot wait says no count, no
@@ -2869,7 +2870,7 @@ nemia factory upgrade <factory> --detach <name> --dry-run
   was typed. A move names the version and the commit, since the commit pins it.
 - **A template from a catalog**, `nemia factory add <name> --template <name>@<catalog>`, is pinned as an add-on is: `template.from` holds its
   repository, its folder and the commit the catalog read (`catalogPackage`, `templateRead`), and the lock file's `template` holds them with the
-  digest. Its add is always previewed, `--dry-run` printing the install summary, the commit and the catalog's trust label, and
+  digest. The api reads the template itself by the same `<name>@<catalog>`, at that commit (`templateObject`, `templateTree`). Its add is always previewed, `--dry-run` printing the install summary, the commit and the catalog's trust label, and
   filed only with the `--plan` it printed (`planAskedOf`, `contracts/template-plan.contract.ts`). Where it also runs something new from a
   catalog nobody vouched for, or the upgrade or first add-ons do, only a person files it: `personAskedOf` puts `personOnly` on the plan and
   `upgradeFiler` refuses an agent's session `PersonOnly` at the write (`contracts/person-files.contract.ts`). A factory reads the pinned commit again with

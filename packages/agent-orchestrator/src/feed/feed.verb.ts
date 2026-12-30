@@ -33,11 +33,13 @@ import {
 } from './feed.ts';
 import { publishedOf, type FeedAppended, type FeedPublished } from './published.ts';
 import { FeedDoor, feedPass, lineFields, lineLogged } from './feed.store.ts';
+import { FEED_ROOM } from './floor.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 
 /**
- * This process's fold of the feed, as far as it has read it (`feedPass`): a restarted daemon starts from none, and reads the feed once.
- * Reset by `feedPass` where its cursor is past the door's end: a store rebuilt under the process.
+ * This process's fold of the feed, as far as it has read it (`feedPass`): a restarted daemon starts from none, which `feedPass` makes the
+ * fold the feed carries of the lines it dropped, and reads the lines kept once. Started again the same way where its cursor is past the
+ * door's end: a store rebuilt under the process.
  */
 const feedMemo: FeedMemo = freshMemo();
 
@@ -147,6 +149,21 @@ export const emitFeed = Effect.fn('emitFeed')(function* (
   const hub = yield* FeedHub;
   if (hub) yield* PubSub.publishAll(hub, publishedOf(appended));
   return appended.lines;
+});
+
+/**
+ * The feed's oldest lines dropped where it is past its room (the door's `drop`), said once a drop in the log, and how many went.
+ * Level-triggered: judged from the lines there are now, so a pass cut short is finished by the next. Run by the tick before it writes the
+ * feed, so the feed's one writer is the one that drops.
+ */
+export const feedSwept = Effect.fn('feedSwept')(function* () {
+  const door = yield* FeedDoor;
+  const dropped = yield* door.lines.drop(FEED_ROOM);
+  if (dropped > 0)
+    yield* Effect.logInfo(
+      `the feed dropped its ${dropped} oldest lines, up to ${(yield* door.lines.span()).floor}: it keeps the newest ${FEED_ROOM.lines}`,
+    );
+  return dropped;
 });
 
 /**
@@ -279,8 +296,9 @@ const wakeAll = (at: Following, taken: NonEmptyReadonlyArray<FeedPublished | und
  * hand), and every line where the process has no hub. The subscription and the count are held in the stream's scope. Each line is
  * counted as it is handed on (`FEED_FOLLOW_LINES`), its chunk kept whole.
  *
- * Fails with the refusal of a cursor the feed cannot be read from (exit 2): not a whole number from 0. A cursor past the feed's end, or a
- * byte offset of the feed of before, is answered expired by the reader that took it (`feedCursorRead`), before this stream runs.
+ * Fails with the refusal of a cursor the feed cannot be read from (exit 2): not a whole number from 0. A cursor past the feed's end or
+ * before its floor, or a byte offset of the feed of before, is answered expired by the reader that took it (`feedCursorRead`), before
+ * this stream runs.
  * @param from The cursor to read from: the id of the last row already read, 0 to read from the start.
  */
 export const followFeed = (from: number, { beat = '1 second' }: { beat?: Duration.Input } = {}) =>

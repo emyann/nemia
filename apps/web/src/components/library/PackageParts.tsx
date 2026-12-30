@@ -4,6 +4,7 @@ import { ReadTrouble, TrustTag } from '@/components/look';
 import { ExternalLink } from 'lucide-react';
 import { Body, Label, Skeleton, Title } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
+import type { CatalogTrust } from 'objects';
 import { DOCS_PAGES } from '@/lib/docs';
 import { countWords, type Brought } from '@/lib/packages';
 
@@ -54,14 +55,15 @@ export function BroughtLine({ brought, none = 'Brings no block' }: { brought: re
 }
 
 /**
- * A package's head on its own page: the way back to its tab, its mark where it has one, its name, version and origin, what it is, and its
- * one action.
+ * A package's head on its own page: the way back to its tab or its catalog, its mark where it has one, its name, version and origin (its
+ * catalog's trust label, or official for one Nemia builds in), what it is, and its one action.
  */
 export function PackageHead({
   back,
   mark,
   name,
   version,
+  trust,
   line,
   action,
 }: {
@@ -69,6 +71,8 @@ export function PackageHead({
   mark?: ReactNode;
   name: string;
   version: string | undefined;
+  /** The trust label of the catalog that lists it; none for one Nemia builds in. */
+  trust?: CatalogTrust;
   line: string | undefined;
   action?: ReactNode;
 }) {
@@ -89,7 +93,7 @@ export function PackageHead({
                 {version}
               </Body>
             )}
-            <OfficialTag />
+            {trust === undefined ? <OfficialTag /> : <TrustTag trust={trust} />}
           </div>
         </div>
         {line !== undefined && (

@@ -1,7 +1,8 @@
 /**
  * The templates Nemia builds in (`GET /api/templates`), each `objects`' `Template` as the api serves it: what it is, its workflows and
  * agents, and each problem that stops it being applied. Read by the form that creates a factory, which applies one by its name. And the
- * Library's Templates and a template's page, which read one with its workflows and agents. And the
+ * Library's Templates and a template's page, which read one with its workflows and agents, one a catalog lists too, by `<name>@<catalog>`:
+ * kept under its catalog's key, so a write to the catalog reads it again or drops it. And the
  * template a factory applied, at the version it applied (`/api/factories/<name>/template`), which the Template tab of its settings
  * draws; not polled, since the applied version holds still, and keyed under the factory so a write that reads the factories again reads
  * them again.
@@ -9,6 +10,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { Effect } from 'effect';
 import { AgentList, Template, WorkflowList } from 'objects';
+import { CATALOGS_KEY, sourceParts } from './catalogSource.ts';
 import { call, factoryTemplate, listed, read, templates } from './objects.ts';
 import { everyPage } from './read.ts';
 
@@ -18,42 +20,71 @@ export const templatesQuery = queryOptions({
   queryFn: async () => (await templates.list()).items,
 });
 
+/** The bound of a read of a catalog's template, in milliseconds: the first one fetches the template's commit from its repository. */
+const FETCH_BOUND_MS = 120_000;
+
+/** How the template `name` is read: its key, and for one a catalog lists the key under its catalog's, the longer bound and no retry. */
+const askOf = (name: string) => {
+  const { name: own, catalog } = sourceParts(name);
+  return catalog === undefined
+    ? { queryKey: ['templates', name], bound: {}, once: {} }
+    : { queryKey: [...CATALOGS_KEY, catalog, 'templates', own], bound: { boundMs: FETCH_BOUND_MS }, once: { retry: false } };
+};
+
 /**
- * The template `name` Nemia builds in, as the Library's page of it reads it.
- * @param name The template's name.
+ * The template `name`, as the Library's page of it and the form that makes a factory from it read it.
+ * @param name The template's name, a catalog's as `<name>@<catalog>`.
  */
-export const templateQuery = (name: string) =>
-  queryOptions({ queryKey: ['templates', name], queryFn: () => call((c) => c.templates.get({ params: { name } }), read(Template)) });
+export const templateQuery = (name: string) => {
+  const { queryKey, bound, once } = askOf(name);
+  return queryOptions({
+    ...once,
+    queryKey,
+    queryFn: () => call((c) => c.templates.get({ params: { name } }), { ...read(Template), ...bound }),
+  });
+};
 
 /**
  * The workflows of the template `name`, rendered with its settings' defaults.
- * @param name The template's name.
+ * @param name The template's name, a catalog's as `<name>@<catalog>`.
  */
-export const templateWorkflowsQuery = (name: string) =>
-  queryOptions({
-    queryKey: ['templates', name, 'workflows'],
+export const templateWorkflowsQuery = (name: string) => {
+  const { queryKey, bound, once } = askOf(name);
+  return queryOptions({
+    ...once,
+    queryKey: [...queryKey, 'workflows'],
     queryFn: async () =>
       (
         await everyPage((asked) =>
-          call((c) => c.templates.workflows({ params: { name }, query: asked }).pipe(Effect.flatMap(listed)), read(WorkflowList)),
+          call((c) => c.templates.workflows({ params: { name }, query: asked }).pipe(Effect.flatMap(listed)), {
+            ...read(WorkflowList),
+            ...bound,
+          }),
         )
       ).items,
   });
+};
 
 /**
  * The agents of the template `name`.
- * @param name The template's name.
+ * @param name The template's name, a catalog's as `<name>@<catalog>`.
  */
-export const templateAgentsQuery = (name: string) =>
-  queryOptions({
-    queryKey: ['templates', name, 'agents'],
+export const templateAgentsQuery = (name: string) => {
+  const { queryKey, bound, once } = askOf(name);
+  return queryOptions({
+    ...once,
+    queryKey: [...queryKey, 'agents'],
     queryFn: async () =>
       (
         await everyPage((asked) =>
-          call((c) => c.templates.agents({ params: { name }, query: asked }).pipe(Effect.flatMap(listed)), read(AgentList)),
+          call((c) => c.templates.agents({ params: { name }, query: asked }).pipe(Effect.flatMap(listed)), {
+            ...read(AgentList),
+            ...bound,
+          }),
         )
       ).items,
   });
+};
 
 /**
  * The template the factory `name` applied: its description, settings, hires and the names of what it brings.

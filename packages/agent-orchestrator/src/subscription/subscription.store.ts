@@ -115,7 +115,8 @@ const nameChecked = checked(SubscriptionName.OnCreate, (name: string) => ({
 /** A cursor text a write carries: one the feed's codec reads as a row (`feedCursorRead`), as the writers hand out. */
 const CursorText = Schema.String.check(
   Schema.makeFilter(
-    (text: string) => feedCursorRead(text, Number.MAX_SAFE_INTEGER).kind === 'at' || 'is no cursor a read of the feed printed',
+    (text: string) =>
+      feedCursorRead(text, { floor: 0, end: Number.MAX_SAFE_INTEGER }).kind === 'at' || 'is no cursor a read of the feed printed',
   ),
 );
 

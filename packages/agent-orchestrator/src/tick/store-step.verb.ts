@@ -32,7 +32,7 @@ import { ceilings, identify, recordCeilings } from '../daemon/daemon.store.ts';
 import { setting, StoreConfig } from '../config/config.store.ts';
 import { keyspaceFile } from '../keyspace/keyspace.store.ts';
 import type { FeedClashes, FeedConflicts, FeedMissing, FeedNemia, FeedReadiness, FeedWaits } from '../feed/index.ts';
-import { emitFeed } from '../feed/feed.verb.ts';
+import { emitFeed, feedSwept } from '../feed/feed.verb.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { auditSwept } from '../audit/audit.verb.ts';
 import { ungrantedOf, ungrantedSwept } from '../role/ungranted.verb.ts';
@@ -370,6 +370,7 @@ export const storeStep = Effect.fn('storeStep')(function* (
   const missing = yield* addsMissingNow(home).pipe(Effect.orElseSucceed(() => undefined));
   yield* withinEffect('act', ungrantedSwept(new Date())).pipe(Effect.orElseSucceed(() => 0));
   yield* withinEffect('act', auditSwept(new Date())).pipe(Effect.orElseSucceed(() => 0));
+  yield* withinEffect('act', feedSwept()).pipe(Effect.orElseSucceed(() => 0));
   const ungranted = yield* ungrantedOf.pipe(Effect.orElseSucceed(() => undefined));
   const judging = judgingOf();
   const standing = ws.stood ?? (yield* passStanding(runs, ws.standing));

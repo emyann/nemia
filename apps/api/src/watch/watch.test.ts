@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer, Metric, Schema } from 'effect';
 import { FEED_FOLLOWERS, feedCursorText, type KindChange } from 'agent-orchestrator';
-import { feedEnd, taskJournalWritten } from 'agent-orchestrator/testing';
+import { dropFeed, feedEnd, taskJournalWritten } from 'agent-orchestrator/testing';
 import { Table, TABLE_ACCEPT, WatchedObject, watchEventOf, type Status } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ENDPOINTS } from '../objects/endpoints.ts';
@@ -436,6 +436,37 @@ test('a watch of the runs by state sends no MODIFIED for the clock alone: a run 
   }
 });
 
+test('a watch of the runs resumed from a revision sends DELETED for a run its selector held that was removed since, and none for one it never kept', async (t) => {
+  const listed = async () => {
+    const { metadata, items } = (await (await app.request('/api/runs')).json()) as {
+      metadata: { resourceVersion: string };
+      items: { metadata: { name: string; labels: Record<string, string> } }[];
+    };
+    return { at: metadata.resourceVersion, items };
+  };
+  for (const id of ['r-held', 'r-other']) gatedRun(t, id);
+  for (const [id, team] of [
+    ['r-held', 'core'],
+    ['r-other', 'infra'],
+  ] as const)
+    await runDoorAt(root, (door) => door.labels.put(RunId.read(id), { team }));
+  await passed(runtime);
+  const { at, items } = await listed();
+  assert.equal(items.find((item) => item.metadata.name === 'r-held')?.metadata.labels.team, 'core');
+  dropRun(root, 'r-held');
+  dropRun(root, 'r-other');
+  const w = await watch(t, `/api/namespaces/default/runs?watch=true&resourceVersion=${at}&labelSelector=team%3Dcore`);
+  try {
+    const initial = await w.initial();
+    assert.deepEqual(
+      initial.map((e) => `${e.type} ${named(e)}`),
+      ['DELETED r-held'],
+    );
+  } finally {
+    await w.stop();
+  }
+});
+
 test('a watch of the runs that owe a duty sends a run ADDED when it is asked, and DELETED when it is answered', async (t) => {
   gatedRun(t, 'w-owes');
   plantDuties(root, 'w-owes', [{ name: 'preview-gone', phase: 'teardown', program: 'preview' }]);
@@ -743,7 +774,7 @@ test('a watch resumed from the resourceVersion of the last event it was sent rep
   }
 });
 
-test('a resourceVersion that is no cursor is refused 400 naming it; one of the feed of before the table or past the end 410; a bad selector 422', async () => {
+test('a resourceVersion that is no cursor is refused 400 naming it; one of the feed of before the table, past the end or before the lines kept 410; a bad selector 422', async () => {
   for (const url of ['/api/events?watch=true&resourceVersion=abc', '/api/events?watch=true&resourceVersion=f007']) {
     const res = await app.request(url);
     assert.equal(res.status, 400, url);
@@ -751,7 +782,8 @@ test('a resourceVersion that is no cursor is refused 400 naming it; one of the f
   }
   const rows = feedEnd(root);
   const end = feedCursorText(rows);
-  for (const at of ['4096', feedCursorText(rows + 100)]) {
+  assert.ok(dropFeed(root, 1) > 1);
+  for (const at of ['4096', feedCursorText(rows + 100), 'f1']) {
     const res = await app.request(`/api/events?watch=true&resourceVersion=${at}`);
     assert.equal(res.status, 410, `resourceVersion ${at} of a feed of ${rows} rows`);
     assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string');

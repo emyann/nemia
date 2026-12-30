@@ -274,6 +274,22 @@ test('a name that is a byte offset of the feed of before, a row past the feed, r
   assert.ok(failure(over(lines, eventObject('f3'))) instanceof NotFound);
 });
 
+test('the Event of a line the feed dropped is NotFound, and a page that continued from before the lines kept is Invalid', () => {
+  const lines = [inMill('r-1'), inMill('r-2'), inMill('r-3')];
+  const dropped = <A, E>(program: Effect.Effect<A, E>) =>
+    over(
+      lines,
+      Effect.gen(function* () {
+        yield* (yield* FeedDoor).lines.drop({ lines: 1, slack: 0 });
+        return yield* program;
+      }),
+    );
+  for (const name of ['f1', 'f2']) assert.ok(failure(dropped(eventObject(name))) instanceof NotFound, name);
+  assert.equal(value(dropped(eventObject('f3'))).metadata.name, 'f3');
+  assert.ok(failure(dropped(eventList({ continue: Buffer.from('f1').toString('base64url') }))) instanceof Invalid);
+  assert.equal(value(dropped(eventList({}))).items.length, 1);
+});
+
 test('an Event read under another namespace, or a cluster-scoped one under any, is NotFound', () => {
   const lines = [inMill('r-1'), daemon];
   assert.ok(failure(over(lines, eventObject('f1', 'default'))) instanceof NotFound);

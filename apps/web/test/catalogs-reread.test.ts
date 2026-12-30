@@ -5,7 +5,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { CATALOGS_KEY } from '../src/lib/api/catalogs.ts';
+import { CATALOGS_KEY } from '../src/lib/api/catalogSource.ts';
 import { factoriesQuery, type Factory } from '../src/lib/api/factories.ts';
 import { rereadCatalogs } from '../src/lib/catalogsReread.ts';
 import { filed } from './markup.fixture.ts';

@@ -1,8 +1,13 @@
 /**
  * The Feed door: the one way a program reads and appends to the feed (`feed.ts`) — an Effect service, `FeedDoor`, whose one group,
- * `lines`, answers where the feed ends (`end`: the id of its last row, 0 for none), the lines after a row (`read`) and the lines written
- * (`append`), each an Effect failing with a refusal. Its pattern is the Card door's (`src/door/door.store.ts`). The feed only grows:
- * nothing rewrites or drops a line through the door.
+ * `lines`, answers where the feed ends (`end`: the id of its last row, 0 for none) and where it stands (`span`: its floor beside its
+ * end), the lines after a row (`read`) and the lines written (`append`), the fold it carries (`folded`) and the drop of its oldest lines
+ * (`drop`), each an Effect failing with a refusal. Its pattern is the Card door's (`src/door/door.store.ts`). No line is ever rewritten.
+ *
+ * The feed is bounded: past its room (`FEED_ROOM`, `floor.ts`) `drop` folds the oldest lines onto the fold the feed carries, the one row of
+ * `feed_folded` (`folded.model.ts`) beside the id of the last line dropped, the floor, and deletes them, in one transaction. A pass
+ * compares with the fold of every line ever written (`feedPass`), so the fold carried and then moved on by the lines kept is what lets a
+ * restarted daemon say no old word again. A reader's cursor from before the floor is answered expired (`feedCursorRead`).
  *
  * The feed is the `feed` table of the store's keyspace (`src/keyspace/keyspace.store.ts`, `<store>/db/state.db`), one row a line, its id
  * handed out once and never again (`AUTOINCREMENT`), so a cursor is a position: the id of the row a reader has read to, which the api and
@@ -55,6 +60,8 @@ import {
   type FeedWords,
   lineAsRead,
 } from './feed.ts';
+import { feedFloor, type FeedRoom, type FeedSpan } from './floor.ts';
+import { foldedRead, foldedText } from './folded.model.ts';
 import { feedSaidWords } from './said.ts';
 import type { FeedAppended } from './published.ts';
 import { FeedCursor, FeedLine as FeedLineModel } from './feed.model.ts';
@@ -73,6 +80,8 @@ export type FeedLayer = {
   readonly lines: {
     /** The id of the feed's last row, 0 for a feed with none. */
     readonly end: () => Effect.Effect<number, Refusal>;
+    /** Where the feed stands, read at once: the id of the last line dropped, 0 for none, and that of its last row. */
+    readonly span: () => Effect.Effect<FeedSpan, Refusal>;
     /**
      * Every line after the row `after` (`FeedRead`) — or the first `limit` of them where it is given; the door has checked the
      * cursor. A row no
@@ -81,6 +90,10 @@ export type FeedLayer = {
     readonly read: (after: number, limit?: number) => Effect.Effect<FeedRead, Refusal>;
     /** `lines` appended in one transaction, and the ids of their rows (`FeedAppended`). */
     readonly append: (lines: readonly FeedLine[]) => Effect.Effect<FeedAppended, Refusal>;
+    /** What a pass that has read no line starts from: the fold of the lines dropped, its cursor the floor; a fresh one where none was. */
+    readonly folded: () => Effect.Effect<FeedMemo, Refusal>;
+    /** The oldest lines past `room` folded onto the carried fold and deleted, in one transaction: how many went, 0 with nothing written. */
+    readonly drop: (room: FeedRoom) => Effect.Effect<number, Refusal>;
   };
 };
 
@@ -277,6 +290,62 @@ const LAST_ID = `SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = '
 /** The id of the last row of the keyspace's `feed` table, 0 for none. */
 const lastIdOf = (rows: Pick<Keyspace['rows'], 'all'>) => Effect.map(rows.all<{ id: number }>(LAST_ID), ([row]) => row?.id ?? 0);
 
+/** Where the keyspace's feed stands, read in one statement: its floor (`feed_folded`) and the id of its last row. */
+const spanOf = (rows: Pick<Keyspace['rows'], 'all'>) =>
+  Effect.map(
+    rows.all<FeedSpan>(`SELECT COALESCE((SELECT floor FROM feed_folded), 0) AS floor, (${LAST_ID}) AS "end"`),
+    ([row]) => ({ floor: row?.floor ?? 0, end: row?.end ?? 0 }) satisfies FeedSpan,
+  );
+
+/**
+ * The fold the keyspace's feed carries, its cursor the floor, or a fresh one where no line was dropped. Refused `Invalid` where the row
+ * does not read: the lines it was folded from are gone, and a fresh fold in its place would have every old word told again.
+ */
+const foldedOf = (rows: Pick<Keyspace['rows'], 'all'>) =>
+  Effect.gen(function* () {
+    const [row] = yield* rows.all<{ floor: number; doc: string }>('SELECT floor, doc FROM feed_folded');
+    if (row === undefined) return freshMemo() satisfies FeedMemo;
+    const fold = foldedRead(row.doc);
+    if ('unread' in fold)
+      return yield* Effect.fail(
+        new Invalid({
+          message: `the row of the store's table feed_folded, what the feed said before its line ${row.floor}, does not read (${fold.unread}), so the feed is not written: put back a copy of db/state.db from before it broke`,
+          details: { causes: [{ reason: 'FieldValueInvalid', field: 'feed_folded' }] },
+        }),
+      );
+    return { cursor: row.floor, fold } satisfies FeedMemo;
+  });
+
+/** The lines the rows of the feed hold, each with the id of its row, a row no reader can decode left out. */
+const linesOf = (rows: readonly FeedRow[]) => {
+  const lines: FeedLine[] = [];
+  const ids: number[] = [];
+  for (const row of rows)
+    for (const line of parseLine(row.line)) {
+      lines.push(line);
+      ids.push(row.id);
+    }
+  return { lines, ids };
+};
+
+/**
+ * The oldest lines past `room` dropped in the transaction `tx`: judged from where the feed stands now, folded onto the carried fold, the
+ * fold written with its new floor, and the lines deleted. Answers how many went.
+ */
+const droppedIn = (tx: KeyTxn, room: FeedRoom) =>
+  Effect.gen(function* () {
+    const span = yield* spanOf(tx.rows);
+    const floor = feedFloor(span, room);
+    if (floor === span.floor) return 0;
+    const { fold } = yield* foldedOf(tx.rows);
+    const gone = yield* tx.rows.all<FeedRow>('SELECT id, line FROM feed WHERE id <= ? ORDER BY id', [floor]);
+    foldFeed(fold, linesOf(gone).lines);
+    yield* tx.rows.run('DELETE FROM feed_folded');
+    yield* tx.rows.run('INSERT INTO feed_folded (floor, doc) VALUES (?, ?)', [floor, foldedText(fold)]);
+    yield* tx.rows.run('DELETE FROM feed WHERE id <= ?', [floor]);
+    return gone.length;
+  });
+
 /**
  * `lines` written as rows of the feed in the transaction `tx`, which its caller holds: they are there once it commits, or not at all.
  * @param tx The transaction the rows are written in.
@@ -334,25 +403,26 @@ export function feedRows(open: Effect.Effect<Keyspace, Invalid>) {
   return {
     lines: {
       end: () => Effect.flatMap(open, (keyspace) => lastIdOf(keyspace.rows)),
+      span: () => Effect.flatMap(open, (keyspace) => spanOf(keyspace.rows)),
       read: (after, limit) =>
         Effect.flatMap(open, (keyspace) =>
           Effect.map(
             keyspace.rows.all<FeedRow>('SELECT id, line FROM feed WHERE id > ? ORDER BY id LIMIT ?', [after, limit ?? -1]),
-            (rows) => {
-              const lines: FeedLine[] = [];
-              const ids: number[] = [];
-              for (const row of rows)
-                for (const line of parseLine(row.line)) {
-                  lines.push(line);
-                  ids.push(row.id);
-                }
-              return { lines, ids, cursor: rows.at(-1)?.id ?? after };
-            },
+            (rows) => ({ ...linesOf(rows), cursor: rows.at(-1)?.id ?? after }),
           ),
         ),
       append: (lines) =>
         Effect.flatMap(open, (keyspace) =>
           keyspace.within((tx) => feedLinesPut(tx, lines)).pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err))),
+        ),
+      folded: () => Effect.flatMap(open, (keyspace) => foldedOf(keyspace.rows)),
+      drop: (room) =>
+        Effect.flatMap(open, (keyspace) =>
+          Effect.gen(function* () {
+            const span = yield* spanOf(keyspace.rows);
+            if (feedFloor(span, room) === span.floor) return 0;
+            return yield* keyspace.within((tx) => droppedIn(tx, room)).pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err)));
+          }),
         ),
     },
   } satisfies FeedLayer;
@@ -462,9 +532,9 @@ export const feedDoorAt = (root: string) => Layer.succeed(FeedDoor)(feedDoorOver
  * definition than the one built in, as the daemon last read it, whose moves the feed says (`nemiaLines`); none given, none said.
  *
  * `memo` is the fold its caller has read so far, which this moves: it is read on to the end of the feed first — the lines the caller wrote
- * last pass, and any another wrote — and read again from the start when its cursor is past the feed's end (a store rebuilt under the
- * process). It is not moved past what this call writes: the next call reads those lines back, so what it compares against is always what
- * the feed says.
+ * last pass, and any another wrote — and started again from the fold the feed carries (`folded`) where its cursor is before the feed's
+ * floor, as a restarted daemon's is, or past its end (a store rebuilt under the process). It is not moved past what this call writes: the
+ * next call reads those lines back, so what it compares against is always what the feed says.
  * @param door The Feed door the pass reads the feed from and writes its lines to.
  * @param memo The fold its caller has read so far, moved by this call.
  * @param now The words of every run the pass judged, by run id.
@@ -500,8 +570,8 @@ export const feedPass = (
   } = {},
 ) =>
   Effect.gen(function* () {
-    const end = yield* door.lines.end();
-    if (memo.cursor > end) Object.assign(memo, freshMemo());
+    const { floor, end } = yield* door.lines.span();
+    if (memo.cursor < floor || memo.cursor > end) Object.assign(memo, yield* door.lines.folded());
     const read = yield* door.lines.read(memo.cursor);
     foldFeed(memo.fold, read.lines);
     memo.cursor = read.cursor;

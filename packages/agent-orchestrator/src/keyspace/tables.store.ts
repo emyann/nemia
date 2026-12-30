@@ -3,9 +3,9 @@
  * the keyspace (`keyspace.store.ts`) on the same client, one revision counter (`store_revision`) serving them all. A write is
  * decided by `keyspaceWrite` against the row's revision (a table keeps no tombstone: a
  * deleted row reads as none), its pointers by `pointersHold` (SQL foreign keys to `files` stand behind it), and it adds one row to the
- * change log (`changes`) that a watch of the kind replays, with the row's `doc` as the write found it (`was`). Rows are keyed by
- * (`namespace`, `name`); a cluster-scoped row has the empty namespace. The keyspace imports nothing of a kind: the doors own what a
- * row's columns say.
+ * change log (`changes`) that a watch of the kind replays, with what a watch reads of the row as the write found it (`was`, `WAS_OF`).
+ * Rows are keyed by (`namespace`, `name`); a cluster-scoped row has the empty namespace. The keyspace imports nothing of a kind: the
+ * doors own what a row's columns say.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -103,6 +103,17 @@ const referrersOf = (table: TableName, namespace: string, name: string) =>
   });
 
 /**
+ * What the change log keeps of the row a write found (`was`), as SQL over the row, for each table a watch reads one of: a card's record
+ * whole, whose text says its factory and labels (`cardHeld`), and a run's namespace and labels off its status record (`runHeld`), none
+ * where the status does not read. A watch of any other kind judges by the namespace its change names, so nothing is kept for one.
+ */
+const WAS_OF: Partial<Readonly<Record<TableName, string>>> = {
+  cards: 'doc',
+  runs: `CASE WHEN json_valid(status) THEN json_object('metadata', json_object(
+    'namespace', json_extract(status, '$.metadata.namespace'), 'labels', json_extract(status, '$.metadata.labels'))) END`,
+};
+
+/**
  * One write of a row of `table`: decided against the row's revision and the store's head (`keyspaceWrite`), its pointers judged
  * (`pointersHold`), then the row written, one row added to the change log and the head moved to the write's revision, in the
  * transaction the caller is in. Fails `TableRefused` as `keyspaceWrite` and `pointersHold` say.
@@ -113,8 +124,8 @@ const referrersOf = (table: TableName, namespace: string, name: string) =>
 export const tableWrite = (table: TableName, write: TableWriteOf, ceiling: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql.unsafe<{ revision: number; created_revision: number; doc: string }>(
-      `SELECT revision, created_revision, doc FROM ${table} WHERE namespace = ? AND name = ?`,
+    const rows = yield* sql.unsafe<{ revision: number; created_revision: number; was: string | null }>(
+      `SELECT revision, created_revision, ${WAS_OF[table] ?? 'NULL'} AS was FROM ${table} WHERE namespace = ? AND name = ?`,
       [write.namespace, write.name],
     );
     const row = rows[0];
@@ -155,7 +166,7 @@ export const tableWrite = (table: TableName, write: TableWriteOf, ceiling: numbe
       ]);
     else yield* sql.unsafe(`DELETE FROM ${table} WHERE namespace = ? AND name = ?`, [write.namespace, write.name]);
     yield* sql`INSERT INTO changes (revision, kind, namespace, name, created_revision, deleted, was)
-      VALUES (${w.revision}, ${table}, ${write.namespace}, ${write.name}, ${w.createRevision}, ${w.deleted ? 1 : 0}, ${write.verb === 'create' ? null : (row?.doc ?? null)})`;
+      VALUES (${w.revision}, ${table}, ${write.namespace}, ${write.name}, ${w.createRevision}, ${w.deleted ? 1 : 0}, ${row?.was ?? null})`;
     yield* sql`UPDATE store_revision SET head = ${w.revision}`;
     return { namespace: write.namespace, name: write.name, revision: w.revision, createRevision: w.createRevision } satisfies TableRowAt;
   });

@@ -73,7 +73,7 @@ const stepOver = (run: string, workingSet = freshWorkingSet()) => {
       Effect.forEach(tasksOf(run), (id) => base.view(id)),
       (views) => ({ tasks: 0, actions: 0, running: {}, views: views.filter((v) => !v.state.settled) }),
     );
-  return runWith(Object.assign(base, { tick, tallied: undefined }) as never, tickRun({ repo: ROOT, workingSet, verifyRest: false }));
+  return runWith(Object.assign(base, { tick, tallied: undefined }), tickRun({ repo: ROOT, workingSet, verifyRest: false }));
 };
 
 const spans = (factory = 'default') =>
@@ -113,7 +113,7 @@ const atCheck = async (id: string) => {
 };
 const atGate = async (id: string) => {
   const check = await atCheck(id);
-  engine().settle(check, 'succeeded', { startedAt: AT, spawnedAt: AT, exitCode: 0 } as never);
+  engine().settle(check, 'succeeded', { startedAt: AT, spawnedAt: AT, exitCode: 0 });
 };
 
 test('a check at work keeps its factory busy, and the gate after it waits on a person', async () => {
@@ -122,7 +122,7 @@ test('a check at work keeps its factory busy, and the gate after it waits on a p
   await stepOver(run.id);
   assert.deepEqual(words().at(-1), ['busy', 'open']);
   aged(1_000);
-  engine().settle(check, 'succeeded', { startedAt: AT, spawnedAt: AT, exitCode: 0 } as never);
+  engine().settle(check, 'succeeded', { startedAt: AT, spawnedAt: AT, exitCode: 0 });
   await stepOver(run.id);
   assert.deepEqual(words().slice(-2), [
     ['busy', 'ended'],

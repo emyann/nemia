@@ -276,7 +276,8 @@ const REFUSALS: readonly Refused[] = [
   ['stats, a view with --tally', 'stats', ['--view', 'agents', '--tally', 'x'], ['--tally', 'drop it']],
   ['stats, a view with --line', 'stats', ['--view', 'checks', '--line'], ['--line', 'drop it']],
   ...['agent', 'step', 'workflow', 'repo'].map(
-    (key) => [`stats, the idle time with --${key}`, 'stats', ['--view', 'idle', `--${key}`, 'x'], [`--${key}`, 'drop it']] satisfies Refused,
+    (key) =>
+      [`stats, the idle time with --${key}`, 'stats', ['--view', 'idle', `--${key}`, 'x'], [`--${key}`, 'drop it']] satisfies Refused,
   ),
   ['stats, the idle time with a label', 'stats', ['--view', 'idle', '-l', 'team=core'], ['drop it']],
   ['stats, the idle time of one factory', 'stats', ['--view', 'idle', '--factory', 'x'], null],

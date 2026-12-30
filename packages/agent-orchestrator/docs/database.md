@@ -18,6 +18,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 20 | `run_clock_recounted` |
 | 21 | `run_holds_lifted` |
 | 22 | `run_events` |
+| 23 | `activity_spans` |
 
 ## access
 
@@ -32,6 +33,28 @@ The factories’ access modes, one row for each, which only a person writes.
 | `revision` | INTEGER | no |  |  |
 | `created_revision` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
+
+## activity_spans
+
+How long each factory was at work or idle, and why, one row for each stretch of one state; all the factories together are the one with no name. A stretch still going on has no end, and says when it was last seen.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `factory` | TEXT | no |  | primary key (1) |
+| `from_ms` | INTEGER | no |  | primary key (2) |
+| `to_ms` | INTEGER | yes |  |  |
+| `seen_ms` | INTEGER | no |  |  |
+| `state` | TEXT | no |  |  |
+| `idle_since_ms` | INTEGER | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `activity_spans_ended_index` | `to_ms` | no |  |
+| `activity_spans_open_index` | `factory` | yes | `to_ms IS NULL` |
 
 ## applied
 

@@ -671,7 +671,7 @@ export const inboxNow = Effect.fn('inboxNow')(function* (
     return held.length ? [{ factory: l.factory ?? DEFAULT_NAMESPACE, card: l.name, waits: held.map((w) => waitSaid(l.name, w)) }] : [];
   }) satisfies StalledWait[];
   const queued = listed.flatMap((l) => (l.queued && !l.startedAs.length ? [l.factory ?? DEFAULT_NAMESPACE] : []));
-  return { clashes, stalled, queuedIn: new Set(queued) as ReadonlySet<string> };
+  return { clashes, stalled, queuedIn: new Set(queued) };
 });
 
 /**

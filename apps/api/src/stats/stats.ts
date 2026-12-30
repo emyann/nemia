@@ -1,7 +1,7 @@
 /**
  * The flow numbers of every run in the store, for the board: what `nemia stats --json` prints. `view` picks what is answered: `all`
  * (the default, the whole read with its tallies), `headline`, or a tab of the Stats page (`overview`, `steps`, `agents`, `skills`,
- * `checks`), each against the same number of days just before its range; only `all` takes `by` and `tally`. The overview of one
+ * `checks`, `idle`), each against the same number of days just before its range; only `all` takes `by` and `tally`. The overview of one
  * factory (`ofFactory`) carries its workflow and agent counts, as the factory's lists count them.
  */
 import { STATS, statsQueryOf, type QueryKey, type Stats } from 'agent-orchestrator';
@@ -55,6 +55,8 @@ const QUERY_KEYS: Record<QueryKey, keyof StatsAsked> = {
  *   with no record of the current shape is not counted yet. `?selector=`, given again for another, keeps the facts of the runs one of
  *   them takes by their labels, as `nemia stats -l` keeps them (OR across repeats, each run's whole map read as `GET /api/runs` reads
  *   it, the labels read where they live); a selector the package's grammar refuses is a 422 naming the key or the clause.
+ *   `view=idle` reads no run: it is answered from how long the daemon's passes saw each factory in each state, takes the days and
+ *   `ofFactory` alone, and refuses any other filter.
  * @param query The request's query: the view, the days, the key to go by, and the values each fact is kept by.
  * @param served What the request is served with: its memo, its store and where it is answered.
  */

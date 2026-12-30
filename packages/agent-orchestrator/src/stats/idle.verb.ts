@@ -1,8 +1,8 @@
 /**
  * The pass's write of how long each factory sat in each state (`activity_spans`), once a step after its last tick of the runtime, and the
- * read behind the stats' idle view (`idleOver`). The state is read off what the pass already holds: the open runs, what the runtime reported
- * of their tasks, whether each asks something of a person, the cards queued and the pause. Level-triggered: each step judges the state now
- * against the rows still open, so a daemon started again goes on with a row it left, or closes it where it was last seen.
+ * read behind the stats' idle view (`idleOver`). The state is read off what the pass already holds: the open runs, what the runtime
+ * reported of their tasks, whether each asks something of a person, the cards queued and the pause. Level-triggered: each step judges the
+ * state now against the rows still open, so a daemon started again goes on with a row it left, or closes it where it was last seen.
  *
  * A session that is no run's, a program's or Nemia's own, is not looked at. Where an open run was not observed yet, as after a restart, its
  * factory is left unwritten for that step unless it is busy: an idle state would name a reason nobody read.
@@ -94,8 +94,8 @@ export const activityWritten = Effect.fn('activityWritten')(function* (held: Pas
 });
 
 /**
- * The idle time of the factories over the days asked, and their state now (`idleViewOf`), read off the rows alone: no run, no journal and no
- * file is read.
+ * The idle time of the factories over the days asked, and their state now (`idleViewOf`), read off the rows alone: no run, no journal and
+ * no file is read.
  * @param query The days asked and the one factory kept, where given.
  * @param now The instant of the read.
  */

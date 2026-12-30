@@ -4,8 +4,8 @@ import { activityHandlers } from '../../../.storybook/fixtures/idle';
 import { FactoryActivityLine } from './FactoryActivityLine';
 
 /**
- * Whether a factory is at work now, or idle, for how long and why: one line over its runs. Nothing moves: the state changes by itself, never
- * from a press.
+ * Whether a factory is at work now, or idle, for how long and why: one line over its runs. Nothing moves: the state changes by itself,
+ * never from a press.
  */
 const meta: Meta<typeof FactoryActivityLine> = {
   title: 'Factory/ActivityLine',

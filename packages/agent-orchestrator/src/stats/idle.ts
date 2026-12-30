@@ -132,7 +132,9 @@ export type SpanRow = OpenSpan & { readonly factory: string; readonly fromMs: nu
 /** What one look saw: each factory's state by name, `TOGETHER` among them, and whether a factory not named is gone or was not seen. */
 export type Look = { readonly states: ReadonlyMap<string, Activity>; readonly gone: (factory: string) => boolean };
 
-/** What a look writes: the rows closed and where, those that never lasted, the rows opened, and the factories whose rows were seen again. */
+/**
+ * What a look writes: the rows closed and where, those that never lasted, the rows opened, and the factories whose rows were seen again.
+ */
 export type SpanWrites = {
   readonly closed: readonly { readonly factory: string; readonly toMs: number }[];
   readonly dropped: readonly string[];
@@ -141,31 +143,29 @@ export type SpanWrites = {
 };
 
 /**
- * What a look writes over the open rows (`spanMove` for each factory): a row that would end where it began is dropped, and the rows that go on
- * are said seen together, once the oldest of them was last seen `SEEN_EVERY_MS` ago. A factory the look could not see is left as it is.
+ * What a look writes over the open rows (`spanMove` for each factory): a row that would end where it began is dropped, and the rows that
+ * go on are said seen together, once the oldest of them was last seen `SEEN_EVERY_MS` ago. A factory the look could not see is left as it
+ * is.
  * @param open The open rows.
  * @param look What the look saw.
  * @param at The instant of the look.
  */
 export const spanWrites = (open: readonly SpanRow[], look: Look, at: number) => {
   const held = new Map(open.map((row) => [row.factory, row]));
-  const closed: { factory: string; toMs: number }[] = [];
-  const dropped: string[] = [];
-  const opened: SpanRow[] = [];
-  const on: SpanRow[] = [];
-  for (const factory of new Set([...held.keys(), ...look.states.keys()])) {
+  const moves = [...new Set([...held.keys(), ...look.states.keys()])].flatMap((factory) => {
     const row = held.get(factory) ?? null;
     const now = look.states.get(factory) ?? null;
-    if (now === null && !look.gone(factory)) continue;
-    const move = spanMove(row, now, at, GAP_MS);
-    if (row !== null && move.closeAt === null) on.push(row);
-    if (row !== null && move.closeAt !== null) {
-      if (move.closeAt > row.fromMs) closed.push({ factory, toMs: move.closeAt });
-      else dropped.push(factory);
-    }
-    if (now !== null && move.openAt !== null)
-      opened.push({ factory, fromMs: move.openAt, toMs: null, seenMs: move.openAt, state: now, idleSinceMs: move.idleSinceMs });
-  }
+    return now === null && !look.gone(factory) ? [] : [{ factory, row, now, ...spanMove(row, now, at, GAP_MS) }];
+  });
+  const ends = moves.flatMap(({ factory, row, closeAt }) =>
+    row === null || closeAt === null ? [] : [{ factory, toMs: closeAt, lasted: closeAt > row.fromMs }],
+  );
+  const closed = ends.flatMap(({ factory, toMs, lasted }) => (lasted ? [{ factory, toMs }] : []));
+  const dropped = ends.flatMap(({ factory, lasted }) => (lasted ? [] : [factory]));
+  const opened = moves.flatMap(({ factory, now, openAt, idleSinceMs }) =>
+    now === null || openAt === null ? [] : [{ factory, fromMs: openAt, toMs: null, seenMs: openAt, state: now, idleSinceMs }],
+  );
+  const on = moves.flatMap(({ row, closeAt }) => (row !== null && closeAt === null ? [row] : []));
   const seen = on.some((row) => at - row.seenMs >= SEEN_EVERY_MS) ? on.map((row) => row.factory) : [];
   return { closed, dropped, opened, seen } satisfies SpanWrites;
 };
@@ -173,7 +173,9 @@ export const spanWrites = (open: readonly SpanRow[], look: Look, at: number) => 
 /** How long a factory was in each state. */
 type Lasted = Readonly<Record<Activity, number>>;
 
-/** Nothing measured, over the words served (`StatsActivity`) as over the contract's own, so a word on one side alone fails the typecheck. */
+/**
+ * Nothing measured, over the words served (`StatsActivity`) as over the contract's own, so a word on one side alone fails the typecheck.
+ */
 const NEVER: Lasted = { busy: 0, held: 0, person: 0, outside: 0, empty: 0 } satisfies Record<StatsActivity, number>;
 
 const together = (parts: readonly Lasted[]) =>
@@ -189,8 +191,8 @@ const together = (parts: readonly Lasted[]) =>
   );
 
 /**
- * How long each state of `rows` lasted on each UTC day, by day number: a row over midnight gives each day its part, and an open one lasts to
- * where it was last seen.
+ * How long each state of `rows` lasted on each UTC day, by day number: a row over midnight gives each day its part, and an open one lasts
+ * to where it was last seen.
  * @param rows The rows of one factory.
  */
 const lastedByDay = (rows: readonly SpanRow[]) => {

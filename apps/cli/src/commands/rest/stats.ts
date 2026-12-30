@@ -3,8 +3,8 @@
  * [--line|--json]`:
  * the flow numbers of every run in the store, asked of `GET /api/stats` (`server.stats`), each flag as its query key — `--factory` and
  * `--repo` as `ofFactory` and `ofRepo`, each `-l` a `labelSelector` of its own, so two are either, as on the old path — then printed as
- * JSON (`--json`, and always for a `--view` but `all` and `idle`), one line (`--line`) or in words (`stats-lines.ts`), its groups and health read by
- * `objects`' `StatsGroup` and `StatsHealth`.
+ * JSON (`--json`, and always for a `--view` but `all` and `idle`), one line (`--line`) or in words (`stats-lines.ts`), its groups and
+ * health read by `objects`' `StatsGroup` and `StatsHealth`.
  */
 import { Schema } from 'effect';
 import { type Args, STATS_WORDS, StatsGroup, StatsHealth, StatsKeyedGroup } from 'objects';

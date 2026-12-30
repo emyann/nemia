@@ -159,9 +159,9 @@ function AcrossReading() {
 }
 
 /**
- * The Stats page across factories: the range, four number cards over every factory together, how long none was at work, a row for each factory against the window
- * before, and the machine beside them where the page has room, under them where it has not. It reads one view for the range, and the idle time.
- * It takes the range the address names.
+ * The Stats page across factories: the range, four number cards over every factory together, how long none was at work, a row for each
+ * factory against the window before, and the machine beside them where the page has room, under them where it has not. It reads one view
+ * for the range, and the idle time. It takes the range the address names.
  */
 export function StatsAcross({ range: asked }: { range: StatsRange }) {
   const askedSpan = statsSpanOf(useNow(60_000), asked);

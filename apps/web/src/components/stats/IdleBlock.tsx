@@ -43,7 +43,7 @@ function Measured({ figures, before, range }: { figures: Figures; before: Figure
           {shareWords(figures.share)} of the time{change === null ? '' : ` · ${change} against ${RANGE_WORDS[range].before}`}
         </Body>
       </div>
-      {parts.length > 0 && <SplitBar label="Idle time by reason" parts={parts} />}
+      {parts.length > 0 && <SplitBar label="Idle reasons" parts={parts} />}
     </>
   );
 }
@@ -58,7 +58,7 @@ export function IdleBlock({ factory, range: asked, span }: Pick<StatsTabProps, '
   if (read.isError && read.data === undefined) return <ReadTrouble what="the idle time" error={read.error} />;
   if (read.data === undefined)
     return (
-      <Reading label="Reading the idle time…">
+      <Reading label="Reading…">
         <Skeleton className="h-36" />
       </Reading>
     );

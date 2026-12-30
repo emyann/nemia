@@ -142,8 +142,8 @@ const phaseOfStatus = (status: RunStatusWord | undefined) =>
 
 /**
  * What the inbox owes the feed (`inboxNow`): its cards' clashes and their stalled waits, each run's wait read through `released` and its
- * phase as the working set judged it; none of either where the inbox does not read. The factories a card waits to start a run in are kept in
- * the working set, as they were where it does not read.
+ * phase as the working set judged it; none of either where the inbox does not read. The factories a card waits to start a run in are kept
+ * in the working set, as they were where it does not read.
  */
 const inboxOfStep = (entries: PassRead, ws: WorkingSet, released: RunReleased) =>
   (Exit.isSuccess(entries)

@@ -8,7 +8,7 @@ open your factory and pick **Stats**:
 
 <div class="board">
 
-![A factory's Stats page with sample data: runs, cost per run, time per run and time waiting on you, each against last week, then the steps, the spend, the blocked actions, the insights, and beside them the days something changed](../../../../../web/test/approved/pages-statsoverview--week.png)
+![A factory's Stats page with sample data: runs, cost per run, time per run and time waiting on you, each against last week, then the steps, the time the factory sat idle and why, the spend, the blocked actions, the insights, and beside them the days something changed](../../../../../web/test/approved/pages-statsoverview--week.png)
 
 </div>
 
@@ -20,6 +20,15 @@ The **Overview** opens with four numbers, each with its change from the period b
 - **Cost per run**: the average cost of a finished run.
 - **Time per run**: how long a finished run was at work on average, its sessions and its checks. Waits don't count.
 - **Waiting on you**: how long a step waited at its [gate](/docs/gates/) for a person, on average.
+
+**Idle** says how long nothing in your factory was at work, as a share of the time Nemia was running, and why:
+
+- **Held**: work was ready, but Nemia was paused or short of memory.
+- **Waiting on you**: a run needed your answer or approval.
+- **Waiting outside**: every open run waited on something else, such as CI.
+- **Nothing queued**: there was no work to do.
+
+When several are true at once, the first in this list counts. Your factory's **Runs** page says whether it is idle right now, and since when.
 
 Below them, **Insights** names what stands out, such as runs that take much longer than before or checks that fail most of the time.
 
@@ -44,7 +53,7 @@ the agent's permissions refused.
 
 **Agents** and **Skills** count the same work by agent and by skill. A dash means nothing was measured, which isn't the same as zero.
 
-The **Stats** at the foot of the sidebar puts all your factories side by side.
+The **Stats** at the foot of the sidebar puts all your factories side by side. Its **Idle** counts the time when none of them was at work.
 
 ## See if a change helped
 
@@ -75,6 +84,9 @@ nemia stats --factory pipao --from 2026-12-08 --to 2026-12-14
 # The Steps tab, then the Checks tab, as JSON
 nemia stats --factory pipao --from 2026-12-08 --to 2026-12-14 --view steps
 nemia stats --factory pipao --from 2026-12-08 --to 2026-12-14 --view checks
+
+# How long it sat idle, and why, in words
+nemia stats --factory pipao --from 2026-12-08 --to 2026-12-14 --view idle
 ```
 
 - Always give `--from`. Without it, the count starts on the first day that has any work, so there's nothing before it to compare with.

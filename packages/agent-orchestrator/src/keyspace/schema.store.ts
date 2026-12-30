@@ -741,9 +741,9 @@ const runEvents = Effect.gen(function* () {
 });
 
 /**
- * How long each factory was in each state, one row for each stretch of one state, written by the pass (`src/stats/idle.verb.ts`): at work, or
- * idle for one reason. All the factories together are the one named `''`. A stretch still going on has no end, and says when it was last
- * seen; a factory has at most one. Nothing says what a factory did before, so a store of before starts with none.
+ * How long each factory was in each state, one row for each stretch of one state, written by the pass (`src/stats/idle.verb.ts`): at
+ * work, or idle for one reason. All the factories together are the one named `''`. A stretch still going on has no end, and says when it
+ * was last seen; a factory has at most one. Nothing says what a factory did before, so a store of before starts with none.
  */
 const activitySpans = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;

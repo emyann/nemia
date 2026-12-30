@@ -5,8 +5,8 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
 import { StatsAgents, StatsChecks, StatsFactories, StatsHeadlineView, StatsIdle, StatsOverview, StatsSkills, StatsSteps } from 'objects';
-import { pace } from '@/lib/feed';
-import { dayString, utcDayOf, type StatsTab } from '@/lib/stats';
+import type { StatsTab } from '@/lib/stats';
+import { pace } from '../feed.ts';
 import { decoded } from './read.ts';
 import { call, read } from './objects.ts';
 
@@ -111,7 +111,7 @@ export const factoryActivityQuery = (factory: string) =>
   queryOptions({
     queryKey: ['stats', 'activity', factory],
     queryFn: () => {
-      const today = dayString(utcDayOf(Date.now()));
+      const today = new Date().toISOString().slice(0, 10);
       return idleOf(factory, { from: today, to: today }).then((stats) => stats.factories[0]?.now ?? null);
     },
     refetchInterval: () => pace(30_000),

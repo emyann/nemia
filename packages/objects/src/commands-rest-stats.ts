@@ -65,7 +65,8 @@ const isDay = (text: string) =>
 const IDLE_KEEPS_NOT = ['agent', 'step', 'workflow', 'repo', 'selector'] as const;
 
 /**
- * What `--view` refuses: a view that is none, a flag only the whole read takes given with another view, and a filter the idle time takes none of.
+ * What `--view` refuses: a view that is none, a flag only the whole read takes given with another view, and a filter the idle time takes
+ * none of.
  * @param args The command line's arguments, by key.
  */
 function viewRefusal(args: Args) {

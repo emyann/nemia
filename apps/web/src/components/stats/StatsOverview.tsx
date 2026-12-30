@@ -162,9 +162,9 @@ function OverviewReading() {
 }
 
 /**
- * The Overview tab: the factory's four numbers with their change against the window before, its steps, its idle time, its spend, the actions its agents
- * were refused, and what is worth a look, with the factory beside it where the page has room and under it where it has not. Reads its
- * own view for the range, and the idle time.
+ * The Overview tab: the factory's four numbers with their change against the window before, its steps, its idle time, its spend, the
+ * actions its agents were refused, and what is worth a look, with the factory beside it where the page has room and under it where it has
+ * not. Reads its own view for the range, and the idle time.
  */
 export function StatsOverview({ factory, ...asked }: StatsTabProps) {
   const read = useStatsView('overview', factory, asked);

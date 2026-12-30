@@ -28,8 +28,9 @@ import { TokenDoor } from '../../token/token.store.ts';
 import { engineForgetting } from '../forgetting/forgetting.verb.ts';
 import { JOBS_KEPT, jobsLetGo, newestJobs, programsLetGo, type OwnJob } from './own.ts';
 
-/** How many tasks are forgotten before the daemon's thread is let go: a store's first pass has hundreds. */
-const BATCH = 25;
+/** How many tasks are forgotten before the daemon's thread is let go: a store's first pass has hundreds, and at
+ * 25 one held it for 290 ms (`tools/store-measure/baselines/own1.txt`). */
+const BATCH = 10;
 
 /** The sweep's pace, on the timer alone: only time makes a job old, and a program's end writes no key it could wait for. */
 export const OWN_TASKS_EVERY = '10 minutes' satisfies Duration.Input;

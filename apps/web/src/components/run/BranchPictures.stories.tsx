@@ -59,7 +59,7 @@ export const Several: Story = {
   args: { change: changedBranch(PICTURES.modified, PICTURES.added, PICTURES.removed), named: true },
   play: async ({ canvasElement, userEvent }) => {
     await compared(canvasElement);
-    await expect(within(canvasElement).getByRole('region', { name: 'Changed pictures of wf/r-1/draw, one at a time' })).toBeVisible();
+    await expect(within(canvasElement).getByRole('region', { name: 'Pictures of wf/r-1/draw, one at a time' })).toBeVisible();
     await expect(lineOf(canvasElement)).toHaveTextContent(`01/03 ${PICTURES.modified.path}`);
     within(canvasElement).getByRole('link', { name: 'Open wide' }).focus();
     await userEvent.keyboard('{ArrowRight}');

@@ -21,7 +21,7 @@ export function BranchPictures({ run, change, named }: { run: string; change: Ru
   return (
     <div data-changed-pictures className="min-w-0">
       <FilesFrame
-        label={named ? `Changed pictures of ${change.branch}` : 'Changed pictures'}
+        label={named ? `Pictures of ${change.branch}` : 'Changed pictures'}
         files={framed}
         shown={shown.id}
         onShow={setPicked}

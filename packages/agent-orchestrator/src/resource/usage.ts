@@ -8,8 +8,8 @@ import type { PeakMark } from 'objects';
 export type Usage = Consumed;
 
 /**
- * What a step consumed, summed over the attempts of its current try (`consumption`), and in the words `nemia decide`
- * prints beside its check (`usedLines`) — `used` and `cost`, each `not measured` where nobody counted, never `0`.
+ * What a try consumed itself, summed over the attempts of its own turn of its session (`consumption` for a step's current try), and in the
+ * words `nemia decide` prints beside its check (`usedLines`) — `used` and `cost`, each `not measured` where nobody counted, never `0`.
  * `costUsd`, `apiMs` and `toolMs` are the engine's, off the same usage — what the harness priced the session at, and the
  * time it counted waiting on the model and running tools — each null where nobody measured it.
  */

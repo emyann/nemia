@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
+import { catalogsServed } from '../../../.storybook/fixtures/catalogs';
 import { factoriesHeld, templatesServed } from '../../../.storybook/fixtures/templates';
 import { narrowColumn, readingColumn } from '../../../.storybook/reading';
 import { NewFactoryPage } from './NewFactoryPage';
@@ -12,7 +13,7 @@ const meta: Meta<typeof NewFactoryPage> = {
   component: NewFactoryPage,
   decorators: [readingColumn],
   args: { asked: 'sdlc' },
-  parameters: { msw: [...templatesServed, ...factoriesHeld(['shop'])], at: '/new-factory?template=sdlc' },
+  parameters: { msw: [...templatesServed, ...catalogsServed([]), ...factoriesHeld(['shop'])], at: '/new-factory?template=sdlc' },
   render: (args) => (
     <Suspense fallback={<p>Reading…</p>}>
       <NewFactoryPage {...args} />

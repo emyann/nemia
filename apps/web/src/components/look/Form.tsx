@@ -6,7 +6,7 @@ import { CutPress } from './CutButton';
 /**
  * A form's one action, the press at its foot that sends it: its word, what it does, and whether it is out or off. `onDiscard`, given once
  * there is something to throw away, draws Discard changes after it; `note` is a quiet line on what a send does, and `beside` what else the
- * row holds.
+ * row holds. `quiet` draws it outlined, for a send that writes nothing yet: a preview, whose answer holds the filled press.
  */
 export interface FormAction {
   readonly label: string;
@@ -17,13 +17,14 @@ export interface FormAction {
   readonly onDiscard?: (() => void) | undefined;
   readonly note?: string;
   readonly beside?: ReactNode;
+  readonly quiet?: boolean;
 }
 
-/** The row at a form's foot: the filled press that sends it, Discard changes, the note, and what stands beside them. */
-function ActionRow({ action: { label, pending, isDisabled, onDiscard, note, beside } }: { action: FormAction }) {
+/** The row at a form's foot: the press that sends it, filled unless quiet, Discard changes, the note, and what stands beside them. */
+function ActionRow({ action: { label, pending, isDisabled, onDiscard, note, beside, quiet = false } }: { action: FormAction }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <CutPress type="submit" pending={pending} isDisabled={isDisabled}>
+      <CutPress type="submit" pending={pending} isDisabled={isDisabled} quiet={quiet} beside={quiet}>
         {label}
       </CutPress>
       {onDiscard && (

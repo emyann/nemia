@@ -279,9 +279,13 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * It is one more in each for `near/near.ts`, the word a refused one may have meant, which the readers of a step file ask: pure, importing
  * nothing but types and touching no disk.
+ *
+ * `agent-orchestrator/run` is ten more for how many of a step's tries ran, which `decide/decide.ts` words a cost by: `timeline/index.ts`,
+ * the face it is asked through, the timeline's `timeline.ts`, `turns.ts`, `took.ts`, `clock.ts` and `rows.ts`, and what they read,
+ * `skills/index.ts`, `skills/skills.ts`, `skills/loaded.ts` and `run-state/run-state.ts`: all pure, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 377, effect: 15 },
+  'agent-orchestrator/run': { all: 387, effect: 15 },
   'agent-orchestrator/workflow': { all: 300, effect: 15 },
 };
 

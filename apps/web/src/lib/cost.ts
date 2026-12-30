@@ -6,6 +6,17 @@ import type { Spent } from './api/judged.ts';
 import type { StepView } from './runView';
 
 type Priced = Pick<StepView, 'spent' | 'budget'>;
+type Tried = Pick<StepView['timeline'][number], 'used' | 'sessionOf'>;
+
+/**
+ * What one try of a step cost itself, in the api's words (`$0.40`, `not measured`), or, for one that ran nothing of its own, whose session
+ * it is in. Null for a try with neither.
+ * @param t The try on the clock, with what it used and the try whose session it shares.
+ */
+export function tryCostText(t: Tried) {
+  if (t.used) return t.used.cost;
+  return t.sessionOf === null ? null : `in try ${t.sessionOf}'s session`;
+}
 
 /**
  * What a step's tries have cost, as its node and the inspector say it: of its cap where it has one (`$4.25 of $3`), all of them where it

@@ -109,6 +109,17 @@ export const Sending: Story = {
   },
 };
 
+/** Quiet: a send that writes nothing yet is outlined, as tall as the filled one, and sends as it does. */
+export const Quiet: Story = {
+  args: { action: { label: 'Save', onSend, pending: false, isDisabled: false, quiet: true } },
+  play: async ({ canvasElement, userEvent }) => {
+    await expect(saveIn(canvasElement).querySelector('[data-cut-hairline]')).not.toBeNull();
+    await userEvent.click(saveIn(canvasElement));
+    await expect(onSend).toHaveBeenCalledTimes(1);
+    atRest();
+  },
+};
+
 /** Refused: why stands after the last field and before the action. */
 export const Refused: Story = {
   args: { action: CHANGED, refused: true },

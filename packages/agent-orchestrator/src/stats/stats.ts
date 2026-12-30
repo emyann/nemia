@@ -82,9 +82,9 @@ export type RunKeys = { run: string; factory: string; workflow: string; repo: st
  * One try of one step that ended, on the UTC day it ended: its check's end, or its session's where it has no check. `agent` is the
  * step's agent, null where it names none. `ranMs` is its session's and its checks' run times, `checkMs` its checks' alone, together
  * with their waits on a condition (`checksMsOf`), `costUsd`
- * what its session cost, `check` its check's verdict, null with no check, and `gateWaitMs` the wait for a person's approval of this try:
- * each null where not measured. A try that answered an earlier try's session is a fact of its own, ended when its turn did, with no run
- * time and no cost of its own, as a recheck's try has none: the session's are on the try that filed it.
+ * what it cost itself, `check` its check's verdict, null with no check, and `gateWaitMs` the wait for a person's approval of this try:
+ * each null where not measured. A try that answered an earlier try's session is a fact of its own, ended when its turn did, with its own
+ * cost, tokens and tool calls and no run time, which stays whole on the try that filed the session; a recheck's try has none of them.
  * `denied` names each call its session was refused, one per call, one nobody judged left out (`deniedApart`); null for a try that ran no
  * session of its own (a recheck's), and for a session an end of which does not say its denials (`deniedCallsOf`: a harness that cannot
  * say, an older journal). `skills` names each skill its session loaded, one per load, `[]` for none; null for a try with no session of
@@ -105,7 +105,7 @@ export type TryFact = RunKeys & {
   ranMs: number | null;
   checkMs: number | null;
   costUsd: number | null;
-  /** What its session consumed (`Consumed`), each null where nobody measured it. */
+  /** What it consumed itself (`Consumed`), each null where nobody measured it. */
   inputTokens: number | null;
   outputTokens: number | null;
   cacheReadTokens: number | null;
@@ -357,8 +357,8 @@ function sessionFactsOf(r: RunRead, step: StepSpec, t: TimelineTry, denied: stri
 }
 
 /**
- * The tokens and tool calls a try's session consumed, each null where nobody measured it.
- * @param used What its session consumed (`taskUsage`), absent on a try with no session of its own.
+ * The tokens and tool calls a try consumed itself, each null where nobody measured it.
+ * @param used What it consumed (`tryUsage`), absent on a try that ran no turn of a session.
  */
 const consumedFacts = (used: Consumed | undefined) =>
   ({

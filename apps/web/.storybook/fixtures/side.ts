@@ -22,8 +22,22 @@ export const specOf = (agent: string, consumes: string[], produces: string | nul
     agent,
   }) satisfies NonNullable<StepView['spec']>;
 
-/** A try's time on the clock, with what its session cost, or sharing the session of an earlier try. */
-const clock = (n: number, cost: number | null, sessionOf: number | null = null, said: string | null = null) =>
+/** What a try used, of which only its cost is known. */
+export const usedAt = (cost: number) =>
+  ({
+    usage: null,
+    used: '',
+    cost: `$${cost.toFixed(2)}`,
+    costUsd: cost,
+    apiMs: null,
+    toolMs: null,
+    read: null,
+    peak: null,
+    rebuilt: 0,
+  }) satisfies NonNullable<StepView['used']>;
+
+/** A try's time on the clock, with what it cost itself, or, with no cost, in the session of an earlier try. */
+export const clock = (n: number, cost: number | null, sessionOf: number | null = null, said: string | null = null) =>
   ({
     try: n,
     round: 1,
@@ -31,17 +45,7 @@ const clock = (n: number, cost: number | null, sessionOf: number | null = null, 
     sessionOf,
     said,
     check: null,
-    used: {
-      usage: null,
-      used: '',
-      cost: cost === null ? '' : `$${cost}`,
-      costUsd: cost,
-      apiMs: null,
-      toolMs: null,
-      read: null,
-      peak: null,
-      rebuilt: 0,
-    },
+    used: cost === null ? null : usedAt(cost),
     skills: null,
   }) satisfies StepView['timeline'][number];
 

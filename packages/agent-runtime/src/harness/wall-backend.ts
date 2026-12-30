@@ -357,6 +357,14 @@ const machineOf = (r: SpawnRequest, own: readonly string[], told: readonly strin
   };
 };
 
+/** The folders no walled session may read, asked at each start: those `KEPT` says. */
+const deniedNow = (home: string, at: WallAt) => [
+  home,
+  realOf(at.root),
+  ...(process.platform === 'darwin' ? [realOf(os.tmpdir())] : []),
+  ...(typeof at.denied === 'function' ? at.denied() : (at.denied ?? [])).map(realOf),
+];
+
 /** What no walled session may read, as a refusal says it. */
 const KEPT = "the home, the stores, the client's config and, on macOS, the user's temp folder";
 
@@ -495,12 +503,6 @@ export const seatbeltProfileOf = (
 export const wallBackend = (at: WallAt) => {
   const host = hostBackend(at);
   const home = realOf(os.homedir());
-  const deniedNow = () => [
-    home,
-    realOf(at.root),
-    ...(process.platform === 'darwin' ? [realOf(os.tmpdir())] : []),
-    ...(typeof at.denied === 'function' ? at.denied() : (at.denied ?? [])).map(realOf),
-  ];
   const holds = () =>
     ({
       memoryLimit: host.declared.holds.memoryLimit,
@@ -537,7 +539,7 @@ export const wallBackend = (at: WallAt) => {
       if (placement.kind === 'refused') return { refused: refusals(placement.word) };
       const scoped = host.place(r);
       if (scoped !== undefined && 'refused' in scoped) return scoped;
-      const denied = deniedNow();
+      const denied = deniedNow(home, at);
       const cwd = realOf(r.cwd);
       const machine = machineOf(r, own, reads, at);
       const mounts = mountsThere(

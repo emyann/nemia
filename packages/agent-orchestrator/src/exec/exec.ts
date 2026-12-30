@@ -1,9 +1,11 @@
 /**
  * A command run in a run's folder behind the wall, decided: which folders a run reaches (`execReaches`) and why one is not run
- * (`execRefusal`), both proved by `contracts/exec-refusal.contract.ts`; the ids its tasks are filed under; and what its end is told as.
- * Pure: `exec.verb.ts` reads, files and follows.
+ * (`execRefusal`), both proved by `contracts/exec-refusal.contract.ts`; what its follower does at each read (`execNext`, proved by
+ * `contracts/exec-follow.contract.ts`); the ids its tasks are filed under; and what its end is told as. Pure: `exec.verb.ts` reads, files
+ * and follows.
  */
 import type { ExecEnded } from 'objects';
+import type { ExecNextOf } from '../../contracts/exec-follow.contract.ts';
 import type { ExecReaches, ExecRefused } from '../../contracts/exec-refusal.contract.ts';
 import { attemptVerdict } from '../check/index.ts';
 import type { AttemptReason } from '../timeline/index.ts';
@@ -47,6 +49,16 @@ export const execTaskId = (run: string, n: number) => `${run}-exec.${n}`;
  * @param taskId The task's id.
  */
 export const isExecTask = (taskId: string) => /-exec\.\d+$/.test(taskId);
+
+/**
+ * What the follower of a command does once it read its task: follows it, gives up on it, or tells its caller how it is over. Pure.
+ * @param seen The task as this read finds it, and what its follower did already.
+ */
+export const execNext: ExecNextOf = (seen) => {
+  if (seen.settled) return seen.givenUp && !seen.started ? 'notAdmitted' : 'ended';
+  const outOfTime = seen.startWithinMs !== null && seen.waitedMs >= seen.startWithinMs;
+  return outOfTime && !seen.started && !seen.givenUp ? 'giveUp' : 'follow';
+};
 
 /** What an end other than an exit is told as, by why the attempt ended. */
 const ENDS = {

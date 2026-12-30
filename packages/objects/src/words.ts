@@ -1591,10 +1591,11 @@ export type ExecStreamName = (typeof EXEC_STREAMS)[number];
 
 /**
  * How a command run in a run's folder ended: with an exit code (`Exited`); past its time (`DeadlineExceeded`); stopped, by a person or by
- * its caller's going (`Stopped`); by a signal, the machine's memory among them (`Killed`); lost by the runtime (`Lost`); or never started
- * (`NotStarted`), as where the machine has no wall. Only the first says anything of the work.
+ * its caller's going (`Stopped`); by a signal, the machine's memory among them (`Killed`); lost by the runtime (`Lost`); never started
+ * (`NotStarted`), as where the machine has no wall; or taken back unstarted (`NotAdmitted`), its caller having bounded how long it may
+ * wait for the machine's room and that time being out. Only the first says anything of the work.
  */
-export const EXEC_ENDS = ['Exited', 'DeadlineExceeded', 'Stopped', 'Killed', 'Lost', 'NotStarted'] as const;
+export const EXEC_ENDS = ['Exited', 'DeadlineExceeded', 'Stopped', 'Killed', 'Lost', 'NotStarted', 'NotAdmitted'] as const;
 
 /**
  * Where an upgrade started from the board or the MCP port stands (`Upgrade.phase`), as the runtime's task that runs `nemia upgrade <tag>`

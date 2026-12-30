@@ -327,7 +327,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     error: [...runActionErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Runs one shell line in a folder of the run, as its checks run: walled, writing that folder alone, with the network and no sign-in. Taken from a person and from a program of the run's factory whose role allows it; refused to anyone else (403), for a folder that is not the run's (422), and while another is at work in the folder or the store is paused (409). Answers server-sent events, each an ExecStreamEvent: what the line prints as it comes, then how it ended. Closing the connection stops it.",
+    "Runs one shell line in a folder of the run, as its checks run: walled, writing that folder alone, with the network and no sign-in. Taken from a person and from a program of the run's factory whose role allows it; refused to anyone else (403), for a folder that is not the run's (422), and while another is at work in the folder or the store is paused (409). It waits for the machine's room ahead of every session that has not started; given a time to start in, a line still waiting past it is taken back and ends NotAdmitted, with what it waited for. Answers server-sent events, each an ExecStreamEvent: what the line prints as it comes, then how it ended. Closing the connection stops it.",
   ),
   HttpApiEndpoint.post('say', '/api/namespaces/:namespace/runs/:name/steps/:step/say', {
     params: runStepParams,

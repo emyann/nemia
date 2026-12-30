@@ -4,7 +4,7 @@ metadata:
   name: land
   description: "Lands the factory's runs one at a time in the repository's own checkout, with no session: it merges each run's result into the base branch once the local check, run on the merged tree, passes, and takes back a merge that conflicts or breaks it. While a gate before the land step asks a yes for files, it merges nothing, and an accepted file the base changed too goes back to the implementer to merge the base. It writes the condition `landed` that the land step waits on."
 spec:
-  run: node "$WF_CARRIED_FILES/land.ts" --github false --check ci --local-check '${{ settings.localCheck }}'
+  run: node "$WF_CARRIED_FILES/land.ts" --github false --check ci --local-check '${{ settings.localCheck }}' --local-check-memory "${{ settings.landingCheckMemoryRequest }}"
   writes: [landed]
   states:
-    landed: [Merged, Busy, SentBack, AwaitingFiles, Conflicting, Unstarted, Failed, Uncommitted]
+    landed: [Merged, Busy, SentBack, AwaitingFiles, Conflicting, Unstarted, Failed, Uncommitted, AwaitingRoom, NotRun]

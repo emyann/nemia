@@ -58,7 +58,10 @@ async function created(page: Page, dry: boolean, press: () => Promise<unknown>) 
 
 /** From the catalog's page: Create opens the form with the template chosen, after sdlc, its catalog and trust label on its tile. */
 async function opensOnTheTemplate(page: Page) {
-  await page.locator(`[data-item="${TEMPLATE}"]`).getByRole('link', { name: `Create a factory from ${TEMPLATE}` }).click();
+  await page
+    .locator(`[data-item="${TEMPLATE}"]`)
+    .getByRole('link', { name: `Create a factory from ${TEMPLATE}` })
+    .click();
   await page.waitForURL((url) => url.pathname === '/new-factory' && url.searchParams.get('template') === SOURCE);
   await idle(page);
   const tile = page.locator(`[data-template-offer="${SOURCE}"]`);

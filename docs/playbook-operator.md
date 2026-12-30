@@ -126,6 +126,7 @@ its `RULES.md` and `NEMIA.md`. Your library and the repositories a factory works
 
 A step's closeout is read with `nemia step <run> <step>`: the daemon keeps its tasks as rows of the store's database
 (`~/.agent-workflows/db/state.db`), no longer as journal files, and `ae` run on `~/.agent-workflows/engine` no longer reads them.
+The entries of a task that settled more than three days ago are packed and compressed there: read them with `nemia step`, not by SQL.
 A check's output is in `~/.agent-workflows/engine/runs/check/ae_<task_underscored>_1.log`
 (read the `✖ failing tests:` block, not lines with `Error:`, which passing refusal tests print). A session's transcript, with its refused
 tool calls, is the harness's own, under `~/.claude/projects/<folder>/<session>.jsonl`.

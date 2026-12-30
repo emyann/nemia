@@ -14,14 +14,18 @@
  * run file says its worker wrote its end: the capture, and its stdout kept whole beside it, each to what `keepOutput` keeps, through a
  * file of its own renamed over it, its times kept, and only when the reader reads the kept text as it read the whole (`keepCapture`);
  * what was read is then kept under the kept capture's key. `SAID_VERSION` stays the readers': a capture kept so reads the same.
+ * Its output is then kept once (`keepOnce`, `kept-once.ts`): the log and the order of its streams, whose own files go. From then on the
+ * capture is never rewritten, since the order would no longer fit it.
  */
 import { Option, Schema } from 'effect';
 import fs from 'node:fs';
+import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { DenialFields, UsageSchema } from '../../core/event-schema.ts';
 import { readText } from '../../core/engine/tally.ts';
 import { replaceFile } from '../../core/replace.ts';
 import type { HarnessOutput, HarnessSpec } from './detached.ts';
+import { keepOnce, outputFilesAt, type OutputFiles } from './kept-once.ts';
 import type { RunFile } from './run-file.ts';
 
 /**
@@ -54,8 +58,8 @@ export type SaidKey = { size: number; mtimeMs: number };
 /** What a spec's reader says of one output: what it read, or why it refused it (`wrong`, its words). */
 type Said = { read: HarnessOutput } | { wrong: string };
 
-/** What this process has read of each run's capture, by the run's name, with the key it read it at. */
-export type SaidMemo = Map<string, SaidKey & { said: Said }>;
+/** What this process has read of each run's capture, by the run's name, with the key it read it at, and whether it read it as ended. */
+export type SaidMemo = Map<string, SaidKey & { said: Said; ended: boolean }>;
 
 /**
  * What a session said as it ended, as a reading keeps it and a remote agent's registry entry holds it: its payload, and when it
@@ -167,18 +171,24 @@ export const keptText = (
 };
 
 /**
- * Writes `kept` over the capture `file`, known by `key`, and answers its key now; or answers nothing and leaves it whole, when the
- * file has changed since `key` or the write fails. Written beside it under this process's name, given the file's own access and
- * modification times, then renamed over it, so a reader finds the whole capture or the kept one, never a part.
+ * Writes `kept` over the capture `file`, known by `key`, and answers its key now; or answers nothing and leaves it whole, when the file has
+ * changed since `key`, its run's output is kept once (an order beside it, which it would no longer fit), or the write fails. Written beside
+ * it under this process's name, given the file's own access and modification times, then renamed over it, so a reader finds the whole
+ * capture or the kept one, never a part.
  * @param file The capture: the run's `.log`, or the stdout file it keeps.
  * @param key The capture's size and modification time when `kept` was worked out from it.
  * @param kept The text to write over it.
  */
 export const replaceCapture = (file: string, key: SaidKey, kept: string) => {
+  const { order } = outputFilesAt(file.slice(0, -path.extname(file).length));
+  const isStill = () => {
+    const { size, mtimeMs } = fs.statSync(file);
+    return size === key.size && mtimeMs === key.mtimeMs && !fs.existsSync(order);
+  };
   try {
-    const { size, mtimeMs, atimeMs } = fs.statSync(file);
-    if (size !== key.size || mtimeMs !== key.mtimeMs) return undefined satisfies SaidKey | undefined as SaidKey | undefined;
-    replaceFile(file, kept, { times: { atimeMs, mtimeMs } });
+    const { atimeMs, mtimeMs } = fs.statSync(file);
+    if (!isStill() || !replaceFile(file, kept, { times: { atimeMs, mtimeMs }, still: isStill }))
+      return undefined satisfies SaidKey | undefined as SaidKey | undefined;
     const now = fs.statSync(file);
     return { size: now.size, mtimeMs: now.mtimeMs } satisfies SaidKey | undefined as SaidKey | undefined;
   } catch {
@@ -214,18 +224,21 @@ export const captureAt = (file: string) => {
   }
 };
 
-/** Where a run's capture is (`log`), what was read of it is kept (`kept`), and, for a spec that keeps it, its whole stdout (`stdout`). */
-type SaidFiles = { log: string; kept: string; stdout?: string };
+/**
+ * Where a run's capture is (`log`), what was read of it is kept (`kept`), and, for a spec that keeps its streams, all its output
+ * (`output`).
+ */
+type SaidFiles = { log: string; kept: string; output?: OutputFiles };
 
 /**
- * The files of the run whose files begin `base`: `.log`, `.said`, and `.stdout` for a spec that keeps its `streams` whole.
+ * The files of the run whose files begin `base`: `.log`, `.said`, and those of its output for a spec that keeps its `streams`.
  * @param base The path of the run's files less their end.
- * @param streams Whether the spec keeps its streams whole, which adds `.stdout`; undefined for none.
+ * @param streams Whether the spec keeps its streams, which adds the files of its output; undefined for none.
  */
 export const saidFilesAt = (base: string, streams?: true) => ({
   log: `${base}.log`,
   kept: `${base}.said`,
-  ...(streams ? { stdout: `${base}.stdout` } : {}),
+  ...(streams ? { output: outputFilesAt(base) } : {}),
 });
 
 /**
@@ -247,9 +260,17 @@ export const saidWhen = (run: RunFile, over: boolean, keep?: (output: string) =>
   ...(keep ? { keep } : {}),
 });
 
+/** The output `files` of an ended run kept once (`keepOnce`); a failure is none, its streams' files left for the pass that compacts. */
+const onceEnded = (files: OutputFiles) => {
+  try {
+    keepOnce(files, { writer: 'Ended', inParts: false });
+  } catch {}
+};
+
 /**
  * What the capture `log`, known by `key`, says, and the key it is known by now: kept in `kept`, else read; once the run is `over`,
- * what was read is kept there, after the capture and its stdout are rewritten to what `keep` keeps, once `ended` (`keepCapture`).
+ * what was read is kept there, after the capture and its stdout are rewritten to what `keep` keeps, once `ended` (`keepCapture`), and its
+ * output is kept once (`onceEnded`).
  */
 const saidAt = (reader: NonNullable<HarnessSpec['readOutput']>, files: SaidFiles, key: SaidKey, when: SaidWhen) => {
   const kept = keptSaid(files.kept, key);
@@ -265,25 +286,26 @@ const saidAt = (reader: NonNullable<HarnessSpec['readOutput']>, files: SaidFiles
   let now = key;
   if (when.ended && when.keep) {
     now = keepCapture(reader, when.keep, files.log, { key, text }, said.read) ?? key;
-    const stdout = files.stdout === undefined ? undefined : captureAt(files.stdout);
-    if (files.stdout && stdout) keepCapture(reader, when.keep, files.stdout, stdout);
+    const stdout = files.output && captureAt(files.output.stdout);
+    if (files.output && stdout) keepCapture(reader, when.keep, files.output.stdout, stdout);
+    if (files.output) onceEnded(files.output);
   }
   keepSaid(files.kept, now, said.read);
   return { said, key: now };
 };
 
 /**
- * What the run `name`'s capture says, as `reader` reads it — or why the reader refused it, or nothing where there is no
- * capture yet. Read again only when the capture has changed since `memo` read it, and then from the file it is kept in when
- * that has its key. A refusal is kept in `memo` alone: it leaves that run unread, or failed once ended, and is read again by the
- * next process.
+ * What the run `name`'s capture says, as `reader` reads it — or why the reader refused it, or nothing where there is no capture yet. Read
+ * again only when the capture has changed since `memo` read it, and then from the file it is kept in when that has its key; and once more
+ * when the run has ended since `memo` read it at work, though the capture is the same, so that what an ended run's capture is owed is done.
+ * A refusal is kept in `memo` alone: it leaves that run unread, or failed once ended, and is read again by the next process.
  *
  * @param reader The spec's reader of a capture (`readOutput`).
  * @param memo What this process has read of each run's capture, by the run's name.
  * @param name The run's name.
- * @param files The run's capture, the file its reading is kept in, and its stdout where the spec keeps streams.
+ * @param files The run's capture, the file its reading is kept in, and the files of its output where the spec keeps streams.
  * @param when whether the run is over, so its capture no longer grows: only then is what was read kept on disk; and whether its
- *   worker wrote its end, so its capture is rewritten to what `keep` keeps of it (`SaidWhen`).
+ * worker wrote its end, so its capture is rewritten to what `keep` keeps of it (`SaidWhen`).
  */
 export const outputIn = (
   reader: NonNullable<HarnessSpec['readOutput']>,
@@ -300,10 +322,11 @@ export const outputIn = (
     return undefined;
   }
   let known = memo.get(name);
-  if (!known || known.size !== key.size || known.mtimeMs !== key.mtimeMs) {
+  const ended = when.ended === true;
+  if (!known || known.size !== key.size || known.mtimeMs !== key.mtimeMs || (ended && !known.ended)) {
     const at = saidAt(reader, files, key, when);
     if (!at) return undefined;
-    known = { ...at.key, said: at.said };
+    known = { ...at.key, said: at.said, ended };
     memo.set(name, known);
   }
   return 'wrong' in known.said ? known.said : { read: known.said.read };

@@ -2952,6 +2952,7 @@ metadata:
   name: ci-writer
 spec:
   run: node "$WF_CARRIED_FILES/ci-writer.ts"
+  shared: true
   writes: [ci-green, preview-ready, preview-gone]
   states:
     ci-green: [Queued, Running, Passed, Failed]
@@ -2968,17 +2969,34 @@ spec:
   settings: [region]
 ```
 
-- **The daemon keeps each program running per factory** (`programController`, `src/controller/program.verb.ts`; its beat `programsOnce` is in `src/program/program.verb.ts`): one task of the `program` harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, so a program never waits behind another or takes a slot a fix or script condition waits for; its memory is still counted), long-lived (`restartPolicy: 'Always'`), run in the factory's tree with `WF_CARRIED_FILES`, `WF_FACTORY`, `NEMIA_SERVER` (the url of the api ticking the store, off the lease, where one does: the controller starts after the api's url is on it, and a daemon with no api files programs without it) and its own session
+- **The daemon keeps each program running for its factory** (`programController`, `src/controller/program.verb.ts`; its beat `programsOnce` is in `src/program/program.verb.ts`): one task of the `program` harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, so a program never waits behind another or takes a slot a fix or script condition waits for; its memory is still counted), long-lived (`restartPolicy: 'Always'`), run in the factory's tree with `WF_CARRIED_FILES`, `WF_FACTORY`, `NEMIA_SERVER` (the url of the api ticking the store, off the lease, where one does: the controller starts after the api's url is on it, and a daemon with no api files programs without it) and its own session
   token, which writes through the api as any token holder does. Its task asks the memory a program holds at rest, a request of 128Mi
   and no limit of its own (`PROGRAM_RESOURCES`), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`),
   is filed at `PROGRAM_PRIORITY`, above every check and step and below a person's turn, so no step waiting for memory keeps out the program it waits on,
   and it runs under the engine's default limit (`WF_MEMORY_LIMIT`), as a session does, or bare on a host with none: what a program
-  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the task's id holds a digest of everything it is filed with (its harness, its ask, its brief, its folder, its command, its environment and the secrets it is named; `programTaskId`), with the conditions it writes, the events it listens to and the factory's generation, so a daemon that files a program another way stops each task filed the old way, and files it again on the beat that finds the old one settled (its `successor`, in `programsDue`), so no two processes of one program run side by side, and each filing or stop wakes the engine at once (`ENGINE_MOVED`), which keeps the gap about a second on an idle store; a beat after it, or a daemon restarted, files nothing twice. The record of what is filed (`programs.json`) is written whole, so a daemon killed while it writes forgets none. A reader that files nothing (a program's status, a waiting step's writer, an api started with `--no-tick` beside the daemon) finds the task under the id the controller's record holds for that factory and program (`filedIdOf`), never one it works out from its own process's environment. A carried file's content is not read into it: a change of the factory's carried files comes with a new generation. The runtime restarts a program whose process ends, with its back-off;
+  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the task's id holds a digest of everything it is filed with (its harness, its ask, its brief, its folder, its command, its environment and the secrets it is named; `programTaskId`), with the conditions it writes, the events it listens to and the factory's generation, so a daemon that files a program another way stops each task filed the old way, and files it again on the beat that finds the old one settled (a factory's claim on a program is held by its old task until that ends, `programsDue`), so no two processes of one program run side by side, and each filing or stop wakes the engine at once (`ENGINE_MOVED`), which keeps the gap about a second on an idle store; a beat after it, or a daemon restarted, files nothing twice. The record of what is filed (`programs.json`: each task with the factories it serves and those it was told to leave) is written whole, so a daemon killed while it writes forgets none. A reader that files nothing (a program's status, a waiting step's writer, an api started with `--no-tick` beside the daemon) finds the task under the id the controller's record holds for that factory and program (`programStandAt`), never one it works out from its own process's environment. A carried file's content is not read into it: a change of the factory's carried files comes with a new generation. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
-  `contracts/programs-due.contract.ts`), so a factory taken away stops its programs. A program stopped that way and declared again under
+  `contracts/programs-kept.contract.ts`), so a factory taken away stops its programs. A program stopped that way and declared again under
   the same id (a downgrade and the upgrade back, a factory removed and restored) is filed again, its stopped task forgotten first, with what
   that task printed; one the runtime settled with no stop asked (its spawn refused) stays `Down` until its declaration changes, and a
   daemon restarted does not bring it back.
+- **A program that says `shared: true` runs once for every factory whose program is the same**: its declaration (`program.yaml`) and its
+  factory's carried files, by their digests (`sharedTaskId`), and never the factory's generation, so a new setting or a new workflow starts
+  nothing again. Its task runs from a copy of those files in a folder of its own, `<store>/programs/<task>/`, named to it as
+  `RUNTIME_DIRECTORY` (`src/program/serving.store.ts`) in place of `WF_FACTORY` and `STATE_DIRECTORY`. There the controller writes
+  `factories.json`, the factories to serve, each with its state folder, numbered at each change (`generation`); and the program writes
+  `serving.json`, those it works for and the last number it read (`observedGeneration`), a factory it left named until its last hook has
+  ended. A factory joins and leaves while the program runs, the others undisturbed. One whose files come to differ is served by another task,
+  filed or told only once the first says it left (`stillLeaving`), so two processes never write one state folder, and joins again when they
+  match. The last factory to leave stops it, and its folder is removed. A factory whose carried files do not read runs its own, with a
+  warning in the daemon's log. `contracts/programs-kept.contract.ts` proves who serves whom, and `test/program-state-kills.test.ts`
+  searches the kills and the orders.
+- **A shared program's token is in no factory, and each request acts in the one it names** (`programActsIn`, `src/program/acts.ts`): its
+  roles there are that factory's bindings for the program, and what it writes is that factory's program's write. In a factory it does not
+  serve it is refused whatever a binding says, and in one it left at once, an open watch of it ended; the record the controller keeps is
+  read at each request. A call in no factory needs a store-wide role, under the strictest access of the factories it serves. A failure of
+  the process is every factory's: each one's settings page reads the same `Down`. Its log is one: a line opened with `[factory/<name>] `
+  shows in that factory's log alone, any other line in each one's (`lineShownIn`).
 - **A program is a kind with a status**, served in its factory's namespace (`GET /api/namespaces/<factory>/programs`, `programList`,
   `programObject`): its phase (`Pending`, `Waiting` with why the runtime has not admitted it, `Running`, `Down`), the times the runtime started it again and since when, read off the engine's
   task (`programStatus`), and, where it is `Down`, what to type. The factory's settings page draws a row of it. A step that waits on a
@@ -3001,10 +3019,10 @@ spec:
 - **A program may name the settings it reads as it runs**, in `settings:`, each one the template declares or a problem of the check
   (`programRefusals`, `src/template/programs.ts`). The factory's settings list it as a reader of each, beside those whose text is filled
   with one (`readersOf`). It is a declaration alone: a program reads the values through the api, and neither the
-  task's digest nor `factory.json` holds the list. A setting that changes still files the factory's programs again, as every change of its
-  spec does (its generation, in `programTaskId`).
+  task's digest nor `factory.json` holds the list. A setting that changes still files the factory's own programs again, as every change of
+  its spec does (its generation, in `programTaskId`), and never a shared one.
 - **A program has a folder of its own**, `<store>/factories/<factory>/state/<program>`, 0700, named to it as `STATE_DIRECTORY`, systemd's
-  name (`src/program/state.store.ts`): made before its task is filed, kept across its restarts, a daemon's and an upgrade, carried to the
+  name, or, for a shared program, beside each factory in `factories.json` (`src/program/state.store.ts`): made before its task is filed, kept across its restarts, a daemon's and an upgrade, carried to the
   new name where a version declares the program renamed (the renames are written down before the tree changes, so an upgrade cut short is
   ended before the renamed program is filed: `programStateFollowing`), and removed only with the factory's folder. A move leaves it on the source. At
   a declared rename alone, the process under the old name may run a few seconds beside the one under the new.

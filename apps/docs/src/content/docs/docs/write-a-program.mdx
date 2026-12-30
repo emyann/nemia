@@ -65,6 +65,7 @@ spec:
 ```
 
 - `run` is the command that starts it.
+- `shared` says one process serves every factory with the same program, [below](#share-it-between-factories).
 - `settings` lists the factory's [settings](/docs/packages/) the program reads through the api. The check refuses one the template or add-on does not declare.
 - `writes` lists every condition the program may write. Leave it out if it writes none.
 - `listens` lists the [events](/docs/events/) it listens to, [below](#listen-to-events).
@@ -112,9 +113,24 @@ refused by `nemia template lint`, and again when the factory is made or upgraded
 The list tells people what the program follows. It gives it no access: the program reads the events
 itself, with [a role](#give-it-access) that allows it. No run ever waits for a program that listens.
 
+## Share it between factories
+
+By default each factory runs a program of its own. With `shared: true`, one process serves all the factories that have the same program:
+
+```ts
+const preview = program({ name: 'preview', description: 'Makes a database for each run.', shared: true });
+```
+
+Each call still gets one factory's settings, state folder and access. A factory you add, remove or upgrade joins or leaves while the
+program runs. If its files differ from the others', it runs its own until they match again.
+
+Keep nothing in a variable that one factory sets and another reads. Print with the `log` each function is given, so the line shows only in
+that factory's log. If the process stops, every factory's settings page says so.
+
 ## Keep state
 
-Nemia gives each program a folder of its own, in `STATE_DIRECTORY`. The SDK keeps its place in the events there. What you write there
+Nemia gives each program a folder of its own, one for each factory. A function reads its path in `stateDirectory`, and a program without the
+SDK in the variable `STATE_DIRECTORY`. The SDK keeps its place in the events there. What you write there
 yourself is still there when the program starts again, when Nemia restarts and after an upgrade.
 
 - The folder follows the program when a new version of its template [says it was renamed](/docs/packages/).

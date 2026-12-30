@@ -5,7 +5,7 @@ import type { TranscriptGoneOf } from '../../contracts/transcript-gone.contract.
  * Why an ended session has no record to read, or nothing where there is one or may be one yet.
  * @param read The read's facts: whether a record was found, whether the attempt ended under an id, and whether its task let its records go.
  */
-export const transcriptGone: TranscriptGoneOf = ({ found, ended, letGo }) => {
-  if (found || !ended) return undefined;
-  return letGo ? 'removed' : 'missing';
+export const transcriptGone: TranscriptGoneOf = (read) => {
+  if (read.found || !read.ended) return undefined;
+  return read.letGo ? 'removed' : 'missing';
 };

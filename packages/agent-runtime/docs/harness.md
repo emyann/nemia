@@ -908,3 +908,25 @@ So the runtime ends what a finished session left by SIGTERM to each pid listed, 
 (a kernel before 5.14) or refuses the write, by SIGKILL to each pid listed, and the next pass's release asks again for what a fork slipped
 past. `test/session-scope.boundary.test.ts` holds it on this host: a job's child out of its group and deaf to SIGTERM, unlimited and
 limited, and a held session's, ended with the scope.
+
+## When Claude Code removes transcripts
+
+Measured on 2026-12-30, Claude Code 2.1.358 through the Agent SDK 0.3.358, each session under a scratch home and config folder, against a
+local stand-in for the Messages API, with transcripts planted 5, 40 and 5,000 days old. Settings went by `settingsDelivery: 'initialize'`.
+
+| setting sources | retention given | what was left |
+| --- | --- | --- |
+| `project`, as the runtime gives a session | none | all three |
+| `user, project, local`, a person's | none | 5 days |
+| `project` | ours, 3650 | 5 and 40 days |
+| `project` | the checkout's `.claude/settings.json`, 1 | none |
+| `project` | the checkout's, 1, and ours, 36500 | all three |
+| `project` | an organisation's managed settings, 10, and ours, 36500 | 5 days |
+
+- It runs once a session, about 5 s after its process starts, and reaches only the config folder the session runs under.
+- With the `user` source off and no source giving `cleanupPeriodDays`, it does not run: a session of the runtime's removes nothing today
+  unless its checkout's settings say to. So the runtime's own word (`src/harness/claude/retention.ts`) guards against that one case.
+- A session resumed with no transcript ends in an error result, "No conversation found with session ID", so the runtime refuses it first.
+- An organisation's managed settings (`/etc/claude-code/managed-settings.json`) win over the runtime's word: on a machine whose
+  organisation sets a retention, Claude Code removes older transcripts itself, and they read as `missing`, never as removed.
+- Not measured: `claude auth` and `claude mcp`.

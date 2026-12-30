@@ -239,3 +239,32 @@ test('a verb only some harnesses answer: unknown, undeclared and none refused in
     }
   }
 });
+
+test('the records a test plants go as the engine takes them: one a task not asked names, and one in the user’s own folder, stay', async () => {
+  const made = testEngine();
+  const engine = builtEngine(made.layer);
+  const record = (id: string, sessionId: string, place: 'Handed' | 'UsersOwn') => ({ name: `ae/${id}/1`, sessionId, place, bytes: 10 });
+  for (const id of ['a', 'b']) {
+    await Effect.runPromise(engine.file({ id, brief: 'work', cwd: '/r' }));
+    made.settle(id, 'succeeded');
+  }
+  made.keeps('a', { sessions: [record('a', 'shared', 'Handed'), record('a', 'own', 'Handed'), record('a', 'home', 'UsersOwn')] });
+  made.keeps('b', { sessions: [record('b', 'shared', 'Handed')] });
+  const [task] = (await Effect.runPromise(engine.removeRecords(['a'], { yes: true }))).tasks;
+  assert.deepEqual(
+    task?.sessions.map((s) => [s.sessionId, s.bytes, s.left.map((l) => l.reason)]),
+    [
+      ['shared', 0, ['Named']],
+      ['own', 10, []],
+      ['home', 0, ['UsersOwn']],
+    ],
+  );
+  const { tasks } = await Effect.runPromise(engine.kept());
+  assert.deepEqual(
+    tasks.map((t) => [t.records, t.sessions?.map((s) => s.sessionId)]),
+    [
+      [20, ['shared', 'home']],
+      [10, ['shared']],
+    ],
+  );
+});

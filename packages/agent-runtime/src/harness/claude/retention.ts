@@ -2,7 +2,8 @@
  * How long a Claude Code session the runtime starts is told to keep transcripts. On the sources the runtime gives a session, Claude Code
  * removes the transcripts of its config folder only where a settings file says how long to keep them, and a checkout's own may: so in a
  * folder a caller hands, two clocks would remove the same files (`docs/harness.md`, *When Claude Code removes transcripts*). There it is
- * told to keep them past any use (`KEPT_DAYS`), and `removeRecords` is the one that acts. A session in the machine user's own folder is told nothing: how long those are kept is theirs to say.
+ * told to keep them past any use (`KEPT_DAYS`), and `removeRecords` is the one that acts. An organisation's managed settings win over it.
+ * A session in the machine user's own folder is told nothing: how long those are kept is theirs to say.
  */
 import type { SpawnRequest } from '../seam.ts';
 import { isUsersOwn } from '../records.ts';

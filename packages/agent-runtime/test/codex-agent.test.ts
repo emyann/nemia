@@ -341,6 +341,14 @@ describe(
       async (t) => {
         const root = tmp('store');
         const ops = detachedOps(codex, root);
+        const unkept = {
+          name: 'ae/c-gone/1',
+          brief: 'hello',
+          cwd: workdir(),
+          harness: 'codex',
+          resumeFrom: THREAD.replace('01a0', '02b0'),
+        };
+        assert.equal((await Effect.runPromise(Effect.flip(ops.spawn(unkept)))).refused, true, 'a thread with no rollout is not continued');
         const card = cardOf('codex', ops);
         assert.ok(card.capabilities, 'its card says what it can do');
         assert.equal(card.capabilities.streaming, true, 'its card says it streams: a session is followed from its stdout and its rollout');

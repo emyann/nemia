@@ -33,7 +33,7 @@ export class RecordsRefused extends Schema.TaggedError<RecordsRefused>()('Record
 }) {}
 
 /** A record left: where it is, why, and the kept tasks that name its session where that is why. */
-export type LeftRecord = { path: string; reason: RecordLeft; tasks?: string[] };
+type LeftRecord = { path: string; reason: RecordLeft; tasks?: string[] };
 
 /**
  * What became of the records of the session `sessionId`, or without `yes` would: `removed`, the paths that went, `bytes`, what those took

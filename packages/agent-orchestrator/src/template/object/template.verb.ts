@@ -97,8 +97,8 @@ const insideRefusal = (why: string, dir: string, name: string) =>
 /**
  * The template render of `entries` at `dir`, under the folder of renders `root`: `root` made this user's own, `0700`; `dir` staged where
  * it is not there, reused where it is this user's and its content digests as `entries` do, and staged again where it is this user's and
- * does not. What is there is read off the disk itself, never through the look of the request (`FileReads`), which would go on to answer
- * the documents from the folder replaced. `Conflict` where `root` or a folder on the way to `dir` is not this user's: nothing of it is served.
+ * does not. What is there is read off the disk, never through the request's look (`FileReads`), which would then answer the documents
+ * from the folder replaced. `Conflict` where `root` or a folder on the way to `dir` is not this user's: nothing of it is served.
  */
 const renderStaged = Effect.fn('renderStaged')(function* (root: string, dir: string, entries: readonly Entry[], name: string) {
   const uid = yield* RenderOwner;

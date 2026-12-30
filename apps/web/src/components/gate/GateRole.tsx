@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type RefObject, useRef, useState } from 'react';
 import { type BindWay, type RoleSubject } from 'objects';
-import { CutComboBox, CutPress, PendingButton, TextLink, ReadTrouble } from '@/components/look';
+import { CutComboBox, Form, PendingButton, TextLink, ReadTrouble } from '@/components/look';
 import { Glyph, Moving, MovingGroup, Refusal } from 'ui/parts';
 import { subjectWords } from '@/components/role/RoleBindings';
 import { Body, Button, GrowSurface, GrowTrigger } from 'ui/ds';
@@ -81,8 +81,8 @@ function HandOnForm({
   /** The press still out, null where none is. */
   asked: Asked | null;
   error: { of: Error; way: BindWay } | null;
-  /** The form, which takes the focus of a row about to go. */
-  form: RefObject<HTMLFormElement | null>;
+  /** The group around the form, which takes the focus of a row about to go. */
+  form: RefObject<HTMLDivElement | null>;
   onAsk: (asked: Asked) => void;
 }) {
   const [user, setUser] = useState('');
@@ -97,51 +97,50 @@ function HandOnForm({
     if (typed !== '' && asked === null) onAsk({ user: typed, way: 'on' });
   };
   return (
-    <form
-      ref={form}
-      tabIndex={-1}
-      aria-label={`Hand on ${role}`}
-      data-hand-on
-      className="flex flex-col gap-4 outline-none"
-      onSubmit={(event) => {
-        event.preventDefault();
-        handOn();
-      }}
-    >
-      {binding.error && <ReadTrouble what="who holds it" error={binding.error} />}
-      <ul className="flex flex-col empty:hidden">
-        <MovingGroup view={binding.data === undefined ? 'reading' : 'read'}>
-          {bound.map((name) => (
-            <Moving key={name} as="li" moved="row" data-hand-on-holder={name}>
-              <HolderRow name={name} asked={asked} onAsk={onAsk} />
-            </Moving>
-          ))}
-        </MovingGroup>
-      </ul>
-      <CutComboBox
-        label="User"
-        text={user}
-        onText={setUser}
-        suggestions={suggestions}
-        reading={known.isPending}
-        onPick={setUser}
-        onSubmit={handOn}
-      />
-      {error && <NotDone error={error.of} way={error.way} />}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Body size="medium" component="span" className="mr-auto">
-          <TextLink to="/factories/$factory/roles" params={{ factory }}>
-            Roles
-          </TextLink>
-        </Body>
-        <Button variant="outlined" slot="close" isDisabled={asked !== null}>
-          Cancel
-        </Button>
-        <CutPress type="submit" pending={asked?.way === 'on'} isDisabled={typed === '' || asked !== null}>
-          Hand on
-        </CutPress>
-      </div>
-    </form>
+    <div ref={form} tabIndex={-1} role="group" aria-label={`Hand on ${role}`} data-hand-on className="outline-none">
+      <Form
+        label={`Hand on ${role}`}
+        refusal={error && <NotDone error={error.of} way={error.way} />}
+        action={{
+          label: 'Hand on',
+          onSend: handOn,
+          pending: asked?.way === 'on',
+          isDisabled: typed === '' || asked !== null,
+          beside: (
+            <>
+              <Button variant="outlined" slot="close" isDisabled={asked !== null}>
+                Cancel
+              </Button>
+              <Body size="medium" component="span">
+                <TextLink to="/factories/$factory/roles" params={{ factory }}>
+                  Roles
+                </TextLink>
+              </Body>
+            </>
+          ),
+        }}
+      >
+        {binding.error && <ReadTrouble what="who holds it" error={binding.error} />}
+        <ul className="flex flex-col empty:hidden">
+          <MovingGroup view={binding.data === undefined ? 'reading' : 'read'}>
+            {bound.map((name) => (
+              <Moving key={name} as="li" moved="row" data-hand-on-holder={name}>
+                <HolderRow name={name} asked={asked} onAsk={onAsk} />
+              </Moving>
+            ))}
+          </MovingGroup>
+        </ul>
+        <CutComboBox
+          label="User"
+          text={user}
+          onText={setUser}
+          suggestions={suggestions}
+          reading={known.isPending}
+          onPick={setUser}
+          onSubmit={handOn}
+        />
+      </Form>
+    </div>
   );
 }
 
@@ -165,7 +164,7 @@ function HandOn({
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const form = useRef<HTMLFormElement>(null);
+  const form = useRef<HTMLDivElement>(null);
   const ask = useMutation({
     mutationFn: ({ user, way }: Asked) => bindRole(factory, role, user, way),
     onSuccess: async (_done, { user, way }) => {

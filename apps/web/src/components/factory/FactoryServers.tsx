@@ -22,11 +22,8 @@ import { factoryServersQuery, recordServer, removeServer, type FactoryServer, ty
 /** What a person asks of a factory's record: one server recorded, or one taken off. */
 type Change = { kind: 'record'; server: string; body: McpServerWrite } | { kind: 'remove'; server: string };
 
-/** What a change did, said once it is done, and what a refusal of it is headed with. */
-const SAID: Record<Change['kind'], { done: string; refused: string }> = {
-  record: { done: 'Recorded. New runs use it.', refused: 'Not recorded' },
-  remove: { done: 'Removed.', refused: 'Not removed' },
-};
+/** What a change did, said once it is done. */
+const DONE: Record<Change['kind'], string> = { record: 'Recorded. New runs use it.', remove: 'Removed.' };
 
 /**
  * One recorded server: its name, its state, what it runs from and how it is started, its headers, its sign-in where it signs in
@@ -131,7 +128,7 @@ function ServerList({
 
 /**
  * A factory's MCP servers section. The record is listed in a cut frame under its plate, each server with its state; the form records
- * one. A refusal is shown in the api's own words, the record as it was.
+ * one. A refusal is shown in the api's own words, the record as it was: of a server to record in the form, of a removal under it.
  */
 export function FactoryServers({ name }: { name: string }) {
   const queryClient = useQueryClient();
@@ -147,7 +144,7 @@ export function FactoryServers({ name }: { name: string }) {
     change.reset();
     change.mutate(asked);
   };
-  const said = change.variables ? SAID[change.variables.kind] : null;
+  const asked = change.variables?.kind;
   const servers = data?.servers ?? [];
   return (
     <section aria-label="MCP servers" data-factory-servers className="flex flex-col gap-4">
@@ -182,6 +179,7 @@ export function FactoryServers({ name }: { name: string }) {
             recorded={servers}
             pending={change.isPending}
             recording={change.isPending && change.variables.kind === 'record'}
+            error={asked === 'record' ? change.error : null}
             onRecord={(server, body) => ask({ kind: 'record', server, body })}
           />
         </>
@@ -190,17 +188,15 @@ export function FactoryServers({ name }: { name: string }) {
       ) : (
         <PendingLine>Reading servers…</PendingLine>
       )}
-      {change.isSuccess && said && (
+      {change.isSuccess && (
         <p data-servers-done className="text-body-medium text-on-surface-variant">
-          {said.done}
+          {DONE[change.variables.kind]}
         </p>
       )}
-      {change.error && said && (
+      {change.error && asked === 'remove' && (
         <Alert variant="destructive" data-servers-refused>
-          <AlertTitle>{said.refused}</AlertTitle>
-          <AlertDescription className="break-words">
-            {change.error instanceof Error ? change.error.message : String(change.error)}
-          </AlertDescription>
+          <AlertTitle>Not removed</AlertTitle>
+          <AlertDescription className="break-words">{change.error.message}</AlertDescription>
         </Alert>
       )}
     </section>

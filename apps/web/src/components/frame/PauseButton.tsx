@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleStop, type LucideIcon, Pause, Play } from 'lucide-react';
-import { Button, Popover, PopoverTrigger, TextField, Title } from 'ui/ds';
+import { Button, Popover, PopoverTrigger, Title } from 'ui/ds';
 import { pauseNowQuery, pauseQuery, putPause, resumePause } from '@/lib/api/pause';
 import { interruptSentence, PAUSE_OFFERS, PAUSE_PARKS, type PauseWords, pauseWords } from '@/lib/pause';
 import { cn } from '@/lib/utils';
 import { useNow } from 'ui/parts';
 import type { Actor as ActorRead } from 'objects';
 import { Reading, ReadingLines, Actor } from 'ui/parts';
-import { CutPress, PendingButton } from '@/components/look';
+import { Form, FormField, PendingButton } from '@/components/look';
 import { troubleLine } from '@/lib/api/read';
 
 /** The trigger's icon for each icon the pause's state offers (`PAUSE_OFFERS`). */
@@ -20,55 +20,34 @@ type Asking = 'pause' | 'now' | null;
 /** The why of a pause, asked before it is put: optional, sent as given. */
 function WhyField({ why, setWhy }: { why: string; setWhy: (why: string) => void }) {
   return (
-    <TextField data-pause-why label="Why (optional)" placeholder="merging by hand on main" value={why} onChange={setWhy} maxLength={200} />
-  );
-}
-
-/**
- * Cancel, which puts nothing (`onClose`), and the form's submit, `label`; both taking no press while the api is asked (`isPending`, the
- * submit drawing the look's wait then) or while what the form says is still read (`held`).
- */
-function FormActions({
-  label,
-  onClose,
-  isPending,
-  held = false,
-}: {
-  label: string;
-  onClose: () => void;
-  isPending: boolean;
-  held?: boolean;
-}) {
-  return (
-    <div className="flex justify-end gap-2">
-      <Button type="button" variant="outlined" size="xsmall" onPress={onClose} isDisabled={isPending || held}>
-        Cancel
-      </Button>
-      <CutPress type="submit" pending={isPending} isDisabled={held}>
-        {label}
-      </CutPress>
-    </div>
+    <FormField data-pause-why label="Why (optional)" placeholder="merging by hand on main" value={why} onChange={setWhy} maxLength={200} />
   );
 }
 
 /**
  * Why all factories are paused, asked in the popover before the pause is put: optional, and sent as given (`onPut`); `onClose` puts
- * nothing.
+ * nothing; `refusal` is why the last ask was refused.
  */
-function WhyForm({ onPut, onClose, isPending }: { onPut: (why: string) => void; onClose: () => void; isPending: boolean }) {
+function WhyForm({
+  onPut,
+  onClose,
+  isPending,
+  refusal,
+}: {
+  onPut: (why: string) => void;
+  onClose: () => void;
+  isPending: boolean;
+  refusal: ReactNode;
+}) {
   const [why, setWhy] = useState('');
   return (
-    <form
-      className="flex flex-col gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onPut(why.trim());
-      }}
+    <Form
+      refusal={refusal}
+      action={{ label: 'Pause', onSend: () => onPut(why.trim()), pending: isPending, isDisabled: false, onCancel: onClose }}
     >
       <p className="text-body-small text-on-surface-variant">Until resumed: {PAUSE_PARKS}.</p>
       <WhyField why={why} setWhy={setWhy} />
-      <FormActions label="Pause" onClose={onClose} isPending={isPending} />
-    </form>
+    </Form>
   );
 }
 
@@ -88,27 +67,33 @@ function Lines({ lines, data, className }: { lines: readonly string[]; data: str
  * What Stop now stops (a pause at once), read afresh as it opens (`GET /api/pause?include=now`) and confirmed before it is sent: each
  * run's step
  * whose session or check it stops, or that it stops nothing, and what an interrupted step costs, in the api's words. It asks why only
- * where no pause stands (`standing`): one that stands is kept as it was. `onPut` sends the why; `onClose` puts nothing.
+ * where no pause stands (`standing`): one that stands is kept as it was. `onPut` sends the why; `onClose` puts nothing;
+ * `refusal` is why the last ask was refused. It takes no press until what runs is read, but Cancel does.
  */
 export function NowForm({
   standing,
   onPut,
   onClose,
   isPending,
+  refusal,
 }: {
   standing: boolean;
   onPut: (why: string) => void;
   onClose: () => void;
   isPending: boolean;
+  refusal?: ReactNode;
 }) {
   const [why, setWhy] = useState('');
   const read = useQuery(pauseNowQuery);
   return (
-    <form
-      className="flex flex-col gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onPut(standing ? '' : why.trim());
+    <Form
+      refusal={refusal}
+      action={{
+        label: 'Stop now',
+        onSend: () => onPut(standing ? '' : why.trim()),
+        pending: isPending,
+        isDisabled: !read.data,
+        onCancel: onClose,
       }}
     >
       {read.error && !read.data ? (
@@ -133,8 +118,7 @@ export function NowForm({
         </>
       )}
       {!standing && <WhyField why={why} setWhy={setWhy} />}
-      <FormActions label="Stop now" onClose={onClose} isPending={isPending} held={!read.data} />
-    </form>
+    </Form>
   );
 }
 
@@ -261,6 +245,11 @@ export function PauseButton() {
   const now = new Date(useNow(30_000));
   const words = pauseWords(read.data, read.error, now);
   const refused = act.error ?? read.error;
+  const refusal = refused && (
+    <p role="alert" data-pause-refused className="font-mono text-body-small break-words whitespace-pre-wrap text-failure">
+      {refused.message}
+    </p>
+  );
   return (
     <PopoverTrigger
       isOpen={open}
@@ -283,7 +272,12 @@ export function PauseButton() {
           {asking === 'pause' ? 'Pause' : asking === 'now' ? 'Stop now' : PAUSE_OFFERS[words.state].heading}
         </Title>
         {asking === 'pause' && (
-          <WhyForm onPut={(why) => act.mutate({ why, now: false })} onClose={() => setAsking(null)} isPending={act.isPending} />
+          <WhyForm
+            onPut={(why) => act.mutate({ why, now: false })}
+            onClose={() => setAsking(null)}
+            isPending={act.isPending}
+            refusal={refusal}
+          />
         )}
         {asking === 'now' && (
           <NowForm
@@ -291,6 +285,7 @@ export function PauseButton() {
             onPut={(why) => act.mutate({ why, now: true })}
             onClose={() => setAsking(null)}
             isPending={act.isPending}
+            refusal={refusal}
           />
         )}
         {asking === null && (
@@ -303,11 +298,7 @@ export function PauseButton() {
             isPending={act.isPending}
           />
         )}
-        {refused && (
-          <p role="alert" data-pause-refused className="font-mono text-body-small break-words whitespace-pre-wrap text-failure">
-            {refused.message}
-          </p>
-        )}
+        {asking === null && refusal}
       </Popover>
     </PopoverTrigger>
   );

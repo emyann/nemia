@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
-import { CutFrame, CutPress, CutSelect, CutTextArea, CutTextField } from '@/components/look';
+import { CutFrame, CutSelect, CutTextArea, CutTextField, Form, FormFields } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { Body, Button, IconButton, ModalDialog, Title } from 'ui/ds';
 import { factoryTriggersQuery } from '@/lib/api/factories';
@@ -29,7 +29,7 @@ function NothingToSchedule({ none, onCancel }: { none: boolean; onCancel: () => 
         {none ? 'No workflows' : 'Every workflow has a schedule. Remove one first.'}
       </Body>
       <div>
-        <Button variant="outlined" data-add-schedule-cancel onPress={onCancel}>
+        <Button variant="outlined" onPress={onCancel}>
           Cancel
         </Button>
       </div>
@@ -39,7 +39,7 @@ function NothingToSchedule({ none, onCancel }: { none: boolean; onCancel: () => 
 
 /**
  * The form, and Add, pending while the write is out. A press of Add that the form refuses says why under the fields; a refusal of the
- * api is shown in its words under the buttons.
+ * api is shown there too, in its words.
  * @param props.workflows The workflows the factory offers.
  * @param props.scheduled The workflows the factory already schedules, which are not offered.
  * @param props.pending Whether the write is out.
@@ -72,48 +72,50 @@ export function AddScheduleForm({
   const read = cron.trim() === '' ? undefined : cronWords(cron.trim(), tz.trim() === '' ? null : tz.trim());
   if (free.length === 0) return <NothingToSchedule none={workflows.length === 0} onCancel={onCancel} />;
   return (
-    <form
+    <Form
       data-add-schedule
-      className="flex min-w-0 flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (pending) return;
-        setTried(true);
-        if (refusal === null) onAdd({ workflow, cron: cron.trim(), brief: brief.trim(), ...(tz.trim() === '' ? {} : { tz: tz.trim() }) });
+      refusal={
+        <>
+          {tried && refusal !== null && (
+            <Body size="medium" role="alert" colorRole="on-surface-variant" data-add-schedule-refusal={refusal}>
+              {REFUSAL_WORDS[refusal]}
+            </Body>
+          )}
+          {error !== null && <Refusal error={error} not="Not added" />}
+        </>
+      }
+      action={{
+        label: 'Add',
+        onSend: () => {
+          if (pending) return;
+          setTried(true);
+          if (refusal === null) onAdd({ workflow, cron: cron.trim(), brief: brief.trim(), ...(tz.trim() === '' ? {} : { tz: tz.trim() }) });
+        },
+        pending,
+        isDisabled: false,
+        onCancel,
       }}
     >
-      <CutSelect
-        label="Workflow"
-        choices={free.map((one) => ({ id: one, label: one }))}
-        value={workflow}
-        onChange={setWorkflow}
-        placeholder="Pick a workflow"
-      />
-      <CutTextField
-        label="When (cron)"
-        placeholder="0 9 * * 1-5"
-        description={read}
-        value={cron}
-        onChange={setCron}
-        data-add-schedule-cron
-      />
-      <CutTextField label="Time zone (optional)" description="Empty: the machine's own." value={tz} onChange={setTz} />
-      <CutTextArea label="Brief" value={brief} onChange={setBrief} data-add-schedule-brief />
-      {tried && refusal !== null && (
-        <Body size="medium" role="alert" colorRole="on-surface-variant" data-add-schedule-refusal={refusal}>
-          {REFUSAL_WORDS[refusal]}
-        </Body>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <CutPress type="submit" data-add-schedule-press pending={pending}>
-          Add
-        </CutPress>
-        <Button variant="outlined" data-add-schedule-cancel onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-      {error !== null && <Refusal error={error} not="Not added" />}
-    </form>
+      <FormFields>
+        <CutSelect
+          label="Workflow"
+          choices={free.map((one) => ({ id: one, label: one }))}
+          value={workflow}
+          onChange={setWorkflow}
+          placeholder="Pick a workflow"
+        />
+        <CutTextField
+          label="When (cron)"
+          placeholder="0 9 * * 1-5"
+          description={read}
+          value={cron}
+          onChange={setCron}
+          data-add-schedule-cron
+        />
+        <CutTextField label="Time zone (optional)" description="Empty: the machine's own." value={tz} onChange={setTz} />
+        <CutTextArea label="Brief" value={brief} onChange={setBrief} data-add-schedule-brief />
+      </FormFields>
+    </Form>
   );
 }
 

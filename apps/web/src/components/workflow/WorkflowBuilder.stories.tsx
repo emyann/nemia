@@ -56,3 +56,22 @@ export const DrawnAgain: StoryObj<typeof meta> = {
     await expect(button).toBeInTheDocument();
   },
 };
+
+/** A step being added under a name the workflow holds: its field says so, and Add is off until the name is free and there are words. */
+export const AddsAStep: StoryObj<typeof meta> = {
+  args: { workflow: QUICK },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await onceDrawn(canvasElement, () => canvas.queryByRole('button', { name: 'Add a step' })));
+    const form = within(canvas.getByRole('form', { name: 'Add a step' }));
+    const name = form.getByRole('textbox', { name: 'Step name' });
+    await userEvent.type(form.getByRole('textbox', { name: 'Instructions' }), 'Check it.');
+    await userEvent.type(name, 'verify');
+    await expect(form.getByRole('button', { name: 'Add' })).toBeEnabled();
+    await userEvent.clear(name);
+    await userEvent.type(name, 'land');
+    await expect(name).toBeInvalid();
+    await expect(form.getByRole('button', { name: 'Add' })).toBeDisabled();
+    await settled(canvasElement);
+  },
+};

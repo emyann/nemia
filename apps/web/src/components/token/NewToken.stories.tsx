@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { SelfSubjectReview, TokenMint, TokenMinted } from 'objects';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { NewTokenBar } from './NewToken';
 import { refusal } from '../../../.storybook/fixtures/refusal';
@@ -102,17 +102,28 @@ export const Dismissed: Story = {
   },
 };
 
-/** Create pressed for a name already kept: the api's words, and no token shown. */
+/** What a story's api was asked to make, by its name. */
+const asked = fn<(name: string) => void>();
+
+/** Enter pressed for a name already kept: the api is asked once, its words are said, and no token is shown. */
 export const Refused: Story = {
   tags: ['network'],
   parameters: {
-    msw: [http.post('/api/tokens', () => HttpResponse.json(refusal(409, 'a token named ops-laptop is already kept'), { status: 409 }))],
+    msw: [
+      http.post('/api/tokens', async ({ request }) => {
+        asked(((await request.json()) as TokenMint).name);
+        return HttpResponse.json(refusal(409, 'a token named ops-laptop is already kept'), { status: 409 });
+      }),
+    ],
+  },
+  beforeEach: () => {
+    asked.mockClear();
   },
   play: async ({ canvasElement }) => {
     const form = within(canvasElement);
-    await userEvent.type(form.getByRole('textbox', { name: 'Name' }), 'ops-laptop');
-    await userEvent.click(form.getByRole('button', { name: 'Create token' }));
+    await userEvent.type(form.getByRole('textbox', { name: 'Name' }), 'ops-laptop{Enter}');
     await form.findByText(/already kept/);
+    await expect(asked.mock.calls).toEqual([['ops-laptop']]);
     await expect(canvasElement.querySelector('[data-new-token-created]')).toBeNull();
   },
 };

@@ -28,11 +28,11 @@ export default {
       const box = page.locator('[data-add-agent]');
       await expectVisible(box, 'Add an agent opens the Add box');
       await expectCount(box.locator('input[type="radio"]:checked'), 0, 'no agent is chosen at first');
-      await expectCount(box.locator('[data-add-agent-press][data-disabled]'), 1, 'and Add waits');
+      await expectCount(box.getByRole('button', { name: 'Add', exact: true, disabled: true }), 1, 'and Add waits');
       await box.locator(`[data-add-agent-choice="${name}"]`).click();
-      await expectCount(box.locator('[data-add-agent-press]:not([data-disabled])'), 1, 'Add is free once an agent is chosen');
+      await expectCount(box.getByRole('button', { name: 'Add', exact: true, disabled: false }), 1, 'Add is free once an agent is chosen');
       await photographBothWidths(page, OUT, 'factory-agents', 'add');
-      await box.locator('[data-add-agent-press]').click();
+      await box.getByRole('button', { name: 'Add', exact: true }).click();
       const card = section.locator(`[data-agent="${name}"]`);
       await expectVisible(card, `${name} is in From your library`);
       await expectVisible(section.locator(`[data-agent-remove="${name}"]`), 'and has a Remove');

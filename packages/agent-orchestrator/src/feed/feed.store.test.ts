@@ -133,17 +133,21 @@ const EVERY_KIND: readonly FeedLine[] = [
   { at: AT, factory: 'mill', word: 'triggers clash', reason: 'TriggersClash', labels: { factory: 'mill', card: 'c-1' } } as FeedLine,
   { at: AT, factory: 'mill', word: 'triggers clash', reason: 'TriggersClash', labels: { factory: 'mill', card: 'c-2' } } as FeedLine,
   { at: AT, factory: 'mill', word: 'clash settled', reason: 'ClashSettled', labels: { factory: 'mill', card: 'c-1' } } as FeedLine,
-  { at: AT, run: 'r-2', word: 'removed' },
-  { at: AT, daemon: 42, word: 'daemon started' },
   {
     at: AT,
     run: 'r-1',
     step: 'build',
     word: 'blocked',
-    blockers: [{ reason: 'CheckFailed', message: 'no label', remedy: 'Label it' }],
+    blockers: [
+      { reason: 'CheckFailed', message: 'no label', remedy: 'Label it' },
+      { reason: 'no code', message: 'a reason that is no code' },
+      { message: 'no reason at all' },
+    ],
     questions: 2,
     toDo: 1,
   } as FeedLine,
+  { at: AT, run: 'r-2', word: 'removed' },
+  { at: AT, daemon: 42, word: 'daemon started' },
 ].map((line) => upgraded(line as FeedLine));
 
 test('the fold carried and moved on by the lines kept is the fold of every line, wherever the drops fell', () => {

@@ -5,8 +5,14 @@
  * row (`src/keyspace/schema.store.ts`), never a fold made again.
  */
 import { Schema } from 'effect';
-import { EventBlocker } from 'objects';
 import type { FeedFold, FeedSaid } from './feed.ts';
+
+/** What stood in the way, as loose as the feed's lines hold it: a reason may be any text there, or none. */
+const Blocker = Schema.Struct({
+  reason: Schema.optionalKey(Schema.String),
+  message: Schema.String,
+  remedy: Schema.optionalKey(Schema.String),
+});
 
 /** The word last said of a thing, each key of `FeedSaid` named, so one added there and left out here does not compile. */
 const Said = Schema.Struct({
@@ -15,7 +21,7 @@ const Said = Schema.Struct({
   reason: Schema.optionalKey(Schema.String),
   on: Schema.optionalKey(Schema.String),
   via: Schema.optionalKey(Schema.String),
-  blockers: Schema.optionalKey(Schema.Array(EventBlocker)),
+  blockers: Schema.optionalKey(Schema.Array(Blocker)),
   questions: Schema.optionalKey(Schema.Finite),
   toDo: Schema.optionalKey(Schema.Finite),
 } satisfies Readonly<Record<keyof FeedSaid, Schema.Top>>);

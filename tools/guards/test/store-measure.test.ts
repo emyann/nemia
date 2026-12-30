@@ -1097,6 +1097,7 @@ const walkedStore = () => {
     'factories/acme/harness/claude/projects/-frozen-ab/s-1.jsonl',
     'factories/acme/harness/claude/projects/-live-runs-new-1-home-ab/s-2.jsonl',
     'engine/runs/claude/ae_old_1_plan_1.stdout',
+    'engine/runs/claude/ae_old_1_plan_1.order',
     'files/gone/a.png',
     'files/acme/b.png',
   ])

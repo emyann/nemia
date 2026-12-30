@@ -40,6 +40,13 @@ of its kind, never from an older file that looks alike:
   never a cast or a default the contract does not give. A dictionary read stays a plain read, its `undefined` handled, with no
   `Object.hasOwn` guard put in front of it: that changes what a prototype key reads. The tests' own `test/tsconfig.json` leaves the
   flag off. `text.split(sep)[0]` is `firstPiece` (`src/piece/piece.ts`).
+- **`src/store-files/` makes, opens, moves and removes the paths the store keeps**, and gives each file a step leaves a row. What needs a
+  kept path (under `runs/`, `worktrees/`, `checks/`, `caches/`, `clones/`, `frozen/`, `files/`, `inbox/`) is a function of its
+  `paths.store.ts`; `test/store-paths.test.ts` refuses the call anywhere else, what did so before being counted in
+  `test/store-paths.baseline.ts`. A listing is due while the run's `revision` is past its `products_seen` and a folder's step stands past
+  what its row was listed at (`listingDue`), so any write of the run has it looked at, and a second look writes nothing. A test that wants
+  rows writes the files, signs the step off in the record (`handedOff` its own task) and calls `products.list(id)` of the Run door, which
+  is a promise (`Effect.runPromise`): it reads the disk off the thread.
 - **A test beside its file reaches the package's helpers one folder further up** (`../../test/door-walks.ts`), and the shared ones by the
   test kit's entries (`test-kit/scratch`, `test-kit/checkpoints`), never by a path.
 - **The store's root is a service, `StoreRoot` (`src/config/root.store.ts`), given where a program is composed** —

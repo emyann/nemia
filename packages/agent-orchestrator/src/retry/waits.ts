@@ -35,6 +35,7 @@ export const WAITS_ON_PERSON: Record<StepReason, boolean> = {
   UnreadableCloseout: false,
   Stopped: false,
   Skipped: false,
+  Omitted: false,
   Sent: false,
   Unknown: false,
 };

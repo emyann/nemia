@@ -339,6 +339,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
       | 'view'
       | 'gateView'
       | 'slot'
+      | 'triggerRule'
       | 'agent'
       | 'skills'
       | 'mcp'
@@ -396,6 +397,12 @@ test('every key a step has is read — none is accepted and then dropped', () =>
   const w = parseWorkflow('review', text, (file) => (file === 'review.schema.json' ? JSON.stringify(LOOPING) : undefined));
   const watching = fm('supervise', 'slot: none');
   assert.equal(watching.slot, 'none', "slot: is read on a step of its own: it is a workflow of one step's");
+  const gathering = fm('gather', 'after: north, east\ntriggerRule: all_done_min_one_success');
+  assert.equal(
+    gathering.triggerRule,
+    'all_done_min_one_success',
+    'triggerRule: is read on a step after several: src/omitted/omitted.test.ts',
+  );
   const attached = parseWorkflow(
     'build',
     '---\nkind: step\nplace: git\nagent: implementer\nskills: look\nmcp: docs\n---\nBuild it.\n',
@@ -444,6 +451,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
   assert.equal(viewed.output?.gateView?.file, 'v.view.json', 'and its gate view');
   const all = {
     ...w,
+    triggerRule: gathering.triggerRule,
     view: viewed.view,
     gateView: viewed.gateView,
     checks: checked.checks,
@@ -504,7 +512,7 @@ test("every key a step has has one line of meaning, in the keys' order — a cou
 
 test('REFUSED: a table of meanings with a key missing, one out of order, an extra one, an empty line or one on two lines', () => {
   const { after, resume, ...rest } = NODE_KEY_MEANINGS;
-  assert.match(String(meaningsRefusal(NODE_KEYS, { resume, ...rest })), /are not kind, after, resume/, 'after missing');
+  assert.match(String(meaningsRefusal(NODE_KEYS, { resume, ...rest })), /are not kind, after, triggerRule, resume/, 'after missing');
   assert.match(String(meaningsRefusal(NODE_KEYS, { resume, after, ...rest })), /in that order/, 'out of order');
   assert.match(String(meaningsRefusal(NODE_KEYS, { ...NODE_KEY_MEANINGS, colour: 'red' })), /are not/, 'a key the step does not have');
   assert.match(String(meaningsRefusal(NODE_KEYS, { ...NODE_KEY_MEANINGS, model: ' ' })), /^model's meaning is not one line/);

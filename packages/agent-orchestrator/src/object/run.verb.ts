@@ -257,6 +257,12 @@ const stepWord = ({ run, steps, views, judged }: StepAt, name: string) => {
   return stepStatus(bare(name), run, reads.phaseOf, reads.closeoutOf, reads.askedCloseout, steps, judged.spendOf, reads.verdictOf);
 };
 
+/** The steps `name` was filed without (`RunStepStatus.without`), where it was filed without any. */
+const withoutServed = (run: Run, name: string) => {
+  const record = run.steps[name];
+  return record?.taskId && record.without?.length ? { without: [...record.without] } : {};
+};
+
 /** What stops the step for itself, as the step serves it (`stepStop`): nothing where nothing of its own does. */
 const stopIn = (at: StepAt, name: string) => {
   const blocker = stepStop(at.judged, name);
@@ -395,6 +401,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
     status: stepWord(at, name),
     ...sentOf(run.steps[name]?.sent),
     ...routeOf(judged, name),
+    ...withoutServed(run, name),
     ...joinOf(run, name),
     current: latest ? tryShort(latest) : null,
     filed: filedIn(filedOf(run.steps[name], views, yield* StoreRoot)),

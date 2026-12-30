@@ -7,6 +7,7 @@ import { isRepositoryRun, type Run } from '../record/record.ts';
 import { sendBackTo } from '../status/status.ts';
 import type { Assessment, AssessRead } from '../tick/assess.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
+import { isOmitted } from '../omitted/omitted.ts';
 import { ACT_WORDS, type Act, actServed, type DecideLabel, type ServedAct } from 'objects';
 import type { Closeout } from '../closeout/index.ts';
 import { answersOr, askedQuestions } from '../question/index.ts';
@@ -49,7 +50,8 @@ const answerArgs = (step: StepSpec, closeout: Closeout | undefined) => {
 };
 
 /**
- * The answer to each step that signed off blocked, where `nemia retry` takes one now (`retryRefusal`): with `--budget` where the step's
+ * The answer to each step that signed off blocked and that the run does not go on without, where `nemia retry` takes one now
+ * (`retryRefusal`): with `--budget` where the step's
  * tries cost its cap, and an `--answer` for each question its closeout asks. Pure.
  * @param read The one read of the run.
  * @param stepWords Each step's word, and how it ended on its own work.
@@ -63,8 +65,8 @@ export function answerChoices(
 ) {
   const { steps, run, phaseOf, signedOff, asked, verdictOf, asks, spendOf, checkKillOf, tipOf } = read;
   return steps.flatMap<DecideCommand>((step) => {
-    const own = stepWords.get(step.name)?.own;
-    if (own === undefined || !stepMeaningOf(own).asks) return [];
+    const stood = stepWords.get(step.name);
+    if (stood === undefined || isOmitted(stood.status) || !stepMeaningOf(stood.own).asks) return [];
     const raise = stepRaise(step, run, steps, { phaseOf, closeoutOf: signedOff, askedCloseout: asked, verdictOf }, spendOf);
     const how = { mode: 'continue', message: 'answer', ...(raise === null ? {} : { budget: raise.above + 1 }) } as const;
     if (

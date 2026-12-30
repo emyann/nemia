@@ -40,6 +40,7 @@ import {
   stepSpend,
   triedFrom,
   type Round,
+  standing,
 } from '../status/status.ts';
 import { composeBrief, remoteBrief, type Handed, type RetryBriefing } from '../brief/index.ts';
 import type { Provisioned } from '../workspace/index.ts';
@@ -343,6 +344,15 @@ const checkRefusalsHanded = Effect.fnUntraced(function* (f: Filing, files: strin
   return { refusals: yield* refusalsHanded(f, files, plan, (name) => currentCheckTask(f.run, step.name, name)) };
 });
 
+/** How each step stopped, by its name, for a step told what it was filed without (`omittedSection`): its word before it was omitted. */
+const endedOf =
+  ({ run, reads }: Filing) =>
+  (name: string) => {
+    const step = reads.steps.find((s) => s.name === name);
+    if (step === undefined) return undefined;
+    return standing(step, run, reads.phaseOf, reads.signedOff, reads.asked, reads.steps, reads.spendOf, reads.verdictOf).status;
+  };
+
 /**
  * Send a try to the engine, told what its place says to it (`PlaceTold`): filed as a task of its own, or given as the answer to the
  * task held open (`answers`). Answers with the engine's refusal of the answer, or undefined. A try filed as a task of its own on a local
@@ -368,7 +378,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
   const pictured = answers ? undefined : picturesAgain(home, f, step, resumeFrom);
   const unheard = yield* unheardFor(e, f, r.step, record);
   const composed = remote
-    ? remoteBrief(step, run, reads.steps, closeouts, remoteTry(r, status, unheard), joinedFor(f, step), reads.answers)
+    ? remoteBrief(step, run, reads.steps, closeouts, remoteTry(r, status, unheard), joinedFor(f, step), reads.answers, endedOf(f))
     : composeBrief(
         told.step,
         run,
@@ -386,6 +396,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
         { say: told.say, contract: told.contract, targets: told.targets, workspace: record.workspace ?? run.workspace },
         undefined,
         reads.answers,
+        endedOf(f),
       );
   const brief = composed + heldSaid(pictured);
   const budgetUsd = budgetUsdFor(r.budget ?? budgetOf(step, run), stepSpend(run, r.step, reads.spendOf));
@@ -987,7 +998,7 @@ function readySpec(
      * nothing of this machine (`remoteBrief`).
      */
     brief: isRemoteHarness(step.harness)
-      ? remoteBrief(step, run, reads.steps, closeoutOf, undefined, parents, reads.answers)
+      ? remoteBrief(step, run, reads.steps, closeoutOf, undefined, parents, reads.answers, endedOf(f))
       : composeBrief(
           told.step,
           run,
@@ -1005,6 +1016,7 @@ function readySpec(
           { say: said.say, contract: said.contract, targets: said.targets, workspace: place.workspace },
           place.merge,
           reads.answers,
+          endedOf(f),
         ) + heldSaid(pictured),
     cwd: sessionCwd(step, run, f.home, place.workspace),
     harness: step.harness,

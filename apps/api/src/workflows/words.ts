@@ -4,7 +4,7 @@
  * key of a fixed list may be set to (`WORDS`); how each key is set is objects' (`NODE_KEY_FORM`).
  */
 import { AGENTS_FOLDER, DENIALS, NODE_BRIEFS, SKILLS_FOLDER, SLOTS, workflowNameReason, type NodeKey } from 'agent-orchestrator/workflow';
-import { NODE_KINDS, PLACE_KINDS, type NodeKeyForm } from 'objects';
+import { NODE_KINDS, PLACE_KINDS, TRIGGER_RULES, type NodeKeyForm } from 'objects';
 
 /**
  * Why `name` cannot be a folder of yours (400), or undefined: a name the listing would show, one folder directly in the store's
@@ -64,6 +64,7 @@ export const WORDS: Readonly<Partial<Record<NodeKey, readonly string[]>>> = {
   kind: NODE_KINDS,
   place: PLACE_KINDS,
   slot: SLOTS,
+  triggerRule: TRIGGER_RULES,
   denials: DENIALS,
   brief: NODE_BRIEFS,
 };

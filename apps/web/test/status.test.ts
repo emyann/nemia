@@ -51,6 +51,7 @@ const PHASE: Record<StepReason, StepPhase> = {
   CheckFailed: 'failed',
   UnreadableCloseout: 'failed',
   Stopped: 'stopped',
+  Omitted: 'stopped',
   Skipped: 'stopped',
   Sent: 'succeeded',
 };

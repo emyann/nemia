@@ -39,6 +39,7 @@ import {
 } from '../status/status.ts';
 import { budgetWord, dollars } from '../money/money.ts';
 import { loopSpan } from '../workflow/index.ts';
+import { filedWithout } from '../omitted/omitted.ts';
 import type { EarlierTry, TryCause } from '../retry/index.ts';
 import { filesGoneRefusal, filesGoneWords, heldRefusal } from '../forget/prune/prune.ts';
 import { heldOn, holdWord } from '../wait/wait.ts';
@@ -247,6 +248,10 @@ export const roundBriefed = (r: Round, looping: StepSpec) => ({
  */
 export const spentRoundAsks = (run: Run, asks: readonly RoundAsk[]) =>
   asks.filter((a) => (a.merge ? mergeSpent(run, a) : a.round <= roundOf(run, a.step)));
+
+/** Why an acceptance is refused once a step after the loop was filed without it. */
+const omittedWords = (name: string, follower: string) =>
+  `${name} was omitted: ${follower} has been filed without it, so an acceptance would reach nothing after it. Start a new run for the work with nemia start.`;
 
 /** Why a round or an acceptance is refused, as the cause code its refusal carries: a word of `objects`' `CAUSE_CODES`. */
 type RoundCause =
@@ -615,6 +620,8 @@ export function acceptAsk(
     );
   }
   target = looping.name;
+  const follower = filedWithout(run, looping.name);
+  if (follower !== undefined) return no(omittedWords(looping.name, follower), 'HandedOn', `steps[${follower}]`);
   const now = roundOf(run, looping.name);
   const n = tryOf(run, looping.name);
   const given = acceptanceOf(run, looping.name);

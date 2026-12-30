@@ -288,6 +288,8 @@ export type Acceptance = { step: string; try: number; at: string; message: strin
  *   lost             the engine has no record of the step's task (`unknown`): nothing of its session is left to continue, and a try of it
  *                    is a fresh one
  *   skipped          a node on a route its condition did not take, or every parent of which is skipped: never filed (`nodeFate`)
+ *   omitted          it stopped, and every step after it runs on what finished (`triggerRule:`): the run goes on without it
+ *                    (`omittedSteps`)
  *   sent             a workflow node (`workflow:`) that started its run, or a card node that sent the run's card back or acted on a
  * list of cards (`StepRecord.sent`)
  *
@@ -522,6 +524,11 @@ export type StepRecord = {
         proposals?: readonly { item: string; proposal: string | null; act: ProposalAct; message?: string }[];
         at: string;
       };
+  /**
+   * The steps before it that were omitted when it was filed, in the order it waits on them: written on the pass before
+   * the one that files it (`omissionsWritten`). Absent where it ran on all of them.
+   */
+  without?: readonly string[];
   /** What a join last read of the runs it waits for (`JoinRecord`). Absent on any other step, and on a join no pass has reached. */
   join?: JoinRecord;
   /** Why a workflow node's run could not be started now, and when it was told: tried again on each pass. Absent where none was refused. */

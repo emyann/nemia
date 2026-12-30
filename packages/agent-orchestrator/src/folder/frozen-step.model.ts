@@ -3,7 +3,7 @@
  * parser gives it, so what `nemia start` kept in `steps.json` is read as it was written.
  */
 import { Schema } from 'effect';
-import { FIELD_SHAPES, GATE_FILE_CHANGES } from 'objects';
+import { FIELD_SHAPES, GATE_FILE_CHANGES, TRIGGER_RULES } from 'objects';
 
 /**
  * Shapes a field of a run's frozen output may still hold, retired since the run started and read as the shape that replaced them
@@ -95,6 +95,7 @@ const frozenStepFields = {
   name: Schema.String,
   body: Schema.String,
   after: Strings,
+  triggerRule: Schema.optionalKey(Schema.Literals(TRIGGER_RULES)),
   resume: Schema.optionalKey(Schema.String),
   consumes: Schema.optionalKey(Strings),
   place: Schema.optionalKey(Schema.Literals(PLACES)),

@@ -9,11 +9,25 @@
  * worktree, kept out of git by a `.gitignore` of `*` (`givenCopy`). Takes `{ repo, at, run, leaf, from, also, given?, again? }`; answers `{
  * workspace, branch, conflicts, notes, given? }`: `at`, `name`, the paths left unmerged, what a person should hear of the copies and of a
  * merge that failed, and `given.to` once copied. Refuses a `repo` that is no directory, an `at` that holds a worktree on another branch, a
- * cut git will not make, in git's words, and a copy `givenCopy` refuses.
+ * cut git will not make, in git's words, a branch of the run that leads to one that is not (`strayUnder`), and a copy `givenCopy` refuses.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { ENTERS_NONE, failedWords, git, gitSays, isDirectory, nestedIn, readInclude, refusalLines, refused, runBranch } from '../git.ts';
+import {
+  ENTERS_NONE,
+  failedWords,
+  git,
+  gitSays,
+  isDirectory,
+  nestedIn,
+  readInclude,
+  refusalLines,
+  refused,
+  runBranch,
+  runRefs,
+} from '../git.ts';
+import { sharedOf } from '../host.ts';
+import { strayUnder } from '../strays.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
 import { worktreeMake, type BranchFound, type WorktreeFound } from '../../../src/place/worktree-make/worktree-make.ts';
 
@@ -216,6 +230,9 @@ export function* make(request: PlaceRequests['make']) {
   const { repo, at, run, leaf, also, given } = request;
   const name = runBranch(run, leaf);
   if (!isDirectory(repo)) return refused(`${repo} is not a directory, so no workspace can be cut from it`);
+  const shared = sharedOf(repo);
+  const strayed = shared && strayUnder(shared, runRefs(run), runRefs(run));
+  if (strayed) return refused(`no workspace is cut for ${name}: ${strayed}`);
   const unmade = yield* stood(request, name);
   if (unmade) return unmade;
   const merged = yield* mergeAll(at, also);

@@ -543,6 +543,12 @@ export type StepRecord = {
    */
   handedOff?: string;
   /**
+   * Why the run's place refused to commit what a task of the step left uncommitted, in its words, which say what to do: written by the tick
+   * and asked again on each pass until the hand-off is made. A step whose current task has one reads `unsigned` (`unhandedOf`), since
+   * what comes after would start without that work. Gone with the try, as `handedOff` is.
+   */
+  handOffRefused?: { taskId: string; message: string };
+  /**
    * What the run read of the files the closeout of a task of the step named (`FilesRead`): written by the tick on the pass that first
    * read the task signed (`filesDue`), whether or not a file lacked, so the files of a task are read once. The step whose current task
    * named a file the run did not have reads `unsigned` (`lackedOf`): a closeout the run does not accept. Gone with the try, as
@@ -614,6 +620,13 @@ export const lackedOf = (record: StepRecord | undefined) =>
   record?.filesRead && record.filesRead.taskId === record.taskId
     ? Object.entries(record.filesRead.lacked).map(([path, why]) => ({ path, why }))
     : [];
+
+/**
+ * Why the place refused the hand-off of the task a step is on (`StepRecord.handOffRefused`): none of another task's.
+ * @param record The step's record; undefined where the step has none.
+ */
+export const unhandedOf = (record: StepRecord | undefined) =>
+  record?.handOffRefused && record.handOffRefused.taskId === record.taskId ? [record.handOffRefused.message] : [];
 
 /**
  * Why the store refused each wait the closeout of the task a step is on asked for, and each card it listed (`StepRecord.asksRead`): none

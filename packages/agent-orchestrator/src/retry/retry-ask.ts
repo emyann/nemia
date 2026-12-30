@@ -317,7 +317,17 @@ const causeOf = ({ by, mode }: Retry) => (by !== 'condition' && (by === 'ask' ||
  * @param recheckedAt When a recheck is filed; absent for any other try, whose session says when it was.
  */
 export function nextTry(record: StepRecord, retry: Retry, taskId?: string, recheckedAt?: string) {
-  const { check, tries = [], handedOff: _, filesRead, asksRead, gateFiles: __, gateFilesUnread: ___, ...rest } = record;
+  const {
+    check,
+    tries = [],
+    handedOff: _,
+    handOffRefused: ____,
+    filesRead,
+    asksRead,
+    gateFiles: __,
+    gateFilesUnread: ___,
+    ...rest
+  } = record;
   if (record.taskId === null && !record.check)
     throw new Error(`try ${retry.try} of ${retry.step} is filed over a record with no task: file a try of a step that has one`);
   const same = retry.mode === 'recheck';

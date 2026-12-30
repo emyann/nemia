@@ -177,6 +177,7 @@ export function roundFiled(steps: readonly StepSpec[], run: Run, r: Round, taskI
       asksRead: ___,
       gateFiles: ____,
       gateFilesUnread: _____,
+      handOffRefused: ______,
       ...rest
     } = run.steps[name] ?? { taskId: null };
     const raised = r.budget !== undefined && r.raise?.includes(name) ? { budget: r.budget } : {};
@@ -196,6 +197,7 @@ export function roundFiled(steps: readonly StepSpec[], run: Run, r: Round, taskI
         asksRead: ___,
         gateFiles: ____,
         gateFilesUnread: _____,
+        handOffRefused: ______,
         taskId,
         ...rest
       } = run.steps[step.name] ?? { taskId: null };

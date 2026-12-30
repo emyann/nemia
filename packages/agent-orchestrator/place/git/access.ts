@@ -1,6 +1,6 @@
 /**
- * What a walled session may do to an entry of the folders git keeps a repository in: the names git obeys are read, every other is written
- * (`contracts/git-access.contract.ts`). `beside` names each of `NAMED` to the filing.
+ * What a walled session may do to an entry of the folders git keeps a repository in: the names git obeys are read, and the branches that
+ * are not its run's, every other is written (`contracts/git-access.contract.ts`). `beside` names each of `namedFor` to the filing.
  */
 import type { GitAccessOf, GitEntry } from '../../contracts/git-access.contract.ts';
 
@@ -12,21 +12,38 @@ const ANYWHERE: readonly string[] = ['config', 'config.worktree', 'commondir', '
  * remotes its configuration gives none, and other repositories' folders. */
 const SHARED: readonly string[] = ['hooks', 'info', 'modules', 'worktrees', 'objects/info', 'remotes', 'branches'];
 
+/** The folder that holds the branches of every run. */
+export const EVERY_RUN = 'refs/heads/wf';
+
+/** The entries that hold branches of more runs than one: the file git packs them into, and the folder of every run's. */
+const RUNS: readonly string[] = ['packed-refs', EVERY_RUN];
+
+/** The entries that hold the base branch, or say which it is. */
+const BASE: readonly string[] = ['HEAD', 'refs/heads'];
+
 /**
  * Whether a session writes `entry` of git's folders or only reads it.
  * @param entry The entry, by the folder it is in and its path from there.
+ * @param ours The folder of its run's branches, or null for a session in the checkout itself.
  */
-export const gitAccess: GitAccessOf = (entry) =>
-  ANYWHERE.includes(entry.name) || (entry.folder === 'shared' && SHARED.includes(entry.name)) ? 'read' : 'write';
+export const gitAccess: GitAccessOf = (entry, ours) => {
+  if (ANYWHERE.includes(entry.name)) return 'read';
+  if (entry.folder !== 'shared') return 'write';
+  if (SHARED.includes(entry.name) || RUNS.includes(entry.name)) return 'read';
+  return ours !== null && BASE.includes(entry.name) ? 'read' : 'write';
+};
 
 /**
  * The entries of git's folders `beside` names one by one, beside the folders themselves. `objects` is one, though it is written: named
  * alone, it cannot be moved from around `objects/info`. The shared folder's `commondir` and `gitdir` are not: no repository has them
- * there, and an entry that is not there cannot be mounted (`host.ts` refuses a `commondir` that appeared).
+ * there, and an entry that is not there cannot be mounted (`host.ts` refuses a `commondir` that appeared). Branches are held by their
+ * folder, since a mount of a file is lost once the host's git replaces the file, and one of a folder is not.
+ * @param ours The folder of the run's branches, or null for a session in the checkout itself.
  */
-export const NAMED: readonly GitEntry[] = [
+export const namedFor = (ours: string | null): readonly GitEntry[] => [
   ...['objects', 'objects/info', 'config', 'config.worktree', 'hooks', 'info', 'modules', 'remotes', 'branches', 'worktrees'].map(
     (name) => ({ folder: 'shared', name }) as const,
   ),
+  ...['packed-refs', ...(ours === null ? [EVERY_RUN] : ['HEAD', 'refs/heads', ours])].map((name) => ({ folder: 'shared', name }) as const),
   ...['commondir', 'gitdir', 'config', 'config.worktree'].map((name) => ({ folder: 'own', name }) as const),
 ];

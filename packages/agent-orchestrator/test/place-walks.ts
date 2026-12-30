@@ -706,7 +706,7 @@ const MAKE: readonly Walk[] = [
       const { root, clash, main } = forked(side, area);
       const { at, name, made } = cut(side, area, root, 'one', 'main', ['clash', 'work']);
       const marked = fs.readFileSync(path.join(at, 'a.txt'), 'utf8');
-      const handed = side.place.askNow('handoff', { workspace: at, step: 'one', why: '' });
+      const handed = side.place.askNow('handoff', { workspace: at, step: 'one', why: '', run: null });
       return {
         main,
         clash,
@@ -907,7 +907,7 @@ const HANDOFF: readonly Walk[] = [
       fs.writeFileSync(path.join(at, 'a.txt'), 'changed\n');
       fs.rmSync(path.join(at, 'gone.txt'));
       const left = side.world.changes(at);
-      side.place.askNow('handoff', { workspace: at, step: 'one', why: '' });
+      side.place.askNow('handoff', { workspace: at, step: 'one', why: '', run: null });
       return { clean, left, handedOff: side.world.changes(at), checkout: side.world.changes(root) };
     },
     says: { checkout: [], clean: [], handedOff: [], left: ['a.txt', 'gone.txt', 'new.txt'] },
@@ -917,7 +917,7 @@ const HANDOFF: readonly Walk[] = [
     walk: (side, area) => {
       const { root } = repoIn(side, area);
       const { at } = cut(side, area, root, 'one');
-      return side.place.askNow('handoff', { workspace: at, step: 'one', why: '' });
+      return side.place.askNow('handoff', { workspace: at, step: 'one', why: '', run: null });
     },
     says: { answer: { commit: null } },
   },
@@ -930,7 +930,7 @@ const HANDOFF: readonly Walk[] = [
       fs.mkdirSync(path.join(at, 'dir'));
       fs.writeFileSync(path.join(at, 'dir', 'new.txt'), 'new\n');
       fs.rmSync(path.join(at, 'gone.txt'));
-      const request = { workspace: at, step: 'one', why: ', before its run was forgotten' };
+      const request = { workspace: at, step: 'one', why: ', before its run was forgotten', run: 'r-1' };
       const first = side.place.askNow('handoff', request);
       const report = { repo: root, baseRef: base, onto: 'main', branches: [name], diffOf: [], atBase: [] };
       return {
@@ -966,7 +966,7 @@ const HANDOFF: readonly Walk[] = [
       fs.mkdirSync(path.join(at, 'dir'));
       fs.writeFileSync(path.join(at, 'dir', 'new.txt'), 'new\n');
       fs.rmSync(path.join(at, 'gone.txt'));
-      side.place.askNow('handoff', { workspace: at, step: 'one', why: '' });
+      side.place.askNow('handoff', { workspace: at, step: 'one', why: '', run: null });
       side.world.branch(root, 'main', { 'main.txt': 'on main\n' });
       side.world.stage(root, name);
       const merge = side.world.commit(root, 'merge one');
@@ -987,8 +987,8 @@ const HANDOFF: readonly Walk[] = [
   {
     name: 'REFUSED: a path that is no directory, and a directory that is no workspace',
     walk: (side, area) => [
-      side.place.askNow('handoff', { workspace: path.join(area, 'none'), step: 'one', why: '' }),
-      side.place.askNow('handoff', { workspace: area, step: 'one', why: '' }),
+      side.place.askNow('handoff', { workspace: path.join(area, 'none'), step: 'one', why: '', run: null }),
+      side.place.askNow('handoff', { workspace: area, step: 'one', why: '', run: null }),
     ],
     says: [{ refused: true }, { refused: true }],
   },
@@ -1872,7 +1872,7 @@ const SNAPSHOT: readonly Walk[] = [
 
 /** What `beside` of `workspace` answers to write: whether each path is there, and any lies outside it, since each place names its own. */
 function writtenBeside({ place }: Side, workspace: string) {
-  const outcome = place.askNow('beside', { workspace });
+  const outcome = place.askNow('beside', { workspace, run: null });
   if (!('answer' in outcome)) return outcome satisfies unknown;
   const written = outcome.answer.beside.filter((b) => b.access === 'write').map((b) => b.path);
   return {
@@ -1891,7 +1891,7 @@ const BESIDE: readonly Walk[] = [
       return {
         workspace: writtenBeside(side, at),
         main: writtenBeside(side, root),
-        plain: side.place.askNow('beside', { workspace: path.join(area, 'plain') }),
+        plain: side.place.askNow('beside', { workspace: path.join(area, 'plain'), run: null }),
       };
     },
     says: { workspace: { outside: true, there: true }, main: { outside: false, there: true }, plain: { answer: { beside: [] } } },
@@ -1900,7 +1900,7 @@ const BESIDE: readonly Walk[] = [
     name: 'REFUSED: a path that is no directory has nothing beside it',
     walk: (side, area) => {
       fs.writeFileSync(path.join(area, 'file'), '');
-      return ['none', 'file'].map((name) => side.place.askNow('beside', { workspace: path.join(area, name) }));
+      return ['none', 'file'].map((name) => side.place.askNow('beside', { workspace: path.join(area, name), run: null }));
     },
     says: [{ refused: true }, { refused: true }],
   },

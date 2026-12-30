@@ -18,6 +18,7 @@ import {
   isRepositoryRun,
   lackedOf,
   refusedAsksOf,
+  unhandedOf,
   type CloseoutAsked,
   type Run,
   type SaidBefore,
@@ -599,7 +600,7 @@ export const tryTold = (
     : {}),
   ...(stepMeaningOf(t.status).closeoutRefused ? lacksTold(home, f.run, r.step, record) : {}),
   ...(stepMeaningOf(t.status).closeoutRefused
-    ? refusedTold(stepNamed(f, r.step), f.reads.signedOff(r.step), f.reads.steps, refusedAsksOf(f.run.steps[r.step]))
+    ? refusedTold(stepNamed(f, r.step), f.reads.signedOff(r.step), f.reads.steps, [...refusedAsksOf(record), ...unhandedOf(record)])
     : {}),
 });
 

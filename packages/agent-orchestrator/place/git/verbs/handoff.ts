@@ -1,12 +1,16 @@
 /**
  * `handoff`: commit whatever a step left uncommitted in its workspace, so the workspace it hands on is the workspace it made; the tick
- * asks it of every finished step of a repository run. Takes `{ workspace, step, why }`, `why` added to the commit's message; answers
+ * asks it of every finished step of a repository run. Takes `{ workspace, step, why, run }`, `why` added to the commit's message; answers
  * `{ commit }`, or `{ commit: null }` when nothing is uncommitted, so it may run on every pass. The repository's signing is
  * honoured and its hooks are not run, since the session may have written them: refuses, in git's words, when git will not commit — a
  * signature that failed, no repository there. A repository the step made or left inside its workspace is entered by none of it, and what
- * it holds uncommitted stays there; the commit it is at is recorded, as git records it.
+ * it holds uncommitted stays there; the commit it is at is recorded, as git records it. With `run`, the run the workspace was cut for,
+ * refuses to commit where the session left `HEAD` on a branch that is not the run's (`strayHead`), naming the command that switches back.
  */
-import { ENTERS_NONE, failedWords, git, isDirectory, nestedIn, refused } from '../git.ts';
+import path from 'node:path';
+import { sharedOf } from '../host.ts';
+import { ENTERS_NONE, failedWords, git, isDirectory, nestedIn, refused, runRefs } from '../git.ts';
+import { strayHead } from '../strays.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
 
 /**
@@ -21,10 +25,16 @@ function* staged(workspace: string) {
 }
 
 /** The verb's body. */
-export function* handoff({ workspace, step, why }: PlaceRequests['handoff']) {
+export function* handoff({ workspace, step, why, run }: PlaceRequests['handoff']) {
   if (!isDirectory(workspace)) return refused(`${workspace} is not a directory, so nothing of ${step} is there to hand off`);
   try {
     if (!(yield* git(workspace, ['status', '--porcelain', ENTERS_NONE]))) return { commit: null };
+    const shared = run === null ? undefined : sharedOf(workspace);
+    if (run !== null && shared !== undefined) {
+      const own = path.resolve(workspace, yield* git(workspace, ['rev-parse', '--absolute-git-dir']));
+      const strayed = strayHead(shared, own, runRefs(run), workspace);
+      if (strayed) return refused(strayed);
+    }
     yield* staged(workspace);
     yield* git(workspace, [
       '-c',

@@ -24,7 +24,7 @@ import type { RunDuty } from '../duty/index.ts';
 import type { ConditionWriter } from '../program/index.ts';
 import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
-import { DENIED_CAP, DENIED_SHOWN, firstSentence, honoursAsks, oneLine, type Run, type StepStatus } from '../record/record.ts';
+import { DENIED_CAP, DENIED_SHOWN, firstSentence, honoursAsks, oneLine, unhandedOf, type Run, type StepStatus } from '../record/record.ts';
 import { satisfiesAfter, stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { StoodWord } from '../omitted/omitted.ts';
 import type { Closeout } from '../closeout/index.ts';
@@ -635,7 +635,10 @@ function listedSteps(
               ? acceptedNote(step, run, accepted)
               : tryNote(step, run.steps[step.name], steps, Boolean(answerOf(run, step.name, answers)));
     const gate = atGates.has(step.name) && !retry ? gateNote(run, step.name, sendBackTo(step, run)) : '';
-    const note = [tried, gate, besidesNote(assessed, run, step), row.note, notedSaid(run, step.name, saidTo)].filter(Boolean).join(' · ');
+    const unhanded = unhandedOf(run.steps[step.name]).map((why) => `its work is not handed off: ${why}`);
+    const note = [...unhanded, tried, gate, besidesNote(assessed, run, step), row.note, notedSaid(run, step.name, saidTo)]
+      .filter(Boolean)
+      .join(' · ');
     const roundDue = round && !retry ? { roundDue: true as const } : {};
     return { ...row, ...(note ? { note } : {}), ...roundDue, ...taskRow(run.steps[step.name]?.taskId, ranOnOf, deniedOf), ...cost };
   });

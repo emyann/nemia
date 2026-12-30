@@ -13,8 +13,8 @@ import type { InputsWatchedBy } from '../rest/index.ts';
 import { valueVersion } from '../digest/digest.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect } from 'effect';
-import type { CardAct, PartStandingWord, ProposalAct } from 'objects';
+import { Effect, Option, Schema } from 'effect';
+import { Actor, type CardAct, type PartStandingWord, type ProposalAct } from 'objects';
 import type { StepCost } from '../costs/index.ts';
 import { budgetsAwait } from '../gate-budgets/gate-budgets.ts';
 import { costsRead } from '../stats/rows.store.ts';
@@ -377,13 +377,22 @@ const stepAsksIn = Effect.fnUntraced(function* (
   return stepAsks.length ? { stepAsks } : {};
 });
 
+/** Who said words, as `objects`' `Actor` reads what was kept with them. */
+const actorKept = Schema.decodeUnknownOption(Actor);
+
+/** Words as `saidOf` shows them, with who said them (`actor`) where the record holds one that reads. */
+const saidBySomeone = <S extends { text: string; actor?: unknown }>({ actor, ...said }: S) => {
+  const who = Option.getOrUndefined(actorKept(actor));
+  return { ...saidOf(said), ...(who === undefined ? {} : { actor: who }) };
+};
+
 /**
  * What was said to the step's current try, in the order said: the words kept before anything of it was filed (`keptBefore`), then those
- * its task's journal holds (`journalled`), kept for its session or said to it. Each as `saidOf` shows it.
+ * its task's journal holds (`journalled`), kept for its session or said to it. Each as `saidBySomeone` shows it.
  */
 const saidTo = (run: Run, name: string, journalled: readonly Said[] = []) => [
-  ...keptBefore(run, name).map((kept) => saidOf({ ...kept, attempt: 1, after: null, ahead: true as const })),
-  ...journalled.map(saidOf),
+  ...keptBefore(run, name).map((kept) => saidBySomeone({ ...kept, attempt: 1, after: null, ahead: true as const })),
+  ...journalled.map(saidBySomeone),
 ];
 
 /**

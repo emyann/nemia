@@ -3,8 +3,7 @@
  * refuses before the engine is asked (`sayRefusal`), when the words are kept for a step's first try instead (`saidAhead`, `keptBefore`),
  * and how `nemia get runs` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`). Pure.
  */
-import { Option, Schema } from 'effect';
-import { Actor, type SaidAfter } from 'objects';
+import type { SaidAfter } from 'objects';
 import { holdOf } from '../wait-point/wait-point.ts';
 import { fenced, pastPrune, prunedWords, tryOf, type Run } from '../record/record.ts';
 import { heldOn, holdWord } from '../wait/wait.ts';
@@ -176,21 +175,12 @@ export const saidBy: SaidBy = (text) => {
   return { from: { kind: 'agent', name }, words };
 };
 
-/** Who said words, as `objects`' `Actor` reads what was kept with them. */
-const actorKept = Schema.decodeUnknownOption(Actor);
-
 /**
- * A said as the run's step status shows it (`objects`' `Said`): the entry as journalled or kept, with who said it (`actor`) where the
- * record holds one that reads, and its words without the frame (`from`, `words`) where they are in one. Pure.
- * @param said The entry as journalled or kept, its words in `text`.
+ * A said as the run's step status shows it (`objects`' `Said`): the engine's entry as journalled, with who wrote it (`from`) and its
+ * words without the frame (`words`) where an agent did; the person's unchanged, no key added. Pure.
+ * @param said The engine's entry as journalled, its words in `text`.
  */
-export function saidOf<S extends { text: string; actor?: unknown }>(said: S) {
-  const { actor, ...entry } = said;
-  const who = Option.getOrUndefined(actorKept(actor));
+export function saidOf<S extends { text: string }>(said: S) {
   const by = saidBy(said.text);
-  return {
-    ...entry,
-    ...(who === undefined ? {} : { actor: who }),
-    ...(by.from.kind === 'agent' ? { from: by.from, words: by.words } : {}),
-  };
+  return by.from.kind === 'agent' ? { ...said, from: by.from, words: by.words } : said;
 }

@@ -8,9 +8,11 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { Effect } from 'effect';
 import { Conflict } from '../refusal/refusal.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { runMain } from './up.verb.ts';
 import { nodeChild } from '../../test/child.ts';
 import { scratch } from 'test-kit/scratch';
@@ -56,6 +58,27 @@ test('a program that dies with a thrown error, as a pass that throws does, rejec
   );
   assert.equal(threw, crash);
   assert.deepEqual(listening(), before);
+});
+
+test("the store a program opened is closed as it ends, SQLite's statistics of it written, and opens again for the next", async () => {
+  const file = keyspaceFile(scratch('nemia-run-main-store-'));
+  const labelled = Effect.flatMap(keyspaceAt(file), (keyspace) =>
+    keyspace.rows.all<{ readonly name: string }>("SELECT name FROM labels WHERE kind = 'runs' AND key = 'a'", []),
+  );
+  const planted = Effect.flatMap(keyspaceAt(file), (keyspace) =>
+    keyspace.within((tx) => tx.rows.run("INSERT INTO labels (kind, namespace, name, key, value) VALUES ('runs', '', 'one', 'a', 'b')", [])),
+  );
+  await runMain(Effect.andThen(planted, labelled));
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    assert.ok(Number(db.prepare("SELECT COUNT(*) AS n FROM sqlite_stat1 WHERE tbl = 'labels'").get()?.n) > 0);
+  } finally {
+    db.close();
+  }
+  assert.deepEqual(
+    (await runMain(labelled)).map((row) => row.name),
+    ['one'],
+  );
 });
 
 test('while a program runs, it listens for SIGINT, SIGTERM and SIGHUP, one handler each', async () => {

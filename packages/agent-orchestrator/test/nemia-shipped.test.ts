@@ -10,7 +10,8 @@
  * server: the store's port serves her skills to a session outside it. Nothing of it hands her a way to the api but a verb: no shell's
  * HTTP client and no fetch (`aroundVerbsIn`). Each `nemia` line her files, the builtin skills (`skills/`) and the reviews' skills that
  * read what was declined give is one its command takes (`refusedLinesIn`), each skill her files read by name is one Nemia ships
- * (`unshippedIn`), and no builtin skill names an agent of the team (`teamIn`). Its wording is judged by a person at the landing step; this holds only what it names.
+ * (`unshippedIn`), and no builtin skill names an agent of the team (`teamIn`). Its wording is judged by a person at the
+ * landing step; this holds only what it names.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

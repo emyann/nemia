@@ -18,7 +18,7 @@ const SCRIPT = path.join(import.meta.dirname, '..', 'sdlc', 'carried', 'land.ts'
 /**
  * The stub `nemia`: `get` answers the fixture of runs, `step` the tries of the land step (`NEMIA_MERGES` of them moved behind by a merge),
  * `refresh` exits 0, or 1 saying `NEMIA_REFRESH_REFUSED`, `exec` runs its line in its folder, or exits `NEMIA_EXEC_EXIT` and runs
- * nothing, the first `NEMIA_EXEC_HELD` of them exiting 123 as a machine with no room for the line does, each recorded among the lines
+ * nothing, the first `NEMIA_EXEC_HELD` of them exiting 75 as a machine with no room for the line does, each recorded among the lines
  * asked; every other but a write is recorded as asked, and any other call is a condition written.
  */
 const NEMIA = `#!${process.execPath}
@@ -45,7 +45,7 @@ if (argv[0] === 'get' && process.env.NEMIA_UNREADABLE) {
   const asks = fs.readFileSync(process.env.NEMIA_EXECS, 'utf8').split('\\n').length - 1;
   if (asks <= Number(process.env.NEMIA_EXEC_HELD || 0)) {
     process.stderr.write('nemia exec: ' + process.env.NEMIA_HELD_WORDS + '\\n');
-    process.exit(123);
+    process.exit(75);
   }
   const exit = Number(process.env.NEMIA_EXEC_EXIT || 0);
   if (exit) {
@@ -204,7 +204,7 @@ export type Flags = {
   merges?: number;
   /** What `nemia exec` exits with, the line not run: 125 where it ran to no end, 124 where it ran past its time. */
   execExit?: 124 | 125;
-  /** How many of the first asks of `nemia exec` exit 123, `HELD_WORDS` said: the machine had no room for the line in the time given. */
+  /** How many of the first asks of `nemia exec` exit 75, `HELD_WORDS` said: the machine had no room for the line in the time given. */
   execHeld?: number;
   installMemory?: string;
   localCheckMemory?: string;

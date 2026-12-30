@@ -101,7 +101,7 @@ import {
   waitState,
 } from './ci-write.ts';
 import { type Standing, write } from './condition.ts';
-import { Refusal, Unread, pushTo, run, seconds } from './exec.ts';
+import { NotRun, Refusal, Unread, pushTo, run, seconds } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { dispatchStuck, runsAt, stuckIn } from './dispatch.ts';
 import { gh, hinted, jobsOf, parsed, read } from './github.ts';
@@ -156,7 +156,8 @@ type ServedRun = {
 /**
  * What the factory names: the CI context (`ciCheck`, `--check`), whether it waits on CI at the merge (`landingWaitsOnCi`,
  * `--wait-on-ci`), its label rules (`pullRequestLabels`, `--labels`), and for refreshing a round's conflicting pull request
- * `landingRefresh`, `landingDerives` and `landingInstall` (`--refresh`, `--derives` and `--install`): each empty where it names none.
+ * `landingRefresh`, `landingDerives`, `landingInstall` and the memory that install asks, `landingInstallMemoryRequest` (`--refresh`,
+ * `--derives`, `--install` and `--install-memory`): each empty where it names none.
  */
 type Given = { check: string; waits: boolean; labels: string; refresh: string; derives: string; install: string; installMemory: string };
 
@@ -483,8 +484,9 @@ function refusedFixes(a: Asked, err: Refusal, cwd: string) {
  * \`Unknown\` where GitHub's word is stale (the head holds the base) or the merge changed nothing; \`False\` with the refusal's words where
  * the refresh refuses, but a path left unmerged: on the land step sent back to the implementer (\`sentBack\`), as \`land.ts\` sends it, and
  * on a step with a session of its own written \`False\` for its retry, asked to merge the base, or for a person once the run was asked two
- * merges (\`retriedBack\`, the check \`served\` read for the merges asked before). A fetch that fails, and a command that could not be
- * run, is an unread, said on stderr: the branch is as it was, and the next pass asks again.
+ * merges (\`retriedBack\`, the check \`served\` read for the merges asked before). A command that was not
+ * run to its end is said as `Unknown`, `NotRun`, with why, and a fetch that fails is an unread, said on stderr: the branch is as it was,
+ * and the next pass asks again.
  */
 function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
   const cwd = a.step.workspace ?? a.cwd;
@@ -521,6 +523,7 @@ function refreshed(a: Asked, pr: Pr, given: Given, served: ServedStepCheck) {
         message: `#${pr.number} conflicted with \`${pr.baseRefName}\` only in files the factory derives: the base is merged into \`${pr.headRefName}\` and refreshed (\`${given.refresh}\`), ${short(head)} is pushed, and CI judges it`,
       };
     } catch (err) {
+      if (err instanceof NotRun) return { status: 'Unknown' as const, reason: 'NotRun' as const, message: err.message };
       if (!(err instanceof Refusal) || err instanceof Unread) throw err;
       const message = `#${pr.number} at ${short(pr.headRefOid)} did not take its base in: ${err.message}`;
       if (err instanceof Unmerged && waitNode(a.step)) {

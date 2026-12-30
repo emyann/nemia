@@ -1,6 +1,6 @@
 /**
  * The runner of `nemia exec`: one line run in a folder of a run by the api, each stream it prints on its own as it comes, and its own exit
- * code. A line not started in the time it was given to wait exits 123, a line ended past its time 124, as `timeout` does, and any other
+ * code. A line not started in the time it was given to wait exits 75, a line ended past its time 124, as `timeout` does, and any other
  * that did not run to an end exits 125, whatever kept it from one, with why on stderr, so a program never takes that for the line's word;
  * its process ending closes the connection, which stops it.
  */
@@ -52,8 +52,11 @@ async function printed(body: ReadableStream<Uint8Array>) {
   }
 }
 
-/** The exit code of a line taken back before it started, since the machine had no room for it in the time it was given to wait. */
-const NOT_ADMITTED = 123;
+/**
+ * The exit code of a line taken back before it started, since the machine had no room for it in the time it was given to wait:
+ * `sysexits.h`'s `EX_TEMPFAIL`, try again later, and no code a common tool fails with, as 123 is `xargs`'s.
+ */
+const NOT_ADMITTED = 75;
 
 /** The line asked of the api and followed: how it ended, or throws why it was not run. */
 async function followed(args: Args) {
@@ -80,7 +83,7 @@ async function followed(args: Args) {
 }
 
 /**
- * `nemia exec` (`EXEC_WORDS`): the line's own exit code, 123 where it was not started in the time given, 124 past its time, or 125.
+ * `nemia exec` (`EXEC_WORDS`): the line's own exit code, 75 where it was not started in the time given, 124 past its time, or 125.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function exec(args: Args) {

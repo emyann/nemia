@@ -13,14 +13,14 @@
   },
   "sdlc": {
     "version": "21.3.0",
-    "digest": "sha256:825852b929c62d5fc42f8ba792aef1d13d22c5825deb1a57545407c57e64066e"
+    "digest": "sha256:07b26f49249c8646a074e995ea6c67020d7c392bff68a6c16f1004edb6c2e538"
   },
   "add-ons/github-landing": {
     "version": "3.1.0",
-    "digest": "sha256:9517492d705d11694c2b1be956d30827013ce6b9f96cf91e7a1b0fee97211e3f"
+    "digest": "sha256:ed0895fa0ba2bee8dc03e225722da951424d287100a6c78e26942fdb956d0354"
   },
   "add-ons/local-landing": {
     "version": "3.1.0",
-    "digest": "sha256:50c049bed23730db796f365945d405e5cac66eb228a6af3e9bffba8e33191488"
+    "digest": "sha256:e22cd7a3fc832010ff2cc540af6818ccf7ca35ffcaf02087e327323eac76cc46"
   }
 }

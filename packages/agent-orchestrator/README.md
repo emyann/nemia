@@ -1786,7 +1786,7 @@ raised after half an hour among them, and below a factory's programs and a perso
 asked, so one asked again is ahead of them still, and while it waits its need is held against them. It may start in the memory kept for a
 person's turn, as a check may. It asks what a check asks (`WF_CHECK_MEMORY_REQUEST`, small), so a line that takes more, an install or a test
 suite, names its own with `--memory-request`, refused above `WF_MEMORY_LIMIT`. It waits as long as it takes; with `--start-timeout`, one
-not started by then is taken back and, once its task is settled, so nothing of it writes the folder after, ends `NotAdmitted` (exit 123)
+not started by then is taken back and, once its task is settled, so nothing of it writes the folder after, ends `NotAdmitted` (exit 75)
 with what it waited for, in the words a step's note uses (`execNext`, proved by `contracts/exec-follow.contract.ts`).
 
 ### A merge carries commits, not working trees

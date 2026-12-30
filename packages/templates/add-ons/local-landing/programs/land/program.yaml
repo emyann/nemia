@@ -7,4 +7,4 @@ spec:
   run: node "$WF_CARRIED_FILES/land.ts" --github false --check ci --local-check '${{ settings.localCheck }}' --local-check-memory "${{ settings.landingCheckMemoryRequest }}"
   writes: [landed]
   states:
-    landed: [Merged, Busy, SentBack, AwaitingFiles, Conflicting, Unstarted, Failed, Uncommitted, AwaitingRoom]
+    landed: [Merged, Busy, SentBack, AwaitingFiles, Conflicting, Unstarted, Failed, Uncommitted, AwaitingRoom, NotRun]

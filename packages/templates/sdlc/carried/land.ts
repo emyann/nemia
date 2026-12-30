@@ -96,7 +96,7 @@ import {
 } from './landing.ts';
 import { conditionDue } from './ci-write.ts';
 import { type Standing, write } from './condition.ts';
-import { ENTERS_NONE, Refusal, Unread, base, git, pushTo, run, seconds, walled } from './exec.ts';
+import { ENTERS_NONE, NotRun, Refusal, Unread, base, git, pushTo, run, seconds, walled } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { type Gate, type GatedRun, acceptedAt, acceptedHere, awaitingFiles, blendedWith, filesSaid, gatesBefore } from './accepted.ts';
@@ -806,6 +806,7 @@ function judged(id: string, repo: string, command: string, given: Given) {
   try {
     const ran = walled(id, repo, command, seconds('WF_LAND_CHECK_SECONDS', CHECK_SECONDS), {
       memory: given.localCheckMemory,
+      setting: 'landingCheckMemoryRequest',
       held: (words) => given.held?.(`the local check (\`${command}\`) ${words}`),
     });
     const said = `${ran.out}${ran.err}`.trim().split('\n').slice(-30).join('\n');
@@ -950,8 +951,21 @@ function landedHere(served: ServedRun, waiting: ServedCheck, given: Given, due: 
   return mergedHere(served, repo, onto, named, given);
 }
 
-/** What the program does for the condition `name` of the step, which is due and not decided: the word it writes, where it writes one. */
+/**
+ * What the program does for the condition `name` of the step, which is due and not decided: the word it writes, where it writes one; and
+ * where a command of the factory's was not run, that it was not and why, the condition Unknown and the next pass asking again.
+ */
 function actOn(served: ServedRun, step: ServedStep, name: 'turn' | 'landed', given: Given, holder: string | undefined) {
+  try {
+    return acted(served, step, name, given, holder);
+  } catch (err) {
+    if (err instanceof NotRun) return { status: 'Unknown' as const, reason: 'NotRun' as const, message: err.message };
+    throw err;
+  }
+}
+
+/** The act itself of `actOn`. */
+function acted(served: ServedRun, step: ServedStep, name: 'turn' | 'landed', given: Given, holder: string | undefined) {
   const waiting = waitOn(step, name);
   if (!waiting) return undefined;
   if (name === 'turn') return turnOf(served, waiting, given, holder, true);

@@ -373,8 +373,12 @@ rm "$S"/node_modules; git worktree remove "$S"
   sign-in and an empty home, so a command that read `~/.npmrc` or pushed something must stop. Try one on a run first: `nemia exec <run> '<command>'`.
   A run started before the upgrade keeps the programs' files it started with.
 - **Upgrade the daemon before a factory goes to github-landing 3.1.0 or local-landing 3.1.0** (sdlc 21.3.0). From these the landing programs
-  ask `nemia exec` with `--start-timeout` and `--memory-request`, which the server of v1.121.0 and before refuses: the landing would say on
-  its log that the command was not run, and wait. The add-ons' own `needs` cannot refuse 1.121.0 itself, so the order is yours to hold. A land
+  ask `nemia exec` with `--start-timeout` and `--memory-request`, which Nemia v1.122.0 and before does not know: its `nemia` exits 2, the
+  landing reads that as the command's own failure, and hands every landing that runs one to a person (`turn` False `RefreshRefused`, or
+  `landed` False `Failed` with local-landing). The add-ons' own `needs` cannot refuse 1.122.0 itself, so the order is yours to hold. Keep
+  `landingInstallMemoryRequest` (1280Mi by default) and `landingCheckMemoryRequest` (2560Mi) at or under the daemon's `WF_MEMORY_LIMIT`: set
+  the one your landing uses with `--set` as you upgrade where the limit is lower. An amount above it is refused, and the land step's condition
+  reads `NotRun`, naming the setting, until one of the two is changed; the landing then goes on by itself. A land
   step whose condition reads `AwaitingRoom` waits for the machine's memory to run the command it names, ahead of every session that has not
   started: it goes on by itself once what is at work gives the memory back. One that reads so for long asks more than the machine can give:
   lower `landingInstallMemoryRequest` (github-landing) or `landingCheckMemoryRequest` (local-landing), or stop a session.

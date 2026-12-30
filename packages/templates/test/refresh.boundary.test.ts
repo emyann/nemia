@@ -288,11 +288,11 @@ test('REFUSED: an install that fails runs no refresh, and one that writes a trac
   assert.ok(fs.existsSync(installed(tracked)), 'the install ran');
 });
 
-test('REFUSED: the program runs neither command itself: where `nemia exec` cannot, nothing is written or pushed and the merge is taken back', () => {
+test('REFUSED: the program runs neither command itself: where `nemia exec` cannot, the turn says so, nothing is pushed and the merge is taken back', () => {
   const w = world('derived');
-  const r = turn(w, { ...given(commands(w).cut, installs(w).deps), execExit: 125 });
-  assert.equal(r.code, 0, r.err);
-  assert.deepEqual(r.written, [], 'a line not run says nothing of the work');
+  const r = turn(w, { ...given(commands(w).cut, installs(w).deps), installMemory: '1280Mi', execExit: 125 });
+  assert.deepEqual([r.code, ...stateOf(r)], [0, 'Unknown', 'NotRun'], r.err);
+  assert.ok(written(r).message.includes('1280Mi (landingInstallMemoryRequest)'), written(r).message);
   assert.deepEqual([fs.existsSync(installed(w)), fs.existsSync(w.marker)], [false, false]);
   assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
   assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head: w.runs[RUN].tip, clean: true, merging: false }, r.err);

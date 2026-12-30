@@ -45,7 +45,7 @@ export const EXEC_WORDS = {
     'goes ahead of every session that has not started, whenever it was asked',
     '--memory-request: the memory it asks of the machine, which it waits for (1Gi); left out, what a',
     'check asks (WF_CHECK_MEMORY_REQUEST)',
-    "It exits with the line's own code, 123 when it was not started in its --start-timeout, 124 when",
+    "It exits with the line's own code, 75 when it was not started in its --start-timeout, 124 when",
     'it was ended past its time, and 125 when it did not run to an end otherwise: refused, the',
     'daemon out of reach, stopped or killed.',
     'Interrupted, it stops the line.',

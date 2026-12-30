@@ -132,7 +132,7 @@ may create `exec` on runs. sdlc ships one, for its landing programs.
 
 When memory is short, the line starts before any session that is still waiting. Say how much it needs with `--memory-request 1Gi`. To
 hear that it is waiting, give it a time to start in, such as `--start-timeout 10`: if it hasn't started by then, it is taken back, the
-command prints what it waited for, and exits 123.
+command prints what it waited for, and exits 75. A line of your own can exit 75 too, so check that the message starts with `nemia exec:`.
 
 ## Find the runs that wait for you
 

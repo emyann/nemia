@@ -8,10 +8,10 @@
  * removed after, where none has), the factory's install is run in it where it names one (`--install <cmd>`), so the dependencies are the
  * merged tree's and not the branch's (or none, in a scratch worktree), then the factory's command where it names one, to derive its files
  * again from the merged tree, and the result is pushed for CI to judge. Both run what the branch holds, so each runs behind the wall
- * (`walled`, `exec.ts`), with no sign-in; the commit and the push are this program's. Where one could not be run (`Unread`), as where the
- * machine had no room for it in ten minutes, the merge is taken back and the next pass asks again; the condition `ci` waits on it, and the
- * program merges it once the condition `landed` is due. It imports `exec.ts` and `remedies.ts`, as a carried script may import a sibling
- * the run froze with it.
+ * (`walled`, `exec.ts`), with no sign-in; the commit and the push are this program's. Where one could not be run (`NotRun`, which the
+ * program writes on the condition), or the machine had no room for it in ten minutes (`Unread`), the merge is taken back and the next
+ * pass asks again; the condition `ci` waits on it, and the program merges it once the condition `landed` is due. It imports `exec.ts` and
+ * `remedies.ts`, as a carried script may import a sibling the run froze with it.
  *
  * A refusal says only why, and carries what mends it (`Refusal.mend`), which its program writes as the condition's fixes.
  *
@@ -174,6 +174,7 @@ function install(at: string, where: string, a: Asked) {
   if (!a.install) return;
   const ran = walled(a.run, at, a.install, COMMAND_SECONDS, {
     memory: a.installMemory,
+    setting: 'landingInstallMemoryRequest',
     held: heldBy(a, 'install', a.install),
   });
   if (ran.status !== 0)

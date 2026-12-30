@@ -1784,9 +1784,11 @@ filed, it fills in the rest:
   line at the root, as it does in gitignore. A path is copied from the main checkout only if git ignores
   it there, as Claude Code copies only ignored files. Anything else would land in the worktree untracked,
   and the hand-off's `git add -A` would commit it onto the run's branch, so it is refused and named.
-  Nothing already in the worktree is overwritten. A path the main checkout does not have is skipped and
-  named in the run's log line, never an error. A path outside the repository (`../x`, a drive path, or
-  one that leads out through a link) is refused by name: by `wf start`, and again at the cut.
+  Nothing already in the worktree is overwritten, and nothing is written through a link the branch holds,
+  which could lead out of the worktree: that path is left out, and the run's log names it and the link. A
+  path the main checkout does not have is skipped and named in the run's log line, never an error. A path
+  outside the repository (`../x`, a drive path, or one that leads out through a link) is refused by name:
+  by `wf start`, and again at the cut.
   **A listed `node_modules` is passed over**: it is provisioned as above, since a copy as it stands would
   resolve workspace packages to main's.
 

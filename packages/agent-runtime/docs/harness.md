@@ -449,8 +449,9 @@ to `session` (the last bullet).
 - **A suggestion returned with the destination `session` holds for the rest of the session, and writes no file** (SDK 0.3.358 / Claude
   Code 2.1.358, 2026-12-30, the bundled CLI against a local stand-in of the Messages API that asked for the same call twice, in `default`
   mode): `touch nemia-probe-a` allowed once prompted twice; answered with its `addRules` suggestion alone, sent to `session`, it
-  prompted once, the second call ran, and no `.claude/settings.local.json` was written. It was the same in a start folder read-only by its
-  mode. So `permissionAnswered` sends every suggestion to `session`, and the ask says the rules that would have outlived it (`saves`),
+  prompted once, the second call ran, and no `.claude/settings.local.json` was written. In a start folder read-only by its mode it
+  prompted once too, the second call was let through without a prompt and no settings file was written, though each `touch` itself failed
+  there (`Permission denied`). So `permissionAnswered` sends every suggestion to `session`, and the ask says the rules that would have outlived it (`saves`),
   for the layer that filed the session to keep.
 
 ## The quota of a token

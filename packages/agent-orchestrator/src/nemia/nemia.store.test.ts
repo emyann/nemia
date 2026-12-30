@@ -192,7 +192,12 @@ describe('the rules the person allowed her, and the one folder she writes', () =
     for (const text of ['not json', '["Bash(ls *)"]', '{ "allow": [3] }']) {
       fs.writeFileSync(allowsFile(root), text);
       assert.deepEqual(readAllows(root), [], text);
+      const aside = writeAllows(root, ['Bash(ls *)']);
+      assert.ok(aside !== undefined);
+      assert.equal(fs.readFileSync(aside, 'utf8'), text, 'moved aside whole, over none moved before it');
     }
+    assert.equal(writeAllows(root, []), undefined, 'one that reads is written over');
+    assert.equal(fs.readdirSync(nemiaDir(root)).length, 4);
   });
   test('her memory is made once, and what she keeps in it stays', () => {
     const root = scratch('wf-nemia-memory-');

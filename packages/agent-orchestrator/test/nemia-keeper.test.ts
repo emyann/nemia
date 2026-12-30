@@ -906,6 +906,27 @@ describe('A prompt answered Always allow is kept by the keeper and holds for her
     assert.deepEqual(await beats(), ['file'], 'the answer is the person speaking');
     assert.deepEqual(filing().allowed.slice(-2), [HELD, 'Bash(git status *)'], 'run unasked');
     assert.equal(filing().asked.includes(HELD), false, 'and the ask spelled the same is taken out');
+  });
+  s.test('a file a hand broke is moved aside whole at the next Always allow, never written over', async () => {
+    stage.board().settle(herTask(), 'working');
+    taken = [...taken, 'toolu-4'];
+    await beats();
+    const broken = [`{ "allow": [`, `  "${HELD}",`, ']}'].join('\n');
+    fs.writeFileSync(allowsFile(ROOT), broken);
+    const asides = () =>
+      fs
+        .readdirSync(nemiaDir(ROOT))
+        .filter((name) => name.startsWith('allows.unread'))
+        .map((name) => fs.readFileSync(path.join(nemiaDir(ROOT), name), 'utf8'));
+    live = [prompt('toolu-5', [BROAD])];
+    await beats();
+    assert.deepEqual(asides(), [], 'left where it is until there is a rule to keep');
+    answered('toolu-5', PERMISSION_ALWAYS);
+    await beats();
+    assert.deepEqual(readAllows(ROOT), [BROAD]);
+    assert.deepEqual(asides(), [broken], 'the rules it held are still there to copy back');
+    await beats();
+    assert.deepEqual(asides().length, 1);
     await letGo();
   });
 });

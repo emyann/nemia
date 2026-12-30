@@ -478,31 +478,41 @@ export function readFact(home: string, name: string) {
 /** The decoded record of the rules the person allowed her. */
 const AllowsSchema = Schema.Struct({ allow: Schema.Array(Schema.String) });
 
+/** Every rule the file of the kept rules holds (`allowsFile`), or `undefined` where it is not there or does not read as its record. */
+const allowsRead = (home: string) => {
+  try {
+    const read = Schema.decodeUnknownResult(Schema.fromJsonString(AllowsSchema))(fs.readFileSync(allowsFile(home), 'utf8'));
+    return Result.isSuccess(read) ? read.success.allow : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * The allow rules the person gave her at a prompt, as the keeper kept them (`allowsFile`), each one a session can be filed with
  * (`fileableRule`): none where it kept none, or where the file does not read as its record, so a file a hand broke stops no filing and
  * she asks again.
  * @param home The store's root folder.
  */
-export function readAllows(home: string) {
-  let text: string;
-  try {
-    text = fs.readFileSync(allowsFile(home), 'utf8');
-  } catch {
-    return [];
-  }
-  const read = Schema.decodeUnknownResult(Schema.fromJsonString(AllowsSchema))(text);
-  return Result.isSuccess(read) ? read.success.allow.filter(fileableRule) : [];
-}
+export const readAllows = (home: string) => (allowsRead(home) ?? []).filter(fileableRule);
 
 /**
- * Writes the allow rules the person gave her at a prompt (`allowsFile`) whole, a rule a line, so a person takes one back by its line.
+ * Writes the allow rules the person gave her at a prompt (`allowsFile`) whole, a rule a line, so a person takes one back by its line. A
+ * file there that does not read is never written over, since it may hold rules a hand broke by one comma: it is moved aside first, under a
+ * name nothing has (`allows.unread-<n>.json`). Answers the path it was moved to, `undefined` where none was.
  * @param home The store's root folder.
  * @param allow Every rule kept, as a settings file spells one.
  */
 export function writeAllows(home: string, allow: readonly string[]) {
-  fs.mkdirSync(nemiaDir(home), { recursive: true });
+  const dir = nemiaDir(home);
+  fs.mkdirSync(dir, { recursive: true });
+  const broken = fs.existsSync(allowsFile(home)) && allowsRead(home) === undefined;
+  let n = 1;
+  while (fs.existsSync(path.join(dir, `allows.unread-${n}.json`))) n++;
+  const aside = broken ? path.join(dir, `allows.unread-${n}.json`) : undefined;
+  if (aside !== undefined) fs.renameSync(allowsFile(home), aside);
   writeWhole(allowsFile(home), `${JSON.stringify({ allow }, null, 2)}\n`);
+  return aside;
 }
 
 /**

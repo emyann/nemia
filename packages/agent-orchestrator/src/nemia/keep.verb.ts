@@ -47,6 +47,7 @@ import { readAnswers, readAnswersDone, readAsks } from '../chat/chat.store.ts';
 import type { Ask, AskAnswer } from '../chat/index.ts';
 import { answersDue, sayOutbox, recordAsks } from '../chat/say.verb.ts';
 import {
+  allowsFile,
   composePrompt,
   filedPrompt,
   herTasks,
@@ -263,7 +264,7 @@ const answeredOf = (ask: Ask | undefined, answer: AskAnswer) => ({
 /**
  * The rules of each prompt the person answered Always allow kept (`writeAllows`), off the answers of her chat no mark says were carried,
  * each joined to its ask: before they are carried, so a beat cut between the two keeps them at the next, and never again once they are,
- * so a rule a person took out of the file stays out.
+ * so a rule a person took out of the file stays out. A file of theirs that did not read is moved aside, not written over, and warned of.
  */
 const keepAllows = (home: string) =>
   tried(() => {
@@ -274,8 +275,16 @@ const keepAllows = (home: string) =>
     const now = readAnswers(dir)
       .filter((answer) => !carried.has(answer.id))
       .reduce<readonly string[]>((rules, answer) => allowsKept(rules, answeredOf(asks.get(answer.id), answer)), kept);
-    if (now.length > kept.length) writeAllows(home, now);
-  });
+    return now.length > kept.length ? writeAllows(home, now) : undefined;
+  }).pipe(
+    Effect.tap((aside) =>
+      aside === undefined
+        ? Effect.void
+        : Effect.logWarning(
+            `Nemia's kept rules did not read as JSON, so the file was moved to ${aside} and only the rules allowed since are kept: copy the rules you still want from it into ${allowsFile(home)}, and delete it.`,
+          ),
+    ),
+  );
 
 /**
  * A task of hers filed: under the record's last task where it is not filed yet, else under a new id named for `now` and appended to the

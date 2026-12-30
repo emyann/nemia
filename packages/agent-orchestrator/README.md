@@ -4723,10 +4723,11 @@ roles, as any agent is, never a run:
 - **Her session writes only `memory/`.** The wall holds the rest of `$WF_ROOT/nemia/` read-only to it: her record, her chat, her filed
   instruction, and any settings there. What she drafts goes in `memory/drafts/`.
 - **An Always allow is kept by the keeper**, never by her session: it holds at once in the session it was given in, and the keeper writes
-  its rules to `$WF_ROOT/nemia/allows.json` (`{ "allow": [...] }`, a rule a line), which each later session of hers is filed with. To
-  take one back, delete its line and keep the file valid JSON: one that does not read allows nothing. A rule with a parenthesis inside its
-  own holds for its session alone, since no session can be filed with it. Rules an older Nemia kept in `.claude/settings.local.json` are
-  not read: she asks once more.
+  its rules to `$WF_ROOT/nemia/allows.json` (`{ "allow": [...] }`, a rule a line), which each later session of hers is filed with. To take
+  one back, delete its line and keep the file valid JSON (no comma after the last rule): one that does not read allows nothing, and the
+  next Always allow moves it aside to `allows.unread-<n>.json` beside it, never over it, and says so in `nemia daemon log`. A rule with a
+  parenthesis inside its own holds for its session alone, since no session can be filed with it. Rules an older Nemia kept in
+  `.claude/settings.local.json` are not read: she asks once more.
 - **Look at a `.claude/settings.json` or a `CLAUDE.md` in her folder.** Nemia writes neither, and leaves one that is there, since it
   cannot tell who wrote it; her session reads both. Before the wall held her folder her session could write them, so delete what you did
   not write.

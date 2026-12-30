@@ -14,6 +14,7 @@ import path from 'node:path';
 import { type Nemia, NemiaError } from '@nemia/sdk';
 import { inTurn } from './in-turn.ts';
 import { type Mend, type Why, MENDS } from './remedies.ts';
+import { type Stray, strayRemote } from './strays.ts';
 
 /** Where a hook works: the folder its commands run in, what stops them, the calls of Nemia it was handed, and the factory it serves. */
 export type Here = { readonly cwd: string; readonly signal: AbortSignal; readonly nemia: Nemia; readonly factory: string };
@@ -72,14 +73,16 @@ const OUTPUT_BYTES = 64 * 1024 * 1024;
 export type Ran = { status: number | null; out: string; err: string; missing: boolean };
 
 /**
- * What git is configured with here, over every file it reads: no hook, no file monitor, and no command that goes on into a repository
- * inside this one, whose configuration may name programs.
+ * What git is configured with here, over every file it reads: no hook, no file monitor, no command that goes on into a repository
+ * inside this one, whose configuration may name programs, and no packing of refs when it tidies up: that replaces `packed-refs`, which on
+ * Linux a session at work, given it to read, could then write.
  */
 const GIT_CONFIG = [
   ['core.hooksPath', '/dev/null'],
   ['core.fsmonitor', 'false'],
   ['submodule.recurse', 'false'],
   ['fetch.recurseSubmodules', 'false'],
+  ['gc.packRefs', 'false'],
 ] as const;
 
 /** What a `status` or a `diff` of a worktree is given, so it enters no repository inside it. */
@@ -268,16 +271,41 @@ export async function git(what: string, ...args: string[]) {
 }
 
 /**
+ * Refuses the ref `stray`, naming its file, where there is one: git would write what it leads to in its place.
+ * @param stray The ref, or undefined where none strays.
+ * @param act What is not done for it, which the words open with.
+ */
+export function refuseStray(stray: Stray | undefined, act: string) {
+  if (stray === undefined) return;
+  throw new Refusal(
+    `${act}: ${stray.file} leads to ${stray.to}, and git would write there in its place. A session may have left it.`,
+    MENDS.stray(stray.file),
+  );
+}
+
+/**
+ * Refuses a repository with a ref outside its branches that leads to one, which a fetch or a push would write through.
+ * @param cwd A folder of the repository, or of a worktree of it.
+ * @param act What is not done for it, which the words open with.
+ */
+export const refuseStrayRemote = (cwd: string, act: string) => {
+  const shared = sharedOf(cwd);
+  if (shared !== undefined) refuseStray(strayRemote(shared), act);
+};
+
+/**
  * The commit `commit` pushed to `branch` of `origin`, never forced: that branch alone, no tag and no submodule with it whatever the
- * repository's settings ask. It runs no git hook, as no git here does (`run`).
+ * repository's settings ask. It runs no git hook, as no git here does (`run`). Refuses where git's record of the remote leads to a branch
+ * here, which the push would move.
  * @param cwd The folder of the repository, or of a worktree of it.
  * @param commit The commit to push, by its hash.
  * @param branch The run's branch, the one ref written.
  */
 export const pushTo = (cwd: string, commit: string, branch: string) =>
-  inTurn({ kind: 'repository', of: sharedOf(cwd) ?? cwd }, () =>
-    run('git', ['push', '--no-follow-tags', '--no-recurse-submodules', 'origin', `${commit}:refs/heads/${branch}`], cwd),
-  );
+  inTurn({ kind: 'repository', of: sharedOf(cwd) ?? cwd }, async () => {
+    refuseStrayRemote(cwd, `\`${branch}\` is not pushed`);
+    return await run('git', ['push', '--no-follow-tags', '--no-recurse-submodules', 'origin', `${commit}:refs/heads/${branch}`], cwd);
+  });
 
 /**
  * The number of seconds `name` holds, or `fallback` where it holds no number.

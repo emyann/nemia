@@ -258,6 +258,12 @@ export const MENDS = {
     hint: `Read why the remote declined \`${branch}\`. Where it holds commits the branch here lacks, merge \`origin/${branch}\` into it.`,
     once: 'it can be pushed',
   }),
+  /** A ref kept in `file` that leads to a branch it should not, or is a link. */
+  stray: (file: string) => ({
+    name: 'Remove the ref',
+    hint: `Remove ${file}: it is a name git follows to another branch, and the work it hides is on that branch.`,
+    once: 'it is removed',
+  }),
   /** Repositories `nested` inside the run's worktree. */
   nested: (nested: string) => ({
     name: 'Move the inner repository away',

@@ -610,6 +610,48 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     assert.match(check.brief, /helper\.ts/, 'the line the step was filed with');
     assert.equal(check.config?.env?.WF_WORKFLOW_FILES, before, 'is told the folder its script is in');
   });
+  const EDITS = {
+    'a script its check runs is edited': (t: Team) => fs.writeFileSync(path.join(t.dir, 'helper.ts'), helperSaying('second')),
+    'a skill of its agent is edited': (t: Team) =>
+      fs.appendFileSync(path.join(ROOT, 'workflows', 'skills', t.skill, 'SKILL.md'), 'And how to build it again.\n'),
+    'the folder no longer has it': (t: Team) => fs.rmSync(t.stepFile),
+  };
+  for (const [edited, edits] of Object.entries(EDITS))
+    s.test(`a step kept while the run followed an edit, then retried, takes what the folder holds of it: ${edited}`, async () => {
+      const t = checked(team(), 'node "$WF_WORKFLOW_FILES/helper.ts"', 'first');
+      fs.writeFileSync(path.join(t.dir, 'beside.md'), `---\nkind: step\nplace: git\nagent: ${t.agent}\n---\nBeside it.\n`);
+      const repo = aRepo();
+      const factory = `follows-${t.name}`;
+      addFactoryAt(ROOT, { name: factory, volumes: [`${repo}:rw`] });
+      attachWorkflowAt(ROOT, { factory, workflow: t.name });
+      followed(ROOT, factory, 'follow');
+      const run = await started(t.dir, repo, { factory, isolate: true });
+      const b = board();
+      const pass = async () => runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+      const rendered = () => runRecord(ROOT, run.id).agentFiles ?? {};
+      await pass();
+      const [before, agentBefore] = [frozenOf(run.id), rendered().build];
+      b.settle(`${run.id}-beside`, 'failed');
+      edits(t);
+      await runWith(b.e, retryRun(run.id, 'beside', { mode: 'fresh' }));
+      await pass();
+      await pass();
+      assert.ok(b.tasks.has(`${run.id}-beside-try2`), 'the run follows the edit for the other step');
+      assert.equal(rendered().build, agentBefore, 'and keeps the agent of the one at work');
+      b.settle(`${run.id}-build`, 'failed');
+      await runWith(b.e, retryRun(run.id, 'build', { mode: 'fresh' }));
+      await pass();
+      await pass();
+      const again = b.tasks.get(`${run.id}-build-try2`)?.spec ?? assert.fail('the retry is filed, the run moved at most once for it');
+      const gone = !fs.existsSync(t.stepFile);
+      assert.equal(again.config?.env?.WF_WORKFLOW_FILES, gone ? before : frozenOf(run.id), 'the folder it is told');
+      const skill = fs
+        .readdirSync(agentDirOf(ROOT, run.id, 'build'), { recursive: true, encoding: 'utf8' })
+        .find((at) => at.endsWith('SKILL.md'));
+      const held = fs.readFileSync(path.join(agentDirOf(ROOT, run.id, 'build'), skill ?? assert.fail('the skill is rendered')), 'utf8');
+      const now = fs.readFileSync(path.join(ROOT, 'workflows', 'skills', t.skill, 'SKILL.md'), 'utf8');
+      assert.equal(held, now, 'its agent holds the skill as it is');
+    });
   s.test('`nemia refresh` once a step and the skill of its agent are gone takes the new revisions, and keeps that step whole', async () => {
     const [t, gone] = [team(), team()];
     fs.writeFileSync(path.join(t.dir, 'review.md'), `---\nkind: step\nplace: git\nafter: build\nagent: ${gone.agent}\n---\nReview it.\n`);

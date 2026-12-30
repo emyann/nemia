@@ -25,7 +25,7 @@ import { lookupRoots, type Places } from '../skills/read.store.ts';
 import { placesOf } from '../folder/lookup.store.ts';
 import { agentFilesOf } from '../agents/agents.store.ts';
 import { carriedFilesOf, FrozenDoor } from '../frozen/frozen.store.ts';
-import { workflowFilesOf } from '../frozen/files.store.ts';
+import { workflowFilesDigest, workflowFilesOf } from '../frozen/files.store.ts';
 import { stepsFilesOf } from '../frozen/steps.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { workflowVersion } from '../folder/version.store.ts';
@@ -621,6 +621,24 @@ const refreshDue = Effect.fnUntraced(function* (run: Run, read: PassRevisions) {
 });
 
 /**
+ * Whether a step of `names` reads what an earlier move of the run kept for it and not what the run would give it now: folders of its own
+ * (`Run.stepFolders`), or an agent rendered from other files (`Run.agentFiles`). The run's pins do not say it, since they moved on the pass
+ * that kept the step. A step the folder no longer holds takes nothing, so it is never behind.
+ */
+const keptBehind = Effect.fnUntraced(function* (run: Run, resolved: Resolved, names: readonly string[], read: PassRevisions) {
+  const asked = names.filter((name) => resolved.taken.includes(name));
+  if (asked.some((name) => run.stepFolders?.[name] !== undefined)) return true;
+  const found = yield* read.skills(run);
+  return within('act', () =>
+    resolved.steps.some((step) => {
+      const held = asked.includes(step.name) ? run.agentFiles?.[step.name] : undefined;
+      const files = held === undefined ? undefined : agentFilesOf(step, found);
+      return files !== undefined && workflowFilesDigest(files) !== held;
+    }),
+  );
+});
+
+/**
  * Follow (`revisions: follow`): a filed run whose pass has a filing due — `due`, the names of the steps the pass files: a step started, a
  * retry, a round's target — takes its kinds as the files hold them now before anything of it is filed. The pass that re-pins files
  * nothing, and the next one, which the record's write wakes, files on the new pins, its brief and prompt read from them.
@@ -628,8 +646,8 @@ const refreshDue = Effect.fnUntraced(function* (run: Run, read: PassRevisions) {
  * A run takes new content, never a new shape, and a step takes it at its own filing (`takenOnFollow`, `followedSteps`): the steps due, and
  * those whose place holds no task, read the folder's copy; a step whose task the run holds keeps the definition it was filed on, so a
  * signed-off step is not asked to sign off again, an approved gate stays approved with the caps it set, and no step is added or linked
- * to another the run never filed. The run is re-pinned where the pins moved, or where a step that takes the folder's copy differs from
- * the one it holds.
+ * to another the run never filed. The run is re-pinned where the pins moved, where a step that takes the folder's copy differs from
+ * the one it holds, or where a step filed again still reads what an earlier move kept for it (`keptBehind`).
  *
  * A run with nothing due is never resolved: a finished run, or one stopped on a person, keeps the pins and the prompts its steps were
  * given, whatever reaches it a full pass (a restarted daemon, a stamp moved), and a run at rest acts on no pass a memo would have
@@ -650,10 +668,12 @@ export const followPass = Effect.fn('followPass')(function* (run: Run, due: read
     const names = frozen.map((step) => step.name);
     const filed = names.filter((name) => run.steps[name]?.taskId != null);
     const resolved = yield* refreshedNow(run, takenOnFollow(names, filed, due), read);
+    if (!resolved) return NOTHING;
+    const again = filed.filter((name) => due.includes(name));
     if (
-      !resolved ||
-      (isDeepStrictEqual([...(run.pinned ?? [])], resolved.pins) &&
-        isDeepStrictEqual(JSON.parse(JSON.stringify(resolved.steps)), JSON.parse(JSON.stringify(frozen))))
+      isDeepStrictEqual([...(run.pinned ?? [])], resolved.pins) &&
+      isDeepStrictEqual(JSON.parse(JSON.stringify(resolved.steps)), JSON.parse(JSON.stringify(frozen))) &&
+      !(yield* keptBehind(run, resolved, again, read))
     )
       return NOTHING;
     yield* renderAgain(run, resolved, read);

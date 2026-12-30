@@ -1,14 +1,18 @@
 /**
  * What each ended command try of a run printed last (`commandPrinted`): read only for the command nodes' tries that ended with an
- * exit code, a line from the end of each stream, and a task whose stream the engine refuses left unread.
+ * exit code, a line from the end of each stream, and a task whose stream the engine refuses left unread. And the line of a node whose
+ * script is missing (`sayingOnFailure`), run by the real shell: what it prints last on stderr is what that summary quotes.
  */
 import { describe, test } from 'vitest';
 import { Effect } from 'effect';
+import { spawnSync } from 'node:child_process';
+import { scratch } from 'test-kit/scratch';
 import assert from 'node:assert/strict';
 import type { Engine } from '../runtime-client.ts';
 import type { Views } from '../summary/reads.verb.ts';
 import type { StepSpec } from '../step/step.ts';
 import { run as aRun } from '../../test/assessed.ts';
+import { type Brought, failingWith, sayingOnFailure, scriptGoneWords, scriptsNamed } from '../script-gone/script-gone.ts';
 import { commandPrinted } from './command-node.verb.ts';
 
 const approve = { name: 'approve', kind: 'step' as const, after: [], body: '', run: 'node approve.ts' } as unknown as StepSpec;
@@ -55,5 +59,37 @@ describe('commandPrinted: the last line of each stream of the ended command trie
     const e = engineOf({ 't-now.stdout': new Error('gone') }, []);
     const read = await commandPrinted(e, record(), [approve], viewsOf({ 't-now': 0 }));
     assert.equal(read.has('t-now'), false);
+  });
+});
+
+/** `line` run by `sh` over a carried folder that holds nothing: its exit, and the last line of its stderr. */
+const shell = (line: string) => {
+  const env = { ...process.env, WF_CARRIED_FILES: scratch('wf-script-gone-') };
+  const { status, stderr } = spawnSync('sh', ['-c', line], { encoding: 'utf8', env });
+  return { status, last: stderr.trimEnd().split('\n').at(-1) ?? '' };
+};
+
+/** `line` as it is filed for the step `sign`, brought by `by`, where a script it names is missing, run by `sh`. */
+const ran = (line: string, by: Brought) => shell(sayingOnFailure(line, scriptGoneWords('sign', scriptsNamed(line), by)));
+
+describe('a line whose script is missing, run by the shell', () => {
+  test('it exits with its own code, and names the script, the step and the add-on last', () => {
+    const { status, last } = ran('cat "$WF_CARRIED_FILES/sign.ts" || exit 7', { addOn: "o'notary" });
+    assert.equal(status, 7);
+    for (const name of ['sign.ts', 'step sign', "o'notary"]) assert.ok(last.includes(name), last);
+  });
+  test('with no add-on bringing the step, it says one that did was detached or changed', () => {
+    const { status, last } = ran('node "$WF_CARRIED_FILES/sign.ts"', 'none');
+    assert.notEqual(status, 0);
+    assert.match(last, /detached/);
+  });
+  test('with a fallback of its own it exits 0 and says nothing', () => {
+    assert.deepEqual(ran('cat "$WF_CARRIED_FILES/sign.ts" 2>/dev/null || true', { addOn: 'notary' }), { status: 0, last: '' });
+  });
+  test('the line in place of a condition script that is missing says so and exits 1', () => {
+    const { status, last } = shell(failingWith(scriptGoneWords('pick', [{ variable: 'WF_WORKFLOW_FILES', file: 'pick.ts' }], 'unknown')));
+    assert.equal(status, 1);
+    assert.match(last, /pick\.ts/);
+    assert.doesNotMatch(last, /No add-on/, 'nothing is claimed of the add-ons where they were not read');
   });
 });

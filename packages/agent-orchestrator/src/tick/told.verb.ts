@@ -66,7 +66,7 @@ import type { PlaceSay } from '../place/place.ts';
 import { composeBrief, remoteBrief } from '../brief/index.ts';
 import { artifactsDir, filesUnder, foldersIn, inputsDir, isDirectory } from '../record/record.store.ts';
 import { startFoundAt } from '../frozen/frozen.store.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { stepFilesAt } from '../record/places.store.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { factoryOrNone, FactoryDoor } from '../factory/door/factories.store.ts';
 import { placedVolumes } from '../factory/volume/index.ts';
@@ -280,22 +280,23 @@ export const inboxViewed = (home: string, run: Pick<Run, 'id'>, step: Pick<StepS
 /**
  * The folders a step of `run` is filed from (`filedFolders`): the run's artifacts folder, the run's view of the inbox, the run's inputs
  * folder (`inputsDir`) only when its record names an input or a card, so a run given none is filed and told as before, the folders of
- * each run it is handed (`handedRunsAt`), and the run's copy of its workflow folder (`frozenDir`) and of its carried files
- * (`frozenDir`), each only when its record names one. What a *brief* reads, which asks for no server; `filedAt` is what a filing
+ * each run it is handed (`handedRunsAt`), and the copies of its workflow folder and of its carried files the step reads
+ * (`stepFilesAt`), each only when the record names one. What a *brief* reads, which asks for no server; `filedAt` is what a filing
  * takes.
  * @param home The store's root folder.
  * @param run The run, read down to what names its folders.
+ * @param step The step's name.
  */
 const filedFoldersAt = (
   home: string,
-  run: Pick<Run, 'id' | 'inputs' | 'cards' | 'context' | 'handedThrough' | 'workflowFiles' | 'carriedFiles'>,
+  run: Pick<Run, 'id' | 'inputs' | 'cards' | 'context' | 'handedThrough' | 'workflowFiles' | 'carriedFiles' | 'stepFolders'>,
+  step: string,
 ) => ({
   runArtifacts: path.dirname(artifactsDir(home, run, 'step')),
   inbox: inboxViewOf(home, run),
   ...(run.inputs?.length || run.cards?.length ? { inputs: inputsDir(home, run) } : {}),
   ...(run.context?.length ? { runs: handedRunsFor(home, run) } : {}),
-  ...(run.workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, run.workflowFiles) }),
-  ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
+  ...stepFilesAt(home, run, step),
 });
 
 /**
@@ -334,6 +335,7 @@ const handedRunsAt = (home: string, ids: readonly string[], through: readonly { 
  * parameter and has no default: a caller that passes none does not compile, so no filing reads a store nobody named
  * (`test/root-given.test.ts`).
  * @param run The run, read down to what names its folders and its factory.
+ * @param step The name of the step filed.
  * @param home The store's root folder.
  * @param workspace The step's workspace, absolute.
  * @param servers The MCP servers the step is told (`StepTold.servers`).
@@ -353,17 +355,19 @@ export const filedAt = (
     | 'factory'
     | 'workflowFiles'
     | 'carriedFiles'
+    | 'stepFolders'
     | 'frozenHome'
     | 'homeFiles'
     | 'mounts'
     | 'volumes'
   >,
+  step: string,
   home: string,
   workspace: string,
   servers: StepTold['servers'],
   beside: readonly Beside[],
 ) => ({
-  ...filedFoldersAt(home, run),
+  ...filedFoldersAt(home, run, step),
   servers,
   workspace,
   beside,
@@ -479,7 +483,7 @@ export const foldersTold = (
   reads: { steps: readonly StepSpec[]; signedOff: (step: string) => Closeout | undefined },
   step: StepSpec,
 ) => {
-  const folders = filedFolders(step, reads.steps, filedFoldersAt(home, run));
+  const folders = filedFolders(step, reads.steps, filedFoldersAt(home, run, step.name));
   const closeouts = folders.handed.filter((m) => holdsCloseout(home, run, path.basename(m.path))).map((m) => m.path);
   const named = folders.handed
     .filter((m) => !closeouts.includes(m.path))

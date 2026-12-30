@@ -22,7 +22,7 @@ export type Given = {
   /** What the current try of a step signed off with. */
   closeout?: Record<string, unknown>;
   /** The words a merge of the base is refused with, where it is. */
-  refused?: string;
+  refused?: { reason: 'Raced' | 'Conflict'; message: string };
   /** How many of the first lines run behind the wall find no room, and what Nemia says each waits for. */
   execHeld?: number;
   heldWords?: string;
@@ -31,7 +31,7 @@ export type Given = {
 };
 
 /** A condition a pass wrote. */
-export type Written = {
+type Written = {
   run: string;
   step: string;
   name: string;

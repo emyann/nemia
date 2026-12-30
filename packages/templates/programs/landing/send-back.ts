@@ -45,9 +45,7 @@ export async function forwarded(repo: string | null, onto: string) {
 export type Met = { cause: 'conflict'; conflicts: readonly string[]; said?: string } | { cause: 'red'; said: string };
 
 /** What a conflict or a red at the landing comes to: the work sent back to the implementer, or a person's refusal with the words it had. */
-export type Sent<R extends string> =
-  | { status: 'Unknown'; message: string; reason: typeof SENT_BACK }
-  | (Barred & { message: string; reason: R });
+type Sent<R extends string> = { status: 'Unknown'; message: string; reason: typeof SENT_BACK } | (Barred & { message: string; reason: R });
 
 /** A try of a step as the api serves it, as far as the programs read one. */
 type Tried = {
@@ -183,7 +181,7 @@ const metSaid = (met: Met) =>
     : `the work conflicts with the base${met.conflicts.length ? ` in ${met.conflicts.join(', ')}` : ''}`;
 
 /** What a conflict on a step with a session of its own comes to: its next try asked to merge the base, or a person's refusal. */
-export type Retried<R extends string> = { message: string; reason: R } & ({ status: 'False'; unblock: 'retry' } | Barred);
+type Retried<R extends string> = { message: string; reason: R } & ({ status: 'False'; unblock: 'retry' } | Barred);
 
 /**
  * A conflict with the base met on the try of `step`, a step with a session of its own (implement), sent back to that session or left to

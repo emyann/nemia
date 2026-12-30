@@ -419,7 +419,7 @@ test('REFUSED: a command that fails with no path unmerged, for a person, sent to
 
 test("a merge the verb refuses to ask is a person's: False, with the verb's words and the refusal's", () => {
   const w = world('other');
-  const r = turn(w, { ...given(commands(w).cut), refused: 'it merges cleanly' });
+  const r = turn(w, { ...given(commands(w).cut), refused: { reason: 'Conflict', message: 'it merges cleanly' } });
   const said = written(r);
   assert.deepEqual([said.status, said.reason, said.unblock], ['False', 'RefreshRefused', 'person']);
   assert.ok(said.message.includes('it merges cleanly'), said.message);

@@ -20,7 +20,7 @@ const now = structuredClone(items);
 const written: Record<string, unknown>[] = [];
 const asked: string[][] = [];
 const execs: { run: string; line: string; options: Record<string, unknown> }[] = [];
-const refused = (words: string) => new NemiaError(409, words.includes('Raced') ? 'Raced' : 'Conflict', words);
+const refused = (given: { reason: 'Raced' | 'Conflict'; message: string }) => new NemiaError(409, given.reason, given.message);
 
 /** A condition written, as the api takes it at its path, and shown from then on in its list of runs. */
 const wrote = ([run, , step, , name]: string[], body: Record<string, unknown>) => {

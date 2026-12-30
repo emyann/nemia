@@ -6,6 +6,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { inspect } from 'node:util';
 import { exploreOrders } from '@emyann/tsverify/lifecycle';
 import { inTurn } from '../programs/landing/in-turn.ts';
 import type { ServedRun } from '../programs/landing/served.ts';
@@ -17,8 +18,8 @@ const waiting = (id: string, at: string) =>
   served(id, { repo: '/r', workspace: null, startedAt: `2026-01-01T00:${at}:00Z` }) as unknown as ServedRun;
 
 /** Whether an actor failed, in words: a world where one does says nothing. */
-const failedIn = (ended: (actor: never) => { ok: boolean; error?: unknown }, actors: readonly string[]) =>
-  actors.flatMap((actor) => (ended(actor as never).ok ? [] : [`${actor} failed: ${String(ended(actor as never).error)}`])).at(0) ?? null;
+const failedIn = (ended: (actor: never) => { ok: boolean }, actors: readonly string[]) =>
+  actors.flatMap((actor) => (ended(actor as never).ok ? [] : [`${actor} failed: ${inspect(ended(actor as never))}`])).at(0) ?? null;
 
 type Bug = 'none' | 'a slot given is not recorded' | 'no lock';
 

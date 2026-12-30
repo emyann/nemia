@@ -63,7 +63,7 @@ export class Unread extends Refusal {}
 export class NotRun extends Unread {}
 
 /** How long a call of `git` or `gh` may take, in milliseconds. */
-export const BOUND = 120_000;
+const BOUND = 120_000;
 
 /** The most bytes a command may print before it is cut off: a test job's whole log is some tens of MiB. */
 const OUTPUT_BYTES = 64 * 1024 * 1024;
@@ -293,7 +293,7 @@ export function seconds(name: string, fallback: number) {
  * Why nothing is asked of GitHub where there is no `gh`, and what mends it.
  * @param act The script's act that GitHub's CLI does, which the words name.
  */
-export const noGh = (act: string) => ({ why: `no \`gh\` on the PATH, and ${act} is GitHub's CLI's`, mend: MENDS.noGh() }) satisfies Why;
+const noGh = (act: string) => ({ why: `no \`gh\` on the PATH, and ${act} is GitHub's CLI's`, mend: MENDS.noGh() }) satisfies Why;
 
 /**
  * Whether `gh` can act here: undefined where it is on the PATH and `gh auth status` passes, else why it cannot and what mends it.

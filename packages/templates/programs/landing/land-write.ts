@@ -7,21 +7,7 @@
  */
 import type { LandRead, LandWrite, LocalWrite, SendBackWrite, TurnWrite } from '../../contracts/land-write.contract.ts';
 
-export type {
-  Checkout,
-  HeadCi,
-  LandAct,
-  LandRead,
-  LocalAct,
-  LocalRead,
-  Mergeable,
-  Pull,
-  Queue,
-  SendBackAct,
-  SendBackRead,
-  TurnAct,
-  TurnRead,
-} from '../../contracts/land-write.contract.ts';
+export type { Checkout, HeadCi, Queue } from '../../contracts/land-write.contract.ts';
 
 /**
  * What is done for the condition `turn` of a land step's try.

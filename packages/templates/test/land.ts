@@ -136,7 +136,7 @@ export type Flags = {
   installMemory?: string;
   localCheckMemory?: string;
   /** The words a merge of the base is refused with, where it is. */
-  refused?: string;
+  refused?: { reason: 'Raced' | 'Conflict'; message: string };
 };
 
 /** The base's merge queue as GitHub's GraphQL serves it for pull request `number`: `none` has no queue, or an entry or a removal. */

@@ -12,6 +12,7 @@ import { type ServedRun, ageOf, holds, landingOf } from './served.ts';
  * @param asker The run that asks.
  * @param holders The runs that hold the slot.
  * @param line The runs that ask for it, the one started first ahead.
+ * @public tsverify proves it by its contract.
  */
 export const slotOf: SlotOf = (asker, holders, line) => {
   const other = holders.find((one) => one !== asker);

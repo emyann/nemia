@@ -1,12 +1,12 @@
 /**
  * How a CI job reads: the lines of a failing one's log that say whose it is, and how a check of a commit reads (its name, whether it is
- * over, its verdict, the latest run of each, whether a context's runs were all superseded, and the jobs that did not pass as a refusal
+ * over, its verdict, the latest run of each, and the jobs that did not pass as a refusal
  * lists them), with what is said of a red at the merge. It also decides whose a red job is and whether a red context is worth a second run
  * before the step hears of it (`toldOf`, `rerunDue`, proved by `contracts/second-run.contract.ts`). Pure.
  */
-import type { Reading, RedJob, RerunDue, Second, Told, ToldOf } from '../../contracts/second-run.contract.ts';
+import type { RerunDue, Second, Told, ToldOf } from '../../contracts/second-run.contract.ts';
 
-export type { Reading, RedJob, Second, Told };
+export type { Second, Told };
 
 /** The most lines the refusal prints of one failing job's log: enough to read, never a log in a closeout. */
 const JOB_LINES = 40;
@@ -246,9 +246,6 @@ export const verdict = (entry: Check) => (entry.conclusion ?? entry.state ?? '')
 /** Where a person reads the check: a check run's details, a status context's target. */
 export const linkOf = (entry: Check) => entry.detailsUrl ?? entry.targetUrl ?? '';
 
-/** How the CI context's checks of a commit read: none reported, none over yet, every one passed, or one that did not. */
-export type Seen = 'absent' | 'pending' | 'passed' | 'failed';
-
 /** How `ours`, the CI context's checks of a commit, read now. */
 export function seenOf(ours: readonly Check[]) {
   if (ours.length === 0) return 'absent';
@@ -282,15 +279,8 @@ export function latest<T extends Check>(entries: readonly T[]) {
   return entries.filter((_, i) => kept.has(i));
 }
 
-/**
- * Whether `ours`, the CI context's checks of a commit, carry no verdict of the commit's own: none reported, or every one concluded
- * `CANCELLED` — as a CI does whose pending run of a branch is replaced by a newer one. A check not over yet has no conclusion, so a
- * context still running is never superseded.
- */
-export const superseded = (ours: readonly Check[]) => ours.every((entry) => verdict(entry) === 'CANCELLED');
-
 /** The verdicts of a job that did not fail it: a job that is over with any other did not pass. */
-export const NOT_FAILED: ReadonlySet<string> = new Set([PASSED, 'SKIPPED', 'NEUTRAL']);
+const NOT_FAILED: ReadonlySet<string> = new Set([PASSED, 'SKIPPED', 'NEUTRAL']);
 
 /** The entries of `entries` named `check`. */
 export const named = <T extends Check>(entries: readonly T[], check: string) => entries.filter((entry) => nameOf(entry) === check);

@@ -101,7 +101,7 @@ export const STATES = {
 } as const;
 
 /** A condition the program answers. */
-export type Condition = keyof typeof STATES;
+type Condition = keyof typeof STATES;
 
 /** A state of the condition `C`. */
 export type StateOf<C extends Condition> = (typeof STATES)[C][number];

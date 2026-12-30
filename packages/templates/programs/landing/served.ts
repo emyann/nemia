@@ -3,7 +3,7 @@ import type { Run } from '@nemia/sdk';
 import type { GatedRun } from './accepted.ts';
 
 /** A condition as the api serves it for a step's try. */
-export type Standing = {
+type Standing = {
   readonly name: string;
   readonly try: number;
   readonly status?: string | null;

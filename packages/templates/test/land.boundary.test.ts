@@ -682,7 +682,7 @@ test('a run sent back twice already waits on a person at its third conflict: Fal
 
 test('a merge already asked (the verb says Raced) is still a sent back turn: Unknown, not a person’s', () => {
   const w = world('other');
-  const r = pass([run(w, 'r-1', '00')], openRules(w, 'r-1'), { ...REFRESH, refused: 'conflict\n  Raced' });
+  const r = pass([run(w, 'r-1', '00')], openRules(w, 'r-1'), { ...REFRESH, refused: { reason: 'Raced', message: 'conflict' } });
   const turn = only(r);
   assert.deepEqual([turn.status, turn.reason], ['Unknown', 'SentBack']);
 });

@@ -583,7 +583,12 @@ test('a land step served the checkout waits on a person at its third unmerged re
     ['step'],
   );
 
-  const refused = pass(servedLanding(w.repo, run.run), conflicting, { refused: 'no implement step to file again' }, REFRESH);
+  const refused = pass(
+    servedLanding(w.repo, run.run),
+    conflicting,
+    { refused: { reason: 'Conflict', message: 'no implement step to file again' } },
+    REFRESH,
+  );
   assert.deepEqual(
     refused.written.map((x) => [x.step, x.status, x.unblock, x.reason]),
     [['land', 'False', 'person', 'RefreshRefused']],

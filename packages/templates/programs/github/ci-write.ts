@@ -6,27 +6,20 @@
  */
 import type {
   Act,
-  Asked,
   Ci,
-  CiWait,
   HeadRead,
   HeadWrite,
   MergeRead,
   MergeWrite,
   Opened,
-  Pull,
-  Push,
-  PushedAct,
   PushedRead,
   PushedWrite,
   Red,
-  RejudgeAct,
-  RejudgeRead,
   RejudgeWrite,
   WaitState,
 } from '../../contracts/ci-write.contract.ts';
 
-export type { Act, Asked, Ci, CiWait, HeadRead, MergeRead, Opened, Pull, Push, PushedAct, PushedRead, Red, RejudgeAct, RejudgeRead };
+export type { Act, Ci, HeadRead, MergeRead, Opened, PushedRead, Red };
 
 /**
  * What is done for the condition `pushed` of a step's try, asked again after each push, opening and update of the same pass.

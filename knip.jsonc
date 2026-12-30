@@ -26,8 +26,17 @@
       "entry": ["test/fixtures/**/*.ts"]
     },
     "packages/templates": {
-      // What a run executes by path from its frozen copy: a template's carried scripts and its workflows' scripts, and the release cut.
-      "entry": ["released.ts", "*/carried/*.ts", "*/workflows/**/*.ts", "add-ons/*/carried/*.ts", "programs/github/github.ts", "programs/local-landing/land.ts"]
+      // What a run executes by path from its frozen copy: a template's carried scripts and its workflows' scripts, the release cut, the
+      // landing's programs as written and as built, and the driver the programs' tests spawn.
+      "entry": [
+        "released.ts",
+        "*/carried/*.ts",
+        "*/workflows/**/*.ts",
+        "add-ons/*/carried/*.{ts,mjs}",
+        "programs/github/github.ts",
+        "programs/local-landing/land.ts",
+        "test/once.ts"
+      ]
     },
     "apps/api": {
       // `print.ts`, run by path to print the OpenAPI document, the page bin, and the fixtures tests spawn by path.

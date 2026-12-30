@@ -41,6 +41,7 @@ const liesIn = (at: string, folder: string) => at === folder || at.startsWith(fo
 
 /**
  * Whose folder a record is in: the machine user's own first, whatever else holds it, then one the caller handed or the runtime's.
+ * @public tsverify proves it by its contract, which finds it by its export.
  * @param at The record's real path.
  * @param users The machine user's own harness folders, by their real paths.
  * @param handed The folders the caller handed and the runtime's own, by their real paths.
@@ -54,7 +55,7 @@ export const recordPlace: RecordPlaceOf = (at, users, handed) => {
  * The real path of `at`, each link on the way followed, or its plainest form where nothing is there.
  * @param at The path asked about.
  */
-export const realOf = (at: string) => {
+const realOf = (at: string) => {
   try {
     return fs.realpathSync(at);
   } catch {

@@ -132,20 +132,23 @@ export function evictedBy(taskIds: Iterable<string>, ids: ReadonlySet<string>) {
 }
 
 /**
- * Whether the informer serves a kept judgement of a run or judges the run again (`informed.contract.ts`): served while the run's
- * stamp, its tasks' feed and its branch tips hold, across passes for a run at rest and within the pass that judged it for one still
- * moving. Pure.
+ * Whether the informer serves a kept judgement of a run or judges the run again (`informed.contract.ts`): served while the run's stamp, its
+ * tasks' feed, its branch tips and its factory's programs hold, across passes for a run at rest and within the pass that judged it for one
+ * still moving. Pure.
  */
-export const informedOf: Informed = ({ stampHeld, quiet, tipsHeld, atRest, samePass, wants, holds }) =>
-  stampHeld && quiet && tipsHeld && (atRest || samePass) && (holds === 'judgement' || (wants === 'summary' && atRest)) ? 'serve' : 'judge';
+export const informedOf: Informed = ({ stampHeld, quiet, tipsHeld, programsHeld, atRest, samePass, wants, holds }) =>
+  stampHeld && quiet && tipsHeld && programsHeld && (atRest || samePass) && (holds === 'judgement' || (wants === 'summary' && atRest))
+    ? 'serve'
+    : 'judge';
 
 /**
  * How an input of a run's judgement is watched: `stamp`, a record of the run in the keyspace, stamped by its revision (`stamps`, the Run
  * door);
  * `feed`, a task's journal, by its line on the engine's feed (`followedFeed`); `tips`, a branch's tip as git reads it
- * (`BranchReader.heads`); `request`, read again on every request and never kept (`diskPartsOf`, object/run.verb.ts).
+ * (`BranchReader.heads`); `programs`, where the programs of the run's factory stand, read again before a run judged on them is served
+ * (`programsStanding`); `request`, read again on every request and never kept (`diskPartsOf`, object/run.verb.ts).
  */
-export type Watch = 'stamp' | 'feed' | 'tips' | 'request';
+export type Watch = 'stamp' | 'feed' | 'tips' | 'programs' | 'request';
 
 /**
  * Every input a run's judgement and its listed object are read on, each with what watches it (`Watch`): the one list the store's stamp,
@@ -169,6 +172,7 @@ export const RUN_INPUTS = {
   duties: 'stamp',
   journals: 'feed',
   tips: 'tips',
+  programs: 'programs',
   onDisk: 'request',
   setup: 'request',
   teardown: 'request',

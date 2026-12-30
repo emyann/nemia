@@ -97,7 +97,7 @@ how soon are the runtime's, which task runs is the controller's).
 `src/rest/informer.verb.ts`): a per-daemon cache of each run's judgement, filled by the tick's pass as it judges each run it reads, and
 read by the api's run object and its sub-resources (tries, a try, a closeout, told), so a request and the tick never judge one
 run twice in a pass. An entry is served while the inputs it was judged on still stand — the run's stamp, its tasks on the engine's
-feed, its branches' tips — and a write made through the api drops its run's entry, so the run is judged again at once. Nothing of it
+feed, its branches' tips, its factory's programs where it waits on one — and a write made through the api drops its run's entry, so the run is judged again at once. Nothing of it
 is on disk: a restarted daemon rebuilds it from its first pass, and a cold answer equals a warm one. Where no pass holds a run — a
 read of the CLI in process, `--local` — the run is judged on demand. The api holds one per app (`apps/api/src/layer.ts`); the tests
 that tick judge every answer from it afresh too (`WF_VERIFY_REST`).
@@ -923,7 +923,7 @@ that is over leaves it once nothing more is owed (`leavesWorkingSet`, `src/tick/
 its run's `baseRef`, keyed by two commit ids — the commit judged and the `baseRef` — so a fact that never goes stale; the place believes it
 only while the branch's commit is still the one judged, and a restart asks every `baseRef` once (`StandingMemo` in
 `src/standing/standing.verb.ts`). The stats keep theirs in the keyspace, not in a process: each try a run files has a row in `tries` (and each check one in `checks`), made by the write of the run's record and filled in with its figures by the first pass that reads its task settled (`src/stats/try-rows.verb.ts`, the only time its journals are read for the stats), and each run that is over has a row in `run_facts`; each attempt of a long-lived session, which is of no run, has one in `session_attempts`, written off the views of the step's last tick (`src/stats/session-attempts.verb.ts`); the stats read only these rows, and a new figure is a migration of the tables, since a settled task takes no event, and the api holds one memo more: the informer (*Who owns what*, `Informer` in `src/rest/informer.verb.ts`), each run's judgement while
-its record, its files in the store, its tasks on the feed and its branches' tips stand — a run at rest across passes, a moving run
+its record, its files in the store, its tasks on the feed, its branches' tips and the programs it waits on stand — a run at rest across passes, a moving run
 within the pass that judged it — read by the run object, its sub-resources and the list's `runs` entry through `runsSummarized` in
 `src/summary/summary.verb.ts`, every memo brought up to the feed by `src/rest/rest.verb.ts`. The `runs open`
 and `runs finished` entries (`src/runlist/runlist.verb.ts`) answer through the same memo and keep nothing of their own. The api holds

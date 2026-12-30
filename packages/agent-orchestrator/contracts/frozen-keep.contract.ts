@@ -25,8 +25,9 @@ const FROZEN_PREFIX = '/registry/frozen/';
 /**
  * The digests a run's record names, as `frozenKeysOf` reads them: its workflow's, its carried folder's and its dependencies' plugin's
  * where it names one, its frozen steps' (`stepsFiles`) where it names one, its factory's home's where it froze one into the store
- * (`frozenHome`; a run's own copy of before, `homeFiles`, is not named here), and its steps' rendered agents', none where the record
- * is not converted (`agentFiles` absent).
+ * (`frozenHome`; a run's own copy of before, `homeFiles`, is not named here), and those it names step by step (`agents`): each step's
+ * rendered agent, and the folders a step the run kept as it froze it holds of its own (`stepFolders`), so the sweep keeps a script while a
+ * step that runs it may still be filed. None where the record is not converted (`agentFiles` absent).
  */
 export type FrozenNamed = {
   readonly workflow: string | undefined;
@@ -87,7 +88,8 @@ const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
       condition: ({ input: [named], output }) => (named.steps !== undefined ? output.includes(FROZEN_PREFIX + named.steps) : true),
     },
     everyAgentIsPointedTo: {
-      description: "A converted record points to each of its steps' rendered agents",
+      description:
+        'A converted record points to each folder it names step by step: a rendered agent, and what a kept step holds of its own',
       condition: ({ input: [named], output }) =>
         named.agents === undefined ? true : named.agents.every((hex) => output.includes(FROZEN_PREFIX + hex)),
     },

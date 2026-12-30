@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import type { RevisionKind } from 'objects';
 import type { StepSpec } from '../step/step.ts';
 import type { FollowedSteps, TakenOnFollow } from '../../contracts/followed-steps.contract.ts';
+import type { FoldersKept } from '../../contracts/step-folders.contract.ts';
 
 /** The kinds a run resolves and a revision is kept for: its workflow folder, each step's agent, each skill, and the factory's rules. */
 export type { RevisionKind };
@@ -119,6 +120,19 @@ export const followedSteps: FollowedSteps = (frozen, folder, taken) =>
       ...(forEach !== undefined ? { forEach } : {}),
     };
   });
+
+/**
+ * The folders a step holds of its own once the run has taken its factory's files again: none where it took the folder's copy, or where
+ * they are the run's; else those it read before the run moved.
+ * @param taken Whether the step took the workflow's copy of itself.
+ * @param own The folders the step held of its own before, or undefined where it read the run's.
+ * @param was The run's folders before it moved.
+ * @param now The run's folders after.
+ */
+export const foldersKept: FoldersKept = (taken, own, was, now) => {
+  const read = own ?? was;
+  return taken || (read.workflow === now.workflow && read.carried === now.carried) ? undefined : read;
+};
 
 /**
  * The steps of `next`, for a run that has started, with each gate that names a role as the run froze it, the files it asks about or that it

@@ -186,6 +186,24 @@ describe('frozen content is kept once, and a run points to it', () => {
     assert.equal(await deleting(frozenKey(now)), 'referenced', 'the record points to the new key');
     assert.equal(await deleting(frozenKey(was)), 'deleted', 'and no longer to the old');
   });
+  test('the folders only a step the run kept still reads are pointed to, once the run has moved to new ones', async () => {
+    const t = team();
+    const review = path.join(t.dir, 'review.md');
+    fs.writeFileSync(review, `---\nkind: step\nplace: git\nafter: build\nagent: ${t.agent}\n---\nReview it.\n`);
+    const run = await started(t.dir);
+    const b = stage.board();
+    await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+    const was = runRecord(ROOT, run.id);
+    fs.rmSync(review);
+    fs.writeFileSync(path.join(ROOT, 'workflows', 'carried', 'helper.ts'), 'export const moved = true;\n');
+    await runPlaced(refreshRun(run.id));
+    await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+    const now = runRecord(ROOT, run.id);
+    for (const folder of ['workflowFiles', 'carriedFiles'] as const) {
+      assert.notEqual(now[folder], was[folder], `the run's ${folder} moved`);
+      assert.equal(await deleting(frozenKey(was[folder] ?? assert.fail('named'))), 'referenced', `the kept step still reads its ${folder}`);
+    }
+  });
 });
 
 describe('the sweep removes frozen content no run names', () => {

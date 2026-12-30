@@ -1,0 +1,107 @@
+/**
+ * The things the landing does one at a time, in every order its hooks' steps can take: the landing's slot (`landing/slot.ts`), and the locks
+ * by name of a base and of a checkout (`landing/in-turn.ts`). The real functions are asked by hooks that wait where production waits, at
+ * the api, GitHub and git, and each search is first shown to find the bug it is for. What a hook does between is a stand-in here: the
+ * hooks themselves are driven whole, one order each, by `land.boundary.test.ts` and `programs.boundary.test.ts`.
+ */
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import { exploreOrders } from '@emyann/tsverify/lifecycle';
+import { inTurn } from '../programs/landing/in-turn.ts';
+import type { ServedRun } from '../programs/landing/served.ts';
+import { slotAmong } from '../programs/landing/slot.ts';
+import { served } from './land.ts';
+
+/** A run whose land step waits, started at the minute `at`. */
+const waiting = (id: string, at: string) =>
+  served(id, { repo: '/r', workspace: null, startedAt: `2026-01-01T00:${at}:00Z` }) as unknown as ServedRun;
+
+/** Whether an actor failed, in words: a world where one does says nothing. */
+const failedIn = (ended: (actor: never) => { ok: boolean; error?: unknown }, actors: readonly string[]) =>
+  actors.flatMap((actor) => (ended(actor as never).ok ? [] : [`${actor} failed: ${String(ended(actor as never).error)}`])).at(0) ?? null;
+
+type Bug = 'none' | 'a slot given is not recorded' | 'no lock';
+
+/** Two runs ask for the slot side by side, one that waits asking once more, and the one it is given to writes its turn. */
+const slots = (bug: Bug) =>
+  exploreOrders(({ through }) => {
+    const runs = [waiting('r-1', '01'), waiting('r-2', '02')] as const;
+    const api = through('api', {
+      runs: async () => structuredClone(runs),
+      turn: async (run: ServedRun) => {
+        const [check] = run.status.steps.at(-1)?.checks ?? [];
+        if (check?.condition) Object.assign(check.condition, { status: 'True', reason: 'Slot' });
+      },
+    });
+    const slot = slotAmong(api.runs, () => 0);
+    const given: string[] = [];
+    const ask = async (run: ServedRun) => {
+      const behind = (await slot.take(run)) && (await slot.take(run));
+      if (behind !== null) return behind;
+      given.push(run.metadata.name);
+      if (bug === 'a slot given is not recorded') slot.release(run.metadata.name);
+      await api.turn(run);
+      return null;
+    };
+    return {
+      actors: { younger: () => ask(runs[1]), older: () => ask(runs[0]) },
+      invariant: (ended) =>
+        failedIn(ended, ['younger', 'older']) ?? (given.length === 1 ? null : `the slot is held by ${given.join(' and ') || 'nobody'}`),
+    };
+  });
+
+/** Two runs merge into one base, each once it judged its change on the base as it stood. */
+const merges = (bug: Bug) =>
+  exploreOrders(({ through }) => {
+    let base = 0;
+    const github = through('github', { base: async () => base, checks: async () => {}, merge: async () => void (base += 1) });
+    const moved: string[] = [];
+    const land = async (run: string) => {
+      const work = async () => {
+        const judged = await github.base();
+        await github.checks();
+        if (base !== judged) moved.push(run);
+        await github.merge();
+      };
+      return await (bug === 'no lock' ? work() : inTurn({ kind: 'base', of: 'main' }, work));
+    };
+    return {
+      actors: { first: () => land('r-1'), second: () => land('r-2') },
+      invariant: (ended) =>
+        failedIn(ended, ['first', 'second']) ?? (moved.length === 0 ? null : `${moved.join()} merged on a base moved since its check`),
+    };
+  });
+
+/** Two runs write one checkout, a merge begun and then ended. */
+const checkouts = (bug: Bug) =>
+  exploreOrders(({ through }) => {
+    const git = through('git', { merge: async () => {}, commit: async () => {} });
+    let writing = 0;
+    let most = 0;
+    const land = async (order: string) => {
+      const work = async () => {
+        writing += 1;
+        most = Math.max(most, writing);
+        await git.merge();
+        await git.commit();
+        writing -= 1;
+      };
+      return await (bug === 'no lock' ? work() : inTurn({ kind: 'checkout', of: '/r' }, work, order));
+    };
+    return {
+      actors: { second: () => land('2'), first: () => land('1') },
+      invariant: (ended) => failedIn(ended, ['second', 'first']) ?? (most === 1 ? null : `${most} gits were writing one checkout`),
+    };
+  });
+
+test('REFUSED: a slot not recorded as it is given, a base merged into with no lock and a checkout written with none', async () => {
+  await assert.rejects(slots('a slot given is not recorded'), /r-1 and r-2|r-2 and r-1/);
+  await assert.rejects(merges('no lock'), /moved since its check/);
+  await assert.rejects(checkouts('no lock'), /gits were writing/);
+});
+
+test('in every order tried one run holds the slot, no run merges on a base moved since its check, and one git writes a checkout', async () => {
+  await slots('none');
+  await merges('none');
+  await checkouts('none');
+});

@@ -3,49 +3,18 @@
  * the add-on github and one that held `github=false`, or never set it, local-landing, each with the landing settings it set carried over,
  * the one program its add-on brings, and `github` said removed, as `storeRoot` is, which sdlc 20 took away.
  * What each program does is `land.boundary.test.ts` and `programs.boundary.test.ts`, and the declaration read at an upgrade is the orchestrator's
- * (`declared.test.ts`). sdlc 17 is read from git's history, the newest commit whose `released.json` records it: a clone without history
- * refuses here, saying so.
+ * (`declared.test.ts`). sdlc 17 is read from git's history (`history.ts`).
  */
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { FACTORY_UPGRADE } from 'agent-orchestrator';
 import { factoryText } from 'agent-orchestrator/testing';
-import { scratch } from 'test-kit/scratch';
-import { copyOf, handled, rendered, SDLC, storeEnv, TEMPLATES } from './template.ts';
+import { shippedAt } from './history.ts';
+import { copyOf, handled, rendered, SDLC, storeEnv } from './template.ts';
 
-/** The repository's root, which holds the history. */
-const ROOT = path.join(TEMPLATES, '..', '..');
-
-/** `git <args>` in the repository's root: its output. */
-const git = (...args: string[]) => {
-  const ran = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (ran.status !== 0)
-    throw new Error(
-      `git ${args.join(' ')} failed: ${ran.stderr.trim()}; this test reads sdlc 17 from git's history, so it needs a clone with all of it (fetch-depth: 0)`,
-    );
-  return ran.stdout;
-};
-
-/** A scratch copy of sdlc as the newest commit that recorded a 17 had it. */
-function sdlc17() {
-  const commits = git('log', '--format=%H', '--', 'packages/templates/released.json').split('\n').filter(Boolean);
-  const found = commits.find((commit) => {
-    const recorded = JSON.parse(git('show', `${commit}:packages/templates/released.json`)) as { sdlc?: { version?: string } };
-    return recorded.sdlc?.version?.startsWith('17.') === true;
-  });
-  assert.ok(found, 'no commit of this history records sdlc 17: a clone without its history cannot run this test');
-  const folder = scratch('nemia-sdlc17-');
-  const archive = spawnSync('git', ['archive', found, 'packages/templates/sdlc'], { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 });
-  assert.equal(archive.status, 0, String(archive.stderr));
-  const untar = spawnSync('tar', ['-x', '-C', folder, '--strip-components=2'], { input: archive.stdout });
-  assert.equal(untar.status, 0, String(untar.stderr));
-  return path.join(folder, 'sdlc');
-}
-
-const OLD = sdlc17();
+const OLD = shippedAt('sdlc', '17.');
 const NEW = copyOf(SDLC);
 const NOW = /^\s*version:\s*(\d+\.\d+\.\d+)\s*$/m.exec(fs.readFileSync(path.join(NEW, 'nemia.yaml'), 'utf8'))?.[1] ?? '';
 const TO_NOW = ['--to', NOW, '--template', NEW];

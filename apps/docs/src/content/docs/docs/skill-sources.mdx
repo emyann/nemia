@@ -79,9 +79,10 @@ they ship with Nemia, and [Nemia's catalog](/docs/catalog/) lists them.
 - `nemia catalogs update NAME` reads the repository again, `nemia catalogs trust NAME LABEL` sets its label (official, trusted or unreviewed), and
   `nemia delete catalog NAME` removes one.
 
-Nemia fetches one commit and keeps what it read, so listing a catalog never waits on the network. The Library's Catalogs page shows the
-same, and adds a catalog, sets its label, reads it again or removes it. A repository of none of the three shapes is refused, and so is a
-marketplace with a plugin that has no name or no source.
+Nemia fetches one commit and keeps what it read, so listing a catalog never waits on the network. Opening the page of a template it
+lists may, the first time: Nemia then fetches the commit it read. That page is the same as a builtin template's, marked with the catalog's
+trust label. The Library's Catalogs page shows the same, and adds a catalog, sets its label, reads it again or removes it. A repository of
+none of the three shapes is refused, and so is a marketplace with a plugin that has no name or no source.
 
 Each catalog carries a trust label you set: official, trusted or unreviewed (the label every catalog starts with). It is your word, and
 Nemia changes nothing by it: installing works the same at every level. The label is shown on the catalog and on every skill installed

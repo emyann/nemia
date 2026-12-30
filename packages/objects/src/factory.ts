@@ -24,6 +24,7 @@ import { Schema } from 'effect';
 import { TriggerSpec } from './trigger.ts';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactorySettings } from './factory-settings.ts';
+import { PackageFrom } from './template.ts';
 import { Unwalled } from './wall.ts';
 import { FactoryWritten } from './written.ts';
 import {
@@ -93,16 +94,6 @@ const FactoryAddOn = Schema.Struct({
         'Where an add-on taken from a catalog is read: its repository, its folder and the commit; absent for one of Nemia or a folder.',
     }),
   ),
-});
-
-/** Where a package taken from a catalog is read: its repository, its folder there and the commit it is pinned to. */
-const PackageFrom = Schema.Struct({
-  repository: Schema.String.annotate({ description: 'The repository the template was taken from.' }),
-  path: Schema.String.annotate({ description: "The template's folder in the repository." }),
-  commit: Schema.String.annotate({ description: 'The commit it is pinned to.' }),
-}).annotate({
-  description:
-    'Where a template taken from a catalog is read: its repository, its folder and the commit; absent for one of Nemia or a folder.',
 });
 
 /** An add-on an upgrade attaches (`to` alone), detaches (`from` alone) or moves from a version to another, under a new name or not. */

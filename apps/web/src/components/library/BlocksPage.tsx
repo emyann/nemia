@@ -21,10 +21,17 @@ const KIND_WORDS: Record<BlockKind, { one: string; many: string; glyph: GlyphNam
   agent: { one: 'Agent', many: 'Agents', glyph: 'agents' },
   skill: { one: 'Skill', many: 'Skills', glyph: 'skills' },
   mcp: { one: 'MCP server', many: 'MCP servers', glyph: 'mcp' },
+  place: { one: 'Place', many: 'Places', glyph: 'folder' },
 };
 
 /** The kind of block each kind of the store's library is. */
-const LIBRARY_BLOCK: Record<LibraryKind, BlockKind> = { Workflow: 'workflow', Agent: 'agent', Skill: 'skill', McpServer: 'mcp' };
+const LIBRARY_BLOCK: Record<LibraryKind, BlockKind> = {
+  Workflow: 'workflow',
+  Agent: 'agent',
+  Skill: 'skill',
+  McpServer: 'mcp',
+  Place: 'place',
+};
 
 /** The key the browser keeps the layout under: Grid until a person picks List. */
 const LAYOUT_KEY = 'nemia.blocks.layout';
@@ -81,7 +88,7 @@ const ofCatalog = (catalog: string, trust: CatalogTrust, item: CatalogItem) => {
   ];
 };
 
-/** The address of a library block's page, none for an MCP server and a catalog's block, which have none. */
+/** The address of a library block's page, none for an MCP server, a place and a catalog's block, which have none. */
 function pageOf(block: Block) {
   if (block.library === null) return null;
   const { kind, origin, name } = block.library;
@@ -93,6 +100,7 @@ function pageOf(block: Block) {
     case 'Skill':
       return definitionLink('skill', origin, name, {});
     case 'McpServer':
+    case 'Place':
       return null;
   }
 }
@@ -139,12 +147,13 @@ function SourceTag({ block }: { block: Block }) {
   );
 }
 
-/** The page of a factory where a block of the library is added or attached, by its kind. */
+/** The page of a factory where a block of the library is added or attached, by its kind; for a place, where its repositories are. */
 const FACTORY_PAGES = {
   Skill: '/factories/$factory/skills',
   Agent: '/factories/$factory/agents',
   McpServer: '/factories/$factory/mcp',
   Workflow: '/factories/$factory/workflows',
+  Place: '/factories/$factory/settings',
 } as const satisfies Record<LibraryKind, string>;
 
 /** How many factories use a block, the names of them in its title, and for a block of the library each a link to its page of that kind. */
@@ -336,13 +345,12 @@ function useBlocks() {
 }
 
 /**
- * The Library's Blocks: every workflow, agent, skill and MCP server of your library, of what Nemia comes with and of each catalog of
- * packages, as cards in a grid or rows in a list, as this browser last chose. A block is known by its source: two workflows named
- * `writer` from two catalogs are two cards, each with its source tag. Filtered by a word (`?q=`), by kind (`?kind=`) and by source
- * (`?source=`), each kept in the address. A catalog's block offers Add, which opens the sheet that files it to a factory; a block of
- * your library or built in links to its page, and says how many factories use it. *Add a skill* installs one into your library from its
- * source (`AddLibrarySkill`), its box kept in the address. The agents a harness keeps for its user are offered
- * to import.
+ * The Library's Blocks: every workflow, agent, skill and MCP server of your library, of what Nemia comes with, its places among them, and
+ * of each catalog of packages, as cards in a grid or rows in a list, as this browser last chose. A block is known by its source: two
+ * workflows named `writer` from two catalogs are two cards, each with its source tag. Filtered by a word (`?q=`), by kind (`?kind=`) and
+ * by source (`?source=`), each kept in the address. A catalog's block offers Add, which opens the sheet that files it to a factory; a
+ * block of your library or built in links to its page, and says how many factories use it. *Add a skill* installs one into your library
+ * from its source (`AddLibrarySkill`), its box kept in the address. The agents a harness keeps for its user are offered to import.
  * @param props.query The text filter the address keeps.
  * @param props.onQuery Writes the text filter to the address.
  * @param props.view The kind and the source the address keeps.

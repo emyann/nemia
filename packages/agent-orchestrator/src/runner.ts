@@ -458,7 +458,8 @@ export {
   REPOSITORY_LINES,
   REPOSITORY_SEARCH,
 } from './repository/repository.verb.ts';
-export { CHANGED_FILE, type ChangedMemo, changedMemo } from './changed-file/changed-file.verb.ts';
+export { CHANGED_FILE } from './changed-file/changed-file.verb.ts';
+export { type ChangedMemo, changedMemo } from './changed-file/changed-lists.verb.ts';
 export { GATE_FILE } from './gate-files/gate-file.verb.ts';
 export { pairedTries } from './file-before/file-before.verb.ts';
 export { STEP_FILE, stepPathOf, STEP_TRANSCRIPT } from './steps/commands.verb.ts';

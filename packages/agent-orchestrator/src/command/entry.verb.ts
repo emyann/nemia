@@ -10,7 +10,7 @@ import type { StoreRoot } from '../config/root.store.ts';
 import type { StoreConfig } from '../config/config.store.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import type { InformerMemo } from '../rest/informer.verb.ts';
-import type { ChangedMemo } from '../changed-file/changed-file.verb.ts';
+import type { ChangedMemo } from '../changed-file/changed-lists.verb.ts';
 import type { FetchMemo } from '../repository/fetched.store.ts';
 import type { PauseRuns } from '../pause/pause.ts';
 import type { SeriesMemo } from '../series/series.ts';

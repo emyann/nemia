@@ -1,69 +1,24 @@
 /**
  * One picture a branch of a run's result changed, as it is at one of the two commits the branch's change lies between, which the api calls
  * by its name (`runs.changedFile`) and no command says: whether a branch lists it at that commit (`gateFileAsked`), then what the run's
- * place holds there (`fileAtCommit`). Beside it, what a caller that lives long keeps of the lists (`ChangedMemo`), since a page asks for
- * each picture on its own and the place's report behind a list is several git commands. A verb: it asks the place.
+ * place holds there (`fileAtCommit`). The lists are those kept of the run (`changed-lists.verb.ts`). A verb: it asks the place.
  *
  * A list kept may only say yes: what lies between two commits never changes, while a branch moves on. Anything else asks the place again
  * before it refuses.
  */
-import { Cache, Duration, Effect, Exit, Option, Schema } from 'effect';
-import type { FilesListed, GateFileAsked } from '../../contracts/gate-file-asked.contract.ts';
+import { Cache, Effect, Option, Schema } from 'effect';
+import type { GateFileAsked } from '../../contracts/gate-file-asked.contract.ts';
 import { runNamed, type Refusing } from '../base-file/base-file.verb.ts';
 import { fileAtCommit } from '../base-file/commit-file.verb.ts';
 import type { Handled } from '../command/entry.verb.ts';
 import { gateFileAsked } from '../gate-files/gate-files.ts';
-import { branchesOf } from '../object/changed.verb.ts';
 import { isRepositoryRun } from '../record/record.ts';
 import { NotFound } from '../refusal/refusal.ts';
-import { picturesIn } from './changed-pictures.ts';
+import { type ChangedMemo, changedMemo } from './changed-lists.verb.ts';
 
 /** What a read of a changed picture takes: the run's id, the picture's path from its repository's root, and the commit. */
 const ChangedFileInput = Schema.Struct({ name: Schema.String, file: Schema.String, at: Schema.String });
 type ChangedFileInput = typeof ChangedFileInput.Type;
-
-/** The most runs whose lists are kept: those read last. */
-const RUNS = 32;
-
-/** The pictures each branch of a run changed, as its place last reported them, and why where that is not known. */
-type Listed = {
-  readonly lists: readonly FilesListed[];
-  /** Why a branch is not known, in a sentence: none where every one is. */
-  readonly unknown?: string;
-  /** Whether the place was not heard, so asking again may answer. */
-  readonly unheard: boolean;
-};
-
-/** The pictures the run `name` changed, read from its place now: a branch that cannot be read lists none. */
-const listed = Effect.fnUntraced(function* (name: string) {
-  const branches = yield* branchesOf(yield* runNamed(name));
-  if ('unjudged' in branches) return { lists: [], unknown: branches.unjudged, unheard: false } satisfies Listed;
-  const lists = branches.flatMap((one) =>
-    'error' in one ? [] : [{ base: one.from, head: one.commit, paths: picturesIn(one.files).map(({ path }) => path) }],
-  );
-  const lost = branches.filter((one) => 'error' in one);
-  const why = lost.find((one) => one.why === 'unheard') ?? lost[0];
-  return {
-    lists,
-    ...(why === undefined ? {} : { unknown: why.error }),
-    unheard: why?.why === 'unheard',
-  } satisfies Listed;
-});
-
-/**
- * A memory of the pictures runs changed, holding nothing yet: by run, those of the `RUNS` read last. Reads that come together for one run
- * wait on one report, which is not interrupted by the reader that started it going away; a read that failed is not kept.
- */
-export const changedMemo = Effect.fn('changedMemo')(function* () {
-  return yield* Cache.makeWith((name: string) => Effect.uninterruptible(listed(name)), {
-    capacity: RUNS,
-    timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero),
-    requireServicesAt: 'lookup',
-  });
-});
-
-/** What `changedMemo` makes: the pictures of each run read lately. */
-export type ChangedMemo = Effect.Success<ReturnType<typeof changedMemo>>;
 
 /** Each reason no branch lets the picture be read there, in its words: `unknown` why a branch is not known, where one is not. */
 const REFUSING: {

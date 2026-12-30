@@ -1,10 +1,12 @@
 /**
- * A run's record, a person's files beside it and the inbox are read and written through the Run door (`RunDoor`, `src/runs/runs.store.ts`):
- * over the orchestrator's `src` and the api's, tests left out (`sourcesOf`), a call that hands `fs` a path from `runsDir()` or
- * `inboxDir()`, or one built from them, is refused outside the store's own files (`OWN`), read off each file's syntax tree, so a call oxfmt
- * splits over lines is the same call. Each of `RULES` is a part of the matcher, and each is proven by a fixture that only it refuses:
+ * One layer makes, opens, moves and removes the paths the store keeps, `src/store-files/`: over the orchestrator's `src` and the api's,
+ * tests left out (`sourcesOf`), a call that hands `fs` a path the store keeps is refused outside that layer's stores (`OWN`), read off
+ * each file's syntax tree, so a call oxfmt splits over lines is the same call. What did so before the layer held it is a debt counted by
+ * file in `store-paths.baseline.ts`, which only shrinks. Each of `RULES` is a part of the matcher, and each is proven by a fixture that
+ * only it refuses:
  *
- * - **`aliases`**: a call of `runsDir` or `inboxDir` (`ROOTS`) is a root, and so is a call of a name an import binds either to;
+ * - **`aliases`**: a call of a function that names a kept path (`ROOTS`) is a root, and so is a call of a name an import binds one to;
+ * - **`literal`**: a `path.join` whose first name after the folder it starts from is a kept folder's (`KEPT`) is a root;
  * - **`propagation`**: a variable, or a variable assigned, whose value holds a root or a name that does is tainted, by its symbol, so a
  *   `run` declared in one function is not the `run` of another;
  * - **`returns`**: a function whose `return` holds one is tainted too, an arrow's body and a function declaration's alike;
@@ -13,13 +15,8 @@
  * - **`targets`**: an `fs` call that takes two paths (`TWO_PATHS`), a copy, a move or a link, hands `fs` its second argument too.
  *
  * A path is an `fs` call's first argument, and its second under `targets`: what is written is no path, so a text that names the inbox
- * passes. A file whose path reaches `fs` on purpose is named in `EXCEPTIONS`, through the declarations whose paths
- * may reach it, and why; any other root of that file is still refused, and so is an exception with no why, one whose `through` names no
- * declaration of its file, and one its file is clean without.
- *
- * Not followed: a path handed to a local function whose parameter reaches `fs`, a path built from `HOME` and `'runs'`, and the exported
- * path helpers of a run's own folders (`artifactsDir`, `inputsDir`) used with `fs` in another file: the run's
- * `artifacts`, `inputs`, the decision's and the api's detail read those, each a later card's.
+ * passes. Not followed: a path handed to a local function whose parameter reaches `fs`, one built by a string of its own rather than
+ * `path.join`, and a path kept in a record and read back from it.
  *
  * The test reads the api's sources: `turbo.json` makes `apps/*\/src` an input of this package's tests.
  */
@@ -40,7 +37,6 @@ import {
   isNamedImports,
   isNamespaceImport,
   isNonNullExpression,
-  isParameterDeclaration,
   isParenthesizedExpression,
   isPropertyAccessExpression,
   isReturnStatement,
@@ -54,21 +50,36 @@ import type { CallExpression, Expression, Identifier, Node, SignatureDeclaration
 import type { Checker, Symbol } from 'tsrs/sync';
 import { programOf } from 'test-kit/compiler';
 import { scratch } from 'test-kit/scratch';
+import { STORE_PATHS_BASELINE } from './store-paths.baseline.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
 /** The sources the guard reads, from the repository's root. */
 const SOURCES = ['packages/agent-orchestrator/src', 'apps/api/src'];
 
-/** The store's own files: the run store's (`runsDir`) and the inbox's (`inboxDir`). */
-const OWN = [
-  'packages/agent-orchestrator/src/record/record.store.ts',
-  'packages/agent-orchestrator/src/record/files.store.ts',
-  'packages/agent-orchestrator/src/runs/records.store.ts',
+/** The stores of the one layer that keeps the store's files. */
+const OWN = ['packages/agent-orchestrator/src/store-files/paths.store.ts', 'packages/agent-orchestrator/src/store-files/products.store.ts'];
+
+/** The functions whose call names a path the store keeps. */
+const ROOTS = [
+  'runsDir',
+  'artifactsDir',
+  'inboxDir',
+  'inputsDir',
+  'inputsRoot',
+  'cardsDir',
+  'workRoot',
+  'runCache',
+  'cloneCache',
+  'frozenDir',
+  'stepFilesAt',
+  'filesDir',
+  'checkCloseout',
+  'checkOutputFile',
 ];
 
-/** The functions whose call names a folder of the store. */
-const ROOTS = ['runsDir', 'inboxDir'];
+/** The folders under the store's root that hold what it keeps. */
+const KEPT = ['runs', 'worktrees', 'checks', 'caches', 'clones', 'frozen', 'files', 'inbox'];
 
 /** The modules whose calls are `fs`'s. */
 const FS_MODULES = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'];
@@ -79,22 +90,10 @@ const WRAPPERS = ['lstatOf', 'isDirectory', 'fileNames'];
 /** The `fs` calls whose second argument is a path too. */
 const TWO_PATHS = ['copyFile', 'cp', 'rename', 'link', 'symlink'].flatMap((name) => [name, `${name}Sync`]);
 
-type Rule = 'aliases' | 'propagation' | 'returns' | 'named' | 'wrappers' | 'targets';
+type Rule = 'aliases' | 'literal' | 'propagation' | 'returns' | 'named' | 'wrappers' | 'targets';
 
 /** The parts of the matcher, each of which a fixture proves. */
-const RULES: readonly Rule[] = ['aliases', 'propagation', 'returns', 'named', 'wrappers', 'targets'];
-
-type Exception = { through: readonly string[]; why: string };
-
-/** Each file whose paths from the store's folders reach `fs` on purpose, through the declarations named, and why. */
-const EXCEPTIONS: Readonly<Record<string, Exception>> = {
-  'packages/agent-orchestrator/src/frozen/former.store.ts': {
-    through: ['runFolder'],
-    why:
-      "the layout of before the frozen store, runs/<id>/{workflow,carried,dependencies,agents,home}, is the conversions' input alone, and the start of a run not yet converted: " +
-      "its folders are read, kept in the store and moved under imported/frozen/, never written: neither its record, a person's file nor the inbox",
-  },
-};
+const RULES: readonly Rule[] = ['aliases', 'literal', 'propagation', 'returns', 'named', 'wrappers', 'targets'];
 
 /** `node` without the parentheses, `as`, `satisfies` and `!` around it. */
 function unwrapped(node: Expression) {
@@ -149,13 +148,23 @@ function returnsOf(fn: SignatureDeclaration) {
   return out satisfies Expression[];
 }
 
+/** Whether `call` is a `path.join` whose first name after the folder it starts from is a kept folder's. */
+function isKeptJoin(call: CallExpression) {
+  const callee = unwrapped(call.expression);
+  const name = call.arguments[1];
+  return (
+    isPropertyAccessExpression(callee) &&
+    callee.name.text === 'join' &&
+    name !== undefined &&
+    isStringLiteral(name) &&
+    KEPT.includes(name.text)
+  );
+}
+
 type Site = { line: number; callee: string };
 
-/**
- * Each call of `source` that hands `fs` a path from the store's folders, by its line and its callee, under `rules`; a declaration
- * named in `through` taints nothing.
- */
-function sitesIn(source: SourceFile, checker: Checker, through: readonly string[], rules: readonly Rule[]) {
+/** Each call of `source` that hands `fs` a path the store keeps, by its line and its callee, under `rules`. */
+function sitesIn(source: SourceFile, checker: Checker, rules: readonly Rule[]) {
   const { roots, fsNames } = bindingsOf(source, rules);
   const tainted = new Set<number>();
   const symbolOf = (id: Identifier) =>
@@ -164,7 +173,7 @@ function sitesIn(source: SourceFile, checker: Checker, through: readonly string[
       : checker.getSymbolAtLocation(id)) satisfies Symbol | undefined;
   const isRoot = (call: CallExpression) => {
     const callee = unwrapped(call.expression);
-    return isIdentifier(callee) && roots.has(callee.text);
+    return (isIdentifier(callee) && roots.has(callee.text)) || (rules.includes('literal') && isKeptJoin(call));
   };
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
   const holds = (node: Node): boolean => {
@@ -190,10 +199,9 @@ function sitesIn(source: SourceFile, checker: Checker, through: readonly string[
     node.forEachChild(collect);
   };
   collect(source);
-  const live = seeds.filter((s) => !through.includes(s.name.text));
   for (let grew = rules.includes('propagation') || rules.includes('returns'); grew;) {
     grew = false;
-    for (const seed of live) {
+    for (const seed of seeds) {
       const symbol = symbolOf(seed.name);
       if (!symbol || tainted.has(symbol.id)) continue;
       const isFunction = seed.value().some((v) => isSignatureDeclaration(unwrappedNode(v)));
@@ -239,22 +247,6 @@ function pathArguments(call: CallExpression, fsNames: Bindings['fsNames'], rules
   return [] satisfies Expression[];
 }
 
-/** Every name a file declares: a variable's, a function's, a parameter's. */
-function declaredIn(source: SourceFile) {
-  const names = new Set<string>();
-  const visit = (node: Node) => {
-    if (
-      (isVariableDeclaration(node) || isFunctionDeclaration(node) || isParameterDeclaration(node)) &&
-      node.name &&
-      isIdentifier(node.name)
-    )
-      names.add(node.name.text);
-    node.forEachChild(visit);
-  };
-  visit(source);
-  return names satisfies Set<string>;
-}
-
 /**
  * One program over `texts`, written under a scratch folder, each file alone: no import resolved and no library read, so a symbol is
  * the file's own.
@@ -276,39 +268,39 @@ function programFrom(texts: ReadonlyMap<string, string>) {
 }
 
 const FIX =
-  'read and write it through the Run door (RunDoor), adding the method to RunStore (src/record/record.ts), or name the file in EXCEPTIONS ' +
-  '(test/store-paths.test.ts) with the declarations it goes through and why';
+  'add what it needs to a store of src/store-files/ (paths.store.ts) and call that: a count of test/store-paths.baseline.ts never grows';
 
-/** What `texts` break of the rule under `exceptions` and `rules`, each a sentence naming the file, the line and the fix. */
-function breaks(
-  texts: ReadonlyMap<string, string>,
-  exceptions: Readonly<Record<string, Exception>> = EXCEPTIONS,
-  rules: readonly Rule[] = RULES,
-) {
+/** Each file of `texts` outside the layer that hands `fs` a path the store keeps, and where, under `rules`. */
+function sitesOf(texts: ReadonlyMap<string, string>, rules: readonly Rule[] = RULES) {
   const { sources, checker, program } = programFrom(texts);
-  const out: string[] = [];
   try {
-    for (const [file, source] of sources) {
-      if (OWN.includes(file)) continue;
-      for (const site of sitesIn(source, checker, exceptions[file]?.through ?? [], rules))
-        out.push(`${file}:${site.line} hands ${site.callee} a path under runsDir() or inboxDir(): ${FIX}`);
-    }
-    for (const [file, exception] of Object.entries(exceptions)) {
-      const source = sources.get(file);
-      if (!exception.why.trim()) out.push(`${file}'s exception says no why: say why its paths reach fs outside the Run door`);
-      if (!source) {
-        out.push(`${file} is excepted but is not read: where it moved, rename its entry; else take it off`);
-        continue;
-      }
-      const declared = declaredIn(source);
-      const unknown = exception.through.filter((name) => !declared.has(name));
-      if (unknown.length) out.push(`${file}'s exception goes through ${unknown.join(', ')}, which it does not declare: name a declaration`);
-      else if (!sitesIn(source, checker, [], rules).length) out.push(`${file} hands fs no path of the store's: take its exception off`);
-    }
+    return new Map(
+      [...sources]
+        .filter(([file]) => !OWN.includes(file))
+        .map(([file, source]) => [file, sitesIn(source, checker, rules)] as const)
+        .filter(([, sites]) => sites.length > 0),
+    );
   } finally {
     program.dispose();
   }
-  return out satisfies string[];
+}
+
+/** What `texts` break of the rule, counted against `baseline`, each a sentence naming the file, where and the fix. */
+function breaks(
+  texts: ReadonlyMap<string, string>,
+  baseline: Readonly<Record<string, { readonly sites: number }>> = {},
+  rules: readonly Rule[] = RULES,
+) {
+  const found = sitesOf(texts, rules);
+  return [...new Set([...found.keys(), ...Object.keys(baseline)])].sort().flatMap((file) => {
+    const sites = found.get(file) ?? [];
+    const owed = baseline[file]?.sites ?? 0;
+    if (sites.length > owed)
+      return [
+        `${file} hands fs a path the store keeps at ${sites.map((s) => `${s.line} (${s.callee})`).join(', ')}, and may ${owed} times: ${FIX}`,
+      ];
+    return sites.length < owed ? [`${file} is down to ${sites.length} from ${owed}: lower its count in test/store-paths.baseline.ts`] : [];
+  }) satisfies string[];
 }
 
 /** Whether a file of a `src` is left out: a test, beside its code or in a `test` folder. */
@@ -328,7 +320,8 @@ const AT = 'packages/agent-orchestrator/src/new/new.verb.ts';
 
 const one = (text: string, file = AT) => new Map([[file, text]]) satisfies Map<string, string>;
 
-const HEAD = "import fs from 'node:fs';\nimport path from 'node:path';\nimport { inboxDir, runsDir } from '../record/record.store.ts';\n";
+const HEAD =
+  "import fs from 'node:fs';\nimport path from 'node:path';\nimport { inboxDir, runsDir } from '../store-files/paths.store.ts';\n";
 
 /** The fixtures the matcher refuses with no rule but its `ROOTS` and `FS_MODULES`'s default import. */
 const PLAIN = [
@@ -341,6 +334,9 @@ const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
   aliases: [
     "import fs from 'node:fs';\nimport { runsDir as runs } from '../record/record.store.ts';\nfs.readdirSync(runs());\n",
     "import fs from 'node:fs';\nimport { inboxDir as cards } from '../record/files.store.ts';\nfs.rmSync(cards(), { recursive: true });\n",
+  ],
+  literal: [
+    `import fs from 'node:fs';\nimport path from 'node:path';\nfs.rmSync(path.join(home, 'worktrees', id), { recursive: true });\n`,
   ],
   propagation: [
     `${HEAD}export function gone(id: string) {\n  const at = path.join(\n    runsDir(),\n    id,\n  );\n  fs.rmSync(at, { force: true });\n}\n`,
@@ -373,69 +369,45 @@ const PASSING = [
     "export function copied(run: { id: string }) {\n  fs.mkdirSync(path.join('/elsewhere', run.id));\n}\n",
   `${HEAD}import { folderPlace } from '../record/places.store.ts';\nfolderPlace(runsDir()).make(run, plan, step);\n`,
   "import fsp from 'node:fs/promises';\nimport { runsDir } from './x.ts';\nconst dir = path.join(runsDir(), id);\nawait fsp.writeFile(file, dir);\n",
+  `${HEAD}fs.readdirSync(path.join('src', name, 'files'));\n`,
 ];
 
 test('a fixture of each rule is one site with every rule on, over several lines too, naming its file, line and fix', () => {
-  for (const fixture of [...PLAIN, ...Object.values(FIXTURES).flat()]) assert.equal(breaks(one(fixture), {}).length, 1, fixture);
+  for (const fixture of [...PLAIN, ...Object.values(FIXTURES).flat()]) assert.equal(breaks(one(fixture)).length, 1, fixture);
   for (const fixture of PLAIN) assert.equal(breaks(one(fixture), {}, []).length, 1, `${fixture} with no rule`);
-  assert.deepEqual(breaks(one(PLAIN[0]), {}), [`${AT}:4 hands fs.readdirSync a path under runsDir() or inboxDir(): ${FIX}`]);
-  assert.match(breaks(one(FIXTURES.propagation[0]), {})[0], /^packages\/agent-orchestrator\/src\/new\/new\.verb\.ts:9 hands fs\.rmSync /);
+  assert.deepEqual([...sitesOf(one(PLAIN[0]))], [[AT, [{ line: 4, callee: 'fs.readdirSync' }]]]);
+  assert.equal(sitesOf(one(FIXTURES.propagation[0])).get(AT)?.[0]?.line, 9);
 });
 
 test("texts that name the store's folders and hand fs none of them pass: a message, a content, another function's run, a place", () => {
-  for (const text of PASSING) assert.deepEqual(breaks(one(text), {}), [], text);
+  for (const text of PASSING) assert.deepEqual(breaks(one(text)), [], text);
 });
 
-test("the store's own files may hand fs its folders", () => {
-  for (const file of OWN) assert.deepEqual(breaks(one(PLAIN[0], file), {}), [], file);
-  assert.equal(breaks(one(PLAIN[0], 'packages/agent-orchestrator/src/record/pause.store.ts'), {}).length, 1);
+test("the layer's own stores hand fs what the store keeps, and no file beside them does", () => {
+  for (const file of OWN) assert.deepEqual(breaks(one(PLAIN[0], file)), [], file);
+  assert.equal(breaks(one(PLAIN[0], 'packages/agent-orchestrator/src/store-files/products.verb.ts')).length, 1);
 });
 
 test('REFUSED: each rule does work — its fixtures are refused with it, and pass with it taken out', () => {
   for (const rule of RULES) {
     const others = RULES.filter((r) => r !== rule);
     for (const fixture of FIXTURES[rule]) {
-      assert.equal(breaks(one(fixture), {}).length, 1, `${fixture} is refused with every rule on`);
+      assert.equal(breaks(one(fixture)).length, 1, `${fixture} is refused with every rule on`);
       assert.deepEqual(breaks(one(fixture), {}, others), [], `${fixture} passes without ${rule}`);
     }
   }
 });
 
-const AGENTS = 'packages/agent-orchestrator/src/steps/files.store.ts';
-const AGENTS_TEXT =
-  `${HEAD}export const stepFilesDir = (run: { id: string }, step: string) => path.join(runsDir(), run.id, 'steps', step);\n` +
-  'export function render(run: { id: string }, step: string) {\n  const dir = stepFilesDir(run, step);\n  fs.mkdirSync(dir);\n}\n';
-
-test('an exception lets its declarations through, and no other root of its file', () => {
-  const excepted = { [AGENTS]: { through: ['stepFilesDir'], why: 'its own' } };
-  assert.equal(breaks(one(AGENTS_TEXT, AGENTS), {}).length, 1, 'refused without the exception');
-  assert.deepEqual(breaks(one(AGENTS_TEXT, AGENTS), excepted), []);
-  assert.deepEqual(breaks(one(`${AGENTS_TEXT}fs.readdirSync(runsDir());\n`, AGENTS), excepted), [
-    `${AGENTS}:9 hands fs.readdirSync a path under runsDir() or inboxDir(): ${FIX}`,
-  ]);
+test('REFUSED: a file over its count, one under it, and one its count still names that is clean or gone', () => {
+  const twice = one(`${PLAIN[0]}fs.rmSync(runsDir());\n`);
+  assert.deepEqual(breaks(twice, { [AT]: { sites: 2 } }), []);
+  for (const sites of [1, 3]) assert.equal(breaks(twice, { [AT]: { sites } }).length, 1, `counted ${sites}`);
+  assert.equal(breaks(one('export {};\n'), { [AT]: { sites: 1 } }).length, 1);
+  assert.equal(breaks(new Map(), { [AT]: { sites: 1 } }).length, 1);
 });
 
-test('REFUSED: a function seed is tainted by its returns alone, and an exception goes through a parameter', () => {
+test('REFUSED: a function seed is tainted by its returns alone', () => {
   for (const fixture of FIXTURES.returns) assert.equal(breaks(one(fixture), {}, ['returns']).length, 1, fixture);
-  const excepted = { [AGENTS]: { through: ['stepFilesDir', 'step'], why: 'its own' } };
-  assert.deepEqual(breaks(one(AGENTS_TEXT, AGENTS), excepted), []);
-});
-
-test('REFUSED: an exception with no why, one through a name its file does not declare, one not needed, one for no file', () => {
-  const texts = one(AGENTS_TEXT, AGENTS);
-  assert.deepEqual(breaks(texts, { [AGENTS]: { through: ['stepFilesDir'], why: ' ' } }), [
-    `${AGENTS}'s exception says no why: say why its paths reach fs outside the Run door`,
-  ]);
-  assert.deepEqual(breaks(texts, { [AGENTS]: { through: ['stepFilesDir', 'nowhere'], why: 'its own' } }), [
-    `${AGENTS}'s exception goes through nowhere, which it does not declare: name a declaration`,
-  ]);
-  const clean = `${HEAD}export const stepFilesDir = (run: { id: string }, step: string) => path.join(runsDir(), run.id, step);\n`;
-  assert.deepEqual(breaks(one(clean, AGENTS), { [AGENTS]: { through: ['stepFilesDir'], why: 'its own' } }), [
-    `${AGENTS} hands fs no path of the store's: take its exception off`,
-  ]);
-  assert.deepEqual(breaks(new Map(), { [AGENTS]: { through: [], why: 'its own' } }), [
-    `${AGENTS} is excepted but is not read: where it moved, rename its entry; else take it off`,
-  ]);
 });
 
 test("the scan reads the orchestrator's and the api's src, and no test nor file outside them", () => {
@@ -456,9 +428,9 @@ test("the scan reads the orchestrator's and the api's src, and no test nor file 
   assert.deepEqual(sourcesOf(root), ['apps/api/src/b.ts', 'packages/agent-orchestrator/src/a.ts']);
 });
 
-test("no file of the orchestrator's or the api's src hands fs a path of the store's folders, but its own and the exceptions", () => {
+test("no file of the orchestrator's or the api's src outside the layer hands fs a path the store keeps, but the debt counted", () => {
   const files = sourcesOf(ROOT);
   for (const file of [...OWN, 'packages/agent-orchestrator/src/forget/forget.verb.ts', 'apps/api/src/app.ts'])
     assert.ok(files.includes(file), `the scan reads ${file}, and a misrooted scan passes for nothing`);
-  assert.deepEqual(breaks(new Map(files.map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]))), []);
+  assert.deepEqual(breaks(new Map(files.map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')])), STORE_PATHS_BASELINE), []);
 });

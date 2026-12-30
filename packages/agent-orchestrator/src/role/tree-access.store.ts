@@ -1,8 +1,8 @@
 /** The access a factory's tree carries: its Roles, RoleBindings and ClusterRoleBindings, read off their files. */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Result, Schema } from 'effect';
 import { ClusterRoleBindingSpec, RoleBindingSpec, RoleSpec } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import type { AccessKind } from '../../contracts/access-applied.contract.ts';
 import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import type { AccessDocument } from './applied.ts';
@@ -53,10 +53,10 @@ export function accessIn(tree: string) {
   const documents: AccessDocument[] = [];
   for (const { kind, holder, leaf } of ACCESS_FILES) {
     const dir = path.join(tree, holder);
-    const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
-    for (const name of names.filter((n) => fs.existsSync(path.join(dir, n, leaf)))) {
+    const names = fileReads.existsSync(dir) ? fileReads.readdirSync(dir).sort() : [];
+    for (const name of names.filter((n) => fileReads.existsSync(path.join(dir, n, leaf)))) {
       const file = `${holder}/${name}/${leaf}`;
-      const read = accessSpecOf(fs.readFileSync(path.join(tree, file), 'utf8'), kind);
+      const read = accessSpecOf(fileReads.readFileSync(path.join(tree, file), 'utf8'), kind);
       if (read.why !== undefined) return { unread: file, why: read.why };
       documents.push({ kind, name, spec: read.spec });
     }

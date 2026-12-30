@@ -78,7 +78,7 @@ export { CopyButton } from './CopyButton';
 export { Facts } from './Facts';
 export { FactoryTag, FactoryTags } from './FactoryTags';
 export { Fold } from './Fold';
-export { Form, type FormAction, FormFields, FormSection } from './Form';
+export { Form, type FormAction, FormFields, FormSection, FormsFloat } from './Form';
 export { FormField } from './FormField';
 export { FrameGrid, type PageSpan } from './FrameGrid';
 export { ListFilter, NothingMatches } from './ListFilter';

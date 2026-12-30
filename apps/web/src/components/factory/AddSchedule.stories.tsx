@@ -5,6 +5,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { http, HttpResponse } from 'msw';
 import { AddSchedule, AddScheduleForm } from './AddSchedule';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
+import { floating } from '../../../.storybook/floating';
 
 const SCHEDULE = '/api/namespaces/:namespace/schedules/:name';
 const WORKFLOWS = ['build', 'quick', 'janitor'];
@@ -18,6 +19,7 @@ const meta: Meta<typeof AddScheduleForm> = {
   component: AddScheduleForm,
   args: { workflows: WORKFLOWS, scheduled: ['janitor'], onAdd: fn(), onCancel: fn() },
   decorators: [
+    floating,
     (Story) => (
       <div className="max-w-[560px] p-4">
         <Story />

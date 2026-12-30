@@ -14,7 +14,7 @@ import { EngineService, tried, trustedFolder, type Engine } from '../runtime-cli
 import { taskSpend, type Spend } from '../status/status.ts';
 import { bridgeOf, type Bridge } from '../views/views.verb.ts';
 import type { EnginePhase } from '../views/views-words.ts';
-import { nemiaDir, promptAllows, readUntrusted } from './nemia.store.ts';
+import { nemiaDir, readAllows, readUntrusted } from './nemia.store.ts';
 
 /**
  * Where Nemia is, as `nemia status` answers: her task, its phase and its session where one is filed; how a person reaches her session
@@ -84,7 +84,7 @@ const statusNow = (e: Engine) =>
       state: her.state,
       outdated: her.outdated,
       spend: view === undefined ? null : spendOf(view),
-      allows: yield* tried(() => promptAllows(home)),
+      allows: yield* tried(() => readAllows(home)),
       bindings: her.bindings.map((one) => ({ factory: one.factory, binding: one.name, role: one.role })),
       untrusted,
       unkept: her.unkept ?? null,

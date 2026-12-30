@@ -1,0 +1,43 @@
+# What the runtime's journals hold, who reads them once a run is over, and what packing them gives back, 2026-12-30
+
+Taken on the read-only copy of the live store of 2026-12-30T05:56:57Z, its database copied to a temporary folder held in memory, so the
+times leave out what a disk's flush adds to each transaction. The sweep is the daemon's own (`journalsPackedOnce`, at the copy's time),
+in a process of its own; the daemon's memory is of the real daemon (`warm.ts --passes 1 --idle 40`) on a seeded store.
+
+## What the journals hold: 26,920 tasks, 247,513 entries, 201 MB of text
+
+The table took 237 MB and its index 16 MB of a database of 384 MB.
+
+| kind | entries | MB | who reads it once the run is over |
+|---|---|---|---|
+| `filed` | 26,920 | 99.2 (the task's configuration 68.5) | a step's page, a retry, and any view of the task |
+| `ended` | 27,329 | 77.9 (closeouts 57.2) | a run judged again, a step's page, the steps handed its closeout, the stats |
+| `starting`, `spawned`, `settled` | 81,579 | 11.5 | a run judged again: its attempts, times and outcome |
+| `waits` | 43,712 | 5.7 | almost nobody |
+| `image` | 30,748 | 4.3 | almost nobody |
+| `admitted` | 27,326 | 1.4 | almost nobody |
+| the eleven others | 9,899 | 0.9 | almost nobody |
+
+## The first sweep, each journal kept whole for three days
+
+| | before | after |
+|---|---|---|
+| entries in rows of their own | 247,513, 201 MB | 25,718, 22.2 MB |
+| packed | none | 24,060 journals, 178.8 MB of text in 716 packs of 26.2 MB, and 4.4 MB of summaries |
+| the database's file, once rebuilt (`VACUUM`) | 384.3 MB | 193.4 MB |
+| journals a new process reads for its first disk measure | 26,920 in 2.3 s | 2,860 in 0.6 s, the same answer |
+| every journal read once, one by one | 2.4 s | 3.0 s |
+
+Every task's entries read back the same after it (a digest of each, of 26,920), and every stamp stood. No foreign key was broken.
+
+- The sweep took 5.9 s in 716 transactions: 7.0 ms at the median, 13.4 ms at the 99th in a hundred, 24.0 ms the longest. The event loop
+  was held 15 ms at most.
+- The rebuild that the keyspace's compaction then asks for held the database 0.8 s, once, and left a write-ahead log of 196 MB, which the
+  next write that starts it over cuts to 8 MiB.
+- A second look, with nothing due, took 29 ms.
+- In a process that does nothing else, resident memory went from 228 MB to 408 MB at its peak.
+
+## The daemon's resident memory
+
+On a seeded store of 2,000 finished runs (10,000 tasks, 39 MB of text), the real daemon peaked at 604 MB with every journal due, packed as
+it started, and at 587 MB with none due.

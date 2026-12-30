@@ -8,6 +8,7 @@ import { seeded } from '../../../.storybook/fixtures/proposals';
 import { phone } from 'ui/stories/phone';
 import { AddLibrarySkill, AddLibrarySkillForm } from './AddLibrarySkill';
 import type { CatalogOption, PlanState } from './SkillSource';
+import { floating } from '../../../.storybook/floating';
 
 /** The commit each look finds. */
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
@@ -84,6 +85,7 @@ const meta: Meta<typeof AddLibrarySkillForm> = {
     onCancel: fn(),
   },
   decorators: [
+    floating,
     (Story) => (
       <div className="max-w-[640px] p-4">
         <Story />

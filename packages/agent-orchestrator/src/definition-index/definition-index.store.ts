@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Effect } from 'effect';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { FactoryDoor, listedAt } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
@@ -79,13 +80,13 @@ const treeDigest = (dir: string) => {
     for (const entry of entriesOf(at).sort()) {
       if (entry === '.git') continue;
       const full = path.join(at, entry);
-      const stat = fs.lstatSync(full, { throwIfNoEntry: false });
+      const stat = fileReads.lstatSync(full, { throwIfNoEntry: false });
       if (stat === undefined) continue;
       if (stat.isDirectory()) walk(full, path.join(rel, entry));
       else {
         hash.update(path.join(rel, entry));
         try {
-          hash.update(stat.isSymbolicLink() ? `link:${fs.readlinkSync(full)}` : fs.readFileSync(full));
+          hash.update(stat.isSymbolicLink() ? `link:${fs.readlinkSync(full)}` : fileReads.readFileSync(full));
         } catch (err) {
           hash.update(`unreadable:${(err as Error).message}`);
         }
@@ -308,12 +309,12 @@ const rootsPrint = Effect.fnUntraced(function* (roots: readonly string[]) {
   const hash = createHash('sha1');
   const seen = new Set<string>();
   const walk = (at: string) => {
-    const link = fs.lstatSync(at, { throwIfNoEntry: false });
-    const stat = link?.isSymbolicLink() === true ? fs.statSync(at, { throwIfNoEntry: false }) : link;
+    const link = fileReads.lstatSync(at, { throwIfNoEntry: false });
+    const stat = link?.isSymbolicLink() === true ? fileReads.statSync(at, { throwIfNoEntry: false }) : link;
     if (link === undefined) return;
     hash.update(`${at}\0${link.mtimeMs}\0${stat?.mtimeMs}\0${stat?.size}\0${stat?.isDirectory() === true ? 'd' : 'f'}\n`);
-    if (stat?.isDirectory() !== true || seen.has(fs.realpathSync(at))) return;
-    seen.add(fs.realpathSync(at));
+    if (stat?.isDirectory() !== true || seen.has(fileReads.realpathSync(at))) return;
+    seen.add(fileReads.realpathSync(at));
     for (const entry of entriesOf(at).sort()) if (entry !== '.git' && entry !== 'node_modules') walk(path.join(at, entry));
   };
   for (const root of roots) {

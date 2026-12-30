@@ -1,0 +1,158 @@
+# What a run's page reads once a GET looks at each file once, beside page3.json: the same copy and the same run
+
+Each bar was set by the design, before the build; a read is one call that opens, reads, lists or stats a path, a visit is one after the first.
+
+| address, asked alone | before | bar | now | calls asked of one path twice or more |
+| --- | ---: | ---: | ---: | --- |
+| agents of the default factory | 2,599 | 700 | 502 | none |
+| readiness | 1,548 | 500 | 272 | 6, below |
+| factories | 887 | 520 | 512 | 6, below |
+| factory commands | 510 | 30 | 16 | none |
+| cards in play | 430 | 30 | 19 | none |
+| a whole visit | 7,072 | 3,200 | 2,479 | |
+
+None of the five reads a file of the running code. The six calls repeated by readiness and by factories are not the stores': five are git's
+own look at a volume's `.git` (HEAD, objects, refs, commondir and its real path), in the git place, and one is the runtime's read of
+`.claude.json`, asked once for each of its two questions of a folder's trust. What is left of the agents and the factories is one `lstat` of
+each path of the factories' trees, which is what shows an edit by hand on the next read.
+
+The copy was made on a disk (TMPDIR), where the measure held 2.1 GB at most; under a temp folder kept in memory the copy alone is over 7 GB.
+
+Opening the page of run library-the-library-shows-ne-e703 of ~/store-copy-measure/store (8 steps) in Chromium 1440x900, 3 cold visits, on c83663c9c.
+Machine: AMD EPYC-Genoa Processor, 8 cores, load 3.34. Times are read beside the load; requests and bytes are the figures.
+
+Beside the baseline taken on 8b02ab6a0:
+
+| figure | now | baseline | ratio |
+| --- | ---: | ---: | ---: |
+| requests, all | 148 | 134 | 1.10x |
+| requests, board | 115 | 113 | 1.02x |
+| requests, api | 31 | 19 | 1.63x |
+| requests, picture | 0 | 0 | — |
+| requests, stream | 2 | 2 | 1.00x |
+| requests, other | 0 | 0 | — |
+| bytes on the wire, all | 1482.9 KB | 1143.5 KB | 1.30x |
+| bytes, board | 1328.5 KB | 1059.9 KB | 1.25x |
+| bytes, api | 154.4 KB | 83.6 KB | 1.85x |
+| bytes, picture | 0.0 KB | 0.0 KB | — |
+| bytes, stream | 0.0 KB | 0.0 KB | — |
+| bytes, other | 0.0 KB | 0.0 KB | — |
+| first draw, p50 | 616 ms | 636 ms | 0.97x |
+| title in the page, p50 | 599 ms | 613 ms | 0.98x |
+| settled, p50 | 2547 ms | 1565 ms | 1.63x |
+
+The request count varies between visits: read each visit in the JSON.
+
+Files and folders the server read, beside the baseline:
+
+| when | now | baseline | ratio |
+| --- | ---: | ---: | ---: |
+| visit 1 | 3778 | 12888 | 0.29x |
+| visit 2 | 2477 | 7072 | 0.35x |
+| visit 3 | 2479 | 7072 | 0.35x |
+| /api/factories?limit=500 | 512 | 887 | 0.58x |
+| /api/namespaces/default/agents?limit=500&origin=user | 502 | 2599 | 0.19x |
+| /api/readiness | 272 | 1548 | 0.18x |
+| /api/runs/:run | 86 | 153 | 0.56x |
+| /api/runs/:run/record?include=timeline | 63 | 97 | 0.65x |
+| /api/nemia | 59 | 59 | 1.00x |
+| /api/runs/:run/record?include=changed | 26 | 26 | 1.00x |
+| /api/nemia/chat | 24 | 24 | 1.00x |
+| /api/namespaces/nemia/runs?limit=500&fieldSelector=status.state%21%3Dfinished | 20 | 20 | 1.00x |
+| /api/runs?limit=500&fieldSelector=status.state%21%3Dfinished | 20 | 20 | 1.00x |
+| /api/namespaces/nemia/cards?limit=500&fieldSelector=status.inPlay%3Dtrue | 19 | 430 | 0.04x |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--add-opens-the-sheet.png%3Fat%3D2cd27338ac1304a62956fe5f96d9899a23f93dc6 | 17 | — | — |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--adding-a-skill.png%3Fat%3D2cd27338ac1304a62956fe5f96d9899a23f93dc6 | 17 | — | — |
+| /api/runs/:run/changed/files/:file?at=2cd27338ac1304a62956fe5f96d9899a23f93dc6&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--add-opens-the-sheet.png%3Fat%3D172f05cbc2eaac622c9f4c86735e22d4fbe97721 | 17 | — | — |
+| /api/runs/:run/changed/files/:file?at=2cd27338ac1304a62956fe5f96d9899a23f93dc6&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--adding-a-skill.png%3Fat%3D172f05cbc2eaac622c9f4c86735e22d4fbe97721 | 17 | — | — |
+| /api/factorycommands | 16 | 510 | 0.03x |
+| /api/runs/:run/record?include=lines | 10 | 16 | 0.63x |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail | 10 | — | — |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail | 10 | — | — |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail | 10 | — | — |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail | 10 | — | — |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail | 10 | — | — |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail | 10 | — | — |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail | 10 | — | — |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail | 10 | — | — |
+| /api/namespaces/nemia/proposals?limit=500&fieldSelector=status.phase%3Dwaiting | 9 | 15 | 0.60x |
+| /api/daemon?include=daemon | 5 | 5 | 1.00x |
+| /api/pause?include=paused | 3 | 3 | 1.00x |
+| /api/wall | 3 | 3 | 1.00x |
+| /api/daemon?include=quota | 2 | 2 | 1.00x |
+| /api/server?include=version | 2 | 2 | 1.00x |
+
+Routes of the api and its pictures, over every visit:
+
+| route | requests | bytes |
+| --- | ---: | ---: |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail | 24 | 82.4 KB |
+| /api/runs?limit=500&fieldSelector=status.state%21%3Dfinished | 3 | 77.6 KB |
+| /api/namespaces/nemia/runs?limit=500&fieldSelector=status.state%21%3Dfinished | 3 | 77.6 KB |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--adding-a-skill.png%3Fat%3D2cd27338ac1304a62956fe5f96d9899a23f93dc6 | 3 | 42.6 KB |
+| /api/runs/:run/changed/files/:file?at=2cd27338ac1304a62956fe5f96d9899a23f93dc6&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--adding-a-skill.png%3Fat%3D172f05cbc2eaac622c9f4c86735e22d4fbe97721 | 3 | 42.1 KB |
+| /api/runs/:run | 4 | 29.7 KB |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--add-opens-the-sheet.png%3Fat%3D2cd27338ac1304a62956fe5f96d9899a23f93dc6 | 3 | 23.4 KB |
+| /api/runs/:run/changed/files/:file?at=2cd27338ac1304a62956fe5f96d9899a23f93dc6&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--add-opens-the-sheet.png%3Fat%3D172f05cbc2eaac622c9f4c86735e22d4fbe97721 | 3 | 21.9 KB |
+| /api/namespaces/nemia/cards?limit=500&fieldSelector=status.inPlay%3Dtrue | 3 | 21.0 KB |
+| /api/factories?limit=500 | 3 | 10.6 KB |
+| /api/readiness | 3 | 10.3 KB |
+| /api/runs/:run/record?include=timeline | 3 | 6.5 KB |
+| /api/nemia/chat | 3 | 4.3 KB |
+| /api/runs/:run/record?include=changed | 3 | 2.8 KB |
+| /api/factorycommands | 3 | 2.6 KB |
+| /api/daemon?include=quota | 3 | 2.4 KB |
+| /api/daemon?include=daemon | 3 | 2.3 KB |
+| /api/namespaces/nemia/proposals?limit=500&fieldSelector=status.phase%3Dwaiting | 3 | 2.1 KB |
+| /api/runs/:run/record?include=lines | 3 | 1.9 KB |
+| /api/nemia | 3 | 1.6 KB |
+| /api/namespaces/default/agents?limit=500&origin=user | 3 | 1.4 KB |
+| /api/pause?include=paused | 4 | 1.3 KB |
+| /api/server?include=version | 3 | 1.3 KB |
+| /api/wall | 3 | 1.2 KB |
+
+What the server read of the disk and the database:
+
+| when | files and folders read | by call | calls asked of one path twice or more | existence checks | database rows |
+| --- | --- | --- | ---: | --- | --- |
+| visit 1 | 3778: factory trees 1778, beside the copy: dist 575, the code running 537, <store>/clones/… 257, <store>/nemia/… 109 | lstat 1781, read 701, stat 650, open 400 | 857 | 1038: <store>/clones/… 406, factory trees 280, the code running 158 | 12209: cards 4068, card_claims 2793, runs 1395, run_children 1306, proposals 609 |
+| visit 2 | 2477: factory trees 1180, beside the copy: dist 575, <store>/clones/… 202, <store>/nemia/… 80, the code running 79 | lstat 1492, stat 609, read 272, readdir 62 | 775 | 820: <store>/clones/… 343, factory trees 277, <store>/db/… 40 | 11840: cards 4068, card_claims 2793, runs 1390, run_children 1306, proposals 609 |
+| visit 3 | 2479: factory trees 1180, beside the copy: dist 575, <store>/clones/… 202, <store>/nemia/… 80, the code running 79 | lstat 1492, stat 611, read 272, readdir 62 | 775 | 820: <store>/clones/… 343, factory trees 277, <store>/db/… 40 | 11841: cards 4068, card_claims 2793, runs 1390, run_children 1306, proposals 609 |
+| 10 s with no page open | 0: none | none | 0 | 0: none | 0: none |
+| /api/factories?limit=500, alone | 512: factory trees 465, <store>/clones/… 26, factory folders: the rest 10, outside the store 4, harness folders: the rest 2 | lstat 504, stat 6, read 2 | 6 | 126: factory trees 113, <store>/clones/… 12, <store>/db/… 1 | 194: definitions 75, applied 48, factories 44, store_revision 22, servers 4 |
+| /api/namespaces/default/agents?limit=500&origin=user, alone | 502: factory trees 465, <store>/clones/… 18, factory folders: the rest 11, <store>/custom-instructions/… 2, <store>/workflows/… 2 | lstat 502 | 0 | 114: factory trees 113, <store>/db/… 1 | 431: definitions 225, applied 80, factories 80, store_revision 45, standing_tokens 1 |
+| /api/readiness, alone | 272: factory trees 220, <store>/clones/… 17, factory folders: the rest 13, <store>/custom-instructions/… 5, <store>/fixes/… 3 | lstat 261, stat 7, read 4 | 6 | 44: factory trees 24, <store>/clones/… 14, the code running 3 | 1350: runs 1338, applied 4, factories 4, store_revision 2, standing_tokens 1 |
+| /api/runs/:run, alone | 86: the code running 18, runtime program: run files 14, factory trees 9, step files: handed over 8, factory folders: the rest 5 | lstat 37, readdir 18, read 15, open 11 | 5 | 22: step files: folders 9, the code running 6, factory trees 3 | 119: task_events 38, run_asks 25, applied 12, factories 12, cluster_role_bindings 9 |
+| /api/runs/:run/record?include=timeline, alone | 63: the code running 18, runtime program: run files 14, factory trees 7, factory folders: the rest 5, runtime command: run files 4 | lstat 18, read 15, readdir 14, open 11 | 41 | 165: <store>/frozen/… 33, factory trees 24, <store>/clones/… 22 | 86: task_events 38, run_asks 24, applied 8, factories 8, store_revision 4 |
+| /api/nemia, alone | 59: the code running 43, <store>/nemia/… 11, beside the copy: claude 2, <store>/person-tokens 1, <store>/subscriptions 1 | read 27, readdir 15, open 14, lstat 3 | 4 | 1: <store>/db/… 1 | 2: standing_tokens 1, task_events 1 |
+| /api/runs/:run/record?include=changed, alone | 26: <store>/clones/… 23, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 13, stat 12, read 1 | 8 | 57: <store>/clones/… 55, <store>/db/… 2 | 2: runs 1, standing_tokens 1 |
+| /api/nemia/chat, alone | 24: <store>/nemia/… 10, runtime attached: run files 8, beside the copy: claude 4, <store>/person-tokens 1, <store>/tokens 1 | read 18, readdir 4, lstat 2 | 2 | 5: runtime attached: run files 4, <store>/db/… 1 | 14: task_events 12, runs 1, standing_tokens 1 |
+| /api/namespaces/nemia/runs?limit=500&fieldSelector=status.state%21%3Dfinished, alone | 20: outside the store 12, runtime claude: run files 6, <store>/person-tokens 1, <store>/tokens 1 | read 15, open 3, lstat 2 | 1 | 4: runtime attached: run files 3, <store>/db/… 1 | 29: runs 12, run_duties 9, task_events 6, standing_tokens 1, store_revision 1 |
+| /api/runs?limit=500&fieldSelector=status.state%21%3Dfinished, alone | 20: outside the store 12, runtime claude: run files 6, <store>/person-tokens 1, <store>/tokens 1 | read 15, open 3, lstat 2 | 1 | 4: runtime attached: run files 3, <store>/db/… 1 | 29: runs 12, run_duties 9, task_events 6, standing_tokens 1, store_revision 1 |
+| /api/namespaces/nemia/cards?limit=500&fieldSelector=status.inPlay%3Dtrue, alone | 19: <store>/files/… 5, factory folders: the rest 5, factory trees 4, <store>/factories 1, <store>/inbox 1 | lstat 19 | 0 | 1: <store>/db/… 1 | 8421: cards 4068, card_claims 2793, run_children 1306, changes 132, card_tries 102 |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--add-opens-the-sheet.png%3Fat%3D2cd27338ac1304a62956fe5f96d9899a23f93dc6, alone | 17: <store>/clones/… 14, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 9, stat 8 | 8 | 31: <store>/clones/… 30, <store>/db/… 1 | 3: runs 2, standing_tokens 1 |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--adding-a-skill.png%3Fat%3D2cd27338ac1304a62956fe5f96d9899a23f93dc6, alone | 17: <store>/clones/… 14, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 9, stat 8 | 8 | 31: <store>/clones/… 30, <store>/db/… 1 | 3: runs 2, standing_tokens 1 |
+| /api/runs/:run/changed/files/:file?at=2cd27338ac1304a62956fe5f96d9899a23f93dc6&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--add-opens-the-sheet.png%3Fat%3D172f05cbc2eaac622c9f4c86735e22d4fbe97721, alone | 17: <store>/clones/… 14, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 9, stat 8 | 8 | 31: <store>/clones/… 30, <store>/db/… 1 | 3: runs 2, standing_tokens 1 |
+| /api/runs/:run/changed/files/:file?at=2cd27338ac1304a62956fe5f96d9899a23f93dc6&as=preview&beside=%2Fapi%2Fruns%2Flibrary-the-library-shows-ne-e703%2Fchanged%2Ffiles%2Fapps%252Fweb%252Ftest%252Fapproved%252Fpages-blockspage--adding-a-skill.png%3Fat%3D172f05cbc2eaac622c9f4c86735e22d4fbe97721, alone | 17: <store>/clones/… 14, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 9, stat 8 | 8 | 31: <store>/clones/… 30, <store>/db/… 1 | 3: runs 2, standing_tokens 1 |
+| /api/factorycommands, alone | 16: factory trees 8, factory folders: the rest 5, <store>/factories 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 12, stat 4 | 0 | 1: <store>/db/… 1 | 11: applied 4, factories 4, store_revision 2, standing_tokens 1 |
+| /api/runs/:run/record?include=lines, alone | 10: factory folders: the rest 5, <store>/cordon 1, <store>/factories 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 9, read 1 | 1 | 2: <store>/db/… 2 | 12: applied 4, factories 4, store_revision 2, runs 1, standing_tokens 1 |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail, alone | 10: <store>/clones/… 7, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 6, stat 4 | 7 | 16: <store>/clones/… 15, <store>/db/… 1 | 2: runs 1, standing_tokens 1 |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail, alone | 10: <store>/clones/… 7, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 6, stat 4 | 7 | 16: <store>/clones/… 15, <store>/db/… 1 | 2: runs 1, standing_tokens 1 |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail, alone | 10: <store>/clones/… 7, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 6, stat 4 | 7 | 16: <store>/clones/… 15, <store>/db/… 1 | 2: runs 1, standing_tokens 1 |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail, alone | 10: <store>/clones/… 7, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 6, stat 4 | 7 | 16: <store>/clones/… 15, <store>/db/… 1 | 2: runs 1, standing_tokens 1 |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail, alone | 10: <store>/clones/… 7, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 6, stat 4 | 7 | 16: <store>/clones/… 15, <store>/db/… 1 | 2: runs 1, standing_tokens 1 |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail, alone | 10: <store>/clones/… 7, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 6, stat 4 | 7 | 16: <store>/clones/… 15, <store>/db/… 1 | 2: runs 1, standing_tokens 1 |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail, alone | 10: <store>/clones/… 7, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 6, stat 4 | 7 | 16: <store>/clones/… 15, <store>/db/… 1 | 2: runs 1, standing_tokens 1 |
+| /api/runs/:run/changed/files/:file?at=172f05cbc2eaac622c9f4c86735e22d4fbe97721&as=thumbnail, alone | 10: <store>/clones/… 7, <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 6, stat 4 | 7 | 16: <store>/clones/… 15, <store>/db/… 1 | 2: runs 1, standing_tokens 1 |
+| /api/namespaces/nemia/proposals?limit=500&fieldSelector=status.phase%3Dwaiting, alone | 9: factory folders: the rest 5, <store>/factories 1, <store>/person-tokens 1, <store>/tokens 1, factory trees 1 | lstat 9 | 0 | 1: <store>/db/… 1 | 1058: proposals 609, proposal_objects 434, store_revision 6, applied 4, factories 4 |
+| /api/daemon?include=daemon, alone | 5: <store>/daemon.json 1, <store>/person-tokens 1, <store>/standing.json 1, <store>/tick-stats.json 1, <store>/tokens 1 | read 3, lstat 2 | 0 | 1: <store>/db/… 1 | 1: standing_tokens 1 |
+| /api/pause?include=paused, alone | 3: <store>/cordon 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 3 | 0 | 1: <store>/db/… 1 | 1: standing_tokens 1 |
+| /api/wall, alone | 3: <store>/bare.json 1, <store>/person-tokens 1, <store>/tokens 1 | lstat 2, read 1 | 0 | 1: <store>/db/… 1 | 1: standing_tokens 1 |
+| /api/daemon?include=quota, alone | 2: <store>/person-tokens 1, <store>/tokens 1 | lstat 2 | 0 | 1: <store>/db/… 1 | 1: standing_tokens 1 |
+| /api/server?include=version, alone | 2: <store>/person-tokens 1, <store>/tokens 1 | lstat 2 | 0 | 1: <store>/db/… 1 | 1: standing_tokens 1 |
+| /api/runs?limit=50, alone | 2: <store>/person-tokens 1, <store>/tokens 1 | lstat 2 | 0 | 1: <store>/db/… 1 | 104: runs 52, run_duties 50, standing_tokens 1, store_revision 1 |
+| /api/runs?limit=50, alone | 2: <store>/person-tokens 1, <store>/tokens 1 | lstat 2 | 0 | 1: <store>/db/… 1 | 104: runs 52, run_duties 50, standing_tokens 1, store_revision 1 |
+| /api/runs?limit=50, alone | 2: <store>/person-tokens 1, <store>/tokens 1 | lstat 2 | 0 | 1: <store>/db/… 1 | 104: runs 52, run_duties 50, standing_tokens 1, store_revision 1 |
+| /api/namespaces/nemia/runs?limit=50, alone | 2: <store>/person-tokens 1, <store>/tokens 1 | lstat 2 | 0 | 1: <store>/db/… 1 | 104: runs 52, run_duties 50, standing_tokens 1, store_revision 1 |
+| /api/namespaces/nemia/runs?limit=50, alone | 2: <store>/person-tokens 1, <store>/tokens 1 | lstat 2 | 0 | 1: <store>/db/… 1 | 104: runs 52, run_duties 50, standing_tokens 1, store_revision 1 |
+| /api/namespaces/nemia/runs?limit=50, alone | 2: <store>/person-tokens 1, <store>/tokens 1 | lstat 2 | 0 | 1: <store>/db/… 1 | 104: runs 52, run_duties 50, standing_tokens 1, store_revision 1 |

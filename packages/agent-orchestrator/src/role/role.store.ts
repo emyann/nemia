@@ -9,9 +9,9 @@
  * naming a resource or verb the api does not serve refused; `check` makes the write's refusals and writes nothing.
  * Every function here takes the store's root as a required `home: string`.
  */
-import fs from 'node:fs';
 import { Context, Effect, Result, Schema } from 'effect';
 import { ClusterRoleBindingSpec, RoleBindingSpec, RoleSpec, type RoleSubject } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { agentNameRefusal } from '../agents/agents.ts';
@@ -397,7 +397,7 @@ export function roleRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect
  */
 export const rootedKeyspace = (home: string) => {
   const open = keyspaceAt(keyspaceFile(home));
-  const held = Effect.suspend(() => (fs.existsSync(keyspaceFile(home)) ? open : Effect.succeed(undefined))) satisfies Effect.Effect<
+  const held = Effect.suspend(() => (fileReads.existsSync(keyspaceFile(home)) ? open : Effect.succeed(undefined))) satisfies Effect.Effect<
     Keyspace | undefined,
     Refusal
   >;

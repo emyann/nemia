@@ -6,6 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { DEFAULT_INSTRUCTION, factoryNameRefusal, type InstructionPlace } from './factory.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 
@@ -66,7 +67,7 @@ const inside = (outer: string, inner: string) => {
 /** The real path of `file`, every link followed, or undefined when a link leads nowhere. */
 function realOf(file: string) {
   try {
-    return fs.realpathSync(file);
+    return fileReads.realpathSync(file);
   } catch {
     return undefined;
   }
@@ -74,12 +75,12 @@ function realOf(file: string) {
 
 /** The words of `file`, which `lstat` says is there; or why it does not read: no file, or a link where the store keeps its own. */
 function readThere(file: string, links: boolean) {
-  const stat = fs.statSync(file, { throwIfNoEntry: false });
-  if (!links && fs.lstatSync(file).isSymbolicLink())
+  const stat = fileReads.statSync(file, { throwIfNoEntry: false });
+  if (!links && fileReads.lstatSync(file).isSymbolicLink())
     return { words: null, error: `${file} is a link, and the store keeps its own file: write the instruction again to replace it.` };
   if (!stat) return { words: null, error: `${file} is a link to nothing: point it at a file, or remove it.` };
   if (!stat.isFile()) return { words: null, error: `${file} is not a file: remove it, or name a file.` };
-  return { words: fs.readFileSync(file, 'utf8'), error: null };
+  return { words: fileReads.readFileSync(file, 'utf8'), error: null };
 }
 
 /**
@@ -108,7 +109,7 @@ export function readInstructionAt(at: InstructionPlace) {
     const outside = outsideFolder(at);
     if (outside) return { words: null, error: outside };
   }
-  if (!fs.lstatSync(at.file, { throwIfNoEntry: false })) return { words: null, error: null };
+  if (!fileReads.lstatSync(at.file, { throwIfNoEntry: false })) return { words: null, error: null };
   try {
     return readThere(at.file, at.in === 'folder');
   } catch (err) {
@@ -124,7 +125,7 @@ export function readInstructionAt(at: InstructionPlace) {
  * @param file The file the store keeps the text at; the store's own file by default.
  */
 export const storeKeeps = (home: string, name: string, file = instructionFile(home, name)) =>
-  fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined;
+  fileReads.lstatSync(file, { throwIfNoEntry: false }) !== undefined;
 
 /**
  * `nemia factory words --instruction`: `words` written as the instruction the store keeps for the factory `name`, trimmed, at `file`

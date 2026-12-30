@@ -36,6 +36,7 @@ import {
   checkFailurePolicyLine,
   contextText,
   isFolderTeam,
+  outputOwners,
   writtenAfter,
   NODE_KEY_MEANINGS,
   NODE_KEYS,
@@ -360,16 +361,14 @@ const listedStep = (hires: ReadonlyMap<string, string>, steps: readonly StepSpec
 });
 
 /**
- * The output a step signs off with, as it is served: the loader's (`file`, the merged schema, `shapes`), and who declares each field.
- * The loader records the declarers of a step that hires an agent; a step with none declares each field itself, so each is recorded as the
- * step's own, by the schema file its `output:` line names. Null for a step that declares none.
+ * The output a step signs off with, as it is served: the loader's (`file`, the merged schema, `shapes`), and who declares each field
+ * (the orchestrator's `outputOwners`). Null for a step that declares none.
  * @param step The step, as the loader read it.
  */
 const outputOf = (step: StepSpec) => {
   const { output } = step;
   if (!output) return null;
-  const own = { by: 'step' as const, name: step.name, file: output.file };
-  const owners = output.owners ?? Object.fromEntries(Object.keys(output.schema.properties).map((field) => [field, own]));
+  const owners = outputOwners(step, Object.keys(output.schema.properties));
   return { file: output.file, schema: output.schema, owners, ...(output.shapes && { shapes: output.shapes }) } satisfies StepOutputServed;
 };
 

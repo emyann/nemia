@@ -20,6 +20,8 @@ export type ProposalCaller = Caller & {
   readonly holds?: TokenSubject;
   readonly workflow?: string | null;
   readonly asks?: boolean;
+  /** Of a program factories share, whose token names none: its task, and the factories it serves now; absent for every other caller. */
+  readonly shared?: { readonly task: string; readonly serves: readonly string[] };
 };
 
 /** The user `owner`, as an in-process program calls: no token presented, so under no token's name. */

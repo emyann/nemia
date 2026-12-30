@@ -728,6 +728,7 @@ test('the idle window, the probes and the lists a child wrote are reported by th
     ...[100, 200, 300, 400, 5000].map(probe),
     { kind: 'listed', read: 'runList', ms: 12, reads: totals(0) },
     { kind: 'listed', read: 'runFrame', ms: 8, reads: totals(0) },
+    { kind: 'log', bytes: 4096 },
     { kind: 'done', maxRssMb: 310, spawned: {}, refusals: [] },
   ];
   const report = daemonReportOf(lines, { code: 0, signal: null, timedOut: false });
@@ -740,6 +741,7 @@ test('the idle window, the probes and the lists a child wrote are reported by th
   assert.equal(report.probes?.kept.recordBytes, 2048);
   assert.equal(report.lists?.runList.ms.p95, 12);
   assert.equal(report.lists?.runFrame.ms.p50, 8);
+  assert.equal(figuresOf(report, 0).logBytes, 4096);
 });
 
 test('an idle window that reads only a finished run journal, status or key rows misses bar 2, though the apart reads of a start hold bar 7', () => {
@@ -867,7 +869,9 @@ test("on an empty store the warm measure profiles each pass's allocation, and it
   assert.ok((written.daemon?.resident.rssMb.p50 ?? 1) <= (written.daemon?.resident.rssMb.peak ?? 0));
   assert.equal(written.daemon?.idle?.seconds, 2);
   assert.equal(written.daemon?.lists?.runList.ms.count, 2);
-  assert.equal(written.bars.length, 8, 'every bar is judged or says it was not measured');
+  assert.equal(written.bars[8]?.state, 'held', 'an empty store keeps a log under its limit');
+  assert.ok(written.logBytes > 0, 'the log is read while the store is open');
+  assert.equal(written.bars.length, 9, 'every bar is judged or says it was not measured');
   assert.deepEqual(written.refusals, []);
   assert.deepEqual(fs.readdirSync(from), [], 'the store itself was not written');
   assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
@@ -1045,6 +1049,7 @@ test("the run folder's own bytes leave out its artifacts and inputs, and name wh
     startFinishedReads: null,
     startApart: null,
     finishedRun,
+    logBytes: null,
   });
   assert.equal(rows[7]?.state, 'missed', 'a per-run copy of a workflow crosses bar 8');
 });
@@ -1072,10 +1077,11 @@ test('barsOf judges each bar held, missed or unmeasured on the figures it is giv
     startFinishedReads: 0,
     startApart: { journal: 150_000, status: 20_000, keys: 20_000 },
     finishedRun: { diskBytes: 0, recordBytes: 2048, names: ['work'] },
+    logBytes: 8 * 1024 * 1024 + 32,
   };
   const against: Figures = { ...whole, finishedRuns: 0, move: { cpuMs: 100, reads: 100 } };
   const states = (f: Figures, a?: Figures) => barsOf(f, a).map((b) => b.state);
-  assert.deepEqual(states(whole, against), Array(8).fill('held'));
+  assert.deepEqual(states(whole, against), Array(9).fill('held'));
   assert.equal(barsOf(whole)[2]?.state, 'unmeasured', 'bar 3 needs the store without finished runs');
   assert.equal(
     barsOf(whole, { ...against, finishedRuns: 5 })[2]?.state,
@@ -1094,6 +1100,7 @@ test('barsOf judges each bar held, missed or unmeasured on the figures it is giv
   missed(7, { ...whole, startFinishedReads: 1 });
   missed(8, { ...whole, finishedRun: { diskBytes: 16 * 1024 + 1, recordBytes: 0, names: ['workflow'] } });
   missed(8, { ...whole, finishedRun: { diskBytes: 0, recordBytes: 32 * 1024 + 1, names: [] } });
+  missed(9, { ...whole, logBytes: 8 * 1024 * 1024 + 33 });
   assert.equal(
     barsOf({ ...whole, finishedRun: { diskBytes: 16 * 1024, recordBytes: 32 * 1024, names: [] } })[7]?.state,
     'held',
@@ -1115,10 +1122,11 @@ test('barsOf judges each bar held, missed or unmeasured on the figures it is giv
     startFinishedReads: null,
     startApart: null,
     finishedRun: null,
+    logBytes: null,
   });
   assert.deepEqual(
     none.map((b) => b.state),
-    Array(8).fill('unmeasured'),
+    Array(9).fill('unmeasured'),
   );
 });
 
@@ -1210,11 +1218,12 @@ test("on a small seed a start runs the daemon's own loop and classes what it rea
   );
   assert.deepEqual(
     written.bars.map((b) => b.id),
-    [1, 2, 3, 4, 5, 6, 7, 8],
+    [1, 2, 3, 4, 5, 6, 7, 8, 9],
   );
   assert.equal(written.bars[0]?.state, 'held');
   assert.equal(written.bars[1]?.state, 'unmeasured', 'a start has no idle window');
   assert.equal(written.bars[7]?.state, 'unmeasured', 'a start starts no probe');
+  assert.equal(written.bars[8]?.state, 'unmeasured', 'a start does no work after it');
   assert.deepEqual(written.refusals, []);
   assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
 });

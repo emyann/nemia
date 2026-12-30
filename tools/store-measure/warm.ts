@@ -16,7 +16,8 @@
  * `--probes` runs of a command node started one after another (queued to session started, session ended to the daemon acting, what
  * one run moving costs, and what each finished run holds under its folder apart from artifacts and inputs and in its record: bar 8; they
  * are runs of the seed's factory, so a store without it, as a copy of a real one, is measured with `--probes 0` and refused otherwise), and
- * `--lists` calls of each run read of the board (their answer times and what each read). The simulated
+ * `--lists` calls of each run read of the board (their answer times and what each read), and the bytes of the store's write-ahead log
+ * after the passes and after the daemon's work (bar 9). The simulated
  * resident window an earlier measure ran (`--seconds`, `--every`, `--boards`) is gone: a daemon's own loop is what is measured now.
  *
  * It prints, and with `--json` writes, the report and the bars it reads (`bars.ts`); with `--compare`, each figure beside the earlier
@@ -32,7 +33,7 @@ import v8 from 'node:v8';
 import { Tracer } from 'effect';
 import { allocationOf, SAMPLING_INTERVAL, sitesOf, type Site } from './allocation.ts';
 import { barsOf, barsRendered, type BarRow } from './bars.ts';
-import { daemonRun, figuresOf, readsIn, type DaemonReport } from './daemon.ts';
+import { daemonRun, figuresOf, logBytesOf, readsIn, type DaemonReport } from './daemon.ts';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, type Fence } from './fence.ts';
 import { spreadOf, type Spread } from './loop.ts';
 import { commitHere, FINISHED, machineNow, rootAsWritten } from './report.ts';
@@ -141,6 +142,8 @@ export type WarmMeasure = {
   statusStep: Spread;
   /** The runs the last warm pass judged in full: how many, and by each clause that held a run out of rest (`restBlockers`), their ids. */
   judgedInFull: { runs: number; byClause: Record<string, string[]> };
+  /** The bytes of the store's write-ahead log after the warm passes, the app still open. */
+  logBytes: number;
   sites: Site[];
   nemiaSites: Site[];
   daemon: DaemonReport | null;
@@ -242,7 +245,7 @@ async function measured(asked: WarmAsked, root: string, fence: Fence) {
     const cost = await profiled(pass, asked.passes, fence, root);
     const statusStep = spreadOf(timer.times);
     const judgedInFull = heldOut(await pass());
-    return { counts, ...cost, statusStep, judgedInFull };
+    return { counts, ...cost, statusStep, judgedInFull, logBytes: logBytesOf(root) };
   } finally {
     await s.built.runtime.dispose();
   }
@@ -388,6 +391,10 @@ function warmTable(report: WarmMeasure, before?: WarmMeasure) {
               .join(', ')})`
           : '—',
     ],
+    [
+      'write-ahead log after the passes, after the daemon, MB',
+      (m) => [m.logBytes, m.daemon?.logBytes].map((b) => (b == null ? '—' : mb(b))).join(', '),
+    ],
     ...DAEMON_ROWS,
   ];
   const site = (head: string, pick: (m: WarmMeasure) => Site[]) =>
@@ -499,6 +506,7 @@ export async function main(args: readonly string[]) {
         numbers.counts.runs === 0 ? null : { bytes: p50((p) => p.bytes) / numbers.counts.runs, ms: p50((p) => p.ms) / numbers.counts.runs },
       statusStep: numbers.statusStep,
       judgedInFull: numbers.judgedInFull,
+      logBytes: numbers.logBytes,
       sites: numbers.sites,
       nemiaSites: numbers.nemiaSites,
       daemon: ran.report,

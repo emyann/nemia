@@ -15,7 +15,8 @@
  * beneath the rest — so no cycle forms among them (`test/boundary.test.ts`).
  *
  * What of the I/O never names the engine sits beneath the verbs, and this file re-exports what it exported of them:
- * `record.store.ts` (a run's id, its files' names, a step's check stderr and inputs), `store-files/paths.store.ts` (a step's files folder), `files.store.ts` (the inbox's folder,
+ * `record.store.ts` (a run's id, its files' names, a step's check stderr and inputs), `store-files/paths.store.ts` (a step's files folder),
+ * `files.store.ts` (the inbox's folder,
  * `inboxDir`), the Run door (`RunDoor`, `runs.store.ts`), which a run's record and a person's files beside it are
  * read and written through, `daemon.store.ts` (`tick.json` and who ticks the store), `feed.store.ts` (the feed's table),
  * `worktree.store.ts`

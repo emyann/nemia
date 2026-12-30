@@ -991,7 +991,7 @@ export const storeRows = (root: string) => {
         "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('effect_sql_migrations', 'sweeps') ORDER BY name",
       );
       const held: Record<string, readonly object[]> = {};
-      for (const { name } of tables) held[name] = yield* keyspace.rows.all<object>(`SELECT * FROM ${name} ORDER BY rowid`);
+      for (const { name } of tables) held[name] = yield* keyspace.rows.all<object>(`SELECT * FROM ${name}`);
       return held;
     }),
   );

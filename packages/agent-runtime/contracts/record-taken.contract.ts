@@ -1,8 +1,8 @@
 /**
- * What the host does with the conversation a walled session leaves in its own config folder (agent-runtime,
- * src/harness/claude/taken.ts): `recordTaken`, asked once nothing of the session runs any more, for the conversation its run is known
- * by, and again on every pass that still finds it there. The host keeps one record for each conversation, by its id, in the config
- * folder that is the host's own. The id a run is known by is read off what the session printed, so it is the session's word, and gives
+ * What the host does with the conversation a walled session leaves in the folder its harness ran under (agent-runtime,
+ * src/harness/taken.ts): `recordTaken`, asked once nothing of the session runs any more, for the conversation its run is known
+ * by, and again on every pass that still finds it there. The host keeps one record for each conversation, by its id, in the
+ * harness's folder that is the host's own. The id a run is known by is read off what the session printed, so it is the session's word, and gives
  * it no right to another session's record; that the run was started to resume the conversation is the host's word.
  */
 import { type Implementation, spec } from '@emyann/tsverify';

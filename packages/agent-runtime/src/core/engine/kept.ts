@@ -7,15 +7,32 @@ import fs from 'node:fs';
 import { Effect } from 'effect';
 import type { JournalError, StoreOps } from './journal.ts';
 import { refsOf, type BodyRef } from './bodies.ts';
+import { EVENT_KINDS } from '../event-schema.ts';
 
 /** One attempt a journal names: its number, and the id its harness knew its session by, when the journal says one. */
 type KeptAttempt = { n: number; nativeId?: string };
 
 /**
- * What the store keeps of one task: its journal's bytes on disk, the bytes of the bodies it is first to name, the harness it
- * was filed on, when it names one, and its attempts; `unread`, in words, when its journal did not read.
+ * What a task's journal says of its sessions: the harness it was filed on and the harness folder it was handed, where it names them; its
+ * attempts; `continued`, the sessions it was told to continue; `letGo`, that it let its sessions' records go; `openSince`, when the
+ * attempt in flight started, whose session's id no entry says yet; and `doubt`, that an entry is of no kind this runtime writes, so a
+ * session it may name is not known.
  */
-export type JournalKept = { taskId: string; journal: number; bodies: number; harness?: string; attempts: KeptAttempt[]; unread?: string };
+type JournalSessions = {
+  harness?: string;
+  harnessFolder?: string;
+  attempts: KeptAttempt[];
+  continued?: string[];
+  letGo?: true;
+  openSince?: string;
+  doubt?: true;
+};
+
+/**
+ * What the store keeps of one task: its journal's bytes on disk, the bytes of the bodies it is first to name, and what its journal says
+ * of its sessions; `unread`, in words, when its journal did not read.
+ */
+export type JournalKept = { taskId: string; journal: number; bodies: number; unread?: string } & JournalSessions;
 
 /**
  * The bytes `file` takes on the disk, as the file system counts them (`lstat().blocks * 512`): a folder's with everything
@@ -40,24 +57,57 @@ export const diskBytesOf = (file: string, seen?: Set<string>) => {
 };
 
 /**
- * The harness and the attempts the stored entries `entries` name: an attempt by its `starting`, its id by its `ended` or the task's
- * `settled`.
+ * What the stored entries `entries` say of the task's sessions: an attempt by its `starting`, its id by its `ended` or the task's
+ * `settled`, a session continued by the filing's `resumeFrom` or an attempt's.
  */
 const sessionsIn = (entries: readonly unknown[]) => {
-  const attempts: KeptAttempt[] = [];
-  let harness: string | undefined;
+  const said: JournalSessions = { attempts: [] };
+  const continued = new Set<string>();
   for (const entry of entries) {
-    if (typeof entry !== 'object' || entry === null) continue;
-    const e = entry as Stored;
-    if (e.kind === 'filed' && typeof e.harness === 'string') harness = e.harness;
-    if (e.kind === 'starting' && typeof e.attempt === 'number' && !attempts.some((a) => a.n === e.attempt)) attempts.push({ n: e.attempt });
-    idInto(attempts, e);
+    const e = (typeof entry === 'object' && entry !== null ? entry : {}) as Stored;
+    markedInto(said, e);
+    for (const id of continuedBy(e)) continued.add(id);
+    idInto(said.attempts, e);
   }
-  return { ...(harness === undefined ? {} : { harness }), attempts };
+  return { ...said, ...(continued.size ? { continued: [...continued] } : {}) };
 };
 
 /** A stored entry, as far as the measure reads it. */
-type Stored = { kind?: unknown; attempt?: unknown; nativeId?: unknown; harness?: unknown };
+type Stored = {
+  kind?: unknown;
+  at?: unknown;
+  attempt?: unknown;
+  nativeId?: unknown;
+  harness?: unknown;
+  config?: unknown;
+  resumeFrom?: unknown;
+};
+
+/** What the entry `e` changes of what is `said`: by its kind, one no runtime writes leaving a doubt. */
+const markedInto = (said: JournalSessions, e: Stored) => {
+  if (e.kind === 'filed') filedInto(said, e);
+  else if (e.kind === 'starting') startedInto(said, e);
+  else if (e.kind === 'ended' || e.kind === 'settled') delete said.openSince;
+  else if (e.kind === 'records-let-go') said.letGo = true;
+  else if (typeof e.kind !== 'string' || !EVENT_KINDS.includes(e.kind)) said.doubt = true;
+};
+
+/** The session the filing or the start `e` continues, where it names one. */
+const continuedBy = (e: Stored) =>
+  (e.kind === 'filed' || e.kind === 'starting') && typeof e.resumeFrom === 'string' && e.resumeFrom ? [e.resumeFrom] : [];
+
+/** The harness and the harness folder the filing `e` names, put on `said`. */
+const filedInto = (said: JournalSessions, e: Stored) => {
+  if (typeof e.harness === 'string') said.harness = e.harness;
+  const folder = typeof e.config === 'object' && e.config !== null && 'harnessFolder' in e.config ? e.config.harnessFolder : undefined;
+  if (typeof folder === 'string') said.harnessFolder = folder;
+};
+
+/** The attempt the start `e` opens, put on `said` once, and since when it is open. */
+const startedInto = (said: JournalSessions, e: Stored) => {
+  if (typeof e.attempt === 'number' && !said.attempts.some((a) => a.n === e.attempt)) said.attempts.push({ n: e.attempt });
+  if (typeof e.at === 'string') said.openSince = e.at;
+};
 
 /** The session id `e` says, put on the attempt it ends, or, for a `settled`, on the last attempt where no end gave one. */
 const idInto = (attempts: KeptAttempt[], e: Stored) => {

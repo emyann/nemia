@@ -420,6 +420,9 @@ export type EndReason = 'harness' | 'lost' | 'unstartable' | 'operator' | 'deadl
  * - `settled`: terminal. Nothing moves after this. `nativeId` is the session of an attempt it left open — stopped by a
  *   person, or past its deadline, with no `ended` to carry it — as the harness still listed it: what `logs` reads once
  *   that session has been let go. `decide` never reads it.
+ * - `records-let-go`: a caller's word that what the harness recorded of a settled task's sessions may go. The one entry written after
+ *   `settled`, once a task, by `removeRecords` and by `forget` with `records`, before anything is removed; from then on the task names no
+ *   session whose record must stay. `decide` never reads it.
  */
 export type Event =
   | {
@@ -541,7 +544,8 @@ export type Event =
   | { kind: 'closed'; at: string }
   | { kind: 'admitted'; at: string }
   | { kind: 'waits'; at: string; wait?: AdmissionWait }
-  | { kind: 'settled'; at: string; outcome: Outcome; note?: string; nativeId?: string };
+  | { kind: 'settled'; at: string; outcome: Outcome; note?: string; nativeId?: string }
+  | { kind: 'records-let-go'; at: string };
 
 /**
  * Words said to a running attempt's session, when the engine wrote them down, and where its transcript stood as they were handed over
@@ -731,6 +735,8 @@ export type State = {
   closed: boolean;
   stopRequested: boolean;
   settled: Outcome | null;
+  /** When its sessions' records were first let go of, once they were. See the `records-let-go` event. `decide` never reads it. */
+  recordsLetGoAt?: string;
 };
 
 /**

@@ -206,6 +206,9 @@ export function fold(taskId: string, events: readonly Event[]) {
         if (open && open.ended === null && e.nativeId) open.nativeId = e.nativeId;
         break;
       }
+      case 'records-let-go':
+        s.recordsLetGoAt ??= e.at;
+        break;
       default:
         intoAttempt(s, e);
     }

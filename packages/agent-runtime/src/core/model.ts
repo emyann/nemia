@@ -195,6 +195,7 @@ export const Task = Schema.Struct({
   closed: Schema.Boolean,
   stopRequested: Schema.Boolean,
   settled: Schema.NullOr(Outcome),
+  recordsLetGoAt: Schema.optional(Schema.String),
 })
   .check(Schema.makeFilter((task) => attemptsGap(task.attempts) ?? true))
   .annotate({ identifier: 'Task' });

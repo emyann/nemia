@@ -17,10 +17,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
+import type { Bwrap, BwrapOf } from '../../contracts/bwrap.contract.ts';
 import type { Grant, WallMount } from '../../contracts/wall.contract.ts';
 import { elapsedMs, type Instant } from '../core/clock.ts';
 import { instantNow } from '../core/engine/now.ts';
 import { askedOf, placementOf, wallsOf, type AskedWord, type Backend, type Holds, type Wrap, type WrapFile } from './backend.ts';
+import { programOnPath, runnable } from './harness-bin.ts';
 import { hostBackend, type ScopeAt } from './host.ts';
 import type { SpawnRequest } from './seam.ts';
 import { sessionTempMade } from './session-temp.ts';
@@ -38,14 +40,17 @@ export type WallAt = ScopeAt & {
    * keeps its credentials in. A function is asked at each start.
    */
   denied?: readonly string[] | (() => readonly string[]) | undefined;
+  /** How the machine's wall is read at each start (`wallLast` where a test gives none). */
+  read?: (() => WallRead | undefined) | undefined;
 };
 
 /**
- * What the machine answered the probe with: the platform, how bubblewrap or Seatbelt ran (`silent`: it gave no answer in `PROBE_MS`), and
- * the AppArmor switch.
+ * What the machine answered the probe with: the platform, the bubblewrap that was run (none where there is none, and on macOS), how it or
+ * Seatbelt ran (`silent`: it gave no answer in `PROBE_MS`), and the AppArmor switch.
  */
 export type WallFound = {
   platform: NodeJS.Platform;
+  bwrap?: Bwrap | undefined;
   program: 'missing' | 'silent' | { status: number | null; said: string };
   apparmor?: string | undefined;
 };
@@ -57,16 +62,19 @@ const LINUX_READS = ['/usr', '/bin', '/sbin', '/lib', '/lib32', '/lib64', '/etc'
 export type WallFix = { readonly message: string; readonly command: string };
 
 /**
- * Whether the machine walls its sessions; where it cannot (`missing`), why alone, the words that say why and what to do, and each command
- * alone.
+ * Whether the machine walls its sessions, and the program that does, by its absolute path, which each session is put behind; where it
+ * cannot (`missing`), why alone, the words that say why and what to do, and each command alone.
  */
 export type WallRead =
-  | { readonly kind: 'walls' }
+  | { readonly kind: 'walls'; readonly program: string }
   | { readonly kind: 'missing'; readonly why: string; readonly words: string; readonly fixes: readonly WallFix[] };
+
+/** The command that installs bubblewrap where AppArmor's profile names it, `/usr/bin/bwrap`. */
+const APT: WallFix = { message: 'install bubblewrap on Ubuntu, Debian or WSL2', command: 'sudo apt-get install bubblewrap' };
 
 /** The commands that install bubblewrap, by the package manager that has it. */
 const INSTALL: readonly WallFix[] = [
-  { message: 'install bubblewrap on Ubuntu, Debian or WSL2', command: 'sudo apt-get install bubblewrap' },
+  APT,
   { message: 'install bubblewrap on Fedora', command: 'sudo dnf install bubblewrap' },
   { message: 'install bubblewrap on Arch', command: 'sudo pacman -S bubblewrap' },
 ];
@@ -86,7 +94,7 @@ profile bwrap /usr/bin/bwrap flags=(unconfined) {
 EOF`;
 
 /**
- * The commands that let bubblewrap make a user namespace under Ubuntu 23.10+'s AppArmor restriction, the narrow one first: a profile for
+ * The commands that let bubblewrap make a user namespace under Ubuntu 24.04+'s AppArmor restriction, the narrow one first: a profile for
  * bubblewrap alone, then the switch that lifts the restriction for every program.
  */
 const APPARMOR: readonly WallFix[] = [
@@ -104,35 +112,60 @@ const APPARMOR: readonly WallFix[] = [
   },
 ];
 
+/**
+ * Which bubblewrap walls the machine's sessions: its own, else the copy the release carries, else none.
+ * @param onPath The `bwrap` that `PATH` finds, or undefined.
+ * @param carried The release's copy, where this install carries one.
+ * @public Read by tsverify, which proves it.
+ */
+export const bwrapOf: BwrapOf = (onPath, carried) => {
+  if (onPath?.startsWith('/')) return { from: 'machine', path: onPath };
+  return carried === undefined ? undefined : { from: 'release', path: carried };
+};
+
 /** What the probe runs of bubblewrap: a command that does nothing, in the namespaces a walled session gets. */
 const BWRAP_PROBE = ['--unshare-pid', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', 'true'];
 
-/** The command a person runs to see why bubblewrap does not answer. */
-const BY_HAND: WallFix = { message: 'run bubblewrap by hand and read what it says', command: `bwrap ${BWRAP_PROBE.join(' ')}` };
+/** A word quoted for a POSIX shell. */
+const shellQuoted = (word: string) => `'${word.replaceAll("'", `'\\''`)}'`;
+
+/** The command a person runs to see why `bwrap` does not answer: the machine's by its name, the release's copy by its path. */
+const byHand = ({ from, path: at }: Bwrap) =>
+  ({
+    message: 'run bubblewrap by hand and read what it says',
+    command: [from === 'machine' ? 'bwrap' : shellQuoted(at), ...BWRAP_PROBE].join(' '),
+  }) satisfies WallFix;
 
 /** Each fix as a sentence: what it does, and its command, which stands on lines of its own where it has several. */
 const fixWords = (fixes: readonly WallFix[]) =>
   fixes.map((f) => (f.command.includes('\n') ? `To ${f.message}:\n${f.command}\n` : `To ${f.message}: \`${f.command}\`.`)).join(' ');
 
-/** Why bubblewrap makes no wall here, and what mends it. */
-const bwrapMissing = (program: Exclude<WallFound['program'], 'missing' | 'silent'>, apparmor: string | undefined) => {
+/**
+ * Why `bwrap` makes no wall here, and what mends it. Denied a user namespace, the release's copy asks for the machine's own package first:
+ * the profile names that one's path, and would do nothing for a copy in a folder the person writes.
+ */
+const bwrapMissing = (bwrap: Bwrap, program: Exclude<WallFound['program'], 'missing' | 'silent'>, apparmor: string | undefined) => {
   const said = program.said ? ` (it said: ${program.said})` : '';
   return apparmor?.trim() === '1' || /Permission denied|Operation not permitted|No permissions to create/.test(program.said)
-    ? { why: `bubblewrap cannot make a user namespace here${said}.`, fixes: APPARMOR }
-    : { why: `bubblewrap ran and failed${said}.`, fixes: [BY_HAND, ...INSTALL, ...APPARMOR] };
+    ? { why: `bubblewrap cannot make a user namespace here${said}.`, fixes: bwrap.from === 'release' ? [APT, ...APPARMOR] : APPARMOR }
+    : { why: `bubblewrap ran and failed${said}.`, fixes: [byHand(bwrap), ...INSTALL, ...APPARMOR] };
 };
 
 /** Why a machine that is no macOS cannot wall, and what mends it; undefined where bubblewrap ran. */
-const linuxMissing = ({ platform, program, apparmor }: WallFound) => {
+const linuxMissing = ({ platform, bwrap, program, apparmor }: WallFound) => {
   if (platform !== 'linux')
     return {
       why: 'The wall runs on macOS (Seatbelt), Linux and WSL2 (bubblewrap): this machine is neither. Run the engine on one of them.',
       fixes: [],
     };
-  if (program === 'missing') return { why: 'The wall on Linux is bubblewrap, and `bwrap` is not installed.', fixes: INSTALL };
-  if (program === 'silent') return { why: `bubblewrap gave no answer in ${PROBE_MS / 1_000} s.`, fixes: [BY_HAND] };
-  return program.status === 0 ? undefined : bwrapMissing(program, apparmor);
+  if (bwrap === undefined || program === 'missing')
+    return { why: 'The wall on Linux is bubblewrap, and `bwrap` is not installed.', fixes: INSTALL };
+  if (program === 'silent') return { why: `bubblewrap gave no answer in ${PROBE_MS / 1_000} s.`, fixes: [byHand(bwrap)] };
+  return program.status === 0 ? undefined : bwrapMissing(bwrap, program, apparmor);
 };
+
+/** Seatbelt's program, at the one path macOS ships it: never looked up on PATH, where another of its name would read as a wall. */
+const SEATBELT = '/usr/bin/sandbox-exec';
 
 /** Why macOS cannot wall; undefined where Seatbelt ran. */
 const darwinMissing = ({ program }: WallFound) =>
@@ -146,11 +179,12 @@ const darwinMissing = ({ program }: WallFound) =>
 /**
  * Whether the machine walls its sessions, or why not and the exact commands that mend it, the ones that need root included. Pure: what the
  * probe found.
- * @param found The platform, how the wall's program ran, and the AppArmor restriction's value where the machine has one.
+ * @param found The platform, which bubblewrap was run, how the wall's program ran, and the AppArmor restriction's value where the machine
+ *   has one.
  */
 export const wallReadOf = (found: WallFound) => {
   const missing = found.platform === 'darwin' ? darwinMissing(found) : linuxMissing(found);
-  if (missing === undefined) return { kind: 'walls' } satisfies WallRead as WallRead;
+  if (missing === undefined) return { kind: 'walls', program: found.bwrap?.path ?? SEATBELT } satisfies WallRead as WallRead;
   const { why, fixes } = missing;
   return { kind: 'missing', why, words: [why, fixWords(fixes)].filter(Boolean).join(' '), fixes } satisfies WallRead as WallRead;
 };
@@ -193,9 +227,6 @@ const apparmorNow = () => {
   }
 };
 
-/** Seatbelt's program, at the one path macOS ships it: never looked up on PATH, where another of its name would read as a wall. */
-const SEATBELT = '/usr/bin/sandbox-exec';
-
 /**
  * What the probe runs of Seatbelt: a command that does nothing. `true` is looked up on PATH, so a machine whose `true` fails reads missing
  * (`tools/test-kit/unwalled.ts`), and none reads as a wall that Seatbelt did not make.
@@ -203,13 +234,21 @@ const SEATBELT = '/usr/bin/sandbox-exec';
 const SEATBELT_PROBE = ['-p', '(version 1)(allow default)', 'true', 'wall-probe'];
 
 /**
+ * Where a release carries its own bubblewrap (`tools/release/bwrap.ts` lays it): `bwrap/bwrap` at the install's root, found from this file,
+ * which lies at the same place in a checkout and in a release. A checkout carries none. No variable names it: a session could set one.
+ */
+const CARRIED = path.join(import.meta.dirname, '..', '..', '..', '..', 'bwrap', 'bwrap');
+
+/**
  * What the probe finds of this machine now, its event loop never held: the wall's program is a child waited for.
  * @param ms How long the program may take before it reads `silent`.
  */
 export const wallFound = async (ms: number = PROBE_MS) => {
   const { platform } = process;
-  const program = platform === 'darwin' ? await ranOf(SEATBELT, SEATBELT_PROBE, ms) : await ranOf('bwrap', BWRAP_PROBE, ms);
-  return { platform, program, apparmor: platform === 'linux' ? apparmorNow() : undefined } satisfies WallFound;
+  if (platform === 'darwin') return { platform, program: await ranOf(SEATBELT, SEATBELT_PROBE, ms) } satisfies WallFound as WallFound;
+  const bwrap = bwrapOf(programOnPath('bwrap'), runnable(CARRIED) ? CARRIED : undefined);
+  const program = bwrap === undefined ? 'missing' : await ranOf(bwrap.path, BWRAP_PROBE, ms);
+  return { platform, bwrap, program, apparmor: platform === 'linux' ? apparmorNow() : undefined } satisfies WallFound as WallFound;
 };
 
 /** What a machine reads as where the probe itself failed (no process left, say): missing, so nothing starts on it, and asked again. */
@@ -424,10 +463,10 @@ const missingOf = (mounts: readonly WallMount[]) => {
 const quoted = (p: string) => `"${p.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
 
 /**
- * The argv bubblewrap is run with for a walled session: its own pid namespace, `/proc`, `/dev`, an empty `/tmp` and an empty home, each
- * grant bound in order (parents first, so a read-only mount inside the session's folder stays read-only, the folders around it bound too,
- * so none is moved from around it), the session's folder its working directory, and the harness's command after `--`. No `--unshare-net`:
- * the network is open, and no `--new-session`: the process group is kept.
+ * The arguments bubblewrap is run with for a walled session: its own pid namespace, `/proc`, `/dev`, an empty `/tmp` and an empty home,
+ * each grant bound in order (parents first, so a read-only mount inside the session's folder stays read-only, the folders around it bound
+ * too, so none is moved from around it), the session's folder its working directory, and the harness's command after `--`. No
+ * `--unshare-net`: the network is open, and no `--new-session`: the process group is kept.
  * @param grants What the session may reach, parents first (`wallOf`).
  * @param home The home folder, which the session finds empty.
  * @param cwd The session's working directory.
@@ -441,7 +480,6 @@ export const bwrapArgvOf = (
   command: readonly string[],
   links: readonly (readonly [string, string])[] = [],
 ) => [
-  'bwrap',
   '--die-with-parent',
   '--unshare-pid',
   '--proc',
@@ -497,11 +535,13 @@ export const seatbeltProfileOf = (
  * The wall backend: the host's scope and memory words (`hostBackend`), and every other word but `networkNone` held by the system. A
  * request is placed with a `wrap` that puts the harness's command behind the wall, or refused with words naming the folder it was
  * handed and the denied folder that folder holds (fail closed), or a mount that is not there and cannot be left
- * out (`missingOf`). It declares the pid namespace it gives: `own` on Linux and WSL2, `shared` on macOS.
- * @param at Where the scope is made, the runtime's store and the engine's `wall.reads` and `wall.denied`.
+ * out (`missingOf`), or, where the machine does not wall, with what mends it. The program it runs is the one the probe ran. It declares
+ * the pid namespace it gives: `own` on Linux and WSL2, `shared` on macOS.
+ * @param at Where the scope is made, the runtime's store, the engine's `wall.reads` and `wall.denied`, and how the machine's wall is read.
  */
 export const wallBackend = (at: WallAt) => {
   const host = hostBackend(at);
+  const readNow = at.read ?? wallLast;
   const home = realOf(os.homedir());
   const holds = () =>
     ({
@@ -528,13 +568,16 @@ export const wallBackend = (at: WallAt) => {
       },
       processes: process.platform === 'linux' ? 'own' : 'shared',
       get need() {
-        const read = wallLast();
+        const read = readNow();
         if (read?.kind === 'walls') return { met: true } as const;
         return { met: false, words: read?.words ?? UNREAD } as const;
       },
       refusals,
     },
     place: (r, own = [], reads = []) => {
+      const machineWall = readNow();
+      if (machineWall?.kind !== 'walls') return { refused: machineWall?.words ?? UNREAD };
+      const { program } = machineWall;
       const placement = placementOf(askedOf(r), holds());
       if (placement.kind === 'refused') return { refused: refusals(placement.word) };
       const scoped = host.place(r);
@@ -568,10 +611,9 @@ export const wallBackend = (at: WallAt) => {
         const links = linksOf(plan.grants, [...(r.config?.mounts ?? []).map((m) => m.path), ...reads, ...temps]);
         if (temp !== undefined) {
           const args = ['-p', seatbeltProfileOf(plan.grants, denied, links), p.cmd, ...p.args];
-          return { cmd: SEATBELT, args, env: temp.env, temp: temp.folder };
+          return { cmd: program, args, env: temp.env, temp: temp.folder };
         }
-        const [cmd = 'bwrap', ...args] = bwrapArgvOf(plan.grants, home, cwd, [p.cmd, ...p.args], links);
-        return { cmd, args };
+        return { cmd: program, args: bwrapArgvOf(plan.grants, home, cwd, [p.cmd, ...p.args], links) };
       };
       return { ...(scoped ?? { argv: [] }), wrap };
     },

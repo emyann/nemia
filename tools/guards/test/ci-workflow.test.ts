@@ -1292,8 +1292,12 @@ const installPaths = (tops: readonly string[]) => ['node_modules', ...tops.map((
 const keeps = (step: Step | undefined, tops: readonly string[]) =>
   step?.with?.key === INSTALL_KEY && step.with['restore-keys'] === undefined && isDeepStrictEqual(pathsOf(step), installPaths(tops));
 
-/** What a job installs on: the system its runner's label opens with (`ubuntu`, `macos`). */
+/** The system a runner's label opens with (`ubuntu`, `macos`). */
 const systemOf = (runner: unknown) => String(runner).split('-')[0];
+
+/** What a job installs on: its runner's system, or each its matrix names where it runs on `matrix.runner`. */
+const systemsOf = (job: Job) =>
+  job['runs-on'] === '${{ matrix.runner }}' ? [...new Set((job.strategy?.matrix?.runner ?? []).map(systemOf))] : [systemOf(job['runs-on'])];
 
 /**
  * A job that installs without the kept install, or keeps one it did not just make. Every job that runs `npm ci` first restores what
@@ -1324,8 +1328,8 @@ function installDrift(workflow: Workflow, tops: readonly string[]) {
           `the ${name} job in ${FILE} saves an install it did not just make: put the save straight after ${INSTALL}, if: ${saved}, with the key and the paths it restores, or an empty or a written-over install is kept for every job`,
         );
     if (at === -1) continue;
-    const system = systemOf(job['runs-on']);
-    savers.set(system, [...(savers.get(system) ?? []), ...(steps.some((step) => step.uses?.startsWith(SAVE) === true) ? [name] : [])]);
+    const saver = steps.some((step) => step.uses?.startsWith(SAVE) === true) ? [name] : [];
+    for (const system of systemsOf(job)) savers.set(system, [...(savers.get(system) ?? []), ...saver]);
     if (
       restore?.id === undefined ||
       !keeps(restore, tops) ||
@@ -1365,7 +1369,7 @@ function keepDrift(keep: Workflow, ci: Workflow, tops: readonly string[]) {
   const [name, job] = jobs[0];
   const steps = job.steps ?? [];
   const nodeOf = (each: Job | undefined) => each?.steps?.find((step) => step.uses?.startsWith(SETUP_NODE) === true);
-  const wanted = [...new Set(Object.values(ci.jobs).flatMap((each) => (each.steps?.some(installs) ? [systemOf(each['runs-on'])] : [])))];
+  const wanted = [...new Set(Object.values(ci.jobs).flatMap((each) => (each.steps?.some(installs) ? systemsOf(each) : [])))];
   if (
     jobs.length !== 1 ||
     job.if !== undefined ||

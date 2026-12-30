@@ -393,8 +393,16 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
     const value = (row: string, part: string) => spans.filter((x) => x.row === row && x.part === part).map((x) => [x.try ?? '-', x.value]);
     assert.deepEqual(
       [value('01 plan', 'queued'), value('01 plan', 'ran'), value('01 plan', 'cost'), value('01 plan', 'tries')],
-      [[[1, 2 * MIN]], [[1, 8 * MIN]], [[1, 0.75]], [['-', 2]]],
-      "plan's session ran its two turns, 5 minutes and 3, on try 1; the answered try 2 is a turn of it, with no row of its own",
+      [
+        [[1, 2 * MIN]],
+        [[1, 8 * MIN]],
+        [
+          [1, 0.5],
+          [2, 0.25],
+        ],
+        [['-', 2]],
+      ],
+      "plan's session ran its two turns, 5 minutes and 3, on try 1; the answered try 2 is a turn of it, with a cost of its own and no time",
     );
     assert.deepEqual(value('02 implement', 'ran'), [
       [1, 10 * MIN],

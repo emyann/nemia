@@ -181,7 +181,7 @@ Grafana cannot be saved, so edit the JSON here, and Grafana reads it again withi
   steps with time but no session spans, a Codex step today. **A run** links to it for its run.
 - **Timeline** — one workflow as a run's page shows one run, averaged over its runs that ended in the range: pick a factory, one workflow
   and how the runs ended. A row per step in the workflow's order and a row for its check under it, with the mean time a session of it
-  **ran** and was **queued**, its **tries a run** and its **cost a session**; the mean wall time of each round of a loop; and a run's
+  **ran** and was **queued**, its **tries a run** and its **cost a try**; the mean wall time of each round of a loop; and a run's
   mean wall time beside what of it was waiting, in the queue, in its checks, at its gates and for a person's answer. *A workflow's
   timeline*, below, says what it reads.
 
@@ -413,9 +413,10 @@ Measured 2026-10-11 on Claude Code 2.1.296, over the 7 days this stack held:
   numbers it sent: its `answer`, and its gate after an answer, are not sent again.
 - **A span is stamped when it is made, not when its run ended**: a run that ended while the daemon was down is in the range of the
   restart. The span has no length; its number is `span.value`, never its duration.
-- **The means are per session**, `avg_over_time(span.value) by (span.row)`, as a run's page has a row per session: a step whose three
-  tries each ran a session spends three times its bar a run, and **Tries a run** says how many. A try that answered an earlier try's
-  session adds one to **Tries a run** and no row: the session's `ran` and `cost` hold every turn of it, once. A range holding one run
+- **The means are per session, and a cost's per try**, `avg_over_time(span.value) by (span.row)`: a step whose three tries each ran a
+  session spends three times its bar a run, and **Tries a run** says how many. A try that answered an earlier try's session adds one to
+  **Tries a run** and a `cost` of its own, and no `ran`: the session's `ran` holds every turn of it, once. A span made before each try
+  said its own cost holds the whole session's on its first try, until it ages out. A range holding one run
   shows that run's own numbers (`agent-orchestrator/test/measured-run.test.ts` holds the spans equal to the page's rows).
 - **Tempo answers 7 days back**, where Prometheus keeps 90: no month over month here. The `factory` and `workflow` choices are read from
   Prometheus (`step_tries_total`), so a workflow is offered once a session of it has settled.

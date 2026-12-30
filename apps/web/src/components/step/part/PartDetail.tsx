@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { factoriesQuery } from '@/lib/api/factories';
 import { untrustedFor, type UntrustedPlace } from '@/lib/factories';
 import { ink } from 'ui/facts/meaning';
+import { tryCostText } from '@/lib/cost';
 import { durationWords } from '@/lib/duration';
 import { isLive } from '@/lib/canvas';
 import { outcomeOf } from '@/lib/outcome';
@@ -193,7 +194,8 @@ function StepFacts({ run, step }: { run: RunDetail; step: StepView }) {
   return <Facts rows={rows} />;
 }
 
-/** The step's tries on the clock: each try's session and check, when each was spawned and how long it queued and ran. */
+/** The step's tries on the clock: each try's session and check, when each was spawned and how long it queued and ran, and what each try
+ * cost itself. */
 function StepTimeline({ step }: { step: StepView }) {
   if (step.timeline.length === 0) return <Body size="small">Nothing of it on the clock yet.</Body>;
   return (
@@ -216,6 +218,7 @@ function StepTimeline({ step }: { step: StepView }) {
               </span>
             )}
             {t.used && <span>{t.used.used}</span>}
+            {tryCostText(t) !== null && <span data-try-cost>cost: {tryCostText(t)}</span>}
             {t.skills && <span data-try-skills>skills: {t.skills.length ? t.skills.map(loadedSkillWord).join(', ') : 'none loaded'}</span>}
           </li>
         ))}

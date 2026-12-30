@@ -3249,11 +3249,13 @@ kept nowhere:
 - **not known**: where the place refused the report or was not heard — git not there, a repository gone, a branch it has not — each
   line says `what this run changed is not known: <what the place said>`, and the lesson that it could not be read, never that the
   branch changed nothing.
-- **used** and **cost** are the engine's `usage` for the step's current try, summed over its attempts.
+- **used** and **cost** are the engine's `usage` for the step's current try itself, summed over its own attempts: of a session a person
+  answered, the attempts of that answer's turn, and after a recheck, which runs none, those of the try it checked again.
   A count nobody measured says `not measured`, never `0`, and so does a cost. Beside the counts, the time the
   harness counted waiting on the model and running tools, once either was measured (`api 8m06s · tools 2s`).
-  The cost is the harness's own figure, to the cent (three figures under one); for a step whose tries ran more
-  than one session, also what they cost together (`$1.19 this try · $4.20 over 3 tries`); then the cap in force
+  The cost is the harness's own figure, to the cent (three figures under one); for a step more than one of
+  whose tries ran, in a session of its own or answering an earlier one, also what they cost together (`$1.19 this try · $4.20 over 3
+  tries`), which is what the cap is held to; then the cap in force
   (`· budget $5`). Between the two, what the try's sessions read, by price, where the harness counted it
   (the engine's *What a session read, by price*): tokens read from the cache (`read 21.4M`, the cheapest input)
   and written to it (`wrote 412k`, twenty times dearer a token), and the largest context any one response read (`peak 167k`),
@@ -3268,11 +3270,11 @@ kept nowhere:
   ended attempts had no cost on them.
 - **timeline** is where the step's time went (`timeline` in `src/timeline/timeline.ts`, pure): a row for each try's
   session and each try's check, in UTC — filed, spawned, ended; *queued*, filed → spawned, which is the wait
-  for a slot behind other runs; *ran*, spawned → ended; beside a session, what it used, and what it cost where that was measured. The spawn and the end are the engine's attempts; the
+  for a slot behind other runs; *ran*, spawned → ended; beside each try, what it used and cost itself, where that was measured, so the tries of one session add up to the session's. The spawn and the end are the engine's attempts; the
   filing is the one the task's view carries (`State.filedAt`), and a queue no view can
-  time says `not known`, never `0s`. A try still running says `no end yet`. A try with no session of its own says so in a sentence (`said`): one that
+  time says `not known`, never `0s`. A try still running says `no end yet`. A try with no session of its own says so in a sentence (`said`) and names the try whose session it is in (`sessionOf`): one that
   answered an earlier try's session says how long the step waited for the answer, where it asked one, and how long the turn ran, and one a
-  recheck reached says whose session it checked again. After the steps, a total for each round of a loop that went round — the
+  recheck reached, which used nothing, says whose session it checked again. After the steps, a total for each round of a loop that went round — the
   steps that round files again, and none before or after the loop; named by its looping step when two loops
   went round — then the run's, every step's: queued and ran summed — so steps side by side add up to more than the wall — and the wall,
   first filed → last ended, `still going` while anything is in flight.
@@ -5122,10 +5124,10 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   counts none twice, one that dies between the two loses that pass's, and a run started before the mark existed counts none.
 - **A finished run's timeline is spans, `run.timeline`, and no metric** (`TIMELINE_SPAN`, `timelineFacts` in `src/meter/step.ts`): one
   for each number of the timeline its page shows (`timelineRows` in `src/timeline/rows.ts`): a try's time queued, its time at work and
-  its cost, its check's two times, a step's tries, a round's wall time, and the run's wall time with its time queued, in its checks,
+  its own cost, its check's two times, a step's tries, a round's wall time, and the run's wall time with its time queued, in its checks,
   at its gates and waiting on a person's answer to a step that signed off blocked (`answer`, `answerWaitOf` in `src/timeline/turns.ts`:
   from the end of the turn that asked to the first spawn of the turn the answer started). A try that answered an earlier try's session
-  has no row of its own but in the step's tries: the session's time and cost are on the try that filed it. Each is a root of its own trace, of no length, at the moment it is made, and carries `value`, `of`, `part` and `row` (a
+  has a row for its own cost and counts in the step's tries, and none for its time: the session's time is whole on the try that filed it. Each is a root of its own trace, of no length, at the moment it is made, and carries `value`, `of`, `part` and `row` (a
   step's place in the workflow and its name, so the rows sort into the workflow's order), its `run`, its `try` where it has one, and
   `factory`, `workflow` and `outcome` (`succeeded` or `cancelled`), with `step` and `agent` on a step's rows. They are made once, on the
   first pass that reads the run over with nothing in flight, off every try's view (`everyTryOf`, read on that pass alone), and the run

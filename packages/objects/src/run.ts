@@ -450,7 +450,9 @@ export const RunStepStatus = Schema.Struct({
     }),
   ),
   attempts: StepAttempts,
-  used: Schema.NullOr(StepUsed).annotate({ description: 'What its tries consumed; null where nothing was measured.' }),
+  used: Schema.NullOr(StepUsed).annotate({
+    description: 'What its current try consumed itself; null where nothing was read of it. What every try cost is `spent`.',
+  }),
   spent: Schema.NullOr(Spent).annotate({
     description: "What its tries' sessions cost together; null until one was measured or a session at work said what it has spent.",
   }),

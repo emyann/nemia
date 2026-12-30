@@ -11,7 +11,7 @@ import { durationWord, rebuiltCache, sumUsage, type Consumed } from '../usage/us
 import { hasStarted } from '../wait/wait.ts';
 import type { StepSpec } from '../step/step.ts';
 import { loopSpan } from '../workflow/index.ts';
-import { answerWaitOf, turnOf, turnSpanOf, type TurnSpan, type TurnTry } from './turns.ts';
+import { answerWaitOf, tryOfTurn, turnOf, turnsOn, turnSpanOf, type TurnSpan, type TurnTry } from './turns.ts';
 import { loadedRowsOf, skillReadsOf } from '../skills/index.ts';
 import type { AttemptEnd, EngineOutcome, SpanAt } from 'objects';
 
@@ -85,22 +85,52 @@ export const signedAndHeld = (v: TaskClock) =>
   !v.state.settled && (v.phase === 'input-required' || (v.state.closed === true && v.state.attempts.at(-1)?.ended === 'succeeded'));
 
 /**
- * What one task's session consumed, summed over its attempts (`sumUsage`): a settled attempt's usage off the engine's record, the one in
- * flight off the view, and an attempt that never started left out. Undefined where nobody measured it. An attempt that continued a session
- * and rebuilt its cache is counted in `rebuiltCaches` (`rebuiltCache`): only the attempt knows it was resumed.
- * @param view The engine's view of the task; undefined where the engine has no record of it.
+ * What the attempts of one task that `mine` keeps consumed, summed (`sumUsage`): a settled attempt's usage off the engine's record, the
+ * one in flight off the view, and an attempt that never started left out. Undefined where nobody measured it. An attempt that continued a
+ * session and rebuilt its cache is counted in `rebuiltCaches` (`rebuiltCache`): only the attempt knows it was resumed.
  */
-export const taskUsage = (view: TaskClock | undefined) =>
+const usageOf = (view: TaskClock | undefined, mine: (a: AttemptClock) => boolean) =>
   view
     ? sumUsage(
         view.state.attempts
-          .filter((a) => a.reason !== 'unstartable')
+          .filter((a) => a.reason !== 'unstartable' && mine(a))
           .map((a) => {
             const u = a.endedAt ? a.usage : view.usage;
             return u && rebuiltCache(u, a.resumeFrom !== undefined) ? { ...u, rebuiltCaches: 1 } : u;
           }),
       )
     : undefined;
+
+/**
+ * What one task's session consumed, every try's turns of it together (`usageOf`). Undefined where nobody measured it.
+ * @param view The engine's view of the task; undefined where the engine has no record of it.
+ */
+export const taskUsage = (view: TaskClock | undefined) => usageOf(view, () => true);
+
+/**
+ * What try `i` of `tries` consumed itself: the attempts of its session that fall to it (`tryOfTurn`), so the tries of a session add up to
+ * `taskUsage`. Undefined where nobody measured it, and for a try that ran no turn: one a recheck reached, or one whose turn has no attempt.
+ * @param tries A step's tries, in the order they were filed.
+ * @param i The index in `tries` of the try asked about.
+ * @param view The engine's view of that try's task; undefined where the engine has no record of it.
+ */
+export function tryUsage(tries: readonly TurnTry[], i: number, view: TaskClock | undefined) {
+  const taskId = tries[i]?.taskId;
+  if (!taskId) return undefined;
+  const turns = turnsOn(tries, taskId);
+  return usageOf(view, (a) => tryOfTurn(turns, a.turn ?? 0) === i);
+}
+
+/**
+ * What a step's current try consumed (`tryUsage`), or, where a recheck reached it, the last try before it that ran a turn of its session.
+ * @param tries A step's tries, in the order they were filed, the current one last.
+ * @param view The engine's view of the current try's task; undefined where the engine has no record of it.
+ */
+export function currentUsage(tries: readonly TurnTry[], view: TaskClock | undefined) {
+  const taskId = tries.at(-1)?.taskId;
+  if (!taskId) return undefined;
+  return tryUsage(tries, tryOfTurn(turnsOn(tries, taskId), tries.length), view);
+}
 
 /**
  * One task on the clock: a try's session, or its check.
@@ -132,7 +162,8 @@ export type TaskSpan = {
 /**
  * One try of a step on the clock. `round` is the round of its loop it was filed in (`roundIn`). `session` is its session's task; null on
  * a try a recheck reached, which ran no session of its own — `sessionOf` names the try whose session it is. `check` is its check's task,
- * null for a try whose check was never filed. `used` is what its session consumed (`taskUsage`), absent on a recheck's try. `turn` is
+ * null for a try whose check was never filed. `used` is what it consumed itself (`tryUsage`), so the tries of one session add up to what
+ * the session did: absent on a recheck's try, on one whose turn has no attempt, and where nobody measured it. `turn` is
  * the turn of that earlier try's session a try ran, where it answered it (`turnOf`): absent on a try that owns its session and on a
  * recheck's.
  */
@@ -201,8 +232,8 @@ export type Timeline = { steps: Record<string, TimelineTry[]>; rounds: TimelineT
  *
  * `steps` are the workflow the run is judged by — the one it froze (`stepsOf`) — whose loops its rounds are of. Without them no round is
  * totalled. A round counts the steps its loop files again (`loopSpan`), and a step before the loop or after it is in no round. The rounds
- * go by loop, in the workflow's order, then by round: the rounds of two loops are not the same rounds. A session a recheck's try shares is
- * counted once, on the try that ran it.
+ * go by loop, in the workflow's order, then by round: the rounds of two loops are not the same rounds. A session several tries share is
+ * counted once in the times, on the try that filed it; what it consumed is each try's own (`tryUsage`).
  * @param run The run whose time is read.
  * @param views The engine's views of the run's tasks, by task id.
  * @param steps The workflow the run is judged by, the one it froze.
@@ -241,7 +272,7 @@ export function timeline(run: Run, views: ReadonlyMap<string, TaskClock>, steps:
       const others = named.filter((c) => c.span.taskId !== t.check).map((c) => c.span);
       for (const span of [session, check, ...others]) if (span) counted.push({ loop: loopOf.get(name) ?? null, round: t.round, span });
       const view = t.taskId === null ? undefined : views.get(t.taskId);
-      const used = session ? taskUsage(view) : undefined;
+      const used = tryUsage(tries, i, view);
       const turn = turnIn(tries, i, view);
       const shared = { ...(used ? { used } : {}), ...(turn ? { turn } : {}), ...(t.named.length ? { checks: named } : {}) };
       const sessionOf = first === i ? null : first + 1;

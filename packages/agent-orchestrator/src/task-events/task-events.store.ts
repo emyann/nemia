@@ -336,6 +336,21 @@ export const taskEventRows = (open: Effect.Effect<Keyspace, Invalid>) => {
  */
 export type TaskEventRows = ReturnType<typeof taskEventRows>;
 
+/**
+ * The ids of the store's tasks that begin with `start`, in order, by a range of the primary key: no entry is read.
+ * @param home The store's root folder.
+ * @param start What the ids begin with, one character at least.
+ */
+export const taskIdsFrom = (home: string, start: string) =>
+  Effect.flatMap(keyspaceAt(keyspaceFile(home)), (keyspace) => {
+    const last = start.length - 1;
+    const past = `${start.slice(0, last)}${String.fromCharCode(start.charCodeAt(last) + 1)}`;
+    return Effect.map(
+      keyspace.rows.all<{ id: string }>('SELECT id FROM tasks WHERE id >= ? AND id < ? ORDER BY id', [start, past]),
+      (rows) => rows.map((row) => row.id),
+    );
+  });
+
 /** What an import did: the tasks it took, the event rows, the lines skipped (torn), and the files it moved. */
 export type JournalsImported = { readonly tasks: number; readonly events: number; readonly skipped: number; readonly moved: number };
 

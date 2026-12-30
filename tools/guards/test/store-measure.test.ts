@@ -18,6 +18,7 @@
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -54,6 +55,7 @@ import { entriesIn, programsForgotten, taskEntriesWritten, taskIdsIn, taskStoreO
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
 import { countedNow, kindsOf, mostOf, readsByKind, storeKindOf } from '../../store-measure/paths.ts';
+import type { CountsSaid } from '../../store-measure/counting.ts';
 import { keptArgsOf, keptIn, namedFile } from '../../store-measure/kept.ts';
 import { entryArgsOf } from '../../store-measure/entry.ts';
 import { holderOf, pagesOf, sourceSizes } from '../../store-measure/entry-figures.ts';
@@ -82,6 +84,7 @@ const WARM = path.join(import.meta.dirname, '..', '..', 'store-measure', 'warm.t
 const SEED = path.join(import.meta.dirname, '..', '..', 'store-measure', 'seed.ts');
 const WATCH = path.join(import.meta.dirname, '..', '..', 'store-measure', 'watch.ts');
 const PAGE = path.join(import.meta.dirname, '..', '..', 'store-measure', 'page.ts');
+const COUNTING = path.join(import.meta.dirname, '..', '..', 'store-measure', 'counting.ts');
 const KEPT = path.join(import.meta.dirname, '..', '..', 'store-measure', 'kept.ts');
 const ENTRY = path.join(import.meta.dirname, '..', '..', 'store-measure', 'entry.ts');
 const PAGE_BASELINE = path.join(import.meta.dirname, '..', '..', 'store-measure', 'baselines', 'page1.json');
@@ -1080,6 +1083,7 @@ const walkedStore = () => {
   plant('runs/old-1/artifacts/plan/closeout.json', JSON.stringify({ artifacts: [{ path: 'sub/last.md' }] }));
   for (const file of ['first.md', 'sub/last.md', 'scratch.txt', 'checks/c.log']) plant(`runs/old-1/artifacts/plan/${file}`);
   for (const file of [
+    'runs/old-1/artifacts/review/checks/c.log',
     'runs/old-1/work/plan/a.txt',
     'runs/new-1/work/plan/a.txt',
     'runs/nobody-1/work/plan/a.txt',
@@ -1109,6 +1113,7 @@ test("the walk tells the files a closeout of any try names, and what is left by 
     closeouts: 1,
     steps: 1,
   });
+  assert.equal(kept.kinds['step files: check logs']?.files, 2, 'a step that left a check log alone handed nothing over');
   assert.deepEqual(kept.runs, { known: 3, finished: 2, folderRuns: 1, ofNoFactory: 1 });
   assert.deepEqual(kept.strays, { runFolders: 1, runMarks: 1, worktrees: 0 });
   assert.deepEqual(kept.uploadsOfNoFactory, { files: 1, bytes: 4 });
@@ -1133,17 +1138,56 @@ test("a closeout's file is found under its step's folder, and one elsewhere is n
   assert.equal(namedFile({ name: 'pr', value: 'https://x.test' }, folder), undefined);
 });
 
+test('a process loaded with the counting preload answers with its reads by path, and with a write outside its root it was refused', async () => {
+  const root = scratch('store-measure-counting-');
+  const inside = path.join(root, 'in.txt');
+  fs.writeFileSync(inside, 'in');
+  const outside = path.join(scratch('store-measure-counting-out-'), 'out.txt');
+  const script = path.join(scratch('store-measure-counted-'), 'counted.mjs');
+  fs.writeFileSync(
+    script,
+    `import fs from 'node:fs';
+fs.readFileSync(${JSON.stringify(inside)});
+let refused = false;
+try {
+  fs.writeFileSync(${JSON.stringify(outside)}, 'x');
+} catch {
+  refused = true;
+}
+process.channel.ref();
+process.send({ refused });`,
+  );
+  const child = spawn(process.execPath, ['--import', COUNTING, script], {
+    env: { ...process.env, STORE_MEASURE_ROOT: root },
+    stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+  });
+  try {
+    assert.deepEqual((await once(child, 'message'))[0], { refused: true });
+    child.send('counts');
+    const said = (await once(child, 'message'))[0] as CountsSaid;
+    assert.equal(new Map(said.reads).get(`read ${inside}`), 1);
+    assert.deepEqual(
+      said.refusals.map((r) => [r.kind, r.what]),
+      [['write', outside]],
+    );
+    assert.equal(fs.existsSync(outside), false);
+  } finally {
+    child.kill('SIGKILL');
+  }
+});
+
 test('the walk refuses what it cannot be called with, exit 2, a report inside the store it reads among it', () => {
   const from = walkedStore();
   for (const args of [
+    [],
     ['--bogus'],
     ['--from'],
     ['--from', scratch('store-measure-kept-none-')],
     ['--from', from, '--at', 'then'],
     ['--from', from, '--json', path.join(from, 'kept.json')],
   ])
-    assert.equal(typeof keptArgsOf(args, {}), 'string', `refused: ${args.join(' ')}`);
-  assert.equal(report(['--bogus'], {}, false, KEPT).status, 2);
+    assert.equal(typeof keptArgsOf(args), 'string', `refused: ${args.join(' ')}`);
+  assert.equal(report([], { WF_ROOT: from }, false, KEPT).status, 2, 'the store of the environment is never walked unasked');
 });
 
 test('the warm report carries what each profiled pass read of the disk and spawned, and says it beside an earlier report', () => {

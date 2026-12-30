@@ -1,8 +1,9 @@
 /**
- * What a store keeps in files, by one walk of it: `node tools/store-measure/kept.ts [--from <wf-root>] [--at <iso>] [--json <file>]`.
+ * What a store keeps in files, by one walk of it: `node tools/store-measure/kept.ts --from <wf-root> [--at <iso>] [--json <file>]`.
  *
  * It reads and never writes the store: names and sizes of every file (a hollow file of a reduced copy counts its size), the closeouts the
- * steps left, and the database, opened read-only. It is meant for a copy: a store at work changes under the walk. It says
+ * steps left, and the database, opened read-only. It walks the store where it is, so it is meant for a copy, and takes no store of its own
+ * accord: `--from` names it. It says
  *
  * - the files and bytes of each kind of path (`storeKindOf`), the runtime's own folder among them;
  * - the files steps handed over (`runs/<id>/artifacts/<step>/`, their closeouts and the checks' logs apart), and how many of them a
@@ -14,7 +15,6 @@
  * Sizes are the files' own, not the blocks they take. Exit 2 for what it cannot be called with.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { destinationRefusal } from './fence.ts';
@@ -24,14 +24,13 @@ import { commitHere, machineNow, rootAsWritten } from './report.ts';
 /** What the walk was asked. */
 export type KeptAsked = { from: string; at: number; json: string | undefined };
 
-const USAGE = 'usage: node tools/store-measure/kept.ts [--from <wf-root>] [--at <iso>] [--json <file>]';
+const USAGE = 'usage: node tools/store-measure/kept.ts --from <wf-root> [--at <iso>] [--json <file>]';
 
 /**
  * The arguments, or the words that say how to call the walk.
  * @param args The command's arguments.
- * @param env The environment its store defaults from (`WF_ROOT`, `HOME`).
  */
-export function keptArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
+export function keptArgsOf(args: readonly string[]) {
   const given: Record<string, string> = {};
   for (let i = 0; i < args.length; i += 2) {
     const flag = args[i] ?? '';
@@ -40,7 +39,8 @@ export function keptArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
     if (value === undefined || value.startsWith('--')) return `${flag} takes a value. ${USAGE}`;
     given[flag] = value;
   }
-  const from = path.resolve(given['--from'] ?? env.WF_ROOT ?? path.join(env.HOME ?? os.homedir(), '.agent-workflows'));
+  if (given['--from'] === undefined) return `the walk reads a store where it is: name a copy with --from <folder>. ${USAGE}`;
+  const from = path.resolve(given['--from']);
   if (!fs.existsSync(path.join(from, 'db', 'state.db')))
     return `${from} holds no db/state.db: name a store, or a copy of one, with --from <folder>. ${USAGE}`;
   const at = given['--at'] === undefined ? Date.now() : Date.parse(given['--at']);
@@ -72,7 +72,7 @@ export type KeptMeasure = {
   at: string;
   whole: Held;
   kinds: Record<string, Held>;
-  /** The files steps handed over: how many a closeout names, how many none does, and how many names have no file. */
+  /** The files steps handed over: how many a closeout names, how many none does, how many names have no file, and how many steps left one. */
   handed: Held & { named: Held; unnamed: Held; namedAndGone: number; closeouts: number; steps: number };
   left: Record<string, LeftBehind>;
   transcripts: { sessions: number };
@@ -238,19 +238,17 @@ function walked(from: string, see: (names: readonly string[], bytes: number) => 
 /** The names of the folder `at`, none where it is not there. */
 const namesIn = (at: string) => (fs.existsSync(at) ? fs.readdirSync(at) : []);
 
-/** The closeouts in the steps' folders: the files they name added to `named`, and how many closeouts and step folders there are. */
+/** How many closeouts the steps' folders hold, the files each names added to `named`. */
 function closeoutsRead(from: string, named: Set<string>) {
   let closeouts = 0;
-  let steps = 0;
   for (const run of namesIn(path.join(from, 'runs')).filter((name) => fs.existsSync(path.join(from, 'runs', name, 'artifacts'))))
     for (const step of namesIn(path.join(from, 'runs', run, 'artifacts'))) {
-      steps += 1;
       const file = path.join(from, 'runs', run, 'artifacts', step, 'closeout.json');
       if (!fs.existsSync(file)) continue;
       closeouts += 1;
       namesAdded(named, JSON.parse(fs.readFileSync(file, 'utf8')), `runs/${run}/artifacts/${step}`);
     }
-  return { closeouts, steps };
+  return closeouts;
 }
 
 const DAY_MS = 86_400_000;
@@ -295,7 +293,7 @@ const strayName = (names: readonly string[]) =>
 export function keptIn(asked: KeptAsked) {
   const { from } = asked;
   const known = knownOf(from);
-  const { closeouts, steps } = closeoutsRead(from, known.named);
+  const closeouts = closeoutsRead(from, known.named);
   const whole = nothing();
   const kinds = new Map<string, Held>();
   const heldBy = () => ({ owned: new Map<string, Held>(), noRun: new Map<string, Held>() });
@@ -303,6 +301,7 @@ export function keptIn(asked: KeptAsked) {
   const named = nothing();
   const unnamed = nothing();
   const found = new Set<string>();
+  const steps = new Set<string>();
   const sessions = new Set<string>();
   const uploadsOfNoFactory = nothing();
   walked(from, (names, bytes) => {
@@ -311,6 +310,7 @@ export function keptIn(asked: KeptAsked) {
     add(whole, bytes);
     add(entry(kinds, kind, nothing), bytes);
     if (kind === 'step files: handed over') {
+      steps.add(names.slice(0, 4).join('/'));
       if (known.named.has(rel)) found.add(rel);
       add(known.named.has(rel) ? named : unnamed, bytes);
     }
@@ -341,7 +341,7 @@ export function keptIn(asked: KeptAsked) {
       unnamed,
       namedAndGone: [...known.named].filter((file) => !found.has(file) && !fs.existsSync(path.join(from, file))).length,
       closeouts,
-      steps,
+      steps: steps.size,
     },
     left: bySize([...left].map(([group, held]) => [group, leftOf(held.owned, held.noRun, known.runs, asked.at)] as const)),
     transcripts: { sessions: sessions.size },
@@ -398,7 +398,7 @@ export function keptRendered(m: KeptMeasure) {
  * @param args The command's arguments.
  */
 export function main(args: readonly string[]) {
-  const asked = keptArgsOf(args, process.env);
+  const asked = keptArgsOf(args);
   if (typeof asked === 'string') {
     process.stderr.write(`store-measure kept: ${asked}\n`);
     return 2;

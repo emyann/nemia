@@ -93,7 +93,7 @@ the `github` MCP server on the factory's MCP page: the add-on's steps use it, an
 with its settings:
 
 ```bash
-nemia factory upgrade myapp --detach local-landing --add-on github-landing \
+nemia factory upgrade myapp --detach local-landing --add-on github \
   --set ciCheck=build \
   --set roundCheck='npm run lint' --dry-run
 ```
@@ -116,11 +116,11 @@ run's brief as its subject and the result's commit subjects as its body. If it f
 fails with the output. A merge that conflicts is undone the same way. The command is handed to the program inside single quotes, so it
 holds none. localCheck is the only check here, so make sure it runs your
 tests. It runs inside the wall, on the network but with no sign-in and an empty home. So do landingInstall and landingRefresh with
-github-landing.
+the github add-on.
 
 ## Before you apply it on GitHub
 
-With github-landing, sdlc lands each change through a pull request on GitHub, and waits for your CI to pass it. The add-on's `ci-watch`
+With the github add-on, sdlc lands each change through a pull request on GitHub, and waits for your CI to pass it. The add-on's `github`
 program pushes each round and opens the pull request, with the title and description the implement step signed off with. Before a build
 or quick run can land:
 
@@ -223,5 +223,5 @@ This page is based on `packages/templates/CLAUDE.md`, `packages/templates/sdlc/n
 and
 `packages/agent-orchestrator/src/template/door/templates.store.ts` (`templatePlace` and `BUILTIN_TEMPLATES`). _Fit it to your repository_ is based on
 `packages/agent-orchestrator/src/factory/factory.verb.ts`, `packages/agent-orchestrator/src/step/step.ts`,
-`packages/agent-orchestrator/src/agents/agents.ts`, `packages/templates/sdlc/carried/land.ts`, `packages/templates/sdlc/carried/accepted.ts`,
-`packages/templates/add-ons/github-landing/steps/land.md`, and `packages/agent-orchestrator/place/git/declared.ts`.
+`packages/agent-orchestrator/src/agents/agents.ts`, `packages/templates/programs/github/landed.ts`, `packages/templates/programs/landing/accepted.ts`,
+`packages/templates/add-ons/github/steps/land.md`, and `packages/agent-orchestrator/place/git/declared.ts`.

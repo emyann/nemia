@@ -30,10 +30,9 @@ import {
   writtenAfter,
 } from 'agent-orchestrator/workflow';
 import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
-import { fieldNodeOf, fieldsNamed, fieldUnheld, gateViewOf, gateWithAsked } from 'objects';
+import { fieldNodeOf, fieldUnheld, gateViewOf, gateWithAsked } from 'objects';
 import { scratch } from 'test-kit/scratch';
-import { STATES } from '../add-ons/github-landing/carried/states.ts';
-import { LAND_STATES } from '../sdlc/carried/land-states.ts';
+import { STATES } from '../programs/github/states.ts';
 import { ADD_ONS, copyOf, filesUnder, nemia, onGithub, rendered, SDLC, storeEnv } from './template.ts';
 
 /** The template, copied once, and applied on one store: on GitHub with every setting set and with none, and in the checkout with none. */
@@ -137,7 +136,7 @@ const WAYS = [
   ['quick', 'implement'],
 ] as const;
 
-/** The opening of the local check's branch, which a factory with github-landing takes when CI is declared and any other never does. */
+/** The opening of the local check's branch, which a factory with the github add-on takes when CI is declared and any other never does. */
 const LOCAL_OPENS = 'if [ -f "$WF_CARRIED_FILES/pull-request.ts" ] && node "$WF_CARRIED_FILES/pull-request.ts" declares-ci; then ';
 
 /** The words an implement step's note holds on the way `github`: the passage its landing add-on adds, and no other. */
@@ -166,9 +165,6 @@ function keepsOneWay(tree: string, github: boolean) {
     assert.doesNotMatch(body, github ? opens.checkout : opens.github, `${workflow}/review keeps no passage of the other way`);
   }
 }
-
-/** `--check` with the CI context `name`, quoted or bare. */
-const ciCheck = (name: string) => new RegExp(`--check "?${name}"?(?=[\\s;]|$)`, 'm');
 
 test('nemia template lint passes sdlc and prints its digest', () => {
   const env = storeEnv(scratch('nemia-sdlc-lint-'));
@@ -241,17 +237,11 @@ const programIn = (tree: string, name: string) => {
   return program;
 };
 
-test('on GitHub the round and the landing wait on the conditions the ci-watch program writes, with no check that waits on CI; in the checkout they wait on none', () => {
+test('on GitHub the round and the landing wait on the conditions the program github writes, with no check that waits on CI; in the checkout they wait on none', () => {
   const set = treeOf('set');
-  const program = programIn(set, 'ci-watch');
-  assert.deepEqual(program.writes, ['pushed', 'ci', 'base-ci']);
-  assert.deepEqual(program.states, STATES, 'the words its program.yaml declares are the ones its scripts write');
-  assert.ok(
-    program.run.includes(
-      'ci-watch.ts" --check "gate" --wait-on-ci "true" --refresh "node x.ts cut" --derives "a.json" --install "x install" --install-memory "1280Mi" --labels "work=fix:fix"',
-    ),
-    program.run,
-  );
+  const program = programIn(set, 'github');
+  assert.deepEqual(program.writes, ['pushed', 'ci', 'turn', 'landed', 'base-ci']);
+  assert.deepEqual(program.states, STATES, 'the words its program.yaml declares are the ones its hooks write');
   for (const workflow of ['build', 'quick']) {
     const implement = checksIn(set, workflow, 'implement');
     assert.deepEqual(
@@ -259,7 +249,7 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
       workflow === 'build'
         ? ['probe', 'parts', 'own', 'local', 'push', 'round', 'ci']
         : ['size', 'probe', 'parts', 'own', 'local', 'push', 'ci'],
-      `${workflow}/implement holds github-landing's checks after sdlc's, and ends on the ci condition`,
+      `${workflow}/implement holds the github add-on's checks after sdlc's, and ends on the ci condition`,
     );
     assert.deepEqual(
       implement.filter((c) => c.condition !== undefined).map((c) => [c.name, c.condition]),
@@ -287,19 +277,12 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
     );
 });
 
-test('each land program declares the words land.ts writes its conditions with, and the one in the checkout writes `landed` alone', () => {
-  const [github, local] = [programIn(treeOf('set'), 'land'), programIn(treeOf('plain'), 'land')];
-  assert.deepEqual([github.writes, github.states], [['turn', 'landed'], LAND_STATES.github]);
-  assert.deepEqual([local.writes, local.states], [['landed'], LAND_STATES.local]);
+test('the program of the checkout writes `landed` alone', () => {
+  assert.deepEqual(programIn(treeOf('plain'), 'land').writes, ['landed']);
 });
 
 test('applied with no --set, each setting takes its default', () => {
   const github = treeOf('github');
-  assert.match(programIn(github, 'ci-watch').run, ciCheck('ci'), 'the ci-watch program reads the default CI context');
-  assert.ok(
-    programIn(github, 'ci-watch').run.includes('--refresh "" --derives "" --install "" --install-memory "1280Mi" --labels ""'),
-    'and refreshes and labels nothing by default',
-  );
   const build = checkOf(github, 'build', 'implement');
   assert.ok(build.includes('{ npm run --if-present check; }'), build);
   keepsOneWay(github, true);
@@ -411,26 +394,9 @@ test('after: is written only where nothing is handed on: the landing of build an
   }
 });
 
-test("the factory's landing refresh and local check reach the landing program as its flags, and both reviews' notes name the paths it derives", () => {
-  const program = programIn(treeOf('set'), 'land');
-  assert.deepEqual(program.writes, ['turn', 'landed']);
-  assert.ok(
-    program.run.includes(
-      'land.ts" --github true --check "gate" --refresh "node x.ts cut" --derives "a.json" --install "x install" --install-memory "1280Mi" --local-check \'echo local\'',
-    ),
-    program.run,
-  );
+test("both reviews' notes name the paths the factory's landing refresh derives", () => {
   for (const workflow of ['build', 'quick'])
     assert.ok(stepIn(treeOf('set'), workflow, 'review').body.includes('`a.json`'), `${workflow}/review names the derived paths`);
-  const github = programIn(treeOf('github'), 'land').run;
-  assert.ok(
-    github.includes('--github true --check "ci" --refresh "" --derives "" --install ""'),
-    'unset, each is given empty, which the program takes as no refresh and no install',
-  );
-  assert.ok(github.endsWith('--parallel false'), `unset, landingParallel lands one run at a time: ${github}`);
-  const plain = programIn(treeOf('plain'), 'land').run;
-  assert.ok(plain.includes('--github false --check ci'), plain);
-  assert.ok(plain.includes('--local-check \'node "$WF_CARRIED_FILES/local-check.ts" --runner npm\' --local-check-memory "2560Mi"'), plain);
 });
 
 test("build's and quick's implement try again on their own twice when their check refuses, either way, and land never does", () => {
@@ -467,21 +433,11 @@ test('the land steps are wait nodes, with no session, no agent and no workspace,
 
 test('every condition the implement and land steps wait on is written by exactly one program of the factory', () => {
   const tree = treeOf('set');
-  const writers = (name: string) => ['ci-watch', 'land'].filter((program) => programIn(tree, program).writes.includes(name));
+  const writers = (name: string) => ['github'].filter((program) => programIn(tree, program).writes.includes(name));
   for (const workflow of ['build', 'quick'])
     for (const name of loaded('set', workflow).find((step) => step.name === 'land')?.waitsFor ?? [])
       assert.equal(writers(name).length, 1, `${workflow}/land waits on ${name}, written by ${writers(name).join(', ') || 'no program'}`);
-  for (const name of ['pushed', 'ci']) assert.deepEqual(writers(name), ['ci-watch'], `implement waits on ${name}`);
-  assert.deepEqual(programIn(tree, 'land').writes, ['turn', 'landed']);
-  assert.deepEqual(programIn(tree, 'ci-watch').writes, ['pushed', 'ci', 'base-ci']);
-});
-
-test("the factory's local check holds no single quote, which the landing program is handed it inside", () => {
-  const manifest = fs.readFileSync(path.join(SDLC, 'nemia.yaml'), 'utf8');
-  const given = /localCheck:\n(?:.*\n)*?\s+default: (.*)\n/.exec(manifest)?.[1] ?? '';
-  assert.ok(given.includes('local-check.ts'), given);
-  assert.ok(!given.includes("'"), `the default of localCheck holds no single quote: ${given}`);
-  assert.ok(manifest.includes('holds no single quote'), "localCheck's description says so");
+  for (const name of ['pushed', 'ci']) assert.deepEqual(writers(name), ['github'], `implement waits on ${name}`);
 });
 
 test('nemia.yaml hires five agents and no release engineer, and its settings keep no memory for a land check', () => {
@@ -548,8 +504,8 @@ test("build's implement and start-parts, the followers of next that route apart,
 });
 
 test("the fields the push reads of an implement step's closeout are fields each implement step sdlc ships declares, so no read of them is refused", () => {
-  const pushed = fs.readFileSync(path.join(ADD_ONS, 'github-landing', 'carried', 'pushed.ts'), 'utf8');
-  const asked = fieldsNamed(/'--fields',\s*'([^']+)'/.exec(pushed)?.[1] ?? '');
+  const pushed = fs.readFileSync(path.join(ADD_ONS, '..', 'programs', 'github', 'pushed.ts'), 'utf8');
+  const asked = [...pushed.matchAll(/\bfield\('(\w+)'\)/g)].map(([, name]) => name ?? '');
   assert.ok(asked.length > 0, 'the push names the fields it reads');
   const implementing = fs
     .readdirSync(path.join(SDLC, 'workflows'))
@@ -1205,8 +1161,8 @@ test("build's and quick's review weigh a moved base alike, by the reads that say
   for (const read of ['git diff -U0', 'git merge-tree --write-tree']) assert.ok(build.includes(read), `the paragraph names ${read}`);
   for (const workflow of ['build', 'quick'])
     assert.ok(
-      fs.readFileSync(path.join(ADD_ONS, 'github-landing', `${workflow}-review.md`), 'utf8').includes('mergeable'),
-      `github-landing adds what ${workflow}'s review reads of a pull request's mergeable`,
+      fs.readFileSync(path.join(ADD_ONS, 'github', `${workflow}-review.md`), 'utf8').includes('mergeable'),
+      `the github add-on adds what ${workflow}'s review reads of a pull request's mergeable`,
     );
 });
 

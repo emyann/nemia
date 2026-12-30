@@ -1,14 +1,14 @@
 /**
- * The fixes the landing's programs write (`sdlc/carried/remedies.ts`), each judged by Nemia's own readers, since `nemia condition`
+ * The fixes the landing's programs write (`programs/landing/remedies.ts`), each judged by Nemia's own readers, since the api
  * refuses a fix of another form, or a command it would not take, and the condition is then never written: the form by `remediesTyped`, an
  * act by `actJudged`. The facts each is given are long ones, a name of a branch at git's length or a list of several.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { ACT_WORDS, actJudged, type Remedy, remediesTyped } from 'objects';
-import type { Written as Watched } from '../add-ons/github-landing/carried/states.ts';
-import type { Written as Landed } from '../sdlc/carried/land-states.ts';
-import { askAgain, type Mend, MENDS, mended, recheck, relabel, sendBack } from '../sdlc/carried/remedies.ts';
+import type { Written as Watched } from '../programs/github/states.ts';
+import type { Written as Landed } from '../programs/local-landing/land.ts';
+import { askAgain, type Mend, MENDS, mended, recheck, relabel, sendBack } from '../programs/landing/remedies.ts';
 import { commandsOf } from './origin.ts';
 
 const AT = { id: 'factory-the-landing-s-refusa-d443', step: 'land' };
@@ -16,7 +16,7 @@ const PR = { number: 12_345, url: 'https://github.com/o/r/pull/12345' };
 const BRANCH = `wf/${'long-'.repeat(40)}/run`;
 const PAGE = 'https://github.com/o/r/actions/runs/1234';
 
-/** Whether `nemia condition` would take `remedies`: their form, and each command. */
+/** Whether Nemia would take `remedies`: their form, and each command. */
 const taken = (remedies: readonly Remedy[]) =>
   remediesTyped(JSON.stringify(remedies)) !== undefined &&
   remedies.every((one) => !('acts' in one) || one.acts.every((act) => actJudged(ACT_WORDS, act) === null));
@@ -97,9 +97,9 @@ test('REFUSED: a name past 60 characters, a label that reads as a flag, an argum
 
 test('a False left to a person, or due a recheck, does not compile without its fixes', () => {
   const word = { status: 'False', unblock: 'person', message: 'Why.' } as const;
-  // @ts-expect-error -- the watcher's False for a person carries its fixes.
+  // @ts-expect-error -- the GitHub program's False for a person carries its fixes.
   const watched: Watched<'pushed'> = { ...word, reason: 'Blocked' };
-  // @ts-expect-error -- so does the landing's.
-  const landed: Landed<'github', 'landed'> = { ...word, reason: 'MergeDeclined' };
+  // @ts-expect-error -- so does the checkout's.
+  const landed: Landed = { ...word, reason: 'Unstarted' };
   assert.deepEqual([watched.status, landed.status], ['False', 'False']);
 });

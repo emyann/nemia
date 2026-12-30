@@ -143,7 +143,7 @@ because Tailscale tunnels it.
 ## 5. GitHub
 
 A factory on GitHub pushes each run's branch with git, then opens, labels and follows its pull request with the GitHub CLI
-(`packages/templates/add-ons/github-landing/carried/pushed.ts`). Its agents read the pull request and a failed CI run through the GitHub
+(`packages/templates/programs/github/pushed.ts`). Its agents read the pull request and a failed CI run through the GitHub
 MCP server, which the factory adds. The daemon also uses git to clone a repository given by its URL. Git and the GitHub CLI use the server's own credentials, which **Nemia does not
 store**, so the server's Nemia user signs in to GitHub once. You sign the GitHub MCP server in from the factory's MCP page on the board by
 typing a short code on GitHub's device page, with no address to copy. Nemia stores that token itself, refreshes it, and passes it to
@@ -253,7 +253,7 @@ is a folder rather than a URL refers to a folder on the server, so the server re
 On v1.4.0 and earlier, which only create a factory by URL on the server itself, run the same command there, as
 `ssh <server> '~/.local/bin/nemia factory add mill --template sdlc --repo <url>'`, the flag those releases used.
 
-A repository cloned from github.com starts the factory with sdlc's `github-landing` add-on, so the factory waits on the repository's CI check, named ci unless you set another
+A repository cloned from github.com starts the factory with sdlc's `github` add-on, so the factory waits on the repository's CI check, named ci unless you set another
 ([its settings](/docs/sdlc-settings/#its-settings)). [Before you apply it on GitHub](/docs/sdlc/#before-you-apply-it-on-github) lists what the
 repository needs first: the GitHub CLI signed in on the server, which step 5 did, and a base branch protected to require that CI
 check, so a pull request only merges once it passes.

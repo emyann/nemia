@@ -1,6 +1,6 @@
 /**
- * What is left of the pull request in sdlc's checks, now that the `ci-watch` program pushes and opens it
- * (`ci-watch-pushed.boundary.test.ts`): `declares-ci` (`github-landing/carried/pull-request.ts`), whether a CI context will judge the
+ * What is left of the pull request in sdlc's checks, now that the program `github` pushes and opens it
+ * (`github-pushed.boundary.test.ts`): `declares-ci` (`github/carried/pull-request.ts`), whether a CI context will judge the
  * round, run in a scratch repository with a worktree of its own, no remote and no `gh` on the PATH; and build's implement check, read off
  * sdlc as a factory gets it, rendered by `nemia factory add --template` and the controller on a scratch store, which pushes nothing on
  * GitHub or in the checkout.

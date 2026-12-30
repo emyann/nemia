@@ -175,3 +175,56 @@ test('a setting is read for each call: a new value is seen at the next one, and 
   await until(() => seen.length === 2);
   assert.deepEqual(seen, ['here', 'there']);
 });
+
+test('an answered condition is looked at again only by a hook that revisits, while its try stands checked, and Unknown replaces the answer', async () => {
+  const api = await standIn();
+  const p = gate();
+  const asked: string[] = [];
+  let word: 'True' | 'False' | 'Unknown' = 'False';
+  p.condition('ci', { revisit: true }, ({ run: { metadata }, was }) => {
+    asked.push(`${metadata.name} ${was.status}`);
+    return { status: word };
+  });
+  p.condition('turn', ({ run: { metadata } }) => {
+    asked.push(`${metadata.name} turn`);
+    return { status: 'False' };
+  });
+  const stands = (reason: string, status: string | null) => runOf('r', { steps: [{ ...waits('ci', { status }), reason }] });
+  const put = async (reason: string, status: string, mark: string) => {
+    api.put(stands(reason, status));
+    api.put(runOf(mark, { steps: [waits('turn')] }));
+    await until(() => asked.includes(`${mark} turn`));
+  };
+  api.state.runs.set('r', stands('Checking', null));
+  api.state.runs.set('once', runOf('once', { steps: [waits('turn')] }));
+  const { made, pass } = working(api, p);
+  void answering(made);
+  await until(() => api.writes.length === 2 && api.watching('runs'));
+  await put('CheckFailed', 'False', 'failed');
+  await pass(30_000);
+  await until(() => asked.filter((one) => one === 'r False').length === 1);
+  assert.equal(api.writes.length, 3, 'the same answer is not written again');
+  word = 'Unknown';
+  await pass(30_000);
+  await until(() => api.writes.length === 4);
+  assert.deepEqual([api.writes[3]?.body.status, api.writes[3]?.body.try], ['Unknown', 1]);
+  await put('Checking', 'Unknown', 'judging');
+  word = 'True';
+  await pass(30_000);
+  await until(() => api.writes.at(-1)?.body.status === 'True');
+  await put('Settled', 'True', 'settled');
+  await pass(30_000);
+  api.put(runOf('last', { steps: [waits('turn')] }));
+  await until(() => asked.includes('last turn'));
+  assert.deepEqual(asked, [
+    'r null',
+    'once turn',
+    'failed turn',
+    'r False',
+    'r False',
+    'judging turn',
+    'r Unknown',
+    'settled turn',
+    'last turn',
+  ]);
+});

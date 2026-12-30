@@ -7,8 +7,9 @@ import { unread } from '@/lib/following';
 import type { RunDetail } from '@/lib/runView';
 import { FACTORY } from '../../../../.storybook/fixtures/proposals';
 import { CODES, PLAN, runOf, stepOf, tryOf } from '../../../../.storybook/fixtures/steps';
+import { fitsColumn, sessionColumn } from '../../../../.storybook/sessionColumn';
 import { saysReading } from '../../../../.storybook/unread';
-import { Session, SessionBody } from './SessionPage';
+import { SessionBody } from './SessionPage';
 
 /** A step tried again, its second try's session at work. */
 const AT_WORK = runOf(stepOf(CODES.work, [tryOf(1, CODES.refused, true, PLAN, false), tryOf(2, CODES.work, false, null)]));
@@ -104,32 +105,11 @@ const ended = [
   ),
 ];
 
-/** The page's column, `width` pixels wide and as tall as a window leaves it, which the page fills. */
-const column = (width: number) =>
-  function Column({ run }: { run: RunDetail }) {
-    return (
-      <div
-        data-column
-        className="@container/page bg-background"
-        style={{ width, height: 640, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}
-      >
-        <Session run={run} step={run.steps[0]} />
-      </div>
-    );
-  };
-
-/** Refuses a page wider or taller than its column: nothing scrolls sideways, and the talk alone scrolls down. */
-const fits = async (canvas: HTMLElement) => {
-  const page = canvas.querySelector('[data-column]')!;
-  await expect(page.scrollWidth, 'nothing is wider than the page').toBeLessThanOrEqual(page.clientWidth);
-  await expect(page.scrollHeight, 'and nothing is under its foot').toBeLessThanOrEqual(page.clientHeight);
-};
-
 /**
  * A step's session on its page: at work, ended, not started, and of a step that runs none, each at a wide width and at a phone's; and one
  * queued with nothing said to it yet.
  */
-const meta: Meta<{ run: RunDetail }> = { title: 'Run/SessionPage', render: column(1152) };
+const meta: Meta<{ run: RunDetail }> = { title: 'Run/SessionPage', render: sessionColumn(1152) };
 export default meta;
 
 type Story = StoryObj<typeof meta>;
@@ -158,12 +138,12 @@ export const AtWork: Story = {
       '/runs/r-1/steps/design?try=design%3A1',
     );
     await expect(canvasElement.querySelector('[data-band]'), 'and no band stands over it').toBeNull();
-    await fits(canvasElement);
+    await fitsColumn(canvasElement);
   },
 };
 
 /** At work on a phone: the header wraps, and the composer stays in view. */
-export const AtWorkNarrow: Story = { ...AtWork, args: { run: AT_WORK }, render: column(360) };
+export const AtWorkNarrow: Story = { ...AtWork, args: { run: AT_WORK }, render: sessionColumn(360) };
 
 /**
  * Ended, in a factory: a band says nothing more arrives, no composer, and the closeout leads to what the current try said on the step's
@@ -188,28 +168,28 @@ export const Ended: Story = {
     const talk = canvasElement.querySelector('[data-session-talk]')!.getBoundingClientRect();
     const told = canvas.getByText('What it was told').getBoundingClientRect();
     await expect(told.top, 'the first row is whole under the band').toBeGreaterThanOrEqual(talk.top);
-    await fits(canvasElement);
+    await fitsColumn(canvasElement);
   },
 };
 
 /** Ended, on a phone. */
-export const EndedNarrow: Story = { ...Ended, args: { run: ENDED }, render: column(360) };
+export const EndedNarrow: Story = { ...Ended, args: { run: ENDED }, render: sessionColumn(360) };
 
 /** Not started: the words kept for it are its talk, each under who said it, and the composer takes more. */
 export const NotStarted: Story = {
   args: { run: WAITING },
   play: async ({ canvasElement, canvas }) => {
-    await expect(canvas.getByText(/You said, before it started/)).toBeVisible();
-    await expect(canvas.getByText(/operator · agent, before it started/)).toBeVisible();
+    await expect(canvas.getByText(/You said, kept until it starts/)).toBeVisible();
+    await expect(canvas.getByText(/operator · agent, kept until it starts/)).toBeVisible();
     await expect(canvas.getByText('The kit already has the column.')).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: 'Message' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-band]'), 'and no band says it stopped').toBeNull();
-    await fits(canvasElement);
+    await fitsColumn(canvasElement);
   },
 };
 
 /** The same on a phone. */
-export const NotStartedNarrow: Story = { ...NotStarted, args: { run: WAITING }, render: column(360) };
+export const NotStartedNarrow: Story = { ...NotStarted, args: { run: WAITING }, render: sessionColumn(360) };
 
 /** A step that runs no session, though a task of it is at work: it says so, with no band and no composer, and asks for no conversation. */
 export const NoSession: Story = {
@@ -218,12 +198,12 @@ export const NoSession: Story = {
     await expect(canvas.getByText('This step runs no session.')).toBeVisible();
     await expect(canvasElement.querySelector('[data-band]')).toBeNull();
     await expect(canvas.queryByRole('textbox')).toBeNull();
-    await fits(canvasElement);
+    await fitsColumn(canvasElement);
   },
 };
 
 /** The same on a phone. */
-export const NoSessionNarrow: Story = { ...NoSession, args: { run: COMMAND }, render: column(360) };
+export const NoSessionNarrow: Story = { ...NoSession, args: { run: COMMAND }, render: sessionColumn(360) };
 
 /** Filed and not started: a band says what its session waits for, over a talk that has not begun. */
 export const WaitingToStart: Story = {
@@ -233,7 +213,7 @@ export const WaitingToStart: Story = {
     await expect(band).toHaveAttribute('role', 'status');
     await expect(band).toHaveTextContent('kept for a person’s turn');
     await expect(canvas.getByText('No session yet.')).toBeVisible();
-    await fits(canvasElement);
+    await fitsColumn(canvasElement);
   },
 };
 

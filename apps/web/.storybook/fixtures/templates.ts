@@ -3,8 +3,8 @@
  * welcome's factory step: the templates Nemia builds in typed by `objects`' own `Template` and `TemplateList`, a filing, from a template
  * or by hand, answered by its `FactoryCreated`, so a key the api renames fails the typecheck here; and the MSW handlers a story names in
  * `parameters.msw`, each write's body kept in `sent` for its play to read; the preview and the filing of a factory made from a catalog's
- * template (`planned`), by a plan typed by its `FactoryAddPlan`; and the factories listed, the default one and those a person made
- * (`factoriesHeld`).
+ * template (`planned`), by a plan typed by its `FactoryAddPlan`, beside that template as it is read (`MILL_LISTED`); and the factories
+ * listed, the default one and those a person made (`factoriesHeld`).
  */
 import { delay, http, HttpResponse } from 'msw';
 import {
@@ -143,6 +143,54 @@ export const createRefused = answering([SDLC], () => ({ status: 403, body: refus
 /** The template `mill` of the unreviewed catalog alice-packages, by the name the api makes it by. */
 export const MILL_SOURCE = 'mill@alice-packages';
 
+/** `mill` as the api reads it from its catalog: one setting with no default, which is asked, and one that has one. */
+export const MILL_LISTED: Template = {
+  ...SDLC,
+  metadata: { ...SDLC.metadata, name: MILL_SOURCE },
+  spec: {
+    version: '1.4.0',
+    description: 'Grinds a backlog into small changes, each weighed before it leaves.',
+    settings: {
+      region: { type: 'string', description: 'Where the mill stands.' },
+      heat: { type: 'number', description: 'How hot the furnace runs, in hundreds of degrees.', default: 3 },
+    },
+    hires: { 'grind/pour': 'miller' },
+  },
+  status: {
+    ...SDLC.status,
+    source: '/home/me/.agent-workflows/sources/alice/templates/mill',
+    from: {
+      repository: 'https://github.com/alice/packages',
+      path: 'templates/mill',
+      commit: '1234567890abcdef1234567890abcdef12345678',
+    },
+    catalog: { name: 'alice-packages', trust: 'unreviewed' },
+    workflows: ['grind'],
+    agents: ['miller'],
+    skills: [],
+  },
+};
+
+/**
+ * The read of a catalog's template answered: `mill` of alice-packages by its name, a 404 for any other.
+ * @param template What it answers for `mill`.
+ */
+export const listedServed = (template: Template = MILL_LISTED) =>
+  http.get('/api/templates/:name', ({ params }) =>
+    params.name === MILL_SOURCE
+      ? HttpResponse.json(template)
+      : HttpResponse.json(refusal(404, 'there is no such template'), { status: 404 }),
+  );
+
+/** The words the api refuses the read of `mill` with while its repository is out of reach. */
+export const UNFETCHED = 'https://github.com/alice/packages at 1234567 could not be fetched: check the source and the ref.';
+
+/** The read of a catalog's template still out: its commit is being fetched. */
+export const listedOut = http.get('/api/templates/:name', () => delay('infinite'));
+
+/** The read of a catalog's template refused: its commit cannot be fetched. */
+export const listedUnread = http.get('/api/templates/:name', () => HttpResponse.json(refusal(422, UNFETCHED), { status: 422 }));
+
 /**
  * What the api's dry run answers for my-app made from `mill` of alice-packages: its commit, what it installs, one add-on it starts with.
  * @param over What the plan says other than this.
@@ -211,14 +259,15 @@ export const notAllowedThenHeld: RefusedMake = (body) =>
   body.plan === undefined ? { status: 403, body: refusal(403, NOT_ALLOWED) } : nameHeld(body);
 
 /**
- * The api's create as a template a catalog lists asks it: the plan under `?dryRun=All`, the filing else, each write kept in `sent`; and
- * the factories as they are read again once it is made, my-app not among them yet.
+ * The api's create as a template a catalog lists asks it, beside the read of the template: the plan under `?dryRun=All`, the filing else,
+ * each write kept in `sent`; and the factories as they are read again once it is made, my-app not among them yet.
  * @param plan What the dry run answers.
  * @param refuses What refuses the dry run, and the filing; none for one that is answered.
  * @param refuses.dry What refuses the dry run.
  * @param refuses.filing What refuses the filing.
  */
 export const planned = (plan: FactoryAddPlan, { dry, filing }: { dry?: RefusedMake; filing?: RefusedMake } = {}) => [
+  listedServed(),
   http.post('/api/factories', async ({ request }) => {
     const body = (await request.json()) as FactoryCreate;
     const { search } = new URL(request.url);

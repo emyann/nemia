@@ -1,10 +1,10 @@
 /**
  * The Template: a factory template Nemia builds in, or one a catalog lists, served as an object no namespace holds (cluster-scoped), by
- * its name, a catalog's `<name>@<catalog>`. Its `spec` is its manifest's spec as written (`nemia.yaml`): the content's version, the factory's instruction and rules, the settings a person
- * fills when applying it, who fills each `<workflow>/<step>`, and whether its runs follow merged revisions. Its `status` is what Nemia
- * read of it: where it is read from, its content's digest, the names of its workflows, agents and skills — each served as a
- * sub-resource, in the Schemas a namespace serves them in — what stops it being read, where something does, and for a catalog's the commit
- * it is pinned to and its catalog's trust label.
+ * its name, a catalog's `<name>@<catalog>`. Its `spec` is its manifest's spec as written (`nemia.yaml`): the content's version, the
+ * factory's instruction and rules, the settings a person fills when applying it, who fills each `<workflow>/<step>`, and whether its runs
+ * follow merged revisions. Its `status` is what Nemia read of it: where it is read from, its content's digest, the names of its
+ * workflows, agents and skills — each served as a sub-resource, in the Schemas a namespace serves them in — what stops it being read,
+ * where something does, and for a catalog's the commit it is pinned to and its catalog's trust label.
  *
  * Applying it stays a Factory's action. Plain Schemas of JSON, as every object of this package is.
  */
@@ -160,9 +160,9 @@ const TemplateCatalog = Schema.Struct({
 }).annotate({ description: 'The catalog that lists the template, with its trust label; absent for a template Nemia ships.' });
 
 /**
- * What Nemia read of it: where it is read from (`source`), for a catalog's its pin (`from`) and its catalog, its content's digest (absent where its tree does not read), the names of its
- * workflows, agents, skills and programs, its triggers, its access files and its MCP servers, sorted, and each problem that stops it
- * being read or applied, as a person reads one.
+ * What Nemia read of it: where it is read from (`source`), for a catalog's its pin (`from`) and its catalog, its content's digest (absent
+ * where its tree does not read), the names of its workflows, agents, skills and programs, its triggers, its access files and its MCP
+ * servers, sorted, and each problem that stops it being read or applied, as a person reads one.
  */
 export const TemplateStatus = Schema.Struct({
   source: Schema.String.annotate({ description: 'Where the template is read from.' }),

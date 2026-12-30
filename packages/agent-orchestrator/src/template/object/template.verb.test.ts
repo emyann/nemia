@@ -266,43 +266,46 @@ describe('the builtin templates as objects, and their renders', () => {
   });
 });
 
+const ENV: Env = { ...process.env, WF_ROOT: ROOT };
+const stand = eachTest(testPlace);
+
+/** The builtin folder the shelves are copied from. */
+let shelves!: string;
+
+/** A catalog `name` over a scratch repository holding `mill`, a copy of the builtin one: the repository, and the commit it read. */
+const shelved = async (name: string) => {
+  const shelf = scratch('wf-template-shelf-');
+  stand().world.repository(shelf, {});
+  fs.cpSync(path.join(shelves, 'mill'), path.join(shelf, 'kit/templates/mill'), { recursive: true });
+  const commit = stand().world.commit(shelf, 'the template');
+  await handled(CATALOGS_ADD, { source: shelf, name }, { place: stand().place, env: ENV });
+  return { shelf, commit };
+};
+
+/** `program` run over `place`, its renders under `renders` and the builtin templates those of `from`. */
+const reads = <A, E>(
+  program: Effect.Effect<A, E, StoreRoot>,
+  {
+    renders = scratch('wf-template-renders-'),
+    place = stand().place,
+    from = shelves,
+  }: { renders?: string; place?: Place; from?: string } = {},
+) =>
+  Effect.runPromise(
+    withBuiltins(program, from).pipe(
+      Effect.provideService(PlaceService, place),
+      Effect.provideService(StoreRoot, ROOT),
+      Effect.provideService(TemplateRenders, renders),
+    ),
+  );
+
+/** The store with no commit kept. */
+const unkept = () => fs.rmSync(path.join(ROOT, 'sources'), { recursive: true, force: true });
+
 describe('a template a catalog lists, read by its name and its catalog', () => {
-  const ENV: Env = { ...process.env, WF_ROOT: ROOT };
-  const stand = eachTest(testPlace);
-  let folder!: string;
   beforeAll(() => {
-    folder = builtins();
+    shelves = builtins();
   });
-
-  /** A catalog `name` over a scratch repository holding `mill`, a copy of the builtin one: the repository, and the commit it read. */
-  const shelved = async (name: string) => {
-    const shelf = scratch('wf-template-shelf-');
-    stand().world.repository(shelf, {});
-    fs.cpSync(path.join(folder, 'mill'), path.join(shelf, 'kit/templates/mill'), { recursive: true });
-    const commit = stand().world.commit(shelf, 'the template');
-    await handled(CATALOGS_ADD, { source: shelf, name }, { place: stand().place, env: ENV });
-    return { shelf, commit };
-  };
-
-  /** `program` run over `place`, its renders under `renders` and the builtin templates those of `from`. */
-  const reads = <A, E>(
-    program: Effect.Effect<A, E, StoreRoot>,
-    {
-      renders = scratch('wf-template-renders-'),
-      place = stand().place,
-      from = folder,
-    }: { renders?: string; place?: Place; from?: string } = {},
-  ) =>
-    Effect.runPromise(
-      withBuiltins(program, from).pipe(
-        Effect.provideService(PlaceService, place),
-        Effect.provideService(StoreRoot, ROOT),
-        Effect.provideService(TemplateRenders, renders),
-      ),
-    );
-
-  /** The store with no commit kept. */
-  const unkept = () => fs.rmSync(path.join(ROOT, 'sources'), { recursive: true, force: true });
 
   test('it is served with its pin and its trust, at the commit the catalog read though its repository moved on, and it renders', async () => {
     const { shelf, commit } = await shelved('moved');

@@ -101,8 +101,8 @@ const EventListObject = EventList.annotate({ identifier: 'EventList' });
 
 /**
  * The templates, which no namespace holds: those Nemia builds in, listed and read by name, and those a catalog lists, read alone by
- * `<name>@<catalog>` at the commit the catalog read; and each one's documents, its workflows, agents and skills, rendered with its settings'
- * defaults and served in the Schemas a namespace serves them in, with origin `builtin`.
+ * `<name>@<catalog>` at the commit the catalog read; and each one's documents, its workflows, agents and skills, rendered with its
+ * settings' defaults and served in the Schemas a namespace serves them in, with origin `builtin`.
  */
 class TemplatesGroup extends HttpApiGroup.make('templates').add(
   HttpApiEndpoint.get('listAll', '/api/templates', {

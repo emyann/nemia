@@ -1,19 +1,20 @@
 /**
- * The templates as objects (`Template`, `TemplateList`, from `objects`), cluster-scoped, by name. The list is the builtin ones: each folder of the builtin
- * templates (`builtinTemplatesIn`, at `BuiltinTemplates`) read through the Template door and checked (`templateReads`). Its `spec` is its
- * manifest's spec as written, each key kept only where it decodes as the object's (`TemplateSpec`), its `description` the manifest's
- * `metadata.description`; its `status` where it is read from, its content's digest, the names of its workflows, agents and skills, and
- * every problem, a key left out of the spec among them. A template that does not read is listed all the same, its problems saying why.
+ * The templates as objects (`Template`, `TemplateList`, from `objects`), cluster-scoped, by name. The list is the builtin ones: each
+ * folder of the builtin templates (`builtinTemplatesIn`, at `BuiltinTemplates`) read through the Template door and checked
+ * (`templateReads`). Its `spec` is its manifest's spec as written, each key kept only where it decodes as the object's (`TemplateSpec`),
+ * its `description` the manifest's `metadata.description`; its `status` where it is read from, its content's digest, the names of its
+ * workflows, agents and skills, and every problem, a key left out of the spec among them. A template that does not read is listed all the
+ * same, its problems saying why.
  *
- * A template a catalog lists is read alone, by `<name>@<catalog>` (`templateNamed`): its folder in the commit the catalog last read, fetched the
- * first time (`catalogPackage`, `fetchedPackage`), its status saying the pin and the catalog's trust label.
+ * A template a catalog lists is read alone, by `<name>@<catalog>` (`templateNamed`): its folder in the commit the catalog last read,
+ * fetched the first time (`catalogPackage`, `fetchedPackage`), its status saying the pin and the catalog's trust label.
  *
- * And a template's render (`templateTree`): rendered with its settings' defaults (`renderedAt`, which writes nothing), then written
- * once per content digest under the folder of renders (`TemplateRenders`, `<tmpdir>/nemia-templates-<uid>`), laid out as a factory's
- * tree is, so the api reads its workflows, agents and skills as it reads a factory's. A write outside the store on a read: staged beside
- * its place and renamed into it (`stageFolder`). The folder of renders is this user's own (`RenderOwner`), made `0700`; a folder in it
- * that this user does not own is refused `Conflict`, never served, and a render already there is reused untouched only where its content
- * digests as the render does, and staged again where it does not.
+ * And a template's render (`templateTree`): rendered with its settings' defaults (`renderedAt`, which writes nothing), then written once
+ * per content digest under the folder of renders (`TemplateRenders`, `<tmpdir>/nemia-templates-<uid>`), laid out as a factory's tree is,
+ * so the api reads its workflows, agents and skills as it reads a factory's. A write outside the store on a read: staged beside its place
+ * and renamed into it (`stageFolder`). The folder of renders is this user's own (`RenderOwner`), made `0700`; a folder in it that this
+ * user does not own is refused `Conflict`, never served, and a render already there is reused untouched only where its content digests as
+ * the render does, and staged again where it does not.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -289,8 +290,8 @@ const templateNamed = Effect.fn('templateNamed')(function* (name: string) {
 });
 
 /**
- * The revision the template `name` and its documents stand at: a builtin's own, or for one a catalog lists its catalog's, whose record holds
- * both the commit it is read at and its trust label. It writes nothing.
+ * The revision the template `name` and its documents stand at: a builtin's own, or for one a catalog lists its catalog's, whose record
+ * holds both the commit it is read at and its trust label. It writes nothing.
  * @param name The template's name, a catalog's as `<name>@<catalog>`.
  */
 export const templateRevision = Effect.fn('templateRevision')(function* (name: string) {
@@ -312,11 +313,11 @@ export const templateObject = Effect.fn('templateObject')(function* (name: strin
 });
 
 /**
- * The template `name`, a builtin or one a catalog lists, rendered with its settings' defaults, written once into `<TemplateRenders>/<digest>/<name>` as a
- * factory's tree is laid out (`workflows/<workflow>/`, `workflows/agents/`, `workflows/skills/`, `factory.json`, `NEMIA.md`, `RULES.md`),
- * reused untouched where it is there as this user's with the render's content (`renderStaged`); its workflows and hires. Refused as
- * `templateNamed` refuses, `Invalid` where it does not render, its problems named, `Conflict` where the folder of renders, or
- * one in it on the way, is not this user's.
+ * The template `name`, a builtin or one a catalog lists, rendered with its settings' defaults, written once into
+ * `<TemplateRenders>/<digest>/<name>` as a factory's tree is laid out (`workflows/<workflow>/`, `workflows/agents/`, `workflows/skills/`,
+ * `factory.json`, `NEMIA.md`, `RULES.md`), reused untouched where it is there as this user's with the render's content (`renderStaged`);
+ * its workflows and hires. Refused as `templateNamed` refuses, `Invalid` where it does not render, its problems named, `Conflict` where
+ * the folder of renders, or one in it on the way, is not this user's.
  */
 export const templateTree = Effect.fn('templateTree')(function* (name: string) {
   const { place, listed } = yield* templateNamed(name);

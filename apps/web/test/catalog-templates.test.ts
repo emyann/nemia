@@ -1,7 +1,7 @@
 import assert from 'node:assert';
 import { test } from 'vitest';
 import type { Catalog, CatalogItemKind, CatalogShape, CatalogTrust } from 'objects';
-import { catalogTemplates } from '../src/lib/catalogTemplates.ts';
+import { catalogTemplates, sourceParts, templateSource } from '../src/lib/catalogTemplates.ts';
 
 const AT = '2026-12-04T10:00:00.000Z';
 
@@ -54,4 +54,9 @@ const ROWS: readonly (readonly [string, readonly Catalog[], readonly ReturnType<
 
 test('catalogTemplates offers each template of a repository of packages by the name the api makes it by, with its trust', () => {
   for (const [what, catalogs, offers] of ROWS) assert.deepEqual(catalogTemplates(catalogs), offers, what);
+});
+
+test("sourceParts takes a template's name apart as templateSource wrote it, and says no catalog for one Nemia ships", () => {
+  assert.deepEqual(sourceParts(templateSource('mill', 'alice-packages')), { name: 'mill', catalog: 'alice-packages' });
+  assert.deepEqual(sourceParts('sdlc'), { name: 'sdlc', catalog: undefined });
 });

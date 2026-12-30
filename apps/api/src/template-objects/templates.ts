@@ -1,14 +1,14 @@
 /**
  * The templates group's handlers (`objects`' `Api`): the templates, which no namespace holds, those Nemia builds in listed and read as
- * objects, and those a catalog lists read by `<name>@<catalog>` (`templateList`, `templateObject`), and each one's documents — its workflows, agents, skills and programs — served in the Schemas a
- * namespace serves them in.
+ * objects, and those a catalog lists read by `<name>@<catalog>` (`templateList`, `templateObject`), and each one's documents — its
+ * workflows, agents, skills and programs — served in the Schemas a namespace serves them in.
  *
  * A template's documents are its render with its settings' defaults (`templateTree`, written once per digest), read as a factory's tree
  * is read: the request placed in a factory of the template's wiring whose tree is the render (`placedIn`), then the definitions' own
  * readers of a tree (`treeWorkflowsHeld`, `treeAgentsHeld`, `treeSkillsHeld`), each held at origin `builtin`, in no namespace, with no
- * revision, which the index counts by a definition's bare name. A workflow is loaded in that factory, handed to the loader whole
- * since the store holds none of a template's, so each of its hires fills its step as in a factory applied from it. Each program runs over
- * the request's own services (`inRequest`), so the builtin folder and the folder of renders are the app's.
+ * revision, which the index counts by a definition's bare name. A workflow is loaded in that factory, handed to the loader whole since
+ * the store holds none of a template's, so each of its hires fills its step as in a factory applied from it. Each program runs over the
+ * request's own services (`inRequest`), so the builtin folder and the folder of renders are the app's.
  */
 import {
   agentTable,

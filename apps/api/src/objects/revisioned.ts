@@ -63,7 +63,10 @@ const withRevision = (object: unknown, revision: (namespace: string | undefined,
   return { ...object, metadata: { ...metadata, resourceVersion: String(revision(namespace, metadata.name)) } };
 };
 
-/** The revision of each object of a watched kind as the keyspace holds them now: a template's documents all at the template's (`templateRevision`). */
+/**
+ * The revision of each object of a watched kind as the keyspace holds them now: a template's documents all at the template's
+ * (`templateRevision`).
+ */
 async function revisionsOf(c: RequestContext<ApiEnv>, path: string, kind: WatchedKind) {
   const { of } = await c.var.runtime.runPromise(kindRevisions(kind));
   const template = TEMPLATE_PATH.exec(path)?.[1];

@@ -26,6 +26,7 @@ export const SIDEBAR = [
       { label: 'The inbox', link: '/docs/inbox/' },
       { label: 'Landing', link: '/docs/landing/' },
       { label: 'Budgets', link: '/docs/budgets/' },
+      { label: 'Stats', link: '/docs/stats/' },
       { label: 'Roles', link: '/docs/roles/' },
     ],
   },

@@ -29,5 +29,8 @@ the same in all five passes, but the times. 5 factories, 1,303 runs, 9 of them o
   not stats of a folder in the other two runs too (125 less 5 x 24, 135 less 5 x 26), over 5 folders. A test holds it at 2 at most
   (packages/agent-orchestrator/src/tick/imports-pass.test.ts).
 - The change takes 148 reads out of a pass. The time does not move by more than the passes differ among themselves: a stat is cheap.
-- The other rises since warm9 (4 reads of factory trees, one more open of the factories, 33 rows, 3 existence checks) are in "without"
-  too: they came with the commits between.
+- Design expected, for each row it worked out from warm9: 2 stats of each factory's folder, 2 reads of `factories/`, 1 stat each of
+  `inbox/` and `queue/`, and about 432 files read in all. The first three are met; the total is 438, 6 over: 4 reads of factory trees
+  (64 to 68), 1 of `feed.jsonl` and 1 of `feed.jsonl.importing` (2 to 3 each). All 6 are in "without" too.
+- The other rises since warm9 (one more open of the factories, 33 rows, 3 existence checks) are in "without" as well: like those 6
+  reads, they came with the commits between.

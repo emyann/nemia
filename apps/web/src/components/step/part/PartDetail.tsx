@@ -194,8 +194,8 @@ function StepFacts({ run, step }: { run: RunDetail; step: StepView }) {
   return <Facts rows={rows} />;
 }
 
-/** The step's tries on the clock: each try's session and check, when each was spawned and how long it queued and ran, and what each try
- * cost itself. */
+/** The step's tries on the clock: each try's session and check, when each was spawned and how long it queued, and how long each try
+ * ran and what it cost itself. */
 function StepTimeline({ step }: { step: StepView }) {
   if (step.timeline.length === 0) return <Body size="small">Nothing of it on the clock yet.</Body>;
   return (
@@ -208,8 +208,13 @@ function StepTimeline({ step }: { step: StepView }) {
             </span>
             {t.session && (
               <span>
-                session: queued {t.session.queued}, ran {t.session.ran}
+                session: queued {t.session.queued}, ran {t.ran?.said ?? t.session.ran}
                 {t.session.spawnedAt && <> · {when(t.session.spawnedAt)}</>}
+              </span>
+            )}
+            {!t.session && t.ran && (
+              <span data-try-ran>
+                ran {t.ran.said} · {when(t.ran.spawnedAt)}
               </span>
             )}
             {t.check && (

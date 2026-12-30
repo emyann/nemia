@@ -26,9 +26,8 @@ import {
   StepFiled,
   StepGate,
   StepUsed,
-  StepAsk,
-  StepAsking,
 } from './run-step.ts';
+import { StepAsk, StepAsking } from './step-ask.ts';
 import { QueuedFor, StepInUse } from './run-room.ts';
 import { RunStepDenied } from './run-denied.ts';
 import { Blocker } from './remedy.ts';

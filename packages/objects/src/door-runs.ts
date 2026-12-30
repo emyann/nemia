@@ -43,7 +43,8 @@ export {
   type WaitBlock,
 } from './remedy.ts';
 export { CheckOutput, GateFiles, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
-export { askingWords, byHandWords, ConditionByHand, StepAsk, StepAsking } from './run-step.ts';
+export { byHandWords, ConditionByHand } from './run-step.ts';
+export { askingWords, StepAsk, StepAsking } from './step-ask.ts';
 export { waitShownOf } from './wait-shown.ts';
 export { PendingAsk, type PendingAskAct } from './pending-ask.ts';
 export {

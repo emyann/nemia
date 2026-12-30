@@ -40,6 +40,7 @@ const tried = (
   said: null,
   check: null,
   used: null,
+  ran: null,
   skills,
 });
 

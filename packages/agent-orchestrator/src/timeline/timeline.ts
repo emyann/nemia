@@ -84,6 +84,12 @@ type Filed = { readonly state: { readonly filedAt?: string } };
 export const signedAndHeld = (v: TaskClock) =>
   !v.state.settled && (v.phase === 'input-required' || (v.state.closed === true && v.state.attempts.at(-1)?.ended === 'succeeded'));
 
+/** Whether a task's session has ended: settled, or signed and held open (`signedAndHeld`). */
+const isOver = (view: TaskClock) => view.state.settled !== null || signedAndHeld(view);
+
+/** What is said of the run time of what is still running. */
+const STILL_RUNNING = 'still running, no end yet';
+
 /**
  * What the attempts of one task that `mine` keeps consumed, summed (`sumUsage`): a settled attempt's usage off the engine's record, the
  * one in flight off the view, and an attempt that never started left out. Undefined where nobody measured it. An attempt that continued a
@@ -114,11 +120,39 @@ export const taskUsage = (view: TaskClock | undefined) => usageOf(view, () => tr
  * @param i The index in `tries` of the try asked about.
  * @param view The engine's view of that try's task; undefined where the engine has no record of it.
  */
-export function tryUsage(tries: readonly TurnTry[], i: number, view: TaskClock | undefined) {
+function tryUsage(tries: readonly TurnTry[], i: number, view: TaskClock | undefined) {
   const taskId = tries[i]?.taskId;
   if (!taskId) return undefined;
   const turns = turnsOn(tries, taskId);
   return usageOf(view, (a) => tryOfTurn(turns, a.turn ?? 0) === i);
+}
+
+/**
+ * How long a try ran itself: from the first spawn of its own turn to that turn's last end. `endedAt` and `ms` are null while it runs, and
+ * where the record does not say its end; `said` is the time in words, or why there is none.
+ */
+type TryRan = { spawnedAt: string; endedAt: string | null; ms: number | null; said: string };
+
+/**
+ * How long try `i` of `tries` ran itself (`TryRan`): the attempts of its session that fall to it (`tryOfTurn`), turn by turn as a
+ * session's `ranMs` counts them, so the tries of a session add up to it. A try a later one answered has ended, whatever the session does
+ * since. Null for a try none of whose attempts spawned: one a recheck reached, or one whose turn has not started or was heard with
+ * another's.
+ * @param tries A step's tries, in the order they were filed.
+ * @param i The index in `tries` of the try asked about.
+ * @param view The engine's view of that try's task; undefined where the engine has no record of it.
+ */
+function tryRan(tries: readonly TurnTry[], i: number, view: TaskClock | undefined) {
+  const taskId = tries[i]?.taskId;
+  if (!taskId || !view) return null;
+  const turns = turnsOn(tries, taskId);
+  const own = view.state.attempts.filter((a) => tryOfTurn(turns, a.turn ?? 0) === i);
+  const spawnedAt = own.find((a) => a.spawnedAt)?.spawnedAt;
+  if (!spawnedAt) return null;
+  const answered = turns.slice(i + 1).some((t) => t !== null);
+  if (!answered && !isOver(view)) return { spawnedAt, endedAt: null, ms: null, said: STILL_RUNNING } satisfies TryRan;
+  const ms = ranOf(own);
+  return { spawnedAt, endedAt: own.at(-1)?.endedAt ?? null, ms, said: ms === null ? 'not known' : durationWord(ms) } satisfies TryRan;
 }
 
 /**
@@ -163,7 +197,8 @@ export type TaskSpan = {
  * One try of a step on the clock. `round` is the round of its loop it was filed in (`roundIn`). `session` is its session's task; null on
  * a try a recheck reached, which ran no session of its own — `sessionOf` names the try whose session it is. `check` is its check's task,
  * null for a try whose check was never filed. `used` is what it consumed itself (`tryUsage`), so the tries of one session add up to what
- * the session did: absent on a recheck's try, on one whose turn has no attempt, and where nobody measured it. `turn` is
+ * the session did: absent on a recheck's try, on one whose turn has no attempt, and where nobody measured it. `ran` is how long it ran
+ * itself (`tryRan`), which adds up to the session's the same way: null for a try that ran nothing, or nothing yet. `turn` is
  * the turn of that earlier try's session a try ran, where it answered it (`turnOf`): absent on a try that owns its session and on a
  * recheck's.
  */
@@ -176,12 +211,14 @@ export type TimelineTry = {
   /** Each of its checks by name, where its step has several (`checks:`), a check not filed yet left out; absent for one check. */
   checks?: Array<{ name: string; span: TaskSpan }>;
   used?: Consumed;
+  ran: TryRan | null;
   /** The skills its session loaded, one row each (`loadsOf`); null where its session did not say or it ran none of its own. */
   skills: Array<{ skill: string; by: 'tool' | 'path'; file: string | null }> | null;
   turn?: TurnSpan;
   /**
    * The sentence of a try with no session of its own, in the words a person reads: that it answered try N's session — with how long the
-   * step waited for the answer where it asked one, and how long the turn ran — or that a recheck reached it; null on a try that owns one.
+   * step waited for the answer where it asked one, and that its turn has not spawned where it has not — or that a recheck
+   * reached it; null on a try that owns one.
    */
   said: string | null;
 };
@@ -233,7 +270,7 @@ export type Timeline = { steps: Record<string, TimelineTry[]>; rounds: TimelineT
  * `steps` are the workflow the run is judged by — the one it froze (`stepsOf`) — whose loops its rounds are of. Without them no round is
  * totalled. A round counts the steps its loop files again (`loopSpan`), and a step before the loop or after it is in no round. The rounds
  * go by loop, in the workflow's order, then by round: the rounds of two loops are not the same rounds. A session several tries share is
- * counted once in the times, on the try that filed it; what it consumed is each try's own (`tryUsage`).
+ * counted once in the totals, on the try that filed it; how long it ran and what it consumed is each try's own (`tryRan`, `tryUsage`).
  * @param run The run whose time is read.
  * @param views The engine's views of the run's tasks, by task id.
  * @param steps The workflow the run is judged by, the one it froze.
@@ -282,6 +319,7 @@ export function timeline(run: Run, views: ReadonlyMap<string, TaskClock>, steps:
         session,
         sessionOf,
         check,
+        ran: tryRan(tries, i, view),
         said: sessionOf === null ? null : sharedSessionSaid(sessionOf, turn),
         skills: session ? loadsOf(view) : null,
         ...shared,
@@ -334,23 +372,22 @@ function loadsOf(view: TaskClock | undefined) {
 function turnIn(tries: readonly TurnTry[], i: number, view: TaskClock | undefined) {
   const turn = turnOf(tries, i);
   if (turn === null) return undefined;
-  const over = view !== undefined && (view.state.settled !== null || signedAndHeld(view));
-  return turnSpanOf(view?.state.attempts ?? [], turn, over);
+  return turnSpanOf(view?.state.attempts ?? [], turn, view !== undefined && isOver(view));
 }
 
 /**
  * The sentence of a try that ran no session of its own: where it answered try `of`'s session, that and the wait for the answer (said where
- * the turn before it signed off blocked) and how long the turn ran; otherwise that a recheck reached it.
+ * the turn before it signed off blocked), or that its turn has not spawned; otherwise that a recheck reached it. How long the turn ran is
+ * the try's `ran`.
  */
 function sharedSessionSaid(of: number, turn: TurnSpan | undefined) {
   if (!turn) return `its session is try ${of}'s, checked again`;
   const wait = answerWaitOf({ turn });
-  const ran = between(turn.spawnedAt, turn.endedAt);
   const parts = [
     ...(turn.asked ? [wait === null ? 'the wait for the answer not known' : `waited ${durationWord(wait)} for the answer`] : []),
-    ran !== null ? `ran ${durationWord(ran)}` : turn.spawnedAt ? 'still running' : 'not spawned',
+    ...(turn.spawnedAt ? [] : ['not spawned']),
   ];
-  return `answered try ${of}'s session: ${parts.join(', ')}`;
+  return [`answered try ${of}'s session`, parts.join(', ')].filter(Boolean).join(': ');
 }
 
 /** A run's wait for a run slot (`SlotWait`), off its record and its tasks' views; null on a run the cap never held. */
@@ -462,7 +499,7 @@ function spanOf(taskId: string, view: TaskClock | undefined) {
     at === 'unknown'
       ? 'not on the record'
       : at === 'running'
-        ? 'still running, no end yet'
+        ? STILL_RUNNING
         : !spawnedAt
           ? '—'
           : ranMs === null

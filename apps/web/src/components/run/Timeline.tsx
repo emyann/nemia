@@ -9,7 +9,7 @@ import { SideScroll } from 'ui/parts';
 /** What a column measures, on its heading's hover: the headings are a word each. */
 const HEADING_TITLES: Readonly<Partial<Record<string, string>>> = {
   queued: 'Filed to spawned: the wait for a slot.',
-  ran: 'Spawned to ended.',
+  ran: 'Time at work, each try its own.',
   cost: 'Priced per try once it ends; checks are free.',
 };
 
@@ -22,10 +22,10 @@ type TimelineTotal = RunDetail['timeline']['run'];
 
 /**
  * Where a run's time went: a row for each try's session and each try's check of every step, in the order
- * the run keeps its steps — when it was filed, spawned and ended, how long it queued for a slot and ran, what it used itself and what it
- * cost — then each round's total when its loop went round, named by its looping step where more than one loop did, and the run's, each with
- * what its sessions cost. The words are the api's, which are the package's; the times are the engine's instants, shown in this browser's
- * clock. Nothing is drawn for a run with nothing filed.
+ * the run keeps its steps — when it was filed, spawned and ended, how long it queued for a slot and ran itself, what it used itself and
+ * what it cost — then each round's total when its loop went round, named by its looping step where more than one loop did, and the
+ * run's, each with what its sessions cost. The words are the api's, which are the package's; the times are the engine's
+ * instants, shown in this browser's clock. Nothing is drawn for a run with nothing filed.
  */
 export function Timeline({ run }: { run: RunDetail }) {
   const steps = run.steps.filter((step) => step.timeline.length > 0);
@@ -88,17 +88,34 @@ const CELL = 'px-2 py-1 whitespace-nowrap';
 /** A try's label: `try 2 · round 2` past the first round. */
 const tryLabel = (t: StepTimelineTry) => `try ${t.try}${t.round > 1 ? ` · round ${t.round}` : ''}`;
 
+/**
+ * A session on the clock as the try that filed it ran it: ended when that try's own turn did, though a try that answered it may still work
+ * in the session. The session as it is where the try has not started.
+ */
+const ownSpan = (session: TaskSpan, ran: StepTimelineTry['ran']) =>
+  (ran ? { ...session, at: ran.endedAt === null ? session.at : 'ended', endedAt: ran.endedAt, ran: ran.said } : session) satisfies TaskSpan;
+
+/** How long a try or a check ran, in the api's words, in the ink of what is at work while it is. */
+function RanCell({ ran, atWork }: { ran: string; atWork: boolean }) {
+  return (
+    <td data-cell="ran" className={`${CELL} font-mono ${atWork ? 'text-alive' : ''}`}>
+      {ran}
+    </td>
+  );
+}
+
 function TryRow({ step, t }: { step: string; t: StepTimelineTry }) {
   const used = t.used?.used ?? null;
   const cost = tryCostText(t);
-  if (t.session) return <SpanRow step={step} label={tryLabel(t)} task="session" span={t.session} used={used} cost={cost} />;
+  if (t.session) return <SpanRow step={step} label={tryLabel(t)} task="session" span={ownSpan(t.session, t.ran)} used={used} cost={cost} />;
   return (
     <tr data-step={step} data-try={t.try} data-task="session" data-at={t.turn ? 'answered' : 'rechecked'}>
       <td className={`${CELL} font-medium`}>{step}</td>
       <td className={`${CELL} font-mono`}>{tryLabel(t)}</td>
-      <td colSpan={5} className={`${CELL} text-on-surface-variant`}>
+      <td colSpan={t.ran ? 4 : 5} className={`${CELL} text-on-surface-variant`}>
         {t.said}
       </td>
+      {t.ran && <RanCell ran={t.ran.said} atWork={t.ran.endedAt === null} />}
       <SpendCells cost={cost} used={used} />
     </tr>
   );
@@ -154,9 +171,7 @@ function SpanRow({
           <td data-cell="queued" className={`${CELL} font-mono`}>
             {span.queued}
           </td>
-          <td data-cell="ran" className={`${CELL} font-mono ${span.at === 'running' ? 'text-alive' : ''}`}>
-            {span.ran}
-          </td>
+          <RanCell ran={span.ran} atWork={span.at === 'running'} />
           <SpendCells cost={cost} used={used} />
         </>
       )}

@@ -1,5 +1,5 @@
 import type { RunDetail, StepView } from '@/lib/runView';
-import { CODES, PLAN, measured, runOf, stepOf, tryOf } from './steps';
+import { AT, ENDED, CODES, PLAN, measured, runOf, stepOf, tryOf } from './steps';
 
 /** The frozen spec of a step: its agent, model, effort, and what it consumes and produces. */
 export const specOf = (agent: string, consumes: string[], produces: string | null, model: string | null, effort: string | null) =>
@@ -36,7 +36,11 @@ export const usedAt = (cost: number) =>
     rebuilt: 0,
   }) satisfies NonNullable<StepView['used']>;
 
-/** A try's time on the clock, with what it cost itself, or, with no cost, in the session of an earlier try. */
+/** How long a try ran itself, from `spawnedAt` to `endedAt`, null while it runs, and that in words. */
+export const ranAt = (spawnedAt: string, endedAt: string | null, said: string) =>
+  ({ spawnedAt, endedAt, ms: endedAt === null ? null : Date.parse(endedAt) - Date.parse(spawnedAt), said }) satisfies StepView['timeline'][number]['ran'];
+
+/** A try's time on the clock, with how long it ran and what it cost itself, or, with no cost, in the session of an earlier try. */
 export const clock = (n: number, cost: number | null, sessionOf: number | null = null, said: string | null = null) =>
   ({
     try: n,
@@ -45,6 +49,7 @@ export const clock = (n: number, cost: number | null, sessionOf: number | null =
     sessionOf,
     said,
     check: null,
+    ran: cost === null ? null : ranAt(AT, ENDED, '4m30s'),
     used: cost === null ? null : usedAt(cost),
     skills: null,
   }) satisfies StepView['timeline'][number];

@@ -1,8 +1,9 @@
-# Main's contract verdicts, kept for every pull request: each leg's tsverify cache under the key ci.yml's contracts job restores. GitHub
-# lets a run restore what its own branch or main saved, and never what another pull request did, and a push that stands on its merged
-# head's run starts no leg (ci.yml, the job stand), so without this file what a landing proved is proved again by every pull request after
-# it. So each leg of that run left its verdicts as an artifact, and this job takes them from the very run stand.ts names, which this
-# repository's own head was judged green by, and saves each under main. A push that does not stand runs its legs, which save their own.
+# Main's contract verdicts, kept for every pull request: each leg's tsverify cache under the key ci.yml's contracts job restores main's
+# by, tsverify-main-<leg>-, which a branch's own saves never bear. GitHub lets a run restore what its own branch or main saved, and never
+# what another pull request did, and a push that stands on its merged head's run starts no leg (ci.yml, the job stand), so without this
+# file what a landing proved is proved again by every pull request after it. So each leg of that run left its verdicts as an artifact, and
+# this job takes them from the very run stand.ts names, which this repository's own head was judged green by, and saves each under main. A
+# push that does not stand runs its legs, which save their own.
 #
 # A verdict from there is believed as any kept one is: by tsverify alone, under the text of every file its program read, so a file changed
 # since is proved again. A leg that was not due left no artifact, and main keeps the cache it has.
@@ -68,7 +69,7 @@ jobs:
         timeout-minutes: 5
         with:
           path: node_modules/.cache/tsverify
-          key: tsverify-rest-${{ github.sha }}
+          key: tsverify-main-rest-${{ github.sha }}
       - name: Unpack web
         if: hashFiles('verdicts/tsverify-web.tgz') != ''
         run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-web.tgz node_modules/.cache/tsverify
@@ -78,7 +79,7 @@ jobs:
         timeout-minutes: 5
         with:
           path: node_modules/.cache/tsverify
-          key: tsverify-web-${{ github.sha }}
+          key: tsverify-main-web-${{ github.sha }}
       - name: Unpack orchestrator-1
         if: hashFiles('verdicts/tsverify-orchestrator-1.tgz') != ''
         run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-orchestrator-1.tgz node_modules/.cache/tsverify
@@ -88,7 +89,7 @@ jobs:
         timeout-minutes: 5
         with:
           path: node_modules/.cache/tsverify
-          key: tsverify-orchestrator-1-${{ github.sha }}
+          key: tsverify-main-orchestrator-1-${{ github.sha }}
       - name: Unpack orchestrator-2
         if: hashFiles('verdicts/tsverify-orchestrator-2.tgz') != ''
         run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-orchestrator-2.tgz node_modules/.cache/tsverify
@@ -98,7 +99,7 @@ jobs:
         timeout-minutes: 5
         with:
           path: node_modules/.cache/tsverify
-          key: tsverify-orchestrator-2-${{ github.sha }}
+          key: tsverify-main-orchestrator-2-${{ github.sha }}
       - name: Unpack orchestrator-3
         if: hashFiles('verdicts/tsverify-orchestrator-3.tgz') != ''
         run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-orchestrator-3.tgz node_modules/.cache/tsverify
@@ -108,7 +109,7 @@ jobs:
         timeout-minutes: 5
         with:
           path: node_modules/.cache/tsverify
-          key: tsverify-orchestrator-3-${{ github.sha }}
+          key: tsverify-main-orchestrator-3-${{ github.sha }}
       - name: Unpack orchestrator-4
         if: hashFiles('verdicts/tsverify-orchestrator-4.tgz') != ''
         run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-orchestrator-4.tgz node_modules/.cache/tsverify
@@ -118,7 +119,7 @@ jobs:
         timeout-minutes: 5
         with:
           path: node_modules/.cache/tsverify
-          key: tsverify-orchestrator-4-${{ github.sha }}
+          key: tsverify-main-orchestrator-4-${{ github.sha }}
       - name: Unpack orchestrator-5
         if: hashFiles('verdicts/tsverify-orchestrator-5.tgz') != ''
         run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-orchestrator-5.tgz node_modules/.cache/tsverify
@@ -128,7 +129,7 @@ jobs:
         timeout-minutes: 5
         with:
           path: node_modules/.cache/tsverify
-          key: tsverify-orchestrator-5-${{ github.sha }}
+          key: tsverify-main-orchestrator-5-${{ github.sha }}
       - name: Unpack observe
         if: hashFiles('verdicts/tsverify-observe.tgz') != ''
         run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-observe.tgz node_modules/.cache/tsverify
@@ -138,7 +139,7 @@ jobs:
         timeout-minutes: 5
         with:
           path: node_modules/.cache/tsverify
-          key: tsverify-observe-${{ github.sha }}
+          key: tsverify-main-observe-${{ github.sha }}
       - name: Unpack approval-refusal
         if: hashFiles('verdicts/tsverify-approval-refusal.tgz') != ''
         run: rm -rf node_modules/.cache/tsverify && tar -xzf verdicts/tsverify-approval-refusal.tgz node_modules/.cache/tsverify
@@ -148,4 +149,4 @@ jobs:
         timeout-minutes: 5
         with:
           path: node_modules/.cache/tsverify
-          key: tsverify-approval-refusal-${{ github.sha }}
+          key: tsverify-main-approval-refusal-${{ github.sha }}

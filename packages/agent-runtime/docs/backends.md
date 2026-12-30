@@ -134,6 +134,45 @@ git behind the wall is proved by the orchestrator's `test/walled-git.boundary.te
 `test/check-wall.boundary.test.ts`, on that job's orchestrator legs and `wall-macos`. Beside them `test/walled-grants.boundary.test.ts`
 lists every path a filed session may write, each with why it is safe or which part or card still owes its closing: a grant no row names fails it.
 
+## Why Landlock makes no wall here
+
+The kernel's Landlock restricts a process and all its children with nothing to install and no root, and Nemia does not use it. So a Linux
+or WSL2 machine without bubblewrap refuses sessions unless a person allows bare. A wall that cannot keep `.git/hooks` and `.git/config`
+read-only is not one, and a weaker state is easy to trust too much.
+
+**It cannot keep a path read-only inside a folder the session writes.** A rule on a folder gives its rights to everything below it, and no
+rule takes one back (the kernel's `Documentation/userspace-api/landlock.rst`). A session that commits in a git worktree needs exactly that:
+it writes git's folders, and only reads the names git obeys in them (`packages/agent-orchestrator/place/git/access.ts`). Both ways to grant it
+were tried in a worktree:
+
+- With only the parts a commit writes granted (`refs`, `objects`, `logs`, and the worktree's own `index`, `HEAD` and `logs`), git cannot
+  create `index.lock` in the worktree's folder of `.git`, and there is no commit.
+- With the whole `.git` written, and `hooks`, `config` and `commondir` granted to read alone, the commit is made. The session also wrote a
+  hook and set `core.fsmonitor`, a command git runs, in `config`: outside the wall, the person's own git would run both.
+
+**It leaves ways to act outside the session's folders.** A session still changes the mode of a file outside, which no version restricts
+(`include/uapi/linux/landlock.h` lists `chmod` among what it cannot); signals a process outside, which ABI 6 (Linux 6.12) can restrict; and
+reaches a unix socket outside by its path, which ABI 9 (Linux 7.1) can restrict.
+
+Measured 2026-12-30 on Ubuntu 24.04.5, Linux 6.8, Landlock ABI 4 and bubblewrap 0.9.0, by a script that tried each act, itself run inside a
+bubblewrap wall and not on a bare host. The grants were the same for both: a folder to write, the folder `hooks` inside it to read, and the
+system's folders to read. No whole Claude Code session was started under Landlock, and what later versions restrict was read in the kernel's
+sources and documentation, not run.
+
+| What the session tried | Landlock | bubblewrap |
+| --- | --- | --- |
+| write in its folder | allowed | allowed |
+| write in the read-only folder inside it | **allowed** | refused |
+| write a file outside | refused | refused |
+| read a file outside | refused | refused |
+| change the mode of a file outside | **allowed** | refused |
+| signal a process outside | **allowed** | refused |
+| connect to a unix socket a process outside serves | **allowed**, and it answered | refused |
+| write in `/tmp` | refused (not granted) | allowed (its own, empty) |
+
+**What would reopen the question** is a kernel whose Landlock can take back, below a folder, a right that folder was given, and can restrict
+`chmod`. A launcher is not the obstacle: `setpriv` of util-linux 2.42 takes Landlock rules (its release notes, read and not run).
+
 ## A privileged harness
 
 A `HarnessSpec` in the engine's `harnesses` may say `privileged: true`: its tasks are placed by the host backend, under the same slice,

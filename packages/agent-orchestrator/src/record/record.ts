@@ -182,10 +182,10 @@ export type Unassigned = { since: string; how: AssigneeEnd; actor?: Actor };
 /**
  * Words said to a step before it was filed (`nemia say` to a step with no task and no try behind it): when, and the words as said — an
  * agent's in the frame that names it (`framedForStep`), as the engine journals words said to a session. A person's fact, kept beside the
- * record and composed onto it as `saidBefore` (the model's), for the step's first try's brief (`saidBeforeSection`). `by` is who said them,
- * as a person reads it (`actorWords`); absent on words kept before it was.
+ * record and composed onto it as `saidBefore` (the model's), for the step's first try's brief (`saidBeforeSection`). `actor` is who said
+ * them and `by` the same as a person reads it (`actorWords`); each absent on words kept before it was.
  */
-export type SaidBefore = { at: string; text: string; by?: string };
+export type SaidBefore = { at: string; text: string; by?: string; actor?: Actor };
 
 /** The longest a hold's why is kept and shown (`nemia hold --why`): what is over it is clipped with `…` (`oneLine`). */
 export const WHY_CAP = 200;
@@ -1110,10 +1110,10 @@ export type RunStore = {
   readonly said: {
     /**
      * Keep words said to the step `step` before it was filed, each a row of its own, so two said at once are both kept and in the order
-     * taken: the words kept, with when and who said them (`by`). Never edited, and removed with the run. Null, nothing kept, where the
+     * taken: the words kept, with when and who said them (`actor`). Never edited, and removed with the run. Null, nothing kept, where the
      * store holds the task of the step's first try (`stepTaskId`), asked in the transaction that keeps them: its brief is written.
      */
-    readonly put: (id: string, step: string, text: string, by?: string) => SaidBefore | null;
+    readonly put: (id: string, step: string, text: string, actor?: Actor) => SaidBefore | null;
   };
   readonly labels: {
     /**

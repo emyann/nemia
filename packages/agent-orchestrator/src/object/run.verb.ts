@@ -65,7 +65,7 @@ import { prunedKept } from '../forget/prune/prune.ts';
 import { commandWordsIn } from '../resource/tries.verb.ts';
 import { partStops, stepStop } from '../step-stop/step-stop.verb.ts';
 import { currentOf, raiseReads, runReading, type RunReading, stepReading, triesIn, triesReading } from './read.verb.ts';
-import { saidOf } from '../say/say.ts';
+import { keptBefore, saidOf, type Said } from '../say/say.ts';
 
 /**
  * What `runObject` is handed beside its services: what a caller's reads keep between requests (`said`, where each blocked session's
@@ -372,6 +372,15 @@ const stepAsksIn = Effect.fnUntraced(function* (
 });
 
 /**
+ * What was said to the step's current try, in the order said: the words kept before anything of it was filed (`keptBefore`), then those
+ * its task's journal holds (`journalled`), kept for its session or said to it. Each as `saidOf` shows it.
+ */
+const saidTo = (run: Run, name: string, journalled: readonly Said[] = []) => [
+  ...keptBefore(run, name).map((kept) => saidOf({ ...kept, attempt: 1, after: null, ahead: true as const })),
+  ...journalled.map(saidOf),
+];
+
+/**
  * One step's status (`RunStepStatus`), off what `runObject` read once for the run (`StepAt`), its current try's short read off its tries.
  * One more observation for a blocked session's last line (`lastLineOf`).
  */
@@ -420,7 +429,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
     ...stopIn(at, name),
     ...nowIn(at, judgedStep),
     ...checkingIn(at, judgedStep),
-    said: taskId ? (views.get(taskId)?.state.said ?? []).map(saidOf) : [],
+    said: saidTo(run, name, taskId ? views.get(taskId)?.state.said : undefined),
     asked: askedOf(judged.asked.get(name)),
     check: current.check,
     ...(current.checks === undefined ? {} : { checks: current.checks }),

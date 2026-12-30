@@ -18,7 +18,7 @@ import { typed } from '../../test/typed.ts';
 import { aRead, phases, refusedFor, run as aRun, step } from '../../test/assessed.ts';
 import type { Env } from '../config/config.store.ts';
 import { assess } from '../tick/assess.ts';
-import { composeBrief } from '../brief/index.ts';
+import { composeBrief, remoteBrief } from '../brief/index.ts';
 import { decision } from '../run.ts';
 import type { StepSpec } from '../step/step.ts';
 
@@ -188,4 +188,58 @@ test('a step that reads what an omitted step makes is told it was not made, and 
   assert.match(brief, /## From b\n\n[^#]*`letters` was not made/);
   assert.doesNotMatch(brief, /`maps` was not made/);
   assert.match(brief, /## From c\n/);
+});
+
+test('a remote step is told how an omitted one ended, and sent to no section its brief lacks', () => {
+  const steps = [step('b'), step('c'), { ...step('d', ['b', 'c']), harness: 'a2a:scout' as const }];
+  const record = aRun({ b: 't-b', c: 't-c', d: null });
+  record.steps.d = { taskId: null, without: ['b'] };
+  const brief = remoteBrief(steps[2], record, steps, undefined, undefined, undefined, [], () => 'failed (check)');
+  assert.match(brief, /## Omitted\n[^]*- b: failed \(check\)/);
+  assert.doesNotMatch(brief, /What b's check said/);
+});
+
+describe('a loop over its budget, its looping step asking for a round', () => {
+  const again = {
+    type: 'object' as const,
+    properties: { again: { type: 'boolean' as const } },
+    required: ['again'],
+    additionalProperties: false,
+  };
+  const loopWith = (after: string[]) => [
+    { ...step('implement'), budget: 3 },
+    { ...step('review', ['implement']), loop: 'implement', rounds: 3, output: { file: 'review.schema.json', schema: again } },
+    step('other'),
+    { ...step('gather', after), triggerRule: 'all_done_min_one_success' as const },
+  ];
+  const read = (after: string[], ids: Record<string, string | null>, without?: string[]) => {
+    const steps = loopWith(after);
+    const record = aRun({ implement: 't-i', review: 't-r', other: 't-o', gather: null, ...ids });
+    if (without) record.steps.gather = { taskId: ids.gather ?? null, without };
+    return assess(
+      aRead(steps, record, {
+        phaseOf: phases({ 't-i': 'succeeded', 't-r': 'succeeded', 't-o': 'succeeded', 't-g': 'succeeded' }),
+        signedOff: (name) => ({
+          outcome: 'done',
+          summary: 'did it',
+          artifacts: [],
+          ...(name === 'review' ? { output: { again: true } } : {}),
+        }),
+        spendOf: (id) => (id === 't-i' ? { usd: 4, measured: 1, unmeasured: 0, budgetEnded: false } : undefined),
+      }),
+    );
+  };
+  const wordsIn = (a: ReturnType<typeof read>) => ['implement', 'review'].map((name) => a.stepWords.get(name)?.status);
+
+  test('it is omitted, the step it loops to reads as done, and the run succeeds', () => {
+    const omits = read(['review', 'other'], {});
+    assert.deepEqual([wordsIn(omits), omits.omit], [['unverified', 'omitted'], ['gather']]);
+    assert.equal(read(['review', 'other'], { gather: 't-g' }, ['review']).status, 'succeeded');
+  });
+  test('the work of the step it loops to is enough for the next step to run on', () =>
+    assert.deepEqual(read(['implement', 'review'], {}).omit, ['gather']));
+  test('where the next step has nothing else to run on, both still wait on the budget', () => {
+    const waits = read(['review'], {});
+    assert.deepEqual([wordsIn(waits), waits.omit, waits.status], [['over budget', 'over budget'], [], 'waiting']);
+  });
 });

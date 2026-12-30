@@ -160,7 +160,8 @@ export type AssessRead = {
  * - A step about to be tried again, and a looping step whose loop goes round again, is `running`: what waits on it waits. No step of a
  *   round due is `over budget` (`roundSpans`): the round is what a person raised the cap for.
  * - A step that stopped, with nothing of the run's own due for it, is `omitted` where every step after it runs on what finished
- *   (`omittedSteps`): it stops nothing, asks nobody, and leaves the run to succeed.
+ *   (`omittedSteps`): it stops nothing, asks nobody, and leaves the run to succeed. A looping step omitted over a budget takes its round
+ *   with it: a step of its loop that was over budget for that round alone reads its own ending (`roundsGivenUp`).
  * - A check already filed is never filed twice; a step that waits on one that stops its followers is `unreachable`, never left to hang.
  * - While the store is paused (`Run.pause`) nothing is due — no step, check, try or round — and what
  *   would be goes to `waitingOnPause`; a person's asks are honoured as for any run, so a step asked for again is `running`, and its ask
@@ -357,9 +358,51 @@ function underNeeds(waitingOnNeeds: NeedWaited[], a: Assessment) {
   return { ...a, ...nothingDue(), waitingOnNeeds, dueOnNeeds };
 }
 
+/**
+ * The steps the run goes on without, and what they free: a looping step over budget only for the round it asked for holds the steps of
+ * its loop with it, and once it is omitted that round is never filed, so each of them that did its work reads its own ending. Which are
+ * omitted is judged with those endings read, since a done step of the loop may be what the next step runs on; a loop whose step is not
+ * omitted then keeps its words, and the rest is judged again without it. Pure.
+ */
+function roundsGivenUp(
+  steps: readonly StepSpec[],
+  run: Run,
+  status: ReadonlyMap<string, StepStatus>,
+  stood: ReadonlyMap<string, StoodWord>,
+) {
+  const overDone = (name: string) => {
+    const { own } = stood.get(name) ?? {};
+    return own !== undefined && satisfiesAfter(own) && stepMeaningOf(status.get(name) ?? 'pending').budget === 'over' ? own : undefined;
+  };
+  const freedBy = (loops: readonly string[]) => {
+    const words = [
+      ...roundSpans(
+        steps,
+        loops.map((step) => ({ step })),
+      ),
+    ].flatMap((name) => {
+      const own = loops.includes(name) ? undefined : overDone(name);
+      return own === undefined ? [] : [[name, own] as const];
+    });
+    return { words, omitted: omittedSteps(steps, run, new Map([...status, ...words])) };
+  };
+  let loops = steps.filter((s) => s.loop !== undefined && overDone(s.name) !== undefined).map((s) => s.name);
+  let freed = freedBy(loops);
+  while (loops.some((name) => !freed.omitted.includes(name))) {
+    loops = loops.filter((name) => freed.omitted.includes(name));
+    freed = freedBy(loops);
+  }
+  return freed;
+}
+
 /** Lay `omitted` over the word of each step the run goes on without (`omittedSteps`), the word it would read otherwise beside it. */
 function omissionsLaid(steps: readonly StepSpec[], run: Run, status: Map<string, StepStatus>, stepWords: Map<string, StoodWord>) {
-  for (const name of omittedSteps(steps, run, status)) {
+  const { words, omitted } = roundsGivenUp(steps, run, status, stepWords);
+  for (const [name, word] of words) {
+    stepWords.set(name, { status: word, own: word });
+    status.set(name, word);
+  }
+  for (const name of omitted) {
     const { own, status: from } = stepWords.get(name) ?? { own: 'pending', status: 'pending' };
     stepWords.set(name, { status: 'omitted', own, omittedFrom: from });
     status.set(name, 'omitted');

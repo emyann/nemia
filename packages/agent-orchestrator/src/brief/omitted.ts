@@ -5,6 +5,7 @@
  */
 import type { Closeout } from '../closeout/index.ts';
 import { andList, fenced, type Run, type StepStatus } from '../record/record.ts';
+import { isRemoteHarness } from '../harness/harness.ts';
 import type { StepSpec } from '../step/step.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import { headingOf } from './brief-sections.ts';
@@ -26,10 +27,11 @@ export const filedOnSteps = (run: Pick<Run, 'steps'>, step: Pick<StepSpec, 'name
   return step.after.filter((name) => !without.includes(name));
 };
 
-/** How an omitted step ended, in words: its own word, and where the reader finds more of it. */
-const endedLine = (name: string, ended: StepStatus | undefined) => {
+/** How an omitted step ended, in words: its own word, and where the reader finds more of it, a remote one being sent no check's words. */
+const endedLine = (name: string, ended: StepStatus | undefined, remote: boolean) => {
   if (ended === undefined) return `- ${name} stopped.`;
   const { checkFailed, asks } = stepMeaningOf(ended);
+  if (checkFailed && remote) return `- ${name}: ${ended}. Its check did not pass; what it said is not sent to you.`;
   if (checkFailed) return `- ${name}: ${ended}. What its check said is under *What ${name}'s check said*.`;
   return asks ? `- ${name}: ${ended}. What it said it needs is below.` : `- ${name}: ${ended}.`;
 };
@@ -58,10 +60,11 @@ export function omittedSection(
     '',
     headingOf('Omitted'),
     '',
-    `This run goes on without ${andList(without)}: ${without.length > 1 ? 'each' : 'it'} stopped, and you run on what finished. Nothing of ${without.length > 1 ? 'theirs' : 'its'} is`,
-    'handed to you. Do the work with what is here, and say in your closeout what is missing.',
+    `This run goes on without ${andList(without)}: ${without.length > 1 ? 'each' : 'it'} stopped, and you run on what finished. None of ${without.length > 1 ? 'their' : 'its'} work is`,
+    'merged into yours, and files left in a folder of an omitted step are unfinished. Do the work with what is here, and say in your',
+    'closeout what is missing.',
     '',
-    ...without.map((name) => endedLine(name, endedAs?.(name))),
+    ...without.map((name) => endedLine(name, endedAs?.(name), isRemoteHarness(step.harness))),
     ...needs,
     '',
   ].join('\n');

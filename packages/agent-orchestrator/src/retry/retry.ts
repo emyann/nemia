@@ -465,6 +465,8 @@ const stopped = (unsettled: boolean, via: ReturnType<typeof retryable>['via']) =
  * while its harness blocked the session that then signed off, would send it back with nothing to change, before anyone read what it handed
  * on.
  *
+ * Nothing is due of a step that one after it was filed without (`filedWithout`), a condition of its check written again included.
+ *
  * @param steps The run's steps.
  * @param run The run's record.
  * @param phaseOf The phase of a task by its id.
@@ -498,6 +500,7 @@ export function retriesDue(
   const due: Retry[] = [];
   const open = asks.filter((a) => pauseAskDue(run, a, phaseOf));
   for (const step of steps) {
+    if (filedWithout(run, step.name) !== undefined) continue;
     const record = run.steps[step.name];
     const { status, modes, via, sendsBack, raise } = retryable(
       step,

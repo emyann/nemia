@@ -77,7 +77,7 @@ const asked = async (headers: Record<string, string>, more: object = {}, init: R
   });
 
 /** The lines the engine was handed, the latest last. */
-const lines = () => [...standIn().tasks.values()].filter((t) => t.spec.harness === 'command');
+const lines = () => [...standIn().tasks.values()].filter((t) => t.spec.harness === 'check');
 const latest = () => lines().at(-1);
 
 describe('a line asked in a run', () => {

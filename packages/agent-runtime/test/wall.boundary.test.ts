@@ -527,8 +527,9 @@ describe.skipIf(process.platform !== 'darwin')("a walled session's own temp fold
     assert.equal(at('listened'), '0', `${own}: ${said}`);
   });
 
-  test('`mktemp` with no template makes its file and its folder in it', WAITED, async (t) => {
-    const script = 'mktemp > file; mktemp -d > folder; echo x > "$(cat file)" && echo x > "$(cat folder)/in"; echo "$?" > wrote';
+  test('`mktemp` with no template makes its file and its folder in it, and is refused without the variable that names it', WAITED, async (t) => {
+    const makes = 'mktemp > file; mktemp -d > folder; echo x > "$(cat file)" && echo x > "$(cat folder)/in"; echo "$?" > wrote';
+    const script = `${makes}; env -u DIRHELPER_USER_DIR_SUFFIX mktemp > without; echo "$?" > unnamed`;
     const { own, said, noted: at } = await underMachineTemp(t, script);
     const made = ['file', 'folder'].map((name) => at(name) ?? '');
     assert.deepEqual(
@@ -536,10 +537,12 @@ describe.skipIf(process.platform !== 'darwin')("a walled session's own temp fold
       ['0', true, true],
       `${made.join(' ')}: ${said}`,
     );
+    assert.notEqual(at('unnamed'), '0', `without it: ${at('without')}`);
   });
 
-  test("Apple's own git answers with nothing on its stderr", WAITED, async (t) => {
-    const { said, noted: at } = await underMachineTemp(t, '/usr/bin/git --version > version 2> warned; echo "$?" > status');
+  test("Apple's own git, given no configuration of the home, answers with nothing on its stderr", WAITED, async (t) => {
+    const script = 'GIT_CONFIG_GLOBAL=/dev/null /usr/bin/git --version > version 2> warned; echo "$?" > status';
+    const { said, noted: at } = await underMachineTemp(t, script);
     assert.deepEqual([at('status'), at('warned')], ['0', ''], said);
   });
 

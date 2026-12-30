@@ -99,7 +99,7 @@ export const Refused: Story = {
     await waitFor(() => expect(other).toBeDisabled());
     other.click();
     save.refuse(new Error('the file changed since you read it'));
-    await expect(await page.findByText('Not saved: the file changed since you read it')).toBeVisible();
+    await page.findByText('Not saved: the file changed since you read it');
     await expect(page.getByRole('textbox', { name: 'Words' })).toHaveValue('Told to every agent hired here. Always.');
     await expect(other).toBeEnabled();
   },

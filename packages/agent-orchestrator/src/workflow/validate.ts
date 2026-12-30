@@ -27,6 +27,7 @@ import { consumedOf, flowGraph, flowNodes, flowOrdered, flowRefusal, readKey, TA
 import { gapAt, gapRefusal, gapWords, gapWorkflow, handings, handingWords, type PageHanding, type StartedTakes } from './gap.ts';
 import { judgeRefusal, refusedAt, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
 import { fencedItself, writesNothing } from './fence.ts';
+import { triggerRuleRefused, triggerRuleWords } from './trigger-rule.ts';
 import { loopBefore } from '../gate-files/gate-files.ts';
 
 /**
@@ -219,6 +220,7 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
   gather.run(() => validateRoutes(steps));
   gather.run(() => validateCommands(steps));
   gather.run(() => validateGateFiles(steps));
+  gather.run(() => validateTriggerRules(steps));
 
   const ordered = orderSteps(steps);
   gather.run(() => refuseGap(ordered, page));
@@ -738,6 +740,24 @@ function validateGateFiles(steps: readonly StepSpec[]) {
           field: stepField(s.name, 'gate'),
           message: `${s.name}: \`gate:\` asks a yes for files, and ${refused}.`,
         },
+      ]);
+  }
+}
+
+/** Refused: `triggerRule:` on a step that cannot keep it (`triggerRuleRefused`). */
+function validateTriggerRules(steps: readonly StepSpec[]) {
+  const looping = new Set(steps.filter((s) => s.loop !== undefined).flatMap((s) => loopSpan(steps, s)));
+  for (const s of steps) {
+    if (s.triggerRule === undefined) continue;
+    const refused = triggerRuleRefused({
+      waitsOnSeveral: new Set(s.after).size >= 2,
+      resumes: s.resume !== undefined,
+      routed: conditionOf(s, steps) !== undefined,
+      inLoop: looping.has(s.name),
+    });
+    if (refused !== null)
+      throw new WorkflowError([
+        { reason: 'FieldValueInvalid', field: stepField(s.name, 'triggerRule'), message: triggerRuleWords(s.name, refused) },
       ]);
   }
 }

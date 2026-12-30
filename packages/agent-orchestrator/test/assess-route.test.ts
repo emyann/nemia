@@ -129,6 +129,15 @@ test('a step after a condition is cut from the condition’s first parent, and a
   assert.notEqual(workspacePlan(shaped.steps, shaped.step).kind, 'merge');
 });
 
+test('a step filed without one before it is cut from the others alone, and forks from the last one left', () => {
+  const steps: StepSpec[] = [step('a'), step('b'), step('c'), { ...step('d', ['a', 'b', 'c']), triggerRule: 'all_done_min_one_success' }];
+  const filed = run({ a: 't-a', b: 't-b', c: 't-c', d: null });
+  const cutWithout = (without: string[]) =>
+    ranShape({ steps: { ...filed.steps, d: { taskId: null, without } } }, steps, step('d', ['a', 'b', 'c'])).step.after;
+  assert.deepEqual(cutWithout(['b']), ['a', 'c']);
+  assert.deepEqual(cutWithout(['a', 'b']), ['c']);
+});
+
 /** Where the step `name` of `steps` works once `plan` ran: its workspace plan, of the shape its cut reads. */
 const continued = (steps: StepSpec[], name: string) => {
   const s = steps.find((x) => x.name === name);
@@ -518,6 +527,7 @@ test('a workflow without the routing keys assesses exactly as before', () => {
   assert.deepEqual([[...stepWords.keys()], due], [['implement', 'review'], { retry: [], round: [] }]);
   assert.deepEqual(a, {
     ready: ['review'],
+    omit: [],
     send: [],
     check: [],
     retry: [],

@@ -29,6 +29,7 @@ import { remoteRetryRefusal } from '../harness/harness.ts';
 import { listedFor, modelFault, modelWords, stepModelJudged, type ModelLists } from '../workflow/index.ts';
 import { answersOr } from '../question/index.ts';
 import { filesGoneRefusal, heldRefusal } from '../forget/prune/prune.ts';
+import { filedWithout } from '../omitted/omitted.ts';
 
 /** What `retryRefusal` was asked: its arguments, and the command its refusals name. */
 type Asked = {
@@ -72,7 +73,8 @@ export type RetryRefused = {
     | 'RunCancelled'
     | 'RunPruned'
     | 'RunHeld'
-    | 'NotWaiting';
+    | 'NotWaiting'
+    | 'HandedOn';
   readonly field?: string;
   readonly message: string;
   readonly parts?: readonly JoinPart[];
@@ -99,7 +101,7 @@ function retryModelRefusal(step: StepSpec, model: string, lists: ModelLists | un
  * a cancelled run, which files
  * nothing, so the ask would never be honoured; an ask for the same try already waiting — one `nemia pause --now` wrote that is void
  * (`pauseAskVoid`) too, said as set aside by the next pass, which alone moves it; a step whose last try is not over, or that let what
- * waits on it run (`retryable`); `--recheck` where no check failed;
+ * waits on it run (`retryable`); a step one after it was filed without, named; `--recheck` where no check failed;
  * and a step the run is about to try again itself, because `retries:` still covers its refusal — that step is not waiting on a person.
  *
  * A send-back is an objection, refused with no words: a try with nothing to change would sign off as it did, and wait there again.
@@ -231,6 +233,13 @@ function askedStep(asked: Asked) {
   if (pruned) return { cause: 'RunPruned', message: pruned } satisfies RetryRefused;
   const holding = heldRefusal(run, 'a retry');
   if (holding) return { cause: 'RunHeld', message: holding } satisfies RetryRefused;
+  const follower = filedWithout(run, name);
+  if (follower !== undefined)
+    return {
+      cause: 'HandedOn',
+      field: `steps[${follower}]`,
+      message: `${name} was omitted: ${follower} has been filed without it, so a new try of ${name} would reach nothing. Start a new run for the work with nemia start.`,
+    } satisfies RetryRefused;
   const asking: { step: StepSpec } = { step };
   return asking;
 }

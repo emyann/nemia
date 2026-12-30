@@ -283,10 +283,14 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * `agent-orchestrator/run` is ten more for how many of a step's tries ran, which `decide/decide.ts` words a cost by: `timeline/index.ts`,
  * the face it is asked through, the timeline's `timeline.ts`, `turns.ts`, `took.ts`, `clock.ts` and `rows.ts`, and what they read,
  * `skills/index.ts`, `skills/skills.ts`, `skills/loaded.ts` and `run-state/run-state.ts`: all pure, and touching no disk.
+ *
+ * `agent-orchestrator/run` is three more for a step that runs on what finished before it: `omitted/omitted.ts`, which steps are omitted,
+ * `brief/omitted.ts`, what the next one is told of them, and `workflow/trigger-rule.ts`, why a step may not say the key: all pure, and
+ * touching no disk. The last is one more for `agent-orchestrator/workflow`.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 387, effect: 15 },
-  'agent-orchestrator/workflow': { all: 300, effect: 15 },
+  'agent-orchestrator/run': { all: 390, effect: 15 },
+  'agent-orchestrator/workflow': { all: 301, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

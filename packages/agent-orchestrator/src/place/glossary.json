@@ -69,7 +69,13 @@
       "retired": [
         {
           "spelling": "head",
-          "card": "decision 9: the place speaks its own words; git's stay in the adapter"
+          "card": "decision 9: the place speaks its own words; git's stay in the adapter",
+          "kept": [
+            {
+              "path": "packages/agent-orchestrator/src/place/object/place.verb.ts",
+              "why": "the keyspace's head a served list was read at (`AtRevisions`), no branch's"
+            }
+          ]
         },
         {
           "spelling": "heads",

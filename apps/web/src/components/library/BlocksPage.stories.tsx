@@ -104,7 +104,10 @@ export const Every: Story = {
     await expect(await page.findByRole('searchbox', { name: 'Filter' })).toHaveValue('');
     await expect(page.queryByRole('button', { name: 'Clear search' }), 'nothing typed, nothing to clear').toBeNull();
     await expect(cards(canvasElement)).toContain('Workflow.stats-review');
-    await expect(cards(canvasElement)).toContain('Place.git');
+    const place = canvasElement.querySelector<HTMLElement>('[data-library-item="Place.git"]')!;
+    await expect(place).toHaveTextContent('Built in');
+    await expect(within(place).queryByRole('link', { name: 'git' }), 'a place has no page').toBeNull();
+    await expect(within(place).getByRole('link', { name: 'forge' })).toHaveAttribute('href', '/factories/forge/settings');
     const writers = cards(canvasElement).filter((card) => card?.startsWith('workflow/writer@'));
     await expect(writers, 'one name from two catalogs is two cards').toEqual([
       'workflow/writer@alice-packages',
@@ -152,25 +155,13 @@ export const ByKind: Story = {
     await waitFor(() => expect(cards(canvasElement)).toEqual(['workflow/writer@alice-packages']));
     await expect(page.getByRole('radio', { name: 'Workflows' })).toBeChecked();
     await expect(page.getByRole('radio', { name: 'alice-packages' })).toBeChecked();
+    await userEvent.click(page.getByRole('radio', { name: 'Places' }));
+    await expect(args.onView).toHaveBeenLastCalledWith({ kind: 'place', source: '@alice-packages' });
     await userEvent.click(page.getByRole('radio', { name: 'Agents' }));
     await expect(args.onView).toHaveBeenLastCalledWith({ kind: 'agent', source: '@alice-packages' });
     await userEvent.click(page.getByRole('radio', { name: 'nemia-packages' }));
     await expect(args.onView).toHaveBeenLastCalledWith({ kind: 'workflow', source: '@nemia-packages' });
     atRest();
-  },
-};
-
-/** The places Nemia comes with alone: built in, with no page to open, each factory that uses one linked to where its folders are. */
-export const Places: Story = {
-  args: { view: { kind: 'place', source: 'builtin' } },
-  play: async ({ canvasElement }) => {
-    const page = within(canvasElement);
-    await waitFor(() => expect(cards(canvasElement)).toEqual(['Place.git']));
-    await expect(page.getByRole('radio', { name: 'Places' })).toBeChecked();
-    const card = within(canvasElement.querySelector<HTMLElement>('[data-library-item="Place.git"]')!);
-    await expect(card.getByText('Built in')).toBeVisible();
-    await expect(card.queryByRole('link', { name: 'git' }), 'a place has no page').toBeNull();
-    await expect(card.getByRole('link', { name: 'forge' })).toHaveAttribute('href', '/factories/forge/settings');
   },
 };
 

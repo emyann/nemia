@@ -1,7 +1,7 @@
 /**
  * The place the program is given as an object (`Place`, `PlaceList`, from `objects`), cluster-scoped, by the name it declares: its `spec`
  * what it says it is for (`PlaceDeclared`), its `status` its origin, builtin, and the factories that use it (`placeUsersOf`), a factory
- * whose record does not read left out. Read only: a place is code Nemia ships. Its `resourceVersion` moves with any factory's record.
+ * whose record does not read left out. Read only: a place is code Nemia comes with. Its `resourceVersion` moves with any factory's record.
  */
 import { Effect } from 'effect';
 import { API_VERSION, type Place } from 'objects';

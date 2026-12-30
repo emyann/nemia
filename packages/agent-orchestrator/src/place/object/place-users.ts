@@ -1,5 +1,5 @@
 /**
- * Which factories use the place Nemia ships (`placeUsersOf`), read off each factory's own volumes. Pure.
+ * Which factories use the place Nemia comes with (`placeUsersOf`), read off each factory's own volumes. Pure.
  */
 import type { PlacedFactory, PlaceUsersOf } from '../../../contracts/place-users.contract.ts';
 

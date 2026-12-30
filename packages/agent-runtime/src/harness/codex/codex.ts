@@ -284,7 +284,8 @@ const codexPrepare = (r: SpawnRequest, signInMs: number, program: string) => {
  * writes them, each message whole (`codexPartials`), its stdout decoded as it comes.
  *
  * Behind a wall each session runs under a home of its own (`home`, `ownHomeOps`): its settings and sign-in copied from the host's, its
- * conversation taken back once it has ended. Where its program lies in the host's home, that program's release is given to read (`reads`). A task whose `env` names a `CODEX_HOME` runs under that one.
+ * conversation taken back once it has ended. Where its program lies in the host's home, that program's release is given to read (`reads`).
+ * A task whose `env` names a `CODEX_HOME` runs under that one.
  *
  * Its `prepare` refuses a spawn while Codex is signed out (`signedOutRefusal`), asking for no longer than `signInMs`,
  * `CODEX_SIGN_IN_MS` unless a test shortens it. Its program, spawned and asked, is `<harnessBin>/codex` where it exists at that spawn,

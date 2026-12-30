@@ -71,7 +71,7 @@ export const answerError: ErrorHandler = (err, c) => {
  * a run on a missing need, and the readiness read and its fixes read and refresh; and the memory of template readings
  * (`templateReadingsLayer`), one per app too, so the factory controller's passes and the requests check, assemble and render a template
  * once while its files stand; and the memory of the files a reading request reads (`fileReadsLayer`), one per app, each checked by a
- * `stat` in every request, so an edit by hand shows on the next, and what ships with the running code read once. And what names the
+ * `stat` in every request, so an edit by hand shows on the next, and what comes with the running code read once. And what names the
  * add-on that brings a step whose script is missing (`stepBringerLayer`), which the daemon's passes ask as they file one.
  *
  * And the process's telemetry (`telemetryLayer`): the line logger every log of the app goes through — each request's among them — and,

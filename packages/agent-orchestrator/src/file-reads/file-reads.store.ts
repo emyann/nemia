@@ -8,7 +8,7 @@
  * - **The memory** (`FileReadsMemo`): a file's bytes and a folder's entries by the mark of their `stat`, one per app. A look asks one
  *   `stat` of a path and `keptFileOf` (`kept-file.ts`, proved by `contracts/kept-file.contract.ts`) whether what is kept is handed back.
  *   A cache of a read, which a restart empties and never a source of truth: a file edited by hand shows on the next request.
- * - **What ships with the running code** (`SHIPPED`), read once for the process, with no `stat`, in a look or out of one.
+ * - **What comes with the running code** (`BUILTIN`), read once for the process, with no `stat`, in a look or out of one.
  *
  * Outside a look, and in a program given no memory (the CLI, a daemon's pass, a write), every other path is plain `fs`. A write reads
  * `fs` itself for what it judges by. An answer is shared: a Buffer it returns is never written to; a list is the caller's own.
@@ -34,18 +34,18 @@ const PACKAGE = path.join(import.meta.dirname, '..', '..');
 const CODE = path.join(PACKAGE, '..', '..');
 
 /**
- * The files and folders that ship with the running code, which change with a release, and so with another process: what this package
- * ships, the templates, the client, and the manifests that say which code runs, at each folder they are looked for in.
+ * The files and folders that come with the running code, which change with a release, and so with another process: what this package
+ * brings, the templates, the client, and the manifests that say which code runs, at each folder they are looked for in.
  */
-const SHIPPED = [
-  ...['skills', 'workflows', 'servers', 'nemia'].map((name) => path.join(PACKAGE, name)),
+const BUILTIN = [
+  ...['skills', 'servers', 'workflows', 'nemia'].map((name) => path.join(PACKAGE, name)),
   ...[PACKAGE, path.join(PACKAGE, '..'), CODE, path.join(CODE, 'apps', 'api')].map((dir) => path.join(dir, 'package.json')),
   path.join(CODE, 'release.json'),
   path.join(PACKAGE, '..', 'templates'),
   path.join(CODE, 'apps', 'cli'),
 ];
 
-const isShipped = (at: string) => SHIPPED.some((root) => at === root || at.startsWith(`${root}${path.sep}`));
+const isBuiltin = (at: string) => BUILTIN.some((root) => at === root || at.startsWith(`${root}${path.sep}`));
 
 /** What a call answered: its value, or the error it threw. */
 type Answer = { readonly value: unknown } | { readonly error: NodeJS.ErrnoException };
@@ -174,20 +174,20 @@ const keep = (memo: FileReadsMemo, key: string, now: Omit<Kept, 'weight'>) => {
 
 type Marked = { readonly mark: string | undefined; readonly changedAt: number };
 
-/** What a shipped path is kept by: no mark, since it is asked no `stat`. */
+/** What a builtin path is kept by: no mark, since it is asked no `stat`. */
 const NO_MARK: Marked = { mark: undefined, changedAt: 0 };
 
 /**
  * What `read` answers for `key`, through the memory: what is kept of it where `keptFileOf` says so, else the disk's answer, kept. An error
- * is kept of a shipped path alone. `marked` is asked before the read, so a change between the two moves the mark.
+ * is kept of a builtin path alone. `marked` is asked before the read, so a change between the two moves the mark.
  */
-const remembered = ({ memo, look }: ReadsHeld, key: string, shipped: boolean, marked: () => Marked, read: () => unknown) => {
+const remembered = ({ memo, look }: ReadsHeld, key: string, builtin: boolean, marked: () => Marked, read: () => unknown) => {
   const kept = memo.kept.get(key);
   const readAt = Date.now();
   const now = marked();
   const verify = look === undefined ? memo.verify() : (look.verify ??= memo.verify());
   const served = (verifying: boolean) =>
-    keptFileOf({ kept, mark: now.mark, shipped, settling: SETTLING, verify: verifying }) === 'kept' ? kept : undefined;
+    keptFileOf({ kept, mark: now.mark, builtin, settling: SETTLING, verify: verifying }) === 'kept' ? kept : undefined;
   const handed = served(verify);
   if (handed !== undefined) {
     memo.kept.delete(key);
@@ -200,7 +200,7 @@ const remembered = ({ memo, look }: ReadsHeld, key: string, shipped: boolean, ma
     throw new Error(
       `what is kept of ${key.replace('\0', ' ')} differs from the disk under the same mark: this is a defect (WF_VERIFY_REST)`,
     );
-  if (shipped || 'value' in answer) keep(memo, key, { mark: now.mark ?? '', changedAt: now.changedAt, readAt, answer });
+  if (builtin || 'value' in answer) keep(memo, key, { mark: now.mark ?? '', changedAt: now.changedAt, readAt, answer });
   return answer;
 };
 
@@ -208,9 +208,9 @@ type Call = 'lstat' | 'stat' | 'exists' | 'realpath' | 'read' | 'readdir';
 
 const keyOf = (call: Call, file: string) => `${call}\0${path.resolve(file)}`;
 
-/** One request's look, or a shipped path outside one: how each call of `file` is answered where it is not answered yet. */
+/** One request's look, or a builtin path outside one: how each call of `file` is answered where it is not answered yet. */
 const reading = (held: ReadsHeld, look: Look | undefined, file: string) => {
-  const shipped = isShipped(path.resolve(file));
+  const builtin = isBuiltin(path.resolve(file));
   const lstat = () => answered('lstat', () => answerOf(() => fs.lstatSync(file)));
   const stat = () =>
     answered('stat', () => {
@@ -222,7 +222,7 @@ const reading = (held: ReadsHeld, look: Look | undefined, file: string) => {
     const key = keyOf(call, file);
     const had = look?.answers.get(key);
     if (had !== undefined) return had;
-    const answer = shipped
+    const answer = builtin
       ? remembered(
           held,
           key,
@@ -256,12 +256,12 @@ const reading = (held: ReadsHeld, look: Look | undefined, file: string) => {
     if (had !== undefined) return had;
     let asked = false;
     const marked = () => {
-      if (shipped) return NO_MARK;
+      if (builtin) return NO_MARK;
       if (asked) return markedNow(syscall);
       asked = true;
       return markOf(syscall);
     };
-    const answer = answerOf(() => given(remembered(held, key, shipped, marked, read)));
+    const answer = answerOf(() => given(remembered(held, key, builtin, marked, read)));
     look?.answers.set(key, answer);
     return answer;
   };
@@ -284,7 +284,7 @@ const through = (file: string) => {
   const held = heldNow();
   if (held === undefined) return undefined;
   const look = held.look?.open === true ? held.look : undefined;
-  return look === undefined && !isShipped(path.resolve(file)) ? undefined : reading(held, look, file);
+  return look === undefined && !isBuiltin(path.resolve(file)) ? undefined : reading(held, look, file);
 };
 
 type StatOptions = { readonly throwIfNoEntry: false };

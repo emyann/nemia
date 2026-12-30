@@ -958,9 +958,9 @@ What a reading request takes from the disk goes through one seat (`fileReads`, `
 in three layers. A **look** is a GET's or a HEAD's: it asks a path once by each call, its absence and its refusal included, and every later
 question of that request takes that answer (`lookedOnce`, `apps/api/src/layer.ts`). The **process** keeps a file's bytes and a folder's entries
 only while one `stat` of the path still marks what was read, and never on a mark younger than two seconds, so an edit by hand shows on the
-next request, one of the same size within the same tick included (`contracts/kept-file.contract.ts`). What **ships** with the running code (its
-skills, workflows, servers and templates) is read once for the life of the process, since an upgrade starts another. A write, a daemon's
-pass and the CLI open no look and read the disk itself, but for what ships. `WF_VERIFY_REST` reads each kept answer afresh too, and refuses one that differs.
+next request, one of the same size within the same tick included (`contracts/kept-file.contract.ts`). What is **builtin**, coming with the running
+code (its skills, workflows, servers and templates), is read once for the life of the process, since an upgrade starts another. A write, a
+daemon's pass and the CLI open no look and read the disk itself, but for what is builtin. `WF_VERIFY_REST` reads each kept answer afresh too, and refuses one that differs.
 
 ## The rules
 

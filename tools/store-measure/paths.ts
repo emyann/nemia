@@ -169,7 +169,7 @@ export function mostOf(counted: ReadonlyMap<string, number>, stores: readonly st
 }
 
 /** The calls asked of one path more than once: how many there are, and those asked most, as `<call> <path>` with their counts. */
-export type Repeated = { paths: number; most: Counts };
+type Repeated = { paths: number; most: Counts };
 
 /** How many repeated calls a report names. */
 const REPEATED_NAMED = 40;

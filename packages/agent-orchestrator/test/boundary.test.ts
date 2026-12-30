@@ -618,6 +618,13 @@ function modelBreaks(sources: Sources) {
 /** The door every door of the store is made by (`doorOf`). */
 const DOOR = 'src/door/door.store.ts';
 
+/**
+ * What a reading request takes from the disk (`fileReads`), which any store file reads through, as it would `node:fs`: it stands
+ * beneath the whole tree, on the configuration alone, so the configuration is the one store file that does not import it.
+ */
+const READS = 'src/file-reads/file-reads.store.ts';
+const READS_ON = 'src/config/config.store.ts';
+
 function treeBreaks(sources: Sources) {
   const { STORE: stores, VERB: verbs } = kinds(sources);
   const beneath = beneathCli(sources);
@@ -627,8 +634,8 @@ function treeBreaks(sources: Sources) {
       if (isRuntime(m)) out.push(`${file} is a store file and imports ${m}`);
       if (verbs.includes(m) || m === CLIENT)
         out.push(`${file} is a store file and imports ${m}, ${m === CLIENT ? 'the client' : 'a verb'}: a cycle`);
-      if (!stores.includes(m)) continue;
-      const allowed = STORE_SHARED[file] ?? Object.keys(STORE_SHARED);
+      if (!stores.includes(m) || (m === READS && file !== READS_ON)) continue;
+      const allowed = file === READS ? [READS_ON] : (STORE_SHARED[file] ?? Object.keys(STORE_SHARED));
       if (!allowed.includes(m))
         out.push(
           `${file} imports ${m}, which the tree does not let it: ${allowed.length ? `of the store it imports ${allowed.join(', ')}` : 'it is the bottom, and imports no store file'}`,
@@ -1195,6 +1202,12 @@ test('REFUSED: a store file that imports the runtime, a verb or the client, a st
   ]);
   assert.deepEqual(treeBreaks(adding('src/folder/folder.store.ts', 'src/custom/custom.store.ts')), [
     'src/folder/folder.store.ts imports src/custom/custom.store.ts, which the tree does not let it: of the store it imports src/agents/read.store.ts, src/skills/read.store.ts',
+  ]);
+  assert.deepEqual(treeBreaks(adding(READS, 'src/record/record.store.ts')), [
+    `${READS} imports src/record/record.store.ts, which the tree does not let it: of the store it imports ${READS_ON}`,
+  ]);
+  assert.deepEqual(treeBreaks(adding(READS_ON, READS)), [
+    `${READS_ON} imports ${READS}, which the tree does not let it: it is the bottom, and imports no store file`,
   ]);
   assert.ok('src/skills/read.store.ts' in packageSources());
   assert.deepEqual(treeBreaks(adding('src/skills/read.store.ts', 'src/folder/folder.store.ts')), [

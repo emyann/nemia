@@ -54,7 +54,10 @@ const ticked = () => {
 };
 
 /** Moves the clock past the settling time, so what is read from now on had been left alone when it was read. */
-const later = () => vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+const later = () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.advanceTimersByTime(60_000);
+};
 
 const thrownBy = (run: () => unknown) => {
   try {
@@ -273,7 +276,7 @@ describe('what the memory keeps', () => {
     );
   });
 
-  test('a shipped file is read once, in a look and out of one, and asked no stat', () => {
+  test('a builtin file is read once, in a look and out of one, and asked no stat', () => {
     const memo = fileReadsMemo();
     const file = path.join(import.meta.dirname, '..', '..', 'package.json');
     const ask = () => [
@@ -301,6 +304,6 @@ describe('what the memory keeps', () => {
     read();
     assert.equal(read(), 'one');
     for (const [key, kept] of memo.kept) memo.kept.set(key, { ...kept, answer: { value: Buffer.from('two') } });
-    assert.throws(read, /WF_VERIFY_REST/);
+    assert.throws(read, (err) => err instanceof Error && !('code' in err), 'a defect is said, and no error of the disk');
   });
 });

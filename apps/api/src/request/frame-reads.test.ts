@@ -1,6 +1,6 @@
 /**
  * What the board's frame reads of the disk, over the app: each address it asks on every page, asked again of an app that has answered it,
- * asks no path the same call twice and reads nothing that ships with the running code; and a store edited by hand between two requests, or
+ * asks no path the same call twice and reads nothing that comes with the running code; and a store edited by hand between two requests, or
  * written by one, is what the next request answers. The memory itself is the package's (`file-reads.store.test.ts`).
  */
 import { root } from '../../test/harness.ts';
@@ -24,7 +24,7 @@ attachWorkflow({ factory: 'works', workflow: 'make' });
 
 plantAppliedFactory(root, 'made');
 const tree = path.join(root, 'factories', 'made', 'tree');
-const agent = path.join(tree, 'workflows', 'agents', 'ada.md');
+const agent = path.join(tree, 'workflows', 'agents', 'implementer.md');
 const agentText = (does: string) => `---\ndescription: ${does}.\n---\nDo it.\n`;
 const wiringText = (workflow: string) => JSON.stringify({ workflows: [workflow], hires: {} });
 fs.mkdirSync(path.dirname(agent), { recursive: true });

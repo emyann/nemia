@@ -6,10 +6,9 @@ import type { KeptFileOf } from '../../contracts/kept-file.contract.ts';
 
 /**
  * What a read of a path does: `kept`, hand back what the process keeps of it, or `read`, read the disk and keep what it finds.
- * @param inputs What the process keeps of the path, its mark now, and whether it ships with the running code.
  */
-export const keptFileOf: KeptFileOf = ({ kept, mark, shipped, settling, verify }) => {
+export const keptFileOf: KeptFileOf = ({ kept, mark, builtin, settling, verify }) => {
   if (verify || kept === undefined) return 'read';
-  if (shipped) return 'kept';
+  if (builtin) return 'kept';
   return kept.mark === mark && kept.readAt - kept.changedAt >= settling ? 'kept' : 'read';
 };

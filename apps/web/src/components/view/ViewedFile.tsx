@@ -12,7 +12,7 @@ import { extensionOf, languageOf, treeWordOf } from 'ui/facts/fileForms';
 import { type FileFacts, fileNamed, filesShown } from 'ui/facts/filesShown';
 import { runChangedQuery } from '@/lib/api/run';
 import { branchPictures } from '@/lib/branchPictures';
-import { decidableRun, decisionStamp } from '@/lib/decide';
+import { decisionStamp } from '@/lib/decide';
 import { gateFilesOf } from '@/lib/gateAnswered';
 import { bytesWord } from 'ui/facts/bytesWord';
 import { factsOfFile, runFileOpens, runFileRows } from '@/lib/runFiles';
@@ -59,17 +59,18 @@ function OfStep({ run, at }: { run: string; at: OfStep }) {
   return <Found at={at} files={view && filesOf(step, at.of)} error={runError ?? stepError} missing={missing(at, step)} />;
 }
 
-/** A picture a branch of the run changed, read as the run's page reads what it changed. */
+/**
+ * A picture a branch of the run changed, read as the run's page reads what it changed, but whatever the run's state: an address is opened
+ * while the run works too, when the page draws no Changed.
+ */
 function OfBranch({ run, at }: { run: string; at: Exclude<ViewedAt, OfStep> }) {
   const { view, error: runError } = useRunRead(run);
-  const asked = view !== undefined && decidableRun(view);
-  const { data, error } = useQuery({ ...runChangedQuery(run, view ? decisionStamp(view) : ''), enabled: asked });
+  const { data, error } = useQuery({ ...runChangedQuery(run, view ? decisionStamp(view) : ''), enabled: view !== undefined });
   const change = data?.branches.find(({ branch }) => branch === at.branch);
-  const files = change ? branchPictures(change) : [];
   return (
     <Found
       at={at}
-      files={data || (view && !asked) ? files : undefined}
+      files={data && (change ? branchPictures(change) : [])}
       error={runError ?? error}
       missing={change && 'error' in change ? change.error : `The branch no longer lists ${at.path}. Open the run.`}
     />

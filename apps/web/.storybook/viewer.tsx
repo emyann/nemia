@@ -155,10 +155,22 @@ export const ON_GATE = `/?bar=${barValue({ kind: 'run', run: GATED.run })}`;
  */
 export const gateOn = (path: string) => `${ON_GATE}&view=.gate/${GATED.step}/${path}`;
 
-/** A client that holds every read of the gated run. */
-const gatedClient = () =>
+/** The same run sent back to work, so it waits on nobody and its page draws nothing of what it changed. */
+const WORKING_RUN: Run = {
+  ...GATED_RUN,
+  status: {
+    ...GATED_RUN.status,
+    phase: 'running',
+    reason: 'Running',
+    waitingOnYou: [],
+    steps: [{ ...STEP, name: GATED.step, phase: 'running', reason: 'Running', message: 'running', approve: null, gate: null }],
+  },
+};
+
+/** A client that holds every read of the gated run, or of `run` in its place. */
+const gatedClient = (run: Run = GATED_RUN) =>
   seeded([
-    ...readsOf(GATED_RUN),
+    ...readsOf(run),
     [stepFileQuery(owedAt(OWED.text.path)).queryKey, OWED_TEXT],
     [whoamiQuery.queryKey, signedIn('owner')],
     [agentsQuery.queryKey, []],
@@ -167,7 +179,7 @@ const gatedClient = () =>
 
 /** The gate of files on its run's page, and the sheet over it, which reads the run for itself. */
 export function GatePage() {
-  const [client] = useState(gatedClient);
+  const [client] = useState(() => gatedClient());
   return (
     <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>
       <Placed files={GATE_FILES} place="page" width={720} />
@@ -189,7 +201,7 @@ export const changedOn = (path: string) => `${ON_GATE}&view=.changed/${CHANGED.b
 
 /** The pictures that branch changed, in the column of the run's page, and the sheet over them, which reads them for itself. */
 export function ChangedPage() {
-  const [client] = useState(gatedClient);
+  const [client] = useState(() => gatedClient());
   return (
     <QueryClientProvider client={client}>
       <div style={{ width: 360, maxWidth: '100%', minHeight: 'calc(100dvh - 3rem)' }}>
@@ -200,9 +212,20 @@ export function ChangedPage() {
   );
 }
 
+/** The sheet alone over that run's page while the run works, when the page draws no Changed. */
+export function WorkingPage() {
+  const [client] = useState(() => gatedClient(WORKING_RUN));
+  return (
+    <QueryClientProvider client={client}>
+      <div style={{ minHeight: 'calc(100dvh - 3rem)' }} />
+      <ViewerSheet />
+    </QueryClientProvider>
+  );
+}
+
 /** A waiting card's Approve, whose window holds that gate, on a page whose side sheet has the same run open. */
 export function GateWindow() {
-  const [client] = useState(gatedClient);
+  const [client] = useState(() => gatedClient());
   return (
     <QueryClientProvider client={client}>
       <div style={{ minHeight: 'calc(100dvh - 3rem)' }}>

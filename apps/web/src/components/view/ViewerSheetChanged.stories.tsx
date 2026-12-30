@@ -4,7 +4,7 @@ import { compared, holds, lineOf } from 'ui/stories/filesFrame';
 import { atRest, standing } from 'ui/stories/play';
 import { answersChanged } from '../../../.storybook/fixtures/runPage';
 import { PICTURES } from '../../../.storybook/fixtures/changed';
-import { CHANGED, ChangedPage, changedOn, gateSheetOpen, ON_GATE } from '../../../.storybook/viewer';
+import { CHANGED, ChangedPage, changedOn, gateSheetOpen, ON_GATE, WorkingPage } from '../../../.storybook/viewer';
 import { ViewerSheet } from './ViewerSheet';
 
 /** The sheet on the pictures a branch changed, over the run's page. What moves is the sheet's own (`Run/ViewerSheet`). */
@@ -54,6 +54,17 @@ export const FromThePress: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Changed files' })).toBeNull());
     await waitFor(() => expect(within(canvasElement).getByRole('link', { name: 'Open wide' })).toHaveFocus());
+    atRest();
+  },
+};
+
+/** Opened by its address while the run works: the pictures its branch changed so far, read as at any other time. */
+export const WhileWorking: Story = {
+  render: () => <WorkingPage />,
+  play: async () => {
+    const sheet = await gateSheetOpen();
+    await compared(sheet);
+    await expect(within(sheet).getByRole('treegrid', { name: 'Changed files' })).toBeVisible();
     atRest();
   },
 };

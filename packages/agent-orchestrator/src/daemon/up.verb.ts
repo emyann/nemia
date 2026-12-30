@@ -54,6 +54,7 @@ import type { DiskReading } from '../disk/disk.ts';
 import { leaseRelease } from '../release/index.ts';
 import { runningRelease } from '../release/version.verb.ts';
 import { frozenSweep } from '../frozen/sweep.verb.ts';
+import { productSweep } from '../store-files/products.verb.ts';
 import { tokenSweep } from '../token/sweep.verb.ts';
 import { retain } from '../retention/retention.verb.ts';
 import { raiseStoreFloor } from '../release/archive.store.ts';
@@ -402,7 +403,8 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * and the copy of the runtime's journals once the import is fourteen days old (`retain`), pinning the one this process runs: by then
  * each session it adopted has recorded what it runs on. On another, once the
  * first pass has answered and every `FROZEN_SWEEP_EVERY` after, or when a run is deleted, it removes the frozen content no run names
- * (`frozenSweep`). On another, once the first pass has answered, when a run finishes and every `TOKEN_SWEEP_EVERY` after,
+ * (`frozenSweep`), and lists the files steps left, a row for each (`productSweep`). On another, once the first pass has answered, when a
+ * run finishes and every `TOKEN_SWEEP_EVERY` after,
  * it deletes the records of the session tokens whose sessions ended (`tokenSweep`). On another, once the first pass has answered,
  * an archive install asks for the newest release every six hours
  * (`releaseCheck`), unless `NEMIA_RELEASE_CHECK=off`. As it takes the store it raises the store's floor to the oldest release
@@ -477,6 +479,9 @@ const settingsRead = (config: Settings) => [
   config.dutyLateMinutes,
 ];
 
+/** How two sweeps forked as one run: side by side, neither waiting on the other. */
+const BESIDE = { concurrency: 'unbounded', discard: true } as const;
+
 /** The daemon `up` runs with its event loop watched: its doc says what it does. */
 const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, models, scope }: UpOptions) =>
   Effect.gen(function* () {
@@ -536,7 +541,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     let measured: DiskReading | undefined;
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(disk(held, (read) => void (measured = read))), over(e)));
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(retain([leaseRelease(runningRelease())])), over(e)));
-    yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(frozenSweep()), over(e)));
+    yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(Effect.all([frozenSweep(), productSweep()], BESIDE)), over(e)));
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(tokenSweep(finished)), over(e)));
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(releaseCheck(runningRelease()))));
     let ready: Readiness | undefined;

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { closeoutNarrowed, type GateAsks } from 'objects';
-import { artifactsDir } from '../src/record/record.store.ts';
+import { artifactsDir } from '../src/store-files/paths.store.ts';
 import type { Views } from '../src/summary/reads.verb.ts';
 import type { Run } from '../src/run.ts';
 import type { StepSpec } from '../src/workflow.ts';

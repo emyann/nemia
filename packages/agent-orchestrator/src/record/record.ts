@@ -1024,9 +1024,15 @@ export type RunStore = {
     readonly ids: () => string[];
     /** The run's files directory, the files its steps handed on: its path while it is a directory and no link; else undefined. */
     readonly filesAt: (id: string) => string | undefined;
-    /** Remove the run's files directory: null once it is gone, there before or not; else the first line of why it would not go. */
+    /**
+     * Remove the run's files directory: null once it is gone, there before or not; else the first line of why it would not go. Its files'
+     * rows then say `removed`.
+     */
     readonly dropFiles: (id: string) => string | null;
-    /** Moves what is left in the run's folder of worktrees `within` into its files, at the time `at`, and removes the folder. */
+    /**
+     * Moves what is left in the run's folder of worktrees `within` into its files, at the time `at`, and removes the folder: the next
+     * listing gives them rows.
+     */
     readonly keepBeside: (id: string, within: string, at: string) => Beside;
     /** What was left beside the run's worktrees and is kept with its files; undefined where nothing is. */
     readonly keptBeside: (id: string) => Beside | undefined;

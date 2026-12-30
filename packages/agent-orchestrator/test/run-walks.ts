@@ -836,6 +836,23 @@ const RUNS: Record<string, Walk[]> = {
       says: undefined,
     },
   ],
+  'products.due': [
+    {
+      name: 'a run just made is due a look at its files',
+      walk: ({ door }) => (made(door, 'w-products-due'), done(door.products.due()).includes('w-products-due')),
+      says: true,
+    },
+  ],
+  'products.list': [
+    { name: 'a run with no row has nothing to list', walk: ({ door }) => act(door.products.list(idOf('w-products-never'))), says: false },
+  ],
+  'products.of': [
+    {
+      name: 'a run whose files were not listed yet has no folder with a row',
+      walk: ({ door }) => (made(door, 'w-products-of'), act(door.products.of(idOf('w-products-of')))),
+      says: [],
+    },
+  ],
   'runs.dropFiles': [
     { name: 'a files directory never there drops as gone', walk: ({ door }) => act(door.runs.dropFiles(idOf('w-drop-never'))), says: null },
   ],

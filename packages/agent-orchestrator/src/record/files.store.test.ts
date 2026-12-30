@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Effect } from 'effect';
-import { runsDir } from './record.store.ts';
+import { runsDir } from '../store-files/paths.store.ts';
 import { recordMemo } from '../rest/index.ts';
 import { metered } from '../meter/tally.store.ts';
 import { keptRuns } from '../runs/runs.store.ts';

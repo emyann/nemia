@@ -34,7 +34,7 @@ import { installsAwaited, setUp, type Filed } from '../setup/setup.verb.ts';
 import { serversReady } from './servers-ready.verb.ts';
 import type { FeedWords } from '../feed/index.ts';
 import { pauseAsksVoid } from '../retry/index.ts';
-import { runsDir } from '../record/record.store.ts';
+import { runsDir } from '../store-files/paths.store.ts';
 import { collectArtifacts, filesLacked, handCloseout } from '../artifacts/artifacts.store.ts';
 import { filesPaired } from '../file-before/file-before.store.ts';
 import { filesNamed } from '../resource/files.store.ts';

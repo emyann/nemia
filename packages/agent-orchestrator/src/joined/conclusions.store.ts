@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Schema } from 'effect';
 import type { JoinedParts, ParentCloseout } from '../brief/index.ts';
-import { artifactsDir } from '../record/record.store.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 import type { Run } from '../record/record.ts';
 
 const Account = Schema.Struct({ name: Schema.String, summary: Schema.String, output: Schema.Record(Schema.String, Schema.Unknown) });

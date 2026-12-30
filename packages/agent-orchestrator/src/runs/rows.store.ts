@@ -69,8 +69,8 @@ const pointedTo = (tx: KeyTxn, id: string, points: readonly string[]) =>
  * The run's row written: made where it has none, else changed in the columns given, its revision moved, its stamp moved where `part`
  * moves them and the run opened again where it opens it (`runWriteMoves`), and its change logged, all in `tx`. A write that moves the
  * stamp makes the teardown sweep look at the run at once, and one that is activity starts its delay again and forgets what was found.
- * A status write, or one of what the teardown sweep found, is announced under the key the run controller's own writes are
- * (`runStatusKey`), which wakes no run.
+ * A status write, one of what the teardown sweep found, or a listing of the run's files, is announced under the key the run
+ * controller's own writes are (`runStatusKey`), which wakes no run.
  * @param tx The transaction.
  * @param id The run's id.
  * @param part The part of the run the write changes.
@@ -96,7 +96,7 @@ export const runPut = (tx: KeyTxn, id: string, part: RunPart, columns: Readonly<
       },
       files: [],
       revisionColumns: moves.stamp ? ['stamp_revision'] : [],
-      ...(part === 'status' || part === 'teardown' ? { published: runStatusKey(id) } : {}),
+      ...(part === 'status' || part === 'teardown' || part === 'products' ? { published: runStatusKey(id) } : {}),
     });
     if (points !== undefined) yield* pointedTo(tx, id, points);
     return put;

@@ -7,7 +7,7 @@
       // The tools a person or a test runs by path with `node`: none is imported.
       "entry": [
         "tools/coverage/{record,compare}.ts",
-        "tools/release/{release,archive,sdk}.ts",
+        "tools/release/{release,archive,bwrap,sdk}.ts",
         "tools/store-measure/{report,loop,heap,snapshot,smaps,start,warm,seed,page,counting,kept,entry,watch,fill}.ts",
         "tools/observe/profile/preload.ts",
         "tools/observe/render/{render,reap,hold}.ts"

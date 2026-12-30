@@ -176,8 +176,14 @@ jobs:
         with:
           node-version: '26.15.1'
           package-manager-cache: false
+      - name: Install the compiler of the bubblewrap a Linux release carries
+        if: startsWith(matrix.platform, 'linux-')
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
       - name: Build the archive of this platform
-        # npm ci twice (the checkout, then production dependencies in the copy) and the pinned Node's download.
+        # npm ci twice (the checkout, then production dependencies in the copy), the pinned Node's download, and on Linux bubblewrap's build.
         timeout-minutes: 35
         env:
           PLATFORM: ${{ matrix.platform }}

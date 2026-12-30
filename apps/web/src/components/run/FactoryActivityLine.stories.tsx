@@ -1,3 +1,4 @@
+import { DEFAULT_NAMESPACE } from 'objects';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 import { activityHandlers } from '../../../.storybook/fixtures/idle';
@@ -33,12 +34,21 @@ export const Held: Story = saying('held', 'Idle 42m · Held');
 export const NothingQueued: Story = saying('empty', 'Idle 1d 2h · Nothing queued', 26 * 60);
 export const NotSeen: Story = saying(null, 'Not seen lately');
 
+/** The default factory with no run and no card, which is not measured then: the line says nothing. */
+export const DefaultFactory: Story = {
+  ...saying(null, ''),
+  args: { factory: DEFAULT_NAMESPACE },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-factory-activity="unseen"]')).toBeEmptyDOMElement(), { timeout: 5000 });
+  },
+};
+
 /** In a column too narrow for it, the line wraps and nothing is cut. */
 export const Narrow: Story = {
   ...WaitingOutside,
   decorators: [
     (Story) => (
-      <div style={{ width: 160 }}>
+      <div style={{ width: 120 }}>
         <Story />
       </div>
     ),

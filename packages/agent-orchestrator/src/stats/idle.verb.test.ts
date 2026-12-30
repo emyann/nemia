@@ -3,7 +3,7 @@
  * engine and the test place, on a store of its own: each step's views are the engine's of every task the runs filed. Time passes by the
  * rows moved back (`aged`), which is what a later look sees.
  */
-import { emptyRuns, runRecord } from '../../testing.ts';
+import { clearFactories, createFactoryAt, emptyRuns, runRecord } from '../../testing.ts';
 import { beforeEach, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -50,27 +50,33 @@ const db = <T>(use: (open: DatabaseSync) => T) => {
 
 beforeEach(() => {
   emptyRuns(ROOT);
+  clearFactories(ROOT);
   if (fs.existsSync(keyspaceFile(ROOT))) db((open) => open.exec('DELETE FROM activity_spans'));
 });
 
-/** A run of one step with a check and a gate, started and not yet passed over. */
-const started = () => {
+const WORK = "---\nkind: step\nplace: folder\ncheck: 'true'\n---\nwork it\n";
+
+/** A run of one step with a check and a gate, and of what `more` names after it, started and not yet passed over. */
+const started = (more: Readonly<Record<string, string>> = {}, gates = ['work']) => {
   const dir = scratch('wf-idle-team-');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'work.md'), "---\nkind: step\nplace: folder\ncheck: 'true'\n---\nwork it\n");
+  for (const [name, text] of Object.entries({ 'work.md': WORK, ...more })) fs.writeFileSync(path.join(dir, name), text);
   const repo = scratch('wf-idle-repo-');
   stand().world.repository(repo, {});
-  return runPlaced(startRun({ brief: 'time me', repo, workflowDir: dir, gates: ['work'] }));
+  return runPlaced(startRun({ brief: 'time me', repo, workflowDir: dir, gates }));
 };
 
 const tasksOf = (id: string) => runTasks(runRecord(ROOT, id));
 
-/** One step of the daemon over `workingSet`, the runtime reporting each task of `run` not settled. */
-const stepOver = (run: string, workingSet = freshWorkingSet()) => {
+/** One step of the daemon over `workingSet`, the runtime reporting each task it was filed of `run`, and `others` of no run, not settled. */
+const stepOver = (run: string, workingSet = freshWorkingSet(), others: readonly string[] = []) => {
   const base = engineOf(engine().layer);
   const tick = () =>
     Effect.map(
-      Effect.forEach(tasksOf(run), (id) => base.view(id)),
+      Effect.forEach(
+        [...tasksOf(run), ...others].filter((id) => engine().filings.includes(id)),
+        (id) => base.view(id),
+      ),
       (views) => ({ tasks: 0, actions: 0, running: {}, views: views.filter((v) => !v.state.settled) }),
     );
   return runWith(Object.assign(base, { tick, tallied: undefined }), tickRun({ repo: ROOT, workingSet, verifyRest: false }));
@@ -129,6 +135,26 @@ test('a check at work keeps its factory busy, and the gate after it waits on a p
     ['person', 'open'],
   ]);
   assert.deepEqual(words('').at(-1), ['person', 'open'], 'all together wait on a person too');
+});
+
+test('a run whose wait node waits on a program is outside; a factory with no run and no card is empty; and a session of no run moves neither', async () => {
+  createFactoryAt(ROOT, { name: 'mill', volumes: [], workflows: [], hires: {}, schedules: {} });
+  const run = await started({ 'ready.md': '---\nkind: wait\nafter: work\nwaitsFor: [ready]\n---\n' }, []);
+  await atGate(run.id);
+  await stepOver(run.id);
+  await stepOver(run.id);
+  const idle = [words().at(-1), words('mill').at(-1), words('').at(-1)];
+  assert.deepEqual(idle, [
+    ['outside', 'open'],
+    ['empty', 'open'],
+    ['outside', 'open'],
+  ]);
+  aged(1_000);
+  const base = engineOf(engine().layer);
+  await runWith(base, base.file({ id: 'watch', brief: 'watch', cwd: ROOT }));
+  engine().settle('watch', 'working', { startedAt: AT, spawnedAt: AT });
+  await stepOver(run.id, freshWorkingSet(), ['watch']);
+  assert.deepEqual([words().at(-1), words('mill').at(-1), words('').at(-1)], idle);
 });
 
 test('a pause holds a factory that waited on a person, idle since it went idle', async () => {

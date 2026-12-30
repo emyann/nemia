@@ -5,7 +5,8 @@
  * `test/agent-fences.test.ts` refuses her a mode but `auto`. Focused on the real disk: npm's links are real symbolic links, and the
  * checkout's own is read. And the keeper's record of her session: denied her, read as none where it does not decode, and her chat waking
  * her but while her
- * folder's trust is refused.
+ * folder's trust is refused. And the rules a person allowed her, read as none where their file is broken, and her memory's folder, made
+ * and refused where a link stands in its place.
  */
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -14,10 +15,15 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { refusedFor } from '../../test/assessed.ts';
 import {
+  allowsFile,
   herTasks,
+  madeMemory,
+  memoryDir,
   nemiaChatPlace,
   nemiaDefinition,
+  nemiaDir,
   ownBin,
+  readAllows,
   readNemia,
   readSession,
   readUnkept,
@@ -25,6 +31,7 @@ import {
   builtinDefinition,
   storeDenies,
   unkeptFile,
+  writeAllows,
   writeSession,
   writeUnkept,
   writeUntrusted,
@@ -173,6 +180,37 @@ describe("the keeper's record of her session: hers to read, never to write", () 
     writeUntrusted(root, undefined);
     writeUnkept(root, undefined);
     assert.equal(nemiaChatPlace(root).wakes, true);
+  });
+});
+
+describe('the rules the person allowed her, and the one folder she writes', () => {
+  test('the rules read back as written, one no session can be filed with left out, and a broken file reads as none', () => {
+    const root = scratch('wf-nemia-allows-');
+    assert.deepEqual(readAllows(root), [], 'none kept');
+    writeAllows(root, ['Bash(ls *)', 'Bash(node -e "f(1)" *)']);
+    assert.deepEqual(readAllows(root), ['Bash(ls *)']);
+    for (const text of ['not json', '["Bash(ls *)"]', '{ "allow": [3] }']) {
+      fs.writeFileSync(allowsFile(root), text);
+      assert.deepEqual(readAllows(root), [], text);
+    }
+  });
+  test('her memory is made once, and what she keeps in it stays', () => {
+    const root = scratch('wf-nemia-memory-');
+    assert.equal(madeMemory(root), memoryDir(root));
+    fs.writeFileSync(path.join(memoryDir(root), 'met'), 'yes\n');
+    madeMemory(root);
+    assert.deepEqual(fs.readdirSync(memoryDir(root)), ['met']);
+  });
+  test('REFUSED: a link in her memory’s place, whose target is left as it was', () => {
+    const root = scratch('wf-nemia-memory-link-');
+    const target = scratch('wf-nemia-memory-target-');
+    fs.mkdirSync(nemiaDir(root));
+    fs.symlinkSync(target, memoryDir(root));
+    assert.throws(
+      () => madeMemory(root),
+      refusedFor('Invalid', 'FieldValueInvalid', { kind: 'Agent', name: 'nemia', field: 'nemia/memory' }),
+    );
+    assert.deepEqual(fs.readdirSync(target), []);
   });
 });
 

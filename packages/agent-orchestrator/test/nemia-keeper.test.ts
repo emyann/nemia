@@ -11,7 +11,7 @@
  * changed custom words once, and their chat words once she is live. In conversation, a message on a fresh store files her with no
  * binding, she
  * is put to rest once the conversation has been quiet fifteen minutes, never while operating, and the next message files a task that
- * continues her session. And her task's mounts, from a
+ * continues her session. A prompt of hers answered Always allow is kept, and holds for her next session. And her task's mounts, from a
  * factory whose volume has its switches set, taken by the runtime's own check of a filed task's arguments (`argsRefusalOf`).
  *
  * Over the engine's stand-in, its `view` laid over to say each task's spend, and a scratch store of its own, at `ROOT`, given as `ENV`,
@@ -27,7 +27,7 @@ import path from 'node:path';
 import { Effect, Fiber, PubSub } from 'effect';
 import { StoreWrites } from '../src/pace/pace.store.ts';
 import { argsRefusalOf, type TaskView } from 'agent-runtime';
-import { CONFIG_FOLDERS } from 'agent-runtime/vocabulary';
+import { CONFIG_FOLDERS, PERMISSION_ALWAYS } from 'agent-runtime/vocabulary';
 import { until } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
@@ -38,15 +38,17 @@ import { STATUS } from '../src/nemia/status.verb.ts';
 import { typed } from './typed.ts';
 import { steeredClock } from './steered.ts';
 import { MEMORY } from '../src/nemia/memory.verb.ts';
-import { appendOutbox, chatDir, stopsFile } from '../src/chat/chat.store.ts';
+import { appendAnswer, appendOutbox, chatDir, readAnswersDone, stopsFile } from '../src/chat/chat.store.ts';
 import { framedFor } from '../src/chat/chat.ts';
 import {
+  allowsFile,
   herTasks,
   memoryDir,
   nemiaChatPlace,
   nemiaDir,
   ownBin,
   promptFile,
+  readAllows,
   readNemia,
   readSession,
   sessionFile,
@@ -54,6 +56,7 @@ import {
   toldFile,
   unkeptFile,
   untrustedFile,
+  writeAllows,
   writeSession,
 } from '../src/nemia/nemia.store.ts';
 import { listSubscriptions } from '../src/subscription/subscription.store.ts';
@@ -137,6 +140,12 @@ const refusal = async (f: () => Promise<unknown>) => {
   }
   assert.fail('no refusal');
 };
+
+/** The mounts her task gives her own folder in the store `home`: read-only, but for her memory. */
+const HER_MOUNTS = (home: string) => [
+  { path: nemiaDir(home), readOnly: true, backendOnly: true },
+  { path: memoryDir(home), readOnly: false, backendOnly: true },
+];
 
 /** Her current task, the last of the keeper's record; empty where she has none. */
 const herTask = () => herTasks(ROOT).at(-1) ?? '';
@@ -315,7 +324,8 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       fs.mkdirSync(path.join(ROOT, 'brand-new'));
       const local = path.join(nemiaDir(ROOT), CONFIG_FOLDERS[0], 'settings.local.json');
       fs.mkdirSync(path.dirname(local), { recursive: true });
-      fs.writeFileSync(local, JSON.stringify({ permissions: { allow: ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)'] } }));
+      fs.writeFileSync(local, JSON.stringify({ permissions: { allow: ['Bash(nemia factory add:*)'] } }));
+      writeAllows(ROOT, ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)']);
       const bin = ownBin();
       assert.ok(bin !== undefined, "the checkout's own nemia");
       const searched = process.env.PATH;
@@ -335,11 +345,12 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       assert.equal('background' in spec.config, false, 'a long-lived session is its restart policy, on the Agent SDK');
       assert.equal(spec.config.mayAsk, true);
       assert.deepEqual(spec.config.disallowedTools, shipped.disallowedTools);
-      assert.deepEqual(spec.config.mounts, [{ path: repo, readOnly: true }], "every factory's folders, read-only");
+      assert.deepEqual(spec.config.mounts, [{ path: repo, readOnly: true }, ...HER_MOUNTS(ROOT)], "every factory's folders, read-only");
       assert.ok(Array.isArray(spec.config.enabledSkills) && spec.config.enabledSkills.includes('nemia:verbs'), 'her skills, a closed list');
       assert.equal('closeoutSchema' in spec || 'closeoutSchema' in spec.config, false, 'no closeout: she never ends');
       assert.ok((spec.config.allowedTools as string[]).includes(`Edit(/${memoryDir(ROOT)}/**)`), 'her memory hers to write');
       const allowed = spec.config.allowedTools as string[];
+      assert.deepEqual(allowed.slice(-2), ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)'], 'what the person allowed her at a prompt');
       assert.ok(allowed.includes('Bash(nemia daemon)'), 'the quota hers to read, a part of the daemon read');
       assert.ok(allowed.includes('Bash(nemia decide)'), 'the verbs the api serves beside the table are in her fence');
       const reads = ['get', 'explain', 'record', 'step', 'server'];
@@ -387,7 +398,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       assert.deepEqual(
         settings.permissions.ask,
         fence.ask.filter((rule) => rule !== 'Bash(nemia cancel:*)'),
-        'her asks, derived from the table, less the prompt the person allowed in her folder',
+        'her asks, derived from the table, less the prompt the person allowed, and not one her folder’s local settings name',
       );
       const denies = settings.permissions.deny;
       assert.deepEqual(denies.slice(0, fence.deny.length), fence.deny, 'tick and up out of her reach');
@@ -408,9 +419,11 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
           `Edit(/${untrustedFile(ROOT)})`,
           `Edit(/${unkeptFile(ROOT)})`,
           `Edit(/${sessionFile(ROOT)})`,
+          `Edit(/${allowsFile(ROOT)})`,
           `Edit(/${chatDir(nemiaDir(ROOT))}/**)`,
+          `Edit(/${path.join(nemiaDir(ROOT), '.claude')}/**)`,
         ],
-        "her memory is denied and asked by no rule, and the person's chat files are denied",
+        "her memory is denied and asked by no rule, and the person's chat files, their allows and any settings are denied",
       );
       assert.ok(
         stopsFile(nemiaDir(ROOT)).startsWith(`${chatDir(nemiaDir(ROOT))}${path.sep}`),
@@ -450,7 +463,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
         said.bindings.map((one) => [one.factory, one.role]),
         [['pipao', 'edit']],
       );
-      assert.deepEqual(said.allows, ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)'], 'what the person allowed in her folder, shown');
+      assert.deepEqual(said.allows, ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)'], 'what the person allowed her at a prompt, shown');
       assert.deepEqual(said.spend, { usd: 0.42, measured: 1, unmeasured: 0 });
       assert.equal(said.reach[0], `${DEFAULT_HARNESS} attach 01234567`);
       turnOn();
@@ -814,6 +827,89 @@ describe('She answers her chat with no binding: a message files her, she rests o
   );
 });
 
+describe('A prompt answered Always allow is kept by the keeper and holds for her next session; one allowed once, or taken back by hand, is not', () => {
+  heldDate(Date.parse('2026-10-12T08:00:00.000Z'));
+  const s = story(test);
+  const ONCE = 'Allow once';
+  const HELD = 'Bash(nemia cancel:*)';
+  const BROAD = 'Bash(git log *)';
+  let live: TaskView['asks'] = [];
+  let taken: string[] = [];
+  const holding = () => {
+    const e = viewed();
+    return { ...e, view: (id: string) => e.view(id).pipe(Effect.map((view) => ({ ...view, asks: live, asksTaken: taken }))) };
+  };
+  const beats = () => stage.runWith(holding(), keepOnce());
+  const prompt = (id: string, saves?: string[]) =>
+    ({
+      id,
+      at: new Date().toISOString(),
+      kind: 'permission',
+      questions: [
+        {
+          question: 'Run command',
+          header: 'Permission',
+          options: [ONCE, PERMISSION_ALWAYS].map((label) => ({ label, description: 'it runs' })),
+          multiSelect: false,
+        },
+      ],
+      permission: { tool: 'Bash', always: true, defaultToNo: false, ...(saves === undefined ? {} : { saves }) },
+    }) satisfies NonNullable<TaskView['asks']>[number];
+  const answered = (id: string, choice: string) =>
+    appendAnswer(nemiaDir(ROOT), { id, at: new Date().toISOString(), answers: { 'Run command': choice } });
+  const filing = () => {
+    const { config } = stage.board().specs.at(-1) as unknown as { config: Record<string, unknown> };
+    const { settings } = config[DEFAULT_HARNESS] as { settings: string };
+    const { permissions } = JSON.parse(settings) as { permissions: { ask: string[] } };
+    return { allowed: config.allowedTools as string[], asked: permissions.ask };
+  };
+  const speak = (id: string) => appendOutbox(nemiaDir(ROOT), { id, at: new Date().toISOString(), text: 'Go on.' });
+  s.test('allowed once, nothing is kept; always allowed, its rules are, less one no session can be filed with', async () => {
+    withPipao();
+    fs.rmSync(nemiaDir(ROOT), { recursive: true, force: true });
+    turnOff();
+    speak('a-1');
+    assert.deepEqual(await beats(), ['file']);
+    assert.ok(filing().asked.includes(HELD), 'asked of the person until they allow it');
+    stage.board().settle(herTask(), 'working');
+    live = [prompt('toolu-1', ['Bash(ls *)']), prompt('toolu-2', [HELD, BROAD, 'Bash(node -e "f(1)" *)']), prompt('toolu-3')];
+    await beats();
+    answered('toolu-1', ONCE);
+    await beats();
+    assert.equal(fs.existsSync(allowsFile(ROOT)), false, 'leave given once is not kept');
+    answered('toolu-2', PERMISSION_ALWAYS);
+    answered('toolu-3', PERMISSION_ALWAYS);
+    await beats();
+    assert.deepEqual(readAllows(ROOT), [HELD, BROAD]);
+    assert.deepEqual((await stage.runWith(holding(), STATUS.handler({}))).allows, [HELD, BROAD], 'nemia status lists them');
+  });
+  s.test('a rule taken out of the file once its answer was carried does not come back', async () => {
+    taken = ['toolu-1', 'toolu-2', 'toolu-3'];
+    live = [];
+    await beats();
+    assert.deepEqual(
+      readAnswersDone(nemiaDir(ROOT)).map((mark) => mark.id),
+      taken,
+    );
+    writeAllows(ROOT, [HELD]);
+    await beats();
+    assert.deepEqual(readAllows(ROOT), [HELD]);
+  });
+  s.test('her next session is filed with what is kept, an answer given while no task of hers was open included', async () => {
+    live = [prompt('toolu-4', ['Bash(git status *)'])];
+    await beats();
+    live = [];
+    stage.board().settle(herTask(), 'stopped');
+    await beats();
+    vi.advanceTimersByTime(1);
+    answered('toolu-4', PERMISSION_ALWAYS);
+    assert.deepEqual(await beats(), ['file'], 'the answer is the person speaking');
+    assert.deepEqual(filing().allowed.slice(-2), [HELD, 'Bash(git status *)'], 'run unasked');
+    assert.equal(filing().asked.includes(HELD), false, 'and the ask spelled the same is taken out');
+    await letGo();
+  });
+});
+
 describe("Her task's mounts are those the runtime takes, whatever switches a factory's volume has", () => {
   test("a volume with its CLAUDE.md on and its skills off: her task's config is one the runtime's file takes", () => {
     const home = scratch('wf-nemia-mounts-');
@@ -821,7 +917,7 @@ describe("Her task's mounts are those the runtime takes, whatever switches a fac
     const { factory } = addFactoryAt(home, { name: 'acme', volumes: [`${repo}:rw`] });
     rewriteFactoryAt(home, { ...factory, volumes: factory.volumes.map((v) => ({ ...v, claudeMd: true, skills: false })) });
     const spec = nemiaSpec('nemia-mounts', undefined, home, readFactoriesAt(home));
-    assert.deepEqual(spec.config.mounts, [{ path: repo, readOnly: true }]);
+    assert.deepEqual(spec.config.mounts, [{ path: repo, readOnly: true }, ...HER_MOUNTS(home)]);
     assert.equal(argsRefusalOf(spec), undefined);
   });
 

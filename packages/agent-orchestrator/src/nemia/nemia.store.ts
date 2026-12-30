@@ -1,9 +1,10 @@
 /**
  * Nemia's folder in the store, `$WF_ROOT/nemia/`: her memory
- * (`memory/`, written by her session alone, read here), the instruction her session is filed with (`prompt.md`, composed by the keeper),
- * the custom words she was last filed or told with (`told.json`, the keeper's record), her tasks and the marks of her current one
- * (`session.json`, the keeper's record, with the fingerprint of the definition her current task was filed with), why the keeper
- * could not trust her folder (`untrusted.json`, the keeper's record, there only while its write is refused), and what is built in
+ * (`memory/`, the one part of it her session writes, read here and made here before she is filed), the instruction her session is filed
+ * with (`prompt.md`, composed by the keeper), the custom words she was last filed or told with (`told.json`, the keeper's record), her
+ * tasks and the marks of her current one (`session.json`, the keeper's record, with the fingerprint of the definition her current task was
+ * filed with), why the keeper could not trust her folder (`untrusted.json`, the keeper's record, there only while its write is refused),
+ * the allow rules the person gave her at a prompt (`allows.json`, the keeper's record), and what is built in
  * with her in the package's
  * `nemia/` folder, a plugin: her definition (`agents/nemia.md`), her skills and the MCP port's server entry.
  *
@@ -13,7 +14,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
-import { CONFIG_FOLDERS } from 'agent-runtime/vocabulary';
+import { CONFIG_FOLDERS, fileableRule } from 'agent-runtime/vocabulary';
 import { parseAgent } from '../agents/agents.ts';
 import { stepFrom } from '../workflow/index.ts';
 import { POLICY_FOLDER } from '../auto/index.ts';
@@ -62,6 +63,12 @@ export const untrustedFile = (home: string) => path.join(nemiaDir(home), 'untrus
  * @param home The store's root folder.
  */
 export const unkeptFile = (home: string) => path.join(nemiaDir(home), 'unkept.json');
+
+/**
+ * The keeper's record of the allow rules the person gave her at a prompt (`writeAllows`), which her next session is filed with.
+ * @param home The store's root folder.
+ */
+export const allowsFile = (home: string) => path.join(nemiaDir(home), 'allows.json');
 
 /**
  * What is built in with her, a plugin folder her inside session loads: her definition, `agents/nemia.md`, and her skills, `skills/`,
@@ -209,8 +216,10 @@ export function ownBin(root: string = PACKAGE) {
  * The deny rules on every write in the store `root` but her own folder's: an `Edit` rule on each entry at its top, a folder's whole, the
  * rules for auto among them whether or not their folder is there yet (`POLICY_FOLDER`), and on her instruction, the record
  * of the custom words she was told (`toldFile`), why her folder could not be trusted (`untrustedFile`), why the keeper's last beat
- * failed (`unkeptFile`) and the keeper's record of her session (`sessionFile`), the five files of her folder she does not own, and her
- * chat's. Read at each filing, so a folder the store gains is denied at the next.
+ * failed (`unkeptFile`), the keeper's record of her session (`sessionFile`) and the rules the person allowed her (`allowsFile`), the six
+ * files of her folder she does not own, on her chat's, and on each folder a harness reads as its own configuration (`CONFIG_FOLDERS`).
+ * What holds a program she starts is the wall, which gives her folder read-only but for her memory (`nemiaSpec`); these hold her own
+ * edits on a machine with none too. Read at each filing, so a folder the store gains is denied at the next.
  * @param home The store's root folder, whose entries are denied.
  */
 export function storeDenies(home: string) {
@@ -233,7 +242,9 @@ export function storeDenies(home: string) {
     `Edit(/${untrustedFile(home)})`,
     `Edit(/${unkeptFile(home)})`,
     `Edit(/${sessionFile(home)})`,
+    `Edit(/${allowsFile(home)})`,
     `Edit(/${path.join(nemiaDir(home), 'chat')}/**)`,
+    ...CONFIG_FOLDERS.map((folder) => `Edit(/${path.join(nemiaDir(home), folder)}/**)`),
   ];
 }
 
@@ -464,27 +475,50 @@ export function readFact(home: string, name: string) {
   return fs.readFileSync(path.join(memoryDir(home), name), 'utf8');
 }
 
-/** A settings file's `permissions.allow`, as `promptAllows` reads it: a list, its rules the strings among it. */
-const allowsIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Struct({ permissions: Schema.optional(Schema.Struct({ allow: Schema.optional(Schema.Array(Schema.Unknown)) })) }),
-  ),
-);
+/** The decoded record of the rules the person allowed her. */
+const AllowsSchema = Schema.Struct({ allow: Schema.Array(Schema.String) });
 
 /**
- * The allow rules a person gave her session at a prompt ("don't ask again"), written in her folder's local settings: what widens her
- * level beyond what is built in. None where the file is not there or holds none.
+ * The allow rules the person gave her at a prompt, as the keeper kept them (`allowsFile`), each one a session can be filed with
+ * (`fileableRule`): none where it kept none, or where the file does not read as its record, so a file a hand broke stops no filing and
+ * she asks again.
  * @param home The store's root folder.
  */
-export function promptAllows(home: string) {
+export function readAllows(home: string) {
   let text: string;
   try {
-    const [folder] = CONFIG_FOLDERS;
-    if (folder === undefined) return [];
-    text = fs.readFileSync(path.join(nemiaDir(home), folder, 'settings.local.json'), 'utf8');
+    text = fs.readFileSync(allowsFile(home), 'utf8');
   } catch {
     return [];
   }
-  const allow = Option.getOrUndefined(allowsIn(text))?.permissions?.allow ?? [];
-  return allow.filter((rule): rule is string => typeof rule === 'string');
+  const read = Schema.decodeUnknownResult(Schema.fromJsonString(AllowsSchema))(text);
+  return Result.isSuccess(read) ? read.success.allow.filter(fileableRule) : [];
+}
+
+/**
+ * Writes the allow rules the person gave her at a prompt (`allowsFile`) whole, a rule a line, so a person takes one back by its line.
+ * @param home The store's root folder.
+ * @param allow Every rule kept, as a settings file spells one.
+ */
+export function writeAllows(home: string, allow: readonly string[]) {
+  fs.mkdirSync(nemiaDir(home), { recursive: true });
+  writeWhole(allowsFile(home), `${JSON.stringify({ allow }, null, 2)}\n`);
+}
+
+/**
+ * Her memory's folder, made where it is not there: the wall gives her a folder to write only where one is. Refused (`Invalid`) where
+ * something else stands there, a link included, which would give her session whatever it points at. Answers the folder.
+ * @param home The store's root folder.
+ */
+export function madeMemory(home: string) {
+  const dir = memoryDir(home);
+  fs.mkdirSync(nemiaDir(home), { recursive: true });
+  const there = fs.lstatSync(dir, { throwIfNoEntry: false });
+  if (there === undefined) fs.mkdirSync(dir);
+  else if (!there.isDirectory())
+    throw new Invalid({
+      message: `${dir} is not a folder, so Nemia's session cannot be given it to write her memory in: move it aside, and the keeper makes the folder at its next beat.`,
+      details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueInvalid', field: 'nemia/memory' }] },
+    });
+  return dir;
 }

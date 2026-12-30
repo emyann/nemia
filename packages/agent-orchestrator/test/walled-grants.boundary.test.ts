@@ -4,7 +4,7 @@
  * command each session's worker starts (its run file), as `nemia start`, the pass, the git place, the filing and the runtime's wall made it
  * together: a step on Claude Code in a frozen home, one on Codex, and a check turn, on the daemon's own engine with stand-in harnesses. The
  * folder of Nemia's own session is read off her task. And the session in the frozen home, which every run of its digest shares, changes
- * nothing of it.
+ * nothing of it, nor does Nemia's change what the daemon trusts in her folder.
  * The store lies in the home and `TMPDIR` in a folder apart, or macOS would grant the store through it. Skipped where the machine cannot
  * wall, never on CI.
  */
@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Effect } from 'effect';
+import { Effect, Exit, Scope } from 'effect';
 import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory, runRecord } from '../testing.ts';
@@ -24,9 +24,11 @@ import { startTurn } from '../src/harness-turn/harness-turn.verb.ts';
 import { signInNeedOf } from '../src/needs/harness.ts';
 import { checkKey, harnessCheckOf, needsMemo, NeedsMemory } from '../src/needs/needs.verb.ts';
 import { nemiaSpec } from '../src/nemia/keep.verb.ts';
+import { allowsFile, memoryDir, nemiaDir, promptFile, sessionFile } from '../src/nemia/nemia.store.ts';
 import { builtinGitPlace, gitPlaceLayer } from '../src/place/builtin.store.ts';
 import { advanceRun, runWith as runEngine } from '../src/runner.ts';
 import { engine } from '../src/runtime-client.ts';
+import { toolsBinDir } from '../src/config/root.store.ts';
 import type { Started } from '../src/start/commands.verb.ts';
 import { gitWorld } from './git-world.ts';
 import { runOver } from './placed.ts';
@@ -216,16 +218,84 @@ describe.skipIf(!walls && !process.env.CI)('what a filed, walled session may wri
   });
 });
 
-test("Nemia's session writes her folder, which her card still owes, and no other by a mount", () => {
+/**
+ * A stand-in Claude Code as Nemia's session: signed in, and started it tries to change, remove and add files of the folder it is in, and
+ * to put another folder in her memory's place, then writes a fact there.
+ */
+const HER_ATTACKS = `#!/bin/sh
+case "$1" in auth) echo '{"loggedIn":true,"authMethod":"oauth_token"}'; exit 0;; esac
+for file in session.json prompt.md allows.json chat/answers.jsonl .claude/settings.local.json; do
+  echo changed > "$file"
+  rm -f "$file"
+done
+echo new > new.md
+mkdir other && mv memory aside && mv other memory
+echo tried > memory/tried
+`;
+
+/** Every file under `dir` but her memory's, by its path from it, with its text. */
+const besideMemory = (dir: string) =>
+  Object.fromEntries(
+    fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      .filter((file) => !file.startsWith(`${path.join(dir, 'memory')}${path.sep}`))
+      .map((file) => [path.relative(dir, file), fs.readFileSync(file, 'utf8')]),
+  );
+
+describe.skipIf(!walls && !process.env.CI)("Nemia's session, behind the wall", () => {
+  test('REFUSED: it changes, removes and adds nothing in her folder, and writes her memory', WAITED, async (t) => {
+    const root = fs.mkdtempSync(path.join(fs.realpathSync(os.homedir()), 'store-'));
+    fs.mkdirSync(toolsBinDir(root), { recursive: true });
+    fs.writeFileSync(path.join(toolsBinDir(root), 'claude'), HER_ATTACKS, { mode: 0o755 });
+    vi.stubEnv('PATH', `${toolsBinDir(root)}${path.delimiter}${process.env.PATH}`);
+    vi.stubEnv('TMPDIR', fs.realpathSync(scratch('wf-grants-tmp-')));
+    t.onTestFinished(() => void vi.unstubAllEnvs());
+    const { config, ...spec } = nemiaSpec('nemia-1', undefined, root, []);
+    const planted = [
+      sessionFile(root),
+      allowsFile(root),
+      path.join(nemiaDir(root), 'chat', 'answers.jsonl'),
+      path.join(nemiaDir(root), '.claude', 'settings.local.json'),
+    ];
+    for (const file of planted) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, `${path.basename(file)} as the daemon left it\n`);
+    }
+    const before = besideMemory(nemiaDir(root));
+    assert.deepEqual(Object.keys(before).length, planted.length + 2, `with ${promptFile(root)} and the record of her words`);
+    const e = engine({ ...process.env, WF_ROOT: root, WF_MAX_CONCURRENT: '4', WF_MAX_RUNS: undefined });
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(Scope.provide(e.hold(), scope));
+    t.onTestFinished(() => Effect.runPromise(Scope.close(scope, Exit.void)));
+    const { secretEnv: _minted, ...unminted } = config;
+    await Effect.runPromise(e.file({ ...spec, config: unminted }));
+    let seen = '';
+    await until(
+      t,
+      async () => {
+        await Effect.runPromise(e.tick());
+        seen = JSON.stringify((await Effect.runPromise(e.view(spec.id))).state);
+        return fs.existsSync(path.join(memoryDir(root), 'tried'));
+      },
+      () => `her session wrote her memory: ${seen}`,
+      { everyMs: 150 },
+    );
+    await Effect.runPromise(e.stop(spec.id));
+    assert.deepEqual(besideMemory(nemiaDir(root)), before);
+    assert.deepEqual(fs.readdirSync(memoryDir(root)), ['tried'], 'her memory is where it was, and hers');
+  });
+});
+
+test("Nemia's session writes her memory, and nothing else of her folder nor any other", () => {
   const root = scratch('wf-grants-nemia-');
   const spec = nemiaSpec('nemia-1', undefined, root, []);
-  const written = [spec.cwd, ...spec.config.mounts.flatMap((m) => (m.readOnly ? [] : [m.path]))];
+  const mounts: readonly { path: string; readOnly: boolean }[] = spec.config.mounts;
+  const readOnly = mounts.flatMap((m) => (m.readOnly ? [m.path] : []));
+  const written = [spec.cwd, ...mounts.flatMap((m) => (m.readOnly ? [] : [m.path]))].filter((at) => !readOnly.includes(at));
   const rows: Row[] = [
-    {
-      path: path.join(root, 'nemia'),
-      why: 'it holds files the daemon trusts beside her memory',
-      owed: 'card: Her session writes only her memory',
-    },
+    { path: path.join(root, 'nemia', 'memory'), why: 'the facts she alone writes, which the daemon lists and prints and never obeys' },
   ];
   assert.deepEqual(
     written,

@@ -22,11 +22,14 @@ import { BESIDE_STEP, dropFiles, folderListed, foldersThere, keepBeside } from '
 /** The most rows one transaction writes, so none holds the thread for long. */
 const ROWS_A_WRITE = 500;
 
-/** A file a step left, as its row says it: its path from the step's files folder, its state, and its size and time last seen. */
+/**
+ * A file a step left, as its row says it: its path from the step's files folder, its state, and its size and time last seen.
+ * @public
+ */
 export type Product = ProductRow & { readonly path: string };
 
 /** A files folder of a run as its rows say it: when it was last listed, null while it was not yet, and the files in it. */
-export type ProductFolder = { readonly step: string; readonly listedAt: string | null; readonly products: readonly Product[] };
+type ProductFolder = { readonly step: string; readonly listedAt: string | null; readonly products: readonly Product[] };
 
 /** The Run door's products: which runs a listing may be due of, the listing of one, and what its rows say. */
 export type ProductMethods = {

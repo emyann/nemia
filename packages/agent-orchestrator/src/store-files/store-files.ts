@@ -4,7 +4,10 @@
  * (`test/database-schema.ts`), so a class with no line does not compile. Pure.
  */
 
-/** The class of a thing the store keeps, by who writes it. */
+/**
+ * The class of a thing the store keeps, by who writes it.
+ * @public
+ */
 export type FileClass = 'definition' | 'setting' | 'record' | 'product' | 'byproduct' | 'upload';
 
 /** What the rule says of one class: who writes its things, where they live, and the tables that hold a row for each, if any. */

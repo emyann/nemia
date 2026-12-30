@@ -8,8 +8,8 @@
 import type { ListingDue } from '../../contracts/listing-due.contract.ts';
 import type { ProductEvent, ProductMoved, ProductPlace, ProductWritten } from '../../contracts/product-state.contract.ts';
 
-export type { Listed, ListingFacts } from '../../contracts/listing-due.contract.ts';
-export type { FileSeen, ProductPlace, ProductRow, ProductSeen, ProductState } from '../../contracts/product-state.contract.ts';
+export type { ListingFacts } from '../../contracts/listing-due.contract.ts';
+export type { FileSeen, ProductRow, ProductState } from '../../contracts/product-state.contract.ts';
 
 /** What moves a product, in words, as the diagram says it. */
 const PRODUCT_EVENTS: Readonly<Record<ProductEvent, string>> = {

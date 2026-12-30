@@ -1,0 +1,94 @@
+/**
+ * What the products' tests stand on (`src/store-files/products.test.ts`, `test/products-kills.test.ts`): a store on a real folder, the Run
+ * door over its keyspace, files left in its steps' files folders, and the rows a listing made of them.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { Effect } from 'effect';
+import { scratch } from 'test-kit/scratch';
+import { memoryKeyspace, type Keyspace } from '../src/keyspace/keyspace.store.ts';
+import { RunId } from '../src/record/record.model.ts';
+import { stepTaskId, type Run, type StepRecord } from '../src/record/record.ts';
+import { runRecords } from '../src/runs/records.store.ts';
+import { runPut } from '../src/runs/rows.store.ts';
+import { RunDoor, runDoorChecked } from '../src/runs/runs.store.ts';
+import { productsOnce } from '../src/store-files/products.verb.ts';
+import { aRun } from './run-walks.ts';
+
+const ROOT = scratch('wf-products-');
+const run = Effect.runPromise;
+
+/** The run a test makes unless it names another. */
+export const ID = RunId.read('r-1');
+
+/**
+ * The record of `step` at its try `n`, signed off where `signed`: what it named was collected.
+ * @param step The step's name.
+ * @param signed Whether it signed off.
+ * @param at Which try it is, the first unless said, of which run.
+ */
+export const stepAt = (step: string, signed: boolean, { n = 1, id = ID }: { readonly n?: number; readonly id?: string } = {}) => {
+  const task = stepTaskId({ id }, step, n);
+  const before = Array.from({ length: n - 1 }, (_, i) => ({ taskId: stepTaskId({ id }, step, i + 1) }));
+  return {
+    taskId: task,
+    workspace: `/w/${task}`,
+    ...(signed ? { handedOff: task } : {}),
+    ...(before.length > 0 ? { tries: before.map((one) => ({ ...one, cause: 'retries' as const })) } : {}),
+  } satisfies StepRecord;
+};
+
+/**
+ * A run whose steps are `steps`.
+ * @param steps The run's steps, by name.
+ * @param id The run's id.
+ */
+export const runOf = (steps: Run['steps'], id: string = ID) => ({ ...aRun(id), id: RunId.read(id), steps }) satisfies Run;
+
+/**
+ * A store: its folder, its keyspace and the Run door over `through`, the keyspace itself unless a test stands between them.
+ * @param ks The store's keyspace.
+ * @param home The store's root folder, a new one unless given.
+ * @param through What the door writes through.
+ */
+export const storeOf = (ks: Keyspace, home = fs.mkdtempSync(path.join(ROOT, 's-')), through: Keyspace = ks) => {
+  const door = runDoorChecked(runRecords(home, Effect.succeed(through), Effect.succeed(through)));
+  const folder = (step: string, id: string = ID) => path.join(home, 'runs', id, 'artifacts', step);
+  return {
+    home,
+    ks,
+    door,
+    folder,
+    /** Files written in a step's files folder, by path. */
+    left: (step: string, files: Readonly<Record<string, string>>, id: string = ID) => {
+      fs.mkdirSync(folder(step, id), { recursive: true });
+      for (const [rel, text] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(folder(step, id), rel)), { recursive: true });
+        fs.writeFileSync(path.join(folder(step, id), rel), text);
+      }
+    },
+    /** The closeout the run wrote of a step, naming `names` in its folder. */
+    closed: (step: string, names: readonly string[]) =>
+      fs.writeFileSync(
+        path.join(folder(step), 'closeout.json'),
+        JSON.stringify({ artifacts: [...names.map((name) => ({ path: path.join(folder(step), name) })), { name: 'a value', value: '1' }] }),
+      ),
+    /** The run over, as the run controller writes it. */
+    over: (id: string = ID) => run(ks.within((tx) => runPut(tx, id, 'status', { state: 'finished', open: 0 }))),
+    pass: (said?: Map<string, string>) => run(Effect.provideService(productsOnce(said), RunDoor, door)),
+    /** Each folder with a row: `null` where it was not listed yet, else each path and its state. */
+    rows: async (id: string = ID) =>
+      Object.fromEntries(
+        (await run(door.products.of(RunId.read(id)))).map(({ step, listedAt, products }) => [
+          step,
+          listedAt === null ? null : Object.fromEntries(products.map((p) => [p.path, p.state])),
+        ]),
+      ),
+  };
+};
+
+/** A store as `storeOf` makes it. */
+export type Store = ReturnType<typeof storeOf>;
+
+/** A new store over a keyspace in memory. */
+export const aStore = async () => storeOf(await run(memoryKeyspace()));

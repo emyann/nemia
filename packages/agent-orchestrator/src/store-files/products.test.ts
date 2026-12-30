@@ -2,7 +2,7 @@
  * The products' rows followed on a real folder: the Run door over a keyspace in memory, or over a file where the store is one of before.
  * What a state moves to and what a listing writes of one row are proved (`contracts/product-state.contract.ts`,
  * `contracts/listing-due.contract.ts`); here is what the proofs do not reach: that the store asks them, what of a folder is a product, when
- * a run is looked at, what is announced, and what a kill leaves.
+ * a run is looked at and what is announced. What a kill leaves is `test/products-kills.test.ts`'s.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -10,80 +10,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Effect, Exit, Scope } from 'effect';
-import { exploreKills, NotExplored } from '@emyann/tsverify/lifecycle';
 import { scratch } from 'test-kit/scratch';
-import { aRun } from '../../test/run-walks.ts';
+import { aStore, ID, runOf, stepAt, storeOf, type Store } from '../../test/products-stage.ts';
 import type { ProductEvent, ProductPlace } from '../../contracts/product-state.contract.ts';
 import { keyspaceFile, keyspaceIn, memoryKeyspace, type Keyspace } from '../keyspace/keyspace.store.ts';
-import { RunId } from '../record/record.model.ts';
-import { stepTaskId, type Run, type StepRecord } from '../record/record.ts';
-import { runRecords } from '../runs/records.store.ts';
 import { runPut } from '../runs/rows.store.ts';
-import { RunDoor, runDoorChecked } from '../runs/runs.store.ts';
-import { dropFiles } from './paths.store.ts';
 import { productMove } from './products.ts';
-import { productsOnce, RUNS_A_PASS } from './products.verb.ts';
+import { RUNS_A_PASS } from './products.verb.ts';
 
-const ROOT = scratch('wf-products-');
-const ID = RunId.read('r-1');
 const AT = '2026-12-30T10:00:00.000Z';
 const run = Effect.runPromise;
-
-/** The record of `step` at its try `n`, signed off where `signed`: what it named was collected. */
-const stepAt = (step: string, signed: boolean, { n = 1, id = ID }: { readonly n?: number; readonly id?: string } = {}) => {
-  const task = stepTaskId({ id }, step, n);
-  const before = Array.from({ length: n - 1 }, (_, i) => ({ taskId: stepTaskId({ id }, step, i + 1) }));
-  return {
-    taskId: task,
-    workspace: `/w/${task}`,
-    ...(signed ? { handedOff: task } : {}),
-    ...(before.length > 0 ? { tries: before.map((one) => ({ ...one, cause: 'retries' as const })) } : {}),
-  } satisfies StepRecord;
-};
-
-/** A run whose steps are `steps`. */
-const runOf = (steps: Run['steps'], id: string = ID) => ({ ...aRun(id), id: RunId.read(id), steps }) satisfies Run;
-
-/** A store: its folder, its keyspace and the Run door over `through`, the keyspace itself unless a test stands between them. */
-const storeOf = (ks: Keyspace, home = fs.mkdtempSync(path.join(ROOT, 's-')), through: Keyspace = ks) => {
-  const door = runDoorChecked(runRecords(home, Effect.succeed(through), Effect.succeed(through)));
-  const folder = (step: string, id: string = ID) => path.join(home, 'runs', id, 'artifacts', step);
-  return {
-    home,
-    ks,
-    door,
-    folder,
-    /** Files written in a step's files folder, by path. */
-    left: (step: string, files: Readonly<Record<string, string>>, id: string = ID) => {
-      fs.mkdirSync(folder(step, id), { recursive: true });
-      for (const [rel, text] of Object.entries(files)) {
-        fs.mkdirSync(path.dirname(path.join(folder(step, id), rel)), { recursive: true });
-        fs.writeFileSync(path.join(folder(step, id), rel), text);
-      }
-    },
-    /** The closeout the run wrote of a step, naming `names` in its folder. */
-    closed: (step: string, names: readonly string[]) =>
-      fs.writeFileSync(
-        path.join(folder(step), 'closeout.json'),
-        JSON.stringify({ artifacts: [...names.map((name) => ({ path: path.join(folder(step), name) })), { name: 'a value', value: '1' }] }),
-      ),
-    /** The run over, as the run controller writes it. */
-    over: (id: string = ID) => run(ks.within((tx) => runPut(tx, id, 'status', { state: 'finished', open: 0 }))),
-    pass: (said?: Map<string, string>) => run(Effect.provideService(productsOnce(said), RunDoor, door)),
-    /** Each folder with a row: `null` where it was not listed yet, else each path and its state. */
-    rows: async (id: string = ID) =>
-      Object.fromEntries(
-        (await run(door.products.of(RunId.read(id)))).map(({ step, listedAt, products }) => [
-          step,
-          listedAt === null ? null : Object.fromEntries(products.map((p) => [p.path, p.state])),
-        ]),
-      ),
-  };
-};
-
-type Store = ReturnType<typeof storeOf>;
-
-const aStore = async () => storeOf(await run(memoryKeyspace()));
 
 /** What the pass writes of a try of `step` that ended. */
 const ended = (step: string, n = 1) => ({
@@ -283,7 +219,7 @@ describe('the runs of a pass', () => {
   });
 
   test('a run that was over before the rows is filled by the same pass: its files, an empty folder said empty, a named file gone lost', async () => {
-    const home = fs.mkdtempSync(path.join(ROOT, 'old-'));
+    const home = scratch('wf-products-old-');
     const file = keyspaceFile(home);
     const opened = async <A>(use: (s: Store) => Promise<A>) => {
       const scope = Scope.makeUnsafe();
@@ -414,106 +350,5 @@ describe('the store against the machine', () => {
     const to = move.kind === 'edge' ? move.to : from;
     const unseen = from === 'none' && event === 'removed';
     assert.deepEqual(await s.rows(), { make: to === 'none' || unseen ? {} : { a: to } });
-  });
-});
-
-/** A store with a run signed off whose files need two writes of rows, and two entries left beside its worktrees. */
-const worldStore = async () => {
-  const s = await aStore();
-  await run(s.door.runs.create(runOf({ make: stepAt('make', true), more: stepAt('more', true) })));
-  s.left('make', Object.fromEntries(Array.from({ length: 501 }, (_, i) => [`f${i}`, ''])));
-  s.left('more', { b: '1', 'c/d': '2' });
-  fs.mkdirSync(path.join(s.home, 'worktrees', ID), { recursive: true });
-  for (const name of ['one', 'two']) fs.writeFileSync(path.join(s.home, 'worktrees', ID, name), name);
-  return s;
-};
-
-/** `act` on the store, its process gone once its `n`th transaction is written: whether it was cut there, else it ran whole. */
-const stoppedAfter = (s: Store, n: number, act: (s: Store) => Effect.Effect<unknown, unknown>) =>
-  new Promise<boolean>((resolve, reject) => {
-    let commits = 0;
-    const cut: Keyspace = {
-      ...s.ks,
-      within: (body) =>
-        Effect.flatMap(s.ks.within(body), (answer) =>
-          ++commits < n
-            ? Effect.succeed(answer)
-            : Effect.andThen(
-                Effect.sync(() => resolve(true)),
-                Effect.never,
-              ),
-        ),
-    };
-    run(act(storeOf(s.ks, s.home, cut))).then(() => resolve(false), reject);
-  });
-
-/** What is wrong with what the rows say, null where nothing is: each file there has a kept row and no other has, and all is listed. */
-const wrongWith = async (s: Store) => {
-  const kept = path.join(s.home, 'runs', ID, 'artifacts');
-  const files = fs.existsSync(kept) ? fs.readdirSync(kept, { recursive: true, encoding: 'utf8' }) : [];
-  const there = files.filter((f) => fs.statSync(path.join(kept, f)).isFile()).sort();
-  const folders = await run(s.door.products.of(ID));
-  const said = folders
-    .flatMap((f) => f.products.filter((p) => p.state === 'kept').map((p) => path.join(f.step === '' ? '.beside-worktree' : f.step, p.path)))
-    .sort();
-  if (JSON.stringify(there) !== JSON.stringify(said)) return `${there.length} files are there, and ${said.length} are said kept`;
-  if (folders.flatMap((f) => f.products).some((p) => p.state === 'lost')) return 'a file Nemia removed is said lost';
-  return folders.length > 0 && folders.every((f) => f.listedAt !== null) ? null : 'a folder is not marked listed';
-};
-
-const pruned = (s: Store) => s.door.runs.dropFiles(ID);
-
-/** The files of a run being removed, the removal `said` in its rows before or not. */
-const removal = (said: boolean) => async () => {
-  const s = await worldStore();
-  fs.rmSync(s.folder('make'), { recursive: true });
-  await s.pass();
-  if (said) assert.equal(await stoppedAfter(s, 1, pruned), true);
-  return {
-    program: () => void dropFiles(s.home, ID),
-    recovery: async () => void (await s.pass()),
-    invariant: () => wrongWith(s),
-  };
-};
-
-describe('killed at any of its writes, and finished by the next pass', () => {
-  test.each([
-    ['a listing', 2, (s: Store) => s.door.products.list(ID)],
-    ['a prune of files not listed yet', 4, pruned],
-  ] as const)('%s, cut after each of its transactions', async (_said, least, act) => {
-    let cuts = 0;
-    for (let n = 1, cut = true; cut; n++) {
-      const s = await worldStore();
-      cut = await stoppedAfter(s, n, act);
-      await s.pass();
-      assert.equal(await wrongWith(s), null, `cut after its transaction ${n}`);
-      if (cut) cuts++;
-    }
-    assert.ok(cuts >= least, `${cuts} cuts`);
-  });
-
-  test('a prune of the files, cut at each file it removes', async () => {
-    await exploreKills(removal(true));
-  });
-
-  test('REFUSED: a removal not written down before the bytes go', async () => {
-    const found = await exploreKills(removal(false)).then(
-      () => 'explored',
-      (failed: unknown) => (failed instanceof NotExplored ? failed.verdict.status : Promise.reject(failed)),
-    );
-    assert.equal(found, 'broken');
-  });
-
-  test('a move of what was beside the worktrees, cut at each entry it moves', async () => {
-    await exploreKills(async () => {
-      const s = await worldStore();
-      fs.rmSync(s.folder('make'), { recursive: true });
-      await s.pass();
-      return {
-        program: () => void Effect.runSync(s.door.runs.keepBeside(ID, path.join(s.home, 'worktrees', ID), AT)),
-        recovery: async () => void (await s.pass()),
-        invariant: () => wrongWith(s),
-      };
-    });
   });
 });

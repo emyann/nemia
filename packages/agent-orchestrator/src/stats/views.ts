@@ -23,9 +23,13 @@ import {
   type StatsQuery,
   type TryFact,
 } from './stats.ts';
+import type { IdleView } from './idle.ts';
 import { insightsOf } from './insights.ts';
 import { memoryOf } from './memory.ts';
 import { beforeOf, daysBefore } from './window.ts';
+
+/** A query of the runs' facts: every view but the idle time, which is read off rows of its own (`idle.verb.ts`). */
+type RunsQuery = Omit<StatsQuery, 'view'> & { readonly view?: Exclude<StatsQuery['view'], 'idle'> };
 
 /** How many calls a row of a view keeps. */
 const CALLS_KEPT = 5;
@@ -299,7 +303,7 @@ function checksOf(frame: Frame) {
  */
 export function statsViewOf(
   facts: Facts,
-  query: StatsQuery,
+  query: RunsQuery,
   now: Date,
   unreadable: readonly string[] = [],
   healthOver: (from: string | null, to: string) => Health = () => healthOf([]),
@@ -336,5 +340,5 @@ export function statsViewOf(
   }
 }
 
-/** What `statsViewOf` answers: the whole read, or the one view asked. */
-export type StatsAnswer = NonNullable<ReturnType<typeof statsViewOf>>;
+/** What a read of the stats answers: the whole read, the one view asked, or the idle time. */
+export type StatsAnswer = NonNullable<ReturnType<typeof statsViewOf>> | IdleView;

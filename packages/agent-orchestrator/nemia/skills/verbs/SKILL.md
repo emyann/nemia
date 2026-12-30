@@ -86,7 +86,8 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                and each step's
                                tries, time, cost, checks and gate waits; first the range against
                                the same number of days before it. --view: one tab of the Stats
-                               page, as JSON. A number nothing measured reads —, never 0.
+                               page, as JSON, or idle: how long each factory sat idle, and why.
+                               A number nothing measured reads —, never 0.
                                --line: one line, for a recap; --json: the whole answer; -l: the
                                runs whose labels it takes, as nemia get runs -l takes them
                                each tool's words: tools.md#stats

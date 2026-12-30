@@ -1,11 +1,12 @@
 /**
  * What the first card's cost line, an agent page's history, the Stats page across factories and a factory's Stats page read of
- * `GET /api/stats`: its light `headline` view, its `factories` view, and one view for each tab.
+ * `GET /api/stats`: its light `headline` view, its `factories` view, one view for each tab, and the idle time.
  */
 import { queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
-import { StatsAgents, StatsChecks, StatsFactories, StatsHeadlineView, StatsOverview, StatsSkills, StatsSteps } from 'objects';
+import { StatsAgents, StatsChecks, StatsFactories, StatsHeadlineView, StatsIdle, StatsOverview, StatsSkills, StatsSteps } from 'objects';
 import type { StatsTab } from '@/lib/stats';
+import { pace } from '../feed.ts';
 import { decoded } from './read.ts';
 import { call, read } from './objects.ts';
 
@@ -78,4 +79,40 @@ export const statsFactoriesQuery = (span: { from: string; to: string }) =>
       call((c) => c.server.stats({ query: { view: 'factories', from: span.from, to: span.to } }), read(StatsFactories)).then((stats) =>
         decoded('GET /api/stats', StatsFactories, stats),
       ),
+  });
+
+/** The idle time of one factory, or of every one, over days. */
+const idleOf = (factory: string | undefined, span: { from: string; to: string }) =>
+  call(
+    (c) =>
+      c.server.stats({ query: { view: 'idle', from: span.from, to: span.to, ...(factory === undefined ? {} : { ofFactory: factory }) } }),
+    read(StatsIdle),
+  ).then((stats) => decoded('GET /api/stats', StatsIdle, stats));
+
+/**
+ * How long a factory, or all of them, sat idle over the range, and why: the `idle` view.
+ * @param factory The one factory read, or undefined for every one.
+ * @param span The first and last UTC day of the range, as YYYY-MM-DD.
+ * @param span.from The first day.
+ * @param span.to The last day.
+ */
+export const idleQuery = (factory: string | undefined, span: { from: string; to: string }) =>
+  queryOptions({
+    queryKey: ['stats', 'idle', factory ?? null, span.from, span.to],
+    queryFn: () => idleOf(factory, span),
+  });
+
+/**
+ * What a factory is doing now, off the `idle` view of today: at work or idle, since when and why; null where nobody looked lately. Read
+ * again as the page is open.
+ * @param factory The factory.
+ */
+export const factoryActivityQuery = (factory: string) =>
+  queryOptions({
+    queryKey: ['stats', 'activity', factory],
+    queryFn: () => {
+      const today = new Date().toISOString().slice(0, 10);
+      return idleOf(factory, { from: today, to: today }).then((stats) => stats.factories[0]?.now ?? null);
+    },
+    refetchInterval: () => pace(30_000),
   });

@@ -209,13 +209,15 @@ function TryRows({ step }: { step: StepView }) {
 
 /**
  * What the try shown cost itself, or whose session it is in where it ran nothing of its own: on a step of several tries alone, whose
- * figure above is every try's, and not while the try is still at work, when nothing has priced it.
+ * figure above is every try's, and not while the try is still at work, when nothing has priced it. A session's span is every turn's, so
+ * a try a later one followed in its session has ended, whatever the session does since.
  */
 function CostRow({ step }: { step: StepView }) {
   const shown = step.tries.length > 1 ? step.timeline.find((t) => t.try === step.shown) : undefined;
   const cost = shown && tryCostText(shown);
   if (!shown || !cost) return null;
-  const priced = shown.session === null ? shown.turn?.endedAt !== null : shown.session.at === 'ended';
+  const followed = step.timeline.some((t) => t.try > shown.try && t.sessionOf === (shown.sessionOf ?? shown.try));
+  const priced = followed || (shown.session === null ? shown.turn?.endedAt !== null : shown.session.at === 'ended');
   return !shown.used || priced ? <Row name="Cost">{cost}</Row> : null;
 }
 

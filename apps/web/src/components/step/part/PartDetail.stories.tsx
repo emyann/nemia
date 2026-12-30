@@ -4,6 +4,7 @@ import type { RunDetail, StepView } from '@/lib/runView';
 import { stepPartOf } from '@/lib/stepPart';
 import { PartDetail } from './PartDetail';
 import { CODES, NOW, PLAN, runOf, stepOf, toldInLayers, tryOf } from '../../../../.storybook/fixtures/steps';
+import { usedAt } from '../../../../.storybook/fixtures/side';
 import { skippedHeadings } from 'ui/stories/play';
 import { Scaled } from '../../../../.storybook/scales';
 import { Unread } from '../../../../.storybook/unread';
@@ -183,35 +184,39 @@ const SPAN = {
   ran: '2m',
 } as const;
 
-/** The run of a done step whose three tries loaded two skills, none, and did not say. */
+/** The run of a done step whose three tries loaded two skills, none, and did not say, the third in the first's session. */
 const triedWith = () => {
   const base = stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]);
-  const tried = (n: number, skills: NonNullable<RunDetail['steps'][number]['timeline'][number]['skills']> | null) => ({
+  const tried = (n: number, skills: NonNullable<RunDetail['steps'][number]['timeline'][number]['skills']> | null, cost: number | null) => ({
     try: n,
     round: 1,
-    session: SPAN,
-    sessionOf: null,
+    session: cost === null ? null : SPAN,
+    sessionOf: cost === null ? 1 : null,
     said: null,
     check: null,
-    used: null,
+    used: cost === null ? null : usedAt(cost),
     skills,
   });
   return runOf({
     ...base,
     timeline: [
-      tried(1, [
-        { skill: 'look', by: 'tool', origin: 'repository', file: null },
-        { skill: 'grill-me', by: 'path', origin: null, file: '/h/grill-me/SKILL.md' },
-      ]),
-      tried(2, []),
-      tried(3, null),
+      tried(
+        1,
+        [
+          { skill: 'look', by: 'tool', origin: 'repository', file: null },
+          { skill: 'grill-me', by: 'path', origin: null, file: '/h/grill-me/SKILL.md' },
+        ],
+        2.1,
+      ),
+      tried(2, [], 0.4),
+      tried(3, null, null),
     ],
   });
 };
 
 /**
  * A step's tries on the clock, each saying the skills its session loaded: one by the Skill tool, one by a read of its SKILL.md, none
- * loaded, and a try whose session did not say.
+ * loaded, and a try whose session did not say. Each says its own cost too, or whose session it is in where it ran nothing.
  */
 export const Skills: StoryObj<typeof Detail> = {
   args: { run: triedWith() },
@@ -225,5 +230,9 @@ export const Skills: StoryObj<typeof Detail> = {
     await expect(of(1)?.textContent).toContain('grill-me · origin not known · read by path');
     await expect(of(2)?.textContent).toContain('none loaded');
     await expect(of(3)).toBeNull();
+    const cost = (n: number) => canvasElement.querySelector(`[data-timeline-try="${n}"] [data-try-cost]`);
+    await expect(cost(1)?.textContent).toBe('cost: $2.10');
+    await expect(cost(2)?.textContent).toBe('cost: $0.40');
+    await expect(cost(3)?.textContent).toBe("cost: in try 1's session");
   },
 };

@@ -52,6 +52,14 @@ export const TryCost: Story = {
   },
 };
 
+/** A try already answered, shown while the try that answered it still works in its session: its own cost is known, and said. */
+export const TryCostWhileAnswered: Story = {
+  args: { place: 'tryAnsweredAtWork' },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-fact="Cost"]')).toHaveTextContent('$1.10');
+  },
+};
+
 /** A try a recheck reached, which ran nothing of its own: whose session it is in, in place of a blank. */
 export const TryInASession: Story = {
   args: { place: 'tryRechecked' },

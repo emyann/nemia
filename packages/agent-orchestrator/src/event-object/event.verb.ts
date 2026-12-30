@@ -62,7 +62,7 @@ export const eventList = Effect.fn('eventList')(function* (query: EventQuery, bo
     const after = continuedAfter(query.continue);
     if (after instanceof Invalid) return yield* Effect.fail(after);
     const door = yield* FeedDoor;
-    const at = feedCursorRead(after, yield* door.lines.end());
+    const at = feedCursorRead(after, yield* door.lines.span());
     if (at.kind !== 'at')
       return yield* Effect.fail(
         new Invalid({
@@ -105,7 +105,7 @@ export const eventObject = Effect.fn('eventObject')(function* (name: string, nam
     message: `no event ${JSON.stringify(name)}${namespace !== undefined ? ` in namespace ${namespace}` : ''}: an event is named by the cursor of its row in the feed — GET /api/events lists them`,
   });
   const door = yield* FeedDoor;
-  const at = feedCursorRead(name, yield* door.lines.end());
+  const at = feedCursorRead(name, yield* door.lines.span());
   if (at.kind !== 'at' || at.id === 0) return yield* Effect.fail(missing);
   const read = yield* door.lines.read(at.id - 1, 1);
   const line = read.lines[0];

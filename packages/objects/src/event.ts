@@ -13,7 +13,8 @@
  * - No count, firstTimestamp, lastTimestamp or series: each line is one occurrence, and folding repeats is the reader's.
  * - No eventTime: the line's `at` is `metadata.creationTimestamp`.
  * - Its `metadata.name` and its `resourceVersion` are the cursor of its line's row of the feed, opaque, the id the feed's stream sends it
- *   under: the feed only grows, so a name stays its line's.
+ *   under: an id is never handed out again, so a name stays its line's. The feed keeps its newest lines, and the Event of one
+ *   it dropped is NotFound.
  * - The fields the feed qualifies a reason with stay beside it: `waits`, `on` (what a `Waiting` line waits on), `via` (where an
  *   `AwaitingAnswer` line's answer is asked), and on a `ToolDenied` or a `ToolUnchecked` line the `call` refused and the step's `try`;
  *   and on an `Ungranted` line the `request`: the call no role granted.

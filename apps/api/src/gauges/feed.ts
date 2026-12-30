@@ -8,6 +8,7 @@ import {
   feedCursorText,
   feedDoorAt,
   type FeedLine,
+  type FeedSpan,
   followFeed,
   formerHints,
   type Followed,
@@ -50,17 +51,17 @@ const feedEventOf = (line: FeedLine) =>
  * watch` start — or that it expired, or why it is none. The package says what a cursor is (`feedCursorRead`); the api keeps no rule of its
  * own about them, and says only how a reader of the stream comes by a cursor.
  * @param raw The cursor asked for, none or empty for the feed's start.
- * @param end The id of the feed's last row.
+ * @param span Where the feed stands: the id of the last line it dropped and of its last row.
  */
-function feedCursorOf(raw: string | undefined, end: number) {
+function feedCursorOf(raw: string | undefined, span: FeedSpan) {
   if (!raw) return { kind: 'at', id: 0 } as const;
-  const read = feedCursorRead(raw, end);
+  const read = feedCursorRead(raw, span);
   if (read.kind === 'at') return read;
   if (read.kind === 'expired')
     return {
       kind: 'expired',
-      end,
-      message: `the cursor ${JSON.stringify(raw)} is of a feed that is gone (the feed moved, or the store was rebuilt): the stream starts again from the feed's end, and the lines written meanwhile are not sent. Read on from the cursor this event carries.`,
+      end: read.end,
+      message: `the cursor ${JSON.stringify(raw)} is older than the lines the feed keeps, or of a feed that is gone (the store was rebuilt): the stream starts again from the feed's end, and the lines written meanwhile are not sent. Read on from the cursor this event carries.`,
     } as const;
   return {
     kind: 'refused',
@@ -256,7 +257,8 @@ export const feedEvents = (
  *
  * A cursor that is no cursor of the feed is refused with 400 before the stream opens (`BadRequest`, an error the endpoint
  * declares), an answer
- * with a status, not an event. A cursor that expired — of the feed of before the table, or past its end — opens the stream, which sends an
+ * with a status, not an event. A cursor that expired — of the feed of before the table, older than the lines the feed keeps, or past its
+ * end — opens the stream, which sends an
  * `expired` event (its id the feed's end, its data why) after `opened` and the hints, and follows from the feed's end. A selector
  * the grammar refuses is an `Invalid` in the package's words with `SELECTOR_ASKED` after it, 422
  * before the stream opens, and no reader is started for it. On the
@@ -285,14 +287,15 @@ export const feedOpened = (
   home: string,
 ) =>
   Effect.gen(function* () {
-    const end = yield* Effect.flatMap(FeedDoor, (door) => door.lines.end()).pipe(Effect.provide(feedDoorAt(home)), Effect.orDie);
+    const span = yield* Effect.flatMap(FeedDoor, (door) => door.lines.span()).pipe(Effect.provide(feedDoorAt(home)), Effect.orDie);
+    const { end } = span;
     const start = feedStartOf(end, query.from);
     if (typeof start !== 'number')
       return yield* Effect.fail(
         new BadRequest({ message: start.error, details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.from' }] } }),
       );
     const cursor = lastEventId || query.after || undefined;
-    const asked = cursor === undefined ? ({ kind: 'at', id: start } as const) : feedCursorOf(cursor, end);
+    const asked = cursor === undefined ? ({ kind: 'at', id: start } as const) : feedCursorOf(cursor, span);
     if (asked.kind === 'refused')
       return yield* Effect.fail(
         new BadRequest({ message: asked.error, details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.after' }] } }),

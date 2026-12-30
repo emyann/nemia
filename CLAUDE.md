@@ -235,7 +235,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - `tools/store-measure/` — what the store's reads cost, cold and warm: a tick pass, the run list, the stats, a run's page and the feed from
   a cursor, on a copy of both stores in a temp folder with the run count beside them, never the live store
   (`node --expose-gc tools/store-measure/report.ts [--repeat N] [--json <file>] [--compare <baseline.json>] [--factory <name>]`); the baseline before the
-  Run door is `tools/store-measure/baselines/s1.json`, the measure after it `s2.json`, and their comparison `s2-vs-s1.txt`; what dropping Kine's table gives back is in `baselines/kine-drop.txt`. A
+  Run door is `tools/store-measure/baselines/s1.json`, the measure after it `s2.json`, and their comparison `s2-vs-s1.txt`; what dropping Kine's table gives back is in `baselines/kine-drop.txt`, and the write-ahead log at rest (bar 9, at most 8 MiB, read by `warm.ts`), the page cache and the feed's first drop in `baselines/log1.txt`. A
   session's measure, held by `tools/guards/test/store-measure.test.ts`. Beside it, what the passes cost the daemon's event loop
   (`node tools/store-measure/loop.ts [--passes N] [--every ms] [--factories N] [--json <file>] [--compare <loop.json>]`): the loop's delay and
   `GET /api/nemia`'s time while passes run on a copy, run under `node --cpu-prof` to see what holds it; `--factories N` files N factories on sdlc with two add-ons in the copy (`factories.ts`) and adds how long the factory controller's pass and each read of their templates hold the thread: `baselines/loop-factories1.json` before the template readings were kept, `loop-factories2.json` after, their comparison `loop-factories2-vs-1.txt`. And what the daemon's heap holds and

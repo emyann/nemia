@@ -1,10 +1,10 @@
 /**
  * What a watch resumed from a revision asks of a run removed since: the namespace and labels its status record held, as a card's record
- * says its own (`cardHeld`).
+ * says its own (`cardHeld`). The change log keeps these two of a run and nothing else (`WAS_OF`, `src/keyspace/tables.store.ts`).
  */
 import { Option, Schema } from 'effect';
 
-/** A run's status record as its value reads, its metadata's namespace and labels alone. */
+/** What the change log keeps of a run: the namespace and labels of its status record's metadata. */
 const metadataIn = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({
@@ -14,9 +14,9 @@ const metadataIn = Schema.decodeUnknownOption(
 );
 
 /**
- * The namespace and labels of the run as its row's status held them, or null where the value is no record that reads: what a
+ * The namespace and labels of the run as its row's status held them, or null where the run had no status that read: what a
  * watch resumed from a revision asks of a run removed since, to know whether the watcher held it.
- * @param value The value of the run's status as of the revision asked.
+ * @param value What the change log kept of the run as of the revision asked.
  */
 export const runHeld = (value: string) => {
   const record = metadataIn(value);

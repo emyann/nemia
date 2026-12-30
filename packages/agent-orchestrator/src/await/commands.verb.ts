@@ -46,7 +46,7 @@ const textOf = (args: Args | WaitInput, key: 'from' | 'for') => {
 
 /**
  * Why `nemia wait`'s arguments are refused before the feed is read, or null: a selector the grammar refuses (`selectorsRefusal`),
- * a `--for` out of its form or refused by `waitBound` (`waitForBound`). A cursor is judged against the feed's end, as the handler
+ * a `--for` out of its form or refused by `waitBound` (`waitForBound`). A cursor is judged against where the feed stands, as the handler
  * reads it.
  */
 function waitArgsRefusal(args: Args | WaitInput) {
@@ -76,8 +76,7 @@ export const WAIT: Served<WaitAnswer, WaitInput> = {
     const checkedAt = (cursor: number) => ({ ended: 'bound', lines: [], cursor }) satisfies WaitAnswer;
     if (input.from === undefined)
       return input.dryRun === undefined ? yield* waitFeed({ selectors, ms: bound.ms }) : checkedAt(yield* (yield* FeedDoor).lines.end());
-    const end = yield* (yield* FeedDoor).lines.end();
-    const at = feedCursorRead(input.from, end);
+    const at = feedCursorRead(input.from, yield* (yield* FeedDoor).lines.span());
     if (at.kind === 'refused')
       return yield* Effect.fail(
         new Invalid({ message: FROM_TAKES, details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.from' }] } }),

@@ -9,7 +9,7 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { FilingCheck, taskEventRows, TaskRefused } from './task-events.store.ts';
+import { FilingCheck, FORGOTTEN_SQL, taskEventRows, TaskRefused } from './task-events.store.ts';
 
 /** A fresh store's rows layer, and a second over the same keyspace, as another process's would be. */
 const rows = () => {
@@ -26,7 +26,7 @@ const refusal = (effect: Effect.Effect<void, TaskRefused | { readonly _tag: stri
       onFailure: (err) => (err instanceof TaskRefused ? err.reason : err._tag),
     }),
   );
-const filed = { kind: 'filed', at: '2026-12-10T10:00:00.000Z', brief: 'Do it.' };
+const filed = { kind: 'filed', at: '2026-12-10T10:00:00.000Z', brief: 'Do it — whole.' };
 const event = (n: number) => ({ kind: 'starting', at: '2026-12-10T10:00:00.000Z', attempt: n });
 const counts = (s: ReturnType<typeof rows>) =>
   done(
@@ -107,12 +107,25 @@ test('forgetting a task takes its rows and no other, and a feed read after says 
   done(s.rows.append('b', filed));
   assert.deepEqual(done(s.rows.feedLines(['a', 'b', 'c'])), { a: 2, b: 1, c: 0 });
   const taken = done(s.rows.forget(['a']));
-  assert.deepEqual([taken.linesForgotten, taken.linesByTask], [2, { a: 2 }]);
+  const bytes = [filed, event(1)].reduce((sum, entry) => sum + Buffer.byteLength(JSON.stringify(entry)), 0);
+  assert.deepEqual(taken, { linesForgotten: 2, bytesForgotten: bytes, linesByTask: { a: 2 } });
   assert.deepEqual(done(s.rows.read('a')), []);
   assert.deepEqual(done(s.rows.list), ['b']);
   assert.deepEqual(done(s.rows.feedLines(['a', 'b'])), { a: 0, b: 1 });
   assert.equal(done(s.rows.feed(0)).entries.length, 1);
   assert.equal(done(s.rows.feed(Number.MAX_SAFE_INTEGER)).cursor, 3, 'the cursors of the rows forgotten are not handed out again');
+});
+
+test('what a forget counts is read through the index of its tasks, never by a scan of the journal', () => {
+  const s = rows();
+  done(s.rows.append('a', filed));
+  const plan = done(
+    Effect.flatMap(s.open, (k) => k.rows.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${FORGOTTEN_SQL(['a', 'b'])}`, ['a', 'b'])),
+  ).map((row) => row.detail);
+  assert.ok(
+    plan.some((line) => line.startsWith('SEARCH task_events')) && plan.every((line) => !line.startsWith('SCAN task_events')),
+    plan.join('; '),
+  );
 });
 
 test('a mark is answered until one more event is appended to its task', () => {

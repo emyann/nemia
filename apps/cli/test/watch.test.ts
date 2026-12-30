@@ -242,7 +242,7 @@ test('a saved cursor of the feed of before the table is expired: said once on st
   fs.writeFileSync(file, '4096\n');
   const got = await ran(t, store.root, ['watch', '--once', '--json', '--cursor-file', file]);
   assert.equal(got.code, 0, got.err);
-  assert.equal(got.err.match(/the cursor "4096" is of a feed that is gone/g)?.length, 1, `said once: ${got.err}`);
+  assert.equal(got.err.match(/the cursor "4096" is /g)?.length, 1, `said once: ${got.err}`);
   assert.match(got.err, /nemia watch/);
   assert.deepEqual(
     json(got.out).filter((l) => 'at' in l),

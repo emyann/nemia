@@ -44,13 +44,12 @@ export const FEED_FILE_BYTES = 16 * 1024 * 1024;
 export const HEADER_BYTES = 34;
 
 /**
- * What a rotation forgot, and the feed's bytes, both files, before and after it; and, where the store counts them, the lines it
- * forgot of each task (`linesByTask`), a task with none left out.
+ * What a rotation forgot: the lines, and the bytes the feed lost of them, both files counted; and, where the store counts them, the lines
+ * it forgot of each task (`linesByTask`), a task with none left out.
  */
 export type ForgottenFeed = {
   linesForgotten: number;
-  bytesBefore: number;
-  bytesAfter: number;
+  bytesForgotten: number;
   linesByTask?: Readonly<Record<string, number>>;
 };
 
@@ -552,14 +551,14 @@ const rotateOnce = (root: string, forget: ReadonlySet<string>, then: () => void,
         const now = seeFeed(root);
         try {
           if (!sameFiles(seen, now)) return undefined;
-          const bytesBefore = sizeOf(now);
+          const before = sizeOf(now);
           built = undefined;
           const linesForgotten = sealTail(root, now, b, forget, fileBytes);
           then();
           const after = seeFeed(root);
-          const bytesAfter = sizeOf(after);
+          const bytesForgotten = Math.max(0, before - sizeOf(after));
           closeSeen(after);
-          return { linesForgotten, bytesBefore, bytesAfter, linesByTask: Object.fromEntries(b.w.byTask) };
+          return { linesForgotten, bytesForgotten, linesByTask: Object.fromEntries(b.w.byTask) };
         } finally {
           closeSeen(now);
         }

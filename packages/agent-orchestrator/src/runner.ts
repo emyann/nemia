@@ -324,7 +324,7 @@ export { addPass, breakdownLines, heaviest, PHASES, STATS_EVERY_MS, summaryDue, 
 export type { HarnessCost, Interval, PassCost, PassCostRead, PassesRead, Phase, PhaseCost, RecentPass } from './meter/index.ts';
 export { FeedDoor, feedDoorAt } from './feed/feed.store.ts';
 export { feedCursorRead, feedCursorText } from './feed/index.ts';
-export type { FeedCursorRead } from './feed/index.ts';
+export type { FeedCursorRead, FeedSpan } from './feed/index.ts';
 export { emitFeed, FEED_FOLLOW_BEATS, FEED_FOLLOW_READS, FEED_FOLLOWERS, FeedHub, feedHubLayer, followFeed } from './feed/feed.verb.ts';
 export { storeWritesLayer } from './pace/pace.store.ts';
 export { followStep, followTask } from './following/following.verb.ts';

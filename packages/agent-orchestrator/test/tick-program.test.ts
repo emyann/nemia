@@ -10,7 +10,9 @@
  * answers from its memo, sessions enough are admitted for the one run, and no cap is set on runs.
  */
 import { secretsStandIn } from './promised.ts';
-import { runRecord } from '../testing.ts';
+import { readFeed, runRecord } from '../testing.ts';
+import { FEED_ROOM } from '../src/feed/floor.ts';
+import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import { settingsOf, type Env } from '../src/config/config.store.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
@@ -191,6 +193,19 @@ test('a pass handed a reading of the disk keeps it as it is and measures nothing
     [],
     'REFUSED: the pass importing the walk or the sweep',
   );
+});
+
+test('a pass on a feed past its room drops its oldest lines and keeps the newest', async () => {
+  const line = JSON.stringify({ at: '2026-10-12T06:00:00.000Z', daemon: 1, word: 'daemon started' });
+  const end = 40_000;
+  for (const id of [1, end - FEED_ROOM.lines, end])
+    await Effect.runPromise(
+      Effect.flatMap(keyspaceAt(keyspaceFile(ROOT)), (ks) =>
+        ks.within((tx) => tx.rows.run('INSERT OR REPLACE INTO feed (id, line) VALUES (?, ?)', [id, line])),
+      ),
+    );
+  await runWith(e, tickRun({ repo: ROOT }));
+  assert.deepEqual(readFeed(ROOT).ids.slice(0, 1), [end], 'the lines up to the floor are gone, the newest there');
 });
 
 test('a check filed by a pass is kept with its labels among the recent passes, and in the series as check.load', async () => {

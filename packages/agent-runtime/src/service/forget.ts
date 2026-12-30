@@ -33,7 +33,7 @@ export type ForgetReport = {
     feedLines: number;
     sessions: { name: string; files: string[]; left: string[] }[];
   }[];
-  feed?: { linesForgotten: number; bytesBefore: number; bytesAfter: number };
+  feed?: { linesForgotten: number; bytesForgotten: number };
 };
 
 const NOTHING = 'nothing was forgotten';
@@ -226,7 +226,7 @@ export const forgetVerbOf = (
     return {
       forgotten: true,
       tasks: tasks.map((t) => ({ ...t, feedLines: countOf(counts, t.taskId) })),
-      ...(feed ? { feed: { linesForgotten: feed.linesForgotten, bytesBefore: feed.bytesBefore, bytesAfter: feed.bytesAfter } } : {}),
+      ...(feed ? { feed: { linesForgotten: feed.linesForgotten, bytesForgotten: feed.bytesForgotten } } : {}),
     } satisfies ForgetReport;
   });
 };

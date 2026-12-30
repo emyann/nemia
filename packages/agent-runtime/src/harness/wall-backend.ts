@@ -88,7 +88,7 @@ EOF`;
  */
 const APPARMOR: readonly WallFix[] = [
   {
-    message: 'let bubblewrap alone make user namespaces, by an AppArmor profile (Ubuntu 23.10 and later)',
+    message: 'let bubblewrap alone make user namespaces, by an AppArmor profile (Ubuntu 24.04 and later)',
     command: BWRAP_PROFILE,
   },
   {

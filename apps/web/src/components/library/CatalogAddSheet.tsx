@@ -11,7 +11,7 @@ import { cronWords } from '@/lib/triggers';
 import { catalogAddAsk } from '@/lib/catalogAdd';
 import { type Picked, refusalOf } from '@/lib/refusal';
 import { upgradePicked, upgradeRemade } from '@/lib/upgradeAgain';
-import { addOnLine, PlanOffer, UpgradeRefused } from '../factory/template/UpgradePreview';
+import { addOnLine, PersonOnly, PlanOffer, UpgradeRefused } from '../factory/template/UpgradePreview';
 import type { Refused } from '../factory/template/usePreviewed';
 
 /** The sheet stands at the window's right, as the frame's: the kit's 360 pixel floor is lifted so a phone's width holds it. */
@@ -235,11 +235,7 @@ function PlanSections({
           <Lines lines={plan.breaks} />
         </Section>
       )}
-      {plan.personOnly === true && (
-        <Body size="medium" component="p" data-person-only>
-          A person approves this: it runs code from a catalog nobody vouched for.
-        </Body>
-      )}
+      {plan.personOnly === true && <PersonOnly />}
     </>
   );
 }

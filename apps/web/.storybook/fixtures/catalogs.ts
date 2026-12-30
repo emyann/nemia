@@ -1,9 +1,10 @@
 /**
- * Three catalogs for the stories of the Catalogs pages (`Pages/CatalogsPage`, `Pages/CatalogPage`): a plugin marketplace, a skill
- * repository and a repository of packages, each typed by `objects`' own Catalog, so a key the api adds or renames fails the typecheck
- * here first.
+ * The catalogs of the stories of the Catalogs pages (`Pages/CatalogsPage`, `Pages/CatalogPage`) and of the New factory form: a plugin
+ * marketplace, a skill repository and two repositories of packages, each typed by `objects`' own Catalog, so a key the api adds or renames
+ * fails the typecheck here first; and the handler that lists them (`catalogsServed`).
  */
-import type { Catalog, FactoryUpgradePlan } from 'objects';
+import { http, HttpResponse } from 'msw';
+import type { Catalog, CatalogList, FactoryUpgradePlan } from 'objects';
 import { upgradePlan } from './applied';
 
 /** The instant every fixture is read at, so a story draws the same words whatever day it is drawn on. */
@@ -79,7 +80,10 @@ export const PACKAGES = {
   },
 } satisfies Catalog;
 
-/** A second repository of packages, unreviewed, holding another workflow named writer: two blocks of one name, two sources. */
+/**
+ * A second repository of packages, unreviewed, holding another workflow named writer, two blocks of one name from two sources, and a
+ * template that says what it is for.
+ */
 export const OTHER_PACKAGES = {
   apiVersion: 'nemia/v1',
   kind: 'Catalog',
@@ -95,9 +99,20 @@ export const OTHER_PACKAGES = {
     items: [
       { name: 'writer', kind: 'workflow', description: 'Writes a long piece in four passes.', path: 'workflows/writer', source: null, installed: false, factories: [] },
       { name: 'editor', kind: 'agent', description: 'Reads a draft and marks what is weak.', path: 'agents/editor', source: null, installed: false, factories: ['forge', 'mill'] },
+      { name: 'mill', kind: 'template', description: 'Grinds a backlog into small changes, each weighed before it leaves.', path: 'templates/mill', source: null, installed: false, factories: [] },
     ],
   },
 } satisfies Catalog;
+
+/**
+ * The catalogs the api lists.
+ * @param items The catalogs, in order.
+ */
+export const catalogsServed = (items: readonly Catalog[] = [PACKAGES, OTHER_PACKAGES]) => [
+  http.get('/api/catalogs', () =>
+    HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'CatalogList', metadata: {}, items: [...items] } satisfies CatalogList),
+  ),
+];
 
 /**
  * The start the workflow writer suggests, under the name the workflow is given: a weekly time start, named by its workflow.

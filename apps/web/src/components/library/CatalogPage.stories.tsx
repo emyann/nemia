@@ -103,13 +103,16 @@ export const RemovedLeaves: Story = {
   },
 };
 
-/** A repository of packages: Add on each add-on and block, none on a template, and how many factories use each. */
+/** A repository of packages: Add on each add-on and block, on a template the way to a factory made from it, and how many use each. */
 export const Packages: Story = {
   ...of(PACKAGES),
   parameters: { msw: { handlers: [upgradeHandler(addPlan())] } },
   tags: ['network'],
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-item="sdlc"]')?.querySelector('button')).toBeNull();
+    const create = within(canvasElement).getByRole('link', { name: 'Create a factory from sdlc' });
+    const to = new URL(create.getAttribute('href')!, location.origin);
+    await expect([to.pathname, to.searchParams.get('template')]).toEqual(['/new-factory', 'sdlc@nemia-packages']);
     await expect(canvasElement.querySelectorAll('[data-item] button')).toHaveLength(11);
     await expect(canvasElement.querySelector('[data-item="writer"]')).toHaveTextContent('1');
     const heads = within(canvasElement).getAllByRole('columnheader');

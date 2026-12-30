@@ -120,7 +120,7 @@ export const taskUsage = (view: TaskClock | undefined) => usageOf(view, () => tr
  * @param i The index in `tries` of the try asked about.
  * @param view The engine's view of that try's task; undefined where the engine has no record of it.
  */
-export function tryUsage(tries: readonly TurnTry[], i: number, view: TaskClock | undefined) {
+function tryUsage(tries: readonly TurnTry[], i: number, view: TaskClock | undefined) {
   const taskId = tries[i]?.taskId;
   if (!taskId) return undefined;
   const turns = turnsOn(tries, taskId);
@@ -131,7 +131,7 @@ export function tryUsage(tries: readonly TurnTry[], i: number, view: TaskClock |
  * How long a try ran itself: from the first spawn of its own turn to that turn's last end. `endedAt` and `ms` are null while it runs, and
  * where the record does not say its end; `said` is the time in words, or why there is none.
  */
-export type TryRan = { spawnedAt: string; endedAt: string | null; ms: number | null; said: string };
+type TryRan = { spawnedAt: string; endedAt: string | null; ms: number | null; said: string };
 
 /**
  * How long try `i` of `tries` ran itself (`TryRan`): the attempts of its session that fall to it (`tryOfTurn`), turn by turn as a
@@ -142,7 +142,7 @@ export type TryRan = { spawnedAt: string; endedAt: string | null; ms: number | n
  * @param i The index in `tries` of the try asked about.
  * @param view The engine's view of that try's task; undefined where the engine has no record of it.
  */
-export function tryRan(tries: readonly TurnTry[], i: number, view: TaskClock | undefined) {
+function tryRan(tries: readonly TurnTry[], i: number, view: TaskClock | undefined) {
   const taskId = tries[i]?.taskId;
   if (!taskId || !view) return null;
   const turns = turnsOn(tries, taskId);

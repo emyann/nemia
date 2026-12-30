@@ -123,6 +123,14 @@ test('the read of a day and a user is answered by the rows, the entries of anoth
   );
 });
 
+test('the read of a day alone is answered by every entry of that day and after, oldest first', async () => {
+  const from = await on(Effect.flatMap(AuditDoor, (door) => door.events.since('2026-12-02', null)));
+  assert.deepEqual(
+    from.map((e) => e.auditID),
+    ['b', 'c', 'd'],
+  );
+});
+
 test('an edit made outside Nemia is ordered and paged by when it was noticed, and a read that names a user, none among them, leaves it out', async () => {
   const outside = {
     auditID: 'o',

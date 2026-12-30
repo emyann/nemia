@@ -8,6 +8,7 @@ program's own token, and no package of ours imports it but the api's tests, whic
 - `src/index.ts` is what a program imports (`program`, `NemiaError` and the types); `src/run.ts` is what a built program starts by, which the build links in.
 - `src/asks.ts` and `src/events.ts` decide, each proved by its contract (`contracts/`): which waiting question is asked next and what its
   settled call writes, and where the place in the events may move.
+- `src/serving.ts` starts the two loops below for each factory the program serves, one or, for a shared program, those its folder names; which it starts and which it leaves is proved.
 - `src/answering.ts` and `src/hearing.ts` are the two loops around them, `src/place.ts` the one writer of the state folder's
   `events.json`, `src/api.ts` the one file that calls `fetch`.
 - `src/build.ts` (`nemia-sdk build`) writes a program's bundle and its `program.yaml`, so the document says what the hooks do.

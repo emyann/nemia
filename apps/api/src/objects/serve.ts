@@ -67,6 +67,7 @@ import { type Listed, ListedNames, type NamedList, watchable } from '../watch/in
 import { discoveryHandlers } from '../discovery/discovery.ts';
 import { eventsFollowed, eventsHandlers, subscriptionsHandlers } from '../feed-objects/index.ts';
 import { addOnsHandlers, factoryTemplateHandlers, templatesHandlers } from '../template-objects/index.ts';
+import { placesHandlers } from '../places/handlers.ts';
 import { serverHandlers, sessionHandlers } from '../server/index.ts';
 import { nemiaHandlers } from '../nemia/index.ts';
 import { readinessHandlers } from '../readiness/readiness.ts';
@@ -300,6 +301,7 @@ const objectsHandler = (runtime: ApiRuntime) =>
         templatesHandlers,
         factoryTemplateHandlers,
         addOnsHandlers,
+        placesHandlers,
         subscriptionsHandlers,
         eventsHandlers,
         discoveryHandlers,

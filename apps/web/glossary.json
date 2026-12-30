@@ -464,7 +464,7 @@
     },
     {
       "term": "Library tabs",
-      "meaning": "the four tabs of the board's Library, in order: Templates (`/templates`), Add-ons (`/add-ons`), Blocks (`/library`, the store's library of workflows, agents, skills and MCP servers) and Catalogs (`/catalogs`), with a page per template and per add-on; Templates and Add-ons are read-only (`LIBRARY` in `apps/web/src/components/nav/nav.ts`, pages in `apps/web/src/components/library/`).",
+      "meaning": "the four tabs of the board's Library, in order: Templates (`/templates`), Add-ons (`/add-ons`), Blocks (`/library`, the store's library of workflows, agents, skills and MCP servers, and the places Nemia comes with) and Catalogs (`/catalogs`), with a page per template and per add-on; Templates and Add-ons are read-only (`LIBRARY` in `apps/web/src/components/nav/nav.ts`, pages in `apps/web/src/components/library/`).",
       "see": {
         "label": "The Library on the board",
         "href": "/packages/#the-library-on-the-board"

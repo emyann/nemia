@@ -1,11 +1,11 @@
 /**
  * The store's library as the board reads it (`src/lib/api/storeLibrary.ts`): every kind's items in one list, each with its origin and
- * the factories that use it, what a factory may still add from it, its count in words, and the agents a harness keeps that it may import.
+ * the factories that use it, what a factory may still add from it, and the agents a harness keeps that it may import.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { AgentSource, McpServer } from 'objects';
-import { importablesOf, libraryCount, libraryItemsOf, type LibraryItem } from '../src/lib/api/storeLibrary.ts';
+import type { AgentSource, McpServer, Place } from 'objects';
+import { importablesOf, libraryItemsOf, type LibraryItem } from '../src/lib/api/storeLibrary.ts';
 import { agentObject, consistentSkill, listedAgent, skillObject, skillRow, workflow, workflowObject } from './library.fixture.ts';
 
 const server = (name: string, origin?: 'user' | 'builtin', factories?: string[]) =>
@@ -17,6 +17,14 @@ const server = (name: string, origin?: 'user' | 'builtin', factories?: string[])
     status: { ...(origin ? { origin } : {}), ...(factories ? { factories } : {}) },
   }) satisfies McpServer;
 
+const place = {
+  apiVersion: 'nemia/v1',
+  kind: 'Place',
+  metadata: { name: 'git', creationTimestamp: '1970-01-01T00:00:00.000Z', resourceVersion: '1' },
+  spec: { description: 'A worktree for each step.' },
+  status: { origin: 'builtin', factories: ['forge'] },
+} satisfies Place;
+
 test("the library's two groups: the user's items, then every builtin, each kind in its order and each by name, with the factories that use them, a changed builtin and a builtin the user's copy replaces", () => {
   const skill = skillObject(consistentSkill({ skill: skillRow({ name: 'tidy', from: 'user', found: null }) }));
   const builtinTidy = { ...skill, status: { ...skill.status, origin: 'builtin' as const, factories: [] } };
@@ -26,6 +34,7 @@ test("the library's two groups: the user's items, then every builtin, each kind 
       agents: [],
       servers: [server('zeta', 'builtin', ['mill']), server('alpha')],
       workflows: [workflowObject(workflow({ name: 'dev', from: 'user' }))],
+      places: [place],
     },
     {
       skills: [builtinTidy],
@@ -45,8 +54,10 @@ test("the library's two groups: the user's items, then every builtin, each kind 
       ['Agent.implementer', 'builtin', ['acme'], false],
       ['McpServer.zeta', 'builtin', ['mill'], false],
       ['Workflow.stats-review', 'builtin', [], false],
+      ['Place.git', 'builtin', ['forge'], false],
     ],
   );
+  assert.equal(builtin.at(-1)?.description, 'A worktree for each step.', 'a place says what it is for');
   assert.deepEqual(
     user.map((one) => [one.factories.length, one.builtinChanged]),
     [
@@ -107,12 +118,4 @@ test("a harness's own agents to import: its place alone, each said held where th
     'a skill of the same name holds no agent',
   );
   assert.equal(offered[1]?.file, '/srv/agents/scout.md', 'imported by its file, as the copy takes it');
-});
-
-test('the library counted in words, each kind it holds in its order, one and several', () => {
-  assert.equal(libraryCount([]), 'nothing yet');
-  assert.equal(
-    libraryCount([item('Workflow', 'w'), item('Agent', 'a'), item('Skill', 's'), item('Skill', 't'), item('McpServer', 'm')]),
-    '2 skills, 1 agent, 1 MCP server, 1 workflow',
-  );
 });

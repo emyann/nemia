@@ -1,5 +1,5 @@
 /**
- * What the git place declares of itself: the sentences the code prints that name git's own commands,
+ * What the git place declares of itself: its name and what it is for, the sentences the code prints that name git's own commands,
  * as templates with `{name}` holes (`SAY_HOLES`), and its needs: the git identity a commit is made under (`git-identity`), with the fix
  * that sets it from a name and an email the person gives; mise, installed by its own installer into the tools folder's `bin/` at `MISE_PIN`
  * (`mise`); and the toolchain a repository declares in mise's own files, `.tool-versions` or `mise.toml`, checked and installed by mise in
@@ -22,6 +22,8 @@ const MISE_PIN = 'v2026.11.5';
 
 /** The git place's declaration. */
 export const declared: PlaceDeclared = {
+  name: 'git',
+  description: 'Gives each step of a run its own git worktree, on a branch of the repository its factory works on.',
   contract:
     "Your workspace is a git working tree, on the branch the run gave your step. What you commit there is your step's result: the steps after you start from it, and a person decides what is merged. What you leave uncommitted is committed for you when your step ends, in one commit under your step's name.",
   say: {

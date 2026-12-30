@@ -150,18 +150,24 @@ export const programSpecOf = (program: Program) =>
     duties: (program.duties ?? []).map((duty) => ({ ...duty })),
   }) satisfies ProgramObject['spec'];
 
+/**
+ * Where a factory's program runs (`programStatus`), read off its task at each look.
+ * @public
+ */
+export type ProgramPhase = ProgramStatus['phase'];
+
 /** A factory's program as a waiting step reads it: its name, the conditions it writes and the phase of its task. */
 export type ProgramStanding = {
   readonly name: string;
   readonly writes: readonly string[];
-  readonly phase: NonNullable<ProgramObject['status']>['phase'];
+  readonly phase: ProgramPhase;
   readonly message?: string | undefined;
 };
 
 /** The program that writes a condition and where its task stands, or null where no program of the run's factory writes it. */
 export type ConditionWriter = {
   readonly program: string;
-  readonly phase: ProgramStanding['phase'];
+  readonly phase: ProgramPhase;
   readonly message?: string | undefined;
 } | null;
 

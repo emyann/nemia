@@ -101,7 +101,8 @@ const refusalPlaceOfSpec = spec<(refusal: RefusalFacts) => RefusalPlace>({
       condition: ({ input: [r], output }) => !r.fields.includes('payload.name') || output === 'name',
     },
     aCatalogsRefusalIsThePlans: {
-      description: "Any other refusal of a catalog's template, its preview's or its create's, a plan that moved included, is said in the plan's place",
+      description:
+        "Any other refusal of a catalog's template, its preview's or its create's, a plan that moved included, is said in the plan's place",
       condition: ({ input: [r], output }) => !(r.from === 'catalog' && !ofTheName(r)) || output === 'plan',
     },
     aTemplateRefusedIsTheTemplates: {

@@ -9,10 +9,10 @@
  * from facts the package already holds; the machine's are read through `ReadinessFacts`, which a test hands its own. A verb: it
  * reads the store, this process's needs' readings (`NeedsMemory`), or the checks run now where it keeps none.
  */
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { sizeOf } from '../artifacts/artifacts.ts';
 import { workedOn } from '../factory/factory.ts';
 import { placedVolumes } from '../factory/volume/index.ts';
-import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -126,7 +126,7 @@ export const liveFacts = () =>
   ({
     env: process.env,
     user: os.userInfo().username,
-    exists: (file) => fs.existsSync(file),
+    exists: (file) => fileReads.existsSync(file),
     run: (command, args) => {
       const ran = spawnSync(command, [...args], { encoding: 'utf8', timeout: READ_MS });
       return ran.error !== undefined ? undefined : { code: ran.status, out: `${ran.stdout ?? ''}${ran.stderr ?? ''}` };

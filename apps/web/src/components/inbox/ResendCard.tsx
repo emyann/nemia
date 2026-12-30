@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Body, Radio, RadioGroup } from 'ui/ds';
-import { PendingButton } from '@/components/look';
+import { Form } from '@/components/look';
 import { resendCard, type InboxEntry } from '@/lib/api/inbox';
 import { pickOf, type Refusal, refusalOf } from '@/lib/refusal';
 import type { CardResent } from 'objects';
@@ -46,25 +46,32 @@ export function ResendCard({
   });
   return (
     <div data-resend={entry.name} className="space-y-2 border border-outline-variant px-3 py-2">
-      <Body size="medium">Refiles as a new card; a waiting run is cancelled.</Body>
-      <RadioGroup
-        aria-label={`Where ${entry.name} is sent on to`}
-        name={`resend-${entry.name}`}
-        orientation="horizontal"
-        value={workflow}
-        onChange={setWorkflow}
-        className="gap-x-3 gap-y-1"
+      <Form
+        label={`Send ${entry.name} on`}
+        action={{
+          label: 'Send on',
+          onSend: () => send.mutate(workflow === NONE ? undefined : workflow),
+          pending: send.isPending,
+          isDisabled: false,
+        }}
       >
-        {workflows.map((w) => (
-          <Radio key={w} value={w}>
-            {w}
-          </Radio>
-        ))}
-        <Radio value={NONE}>None — its factory&apos;s card triggers take it</Radio>
-      </RadioGroup>
-      <PendingButton pending={send.isPending} variant="outlined" onPress={() => send.mutate(workflow === NONE ? undefined : workflow)}>
-        {send.isPending ? 'Sending on…' : 'Send on'}
-      </PendingButton>
+        <Body size="medium">Refiles as a new card; a waiting run is cancelled.</Body>
+        <RadioGroup
+          aria-label={`Where ${entry.name} is sent on to`}
+          name={`resend-${entry.name}`}
+          orientation="horizontal"
+          value={workflow}
+          onChange={setWorkflow}
+          className="gap-x-3 gap-y-1"
+        >
+          {workflows.map((w) => (
+            <Radio key={w} value={w}>
+              {w}
+            </Radio>
+          ))}
+          <Radio value={NONE}>None — its factory&apos;s card triggers take it</Radio>
+        </RadioGroup>
+      </Form>
       {answer && <Resent answer={answer} />}
     </div>
   );

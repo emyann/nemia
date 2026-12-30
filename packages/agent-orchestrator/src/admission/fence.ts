@@ -68,11 +68,11 @@ export function nemiaFence(table: readonly Entry[]) {
 export const ASSIGNED = 'Bash(*=* nemia *)';
 
 /**
- * `fence` with each prompt the person allowed by its own rule (`allows`, her folder's local settings) asked no more: an ask outranks an
+ * `fence` with each prompt the person allowed by its own rule (`allows`, the rules the keeper keeps) asked no more: an ask outranks an
  * allow wherever each is written, so the ask is taken out and the person's allow reaches the call. Only a prompt is widened: an answer
  * has no ask to take out and its admission asks over every allow, a deny stands over every allow, and a broader allow widens nothing.
  * @param fence Her fence, as `nemiaFence` derives it.
- * @param allows The rules the person allowed in her folder's local settings.
+ * @param allows The rules the person allowed at a prompt, as the keeper keeps them.
  */
 export const widened = (fence: Fence, allows: readonly string[]) => ({
   ...fence,

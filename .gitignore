@@ -11,3 +11,6 @@ dist
 # What the stories project leaves on a failing comparison: the reference, the actual and the diff (vitest.config.ts).
 .vitest
 .design-system
+
+# The bubblewrap a release carries, laid in a checkout to try it (tools/release/bwrap.ts).
+/bwrap

@@ -129,7 +129,9 @@ at Codex's pin (`docs/harness.md`, *Codex's home, per walled session*).
 **Each session has a temp folder of its own.** On Linux it is the empty `/tmp` bubblewrap makes. Seatbelt makes none, so on macOS the wall
 makes a folder as it wraps the command, `ae-` and 12 characters inside the user's temp folder (`src/harness/session-temp.ts`), names it to
 the session as `TMPDIR` and grants it to write; the rest of the user's temp folder is a denied folder, so the session neither reads nor
-writes what other sessions and programs keep there. Where the folder cannot be made the start is refused. A task whose `env` or
+writes what other sessions and programs keep there. The wall names the folder to the harness too
+(`Wrap`'s `temp`), which sets a variable of its own where its program does not follow `TMPDIR` (`HarnessSpec.tempEnv`): Claude Code's is
+`CLAUDE_CODE_TMPDIR`. Where the folder cannot be made the start is refused. A task whose `env` or
 `secretEnv` names a `TMPDIR` keeps the one it names. `DIRHELPER_USER_DIR_SUFFIX`, the folder's name, is set beside it for a program that asks
 macOS for the temp folder and not `TMPDIR`, as `mktemp` with no template does. The folder is not in `<run>.own`, since a Unix socket's path
 holds 103 characters on macOS and that one takes about 102 of them: in the user's temp folder it takes about 64, which leaves 38 for a
@@ -147,10 +149,18 @@ which macOS removes itself once unread for 3 days.
   since a rule holds a path by its name; bubblewrap binds each such folder on itself, which a move refuses too. Seatbelt has no pid namespace, so a session still sees the host's processes
   (`processes: 'shared'`). A grant inside a denied folder re-allows what it names, as it does the session's own temp folder.
 - **The network is left open**: no `--unshare-net`, no network rule. `network: 'none'` is still refused.
+- **Which bubblewrap.** The machine's own, the `bwrap` an absolute `PATH` entry finds, runs first: its distribution mends it, and Ubuntu's
+  profile names its path. Where there is none, the copy a Linux release carries runs, `bwrap/bwrap` at the install's root
+  (`tools/release/bwrap.ts`); a checkout carries none (`bwrapOf`, proved by `contracts/bwrap.contract.ts`). A machine's own that fails is
+  said, never passed over for the release's. The reading that says the machine walls names the program the probe ran, and every session runs
+  that one by its absolute path, whatever comes on `PATH` later.
 - **The need.** `declared.need` reads missing where the probe finds no wall, with the exact commands: `sudo apt-get install
-  bubblewrap` (or `dnf`, `pacman`), and on Ubuntu 23.10+, where AppArmor restricts unprivileged user namespaces, first a profile
+  bubblewrap` (or `dnf`, `pacman`), and on Ubuntu 24.04 and later, where AppArmor restricts unprivileged user namespaces, first a profile
   for bwrap alone (`/etc/apparmor.d/bwrap`), then, for every program of the machine, `sudo sysctl -w
-  kernel.apparmor_restrict_unprivileged_userns=0` and the `/etc/sysctl.d/60-userns.conf` line that keeps it. socat is not asked for: it only
+  kernel.apparmor_restrict_unprivileged_userns=0` and the `/etc/sysctl.d/60-userns.conf` line that keeps it. Where the release's copy is the one
+  denied, the machine's package comes before the profile. No profile is offered for the copy: its folder changes with each release and the
+  person can write it, so a profile there would open user namespaces to whatever is put in it. Debian allows user namespaces by default since
+  Debian 11 (its release notes). WSL2 is expected to work as Linux does, and was not tried by us. socat is not asked for: it only
   bridges a filtering proxy, and this wall filters nothing.
 
 - **A mount that is not there.** A read-only one is left out: there is nothing to read, and bubblewrap refuses to bind it. Two still
@@ -158,7 +168,8 @@ which macOS removes itself once unread for 3 days.
   folder the session writes, which it could otherwise make. `place` refuses them before anything starts, so a session and a command alike
   end `unstartable`, the attempt's `error` naming the path.
 
-The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg and on macOS by `wall-macos`; a step's
+The planted proof is `test/wall.boundary.test.ts`, run on Linux by the `test` job's runtime leg, on the bubblewrap a release
+carries by `wall-carried`, on x64 and arm64, and on macOS by `wall-macos`; a step's
 git behind the wall is proved by the orchestrator's `test/walled-git.boundary.test.ts`, and a check's reach by its
 `test/check-wall.boundary.test.ts`, on that job's orchestrator legs and `wall-macos`. Beside them `test/walled-grants.boundary.test.ts`
 lists every path a filed session may write, each with why it is safe or which part or card still owes its closing: a grant no row names fails it.

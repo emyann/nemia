@@ -1300,6 +1300,87 @@ jobs:
         working-directory: packages/agent-orchestrator
         run: npx vitest run test/walled-git.boundary.test.ts test/check-wall.boundary.test.ts test/walled-install.boundary.test.ts test/walled-grants.boundary.test.ts
 
+  wall-carried:
+    # The bubblewrap a Linux release carries (tools/release/bwrap.ts), built from its pinned source on each architecture a release is
+    # built on, laid where a release holds it, and the wall's real tests (packages/agent-runtime/test/wall.boundary.test.ts) run on it: the
+    # machine has no bubblewrap of its own, or the runtime would take that one. Due when the recipe, its pins or the wall changes. The x64
+    # leg restores the install check saves; no job saves one for arm64, whose leg installs for itself, since it is rarely due.
+    needs: [stand]
+    if: ${{ !cancelled() && needs.stand.outputs.stands != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out the commit
+        id: checkout
+        uses: actions/checkout@v7
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
+      - name: Check out the commit, a second try
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          fetch-depth: 2147483647
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        id: node
+        timeout-minutes: 5
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - name: Decide whether the carried wall is due
+        id: due
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
+          BEFORE: ${{ github.event.before }}
+        timeout-minutes: 5
+        run: node tools/guards/due.ts wall-carried
+      - name: Restore the install
+        id: install
+        if: steps.due.outputs.due == 'true'
+        uses: actions/cache/restore@v6
+        timeout-minutes: 5
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            apps/*/node_modules
+            tools/*/node_modules
+          key: install-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.due.outputs.due == 'true' && (steps.install.outputs.cache-hit != 'true')
+        timeout-minutes: 10
+      - name: Take a machine with no bubblewrap, and let it make user namespaces
+        if: steps.due.outputs.due == 'true'
+        timeout-minutes: 5
+        run: |
+          if command -v bwrap; then
+            echo "wall-carried: this runner has a bubblewrap of its own, which the runtime runs first, so the release's copy would go" >&2
+            echo "wall-carried: untested: take it off in this step (sudo apt-get remove bubblewrap)." >&2
+            exit 1
+          fi
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Build the release's bubblewrap into this checkout
+        if: steps.due.outputs.due == 'true'
+        timeout-minutes: 5
+        run: node tools/release/bwrap.ts --root .
+      - name: The wall under the release's bubblewrap
+        if: steps.due.outputs.due == 'true'
+        working-directory: packages/agent-runtime
+        run: npx vitest run test/wall.boundary.test.ts
+
   # The one context branch protection requires. It needs every other job, so protection is configured once and never touched as the job
   # list changes, and always() makes it run even when one of them fails, is skipped or is cancelled — each of which it reads as a failure,
   # but on a run that stands, where the jobs of work must read skipped, all but the one the stand job names.
@@ -1307,7 +1388,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: always()
-    needs: [stand, test, check, contracts, e2e, e2e-look, e2e-stories, build, gitleaks, guards, design-system, wall-macos]
+    needs: [stand, test, check, contracts, e2e, e2e-look, e2e-stories, build, gitleaks, guards, design-system, wall-macos, wall-carried]
     # A dispatched run — the release workflow's, on the release pull request's head — also posts the ci context as a commit status. Its
     # check runs belong to a check suite no pull request is linked to, so the pull request never counts them; a status belongs to the
     # commit, and one posted with this token is set by GitHub Actions, the app branch protection pins. This job alone may write one,

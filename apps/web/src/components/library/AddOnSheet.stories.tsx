@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { Body } from 'ui/ds';
 import { addOnOffer } from '@/lib/addOnOffer';
+import { buttonsRight } from '../../../.storybook/buttonsRight';
 import { packagesSeeded } from '../../../.storybook/fixtures/addOns';
 import { BEHIND, filed, MOVES, PLANNED_MOVES, upgradeHandler, upgradePlan } from '../../../.storybook/fixtures/applied';
 import { phone } from 'ui/stories/phone';
@@ -121,6 +122,7 @@ export const WithAddOns: Story = {
     const lines = [...sheet.querySelectorAll('[data-plan-section="addons"] li')].map((li) => li.textContent);
     await expect(lines).toEqual(['Attach inspect 1.2.0', 'Move night-shift 1.0.0 → 2.2.0', 'Move weigh-twice 2.0.0 → 2.2.0']);
     await waitFor(() => expect(document.activeElement).toHaveAttribute('data-plan-versions'));
+    await buttonsRight(sheet, ['Cancel', 'Add']);
     atRest();
   },
 };

@@ -94,13 +94,13 @@ function EnforceDialog({
               <Calls factory={factory} rows={preview.data.refused} />
             )}
             {switched.isError && <Refusal error={switched.error} not="Not switched" />}
-            <div className="flex flex-wrap items-center gap-2">
-              <CutPress data-access-confirm pending={switched.isPending} onPress={() => switched.mutate('refuse')}>
-                Enforce
-              </CutPress>
+            <div className="flex flex-wrap items-center justify-end gap-3">
               <Button variant="outlined" data-access-cancel onPress={close}>
                 Not now
               </Button>
+              <CutPress data-access-confirm pending={switched.isPending} onPress={() => switched.mutate('refuse')}>
+                Enforce
+              </CutPress>
             </div>
           </div>
         </CutFrame>

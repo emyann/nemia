@@ -96,7 +96,7 @@ describe('on a machine that cannot wall no session of a run is filed until a per
     assert.match([two?.message, two?.note].join(' '), /waiting on wall: /);
   });
   s.test('the machine walls again: its next step is filed with no word of a person', async () => {
-    stage.board().plantWall({ kind: 'walls' });
+    stage.board().plantWall({ kind: 'walls', program: '/usr/bin/bwrap' });
     await pass(id);
     assert.deepEqual(stage.board().filings, [`${id}-one`, `${id}-two`]);
   });

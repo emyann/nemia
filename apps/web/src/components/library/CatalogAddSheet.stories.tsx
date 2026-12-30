@@ -6,6 +6,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { Body } from 'ui/ds';
 import { factoryNamesQuery } from '@/lib/api/factories';
+import { buttonsRight } from '../../../.storybook/buttonsRight';
 import { addPlan, addPlanMissing, addPlanWithStart } from '../../../.storybook/fixtures/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { takenForGood } from 'ui/stories/play';
@@ -106,6 +107,7 @@ export const ReadyWithStart: Story = {
     await expect(open.querySelector('[data-add-section="starts"]')).toHaveTextContent('At 09:00 AM, only on Monday');
     await expect(open.querySelector('[data-add-section="starts"]')).not.toHaveTextContent('0 9 * * 1');
     await expect(open.querySelectorAll('[data-cut-button="press"]')).toHaveLength(1);
+    await buttonsRight(open, ['Cancel', 'Add']);
   },
 };
 
@@ -117,6 +119,8 @@ export const NoFactoryYet: Story = {
     await expect(open.querySelector('[data-upgrade-plan]')).toBeNull();
     await expect(open.querySelector('[data-refused]')).toBeNull();
     await expect(sent.asks).toEqual([]);
+    await takenForGood(open);
+    await buttonsRight(open, ['Cancel']);
   },
 };
 

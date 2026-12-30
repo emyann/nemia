@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Result, Schema } from 'effect';
 import { refusedIn } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { AGENTS_FOLDER, SKILLS_FOLDER, splitFrontmatter, WorkflowError, WORKFLOWS_FOLDER, type FileCause } from '../step/step.ts';
 import { frontmatterKey } from '../former/former.ts';
 import { agentsDir } from '../folder/folder.ts';
@@ -110,7 +111,7 @@ export const lookupOf = (roots: readonly string[], holds: (root: number) => bool
  */
 export function entriesOf(dir: string) {
   try {
-    return fs.readdirSync(dir);
+    return fileReads.readdirSync(dir);
   } catch {
     return [];
   }
@@ -136,7 +137,7 @@ export const BUILTIN_WORKFLOW_SKILLS = path.join(import.meta.dirname, '..', '..'
 export const isBuiltinSkill = (dir: string) => path.dirname(path.resolve(dir)) === path.resolve(BUILTIN_SKILLS);
 
 /** Whether `dir` holds a skill: a `SKILL.md` that is a file. */
-const holdsSkill = (dir: string) => fs.statSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false })?.isFile() === true;
+const holdsSkill = (dir: string) => fileReads.statSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false })?.isFile() === true;
 
 /** The names of the skills of the package's folder `dir`: each folder of it that holds a skill. */
 const packageSkills = (dir: string) => entriesOf(dir).filter((name) => holdsSkill(path.join(dir, name)));
@@ -148,7 +149,7 @@ const packageSkills = (dir: string) => entriesOf(dir).filter((name) => holdsSkil
  */
 export function oneFolder(a: string, b: string) {
   try {
-    return fs.realpathSync(a) === fs.realpathSync(b);
+    return fileReads.realpathSync(a) === fileReads.realpathSync(b);
   } catch {
     return false;
   }
@@ -309,7 +310,7 @@ export function homeSkillsOff(home: string | undefined) {
   if (home === undefined) return new Set<string>();
   try {
     const settings: unknown = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(
-      fs.readFileSync(path.join(home, REPOSITORY_HOLDER, 'settings.json'), 'utf8'),
+      fileReads.readFileSync(path.join(home, REPOSITORY_HOLDER, 'settings.json'), 'utf8'),
     );
     const overrides: unknown = typeof settings === 'object' && settings !== null ? Reflect.get(settings, 'skillOverrides') : undefined;
     if (typeof overrides !== 'object' || overrides === null) return new Set<string>();
@@ -464,7 +465,7 @@ export function packageSkillFolders() {
 /** The real path of `at`, or nothing where it cannot be reached. */
 function realOf(at: string) {
   try {
-    return fs.realpathSync(at);
+    return fileReads.realpathSync(at);
   } catch {
     return undefined;
   }
@@ -646,7 +647,7 @@ function checkoutOf(dir: string) {
   const holder = path.dirname(skills);
   if (path.basename(skills) !== SKILLS_FOLDER || path.basename(holder) !== REPOSITORY_HOLDER) return undefined;
   try {
-    return fs.realpathSync(path.dirname(holder));
+    return fileReads.realpathSync(path.dirname(holder));
   } catch {
     return undefined;
   }
@@ -671,7 +672,7 @@ function followed(walk: Walked, at: string, named: string, held: readonly string
   if (walk.checkout === undefined) return leaves(named, file) satisfies Followed as Followed;
   let real: string;
   try {
-    real = fs.realpathSync(at);
+    real = fileReads.realpathSync(at);
   } catch {
     return {
       refused: {
@@ -682,7 +683,7 @@ function followed(walk: Walked, at: string, named: string, held: readonly string
     } satisfies Refused as Followed;
   }
   if (!insideOf(walk.checkout, real)) return leaves(named, file) satisfies Followed as Followed;
-  const folder = fs.statSync(real).isDirectory();
+  const folder = fileReads.statSync(real).isDirectory();
   if (folder && held.includes(real))
     return {
       refused: {
@@ -698,7 +699,7 @@ function followed(walk: Walked, at: string, named: string, held: readonly string
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
 function filesUnder(walk: Walked, dir: string, under: string, held: readonly string[]): SkillFile[] {
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry): SkillFile[] => {
+  return fileReads.readdirSync(dir, { withFileTypes: true }).flatMap((entry): SkillFile[] => {
     const file = path.join(under, entry.name);
     const at = path.join(dir, entry.name);
     if (entry.isDirectory()) return filesUnder(walk, at, file, [...held, at]);
@@ -717,9 +718,9 @@ type Folder = { real: string } | Refused;
  * and, for a folder that is no link, where the folder of skills it is in is reached through a link that leaves the checkout.
  */
 function folderOf(walk: Walked, dir: string) {
-  if (fs.lstatSync(dir).isSymbolicLink()) return followed(walk, dir, walk.name, []) satisfies Folder as Folder;
+  if (fileReads.lstatSync(dir).isSymbolicLink()) return followed(walk, dir, walk.name, []) satisfies Folder as Folder;
   if (walk.checkout === undefined) return { real: dir } satisfies Folder as Folder;
-  const real = fs.realpathSync(dir);
+  const real = fileReads.realpathSync(dir);
   if (insideOf(walk.checkout, real)) return { real } satisfies Folder as Folder;
   const skills = path.dirname(path.resolve(dir));
   return {
@@ -821,7 +822,7 @@ export function readSkillRules(skillDir: string) {
   const file = path.join(skillDir, RULES_FILE);
   let text: string;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = fileReads.readFileSync(file, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw new WorkflowError([
@@ -872,7 +873,7 @@ function rulesRefusal(skillDir: string) {
  * @param dir The skill's folder.
  */
 export function skillVersion(dir: string) {
-  if (!fs.lstatSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false })) return null;
+  if (!fileReads.lstatSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false })) return null;
   return createHash('sha256')
     .update(JSON.stringify(folderForVersion(dir)))
     .digest('hex')
@@ -884,14 +885,14 @@ export function skillVersion(dir: string) {
  * @param file The file's path.
  */
 export function readForVersion(file: string) {
-  if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) return { link: fs.readlinkSync(file) };
+  if (fileReads.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) return { link: fs.readlinkSync(file) };
   return textForVersion(file);
 }
 
 /** A file read as a version counts what it holds: its text, or why it cannot be read. */
 function textForVersion(file: string) {
   try {
-    return fs.readFileSync(file, 'utf8');
+    return fileReads.readFileSync(file, 'utf8');
   } catch (err) {
     return { unreadable: (err as Error).message };
   }
@@ -953,7 +954,7 @@ export function cardSkills(agent: Pick<Agent, 'name' | 'description' | 'skills'>
     const file = path.join(at, 'SKILL.md');
     let text: string;
     try {
-      text = fs.readFileSync(file, 'utf8');
+      text = fileReads.readFileSync(file, 'utf8');
     } catch (err) {
       throw new WorkflowError([
         {
@@ -974,7 +975,7 @@ export function cardSkills(agent: Pick<Agent, 'name' | 'description' | 'skills'>
  */
 export function preloads(skillDir: string) {
   try {
-    const { block } = splitFrontmatter('SKILL.md', fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8'));
+    const { block } = splitFrontmatter('SKILL.md', fileReads.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8'));
     return frontmatterKey(`---\n${block ?? ''}---\n`, 'preload') === 'true';
   } catch {
     return false;

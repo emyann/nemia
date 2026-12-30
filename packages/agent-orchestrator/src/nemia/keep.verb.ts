@@ -11,10 +11,11 @@
  * once none does, her subscription is dropped and the conversation goes on until it is quiet. While the keeper speaks to her session, the
  * person's custom words are said to it (`sayCustom`) once they are not those she was last filed or told with (`customChanged`), and, while
  * it is live, the person's chat words (`sayOutbox`), the questions it holds open written down (`recordAsks`) and the person's answers
- * carried (`answersDue`). A task that ended with no rest of the keeper's is marked so, and filed again only on a word of the person's after
- * the mark. A session filed with another definition than the one built into the store (her plugin folder, `builtinDefinition`) is
- * rolled once nothing waits on it: ended as a rest ends it, and filed again, where she is wanted, continuing her conversation.
- * Level-triggered: it carries nothing between beats, so a restart owes what the files and the engine say.
+ * carried (`answersDue`), the rules of each prompt they answered Always allow kept first (`keepAllows`). A task that ended with no rest of
+ * the keeper's is marked so, and filed again only on a word of the person's after the mark. A session filed with another definition than
+ * the one built into the store (her plugin folder, `builtinDefinition`) is rolled once nothing waits on it: ended as a rest ends it, and
+ * filed again, where she is wanted, continuing her conversation. Level-triggered: it carries nothing between beats, so a restart owes what
+ * the files and the engine say.
  *
  * A verb: it reaches the runtime through the client (`EngineService`), run by the Nemia controller (`controller/nemia.verb.ts`, which
  * `up` starts), and her subscription through the Subscription door (`SubscriptionDoor`) and the person's custom words for her through
@@ -40,22 +41,27 @@ import { AgentDoor } from '../agents/agent-door.store.ts';
 import { AgentName } from '../agents/agents.model.ts';
 import { Conflict, type Refusal } from '../refusal/refusal.ts';
 import { herState, latest } from './her-state.verb.ts';
-import { EngineService, asked, folderTrust, over, trustFolder, type Engine } from '../runtime-client.ts';
+import { EngineService, asked, folderTrust, over, tried, trustFolder, type Engine } from '../runtime-client.ts';
+import { PERMISSION_ALWAYS, fileableRule } from 'agent-runtime/vocabulary';
+import { readAnswers, readAnswersDone, readAsks } from '../chat/chat.store.ts';
+import type { Ask, AskAnswer } from '../chat/index.ts';
 import { answersDue, sayOutbox, recordAsks } from '../chat/say.verb.ts';
 import {
+  allowsFile,
   composePrompt,
   filedPrompt,
   herTasks,
-  memoryDir,
+  madeMemory,
   nemiaDir,
   ownBin,
-  promptAllows,
+  readAllows,
   readNemia,
   readSession,
   readTold,
   readUnkept,
   SHIPPED_NEMIA,
   storeDenies,
+  writeAllows,
   writePrompt,
   writeSession,
   writeTold,
@@ -70,6 +76,7 @@ import { CLI_VERBS } from '../command/command.ts';
 import { SESSION_SECRET, SESSION_TOKEN, mountOf } from '../filed/filed.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import {
+  allowsKept,
   NEMIA_DIGEST_EVERY,
   NEMIA_AGENT,
   NEMIA_REST_AFTER,
@@ -138,10 +145,13 @@ const factoryFolders = (listing: readonly FactoryListing[]) => {
 
 /**
  * Her task as the engine is asked to file it under `id`: long-lived (`restartPolicy: 'Always'`), on the Agent SDK, bridged, in her
- * folder, by her definition; with her fence derived from the command table and the verbs the api serves beside it (`nemiaFence`,
- * `CLI_VERBS`), less each prompt the person allowed in her folder (`widened`, `promptAllows`), the store's denies (`storeDenies`) and
+ * folder, which the system gives her read-only but for her memory, made first (`madeMemory`), so no program she starts writes what the
+ * daemon trusts beside it; by her definition; with her fence derived from the command table and the verbs the api serves beside it
+ * (`nemiaFence`, `CLI_VERBS`), less each prompt the person allowed by its own rule (`widened`, `readAllows`), the rules they allowed among
+ * those she runs unasked, the store's denies (`storeDenies`) and
  * the daemon's own bin first on her path (`ownBin`) in the harness's settings, and her admission (`nemia admit`, with
- * her rules for auto) asked before each of her shell calls. A prompt allowed while she runs is widened the next time she is filed. Her
+ * her rules for auto) asked before each of her shell calls. A rule allowed while she runs holds for that session by its harness, and from
+ * here once she is filed again. Her
  * instruction is composed with the person's custom words for her, `custom` (`herCustom`), and her session token, minted as she is
  * filed (`herToken`), is named as the secret the engine gives her as `SESSION_TOKEN`. A task that continues her last session
  * (`resumeFrom`) starts with her
@@ -163,8 +173,9 @@ export function nemiaSpec(
 ) {
   const step = readNemia();
   const prompt = composePrompt(home, step.body, custom);
-  const memory = `Edit(/${memoryDir(home)}/**)`;
-  const fence = widened(nemiaFence([...TABLE, ...CLI_VERBS]), promptAllows(home));
+  const memory = madeMemory(home);
+  const allows = readAllows(home);
+  const fence = widened(nemiaFence([...TABLE, ...CLI_VERBS]), allows);
   const bin = ownBin();
   const settings = nemiaSettings({ ask: fence.ask, deny: [...fence.deny, ...storeDenies(home)] }, bin, process.env.PATH ?? '');
   return {
@@ -180,12 +191,16 @@ export function nemiaSpec(
       permissionMode: step.permissionMode,
       mayAsk: true,
       ...(step.disallowedTools === undefined ? {} : { disallowedTools: step.disallowedTools }),
-      allowedTools: [...(step.allowedTools ?? []), ...fence.allow, memory],
+      allowedTools: [...(step.allowedTools ?? []), ...fence.allow, `Edit(/${memory}/**)`, ...allows],
       callAdmission: {
         command: [bin === undefined ? 'nemia' : path.join(bin, 'nemia'), 'admit', '--auto', 'nemia'],
         tools: ['Bash'],
       },
-      mounts: factoryFolders(listing),
+      mounts: [
+        ...factoryFolders(listing),
+        { path: nemiaDir(home), readOnly: true, backendOnly: true as const },
+        { path: memory, readOnly: false, backendOnly: true as const },
+      ],
       enabledSkills: herSkills(),
       secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
       ...ownOf(
@@ -240,10 +255,42 @@ const lastSession = (e: Engine, tasks: readonly string[], id: string) =>
     return undefined;
   });
 
+/** An answer as `allowsKept` takes it: whether it is `ask`'s Always allow, and those of its rules a session can be filed with. */
+const answeredOf = (ask: Ask | undefined, answer: AskAnswer) => ({
+  always: ask?.permission?.always === true && answer.answers[ask.questions[0]?.question ?? ''] === PERMISSION_ALWAYS,
+  saves: (ask?.permission?.saves ?? []).filter(fileableRule),
+});
+
+/**
+ * The rules of each prompt the person answered Always allow kept (`writeAllows`), off the answers of her chat no mark says were carried,
+ * each joined to its ask: before they are carried, so a beat cut between the two keeps them at the next, and never again once they are,
+ * so a rule a person took out of the file stays out. A file of theirs that did not read is moved aside, not written over, and warned of.
+ */
+const keepAllows = (home: string) =>
+  tried(() => {
+    const dir = nemiaDir(home);
+    const carried = new Set(readAnswersDone(dir).map((mark) => mark.id));
+    const asks = new Map(readAsks(dir).map((ask) => [ask.id, ask]));
+    const kept = readAllows(home);
+    const now = readAnswers(dir)
+      .filter((answer) => !carried.has(answer.id))
+      .reduce<readonly string[]>((rules, answer) => allowsKept(rules, answeredOf(asks.get(answer.id), answer)), kept);
+    return now.length > kept.length ? writeAllows(home, now) : undefined;
+  }).pipe(
+    Effect.tap((aside) =>
+      aside === undefined
+        ? Effect.void
+        : Effect.logWarning(
+            `Nemia's kept rules did not read as JSON, so the file was moved to ${aside} and only the rules allowed since are kept: copy the rules you still want from it into ${allowsFile(home)}, and delete it.`,
+          ),
+    ),
+  );
+
 /**
  * A task of hers filed: under the record's last task where it is not filed yet, else under a new id named for `now` and appended to the
  * record first, its marks cleared, so a filing that fails is filed again under the same id; continuing the session of her task before it
- * (`resumeFrom`). Warned of where no nemia of the daemon's is first on her path.
+ * (`resumeFrom`); with the rules of a prompt the person answered while none was open kept first (`keepAllows`). Warned of where no nemia of
+ * the daemon's is first on her path.
  */
 const fileHer = (e: Engine, beat: Beat) =>
   Effect.gen(function* () {
@@ -261,7 +308,10 @@ const fileHer = (e: Engine, beat: Beat) =>
     const resumeFrom = yield* lastSession(e, listed, id);
     const custom = yield* herCustom();
     yield* herToken(id);
-    yield* asked('file', e.file(nemiaSpec(id, custom, home, yield* listedAt(home), resumeFrom, beat.bound)));
+    yield* keepAllows(home);
+    const listing = yield* listedAt(home);
+    const spec = yield* tried(() => nemiaSpec(id, custom, home, listing, resumeFrom, beat.bound));
+    yield* asked('file', e.file(spec));
   });
 
 /** The keeper's record of her session with `marks` laid over it, written whole. */
@@ -322,7 +372,7 @@ const ACTS: Record<Exclude<NemiaAct, 'trust'>, (e: Engine, beat: Beat) => Effect
   sayCustom,
   sayOutbox: (e, { home, id }) => sayOutbox(id, nemiaDir(home)).pipe(over(e), Effect.asVoid),
   record: (e, { home, id }) => recordAsks(id, nemiaDir(home)).pipe(over(e), Effect.asVoid),
-  answer: (e, { home, id }) => answersDue(id, nemiaDir(home)).pipe(over(e), Effect.asVoid),
+  answer: (e, { home, id }) => keepAllows(home).pipe(Effect.andThen(answersDue(id, nemiaDir(home)).pipe(over(e))), Effect.asVoid),
 };
 
 /** One act owed on her current task, counted once done. */
@@ -334,9 +384,9 @@ const threwWords = (err: unknown) => (err instanceof Error ? err.message : Strin
 
 /**
  * Her folder made, where it is not yet, and her harness's trust given to it (`trustFolder`), which is safe since the folder is Nemia's
- * own: the store makes it and only Nemia writes it. Why it is not given, where making the folder threw (`folderUnmade`) or the write
- * left it so or threw (`trustRefused`), recorded for the person (`writeUntrusted`), and the record taken away once it is. Answers whether
- * her folder is trusted now, counted where so.
+ * own: the store makes it, and her session writes only her memory there. Why it is not given, where making the folder threw
+ * (`folderUnmade`) or the write left it so or threw (`trustRefused`), recorded for the person (`writeUntrusted`), and the record taken away
+ * once it is. Answers whether her folder is trusted now, counted where so.
  */
 const trustHer = (home: string) =>
   Effect.gen(function* () {

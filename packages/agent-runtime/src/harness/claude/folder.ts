@@ -8,6 +8,9 @@
  * credentials stay in the engine's own folder: `.credentials.json` is placed by `CLAUDE_SECURESTORAGE_CONFIG_DIR`, which Claude
  * Code 2.1.333 reads and does not document (`docs/harness.md`, held by `test/claude-folder.boundary.test.ts`). A task with no
  * folder runs on the engine's own, as before.
+ *
+ * Its own temp files are a folder of another kind (`claudeTempEnv`): on macOS Claude Code makes `/tmp/claude-<uid>` whatever `TMPDIR` says,
+ * and does not start where it cannot, as behind the wall, so it is told of the temp folder the wall gave the session.
  */
 import { Option, Schema } from 'effect';
 import fs from 'node:fs';
@@ -48,6 +51,18 @@ export const claudeFolderEnv = (folder: string | undefined, credentials: string 
   folder === undefined
     ? ({} satisfies Record<string, string>)
     : ({ CLAUDE_CONFIG_DIR: folder, CLAUDE_SECURESTORAGE_CONFIG_DIR: credentials } satisfies Record<string, string>);
+
+/**
+ * The environment that has Claude Code keep its own temp files in the session's temp folder; empty for a session given none, and for a
+ * task whose `env` or `secretEnv` names the variable itself.
+ * @param folder The temp folder the session's wall gave it (`Wrap`), or undefined for none.
+ * @param task The task's configuration and its secrets' values.
+ */
+export const claudeTempEnv = (folder: string | undefined, task: { config?: HarnessArgs; secretEnv?: Record<string, string> }) => {
+  const named = [task.config?.env, task.secretEnv].some((env) => env !== undefined && Object.hasOwn(env, 'CLAUDE_CODE_TMPDIR'));
+  const env: Record<string, string> = folder === undefined || named ? {} : { CLAUDE_CODE_TMPDIR: folder };
+  return env;
+};
 
 /**
  * What a session of a task was told to read outside its folder, which a wall gives back to it to read alone: the file of its prompt, the

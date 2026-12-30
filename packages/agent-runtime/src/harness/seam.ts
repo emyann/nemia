@@ -679,8 +679,9 @@ export const composite = (harnesses: Record<string, RunnerOps>, fallback: string
 /**
  * What a permission ask carries beside its one question, for whoever draws it: the tool, a shell call's command as typed, the
  * SDK's words as it gave them (a sentence, a short name, a description, why it prompts, the path it blocked on), whether an
- * always-allow is offered, and whether deny is the default. A harness's own shape, which the core carries on a
- * `SessionAsk` and never opens. Carried, never judged.
+ * always-allow is offered, whether deny is the default, and the allow rules an always-allow keeps for the sessions after this one, as a
+ * settings file spells them (`saves`, absent where none): no session writes them, so keeping them is the layer above's. A harness's own
+ * shape, which the core carries on a `SessionAsk` and never opens. Carried, never judged.
  */
 export type PermissionFacts = {
   tool: string;
@@ -692,4 +693,5 @@ export type PermissionFacts = {
   blockedPath?: string;
   always: boolean;
   defaultToNo: boolean;
+  saves?: string[];
 };

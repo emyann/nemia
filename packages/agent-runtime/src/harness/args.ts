@@ -15,6 +15,7 @@ import { CODEX_DECLARATION } from './codex/vocabulary.ts';
 import { mcpRefuses } from './mcp.ts';
 import { mountsRefusalOf, type Mount } from './mounts.ts';
 import { admissionRefusalOf, type Admission } from './admission.ts';
+import { fileableRule } from './reach.ts';
 
 export type HarnessArgs = {
   model?: string;
@@ -289,13 +290,6 @@ export const turnArgsRefusalOf = (turn: unknown) => {
 };
 
 /**
- * One permission rule as Claude Code writes one: a tool's name, and what it may not run in parentheses —
- * `SendMessage`, `Bash(npm run build)`. A space or a comma outside the parentheses separates two rules on
- * the harness's side, so an entry that has one is not one rule.
- */
-const RULE = /^[A-Za-z][^\s,()]*(?:\([^()]+\))?$/;
-
-/**
  * Why a task's harness arguments cannot be filed, as a sentence that says what to write instead — or `undefined`.
  *
  * The checks every adapter shares: a value no harness could use, refused before it is journalled, since a journalled task
@@ -334,13 +328,13 @@ export const argsRefusalOf = (spec: { config?: HarnessArgs }) => {
   }
   if (
     config.disallowedTools !== undefined &&
-    !(Array.isArray(config.disallowedTools) && config.disallowedTools.every((r) => typeof r === 'string' && RULE.test(r)))
+    !(Array.isArray(config.disallowedTools) && config.disallowedTools.every((r) => typeof r === 'string' && fileableRule(r)))
   ) {
     return `\`disallowedTools: ${JSON.stringify(config.disallowedTools)}\` is not a list of permission rules. Give one rule per entry, a tool or a tool and what it may not run, like ["SendMessage", "Bash(npm run build)"].`;
   }
   if (
     config.allowedTools !== undefined &&
-    !(Array.isArray(config.allowedTools) && config.allowedTools.every((r) => typeof r === 'string' && RULE.test(r)))
+    !(Array.isArray(config.allowedTools) && config.allowedTools.every((r) => typeof r === 'string' && fileableRule(r)))
   ) {
     return `\`allowedTools: ${JSON.stringify(config.allowedTools)}\` is not a list of permission rules. Give one rule per entry, a tool or a tool and what it may do, like ["Edit(**)", "Bash(npm test)"].`;
   }

@@ -48,6 +48,7 @@ import {
   programDownMessage,
   programStatus,
   programTaskId,
+  programServedLater,
   programWaitsOn,
   programsDue,
   sharedTaskId,
@@ -277,9 +278,30 @@ const forgotten = (e: Engine, id: string) =>
   );
 
 /**
- * Makes ready what the task `entry` needs beside the engine, and answers whether it is: the state folder of each factory it serves, and,
- * for a shared one, its copy of the carried files and the factories it is told. False, with a warning, where it could not, which the next
- * beat tries again.
+ * Whether the state folder of the program `d` is there for its factory, made where it is absent. False, with a warning naming the
+ * factory, where it cannot be: that factory alone is not served, and the next beat tries again.
+ * @param home The store's root folder.
+ * @param d The program, as its factory declares it.
+ */
+const stateReady = (home: string, d: Declared) =>
+  Effect.try({
+    try: () => programStateMade(home, d.factory, d.name),
+    catch: (err) => (err instanceof Error ? err.message : String(err)),
+  }).pipe(
+    Effect.as(true),
+    Effect.catch((why) =>
+      Effect.as(
+        Effect.logWarning(
+          `The program ${d.name} of ${d.factory} is not served: its state folder ${programStateDir(home, d.factory, d.name)} could not be made ready: ${why}. Put that right, and the daemon serves it within seconds.`,
+        ),
+        false,
+      ),
+    ),
+  );
+
+/**
+ * Makes ready what the task `entry` needs beside the engine and its factories' state, and answers whether it is: for a shared one, its
+ * copy of the carried files and the factories it is told. False, with a warning, where it could not, which the next beat tries again.
  * @param home The store's root folder.
  * @param entry The task, with the factories it serves from now on.
  * @param d A program it serves, or undefined where it serves none.
@@ -288,7 +310,6 @@ const forgotten = (e: Engine, id: string) =>
 const readied = (home: string, entry: KeptProgram, d: Declared | undefined, filing: boolean) =>
   Effect.try({
     try: () => {
-      if (entry.shared || filing) for (const factory of entry.factories) programStateMade(home, factory, entry.program);
       if (!entry.shared) return true;
       if (d?.carried !== undefined && !carriedPut(home, entry.id, d.carried)) return false;
       if (filing) servingForgotten(home, entry.id);
@@ -312,9 +333,10 @@ const sweptShared = Effect.fnUntraced(function* (e: Engine, home: string, kept: 
 
 /**
  * One beat over the programs `declared`: the tasks of the record and those declared read off the engine (a program restored has left the
- * record and may still have its stopped task there); the record of who serves whom written first; then what it says done, each task owed
- * filed (a stopped one forgotten first) and each owed a stop asked, and the engine woken where any was (`ENGINE_MOVED`). Answers what was
- * owed: what to file and what to stop.
+ * record and may still have its stopped task there); the state folder of each factory to serve made, one whose folder cannot be left out
+ * (`stateReady`); the record of who serves whom written before anything is told or filed; then what it says done, each task owed filed (a
+ * stopped one forgotten first) and each owed a stop asked, and the engine woken where any was (`ENGINE_MOVED`). Answers what was owed:
+ * what to file, a task no factory is ready for left out, and what to stop.
  * @param declared The programs the factories' templates declare now (`declaredPrograms`).
  */
 export const programsBeat = Effect.fn('programsBeat')(function* (declared: readonly Declared[]) {
@@ -323,8 +345,11 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
   const before = yield* keptBefore(home);
   const held = yield* heldOf(e, home, new Set([...before, ...declared].map((one) => one.id)), before);
   const due = programsDue(declared, held);
-  const file = new Set(due.file);
-  const served = declared.filter((d) => due.serve.some((s) => s.claim === d.claim));
+  const owed = declared.filter((d) => due.serve.some((s) => s.claim === d.claim));
+  const served = yield* Effect.filter(owed, (d) =>
+    d.carried === undefined && !due.file.includes(d.id) ? Effect.succeed(true) : stateReady(home, d),
+  );
+  const file = new Set(due.file.filter((id) => served.some((d) => d.id === id)));
   const kept = keptAfter(before, held, served);
   yield* Effect.sync(() => programsWritten(home, kept));
   for (const d of declared)
@@ -355,26 +380,34 @@ export const programsOnce = Effect.fn('programsOnce')(function* () {
 
 /**
  * The task a reader finds a declared program under, off the controller's record: the one that serves it, or else the one that ran it before
- * and has not ended its work for the factory (`ahead`), or else its own id, under which no task is filed yet. The record's id is not the
- * reader's own where the controller filed it from another environment (an api started with `--no-tick` beside the daemon).
+ * and has not ended its work for the factory (`ahead`), or else its own id, under which no task is filed yet, or a shared one that does
+ * not serve the factory (`without`). The record's id is not the reader's own where the controller filed it from another environment (an api
+ * started with `--no-tick` beside the daemon).
  */
 const taskOf = (kept: readonly KeptProgram[], d: Declared) => {
   const of = (named: 'factories' | 'leaving') => kept.find((one) => one.program === d.name && one[named].includes(d.factory));
   const serving = of('factories');
   const found = serving ?? of('leaving');
-  return { id: found?.id ?? d.id, shared: found?.shared ?? d.carried !== undefined, ahead: serving === undefined && found !== undefined };
+  const without = serving === undefined && (found === undefined || found.id === d.id) && kept.some((one) => one.id === d.id && one.shared);
+  return {
+    id: found?.id ?? d.id,
+    shared: found?.shared ?? d.carried !== undefined,
+    ahead: serving === undefined && found !== undefined,
+    without,
+  };
 };
 
 /**
  * Where a declared program runs, as every reader says it: its task and whether factories share it, off the record, and its status, off
  * the engine's view of that task (`programStatus`), a task every factory it serves reads alike; Waiting, naming the task, where another
- * still works for the factory.
+ * still works for the factory, or where the shared one does not serve it.
  * @param e The engine the program's task is read from.
  * @param kept The tasks the controller keeps (`programsKept`).
  * @param d The program as its factory declares it.
  */
 export const programStandAt = Effect.fn('programStandAt')(function* (e: Engine, kept: readonly KeptProgram[], d: Declared) {
-  const { id, shared, ahead } = taskOf(kept, d);
+  const { id, shared, ahead, without } = taskOf(kept, d);
+  if (without) return { id, shared, status: programServedLater(id) };
   if (ahead) return { id, shared, status: programWaitsOn(id) };
   return { id, shared, status: programStatus(heldOfView(yield* asked('view', e.view(id))), id) };
 });

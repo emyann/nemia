@@ -224,6 +224,17 @@ export const programWaitsOn = (id: string) =>
   }) satisfies ProgramStatus;
 
 /**
+ * Where a program stands while the shared task that is to run it does not serve its factory: Waiting, saying where the reason is read.
+ * @param id The shared task.
+ */
+export const programServedLater = (id: string) =>
+  ({
+    phase: 'Waiting',
+    restarts: 0,
+    message: `The program task ${id} does not serve this factory yet. It does within seconds; where it does not, the daemon's log says why: nemia daemon log.`,
+  }) satisfies ProgramStatus;
+
+/**
  * What a program's object says as its spec, of a program as its factory or its template declares it. Pure.
  * @param program The line it runs, whether factories share it, the conditions it writes, the states it gives them, the events it listens
  * to and the duties it takes.

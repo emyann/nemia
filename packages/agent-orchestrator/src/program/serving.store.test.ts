@@ -121,6 +121,45 @@ test('a factory given settings, added or removed changes what the task is told a
   assert.deepEqual(stand.stopped, [id]);
 });
 
+test('a factory whose state folder cannot be made is left out alone, at the first filing and on a live task, and served once it is put right', async () => {
+  const { root, stand, listed, beat, told, answers, servedBy, standing } = world();
+  const names = (id: string) => told(id).factories.map((one) => one.name);
+  const broken = (factory: string) => {
+    const dir = programStateDir(root, factory, 'land');
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(dir), { recursive: true });
+    fs.writeFileSync(dir, 'a file where the folder goes');
+    return () => fs.rmSync(dir);
+  };
+  const phases = async (...factories: readonly FactoryListing[]) =>
+    [...(await standing(...factories))].map(([factory, one]) => [factory, one?.phase]);
+
+  const healPress = broken('press');
+  assert.deepEqual((await beat(listed('press'))).file, [], 'a task no factory is ready for is not filed');
+  assert.equal(stand.specs.length, 0);
+  await beat(listed('mill'), listed('press'));
+  const id = lastFiled(stand);
+  assert.deepEqual([names(id), servedBy('mill'), servedBy('press')], [['mill'], id, undefined]);
+  assert.equal((await phases(listed('mill'), listed('press'))).at(1)?.[1], 'Waiting', 'press reads no task that does not serve it');
+
+  await beat(listed('mill'), listed('press'), listed('yard'));
+  assert.deepEqual(names(id), ['mill', 'yard'], 'one that joins is told beside it');
+  await beat(listed('press'), listed('yard'));
+  assert.deepEqual([names(id), servedBy('mill')], [['yard'], undefined], 'one that leaves is told beside it');
+
+  healPress();
+  await beat(listed('press'), listed('yard'));
+  answers(id);
+  assert.deepEqual([names(id), servedBy('press')], [['press', 'yard'], id]);
+  const healYard = broken('yard');
+  await beat(listed('press'), listed('yard'));
+  assert.deepEqual([names(id), servedBy('yard')], [['press'], undefined], 'one served whose folder breaks is served no more');
+  assert.equal((await phases(listed('press'), listed('yard'))).at(1)?.[1], 'Waiting');
+  healYard();
+  await beat(listed('press'), listed('yard'));
+  assert.deepEqual([names(id), stand.specs.length, stand.stopped], [['press', 'yard'], 1, []]);
+});
+
 test('a factory whose carried files changed is served by a task of its own once the shared one says it left, and joins it again after', async () => {
   const { root, stand, carried, listed, beat, told, says, answers, servedBy, standing } = world();
   const both = () => [listed('mill'), listed('press')];

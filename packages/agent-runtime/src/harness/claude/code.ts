@@ -28,7 +28,7 @@
 import { Effect, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
-import { claudeReads } from './folder.ts';
+import { claudeReads, claudeTempEnv } from './folder.ts';
 import { claudeHandedOn } from './handed.ts';
 import { claudeFolderReady, claudeTakenBack, leftRecordOf, recordsTaken } from './taken.ts';
 import { attachedRecordOf, everyRun, filesOf, isOpen, readRun } from './attached-file.ts';
@@ -185,6 +185,8 @@ export const CLAUDE_JOB_BIN = path.join(path.dirname(fileURLToPath(import.meta.u
  *   names a Claude Code (`claudeJobSpec`'s `executable`) or its `prepare` found one in `harnessBin` (`io.program`), and nothing
  *   else: the session's own environment — the task's `env`, `CLAUDE_JOB_ENV` and its telemetry — is laid by `attachedOptions` on
  *   `Options.env` inside the bin, and leaving it here would stamp the engine's own child with the session's telemetry.
+ * - `tempEnv`: the wall's temp folder named to Claude Code for its own temp files (`claudeTempEnv`), on the bin's environment, which
+ *   `attachedOptions` lays the session's from.
  * - `needsRequest`: the bin is handed the spawn request whole, which no argv could carry.
  * - `input.line`: a user message; the session is the job's own, so it names none.
  * - `input.closesOn`: its result, the line after which the bin reads nothing more; a producer prints its `type` far
@@ -213,6 +215,7 @@ export const claudeJobSpec = (executable?: string, hold?: JobHoldOptions, signIn
   ({
     name: 'claude',
     reads: claudeReads,
+    tempEnv: claudeTempEnv,
     command: (_r, io) => {
       const requestFile = io?.requestFile;
       if (requestFile === undefined)
@@ -404,7 +407,7 @@ const copiedBefore = (spec: HarnessSpec, root: string, resumeFrom: string) => {
 
 /**
  * Forgetting a session of the runner `ops`: its conversation taken back first, unless `dry`, where no release had; and beside what the
- * jobs' runner removes, a held session's own folder, once it has ended.
+ * jobs' runner removes, the session's temp folder among it, a held session's own folder, once it has ended.
  */
 const forgetOf = (ops: RunnerOps, spec: HarnessSpec, root: string) =>
   ((session, { dry }) =>

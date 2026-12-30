@@ -327,6 +327,10 @@ of its kind, never from an older file that looks alike:
   (`proposals.inPhases` filters on it and opens only the Files of the proposals it answers). A run the pass advanced without acting is
   judged once, off the views its advance read (`judgementOfRead`, handed to `informedJudgements` as `made`), where those views are every
   task it has and it waits on no run; any other is judged off a listing. `WF_VERIFY_REST=1` compares each judgement the pass made with one made afresh.
+- **A store a GET reaches reads the disk through `fileReads`** (`src/file-reads/file-reads.store.ts`), never `node:fs` straight: one left on `fs`
+  asks its paths again in each request, which `apps/api/src/request/frame-reads.test.ts` counts. A read a write judges by stays on `fs`. A
+  Buffer it returns is shared: never write into it. A GET that writes
+  what it then reads judges that write with `FileReads` given `undefined`, as `renderStaged` does, or it answers what it replaced.
 - **A served kind's `resourceVersion` is the highest revision of the records it is made of** (`WATCHED_KINDS`, `src/list-watch/kind-watch.ts`: each
   prefix of the keyspace a kind reads, and the object a key under it names): a new input of a kind's object that is a record goes into its
   table, or the object changes without a revision and a watch from one never sends it. What the informer judges from other records (a card's

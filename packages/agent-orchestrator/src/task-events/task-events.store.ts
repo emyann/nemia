@@ -10,6 +10,10 @@
  * move; the process holds the tasks the engine's last pass named warm (`warm`) and those read within its last `HELD_CALLS` calls, and
  * no other.
  *
+ * The journal of a task settled some days ago is packed (`packs.store.ts`): its entries leave `task_events` for a compressed pack, and
+ * the layer reads them, then any row appended since, as one journal, its stamp unmoved. The feed holds the rows alone, so a cursor from
+ * before a packed entry has expired.
+ *
  * The journals of before (`<store>/engine/tasks/<id>.jsonl`, `feed.jsonl`, `feed.sealed.jsonl`, `settled.jsonl`) are imported once,
  * at the daemon's start (`journalsImported`): level-triggered, from the files and the rows, so a task already imported is skipped and a
  * restart finishes an import cut short. After each batch commits the files are moved under `<store>/engine/imported/`, which is kept
@@ -20,6 +24,7 @@ import path from 'node:path';
 import { Context, Data, Effect, Option, Schema } from 'effect';
 import { keyspaceAt, keyspaceFile, type Cell, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import type { Invalid } from '../refusal/refusal.ts';
+import { jsonOf, packedDocs, packedSummaries, packedTo, packsWithoutGone, taskDocs, type PackKept } from './packs.store.ts';
 import { fileLinesOf, journalImportOf } from './task-events.ts';
 
 /**
@@ -42,7 +47,7 @@ export const FilingCheck = Context.Reference<(tx: KeyTxn) => Effect.Effect<void,
 /** A mark of a settled task: its attempts. */
 export type TaskMark = { readonly taskId: string; readonly attempts: number };
 
-/** What `forget` took: the lines (rows), the bytes of their entries, and the lines of each task. */
+/** What `forget` took: the lines (rows and packed entries), the bytes of their entries, and the lines of each task. */
 export type TaskForgotten = {
   readonly linesForgotten: number;
   readonly bytesForgotten: number;
@@ -85,6 +90,13 @@ const attemptAwaited = (entry: unknown) =>
 
 const STARTED = `SELECT COUNT(*) AS n FROM task_events WHERE task = ? AND json_extract(doc, '$.kind') = 'starting'`;
 
+/** The cursor of the first entry of a row of `tasks`, packed or not: what tells a task from one forgotten and filed again. */
+const FIRST = `COALESCE((SELECT first_cursor FROM packed_tasks WHERE task = tasks.id),
+  (SELECT cursor FROM task_events WHERE task = tasks.id AND seq = 1), 0)`;
+
+/** A journal's stamp: how many entries it has and the cursor of its first. */
+const stampOf = (events: number, first: number) => `${events}/${first}`;
+
 /**
  * The `warm` calls a task read and not warm is kept through: an orchestrator's pass ticks the engine up to three times (`tickedOnce`, then
  * `ENGINE_AGAIN` hand-offs, `src/tick/tick.verb.ts`), each naming warm, and reads its tasks between the first and the second, so three
@@ -94,9 +106,10 @@ const HELD_CALLS = 4;
 
 /**
  * What a process keeps between calls: the entries of the tasks the engine's last pass named warm and of those read within the last
- * `HELD_CALLS` `warm` calls, the call each was last read at (`readAt`), the calls so far, and which the warm ones are.
+ * `HELD_CALLS` `warm` calls, the call each was last read at (`readAt`), the calls so far, which the warm ones are, and the pack it read
+ * last.
  */
-type Kept = {
+type Kept = PackKept & {
   readonly entries: Map<string, unknown[]>;
   readonly firsts: Map<string, number>;
   readonly readAt: Map<string, number>;
@@ -104,17 +117,9 @@ type Kept = {
   warm: ReadonlySet<string>;
 };
 
-/** A JSON text as the value it holds. */
-const jsonOf = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
-
-/** The entries of a task's rows after `from`, in order. */
-const entriesAfter = (open: Effect.Effect<Keyspace, Invalid>, task: string, from: number) =>
-  Effect.flatMap(open, (keyspace) =>
-    Effect.map(
-      keyspace.rows.all<{ doc: string }>('SELECT doc FROM task_events WHERE task = ? AND seq > ? ORDER BY seq', [task, from]),
-      (rows) => rows.map((row) => jsonOf(row.doc)),
-    ),
-  );
+/** The entries of a task after its first `from`, in order, packed or in their rows. */
+const entriesAfter = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept, task: string, from: number) =>
+  Effect.flatMap(open, ({ rows }) => Effect.map(taskDocs(rows, task, from, kept), (docs) => docs.map((doc) => jsonOf(doc))));
 
 /** What the layer reads of a task: the ids, a task's entries (past what this process holds), and which are warm. */
 const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
@@ -124,26 +129,34 @@ const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
   ),
   /**
    * Each task's stamp, by its id: how many entries it has and the row of its first, so it moves with an append and with a task forgotten
-   * and filed again. No entry is read.
+   * and filed again, and stands as the task is packed. No entry is read.
    */
   stamps: Effect.flatMap(open, (keyspace) =>
     Effect.map(
-      keyspace.rows.all<{ id: string; events: number; first: number | null }>(
-        'SELECT id, events, (SELECT cursor FROM task_events WHERE task = tasks.id AND seq = 1) AS first FROM tasks',
-      ),
-      (rows) => new Map(rows.map((row) => [row.id, `${row.events}/${row.first ?? 0}`])),
+      keyspace.rows.all<{ id: string; events: number; first: number }>(`SELECT id, events, ${FIRST} AS first FROM tasks`),
+      (rows) => new Map(rows.map((row) => [row.id, stampOf(row.events, row.first)])),
     ),
   ),
   /**
-   * The task's entries in order; none for a task with no row. Its rows are read past those this process holds, and not at all where
+   * What was said of each packed journal as it was packed (`packWritten`), by task, with the stamp the task had then: one that stands at
+   * that stamp says so still. No pack is read.
+   */
+  summaries: Effect.flatMap(open, (keyspace) =>
+    Effect.map(
+      packedSummaries(keyspace.rows),
+      (rows) => new Map(rows.map((row) => [row.task, { stamp: stampOf(row.events, row.first), summary: row.summary }])),
+    ),
+  ),
+  /**
+   * The task's entries in order; none for a task with no row. They are read past those this process holds, and not at all where
    * the task's last `seq` (`events`) did not move since.
    * @param taskId The task.
    */
   read: (taskId: string) =>
     Effect.gen(function* () {
       const keyspace = yield* open;
-      const [row] = yield* keyspace.rows.all<{ events: number; first: number | null }>(
-        'SELECT events, (SELECT MIN(cursor) FROM task_events WHERE task = tasks.id) AS first FROM tasks WHERE id = ?',
+      const [row] = yield* keyspace.rows.all<{ events: number; first: number }>(
+        `SELECT events, ${FIRST} AS first FROM tasks WHERE id = ?`,
         [taskId],
       );
       const held = kept.entries.get(taskId) ?? [];
@@ -155,21 +168,21 @@ const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
       }
       const refiled = row.events < held.length || (held.length > 0 && kept.firsts.get(taskId) !== row.first);
       const entries = refiled
-        ? yield* entriesAfter(open, taskId, 0)
+        ? yield* entriesAfter(open, kept, taskId, 0)
         : row.events === held.length
           ? held
-          : [...held, ...(yield* entriesAfter(open, taskId, held.length))];
+          : [...held, ...(yield* entriesAfter(open, kept, taskId, held.length))];
       kept.entries.set(taskId, entries);
-      kept.firsts.set(taskId, row.first ?? 0);
+      kept.firsts.set(taskId, row.first);
       kept.readAt.set(taskId, kept.calls);
       return [...entries];
     }),
   /**
-   * The task's entries in order, all read from its rows and none kept: what a walk of every task reads each through, so that it leaves
-   * no store of finished tasks in memory.
+   * The task's entries in order, all read from its pack and its rows and none kept: what a walk of every task reads each through, so
+   * that it leaves no store of finished tasks in memory.
    * @param taskId The task.
    */
-  readOnce: (taskId: string) => entriesAfter(open, taskId, 0),
+  readOnce: (taskId: string) => entriesAfter(open, kept, taskId, 0),
   /**
    * The tasks the engine's last pass left unsettled, which it reads again: kept in memory from now on, with those read within the last
    * `HELD_CALLS` calls; every other dropped.
@@ -208,7 +221,9 @@ const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
             const attempt = attemptAwaited(entry);
             if (attempt !== undefined) {
               const [started] = yield* tx.rows.all<{ n: number }>(STARTED, [taskId]);
-              if (attempt !== (started?.n ?? 0) + 1) return yield* Effect.fail(new TaskRefused({ taskId, reason: 'AttemptOutOfOrder' }));
+              const packed = (yield* packedDocs(tx.rows, taskId, kept)).filter((doc) => kindOf(jsonOf(doc)) === 'starting').length;
+              if (attempt !== packed + (started?.n ?? 0) + 1)
+                return yield* Effect.fail(new TaskRefused({ taskId, reason: 'AttemptOutOfOrder' }));
             }
             const seq = (row?.events ?? 0) + 1;
             if (row === undefined) yield* tx.rows.run('INSERT INTO tasks (id, events) VALUES (?, 0)', [taskId]);
@@ -219,7 +234,7 @@ const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
         .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err))),
     ),
   /**
-   * Removes the tasks and their rows, and says what it took.
+   * Removes the tasks, their rows and what the packs hold of them, and says what it took.
    * @param taskIds The tasks to forget.
    */
   forget: (taskIds: readonly string[]) =>
@@ -229,14 +244,26 @@ const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
           Effect.gen(function* () {
             const linesByTask: Record<string, number> = {};
             let bytesForgotten = 0;
+            const packs = new Set<number>();
             for (const ids of chunks(taskIds)) {
               for (const row of yield* tx.rows.all<{ task: string; n: number; bytes: number }>(FORGOTTEN_SQL(ids), ids)) {
                 linesByTask[row.task] = row.n;
                 bytesForgotten += row.bytes;
               }
+              for (const row of yield* tx.rows.all<{ task: string; pack: number; events: number; bytes: number }>(
+                `SELECT task, pack, events, bytes FROM packed_tasks WHERE task IN (${marks(ids)})`,
+                ids,
+              )) {
+                linesByTask[row.task] = (linesByTask[row.task] ?? 0) + row.events;
+                bytesForgotten += row.bytes;
+                packs.add(row.pack);
+              }
+              yield* tx.rows.run(`DELETE FROM packed_tasks WHERE task IN (${marks(ids)})`, ids);
               yield* tx.rows.run(`DELETE FROM task_events WHERE task IN (${marks(ids)})`, ids);
               yield* tx.rows.run(`DELETE FROM tasks WHERE id IN (${marks(ids)})`, ids);
             }
+            yield* packsWithoutGone(tx, [...packs]);
+            kept.last = undefined;
             for (const id of taskIds) {
               kept.entries.delete(id);
               kept.firsts.delete(id);
@@ -250,11 +277,13 @@ const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
     ),
 });
 
-/** What the layer reads of the engine's feed: the entries after a row, and the rows each task has. */
+/** What the layer reads of the engine's feed: the entries after a row, and the entries each task has. */
 const feedOver = (open: Effect.Effect<Keyspace, Invalid>) => ({
   /**
    * Every entry after the row `after`, each with its task, and the cursor to read on from: the last row read; at the feed's end the
-   * last row ever written, and with none ever written `after` itself. Never expired: the rows are not bounded.
+   * last row ever written, and with none ever written `after` itself. An entry packed has left the feed: a cursor from before the last
+   * one packed is answered `expired`, that entry's cursor, with the rows kept after `after`, and is read on from past it. The rows are
+   * read before the packs, so a packing between the two is said and never missed.
    * @param after The id of the row to read after.
    */
   feed: (after: number) =>
@@ -265,14 +294,16 @@ const feedOver = (open: Effect.Effect<Keyspace, Invalid>) => ({
           [after],
         );
         const entries = rows.map((row) => ({ taskId: row.task, event: jsonOf(row.doc) }));
+        const floor = yield* packedTo(keyspace.rows);
+        const expired = after < floor ? { expired: floor } : {};
         const last = rows.at(-1)?.cursor;
-        if (last !== undefined) return { entries, cursor: last };
+        if (last !== undefined) return { entries, cursor: Math.max(last, floor), ...expired };
         const [end] = yield* keyspace.rows.all<{ id: number }>(END);
-        return { entries, cursor: end !== undefined && end.id > 0 ? end.id : after };
+        return { entries, cursor: end !== undefined && end.id > 0 ? end.id : after, ...expired };
       }),
     ),
   /**
-   * How many rows each of `taskIds` has, 0 for a task with none.
+   * How many entries each of `taskIds` has, packed ones included since a forget takes them too, 0 for a task with none.
    * @param taskIds The tasks.
    */
   feedLines: (taskIds: readonly string[]) =>
@@ -280,11 +311,11 @@ const feedOver = (open: Effect.Effect<Keyspace, Invalid>) => ({
       Effect.gen(function* () {
         const counts: Record<string, number> = Object.fromEntries(taskIds.map((id) => [id, 0]));
         for (const ids of chunks(taskIds))
-          for (const row of yield* keyspace.rows.all<{ task: string; n: number }>(
-            `SELECT task, COUNT(*) AS n FROM task_events WHERE task IN (${marks(ids)}) GROUP BY task`,
+          for (const row of yield* keyspace.rows.all<{ id: string; events: number }>(
+            `SELECT id, events FROM tasks WHERE id IN (${marks(ids)})`,
             ids,
           ))
-            counts[row.task] = row.n;
+            counts[row.id] = row.events;
         return counts;
       }),
     ),
@@ -326,7 +357,7 @@ const marksOver = (open: Effect.Effect<Keyspace, Invalid>) => ({
  * @param open Opens the keyspace the rows are in.
  */
 export const taskEventRows = (open: Effect.Effect<Keyspace, Invalid>) => {
-  const kept: Kept = { entries: new Map(), firsts: new Map(), readAt: new Map(), calls: 0, warm: new Set() };
+  const kept: Kept = { entries: new Map(), firsts: new Map(), readAt: new Map(), calls: 0, warm: new Set(), last: undefined };
   return { ...readsOver(open, kept), ...writesOver(open, kept), ...feedOver(open), ...marksOver(open) };
 };
 
@@ -335,6 +366,21 @@ export const taskEventRows = (open: Effect.Effect<Keyspace, Invalid>) => {
  * @public
  */
 export type TaskEventRows = ReturnType<typeof taskEventRows>;
+
+/**
+ * The ids of the store's tasks that begin with `start`, in order, by a range of the primary key: no entry is read.
+ * @param home The store's root folder.
+ * @param start What the ids begin with, one character at least.
+ */
+export const taskIdsFrom = (home: string, start: string) =>
+  Effect.flatMap(keyspaceAt(keyspaceFile(home)), (keyspace) => {
+    const last = start.length - 1;
+    const past = `${start.slice(0, last)}${String.fromCharCode(start.charCodeAt(last) + 1)}`;
+    return Effect.map(
+      keyspace.rows.all<{ id: string }>('SELECT id FROM tasks WHERE id >= ? AND id < ? ORDER BY id', [start, past]),
+      (rows) => rows.map((row) => row.id),
+    );
+  });
 
 /** What an import did: the tasks it took, the event rows, the lines skipped (torn), and the files it moved. */
 export type JournalsImported = { readonly tasks: number; readonly events: number; readonly skipped: number; readonly moved: number };

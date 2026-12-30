@@ -144,6 +144,35 @@ const lineOf = (steps: readonly StepView[], kinds: Record<string, string> = {}) 
     },
   }) as unknown as RunDetail;
 
+/** Who asked for a field: the step's agent `planner`, or the step `design` itself. */
+const [ASKED_BY_AGENT, ASKED_BY_STEP] = [
+  { by: 'agent', name: 'planner', file: 'planner.schema.json' },
+  { by: 'step', name: 'design', file: 'design.schema.json' },
+] as const;
+
+/** The design step, its closeout saying who asked for each field: its agent's, one of them empty and one not given, then its own two. */
+const owned = {
+  ...design,
+  ...remembered(
+    measured(
+      stepOf(CODES.done, [
+        tryOf(1, CODES.done, true, {
+          ...DESIGNED,
+          output: { ...DESIGNED.output, handsOver: 'spec', reversible: true },
+          schema: { ...DESIGNED.schema, handsOver: { type: 'string' }, reversible: { type: 'boolean' } },
+          missing: ['open'],
+          owners: {
+            ...Object.fromEntries(Object.keys(DESIGNED.schema).map((field) => [field, ASKED_BY_AGENT])),
+            handsOver: ASKED_BY_STEP,
+            reversible: ASKED_BY_STEP,
+          },
+        }),
+      ]),
+    ),
+  ),
+  spec: design.spec,
+} satisfies StepView;
+
 /** The command node that lands the change, which failed. */
 const landing = {
   ...stepOf(CODES.failed, [{ ...tryOf(1, CODES.failed, true, null), message: 'exit 1: the branch does not hold its base' }]),
@@ -186,6 +215,26 @@ const reviewing = (name: string) =>
     name,
     spec: specOf('reviewer', ['spec'], 'findings', 'opus', 'high'),
   }) satisfies StepView;
+
+/** The reviewing step with nothing found: the field of the thing it makes is empty, and its closeout says who asked for each. */
+const foundNone = {
+  ...measured(
+    stepOf(CODES.done, [
+      tryOf(1, CODES.done, true, {
+        ...REVIEWED,
+        summary: 'Nothing found.',
+        output: { ...REVIEWED.output, findings: [], again: 'no' },
+        owners: {
+          findings: { by: 'agent', name: 'reviewer', file: 'reviewer.schema.json' },
+          read: { by: 'agent', name: 'reviewer', file: 'reviewer.schema.json' },
+          again: { by: 'step', name: 'review', file: 'review.schema.json' },
+        },
+      }),
+    ]),
+  ),
+  name: 'review',
+  spec: specOf('reviewer', ['spec'], 'findings', 'opus', 'high'),
+} satisfies StepView;
 
 /** Two reviews of one spec, and the step that takes the findings of both. */
 const REVIEWS = lineOf([design, reviewing('review'), reviewing('security'), toCome('respond', 'builder', ['findings'], 'change')]);
@@ -368,6 +417,14 @@ const ANSWERED_IN_CLOSEOUT = gateRun({
 export const PAGES = {
   closeoutAnswers: { run: ANSWERED_IN_CLOSEOUT, step: 'design' },
   closeout: { run: lineOf([intake, design, toCome('implement', 'builder', ['spec'], 'change')]), step: 'design' },
+  fields: {
+    run: {
+      ...lineOf([intake, owned, toCome('implement', 'builder', ['spec'], 'change')]),
+      workflowPage: { from: 'factory', workflow: 'build', factory: FACTORY, repo: null },
+    } as RunDetail,
+    step: 'design',
+  },
+  fieldsNoPage: { run: lineOf([design, foundNone, toCome('respond', 'builder', ['findings'], 'change')]), step: 'review' },
   rounds: { run: lineOf([design, implementAt(3), toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   older: { run: lineOf([design, implementAt(2), toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },
   running: { run: lineOf([design, working, toCome('review', 'reviewer', ['change'], 'verdict')]), step: 'implement' },

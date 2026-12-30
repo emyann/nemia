@@ -78,7 +78,12 @@ export const TABLE_ABOUT: Record<string, string> = {
     'What the feed carries of the older lines it dropped, one row at most: the id of the last of them, and what they last said of each thing.',
   feed_imports: 'The old feed files this store has taken into the feed table, each by its digest, so that none is taken twice.',
   tasks: "The runtime's tasks, one row each, with how many events it holds and the settled mark the engine kept of it.",
-  task_events: "The runtime's tasks' events, one row each in order, whose id is the cursor the engine's feed is read by.",
+  task_events:
+    "The runtime's tasks' events not packed yet, one row each in order, whose id is the cursor the engine's feed is read by. Those of a task that settled some days ago are in a pack.",
+  task_packs:
+    'The packed events of settled tasks, one row for each pack, which holds those of several tasks compressed together, with the cursor of the last of them.',
+  packed_tasks:
+    'Which pack holds the events of each packed task, one row for each, with how many they are, their bytes, the cursor of the first and what the disk measure reads of them.',
   task_imports:
     "The imports of the runtime's journal files into the task rows, each with its counts: the latest starts the hold of the copy.",
   files: 'The files the store keeps, one row for each, with their digest, size and document.',

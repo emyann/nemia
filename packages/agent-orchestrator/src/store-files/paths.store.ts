@@ -162,12 +162,16 @@ const walked = async (top: string, ofStep: boolean) => {
 /** What a listing reads of a step's `closeout.json`: what it hands over, each a path, a file by its path, or a value. */
 const closeoutIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ artifacts: Schema.Array(Schema.Unknown) })));
 
-/** The paths under the step's folder its `closeout.json` names as files, but what the run writes there: none where it does not read. */
-const namedIn = async (home: string, id: string, step: string) => {
+/**
+ * The paths under the step's folder that `told`, the artifacts its closeout told the runtime, and its `closeout.json` name as files, but
+ * what the run writes there. The run leaves a file it did not find out of `closeout.json`, so `told` alone says what was missing from the
+ * start; a node that files no task told nothing, and a closeout that does not read names nothing.
+ */
+const namedIn = async (home: string, id: string, step: string, told: readonly unknown[]) => {
   const text = await orGone(fs.promises.readFile(path.join(folderOf(home, id, step), HANDED_CLOSEOUT), 'utf8'), '');
   const said = Option.match(closeoutIn(text), { onNone: () => [], onSome: (closeout) => closeout.artifacts });
   const top = `/${path.posix.join('runs', id, 'artifacts', step)}/`;
-  return said.flatMap((one) => {
+  return [...said, ...told].flatMap((one) => {
     const file = typeof one === 'string' ? one : (one as { path?: unknown } | null)?.path;
     if (typeof file !== 'string') return [];
     const from = file.indexOf(top);
@@ -184,16 +188,17 @@ const namedIn = async (home: string, id: string, step: string) => {
  * @param home The store's root folder.
  * @param id The run's id.
  * @param step The step whose folder it is, or `BESIDE_STEP`.
- * @param named Whether its closeout is of the try listed: an earlier try's names nothing this one owes.
+ * @param told The artifacts the closeout of the try listed told the runtime, none for a node that files no task; null where that try signed
+ * no closeout, so the one in the folder is an earlier try's and names nothing this one owes.
  */
-export const folderListed = async (home: string, id: string, step: string, named: boolean) => {
+export const folderListed = async (home: string, id: string, step: string, told: readonly unknown[] | null) => {
   const top = folderOf(home, id, step);
   const ofStep = step !== BESIDE_STEP;
   if (!(await orGone(fs.promises.lstat(top), undefined))?.isDirectory())
     return { files: new Map<string, FileSeen>(), missed: [] as string[] };
   const files = await walked(top, ofStep);
   const missed: string[] = [];
-  for (const rel of ofStep && named ? await namedIn(home, id, step) : [])
+  for (const rel of ofStep && told !== null ? await namedIn(home, id, step, told) : [])
     if (!files.has(rel) && (await orGone(fs.promises.lstat(path.join(top, rel)), undefined)) === undefined) missed.push(rel);
   return { files, missed };
 };

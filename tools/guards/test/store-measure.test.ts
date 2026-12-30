@@ -51,10 +51,10 @@ import {
 } from '../../store-measure/daemon.ts';
 import { seedArgsOf, type SeedRecord } from '../../store-measure/seed.ts';
 import { tasksIn } from '../../store-measure/served.ts';
-import { entriesIn, programsForgotten, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
+import { entriesIn, packBytesOf, programsForgotten, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
-import { countedNow, kindsOf, mostOf, readsByKind, storeKindOf } from '../../store-measure/paths.ts';
+import { countedNow, kindsOf, mostOf, readsByKind, repeatedOf, storeKindOf } from '../../store-measure/paths.ts';
 import type { CountsSaid } from '../../store-measure/counting.ts';
 import { keptArgsOf, keptIn, namedFile } from '../../store-measure/kept.ts';
 import { entryArgsOf } from '../../store-measure/entry.ts';
@@ -1057,10 +1057,34 @@ test("a counted path is a kind of the copy, of the store it came from, or else t
   });
 });
 
+test('the reads are told by the call made, and a call asked of one path twice is named with its count, an existence check among them', () => {
+  const [wf, ae] = ['/copy/wf', '/copy/ae'];
+  const was = { reads: new Map([[`stat ${wf}/inbox`, 1]]), looks: new Map<string, number>(), tables: new Map<string, number>() };
+  const now = {
+    reads: new Map([
+      [`stat ${wf}/inbox`, 4],
+      [`stat ${wf}/queue`, 1],
+      [`read ${wf}/inbox`, 2],
+    ]),
+    looks: new Map([[`exists ${wf}/cordon`, 5]]),
+    tables: new Map<string, number>(),
+  };
+  const { reads, byCall, repeated } = readsByKind(now, was, [wf, ae]);
+  assert.deepEqual({ reads, byCall }, { reads: 6, byCall: { stat: 4, read: 2 } });
+  assert.deepEqual(repeated, { paths: 3, most: { 'exists wf/cordon': 5, 'stat wf/inbox': 3, 'read wf/inbox': 2 } });
+  const many = new Map(Array.from({ length: 50 }, (_, i) => [`stat ${wf}/${i}`, 2] as const));
+  const counted = repeatedOf(many, [wf, ae]);
+  assert.equal(counted.paths, 50, 'every one is counted, though a report names the first ones alone');
+  assert.ok(Object.keys(counted.most).length < 50);
+});
+
 const AT = Date.parse('2026-12-30T00:00:00Z');
 
-/** A store of a run finished ten days before `AT`, one a day before it and one in flight, its tables holding what the walk reads. */
-const walkedStore = () => {
+/**
+ * A store of a run finished ten days before `AT`, one a day before it and one in flight, its tables holding what the walk reads; the
+ * finished run's journal in its rows, in a store from before the packs, which has no table of them, or packed.
+ */
+const walkedStore = (journal: 'whole' | 'packed' = 'whole') => {
   const from = scratch('store-measure-kept-');
   const plant = (file: string, text = 'four') => {
     fs.mkdirSync(path.dirname(path.join(from, file)), { recursive: true });
@@ -1084,7 +1108,11 @@ const walkedStore = () => {
   const closeout = {
     artifacts: [{ path: '/live/runs/old-1/artifacts/plan/first.md' }, { path: 'lost.md' }, { name: 'a value', value: '1' }],
   };
-  db.prepare('INSERT INTO task_events VALUES (?, ?)').run('old-1-plan', JSON.stringify({ kind: 'ended', nativeId: 's-1', closeout }));
+  const ended = JSON.stringify({ kind: 'ended', nativeId: 's-1', closeout });
+  if (journal === 'packed') {
+    db.exec('CREATE TABLE task_packs (doc BLOB)');
+    db.prepare('INSERT INTO task_packs VALUES (?)').run(packBytesOf([{ task: 'old-1-plan', docs: ['{"kind":"filed"}', ended] }]));
+  } else db.prepare('INSERT INTO task_events VALUES (?, ?)').run('old-1-plan', ended);
   db.close();
   plant('runs/old-1/artifacts/plan/closeout.json', JSON.stringify({ artifacts: [{ path: 'sub/last.md' }] }));
   for (const file of ['first.md', 'sub/last.md', 'scratch.txt', 'checks/c.log']) plant(`runs/old-1/artifacts/plan/${file}`);
@@ -1099,6 +1127,8 @@ const walkedStore = () => {
     'factories/acme/harness/claude/projects/-frozen-ab/s-1.jsonl',
     'factories/acme/harness/claude/projects/-live-runs-new-1-home-ab/s-2.jsonl',
     'engine/runs/claude/ae_old_1_plan_1.stdout',
+    'engine/runs/program/ae_program_acme_land_0a1b2c3d_1.stdout',
+    'engine/runs/machine/ae_upgrade_m1_1.stdout',
     'files/gone/a.png',
     'files/acme/b.png',
   ])
@@ -1132,8 +1162,21 @@ test("the walk tells the files a closeout of any try names, and what is left by 
   assert.deepEqual(kept.left['transcripts']?.over['3'], { runs: 1, files: 1, bytes: 4 }, 'by its session, whatever its folder is named');
   assert.equal(kept.left['transcripts']?.runs, 2, "and by its folder's name where the journal names no session");
   assert.equal(kept.left['runtime files of its tasks']?.over['7'].runs, 1);
+  assert.deepEqual(
+    kept.left['runtime files of its tasks']?.noRun,
+    { names: 2, files: 2, bytes: 8 },
+    "a program's file and one of a job of Nemia's own",
+  );
   assert.equal(kept.left['run caches']?.runs, 0, 'a kind nobody left is said, at none');
   assert.equal(fs.readdirSync(from, { recursive: true }).length, before, 'the store itself was not written');
+});
+
+test('a journal that was packed says the same closeouts and sessions to the walk as one in its rows', () => {
+  const kept = (journal: 'whole' | 'packed') => {
+    const { handed, left } = keptIn({ from: walkedStore(journal), at: AT, json: undefined });
+    return { handed, left };
+  };
+  assert.deepEqual(kept('packed'), kept('whole'));
 });
 
 test("a closeout's file is found under its step's folder, and one elsewhere is no file of the step", () => {
@@ -1859,6 +1902,13 @@ test('a page measure beside a baseline says each figure, the baseline and their 
     .split('\n')
     .find((line) => line.startsWith('| requests, picture'));
   assert.ok(dash?.endsWith('| — | — |'), 'a figure the baseline lacks is a dash');
+  const [before, after] = ['page3.json', 'page4.json'].map((name) => pageMeasureRead(path.join(path.dirname(PAGE_BASELINE), name)));
+  const readiness = after?.served?.routes.find((one) => one.route === '/api/readiness')?.read.reads;
+  assert.equal(before?.served?.visits[0]?.repeated, undefined, 'a report from before the calls were counted');
+  assert.ok(
+    after && before && comparedWith(after, before).includes(`| /api/readiness | ${readiness} | 1548 |`),
+    'an address is set beside a baseline that counted no call',
+  );
   const baseline = pageMeasureRead(PAGE_BASELINE);
   assert.equal(baseline.seed?.rounds, 5);
   assert.ok(baseline.visits.length >= 1);

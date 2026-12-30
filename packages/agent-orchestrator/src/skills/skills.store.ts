@@ -9,6 +9,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { AGENTS_FOLDER, SKILLS_FOLDER, WorkflowError } from '../step/step.ts';
 import { linkRefusal, textIn } from '../folder/folder.ts';
 import { skillNameRefusal, skillTurnCost, type SkillCost, type SkillsFound } from '../agents/agents.ts';
@@ -46,7 +47,7 @@ export function skillRead(name: string, dir: string) {
   if (linked) return { ...none, error: linked.message };
   let text: string;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = fileReads.readFileSync(file, 'utf8');
   } catch (err) {
     return { ...none, error: `${file} cannot be read (${err instanceof Error ? err.message : String(err)}).` };
   }
@@ -93,11 +94,11 @@ export function givenSkills(skills: readonly string[], found: SkillsFound) {
 export function skillFolders(dir: string) {
   let names: string[];
   try {
-    names = fs.readdirSync(dir).sort();
+    names = fileReads.readdirSync(dir).sort();
   } catch {
     return [];
   }
-  return names.filter((name) => fs.statSync(path.join(dir, name, 'SKILL.md'), { throwIfNoEntry: false })?.isFile());
+  return names.filter((name) => fileReads.statSync(path.join(dir, name, 'SKILL.md'), { throwIfNoEntry: false })?.isFile());
 }
 
 /**
@@ -107,7 +108,9 @@ export function skillFolders(dir: string) {
  * @param name The skill's name.
  */
 export function skillDirIn(roots: readonly string[], name: string) {
-  const dir = roots.map((root) => path.join(root, name)).find((at) => fs.lstatSync(path.join(at, 'SKILL.md'), { throwIfNoEntry: false }));
+  const dir = roots
+    .map((root) => path.join(root, name))
+    .find((at) => fileReads.lstatSync(path.join(at, 'SKILL.md'), { throwIfNoEntry: false }));
   return dir ?? null;
 }
 
@@ -119,7 +122,7 @@ export function skillDirIn(roots: readonly string[], name: string) {
 export function skillText(dir: string) {
   if (skillLinkRefusal(dir)) return '';
   try {
-    return fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+    return fileReads.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
   } catch {
     return '';
   }
@@ -143,7 +146,7 @@ export function skillOthers(dir: string) {
     if ('refused' in file || file.path === 'SKILL.md') return [];
     let bytes: Uint8Array;
     try {
-      bytes = fs.readFileSync(file.real);
+      bytes = fileReads.readFileSync(file.real);
     } catch {
       return [];
     }

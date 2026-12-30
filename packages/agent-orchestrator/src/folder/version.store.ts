@@ -3,9 +3,9 @@
  * read is refused rather than made over what changed. The board lists it, and `nemia apply -f workflow.yaml` and `remove` take it back.
  */
 import { createHash } from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { frontmatterKey } from '../former/former.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { textIn } from './folder.ts';
@@ -43,7 +43,7 @@ const addedSkillsIn = (text: string) =>
 function filesOf(dir: string) {
   let names: string[];
   try {
-    names = fs
+    names = fileReads
       .readdirSync(dir, { withFileTypes: true })
       .filter((e) => !e.isDirectory())
       .map((e) => e.name)
@@ -53,7 +53,7 @@ function filesOf(dir: string) {
   }
   const read = (name: string) => {
     try {
-      const bytes = fs.readFileSync(path.join(dir, name));
+      const bytes = fileReads.readFileSync(path.join(dir, name));
       if (/\.(md|json)$/.test(name)) return bytes.toString('utf8');
       return textIn(bytes) ?? { bytes: createHash('sha256').update(bytes).digest('hex') };
     } catch (err) {

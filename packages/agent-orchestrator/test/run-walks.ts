@@ -844,7 +844,11 @@ const RUNS: Record<string, Walk[]> = {
     },
   ],
   'products.list': [
-    { name: 'a run with no row has nothing to list', walk: ({ door }) => act(door.products.list(idOf('w-products-never'))), says: false },
+    {
+      name: 'a run with no row has nothing to list',
+      walk: ({ door }) => act(door.products.list(idOf('w-products-never'), () => Effect.succeed([]))),
+      says: false,
+    },
   ],
   'products.of': [
     {

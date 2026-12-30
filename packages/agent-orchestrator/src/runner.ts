@@ -541,6 +541,7 @@ export { hireList, hireObject } from './factory/object/hire.verb.ts';
 export { settingOrigin } from './factory/hire/hire.ts';
 export { templatedKeys } from './template/templated.store.ts';
 export { TemplateReadings, templateReadingsLayer } from './template/readings.verb.ts';
+export { FileReads, fileReadsLayer, lookClosed, lookOpened, readingIn, type ReadsHeld } from './file-reads/file-reads.store.ts';
 export { stepBringerLayer } from './factory/applied/add-ons.verb.ts';
 export { StepBringer } from './script-gone/script-gone.store.ts';
 export { volumeList, volumeObject } from './factory/object/volume.verb.ts';

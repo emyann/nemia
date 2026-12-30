@@ -6,7 +6,7 @@
  * - Every agent takes `every-agent.deny.yaml` (a push, a kill by name, a session by hand, the workspace's harness settings, GitHub's
  * merge), and
  *   denies nothing of the store: the wall a session runs behind holds that (the orchestrator's `check-wall.boundary.test.ts`).
- * - The three that work on the repository (Seldon, Agora, Grace) deny `gh` whole.
+ * - The four that read or work on what GitHub holds (Seldon, Agora, Grace, Hypatia) deny `gh` whole.
  * - None lists its tools: each has its harness's own. Three are read-only (Iris, Agora, Usher) by their instructions alone,
  *   which each says in so many words.
  *
@@ -31,10 +31,10 @@ import { copyOf, onGithub, rendered, SDLC } from './template.ts';
 const READ_ONLY = ['agora', 'iris', 'usher'];
 
 /** The agents that deny `gh` whole. */
-const HOST = ['agora', 'grace', 'seldon'];
+const HOST = ['agora', 'grace', 'hypatia', 'seldon'];
 
 /** Every agent of the team. */
-const TEAM = ['agora', 'grace', 'iris', 'seldon', 'usher'];
+const TEAM = ['agora', 'grace', 'hypatia', 'iris', 'seldon', 'usher'];
 
 /** gh whole, denied by a line of each of `HOST`. */
 const GH = ['Bash(gh)', 'Bash(gh:*)'];
@@ -230,7 +230,7 @@ test('each shared deny refuses a call of the list', () => {
   assert.deepEqual(idle, []);
 });
 
-test('three agents refuse gh, and Grace reads a red CI', () => {
+test('four agents refuse gh, and Grace reads a red CI', () => {
   for (const agent of HOST) assert.deepEqual(runsOf('shipped', agent, [bash('gh pr merge 1'), bash('gh')]), [], agent);
   const reads: Call[] = ['actions_list', 'get_job_logs', 'pull_request_read'].map((tool) => ({ tool: `mcp__github__${tool}` }));
   assert.deepEqual(runsOf('github', 'grace', [...reads, bash('git commit -m x')]), [...reads.map(shown), 'Bash(git commit -m x)']);
@@ -275,7 +275,7 @@ test('the refused-call paragraph is in RULES.md, which every step holds, and in 
 /** The opening of the paragraph that makes an agent read-only, which its fence does not. */
 const READ_ONLY_WORDS = 'You are read-only, and it is yours to keep';
 
-test("each read-only agent's instructions say it is read-only, since its fence does not hold it; those of the two who write do not", () => {
+test("each read-only agent's instructions say it is read-only, since its fence does not hold it; those of the three who write do not", () => {
   const says = [...promptsOf(SDLC)].filter(([, text]) => text.replace(/\s+/g, ' ').includes(READ_ONLY_WORDS)).map(([file]) => file);
   assert.deepEqual(
     says.sort(),

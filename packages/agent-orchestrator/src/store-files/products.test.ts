@@ -272,7 +272,7 @@ describe('the runs of a pass', () => {
     const db = new DatabaseSync(file);
     try {
       db.exec(`DROP INDEX runs_products_due_index; ALTER TABLE runs DROP COLUMN products_seen; DROP TABLE products; DROP TABLE product_folders;
-        DELETE FROM effect_sql_migrations WHERE migration_id > 25`);
+        DELETE FROM effect_sql_migrations WHERE migration_id > 26`);
     } finally {
       db.close();
     }

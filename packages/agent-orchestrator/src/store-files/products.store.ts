@@ -41,12 +41,15 @@ export type Product = ProductRow & { readonly path: string };
 /** A files folder of a run as its rows say it: when it was last listed, null while it was not yet, and the files in it. */
 type ProductFolder = { readonly step: string; readonly listedAt: string | null; readonly products: readonly Product[] };
 
+/** The artifacts the closeout of a task told the runtime, by the task: none where it told none, or its journal does not read. */
+export type Told = (task: string) => Effect.Effect<readonly unknown[], Refusal>;
+
 /** The Run door's products: which runs a listing may be due of, the listing of one, and what its rows say. */
 export type ProductMethods = {
   /** The runs whose row moved since a listing last looked at them, those at work first. */
   readonly due: () => Effect.Effect<readonly string[], Refusal>;
-  /** List each files folder of the run that is due: whether one was. */
-  readonly list: (id: RunId) => Effect.Effect<boolean, Refusal>;
+  /** List each files folder of the run that is due, what each signed try's closeout named asked of `told`: whether one was. */
+  readonly list: (id: RunId, told: Told) => Effect.Effect<boolean, Refusal>;
   /** The run's files folders that have a row, by step: one with no row, or no `listedAt`, was not listed yet. */
   readonly of: (id: RunId) => Effect.Effect<readonly ProductFolder[], Refusal>;
 };
@@ -245,12 +248,18 @@ const listingWritten = (
 /** What a read of the disk rejects with, as the defect it is: the caller says it and goes on to the next run. */
 const read = <A>(ask: () => Promise<A>) => Effect.promise(ask);
 
+/** What the closeout of the folder's try told of its artifacts, as `folderListed` takes it: null where that try signed none. */
+const toldOf = ({ facts, named }: Facing, told: Told) => {
+  if (!named) return Effect.succeed(null);
+  return facts.task === null || facts.removed ? Effect.succeed([]) : told(facts.task);
+};
+
 /**
  * One look at the run's files folders, each that is due listed: `overtaken` where another write came between, to be looked at afresh.
  * `over` says the run is over whatever its row says, as a removal of its files knows. A run with nothing due is said looked at, and
  * announced to nobody.
  */
-const lookedAt = (home: string, marking: Marking, id: string, over = false) =>
+const lookedAt = (home: string, marking: Marking, id: string, told: Told, over: boolean) =>
   Effect.gen(function* () {
     const ks = yield* marking.held;
     const run = ks === undefined ? undefined : yield* runToList(ks, id);
@@ -268,7 +277,8 @@ const lookedAt = (home: string, marking: Marking, id: string, over = false) =>
     const still = new Set<string>();
     const changes: Change[] = [];
     for (const folder of due) {
-      const seen = yield* read(() => folderListed(home, id, folder.step, folder.named));
+      const said = yield* toldOf(folder, told);
+      const seen = yield* read(() => folderListed(home, id, folder.step, said));
       if (seen.files.size > 0) still.add(folder.step);
       changes.push(...changesOf(folder, folder.row === undefined ? [] : yield* productsAt(ks, folder.row.id), seen));
     }
@@ -279,10 +289,10 @@ const lookedAt = (home: string, marking: Marking, id: string, over = false) =>
  * List each files folder of the run that is due, whatever pass or verb asks: whether one was. A listing another write overtook is taken
  * again, so the last word on a folder is of a walk no write came after.
  */
-const listed = (home: string, marking: Marking, id: string, over = false) =>
+const listed = (home: string, marking: Marking, id: string, told: Told, over = false) =>
   Effect.gen(function* () {
-    let look = yield* lookedAt(home, marking, id, over);
-    while (look === 'overtaken') look = yield* lookedAt(home, marking, id, over);
+    let look = yield* lookedAt(home, marking, id, told, over);
+    while (look === 'overtaken') look = yield* lookedAt(home, marking, id, told, over);
     return look === 'listed';
   });
 
@@ -304,7 +314,7 @@ const foldersOf = (ks: Keyspace, id: string) =>
 export const productMethods = (home: string, marking: Marking) => {
   const methods: ProductMethods = {
     due: () => Effect.flatMap(marking.held, (ks) => (ks === undefined ? Effect.succeed([]) : runsToLookAt(ks))),
-    list: (id) => listed(home, marking, id),
+    list: (id, told) => listed(home, marking, id, told),
     of: (id) => Effect.flatMap(marking.held, (ks) => (ks === undefined ? Effect.succeed([]) : foldersOf(ks, id))),
   };
   return methods;
@@ -316,8 +326,12 @@ const asked = (marking: Marking, id: string, more: (tx: KeyTxn) => Effect.Effect
     ks === undefined ? Effect.void : Effect.asVoid(marking.inside((tx) => Effect.andThen(more(tx), runPutIfThere(tx, id, 'products')))),
   );
 
-/** A listing beside a removal, which it never stops: one that fails leaves the run due, and the sweep says why. */
-const listedBeside = (home: string, marking: Marking, id: string) => Effect.ignoreCause(listed(home, marking, id, true));
+/**
+ * A listing beside a removal, which it never stops: one that fails leaves the run due, and the sweep says why. It asks no journal: a file
+ * not there as Nemia removes them is not told from one removed.
+ */
+const listedBeside = (home: string, marking: Marking, id: string) =>
+  Effect.ignoreCause(listed(home, marking, id, () => Effect.succeed([]), true));
 
 /**
  * The run's files directory removed, and its rows made to say so: what is there is listed first, so its sizes are known; that Nemia removes

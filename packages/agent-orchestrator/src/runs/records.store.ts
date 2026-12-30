@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Actor } from 'objects';
 import { Effect, Option, Schema } from 'effect';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { StoreConfig } from '../config/config.store.ts';
 import { keepRun, keptRun } from './kept-runs.store.ts';
 import { fromThrow } from '../door/door.store.ts';
@@ -858,4 +859,4 @@ export const markedKeyspace = (home: string) => keyspaceAt(keyspaceFile(home));
  * @param home The store's root folder.
  */
 export const markedKeyspaceHeld = (home: string) =>
-  Effect.suspend(() => (fs.existsSync(keyspaceFile(home)) ? markedKeyspace(home) : Effect.succeed(undefined)));
+  Effect.suspend(() => (fileReads.existsSync(keyspaceFile(home)) ? markedKeyspace(home) : Effect.succeed(undefined)));

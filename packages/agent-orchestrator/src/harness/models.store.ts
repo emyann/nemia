@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { Option, Schema } from 'effect';
 import path from 'node:path';
 import type { ListedModel } from 'agent-runtime/vocabulary';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 
 /** The file, in the store's root (`$WF_ROOT`). */
 const MODELS_FILE = 'models.json';
@@ -56,7 +57,7 @@ export function recordedModels(home: string) {
   if (home === '') return {} satisfies ModelRecord as ModelRecord;
   let text: string;
   try {
-    text = fs.readFileSync(modelsFile(home), 'utf8');
+    text = fileReads.readFileSync(modelsFile(home), 'utf8');
   } catch {
     return {} satisfies ModelRecord as ModelRecord;
   }

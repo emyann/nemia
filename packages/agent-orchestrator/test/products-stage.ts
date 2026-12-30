@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
+import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { memoryKeyspace, type Keyspace } from '../src/keyspace/keyspace.store.ts';
 import { RunId } from '../src/record/record.model.ts';
@@ -12,6 +13,7 @@ import { stepTaskId, type Run, type StepRecord } from '../src/record/record.ts';
 import { runRecords } from '../src/runs/records.store.ts';
 import { runPut } from '../src/runs/rows.store.ts';
 import { RunDoor, runDoorChecked } from '../src/runs/runs.store.ts';
+import { engineOf, EngineService } from '../src/runtime-client.ts';
 import { productsOnce } from '../src/store-files/products.verb.ts';
 import { aRun } from './run-walks.ts';
 
@@ -53,6 +55,7 @@ export const runOf = (steps: Run['steps'], id: string = ID) => ({ ...aRun(id), i
  */
 export const storeOf = (ks: Keyspace, home = fs.mkdtempSync(path.join(ROOT, 's-')), through: Keyspace = ks) => {
   const door = runDoorChecked(runRecords(home, Effect.succeed(through), Effect.succeed(through)));
+  const engine = engineOf(testEngine().layer);
   const folder = (step: string, id: string = ID) => path.join(home, 'runs', id, 'artifacts', step);
   return {
     home,
@@ -75,7 +78,8 @@ export const storeOf = (ks: Keyspace, home = fs.mkdtempSync(path.join(ROOT, 's-'
       ),
     /** The run over, as the run controller writes it. */
     over: (id: string = ID) => run(ks.within((tx) => runPut(tx, id, 'status', { state: 'finished', open: 0 }))),
-    pass: (said?: Map<string, string>) => run(Effect.provideService(productsOnce(said), RunDoor, door)),
+    pass: (said?: Map<string, string>) =>
+      run(productsOnce(said).pipe(Effect.provideService(RunDoor, door), Effect.provideService(EngineService, engine))),
     /** Each folder with a row: `null` where it was not listed yet, else each path and its state. */
     rows: async (id: string = ID) =>
       Object.fromEntries(

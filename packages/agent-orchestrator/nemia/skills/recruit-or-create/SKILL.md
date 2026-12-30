@@ -63,7 +63,7 @@ None fits, or the person wants their own. Write it with them, one question at a 
 Where the step hands on rich data, or its gate asks for a decision, build the step whole by Nemia's builtin skill for it, read with
 `nemia get skills build-a-step -o yaml`. Else:
 
-1. Draft the agent as an object in your own folder, `drafts/<factory>/<name>.yaml`, the schema its `output` names in `spec.output`, and show
+1. Draft the agent as an object in your memory, `memory/drafts/<factory>/<name>.yaml`, the schema its `output` names in `spec.output`, and show
    it. `nemia apply -f <file> --dry-run` checks it and writes nothing.
 2. `nemia apply -f <file>`: it prompts.
 3. `nemia agents run user <name> --brief "<words>"`, on a brief small enough to read in a minute, and bring what it did.

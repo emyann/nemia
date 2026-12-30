@@ -4,12 +4,12 @@
  * it. Asked `again`, for a workspace made before and gone since, it is made on its branch as the branch stands, and refused, saying
  * `sourceGone`, where the branch is gone too; what it does of what it finds is `worktreeMake`'s. Each branch of `also` is merged into it,
  * in order; a merge that conflicts is left conflicted, markers and all, since resolving it is the step's work. Then what `.worktreeinclude`
- * lists in `repo` and git ignores there is copied in, never over a file already there, never from outside the repository, and never a
- * `node_modules`, which the orchestrator makes. Asked with `given`, the folder `given.from` is then written whole at `given.to` of the
- * worktree, kept out of git by a `.gitignore` of `*` (`givenCopy`). Takes `{ repo, at, run, leaf, from, also, given?, again? }`; answers `{
- * workspace, branch, conflicts, notes, given? }`: `at`, `name`, the paths left unmerged, what a person should hear of the copies and of a
- * merge that failed, and `given.to` once copied. Refuses a `repo` that is no directory, an `at` that holds a worktree on another branch, a
- * cut git will not make, in git's words, and a copy `givenCopy` refuses.
+ * lists in `repo` and git ignores there is copied in, never over a file already there, never through a link the worktree holds, never from
+ * outside the repository, and never a `node_modules`, which the orchestrator makes. Asked with `given`, the folder `given.from` is then
+ * written whole at `given.to` of the worktree, kept out of git by a `.gitignore` of `*` (`givenCopy`). Takes `{ repo, at, run, leaf,
+ * from, also, given?, again? }`; answers `{ workspace, branch, conflicts, notes, given? }`: `at`, `name`, the paths left unmerged, what a
+ * person should hear of the copies and of a merge that failed, and `given.to` once copied. Refuses a `repo` that is no directory, an `at`
+ * that holds a worktree on another branch, a cut git will not make, in git's words, and a copy `givenCopy` refuses.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -117,16 +117,40 @@ const inside = (root: string, real: string) => {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 };
 
-/** `rel` of `repo` copied to `at`, never over a file already there: a note when it could not be. */
+/** Whether `file` is a link itself, wherever it leads, and one that leads nowhere included. */
+const isLink = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+
+/** The first folder on the way to `rel` of `at` that is a link, by its path from `at`; undefined where none is. */
+const linkOnWay = (at: string, rel: string) => {
+  const folders = path.normalize(rel).split(path.sep).slice(0, -1);
+  return folders.map((_, i) => path.join(...folders.slice(0, i + 1))).find((folder) => isLink(path.join(at, folder)));
+};
+
+/**
+ * `rel` of `repo` copied to `at`, never over a file already there and never through a link there, which could lead out of the worktree: a
+ * note for each path a link left out, and one when the copy failed. A link that stands there as the main checkout has it is what an earlier
+ * ask copied, and is no note.
+ */
 function copied(repo: string, at: string, rel: string) {
+  const leftOut = (left: string, link: string) =>
+    `.worktreeinclude: left out ${left} — ${link} is a link in the worktree, which a copy never follows: remove it from the branch, and the next worktree cut from it gets the copy`;
   const to = path.join(at, rel);
+  const notes: string[] = [];
+  const written = (source: string, target: string) => {
+    if (!isLink(target)) return true;
+    const link = path.relative(at, target);
+    if (!isLink(source) || fs.readlinkSync(source) !== fs.readlinkSync(target)) notes.push(leftOut(link, link));
+    return false;
+  };
   try {
+    const onWay = linkOnWay(at, rel);
+    if (onWay !== undefined) return [leftOut(rel, onWay)];
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.cpSync(path.join(repo, rel), to, { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true });
-    return [];
+    fs.cpSync(path.join(repo, rel), to, { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true, filter: written });
   } catch (err) {
-    return [`.worktreeinclude: could not copy ${rel} — ${(err as Error).message}`];
+    notes.push(`.worktreeinclude: could not copy ${rel} — ${(err as Error).message}`);
   }
+  return notes;
 }
 
 /**

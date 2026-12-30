@@ -123,11 +123,17 @@ function databaseBytes(wf: string) {
   return fs.statSync(path.join(wf, 'db', 'state.db')).size;
 }
 
-/** The Run door's products over the served store: the runs due, and the listing of one. */
-const productsOf = ({ orch, env }: Served) => {
+/** The runtime's view of a task, as far as a listing reads it. */
+type Told = { readonly state: { readonly attempts: readonly { readonly closeout?: unknown }[] } };
+
+/** The Run door's products over the served store: the runs due, and the listing of one, its closeouts read off their journals. */
+const productsOf = ({ orch, env, engine }: Served) => {
+  const view = engine.view as (task: string) => Effect.Effect<Told>;
+  const told = (task: string) =>
+    Effect.map(view(task), ({ state }) => (state.attempts.at(-1)?.closeout as { artifacts?: unknown[] } | undefined)?.artifacts ?? []);
   const root = orch.storeRootLayer(env);
   const due = Effect.flatMap(orch.RunDoor, (door) => door.products.due()).pipe(Effect.provide(root));
-  const list = (id: string) => Effect.flatMap(orch.RunDoor, (door) => door.products.list(id as never)).pipe(Effect.provide(root));
+  const list = (id: string) => Effect.flatMap(orch.RunDoor, (door) => door.products.list(id as never, told)).pipe(Effect.provide(root));
   return { due: () => Effect.runPromise(due), list: (id: string) => Effect.runPromise(list(id)) };
 };
 

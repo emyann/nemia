@@ -138,7 +138,7 @@ describe('a read of the runs searches by a key', () => {
 
   test("a run's files folders and the files of each, by their keys", async () => {
     const ks = await stored();
-    await runtime.runPromise(Effect.flatMap(RunDoor, (door) => door.products.list(RunId.read('aaaa'))));
+    await runtime.runPromise(Effect.flatMap(RunDoor, (door) => door.products.list(RunId.read('aaaa'), () => Effect.succeed([]))));
     await runtime.runPromise(
       ks.within((tx) =>
         tx.rows.run(

@@ -106,6 +106,8 @@ export { credentialKeptNow, mintStandingToken } from './src/token/token.store.ts
 export { uploadLinkMinted } from './src/pairing/pairing.store.ts';
 import { CardName } from './src/inbox/inbox.model.ts';
 import { thawed } from './src/runs/kept-runs.store.ts';
+import { taskDocs } from './src/task-events/packs.store.ts';
+import { journalsPackedOnce } from './src/task-events/pack.verb.ts';
 import { taskEntriesInserted, taskEventRows } from './src/task-events/task-events.store.ts';
 export { taskStoreOps } from './src/runtime-client.ts';
 
@@ -1287,6 +1289,8 @@ export const readAsks = (root: string, id: string) => runsNow(root).asks.read(id
  */
 export const readAnswers = (root: string, id: string) => runsNow(root).asks.answers(id);
 export { RECORD_CEILING } from './src/keyspace/keyspace.store.ts';
+/** A pack of tasks' journals as the store's `task_packs` holds one, made and read: for a tool that reads a copy's database alone. */
+export { journalsOfPack, packBytesOf } from './src/task-events/packs.store.ts';
 export { runKey } from './src/runs/run-keys.ts';
 
 /**
@@ -1426,18 +1430,20 @@ export const taskEntriesOf = (root: string, taskId: string) =>
   Effect.runSync(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => taskEventRows(Effect.succeed(keyspace)).read(taskId)));
 
 /**
- * The raw text of every entry's row of the task `taskId` in the store `root`, in order: what is stored, not what it parses to.
+ * The raw text of every entry of the task `taskId` in the store `root`, in order, packed or in its row: what is stored, not what it
+ * parses to.
  * @param root The store's root folder.
  * @param taskId The task.
  */
 export const taskDocsOf = (root: string, taskId: string) =>
-  Effect.runSync(
-    Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) =>
-      Effect.map(keyspace.rows.all<{ doc: string }>('SELECT doc FROM task_events WHERE task = ? ORDER BY seq', [taskId]), (rows) =>
-        rows.map((row) => row.doc),
-      ),
-    ),
-  );
+  Effect.runSync(Effect.flatMap(keyspaceAt(keyspaceFile(root)), ({ rows }) => taskDocs(rows, taskId, 0, { last: undefined })));
+
+/**
+ * The journals of the store `root` packed as the daemon's sweep would at `now`: how many, into how many packs, and the bytes of each.
+ * @param root The store's root folder.
+ * @param now The time the sweep is made at, in milliseconds.
+ */
+export const journalsPackedAt = (root: string, now: number) => Effect.runPromise(journalsPackedOnce(root, now));
 
 /**
  * A session token planted at the store `root`, as its row: the token itself, so a request may present it, and what it vouches for. A
@@ -1505,7 +1511,8 @@ export const taskIdsOf = (root: string) =>
   Effect.runSync(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => taskEventRows(Effect.succeed(keyspace)).list));
 
 /**
- * What the store `root` holds of the runtime's tasks: how many, their events, and the bytes of their entries as JSON lines.
+ * What the store `root` holds of the runtime's tasks: how many, their events, and the bytes of their entries as JSON lines, those packed
+ * included.
  * @param root The store's root folder.
  */
 export const taskRowsCounted = (root: string) =>
@@ -1513,7 +1520,9 @@ export const taskRowsCounted = (root: string) =>
     Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) =>
       Effect.map(
         keyspace.rows.all<{ tasks: number; events: number; bytes: number }>(
-          'SELECT (SELECT COUNT(*) FROM tasks) AS tasks, COUNT(*) AS events, COALESCE(SUM(LENGTH(doc) + 1), 0) AS bytes FROM task_events',
+          `SELECT (SELECT COUNT(*) FROM tasks) AS tasks, SUM(events) AS events, SUM(bytes) AS bytes FROM (
+             SELECT COUNT(*) AS events, COALESCE(SUM(OCTET_LENGTH(doc) + 1), 0) AS bytes FROM task_events
+             UNION ALL SELECT COALESCE(SUM(events), 0), COALESCE(SUM(bytes + events), 0) FROM packed_tasks)`,
         ),
         ([row]) => row ?? { tasks: 0, events: 0, bytes: 0 },
       ),

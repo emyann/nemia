@@ -76,7 +76,7 @@ const removal = (said: boolean) => async () => {
 
 describe('killed at any of its writes, and finished by the next pass', () => {
   test.each([
-    ['a listing', 2, (s: Store) => s.door.products.list(ID)],
+    ['a listing', 2, (s: Store) => s.door.products.list(ID, () => Effect.succeed([]))],
     ['a prune of files not listed yet', 4, pruned],
   ] as const)('%s, cut after each of its transactions', async (_said, least, act) => {
     let cuts = 0;

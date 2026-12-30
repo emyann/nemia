@@ -1,0 +1,62 @@
+{
+  "type": "object",
+  "properties": {
+    "question": {
+      "type": "string",
+      "description": "The question, the leading option and the criteria that would settle it, word for word from the brief."
+    },
+    "evidence": {
+      "type": "array",
+      "description": "What this angle found, each with its source. Empty where it had nothing to do or found nothing, and `unchecked` then says which.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "finding": {
+            "type": "string",
+            "description": "What was found, in a sentence or two."
+          },
+          "source": {
+            "type": "string",
+            "description": "Where it was read: a file and its line, a commit, a page's address, or the command run."
+          },
+          "read": {
+            "type": "string",
+            "description": "The day it was read, YYYY-MM-DD."
+          },
+          "excerpt": {
+            "type": "string",
+            "description": "The passage the finding rests on, word for word, or the lines the command printed."
+          }
+        },
+        "required": [
+          "finding",
+          "source",
+          "read",
+          "excerpt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "leaning": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The option this evidence favours, and why, or null where it favours none."
+    },
+    "unchecked": {
+      "type": "array",
+      "description": "What could not be read, run or settled, why, and what would settle it. An angle with nothing to do gives one line that opens with `Nothing to do:` and says why; one that looked and found nothing says where it looked. Empty when none of these holds.",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "question",
+    "evidence",
+    "leaning",
+    "unchecked"
+  ],
+  "additionalProperties": false
+}

@@ -1254,11 +1254,11 @@
     },
     {
       "term": "Output declarer",
-      "meaning": "who declares a field of a step's merged output, served on each field's owner (`status.steps[].output.owners`, `packages/objects/src/workflow.ts`): the step's `agent`, or the `step` itself (`OUTPUT_DECLARERS`, `packages/objects/src/words.ts`).",
+      "meaning": "who declares a field of a step's merged output, served on each field's owner (`status.steps[].output.owners`, `packages/objects/src/workflow.ts`), and on a run's closeout off the run's frozen step (`owners` of `StepCloseout`, `packages/objects/src/run-tries.ts`): the step's `agent`, or the `step` itself (`OUTPUT_DECLARERS`, `packages/objects/src/words.ts`).",
       "type": "OutputDeclarerBy",
       "lifecycle": {
         "is": "not-a-lifecycle",
-        "why": "worked out from the step's files at each read, never stored by the reader"
+        "why": "worked out from the step's files, or the run's frozen step, at each read, never stored by the reader"
       }
     },
     {

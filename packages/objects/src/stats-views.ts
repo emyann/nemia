@@ -7,7 +7,7 @@
  */
 import { Schema } from 'effect';
 import { describedNumber } from './meta.ts';
-import { STATS_INSIGHT_ACTIONS, STATS_INSIGHT_KINDS, STATS_INSIGHT_RULES, STATS_SESSION_KINDS } from './words.ts';
+import { STATS_ACTIVITIES, STATS_INSIGHT_ACTIONS, STATS_INSIGHT_KINDS, STATS_INSIGHT_RULES, STATS_SESSION_KINDS } from './words.ts';
 import { STATS_MARK_KINDS, StatsHeadline, StatsHealth } from './stats-read.ts';
 
 const text = (description: string) => Schema.String.annotate({ description });
@@ -355,3 +355,45 @@ export const StatsChecks = Schema.Struct({
   ),
 });
 export type StatsChecks = typeof StatsChecks.Type;
+
+const idleFigures = {
+  measuredMs: count('The ms the daemon saw, at work or idle; time it was down is not in it.'),
+  idleMs: count('The ms with no session and no check at work and none queued for a slot: the four reasons together.'),
+  share: measured('The idle time over the time measured, from 0 to 1; null where nothing was measured.'),
+  emptyMs: count('The idle ms with no run open and nothing queued.'),
+  personMs: count('The idle ms with a run that asked something of a person.'),
+  outsideMs: count('The idle ms with every open run waiting on something else: CI, a program or another run.'),
+  heldMs: count('The idle ms with work kept back by the pause or for memory.'),
+};
+
+const idleOf = {
+  now: Schema.NullOr(
+    Schema.Struct({
+      state: Schema.Literals(STATS_ACTIVITIES).annotate({
+        description: 'At work (busy), or idle and why: held, waiting on a person, waiting outside, or empty.',
+      }),
+      since: text('When the idle time began, whatever its reasons since, or when the work did, as an ISO 8601 time.'),
+    }),
+  ).annotate({ description: 'What it is doing now; null where the daemon has not looked for two minutes.' }),
+  range: Schema.Struct(idleFigures).annotate({ description: 'The figures over the range.' }),
+  before: Schema.NullOr(Schema.Struct(idleFigures)).annotate({
+    description: 'The same figures over the window before; null where nothing was measured there.',
+  }),
+  days: list(Schema.Struct({ day: text('The UTC day, as YYYY-MM-DD.'), ...idleFigures }), 'The figures of each day of the range.'),
+};
+
+/** `view=idle`: how long each factory, and all of them together, sat idle and why. */
+export const StatsIdle = Schema.Struct({
+  view: Schema.Literal('idle').annotate({ description: 'The view this answer is of.' }),
+  from: text('The first day of the range, as YYYY-MM-DD: the first day measured where none was asked.'),
+  to: text('The last day of the range, as YYYY-MM-DD.'),
+  before: Schema.Struct({
+    from: text('The first day of the window before.'),
+    to: text('The last day of the window before.'),
+  }).annotate({ description: 'The same number of UTC days just before the range, both ends included.' }),
+  total: Schema.Struct(idleOf).annotate({
+    description: 'All the factories together: idle while none of them was at work, measured on its own and never their sum.',
+  }),
+  factories: list(Schema.Struct({ factory: text('The factory.'), ...idleOf }), 'A row per factory measured, by name.'),
+});
+export type StatsIdle = typeof StatsIdle.Type;

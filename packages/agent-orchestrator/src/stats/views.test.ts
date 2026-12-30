@@ -61,7 +61,10 @@ const runOn = (day: string) =>
     clock: { wallMs: 10, sessionsMs: 6, checksMs: 2, personMs: 1, slotMs: 0, runsMs: 0, cardsMs: 0, restMs: 1 },
   }) satisfies RunFact;
 
-const viewOf = (facts: Partial<Facts>, view: StatsQuery['view'], query: StatsQuery = {}) =>
+/** The query of a view worked out from the runs: every one but the idle time. */
+type RunsQuery = Parameters<typeof statsViewOf>[1];
+
+const viewOf = (facts: Partial<Facts>, view: RunsQuery['view'], query: Omit<RunsQuery, 'view'> = {}) =>
   statsViewOf({ tries: [], runs: [], frozen: [], ...facts }, { view, ...RANGE, ...query }, NOW);
 
 /** Each field a view of a tab answers that the whole read keeps for itself. */
@@ -235,7 +238,7 @@ describe('the views of the stats, each over the range and the same number of day
         attempt('2026-12-13', 'after'),
       ],
     };
-    const namesOf = (view: StatsQuery['view'], query: StatsQuery = {}) => {
+    const namesOf = (view: RunsQuery['view'], query: Omit<RunsQuery, 'view'> = {}) => {
       const answer = viewOf(facts, view, query);
       return answer !== undefined && 'sessions' in answer ? answer.sessions.map((s) => s.name) : undefined;
     };

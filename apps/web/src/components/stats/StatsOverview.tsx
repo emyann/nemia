@@ -5,6 +5,7 @@ import { Body, Headline, Label, Skeleton } from 'ui/ds';
 import { dollars } from 'ui/facts/money';
 import { BLOCKED_MEANS, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { useStatsView } from '@/lib/useStatsView';
+import { IdleBlock } from './IdleBlock';
 import { StatsFactoryPanel } from './StatsFactoryPanel';
 import { StatsInsights } from './StatsInsights';
 import { cardsOf, NumberCard } from './StatsShared';
@@ -161,9 +162,9 @@ function OverviewReading() {
 }
 
 /**
- * The Overview tab: the factory's four numbers with their change against the window before, its steps, its spend, the actions its agents
- * were refused, and what is worth a look, with the factory beside it where the page has room and under it where it has not. Reads only
- * its own view for the range.
+ * The Overview tab: the factory's four numbers with their change against the window before, its steps, its idle time, its spend, the
+ * actions its agents were refused, and what is worth a look, with the factory beside it where the page has room and under it where it has
+ * not. Reads its own view for the range, and the idle time.
  */
 export function StatsOverview({ factory, ...asked }: StatsTabProps) {
   const read = useStatsView('overview', factory, asked);
@@ -194,6 +195,7 @@ export function StatsOverview({ factory, ...asked }: StatsTabProps) {
             ))}
           </div>
           <StepsStrip data={data} range={range} />
+          <IdleBlock factory={factory} range={asked.range} span={asked.span} />
           <div className="grid gap-6 @3xl/stats:grid-cols-2">
             <Spend data={data} range={range} />
             <Blocked data={data} range={range} />

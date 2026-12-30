@@ -35,6 +35,7 @@ import {
   StatsChecks,
   StatsFactories,
   StatsHeadlineView,
+  StatsIdle,
   StatsOverview,
   StatsSkills,
   StatsSteps,
@@ -289,7 +290,7 @@ export const StatsQuery = {
   view: Schema.optionalKey(
     Schema.Literals(STATS_VIEWS).annotate({
       description:
-        'What to answer: all (the default, the whole read with its tallies), headline, factories (every factory side by side and the machine), or one tab of the Stats page: overview, steps, agents, skills or checks. Only all takes by and tally.',
+        'What to answer: all (the default, the whole read with its tallies), headline, factories (every factory side by side and the machine), or one tab of the Stats page: overview, steps, agents, skills or checks; or idle, how long each factory sat idle and why, which only a factory filters. Only all takes by and tally.',
     }),
   ),
   from: Schema.optionalKey(Schema.String.annotate({ description: 'The first UTC day of the range, as YYYY-MM-DD.' })),
@@ -347,6 +348,7 @@ export const Stats = Schema.Union([
   StatsAgents,
   StatsSkills,
   StatsChecks,
+  StatsIdle,
 ]).annotate({
   description:
     "The answer of the view asked: the whole read (all), the headline, every factory side by side and the machine (factories), or a tab's overview, steps, agents, skills or checks.",
@@ -712,7 +714,7 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   ),
   HttpApiEndpoint.get('stats', '/api/stats', { query: StatsQuery, success: Stats, error: readErrors }).annotate(
     OpenApi.Description,
-    "Reads the flow numbers of every run in the store over the range and filters asked, as one view: all (the default, each group's numbers with tallies, the runs that did not read and the system's health), headline, factories (every factory side by side, with the machine they share), or a tab of the Stats page (overview, steps, agents, skills, checks), each comparing the range with the same number of days just before it; the overview also carries its Insights, which fixed rules find over the range and the window before. Answers Stats.",
+    "Reads the flow numbers of every run in the store over the range and filters asked, as one view: all (the default, each group's numbers with tallies, the runs that did not read and the system's health), headline, factories (every factory side by side, with the machine they share), or a tab of the Stats page (overview, steps, agents, skills, checks), each comparing the range with the same number of days just before it; the overview also carries its Insights, which fixed rules find over the range and the window before; and idle, how long each factory and all of them together had no session and no check at work, by day and by reason, with what each is doing now. Answers Stats.",
   ),
   HttpApiEndpoint.get('paused', '/api/pause', {
     query: IncludeQuery,

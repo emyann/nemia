@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { StatsFactories } from 'objects';
+import type { StatsFactories, StatsIdle } from 'objects';
 import { CutFrame, Rereading, TextLink, ReadTrouble } from '@/components/look';
 import { Reading } from 'ui/parts';
 import { Body, Headline, Label, Skeleton } from 'ui/ds';
@@ -7,14 +7,29 @@ import { quotaQuery } from '@/lib/api/quota';
 import { durationWords } from '@/lib/duration';
 import { dollars } from 'ui/facts/money';
 import { statsRangeSearch } from '@/lib/routeLoads';
-import { changeOf, changeWords, RANGE_WORDS, statsSpanOf, type StatsRange } from '@/lib/stats';
+import { changeOf, changeWords, permille, RANGE_WORDS, shareWords, statsSpanOf, type StatsRange } from '@/lib/stats';
 import { useNow } from 'ui/parts';
-import { useStatsAcross } from '@/lib/useStatsView';
+import { useIdle, useStatsAcross } from '@/lib/useStatsView';
+import { IdleBlock } from './IdleBlock';
 import { RangeButtons } from './StatsRange';
 import { cardsOf, NumberCard, QuotaMeter } from './StatsShared';
 
-/** A factory's row of the view. */
-type Row = StatsFactories['factories'][number];
+/** A factory's row: its figures of the view, undefined where it had no run and no try, and its idle time, undefined where none was read. */
+type Row = {
+  readonly factory: string;
+  readonly ran: StatsFactories['factories'][number] | undefined;
+  readonly idle: StatsIdle['factories'][number] | undefined;
+};
+
+/** A row per factory: those the view answers in its order, then those that only sat idle, by name. */
+const rowsOf = (ran: StatsFactories['factories'], idle: StatsIdle['factories'] = []) => {
+  const idleBy = new Map(idle.map((one) => [one.factory, one]));
+  const named = new Set(ran.map((one) => one.factory));
+  return [
+    ...ran.map((one) => ({ factory: one.factory, ran: one, idle: idleBy.get(one.factory) })),
+    ...idle.filter((one) => !named.has(one.factory)).map((one) => ({ factory: one.factory, ran: undefined, idle: one })),
+  ] satisfies readonly Row[];
+};
 
 /**
  * One figure of a factory's row: its label, its value, and its change against the window before in text, or that there is none.
@@ -44,46 +59,44 @@ function RowFigure({ label, value, now, before }: { label: string; value: string
 /** A cent figure for a change: a dollar amount in whole cents, null staying null. */
 const cents = (usd: number | null) => (usd === null ? null : Math.round(usd * 100));
 
+/** The figures of a window a factory did not run in: none. */
+const NOT_RUN = { runs: null, spentUsd: null, costPerRun: null, timePerRun: null, gateWaitMs: null };
+
+/** A length of time to the minute, or that none was measured. */
+const spanWords = (ms: number | null) => (ms === null ? '—' : durationWords(ms, 'minute'));
+
 /**
  * A factory's row: its name, linking to its own Stats page at the same range, and its figures against the window before. Narrow, its
- * name stands on top and its figures in two columns under it.
+ * name stands on top and its figures in two columns under it; wider, three to a line beside it, and all six on one where they fit.
  * @param props The row's props.
- * @param props.row The factory's figures.
+ * @param props.row The factory's figures and its idle time.
  * @param props.range The range, which the link keeps.
  */
-function FactoryRow({ row, range }: { row: Row; range: StatsRange }) {
-  const { range: now, before } = row;
+function FactoryRow({ row: { factory, ran, idle }, range }: { row: Row; range: StatsRange }) {
+  const now = ran?.range ?? NOT_RUN;
+  const before = ran?.before ?? NOT_RUN;
   return (
     <li
-      data-stats-factory={row.factory}
-      className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-outline-variant p-4 first:border-t-0 @3xl/stats:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,1fr))]"
+      data-stats-factory={factory}
+      className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-outline-variant p-4 first:border-t-0 @3xl/stats:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] @5xl/stats:grid-cols-[minmax(0,1.4fr)_repeat(6,minmax(0,1fr))]"
     >
-      <div className="col-span-2 min-w-0 @3xl/stats:col-span-1">
+      <div className="col-span-2 min-w-0 @3xl/stats:col-span-1 @3xl/stats:row-span-2 @5xl/stats:row-span-1">
         <Body size="large" className="m-0 break-words font-medium">
-          <TextLink to="/factories/$factory/stats" params={{ factory: row.factory }} search={statsRangeSearch({ range })}>
-            {row.factory}
+          <TextLink to="/factories/$factory/stats" params={{ factory }} search={statsRangeSearch({ range })}>
+            {factory}
           </TextLink>
         </Body>
       </div>
-      <RowFigure label="Runs" value={String(now.runs)} now={now.runs} before={before?.runs ?? null} />
-      <RowFigure label="Spent" value={dollars(now.spentUsd)} now={cents(now.spentUsd)} before={cents(before?.spentUsd ?? null)} />
+      <RowFigure label="Runs" value={String(now.runs ?? '—')} now={now.runs} before={before.runs} />
+      <RowFigure label="Spent" value={dollars(now.spentUsd)} now={cents(now.spentUsd)} before={cents(before.spentUsd)} />
+      <RowFigure label="Cost per run" value={dollars(now.costPerRun)} now={cents(now.costPerRun)} before={cents(before.costPerRun)} />
+      <RowFigure label="Time per run" value={spanWords(now.timePerRun)} now={now.timePerRun} before={before.timePerRun} />
+      <RowFigure label="Waiting on you" value={spanWords(now.gateWaitMs)} now={now.gateWaitMs} before={before.gateWaitMs} />
       <RowFigure
-        label="Cost per run"
-        value={dollars(now.costPerRun)}
-        now={cents(now.costPerRun)}
-        before={cents(before?.costPerRun ?? null)}
-      />
-      <RowFigure
-        label="Time per run"
-        value={now.timePerRun === null ? '—' : durationWords(now.timePerRun, 'minute')}
-        now={now.timePerRun}
-        before={before?.timePerRun ?? null}
-      />
-      <RowFigure
-        label="Waiting on you"
-        value={now.gateWaitMs === null ? '—' : durationWords(now.gateWaitMs, 'minute')}
-        now={now.gateWaitMs}
-        before={before?.gateWaitMs ?? null}
+        label="Idle"
+        value={shareWords(idle?.range.share ?? null)}
+        now={permille(idle?.range.share)}
+        before={permille(idle?.before?.share)}
       />
     </li>
   );
@@ -151,14 +164,17 @@ function AcrossReading() {
 }
 
 /**
- * The Stats page across factories: the range, four number cards over every factory together, a row for each factory against the window
- * before, and the machine beside them where the page has room, under them where it has not. It reads one view for the range.
- * It takes the range the address names.
+ * The Stats page across factories: the range, four number cards over every factory together, how long none was at work, a row for each
+ * factory that ran or was measured against the window before, and the machine beside them where the page has room, under them where it has
+ * not. It reads one view for the range, and the idle time. It takes the range the address names.
  */
 export function StatsAcross({ range: asked }: { range: StatsRange }) {
-  const read = useStatsAcross({ range: asked, span: statsSpanOf(useNow(60_000), asked) });
+  const askedSpan = statsSpanOf(useNow(60_000), asked);
+  const read = useStatsAcross({ range: asked, span: askedSpan });
+  const idle = useIdle(undefined, { range: asked, span: askedSpan }).data?.factories;
   const { range, span } = read.held;
   const data = read.data;
+  const rows = rowsOf(data?.factories ?? [], idle);
   return (
     <div data-stats-across className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
@@ -186,18 +202,19 @@ export function StatsAcross({ range: asked }: { range: StatsRange }) {
                 />
               ))}
             </div>
+            <IdleBlock range={asked} span={askedSpan} />
             <section className="flex min-w-0 flex-col gap-2">
               <Label size="medium" component="h2" className="m-0 uppercase">
                 Factories
               </Label>
-              {data.factories.length === 0 ? (
+              {rows.length === 0 ? (
                 <Body size="small" className="m-0 text-on-surface-variant">
                   No run finished {RANGE_WORDS[range].now}.
                 </Body>
               ) : (
                 <CutFrame size={16}>
                   <ul data-stats-factories className="m-0 list-none p-0">
-                    {data.factories.map((row) => (
+                    {rows.map((row) => (
                       <FactoryRow key={row.factory} row={row} range={asked} />
                     ))}
                   </ul>

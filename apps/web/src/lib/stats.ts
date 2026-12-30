@@ -3,7 +3,7 @@
  * says its change, and the tabs and ranges the address keeps. `utcDayOf`, `statsRangeOf`, `rangeOfDays` and `changeOf` are proved
  * by `contracts/stats-range.contract.ts`.
  */
-import type { StatsView } from 'objects';
+import type { StatsActivity, StatsView } from 'objects';
 import type { Change, ChangeOf, RangeOfDays, StatsRange, StatsRangeOf, UtcDayOf } from '../../contracts/stats-range.contract.ts';
 
 export type { StatsRange };
@@ -106,6 +106,29 @@ export function accessQuestionOf(insight: { action: string; agent: string | null
   }
   return `Should ${who} be allowed ${insight.call}${where}? Propose the narrowest permission.`;
 }
+
+/** What each reason a factory sits idle for is called, and what one that is not obvious means, on its hover. */
+export const IDLE_WORDS = {
+  empty: { word: 'Nothing queued', means: undefined },
+  person: { word: 'Waiting on you', means: undefined },
+  outside: { word: 'Waiting outside', means: 'Waiting on CI, a program or another run.' },
+  held: { word: 'Held', means: 'Nemia is paused, or short of memory.' },
+} as const satisfies Record<Exclude<StatsActivity, 'busy'>, { word: string; means: string | undefined }>;
+
+/**
+ * A share as a figure says it, in whole percents: `15%`, `under 1%` for one that would read as none, `—` where nothing was measured.
+ * @param share The share, from 0 to 1, or null for none.
+ */
+export function shareWords(share: number | null) {
+  if (share === null) return '—';
+  return share > 0 && share < 0.01 ? 'under 1%' : `${Math.round(share * 100)}%`;
+}
+
+/**
+ * A share in tenths of a percent, for its change: null staying null.
+ * @param share The share, from 0 to 1, or null for none.
+ */
+export const permille = (share: number | null | undefined) => (share == null ? null : Math.round(share * 1000));
 
 /**
  * A change in the words a card says: `+22%`, `-48%`, `×2.2`, and null where there is none to say.

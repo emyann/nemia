@@ -471,6 +471,10 @@
       "type": "StatsSession"
     },
     {
+      "term": "Idle",
+      "meaning": "a factory with no session and no check of its runs at work and none queued for a slot, for one of four reasons, the first that holds: held (work kept back by the pause or for memory), person (a run asks something of one), outside (every open run waits on something else) or empty (no run open, no card queued); any other time it is busy. Decided by `activityOf` (`packages/agent-orchestrator/src/stats/idle.ts`, proved by `packages/agent-orchestrator/contracts/factory-activity.contract.ts`), written by the daemon's step as rows of `activity_spans`, and answered by the stats' `idle` view; time the daemon did not look is not measured. Its words are `StatsActivity` (`packages/objects/src/words.ts`)."
+    },
+    {
       "term": "In use",
       "meaning": "what a step's session at work and the running commands of its checks hold of the machine now, memory and CPU time, as its step says it (`RunStepStatus.inUse`), with the tasks the figures sum (`tasks`): laid on a run and on the runs' lists as a request is answered (`runInUse`, `packages/agent-orchestrator/src/object/in-use.verb.ts`), never written in the run's recorded status, so it wakes no pass and a watch carries none. Absent where neither is at work, or where it runs without isolation. Its highest is the in-use peak."
     },

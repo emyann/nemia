@@ -286,6 +286,7 @@ wf stats                                   # every day since the first try ended
 wf stats --from 2026-09-01 --to 2026-09-30 # those days, in UTC
 wf stats --by agent                        # a group per agent; also step, factory, workflow, repo
 wf stats --factory default --step review   # only those; --agent, --workflow and --repo narrow the same way
+wf stats --view idle                       # how long each factory sat idle, and why
 wf stats --line                            # one line, for a recap
 wf stats --json                            # what GET /api/stats answers
 ```
@@ -303,7 +304,15 @@ wf stats --json                            # what GET /api/stats answers
   non-zero, as `wf decide` reads it; a check a person stopped is unfinished, whatever its code. One table (`checkVerdictOf`) serves the
   listing, the stats and the meter. A gate wait runs from the try's end to its approval; for a try
   that answered an earlier try's session, from the end of that answer's turn (`gateWaitOf`).
-- **`--view` answers one view** (`headline`, `factories` (every factory against the window before, and the machine), or a tab of the Stats page: `overview`, `steps`, `agents`, `skills`, `checks`) as JSON, each against the same number of days before its range and with no tallies; `all`, the default, is the whole read, and the only one with tallies, `--by` and `--line`. The overview also carries its Insights, worked out by four fixed rules (an agent refused more calls a try, runs taking longer, a step's checks failing, one call refused often) over the range and the window before; their bars are `INSIGHT_BARS` in `src/stats/insights.ts`, and the decision is proved by `contracts/stats-insight.contract.ts`.
+- **`--view` answers one view** (`headline`, `factories` (every factory against the window before, and the machine), or a tab of the Stats page: `overview`, `steps`, `agents`, `skills`, `checks`) as JSON, or `idle`, in words unless `--json`, each against the same number of days before its range and with no tallies; `all`, the default, is the whole read, and the only one with tallies, `--by` and `--line`. The overview also carries its Insights, worked out by four fixed rules (an agent refused more calls a try, runs taking longer, a step's checks failing, one call refused often) over the range and the window before; their bars are `INSIGHT_BARS` in `src/stats/insights.ts`, and the decision is proved by `contracts/stats-insight.contract.ts`.
+- **A factory is idle while no session and no check of its runs is at work, and none is queued for a slot** (`--view idle`). Each idle
+  moment has one reason, the first that holds: *held* (work kept back by the pause or for memory), *waiting on you* (a run asks something of
+  a person), *waiting outside* (every open run waits on something else, as CI, a program or another run), *nothing queued* (no run open, no
+  card waiting to start one). `activityOf` decides it, proved by `contracts/factory-activity.contract.ts`. All the factories together
+  are measured on their own, idle while none of them is at work, so that figure is never the sum of theirs. The daemon writes a row for each
+  stretch of one state (`activity_spans`, `src/stats/idle.verb.ts`), so nothing before it began is known, and time it was down or did not
+  look for two minutes is not measured: a share is of the time measured, and absent where there was none. It takes the days and `--factory`;
+  a filter on a run's facts is refused.
 - **A refused call counts where each ended attempt's record says them**: every call each ended attempt of a try's
   own session was denied, one per call, where the runtime wrote `denials` on the end (`[]` for none denied); one end
   without it leaves the try unmeasured (`deniedCallsOf`). A call nobody judged is no denial and is not counted (`deniedApart`,

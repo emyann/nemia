@@ -1059,7 +1059,7 @@ const AT = Date.parse('2026-12-30T00:00:00Z');
 
 /**
  * A store of a run finished ten days before `AT`, one a day before it and one in flight, its tables holding what the walk reads; the
- * finished run's journal in its rows, or packed.
+ * finished run's journal in its rows, in a store from before the packs, which has no table of them, or packed.
  */
 const walkedStore = (journal: 'whole' | 'packed' = 'whole') => {
   const from = scratch('store-measure-kept-');
@@ -1071,8 +1071,7 @@ const walkedStore = (journal: 'whole' | 'packed' = 'whole') => {
   const db = new DatabaseSync(path.join(from, 'db', 'state.db'));
   db.exec(
     'CREATE TABLE factories (name TEXT); CREATE TABLE runs (name TEXT, factory TEXT, state TEXT, finished_ms INTEGER, doc TEXT);' +
-      'CREATE TABLE tries (task TEXT, run TEXT, step TEXT); CREATE TABLE task_events (task TEXT, doc TEXT);' +
-      'CREATE TABLE task_packs (doc BLOB)',
+      'CREATE TABLE tries (task TEXT, run TEXT, step TEXT); CREATE TABLE task_events (task TEXT, doc TEXT)',
   );
   db.prepare('INSERT INTO factories VALUES (?)').run('acme');
   const day = 86_400_000;
@@ -1087,9 +1086,10 @@ const walkedStore = (journal: 'whole' | 'packed' = 'whole') => {
     artifacts: [{ path: '/live/runs/old-1/artifacts/plan/first.md' }, { path: 'lost.md' }, { name: 'a value', value: '1' }],
   };
   const ended = JSON.stringify({ kind: 'ended', nativeId: 's-1', closeout });
-  if (journal === 'packed')
+  if (journal === 'packed') {
+    db.exec('CREATE TABLE task_packs (doc BLOB)');
     db.prepare('INSERT INTO task_packs VALUES (?)').run(packBytesOf([{ task: 'old-1-plan', docs: ['{"kind":"filed"}', ended] }]));
-  else db.prepare('INSERT INTO task_events VALUES (?, ?)').run('old-1-plan', ended);
+  } else db.prepare('INSERT INTO task_events VALUES (?, ?)').run('old-1-plan', ended);
   db.close();
   plant('runs/old-1/artifacts/plan/closeout.json', JSON.stringify({ artifacts: [{ path: 'sub/last.md' }] }));
   for (const file of ['first.md', 'sub/last.md', 'scratch.txt', 'checks/c.log']) plant(`runs/old-1/artifacts/plan/${file}`);

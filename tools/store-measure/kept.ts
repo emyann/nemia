@@ -142,10 +142,14 @@ function namesAdded(named: Set<string>, closeout: unknown, folder: string) {
 /** An attempt's end as a journal says it, as far as the walk reads it. */
 type Ended = { kind?: unknown; nativeId?: unknown; closeout?: unknown };
 
-/** Every attempt's end in the runtime's journals with its task: those in rows of their own, then those packed. */
+/**
+ * Every attempt's end in the runtime's journals with its task: those in rows of their own, then those packed. The walk opens a store as it
+ * is and never migrates it, so one from before the packs has no table of them, and all its journals are rows.
+ */
 function* endsIn(db: DatabaseSync) {
   const rows = db.prepare("SELECT task, doc FROM task_events WHERE json_extract(doc, '$.kind') = 'ended'").iterate();
   for (const row of rows as Iterable<{ task: string; doc: string }>) yield { task: row.task, ended: JSON.parse(row.doc) as Ended };
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'task_packs'").get() === undefined) return;
   for (const row of db.prepare('SELECT doc FROM task_packs').iterate() as Iterable<{ doc: Uint8Array }>)
     for (const [task, docs] of journalsOfPack(row.doc))
       for (const doc of docs) {

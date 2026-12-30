@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
 import { LOCAL_TRANSPORT, MCP_TRANSPORTS, PACKAGE_REGISTRIES } from 'objects';
+import { fileReads } from '../../file-reads/file-reads.store.ts';
 import { serversKey } from '../door/index.ts';
 import { firstRefusal } from '../../record/record.store.ts';
 import { Invalid } from '../../refusal/refusal.ts';
@@ -88,7 +89,7 @@ function serversIn(text: string | undefined, where: string, fix: string, of: { k
 export function readServersAt(file: string, fix: string) {
   let text: string;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = fileReads.readFileSync(file, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw err;
@@ -165,7 +166,7 @@ export const BUILTIN_SERVERS = path.join(import.meta.dirname, '..', '..', '..', 
 export const builtinServers = (dir: string) => {
   let files: string[];
   try {
-    files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
+    files = fileReads.readdirSync(dir).filter((f) => f.endsWith('.json'));
   } catch {
     return [];
   }
@@ -174,7 +175,7 @@ export const builtinServers = (dir: string) => {
     if (serverNameRefusal(name) !== undefined) return [];
     let text: string;
     try {
-      text = fs.readFileSync(path.join(dir, file), 'utf8');
+      text = fileReads.readFileSync(path.join(dir, file), 'utf8');
     } catch {
       return [];
     }

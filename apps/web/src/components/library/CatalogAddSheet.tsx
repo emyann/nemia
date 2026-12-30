@@ -11,7 +11,7 @@ import { cronWords } from '@/lib/triggers';
 import { catalogAddAsk } from '@/lib/catalogAdd';
 import { type Picked, refusalOf } from '@/lib/refusal';
 import { upgradePicked, upgradeRemade } from '@/lib/upgradeAgain';
-import { addOnLine, PersonOnly, PlanOffer, UpgradeRefused } from '../factory/template/UpgradePreview';
+import { addOnLine, PersonOnly, SheetOffer, UpgradeRefused } from '../factory/template/UpgradePreview';
 import type { Refused } from '../factory/template/usePreviewed';
 
 /** The sheet stands at the window's right, as the frame's: the kit's 360 pixel floor is lifted so a phone's width holds it. */
@@ -390,12 +390,13 @@ function AddForm({ shape, catalog, item, onFiled, onClose }: Added & { onFiled: 
           </Moving>
         )}
       </MovingGroup>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        {current ? <PlanOffer plan={plan} press={() => filing.file(plan)} pending={filing.pending} label="Add" /> : <span />}
-        <Button variant="outlined" onPress={onClose}>
-          Cancel
-        </Button>
-      </div>
+      <SheetOffer
+        plan={current ? plan : null}
+        press={() => current && filing.file(plan)}
+        pending={filing.pending}
+        label="Add"
+        onCancel={onClose}
+      />
     </>
   );
 }

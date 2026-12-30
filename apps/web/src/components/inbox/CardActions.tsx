@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Ellipsis, X } from 'lucide-react';
 import { Body, Button, IconButton, Menu, SideSheet, Checkbox, snackbar } from 'ui/ds';
-import { CutComboBox, CutPress, PendingButton, PendingIconButton, travelFrom, ReadTrouble } from '@/components/look';
+import { CutComboBox, CutPress, Form, PendingButton, PendingIconButton, travelFrom, ReadTrouble } from '@/components/look';
 import { Reading, ReadingLines } from 'ui/parts';
 import { factoriesQuery } from '@/lib/api/factories';
 import { cardBodyQuery, dropCard, queueCard, setCardAfter, setCardFrom, startCard, type InboxEntry } from '@/lib/api/inbox';
@@ -415,7 +415,17 @@ function ChainSheet({
     onSettled: read,
   });
   return (
-    <div data-chain-sheet className="space-y-4">
+    <Form
+      data-chain-sheet
+      label="Start the chain"
+      action={{
+        label: 'Start the chosen',
+        onSend: () => start.mutate(),
+        pending: start.isPending,
+        isDisabled: open.length === 0,
+        onCancel: onClose,
+      }}
+    >
       <Body size="small">Each runs after the one before; awaited cards stay.</Body>
       <ul aria-label="Cards of the chain" className="space-y-1">
         {open.map((card) => (
@@ -430,10 +440,7 @@ function ChainSheet({
           </li>
         ))}
       </ul>
-      <PendingButton variant="outlined" pending={start.isPending} isDisabled={open.length === 0} onPress={() => start.mutate()}>
-        Start the chosen
-      </PendingButton>
-    </div>
+    </Form>
   );
 }
 

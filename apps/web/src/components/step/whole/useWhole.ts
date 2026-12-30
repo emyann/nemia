@@ -27,13 +27,16 @@ function countOf(run: RunDetail, { maker, thing }: InChip) {
   return outs.find((chip) => chip.key === held)?.count ?? null;
 }
 
-/** The views of its own the step offers: its full report, its instructions, and what its gate asks beside its questions or was answered. */
+/**
+ * The views of its own the step offers: its full report, who asked for its fields, its instructions, and what its gate asks beside its
+ * questions or was answered.
+ */
 function viewsOf(step: StepView, part: StepPartModel, asked: boolean, answered: boolean) {
   const { said, got, detail } = part;
   const told = got !== 'none' || (detail !== 'none' && (detail.told !== null || detail.layers !== null || Boolean(detail.body)));
   const { files, unread, toDo, changes, budgets } = gateCounts(atCurrentTry(step));
   const gate = answered || (asked && (unread || files + toDo + changes + budgets > 0));
-  return { report: said !== 'none', told, gate };
+  return { report: said !== 'none', fields: Object.keys(step.closeout?.owners ?? {}).length > 0, told, gate };
 }
 
 /**
@@ -59,7 +62,7 @@ export function useWhole(run: RunDetail, step: StepView, asking: string | null, 
   const offered = [
     ...ins.map((chip) => chip.key),
     ...outKeys,
-    ...(['report', 'told', 'gate'] as const).filter((view) => views[view]).map((view) => PAGE_VIEWS[view]),
+    ...(['report', 'fields', 'told', 'gate'] as const).filter((view) => views[view]).map((view) => PAGE_VIEWS[view]),
   ];
   const title = stepTitleOf({
     summary: step.closeout?.summary ?? null,

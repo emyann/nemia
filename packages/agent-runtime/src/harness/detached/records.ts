@@ -8,6 +8,7 @@ import path from 'node:path';
 import { forgetFiles, keptOf, removeWhole } from '../forget.ts';
 import { isUsersOwn, recordsJudge, type RecordsLayout } from '../records.ts';
 import { RunnerError, type RunnerOps, type SessionAsked, type SessionRecord } from '../seam.ts';
+import { sessionTempOf } from '../session-temp.ts';
 import { isOutputFile } from './kept-output.ts';
 
 /** The harness whose sessions they are: its name, and where it keeps its records, absent for one that keeps none. */
@@ -51,7 +52,8 @@ const recordsOf = (keeper: Keeper, root: string, runs: Runs, look: Look) => {
 
 /**
  * What a detached runner keeps of a session, off one listing of its run folder: the session's run file and every file beside it, each
- * named by the run's name and an end after a dot, a name with no dot being no session's.
+ * named by the run's name and an end after a dot, a name with no dot being no session's, and its temp folder's path (`session-temp.ts`),
+ * there or not.
  */
 const sessionFiles = (keeper: Keeper, root: string, runs: Runs) => {
   const dir = path.join(root, 'runs', keeper.name);
@@ -62,7 +64,7 @@ const sessionFiles = (keeper: Keeper, root: string, runs: Runs) => {
     if (dot < 0) continue;
     byRun.set(f.slice(0, dot), [...(byRun.get(f.slice(0, dot)) ?? []), path.join(dir, f)]);
   }
-  return (name: string) => byRun.get(runs.fileName(name)) ?? [];
+  return (name: string) => [...(byRun.get(runs.fileName(name)) ?? []), sessionTempOf(root, name)];
 };
 
 /** A session's `files`, beside its run file, split into its log and streams (`output`, `isOutputFile`) and the rest (`files`). */
@@ -106,8 +108,8 @@ const recordVerbs = (keeper: Keeper, layout: RecordsLayout, root: string, runs: 
 
 /**
  * A detached runner's verbs over what is kept of its sessions. `forget` removes a session's run file and every file beside it, its own
- * folder whole among them, and leaves and names the harness's records; `kept` says the same files, its log and streams apart, and the
- * records; `recordsIn` and `removeRecords` are there for a harness that keeps records.
+ * folder whole among them, and its temp folder, and leaves and names the harness's records; `kept` says the same files, its log and
+ * streams apart, and the records; `recordsIn` and `removeRecords` are there for a harness that keeps records.
  * @param keeper The harness whose sessions they are.
  * @param root The runtime's store, whose `runs` folder keeps each harness's runs.
  * @param runs What the runner's file reads of a run.

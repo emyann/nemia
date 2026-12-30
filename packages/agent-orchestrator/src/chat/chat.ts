@@ -45,7 +45,7 @@ export type ChatEvent =
   | { kind: 'session'; id: string; at: string; attempt: number }
   | ({ kind: 'question' } & AskEvent)
   | ({ kind: 'proposal' } & AskEvent)
-  | ({ kind: 'permission' } & AskEvent & { permission: PermissionFacts });
+  | ({ kind: 'permission' } & AskEvent & { permission: Omit<PermissionFacts, 'saves'> });
 
 /** The kinds of event an ask of hers is drawn as: her question, her proposal, or her session's call asking a person's leave. */
 export type ChatAskKind = 'question' | 'proposal' | 'permission';
@@ -79,8 +79,9 @@ export type AskQuestion = { question: string; header: string; options: AskOption
 /**
  * What a permission ask carries beside its one question, for the person who answers it: the tool, a shell call's command as typed,
  * the harness's own words for the call (its title, display name, description, why it asks and the path it would reach), whether
- * `Always allow` is offered, and whether the person should be started on `Deny`. The runtime's `PermissionFacts`, declared here
- * rather than re-exported: the chat says its own words to the board.
+ * `Always allow` is offered, whether the person should be started on `Deny`, and the allow rules `Always allow` keeps for the sessions
+ * after this one (`saves`, absent where none), which the keeper reads and the board is not served. The runtime's `PermissionFacts`,
+ * declared here rather than re-exported: the chat says its own words to the board.
  */
 export type PermissionFacts = {
   tool: string;
@@ -92,6 +93,7 @@ export type PermissionFacts = {
   blockedPath?: string;
   always: boolean;
   defaultToNo: boolean;
+  saves?: string[];
 };
 
 /**
@@ -522,7 +524,8 @@ const kindOfAsk = (ask: Pick<Ask, 'kind' | 'questions'>) =>
   ask.kind === 'permission' ? 'permission' : drawnAsk(ask) === 'actions' ? 'proposal' : 'question';
 
 /**
- * An ask as the chat draws it, with the person's answer where they have given one, and a permission's call facts. Pure.
+ * An ask as the chat draws it, with the person's answer where they have given one, and a permission's call facts, less the rules its
+ * `Always allow` keeps, which that choice's own line names. Pure.
  * @param ask The ask.
  * @param answer The person's answer to it, or undefined where they gave none.
  * @param cutAt When its call stopped waiting on the person (`cutOf`), or undefined where it is waiting.
@@ -538,7 +541,10 @@ export const askEvent = (ask: Ask, answer: AskAnswer | undefined, cutAt?: string
     ...(answer === undefined && cutAt !== undefined ? { cutAt } : {}),
   };
   const kind = kindOfAsk(ask);
-  if (kind === 'permission' && ask.permission !== undefined) return { kind, ...drawn, permission: ask.permission } satisfies ChatEvent;
+  if (kind === 'permission' && ask.permission !== undefined) {
+    const { saves: _kept, ...permission } = ask.permission;
+    return { kind, ...drawn, permission } satisfies ChatEvent;
+  }
   return { kind: kind === 'proposal' ? 'proposal' : 'question', ...drawn } satisfies ChatEvent;
 };
 

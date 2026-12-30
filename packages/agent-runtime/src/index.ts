@@ -131,6 +131,8 @@ export {
   JournalError,
   BodyRefused,
   filesBodies,
+  journalSummaryOf,
+  type JournalSummary,
   FEED_LOCK_WAIT_MS,
   APPEND_REFUSALS,
   type AppendRefusalReason,
@@ -229,7 +231,8 @@ export { denialText, fold, nameFor } from './core/index.ts';
 export { RuntimeModel };
 export { CLAUDE_CONTEXT_TOKENS, CLAUDE_EFFORTS, CLAUDE_PERMISSION_MODES } from './harness/claude/index.ts';
 export { CLAUDE_MARKETPLACE_FILE as PLUGIN_MARKETPLACE_FILE, CLAUDE_PIN, CLAUDE_SDK_VERSION } from './harness/claude/vocabulary.ts';
-export { fenceReach, unruledIn, type FenceReach } from './harness/reach.ts';
+export { PERMISSION_ALWAYS } from './harness/claude/permission-words.ts';
+export { fenceReach, fileableRule, unruledIn, type FenceReach } from './harness/reach.ts';
 export { CLAUDE_RULES, type ClaudeRules, type Dated } from './harness/claude/rules.ts';
 export { CODEX_EFFORTS, CODEX_PIN, CODEX_SANDBOXES } from './harness/codex/vocabulary.ts';
 export { HARNESS_CHOICES, HARNESS_KNOBS } from './harness/choices.ts';

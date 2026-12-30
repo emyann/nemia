@@ -391,6 +391,7 @@ export type Writing = {
   placeService: Served['placeService'];
   config: Served['config'];
   trace: Served['trace'];
+  reads: Served['reads'];
   name: string;
   dir: string;
   repo: string | undefined;
@@ -422,7 +423,7 @@ export type Writing = {
  *   answer then holds the steps as they would read, and the files a write would write, keep and remove.
  */
 export async function write(
-  { e, placeService, config, trace, name, dir, repo, home, read, inRequest }: Writing,
+  { e, placeService, config, trace, reads, name, dir, repo, home, read, inRequest }: Writing,
   steps: readonly (StepDraft | StepText)[],
   page: string | undefined,
   schemas: readonly SchemaFile[] = [],
@@ -492,7 +493,7 @@ export async function write(
       name,
       'user',
       dir,
-      loadedAt(await loadedOf(e, { placeService, config, trace }, [dir], repo, home), dir),
+      loadedAt(await loadedOf(e, { placeService, config, trace, reads }, [dir], repo, home), dir),
       String(await inRequest(definitionRevisionNow('Workflow', undefined, name))),
     ),
     written: [...result.written.filter(unpasted), ...schemasWritten].sort(),

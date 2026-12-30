@@ -7,9 +7,9 @@
  * `resourceVersion` (`atRevisions`) and its `creationTimestamp` off a file (`bornAt`). A factory's parts, a template and a subscription are
  * listed through it.
  */
-import fs from 'node:fs';
 import { Effect } from 'effect';
 import { API_VERSION } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { parseSelectors, selectorsRefusal, selectsLabels } from '../watch/selector.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -53,7 +53,7 @@ export const atRevisions = (kind: WatchedKind, home: string) =>
  */
 export const bornAt = (file: string) => {
   try {
-    const stat = fs.statSync(file);
+    const stat = fileReads.statSync(file);
     return (stat.birthtimeMs > 0 ? stat.birthtime : stat.mtime).toISOString();
   } catch {
     return new Date(0).toISOString();

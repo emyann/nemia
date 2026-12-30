@@ -25,7 +25,6 @@
  * Every function here takes the store's root as a required `home: string`, as `src/factory/servers/` does.
  */
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import { Context, Effect, Option, Result, Schema } from 'effect';
 import {
   countedAgainst,
@@ -36,6 +35,7 @@ import {
   type ProposalStatus,
   type ProposedObject,
 } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { PROPOSAL_INITIAL, proposalMove, type ProposalEvent } from './machine.ts';
 import { proposalLine, type ProposalHappening } from './news.ts';
 import { feedLinesPut, lineLogged } from '../feed/feed.store.ts';
@@ -675,7 +675,7 @@ export const proposalKeyspace = (home: string) => keyspaceAt(keyspaceFile(home))
  * @param home The store's root folder.
  */
 const proposalKeyspaceHeld = (home: string) =>
-  Effect.suspend(() => (fs.existsSync(keyspaceFile(home)) ? proposalKeyspace(home) : Effect.succeed(undefined)));
+  Effect.suspend(() => (fileReads.existsSync(keyspaceFile(home)) ? proposalKeyspace(home) : Effect.succeed(undefined)));
 
 /** The Proposal door, as the service a program yields: rooted, refused `Invalid` where the program was given no store root. */
 export const ProposalDoor = Context.Reference<ProposalDoorShape>('agent-orchestrator/ProposalDoor', {

@@ -21,13 +21,14 @@ flowchart TD
   door -->|an idea still loose| intake[intake: an intent you approve]
   door -->|a decision to settle| build[build: a design you approve, the change, its review]
   door -->|nothing left to decide| quick[quick: the change, its review]
+  door -->|a decision that needs evidence| research[research: a report you accept or decline]
   intake --> build
   intake --> quick
   build --> land[It lands on your base branch]
   quick --> land
 ```
 
-**It owns** five agents, four workflows, the skills their steps use, the scripts their checks run, and the rules given to every agent
+**It owns** six agents, five workflows, the skills their steps use, the scripts their checks run, and the rules given to every agent
 hired into the factory.
 
 **It never touches** your repository's history except through a landing the run checks. A step never commits a merge to your base
@@ -39,13 +40,14 @@ factory's file records that name. Its folder is in the templates workspace, `pac
 
 ## Its agents
 
-| Agent  | Its role                |
-| ------ | ----------------------- |
-| Iris   | product engineer        |
-| Usher  | usher, who routes cards |
-| Seldon | software architect      |
-| Grace  | lead software engineer  |
-| Agora  | code reviewer           |
+| Agent   | Its role                |
+| ------- | ----------------------- |
+| Iris    | product engineer        |
+| Usher   | usher, who routes cards |
+| Seldon  | software architect      |
+| Grace   | lead software engineer  |
+| Agora   | code reviewer           |
+| Hypatia | researcher              |
 
 Each is a folder of the template. This is Grace's agent file, beside her instructions:
 
@@ -54,14 +56,14 @@ packages/templates/sdlc/agents/grace/agent.yaml
 ```
 
 Agora, Iris, and Usher are told to read the repository and never write to it. Seldon writes only what his step asks for, such as the
-contracts the implementation must meet. Grace writes the change, and can't push. The
+contracts the implementation must meet. Hypatia writes only throwaway scripts, outside your repository. Grace writes the change, and can't push. The
 [wall](/docs/machine/#the-wall-around-each-session) each session runs behind keeps it out of your store.
 
 ## Its workflows
 
 - **front-door** routes a raw card to the workflow it needs, with no gate. sdlc's `front-door` trigger queues here every card that is
   in the sprint, ready to work (`sdlc/stage=sprint` and `sdlc/state=ready-to-work`, see [its labels](/docs/sdlc-settings/#its-labels)), and names no
-  workflow. Usher, as a read-only judge on a small model, then sends it unchanged to intake, build, or quick, answers it, or files it back to the
+  workflow. Usher, as a read-only judge on a small model, then sends it unchanged to intake, build, quick, or research, answers it, or files it back to the
   backlog. She only asks you when she can't tell.
 - **intake** turns an idea into an intent, with Iris asking you about anything it leaves open. You approve the intent and its route
   together at `next`: take both with `nemia approve <run> next`; change the intent with `nemia retry <run> intake --message "<what to change>"`;
@@ -72,6 +74,8 @@ contracts the implementation must meet. Grace writes the change, and can't push.
   something only you can do.
 - **quick** takes a card that fully specifies its change to your base branch: an implementation, then a review whose approval lands
   it, with no gate.
+- **research** takes a question that needs evidence before you decide, and ends in a report. No code changes. See
+  [Research before you decide](#research-before-you-decide).
 
 In build and quick:
 
@@ -79,6 +83,32 @@ In build and quick:
 - For a failure only you can resolve, the run waits for you instead of retrying: on GitHub, a missing `gh` sign-in or a draft pull
   request; anywhere, a check of your own that exits with code 78, which implement's check failure policy lists.
 - Past its budget, after its second retry, or when a check didn't finish, the run waits for you.
+
+## Research before you decide
+
+Some decisions need more than reading your code: what others did, a number, the case against the option everyone likes. Ask the question:
+
+```bash
+nemia start "Should the queue move to its own service?" --workflows research --factory myapp
+```
+
+Hypatia frames the question, then looks at it from four angles at once: your own code, prior art, a measure, and the case against the
+leading option. A last session weighs what they found and writes the report. If an angle fails, the report says which one is missing.
+
+A **report** holds the evidence with the source of each finding, where the angles disagree, what couldn't be checked, and a proposed
+decision with its context, options, and consequences. You answer it once:
+
+- **Accept**: approve the step, on the board or with `nemia approve <run> reduce`. The follow-up cards you left ticked are filed.
+- **Decline**: first `nemia route <run> proposed-decision declined`, then `nemia approve <run> reduce`. No card is filed. Keep this order:
+  approving first accepts.
+- **Ask for more**: `nemia retry <run> reduce --message "<what to change>"`.
+
+To build on a report, hand its run to the next one with `--from <run>`. That run isn't told how you answered, so say it in the brief if
+you declined. When a build's design stops because it lacks evidence, start the research, answer it, then continue the design:
+
+```bash
+nemia retry <build run> design --message "Research <run> is accepted. Read its report."
+```
 
 ## Apply it
 
@@ -206,11 +236,11 @@ Once the daemon has rendered the factory, its tree is yours to change. Four comm
   explain in your repository's CLAUDE.md how a step runs just the test file it changed, and let your CI run the whole suite as the
   final check. A rule matches the command as typed, so it covers the usual spellings, not a quoted one.
 - **Know what the read-only agents are held by.** Iris, Agora, and Usher read your repository and change nothing, because
-  their instructions say so, and Seldon writes nothing but what his step asks for. No rule refuses it: like Grace, they have every tool and run in `auto` mode, where Claude Code judges
+  their instructions say so, Seldon writes nothing but what his step asks for, and Hypatia nothing in your repository. No rule refuses it: like Grace, they have every tool and run in `auto` mode, where Claude Code judges
   each call. So they run your checks as they need them, with no list to keep. To hold one of
   them harder, deny what you want on its step.
 - **Every agent has the same short deny list.** It stops what would reach past the step and the wall doesn't: a `git push`, a merge,
-  killing other processes by name, starting a session by hand, and changing Claude Code's settings. Seldon, Agora, and Grace are also refused `gh`, and read GitHub through the factory's `github` MCP server.
+  killing other processes by name, starting a session by hand, and changing Claude Code's settings. Seldon, Agora, Grace, and Hypatia are also refused `gh`, and read GitHub through the factory's `github` MCP server.
 - **Commit before a landing.** In both modes, the landing runs in your checkout, on your base branch. It refuses a checkout with
   uncommitted changes before merging anything, and leaves those changes as they are. On GitHub, the program only fast-forwards your checkout
   where it is clean and leaves it as it is otherwise. In your checkout, the landing waits and says what is in the way, without staging anything. Commit the changes or set them aside, and it carries on by itself. A run starts from your checkout's last commit, so

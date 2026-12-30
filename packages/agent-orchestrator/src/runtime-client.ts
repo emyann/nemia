@@ -209,6 +209,8 @@ export type { HarnessSignInState } from 'agent-runtime';
  * will not start a step whose server needs one. A harness it answers false for is shown its servers and never refused them.
  */
 export { signsInMcp } from 'agent-runtime';
+/** What a journal's entries say to the runtime's disk measure, kept beside each journal that is packed (`journalsPackedOnce`). */
+export { journalSummaryOf } from 'agent-runtime';
 /** A bounded page of a file that keeps growing, by the lines and bytes asked: what the daemon's own log is read by (`daemonLog`). */
 export { filePage } from 'agent-runtime';
 
@@ -384,6 +386,7 @@ export const taskStoreOps = (root: string) => {
     list: asJournal(rows.list),
     stamps: asJournal(rows.stamps),
     read: (taskId) => Effect.mapError(rows.read(taskId), (cause) => new JournalError({ taskId, message: cause.message })),
+    summaries: asJournal(rows.summaries),
     readOnce: (taskId) => Effect.mapError(rows.readOnce(taskId), (cause) => new JournalError({ taskId, message: cause.message })),
     append: (taskId, entry) =>
       rows.append(taskId, entry).pipe(

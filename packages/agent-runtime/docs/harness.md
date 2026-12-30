@@ -82,7 +82,7 @@ the orchestrator's code holds a fact today, it is named beside it.
 - **`Bash(claude *--bg*)`, `Bash(claude *--background*)` and `Bash(claude *remote-control*)` refuse an `auto` job's own session, a
   `cd … &&` before it included, by the rule** (2.1.291, 2026-10-06): a step starts a probe through `packages/templates/sdlc/workflows/build/probe.ts` alone.
 - **A path inside `Read(//…)` or `Edit(//…)` carries a space, a comma and braces; `*`, `?` and `[` widen it, and a `\` misses its own
-  folder** (2.1.291, 2026-10-06, allow and deny alike): `CLAUDE_UNRULED` holds the set, with `(`/`)` the runtime's `RULE` refuses;
+  folder** (2.1.291, 2026-10-06, allow and deny alike): `CLAUDE_UNRULED` holds the set, with `(`/`)` the runtime's `fileableRule` refuses;
   `\*` is read as an escape, unused yet.
 - **A project's allow rules are dropped in a directory Claude Code has not trusted**: measure a rule in a trusted checkout. A run's
   frozen home is trusted by the orchestrator before its first session, so its settings' allows apply, and its records are taken back at
@@ -110,8 +110,9 @@ the orchestrator's code holds a fact today, it is named beside it.
   orchestrator today: `givenPlan`, `folderPlace.make`, `allowRuleOf`, `disallowedBy`).
 - **A job runs with background tasks off and a call's default timeout at 10 minutes** (`CLAUDE_JOB_ENV`, `src/harness/claude/job-env.ts`),
   a task's `env` laid under it and the telemetry, never over (`test/telemetry.test.ts`):
-  measured on 2.1.289, `run_in_background` is ignored and the call runs in the foreground, a bare 130 s call completes (cut at 120 s
+  measured on 2.1.289, a bare 130 s call completes (cut at 120 s
   with background tasks off alone, moved to the background with neither), and a shell `&` still detaches, its `$!` alive to `kill -0`.
+  On 2.1.358 the Bash tool has no `run_in_background`, and a call that gives it is refused.
 - **An action auto mode could not check ends the run in error from SDK 0.3.337** (its changelog; `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR` read in `sdk.mjs` and the bundle): `query()` then throws. `CLAUDE_JOB_ENV` sets the opt-out, so a session whose check never ran or gave no verdict has the call refused and goes on, as on 0.3.336, and a task cannot unset it. The result's `permission_denials` entry of such a call carries `auto_mode_unchecked`, which the runtime reads as `Denial.unchecked` (`src/harness/claude/unchecked.ts`); the live `permission_denied` event has no such field (`sdk.d.ts` of 0.3.358), so a refusal seen while a session works reads as judged until its result. Not measured: a step's session is not signed in.
 - **A session Claude Code refuses to start says why on a result of its own only where the host sets
   `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`** (2.1.337, read in its bundle again on 2.1.353, 2.1.354 and 2.1.358): without it, every reason but `org_config_required_unavailable`,
@@ -424,7 +425,8 @@ at the edge of the rule is said to be at the edge. Ten sessions tell a large gap
 What Claude Code hands `canUseTool` (`sdk.d.ts:259`) for a call it would prompt for, and what it does with an always allow, measured
 on **SDK 0.3.316 / Claude Code 2.1.316, 2026-11-04**, by a throwaway probe kept outside the repository: one `query()` on haiku from
 an empty folder under `/tmp`, `settingSources: ['project']`, its `canUseTool` logging every option it was given and answering allow
-with `updatedPermissions` set to the `suggestions` it was handed, as an always allow does (`permission.ts`, `permissionAnswered`).
+with `updatedPermissions` set to the `suggestions` it was handed, their destinations as given. The runtime's own always allow sends them
+to `session` (the last bullet).
 
 - **A prompt an ask rule forces comes with no suggestion, no `title` and no `decisionReason`**: with `permissions.ask:
   ["Bash(echo nemia-probe*)"]` in the folder's `.claude/settings.json`, each of two `echo nemia-probe` calls was handed `displayName:
@@ -445,6 +447,13 @@ with `updatedPermissions` set to the `suggestions` it was handed, as an always a
   `mkdir nemia-probe-b`, which that rule does not match, ran without a prompt, which the `setMode` suggestion to `acceptEdits`
   accounts for (not measured apart). An always allow returns every suggestion, as the SDK's comment on them asks (`sdk.d.ts:259-270`), and so can change
   more than the one rule its choice's description names first.
+- **A suggestion returned with the destination `session` holds for the rest of the session, and writes no file** (SDK 0.3.358 / Claude
+  Code 2.1.358, 2026-12-30, the bundled CLI against a local stand-in of the Messages API that asked for the same call twice, in `default`
+  mode): `touch nemia-probe-a` allowed once prompted twice; answered with its `addRules` suggestion alone, sent to `session`, it
+  prompted once, the second call ran, and no `.claude/settings.local.json` was written. In a start folder read-only by its mode it
+  prompted once too, the second call was let through without a prompt and no settings file was written, though each `touch` itself failed
+  there (`Permission denied`). So `permissionAnswered` sends every suggestion to `session`, and the ask says the rules that would have outlived it (`saves`),
+  for the layer that filed the session to keep.
 
 ## The quota of a token
 
@@ -763,6 +772,24 @@ walled session: the task names it (`config.claude.pluginDir`).
 The credentials folder follows the SDK's own order (read in `sdk.mjs` 0.3.358): `CLAUDE_SECURESTORAGE_CONFIG_DIR`, else
 `CLAUDE_CONFIG_DIR`, else empty, which alone names the default Keychain item on macOS, any path giving one of another name. Not measured on a
 Mac: a server signed in through a browser under a named factory may ask for its sign-in once more there.
+
+## Claude Code's own temp files (2026-12-30)
+
+Claude Code keeps its own temp files, a Bash call's captured output among them, in `claude-<uid>` under a folder it chooses: `/tmp` on macOS,
+whatever `TMPDIR` says, and the system's temp folder on Linux, unless `CLAUDE_CODE_TMPDIR` names another
+([its variables](https://code.claude.com/docs/en/env-vars)).
+
+- **Behind the wall on macOS it did not start.** The wall gives a session nothing of `/tmp` to write, and the bundled **2.1.358** ended before
+  its first request, on GitHub's macOS runner: `temp_dir_unusable`, `EPERM` on `mkdir '/tmp/claude-501'`. No Bash call and no subagent was
+  reached. A machine where that folder was already there was not measured.
+- **So a walled session is told of its own temp folder** (`claudeTempEnv`, `src/harness/claude/folder.ts`), a job's and a held one's, over the
+  daemon's own `CLAUDE_CODE_TMPDIR`; a task that names the variable in its `env` or `secretEnv` keeps its own. On Linux the wall answers no
+  such folder and nothing is set. `test/wall.boundary.test.ts` holds both on the real Claude Code, its API a stand-in on the machine.
+- **`config.claude.env` wins over the environment** for this variable (2.1.358, on Linux): with both set, Bash calls are given the
+  settings' folder, and `claude-<uid>` is made in each.
+- **The path is long for Claude Code's Bash sandbox alone.** Past 44 bytes (read in the bundle of 2.1.333), `/claude-<uid>` included, a command
+  in that sandbox gets a short `TMPDIR` under `/tmp` instead; a session's is about 75. Claude Code's own files stay in the folder named, and a
+  command outside that sandbox, which the runtime turns on for no session, keeps the session's `TMPDIR`.
 
 ## Claude Code's credentials file (2026-12-23)
 

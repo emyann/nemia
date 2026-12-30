@@ -2885,6 +2885,12 @@ Nemia's own add-ons are served read only as the kind `AddOn`, cluster-scoped as 
 workflows, agents, skills and programs it brings, with every problem its check finds. `status.icon` says the type and size of a picture that
 is taken, and `GET /api/addons/<name>/icon` (`addOnIcon`) serves its bytes, under headers that run nothing in it.
 
+The place Nemia ships is served read only the same way, as the kind `Place` (`GET /api/places`, `GET /api/places/<name>`, `nemia get places`;
+`src/place/object/place.verb.ts`): the name and the description the place declares of itself (`PlaceDeclared`), its origin, and the factories
+that use it. A factory uses the git place when it has a volume its steps may write, a repository it works on (`placeUsersOf`, proved by
+`contracts/place-users.contract.ts`): the answer is read off the factory's record, never off its runs or the folder on disk. A write of any
+factory moves the place's `resourceVersion`.
+
 ### A template's programs: `programs/<name>/program.yaml`
 
 A template declares the long-lived programs that write its conditions or listen to its events, a document kind of its own beside workflows, agents and skills:

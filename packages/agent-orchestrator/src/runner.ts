@@ -513,6 +513,7 @@ export {
   subscriptionTable,
   templateTable,
   addOnTable,
+  placeTable,
   triggerTable,
   volumeTable,
   workflowTable,
@@ -555,6 +556,7 @@ export {
   type TemplateTreeRendered,
 } from './template/object/template.verb.ts';
 export { addOnIcon, addOnList, addOnObject } from './template/object/add-on.verb.ts';
+export { placeList, placeObject } from './place/object/place.verb.ts';
 export {
   appliedTemplateFiles,
   appliedTemplateObject,

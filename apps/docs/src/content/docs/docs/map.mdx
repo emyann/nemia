@@ -51,6 +51,9 @@ The four parts say where the code lives. These are the pieces of technology insi
 | [Nemia, the agent](/docs/nemia/)          | Watches your factories, brings you what waits for you, and acts within the role you give her.                                                           | The orchestrator |
 | Control plane                             | Serves everything above as typed objects with a live feed, over HTTP and MCP, and checks what each caller may do.                                       | The API          |
 
+A factory uses the git place when it has a folder its steps may write. `nemia get places` lists the place with the factories that use it, as
+`GET /api/places` does.
+
 The board and the `nemia` command are clients of the control plane.
 
 ## The runtime

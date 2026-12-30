@@ -1,13 +1,14 @@
 /**
- * A page of workflows, templates or add-ons as a table (`workflowTable`, `templateTable`, `addOnTable`), Kubernetes' server-side printing
- * of a list (`objects`' `Table`), as `kind-table.ts` gives the agents' and skills': the columns `nemia get workflows`, `nemia get
- * templates` and `nemia get addons` print, priority 0 by default and 1 when asked wide, a row per item of the page in its order, and the
- * item's metadata beside its cells (`PartialObjectMetadata`). It reads only what a list serves of each, never a file's content
- * (`LISTED_WITHOUT`). Pure.
+ * A page of workflows, templates, add-ons or places as a table (`workflowTable` and its neighbours), Kubernetes' server-side printing of
+ * a list (`objects`' `Table`), as `kind-table.ts` gives the agents' and skills': the columns `nemia get workflows`, `nemia get
+ * templates`, `nemia get addons` and `nemia get places` print, priority 0 by default and 1 when asked wide, a row per item of the page in
+ * its order, and the item's metadata beside its cells (`PartialObjectMetadata`). It reads only what a list serves of each, never a file's
+ * content (`LISTED_WITHOUT`). Pure.
  */
 import {
   listensWords,
   type AddOnList,
+  type PlaceList,
   type ProgramList,
   type Table,
   type TableColumnDefinition,
@@ -121,6 +122,28 @@ const addOnCells = (addOn: AddOnList['items'][number]) => [
  * @param list The page of add-ons, as the list answers it.
  */
 export const addOnTable = (list: AddOnList) => tableOf(list, ADD_ON_COLUMNS, addOnCells) satisfies Table;
+
+/** The columns of a place's row, in the order its cells are. */
+const PLACE_COLUMNS: readonly TableColumnDefinition[] = [
+  column('Name', "The place's name.", 0),
+  column('Origin', 'Where the place is from: builtin, one Nemia comes with.', 0),
+  column('Description', 'The first line of what the place is for.', 0),
+  column('Factories', 'The factories that use it: each one with a volume its steps may write.', 0),
+];
+
+/** The cells of `place`'s row, in `PLACE_COLUMNS`' order. */
+const placeCells = (place: PlaceList['items'][number]) => [
+  place.metadata.name,
+  place.status.origin,
+  firstLine(place.spec.description),
+  place.status.factories.join(', '),
+];
+
+/**
+ * `list` as a table: `PLACE_COLUMNS`, and a row per place of the page.
+ * @param list The page of places, as the list answers it.
+ */
+export const placeTable = (list: PlaceList) => tableOf(list, PLACE_COLUMNS, placeCells) satisfies Table;
 
 /** The columns of a template's program's row, in the order its cells are. */
 const PROGRAM_COLUMNS: readonly TableColumnDefinition[] = [

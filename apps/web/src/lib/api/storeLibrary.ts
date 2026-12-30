@@ -1,13 +1,10 @@
 import { queryOptions } from '@tanstack/react-query';
-import { LOCAL_TRANSPORT, type AgentList, type AgentSource, type McpServer, type SkillList, type WorkflowList } from 'objects';
+import { LOCAL_TRANSPORT, type AgentList, type AgentSource, type McpServer, type Place, type SkillList, type WorkflowList } from 'objects';
 import type { BuiltinServer } from './factories.ts';
 import { library, libraryAdds } from './objects.ts';
 
-/** The kinds the store's library holds, in the order its page draws them. */
-const LIBRARY_KINDS = ['Skill', 'Agent', 'McpServer', 'Workflow'] as const;
-
-/** One kind of `LIBRARY_KINDS`. */
-export type LibraryKind = (typeof LIBRARY_KINDS)[number];
+/** The kinds the Library lists of the store: what your library holds, and the places Nemia comes with. */
+export type LibraryKind = 'Skill' | 'Agent' | 'McpServer' | 'Workflow' | 'Place';
 
 /**
  * One item of the store's library, as its page draws it: its kind and name, what it says it is for (`null` where it says nothing, and
@@ -59,31 +56,33 @@ type Lists = {
   agents: readonly AgentList['items'][number][];
   servers: readonly McpServer[];
   workflows: readonly WorkflowList['items'][number][];
+  places: readonly Place[];
 };
 
-/** The items of `lists`, each kind in its order (`LIBRARY_KINDS`) and each item by name. */
-const itemsOf = ({ skills, agents, servers, workflows }: Lists) => {
+/** The items of `lists`, each kind in turn and each item by name. */
+const itemsOf = ({ skills, agents, servers, workflows, places }: Lists) => {
   const byName = (a: LibraryItem, b: LibraryItem) => a.name.localeCompare(b.name);
   return [
     ...skills.map(itemOf('Skill')).sort(byName),
     ...agents.map(itemOf('Agent')).sort(byName),
     ...servers.map(serverItem).sort(byName),
     ...workflows.map(itemOf('Workflow')).sort(byName),
+    ...places.map(itemOf('Place')).sort(byName),
   ] satisfies LibraryItem[];
 };
 
 /**
  * The store's library in its two groups: what the lists serve that is not a builtin is the user library's, and every builtin comes from
- * the lists read at `?origin=builtin`, each kind in its order (`LIBRARY_KINDS`) and each item by name. A builtin whose name the user
- * library holds too is said `shadowed`; a server is a builtin where it is served as one.
+ * the lists read at `?origin=builtin`, each kind in turn and each item by name. A builtin whose name the user library holds too
+ * is said `shadowed`; a server and a place are builtins where they are served as one.
  *
  * @param served what the library's lists serve, the user's copy of a name first
- * @param builtins the same lists read at `?origin=builtin`: each builtin, shadowed or not; the servers are those served
+ * @param builtins the same lists read at `?origin=builtin`: each builtin, shadowed or not; the servers and the places are those served
  */
-export function libraryItemsOf(served: Lists, builtins: Omit<Lists, 'servers'>) {
+export function libraryItemsOf(served: Lists, builtins: Omit<Lists, 'servers' | 'places'>) {
   const user = itemsOf(served).filter((one) => one.origin === 'user');
   const held = new Set(user.map((one) => `${one.kind}.${one.name}`));
-  const builtin = itemsOf({ ...builtins, servers: served.servers })
+  const builtin = itemsOf({ ...builtins, servers: served.servers, places: served.places })
     .filter((one) => one.origin === 'builtin')
     .map((one) => ({ ...one, shadowed: held.has(`${one.kind}.${one.name}`) }));
   return { user, builtin } satisfies LibraryGroups;
@@ -94,42 +93,22 @@ export const libraryQuery = () =>
   queryOptions({
     queryKey: ['library'],
     queryFn: async () => {
-      const [skills, agents, servers, workflows, builtinSkills, builtinAgents, builtinWorkflows] = await Promise.all([
+      const [skills, agents, servers, workflows, places, builtinSkills, builtinAgents, builtinWorkflows] = await Promise.all([
         library.skills(),
         library.agents(),
         library.mcpServers(),
         library.workflows(),
+        library.places(),
         library.skills('builtin'),
         library.agents('builtin'),
         library.workflows('builtin'),
       ]);
       return libraryItemsOf(
-        { skills, agents, servers: servers.items, workflows },
+        { skills, agents, servers: servers.items, workflows, places: places.items },
         { skills: builtinSkills, agents: builtinAgents, workflows: builtinWorkflows },
       ) satisfies LibraryGroups;
     },
   });
-
-/** Each kind's word for one item and for several, as a count says it. */
-const COUNT_WORDS: Record<LibraryKind, readonly [string, string]> = {
-  Skill: ['skill', 'skills'],
-  Agent: ['agent', 'agents'],
-  McpServer: ['MCP server', 'MCP servers'],
-  Workflow: ['workflow', 'workflows'],
-};
-
-/**
- * The library's items counted in words, each kind it holds in its order (`2 skills, 1 agent`), `nothing yet` for none.
- *
- * @param items the library's items
- */
-export function libraryCount(items: readonly LibraryItem[]) {
-  const said = LIBRARY_KINDS.flatMap((kind) => {
-    const n = items.filter((one) => one.kind === kind).length;
-    return n === 0 ? [] : [`${n} ${COUNT_WORDS[kind][n === 1 ? 0 : 1]}`];
-  });
-  return said.length === 0 ? 'nothing yet' : said.join(', ');
-}
 
 /** An agent file a harness keeps for its user, offered to import: its name, its file, what it is for, and whether it reads. */
 export type Importable = { name: string; file: string; description: string | null; error: string | null; held: boolean };

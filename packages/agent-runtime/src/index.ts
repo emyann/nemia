@@ -128,6 +128,8 @@ export {
   JournalError,
   BodyRefused,
   filesBodies,
+  journalSummaryOf,
+  type JournalSummary,
   FEED_LOCK_WAIT_MS,
   APPEND_REFUSALS,
   type AppendRefusalReason,

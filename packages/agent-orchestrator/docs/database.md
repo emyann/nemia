@@ -21,6 +21,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 23 | `read_indexes` |
 | 24 | `feed_folded` |
 | 25 | `activity_spans` |
+| 26 | `task_packs` |
 
 ## access
 
@@ -466,6 +467,34 @@ The labels of the rows of the tables that select by label, one row for each labe
 | --- | --- | --- | --- |
 | `labels_selector_index` | `kind`, `key`, `value` | no |  |
 
+## packed_tasks
+
+Which pack holds the events of each packed task, one row for each, with how many they are, their bytes, the cursor of the first and what the disk measure reads of them.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `task` | TEXT | no |  | primary key |
+| `pack` | INTEGER | no |  |  |
+| `events` | INTEGER | no |  |  |
+| `first_cursor` | INTEGER | no |  |  |
+| `bytes` | INTEGER | no |  |  |
+| `summary` | TEXT | no |  |  |
+
+### Foreign keys
+
+| Columns | References | On delete |
+| --- | --- | --- |
+| `pack` | `task_packs` (`id`) | no action |
+| `task` | `tasks` (`id`) | cascade |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `packed_tasks_pack_index` | `pack` | no |  |
+
 ## proposal_objects
 
 The objects a proposal adds, changes or removes, in order, on each side of it.
@@ -873,7 +902,7 @@ When the store last swept its old records, and the revision it swept up to.
 
 ## task_events
 
-The runtime's tasks' events, one row each in order, whose id is the cursor the engine's feed is read by.
+The runtime's tasks' events not packed yet, one row each in order, whose id is the cursor the engine's feed is read by. Those of a task that settled some days ago are in a pack.
 
 ### Columns
 
@@ -908,6 +937,24 @@ The imports of the runtime's journal files into the task rows, each with its cou
 | `tasks` | INTEGER | no |  |  |
 | `events` | INTEGER | no |  |  |
 | `skipped` | INTEGER | no |  |  |
+
+## task_packs
+
+The packed events of settled tasks, one row for each pack, which holds those of several tasks compressed together, with the cursor of the last of them.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key, autoincrement |
+| `last_cursor` | INTEGER | no |  |  |
+| `doc` | BLOB | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `task_packs_cursor_index` | `last_cursor` | no |  |
 
 ## tasks
 

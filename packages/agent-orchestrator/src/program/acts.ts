@@ -9,6 +9,7 @@ import type { ProposalCaller } from '../caller/index.ts';
  * The factory whose program a request is made as: the one it acts in where the program serves it, else none.
  * @param serves The factories the program serves now.
  * @param asked The factory the request acts in, null where it names none.
+ * @public tsverify proves it by its contract.
  */
 export const programActsIn: ProgramActsIn = (serves, asked) => (asked !== null && serves.includes(asked) ? asked : null);
 

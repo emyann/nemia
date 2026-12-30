@@ -44,6 +44,7 @@ type Factory = ProgramFactories['factories'][number];
  * still ending its hooks is waited for, so a factory is never served twice at once.
  * @param named The factories the program is to serve now.
  * @param atWork Those it is at work for, one it left whose last hook has not ended included.
+ * @public tsverify proves it by its contract.
  */
 export const servingDue: ServingDueOf = (named, atWork) => ({
   start: named.filter((factory) => !atWork.some((one) => one.factory === factory)),

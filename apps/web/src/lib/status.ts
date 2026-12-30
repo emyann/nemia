@@ -285,8 +285,9 @@ const GATE: Drawn = { hue: 'yours', form: 'filled', mark: 'font-semibold' };
  * person's word mends and nothing else. The rest is at rest or done: sage, ringed, for a check that waits on a condition another writes,
  * sage for a step that is done (ringed when only its own word says so, and `StatusChip` marks it too) and a step to come, a hairline; grey
  * for a step a person holds, one called off, and, dotted, one the engine does not know, grey ringed and italic for a node its route passed
- * by or a step the run went on without, sage filled for a workflow node that filed its card, and grey ringed for a session the store's pause parked between two calls, for a
- * step whose answer is sent and not picked up yet (`answer-sent`), and for a session or a check queued for room on the machine (`queued`).
+ * by or a step the run went on without, sage filled for a workflow node that filed its card, and grey ringed for a
+ * session the store's pause parked between two calls, for a step whose answer is sent and not picked up yet (`answer-sent`), and for a
+ * session or a check queued for room on the machine (`queued`).
  * Both say `queued` but are drawn apart: a step waiting for a run slot (`waiting-for-slot`) is not filed yet, so it is drawn as every step
  * to come, a hairline; a `queued` step was filed and the engine holds it back, so it is drawn at rest, as the pause's parked session is.
  */

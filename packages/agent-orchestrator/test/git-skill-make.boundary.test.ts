@@ -225,6 +225,25 @@ describe('make writes no file .worktreeinclude lists through a link the branch h
     });
 });
 
+test('make where the branch holds a file in place of a folder on the way to a listed file answers all the same: that copy is a note, and the rest is copied', () => {
+  const repo = repository();
+  git(repo, 'switch', '-q', '-c', 'filed');
+  fs.writeFileSync(path.join(repo, 'config'), 'a file\n');
+  git(repo, 'add', 'config');
+  git(repo, 'commit', '-q', '-m', 'config is a file');
+  git(repo, 'switch', '-q', 'main');
+  fs.mkdirSync(path.join(repo, 'config/local'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'config/local/a.json'), '{}\n');
+  fs.writeFileSync(path.join(repo, '.env.local'), 'TOKEN=main\n');
+  fs.writeFileSync(path.join(repo, '.worktreeinclude'), 'config/local/a.json\n.env.local\n');
+  const at = atOf('a');
+  const made = madeOf(make({ repo, at, run: 'r-1', leaf: 'a', from: 'filed', also: [] }));
+  assert.equal(made.notes.length, 1, made.notes.join('\n'));
+  assert.ok(made.notes[0].startsWith('.worktreeinclude: could not copy config/local/a.json — ENOTDIR'), made.notes[0]);
+  assert.equal(fs.readFileSync(path.join(at, 'config'), 'utf8'), 'a file\n', "the branch's file stays as it was");
+  assert.equal(fs.readFileSync(path.join(at, '.env.local'), 'utf8'), 'TOKEN=main\n');
+});
+
 test('make asked again of a worktree that holds a listed folder with a link of its own says nothing of the link, which it copied itself', () => {
   const repo = repository();
   fs.mkdirSync(path.join(repo, 'config/local'), { recursive: true });

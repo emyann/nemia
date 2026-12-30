@@ -134,8 +134,6 @@ const linkOnWay = (at: string, rel: string) => {
 function copied(repo: string, at: string, rel: string) {
   const leftOut = (left: string, link: string) =>
     `.worktreeinclude: left out ${left} — ${link} is a link in the worktree, which a copy never follows: remove it from the branch, and the next worktree cut from it gets the copy`;
-  const onWay = linkOnWay(at, rel);
-  if (onWay !== undefined) return [leftOut(rel, onWay)];
   const to = path.join(at, rel);
   const notes: string[] = [];
   const written = (source: string, target: string) => {
@@ -145,6 +143,8 @@ function copied(repo: string, at: string, rel: string) {
     return false;
   };
   try {
+    const onWay = linkOnWay(at, rel);
+    if (onWay !== undefined) return [leftOut(rel, onWay)];
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.cpSync(path.join(repo, rel), to, { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true, filter: written });
   } catch (err) {

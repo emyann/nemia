@@ -21,7 +21,10 @@ import { configGiven } from './config-given.ts';
 const home = scratch('nemia-read-plans-');
 const runtime = ManagedRuntime.make(Layer.mergeAll(configGiven(home), EngineService.layer(engineOf(testEngine().layer))));
 
-/** What SQLite says it does for each statement over `table` that `read` gives `keyspace`, a plan a statement, its subqueries' own steps left out. */
+/**
+ * What SQLite says it does for each statement over `table` that `read` gives `keyspace`, a plan a statement, its subqueries' own steps
+ * left out.
+ */
 const plansOf = async (keyspace: Keyspace, table: string, read: () => Promise<unknown>) => {
   const all = vi.spyOn(keyspace.rows, 'all');
   await read();

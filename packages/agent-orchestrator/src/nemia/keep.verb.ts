@@ -44,7 +44,7 @@ import { herState, latest } from './her-state.verb.ts';
 import { EngineService, asked, folderTrust, over, tried, trustFolder, type Engine } from '../runtime-client.ts';
 import { PERMISSION_ALWAYS, fileableRule } from 'agent-runtime/vocabulary';
 import { readAnswers, readAnswersDone, readAsks } from '../chat/chat.store.ts';
-import type { Ask, AskAnswer } from '../chat/chat.ts';
+import type { Ask, AskAnswer } from '../chat/index.ts';
 import { answersDue, sayOutbox, recordAsks } from '../chat/say.verb.ts';
 import {
   composePrompt,

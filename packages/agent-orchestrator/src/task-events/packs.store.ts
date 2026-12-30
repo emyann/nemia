@@ -41,7 +41,7 @@ export const journalsOfPack = (bytes: Uint8Array) =>
   new Map(decodedPack(zlib.brotliDecompressSync(bytes).toString('utf8')).map((journal) => [journal.task, journal.docs]));
 
 /** The pack a process read last, decoded, so that the tasks of a run, side by side in one, are read by one decompression. */
-export type LastPack = { id: number; journals: ReadonlyMap<string, readonly string[]> };
+type LastPack = { id: number; journals: ReadonlyMap<string, readonly string[]> };
 
 /** What a process keeps of the packs: the one it read last, or undefined before it reads one. */
 export type PackKept = { last: LastPack | undefined };

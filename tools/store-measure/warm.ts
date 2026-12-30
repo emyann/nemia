@@ -38,6 +38,7 @@ import { spreadOf, type Spread } from './loop.ts';
 import { commitHere, FINISHED, machineNow, rootAsWritten } from './report.ts';
 import { tabled } from './sample.ts';
 import { removedStore } from './clean.ts';
+import { countedNow, countsSaid, readsByKind, storesOf, type ReadsByKind } from './paths.ts';
 import { SEEDED_FACTORY } from './seed.ts';
 import { factoryHeld, inClaudeConfig, listedWithin, passOf, serving, tasksIn } from './served.ts';
 
@@ -121,6 +122,8 @@ export type PassReads = {
   reads: { readdir: number; lstat: number; stat: number };
   top: { call: string; path: string; count: number }[];
   spawned: Record<string, number>;
+  /** Everything it read, by what each path is and by table (`paths.ts`); absent from a report written before it was counted. */
+  kinds?: ReadsByKind;
 };
 
 /** What the warm measure reports. */
@@ -209,17 +212,18 @@ function heldOut(pass: { runs?: { run: { id: string }; blockers?: string[] }[] }
 }
 
 /** The passes of the allocation measure: each under the profiler, with nothing else running, and what each read and spawned. */
-async function profiled(pass: () => Promise<unknown>, passes: number, fence: Fence, root: string) {
-  const taken: (Awaited<ReturnType<typeof allocationOf>> & ReturnType<typeof readsSince>)[] = [];
+async function profiled(pass: () => Promise<unknown>, passes: number, fence: Fence, root: string, stores: readonly string[]) {
+  const taken: (Awaited<ReturnType<typeof allocationOf>> & ReturnType<typeof readsSince> & { kinds: ReadsByKind })[] = [];
   for (let i = 0; i < passes; i++) {
     const reads = new Map(fence.reads);
+    const was = countedNow(fence);
     const spawned = fence.spawned.length;
     const done = await allocationOf(pass);
-    taken.push({ ...done, ...readsSince(fence, reads, spawned, root) });
+    taken.push({ ...done, ...readsSince(fence, reads, spawned, root), kinds: readsByKind(fence, was, stores) });
   }
   const checkout = path.resolve(import.meta.dirname, '..', '..');
   return {
-    passes: taken.map((t) => ({ ms: t.ms, bytes: t.bytes, reads: t.reads, top: t.top, spawned: t.spawned })),
+    passes: taken.map((t) => ({ ms: t.ms, bytes: t.bytes, reads: t.reads, top: t.top, spawned: t.spawned, kinds: t.kinds })),
     ...sitesOf(
       taken.map((t) => t.profile),
       checkout,
@@ -239,7 +243,7 @@ async function measured(asked: WarmAsked, root: string, fence: Fence) {
     const finishedRuns = listed.items.filter((r) => FINISHED.has(r.status.status)).length;
     const counts = { runs, finishedRuns, openRuns: runs - finishedRuns, tasks: await tasksIn(root) };
     timer.times.length = 0;
-    const cost = await profiled(pass, asked.passes, fence, root);
+    const cost = await profiled(pass, asked.passes, fence, root, storesOf(root, asked.from, process.env));
     const statusStep = spreadOf(timer.times);
     const judgedInFull = heldOut(await pass());
     return { counts, ...cost, statusStep, judgedInFull };
@@ -291,7 +295,20 @@ export function readsRendered(report: WarmMeasure, before?: WarmMeasure) {
       return p ? `${p.call} ${p.path} x${p.count}` : '—';
     },
   ]) satisfies [string, (m: WarmMeasure) => string][];
-  return tabled('disk and processes per warm pass', [...rows, ...commandRows, ...pathRows], report, before);
+  const kindRows = (
+    [
+      ['files and folders read, last pass', (k) => `${k.reads}: ${countsSaid(k.byKind, 6)}`],
+      ['existence checks, last pass', (k) => `${k.looks}: ${countsSaid(k.looksByKind, 6)}`],
+      ['database rows, last pass', (k) => `${k.rows}: ${countsSaid(k.byTable, 6)}`],
+    ] satisfies [string, (k: ReadsByKind) => string][]
+  ).map(([name, say]) => [
+    name,
+    (m: WarmMeasure) => {
+      const k = m.passes?.at(-1)?.kinds;
+      return k ? say(k) : '—';
+    },
+  ]) satisfies [string, (m: WarmMeasure) => string][];
+  return tabled('disk and processes per warm pass', [...rows, ...commandRows, ...pathRows, ...kindRows], report, before);
 }
 
 /** The rows of the daemon child's figures: its memory, its start, its idle window, its probes and its lists. */
@@ -330,6 +347,15 @@ const DAEMON_ROWS: [string, (m: WarmMeasure) => string][] = [
     (m) => {
       const k = m.daemon?.probes?.kept;
       return k ? `${one(k.diskBytes / 1024)}, ${one(k.recordBytes / 1024)}` : '—';
+    },
+  ],
+  [
+    'idle: passes, and what was read',
+    (m) => {
+      const idle = m.daemon?.idle;
+      return idle?.kinds
+        ? `${idle.passes ?? '—'} passes; ${idle.kinds.reads} reads: ${countsSaid(idle.kinds.byKind, 4)}; ${idle.kinds.rows} rows: ${countsSaid(idle.kinds.byTable, 4)}`
+        : '—';
     },
   ],
   ['idle: seconds that read the store', (m) => (m.daemon?.idle ? String(m.daemon.idle.storeReadSeconds) : '—')],
@@ -424,7 +450,11 @@ function warmTable(report: WarmMeasure, before?: WarmMeasure) {
  */
 async function daemonMeasured(root: string, asked: WarmAsked, open: WarmMeasure | undefined) {
   const within = 900 + asked.idle + 30 * asked.probes + asked.lists;
-  const ran = await daemonRun(root, { boards: 0, idle: asked.idle, probes: asked.probes, lists: asked.lists }, within);
+  const ran = await daemonRun(
+    root,
+    { boards: 0, idle: asked.idle, probes: asked.probes, lists: asked.lists, stores: storesOf(root, asked.from, process.env) },
+    within,
+  );
   const against = open?.daemon && open.counts.finishedRuns === 0 ? figuresOf(open.daemon, 0) : undefined;
   return { ran, against };
 }

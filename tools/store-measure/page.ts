@@ -1,15 +1,20 @@
 /**
  * What opening a run's page costs, measured in a real browser on a store of its own: `node tools/store-measure/page.ts [--rounds 5]
- * [--repeat 5] [--board <dir>] [--json <file>] [--compare <page.json>]`.
+ * [--repeat 5] [--board <dir>] [--json <file>] [--compare <page.json>]`, or of a run of a real store, on a copy of it: `… --from <wf-root>
+ * --run <id>`.
  *
  * It seeds a throwaway store in the temp folder with one finished build run of `--rounds` rounds (`seed.ts --rounds`, never the live
- * store), builds the board into the same folder unless `--board` names a built one, serves both from the api's own process (`main.ts
- * --no-tick`, the board's files and `/api` on one origin with the build's precompressed copies, as a person's daemon sends them) and
+ * store; a run whose steps work in folders of the store), or copies the store `--from` names (`copyStore`), builds the board into the
+ * same folder unless `--board` names a built one, serves both from the api's own process (`main.ts --no-tick`, the board's files and
+ * `/api` on one origin with the build's precompressed copies, as a person's daemon sends them) and
  * opens the run's page `--repeat` times in Chromium, each visit in a browser context of its own, so each is cold. It counts what the
  * browser saw: requests and bytes on the wire (headers and the encoded body, pictures included) by where they went (`page-figures.ts`),
  * and three times from the navigation: the first contentful paint, the run's title in the page, and the page settled (no request but an
  * event stream in flight for 1.5 s). The loopback has no network in it: requests and bytes are the figures, times are read beside the
- * machine's load. A build leaves the workspace as it found it, and is refused, exit 1, where it did not. It needs Chromium once:
+ * machine's load. The api's process is fenced over the copy and its reads counted (`counting.ts`): what each visit read of the disk by what
+ * each path is (`paths.ts`) and of the database by table, the same for each address of the api the page asked, alone, and for the run list
+ * (`LIST_CALLS` times); a refusal of the fence is the measure's, exit 1. A build leaves the workspace as it found it, and is refused,
+ * exit 1, where it did not. It needs Chromium once:
  * `npx playwright install chromium`. Exit 2 for what it cannot be called with.
  */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
@@ -19,9 +24,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium, type Request } from 'playwright';
 import { removedStore } from './clean.ts';
+import type { CountsSaid } from './counting.ts';
 import { childEnvOf } from './daemon.ts';
+import { copyStore, destinationRefusal } from './fence.ts';
 import {
+  classOf,
   comparedWith,
+  routeOf,
   visitFiguresOf,
   pageMeasureRead,
   rendered,
@@ -29,12 +38,15 @@ import {
   spreadsOf,
   type Observed,
   type PageMeasure,
+  type Served,
+  type ServedRead,
   type Times,
   type VisitFigures,
 } from './page-figures.ts';
-import { commitHere, machineNow, seatedOn } from './report.ts';
+import { readsByKind, storesOf, type Counted } from './paths.ts';
+import { commitHere, machineNow, rootAsWritten, seatedOn } from './report.ts';
 import { ROUNDS_RUN } from './rounds.ts';
-import { seeded } from './seed.ts';
+import { SEEDED_FACTORY, seeded } from './seed.ts';
 
 /** What the page measure was asked. */
 export type PageAsked = {
@@ -43,10 +55,13 @@ export type PageAsked = {
   board: string | undefined;
   json: string | undefined;
   compare: string | undefined;
+  /** The run to open and the store to copy it from, or undefined for the seed's own. */
+  of: { from: string; run: string } | undefined;
 };
 
-const USAGE = 'usage: node tools/store-measure/page.ts [--rounds N] [--repeat N] [--board <dir>] [--json <file>] [--compare <page.json>]';
-const FLAGS = ['--rounds', '--repeat', '--board', '--json', '--compare'];
+const USAGE =
+  'usage: node tools/store-measure/page.ts [--rounds N | --from <wf-root> --run <id>] [--repeat N] [--board <dir>] [--json <file>] [--compare <page.json>]';
+const FLAGS = ['--rounds', '--repeat', '--board', '--json', '--compare', '--from', '--run'];
 
 /** The viewport of every visit. */
 export const VIEWPORT = { width: 1440, height: 900 } as const;
@@ -64,6 +79,22 @@ const STOP_MS = 10_000;
 /** How long nothing but an event stream may be in flight for a page to count as settled, and how long to wait for that. */
 const QUIET_MS = 1500;
 const SETTLE_MS = 60_000;
+
+/** How many seconds the server's reads are counted with no page open, and how many times the run list is asked. */
+const QUIET_SECONDS = 10;
+const LIST_CALLS = 3;
+
+/** The run to open and the store to copy, as `--from`, `--run` and `--rounds` were given, or the words that refuse them. */
+function storeAsked(from: string | undefined, run: string | undefined, rounds: string | undefined) {
+  if (from === undefined && run === undefined) return undefined;
+  if (from === undefined || run === undefined)
+    return `--from and --run go together: the store to copy, and the run of it to open. ${USAGE}`;
+  if (rounds !== undefined) return `--rounds is the seed's, and --from opens a run already there. ${USAGE}`;
+  if (!fs.existsSync(path.join(from, 'db', 'state.db')))
+    return `--from ${from} holds no db/state.db: name a store, or a copy of one. ${USAGE}`;
+  const inside = destinationRefusal(os.tmpdir(), [from]);
+  return inside ?? { from: path.resolve(from), run };
+}
 
 /**
  * The arguments, or the words that say how to call the page measure.
@@ -89,12 +120,15 @@ export function pageArgsOf(args: readonly string[]) {
     return `--board ${board} holds no index.html: name a built board (npm run build in apps/web) or leave --board out to build one. ${USAGE}`;
   const compare = given['--compare'];
   if (compare !== undefined && !fs.existsSync(compare)) return `--compare ${compare} is not there: name a file --json wrote. ${USAGE}`;
+  const of = storeAsked(given['--from'], given['--run'], given['--rounds']);
+  if (typeof of === 'string') return of;
   return {
     rounds: counts['--rounds'],
     repeat: counts['--repeat'],
     board: board === undefined ? undefined : path.resolve(board),
     json: given['--json'],
     compare,
+    of,
   } satisfies PageAsked;
 }
 
@@ -144,6 +178,7 @@ async function apiStarted(root: string, board: string) {
   const env = childEnvOf(root, [...orch.SESSION_VARIABLES, ...orch.SERVING_VARIABLES]);
   const bin = path.join(root, 'bin');
   Object.assign(env, {
+    STORE_MEASURE_ROOT: root,
     PORT: '0',
     NEMIA_BOARD_DIR: board,
     OTEL_EXPORTER_OTLP_ENDPOINT: '',
@@ -155,11 +190,11 @@ async function apiStarted(root: string, board: string) {
       .filter((dir) => dir === bin || !fs.existsSync(path.join(dir, 'claude')))
       .join(path.delimiter),
   });
-  const child = spawn(process.execPath, [path.join(API, 'src', 'main.ts'), '--no-tick'], {
-    cwd: API,
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const child = spawn(
+    process.execPath,
+    ['--import', path.join(import.meta.dirname, 'counting.ts'), path.join(API, 'src', 'main.ts'), '--no-tick'],
+    { cwd: API, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] },
+  );
   let said = '';
   const origin = await new Promise<string>((resolve, reject) => {
     const bound = setTimeout(
@@ -174,8 +209,8 @@ async function apiStarted(root: string, board: string) {
         resolve(m[1]);
       }
     };
-    child.stdout.on('data', read);
-    child.stderr.on('data', read);
+    child.stdout?.on('data', read);
+    child.stderr?.on('data', read);
     child.on('exit', (code, signal) => {
       clearTimeout(bound);
       reject(new Error(`the api ended (${signal ?? `code ${code}`}) before it listened: ${said.slice(-600)}`));
@@ -202,8 +237,58 @@ const stopped = (child: ChildProcess) =>
     child.kill('SIGTERM');
   });
 
+/** What the api's process has counted so far, asked over its channel. */
+const countsOf = (child: ChildProcess) =>
+  new Promise<Counted & Pick<CountsSaid, 'refusals'>>((resolve) => {
+    child.once('message', (said) => {
+      const { reads, looks, tables, refusals } = said as CountsSaid;
+      resolve({ reads: new Map(reads), looks: new Map(looks), tables: new Map(tables), refusals });
+    });
+    child.send('counts');
+  });
+
+/** `act` made, with what the api's process read meanwhile. */
+async function readDuring<T>(child: ChildProcess, stores: readonly string[], act: () => Promise<T>) {
+  const was = await countsOf(child);
+  const value = await act();
+  return { value, read: readsByKind(await countsOf(child), was, stores) };
+}
+
+/** The body of `GET url` under the person's `token`, thrown where it is not a 200. */
+async function asked200(url: string, token: string) {
+  const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+  const body = await res.text();
+  if (res.status !== 200) throw new Error(`GET ${url} answered ${res.status} on the copy: ${body.slice(0, 300)}`);
+  return body;
+}
+
+/** One read of the api asked alone, and what the server read to answer it. */
+async function askedAlone(child: ChildProcess, stores: readonly string[], url: string, token: string, run: string) {
+  const { value, read } = await readDuring(child, stores, () => asked200(url, token));
+  return { route: routeOf(url, run), bytes: Buffer.byteLength(value), read } satisfies ServedRead;
+}
+
+/** The run a visit opens: its id, its factory, words of its title the page shows, and how many steps it has. */
+type Opened = { run: string; factory: string; title: string; steps: number };
+
+/** What the page of the run `run` is opened at and waited for, read off the api: the first line of its brief, less its area. */
+async function openedOf(origin: string, token: string, run: string) {
+  const { metadata, spec } = JSON.parse(await asked200(`${origin}/api/runs/${run}`, token)) as {
+    metadata: { namespace: string };
+    spec: { brief: string; steps: unknown[] };
+  };
+  const line = spec.brief.split('\n')[0] ?? '';
+  return { run, factory: metadata.namespace, title: line.replace(/^[\w-]+: /, ''), steps: spec.steps.length } satisfies Opened;
+}
+
 /** One visit: the run's page in a browser of its own, cold, until its title is in it and it is quiet. */
-async function visited(browser: import('playwright').Browser, origin: string, token: string, cookie: string, title: string, run: string) {
+async function visited(
+  browser: import('playwright').Browser,
+  origin: string,
+  token: string,
+  cookie: string,
+  { run, factory, title }: Opened,
+) {
   const context = await browser.newContext({ viewport: { ...VIEWPORT }, deviceScaleFactor: 1, colorScheme: 'dark' });
   try {
     await context.addCookies([{ name: cookie, value: token, url: origin, httpOnly: true, sameSite: 'Strict' }]);
@@ -237,12 +322,12 @@ async function visited(browser: import('playwright').Browser, origin: string, to
       if (one) one.failed = true;
     });
     const t0 = performance.now();
-    await page.goto(`${origin}/factories/measure/runs/${run}`, { waitUntil: 'commit' });
+    await page.goto(`${origin}/factories/${factory}/runs/${run}`, { waitUntil: 'commit' });
     const ready = await page
       .waitForFunction((text) => (document.body?.innerText.includes(text) ? performance.now() : false), title, { timeout: TITLE_MS })
       .catch((err: unknown) => {
         throw new Error(
-          `the run's title "${title}" never appeared in the page within ${TITLE_MS / 1000} s: ${(err as Error).message}. Open ${origin} by hand with the seeded store and read what the page says`,
+          `the run's title "${title}" never appeared in the page within ${TITLE_MS / 1000} s: ${(err as Error).message}. Open ${origin} by hand with the store measured and read what the page says`,
           { cause: err },
         );
       });
@@ -267,6 +352,74 @@ async function visited(browser: import('playwright').Browser, origin: string, to
   }
 }
 
+/** The seed's rounds run written into `store`: what the seed says of it. */
+async function seededRun(store: string, rounds: number) {
+  const seed = await seeded({ out: store, finished: 0, open: 0, batch: 1, rounds }, (line) => process.stderr.write(`${line}\n`));
+  if (!seed.rounds) throw new Error('the seed wrote no rounds run: run seed.ts --rounds N by hand and read what it says');
+  return seed.rounds;
+}
+
+/** What the server reads with no page open, for each address of the api `observed` asked, alone, and for the run list. */
+async function servedAlone(
+  child: ChildProcess,
+  stores: readonly string[],
+  origin: string,
+  token: string,
+  { run, factory }: Opened,
+  observed: readonly Observed[],
+) {
+  const { read: quiet } = await readDuring(child, stores, () => new Promise((resolve) => setTimeout(resolve, QUIET_SECONDS * 1000)));
+  const asked = new Set(observed.filter((o) => o.finished && classOf(o.url, o.resourceType, origin) === 'api').map((o) => o.url));
+  const routes: ServedRead[] = [];
+  for (const url of asked) routes.push(await askedAlone(child, stores, url, token, run));
+  const lists: ServedRead[] = [];
+  for (const url of [`${origin}/api/runs?limit=50`, `${origin}/api/namespaces/${factory}/runs?limit=50`])
+    for (let i = 0; i < LIST_CALLS; i++) lists.push(await askedAlone(child, stores, url, token, run));
+  routes.sort((a, b) => b.read.reads - a.read.reads || b.read.rows - a.read.rows || a.route.localeCompare(b.route));
+  return { quietSeconds: QUIET_SECONDS, quiet, routes, lists } satisfies Omit<Served, 'visits'>;
+}
+
+/** Chromium, started, or the error that says how to install it. */
+const chromiumStarted = () =>
+  chromium.launch().catch((err: unknown) => {
+    throw new Error(`Chromium did not start: ${(err as Error).message}. Install it once with: npx playwright install chromium`, {
+      cause: err,
+    });
+  });
+
+/**
+ * The page opened `asked.repeat` times and what the server read meanwhile, then its reads asked alone; thrown where the fence over the
+ * api refused anything.
+ */
+async function measuredOver(
+  { child, origin }: Awaited<ReturnType<typeof apiStarted>>,
+  browser: import('playwright').Browser,
+  asked: PageAsked,
+  store: string,
+  token: string,
+) {
+  const { TOKEN_COOKIE } = await import('objects');
+  const stores = storesOf(store, asked.of?.from, process.env);
+  const run =
+    asked.of === undefined
+      ? { run: ROUNDS_RUN, factory: SEEDED_FACTORY, title: `Measure a build run of ${asked.rounds} rounds`, steps: 4 }
+      : await openedOf(origin, token, asked.of.run);
+  const visits: Awaited<ReturnType<typeof visited>>[] = [];
+  const reads: Served['visits'] = [];
+  for (let i = 0; i < asked.repeat; i++) {
+    const { value, read } = await readDuring(child, stores, () => visited(browser, origin, token, TOKEN_COOKIE, run));
+    visits.push(value);
+    reads.push(read);
+  }
+  const alone = await servedAlone(child, stores, origin, token, run, visits.at(-1)?.observed ?? []);
+  const { refusals } = await countsOf(child);
+  if (refusals.length > 0)
+    throw new Error(
+      `the measure refused itself, the api having reached past the copy: ${refusals.map((r) => `${r.kind} ${r.what}`).join('; ')}. Find what asked it, and run it again`,
+    );
+  return { run, visits, served: { visits: reads, ...alone } satisfies Served };
+}
+
 /**
  * Run the command on `args`: the exit code.
  * @param args The command's arguments.
@@ -285,26 +438,15 @@ export async function main(args: readonly string[]) {
   let browser: import('playwright').Browser | undefined;
   try {
     const store = path.join(tmp, 'store');
-    const seed = await seeded({ out: store, finished: 0, open: 0, batch: 1, rounds: asked.rounds }, (line) =>
-      process.stderr.write(`${line}\n`),
-    );
-    if (!seed.rounds) throw new Error('the seed wrote no rounds run: run seed.ts --rounds N by hand and read what it says');
+    const seed = asked.of === undefined ? await seededRun(store, asked.rounds) : null;
+    if (asked.of !== undefined) copyStore(asked.of.from, path.join(store, 'wf'));
     const dist = asked.board ?? path.join(tmp, 'dist');
     if (asked.board === undefined) built(dist);
     const token = await seatedOn(path.join(store, 'wf'));
     const started = await apiStarted(store, dist);
     api = started.child;
-    try {
-      browser = await chromium.launch();
-    } catch (err) {
-      throw new Error(`Chromium did not start: ${(err as Error).message}. Install it once with: npx playwright install chromium`, {
-        cause: err,
-      });
-    }
-    const { TOKEN_COOKIE } = await import('objects');
-    const title = `Measure a build run of ${asked.rounds} rounds`;
-    const visits: Awaited<ReturnType<typeof visited>>[] = [];
-    for (let i = 0; i < asked.repeat; i++) visits.push(await visited(browser, started.origin, token, TOKEN_COOKIE, title, ROUNDS_RUN));
+    browser = await chromiumStarted();
+    const { run, visits, served } = await measuredOver(started, browser, asked, store, token);
     const figures = visits.map((v) => v.figures);
     const report: PageMeasure = {
       machine: machineNow(),
@@ -316,15 +458,20 @@ export async function main(args: readonly string[]) {
           .digest('hex')
           .slice(0, 16),
       },
-      seed: { run: ROUNDS_RUN, rounds: asked.rounds, pictures: { count: seed.rounds.pictures.count, bytes: seed.rounds.pictures.bytes } },
+      seed:
+        seed === null
+          ? null
+          : { run: ROUNDS_RUN, rounds: asked.rounds, pictures: { count: seed.pictures.count, bytes: seed.pictures.bytes } },
+      ...(asked.of === undefined ? {} : { of: { from: rootAsWritten(asked.of.from), run: run.run, steps: run.steps } }),
       viewport: { ...VIEWPORT },
       visits: figures,
       figures: spreadsOf(figures),
       routes: routesOf(
         visits.map((v) => v.observed),
         started.origin,
-        ROUNDS_RUN,
+        run.run,
       ),
+      served,
     };
     process.stdout.write(before ? comparedWith(report, before) : rendered(report));
     if (asked.json !== undefined) {

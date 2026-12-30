@@ -22,6 +22,7 @@ const goesOn = (f: Follower) => f.runsOnFinished && (f.filed === 'without' || (f
 
 /**
  * Whether the run goes on without a step.
+ * @public tsverify proves it by its name.
  * @param status The step's word on this pass, its due tries and rounds laid over it.
  * @param followers Each step that waits on it.
  */

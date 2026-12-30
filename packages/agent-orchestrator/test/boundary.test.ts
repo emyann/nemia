@@ -690,8 +690,9 @@ function cliBreaks(sources: Sources) {
  * (`src/audit/outside-edit.verb.ts`) and a factory's access mode (`src/role/access.verb.ts`), on the Role, Ungranted, Audit and Factory
  * doors alone; and the users (`src/token/user-list.verb.ts`), folded from the Token and Role doors alone; and the sweeps' beat
  * (`src/pace/paced.verb.ts`), a clock and the store's own writes, with the two sweeps that ask the runtime nothing: the clones
- * (`src/factory/clones/clones.verb.ts`) and the keyspace's compaction (`src/keyspace/compact.verb.ts`). Named one by one, so any other
- * verb that stops reaching the client is still refused.
+ * (`src/factory/clones/clones.verb.ts`) and the keyspace's compaction (`src/keyspace/compact.verb.ts`); and the place as an object
+ * (`src/place/object/place.verb.ts`), read off what the place declares and the Factory door. Named one by one, so any other verb that
+ * stops reaching the client is still refused.
  */
 const DOORED_ONLY: readonly string[] = [
   'src/feed/feed.verb.ts',
@@ -714,6 +715,7 @@ const DOORED_ONLY: readonly string[] = [
   'src/pace/paced.verb.ts',
   'src/factory/clones/clones.verb.ts',
   'src/keyspace/compact.verb.ts',
+  'src/place/object/place.verb.ts',
 ];
 
 /**

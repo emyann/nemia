@@ -19,7 +19,10 @@ import { MOMENTUM, stepStatus, type SpendOf } from '../status/status.ts';
 import { answeredRoute, routeSettled } from '../route/routed/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { artifactsDir } from '../record/record.store.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { stepFilesAt } from '../record/places.store.ts';
+import { WORKFLOW_FILES } from '../filed/filed.ts';
+import { failingWith } from '../script-gone/script-gone.ts';
+import { scriptGone } from '../script-gone/script-gone.verb.ts';
 import { attemptIn, isScript, scriptRead } from './script.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
@@ -100,13 +103,15 @@ export const fileScripts = Effect.fn('fileScripts')(function* (f: ScriptFiling, 
 
 /**
  * File one script condition, or adopt the task a pass before this one filed under its id: answers with whether it is on the record, which
- * it is not where the run froze no script or the place did not say what the workspace needs besides itself (`besideHeard`).
+ * it is not where the run froze no workflow folder or the place did not say what the workspace needs besides itself (`besideHeard`). One
+ * whose script is not in that folder is filed as a line that says so and fails.
  */
 const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec & { routes: Record<string, string[]> }) {
   const home = yield* StoreRoot;
   const { e, run } = f;
   const script = step.route?.kind === 'script' ? step.route.script : '';
-  if (run.workflowFiles === undefined) {
+  const folders = stepFilesAt(home, run, step.name);
+  if (folders.workflowFiles === undefined) {
     f.notes.push(
       `${step.name}: the run keeps no copy of its workflow folder to run \`${script}\` from: start the run again (\`nemia start\`), which freezes one`,
     );
@@ -125,15 +130,14 @@ const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec 
     const closeouts = Object.fromEntries(step.after.map((p) => [p, f.reads.signedOff(p)?.output ?? {}]));
     fs.writeFileSync(request, `${JSON.stringify({ v: 1, step: step.name, routes: routeWords(step), closeouts }, null, 2)}\n`);
     fs.rmSync(answer, { force: true });
-    const workflowFiles = frozenDir(home, run.workflowFiles);
-    const command = ['node', path.join(workflowFiles, script)];
+    const command = ['node', path.join(folders.workflowFiles, script)];
+    const gone = yield* scriptGone(run, step.name, [{ variable: WORKFLOW_FILES, file: script }], folders);
     const env = {
       ...checkEnvOf(run, step, {
         workspace,
         files,
         closeout: undefined,
-        workflowFiles,
-        ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
+        ...folders,
       }),
       WF_REQUEST: request,
       WF_ANSWER: answer,
@@ -148,7 +152,7 @@ const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec 
         cwd: workspace,
         deadlineSeconds: step.deadlineSeconds ?? CHECK_DEADLINE_SECONDS,
         config: {
-          command,
+          command: gone === undefined ? command : ['sh', '-c', failingWith(gone)],
           env,
           niceness: CHECK_NICENESS,
           terminationMessagePath: answer,

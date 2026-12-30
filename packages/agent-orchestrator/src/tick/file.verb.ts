@@ -52,7 +52,7 @@ import { heldLine, picturesFiled, type PicturesFiled } from '../filed/pictures/p
 import { closeoutSchemaOf, parseCloseout, type Closeout } from '../closeout/index.ts';
 import { modeWord, nextTry, sessionModel, tryWord, type Retry } from '../retry/index.ts';
 import { artifactsDir, inputsDir } from '../record/record.store.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { stepFilesAt } from '../record/places.store.ts';
 import { checkCloseout, writeCheckCloseout, writeCheckOutputs } from '../check/check.store.ts';
 import type { Cut } from '../workspace/worktree.store.ts';
 import { cutFor, depsGiven } from '../setup/setup.verb.ts';
@@ -81,6 +81,7 @@ import { joinedHanded } from '../joined/conclusions.store.ts';
 import { isWaitNode, waitCheck, waitFiled, waitRecord } from '../wait-node/index.ts';
 import { isCommandNode } from '../command-node/index.ts';
 import { isScript } from '../script/script.store.ts';
+import { lineSaid } from '../script-gone/script-gone.verb.ts';
 import {
   filedAt,
   sessionCwd,
@@ -476,7 +477,7 @@ const trySpec = (
     config: filedConfig(step, f.reads.steps, f.run, {
       model: tryModel(step, record, r),
       budgetUsd: t.budgetUsd,
-      ...filedAt(f.run, f.home, record.workspace ?? f.run.workspace, t.told.servers, t.told.beside),
+      ...filedAt(f.run, step.name, f.home, record.workspace ?? f.run.workspace, t.told.servers, t.told.beside),
       ...t.token,
       own: t.told.own,
       ...picturesConfig(t.pictured),
@@ -595,7 +596,7 @@ function roundSpec(
     ...localFields(target, () => ({
       config: filedConfig(target, reads.steps, run, {
         model: sessionModel(target, record),
-        ...filedAt(run, f.home, record.workspace ?? run.workspace, told.servers, said.beside),
+        ...filedAt(run, target.name, f.home, record.workspace ?? run.workspace, told.servers, said.beside),
         ...token,
         budgetUsd: budgetUsdFor(
           r.budget !== undefined && r.raise?.includes(r.target) ? r.budget : budgetOf(target, run),
@@ -716,7 +717,8 @@ const keptChecks = (
  * File one of a step's checks where the engine does not hold it, as its own task (`currentCheckTask`), its environment naming it
  * (`WF_CHECK`) and carrying a token minted for its task under the step's agent (`stepToken`), so a `nemia` it calls acts as the step's
  * agent while the check runs and is refused once it settles; and mounted what its environment names and what its step was given
- * (`checkMountsOf`), `beside` being what its workspace needs besides itself. Answers whether it filed one.
+ * (`checkMountsOf`), `beside` being what its workspace needs besides itself. Where a script its line
+ * names is not in the step's folders, the line says so when it fails (`lineSaid`). Answers whether it filed one.
  */
 const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check: CheckSpec, beside: readonly Beside[]) {
   const home = yield* StoreRoot;
@@ -733,13 +735,13 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
   fs.mkdirSync(files, { recursive: true });
   const firstThing = checkFirst(f, name, workspace);
   const closeout = f.reads.signedOff(name);
+  const folders = stepFilesAt(home, run, name);
   const env = {
     ...checkEnvOf(run, step, {
       workspace,
       files,
       closeout: closeout && writeCheckCloseout(home, taskId, closeout),
-      ...(run.workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, run.workflowFiles) }),
-      ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
+      ...folders,
     }),
     WF_CHECK: check.name,
   };
@@ -756,7 +758,7 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
       deadlineSeconds: CHECK_DEADLINE_SECONDS,
       ...checkRequestOf(step, check, byDefault),
       config: {
-        command: checkArgv(command, firstThing),
+        command: checkArgv(yield* lineSaid(run, name, command, folders), firstThing),
         env,
         secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
         niceness: CHECK_NICENESS,
@@ -1011,7 +1013,7 @@ function readySpec(
     ...localFields(step, () => ({
       config: filedConfig(step, reads.steps, run, {
         model: step.model,
-        ...filedAt(run, f.home, place.workspace, told.servers, said.beside),
+        ...filedAt(run, step.name, f.home, place.workspace, told.servers, said.beside),
         ...token,
         budgetUsd: budgetUsdFor(budgetOf(step, run), stepSpend(run, step.name, reads.spendOf)),
         own: told.own,

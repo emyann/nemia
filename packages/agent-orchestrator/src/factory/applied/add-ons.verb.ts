@@ -14,6 +14,7 @@ import { TemplateSource } from '../../template/door/templates.model.ts';
 import { addOnPlace, TemplateDoor } from '../../template/door/templates.store.ts';
 import { catalogNamed, sourceGiven } from '../../template/door/templates.ts';
 import type { FactoryAddOn, PackageFrom, TemplateAt } from '../factory.ts';
+import { factoryOrNone } from '../door/factories.store.ts';
 import {
   changedFixes,
   heldTwiceFixes,
@@ -85,6 +86,27 @@ export const treesRead = Effect.fn('treesRead')(function* (template: TemplateAt,
   const pins = yield* Effect.forEach(addOns, (pin) => Effect.tap(pinRead(pin), () => Effect.yieldNow));
   return { place, tree, pins };
 });
+
+/**
+ * The name of the add-on attached to the factory `factory` that inserts the step `step` into its workflow `workflow`, the first of them;
+ * undefined where none does, and where the factory or one of its add-ons does not read: it is asked to say more of a failure, never to
+ * refuse.
+ * @param factory The factory's name, or undefined for the default factory.
+ * @param workflow The workflow's name.
+ * @param step The step's name.
+ */
+export const addOnInserting = Effect.fn('addOnInserting')(
+  function* (factory: string | undefined, workflow: string, step: string) {
+    const reads = yield* templateReads();
+    for (const pin of (yield* factoryOrNone(factory))?.template?.addOns ?? []) {
+      const { tree } = yield* pinRead(pin);
+      const inserts = tree === undefined ? [] : (addOnSpec(reads.checked(tree).folder).insert ?? []);
+      if (inserts.some((one) => one.node === step && one.workflow.includes(workflow))) return pin.name;
+    }
+    return undefined;
+  },
+  Effect.catchCause(() => Effect.succeed(undefined)),
+);
 
 /** The trees a render is made of, as `treesRead` read them. */
 type TreesRead = Effect.Success<ReturnType<typeof treesRead>>;

@@ -288,7 +288,7 @@ function tryRefused(
   const config = filedConfig(step, steps, run, {
     model: tryModel(step, record, how),
     budgetUsd,
-    ...filedAt(run, home, run.steps[step.name]?.workspace ?? run.workspace, servers, []),
+    ...filedAt(run, step.name, home, run.steps[step.name]?.workspace ?? run.workspace, servers, []),
     own,
   });
   const flags = { ...(how.mode === 'fresh' && how.model !== undefined && { model: how.model }), budget: how.budget };

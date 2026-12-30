@@ -11,6 +11,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { advanceRun, startRun, runWith as runEngine } from '../src/runner.ts';
 import { main as cli } from '../src/cli/main.ts';
+import { frozenDir } from '../src/record/places.store.ts';
 import { engineOf, over } from '../src/runtime-client.ts';
 import { closeoutReader, taskPhasesRead } from '../src/views/views.verb.ts';
 import { runWords } from '../src/route/routed/routed-words.ts';
@@ -62,8 +63,8 @@ const folder = () => {
   return dir;
 };
 
-/** A run at its condition: plan signed off, and the pass that files `pick` has run. */
-async function atTheCondition() {
+/** A run at its condition: plan signed off, `before` done, and the pass that files `pick` has run. */
+async function atTheCondition(before: (id: string) => void = () => {}) {
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
   const b = stage.board();
@@ -71,6 +72,7 @@ async function atTheCondition() {
   const tick = () => stage.runWith(b.e, advanceRun(runRecord(ROOT, id)));
   await tick();
   b.settle(`${id}-plan`, 'succeeded', SIGNED);
+  before(id);
   await tick();
   return { id, b, tick };
 }
@@ -101,6 +103,17 @@ test("a script condition is filed as a command task from the frozen workflow fil
   assert.deepEqual([request.v, request.step, request.routes, Object.keys(request.closeouts)], [1, 'pick', ['web', 'docs'], ['plan']]);
   assert.equal(spec.cwd, run.steps.plan?.workspace ?? run.workspace, "its first parent's workspace");
   assert.equal(run.steps.pick?.taskId, `${id}-pick`);
+});
+
+test('a script condition whose script is not in the frozen workflow files is filed as a line that names it, and runs no program', async () => {
+  const { id, b } = await atTheCondition((run) => {
+    const frozen = frozenDir(ROOT, runRecord(ROOT, run).workflowFiles ?? assert.fail('the run froze its workflow'));
+    fs.chmodSync(frozen, 0o755);
+    fs.rmSync(path.join(frozen, 'pick.ts'));
+  });
+  const [shell, , line] = b.tasks.get(`${id}-pick`)?.spec.config?.command ?? assert.fail('the condition is filed');
+  assert.equal(shell, 'sh');
+  assert.ok(line?.includes('pick.ts') && line.includes('step pick'), line);
 });
 
 test('exit 0 with an answer naming a declared route takes it: the route is copied onto the record once, and its node is filed', async () => {

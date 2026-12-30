@@ -88,7 +88,8 @@ const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
       condition: ({ input: [named], output }) => (named.steps !== undefined ? output.includes(FROZEN_PREFIX + named.steps) : true),
     },
     everyAgentIsPointedTo: {
-      description: "A converted record points to each folder it names step by step: a rendered agent, and what a kept step holds of its own",
+      description:
+        'A converted record points to each folder it names step by step: a rendered agent, and what a kept step holds of its own',
       condition: ({ input: [named], output }) =>
         named.agents === undefined ? true : named.agents.every((hex) => output.includes(FROZEN_PREFIX + hex)),
     },

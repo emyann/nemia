@@ -862,6 +862,7 @@ const pointsOf = (text: string) => {
       dependencyFiles: named('dependencyFiles'),
       frozenHome: named('frozenHome'),
       agentFiles,
+      stepFolders: (parsed as Pick<Run, 'stepFolders'>).stepFolders,
     },
   ).points;
 };

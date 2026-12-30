@@ -1949,6 +1949,13 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   in the folder is refused there, before anything is written) and again wherever the run's pins move — its first
   filing, `nemia refresh`, a factory that follows revisions (`renderAgain`) — so a check line and the scripts it runs
   are always the one revision: a refresh cannot hand a run a check whose scripts are not where its line reads them.
+  **A step the run keeps as it froze it keeps its own folders too** (`Run.stepFolders`, `foldersKept`): one whose add-on was
+  detached, one the workflow no longer has, and one already filed are told the two folders their definition was read from,
+  and keep their rendered agent, however often the run's own move. Everything filed for a step reads them by `stepFilesAt`.
+- **A script that is missing is named.** Where a check, a command node or a script condition is filed and a file it names in
+  `WF_WORKFLOW_FILES` or `WF_CARRIED_FILES` is not in its folders (`lineSaid`, `src/script-gone/`), its line, if it fails, prints
+  one sentence last on stderr: the script, the step, and the add-on that brings the step, or that none attached now does. A file
+  the line tests for with `-f` or `-e` is its own to answer for, and a line that ends well says nothing.
 - **The command reads the files its workflows share as the run took them**, in `WF_CARRIED_FILES`: a folder `carried/` beside the
   workflows (a template's own `carried/`, rendered byte for byte into a factory's `workflows/carried/`, any file at any depth), copied by
   the run beside its workflow's copy, never into it, so the workflow's digest stays its own folder's (`frozen/<hex>/`,
@@ -5745,6 +5752,7 @@ holding a concurrency slot forever.
 | `src/teardown/teardown.ts` | a run's teardown — pure: when it is due (`teardownDueAt`), where it stands (`teardownStanding`, `teardownDuty`), when the sweep looks again (`teardownLook`), what a person reads of each reason, and the teardown as served (`teardownOf`); `teardown.verb.ts` beside it is the sweep (`teardownOnce`, `teardown`) |
 | `src/cap/cap.ts` | which queued tasks a pass lets start, the only ceiling on sessions since the runtime retired its own — pure: the pool each harness counts against (`POOLS`, `poolOf`), what holds a slot (`holdsSlot`), each task's momentum off the run records (`momentumOf`), and the tasks to admit under the ceiling, per pool, in order (`toAdmit`); **`runAdmitted`**, whether the cap on runs in flight leaves a run a slot, and which runs it holds (`heldRuns`), one run's step in a repository's own checkout at a time (`heldCheckouts`), and what is still in flight when a run is called off (`inFlight`) |
 | `src/rest/rest.ts` | a finished run a pass may answer from memory — pure: what makes a run at rest (`atRest`), and which runs a task on the runtime's feed names (`evictedBy`) |
+| `src/script-gone/script-gone.ts`, `src/script-gone/script-gone.verb.ts` | a script a step names that its frozen folders do not hold — pure: the files a line names (`scriptsNamed`), the sentence (`scriptGoneWords`) and the line that prints it when it fails (`sayingOnFailure`); and the verb that looks for them as a step's line is filed (`lineSaid`, `scriptGone`) |
 | `src/check/check.ts` | the check — pure: the command the run files on the command harness, the verdict, the contract |
 | `src/workspace/workspace.ts` | what a worktree is given — pure: the `node_modules` plan, `.worktreeinclude`, and the line a step is told; where a step works and what a folder step is given (`workspacePlan`, `givenPlan`), where a step finds the run's inputs copied into its workspace, a folder or a worktree (`inputsGiven`), and which finished steps hand their work off on a pass (`handOffDue`) |
 | `src/record/record.store.ts` | the run store under `WF_ROOT`: a run's id (`runId`), its record read and written (`runRecord`, `listRuns`), the files a person owns beside it — a cancellation, a pruning, each ask, approval and acceptance — and where a check's stderr, a step's artifacts and a run's inputs are kept |

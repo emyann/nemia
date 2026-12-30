@@ -52,10 +52,8 @@ test('a build the channel refuses is told again', async () => {
   await until(() => api.watching('events'));
   api.emit(eventAt(1, 'broken'));
   await until(() => told.length === 1);
-  await until(() => {
-    void pass(60_000);
-    return told.length > 1;
-  });
+  await pass(1_000);
+  await until(() => told.length === 2);
   assert.deepEqual(told[1], told[0]);
 });
 

@@ -16,7 +16,7 @@ const PR = { number: 12_345, url: 'https://github.com/o/r/pull/12345' };
 const BRANCH = `wf/${'long-'.repeat(40)}/run`;
 const PAGE = 'https://github.com/o/r/actions/runs/1234';
 
-/** Whether `nemia condition` would take `remedies`: their form, and each command. */
+/** Whether Nemia would take `remedies`: their form, and each command. */
 const taken = (remedies: readonly Remedy[]) =>
   remediesTyped(JSON.stringify(remedies)) !== undefined &&
   remedies.every((one) => !('acts' in one) || one.acts.every((act) => actJudged(ACT_WORDS, act) === null));

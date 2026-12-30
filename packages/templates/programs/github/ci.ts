@@ -124,13 +124,13 @@ function refusedFixes(a: Asked, err: Refusal, cwd: string) {
 }
 
 /**
- * A conflicting pull request of the step's own refreshed, in the step's workspace: \`Unknown\` naming the head pushed, for CI to judge;
- * \`Unknown\` where GitHub's word is stale (the head holds the base) or the merge changed nothing; \`False\` with the refusal's words where
- * the refresh refuses, but a path left unmerged: on the land step sent back to the implementer (\`sentBack\`), as \`send-back.ts\` sends it,
- * and on a step with a session of its own written \`False\` for its retry, asked to merge the base, or for a person once the run was asked two
- * merges (\`retriedBack\`, the check \`served\` read for the merges asked before). A command that was not
- * run to its end is said as `Unknown`, `NotRun`, with why, and a fetch that fails is an unread, said on stderr: the branch is as it was,
- * and the next pass asks again.
+ * A conflicting pull request of the step's own refreshed, in the step's workspace: `Unknown` naming the head pushed, for CI to judge;
+ * `Unknown` where GitHub's word is stale (the head holds the base) or the merge changed nothing; `False` with the refusal's words where
+ * the refresh refuses, but a path left unmerged: on the land step sent back to the implementer (`sentBack`), as `send-back.ts` sends it,
+ * and on a step with a session of its own written `False` for its retry, asked to merge the base, or for a person once the run was asked
+ * two merges (`retriedBack`, the check `served` read for the merges asked before). A command that was not run to its end is said as
+ * `Unknown`, `NotRun`, with why, and a fetch that fails is an unread, said on stderr: the branch is as it was, and the next ask reads
+ * again.
  */
 async function refreshed(a: Asked, pr: Pr, given: Given) {
   const cwd = a.step.workspace ?? a.cwd;

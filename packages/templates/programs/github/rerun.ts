@@ -3,7 +3,7 @@
  * base. A red the context judged — a failure or a time-out, never one only cancelled, skipped or neutral — has the failed jobs of each
  * workflow run its red entries name re-run, once (`gh run rerun <id> --failed`, which brings back the jobs that depend on them). Once is
  * read from GitHub, never carried: a run is re-run only while its `run_attempt` (`gh api repos/{owner}/{repo}/actions/runs/<id>`) is 1, so
- * a watcher started again never re-runs it a second time. The watcher asks first whether the red is worth it: it reads the logs of the red
+ * a program started again never re-runs it a second time. The hook asks first whether the red is worth it: it reads the logs of the red
  * jobs a re-run would bring back (`redJobsOf`) and re-runs only where none is the change's (`rerunDue`, `ci-log.ts`), saying in a line
  * whose each was (`toldSaid`); the merge's red is re-run whichever jobs it names. An attempt that cannot be read, a re-run `gh` refuses,
  * or a red entry that is no Actions job means no re-run, said in a line.
@@ -44,7 +44,7 @@ export async function attemptOfRun(id: string, cwd: string) {
 /**
  * The failed jobs of each workflow run a red entry of `ours`, the CI context's, names re-run, once, where it failed; none asked of a
  * context pending, green, or only cancelled, skipped or neutral. Once: only a run GitHub says is on its first attempt, so whichever
- * watcher asks, a run is re-run once at most. Answers the runs re-run and the lines that say why a run was not.
+ * hook asks, a run is re-run once at most. Answers the runs re-run and the lines that say why a run was not.
  * @param ours The CI context's entries of the commit.
  * @param cwd The folder `gh` runs in, a checkout of the repository the runs belong to.
  */

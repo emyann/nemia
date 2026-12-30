@@ -86,7 +86,7 @@ async function beforeLanding(r: Standing, given: Given, q: Queued, accepted: boo
 
 /**
  * Whether the merge the base's queue would make of the head is one nothing judges: the base changed an accepted file too, or both changed
- * a path the factory derives. Read on each pass, since the base moves between the turn and the queue.
+ * a path the factory derives. Read at each ask, since the base moves between the turn and the queue.
  * @param r What was read of the run's pull request.
  * @param given What the factory names.
  */

@@ -50,7 +50,7 @@ const FIELDS = 'number,url,state,isDraft,baseRefName,headRefName,headRefOid,merg
 
 /**
  * Where this run's pull requests stand, in one read: every one whose head is a branch of `wf/<id>/`, those of them GitHub has merged,
- * and those still open. Read afresh each pass, so a pull request merged by the program before a restart, or by a person, reads as merged.
+ * and those still open. Read afresh for each ask, so a pull request merged by the program before a restart, or by a person, reads as merged.
  */
 async function standing(id: string) {
   const text = await ghHere('pr', 'list', '--state', 'all', '--limit', '100', '--json', FIELDS);

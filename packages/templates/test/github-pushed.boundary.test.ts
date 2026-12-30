@@ -4,7 +4,7 @@
  * refusal a real rejection, against a stub `gh` (`test/github.ts`, `test/origin.ts`). Which act is due is `pushedWrite`'s, proved by
  * `contracts/ci-write.contract.ts`; here is only that each fact is read from the world and each act done on it.
  *
- * Its subject is a spawned script, git and `gh`: a boundary file.
+ * Its subject is a spawned program, git and `gh`: a boundary file.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

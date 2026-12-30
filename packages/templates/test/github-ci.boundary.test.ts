@@ -1,16 +1,16 @@
 /**
  * sdlc's watch on CI (`programs/github/ci.ts`, a hook of the program the daemon keeps running per factory):
- * one pass over a fixture of the factory's unfinished runs, handed to the hooks (hooks.ts), against a stub `gh`
+ * one pass over a fixture of the factory's unfinished runs, handed to the hooks (`test/hooks.ts`), against a stub `gh`
  * answering from a fixture (`test/origin.ts`), in a scratch repository whose result branch is the step's. Each case reads what the
  * hooks answered, and what it did to GitHub as the calls of `gh`.
  *
  * The pure decisions are proved by `contracts/ci-write.contract.ts`; here is only that the hooks read them from the world and act
  * on them: green and red at the step's head, a head that is not the step's, a step that has not reached its condition, the one re-run of a
  * red across a restart (read from `run_attempt`), a dispatch, a repository with no CI, a write already served, and `base-ci`; and
- * who each False says unblocks it (`--unblock`), and the state each write gives, with what it is about (`--reason`, `--subject`,
- * `--link`).
+ * who each False says unblocks it (`unblock`), and the state each write gives, with what it is about (its reason, subject
+ * and link).
  *
- * Its subject is a spawned script, git and `gh`: a boundary file.
+ * Its subject is a spawned program, git and `gh`: a boundary file.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

@@ -12,7 +12,7 @@
  * link). The refresh the program makes before it gives a turn is
  * `refresh.boundary.test.ts`'s.
  *
- * Its subject is a spawned script, git and `gh`: a boundary file.
+ * Its subject is a spawned program, git and `gh`: a boundary file.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

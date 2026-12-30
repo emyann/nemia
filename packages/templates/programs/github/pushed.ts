@@ -12,11 +12,11 @@
  *   `ci-log.ts`). Updated over REST (`repos/{owner}/{repo}/pulls`), never `gh pr edit`, whose query asks for the project cards GitHub
  *   refuses since it deprecated Projects (classic). One is opened only where none is open, never a draft; the open one is written to only
  *   where its title, its description or its labels are not what they should be.
- * - **Labelled**: by the factory's rules (`pullRequestLabels`), apart by whitespace, each `<key>=<value>:<label>`, which gives `<label>` to a
- *   run whose label `<key>` is `<value>`. A label the rules give is added, any other a rule could give is removed, so a run relabelled is
+ * - **Labelled**: by the factory's rules (`pullRequestLabels`), apart by whitespace, each `<key>=<value>:<label>`, which gives `<label>` to
+ *   a run whose label `<key>` is `<value>`. A label the rules give is added, any other a rule could give is removed, so a run relabelled is
  *   followed, and a label no rule gives, a person's, is left as it is. No rule labels nothing.
  * - **Proved**: `True` only once GitHub shows the pull request's head at the commit pushed, read again for a bounded few seconds
- *   (`HEAD_SECONDS`), since GitHub moves it a moment after the push; past them the next pass reads it.
+ *   (`HEAD_SECONDS`), since GitHub moves it a moment after the push; past them the next ask reads it.
  *
  * `False` for a person: `gh` missing or signed out, no `origin`, a rule that is malformed, gives a label the repository lacks, or none that
  * matches the run, a draft, another base, or several open pull requests. `False` for a retry: a workspace off the step's branch, a

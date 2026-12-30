@@ -242,9 +242,10 @@ rm "$S"/node_modules; git worktree remove "$S"
      `nemia pause` (each session parks at its next tool call), the same `nemia upgrade <tag>` (it goes on this time, and a person's pause stands
      through it; asked through the api, `nemia server upgrade <tag>`, it starts under the pause too), `nemia bare allow` (every session of the store may then read and write what your user can), `nemia resume`. Without the pause, a
      session the restart parks ends unstartable on the new release, for a person to retry.
-     **Where bubblewrap is installed and AppArmor refuses it a user namespace** (Ubuntu 23.10 and later: `nemia bare` says `setting up uid
-     map: Permission denied`), `nemia bare` prints two fixes: give the person the first alone, the profile `/etc/apparmor.d/bwrap`, which
-     opens user namespaces to bwrap and nothing else, its lines pasted whole. The second, `sudo sysctl -w
+     **Where AppArmor refuses bubblewrap a user namespace** (Ubuntu 24.04 and later: `nemia bare` says `setting up uid
+     map: Permission denied`), `nemia bare` prints two fixes, after `sudo apt-get install bubblewrap` where the release's own copy was the
+     one refused: type that install first, since the profile names `/usr/bin/bwrap` and does nothing for the release's copy. Then give the
+     person the first fix alone, the profile `/etc/apparmor.d/bwrap`, which opens user namespaces to bwrap and nothing else, its lines pasted whole. The second, `sudo sysctl -w
      kernel.apparmor_restrict_unprivileged_userns=0` and its file in `/etc/sysctl.d`, opens them to every program of the machine: only
      where the profile does not do, and never both.
   3. Jobs and their checks are not paused, nor waited for — a landing's check waiting on CI among them: they run on, on the release

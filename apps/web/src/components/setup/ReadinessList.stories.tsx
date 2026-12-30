@@ -144,14 +144,11 @@ export const Refused: StoryObj = {
 };
 
 /** A fix that asks first, opened at a phone's width: a field for each answer, why its last start was refused, then Start and Cancel. */
-export const AsksFirst: StoryObj = {
-  render: () => (
+export const AsksFirst: StoryObj<typeof ReadinessList> = {
+  args: { readiness: HALF, onStart, refused: { key: '//git-identity/0', message: 'git answered nothing: start the fix again' } },
+  render: (args) => (
     <div style={PHONE}>
-      <ReadinessList
-        readiness={HALF}
-        onStart={onStart}
-        refused={{ key: '//git-identity/0', message: 'git answered nothing: start the fix again' }}
-      />
+      <ReadinessList {...args} />
     </div>
   ),
   beforeEach: () => {

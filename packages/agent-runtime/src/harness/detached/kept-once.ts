@@ -38,7 +38,6 @@ const MOST_SPLITS = 4_096;
 
 /**
  * Whether a run's output is kept once, or why its streams stay in files of their own.
- * @param there The run's writer, how its output is kept, the sizes of its files, and what the order gives each stream.
  */
 export const keptOnce: KeptOnceOf = ({ writer, inParts, log, own, order }) => {
   if (writer === 'AtWork') return 'AtWork';
@@ -298,9 +297,9 @@ const wordOf = (run: OnceOf, sizes: SizesThere, turns: Turns | undefined) => {
  * streams' files are removed. A run a kill left with its order and a stream's file has the rest removed, once the order is checked against
  * what is there. Undefined where there is nothing to do: no stream has a file of its own, or there is no log. Files whose sizes already
  * say that the log is not the two streams are not opened. Throws where a file cannot be read or written, the streams' files left.
+ * With `dry`, nothing is written, and each file it names is taken to hold what it says.
  * @param files The run's output files.
  * @param run Where the run's worker is, and whether its output is kept in parts.
- * @param options With `dry`, nothing is written, and each file it names is taken to hold what it says.
  */
 export const keepOnce = (files: OutputFiles, run: OnceOf, { dry }: OnceDry = {}) => {
   const seen = writtenAt(files);

@@ -472,8 +472,7 @@
     },
     {
       "term": "Idle",
-      "meaning": "a factory with no session and no check of its runs at work and none queued for a slot, for one of four reasons, the first that holds: held (work kept back by the pause or for memory), person (a run asks something of one), outside (every open run waits on something else) or empty (no run open, no card queued); any other time it is busy. Decided by `activityOf` (`packages/agent-orchestrator/src/stats/idle.ts`, proved by `packages/agent-orchestrator/contracts/factory-activity.contract.ts`), written by the daemon's step as rows of `activity_spans`, and answered by the stats' `idle` view; time the daemon did not look is not measured.",
-      "type": "StatsActivity"
+      "meaning": "a factory with no session and no check of its runs at work and none queued for a slot, for one of four reasons, the first that holds: held (work kept back by the pause or for memory), person (a run asks something of one), outside (every open run waits on something else) or empty (no run open, no card queued); any other time it is busy. Decided by `activityOf` (`packages/agent-orchestrator/src/stats/idle.ts`, proved by `packages/agent-orchestrator/contracts/factory-activity.contract.ts`), written by the daemon's step as rows of `activity_spans`, and answered by the stats' `idle` view; time the daemon did not look is not measured. Its words are `StatsActivity` (`packages/objects/src/words.ts`)."
     },
     {
       "term": "In use",

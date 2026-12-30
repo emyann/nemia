@@ -33,13 +33,13 @@ import { JOBS_KEPT, jobsLetGo, newestJobs, programsLetGo, type OwnJob } from './
 const BATCH = 10;
 
 /** The sweep's pace, on the timer alone: only time makes a job old, and a program's end writes no key it could wait for. */
-export const OWN_TASKS_EVERY = '10 minutes' satisfies Duration.Input;
+const OWN_TASKS_EVERY = '10 minutes' satisfies Duration.Input;
 
 /** What the sweeps of one daemon remember: the refusal said last, to say it once while its words stand, and never to decide. */
-export type OwnTasksMemory = { said: string | undefined };
+type OwnTasksMemory = { said: string | undefined };
 
 /** What a daemon's sweep remembers when it starts: nothing. */
-export const freshOwnTasksMemory = () => ({ said: undefined }) satisfies OwnTasksMemory as OwnTasksMemory;
+const freshOwnTasksMemory = () => ({ said: undefined }) satisfies OwnTasksMemory as OwnTasksMemory;
 
 /** A job with what removes its record once its task is forgotten. */
 type Recorded = OwnJob & { readonly dropped: () => void };

@@ -750,7 +750,7 @@ test('beside of a checkout answers where a branch is named as the folder of ever
 });
 
 /** Where a session left its worktree's `HEAD`, or the branch it is on, and whether what it left uncommitted may be committed there. */
-const LEFT_ON: readonly { name: string; head: string; alias?: string; commits: boolean }[] = [
+const LEFT_ON: readonly { name: string; head: string; alias?: string; link?: 'branch' | 'folder' | 'HEAD'; commits: boolean }[] = [
   { name: "on another branch of the run's", head: 'refs/heads/wf/r-1/other', commits: true },
   { name: "on another run's branch", head: 'refs/heads/wf/r-9/run', commits: false },
   { name: "on a run's whose name opens with the run's", head: 'refs/heads/wf/r-10/run', commits: false },
@@ -768,18 +768,39 @@ const LEFT_ON: readonly { name: string; head: string; alias?: string; commits: b
     alias: 'refs/tags/through',
     commits: false,
   },
+  { name: 'on a branch of the run that is a link to the base', head: 'refs/heads/wf/r-1/other', link: 'branch', commits: false },
+  { name: 'on a branch of the run in a folder that is a link', head: 'refs/heads/wf/r-1/part/run', link: 'folder', commits: false },
+  { name: "on the base, by a link in place of the worktree's HEAD", head: 'refs/heads/main', link: 'HEAD', commits: false },
 ];
 
+/** What a refusal says to type, typed in a shell as a person would. */
+const typed = (words: string) => {
+  const line = /\((.*)\),/.exec(words)?.[1];
+  assert.ok(line, words);
+  execFileSync('sh', ['-c', line], { env: ENV });
+};
+
+/** A link to `to` in place of whatever is at `file`, as a session can leave one. */
+const linkedTo = (file: string, to: string) => {
+  fs.rmSync(file, { force: true, recursive: true });
+  fs.symlinkSync(to, file);
+};
+
 describe("handoff commits for a run on a branch of the run's alone", () => {
-  for (const { name, head, alias, commits } of LEFT_ON)
+  for (const { name, head, alias, link, commits } of LEFT_ON)
     test(`${commits ? '' : 'REFUSED: '}${name}`, () => {
       const dir = repository();
       const { at, made } = cutIn(dir);
       made();
-      for (const branch of ['wf/r-1/other', 'wf/r-9/run', 'wf/r-10/run']) git(dir, 'branch', branch, 'main');
+      for (const branch of ['wf/r-1/other', 'wf/r-1/part/run', 'wf/r-9/run', 'wf/r-10/run']) git(dir, 'branch', branch, 'main');
+      const own = git(dir, 'rev-parse', 'main');
+      git(dir, 'commit', '-q', '--allow-empty', '-m', 'the base moved');
+      if (link === 'branch') linkedTo(refFile(dir, head), refFile(dir, 'refs/heads/main'));
+      if (link === 'folder') linkedTo(path.dirname(refFile(dir, head)), refFile(dir, 'refs/heads/wf/r-9'));
       if (alias) leads(dir, head, alias);
       if (alias?.startsWith('refs/tags/')) leads(dir, alias, 'refs/heads/main');
-      fs.writeFileSync(refFile(dir, 'worktrees/build/HEAD'), `ref: ${head}\n`);
+      if (link === 'HEAD') linkedTo(refFile(dir, 'worktrees/build/HEAD'), head);
+      else fs.writeFileSync(refFile(dir, 'worktrees/build/HEAD'), `ref: ${head}\n`);
       fs.writeFileSync(path.join(at, 'f'), 'left\n');
       const tips = () => ['main', 'wf/r-9/run', 'wf/r-10/run'].map((branch) => git(dir, 'rev-parse', `refs/heads/${branch}`));
       const before = tips();
@@ -787,13 +808,12 @@ describe("handoff commits for a run on a branch of the run's alone", () => {
       assert.deepEqual(tips(), before, 'no branch but the run’s moved');
       if (commits) return assert.equal(answerOf(outcome).commit, git(dir, 'rev-parse', head));
       const words = refusalOf(outcome);
-      assert.ok(words.includes(alias ? refFile(dir, head) : `git -C ${at} switch wf/r-1/build`), words);
-      if (alias || head.includes('..')) return;
-      git(at, 'switch', '-q', 'wf/r-1/build');
-      assert.equal(
-        answerOf(run('handoff', { workspace: at, step: 'build', why: '', run: 'r-1' })).commit,
-        git(dir, 'rev-parse', 'wf/r-1/build'),
-      );
+      typed(words);
+      const restored = alias || link === 'branch' || link === 'folder' ? head : 'refs/heads/wf/r-1/build';
+      const { commit } = answerOf(run('handoff', { workspace: at, step: 'build', why: '', run: 'r-1' }));
+      assert.equal(commit, git(dir, 'rev-parse', restored), 'typed as it says, the next pass commits it on the branch');
+      assert.equal(git(dir, 'rev-parse', `${restored}^`), own, 'after the commits that branch had');
+      assert.deepEqual(tips(), before);
     });
 });
 
@@ -872,6 +892,52 @@ test("remove deletes a run's branches and then its folder, keeps one checked out
   assert.deepEqual(answerOf(run('remove', { repo: dir, workspaces: [at], branches: ['wf/r-1/build'] })).deleted, ['wf/r-1/build']);
   assert.equal(fs.existsSync(refFile(dir, 'refs/heads/wf/r-1')), false);
   assert.deepEqual([inodes(), git(dir, 'rev-parse', 'main')], before);
+});
+
+test("remove keeps a branch of another run or the base that a session's link reaches, and one a rebase or a bisect holds", () => {
+  const dir = repository();
+  for (const branch of ['wf/r-9/run', 'wf/r-1/held']) git(dir, 'branch', branch, 'main');
+  const { at, made } = cutIn(dir);
+  made();
+  linkedTo(refFile(dir, 'refs/heads/wf/r-1/x'), '../r-9');
+  linkedTo(refFile(dir, 'refs/heads/wf/r-1/y'), '../..');
+  fs.writeFileSync(path.join(at, 'f'), 'its own\n');
+  git(at, 'commit', '-qam', 'its own');
+  const theirs = branched(dir, 'theirs', 'f', 'theirs\n');
+  assert.throws(() => git(at, 'rebase', '-q', theirs), 'the rebase stops on a conflict');
+  const tree = path.join(scratch('wf-git-bisect-'), 'tree');
+  git(dir, 'worktree', 'add', '-q', tree, 'wf/r-1/held');
+  git(tree, 'bisect', 'start');
+  git(tree, 'checkout', '-q', '--detach');
+  const branches = ['x/run', 'y/main', 'build', 'held'].map((leaf) => `wf/r-1/${leaf}`);
+  const tips = () => ['main', 'wf/r-9/run', 'wf/r-1/build', 'wf/r-1/held'].map((branch) => git(dir, 'rev-parse', branch));
+  const before = tips();
+  const answer = answerOf(run('remove', { repo: dir, workspaces: [], branches }));
+  assert.deepEqual([answer.deleted, answer.kept.map((k) => k.branch)], [[], branches]);
+  assert.ok(answer.kept[0]?.said.includes(refFile(dir, 'refs/heads/wf/r-1/x')), answer.kept[0]?.said);
+  assert.deepEqual(tips(), before);
+});
+
+test('beside makes the file that holds the folder of branches in place of a link a session left there, and writes nothing through it', () => {
+  const home = fs.realpathSync(scratch('wf-git-beside-home-'));
+  const dir = repository();
+  const { at, made } = cutIn(dir);
+  made();
+  besideIn(home, at, undefined, 'r-1');
+  const held = refFile(dir, 'refs/heads/wf/r-1/nemia-held.lock');
+  const outside = path.join(home, 'outside');
+  fs.writeFileSync(outside, 'mine\n');
+  const base = git(dir, 'rev-parse', 'main');
+  for (const to of ['../../main', outside, path.join(home, 'nowhere')]) {
+    linkedTo(held, to);
+    besideIn(home, at, undefined, 'r-1');
+    assert.ok(fs.lstatSync(held).isFile(), to);
+  }
+  assert.deepEqual([git(dir, 'rev-parse', 'main'), fs.readFileSync(outside, 'utf8')], [base, 'mine\n']);
+  assert.equal(fs.existsSync(path.join(home, 'nowhere')), false);
+  linkedTo(path.dirname(held), refFile(dir, 'refs/heads/wf/r-9'));
+  const linked = refusalOf(gitPlace({ env: { ...ENV, HOME: home } }).askNow('beside', { workspace: at, run: 'r-1' }));
+  assert.ok(linked.includes(path.dirname(held)), linked);
 });
 
 test("beside of a checkout names git's folder inside it and a configuration of the person's that lies there, to read; one that is a link is refused", () => {

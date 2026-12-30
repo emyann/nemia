@@ -9,7 +9,8 @@
  * submodules, remotes and worktrees. Branches are read but those of `run`, the run the workspace was cut for, whose folder is written; with
  * `run` null, for a session in the checkout itself, the checkout's are written and no run's. A file an include names is read too where the
  * session could write it, whether git takes it now or not. A folder in no repository answers none. Refuses a `workspace` that is no
- * directory, a file an include names that is not there and that the session could make, a repository that keeps its branches in no files,
+ * directory, a file an include names that is not there and that the session could make, a repository that keeps its branches in no files
+ * or the run's behind a link,
  * and a file to read reached through a link the session could replace.
  *
  * No credential is among them: a key and a credential helper's store are read by other programs, and the place names neither.
@@ -19,6 +20,7 @@ import path from 'node:path';
 import type { GitFolder } from '../../../contracts/git-access.contract.ts';
 import { EVERY_RUN, gitAccess, namedFor } from '../access.ts';
 import { git, gitSays, HELD_REFS, isDirectory, refused, runRefs } from '../git.ts';
+import { linkIn } from '../strays.ts';
 import type { PlaceAnswers, PlaceRequests } from '../../../src/place/place.ts';
 
 /** One path beside a workspace, and whether its programs read it or write it. */
@@ -67,6 +69,16 @@ const isBranch = (shared: string) =>
     .some((line) => line.endsWith(` ${EVERY_RUN}`));
 
 /**
+ * The file at `file` that keeps its folder there, made where it is missing and never written through: the session writes that folder, and
+ * could leave a link there to a branch, or to a file outside the repository, which is taken away.
+ */
+function held(file: string) {
+  if (fs.lstatSync(file, { throwIfNoEntry: false })?.isFile()) return;
+  fs.rmSync(file, { force: true, recursive: true });
+  fs.writeFileSync(file, 'keeps this folder there while a session works, and is no branch\n', { flag: 'wx' });
+}
+
+/**
  * What git would obey if it appeared in the folder `shared`, or in the worktree's folder `own`, made there empty; the file git packs refs
  * into; and the folder of the run's branches, `ours`, or of every run's where it is null, with the file that keeps it there.
  */
@@ -77,7 +89,7 @@ function madeIn(shared: string, own: string, ours: string | null) {
   if (ours !== null || !isBranch(shared)) {
     const refs = path.join(shared, ours ?? EVERY_RUN);
     fs.mkdirSync(refs, { recursive: true });
-    fs.writeFileSync(path.join(refs, HELD_REFS), 'keeps this folder there while a session works, and is no branch\n');
+    held(path.join(refs, HELD_REFS));
   }
   if (own !== shared) return;
   fs.mkdirSync(path.join(shared, HELD), { recursive: true });
@@ -138,6 +150,9 @@ export function* beside({ workspace, run }: PlaceRequests['beside']) {
       `${path.join(shared, 'refs', 'heads')} is no folder, so ${shared} keeps its branches in no files of their own, and a session could not be held to its run's: convert the repository (git refs migrate --ref-format=files), then ask again`,
     );
   const ours = run === null ? null : runRefs(run);
+  const link = linkIn(shared, path.join(shared, ours ?? EVERY_RUN));
+  if (link)
+    return refused(`${link} is a link, so a session given the branches under it would write those it leads to: remove it, then ask again`);
   madeIn(shared, own, ours);
   const top = yield* gitSays(workspace, ['rev-parse', '--path-format=absolute', '--show-toplevel']);
   const pointer = path.join(top ?? workspace, '.git');

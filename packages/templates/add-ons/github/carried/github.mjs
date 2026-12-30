@@ -197,6 +197,7 @@ function askAgain(at) {
 var repositoryOf = (url) => url.replace(/\/pull\/\d+$/, "");
 var pullsPage = (url, head) => `${repositoryOf(url)}/pulls?q=${encodeURIComponent(`is:pr head:${head}`)}`;
 var ENDED = "Then end the run: a card or a run that waits on it stays held until `nemia release <run>` lets it go.";
+var quoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 var MENDS = {
   /** No `gh` on the machine. */
   noGh: () => ({
@@ -353,6 +354,18 @@ var MENDS = {
     name: "Remove the ref",
     hint: `Remove ${file}: it is a name git follows to another branch, and the work it hides is on that branch.`,
     once: "it is removed"
+  }),
+  /** The branch that lands, kept in `file` of the folder `shared`, is another name of one, or a link: it goes back to its reviewed tip. */
+  strayBranch: (file, shared, branch, tip) => ({
+    name: "Put the branch back",
+    hint: `Run \`rm ${quoted(file)} && git --git-dir=${quoted(shared)} update-ref --no-deref ${quoted(`refs/heads/${branch}`)} ${tip}\`, which puts the branch back at the commit that was reviewed.`,
+    once: "it is back"
+  }),
+  /** The worktree `at`, whose `HEAD` is `file`, was left off the branch that lands: `linked` where that file is a link. */
+  strayHead: (file, at, branch, linked) => ({
+    name: "Put the worktree back on its branch",
+    hint: `Where ${at} is still there, run \`${linked ? `rm ${quoted(file)} && echo ${quoted(`ref: refs/heads/${branch}`)} > ${quoted(file)}` : `git -C ${quoted(at)} switch ${quoted(branch)}`}\`. What the factory installs or refreshes with moved it, and does again until that is corrected.`,
+    once: "it is back"
   }),
   /** Repositories `nested` inside the run's worktree. */
   nested: (nested) => ({
@@ -592,16 +605,16 @@ async function git(what, ...args) {
   if (ran.status !== 0) throw new Refusal(`cannot tell ${what}, since \`git ${args.join(" ")}\` failed: ${ran.err}`);
   return ran.out.trim();
 }
-function refuseStray(stray, act) {
+function refuseStray(stray, act, mend) {
   if (stray === void 0) return;
   throw new Refusal(
     `${act}: ${stray.file} leads to ${stray.to}, and git would write there in its place. A session may have left it.`,
-    MENDS.stray(stray.file)
+    mend(stray)
   );
 }
 var refuseStrayRemote = (cwd, act) => {
   const shared = sharedOf(cwd);
-  if (shared !== void 0) refuseStray(strayRemote(shared), act);
+  if (shared !== void 0) refuseStray(strayRemote(shared), act, ({ file }) => MENDS.stray(file));
 };
 var pushTo = (cwd, commit, branch) => inTurn({ kind: "repository", of: sharedOf(cwd) ?? cwd }, async () => {
   refuseStrayRemote(cwd, `\`${branch}\` is not pushed`);
@@ -1232,12 +1245,21 @@ ${ran.err}`
 }
 function refuseAlias(a) {
   const { cwd } = here();
-  refuseStray(strayBranch(sharedOf(cwd) ?? cwd, a.branch), `\`${a.onto}\` is not merged into \`${a.branch}\``);
+  const shared = sharedOf(cwd) ?? cwd;
+  refuseStray(
+    strayBranch(shared, a.branch),
+    `\`${a.onto}\` is not merged into \`${a.branch}\``,
+    ({ file }) => MENDS.strayBranch(file, shared, a.branch, a.tip)
+  );
 }
 async function pushed(at, a) {
   refuseAlias(a);
   const own = await gitAt(at, `where git keeps ${at}`, "rev-parse", "--absolute-git-dir");
-  refuseStray(strayHead(own, a.branch), `the merge of \`${a.onto}\` is not committed in ${at}`);
+  refuseStray(
+    strayHead(own, a.branch),
+    `the merge of \`${a.onto}\` is not committed in ${at}`,
+    ({ file, to }) => MENDS.strayHead(file, at, a.branch, to === LINK2)
+  );
   refuseStrayRemote(at, `\`${a.branch}\` is not pushed`);
   await gitAt(
     at,

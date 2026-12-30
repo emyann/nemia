@@ -46,6 +46,8 @@ const SAID = {
   baseRed: MENDS.baseRed(BRANCH, PAGE),
   pushDeclined: MENDS.pushDeclined(BRANCH),
   stray: MENDS.stray(`/a/folder/refs/heads/${BRANCH}`),
+  strayBranch: MENDS.strayBranch(`/a/folder/refs/heads/${BRANCH}`, '/a/folder', BRANCH, 'a'.repeat(40)),
+  strayHead: MENDS.strayHead('/a/folder/HEAD', '/a/worktree', BRANCH, true),
   nested: MENDS.nested(BRANCH),
   unclean: MENDS.unclean('/a/folder'),
   commandFailed: MENDS.commandFailed('landingRefresh', { at: '/a/folder', onto: BRANCH }, true),

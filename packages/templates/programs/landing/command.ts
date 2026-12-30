@@ -275,12 +275,13 @@ export async function git(what: string, ...args: string[]) {
  * Refuses the ref `stray`, naming its file, where there is one: git would write what it leads to in its place.
  * @param stray The ref, or undefined where none strays.
  * @param act What is not done for it, which the words open with.
+ * @param mend What puts it right, which is not the same for a remote's ref, a branch and a worktree's `HEAD`.
  */
-export function refuseStray(stray: Stray | undefined, act: string) {
+export function refuseStray(stray: Stray | undefined, act: string, mend: (stray: Stray) => Mend) {
   if (stray === undefined) return;
   throw new Refusal(
     `${act}: ${stray.file} leads to ${stray.to}, and git would write there in its place. A session may have left it.`,
-    MENDS.stray(stray.file),
+    mend(stray),
   );
 }
 
@@ -291,7 +292,7 @@ export function refuseStray(stray: Stray | undefined, act: string) {
  */
 export const refuseStrayRemote = (cwd: string, act: string) => {
   const shared = sharedOf(cwd);
-  if (shared !== undefined) refuseStray(strayRemote(shared), act);
+  if (shared !== undefined) refuseStray(strayRemote(shared), act, ({ file }) => MENDS.stray(file));
 };
 
 /**

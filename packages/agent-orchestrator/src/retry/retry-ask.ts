@@ -4,7 +4,7 @@
  * of them. Pure; what reads a step's standing to judge a try — `retryable` and `retriesDue` — is `retry.ts`'s, and `retryRefusal`
  * `retry-refusal.ts`'s.
  */
-import { checkAlone, lackedOf, refusedAsksOf, tryOf, type CloseoutAsked, type Run, type StepRecord } from '../record/record.ts';
+import { checkAlone, lackedOf, refusedAsksOf, tryOf, unhandedOf, type CloseoutAsked, type Run, type StepRecord } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { filesKept } from '../gate-files/gate-files.ts';
 import type { FilesSentBack } from '../status/status.ts';
@@ -387,17 +387,20 @@ export const turnsOf = (record: StepRecord | undefined) =>
 export const spentAsks = (run: Run, asks: readonly RetryAsk[]) => asks.filter((a) => a.try <= tryOf(run, a.step));
 
 /**
- * Why the run continues a step to sign off, in words: a file its closeout named that the run does not have, a wait it asks or a card it
- * lists that is refused, or `ended`, its session over without its closeout.
+ * Why the run continues a step to sign off, in words: its work the place refuses to hand off, a file its closeout named that the run does
+ * not have, a wait it asks or a card it lists that is refused, or `ended`, its session over without its closeout.
  * @param record The step's record.
  * @param ended What is said where the closeout was not given.
  */
 export const signoffWhy = (record: StepRecord | undefined, ended: string) =>
-  lackedOf(record).length
+  unhandedOf(record)
+    .map((why) => `its work is not handed off: ${why}`)
+    .at(0) ??
+  (lackedOf(record).length
     ? 'its closeout named a file the run does not have'
     : refusedAsksOf(record).length
       ? 'its closeout asks a wait, or lists a card, the run refuses'
-      : ended;
+      : ended);
 
 /**
  * A try due now, as `nemia get runs` and `nemia decide` say it — and, for a step whose session the tick stops first, that it does:

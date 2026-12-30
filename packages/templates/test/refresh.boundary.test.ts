@@ -16,6 +16,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { commandsOf, gitIn, tip as tipIn } from './origin.ts';
@@ -284,6 +285,13 @@ test("REFUSED: a refresh of a run's branch made to lead to another, before it or
       aside ? ['True', 'Refreshed', true] : ['False', 'RefreshRefused', false],
       led,
     );
+
+    const mend = /run `(.*)`/i.exec(JSON.parse(JSON.stringify(written(r).remedies))[0].hint)?.[1];
+    assert.ok(mend, JSON.stringify(written(r).remedies));
+    execFileSync('sh', ['-c', mend]);
+    assert.equal(stands(w.runs[RUN].run).branch, RESULT, `${led}: its worktree is on it again`);
+    if (!aside) assert.deepEqual(stateOf(turn(w, given(commands(w).cut))), ['True', 'Refreshed'], `${led}: typed as it says, it lands`);
+    assert.equal(tipIn(w.repo, OTHER), tip, led);
   }
 });
 

@@ -13,22 +13,55 @@ import path from 'node:path';
 import { EVERY_RUN } from '../access.ts';
 import { failedWords, git, gitSays, HELD_REFS, isDirectory, refused } from '../git.ts';
 import { sharedOf } from '../host.ts';
+import { linkIn } from '../strays.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
 
-/** Why the branch kept as `ref` is not deleted, or undefined where it may be: it is not there, or a worktree of `checkedOut` is on it. */
-function* keptWords(repo: string, ref: string, checkedOut: ReadonlyMap<string, string>) {
-  const at = checkedOut.get(ref);
-  if (at !== undefined) return `${ref} is checked out at ${at}`;
+/**
+ * Why the branch kept as `ref` is not deleted, or undefined where it may be: a worktree of `held` is on it, a session left a link in place
+ * of a folder above it, so it is another branch's file, or it is not there.
+ */
+function* keptWords(repo: string, ref: string, held: ReadonlyMap<string, string>) {
+  const at = held.get(ref);
+  if (at !== undefined) return `${ref} is ${at}`;
+  const shared = sharedOf(repo);
+  const link = shared && linkIn(shared, path.dirname(path.join(shared, ref)));
+  if (link) return `${ref} is another branch, reached through a link: remove ${link}, which deletes no branch`;
   const there =
     (yield* gitSays(repo, ['rev-parse', '--verify', '--quiet', ref])) ?? (yield* gitSays(repo, ['symbolic-ref', '--quiet', ref]));
   return there === undefined ? `${repo} has no ${ref}` : undefined;
 }
 
-/** The worktree each branch is checked out in, by the branch's whole name, off git's own list. */
-function* checkedOutIn(repo: string) {
+/** What is in the file `file`, by its lines; none where there is no such file. */
+const linesOf = (file: string) =>
+  fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? fs.readFileSync(file, 'utf8').trimEnd().split('\n') : [];
+
+/**
+ * The branches a rebase or a bisect holds, each with which, by its whole name: git lists its worktree as on no branch, and says which only
+ * in the files it keeps the work in, in the worktree's own folder.
+ */
+function midWork(repo: string) {
+  const shared = sharedOf(repo);
+  if (shared === undefined) return [];
+  const linked = path.join(shared, 'worktrees');
+  const all = [shared, ...(isDirectory(linked) ? fs.readdirSync(linked).map((name) => path.join(linked, name)) : [])];
+  return all.flatMap((own) => [
+    ...['rebase-merge/head-name', 'rebase-merge/update-refs', 'rebase-apply/head-name']
+      .flatMap((name) => linesOf(path.join(own, name)))
+      .filter((line) => line.startsWith('refs/heads/'))
+      .map((ref) => [ref, `in the middle of a rebase, kept in ${own}`] as const),
+    ...linesOf(path.join(own, 'BISECT_START')).map((name) => [`refs/heads/${name}`, `in the middle of a bisect, kept in ${own}`] as const),
+  ]);
+}
+
+/**
+ * What holds each branch no removal may take, by the branch's whole name: the worktree it is checked out in, off git's own list, or a
+ * rebase or a bisect (`midWork`).
+ */
+function* heldIn(repo: string) {
   const blocks = (yield* git(repo, ['worktree', 'list', '--porcelain'])).split('\n\n').map((block) => block.split('\n'));
   const said = (lines: readonly string[], key: string) => lines.find((line) => line.startsWith(`${key} `))?.slice(key.length + 1);
-  return new Map(blocks.flatMap((lines) => [[said(lines, 'branch') ?? '', said(lines, 'worktree') ?? ''] as const]));
+  const out = blocks.map((lines) => [said(lines, 'branch') ?? '', `checked out at ${said(lines, 'worktree') ?? ''}`] as const);
+  return new Map([...midWork(repo), ...out]);
 }
 
 /** The folders of the runs that `branches` are of taken away, each once the file that keeps it there is all it holds. */
@@ -62,10 +95,10 @@ export function* remove({ repo, workspaces, branches }: PlaceRequests['remove'])
   yield* gitSays(repo, ['worktree', 'prune']);
   const deleted: string[] = [];
   const kept: Array<{ branch: string; said: string }> = [];
-  const checkedOut = branches.length ? yield* checkedOutIn(repo) : new Map<string, string>();
+  const held = branches.length ? yield* heldIn(repo) : new Map<string, string>();
   for (const branch of branches) {
     const ref = `refs/heads/${branch}`;
-    const said = yield* keptWords(repo, ref, checkedOut);
+    const said = yield* keptWords(repo, ref, held);
     if (said !== undefined) {
       kept.push({ branch, said });
       continue;

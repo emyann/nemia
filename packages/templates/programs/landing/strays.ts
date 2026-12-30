@@ -11,7 +11,7 @@ import path from 'node:path';
 export type Stray = { readonly file: string; readonly to: string };
 
 /** What a ref that is a link of the file system leads to, in words. */
-const LINK = 'a link';
+export const LINK = 'a link';
 
 /** What `read` gives, or undefined where what it reads is gone by then, as git's own lock files come and go. */
 const unlessGone = <A>(read: () => A) => {

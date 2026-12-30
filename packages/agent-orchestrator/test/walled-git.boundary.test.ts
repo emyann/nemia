@@ -272,6 +272,10 @@ true`,
       assert.ok('answer' in followed, JSON.stringify(followed));
       assert.notDeepEqual(packs(), packed, 'git tidied the repository up');
       assert.deepEqual(refs(), refsPacked, 'and packed no branch, which would replace the file the session is held from');
+      if (process.platform === 'darwin') {
+        execFileSync('git', ['-c', 'gc.packRefs=true', 'pack-refs', '--all'], { cwd: at.repo });
+        assert.notDeepEqual(refs(), refsPacked, 'a git the person types replaces the file, which there is judged by its path');
+      }
       fs.writeFileSync(go, '');
       const ran = await running;
       assert.ok(ran.ok, ran.said);

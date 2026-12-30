@@ -41,7 +41,7 @@ and no process between. What each takes and answers:
   (`refs/heads/wf/<run>`, `write`), and with `run` null every branch (`write`) but the runs' (`refs/heads/wf`, `read`); and each file git read its configuration from there, with the files those include, and the person's ignore
   file (`read`). An entry git would obey if it appeared is made first, empty, since what is not there cannot be mounted, and a checkout's `worktrees` holds a locked entry, `nemia-held`,
   so git does not take the folder away with the last worktree; the run's folder of branches holds `nemia-held.lock` for the same reason, which git
-  passes over. A repository that keeps its refs in no files (`reftable`) is refused, since one branch could not be told from another. A file an include names in a folder the session writes is named (`read`)
+  passes over, and which is never written through: a link a session left in its place is taken away, and one in place of the folder is refused. A repository that keeps its refs in no files (`reftable`) is refused, since one branch could not be told from another. A file an include names in a folder the session writes is named (`read`)
   whether its condition holds or not, and refused where it is not there; so is a configuration file reached through a link there, since
   the link could be replaced. So a session commits, fetches, merges, rebases, cherry-picks and stashes,
   makes a branch under `wf/<run>/` and deletes it with `git update-ref -d refs/heads/wf/<run>/<name>`; another branch moved, made or
@@ -95,7 +95,8 @@ and no process between. What each takes and answers:
   each branch under `refs/heads/<prefix>` with whether it is merged into `base`. A `repo` that is no directory answers both empty.
 - `remove` — take it away: `{ "repo", "workspaces", "branches" }` removes each worktree, never forced, prunes git's list, and deletes each
   branch with `git update-ref`, which rewrites neither the configuration nor, for a branch that is not packed, `packed-refs`, then each
-  run's folder of branches left empty; it answers `{ "removed", "left", "deleted", "kept" }`, what git would not remove or delete in its words.
+  run's folder of branches left empty. It keeps a branch a worktree is on, one a rebase or a bisect is in the middle of, and one reached
+  through a link a session left, which is another branch's file; it answers `{ "removed", "left", "deleted", "kept" }`, what git would not remove or delete in its words.
 - `export` — a tag's tree written into an empty folder, from git's object store, never a working tree, for `nemia upgrade`:
   `{ "repo", "tag", "into" }` answers `{ "commit" }`. The tree gets an empty repository of its own, nothing committed, so its checks can
   list its files.

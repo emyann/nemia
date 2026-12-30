@@ -23,7 +23,7 @@ import { ENTERS_NONE, Refusal, git, here, pushTo, refuseStray, refuseStrayRemote
 import { inTurn } from './in-turn.ts';
 import { fetched } from './landing.ts';
 import { MENDS } from './remedies.ts';
-import { strayBranch, strayHead } from './strays.ts';
+import { LINK, strayBranch, strayHead } from './strays.ts';
 
 /** What the program hands the refresh: the pull request at the reviewed tip of `branch`, the base, the factory's command and paths. */
 type Asked = {
@@ -222,7 +222,10 @@ async function tried(at: string, where: string, a: Asked) {
 /** Refuses `a`'s branch where it leads to another, or is a link: git would commit the merge there. */
 function refuseAlias(a: Asked) {
   const { cwd } = here();
-  refuseStray(strayBranch(sharedOf(cwd) ?? cwd, a.branch), `\`${a.onto}\` is not merged into \`${a.branch}\``);
+  const shared = sharedOf(cwd) ?? cwd;
+  refuseStray(strayBranch(shared, a.branch), `\`${a.onto}\` is not merged into \`${a.branch}\``, ({ file }) =>
+    MENDS.strayBranch(file, shared, a.branch, a.tip),
+  );
 }
 
 /**
@@ -232,7 +235,9 @@ function refuseAlias(a: Asked) {
 async function pushed(at: string, a: Asked) {
   refuseAlias(a);
   const own = await gitAt(at, `where git keeps ${at}`, 'rev-parse', '--absolute-git-dir');
-  refuseStray(strayHead(own, a.branch), `the merge of \`${a.onto}\` is not committed in ${at}`);
+  refuseStray(strayHead(own, a.branch), `the merge of \`${a.onto}\` is not committed in ${at}`, ({ file, to }) =>
+    MENDS.strayHead(file, at, a.branch, to === LINK),
+  );
   refuseStrayRemote(at, `\`${a.branch}\` is not pushed`);
   await gitAt(
     at,

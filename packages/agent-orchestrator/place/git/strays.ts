@@ -19,12 +19,19 @@ export const gitStrays: GitStraysOf = (lead) =>
 /** The most refs followed one after another, past git's own limit, so a loop of them ends. */
 const MOST_LEADS = 10;
 
-/** Whether `file`, or a folder between `root` and it, is a link of the file system. */
-const linked = (root: string, file: string) => {
+/**
+ * The link of the file system `file` is reached through under `root`, itself or the nearest folder above it; undefined where there is none.
+ * @param root The folder whose own links do not count, nor any above it.
+ * @param file The file, under it, there or not.
+ */
+export const linkIn = (root: string, file: string) => {
   for (let at = file; at !== root && path.dirname(at) !== at; at = path.dirname(at))
-    if (fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink()) return true;
-  return false;
+    if (fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink()) return at;
+  return undefined;
 };
+
+/** `text` as one word of a shell, whatever a session put in it: these words are typed by a person. */
+const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 
 /** What `read` gives, or undefined where what it reads is gone by then, as git's own lock files come and go. */
 const unlessGone = <A>(read: () => A) => {
@@ -50,7 +57,7 @@ const targetOf = (file: string) => {
 function strayTo(shared: string, file: string, ours: string | null) {
   let at = file;
   for (let i = 0; i < MOST_LEADS; i++) {
-    if (linked(shared, at)) return 'a link';
+    if (linkIn(shared, at)) return 'a link';
     const target = targetOf(at);
     if (target === undefined) return undefined;
     if (!target.startsWith('refs/') || gitStrays({ target, ours })) return target;
@@ -59,9 +66,35 @@ function strayTo(shared: string, file: string, ours: string | null) {
   return 'a loop of refs';
 }
 
-/** The words of a refusal over the ref kept in `file`, which leads to `to`. */
-const strayWords = (file: string, to: string) =>
-  `${file} leads to ${to}, and git would write there in its place: a session may have left it. Remove it (rm '${file}'), then ask again`;
+/** The words of a refusal over the ref kept in `file`, which leads to `to`, and what puts it right, `fix`. */
+const strayWords = (file: string, to: string, fix: string) =>
+  `${file} leads to ${to}, and git would write there in its place: a session may have left it. ${fix}, then ask again`;
+
+/** The commit the ref kept in `file` was last moved to under its own name, by its log; undefined where it has none. */
+function loggedAt(shared: string, file: string) {
+  const log = path.join(shared, 'logs', path.relative(shared, file));
+  if (!fs.statSync(log, { throwIfNoEntry: false })?.isFile()) return undefined;
+  const last = unlessGone(() => fs.readFileSync(log, 'utf8'))
+    ?.trimEnd()
+    .split('\n')
+    .at(-1);
+  return /^[0-9a-f]+ ([0-9a-f]{40,64}) /.exec(last ?? '')?.[1];
+}
+
+/**
+ * What puts the ref kept in `file` right: it is taken away, or the link it is reached through, and one that has a commit of its own by its
+ * log is put back there, since a branch only removed leaves the commits on it under no name. `held` says a worktree is on it, so it is put
+ * back whether a log says where or not.
+ */
+function restored(shared: string, file: string, held = false) {
+  const removed = `rm ${quoted(linkIn(shared, file) ?? file)}`;
+  const commit = loggedAt(shared, file);
+  if (commit === undefined && !held) return `Remove it (${removed})`;
+  const back = `git --git-dir=${quoted(shared)} update-ref --no-deref ${quoted(path.relative(shared, file))}`;
+  return commit === undefined
+    ? `Put it back at its own last commit (${removed} && ${back} <commit>)`
+    : `Put it back at its own last commit (${removed} && ${back} ${commit})`;
+}
 
 /** Every entry under `dir` that is no folder, a link included, those under the folder `but` left out. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
@@ -75,7 +108,7 @@ function* filesUnder(dir: string, but?: string): Generator<string> {
 }
 
 /**
- * Why git may not write the refs under a folder: the first that strays, with the command that removes it, or undefined where none does.
+ * Why git may not write the refs under a folder: the first that strays, with the command that puts it right, or undefined where none does.
  * @param shared The folder git keeps the repository in.
  * @param under The folder of refs, from there, such as `refs`.
  * @param ours The folder of the branches of the run whose work is written, or null for a write that is no run's.
@@ -83,18 +116,18 @@ function* filesUnder(dir: string, but?: string): Generator<string> {
  */
 export function strayUnder(shared: string, under: string, ours: string | null, but?: string) {
   const dir = path.join(shared, under);
-  if (linked(shared, dir)) return strayWords(dir, 'a link');
+  if (linkIn(shared, dir)) return strayWords(dir, 'a link', restored(shared, dir));
   if (!fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return undefined;
   for (const file of filesUnder(dir, but && path.join(shared, but))) {
     const to = strayTo(shared, file, ours);
-    if (to !== undefined) return strayWords(file, to);
+    if (to !== undefined) return strayWords(file, to, restored(shared, file));
   }
   return undefined;
 }
 
 /**
  * Why git may not commit in a worktree for a run: its `HEAD` leads to a branch that is not the run's, with the command that switches back,
- * or to one of the run's that leads on elsewhere; undefined where it may.
+ * or to one of the run's that leads on elsewhere, with what puts that one back; undefined where it may.
  * @param shared The folder git keeps the repository in.
  * @param own The worktree's own folder in it.
  * @param ours The folder of the branches of the run.
@@ -102,15 +135,18 @@ export function strayUnder(shared: string, under: string, ours: string | null, b
  */
 export function strayHead(shared: string, own: string, ours: string, workspace: string) {
   const head = path.join(own, 'HEAD');
-  if (linked(own, head)) return strayWords(head, 'a link');
+  const back = `${ours}/${path.basename(workspace)}`;
+  if (linkIn(own, head)) {
+    const file = quoted(head);
+    return strayWords(head, 'a link', `Put the worktree back on its branch (rm ${file} && echo ${quoted(`ref: ${back}`)} > ${file})`);
+  }
   const target = targetOf(head);
   if (target === undefined) return undefined;
   if (target.startsWith('refs/') && !gitStrays({ target, ours })) {
     const file = path.join(shared, target);
     const to = strayTo(shared, file, ours);
-    return to && strayWords(file, to);
+    return to && strayWords(file, to, restored(shared, file, true));
   }
   const branch = (ref: string) => ref.replace(/^refs\/heads\//, '');
-  const back = `${branch(ours)}/${path.basename(workspace)}`;
-  return `${workspace} is on ${branch(target)}, which is no branch of this run, so what is not committed there stays uncommitted: switch it back to its own (git -C ${workspace} switch ${back}), and the next pass commits it there`;
+  return `${workspace} is on ${branch(target)}, which is no branch of this run, so what is not committed there stays uncommitted: switch it back to its own (git -C ${quoted(workspace)} switch ${quoted(branch(back))}), and the next pass commits it there`;
 }

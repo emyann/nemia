@@ -5,6 +5,7 @@
 import { http, HttpResponse } from 'msw';
 import type { StatsFactories, StatsOverview } from 'objects';
 import type { Quota } from '@/lib/api/quota';
+import { asksIdle, idleAnswer, idleUnmeasured, idleWeek } from './idle';
 import { partsAt } from './parts';
 import { refusal } from './refusal';
 
@@ -219,6 +220,8 @@ export const statsHandlers = (answer: StatsAnswer, quota: Quota = QUOTA) => [
       ? new Promise<never>(() => {})
       : answer === 'refused'
         ? HttpResponse.json(refusal(500, 'the store could not be read: run nemia doctor'), { status: 500 })
+        : asksIdle(request)
+          ? idleAnswer(request, answer === statsOverviewEmpty ? idleUnmeasured : idleWeek)
         : HttpResponse.json(askedFor(answer, asked.get('from'), asked.get('to')));
   }),
   partsAt('/api/daemon', { quota }),
@@ -299,6 +302,7 @@ export const acrossHandlers = (answer: StatsFactories | 'out') => [
   http.get('/api/stats', ({ request }) => {
     const asked = new URL(request.url).searchParams;
     if (answer === 'out') return new Promise<never>(() => {});
+    if (asksIdle(request)) return idleAnswer(request, answer === statsAcrossEmpty ? idleUnmeasured : idleWeek);
     const moved = askedFor({ ...statsOverviewWeek, ...answer, view: 'overview' } as unknown as StatsOverview, asked.get('from'), asked.get('to'));
     return HttpResponse.json({ ...answer, from: moved.from, to: moved.to, before: moved.before, days: moved.days });
   }),

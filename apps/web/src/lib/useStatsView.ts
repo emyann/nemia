@@ -4,7 +4,7 @@
  * page keeps the range asked, which is the person's choice.
  */
 import { useQuery } from '@tanstack/react-query';
-import { statsFactoriesQuery, statsViewQuery } from './api/stats';
+import { idleQuery, statsFactoriesQuery, statsViewQuery } from './api/stats';
 import { rangeOfDays, utcDayOf, type StatsRange, type StatsTab, type StatsTabProps } from './stats';
 
 /** The days a range holds, as the api writes them. */
@@ -48,4 +48,18 @@ export function useStatsAcross(asked: Asked) {
     placeholderData: (previous) => previous,
   });
   return { data, error, isError, rereading: isPlaceholderData, held: heldOf(data, asked) };
+}
+
+/**
+ * The idle time of a factory, or of every one, the earlier figures of the same kept while another range is read.
+ * @param factory The one factory read, or undefined for every one.
+ * @param asked The range the address holds and its days.
+ */
+export function useIdle(factory: string | undefined, asked: Asked) {
+  const kept = factory ?? null;
+  const { data, error, isError } = useQuery({
+    ...idleQuery(factory, asked.span),
+    placeholderData: (previous, query) => (query?.queryKey[2] === kept ? previous : undefined),
+  });
+  return { data, error, isError, held: heldOf(data, asked) };
 }

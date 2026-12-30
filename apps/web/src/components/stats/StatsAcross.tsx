@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { StatsFactories } from 'objects';
+import type { StatsFactories, StatsIdle } from 'objects';
 import { CutFrame, Rereading, TextLink, ReadTrouble } from '@/components/look';
 import { Reading } from 'ui/parts';
 import { Body, Headline, Label, Skeleton } from 'ui/ds';
@@ -7,9 +7,10 @@ import { quotaQuery } from '@/lib/api/quota';
 import { durationWords } from '@/lib/duration';
 import { dollars } from 'ui/facts/money';
 import { statsRangeSearch } from '@/lib/routeLoads';
-import { changeOf, changeWords, RANGE_WORDS, statsSpanOf, type StatsRange } from '@/lib/stats';
+import { changeOf, changeWords, permille, RANGE_WORDS, shareWords, statsSpanOf, type StatsRange } from '@/lib/stats';
 import { useNow } from 'ui/parts';
-import { useStatsAcross } from '@/lib/useStatsView';
+import { useIdle, useStatsAcross } from '@/lib/useStatsView';
+import { IdleBlock } from './IdleBlock';
 import { RangeButtons } from './StatsRange';
 import { cardsOf, NumberCard, QuotaMeter } from './StatsShared';
 
@@ -46,19 +47,20 @@ const cents = (usd: number | null) => (usd === null ? null : Math.round(usd * 10
 
 /**
  * A factory's row: its name, linking to its own Stats page at the same range, and its figures against the window before. Narrow, its
- * name stands on top and its figures in two columns under it.
+ * name stands on top and its figures in two columns under it; wider, three to a line beside it, and all six on one where they fit.
  * @param props The row's props.
  * @param props.row The factory's figures.
+ * @param props.idle Its idle time, undefined until it is read or where none was measured.
  * @param props.range The range, which the link keeps.
  */
-function FactoryRow({ row, range }: { row: Row; range: StatsRange }) {
+function FactoryRow({ row, idle, range }: { row: Row; idle: StatsIdle['factories'][number] | undefined; range: StatsRange }) {
   const { range: now, before } = row;
   return (
     <li
       data-stats-factory={row.factory}
-      className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-outline-variant p-4 first:border-t-0 @3xl/stats:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,1fr))]"
+      className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-outline-variant p-4 first:border-t-0 @3xl/stats:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] @5xl/stats:grid-cols-[minmax(0,1.4fr)_repeat(6,minmax(0,1fr))]"
     >
-      <div className="col-span-2 min-w-0 @3xl/stats:col-span-1">
+      <div className="col-span-2 min-w-0 @3xl/stats:col-span-1 @3xl/stats:row-span-2 @5xl/stats:row-span-1">
         <Body size="large" className="m-0 break-words font-medium">
           <TextLink to="/factories/$factory/stats" params={{ factory: row.factory }} search={statsRangeSearch({ range })}>
             {row.factory}
@@ -84,6 +86,12 @@ function FactoryRow({ row, range }: { row: Row; range: StatsRange }) {
         value={now.gateWaitMs === null ? '—' : durationWords(now.gateWaitMs, 'minute')}
         now={now.gateWaitMs}
         before={before?.gateWaitMs ?? null}
+      />
+      <RowFigure
+        label="Idle"
+        value={shareWords(idle?.range.share ?? null)}
+        now={permille(idle?.range.share)}
+        before={permille(idle?.before?.share)}
       />
     </li>
   );
@@ -151,12 +159,14 @@ function AcrossReading() {
 }
 
 /**
- * The Stats page across factories: the range, four number cards over every factory together, a row for each factory against the window
- * before, and the machine beside them where the page has room, under them where it has not. It reads one view for the range.
+ * The Stats page across factories: the range, four number cards over every factory together, how long none was at work, a row for each factory against the window
+ * before, and the machine beside them where the page has room, under them where it has not. It reads one view for the range, and the idle time.
  * It takes the range the address names.
  */
 export function StatsAcross({ range: asked }: { range: StatsRange }) {
-  const read = useStatsAcross({ range: asked, span: statsSpanOf(useNow(60_000), asked) });
+  const askedSpan = statsSpanOf(useNow(60_000), asked);
+  const read = useStatsAcross({ range: asked, span: askedSpan });
+  const idle = useIdle(undefined, { range: asked, span: askedSpan }).data?.factories;
   const { range, span } = read.held;
   const data = read.data;
   return (
@@ -186,6 +196,7 @@ export function StatsAcross({ range: asked }: { range: StatsRange }) {
                 />
               ))}
             </div>
+            <IdleBlock range={asked} span={askedSpan} />
             <section className="flex min-w-0 flex-col gap-2">
               <Label size="medium" component="h2" className="m-0 uppercase">
                 Factories
@@ -198,7 +209,7 @@ export function StatsAcross({ range: asked }: { range: StatsRange }) {
                 <CutFrame size={16}>
                   <ul data-stats-factories className="m-0 list-none p-0">
                     {data.factories.map((row) => (
-                      <FactoryRow key={row.factory} row={row} range={asked} />
+                      <FactoryRow key={row.factory} row={row} idle={idle?.find((one) => one.factory === row.factory)} range={asked} />
                     ))}
                   </ul>
                 </CutFrame>

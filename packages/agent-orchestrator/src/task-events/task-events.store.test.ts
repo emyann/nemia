@@ -1,7 +1,7 @@
 /**
  * The runtime's tasks as rows (`taskEventRows`), over a scratch store's keyspace: the order of a task's rows, what an append refuses and
- * leaves unwritten, the feed read by row id, what a forget takes, the settled marks, a warm task read past what a process holds, and a
- * task whose last seq did not move read from what the process holds.
+ * leaves unwritten, the feed read by row id, what a forget takes, the settled marks, a warm task read past what a process holds, a
+ * task whose last seq did not move read from what the process holds, and all of these for a task packed.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -9,7 +9,8 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { FilingCheck, FORGOTTEN_SQL, taskEventRows, TaskRefused } from './task-events.store.ts';
+import { journalsOfPack, packWritten, quietTasks } from './packs.store.ts';
+import { FilingCheck, FORGOTTEN_SQL, taskEntriesInserted, taskEventRows, TaskRefused } from './task-events.store.ts';
 
 /** A fresh store's rows layer, and a second over the same keyspace, as another process's would be. */
 const rows = () => {
@@ -229,4 +230,127 @@ test('a task whose last seq did not move is answered from what the process holds
   for (let call = 0; call < 5; call++) s.rows.warm(['a']);
   rewritten(s, 'a', 2, { kind: 'starting', rewritten: true });
   assert.deepEqual(done(s.rows.read('a')), [{ kind: 'filed', rewritten: true }, event(1), event(2)], 'warm, it is kept unread');
+});
+
+/** The tasks marked settled, then packed together with `summaryOf` said of each: one pack. */
+const packed = (s: ReturnType<typeof rows>, tasks: readonly string[], summaryOf: (entries: readonly unknown[]) => unknown = () => null) => {
+  done(s.rows.mark(tasks.map((taskId) => ({ taskId, attempts: 1 }))));
+  const events = done(s.rows.feedLines(tasks));
+  return done(
+    Effect.flatMap(s.open, (k) =>
+      packWritten(
+        k,
+        tasks.map((id) => ({ id, events: events[id] ?? 0 })),
+        summaryOf,
+      ),
+    ),
+  );
+};
+
+/** The journals of every pack the store holds, by task. */
+const packs = (s: ReturnType<typeof rows>) =>
+  done(Effect.flatMap(s.open, (k) => k.rows.all<{ doc: Uint8Array }>('SELECT doc FROM task_packs ORDER BY id'))).map((row) =>
+    Object.fromEntries(journalsOfPack(row.doc)),
+  );
+
+test('a settled task packed reads back entry for entry, a line that is no JSON among them, its stamp unmoved and its rows gone', () => {
+  const s = rows();
+  done(Effect.flatMap(s.open, (k) => taskEntriesInserted(k, 'a', [filed, 'torn {line', event(1)])));
+  done(s.rows.append('b', filed));
+  const stamps = done(s.rows.stamps);
+  assert.equal(packed(s, ['a'], (entries) => entries.length).journals, 1);
+  assert.deepEqual(counts(s), { tasks: 2, events: 1 });
+  const whole = [filed, 'torn {line', event(1)];
+  assert.deepEqual(done(s.rows.read('a')), whole);
+  assert.deepEqual(done(s.another.readOnce('a')), whole);
+  assert.deepEqual(done(s.rows.stamps), stamps);
+  assert.deepEqual([...done(s.rows.summaries)], [['a', { stamp: stamps.get('a'), summary: '3' }]]);
+  assert.deepEqual(done(s.rows.feedLines(['a'])), { a: 3 });
+  assert.equal(packed(s, ['a']).journals, 0, 'packed already, it is not packed again');
+});
+
+test('a task that moved after it was found quiet is left whole by the packing, and the one beside it is packed', () => {
+  const s = rows();
+  done(s.rows.append('a', filed));
+  done(s.rows.append('b', filed));
+  done(s.rows.mark(['a', 'b'].map((taskId) => ({ taskId, attempts: 1 }))));
+  const found = done(Effect.flatMap(s.open, (k) => quietTasks(k.rows)));
+  assert.deepEqual(
+    found.map(({ id }) => id),
+    ['a', 'b'],
+  );
+  done(s.rows.append('a', event(1)));
+  const pack = (tasks: readonly { id: string; events: number }[]) =>
+    done(Effect.flatMap(s.open, (k) => packWritten(k, tasks, () => null))).journals;
+  assert.equal(pack(found), 1);
+  assert.equal(pack([{ id: 'a', events: 2 }]), 0, 'nor is it packed as it stands now, since it is not settled');
+  assert.deepEqual(packs(s), [{ b: [JSON.stringify(filed)] }]);
+  assert.deepEqual(counts(s), { tasks: 2, events: 2 }, 'its rows are where they were');
+  assert.deepEqual(done(s.another.read('a')), [filed, event(1)]);
+});
+
+test('an entry appended to a packed task reads after the packed ones, and a start out of its order is refused by the starts packed', () => {
+  const s = rows();
+  done(s.rows.append('a', filed));
+  done(s.rows.append('a', event(1)));
+  done(s.rows.read('a'));
+  packed(s, ['a']);
+  assert.equal(refusal(s.rows.append('a', event(1))), 'AttemptOutOfOrder');
+  assert.equal(refusal(s.rows.append('a', event(2))), undefined);
+  assert.deepEqual(done(s.rows.read('a')), [filed, event(1), event(2)], 'read on from what this process held');
+  assert.deepEqual(done(s.another.read('a')), [filed, event(1), event(2)], 'and read afresh');
+  assert.deepEqual(done(s.rows.marked), []);
+  assert.equal(refusal(s.rows.append('a', filed)), 'FiledTwice');
+});
+
+test('forgetting a task takes it out of its pack, says what it took and leaves the others whole; the last one takes the pack', () => {
+  const s = rows();
+  const secret = { ...filed, brief: 'Only a said this.' };
+  done(s.rows.append('a', secret));
+  done(s.rows.append('b', filed));
+  packed(s, ['a', 'b']);
+  assert.deepEqual(done(s.rows.read('a')), [secret]);
+  assert.deepEqual(done(s.rows.forget(['a'])), {
+    linesForgotten: 1,
+    bytesForgotten: Buffer.byteLength(JSON.stringify(secret)),
+    linesByTask: { a: 1 },
+  });
+  assert.deepEqual(packs(s), [{ b: [JSON.stringify(filed)] }]);
+  assert.deepEqual(done(s.rows.read('a')), []);
+  assert.deepEqual(done(s.rows.read('b')), [filed]);
+  done(s.rows.append('a', filed));
+  assert.deepEqual(done(s.rows.read('a')), [filed], 'filed again, it is another task');
+  done(s.rows.forget(['b']));
+  assert.deepEqual(packs(s), []);
+});
+
+test('a cursor from before a packed entry has expired, and is read on from past it; one at it or after has not', () => {
+  const s = rows();
+  done(s.rows.append('open', filed));
+  done(s.rows.append('a', filed));
+  done(s.rows.append('a', event(1)));
+  const end = done(s.rows.feed(Number.MAX_SAFE_INTEGER)).cursor;
+  packed(s, ['a']);
+  assert.equal(done(s.rows.feed(Number.MAX_SAFE_INTEGER)).cursor, end, 'the feed ends where it did');
+  const kept = [{ taskId: 'open', event: filed }];
+  assert.deepEqual(done(s.rows.feed(0)), { entries: kept, cursor: 3, expired: 3 }, 'read on from past the packed entries, not again');
+  assert.deepEqual(done(s.rows.feed(2)), { entries: [], cursor: 3, expired: 3 });
+  assert.deepEqual(done(s.rows.feed(3)), { entries: [], cursor: 3 });
+});
+
+test('a packing that dies once its pack is written leaves every row and no pack', () => {
+  const s = rows();
+  done(s.rows.append('a', filed));
+  done(s.rows.append('b', filed));
+  let said = 0;
+  assert.throws(() =>
+    packed(s, ['a', 'b'], () => {
+      if (++said === 2) throw new Error('the process died here');
+      return null;
+    }),
+  );
+  assert.equal(said, 2, 'the pack and the first task were written');
+  assert.deepEqual(counts(s), { tasks: 2, events: 2 });
+  assert.deepEqual(packs(s), []);
+  assert.deepEqual(done(s.rows.read('a')), [filed]);
 });

@@ -15,7 +15,8 @@
  * starts and a watch from before the revision compacted up to is refused `gone`. The heads of the sweeps are in `sweeps`. Beside them the
  * file holds the workflow feed (`feed`, `feed_folded` and `feed_imports`: the Feed door's, `src/feed/feed.store.ts`) and the runtime's
  * tasks (`tasks`,
- * `task_events` and `task_imports`: `src/task-events/task-events.store.ts`) and the long-lived sessions' attempts (`session_attempts`, the
+ * `task_events` and `task_imports`: `src/task-events/task-events.store.ts`; `task_packs` and `packed_tasks`, the journals packed:
+ * `src/task-events/packs.store.ts`) and the long-lived sessions' attempts (`session_attempts`, the
  * stats': `src/stats/rows.store.ts`) and how long each factory was idle (`activity_spans`, the stats' too:
  * `src/stats/idle-rows.store.ts`), which are no kind and move no revision.
  *

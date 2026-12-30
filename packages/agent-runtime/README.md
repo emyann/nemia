@@ -345,10 +345,11 @@ tasks are still open: a store may keep their journals in memory and should keep 
 it is asked to keep one (the task's id and its attempt count), and a fresh engine's first pass reads `marked` and skips those tasks without opening their
 journals. A store answers a mark only while nothing was appended to the task since it was written (the files store compares the journal's size), and drops a forgotten
 task's mark in `forget`; a store that omits both has every task folded on a first pass. `readOnce(taskId)`, optional, is `read` keeping nothing in memory: what `kept`
-and the bodies' sweep, which walk every task, read each through.
+and the bodies' sweep, which walk every task, read each through. `summaries`, optional, gives what `journalSummaryOf` said of each journal the store put away, such as in
+a compressed form, so that a new process's first `kept` does not read it.
 
-Nemia's orchestrator brings its own store: the daemon's tasks are rows of the store's database (`tasks` and `task_events`, its
-`<store>/db/state.db`), handed to the engine as a `BodiedJournalOps` through the `journal` option, and each body stays a file, kept by
+Nemia's orchestrator brings its own store: the daemon's tasks are rows of the store's database (`tasks` and `task_events`, and
+`task_packs` and `packed_tasks` for the old ones, compressed, in its `<store>/db/state.db`), handed to the engine as a `BodiedJournalOps` through the `journal` option, and each body stays a file, kept by
 the runtime's own `filesBodies`. No SQL enters this package. `ae` run alone keeps the files store over its own `AE_ROOT`, and it does not
 read the daemon's tasks: those are read through `nemia` (for a step's closeout, `nemia step <run> <step>`).
 

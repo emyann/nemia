@@ -28,7 +28,7 @@ import { runEnded } from '../run-ending/run-ending.ts';
 import { passStanding, standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { dropInformed, Informer, informedJudgements, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';
 import { judgementOfRead, judgementsOf, type ProgramsHeld, sameJudgement } from '../summary/judgement.verb.ts';
-import { type Judged, runStatusesObserved } from '../run-status/run-status.verb.ts';
+import { type Judged, type Observed, runStatusesObserved } from '../run-status/run-status.verb.ts';
 import { advancePass, type Advanced } from './advance.verb.ts';
 import type { RunRead } from './told.verb.ts';
 import { dropped, finishedSaid, openRuns, type UnjudgedWhy, type WorkingSet } from './working-set.verb.ts';
@@ -123,7 +123,10 @@ export const kept = (ws: WorkingSet, judging: Judging) => {
 const recorded = (e: Engine, runs: readonly Run[], judged: ReadonlyMap<string, Judged>) =>
   runStatusesObserved(e, runs, judged, Date.now()).pipe(
     Effect.catchCause((cause) =>
-      Effect.as(Effect.logWarning(`the runs' observed status was not recorded on this pass: ${Cause.pretty(cause)}`), new Set<string>()),
+      Effect.as(Effect.logWarning(`the runs' observed status was not recorded on this pass: ${Cause.pretty(cause)}`), {
+        ended: new Set(),
+        asks: new Map(),
+      } satisfies Observed as Observed),
     ),
   );
 
@@ -223,8 +226,8 @@ const judgedAlone = Effect.fnUntraced(function* (e: Engine, ws: WorkingSet, runs
 /**
  * Each run of `runs` judged as the api serves it — through the informer where the process keeps one — and its observed status written
  * where it differs from the run's row (`runStatusesObserved`). This controller alone writes the status, whatever the process: the lists
- * are served from it. A run the batch left unjudged is recorded as so. Answers the runs whose status is
- * written as finished.
+ * are served from it. A run the batch left unjudged is recorded as so. Whether each asks
+ * something of a person is kept in the working set. Answers the runs whose status is written as finished.
  * @param e The engine the runs are judged through.
  * @param ws The working set, whose open runs are the listing the judgements read.
  * @param runs The runs the batch judged.
@@ -240,7 +243,9 @@ export const observed = Effect.fn('observed')(function* (
 ) {
   const informer = yield* Informer;
   const judged = informer ? yield* informedBy(e, informer, ws, runs, judging, verify) : yield* judgedAlone(e, ws, runs, judging);
-  return yield* recorded(e, runs, judged);
+  const { ended, asks } = yield* recorded(e, runs, judged);
+  for (const [id, asked] of asks) ws.asks.set(id, asked);
+  return ended;
 });
 
 /**

@@ -776,18 +776,19 @@ Its arguments:
     and each step's
     tries, time, cost, checks and gate waits; first the range against
     the same number of days before it. --view: one tab of the Stats
-    page, as JSON. A number nothing measured reads —, never 0.
+    page, as JSON, or idle: how long each factory sat idle, and why.
+    A number nothing measured reads —, never 0.
     --line: one line, for a recap; --json: the whole answer; -l: the
     runs whose labels it takes, as nemia get runs -l takes them
 ```
 
-Reads the flow numbers of every run in the store over the range and filters asked, as one view: all (the default, each group's numbers with tallies, the runs that did not read and the system's health), headline, factories (every factory side by side, with the machine they share), or a tab of the Stats page (overview, steps, agents, skills, checks), each comparing the range with the same number of days just before it; the overview also carries its Insights, which fixed rules find over the range and the window before. Answers Stats.
+Reads the flow numbers of every run in the store over the range and filters asked, as one view: all (the default, each group's numbers with tallies, the runs that did not read and the system's health), headline, factories (every factory side by side, with the machine they share), or a tab of the Stats page (overview, steps, agents, skills, checks), each comparing the range with the same number of days just before it; the overview also carries its Insights, which fixed rules find over the range and the window before; and idle, how long each factory and all of them together had no session and no check at work, by day and by reason, with what each is doing now. Answers Stats.
 
 Calls `GET /api/stats`.
 
 Its arguments:
 
-- view (--view at a shell): What to answer: all (the default, the whole read with its tallies), headline, factories (every factory side by side and the machine), or one tab of the Stats page: overview, steps, agents, skills or checks. Only all takes by and tally.
+- view (--view at a shell): What to answer: all (the default, the whole read with its tallies), headline, factories (every factory side by side and the machine), or one tab of the Stats page: overview, steps, agents, skills or checks; or idle, how long each factory sat idle and why, which only a factory filters. Only all takes by and tally.
 - from (--from at a shell): The first UTC day of the range, as YYYY-MM-DD.
 - to (--to at a shell): The last UTC day of the range, as YYYY-MM-DD.
 - by (--by at a shell): What the rows go by: agent, step, factory, workflow or repo.
@@ -1998,7 +1999,7 @@ Its arguments:
     each branch of its result changed, merged or not); --json: as JSON
 ```
 
-Reads a run's record as the store keeps it, its brief cut short and its frozen steps named by their digest (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded); and where its time went, each round of its loops, the run in total, its wait for a run slot and each step's tries on the clock, worked out when asked (timeline; one whose tasks do not all read is Unjudged); and what it changed, before it is merged and after: for each branch of its result the files changed, the lines added and removed, its groups, its commit and the commit it is measured from, read from its repository when asked (changed; one whose steps do not read is Unjudged). The parts named by include, record where none is. Answers RunRecordRead.
+Reads a run's record as the store keeps it, its brief cut short and its frozen steps named by their digest (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded); and where its time went, each round of its loops, the run in total, its wait for a run slot and each step's tries on the clock, worked out when asked (timeline; one whose tasks do not all read is Unjudged); and what it changed, before it is merged and after: for each branch of its result the files changed, the lines added and removed, its groups, its commit and the commit it is measured from, and each picture it changed with the addresses it is read at before and after, read from its repository when asked (changed; one whose steps do not read is Unjudged). The parts named by include, record where none is. Answers RunRecordRead.
 
 Calls `GET /api/runs/:name/record`.
 

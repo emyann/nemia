@@ -78,9 +78,10 @@ export const approvalCovers: ApprovalCovers = (owed, accepted) =>
   owed.every((o) => accepted.some((a) => a.path === o.path && a.content === o.content));
 
 /**
- * Whether one file may be read at a commit for a person who answers the gate, or looks at what was answered: only one a list of the gate
- * names, at the base or at the branch as that list was read.
- * @param lists The lists of the gate: the one it asks about now, and the one of each answer (`filesListsOf`).
+ * Whether one file may be read at a commit for a person who compares what a branch changed: only one a list names, at the base or at the
+ * branch as that list was read.
+ * @param lists The lists: a gate's, the one it asks about now and the one of each answer (`filesListsOf`); or one for each branch of a
+ * run's result, the pictures it changed (`CHANGED_FILE`).
  * @param path The file's path from the repository's root.
  * @param at The commit it is asked at.
  */

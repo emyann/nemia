@@ -484,6 +484,9 @@ builds hold the rest, or, where a check has taken that memory, once the check en
 asks by default, read what the long-lived sessions held in use: `nemia stats` has a row for each (Nemia's own, each program), and so has the
 Stats page's Steps tab. A session counts once it stops, so one at work since before has no figure yet. With it, the sessions at once can reach `WF_MAX_CONCURRENT` plus `WF_KEPT_TURNS` per pool; `nemia up` says the bound.
 
+Before you make more room, read whether room is what is missing: `nemia stats --view idle` says how long each factory sat idle and why. Time *waiting on you*
+or *waiting outside* is not shortened by more sessions at once.
+
 1. **Read whether it fits**: `nemia doctor`. Its `memory-fit` piece counts every session at once and one check beside them, says how many sessions fit, and what to set.
 2. **Size it**, either by `nemia service install --size auto`, which writes `WF_MAX_CONCURRENT`, `WF_MEMORY_LIMIT`
    and `WF_MEMORY_REQUEST` for this machine (`--env` keeps what you give it; a 16 GiB, 8 CPU machine gets four sessions, with room for a

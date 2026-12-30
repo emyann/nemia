@@ -525,10 +525,21 @@ closeout's word: so an address is of one content, one no answer was given at is 
 and one that was answered is read after the landing too, until git drops the commit. What the commit holds there is `GATE_FILE`'s
 (`src/gate-files/gate-file.verb.ts`), by the same `baseFileVerdict`. What a commit holds never changes, so the browser keeps the answer
 for a day (`private, max-age=86400, immutable`), even once the file is accepted and leaves the list. A step's own file is
-`private, no-cache`, since a step that runs again writes its files again. Each of the three reads carries the tag of its bytes (Hono's
-`etag`, mounted on them alone in `app.ts`), so one asked again while it is the same is a 304 with no body.
+`private, no-cache`, since a step that runs again writes its files again.
 
-**Each of the three is answered small where `?as=` asks it** (`apps/api/src/objects/served-as.ts`), so a picture holds up no other read of
+**A picture a run changed is read before and after** at `GET /api/runs/:name/changed/files/:file?at=<commit>`
+(`apps/api/src/runs/changed-file.ts`), the addresses the record's `changed` part gives for each branch's `pictures`, merged or not. It reads
+only a picture a branch of the run changed, and only at the two commits that branch's counts lie between, by the same `gateFileAsked` over a
+list for each branch, and what the commit holds there is said as for a gate's file (`fileAtCommit`, `src/base-file/commit-file.verb.ts`); so
+its answer is kept for a day too. Which pictures a changed file gives is `changedPicturesOf`'s (`contracts/changed-pictures.contract.ts`): a
+rename is its old path removed and its new one added. The list behind a read is the place's `report`, several git commands, and a page asks
+for each picture on its own, so the app keeps the lists of the runs read last (`ReadMemo.changed`, 32 of them): one kept may only say yes,
+since what lies between two commits never changes, and anything else asks the place again before it is refused.
+
+Each of these four reads of a run's file carries the tag of its bytes (Hono's `etag`, mounted on them and an add-on's picture alone in
+`app.ts`), so one asked again while it is the same is a 304 with no body.
+
+**Each of the four is answered small where `?as=` asks it** (`apps/api/src/objects/served-as.ts`), so a picture holds up no other read of
 the page on a slow road. A `thumbnail` is a WebP of at most 320 by 200 pixels cut from the picture's top, for a strip or a row that draws
 many. A `preview` is the whole picture, fitted in 2560 by 1440 and tried smaller until its WebP is within 48 KiB
 (`contracts/picture-preview.contract.ts`), in an SVG of the original's width and height, by which an `<img>` still reports the file's own
@@ -935,7 +946,7 @@ it: the working set (`src/tick/working-set.verb.ts`), the runs not finished with
 that is over leaves it once nothing more is owed (`leavesWorkingSet`, `src/tick/working-set.verb.ts`, proved by `contracts/working-set.contract.ts`: it has ended, its status is written as finished, its worktrees are settled and its feed has said its last words), and it returns by a write that names it. A start reads the rows of the runs not finished and no other. The set is rebuilt from those rows on a restart, so it never decides what a full read would not; `WF_VERIFY_REST` judges every answer from it in full as well. Beside it, the pass's `standing` keeps what it last read of each result branch against
 its run's `baseRef`, keyed by two commit ids — the commit judged and the `baseRef` — so a fact that never goes stale; the place believes it
 only while the branch's commit is still the one judged, and a restart asks every `baseRef` once (`StandingMemo` in
-`src/standing/standing.verb.ts`). The stats keep theirs in the keyspace, not in a process: each try a run files has a row in `tries` (and each check one in `checks`), made by the write of the run's record and filled in with its figures by the first pass that reads its task settled (`src/stats/try-rows.verb.ts`, the only time its journals are read for the stats), and each run that is over has a row in `run_facts`; each attempt of a long-lived session, which is of no run, has one in `session_attempts`, written off the views of the step's last tick (`src/stats/session-attempts.verb.ts`); the stats read only these rows, and a new figure is a migration of the tables, since a settled task takes no event, and the api holds one memo more: the informer (*Who owns what*, `Informer` in `src/rest/informer.verb.ts`), each run's judgement while
+`src/standing/standing.verb.ts`). The stats keep theirs in the keyspace, not in a process: each try a run files has a row in `tries` (and each check one in `checks`), made by the write of the run's record and filled in with its figures by the first pass that reads its task settled (`src/stats/try-rows.verb.ts`, the only time its journals are read for the stats), and each run that is over has a row in `run_facts`; each attempt of a long-lived session, which is of no run, has one in `session_attempts`, written off the views of the step's last tick (`src/stats/session-attempts.verb.ts`); and each stretch a factory was at work or idle, and why, has one in `activity_spans`, written by the step after that tick (`src/stats/idle.verb.ts`); the stats read only these rows, and a new figure is a migration of the tables, since a settled task takes no event, and the api holds one memo more: the informer (*Who owns what*, `Informer` in `src/rest/informer.verb.ts`), each run's judgement while
 its record, its files in the store, its tasks on the feed, its branches' tips and the programs it waits on stand — a run at rest across passes, a moving run
 within the pass that judged it — read by the run object, its sub-resources and the list's `runs` entry through `runsSummarized` in
 `src/summary/summary.verb.ts`, every memo brought up to the feed by `src/rest/rest.verb.ts`. The `runs open`

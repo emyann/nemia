@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Plus, ShieldPlus, UserPlus } from 'lucide-react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Body, Button, FabMenu, GrowSurface, GrowTrigger } from 'ui/ds';
 import { atRest, grown } from 'ui/stories/play';
 import { FloatingAction, FloatingColumn } from './FloatingAction';
@@ -117,15 +117,22 @@ export const Menu: Story = {
   },
 };
 
-/** The menu open in a 360 px column: its items over the button, their end edges the button's own, and its button the way to close it. */
-export const MenuOpenNarrow: Story = {
-  render: column(360, 2, MENU),
-  play: async ({ canvas }) => {
-    const button = canvas.getByRole('button', { name: 'Add' });
-    await userEvent.click(button);
-    const items = await canvas.findAllByRole('button', { name: /^Add a/ });
-    const edges = [button, ...items].map((one) => Math.round(one.getBoundingClientRect().right));
-    await expect(new Set(edges).size).toBe(1);
-    atRest();
-  },
+/** Closed in a 360 px column. */
+export const MenuNarrow: Story = { ...Menu, render: column(360, 2, MENU) };
+
+/** Opens the menu: its items stand over the button, their end edges on one line, 16 pixels short of the button's middle. */
+const opens: Story['play'] = async ({ canvas }) => {
+  const button = canvas.getByRole('button', { name: 'Add' });
+  await userEvent.click(button);
+  const items = await canvas.findAllByRole('button', { name: /^Add a/ });
+  atRest();
+  const { left, width } = button.getBoundingClientRect();
+  const short = () => items.map((one) => Math.round(left + width / 2 - one.getBoundingClientRect().right));
+  await waitFor(() => expect(short()).toEqual([16, 16]));
 };
+
+/** The menu open: each item a numbered plate wired to the button, and the button, in ink, the way to close it. */
+export const MenuOpen: Story = { render: column(640, 2, MENU), play: opens };
+
+/** The menu open in a 360 px column. */
+export const MenuOpenNarrow: Story = { render: column(360, 2, MENU), play: opens };

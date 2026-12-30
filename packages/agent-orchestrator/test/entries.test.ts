@@ -215,6 +215,8 @@ const PINNED: Record<string, string[]> = {
     'REPOSITORY_FILES',
     'REPOSITORY_LINES',
     'REPOSITORY_SEARCH',
+    'CHANGED_FILE',
+    'changedMemo',
     'GATE_FILE',
     'STEP_FILE',
     'stepPathOf',

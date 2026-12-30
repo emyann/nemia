@@ -66,6 +66,7 @@ export {
   StatsChecks,
   StatsFactories,
   StatsHeadlineView,
+  StatsIdle,
   StatsInsight,
   StatsMark,
   StatsOverview,

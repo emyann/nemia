@@ -117,6 +117,7 @@ const LARGE = {
     { name: 'docs', files: 3, added: 58, removed: 12, binary: 0 },
     { name: 'packages/a-package-whose-name-is-longer-than-the-column', files: 21, added: 640, removed: 186, binary: 0 },
   ],
+  pictures: [],
 } satisfies RunChanged['branches'][number];
 
 /** The Changed block once `branches` of the run's result are drawn in it. */

@@ -63,8 +63,8 @@ export function Sparkline({
   );
 }
 
-/** One part of a split bar: its size, and the figure and words said under it. */
-export type SplitPart = { name: string; value: number; figure: string; note: string };
+/** One part of a split bar: its size, the figure and words said under it, and what they mean on their hover where it is not obvious. */
+export type SplitPart = { name: string; value: number; figure: string; note: string; means?: string | undefined };
 
 /**
  * One bar split by its parts, for spend: the first part in ink and the rest in the quiet ink at 45%, 2 px apart, each as wide as its
@@ -87,7 +87,7 @@ export function SplitBar({ parts, label }: { parts: readonly SplitPart[]; label:
       </div>
       <ul className="grid list-none gap-x-3 gap-y-2 p-0" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(6rem, 1fr))' }}>
         {parts.map((part) => (
-          <li key={part.name} data-label={part.name} className="flex min-w-0 flex-col">
+          <li key={part.name} data-label={part.name} title={part.means} className="flex min-w-0 flex-col">
             <Body size="small" component="span" className="font-mono text-on-surface">
               {part.figure}
             </Body>

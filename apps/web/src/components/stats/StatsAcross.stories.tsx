@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
+import { idleWeek } from '../../../.storybook/fixtures/idle';
 import { acrossHandlers, statsAcrossEmpty, statsAcrossOne, statsAcrossWeek } from '../../../.storybook/fixtures/stats';
 import { StatsAcross } from './StatsAcross';
 
@@ -54,6 +55,19 @@ export const One: Story = {
 
 /** One factory in a narrow column. */
 export const OneNarrow: Story = { ...One, decorators: at(360) };
+
+/** Factories that ran nothing have a row too, after the one that ran: how long they sat idle, and no other figure. */
+export const OnlyIdle: Story = {
+  decorators: at(1136),
+  parameters: { msw: { handlers: acrossHandlers(statsAcrossOne, idleWeek) } },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(rowsOf(canvasElement)).toEqual(['nemia', 'hiring', 'notes']), { timeout: 5000 });
+    await expect(canvasElement.querySelector('[data-stats-factory="notes"]')).toHaveTextContent('93%');
+  },
+};
+
+/** The same, narrow. */
+export const OnlyIdleNarrow: Story = { ...OnlyIdle, decorators: at(360) };
 
 /** A range with no run says so, and the machine says nothing was measured. */
 export const None: Story = {

@@ -9,6 +9,8 @@
 import { Context, type Duration, Effect, Layer, type ManagedRuntime, Metric, Tracer } from 'effect';
 import type { Context as RequestContext } from 'hono';
 import {
+  type ChangedMemo,
+  changedMemo,
   seriesMemo,
   type Running,
   type SeriesMemo,
@@ -57,9 +59,10 @@ export class ApiConfig extends Context.Service<ApiConfig, { readonly env: NodeJS
  * last read (`said`), the series' days read (`series`, the package's `SeriesMemo`), and `records`, one memo per read that wants a little
  * of every run (the package's `RecordMemo`, keyed by the run's stamp alone): the factories' schedules, the pause's current tasks and a
  * step's recent runs (a summary of each run, not the run); and when each repository's base branch was last fetched (`fetches`, the
- * package's `FetchMemo`); and where a watch last ended at an object too long to answer (`tooLong`, by its list's path and query, and
- * whether a `Table` was asked, the `continue` the object stands after, `stillTooLong` in watch/watch.ts). One for an app, built with its
- * runtime (`live`), so an app over another engine starts with none. A cache: nothing is decided by it.
+ * package's `FetchMemo`); and the pictures the runs read last changed (`changed`, its `ChangedMemo`); and where a watch last ended at an
+ * object too long to answer (`tooLong`, by its list's path and query, and whether a `Table` was asked, the `continue` the object stands
+ * after, `stillTooLong` in watch/watch.ts). One for an app, built with its runtime (`live`), so an app over another engine starts with
+ * none. A cache: nothing is decided by it.
  */
 export class ReadMemo extends Context.Service<
   ReadMemo,
@@ -72,15 +75,16 @@ export class ReadMemo extends Context.Service<
       readonly step: RecordMemo<StepRun>;
     };
     readonly fetches: FetchMemo;
+    readonly changed: ChangedMemo;
     readonly tooLong: Map<string, string>;
   }
 >()('api/ReadMemo') {
   static readonly live: Layer.Layer<ReadMemo> = Layer.effect(ReadMemo)(
-    Effect.map(fetchMemo(), (fetches) => ({
+    Effect.map(Effect.all({ fetches: fetchMemo(), changed: changedMemo() }), (kept) => ({
       said: new Map(),
       series: seriesMemo(),
       records: { factories: recordMemo(), pause: recordMemo(), step: recordMemo() },
-      fetches,
+      ...kept,
       tooLong: new Map(),
     })),
   );

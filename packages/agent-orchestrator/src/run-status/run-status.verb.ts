@@ -9,6 +9,7 @@
  * answered by queries of the `runs` table that holds what it writes. A program over the engine and the store's root.
  */
 import { Effect } from 'effect';
+import { asksOfAPerson } from '../phase/phase.ts';
 import { runEnded } from '../run-ending/run-ending.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
@@ -45,6 +46,12 @@ const metadataOf = (run: Run) => {
 };
 
 /**
+ * What observing runs found: those whose status is written as finished, and whether each asks something of a person (`asksOfAPerson`), true
+ * for one it could not judge, which only a person mends.
+ */
+export type Observed = { readonly ended: ReadonlySet<string>; readonly asks: ReadonlyMap<string, boolean> };
+
+/**
  * Every run of `runs` observed as the lists serve it, measured at `now`, and its status written where it differs from the record: only
  * these runs' records are read, and the record of a run `gone` names is deleted.
  * @param e The engine the runs are judged through.
@@ -63,11 +70,13 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   const folders = folderReader(home);
   const observed = new Map<string, StatusDoc>();
   const ended = new Set<string>();
+  const asks = new Map<string, boolean>();
   const telling = yield* Effect.provideService(dutyTelling(runs), EngineService, e);
   for (const run of runs) {
     const one = judged.get(run.id);
     if (one === undefined) continue;
-    const left = (error: string, steps: readonly UnjudgedStep[]) =>
+    const left = (error: string, steps: readonly UnjudgedStep[]) => {
+      asks.set(run.id, true);
       observed.set(run.id, {
         metadata: metadataOf(run),
         from: run.from ?? null,
@@ -75,6 +84,7 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
         phase: unjudgedFields().phase,
         unjudged: { error, steps: [...steps], state: unjudgedStateOf(run) },
       });
+    };
     if ('unjudged' in one) {
       left(one.unjudged, one.steps);
       continue;
@@ -89,13 +99,15 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
     const told = telling({ id: run.id, ended: over, factory: run.factory });
     const kept = { teardown: null, owes: owedBy(run.duties, over), holders: new Map(), told };
     const answer = withDiskParts(core, diskPartsOf(run, home, yield* folders(run), true, kept));
-    const { parts, growing } = framedPartsOf(summaryOf(one.judgement, home), one.judgement, now);
+    const summary = summaryOf(one.judgement, home);
+    asks.set(run.id, asksOfAPerson(summary));
+    const { parts, growing } = framedPartsOf(summary, one.judgement, now);
     const record = observedRecordOf(framed(answer, parts), now, growing);
     observed.set(run.id, record);
     if (runEnded(record.status.status)) ended.add(run.id);
   }
   yield* runStatusesWritten(observed);
-  return ended;
+  return { ended, asks } satisfies Observed;
 });
 
 /**

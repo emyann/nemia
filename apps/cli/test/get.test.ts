@@ -44,6 +44,16 @@ test("`nemia get templates` prints the api's table of templates; an empty list o
   assert.match(schedules.err, /^No schedules found/);
 });
 
+test("`nemia get places` prints the api's table of places, the git place Nemia comes with, and one by its name", async () => {
+  const places = await store.nemia(['get', 'places']);
+  assert.equal(places.code, 0, places.err);
+  assert.match(places.out, /^NAME +ORIGIN +DESCRIPTION +FACTORIES/m);
+  assert.match(places.out, /^git +builtin /m);
+  const one = await store.nemia(['get', 'place', 'git', '-o', 'name']);
+  assert.equal(one.code, 0, one.err);
+  assert.equal(one.out, 'places/git\n');
+});
+
 test('`-l team=core` lists the cards its selector takes, and no other; `-A` adds their namespace', async () => {
   const core = await store.nemia(['get', 'cards', '-l', 'team=core', '-A']);
   assert.equal(core.code, 0, core.err);

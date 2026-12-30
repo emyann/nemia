@@ -11,7 +11,8 @@ const SCALE_AT = 900;
  * @param amounts The row's cap, spend and measured figures, in whole millionths of a dollar.
  * @public tsverify proves it through this export.
  */
-export const budgetScale: BudgetScale = ({ cap, spent, measured }) => {
+export const budgetScale: BudgetScale = (amounts) => {
+  const { cap, spent, measured } = amounts;
   const own = Math.max(cap, spent);
   return measured === null ? own : Math.max(own, measured.median, measured.p90);
 };

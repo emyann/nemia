@@ -200,16 +200,6 @@ export const OpenedWide: Story = {
   },
 };
 
-/** One picture, new, with its bytes known: the word before its sentence, and its size said twice over, in pixels and in bytes. */
-export const Marked: Story = {
-  args: { files: [{ ...PAGE, mark: 'New', size: 214_016 }] },
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('inbox-empty.png 1440 × 900 · 209.0 KB'));
-    await expect(canvasElement.querySelector('[data-file-said]')).toHaveTextContent(`New ${PAGE.says}`);
-    await expect(canvasElement.querySelector('[data-slot="carousel"]'), 'one file alone has no strip').toBeNull();
-  },
-};
-
 /** Every kind of file, gone through by the right arrow to the last, where it stays. */
 export const EveryKind: Story = {
   args: { files: [PAGE, PAIR, PHONE, NOTE, DIFF, LOG], shown: 'page', others: OTHERS },
@@ -278,11 +268,15 @@ export const Log: Story = {
   },
 };
 
-/** One file alone: no strip and no number, and its picture at its full size in a new tab. */
+/**
+ * One file alone: no strip and no number, the word of how it changed before its sentence, then its pixels, its bytes and its picture at
+ * its full size in a new tab.
+ */
 export const OnePicture: Story = {
-  args: { files: [PAGE], shown: 'page' },
+  args: { files: [{ ...PAGE, mark: 'New', size: 214_016 }], shown: 'page' },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(lineOf(canvasElement).textContent?.trim()).toBe('inbox-empty.png 1440 × 900Full size'));
+    await waitFor(() => expect(lineOf(canvasElement).textContent?.trim()).toBe('inbox-empty.png 1440 × 900 · 209.0 KBFull size'));
+    await expect(canvasElement.querySelector('[data-file-said]')).toHaveTextContent(`New ${PAGE.says}`);
     await expect(fullsOf(canvasElement)).toEqual([['Full size', '/full/inbox-empty.png']]);
     await expect(canvasElement.querySelector('[data-slot="carousel"]')).toBeNull();
   },

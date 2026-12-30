@@ -168,12 +168,43 @@ export function mostOf(counted: ReadonlyMap<string, number>, stores: readonly st
   ) satisfies Record<string, Counts>;
 }
 
+/** The calls asked of one path more than once: how many there are, and those asked most, as `<call> <path>` with their counts. */
+type Repeated = { paths: number; most: Counts };
+
+/** How many repeated calls a report names. */
+const REPEATED_NAMED = 40;
+
+/**
+ * The calls of `counted` asked of one path more than once, each path as a report writes it (`pathAsWritten`).
+ * @param counted The fence's counts, reads and existence checks alike.
+ * @param stores The roots a path of the store may start with (`kindsOf`).
+ */
+export function repeatedOf(counted: ReadonlyMap<string, number>, stores: readonly string[]) {
+  const twice = [...counted].filter(([, n]) => n > 1);
+  const written = (key: string) => `${key.slice(0, key.indexOf(' '))} ${pathAsWritten(pathOf(key), stores)}`;
+  const all = largestFirst(Object.fromEntries(twice.map(([key, n]) => [written(key), n])));
+  return { paths: twice.length, most: Object.fromEntries(Object.entries(all).slice(0, REPEATED_NAMED)) } satisfies Repeated;
+}
+
+/** Counts of the fence by `<call> <path>`, summed by the call. */
+const byCallOf = (counted: ReadonlyMap<string, number>) => {
+  const calls: Counts = {};
+  for (const [key, n] of counted) {
+    const call = key.slice(0, key.indexOf(' '));
+    calls[call] = (calls[call] ?? 0) + n;
+  }
+  return largestFirst(calls);
+};
+
 /**
  * What was read between two moments: the disk's reads and existence checks by kind of path, the paths read most of the largest kinds
- * (`most`), and the database's rows by table.
+ * (`most`), the reads by the call made (`byCall`) and the calls asked of one path more than once (`repeated`), both absent from a
+ * report written before they were counted, and the database's rows by table.
  */
 export type ReadsByKind = {
   reads: number;
+  byCall?: Counts;
+  repeated?: Repeated;
   byKind: Counts;
   most: Record<string, Counts>;
   looks: number;
@@ -217,6 +248,8 @@ export function readsByKind(now: Counted, was: Counted, stores: readonly string[
   const tables = countsSince(now.tables, was.tables);
   return {
     reads: sum(reads.values()),
+    byCall: byCallOf(reads),
+    repeated: repeatedOf(new Map([...reads, ...looks]), stores),
     byKind: kindsOf(reads, stores),
     most: mostOf(reads, stores),
     looks: sum(looks.values()),

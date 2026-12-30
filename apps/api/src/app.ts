@@ -8,6 +8,7 @@ import { etag } from 'hono/etag';
 import { HTTPException } from 'hono/http-exception';
 import {
   feedHubLayer,
+  fileReadsLayer,
   gitPlaceLayer,
   informerLayer,
   NEMIA_SKILLS,
@@ -25,7 +26,7 @@ import { BOARD_ROUTE, type BoardFiles, boardOf } from './board/board.ts';
 import { writeAudited } from './audit/index.ts';
 import { callerGate } from './caller/index.ts';
 import { QuotaAsker } from './gauges/index.ts';
-import { ApiConfig, type ApiEnv, ReadMemo, type Services } from './layer.ts';
+import { ApiConfig, type ApiEnv, lookedOnce, ReadMemo, type Services } from './layer.ts';
 import { answeredWith, MOUNT, mount, noRoute, refusedAs, SmallPictures } from './objects/index.ts';
 import { InternalError } from 'objects';
 import { writeGuard } from './guard.ts';
@@ -69,8 +70,9 @@ export const answerError: ErrorHandler = (err, c) => {
  * (`needsMemoryLayer`): one per app, which the daemon's sweep fills (`up`, given the app's context in main.ts), its passes read to hold
  * a run on a missing need, and the readiness read and its fixes read and refresh; and the memory of template readings
  * (`templateReadingsLayer`), one per app too, so the factory controller's passes and the requests check, assemble and render a template
- * once while its files stand. And what names the add-on that brings a step whose script is missing (`stepBringerLayer`), which the
- * daemon's passes ask as they file one.
+ * once while its files stand; and the memory of the files a reading request reads (`fileReadsLayer`), one per app, each checked by a
+ * `stat` in every request, so an edit by hand shows on the next, and what comes with the running code read once. And what names the
+ * add-on that brings a step whose script is missing (`stepBringerLayer`), which the daemon's passes ask as they file one.
  *
  * And the process's telemetry (`telemetryLayer`): the line logger every log of the app goes through — each request's among them — and,
  * where `env` names an OTLP collector, the tracer, the exporters and their `Flusher` besides. Held here and not around the process's
@@ -98,6 +100,7 @@ export const liveOf = (env: NodeJS.ProcessEnv = process.env) =>
     needsMemoryLayer(wfRoot(env)),
     stepBringerLayer,
     templateReadingsLayer().pipe(Layer.provide(storeConfigLayer(env))),
+    fileReadsLayer().pipe(Layer.provide(storeConfigLayer(env))),
     telemetryLayer(env),
   );
 
@@ -157,7 +160,8 @@ const boardFiles: BoardFiles = {
  * skips it because it already carries a `Content-Encoding` (board/board.ts).
  * A file of a run's, or an add-on's picture, carries the tag of its bytes (Hono's `etag`, on the paths of `KEPT_FILE` alone), so a
  * browser that kept it asks again and is answered 304, with no body, while it is the same.
- * Before any of them, every request says one line and is traced as a server span (`saidRequest`, request/request.ts); who it is from is
+ * Before any of them, every request says one line and is traced as a server span (`saidRequest`, request/request.ts); a GET looks at each
+ * file of the store once until it is answered (`lookedOnce`, layer.ts); who it is from is
  * resolved (`callerGate`, caller/caller.ts: the person with no `Authorization`, an agent's session by the token it presents, a token
  * refused 401 whatever the route); every write is recorded once as it is answered (`writeAudited`, audit/audit.ts); and every write under
  * `/api/` meets the one guard (`writeGuard`, guard.ts: a 403 off the host or the
@@ -174,6 +178,7 @@ export function appOf(layer: Layer.Layer<Services>) {
     })
     .use(compress())
     .use(saidRequest)
+    .use(lookedOnce)
     .use(callerGate)
     .use(writeAudited)
     .use(writeGuard)

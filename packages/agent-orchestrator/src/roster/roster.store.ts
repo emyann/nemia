@@ -6,9 +6,9 @@
  * store's root is given (`StoreRoot`, the api's `inRequest`) or over the doors' memory; yours are read in the store `home` it is given.
  * What a reading holds and how it is printed is `roster.ts`'s.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Result } from 'effect';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { AGENTS_FOLDER, WorkflowError } from '../step/step.ts';
 import { agentUsers, BUILTIN_WORKFLOWS } from '../folder/folder.store.ts';
 import { customInstructionsFile, readCopyRecord, sourceVersion } from '../agents/read.store.ts';
@@ -108,7 +108,7 @@ const findAgent = Effect.fn('findAgent')(function* (name: string, repo: string |
   const held: string[] = [];
   for (const place of all) {
     const names = yield* namesIn(place.dir);
-    if (fs.existsSync(place.dir)) held.push(`${place.dir} (${[...names].sort().join(', ') || 'no agents'})`);
+    if (fileReads.existsSync(place.dir)) held.push(`${place.dir} (${[...names].sort().join(', ') || 'no agents'})`);
     if ((from === undefined || place.from === from) && names.includes(name))
       found.push({ ...place, agent: yield* doorRead(name, place.dir) });
   }
@@ -138,7 +138,7 @@ const findAgent = Effect.fn('findAgent')(function* (name: string, repo: string |
   return { from: one.from, dir: one.dir, agent: one.agent };
 });
 
-const linked = (at: string) => Boolean(fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink());
+const linked = (at: string) => Boolean(fileReads.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink());
 
 /**
  * The file of the person's custom instructions for `name` in the store `home`, or null when they wrote none.
@@ -147,7 +147,7 @@ const linked = (at: string) => Boolean(fs.lstatSync(at, { throwIfNoEntry: false 
  */
 export function customOf(home: string, name: string) {
   const file = customInstructionsFile(home, name);
-  return fs.lstatSync(file, { throwIfNoEntry: false }) ? file : null;
+  return fileReads.lstatSync(file, { throwIfNoEntry: false }) ? file : null;
 }
 
 /** Where the agent `name` of yours in the store `home` was copied from, and how that file stands now; null for one never copied. */
@@ -191,14 +191,14 @@ export const agentRead = Effect.fn('agentRead')(function* (
   if (linked(file)) return { ...empty, error: agent instanceof Error ? agent.message : `${AGENTS_FOLDER}/${name}.md is a link.` };
   let source: string | undefined;
   try {
-    source = fs.readFileSync(file, 'utf8');
+    source = fileReads.readFileSync(file, 'utf8');
   } catch (err) {
     if (agent instanceof Error) return { ...empty, error: (err as Error).message };
   }
   const sidecarOf = (named: string | undefined) => {
     if (named === undefined || path.isAbsolute(named) || /[\\/]/.test(named) || linked(path.join(dir, named))) return null;
     try {
-      return { file: named, text: fs.readFileSync(path.join(dir, named), 'utf8') };
+      return { file: named, text: fileReads.readFileSync(path.join(dir, named), 'utf8') };
     } catch {
       return null;
     }

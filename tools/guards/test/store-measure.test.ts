@@ -54,7 +54,7 @@ import { tasksIn } from '../../store-measure/served.ts';
 import { entriesIn, packBytesOf, programsForgotten, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
-import { countedNow, kindsOf, mostOf, readsByKind, storeKindOf } from '../../store-measure/paths.ts';
+import { countedNow, kindsOf, mostOf, readsByKind, repeatedOf, storeKindOf } from '../../store-measure/paths.ts';
 import type { CountsSaid } from '../../store-measure/counting.ts';
 import { keptArgsOf, keptIn, namedFile } from '../../store-measure/kept.ts';
 import { entryArgsOf } from '../../store-measure/entry.ts';
@@ -1055,6 +1055,27 @@ test("a counted path is a kind of the copy, of the store it came from, or else t
   });
 });
 
+test('the reads are told by the call made, and a call asked of one path twice is named with its count, an existence check among them', () => {
+  const [wf, ae] = ['/copy/wf', '/copy/ae'];
+  const was = { reads: new Map([[`stat ${wf}/inbox`, 1]]), looks: new Map<string, number>(), tables: new Map<string, number>() };
+  const now = {
+    reads: new Map([
+      [`stat ${wf}/inbox`, 4],
+      [`stat ${wf}/queue`, 1],
+      [`read ${wf}/inbox`, 2],
+    ]),
+    looks: new Map([[`exists ${wf}/cordon`, 5]]),
+    tables: new Map<string, number>(),
+  };
+  const { reads, byCall, repeated } = readsByKind(now, was, [wf, ae]);
+  assert.deepEqual({ reads, byCall }, { reads: 6, byCall: { stat: 4, read: 2 } });
+  assert.deepEqual(repeated, { paths: 3, most: { 'exists wf/cordon': 5, 'stat wf/inbox': 3, 'read wf/inbox': 2 } });
+  const many = new Map(Array.from({ length: 50 }, (_, i) => [`stat ${wf}/${i}`, 2] as const));
+  const counted = repeatedOf(many, [wf, ae]);
+  assert.equal(counted.paths, 50, 'every one is counted, though a report names the first ones alone');
+  assert.ok(Object.keys(counted.most).length < 50);
+});
+
 const AT = Date.parse('2026-12-30T00:00:00Z');
 
 /**
@@ -1862,6 +1883,13 @@ test('a page measure beside a baseline says each figure, the baseline and their 
     .split('\n')
     .find((line) => line.startsWith('| requests, picture'));
   assert.ok(dash?.endsWith('| — | — |'), 'a figure the baseline lacks is a dash');
+  const [before, after] = ['page3.json', 'page4.json'].map((name) => pageMeasureRead(path.join(path.dirname(PAGE_BASELINE), name)));
+  const readiness = after?.served?.routes.find((one) => one.route === '/api/readiness')?.read.reads;
+  assert.equal(before?.served?.visits[0]?.repeated, undefined, 'a report from before the calls were counted');
+  assert.ok(
+    after && before && comparedWith(after, before).includes(`| /api/readiness | ${readiness} | 1548 |`),
+    'an address is set beside a baseline that counted no call',
+  );
   const baseline = pageMeasureRead(PAGE_BASELINE);
   assert.equal(baseline.seed?.rounds, 5);
   assert.ok(baseline.visits.length >= 1);

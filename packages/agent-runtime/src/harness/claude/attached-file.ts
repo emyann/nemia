@@ -201,6 +201,7 @@ const PermissionFactsSchema = Schema.Struct({
   blockedPath: Schema.optionalKey(Schema.String),
   always: Schema.Boolean,
   defaultToNo: Schema.Boolean,
+  saves: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
 });
 
 const decodePermission = Schema.decodeUnknownOption(PermissionFactsSchema);

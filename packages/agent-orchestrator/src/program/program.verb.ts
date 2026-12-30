@@ -53,8 +53,11 @@ import { DEFAULT_NAMESPACE, type FactoryListing, type Program } from '../factory
 /** The controller's record of the tasks it filed: its file in the store. */
 const recordFile = (home: string) => path.join(home, 'programs.json');
 
-/** The ids the controller filed, or none where it kept no record or one that does not read as a list of ids. */
-const filedIds = (home: string) => {
+/**
+ * The ids the controller filed, or none where it kept no record or one that does not read as a list of ids.
+ * @param home The store's root folder.
+ */
+export const filedIds = (home: string) => {
   try {
     return Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)))(fs.readFileSync(recordFile(home), 'utf8'));
   } catch {

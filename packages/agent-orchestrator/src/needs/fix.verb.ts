@@ -40,6 +40,7 @@ import {
   runNeedNames,
   type FactoryWorkflow,
 } from './needs.verb.ts';
+import { JOBS_KEPT_DAYS } from '../forget/own/own.ts';
 import { latestFixRecord, readFixRecord, writeFixRecord, type FixRecord } from './fix.store.ts';
 import { runEnded } from '../run-ending/run-ending.ts';
 import { jobPhaseOf } from './job.ts';
@@ -448,7 +449,7 @@ const recordOf = (home: string, id: string) => {
     ? Effect.fail(
         new NotFound({
           details: { causes: [{ reason: 'FieldValueNotFound', field: 'fix' }] },
-          message: `no fix ${id} was started here: nemia doctor fix <need> starts one, and prints its id.`,
+          message: `no fix ${id} is kept here: one that ended is forgotten ${JOBS_KEPT_DAYS} days after it started. nemia doctor fix <need> starts one, and prints its id.`,
         }),
       )
     : Effect.succeed(record);

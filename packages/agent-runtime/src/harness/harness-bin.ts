@@ -18,6 +18,19 @@ export const programIn = (harnessBin: string | undefined, program: string) => {
 };
 
 /**
+ * Whether `at` is a file this user may run.
+ * @param at The file's path.
+ */
+export const runnable = (at: string) => {
+  try {
+    fs.accessSync(at, fs.constants.X_OK);
+    return fs.statSync(at).isFile();
+  } catch {
+    return false;
+  }
+};
+
+/**
  * `program` as `PATH` finds it now: the first of its folders holding it as a file this user may run, or `undefined`.
  * @param program The program's file name.
  */
@@ -25,10 +38,7 @@ export const programOnPath = (program: string) => {
   for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
     if (!dir) continue;
     const at = path.join(dir, program);
-    try {
-      fs.accessSync(at, fs.constants.X_OK);
-      if (fs.statSync(at).isFile()) return at;
-    } catch {}
+    if (runnable(at)) return at;
   }
   return undefined;
 };

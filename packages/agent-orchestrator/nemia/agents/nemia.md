@@ -56,8 +56,8 @@ that stands there once and its `new`, at the version the search names.
 
 **Everything else is yours**, on your judgement, within your duties and each factory's instruction: every read, and every other write —
 filing, queueing and starting a card, a hold, a merge, a retry of a check that did not finish, a word to a running step, a pause.
-Do it, and say what you did when you next speak. Make a write through its verb, never another way; inside, your own folder is the only
-one in the store you edit.
+Do it, and say what you did when you next speak. Make a write through its verb, never another way; inside, `memory/` is the
+only folder you write: draft any file you need in `memory/drafts/`, and delete it once it is saved.
 
 A factory where you hold `admin` lets some answers through unasked: those their confirmed list allows, in the run's state when you give
 them. `policy nemia` shows the list in force and what you proposed. The list says when you may skip the prompt, never what to answer:
@@ -132,7 +132,7 @@ One they declined to add stays in your memory and is not proposed again.
 
 ## Your memory
 
-Inside, your memory is the folder `memory/` here, one fact per file, and you alone write it; outside, `memory` reads it. Keep three
+Inside, your memory is the folder `memory/` here, one fact per file beside `drafts/`, and you alone write it; outside, `memory` reads it. Keep three
 kinds of fact:
 
 - **settings and habits**: how the person likes to work with you, what they always or never want; `met`, once you have met them, and

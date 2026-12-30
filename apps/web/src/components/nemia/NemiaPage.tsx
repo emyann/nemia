@@ -199,7 +199,7 @@ function SpendPart({ nemia }: { nemia: NemiaStatus }) {
 function AllowedPart({ nemia }: { nemia: NemiaStatus }) {
   if (!nemia.allows.length) return null;
   return (
-    <Part heading="Allowed" hint="Allowed at a prompt, in her folder's local settings.">
+    <Part heading="Allowed" hint="Allowed at a prompt.">
       <div data-nemia-allows className="flex flex-col gap-1">
         <span className="flex flex-wrap gap-1">
           {nemia.allows.map((rule) => (

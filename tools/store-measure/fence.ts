@@ -575,8 +575,8 @@ function fenceContent(state: FenceState) {
 const tableOf = (sql: unknown) =>
   (typeof sql === 'string' ? /\bfrom\s+["`[]?(\w+)/i.exec(sql)?.[1]?.toLowerCase() : undefined) ?? 'no table';
 
-/** Whether a statement's text reads the runtime's tasks (`tasks`, `task_events`), whose rows have no `name` column. */
-const readsTasks = (sql: unknown) => typeof sql === 'string' && /\b(?:tasks|task_events)\b/.test(sql);
+/** Whether a statement's text reads the runtime's tasks (`tasks`, `task_events` and the packs), whose rows have no `name` column. */
+const readsTasks = (sql: unknown) => typeof sql === 'string' && /\b(?:tasks|task_events|task_packs|packed_tasks)\b/.test(sql);
 
 /**
  * The class of a row of the tasks: by its `task` or `id` column where it has one, else by the first argument the statement was given

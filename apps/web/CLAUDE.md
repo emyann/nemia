@@ -234,9 +234,13 @@ for a way to one view of a step, a link or a press by the `ChipWay` it is handed
 `FrameGrid` for the one grid every page's column lays out on, `Pane` for a part of a tab under a small heading, with `Note` for its quiet
 line, `Facts` for labels and their values, a row each, and `Fold` for a line that opens to what it holds, drawn only while open;
 `Form` for a form of labelled fields, on React Aria's: its fields, what the last send was refused for, then its one action, in that order
-(`packages/ui/DESIGN.md`, *How a form is laid out*); with no `action` it draws no press and sends nothing, for fields that write as they are typed. Its action's `onCancel` draws Cancel after
-the press, for a form in what closes, and `quiet` outlines the press, for a page whose filled press is another's. A form drawn by hand is
-refused unless `OWN_FORMS` (`apps/web/test/destinations.ts`) lists its file with why: a composer, one line, a gate's answer. In it
+(`packages/ui/DESIGN.md`, *How a form is laid out*); with no `action` it draws no press and sends nothing, for fields that write as they are typed. Its action's `onCancel` draws Cancel, for a
+form in what closes. Where the buttons stand is the surface's: at the left in a page, the press first; at the right in a React Aria dialog (the
+kit's dialog, popover, modal side sheet and grown surface) and in `FormsFloat`, which `BarPanel` draws around a bar's body, Cancel first and the
+press last. A story that draws such a form alone takes the decorator `floating` (`.storybook/floating.tsx`). A sheet that
+files an upgrade's plan is no `Form`, since its refusal is a `RefusalBox`: its foot is `SheetOffer` (`factory/template/UpgradePreview.tsx`), in the same order. Its action's
+`quiet` outlines the press, for a page whose filled press is another's. A form drawn by hand is refused unless
+`OWN_FORMS` (`apps/web/test/destinations.ts`) lists its file with why: a composer, one line, a gate's answer. In it
 `FormFields` for a grid of up to three columns by the form's own room, `FormSection` for a part under its legend, and `FormField` for a text
 field, a line or a growing `area`, with its hint. React Aria hands a form's props to any form under it, through a dialog too, so a
 dialog with a form of its own is opened from outside a `Form`, and its `refusal` never holds a `RefusalBox` (below);
@@ -599,7 +603,9 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   handed where a press on a view leads (`ChipWay`, `look/ToChip.tsx`), links on the page and a press in the panel, and what opens
   the step's page at a field it cut (`opens`), null on the page. A step's state is said once, by its head: the main view draws only what the
   head does not say (`newsOf`, `lib/stepNews.ts`), and no band where that is nothing; the way to the session is the side section's one
-  press. An answer the api took changes the tag and the edge at once, before the next read, on the page and in the panel (`step/useAnswered.ts`). A condition and a wait have a chip of their own first (`nodeChipsOf`), `route` or
+  press. Who asked for each field of a closeout is a view of its own (`WholeFields`, opened by *Its fields* beside the full report), its groups
+  `fieldGroupsOf`'s (`lib/fieldGroups.ts`, proved by `contracts/field-groups.contract.ts`) of the closeout's `owners`, never worked out from
+  the workflow as it is now; not offered where the run did not keep them. An answer the api took changes the tag and the edge at once, before the next read, on the page and in the panel (`step/useAnswered.ts`). A condition and a wait have a chip of their own first (`nodeChipsOf`), `route` or
   `conditions`, read from the graph and the served checks by `lib/nodeFacts.ts` (proved by `contracts/node-facts.contract.ts`), never from
   a message, and drawn by `step/whole/RouteTaken.tsx` and `Conditions.tsx` on `Columns.tsx` beside them. A `Composer` whose `onSend` returns
   a promise holds the words, read-only, until it settles, and keeps them where it is refused; hers returns none, so Enter sends on, and

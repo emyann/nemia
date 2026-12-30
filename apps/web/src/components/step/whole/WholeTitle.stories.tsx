@@ -19,7 +19,7 @@ const meta: Meta<Args> = {
       width={width}
       draw={({ step }) => (
         <div className="flex min-w-0 flex-col gap-3">
-          <WholeTitle step={step} title={step.closeout?.summary ?? null} said={said} way={linksOf(step.name)} level="h1" />
+          <WholeTitle step={step} title={step.closeout?.summary ?? null} said={said} fields={false} way={linksOf(step.name)} level="h1" />
         </div>
       )}
     />

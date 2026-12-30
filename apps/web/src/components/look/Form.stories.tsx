@@ -111,7 +111,10 @@ export const Sending: Story = {
   },
 };
 
-/** Cancels: Cancel stands after the action and sends nothing; it is off while the send is out, and not while there is nothing to send. */
+/**
+ * Cancels: in a page, the action stands at the left with Cancel after it, which sends nothing; it is off while the send is out, and not
+ * while there is nothing to send.
+ */
 export const Cancels: Story = {
   args: { action: { ...REST, onCancel } },
   render: ({ action }) => (
@@ -130,6 +133,8 @@ export const Cancels: Story = {
     const buttonsOf = (form: string) => within(within(canvasElement).getByRole('form', { name: form })).getAllByRole('button');
     const names = buttonsOf('Nothing to send').map((one) => one.textContent);
     await expect(names, 'after the action').toEqual(['Save', 'Cancel']);
+    const page = within(canvasElement).getByRole('form', { name: 'Nothing to send' });
+    await expect(buttonsOf('Nothing to send')[0].getBoundingClientRect().left, 'at the left').toBe(page.getBoundingClientRect().left);
     await expect(buttonsOf('Being sent')[1], 'off while the send is out').toBeDisabled();
     await userEvent.click(buttonsOf('Nothing to send')[1]);
     await expect(onCancel).toHaveBeenCalledTimes(1);

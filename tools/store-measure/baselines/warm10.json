@@ -1,0 +1,1399 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v26.15.1",
+    "platform": "linux",
+    "load": 5.91
+  },
+  "commit": "3bb859be5e6cf82da92db599ead6dffd8b68d225",
+  "date": "2026-12-30T12:52:47.278Z",
+  "from": "~/store-copy-measure/store",
+  "engine": "~/.agent-workflows/runs/run-core-a-pass-lists-the-fa-jgxm/artifacts/implement/tmp/empty-ae",
+  "node": {
+    "execArgv": [
+      "--max-old-space-size=4096"
+    ],
+    "heapLimitMb": 4395.630592
+  },
+  "counts": {
+    "runs": 1303,
+    "finishedRuns": 1294,
+    "openRuns": 9,
+    "tasks": 26920
+  },
+  "warmup": 2,
+  "samplingIntervalBytes": 32768,
+  "passes": [
+    {
+      "ms": 437.346572999988,
+      "bytes": 168601056,
+      "reads": {
+        "readdir": 51,
+        "lstat": 76,
+        "stat": 52
+      },
+      "top": [
+        {
+          "call": "read",
+          "path": "wf/cordon",
+          "count": 24
+        },
+        {
+          "call": "read",
+          "path": "wf/bare.json",
+          "count": 19
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/nemia/tree/factory.json",
+          "count": 17
+        },
+        {
+          "call": "read",
+          "path": "<checkout>/apps/cli/bin/package.json",
+          "count": 14
+        },
+        {
+          "call": "read",
+          "path": "<checkout>/apps/cli/package.json",
+          "count": 14
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/design-system/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/pipao/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/tsverify/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/standing.json",
+          "count": 6
+        },
+        {
+          "call": "lstat",
+          "path": "wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own",
+          "count": 4
+        }
+      ],
+      "spawned": {
+        "git for-each-ref": 1
+      },
+      "kinds": {
+        "reads": 438,
+        "byKind": {
+          "the code running": 82,
+          "factory trees": 68,
+          "step files: handed over": 39,
+          "<store>/frozen/…": 28,
+          "runtime program: run files": 28,
+          "<store>/cordon": 24,
+          "runtime claude: own folders": 24,
+          "<store>/bare.json": 19,
+          "runtime check: run files": 16,
+          "factory folders: the rest": 15,
+          "runtime claude: marks": 12,
+          "runtime claude: run files": 12,
+          "<store>/clones/…": 9,
+          "runtime check: output": 8,
+          "<store>/metrics/…": 6,
+          "<store>/standing.json": 6,
+          "<store>/workflows/…": 6,
+          "runtime sessions-drain": 4,
+          "<store>/feed.jsonl": 3,
+          "<store>/feed.jsonl.importing": 3,
+          "<store>/models.json": 3,
+          "runtime claude: supervisor logs": 3,
+          "runtime quota": 3,
+          "<store>/daemon.json": 2,
+          "<store>/factories": 2,
+          "<store>/programs.json": 2,
+          "worktrees": 2,
+          "<store>/.standing.json.1866.d3eb3d83": 1,
+          "<store>/.tick-recent.json.1866.bc7b7b49": 1,
+          "<store>/.tick-stats.json.1866.734a35d6": 1,
+          "<store>/cordon.lifted": 1,
+          "<store>/inbox": 1,
+          "<store>/queue": 1,
+          "<store>/tick-recent.json": 1,
+          "<store>/tick.json": 1,
+          "installed dependencies": 1
+        },
+        "most": {
+          "the code running": {
+            "read <checkout>/apps/cli/bin/package.json": 14,
+            "read <checkout>/apps/cli/package.json": 14,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 3
+          },
+          "factory trees": {
+            "read wf/factories/nemia/tree/factory.json": 17,
+            "read wf/factories/design-system/tree/factory.json": 13,
+            "read wf/factories/pipao/tree/factory.json": 13,
+            "read wf/factories/tsverify/tree/factory.json": 13,
+            "lstat wf/factories/nemia/tree/RULES.md": 3,
+            "read wf/factories/nemia/tree/RULES.md": 3
+          },
+          "step files: handed over": {
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test/approved": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test/approved/factory-factorytriggers--reading.png": 2,
+            "lstat wf/runs/board-read-the-change-compar-gr87/artifacts/design/apps": 2
+          },
+          "<store>/frozen/…": {
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/change-a-contract/SKILL.md": 1,
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/change-the-board/SKILL.md": 1,
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/code-review/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/change-a-contract/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/change-the-board/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/code-review/SKILL.md": 1
+          },
+          "runtime program: run files": {
+            "open wf/engine/runs/program/ae_program_design_system_ci_watch_b34be413_1.json": 2,
+            "open wf/engine/runs/program/ae_program_design_system_land_3521cfad_1.json": 2,
+            "open wf/engine/runs/program/ae_program_nemia_github_345655da_1.json": 2,
+            "open wf/engine/runs/program/ae_program_pipao_ci_watch_ea52eabc_1.json": 2,
+            "open wf/engine/runs/program/ae_program_pipao_land_47363bfa_1.json": 2,
+            "open wf/engine/runs/program/ae_program_tsverify_ci_watch_bdcf5e90_1.json": 2
+          },
+          "<store>/cordon": {
+            "read wf/cordon": 24
+          },
+          "runtime claude: own folders": {
+            "lstat wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own": 4,
+            "lstat wf/engine/runs/claude/ae_board_the_other_forms_use_th_ijsl_implement_1.own": 4,
+            "lstat wf/engine/runs/claude/ae_planning_a_research_workflow_21sh_intake_1.own": 4,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/bridge": 1,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/closeout.json": 1,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/heard": 1
+          },
+          "<store>/bare.json": {
+            "read wf/bare.json": 19
+          }
+        },
+        "looks": 395,
+        "looksByKind": {
+          "<store>/db/…": 214,
+          "the code running": 98,
+          "worktrees": 29,
+          "<store>/releases": 17,
+          "step files: folders": 17,
+          "factory trees": 6,
+          "runtime attached: run files": 6,
+          "<store>/clones/…": 5,
+          "<store>/cordon": 3
+        },
+        "rows": 4291,
+        "byTable": {
+          "card_claims": 1856,
+          "cards": 978,
+          "ungranted_calls": 598,
+          "run_asks": 165,
+          "runs": 160,
+          "task_events": 141,
+          "card_tries": 68,
+          "tries": 66,
+          "checks": 56,
+          "applied": 52,
+          "factories": 52,
+          "store_revision": 45,
+          "run_events": 17,
+          "session_attempts": 14,
+          "run_facts": 8,
+          "activity_spans": 5,
+          "proposals": 5,
+          "feed_folded": 2,
+          "sqlite_sequence": 2,
+          "audit_events": 1
+        }
+      }
+    },
+    {
+      "ms": 462.5374540000048,
+      "bytes": 172603064,
+      "reads": {
+        "readdir": 51,
+        "lstat": 76,
+        "stat": 52
+      },
+      "top": [
+        {
+          "call": "read",
+          "path": "wf/cordon",
+          "count": 24
+        },
+        {
+          "call": "read",
+          "path": "wf/bare.json",
+          "count": 19
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/nemia/tree/factory.json",
+          "count": 17
+        },
+        {
+          "call": "read",
+          "path": "<checkout>/apps/cli/bin/package.json",
+          "count": 14
+        },
+        {
+          "call": "read",
+          "path": "<checkout>/apps/cli/package.json",
+          "count": 14
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/design-system/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/pipao/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/tsverify/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/standing.json",
+          "count": 6
+        },
+        {
+          "call": "lstat",
+          "path": "wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own",
+          "count": 4
+        }
+      ],
+      "spawned": {
+        "git for-each-ref": 1
+      },
+      "kinds": {
+        "reads": 438,
+        "byKind": {
+          "the code running": 82,
+          "factory trees": 68,
+          "step files: handed over": 39,
+          "<store>/frozen/…": 28,
+          "runtime program: run files": 28,
+          "<store>/cordon": 24,
+          "runtime claude: own folders": 24,
+          "<store>/bare.json": 19,
+          "runtime check: run files": 16,
+          "factory folders: the rest": 15,
+          "runtime claude: marks": 12,
+          "runtime claude: run files": 12,
+          "<store>/clones/…": 9,
+          "runtime check: output": 8,
+          "<store>/metrics/…": 6,
+          "<store>/standing.json": 6,
+          "<store>/workflows/…": 6,
+          "runtime sessions-drain": 4,
+          "<store>/feed.jsonl": 3,
+          "<store>/feed.jsonl.importing": 3,
+          "<store>/models.json": 3,
+          "runtime claude: supervisor logs": 3,
+          "runtime quota": 3,
+          "<store>/daemon.json": 2,
+          "<store>/factories": 2,
+          "<store>/programs.json": 2,
+          "worktrees": 2,
+          "<store>/.standing.json.1866.cdf56ddc": 1,
+          "<store>/.tick-recent.json.1866.73eb1033": 1,
+          "<store>/.tick-stats.json.1866.2ecc4407": 1,
+          "<store>/cordon.lifted": 1,
+          "<store>/inbox": 1,
+          "<store>/queue": 1,
+          "<store>/tick-recent.json": 1,
+          "<store>/tick.json": 1,
+          "installed dependencies": 1
+        },
+        "most": {
+          "the code running": {
+            "read <checkout>/apps/cli/bin/package.json": 14,
+            "read <checkout>/apps/cli/package.json": 14,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 3
+          },
+          "factory trees": {
+            "read wf/factories/nemia/tree/factory.json": 17,
+            "read wf/factories/design-system/tree/factory.json": 13,
+            "read wf/factories/pipao/tree/factory.json": 13,
+            "read wf/factories/tsverify/tree/factory.json": 13,
+            "lstat wf/factories/nemia/tree/RULES.md": 3,
+            "read wf/factories/nemia/tree/RULES.md": 3
+          },
+          "step files: handed over": {
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test/approved": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test/approved/factory-factorytriggers--reading.png": 2,
+            "lstat wf/runs/board-read-the-change-compar-gr87/artifacts/design/apps": 2
+          },
+          "<store>/frozen/…": {
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/change-a-contract/SKILL.md": 1,
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/change-the-board/SKILL.md": 1,
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/code-review/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/change-a-contract/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/change-the-board/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/code-review/SKILL.md": 1
+          },
+          "runtime program: run files": {
+            "open wf/engine/runs/program/ae_program_design_system_ci_watch_b34be413_1.json": 2,
+            "open wf/engine/runs/program/ae_program_design_system_land_3521cfad_1.json": 2,
+            "open wf/engine/runs/program/ae_program_nemia_github_345655da_1.json": 2,
+            "open wf/engine/runs/program/ae_program_pipao_ci_watch_ea52eabc_1.json": 2,
+            "open wf/engine/runs/program/ae_program_pipao_land_47363bfa_1.json": 2,
+            "open wf/engine/runs/program/ae_program_tsverify_ci_watch_bdcf5e90_1.json": 2
+          },
+          "<store>/cordon": {
+            "read wf/cordon": 24
+          },
+          "runtime claude: own folders": {
+            "lstat wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own": 4,
+            "lstat wf/engine/runs/claude/ae_board_the_other_forms_use_th_ijsl_implement_1.own": 4,
+            "lstat wf/engine/runs/claude/ae_planning_a_research_workflow_21sh_intake_1.own": 4,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/bridge": 1,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/closeout.json": 1,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/heard": 1
+          },
+          "<store>/bare.json": {
+            "read wf/bare.json": 19
+          }
+        },
+        "looks": 395,
+        "looksByKind": {
+          "<store>/db/…": 214,
+          "the code running": 98,
+          "worktrees": 29,
+          "<store>/releases": 17,
+          "step files: folders": 17,
+          "factory trees": 6,
+          "runtime attached: run files": 6,
+          "<store>/clones/…": 5,
+          "<store>/cordon": 3
+        },
+        "rows": 4291,
+        "byTable": {
+          "card_claims": 1856,
+          "cards": 978,
+          "ungranted_calls": 598,
+          "run_asks": 165,
+          "runs": 160,
+          "task_events": 141,
+          "card_tries": 68,
+          "tries": 66,
+          "checks": 56,
+          "applied": 52,
+          "factories": 52,
+          "store_revision": 45,
+          "run_events": 17,
+          "session_attempts": 14,
+          "run_facts": 8,
+          "activity_spans": 5,
+          "proposals": 5,
+          "feed_folded": 2,
+          "sqlite_sequence": 2,
+          "audit_events": 1
+        }
+      }
+    },
+    {
+      "ms": 453.8138700000127,
+      "bytes": 170699000,
+      "reads": {
+        "readdir": 51,
+        "lstat": 76,
+        "stat": 52
+      },
+      "top": [
+        {
+          "call": "read",
+          "path": "wf/cordon",
+          "count": 24
+        },
+        {
+          "call": "read",
+          "path": "wf/bare.json",
+          "count": 19
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/nemia/tree/factory.json",
+          "count": 17
+        },
+        {
+          "call": "read",
+          "path": "<checkout>/apps/cli/bin/package.json",
+          "count": 14
+        },
+        {
+          "call": "read",
+          "path": "<checkout>/apps/cli/package.json",
+          "count": 14
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/design-system/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/pipao/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/tsverify/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/standing.json",
+          "count": 6
+        },
+        {
+          "call": "lstat",
+          "path": "wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own",
+          "count": 4
+        }
+      ],
+      "spawned": {
+        "git for-each-ref": 1
+      },
+      "kinds": {
+        "reads": 438,
+        "byKind": {
+          "the code running": 82,
+          "factory trees": 68,
+          "step files: handed over": 39,
+          "<store>/frozen/…": 28,
+          "runtime program: run files": 28,
+          "<store>/cordon": 24,
+          "runtime claude: own folders": 24,
+          "<store>/bare.json": 19,
+          "runtime check: run files": 16,
+          "factory folders: the rest": 15,
+          "runtime claude: marks": 12,
+          "runtime claude: run files": 12,
+          "<store>/clones/…": 9,
+          "runtime check: output": 8,
+          "<store>/metrics/…": 6,
+          "<store>/standing.json": 6,
+          "<store>/workflows/…": 6,
+          "runtime sessions-drain": 4,
+          "<store>/feed.jsonl": 3,
+          "<store>/feed.jsonl.importing": 3,
+          "<store>/models.json": 3,
+          "runtime claude: supervisor logs": 3,
+          "runtime quota": 3,
+          "<store>/daemon.json": 2,
+          "<store>/factories": 2,
+          "<store>/programs.json": 2,
+          "worktrees": 2,
+          "<store>/.standing.json.1866.4117ec84": 1,
+          "<store>/.tick-recent.json.1866.24d84eb7": 1,
+          "<store>/.tick-stats.json.1866.a9849684": 1,
+          "<store>/cordon.lifted": 1,
+          "<store>/inbox": 1,
+          "<store>/queue": 1,
+          "<store>/tick-recent.json": 1,
+          "<store>/tick.json": 1,
+          "installed dependencies": 1
+        },
+        "most": {
+          "the code running": {
+            "read <checkout>/apps/cli/bin/package.json": 14,
+            "read <checkout>/apps/cli/package.json": 14,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 3
+          },
+          "factory trees": {
+            "read wf/factories/nemia/tree/factory.json": 17,
+            "read wf/factories/design-system/tree/factory.json": 13,
+            "read wf/factories/pipao/tree/factory.json": 13,
+            "read wf/factories/tsverify/tree/factory.json": 13,
+            "lstat wf/factories/nemia/tree/RULES.md": 3,
+            "read wf/factories/nemia/tree/RULES.md": 3
+          },
+          "step files: handed over": {
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test/approved": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test/approved/factory-factorytriggers--reading.png": 2,
+            "lstat wf/runs/board-read-the-change-compar-gr87/artifacts/design/apps": 2
+          },
+          "<store>/frozen/…": {
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/change-a-contract/SKILL.md": 1,
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/change-the-board/SKILL.md": 1,
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/code-review/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/change-a-contract/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/change-the-board/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/code-review/SKILL.md": 1
+          },
+          "runtime program: run files": {
+            "open wf/engine/runs/program/ae_program_design_system_ci_watch_b34be413_1.json": 2,
+            "open wf/engine/runs/program/ae_program_design_system_land_3521cfad_1.json": 2,
+            "open wf/engine/runs/program/ae_program_nemia_github_345655da_1.json": 2,
+            "open wf/engine/runs/program/ae_program_pipao_ci_watch_ea52eabc_1.json": 2,
+            "open wf/engine/runs/program/ae_program_pipao_land_47363bfa_1.json": 2,
+            "open wf/engine/runs/program/ae_program_tsverify_ci_watch_bdcf5e90_1.json": 2
+          },
+          "<store>/cordon": {
+            "read wf/cordon": 24
+          },
+          "runtime claude: own folders": {
+            "lstat wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own": 4,
+            "lstat wf/engine/runs/claude/ae_board_the_other_forms_use_th_ijsl_implement_1.own": 4,
+            "lstat wf/engine/runs/claude/ae_planning_a_research_workflow_21sh_intake_1.own": 4,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/bridge": 1,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/closeout.json": 1,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/heard": 1
+          },
+          "<store>/bare.json": {
+            "read wf/bare.json": 19
+          }
+        },
+        "looks": 395,
+        "looksByKind": {
+          "<store>/db/…": 214,
+          "the code running": 98,
+          "worktrees": 29,
+          "<store>/releases": 17,
+          "step files: folders": 17,
+          "factory trees": 6,
+          "runtime attached: run files": 6,
+          "<store>/clones/…": 5,
+          "<store>/cordon": 3
+        },
+        "rows": 4291,
+        "byTable": {
+          "card_claims": 1856,
+          "cards": 978,
+          "ungranted_calls": 598,
+          "run_asks": 165,
+          "runs": 160,
+          "task_events": 141,
+          "card_tries": 68,
+          "tries": 66,
+          "checks": 56,
+          "applied": 52,
+          "factories": 52,
+          "store_revision": 45,
+          "run_events": 17,
+          "session_attempts": 14,
+          "run_facts": 8,
+          "activity_spans": 5,
+          "proposals": 5,
+          "feed_folded": 2,
+          "sqlite_sequence": 2,
+          "audit_events": 1
+        }
+      }
+    },
+    {
+      "ms": 440.43768800000544,
+      "bytes": 168981288,
+      "reads": {
+        "readdir": 51,
+        "lstat": 76,
+        "stat": 52
+      },
+      "top": [
+        {
+          "call": "read",
+          "path": "wf/cordon",
+          "count": 24
+        },
+        {
+          "call": "read",
+          "path": "wf/bare.json",
+          "count": 19
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/nemia/tree/factory.json",
+          "count": 17
+        },
+        {
+          "call": "read",
+          "path": "<checkout>/apps/cli/bin/package.json",
+          "count": 14
+        },
+        {
+          "call": "read",
+          "path": "<checkout>/apps/cli/package.json",
+          "count": 14
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/design-system/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/pipao/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/tsverify/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/standing.json",
+          "count": 6
+        },
+        {
+          "call": "lstat",
+          "path": "wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own",
+          "count": 4
+        }
+      ],
+      "spawned": {
+        "git for-each-ref": 1
+      },
+      "kinds": {
+        "reads": 438,
+        "byKind": {
+          "the code running": 82,
+          "factory trees": 68,
+          "step files: handed over": 39,
+          "<store>/frozen/…": 28,
+          "runtime program: run files": 28,
+          "<store>/cordon": 24,
+          "runtime claude: own folders": 24,
+          "<store>/bare.json": 19,
+          "runtime check: run files": 16,
+          "factory folders: the rest": 15,
+          "runtime claude: marks": 12,
+          "runtime claude: run files": 12,
+          "<store>/clones/…": 9,
+          "runtime check: output": 8,
+          "<store>/metrics/…": 6,
+          "<store>/standing.json": 6,
+          "<store>/workflows/…": 6,
+          "runtime sessions-drain": 4,
+          "<store>/feed.jsonl": 3,
+          "<store>/feed.jsonl.importing": 3,
+          "<store>/models.json": 3,
+          "runtime claude: supervisor logs": 3,
+          "runtime quota": 3,
+          "<store>/daemon.json": 2,
+          "<store>/factories": 2,
+          "<store>/programs.json": 2,
+          "worktrees": 2,
+          "<store>/.standing.json.1866.ba320e67": 1,
+          "<store>/.tick-recent.json.1866.8f0f5d5a": 1,
+          "<store>/.tick-stats.json.1866.c2e058ff": 1,
+          "<store>/cordon.lifted": 1,
+          "<store>/inbox": 1,
+          "<store>/queue": 1,
+          "<store>/tick-recent.json": 1,
+          "<store>/tick.json": 1,
+          "installed dependencies": 1
+        },
+        "most": {
+          "the code running": {
+            "read <checkout>/apps/cli/bin/package.json": 14,
+            "read <checkout>/apps/cli/package.json": 14,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 3
+          },
+          "factory trees": {
+            "read wf/factories/nemia/tree/factory.json": 17,
+            "read wf/factories/design-system/tree/factory.json": 13,
+            "read wf/factories/pipao/tree/factory.json": 13,
+            "read wf/factories/tsverify/tree/factory.json": 13,
+            "lstat wf/factories/nemia/tree/RULES.md": 3,
+            "read wf/factories/nemia/tree/RULES.md": 3
+          },
+          "step files: handed over": {
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test/approved": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test/approved/factory-factorytriggers--reading.png": 2,
+            "lstat wf/runs/board-read-the-change-compar-gr87/artifacts/design/apps": 2
+          },
+          "<store>/frozen/…": {
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/change-a-contract/SKILL.md": 1,
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/change-the-board/SKILL.md": 1,
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/code-review/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/change-a-contract/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/change-the-board/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/code-review/SKILL.md": 1
+          },
+          "runtime program: run files": {
+            "open wf/engine/runs/program/ae_program_design_system_ci_watch_b34be413_1.json": 2,
+            "open wf/engine/runs/program/ae_program_design_system_land_3521cfad_1.json": 2,
+            "open wf/engine/runs/program/ae_program_nemia_github_345655da_1.json": 2,
+            "open wf/engine/runs/program/ae_program_pipao_ci_watch_ea52eabc_1.json": 2,
+            "open wf/engine/runs/program/ae_program_pipao_land_47363bfa_1.json": 2,
+            "open wf/engine/runs/program/ae_program_tsverify_ci_watch_bdcf5e90_1.json": 2
+          },
+          "<store>/cordon": {
+            "read wf/cordon": 24
+          },
+          "runtime claude: own folders": {
+            "lstat wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own": 4,
+            "lstat wf/engine/runs/claude/ae_board_the_other_forms_use_th_ijsl_implement_1.own": 4,
+            "lstat wf/engine/runs/claude/ae_planning_a_research_workflow_21sh_intake_1.own": 4,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/bridge": 1,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/closeout.json": 1,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/heard": 1
+          },
+          "<store>/bare.json": {
+            "read wf/bare.json": 19
+          }
+        },
+        "looks": 395,
+        "looksByKind": {
+          "<store>/db/…": 214,
+          "the code running": 98,
+          "worktrees": 29,
+          "<store>/releases": 17,
+          "step files: folders": 17,
+          "factory trees": 6,
+          "runtime attached: run files": 6,
+          "<store>/clones/…": 5,
+          "<store>/cordon": 3
+        },
+        "rows": 4291,
+        "byTable": {
+          "card_claims": 1856,
+          "cards": 978,
+          "ungranted_calls": 598,
+          "run_asks": 165,
+          "runs": 160,
+          "task_events": 141,
+          "card_tries": 68,
+          "tries": 66,
+          "checks": 56,
+          "applied": 52,
+          "factories": 52,
+          "store_revision": 45,
+          "run_events": 17,
+          "session_attempts": 14,
+          "run_facts": 8,
+          "activity_spans": 5,
+          "proposals": 5,
+          "feed_folded": 2,
+          "sqlite_sequence": 2,
+          "audit_events": 1
+        }
+      }
+    },
+    {
+      "ms": 458.78996400002507,
+      "bytes": 174315864,
+      "reads": {
+        "readdir": 51,
+        "lstat": 76,
+        "stat": 52
+      },
+      "top": [
+        {
+          "call": "read",
+          "path": "wf/cordon",
+          "count": 24
+        },
+        {
+          "call": "read",
+          "path": "wf/bare.json",
+          "count": 19
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/nemia/tree/factory.json",
+          "count": 17
+        },
+        {
+          "call": "read",
+          "path": "<checkout>/apps/cli/bin/package.json",
+          "count": 14
+        },
+        {
+          "call": "read",
+          "path": "<checkout>/apps/cli/package.json",
+          "count": 14
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/design-system/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/pipao/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/factories/tsverify/tree/factory.json",
+          "count": 13
+        },
+        {
+          "call": "read",
+          "path": "wf/standing.json",
+          "count": 6
+        },
+        {
+          "call": "lstat",
+          "path": "wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own",
+          "count": 4
+        }
+      ],
+      "spawned": {
+        "git for-each-ref": 1
+      },
+      "kinds": {
+        "reads": 438,
+        "byKind": {
+          "the code running": 82,
+          "factory trees": 68,
+          "step files: handed over": 39,
+          "<store>/frozen/…": 28,
+          "runtime program: run files": 28,
+          "<store>/cordon": 24,
+          "runtime claude: own folders": 24,
+          "<store>/bare.json": 19,
+          "runtime check: run files": 16,
+          "factory folders: the rest": 15,
+          "runtime claude: marks": 12,
+          "runtime claude: run files": 12,
+          "<store>/clones/…": 9,
+          "runtime check: output": 8,
+          "<store>/metrics/…": 6,
+          "<store>/standing.json": 6,
+          "<store>/workflows/…": 6,
+          "runtime sessions-drain": 4,
+          "<store>/feed.jsonl": 3,
+          "<store>/feed.jsonl.importing": 3,
+          "<store>/models.json": 3,
+          "runtime claude: supervisor logs": 3,
+          "runtime quota": 3,
+          "<store>/daemon.json": 2,
+          "<store>/factories": 2,
+          "<store>/programs.json": 2,
+          "worktrees": 2,
+          "<store>/.standing.json.1866.23f9615c": 1,
+          "<store>/.tick-recent.json.1866.d5daa2ac": 1,
+          "<store>/.tick-stats.json.1866.ef50d101": 1,
+          "<store>/cordon.lifted": 1,
+          "<store>/inbox": 1,
+          "<store>/queue": 1,
+          "<store>/tick-recent.json": 1,
+          "<store>/tick.json": 1,
+          "installed dependencies": 1
+        },
+        "most": {
+          "the code running": {
+            "read <checkout>/apps/cli/bin/package.json": 14,
+            "read <checkout>/apps/cli/package.json": 14,
+            "lstat <checkout>/packages/agent-orchestrator/skills/adapt-a-skill": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/build-a-step": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/create-an-agent": 3,
+            "lstat <checkout>/packages/agent-orchestrator/skills/grill-me": 3
+          },
+          "factory trees": {
+            "read wf/factories/nemia/tree/factory.json": 17,
+            "read wf/factories/design-system/tree/factory.json": 13,
+            "read wf/factories/pipao/tree/factory.json": 13,
+            "read wf/factories/tsverify/tree/factory.json": 13,
+            "lstat wf/factories/nemia/tree/RULES.md": 3,
+            "read wf/factories/nemia/tree/RULES.md": 3
+          },
+          "step files: handed over": {
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test/approved": 2,
+            "lstat wf/runs/board-opening-a-factory-draw-0021/artifacts/implement/apps/web/test/approved/factory-factorytriggers--reading.png": 2,
+            "lstat wf/runs/board-read-the-change-compar-gr87/artifacts/design/apps": 2
+          },
+          "<store>/frozen/…": {
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/change-a-contract/SKILL.md": 1,
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/change-the-board/SKILL.md": 1,
+            "read wf/frozen/070c4e5f2241ef7a0bf4c3b7fdc134f18ec5b3b33c3a11c7ff416c234bd0d488/.claude/skills/code-review/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/change-a-contract/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/change-the-board/SKILL.md": 1,
+            "read wf/frozen/5725cfaa05782c1fb117d5d3b8f6bb4763f24f23d75e420677d2c7bad74a8dd7/.claude/skills/code-review/SKILL.md": 1
+          },
+          "runtime program: run files": {
+            "open wf/engine/runs/program/ae_program_design_system_ci_watch_b34be413_1.json": 2,
+            "open wf/engine/runs/program/ae_program_design_system_land_3521cfad_1.json": 2,
+            "open wf/engine/runs/program/ae_program_nemia_github_345655da_1.json": 2,
+            "open wf/engine/runs/program/ae_program_pipao_ci_watch_ea52eabc_1.json": 2,
+            "open wf/engine/runs/program/ae_program_pipao_land_47363bfa_1.json": 2,
+            "open wf/engine/runs/program/ae_program_tsverify_ci_watch_bdcf5e90_1.json": 2
+          },
+          "<store>/cordon": {
+            "read wf/cordon": 24
+          },
+          "runtime claude: own folders": {
+            "lstat wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own": 4,
+            "lstat wf/engine/runs/claude/ae_board_the_other_forms_use_th_ijsl_implement_1.own": 4,
+            "lstat wf/engine/runs/claude/ae_planning_a_research_workflow_21sh_intake_1.own": 4,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/bridge": 1,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/closeout.json": 1,
+            "open wf/engine/runs/claude/ae_board_a_catalog_s_template_h_fces_implement_1.own/heard": 1
+          },
+          "<store>/bare.json": {
+            "read wf/bare.json": 19
+          }
+        },
+        "looks": 395,
+        "looksByKind": {
+          "<store>/db/…": 214,
+          "the code running": 98,
+          "worktrees": 29,
+          "<store>/releases": 17,
+          "step files: folders": 17,
+          "factory trees": 6,
+          "runtime attached: run files": 6,
+          "<store>/clones/…": 5,
+          "<store>/cordon": 3
+        },
+        "rows": 4291,
+        "byTable": {
+          "card_claims": 1856,
+          "cards": 978,
+          "ungranted_calls": 598,
+          "run_asks": 165,
+          "runs": 160,
+          "task_events": 141,
+          "card_tries": 68,
+          "tries": 66,
+          "checks": 56,
+          "applied": 52,
+          "factories": 52,
+          "store_revision": 45,
+          "run_events": 17,
+          "session_attempts": 14,
+          "run_facts": 8,
+          "activity_spans": 5,
+          "proposals": 5,
+          "feed_folded": 2,
+          "sqlite_sequence": 2,
+          "audit_events": 1
+        }
+      }
+    }
+  ],
+  "pass": {
+    "ms": {
+      "p50": 453.8138700000127,
+      "p95": 462.5374540000048,
+      "p99": 462.5374540000048,
+      "max": 462.5374540000048,
+      "count": 5
+    },
+    "bytes": {
+      "p50": 170699000,
+      "p95": 174315864,
+      "p99": 174315864,
+      "max": 174315864,
+      "count": 5
+    }
+  },
+  "perRun": {
+    "bytes": 131004.60475825019,
+    "ms": 0.3482838603223428
+  },
+  "statusStep": {
+    "p50": 74.643265,
+    "p95": 78.089334,
+    "p99": 78.089334,
+    "max": 78.089334,
+    "count": 5
+  },
+  "judgedInFull": {
+    "runs": 17,
+    "byClause": {
+      "acted": [
+        "board-a-catalog-is-removed-a-uvwg",
+        "board-a-gate-shows-what-a-pe-xj9g",
+        "board-a-skill-a-step-names-b-ywpm",
+        "board-one-library-with-tabs-csan"
+      ],
+      "status": [
+        "board-a-catalog-s-template-h-fces",
+        "board-read-the-change-compar-gr87",
+        "board-the-other-forms-use-th-ijsl",
+        "planning-a-research-workflow-21sh",
+        "run-core-run-queries-name-th-6qp8",
+        "run-core-stats-say-how-long-2dz5",
+        "run-core-the-write-ahead-log-536h",
+        "the-database-indexes-every-f-exj0"
+      ],
+      "settled": [
+        "board-a-catalog-s-template-h-fces",
+        "board-look-the-text-pairs-un-0u3n",
+        "board-opening-a-factory-draw-0021",
+        "board-read-the-change-compar-gr87",
+        "board-the-other-forms-use-th-ijsl",
+        "effect-predicate-and-schema-64l4",
+        "planning-a-research-workflow-21sh",
+        "run-core-measure-file-reads-eu7g",
+        "run-core-run-queries-name-th-6qp8",
+        "run-core-stats-say-how-long-2dz5",
+        "run-core-the-write-ahead-log-536h",
+        "runtime-a-process-the-machin-7qhb",
+        "the-database-indexes-every-f-exj0"
+      ],
+      "inFlight": [
+        "board-a-catalog-s-template-h-fces",
+        "board-read-the-change-compar-gr87",
+        "board-the-other-forms-use-th-ijsl",
+        "planning-a-research-workflow-21sh",
+        "run-core-run-queries-name-th-6qp8",
+        "run-core-stats-say-how-long-2dz5",
+        "run-core-the-write-ahead-log-536h"
+      ],
+      "due.check": [
+        "run-core-the-write-ahead-log-536h"
+      ],
+      "hold": [
+        "the-database-indexes-every-f-exj0"
+      ],
+      "ask": [
+        "the-database-indexes-every-f-exj0"
+      ]
+    }
+  },
+  "logBytes": 8388608,
+  "sites": [
+    {
+      "functionName": "next",
+      "at": "(native)",
+      "bytes": 51377128,
+      "share": 0.06007613617784256
+    },
+    {
+      "functionName": "filter",
+      "at": "(native)",
+      "bytes": 35550528,
+      "share": 0.041569827751411194
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "tools/store-measure/fence.ts:623",
+      "bytes": 34213552,
+      "share": 0.040006479324412564
+    },
+    {
+      "functionName": "try",
+      "at": "node_modules/effect/dist/SchemaGetter.js:947",
+      "bytes": 32788192,
+      "share": 0.038339782006056235
+    },
+    {
+      "functionName": "entries",
+      "at": "(native)",
+      "bytes": 29334384,
+      "share": 0.0343011864710913
+    },
+    {
+      "functionName": "set",
+      "at": "(native)",
+      "bytes": 28764144,
+      "share": 0.03363439528934107
+    },
+    {
+      "functionName": "sort",
+      "at": "(native)",
+      "bytes": 17568264,
+      "share": 0.020542865309098032
+    },
+    {
+      "functionName": "join",
+      "at": "(native)",
+      "bytes": 16621504,
+      "share": 0.01943580298580635
+    },
+    {
+      "functionName": "map",
+      "at": "(native)",
+      "bytes": 15710032,
+      "share": 0.018370003511879146
+    },
+    {
+      "functionName": "cardWork",
+      "at": "packages/agent-orchestrator/src/inbox/card-work.ts:37",
+      "bytes": 13740984,
+      "share": 0.016067562710036183
+    },
+    {
+      "functionName": "Set",
+      "at": "(native)",
+      "bytes": 12248120,
+      "share": 0.014321931833997359
+    },
+    {
+      "functionName": "values",
+      "at": "(native)",
+      "bytes": 11607184,
+      "share": 0.013572474635508536
+    },
+    {
+      "functionName": "resolve",
+      "at": "node:path:1252",
+      "bytes": 11478520,
+      "share": 0.01342202566558585
+    },
+    {
+      "functionName": "buildEnvTrie",
+      "at": "node_modules/effect/dist/ConfigProvider.js:742",
+      "bytes": 10638712,
+      "share": 0.012440024107008235
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:118",
+      "bytes": 10164064,
+      "share": 0.011885010251727328
+    },
+    {
+      "functionName": "flatMap",
+      "at": "(native)",
+      "bytes": 9454688,
+      "share": 0.011055525015080912
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/objects/src/field-widget.ts:82",
+      "bytes": 8789776,
+      "share": 0.0102780322782685
+    },
+    {
+      "functionName": "normalize",
+      "at": "node:path:1301",
+      "bytes": 8525728,
+      "share": 0.009969276529883985
+    },
+    {
+      "functionName": "sortedText",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:113",
+      "bytes": 8291408,
+      "share": 0.009695282229751209
+    },
+    {
+      "functionName": "readFileSync",
+      "at": "node:fs:608",
+      "bytes": 8254112,
+      "share": 0.009651671392358958
+    },
+    {
+      "functionName": "parseStringIndex",
+      "at": "node_modules/effect/dist/SchemaAST.js:1533",
+      "bytes": 8161440,
+      "share": 0.00954330847079057
+    },
+    {
+      "functionName": "Map",
+      "at": "(native)",
+      "bytes": 8081720,
+      "share": 0.009450090539727986
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/SchemaAST.js:1661",
+      "bytes": 7842368,
+      "share": 0.009170212237724826
+    },
+    {
+      "functionName": "split",
+      "at": "(native)",
+      "bytes": 6915416,
+      "share": 0.008086311740555668
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/SchemaAST.js:1542",
+      "bytes": 6860040,
+      "share": 0.00802155965637953
+    }
+  ],
+  "nemiaSites": [
+    {
+      "functionName": "(no frame of ours)",
+      "at": "(none)",
+      "bytes": 142260176,
+      "share": 0.16634720621323656
+    },
+    {
+      "functionName": "read",
+      "at": "packages/agent-orchestrator/src/config/config.store.ts:175",
+      "bytes": 35375824,
+      "share": 0.0413655434384614
+    },
+    {
+      "functionName": "entryOf",
+      "at": "packages/agent-orchestrator/src/cards/cards.store.ts:357",
+      "bytes": 33187752,
+      "share": 0.038806994205446185
+    },
+    {
+      "functionName": "sortedText",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:113",
+      "bytes": 31346648,
+      "share": 0.03665416046546814
+    },
+    {
+      "functionName": "cardWork",
+      "at": "packages/agent-orchestrator/src/inbox/card-work.ts:37",
+      "bytes": 22235456,
+      "share": 0.026000291075679173
+    },
+    {
+      "functionName": "readAs",
+      "at": "packages/agent-orchestrator/src/role/ungranted.store.ts:28",
+      "bytes": 21204616,
+      "share": 0.024794912600308434
+    },
+    {
+      "functionName": "heads",
+      "at": "packages/agent-orchestrator/src/standing/standing.verb.ts:334",
+      "bytes": 16883440,
+      "share": 0.019742089137221416
+    },
+    {
+      "functionName": "readStanding",
+      "at": "packages/agent-orchestrator/src/standing/standing.store.ts:61",
+      "bytes": 12870192,
+      "share": 0.015049331041372727
+    },
+    {
+      "functionName": "viewServed",
+      "at": "packages/agent-orchestrator/src/view/view.ts:394",
+      "bytes": 11515360,
+      "share": 0.013465103294541515
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:118",
+      "bytes": 10164064,
+      "share": 0.011885010251727328
+    },
+    {
+      "functionName": "parseCloseout",
+      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:133",
+      "bytes": 9841672,
+      "share": 0.011508031887061888
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/daemon/daemon.store.ts:621",
+      "bytes": 9028736,
+      "share": 0.010557452208106876
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/objects/src/field-widget.ts:82",
+      "bytes": 8789776,
+      "share": 0.0102780322782685
+    },
+    {
+      "functionName": "missingOf",
+      "at": "packages/agent-orchestrator/src/inbox/inbox.ts:901",
+      "bytes": 8396248,
+      "share": 0.009817873397495833
+    },
+    {
+      "functionName": "sumUsage",
+      "at": "packages/agent-orchestrator/src/usage/usage.ts:60",
+      "bytes": 7543168,
+      "share": 0.008820352667053407
+    },
+    {
+      "functionName": "wiringOfText",
+      "at": "packages/agent-orchestrator/src/factory/applied/applied.store.ts:184",
+      "bytes": 7236256,
+      "share": 0.008461475325629925
+    },
+    {
+      "functionName": "taskSpend",
+      "at": "packages/agent-orchestrator/src/status/status.ts:532",
+      "bytes": 7185296,
+      "share": 0.00840188694420808
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/views/views.verb.ts:354",
+      "bytes": 6430864,
+      "share": 0.007519716972213498
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/factory/factory.ts:201",
+      "bytes": 5573480,
+      "share": 0.006517163502492432
+    },
+    {
+      "functionName": "typesOf",
+      "at": "packages/objects/src/field-widget.ts:44",
+      "bytes": 5546216,
+      "share": 0.006485283250705047
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/inbox/inbox.ts:720",
+      "bytes": 5445744,
+      "share": 0.006367799658510866
+    },
+    {
+      "functionName": "linesIn",
+      "at": "packages/agent-orchestrator/src/series/series.store.ts:126",
+      "bytes": 5154816,
+      "share": 0.006027612675969776
+    },
+    {
+      "functionName": "sessionTasks",
+      "at": "packages/agent-orchestrator/src/status/status.ts:571",
+      "bytes": 5053336,
+      "share": 0.005908950412494724
+    },
+    {
+      "functionName": "listing",
+      "at": "packages/agent-orchestrator/place/git/verbs/standing.ts:34",
+      "bytes": 4755632,
+      "share": 0.005560840139676663
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/inbox/inbox.ts:908",
+      "bytes": 4754848,
+      "share": 0.005559923395347096
+    }
+  ],
+  "daemon": null,
+  "bars": [],
+  "refusals": []
+}

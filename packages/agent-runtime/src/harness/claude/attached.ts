@@ -39,6 +39,7 @@ import type { Sighting, Usage } from '../../core/index.ts';
 import { RunnerError } from '../error.ts';
 import { withTokensGiven } from '../mcp-token.ts';
 import { secretsGiven, type Secrets } from '../secret-env.ts';
+import { sessionTempGone, sessionTempOf } from '../session-temp.ts';
 import { claudeHandedOn } from './handed.ts';
 import type { RunnerOps, SpawnRequest } from '../seam.ts';
 import { readTranscript } from '../transcript.ts';
@@ -607,7 +608,8 @@ const failed = (verb: string) => (cause: unknown) =>
 /**
  * The holder's `release`: of a session that has ended (not `isOpen`), what is left in its scope (`scopeLeft`) killed, failing while it
  * held anything, so the engine asks again on its next pass and lets the session go once its scope is empty. Then nothing of the session
- * runs, its process group read too where it left a conversation, and that is taken back (`claudeTakenBack`).
+ * runs, its process group read too where it left a conversation or a temp folder: that folder is removed (`session-temp.ts`), and the
+ * conversation taken back (`claudeTakenBack`).
  */
 const releaseOn = (root: string) =>
   ((session) =>
@@ -618,10 +620,13 @@ const releaseOn = (root: string) =>
         const left = scopeLeft(run.cgroup);
         const record = attachedRecordOf(run);
         const group =
-          record && run.childPid !== undefined
+          (record !== undefined || fs.existsSync(sessionTempOf(root, run.name))) && run.childPid !== undefined
             ? groupLeft({ pid: run.childPid, ...(run.childStart === undefined ? {} : { start: run.childStart }) })
             : undefined;
-        if (left === undefined && group === undefined) return record;
+        if (left === undefined && group === undefined) {
+          sessionTempGone(root, run.name);
+          return record;
+        }
         killGroup(group);
         if (left === undefined)
           throw new Error(

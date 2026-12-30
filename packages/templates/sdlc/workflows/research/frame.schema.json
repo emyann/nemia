@@ -1,0 +1,58 @@
+{
+  "type": "object",
+  "properties": {
+    "question": {
+      "type": "string",
+      "description": "The question, restated so that someone who reads nothing else knows what would be decided."
+    },
+    "leadingOption": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The option people already lean to, in a sentence, or null where there is none."
+    },
+    "criteria": {
+      "type": "array",
+      "description": "What would settle the question, each in a line.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "angles": {
+      "type": "array",
+      "description": "The angles that have work, each at most once. An angle left out has nothing to do.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "own-code",
+              "prior-art",
+              "measure",
+              "case-against"
+            ],
+            "description": "The angle."
+          },
+          "brief": {
+            "type": "string",
+            "description": "What this angle looks for, and where. It stands alone: the angle reads no other brief."
+          }
+        },
+        "required": [
+          "name",
+          "brief"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "question",
+    "leadingOption",
+    "criteria",
+    "angles"
+  ],
+  "additionalProperties": false
+}

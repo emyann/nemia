@@ -23,6 +23,7 @@ const meta: Meta<Args> = {
           head={part.head}
           title={step.closeout?.summary ?? null}
           told
+          fields={false}
           said={part.said !== 'none'}
           way={linksOf(step.name)}
         />

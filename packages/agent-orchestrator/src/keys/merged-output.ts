@@ -2,11 +2,40 @@
  * The one output of a step that hires an agent: the fields the agent's `output:` declares, then those the step's own adds, each with
  * one owner. Pure: it reads the two declarations `outputOf` already read, and refuses a field both declare.
  */
+import type { DeclarerOf, DeclaringStep } from '../../contracts/output-declarer.contract.ts';
 import { AGENTS_FOLDER, type OutputOwner, refuse, shapesKept, type StepOutput, type StepView } from '../step/step.ts';
 import { viewChecked } from '../view/index.ts';
 
 /** Who declares a field: `agent` with its name and schema file, or `step` with its own. */
 const ownerOf = (by: OutputOwner['by'], name: string, output: StepOutput) => ({ by, name, file: output.file });
+
+/**
+ * Who declares `field` of what `step` signs off with: as the loader recorded it, else the step itself where it hires no agent; null where
+ * that is not known, as on a run frozen before it was recorded.
+ * @param step The step, as the loader read it or a run froze it.
+ * @param field The field's name.
+ * @public tsverify proves it through this export.
+ */
+export const declarerOf: DeclarerOf = (step, field) => {
+  const { output } = step;
+  if (output === undefined) return null;
+  const { owners } = output;
+  if (owners !== undefined) return Object.hasOwn(owners, field) ? (owners[field] ?? null) : null;
+  return step.agent === undefined ? { by: 'step', name: step.name, file: output.file } : null;
+};
+
+/**
+ * Who declares each of `fields`, in their order (`declarerOf`): a field whose declarer is not known is left out.
+ * @param step The step, as the loader read it or a run froze it.
+ * @param fields The names of the fields asked about.
+ */
+export const outputOwners = (step: DeclaringStep, fields: readonly string[]) =>
+  Object.fromEntries(
+    fields.flatMap((field) => {
+      const by = declarerOf(step, field);
+      return by === null ? [] : [[field, by]];
+    }),
+  ) satisfies Record<string, OutputOwner>;
 
 /** Where a declarer's `output:` line is, as a refusal names it. */
 const declarer = (o: OutputOwner) =>

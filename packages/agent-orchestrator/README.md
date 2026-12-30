@@ -594,7 +594,7 @@ for (`nemia retry`, `--round` among it: a `Retry` or a `Round` `by: 'ask'`) and 
 `ASKED_PRIORITY` (`status.ts`), above every filing of the work and below Nemia's own session; the run's own tries, a loop's `again`, a
 merge's round and every check keep their momentum. The engine keeps room for that priority (`keptRoom`, `storeAdmission`): `WF_KEPT_TURNS`
 places per pool beyond `WF_MAX_CONCURRENT` (1 when unset, 0 for none), and as many of a session's default ask of the machine's memory
-(`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), which no other work is admitted into, but that a check may start in that memory, never in a
+(`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), which no other work is admitted into, but that a check, or a line asked with `nemia exec`, may start in that memory, never in a
 kept place (`memoryLentTo`): it ends and gives it back, where a session or a program would hold it. Nothing running is stopped for it. A queued step or
 upgrade says why it waits, served as closed words (`queuedFor`: memory, a slot, or, for a step alone, the store paused) and said in `nemia get runs`'s note:
 `waits for memory: needs 2Gi, 1.5Gi free, 2.5Gi kept for a person's turn (WF_KEPT_TURNS)`, or `waits for the store to resume: paused
@@ -1772,14 +1772,22 @@ add` would have refused the branch on every pass after.
 
 ### One line in a run's folder: `nemia exec`
 
-`nemia exec <run> [--workdir <folder>] [--timeout <seconds>] <line>`, as `kubectl exec`, has one shell line run in a
-folder of a run, behind the wall and with the environment of the run's checks, and the run's own cache
+`nemia exec <run> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] <line>`,
+as `kubectl exec`, has one shell line run in a folder of a run, behind the wall and with the environment of the run's checks, and the run's own cache
 (`src/exec/exec.verb.ts`). It is for a person, and for a program of the run's factory: a program runs on the host with
 the machine's sign-ins, so it never runs what a branch holds itself. The folder is the repository's checkout, a
 worktree of the run, or one cut elsewhere of its repository, never another run's (`execReaches`), and one line is at
 work in a folder at a time (`execRefusal`, both proved by `contracts/exec-refusal.contract.ts`). The output is streamed,
 then the end; a caller that goes has the line stopped. After a restart of the daemon a line already filed runs on with
 no reader, to its deadline, and its folder is busy until then.
+
+The line is filed on the `check` harness at `EXEC_PRIORITY` (`src/status/status.ts`): above every session and check that waits, one
+raised after half an hour among them, and below a factory's programs and a person's turn. Its place is its rank and not when it was
+asked, so one asked again is ahead of them still, and while it waits its need is held against them. It may start in the memory kept for a
+person's turn, as a check may. It asks what a check asks (`WF_CHECK_MEMORY_REQUEST`, small), so a line that takes more, an install or a test
+suite, names its own with `--memory-request`, refused above `WF_MEMORY_LIMIT`. It waits as long as it takes; with `--start-timeout`, one
+not started by then is taken back and, once its task is settled, so nothing of it writes the folder after, ends `NotAdmitted` (exit 75)
+with what it waited for, in the words a step's note uses (`execNext`, proved by `contracts/exec-follow.contract.ts`).
 
 ### A merge carries commits, not working trees
 
@@ -2899,7 +2907,7 @@ spec:
   and no limit of its own (`PROGRAM_RESOURCES`), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`),
   is filed at `PROGRAM_PRIORITY`, above every check and step and below a person's turn, so no step waiting for memory keeps out the program it waits on,
   and it runs under the engine's default limit (`WF_MEMORY_LIMIT`), as a session does, or bare on a host with none: what a program
-  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the task's id holds a digest of everything it is filed with (its harness, its ask, its brief, its folder, its command, its environment and the secrets it is named; `programTaskId`), with the conditions it writes, the events it listens to and the factory's generation, so a daemon that files a program another way stops each task filed the old way, and files it again on the beat that finds the old one settled (its `successor`, in `programsDue`), so no two processes of one program run side by side, and each filing or stop wakes the engine at once (`PROGRAMS_MOVED`), which keeps the gap about a second on an idle store; a beat after it, or a daemon restarted, files nothing twice. The record of what is filed (`programs.json`) is written whole, so a daemon killed while it writes forgets none. A reader that files nothing (a program's status, a waiting step's writer, an api started with `--no-tick` beside the daemon) finds the task under the id the controller's record holds for that factory and program (`filedIdOf`), never one it works out from its own process's environment. A carried file's content is not read into it: a change of the factory's carried files comes with a new generation. The runtime restarts a program whose process ends, with its back-off;
+  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the task's id holds a digest of everything it is filed with (its harness, its ask, its brief, its folder, its command, its environment and the secrets it is named; `programTaskId`), with the conditions it writes, the events it listens to and the factory's generation, so a daemon that files a program another way stops each task filed the old way, and files it again on the beat that finds the old one settled (its `successor`, in `programsDue`), so no two processes of one program run side by side, and each filing or stop wakes the engine at once (`ENGINE_MOVED`), which keeps the gap about a second on an idle store; a beat after it, or a daemon restarted, files nothing twice. The record of what is filed (`programs.json`) is written whole, so a daemon killed while it writes forgets none. A reader that files nothing (a program's status, a waiting step's writer, an api started with `--no-tick` beside the daemon) finds the task under the id the controller's record holds for that factory and program (`filedIdOf`), never one it works out from its own process's environment. A carried file's content is not read into it: a change of the factory's carried files comes with a new generation. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
   `contracts/programs-due.contract.ts`), so a factory taken away stops its programs. A program stopped that way and declared again under
   the same id (a downgrade and the upgrade back, a factory removed and restored) is filed again, its stopped task forgotten first, with what

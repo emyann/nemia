@@ -97,7 +97,10 @@ export async function ancestry(head: string, tip: string) {
   throw failed('merge-base --is-ancestor', ran);
 }
 
-/** The fetch of each repository asked for and not started yet, which every ask before it starts shares. */
+/**
+ * The fetch of each repository asked for and not started yet, which every ask before it starts shares. A free lock starts its
+ * work at once, so the work waits a turn before it takes its entry off: the entry is then there.
+ */
 const queued = new Map<string, Promise<Ran>>();
 
 /**
@@ -108,9 +111,10 @@ export const fetched = (cwd = here().cwd) => {
   const of = sharedOf(cwd) ?? cwd;
   const asked = queued.get(of);
   if (asked !== undefined) return asked;
-  const made = inTurn({ kind: 'repository', of }, () => {
+  const made = inTurn({ kind: 'repository', of }, async () => {
+    await Promise.resolve();
     queued.delete(of);
-    return run('git', ['fetch', 'origin'], cwd);
+    return await run('git', ['fetch', 'origin'], cwd);
   });
   queued.set(of, made);
   return made;

@@ -1,16 +1,15 @@
 /**
- * sdlc's landing program (`sdlc/carried/land.ts`, the program `programs/land/program.yaml` the daemon keeps running per factory): one
- * pass (`--once`) over a fixture of the factory's unfinished runs, served by a stub `nemia` first on the PATH, against a stub `gh`
- * answering from a fixture (`test/origin.ts`), in a scratch checkout whose `origin` is a bare repository and whose runs each have a
- * branch in a worktree of its own (`test/land.ts`). Each case reads what the program wrote as the calls of `nemia condition` the stub
- * recorded, what it did to GitHub as the calls of `gh`, and what it did to the checkout as git says.
+ * The landing's hooks on GitHub and in a checkout (`programs/github/turn.ts` and `landed.ts`, `programs/local-landing/land.ts`): one pass
+ * over a fixture of the factory's unfinished runs (`hooks.ts`), against a stub `gh` answering from a fixture (`test/origin.ts`), in a
+ * scratch checkout whose `origin` is a bare repository and whose runs each have a branch in a worktree of its own (`test/land.ts`). Each
+ * case reads what the hooks answered, what it did to GitHub as the calls of `gh`, and what it did to the checkout as git says.
  *
  * The pure decisions are proved by `contracts/land-write.contract.ts`; here is only that the program reads them from the world and acts
  * on them: two runs landed one at a time, a head that lacks the base brought up and pushed at its turn, a base that moves after it
  * brought up again by `landed`, which waits for ci on the pushed head and lands it, a red ci refused, a pull request merged by hand read
  * as landed, a restart that lands nothing twice, a merge GitHub declines, the merge's message, a landing with no remote, one a stopped
- * program left staged, and a condition written by hand; and the state each write gives, with what it is about (`--reason`, `--subject`,
- * `--link`). The refresh the program makes before it gives a turn is
+ * program left staged, and a condition written by hand; and the state each write gives, with what it is about (its reason, subject and
+ * link). The refresh the program makes before it gives a turn is
  * `refresh.boundary.test.ts`'s.
  *
  * Its subject is a spawned script, git and `gh`: a boundary file.
@@ -343,6 +342,32 @@ test('a merge GitHub declines writes False, naming the pull request and the retr
   assert.ok(landed.message.includes('#7'), landed.message);
   assert.deepEqual(commandsOf(landed), ['nemia retry r-1 land --recheck']);
   assert.ok(landed.message.includes('prohibits the merge'), 'GitHub’s own words are said');
+});
+
+test('a pull request another hand merges between the check and the merge reads as landed', () => {
+  const w = world('held');
+  const open = listed('r-1', w.runs['r-1'].tip);
+  const merged = listed('r-1', w.runs['r-1'].tip, 'UNKNOWN', { state: 'MERGED', mergeCommit: { oid: mergedBy(w, 'r-1') } });
+  const lists = { when: 'pr list', outs: [open, merged].map((one) => JSON.stringify([one])) };
+  const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, ...VIEWS, lists, { when: 'pr merge', status: 1, err: 'already merged' }], {
+    parallel: true,
+  });
+  assert.equal(asked(r.calls, 'pr', 'merge').length, 1);
+  assert.deepEqual(stateOf(only(r)), ['landed', 'True', 'Merged']);
+});
+
+test('a base that moves once the head was read to hold it is seen under the lock, in the same process, and the head is not merged', () => {
+  const w = world('held');
+  const moved = gitIn(w.repo, 'commit-tree', 'origin/main^{tree}', '-p', 'origin/main', '-m', 'another landing').trim();
+  gitIn(w.repo, 'push', '-q', 'origin', `${moved}:refs/heads/aside`);
+  const served = path.join(scratch('wf-land-moves-'), 'upload-pack');
+  const once = `[ -e "$0.done" ] || { touch "$0.done"; git -C '${w.bare}' update-ref refs/heads/main ${moved}; }`;
+  fs.writeFileSync(served, `#!/bin/sh\ngit-upload-pack "$@"\n${once}\n`, { mode: 0o755 });
+  gitIn(w.repo, 'config', 'remote.origin.uploadpack', served);
+  const rules = [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([listed('r-1', w.runs['r-1'].tip)]) }];
+  const r = pass([run(w, 'r-1', '00', TURNED)], rules, STEADY);
+  assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
+  assert.deepEqual(stateOf(only(r)), ['landed', 'Unknown', 'Refreshed']);
 });
 
 test("the merge's message is the pull request's title and description, read as GitHub holds them", () => {

@@ -47,7 +47,7 @@ export const inFolder = <T>(cwd: string, work: () => T) => within({ ...here(), c
  */
 export const toItsEnd = <T>(work: () => T) => within({ ...here(), signal: new AbortController().signal }, work);
 
-/** A reason the verb is refused: said on stderr, exit 1, under the script's own tag; with what mends it, where who refuses knows. */
+/** A reason the verb is refused, with what mends it, where who refuses knows. */
 export class Refusal extends Error {
   readonly mend: Mend | undefined;
   constructor(message: string, mend?: Mend) {

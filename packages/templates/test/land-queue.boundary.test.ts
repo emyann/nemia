@@ -1,5 +1,5 @@
 /**
- * sdlc's landing program on a base with a merge queue (`sdlc/carried/land.ts`), one pass (`--once`) at a time over a fixture of runs
+ * sdlc's landing program on a base with a merge queue (`programs/github/turn.ts`), one pass at a time over a fixture of runs
  * against the stub `gh` (`test/land.ts`, `test/origin.ts`), whose GraphQL answers the queue read and the enqueue. The pure decisions are
  * proved by `contracts/land-write.contract.ts`; here is only that the program reads the queue and the branch from the world and acts on
  * them: a pair of runs queued in parallel with no push and no serial CI run each, then merged, an entry GitHub removed read back as False

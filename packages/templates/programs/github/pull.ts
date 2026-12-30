@@ -45,7 +45,7 @@ export async function origin() {
     );
 }
 
-/** The fields of a pull request this script reads, as `gh pr list --json` takes them. */
+/** The fields of a pull request the hooks read, as `gh pr list --json` takes them. */
 const FIELDS = 'number,url,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,mergeCommit';
 
 /**
@@ -248,7 +248,7 @@ const QUEUE_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
 
 /**
  * Whether the base of pull request `number` has a merge queue and how it merges, where the pull request stands in it, and whether
- * GitHub last removed it from it: one read of GitHub's GraphQL, in the repository of the folder the process is in. Refuses where the
+ * GitHub last removed it from it: one read of GitHub's GraphQL, in the repository of the folder the hook works in. Refuses where the
  * read fails or answers no pull request.
  * @param number The pull request's number.
  */
@@ -293,7 +293,7 @@ export async function queueOf(number: number) {
  * such runs would meet in the derived files of one merge group. False where `derives` names no path.
  * @param onto The base branch.
  * @param head The commit of the run's branch.
- * @param derives The paths the factory derives (`--derives`), separated by whitespace, each a glob.
+ * @param derives The paths the factory derives, separated by whitespace, each a glob.
  * @param side Whose change is asked: the branch's own, or the base's since the two forked.
  */
 export async function derivesOf(onto: string, head: string, derives: string, side: 'branch' | 'base' = 'branch') {

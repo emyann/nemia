@@ -13,14 +13,15 @@ import { hearing } from '../src/hearing.ts';
 import { readmePrograms, TELLER } from './readme.ts';
 import { eventAt, standIn, until, working } from './stand-in.ts';
 
-/** A channel on loopback: what it was told, and its address. */
-const channel = async () => {
+/** A channel on loopback that refuses its first `refusals` posts: what it was told, and its address. */
+const channel = async (refusals = 0) => {
   const told: unknown[] = [];
   const server = http.createServer((req, res) => {
     let text = '';
     req.on('data', (chunk) => (text += chunk));
     req.on('end', () => {
       told.push(JSON.parse(text));
+      res.statusCode = told.length > refusals ? 200 : 500;
       res.end();
     });
   });
@@ -40,6 +41,22 @@ test('the example tells the channel of a failed build, and of nothing else', asy
   api.emit(eventAt(3, 'broken'));
   await until(() => told.length > 0);
   assert.deepEqual(told, [{ text: 'broken failed in mill' }]);
+});
+
+test('a build the channel refuses is told again', async () => {
+  const api = await standIn();
+  const { told, url } = await channel(1);
+  api.state.settings = [{ name: 'webhook', type: 'string', value: url, default: null }];
+  const { made, pass } = working(api, teller);
+  void hearing(made, scratch('sdk-teller-'));
+  await until(() => api.watching('events'));
+  api.emit(eventAt(1, 'broken'));
+  await until(() => told.length === 1);
+  await until(() => {
+    void pass(60_000);
+    return told.length > 1;
+  });
+  assert.deepEqual(told[1], told[0]);
 });
 
 test('the README shows the example as it is', () => {

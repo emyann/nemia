@@ -121,16 +121,16 @@ var slotAmong = (unfinished, now = Date.now) => {
   };
   const behind = async (run3) => {
     const { name } = run3.metadata;
-    asked.set(name, { age: ageOf(run3), at: now() });
     const runs = await read2();
     settled2(runs);
     const holders = [...runs.filter(holds).map((one) => one.metadata.name), ...given2.keys()];
-    const line = [...asked].sort(([, a], [, b]) => a.age < b.age ? -1 : 1).map(([one]) => one);
+    const line = [...new Map(asked).set(name, { age: ageOf(run3), at: now() })].sort(([, a], [, b]) => a.age < b.age ? -1 : 1).map(([one]) => one);
     return slotOf(name, holders, line);
   };
   return {
     take: async (run3) => {
       const { name } = run3.metadata;
+      asked.set(name, { age: ageOf(run3), at: now() });
       const other = await behind(run3);
       if (other === null) {
         asked.delete(name);
@@ -650,9 +650,10 @@ var fetched = (cwd = here().cwd) => {
   const of = sharedOf(cwd) ?? cwd;
   const asked = queued.get(of);
   if (asked !== void 0) return asked;
-  const made = inTurn({ kind: "repository", of }, () => {
+  const made = inTurn({ kind: "repository", of }, async () => {
+    await Promise.resolve();
     queued.delete(of);
-    return run("git", ["fetch", "origin"], cwd);
+    return await run("git", ["fetch", "origin"], cwd);
   });
   queued.set(of, made);
   return made;

@@ -5,15 +5,15 @@
  * (`ci-write.ts`): this module reads the world, does the act it answers, reads again and asks again, until the answer ends the pass.
  *
  * - **Pushed**: the workspace's `HEAD`, to the step's own branch `wf/<run>/<leaf>` and no other, never the remote's default branch, never
- *   forced, no git hook run (`pushTo`, `exec.ts`). A ref the remote rejects is the session's to answer, by a merge.
+ *   forced, no git hook run (`pushTo`, `command.ts`). A ref the remote rejects is the session's to answer, by a merge.
  * - **Opened or updated**: opened by `gh pr create` with its labels, since a check its opening starts may read them. GitHub's own create
  *   takes none, over REST or GraphQL, so `gh` gives them in the request right after, within the one command, and GitHub sends `labeled`
  *   after `opened`: a check started by the first can still read none, and its run on the second is the one that counts (`latest`,
  *   `ci-log.ts`). Updated over REST (`repos/{owner}/{repo}/pulls`), never `gh pr edit`, whose query asks for the project cards GitHub
  *   refuses since it deprecated Projects (classic). One is opened only where none is open, never a draft; the open one is written to only
  *   where its title, its description or its labels are not what they should be.
- * - **Labelled**: by the factory's rules (`--labels`), apart by whitespace, each `<key>=<value>:<label>`, which gives `<label>` to a run
- *   whose label `<key>` is `<value>`. A label the rules give is added, any other a rule could give is removed, so a run relabelled is
+ * - **Labelled**: by the factory's rules (`pullRequestLabels`), apart by whitespace, each `<key>=<value>:<label>`, which gives `<label>` to a
+ *   run whose label `<key>` is `<value>`. A label the rules give is added, any other a rule could give is removed, so a run relabelled is
  *   followed, and a label no rule gives, a person's, is left as it is. No rule labels nothing.
  * - **Proved**: `True` only once GitHub shows the pull request's head at the commit pushed, read again for a bounded few seconds
  *   (`HEAD_SECONDS`), since GitHub moves it a moment after the push; past them the next pass reads it.
@@ -21,7 +21,7 @@
  * `False` for a person: `gh` missing or signed out, no `origin`, a rule that is malformed, gives a label the repository lacks, or none that
  * matches the run, a draft, another base, or several open pull requests. `False` for a retry: a workspace off the step's branch, a
  * closeout with no title or description, a rejected push, or a pull request GitHub refuses as told (`TOLD_REFUSED`). A failure that says
- * nothing of the work is `Unknown` with its words, and read again at the next full pass. Nothing is carried between passes.
+ * nothing of the work is `Unknown` with its words, and read again when it is next asked. Nothing is carried from one ask to the next.
  *
  * Each is written with where it stands, a state of `states.ts`: `Pushed`; `Pushing`, a push that failed and is made again; `Waiting`,
  * for GitHub to list, take or show the pull request; `Unread`, a read that failed; `Refused`, for a retry; `Blocked`, for a person.

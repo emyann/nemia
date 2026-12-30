@@ -29,7 +29,7 @@ const LINE_MS = 60_000;
 export type Slot = {
   /** Asks for the slot: null where it is the run's, which then holds it; else the run it waits behind. */
   readonly take: (run: ServedRun) => Promise<string | null>;
-  /** The run it would wait behind, or null, with nothing given. */
+  /** The run it would wait behind, or null, with nothing given and no place taken in the line. */
   readonly look: (run: ServedRun) => Promise<string | null>;
   /** Takes back what was given to the run and the api does not serve: it was not written, or the run needs it no more. */
   readonly release: (name: string) => void;
@@ -61,17 +61,19 @@ export const slotAmong = (unfinished: () => Promise<readonly ServedRun[]>, now: 
 
   const behind = async (run: ServedRun) => {
     const { name } = run.metadata;
-    asked.set(name, { age: ageOf(run), at: now() });
     const runs = await read();
     settled(runs);
     const holders = [...runs.filter(holds).map((one) => one.metadata.name), ...given.keys()];
-    const line = [...asked].sort(([, a], [, b]) => (a.age < b.age ? -1 : 1)).map(([one]) => one);
+    const line = [...new Map(asked).set(name, { age: ageOf(run), at: now() })]
+      .sort(([, a], [, b]) => (a.age < b.age ? -1 : 1))
+      .map(([one]) => one);
     return slotOf(name, holders, line);
   };
 
   return {
     take: async (run) => {
       const { name } = run.metadata;
+      asked.set(name, { age: ageOf(run), at: now() });
       const other = await behind(run);
       if (other === null) {
         asked.delete(name);

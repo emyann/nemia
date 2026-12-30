@@ -28,7 +28,7 @@ import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, runIdOf, toldSaid } from '
 /** A check run or a status context as `gh pr list --json statusCheckRollup` gives one, and as REST's are mapped to (`entriesAt`). */
 export type Entry = Check;
 
-/** A pull request as the watcher reads it. */
+/** A pull request as the hooks read it. */
 export type Pr = {
   number: number;
   url: string;
@@ -232,7 +232,7 @@ export async function baseRed(cwd: string, pr: Pr, check: string) {
   }
 }
 
-/** The pull requests of `branch`, every state, with what the watcher reads of each. */
+/** The pull requests of `branch`, every state, with what the hooks read of each. */
 export const pullsOf = async (cwd: string, branch: string) =>
   parsed<Pr[]>(
     `the pull requests of ${branch}`,

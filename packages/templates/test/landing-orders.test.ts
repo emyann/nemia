@@ -111,6 +111,17 @@ const checkouts = (bug: Bug, broken: Broken = []) =>
     };
   });
 
+test('an older run that only looks takes no place in the line: a younger one that asks is given the slot', async () => {
+  const [older, younger] = [waiting('r-1', '01'), waiting('r-2', '02')];
+  const slot = slotAmong(
+    async () => [older, younger],
+    () => 0,
+  );
+  assert.equal(await slot.look(older), null);
+  assert.equal(await slot.take(younger), null);
+  assert.equal(await slot.look(older), 'r-2');
+});
+
 test('REFUSED: a slot not recorded as it is given, a base merged into with no lock and a checkout written with none', async () => {
   const broken: Broken = [];
   await assert.rejects(slots('a slot given is not recorded', broken));

@@ -84,7 +84,7 @@ const vitestTest = (line: string) => {
 
 /**
  * Whether `line` fails a job: a test node's reporters name, `✖` (spec) or `not ok ` (TAP) after its indent — never the heading
- * `✖ failing tests:` the spec reporter lists them again under, the rule of Nemia's own check, copied, since this script imports
+ * `✖ failing tests:` the spec reporter lists them again under, the rule of Nemia's own check, copied, since a program imports
  * nothing — a test Vitest says failed (`vitestTest`), a runner's failed subject (`SUBJECT_FAILED`), a TypeScript error
  * (`<path>(<line>,<col>): error TS<n>: …`) or oxlint's ` x <rule>: …` (`×` where it draws). A contract tsverify
  * did not prove is read with the lines under it (`contractAt`), since its own line alone may say `✓`.
@@ -295,7 +295,7 @@ export const listing = (listed: readonly Check[]) => [
 ];
 
 /**
- * A landing as the watcher's words on CI at the merge name it: its pull request's number and address, its merge commit, the base
+ * A landing as the words on CI at the merge name it: its pull request's number and address, its merge commit, the base
  * branch it is on, and the CI context waited on.
  */
 export type Landing = { number: number; url: string; oid: string; onto: string; check: string };

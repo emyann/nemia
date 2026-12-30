@@ -533,7 +533,7 @@ const NOTHING: PinnedPass = { wrote: false, notes: [], lift: false };
  * is the digests against the run's own pins.
  *
  * Writes nothing where no digest moved, so a run resolved twice with no edit leaves the record alone. A run a person called off is
- * left alone: it files nothing, so there is nothing for a revision to reach. The steps' agent files are
+ * left alone: it files nothing, so there is nothing for a revision to reach. The agent files of the steps that took the folder's copy are
  * rendered again wherever the pins moved (`renderAgain`), since a pin the board shows and a prompt the session reads must be the one
  * content.
  *

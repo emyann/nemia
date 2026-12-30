@@ -287,9 +287,16 @@ export type Program<S extends SettingTypes> = {
   /** Asks the hook for the answer to a condition, while a step waits on it. */
   readonly condition: {
     (name: string, hook: (call: ConditionCall<S>) => Answered<Answer>): void;
-    <const R extends Code>(
+    <const R extends Code = Code>(
       name: string,
-      says: { readonly states: readonly R[] },
+      says: {
+        readonly states?: readonly R[];
+        /**
+         * Whether an answer that settled the condition, True or False, is looked at again while the step still stands on that try: every
+         * 30 seconds, or after `again`. Another answer replaces it; nothing, or the same one, changes nothing.
+         */
+        readonly revisit?: boolean;
+      },
       hook: (call: ConditionCall<S>) => Answered<Answer<NoInfer<R>>>,
     ): void;
   };

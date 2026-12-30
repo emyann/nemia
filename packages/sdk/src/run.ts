@@ -1,5 +1,4 @@
 /** What a program's bundle runs: `run(program)`, its last line, which the build writes. No author imports this entry. */
-import manifest from '../package.json' with { type: 'json' };
 import { answering } from './answering.ts';
 import { apiOf } from './api.ts';
 import { CLOCK } from './clock.ts';
@@ -28,7 +27,7 @@ const serve = async (said: Said) => {
   if (missing.length > 0) {
     const names = missing.map(([name, what]) => `${name} (${what})`).join(', ');
     log(
-      `${said.name}: not started: no ${names}. Nemia sets each for a program of a factory, from Nemia ${manifest.version} on: declare the program in a template or an add-on, and start it with the factory`,
+      `${said.name}: not started: no ${names}. Nemia sets each for a program of a factory: declare the program in a template or an add-on, and start it with the factory`,
     );
     return 1;
   }

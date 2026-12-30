@@ -23,10 +23,11 @@ export type EventHook = {
   readonly hook: (call: EventCall<SettingTypes, EventName>) => unknown;
 };
 
-/** The hook that answers a condition of a step, and the states it says; undefined where it declares none. */
+/** The hook that answers a condition of a step, the states it says, undefined where it declares none, and whether it looks at an answer again. */
 export type ConditionHook = {
   readonly name: string;
   readonly states: readonly Code[] | undefined;
+  readonly revisit: boolean;
   readonly hook: (call: ConditionCall<SettingTypes>) => Answered<Answer>;
 };
 
@@ -88,11 +89,11 @@ export function program<const S extends SettingTypes = Readonly<Record<never, ne
     },
     condition: (
       name: string,
-      ...rest: readonly [{ readonly states: readonly Code[] }, ConditionHook['hook']] | readonly [ConditionHook['hook']]
+      ...rest: readonly [Partial<ConditionHook>, ConditionHook['hook']] | readonly [ConditionHook['hook']]
     ) => {
       answers(name);
-      const [states, hook] = rest.length === 1 ? [undefined, rest[0]] : [rest[0].states, rest[1]];
-      conditions.push({ name, states, hook });
+      const [says, hook] = rest.length === 1 ? [{}, rest[0]] : rest;
+      conditions.push({ name, states: says.states, revisit: says.revisit ?? false, hook });
     },
     duty: (name: string, asked: Pick<DutyHook, 'phase'> & Partial<DutyHook>, hook: DutyHook['hook']) => {
       answers(name);

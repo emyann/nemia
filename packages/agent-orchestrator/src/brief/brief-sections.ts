@@ -50,6 +50,7 @@ export const TASK_HEADINGS = {
   Approved: 'person',
   Answered: 'person',
   Accepted: 'person',
+  Omitted: 'run',
   'Your answer': 'person',
   'From run <id>': 'run',
   'From join <step>': 'run',
@@ -263,6 +264,7 @@ const WHY_ENDED: Readonly<Record<StepStatus, string>> = {
   'over budget':
     "This step's tries have together cost its budget or more, so the run filed nothing more for it until a person raised the cap.",
   skipped: 'This step is on a route the run did not take.',
+  omitted: 'The last try stopped, and the run went on without this step.',
   sent: 'This step sent its card, and ran no session.',
   joining: 'This step waits for the runs its split started, and runs no session.',
   'part stopped': 'This step waits for a part that is stopped, and runs no session.',

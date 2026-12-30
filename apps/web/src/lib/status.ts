@@ -61,6 +61,7 @@ export type StepState =
   | 'held'
   | 'cancelled'
   | 'skipped'
+  | 'omitted'
   | 'sent'
   | 'answer-sent'
   | 'unreadable'
@@ -120,6 +121,7 @@ export const STEP_FACTS: Record<StepState, StepFacts> = {
   held: row(null, 'toCome', null, 'ended'),
   cancelled: row(null, 'toCome', null, 'ended'),
   skipped: row(null, 'skipped', null, 'ended'),
+  omitted: row(null, 'skipped', null, 'ended'),
   unknown: row(null, 'toCome', null, 'unknown'),
 };
 
@@ -206,8 +208,8 @@ const HELD_BY_A_HOLD: ReadonlySet<StepState> = new Set([
  * The state each reason is drawn as, before what qualifies it narrows it (`codeState`), but `Checking`, which `CHECKING` splits. Total: a
  * reason the api adds fails the typecheck here until it has a state. A step not filed — on another step or run, the checkout, the pause, or
  * nothing yet — is `waiting`; a question is `blocked`, a closeout's; a session that ended on its own word (`Succeeded`) is at most
- * `unverified`; one an operator or a cancel stopped is drawn `cancelled`; a node its route passed by is `skipped`, and a workflow node that
- * filed its card `sent`.
+ * `unverified`; one an operator or a cancel stopped is drawn `cancelled`; a node its route passed by is `skipped`, a step the run went on
+ * without `omitted`, and a workflow node that filed its card `sent`.
  */
 const STATE_OF: Record<Exclude<StepReason, 'Checking'>, StepState> = {
   Running: 'working',
@@ -229,6 +231,7 @@ const STATE_OF: Record<Exclude<StepReason, 'Checking'>, StepState> = {
   Waiting: 'waiting',
   Stopped: 'cancelled',
   Skipped: 'skipped',
+  Omitted: 'omitted',
   Sent: 'sent',
   UnreadableCloseout: 'unreadable',
   Unknown: 'unknown',
@@ -277,8 +280,9 @@ const GATE: Drawn = { hue: 'yours', form: 'filled', mark: 'font-semibold' };
  * person's word mends and nothing else. The rest is at rest or done: sage, ringed, for a check that waits on a condition another writes,
  * sage for a step that is done (ringed when only its own word says so, and `StatusChip` marks it too) and a step to come, a hairline; grey
  * for a step a person holds, one called off, and, dotted, one the engine does not know, grey ringed and italic for a node its route passed
- * by, sage filled for a workflow node that filed its card, and grey ringed for a session the store's pause parked between two calls, for a
- * step whose answer is sent and not picked up yet (`answer-sent`), and for a session or a check queued for room on the machine (`queued`).
+ * by or a step the run went on without, sage filled for a workflow node that filed its card, and grey ringed for a
+ * session the store's pause parked between two calls, for a step whose answer is sent and not picked up yet (`answer-sent`), and for a
+ * session or a check queued for room on the machine (`queued`).
  * Both say `queued` but are drawn apart: a step waiting for a run slot (`waiting-for-slot`) is not filed yet, so it is drawn as every step
  * to come, a hairline; a `queued` step was filed and the engine holds it back, so it is drawn at rest, as the pause's parked session is.
  */
@@ -306,6 +310,7 @@ export const stateDrawn: Record<StepState, Drawn> = {
   held: { hue: 'grey', form: 'filled' },
   cancelled: { hue: 'grey', form: 'container', mark: 'line-through' },
   skipped: { hue: 'grey', form: 'ringed', mark: 'italic' },
+  omitted: { hue: 'grey', form: 'ringed', mark: 'italic' },
   sent: { hue: 'sage', form: 'filled' },
   unreadable: { hue: 'failure', form: 'dotted' },
   unknown: { hue: 'grey', form: 'dotted' },

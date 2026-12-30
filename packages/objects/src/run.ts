@@ -345,6 +345,11 @@ export const RunStepStatus = Schema.Struct({
     }),
   ),
   route: Schema.optionalKey(StepRoute),
+  without: Schema.optionalKey(
+    Strings.annotate({
+      description: 'The steps before it that stopped and were omitted when it was filed, by name; absent where it ran on all it waits on.',
+    }),
+  ),
   join: Schema.optionalKey(
     RunStepJoin.annotate({
       description: 'What a join last read of the runs its split started; absent on any other step, and on a join not yet reached.',

@@ -15,7 +15,7 @@ import { atRest, evictedBy, restBlockers, RUN_INPUTS, STAMPED_PARTS, type RestFa
 const RESTING: RestFacts = {
   run: { stepsFiles: 'ab' },
   status: 'succeeded',
-  due: { ready: [], check: [], retry: [], round: [] },
+  due: { ready: [], omit: [], check: [], retry: [], round: [] },
   settled: true,
   acted: false,
   notes: [],

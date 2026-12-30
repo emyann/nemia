@@ -41,6 +41,7 @@ import {
 } from '../record/record.ts';
 import { breaksRun } from '../step-meaning/step-meaning.ts';
 import { holdsTheRun } from '../phase/phase.ts';
+import { isOmitted } from '../omitted/omitted.ts';
 import { taskSpend, type SpendOf } from '../status/status.ts';
 import { type Consumed } from '../usage/usage.ts';
 import { waitedOn, waitStanding, type ParentRun } from '../wait/wait.ts';
@@ -787,7 +788,7 @@ const parentReadAtRest = Effect.fn('parentOf')(function* (id: string) {
 
 /** Whether a step's word, or how it ended on its own work under it, breaks its run (`breaksRun`). */
 const broke = (word: { readonly status: StepStatus; readonly own: StepStatus } | undefined) =>
-  word !== undefined && (breaksRun(word.status) || breaksRun(word.own));
+  word !== undefined && !isOmitted(word.status) && (breaksRun(word.status) || breaksRun(word.own));
 
 /**
  * The first step that broke a failed run (`breaksRun`) and that `nemia retry` takes another try of with nothing said (`retryRefusal`):
@@ -810,9 +811,18 @@ const triedOn = (read: AssessRead, stepWords: Assessment['stepWords']) => {
  * @param a What `assess` said of the run.
  */
 const somethingDue = (a: Assessment) =>
-  [a.ready, a.send, a.check, a.retry, a.round, a.due.retry, a.due.round, a.waitingOnPause?.steps ?? [], a.dueOnNeeds?.steps ?? []].some(
-    (list) => list.length > 0,
-  );
+  [
+    a.ready,
+    a.omit,
+    a.send,
+    a.check,
+    a.retry,
+    a.round,
+    a.due.retry,
+    a.due.round,
+    a.waitingOnPause?.steps ?? [],
+    a.dueOnNeeds?.steps ?? [],
+  ].some((list) => list.length > 0);
 
 /**
  * What a daemon keeps across passes of the runs it read at rest (`keptAtRest`), each by run id and the stamp it was read at: a run

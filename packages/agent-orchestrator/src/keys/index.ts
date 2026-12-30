@@ -33,6 +33,7 @@ export {
   slotOf,
   SLOTS,
   tokensOf,
+  triggerRuleOf,
   wordOf,
   PLACES,
   GATE_FILE_CHANGES,

@@ -21,7 +21,16 @@ import { SERVERS_PREFIX } from '../door/index.ts';
 import { FactoryName } from '../factory.model.ts';
 import { DEFAULT_NAMESPACE } from '../factory.ts';
 import { isLocalServer } from '../servers/servers.ts';
-import { packageDisk, packageFolder, packageHash, packagePlaced, packageRemoved, packagesHeld, packageStaged } from './install.store.ts';
+import {
+  installId,
+  packageDisk,
+  packageFolder,
+  packageHash,
+  packagePlaced,
+  packageRemoved,
+  packagesHeld,
+  packageStaged,
+} from './install.store.ts';
 import { serverInstallMove } from './install.ts';
 import type { ServerPackage } from './local.ts';
 import { installStanding } from './phase.verb.ts';
@@ -66,7 +75,7 @@ const packagesNamed = Effect.fnUntraced(function* (home: string) {
 
 /** File the install of `pkg` into its emptied folder. */
 const installFiling = Effect.fnUntraced(function* (home: string, hash: string, pkg: ServerPackage, tries: number, now: number) {
-  const id = `server-install.${hash}.${now}`;
+  const id = installId(hash, now);
   const { folder, cache } = yield* Effect.sync(() => packageStaged(home, hash, { task: id, tries }));
   const command = ['npm', 'install', '--ignore-scripts', '--no-audit', '--no-fund', '--save-exact', `${pkg.identifier}@${pkg.version}`];
   yield* asked(

@@ -33,15 +33,18 @@ const productMoveSpec = spec<(from: ProductPlace, event: ProductEvent) => Produc
     },
     aNamedFileNotThereIsLost: {
       description: 'A file a closeout names that is not there is lost, unless Nemia removed it',
-      condition: ({ input: [from, event], output }) => event !== 'missed' || after(from, output) === (from === 'removed' ? 'removed' : 'lost'),
+      condition: ({ input: [from, event], output }) =>
+        event !== 'missed' || after(from, output) === (from === 'removed' ? 'removed' : 'lost'),
     },
     whatTheStepTookAwayIsNoProduct: {
       description: 'A file nobody names that its own step or checks took away has no row left, unless Nemia removed it',
-      condition: ({ input: [from, event], output }) => event !== 'gone' || after(from, output) === (from === 'removed' ? 'removed' : 'none'),
+      condition: ({ input: [from, event], output }) =>
+        event !== 'gone' || after(from, output) === (from === 'removed' ? 'removed' : 'none'),
     },
     whatNemiaRemovedSaysSo: {
       description: 'A file gone as Nemia removes the files is removed, but one already lost stays lost',
-      condition: ({ input: [from, event], output }) => event !== 'removed' || after(from, output) === (from === 'lost' ? 'lost' : 'removed'),
+      condition: ({ input: [from, event], output }) =>
+        event !== 'removed' || after(from, output) === (from === 'lost' ? 'lost' : 'removed'),
     },
     anEdgeMoves: {
       description: 'A move to where the product already is is no move',
@@ -57,7 +60,10 @@ export type FileSeen = { readonly size: number; readonly writtenMs: number };
 /** A product's row: its state, with the size and the time last seen of its file, each null where it was never seen there. */
 export type ProductRow = { readonly state: ProductState; readonly size: number | null; readonly writtenMs: number | null };
 
-/** What a listing reads of one path: its file where it is there, whether the step's closeout names it, and whether Nemia removed the files. */
+/**
+ * What a listing reads of one path: its file where it is there, whether the step's closeout names it, and whether Nemia removed the files.
+ * A path is asked about only where something says it: a row, a file there, or a closeout.
+ */
 export type ProductSeen = { readonly file: FileSeen | null; readonly named: boolean; readonly removing: boolean };
 
 /** What a listing writes of a path's row: nothing, the row as given, or the row taken away. */
@@ -67,14 +73,14 @@ export type ProductWrite = { readonly kind: 'none' } | { readonly kind: 'put'; r
 const whole = (n: number) => Number.isInteger(n) && n >= 0 && n <= 2 ** 50;
 
 const productWrittenSpec = spec<(held: ProductRow | null, seen: ProductSeen) => ProductWrite>({
-  // A path is asked about only where something says it: a row, a file there, or a closeout.
   requires: ({ input: [held, seen] }) =>
     (held !== null || seen.file !== null || seen.named) &&
     (seen.file === null || (whole(seen.file.size) && whole(seen.file.writtenMs))) &&
     (held === null || ((held.size === null || whole(held.size)) && (held.writtenMs === null || whole(held.writtenMs)))),
   ensures: {
     aFileThereIsHeldAsItIs: {
-      description: 'A file that is there has a row that says kept, with its size and time; nothing is written where the row says so already',
+      description:
+        'A file that is there has a row that says kept, with its size and time; nothing is written where the row says so already',
       condition: ({ input: [held, { file }], output }) => {
         if (file === null) return true;
         const same = held !== null && held.state === 'kept' && held.size === file.size && held.writtenMs === file.writtenMs;
@@ -91,7 +97,8 @@ const productWrittenSpec = spec<(held: ProductRow | null, seen: ProductSeen) => 
         (output.kind === 'put' ? output.row.state !== 'kept' : output.kind === 'drop' || held === null || held.state !== 'kept'),
     },
     removedIsSaidOfWhatNemiaRemoved: {
-      description: 'A row is made to say removed exactly for a file not there as Nemia removes the files, whose row does not say removed or lost',
+      description:
+        'A row is made to say removed exactly for a file not there as Nemia removes the files, whose row does not say removed or lost',
       condition: ({ input: [held, seen], output }) =>
         (output.kind === 'put' && output.row.state === 'removed') ===
         (seen.file === null && seen.removing && (held === null || held.state === 'kept')),

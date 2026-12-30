@@ -1,0 +1,79 @@
+/**
+ * The state of a product, a file a step left in its files folder, and when a folder is listed: pure decisions, each proved law by law.
+ * `productMove` is the machine, read afresh from the row and the folder each time (contracts/product-state.contract.ts); `productWritten`
+ * is what a listing writes of one path's row, asked of that machine; `listingDue` says whether a folder is listed now
+ * (contracts/listing-due.contract.ts). One store writes the state (`products.store.ts`), and asks `productWritten` before each write.
+ * `productDiagram` prints the machine for the package's README, between `diagram:product` markers.
+ */
+import type { ListingDue } from '../../contracts/listing-due.contract.ts';
+import type { ProductEvent, ProductMoved, ProductPlace, ProductWritten } from '../../contracts/product-state.contract.ts';
+
+export type { Listed, ListingFacts } from '../../contracts/listing-due.contract.ts';
+export type { FileSeen, ProductPlace, ProductRow, ProductSeen, ProductState } from '../../contracts/product-state.contract.ts';
+
+/** What moves a product, in words, as the diagram says it. */
+const PRODUCT_EVENTS: Readonly<Record<ProductEvent, string>> = {
+  found: 'its file is there',
+  missed: 'its closeout names it and it is not there',
+  gone: 'its step or a check took it away',
+  removed: 'Nemia removed the files',
+};
+
+/** Where a path of a files folder can be, in the order the diagram names them. */
+const PRODUCT_PLACES: readonly ProductPlace[] = ['none', 'kept', 'removed', 'lost'];
+
+/** Where each event leaves a product whose row says neither `removed` nor `lost`. */
+const LEAVES: Readonly<Record<ProductEvent, ProductPlace>> = { found: 'kept', missed: 'lost', gone: 'none', removed: 'removed' };
+
+/**
+ * What an event does to a product (contracts/product-state.contract.ts): what Nemia removed stays removed until a file is there again, and
+ * what was lost before Nemia removed the files stays lost.
+ * @param from Where the product is, read from its row now.
+ * @param event What the listing found of its file.
+ */
+export const productMove: ProductMoved = (from, event) => {
+  const stays = event !== 'found' && (from === 'removed' || (from === 'lost' && event === 'removed'));
+  const to = stays ? from : LEAVES[event];
+  return to === from ? { kind: 'stays' } : { kind: 'edge', to };
+};
+
+/**
+ * What a listing writes of one path's row (contracts/product-state.contract.ts): nothing where the row says already what is there.
+ * @param held The path's row, or null where it has none.
+ * @param seen What the listing found of the path.
+ */
+export const productWritten: ProductWritten = (held, seen) => {
+  const from: ProductPlace = held === null ? 'none' : held.state;
+  const event: ProductEvent = seen.file !== null ? 'found' : seen.removing ? 'removed' : seen.named ? 'missed' : 'gone';
+  const move = productMove(from, event);
+  const state = move.kind === 'edge' ? move.to : from;
+  if (state === 'none') return held === null ? { kind: 'none' } : { kind: 'drop' };
+  const { size, writtenMs } = seen.file ?? held ?? { size: null, writtenMs: null };
+  if (held !== null && held.state === state && held.size === size && held.writtenMs === writtenMs) return { kind: 'none' };
+  return { kind: 'put', row: { state, size, writtenMs } };
+};
+
+/**
+ * Whether a files folder is listed now (contracts/listing-due.contract.ts).
+ * @param facts Where the step whose folder it is stands, as the store's rows say.
+ * @param listed What its last listing was taken at, or null for a folder never listed.
+ */
+export const listingDue: ListingDue = (facts, listed) => {
+  if (!facts.signed && !facts.ended && !facts.removed) return false;
+  if (listed === null || listed.try !== facts.try || listed.task !== facts.task) return true;
+  return (facts.ended && !listed.ended) || (facts.removed && !listed.removed);
+};
+
+/**
+ * A product's state as a Mermaid state diagram: every move `productMove` makes, by the fact that makes it.
+ * @public
+ */
+export const productDiagram = () => {
+  const edges = PRODUCT_PLACES.flatMap((from) =>
+    (Object.keys(PRODUCT_EVENTS) as ProductEvent[]).flatMap((event) => {
+      const move = productMove(from, event);
+      return move.kind === 'edge' ? [`  ${from} --> ${move.to}: ${PRODUCT_EVENTS[event]}`] : [];
+    }),
+  );
+  return ['stateDiagram-v2', '  [*] --> none', ...edges].join('\n');
+};

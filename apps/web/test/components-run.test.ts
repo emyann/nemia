@@ -122,7 +122,7 @@ test("the run page's timeline: a row per try's session and per check, in the api
             said: "answered try 1's session: waited 6m00s for the answer, ran 9m00s",
             skills: null,
             turn: { asked: true, heldFrom: T(36), spawnedAt: T(42), endedAt: T(51) },
-            used: null,
+            used: { ...UNMEASURED, cost: '$0.40', costUsd: 0.4 },
             session: null,
             check: null,
           },
@@ -179,8 +179,13 @@ test("the run page's timeline: a row per try's session and per check, in the api
     "a log's timestamp: the time to the second on a 12-hour clock, the whole instant on hover",
   );
   assert.match(timeToTheSecond(filed), /^\d{1,2}:00:12 [AP]M$/);
-  assert.match(unescaped(html), /try 2<\/td><td colSpan="7"[^>]*>its session is try 1's, checked again/i);
-  assert.match(unescaped(html), /try 3<\/td><td colSpan="7"[^>]*>answered try 1's session: waited 6m00s for the answer, ran 9m00s/i);
+  assert.match(unescaped(html), /try 2<\/td><td colSpan="5"[^>]*>its session is try 1's, checked again/i);
+  assert.match(unescaped(html), /try 3<\/td><td colSpan="5"[^>]*>answered try 1's session: waited 6m00s for the answer, ran 9m00s/i);
+  assert.deepEqual(
+    cell('cost').slice(2, 5),
+    ["in try 1's session", '', '$0.40'],
+    'a recheck says whose session it is in, an answer its own cost',
+  );
   assert.match(html, /no record of t-lost/);
   assert.doesNotMatch(html, /\bengine\b/, 'a person reads no runtime word');
   assert.ok(html.includes('>54 responses · tool calls not measured'), 'what the session used, beside it');
@@ -232,7 +237,7 @@ test("the run page's timeline: a row per try's session and per check, in the api
   );
 });
 
-test("the timeline has a cost column: what each session cost, `not measured` where nobody priced it, nothing for a check — and each total its sessions', never $0", () => {
+test("the timeline has a cost column: what each try cost, `not measured` where nobody priced it, nothing for a check — and each total its sessions', never $0", () => {
   const span = (taskId: string) => ({
     taskId,
     at: 'ended' as const,

@@ -11,6 +11,7 @@ import { PAGE_VIEWS } from '@/lib/chipAddress';
 import { durationWords } from '@/lib/duration';
 import { sessionLink, stepLink } from '@/lib/factoryAddress';
 import { answersShown } from '@/lib/gateAnswered';
+import { tryCostText } from '@/lib/cost';
 import { memoryOf, NEAR_SAID } from '@/lib/inUse';
 import { ink } from 'ui/facts/meaning';
 import { millionthsOf } from 'ui/facts/money';
@@ -206,6 +207,18 @@ function TryRows({ step }: { step: StepView }) {
   );
 }
 
+/**
+ * What the try shown cost itself, or whose session it is in where it ran nothing of its own: on a step of several tries alone, whose
+ * figure above is every try's, and not while the try is still at work, when nothing has priced it.
+ */
+function CostRow({ step }: { step: StepView }) {
+  const shown = step.tries.length > 1 ? step.timeline.find((t) => t.try === step.shown) : undefined;
+  const cost = shown && tryCostText(shown);
+  if (!shown || !cost) return null;
+  const priced = shown.session === null ? shown.turn?.endedAt !== null : shown.session.at === 'ended';
+  return !shown.used || priced ? <Row name="Cost">{cost}</Row> : null;
+}
+
 /** When the try shown ran, or a wait waited: nothing where neither its start nor its end is known. */
 function RanRow({ step, node, now }: { step: StepView; node: ReturnType<typeof nodeOf>; now: Date }) {
   const span = node === null ? ranOf(step, now) : node.span;
@@ -214,9 +227,9 @@ function RanRow({ step, node, now }: { step: StepView; node: ReturnType<typeof n
 }
 
 /**
- * The facts of the try shown, each on its line: what it ran on, when, and which try of how many. What an earlier try was filed with is not
- * kept, so of its model only what its harness reported is said, and of its effort nothing. A route or a wait with no session spends
- * nothing.
+ * The facts of the try shown, each on its line: what it ran on, when, which try of how many and what that try cost. What an earlier try was
+ * filed with is not kept, so of its model only what its harness reported is said, and of its effort nothing. A route or a wait with no
+ * session spends nothing.
  */
 function Facts({
   step,
@@ -242,6 +255,7 @@ function Facts({
       {effort && <Row name="Effort">{effort.on ? <RankWord {...effort.on} word={effort.value} /> : effort.value}</Row>}
       <RanRow step={step} node={node} now={now} />
       <TryRows step={step} />
+      <CostRow step={step} />
       {node !== null && <Row name="Spent">Nothing</Row>}
       {on && <Row name="On">{on}</Row>}
     </dl>

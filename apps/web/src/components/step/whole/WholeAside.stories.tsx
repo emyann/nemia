@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { NOW } from '../../../../.storybook/fixtures/steps';
 import type { PAGES } from '../../../../.storybook/fixtures/stepWhole';
-import { Region, stepAt } from '../../../../.storybook/stepWhole';
+import { fits, Region, stepAt } from '../../../../.storybook/stepWhole';
 import { linksOf } from '@/components/look';
 import { WholeAside } from './WholeAside';
 
@@ -42,6 +42,28 @@ export const EarlierRound: Story = {
     await expect(canvasElement.querySelector('[data-fact="Effort"]')).toBeNull();
     await expect(canvasElement.querySelector('[data-tile="memory"]')).toBeNull();
   },
+};
+
+/** A try that answered an earlier try's session: what it cost itself, under which try it is. */
+export const TryCost: Story = {
+  args: { place: 'tryAnswered' },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-fact="Cost"]')).toHaveTextContent('$0.40');
+  },
+};
+
+/** A try a recheck reached, which ran nothing of its own: whose session it is in, in place of a blank. */
+export const TryInASession: Story = {
+  args: { place: 'tryRechecked' },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-fact="Cost"]')).toHaveTextContent("in try 1's session");
+  },
+};
+
+/** The same in a phone's column, nothing wider than it. */
+export const TryInASessionNarrow: Story = {
+  args: { place: 'tryRechecked', width: 360 },
+  play: async ({ canvasElement }) => fits(canvasElement),
 };
 
 /** A wait still standing: headed for a node, its kind, since when it waits, and that nothing comes after it. */

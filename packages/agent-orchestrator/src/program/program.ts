@@ -28,7 +28,7 @@ export const PROGRAM_RESOURCES = { requests: { memory: '128Mi' } } as const;
 export const PROGRAM_HARNESS = 'program';
 
 /** The id every program's task begins with, which the record of the controller and a person's `nemia get runs` tell it by. */
-const PROGRAM_PREFIX = 'program-';
+export const PROGRAM_PREFIX = 'program-';
 
 /**
  * A value's JSON with each object's keys in order, so two filings that differ only in the order their fields were written read alike.
@@ -78,6 +78,13 @@ export const isProgramTaskOf = (factory: string, name: string, id: string) => {
   const head = `${PROGRAM_PREFIX}${factory}-${name}-`;
   return id.startsWith(head) && /^[0-9a-f]{8}$/.test(id.slice(head.length));
 };
+
+/**
+ * Whether `id` is written as `programTaskId` writes the id of any factory's program: its prefix, a name and a digest's eight hex
+ * characters. A run may be named so too, so a caller that acts on the task asks besides that it is long-lived, which no step of a run is.
+ * @param id The task's id.
+ */
+export const isProgramTask = (id: string) => id.startsWith(PROGRAM_PREFIX) && /^.+-[0-9a-f]{8}$/.test(id.slice(PROGRAM_PREFIX.length));
 
 /**
  * What a beat does: each declared id the engine holds no task under is filed, and so is one whose task settled after a stop was asked of

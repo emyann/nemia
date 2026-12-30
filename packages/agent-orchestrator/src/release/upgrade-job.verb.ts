@@ -11,6 +11,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { Context, Effect, Option, Stream } from 'effect';
 import { JOB_PHASE_MEANS, type Upgrade, type UpgradePhase, type UpgradeStart, type UpgradesRead } from 'objects';
+import { JOBS_KEPT_DAYS } from '../forget/own/own.ts';
 import { asked, EngineService, tried, type Engine, type TaskView } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { alive } from '../process/alive.store.ts';
@@ -158,13 +159,13 @@ const lostUpgrade = (record: UpgradeRecord) =>
     details: { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] },
   });
 
-/** The record of the upgrade `id`, refused (`NotFound`) where the store has none, naming where the upgrades are read. */
+/** The record of the upgrade `id`, refused (`NotFound`) where the store has none, saying how long one is kept and where they are read. */
 const recordOf = (home: string, id: string) => {
   const record = readUpgradeRecord(home, id);
   return record === undefined
     ? Effect.fail(
         new NotFound({
-          message: `no upgrade ${id} was started here: GET /api/upgrades names the last one, and Settings starts one.`,
+          message: `no upgrade ${id} is kept here: one that ended is forgotten ${JOBS_KEPT_DAYS} days after it started. GET /api/server?include=upgrades names the last one, and Settings starts one.`,
           details: { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] },
         }),
       )

@@ -12,6 +12,7 @@ import type { FileAnswers } from '../facts/gateOwed.ts';
 import type { Draft } from '../facts/question-draft/questionDraft.ts';
 import { readContextOf, type ViewLends, type ViewPlain } from '../facts/viewContext.ts';
 import type { View } from '../facts/viewParts.ts';
+import { MovingRoot } from './Moving.tsx';
 import { ViewNode } from './ViewNode.tsx';
 
 /** Hears a tick of a thing to do, by the ask's name. */
@@ -42,19 +43,21 @@ export function TriedView({ view, plain }: { view: View; plain: ViewPlain }) {
     }) ?? null;
   return (
     <Ticks value={(ask, done) => setTicked((before) => ({ ...before, [ask]: done }))}>
-      <div className="@container/view min-w-0">
-        <ViewNode
-          view={view}
-          at={view.root}
-          context={{
-            ...read,
-            may: { answer: true, tick: true },
-            data: { ...read.data, draft, amounts, changed, judged, asks },
-            does: { ...read.does, answer: setDraft, amounts: setAmounts, changes: setChanged, files: setJudged },
-            lends: { ...read.lends, Ticking },
-          }}
-        />
-      </div>
+      <MovingRoot>
+        <div className="@container/view min-w-0">
+          <ViewNode
+            view={view}
+            at={view.root}
+            context={{
+              ...read,
+              may: { answer: true, tick: true },
+              data: { ...read.data, draft, amounts, changed, judged, asks },
+              does: { ...read.does, answer: setDraft, amounts: setAmounts, changes: setChanged, files: setJudged },
+              lends: { ...read.lends, Ticking },
+            }}
+          />
+        </div>
+      </MovingRoot>
     </Ticks>
   );
 }

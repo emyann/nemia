@@ -1,14 +1,21 @@
 /**
  * What moves in a list, by the motion rule (`DESIGN.md`, *Motion*), decided by `motionOf`: `MovingGroup` holds the items of one list and
  * `Moving` is one of them, a card that rises in and closes the gap by its place, or a row that rises in and folds; and `useEmptied` says
- * when the list's empty form may be drawn, after the last item has gone. A surface loads Motion's features over them; under one that loads
- * none they draw still. Whoever asked their system for reduced motion sees none of it: items come and go at once.
+ * when the list's empty form may be drawn, after the last item has gone. They need Motion's features over them: with none, what comes
+ * stands where its motion starts, out of sight. The board loads them for itself, and `MovingRoot` holds them for a view drawn alone.
+ * Whoever asked their system for reduced motion sees none of it: items come and go at once.
  */
 'use client';
 
-import { AnimatePresence, LayoutGroup, m, useIsPresent, useReducedMotion } from 'motion/react';
+import { AnimatePresence, domMax, LayoutGroup, LazyMotion, m, useIsPresent, useReducedMotion } from 'motion/react';
 import { useState, type ComponentPropsWithoutRef, type ComponentType, type ElementType, type ReactNode } from 'react';
 import { MOTION, motionOf } from '../facts/motion.ts';
+
+/**
+ * Motion's features over a view drawn from plain data, whose page loads none: they come with the view, so no press is ahead of them.
+ * @param props.children The view.
+ */
+export const MovingRoot = ({ children }: { children: ReactNode }) => <LazyMotion features={domMax}>{children}</LazyMotion>;
 
 /**
  * The items of one list, which come, go and change place together. A change of `view` (a new page of results, a filter, a sort) draws the

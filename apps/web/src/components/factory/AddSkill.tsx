@@ -11,9 +11,9 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import type { SkillGets } from 'objects';
-import { CutFrame, CutPress, TextLink, ReadTrouble } from '@/components/look';
+import { CutFrame, Form, TextLink, ReadTrouble } from '@/components/look';
 import { RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Body, Button, IconButton, Label, ModalDialog, Title } from 'ui/ds';
+import { Body, IconButton, Label, ModalDialog, Title } from 'ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
 import { listedNamesOf, skillAddOfferOf } from '@/lib/skills';
 import { factorySkillTableQuery, librarySkillChoicesQuery, setSkillGets, type LibrarySkillChoice } from '@/lib/api/skills';
@@ -119,12 +119,17 @@ export function AddSkillForm({
   const [gets, setGets] = useState<Asked | null>(null);
   const asked = skill === null || gets === null ? null : { name: skill, gets };
   return (
-    <form
+    <Form
       data-add-skill
-      className="flex min-w-0 flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (asked !== null && !pending) onAdd(asked);
+      refusal={error && <Refusal error={error} not="Not added" />}
+      action={{
+        label: 'Add',
+        onSend: () => {
+          if (asked !== null && !pending) onAdd(asked);
+        },
+        pending,
+        isDisabled: asked === null,
+        onCancel,
       }}
     >
       <LibrarySource skills={skills} skill={skill} onChange={setSkill} />
@@ -136,16 +141,7 @@ export function AddSkillForm({
         .
       </Body>
       {skills.length > 0 && <GetsAsked gets={gets} onChange={setGets} />}
-      <div className="flex flex-wrap items-center gap-2">
-        <CutPress type="submit" data-add-skill-press pending={pending} isDisabled={asked === null}>
-          Add
-        </CutPress>
-        <Button variant="outlined" data-add-skill-cancel onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-      {error !== null && <Refusal error={error} not="Not added" />}
-    </form>
+    </Form>
   );
 }
 

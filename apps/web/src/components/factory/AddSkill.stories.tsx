@@ -41,7 +41,7 @@ export const Asks: Story = {
     await expect(tiles.length).toBe(SKILLS.length + 2);
     for (const radio of page.getAllByRole('radio', { name: /shell-tips|grilling|write-a-decision|Every run|Only where named/ }))
       await expect(radio).not.toBeChecked();
-    await expect(canvasElement.querySelector('[data-add-skill-press]')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Add' })).toBeDisabled();
     await expect(page.queryByRole('textbox')).toBeNull();
     await expect(page.getByRole('link', { name: 'Add to Library' })).toHaveAttribute('href', '/library?add=skill');
   },
@@ -52,9 +52,9 @@ export const Chosen: Story = {
   play: async ({ canvasElement, args }) => {
     const page = within(canvasElement);
     await userEvent.click(page.getByRole('radio', { name: /shell-tips/ }));
-    await expect(canvasElement.querySelector('[data-add-skill-press]')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Add' })).toBeDisabled();
     await userEvent.click(page.getByRole('radio', { name: /Every run/ }));
-    await expect(canvasElement.querySelector('[data-add-skill-press]')).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Add' })).toBeEnabled();
     await userEvent.click(page.getByRole('button', { name: 'Add' }));
     await expect(args.onAdd).toHaveBeenCalledWith({ name: 'shell-tips', gets: 'every-run' });
   },
@@ -65,7 +65,7 @@ const pick = async (canvasElement: HTMLElement) => {
   const page = within(canvasElement);
   await userEvent.click(page.getByRole('radio', { name: /shell-tips/ }));
   await userEvent.click(page.getByRole('radio', { name: /Only where named/ }));
-  await expect(canvasElement.querySelector('[data-add-skill-press]')).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Add' })).toBeEnabled();
 };
 
 /** A skill picked in a narrow column (360 px): the tiles stack and nothing scrolls sideways. */
@@ -108,7 +108,7 @@ export const Nothing: Story = {
   },
 };
 
-/** The api refused the add: its words are shown under the buttons. */
+/** The api refused the add: its words are shown above the buttons. */
 export const Refused: Story = {
   args: { error: new Error('shell-tips is held by the factory already.') },
   play: async ({ canvasElement }) => {

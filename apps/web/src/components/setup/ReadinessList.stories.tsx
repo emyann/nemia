@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { type Readiness, WALL_NEED } from 'objects';
-import { expect } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
+import { atRest } from 'ui/stories/play';
 import { ReadinessList, ReadinessReading } from './ReadinessList';
 import { WallRow } from './WallRow';
 import { seeded } from '../../../.storybook/fixtures/proposals';
@@ -102,6 +103,9 @@ const READY: Readiness = {
   pieces: [{ name: 'service', area: 'service', state: 'met', message: 'the service runs, and lingers after you log out', fixes: [] }],
 };
 
+/** What a fix's Start sends. */
+const onStart = fn();
+
 /** A box as wide as a phone. */
 const PHONE: CSSProperties = { width: 360 };
 
@@ -137,6 +141,31 @@ export const Refused: StoryObj = {
       />
     </div>
   ),
+};
+
+/** A fix that asks first, opened at a phone's width: a field for each answer, why its last start was refused, then Start and Cancel. */
+export const AsksFirst: StoryObj<typeof ReadinessList> = {
+  args: { readiness: HALF, onStart, refused: { key: '//git-identity/0', message: 'git answered nothing: start the fix again' } },
+  render: (args) => (
+    <div style={PHONE}>
+      <ReadinessList {...args} />
+    </div>
+  ),
+  beforeEach: () => {
+    onStart.mockClear();
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Start…' }));
+    const form = within(within(canvasElement).getByRole('form', { name: /^Answers for/ }));
+    await expect(form.getByRole('alert'), "the refusal is the open form's").toBeVisible();
+    await expect(within(canvasElement).getAllByRole('alert')).toHaveLength(1);
+    await userEvent.type(form.getByRole('textbox', { name: 'the name your commits are made under' }), 'Kim');
+    await expect(form.getByRole('button', { name: 'Start' })).toBeDisabled();
+    await userEvent.type(form.getByRole('textbox', { name: 'the email your commits are made under' }), 'kim@example.com{Enter}');
+    await expect(onStart).toHaveBeenCalledTimes(1);
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    atRest();
+  },
 };
 
 /** A harness's Deactivate refused while a run that needs it has not finished, said under it as any refused start is. */

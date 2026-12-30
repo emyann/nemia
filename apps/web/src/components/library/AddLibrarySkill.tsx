@@ -11,9 +11,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { XIcon } from 'lucide-react';
 import type { Catalog, SkillInstallPlan } from 'objects';
-import { CutFrame, CutPress, ReadTrouble } from '@/components/look';
+import { CutFrame, Form, ReadTrouble } from '@/components/look';
 import { Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Button, IconButton, ModalDialog, Title } from 'ui/ds';
+import { IconButton, ModalDialog, Title } from 'ui/ds';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { catalogsQuery } from '@/lib/api/catalogs';
 import { installSkill, librarySkillChoicesQuery, skillInstallPlanQuery, type InstallSource } from '@/lib/api/skills';
@@ -59,12 +59,17 @@ export function AddLibrarySkillForm({
   const { from, wanted } = choice;
   const asked = wanted !== null && plan.kind === 'read' ? { ...wanted, commit: plan.plan.installed.commit } : null;
   return (
-    <form
+    <Form
       data-library-add-skill
-      className="flex min-w-0 flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (asked !== null && !pending) onAdd(asked);
+      refusal={error && <Refusal error={error} not="Not added" />}
+      action={{
+        label: 'Add',
+        onSend: () => {
+          if (asked !== null && !pending) onAdd(asked);
+        },
+        pending,
+        isDisabled: asked === null,
+        onCancel,
       }}
     >
       <SourceSwitch from={from} onChange={choice.setFrom} />
@@ -88,16 +93,7 @@ export function AddLibrarySkillForm({
         />
       )}
       <PlanFacts state={wanted === null ? { kind: 'idle' } : plan} severalHint={from === 'url' && (wanted?.skill ?? '') === ''} />
-      <div className="flex flex-wrap items-center gap-2">
-        <CutPress type="submit" data-library-add-skill-press pending={pending} isDisabled={asked === null}>
-          Add
-        </CutPress>
-        <Button variant="outlined" data-library-add-skill-cancel onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-      {error !== null && <Refusal error={error} not="Not added" />}
-    </form>
+    </Form>
   );
 }
 

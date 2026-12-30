@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Fix, FixStart, ReadinessPiece } from 'objects';
-import { CutPress } from '@/components/look';
-import { TextField } from 'ui/ds';
+import { Form, FormField } from '@/components/look';
+import { Body } from 'ui/ds';
 import { readinessQuery, startFix } from '@/lib/api/readiness';
 import { FollowedFix } from '../setup/FollowedFix';
 import { PieceFixes, type Starts } from '../setup/ReadinessList';
@@ -55,18 +55,28 @@ export function AddressPick({
           onEnded={() => void queryClient.invalidateQueries({ queryKey: readinessQuery.queryKey })}
         />
       )}
-      <form
+      <Form
         data-address-form
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (ready) onClone(address.trim());
+        refusal={
+          refused !== undefined && (
+            <Body component="p" size="small" role="alert" data-volume-refused className="m-0 break-words text-failure">
+              {refused}
+            </Body>
+          )
+        }
+        action={{
+          label: 'Clone',
+          onSend: () => {
+            if (ready) onClone(address.trim());
+          },
+          pending,
+          isDisabled: !ready,
         }}
       >
-        <TextField
+        <FormField
           label="Address"
           placeholder="git@github.com:you/my-app.git"
-          supportingText="https or ssh."
+          hint="https or ssh."
           value={address}
           onChange={setAddress}
           isDisabled={pending}
@@ -76,17 +86,7 @@ export function AddressPick({
             Cloning: a large repository takes a few minutes.
           </p>
         )}
-        {refused !== undefined && (
-          <p role="alert" data-volume-refused className="m-0 text-body-small break-words text-failure">
-            {refused}
-          </p>
-        )}
-        <div>
-          <CutPress type="submit" data-address-clone isDisabled={!ready} pending={pending}>
-            Clone
-          </CutPress>
-        </div>
-      </form>
+      </Form>
     </div>
   );
 }

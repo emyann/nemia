@@ -13,9 +13,9 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
-import { CutFrame, CutPress, ReadTrouble } from '@/components/look';
+import { CutFrame, Form, ReadTrouble } from '@/components/look';
 import { RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Body, Button, IconButton, Label, ModalDialog, Title } from 'ui/ds';
+import { Body, IconButton, Label, ModalDialog, Title } from 'ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
 import { ServerInTile } from './ServerRuns';
 import { serverAddOfferOf } from '@/lib/serverAdd';
@@ -24,7 +24,7 @@ import { addServerToFactory, libraryAddsQuery } from '@/lib/api/storeLibrary';
 
 /**
  * The form: the servers offered, and Add, held until one is chosen and pending while the write is out. A refusal is shown in the api's
- * words under the buttons.
+ * words above the buttons.
  * @param props.servers The library's servers the box offers (`serverAddOfferOf` answered `add`).
  * @param props.pending Whether the write is out.
  * @param props.error The api's refusal of the last add, or null.
@@ -47,12 +47,17 @@ export function AddServerForm({
   const [server, setServer] = useState<string | null>(null);
   const chosen = servers.find((one) => one.name === server);
   return (
-    <form
+    <Form
       data-add-server
-      className="flex min-w-0 flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (chosen !== undefined && !pending) onAdd(chosen);
+      refusal={error && <Refusal error={error} not="Not added" />}
+      action={{
+        label: 'Add',
+        onSend: () => {
+          if (chosen !== undefined && !pending) onAdd(chosen);
+        },
+        pending,
+        isDisabled: chosen === undefined,
+        onCancel,
       }}
     >
       {servers.length === 0 ? (
@@ -77,22 +82,13 @@ export function AddServerForm({
           </RadioTileGroup>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <CutPress type="submit" data-add-server-press pending={pending} isDisabled={chosen === undefined}>
-          Add
-        </CutPress>
-        <Button variant="outlined" data-add-server-cancel onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-      {error !== null && <Refusal error={error} not="Not added" />}
-    </form>
+    </Form>
   );
 }
 
 /**
  * The Add box as an update: what the factory runs now above all the library's server is started with, each line one of them lacks marked,
- * and Update, pending while the write is out. A refusal is shown in the api's words under the buttons.
+ * and Update, pending while the write is out. A refusal is shown in the api's words above the buttons.
  * @param props.server The server as the library holds it, which Update sends.
  * @param props.was The factory's copy, which it replaces; undefined where the factory runs none of it yet.
  * @param props.pending Whether the write is out.
@@ -120,12 +116,17 @@ export function UpdateServerForm({
     { word: 'Update to', one: server, against: was === undefined ? undefined : ({ server: was, change: 'added' } as const) },
   ] as const;
   return (
-    <form
+    <Form
       data-update-server={server.name}
-      className="flex min-w-0 flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!pending) onUpdate(server);
+      refusal={error && <Refusal error={error} not="Not updated" />}
+      action={{
+        label: 'Update',
+        onSend: () => {
+          if (!pending) onUpdate(server);
+        },
+        pending,
+        isDisabled: false,
+        onCancel,
       }}
     >
       {sides.map(({ word, one, against }) => (
@@ -138,16 +139,7 @@ export function UpdateServerForm({
           </Body>
         </section>
       ))}
-      <div className="flex flex-wrap items-center gap-2">
-        <CutPress type="submit" data-update-server-press pending={pending}>
-          Update
-        </CutPress>
-        <Button variant="outlined" data-update-server-cancel onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-      {error !== null && <Refusal error={error} not="Not updated" />}
-    </form>
+    </Form>
   );
 }
 

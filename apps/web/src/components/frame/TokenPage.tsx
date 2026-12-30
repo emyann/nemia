@@ -1,8 +1,8 @@
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { KeyRound, SquareTerminal } from 'lucide-react';
 import { commandLine, OPEN_WORDS } from 'objects';
-import { CutFrame, CutPress, ScanLines, CopyButton } from '@/components/look';
+import { CutFrame, Form, type FormAction, ScanLines, CopyButton } from '@/components/look';
 import { Button, Disclosure, DisclosurePanel, DisclosureTrigger, TextField } from 'ui/ds';
 import type { TokenAsk, TokenAsked } from '@/lib/api/read';
 import { signIn } from '@/lib/api/session';
@@ -50,50 +50,48 @@ export function TokenPage({ asked }: { asked: TokenAsked }) {
   return asked.exposed ? <TokenAskedPage asked={asked} /> : <OpenHerePage asked={asked} />;
 }
 
-/** The token typed, and its sending to the api, which keeps it as this browser's cookie and then reloads the page. */
+/**
+ * The token typed, and its sending to the api, which keeps it as this browser's cookie and then reloads the page: the form's action, and
+ * what the api said of a token it refused.
+ */
 function useTokenSent() {
   const [token, setToken] = useState('');
   const send = useMutation({ mutationFn: (typed: string) => signIn(typed), onSuccess: reload });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const typed = token.trim();
-    if (typed !== '') send.mutate(typed);
-  };
-  return { token, setToken, send, submit };
+  const typed = token.trim();
+  const refusal = send.isError && (
+    <p role="alert" data-token-refused className="text-body-small break-words text-failure">
+      Not kept. The api refused it: {send.error.message}
+    </p>
+  );
+  const action = {
+    label: 'Sign in',
+    onSend: () => {
+      if (typed !== '') send.mutate(typed);
+    },
+    pending: send.isPending,
+    isDisabled: typed === '',
+  } satisfies FormAction;
+  return { token, setToken, send, refusal, action };
 }
 
-/** The kit's field a token is pasted into, what the api said of one it refused, and the press that sends it. */
-function TokenField({ sent }: { sent: ReturnType<typeof useTokenSent> }) {
-  const { token, setToken, send } = sent;
-  const pending = send.isPending;
+/** The kit's field a token is pasted into. */
+function TokenField({ sent: { token, setToken, send } }: { sent: ReturnType<typeof useTokenSent> }) {
   return (
-    <>
-      <TextField
-        data-token-field
-        type="password"
-        label="Token"
-        name="token"
-        autoComplete="off"
-        value={token}
-        isDisabled={pending}
-        onChange={(typed) => {
-          setToken(typed);
-          send.reset();
-        }}
-        className="[--md3-field-notch:var(--md-sys-color-surface-container-low)]"
-        inputClassName="font-mono"
-      />
-      {send.isError && (
-        <p role="alert" data-token-refused className="text-body-small break-words text-failure">
-          Not kept. The api refused it: {send.error.message}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <CutPress pending={pending} type="submit" isDisabled={token.trim() === ''}>
-          {send.isPending ? 'Sending…' : 'Sign in'}
-        </CutPress>
-      </div>
-    </>
+    <TextField
+      data-token-field
+      type="password"
+      label="Token"
+      name="token"
+      autoComplete="off"
+      value={token}
+      isDisabled={send.isPending}
+      onChange={(typed) => {
+        setToken(typed);
+        send.reset();
+      }}
+      className="[--md3-field-notch:var(--md-sys-color-surface-container-low)]"
+      inputClassName="font-mono"
+    />
   );
 }
 
@@ -104,47 +102,48 @@ function OpenHerePage({ asked }: { asked: TokenAsked }) {
   return (
     <ScanLines className="flex min-h-svh items-center justify-center p-6">
       <CutFrame className="w-full max-w-lg">
-        <form
-          data-token-page={asked.reason}
-          data-token-here
-          aria-label="Sign in"
-          className="flex flex-col gap-4 p-6"
-          onSubmit={sent.submit}
-        >
-          <h1 className="flex items-center gap-2 text-title-large">
-            <SquareTerminal aria-hidden className="size-5" />
-            Sign in
-          </h1>
-          <LinkRefusal />
-          {WHY_HERE[asked.reason] && <p className="text-body-medium text-on-surface-variant">{WHY_HERE[asked.reason]}</p>}
-          <div data-token-way className="flex flex-col gap-2">
-            <p className="text-body-medium text-on-surface-variant">On this machine, run:</p>
-            <p className="flex items-center gap-2 bg-surface-container px-3 py-2">
-              <code className="min-w-0 flex-1 font-mono text-body-medium break-all text-on-surface">{OPEN}</code>
-              <CopyButton text={OPEN} />
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <Button variant="outlined" data-token-reload onPress={reload}>
-              Reload
-            </Button>
-          </div>
-          <Disclosure isExpanded={pasting} onExpandedChange={setPasting}>
-            <DisclosureTrigger>Use a token</DisclosureTrigger>
-            <DisclosurePanel isUnstyled>
-              {pasting && (
-                <div className="flex flex-col gap-4 pt-2">
-                  {asked.message && (
-                    <p data-token-said className="font-mono text-body-small break-words text-on-surface-variant">
-                      {asked.message}
-                    </p>
-                  )}
-                  <TokenField sent={sent} />
-                </div>
-              )}
-            </DisclosurePanel>
-          </Disclosure>
-        </form>
+        <div className="p-6">
+          <Form
+            data-token-page={asked.reason}
+            data-token-here
+            label="Sign in"
+            {...(pasting ? { refusal: sent.refusal, action: sent.action } : {})}
+          >
+            <h1 className="flex items-center gap-2 text-title-large">
+              <SquareTerminal aria-hidden className="size-5" />
+              Sign in
+            </h1>
+            <LinkRefusal />
+            {WHY_HERE[asked.reason] && <p className="text-body-medium text-on-surface-variant">{WHY_HERE[asked.reason]}</p>}
+            <div data-token-way className="flex flex-col gap-2">
+              <p className="text-body-medium text-on-surface-variant">On this machine, run:</p>
+              <p className="flex items-center gap-2 bg-surface-container px-3 py-2">
+                <code className="min-w-0 flex-1 font-mono text-body-medium break-all text-on-surface">{OPEN}</code>
+                <CopyButton text={OPEN} />
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <Button variant="outlined" data-token-reload onPress={reload}>
+                Reload
+              </Button>
+            </div>
+            <Disclosure isExpanded={pasting} onExpandedChange={setPasting}>
+              <DisclosureTrigger>Use a token</DisclosureTrigger>
+              <DisclosurePanel isUnstyled>
+                {pasting && (
+                  <div className="flex flex-col gap-4 pt-2">
+                    {asked.message && (
+                      <p data-token-said className="font-mono text-body-small break-words text-on-surface-variant">
+                        {asked.message}
+                      </p>
+                    )}
+                    <TokenField sent={sent} />
+                  </div>
+                )}
+              </DisclosurePanel>
+            </Disclosure>
+          </Form>
+        </div>
       </CutFrame>
     </ScanLines>
   );
@@ -157,24 +156,26 @@ function TokenAskedPage({ asked }: { asked: TokenAsked }) {
   return (
     <ScanLines className="flex min-h-svh items-center justify-center p-6">
       <CutFrame className="w-full max-w-lg">
-        <form data-token-page={ask} aria-label="Sign in" className="flex flex-col gap-4 p-6" onSubmit={sent.submit}>
-          <h1 className="flex items-center gap-2 text-title-large">
-            <KeyRound aria-hidden className="size-5" />
-            Sign in
-          </h1>
-          <LinkRefusal />
-          <p className="text-body-medium text-on-surface-variant">{WHY[ask]}</p>
-          <p data-token-way className="text-body-medium text-on-surface-variant">
-            On the store's machine, run <code className="font-mono text-on-surface">{BOARD_LINK}</code> and open its link.
-          </p>
-          {asked.message && (
-            <p data-token-said className="font-mono text-body-small break-words text-on-surface-variant">
-              {asked.message}
+        <div className="p-6">
+          <Form data-token-page={ask} label="Sign in" refusal={sent.refusal} action={sent.action}>
+            <h1 className="flex items-center gap-2 text-title-large">
+              <KeyRound aria-hidden className="size-5" />
+              Sign in
+            </h1>
+            <LinkRefusal />
+            <p className="text-body-medium text-on-surface-variant">{WHY[ask]}</p>
+            <p data-token-way className="text-body-medium text-on-surface-variant">
+              On the store's machine, run <code className="font-mono text-on-surface">{BOARD_LINK}</code> and open its link.
             </p>
-          )}
-          <p className="text-body-medium text-on-surface-variant">Kept for 30 days after your last visit.</p>
-          <TokenField sent={sent} />
-        </form>
+            {asked.message && (
+              <p data-token-said className="font-mono text-body-small break-words text-on-surface-variant">
+                {asked.message}
+              </p>
+            )}
+            <p className="text-body-medium text-on-surface-variant">Kept for 30 days after your last visit.</p>
+            <TokenField sent={sent} />
+          </Form>
+        </div>
         <section aria-label="Pair browser" className="flex flex-col gap-3 border-t border-outline-variant p-6">
           <p className="text-body-medium text-on-surface-variant">Or pair with a code.</p>
           <PairBrowser />

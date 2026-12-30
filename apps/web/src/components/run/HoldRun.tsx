@@ -10,8 +10,8 @@ import { ShowOlder } from '../agent/ContextPicker';
 import { runsMoved } from '@/lib/runWrites';
 import { sayWritten } from '@/lib/written';
 import { Reading, Refusal } from 'ui/parts';
-import { CutPress } from '@/components/look';
-import { Button, Checkbox, CheckboxGroup, Skeleton, TextField, Title } from 'ui/ds';
+import { Form, FormField } from '@/components/look';
+import { Button, Checkbox, CheckboxGroup, Skeleton, Title } from 'ui/ds';
 
 /**
  * The hold's question, wherever it is asked: the runs a hold may wait on (`holdCandidates`), read before the form is drawn — those not
@@ -86,13 +86,16 @@ function HoldForm({
     },
   });
   return (
-    <form
+    <Form
       data-hold={id}
-      className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        hold.mutate();
-      }}
+      refusal={
+        hold.isError && (
+          <div role="alert" data-hold-refused>
+            <Refusal error={hold.error} not="Not held" />
+          </div>
+        )
+      }
+      action={{ label: 'Hold', onSend: () => hold.mutate(), pending: hold.isPending, isDisabled: false, onCancel: onClose }}
     >
       <Title size="small" component="h2" title="Holds it until ticked runs succeed, or you lift it.">{`Hold ${id}`}</Title>
       <WaitFor
@@ -106,7 +109,7 @@ function HoldForm({
           hold.reset();
         }}
       />
-      <TextField
+      <FormField
         data-hold-why
         label="Why (optional)"
         placeholder="merge conflicts with the run it waits on"
@@ -117,22 +120,8 @@ function HoldForm({
         }}
         maxLength={200}
         isDisabled={hold.isPending}
-        className="w-full"
       />
-      {hold.isError && (
-        <div role="alert" data-hold-refused>
-          <Refusal error={hold.error} not="Not held" />
-        </div>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outlined" size="xsmall" onPress={onClose} isDisabled={hold.isPending}>
-          Cancel
-        </Button>
-        <CutPress pending={hold.isPending} type="submit">
-          {hold.isPending ? 'Holding…' : 'Hold'}
-        </CutPress>
-      </div>
-    </form>
+    </Form>
   );
 }
 

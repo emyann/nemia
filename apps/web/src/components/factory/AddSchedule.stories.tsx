@@ -59,7 +59,7 @@ export const AllScheduled: Story = {
   },
 };
 
-/** The api's refusal of a cron, in its words, under the buttons. */
+/** The api's refusal of a cron, in its words, above the buttons. */
 export const Refused: Story = {
   args: { error: new Error('The cron "soon" is not valid: write five or six fields.') },
   play: async ({ canvasElement }) => {

@@ -48,6 +48,24 @@ export const DESTINATIONS: Readonly<Record<string, Destination>> = {
   '<textarea>': kit('TextField', 'multiline'),
 };
 
+/**
+ * The files that keep a `<form>` of their own, and why each is not the look's `Form`, which holds labelled fields over one action: never
+ * a debt, and held to the tree both ways by `stories.test.ts`. A path is from `src/components`.
+ */
+export const OWN_FORMS: Readonly<Record<string, string>> = {
+  'conversation/Composer.tsx': 'a composer',
+  'factory/InstructionReader.tsx': 'one line: a path and Read',
+  'field/Labels.tsx': 'one line: a field with Add inside it, beside the labels it edits',
+  'gate/Decide.tsx': "a step's answer",
+  'gate/GateWord.tsx': "a gate's answer",
+  'gate/QuestionsForm.tsx': "a step's answer",
+  'gate/Raise.tsx': "a step's answer",
+  'remedy/Blocked.tsx': 'a way out of a refusal: its commands stand between the fields and the button, and it is drawn beside other forms',
+  'setup/PairingApprovals.tsx': 'one line in a list row: a code and Approve',
+  'setup/WallRow.tsx': "the switch's own question: Escape is read on its field and on both its buttons, which a Form does not do",
+  'workflow/WorkflowCostLine.tsx': 'one line: an amount, Save and Clear',
+};
+
 /** The keys a file may go on taking: the map's `exempt` destinations, never held to a baseline. */
 export const EXEMPT: readonly string[] = Object.entries(DESTINATIONS)
   .filter(([, destination]) => destination.kind === 'exempt')

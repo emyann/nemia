@@ -62,7 +62,7 @@ export const Same: Story = {
   },
 };
 
-/** The api's refusal, in its words, under the buttons. */
+/** The api's refusal, in its words, above the buttons. */
 export const Refused: Story = {
   args: { error: new Error('The selector area=? is not valid: write key=value, separated by commas.') },
   play: async ({ canvasElement }) => {

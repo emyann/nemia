@@ -67,8 +67,9 @@ const clock =
   at === undefined
     ? Date.now
     : () => {
-        begun ??= performance.now();
-        return at + performance.now() - begun;
+        const now = performance.now();
+        begun ??= now;
+        return at + (now - begun);
       };
 
 const TEXT = 'A page for the e2e to look at';

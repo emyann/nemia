@@ -6,9 +6,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
-import { CutPress, PendingButton, ReadTrouble } from '@/components/look';
+import { Form, FormField, PendingButton, ReadTrouble } from '@/components/look';
 import { Reading } from 'ui/parts';
-import { Body, Button, IconButton, Menu, Skeleton, TextField } from 'ui/ds';
+import { Body, Button, IconButton, Menu, Skeleton } from 'ui/ds';
 import { clearRules, factoryRulesQuery, writeRules, type FactoryRules } from '@/lib/api/factories';
 import { ink } from 'ui/facts/meaning';
 import { Failure } from './Failure';
@@ -20,35 +20,33 @@ function WholeFile({ words, onSave, onCancel }: { words: string; onSave: (words:
   const writing = useMutation({ mutationFn: (next: string) => onSave(next), onSuccess: onCancel });
   const unchanged = draft.trim() === words.trim();
   return (
-    <form
-      aria-label="The whole rules file"
-      className="flex flex-col gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (draft.trim() && !unchanged) writing.mutate(draft);
+    <Form
+      label="The whole rules file"
+      refusal={
+        writing.isError && (
+          <Body
+            component="p"
+            size="small"
+            role="alert"
+            data-rules-refused
+            className={`font-mono break-words whitespace-pre-wrap ${ink.failure}`}
+          >
+            Not saved: {writing.error.message}
+          </Body>
+        )
+      }
+      action={{
+        label: 'Save',
+        onSend: () => {
+          if (draft.trim() && !unchanged) writing.mutate(draft);
+        },
+        pending: writing.isPending,
+        isDisabled: !draft.trim() || unchanged,
+        onCancel,
       }}
     >
-      <TextField multiline label="Words" value={draft} onChange={setDraft} inputClassName="min-h-60 font-mono" />
-      <div className="flex flex-wrap items-center gap-2">
-        <CutPress type="submit" pending={writing.isPending} isDisabled={!draft.trim() || unchanged}>
-          Save
-        </CutPress>
-        <Button variant="outlined" isDisabled={writing.isPending} onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-      {writing.isError && (
-        <Body
-          component="p"
-          size="small"
-          role="alert"
-          data-rules-refused
-          className={`font-mono break-words whitespace-pre-wrap ${ink.failure}`}
-        >
-          Not saved: {writing.error.message}
-        </Body>
-      )}
-    </form>
+      <FormField mono area="large" label="Words" value={draft} onChange={setDraft} />
+    </Form>
   );
 }
 

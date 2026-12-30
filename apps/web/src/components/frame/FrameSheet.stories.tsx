@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { barValue } from '@/lib/bar';
 import { Unread } from '../../../.storybook/unread';
 import { FrameSheet } from './FrameSheet';
@@ -30,8 +30,12 @@ const meta: Meta<typeof FrameSheet> = {
 };
 export default meta;
 
-/** Docked, showing the gauges: the sheet stands on the page's ground, the floor's rung, as the sidebar beside the page does. */
+/**
+ * Docked, showing the gauges: the sheet stands on the page's ground, the floor's rung, as the sidebar beside the page does.
+ * The gauges' code, which the sheet loads as it opens, is loaded before the story draws.
+ */
 export const Docked: StoryObj<typeof meta> = {
+  loaders: [() => import('./GaugesBar')],
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-frame-sheet="docked"]')).not.toBeNull();
     const [row, sheet] = [
@@ -39,5 +43,6 @@ export const Docked: StoryObj<typeof meta> = {
       canvasElement.querySelector('[data-slot="side-sheet"]')!,
     ];
     await expect(sheet.getBoundingClientRect().height).toBe(row.getBoundingClientRect().height);
+    await within(canvasElement).findByText('This machine');
   },
 };

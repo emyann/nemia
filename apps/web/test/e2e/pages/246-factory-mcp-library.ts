@@ -101,15 +101,15 @@ export default {
       const box = page.locator('[data-add-server]');
       await expectVisible(box, 'Add a server opens the Add box');
       await expectCount(box.locator('input[type="radio"]:checked'), 0, 'no server is chosen at first');
-      await expectCount(box.locator('[data-add-server-press][data-disabled]'), 1, 'and Add waits');
+      await expectCount(box.getByRole('button', { name: 'Add', exact: true, disabled: true }), 1, 'and Add waits');
       await box.locator(`[data-add-server-choice="${SERVER}"]`).click();
-      await expectCount(box.locator('[data-add-server-press]:not([data-disabled])'), 1, 'Add is free once a server is chosen');
+      await expectCount(box.getByRole('button', { name: 'Add', exact: true, disabled: false }), 1, 'Add is free once a server is chosen');
       await photographBothWidths(page, OUT, 'factory-mcp', 'add');
       const answered = page.waitForResponse(
         (r) => r.request().method() === 'GET' && new URL(r.url()).pathname === `/api/namespaces/${factory}/mcpservers`,
         { timeout: WAIT_MS },
       );
-      await box.locator('[data-add-server-press]').click();
+      await box.getByRole('button', { name: 'Add', exact: true }).click();
       const read = (await (await answered).json()) as McpServerList;
       const said = read.items.find((s) => s.metadata.name === SERVER)?.status?.state ?? 'unread';
       const row = section.locator(`[data-library-server="${SERVER}"]`);

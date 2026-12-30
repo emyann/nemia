@@ -60,7 +60,7 @@
     },
     "report": {
       "type": "string",
-      "description": "The report, in markdown: what moved between the two periods, with the numbers `nemia stats` gave, a number nothing measured said as not measured, and the corrections proposed."
+      "description": "The report, in markdown: what moved between the two periods, with the numbers `nemia stats` gave, a number nothing measured said as not measured, the corrections proposed, and how many were left out as declined before, 0 included."
     },
     "corrections": {
       "type": "array",
@@ -208,7 +208,7 @@
               "stale",
               "standing"
             ],
-            "description": "done, its work merged on the base; replaced, a later decision or card took its place; stale, facts it says have moved; standing, it holds as written."
+            "description": "done, its work merged on the base; replaced, a later decision or card took its place; stale, facts it says have moved; standing, it holds as written, or a person declined its change before and nothing newer moved it."
           },
           "why": {
             "type": "string",

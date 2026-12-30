@@ -4,7 +4,7 @@
 import type { StepSpec } from '../step/step.ts';
 import { refusedCheck, tryOf, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import type { Verdict } from '../check/index.ts';
-import { budgetOf, roundSpans, runSpend, sessionTasks, spendKnown, spentWord, stepSpend, type SpendOf } from '../status/status.ts';
+import { budgetOf, roundSpans, runSpend, spendKnown, spentWord, stepSpend, type SpendOf } from '../status/status.ts';
 import { budgetWord, dollars } from '../money/money.ts';
 import { readWords, type Consumed } from '../usage/usage.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
@@ -14,6 +14,7 @@ import { resultBranchesOf } from '../branches/index.ts';
 import { runWords } from '../route/routed/index.ts';
 import type { RunStatusWord } from 'objects';
 import { checksPhase } from '../check/index.ts';
+import { triesThatRan } from '../timeline/index.ts';
 
 /**
  * What is left for a person to do about this run.
@@ -229,10 +230,10 @@ const budgetStopped = (run: Run, name: string, spendOf: SpendOf) => {
 
 /**
  * A step's `cost` line on `nemia decide`, under its `used`: what its current try cost (`used`, as `consumption` reads it) and what it read,
- * by price (`readWords`: `read 21.4M · wrote 412k · peak 167k`, its peak against the step's `context:`) — and for a step whose tries ran
- * more than one session, what they have cost together (`stepSpend`) — then the cap in force on it. Pure. A try at work with no cost yet
- * says what its session has spent so far (`$16.26 so far`, the spend's `live`); `not measured` where nobody measured and nothing was said,
- * never $0, and nothing of what it read where nobody counted that.
+ * by price (`readWords`: `read 21.4M · wrote 412k · peak 167k`, its peak against the step's `context:`) — and for a step more than one
+ * of whose tries ran, in a session of its own or answering an earlier try's (`triesThatRan`), what they have cost together (`stepSpend`) —
+ * then the cap in force on it. Pure. A try at work with no cost yet says what its session has spent so far (`$16.26 so far`, the spend's
+ * `live`); `not measured` where nobody measured and nothing was said, never $0, and nothing of what it read where nobody counted that.
  * @param step The step's spec, or undefined where the workflow no longer has it.
  * @param run The run's record.
  * @param name The step's name.
@@ -244,9 +245,9 @@ export function costLine(step: StepSpec | undefined, run: Run, name: string, use
   const current = used?.costUsd !== undefined ? dollars(used.costUsd) : all.live ? `${dollars(all.live.usd)} so far` : 'not measured';
   const read = readWords(used, step?.context);
   const record = run.steps[name];
-  const sessions = sessionTasks(record).length;
+  const ran = triesThatRan([...(record?.tries ?? []), { taskId: record?.taskId ?? null }]);
   const spent =
-    sessions > 1
+    ran > 1
       ? `${current === 'not measured' ? 'this try not measured' : `${current} this try`}${read ? ` · ${read}` : ''} · ${spendKnown(all) ? spentWord(all) : 'not measured'} over ${tryOf(run, name)} tries`
       : `${current}${read ? ` · ${read}` : ''}`;
   const cap = step ? budgetOf(step, run) : undefined;

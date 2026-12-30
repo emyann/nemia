@@ -39,7 +39,7 @@ describe('the shipped workflow is found last', () => {
   test('Nemia ships stats-review and instructions-review and nothing else, with their agents and skills in the same root', () => {
     assert.deepEqual(BUILTIN_WORKFLOW_NAMES, ['instructions-review', 'stats-review']);
     for (const agent of ['argus.md', 'themis.md']) assert.ok(fs.existsSync(path.join(BUILTIN_WORKFLOWS, 'agents', agent)), agent);
-    for (const skill of ['read-the-stats', 'groom-the-inbox', 'judge-the-instructions'])
+    for (const skill of ['read-the-stats', 'groom-the-inbox', 'judge-the-instructions', 'leave-out-the-declined'])
       assert.ok(fs.existsSync(path.join(BUILTIN_WORKFLOWS, 'skills', skill, 'SKILL.md')), skill);
   });
 

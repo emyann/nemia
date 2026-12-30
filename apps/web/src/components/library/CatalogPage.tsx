@@ -7,6 +7,7 @@ import { Refusal, Instant, SideScroll } from 'ui/parts';
 import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader, Title } from 'ui/ds';
 import { catalogQuery, CATALOGS_KEY, setCatalogTrust } from '@/lib/api/catalogs';
 import { catalogAddAsk } from '@/lib/catalogAdd';
+import { templateSource } from '@/lib/catalogTemplates';
 import { CatalogAddSheet } from './CatalogAddSheet';
 import { CatalogActions } from './CatalogCard';
 
@@ -25,14 +26,17 @@ const trustOf = (word: string) => CATALOG_TRUSTS.find((trust) => trust === word)
 /** A column's heading, in the look's small caps. */
 const HEAD = 'uppercase';
 
-/** The catalog's items: what each is for, whether it is installed, how many factories use it, and its Add where it has one. */
+/** The catalog's items: what each is for, whether it is installed, how many factories use it, and its Add, or a template's Create. */
 function ItemsTable({
   items,
   offered,
+  makes,
   onAdd,
 }: {
   items: readonly CatalogItem[];
   offered: (item: CatalogItem) => boolean;
+  /** The template a factory is made from by the item, as the New factory page's address names it; none for what is no template. */
+  makes: (item: CatalogItem) => string | undefined;
   onAdd: (item: CatalogItem) => void;
 }) {
   return (
@@ -76,6 +80,11 @@ function ItemsTable({
                     Add
                   </Button>
                 )}
+                {makes(item) !== undefined && (
+                  <TextLink to="/new-factory" search={{ template: makes(item) }} aria-label={`Create a factory from ${item.name}`}>
+                    Create
+                  </TextLink>
+                )}
               </Cell>
             </Row>
           ))}
@@ -87,8 +96,9 @@ function ItemsTable({
 
 /**
  * One catalog, under the way back to the Library's Catalogs: where it is read from, the commit it was read at and when, its trust
- * label, which the person sets here, Update and Remove, and its items, each with what it says it is for and whether it is installed. A
- * removal goes back to Catalogs. A write the api refuses is said in its words.
+ * label, which the person sets here, Update and Remove, and its items, each with what it says it is for and whether it is installed, a
+ * template with a link to the New factory form with it chosen. A removal goes back to Catalogs. A write the api refuses is said in its
+ * words.
  * @param props.name The catalog's name.
  */
 export function CatalogPage({ name }: { name: string }) {
@@ -97,6 +107,8 @@ export function CatalogPage({ name }: { name: string }) {
   const { data: catalog } = useSuspenseQuery(catalogQuery(name));
   const [adding, setAdding] = useState<CatalogItem | null>(null);
   const offered = (item: CatalogItem) => catalogAddAsk(catalog.status.shape, name, item, { name: item.name, accepted: [] }) !== null;
+  const makes = (item: CatalogItem) =>
+    catalog.status.shape === 'packages' && item.kind === 'template' ? templateSource(item.name, name) : undefined;
   const set = useMutation({
     mutationFn: setCatalogTrust,
     onSettled: () => queryClient.invalidateQueries({ queryKey: CATALOGS_KEY }),
@@ -137,7 +149,7 @@ export function CatalogPage({ name }: { name: string }) {
         />
         {set.isError && <Refusal error={set.error} not="Not set" />}
       </div>
-      <ItemsTable items={catalog.status.items} offered={offered} onAdd={setAdding} />
+      <ItemsTable items={catalog.status.items} offered={offered} makes={makes} onAdd={setAdding} />
       {adding !== null && <CatalogAddSheet shape={catalog.status.shape} catalog={name} item={adding} onClose={() => setAdding(null)} />}
     </article>
   );

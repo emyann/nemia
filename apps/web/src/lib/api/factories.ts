@@ -16,7 +16,10 @@ import {
   type AccessMode,
   DEFAULT_NAMESPACE,
   type Factory as FactoryObject,
+  FactoryAddPlan,
   type FactoryCommands,
+  type FactoryCreate,
+  FactoryCreated,
   FactoryUpgraded,
   FactoryUpgradePlan,
   type FactoryUpgradeWrite,
@@ -352,6 +355,38 @@ export const createFactory = (name: string) => factories.create({ name });
  */
 export const applyTemplate = (name: string, template: string, sets: readonly string[] = []) =>
   factories.create(sets.length === 0 ? { name, template: { name: template } } : { name, template: { name: template }, sets: [...sets] });
+
+/** A factory to make from a template a catalog lists: its name, the template as `<name>@<catalog>`, and its settings as `--set` words. */
+export type PlannedMake = { readonly name: string; readonly template: string; readonly sets: readonly string[] };
+
+/** How the answer of a make by a plan is read: its preview or its filing; a refusal carries its ways out. */
+const MADE = write(Schema.Union([FactoryCreated, FactoryAddPlan]), 'The factory may be filed: read the factories again.');
+
+/** The body that asks `make`; its settings are sent only where there are any. */
+const makeBody = ({ name, template, sets }: PlannedMake) =>
+  ({ name, template: { name: template }, ...(sets.length === 0 ? {} : { sets }) }) satisfies FactoryCreate;
+
+/**
+ * Preview `make`: the plan the api answered, with its digest; nothing is filed. Rejects with a `WriteRefusal` in the package's words, its
+ * ways out with it.
+ * @param make The factory to make, from a template a catalog lists.
+ */
+export const previewFactory = async (make: PlannedMake) => {
+  const answer = await call((c) => c.factories.create({ query: { dryRun: 'All' }, payload: makeBody(make) }), MADE);
+  if (!('kind' in answer)) throw new UnreadAnswer('a factory preview', 'A filing, not a plan.');
+  return answer;
+};
+
+/**
+ * File `make` by the plan previewed. Rejects with a `WriteRefusal` in the package's words, a plan that is the plan no more included.
+ * @param make The factory to make, as it was previewed.
+ * @param plan The digest of the plan its preview answered.
+ */
+export const makePlanned = async (make: PlannedMake, plan: string) => {
+  const answer = await call((c) => c.factories.create({ query: {}, payload: { ...makeBody(make), plan } }), MADE);
+  if ('kind' in answer) throw new UnreadAnswer('a factory filing', 'A plan, not a filing.');
+  return answer;
+};
 
 /**
  * The names of the factories a person made, the default factory left out, in the order the api lists them: what the welcome's factory

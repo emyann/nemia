@@ -6,7 +6,7 @@
  * is drawn at once.
  */
 import type { ReactNode, Ref, RefObject } from 'react';
-import type { FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
+import type { FactoryAddPlan, FactoryUpgradePlan, FactoryUpgradeWrite } from 'objects';
 import { CutPress, PendingButton } from '@/components/look';
 import { Moving, MovingGroup } from 'ui/parts';
 import { RefusalBox } from '@/components/remedy/RefusalBox';
@@ -16,8 +16,8 @@ import { focusRing } from 'ui/ds/utils';
 import { upgradeOffer } from '@/lib/upgradeOffer';
 import { usePreviewed } from './usePreviewed';
 
-/** One section of the plan: its heading and its lines, marked by its name for the tests. */
-function Part({ name, title, tone, children }: { name: string; title: string; tone?: 'yours' | 'failure'; children: ReactNode }) {
+/** One section of a plan: its heading and its lines, marked by its name for the tests. */
+export function Part({ name, title, tone, children }: { name: string; title: string; tone?: 'yours' | 'failure'; children: ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col gap-1" data-plan-section={name}>
       <Title size="small" component="h3" className={tone === 'yours' ? 'text-yours' : tone === 'failure' ? 'text-failure' : undefined}>
@@ -29,7 +29,7 @@ function Part({ name, title, tone, children }: { name: string; title: string; to
 }
 
 /** A list of lines, each broken wherever it must so none runs past the column. */
-function Lines({ lines, mono = false }: { lines: readonly string[]; mono?: boolean }) {
+export function Lines({ lines, mono = false }: { lines: readonly string[]; mono?: boolean }) {
   return (
     <ul className="flex flex-col gap-1">
       {lines.map((line) => (
@@ -99,6 +99,37 @@ function Merged({ merge }: { merge: FactoryUpgradePlan['merge'] }) {
 }
 
 /**
+ * What a plan installs, each kind under its words; nothing where it installs none.
+ * @param props.installs What the api's dry run says it installs; absent where it says none.
+ */
+export function InstallsPart({ installs }: { installs: FactoryAddPlan['installs'] | undefined }) {
+  const rows = installs === undefined ? [] : INSTALLS.map(([key, title]) => ({ key, title, lines: installs[key] }));
+  const held = rows.filter(({ lines }) => lines.length > 0);
+  if (held.length === 0) return null;
+  return (
+    <Part name="installs" title="Installs">
+      {held.map(({ key, title, lines }) => (
+        <div key={key} className="flex min-w-0 flex-col gap-1" data-plan-installs={key}>
+          <Body size="small" component="p" className="text-on-surface-variant">
+            {title}
+          </Body>
+          <Lines lines={lines} mono={key !== 'reads'} />
+        </div>
+      ))}
+    </Part>
+  );
+}
+
+/** Says of a plan the api marks `personOnly` that only a person may approve it, and why. */
+export function PersonOnly() {
+  return (
+    <Body size="medium" component="p" data-person-only>
+      A person approves this: it runs code from a catalog nobody vouched for.
+    </Body>
+  );
+}
+
+/**
  * An upgrade plan drawn whole: the wall this machine lacks where the version counts on one, the add-ons it moves or renames and the files
  * that follow, what it would break, what it installs, the settings it drops, its conflicts and the files that merge cleanly. Each section
  * is marked `data-plan-section`; a section with nothing to say is not drawn.
@@ -106,8 +137,6 @@ function Merged({ merge }: { merge: FactoryUpgradePlan['merge'] }) {
  * @param props.versions Holds the line of its versions, for the caller that gives it the focus; none where nobody does.
  */
 export function UpgradePlanView({ plan, versions }: { plan: FactoryUpgradePlan; versions?: Ref<HTMLDivElement> }) {
-  const installs = plan.installs;
-  const rows = installs === undefined ? [] : INSTALLS.filter(([key]) => installs[key].length > 0);
   const relies = plan.relies ?? [];
   return (
     <div className="flex min-w-0 flex-col gap-4" data-upgrade-plan>
@@ -152,18 +181,7 @@ export function UpgradePlanView({ plan, versions }: { plan: FactoryUpgradePlan; 
           <Lines lines={relies.map(reliedLine)} />
         </Part>
       )}
-      {rows.length > 0 && installs !== undefined && (
-        <Part name="installs" title="Installs">
-          {rows.map(([key, title]) => (
-            <div key={key} className="flex min-w-0 flex-col gap-1" data-plan-installs={key}>
-              <Body size="small" component="p" className="text-on-surface-variant">
-                {title}
-              </Body>
-              <Lines lines={installs[key]} mono={key !== 'reads'} />
-            </div>
-          ))}
-        </Part>
-      )}
+      <InstallsPart installs={plan.installs} />
       {plan.next.dropped.length > 0 && (
         <Part name="dropped" title="Settings dropped">
           <Lines lines={plan.next.dropped} mono />

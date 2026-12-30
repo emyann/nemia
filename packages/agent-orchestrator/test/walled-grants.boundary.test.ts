@@ -131,7 +131,7 @@ const filed = async (t: TestContext) => {
   );
   const workspaceOf = (step: string) => run.steps[step].workspace ?? run.workspace;
   const artifacts = path.join(root, 'runs', id, 'artifacts');
-  return { root, repo, codexHome, tmp, artifacts, workspaceOf, turn: turn.id, homed, placed, turned, frozen: runHomeAt(root, run) ?? '' };
+  return { root, repo, tmp, artifacts, workspaceOf, turn: turn.id, homed, placed, turned, frozen: runHomeAt(root, run) ?? '' };
 };
 
 /** A path a session may write: why it is safe, or, where it is not yet, what is wrong with it and the part or card that owes closing it. */
@@ -180,11 +180,6 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         { path: path.join(at.artifacts, 'placed'), why: "the step's own files folder, which later steps read as data" },
         { path: `${at.placed}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
         ...cloneFor('placed'),
-        {
-          path: at.codexHome,
-          why: 'every session on Codex shares its settings and sign-in',
-          owed: 'card: A Codex session has its own home',
-        },
         ...onMac(at.tmp),
       ],
     },

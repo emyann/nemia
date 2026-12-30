@@ -5,9 +5,9 @@
  * once and hands the root down (`AE_ROOT_READER`). A second reader is the load-time read that wrote
  * `~/.agent-engine/parent/ae_t_1.json` on the person's own machine while a test ran.
  *
- * And `os.homedir()` is read in six files and no more (`HOMEDIR_ALLOWED`): the CLI's entry, for the store's default, the wall backend,
- * for the empty home it gives a walled session, and the four
- * that find a harness's own configuration — Claude Code's `~/.claude` and `~/.claude.json`, Codex's `~/.codex`. Those are the
+ * And `os.homedir()` is read in four files and no more (`HOMEDIR_ALLOWED`): the CLI's entry, for the store's default, the wall backend,
+ * for the empty home it gives a walled session, and the two that
+ * find a harness's own configuration — Claude Code's `~/.claude` and `~/.claude.json`, Codex's `~/.codex`. Those are the
  * harness's home and not the engine's store: a harness really does keep its sessions there, and `CLAUDE_CONFIG_DIR` and `CODEX_HOME`
  * are what move them. A new `os.homedir()` in a store, a service or a core file is refused here, since that is where a silent fallback
  * to the person's own store would live.
@@ -25,7 +25,7 @@ const SRC = path.join(import.meta.dirname, '..', 'src');
 const AE_ROOT_READER = 'cli/main.ts';
 
 /**
- * The modules that may read `os.homedir()`, each with what home it reads: the CLI's entry, for the engine's store, and the three that
+ * The modules that may read `os.homedir()`, each with what home it reads: the CLI's entry, for the engine's store, and the two that
  * find a harness's own configuration, which lives in the person's home whatever the engine's root is. Four in all, and the sweep
  * refuses a stale entry, so the count here and the record cannot drift apart unnoticed.
  */
@@ -33,8 +33,7 @@ const HOMEDIR_ALLOWED: Readonly<Record<string, string>> = {
   'cli/main.ts': "the engine's store, AE_ROOT's default",
   'harness/claude/trust.ts': "Claude Code's own ~/.claude.json, and the home it never keeps a trust for",
   'harness/wall-backend.ts': 'the home a walled session finds empty, and the folder no session may read',
-  'harness/codex/codex.ts': "Codex's own configuration, under CODEX_HOME or ~/.codex",
-  'harness/codex/transcript.ts': "Codex's own sessions, under CODEX_HOME or ~/.codex",
+  'harness/codex/folder.ts': "Codex's own home, under CODEX_HOME or ~/.codex",
 };
 
 /** `text` with every comment blanked and its line breaks kept, so a store named in prose is passed over. */

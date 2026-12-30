@@ -168,10 +168,10 @@ const RunFileSchema = Schema.StructWithRest(
         inUsePeakBytes: Schema.optionalKey(Schema.Finite),
       }),
     ),
-    /** The harness's own id this run resumed, kept only for a spec whose printed totals carry the parent's. */
+    /** The harness's own id this run resumed, the host's word: its conversation is then this run's to grow (`recordTaken`). */
     resumeFrom: Schema.optionalKey(Schema.String),
     /**
-     * The totals its parent printed, read once at the spawn of a run that kept `resumeFrom`, and taken off its own: each
+     * The totals its parent printed, read once at the spawn of a run of a harness that carries them on, and taken off its own: each
      * absent when the parent printed none, `{}` when there was no parent. Absent from a run file spawned before it was
      * written, whose parent is looked for among the run files instead.
      */
@@ -199,7 +199,7 @@ const RunFileSchema = Schema.StructWithRest(
      */
     harnessFolder: Schema.optionalKey(Schema.String),
     /**
-     * The config folder of its own a walled session ran under (`SpawnRequest.sessionFolder`), written by the spawn: where its record is
+     * The harness folder of its own a walled session ran under (`SpawnRequest.sessionFolder`), written by the spawn: where its record is
      * until the host takes it back. Absent with no wall, and from a run started before a session had one, which is read to its end in
      * its `harnessFolder`.
      */

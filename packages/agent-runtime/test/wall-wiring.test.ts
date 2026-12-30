@@ -1,7 +1,7 @@
 /**
  * The wiring the wall's proof does not see: a detached run's harness command is the backend's `wrap` of it, written into the run file's
- * plan so the worker, which stays outside the wall, spawns the wrapped command; the harness's own folders, and what a task has it read,
- * reach `place`; and a backend that wraps with no scope leaves the run unscoped.
+ * plan so the worker, which stays outside the wall, spawns the wrapped command; what a task has it read reaches
+ * `place`, and of a detached harness's own folders none does; and a backend that wraps with no scope leaves the run unscoped.
  */
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -33,16 +33,16 @@ const marking = (marker: string, seen: Given[]) =>
     },
   }) satisfies Backend;
 
-test('a detached run starts the wrapped command, with its harness folders, and no scope', async (t: TestContext) => {
+test('a detached run starts the wrapped command, with what it reads, and no scope', async (t: TestContext) => {
   const root = scratch('ae-wall-wiring-');
   const cwd = scratch('ae-wall-wiring-cwd-');
   const marker = path.join(cwd, 'walled');
   const seen: Given[] = [];
-  const spec: HarnessSpec = { ...commandHarness, own: () => ['/an/own/folder'], reads: () => ['/a/prompt.md'] };
+  const spec: HarnessSpec = { ...commandHarness, reads: () => ['/a/prompt.md'] };
   const ops = detachedOps(spec, root, { backend: marking(marker, seen) });
   await Effect.runPromise(ops.spawn({ name: 'ae/wall/1', brief: '', cwd, harness: 'command', config: { command: ['true'] } }));
   await until(t, () => fs.existsSync(marker), 'the wrapped command to run', { everyMs: 50 });
-  assert.deepEqual(seen, [{ own: ['/an/own/folder'], reads: ['/a/prompt.md'] }]);
+  assert.deepEqual(seen, [{ own: [], reads: ['/a/prompt.md'] }]);
   const run = JSON.parse(fs.readFileSync(path.join(root, 'runs', 'command', 'ae_wall_1.json'), 'utf8')) as { cmd: string; scoped?: true };
   assert.equal(run.cmd, 'sh');
   assert.equal(run.scoped, undefined);

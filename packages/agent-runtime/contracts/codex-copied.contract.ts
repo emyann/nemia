@@ -13,7 +13,13 @@ import { type Implementation, spec } from '@emyann/tsverify';
 
 /** The modes a stored sign-in names that this runtime knows, in Codex's own spelling. */
 export type CodexAuthMode =
-  'apikey' | 'chatgpt' | 'chatgptAuthTokens' | 'agentIdentity' | 'personalAccessToken' | 'bedrockApiKey' | 'bedrockAccessKeys';
+  | 'apikey'
+  | 'chatgpt'
+  | 'chatgptAuthTokens'
+  | 'agentIdentity'
+  | 'personalAccessToken'
+  | 'bedrockApiKey'
+  | 'bedrockAccessKeys';
 
 /**
  * Codex's sign-in as its file holds it: the mode it names, null where it names none, `other` for a word this runtime does not know; whether

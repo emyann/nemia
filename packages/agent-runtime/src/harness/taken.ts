@@ -193,7 +193,9 @@ export const leftRecordOf = (folders: RecordFolders, id: string | undefined, res
 
 /** Where a harness keeps a conversation, for the host to take one back: in a folder the session wrote, and in the host's. */
 export type RecordPlace = {
-  /** The record `id` in the session's own folder, each folder on the way a folder itself and the record a regular file; undefined for none. */
+  /**
+   * The record `id` in the session's own folder, each folder on the way a folder itself and the record a regular file; undefined for none.
+   */
   readonly own: (sessionFolder: string, id: string) => string | undefined;
   /** The record the host keeps under `id`, its folder `harnessFolder` looked in first; undefined for none. */
   readonly kept: (id: string, harnessFolder: string) => string | undefined;
@@ -207,9 +209,9 @@ export type RecordPlace = {
  * How a harness that keeps its conversations as `place` says has one taken back, asked of what a session that has ended left and whether
  * its folder stays (`copyAlone`), for a session nobody has seen the last process of yet: the conversation goes into the host's folder, by
  * `recordTaken`, and the session's folder is removed; kept where the record is left, since it is then the only copy. Answers what became of
- * the record, undefined where the session left none. Harmless when repeated. The modes the session took off its folders are given back first,
- * but for a copy alone, whose session may still run: what it made unreadable is then no record yet. Throws where the host's folder cannot be
- * written.
+ * the record, undefined where the session left none. Harmless when repeated. The modes the session took off its folders are given back
+ * first, but for a copy alone, whose session may still run: what it made unreadable is then no record yet. Throws where the host's folder
+ * cannot be written.
  * @param place Where the harness keeps a conversation.
  */
 export const recordsTakenBy =

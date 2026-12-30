@@ -83,15 +83,15 @@ export type SpawnRequest = {
   mcpTokenFiles?: Readonly<Record<string, string>>;
   /**
    * The folder a walled session's harness reads its login from, granted to read: a copy with no refresh token, which the host keeps fresh
-   * (`claude/handed.ts`). A path of this machine at one start, worked out at each spawn and never on `config`, which is journalled.
-   * Absent: the harness reads its own credentials folder.
+   * (`claude/handed.ts`, `codex/handed.ts`). A path of this machine at one start, worked out at each spawn and never on `config`, which is
+   * journalled. Absent: the harness reads its own credentials folder.
    */
   credentialsFolder?: string;
   /**
    * The config folder a walled session's harness runs under, inside its run's own folder: the one it writes, made ready by the host and
-   * removed once the host has taken its conversation back into the task's harness folder (`claude/taken.ts`). A path of this machine at one
-   * start, worked out at each spawn and never on `config`, which is journalled. Absent: the harness runs under `config.harnessFolder`, or
-   * its own where the task names none.
+   * removed once the host has taken its conversation back into the task's harness folder (`claude/taken.ts`, `codex/home.ts`). A path of
+   * this machine at one start, worked out at each spawn and never on `config`, which is journalled. Absent: the harness runs under
+   * `config.harnessFolder`, or its own where the task names none.
    */
   sessionFolder?: string;
   /**

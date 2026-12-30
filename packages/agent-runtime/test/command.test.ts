@@ -339,5 +339,7 @@ describe('file(): command, niceness and env go to the harnesses that take them, 
     const r = { name: 'ae/t/1', brief: 'b', cwd: '/r' };
     assert.deepEqual(codex.command({ ...r, config: { env: { CI: '1' } } }).env, { CI: '1' });
     assert.equal(codex.command(r).env, undefined, 'none given, none laid');
+    const homed = codex.command({ ...r, sessionFolder: '/run.own/codex', config: { env: { CI: '1' } } });
+    assert.deepEqual(homed.env, { CI: '1', CODEX_HOME: '/run.own/codex' }, 'a home of its own is laid beside it');
   });
 });

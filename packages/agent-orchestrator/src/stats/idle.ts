@@ -56,6 +56,7 @@ export const overallActivityOf: OverallActivityOf = (factories) => {
  * @param now Its state now, or null where the factory is gone.
  * @param at The instant of the look.
  * @param gapMs How long the daemon may go without looking before the time between counts as not seen.
+ * @public Exported for tsverify, which proves it by its contract.
  */
 export const spanMove: SpanMoveOf = (span, now, at, gapMs) => {
   const lapsed = span !== null && at - span.seenMs > gapMs;

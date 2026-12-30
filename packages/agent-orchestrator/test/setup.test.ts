@@ -252,7 +252,7 @@ test('a step whose install waits for memory says so, and says it no more once th
     assert.deepEqual(await queuedIn(id), { implement: { task: 'install', wait }, review: null }, when);
     const row = await rowOf(id, 'implement');
     names(row.note, 'install', 'memory', '1.3Gi', '512Mi');
-    assert.deepEqual([row.reason, 'on' in row ? row.on : null], ['Waiting', null], 'the board draws it queued');
+    assert.deepEqual([row.reason, 'on' in row ? row.on : null], ['Pending', null], 'due, and on nothing else');
     await pass(id);
   }
   stage.board().settle(install, 'working');

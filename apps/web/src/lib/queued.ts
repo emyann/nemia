@@ -1,7 +1,7 @@
 /**
  * The one sentence that says why a task filed to start has not, worded from the closed words the api serves (`QueuedFor`): a step's
- * session or its check, and the server's upgrade, each say it through here, so the head of a step, the band over its talk and the
- * upgrade panel never say it two ways.
+ * session, its check or its install, and the server's upgrade, each say it through here, so the head of a step, the band over its talk and
+ * the upgrade panel never say it two ways.
  */
 import type { QueuedFor, QueuedTask } from 'objects';
 
@@ -31,8 +31,8 @@ export const queuedSaid = (wait: QueuedFor, what = 'It') => {
 };
 
 /**
- * Why a step is queued, in the few words a runs-page row says after `queued`: for memory, with what its session or its check needs,
- * what is free and what is kept for a person's turn; for a slot, with its pool's ceiling; or while the server is paused.
+ * Why a step is queued, in the few words a runs-page row says after `queued`: for memory, with what its session, its check or its install
+ * needs, what is free and what is kept for a person's turn; for a slot, with its pool's ceiling; or while the server is paused.
  * @param queued The step's `queuedFor`: which task waits, and why.
  */
 export const queuedWords = (queued: { task: QueuedTask; wait: QueuedFor }) => {
@@ -43,9 +43,11 @@ export const queuedWords = (queued: { task: QueuedTask; wait: QueuedFor }) => {
   return `for memory: its ${task} needs ${memoryWord(wait.needBytes)}, ${memoryWord(wait.roomBytes)} free${kept}`;
 };
 
+/** What waits, as a step's sentence opens. */
+const OPENS: Readonly<Record<QueuedTask, string>> = { session: 'Its session', check: 'Its check', install: 'Its install' };
+
 /**
- * Why a step waits to start, as its head and the band over its talk say it: its session's wait, or its check's.
+ * Why a step waits to start, as its head and the band over its talk say it: its session's wait, its check's or its install's.
  * @param queued The step's `queuedFor`: which task waits, and why.
  */
-export const stepQueuedSaid = (queued: { task: QueuedTask; wait: QueuedFor }) =>
-  queuedSaid(queued.wait, queued.task === 'check' ? 'Its check' : 'Its session');
+export const stepQueuedSaid = (queued: { task: QueuedTask; wait: QueuedFor }) => queuedSaid(queued.wait, OPENS[queued.task]);

@@ -376,9 +376,16 @@ const Unassigned = Schema.Struct({
 
 /**
  * An install a run waited on: its task, which another run may have filed for a clone both need; how many of that folder the run filed
- * itself, which numbers the next one; whether a pass has told its end; and what made it due.
+ * itself, which numbers the next one; whether a pass has told its end; what made it due; and the steps a pass left out to wait for it,
+ * absent where none was, and on a record written before they were.
  */
-const Install = Schema.Struct({ task: Schema.String, filed: Schema.Finite, told: Schema.Boolean, because: Schema.String });
+const Install = Schema.Struct({
+  task: Schema.String,
+  filed: Schema.Finite,
+  told: Schema.Boolean,
+  because: Schema.String,
+  steps: Schema.optional(Schema.Array(Schema.String)),
+});
 
 /**
  * The last failure of a duty of a run's setup, by the step it was done for: why, in words, when, how many times in a row, and the worktree

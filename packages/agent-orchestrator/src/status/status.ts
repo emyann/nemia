@@ -675,6 +675,16 @@ export const RAISED_AFTER_MS = 30 * 60_000;
 export const CHECK_PRIORITY = 2;
 
 /**
+ * The priority of the install of a worktree's packages, filed before the step that works there: a check's. Above every session's filing,
+ * since the step it is for stands in no queue until it ends: among the sessions it would wait for room once for its install and once for
+ * itself. A newer run's install so goes before an older run's waiting session, but asks no more than a session does and gives it back
+ * in the minute or so an install takes, and its step then waits at its own priority. Level with the checks, and with a step raised after
+ * `RAISED_AFTER_MS`, the oldest filed first: either has work done or a long wait behind it. Below a command asked (`EXEC_PRIORITY`), which
+ * somebody is stopped for. It may start in the memory a check may (`keptOf`), so the install before a person's turn does too.
+ */
+export const INSTALL_PRIORITY = CHECK_PRIORITY;
+
+/**
  * The priority of a command asked in a run's folder (`nemia exec`): above every filing of the work, since the program or the person that
  * asked it is stopped until it ends, and so is the run behind it. Above `CHECK_PRIORITY` and not at it, since a step that has waited
  * `RAISED_AFTER_MS` is raised to that one: level with it, a command asked again, whose filing is always the latest, would go behind
@@ -694,8 +704,8 @@ export const PROGRAM_PRIORITY = 10;
  * The priority of a turn a person is waiting on: the next turn after they answered a step, a try or a round they asked for (a `Retry` or a
  * `Round` `by: 'ask'`), and an upgrade they started. Above every filing of the work, the commands asked and the programs
  * (`PROGRAM_PRIORITY` and below), below Nemia's own session, so it goes before every waiting task but hers; and the threshold of the room
- * the engine keeps for such turns (`keptRoom`, `WF_KEPT_TURNS`), whose places nothing below it takes, and whose memory only a check or a
- * command asked does. Nothing running is stopped for it, and it is read at admission and nowhere else.
+ * the engine keeps for such turns (`keptRoom`, `WF_KEPT_TURNS`), whose places nothing below it takes, and whose memory only a check, an
+ * install or a command asked does. Nothing running is stopped for it, and it is read at admission and nowhere else.
  */
 export const ASKED_PRIORITY = 1000;
 

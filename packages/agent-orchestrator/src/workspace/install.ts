@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { InstallMoved } from '../../contracts/install-move.contract.ts';
-import type { Run } from '../record/record.ts';
+import { runTasks, type Run } from '../record/record.ts';
 
 /**
  * What a pass does about the install of a folder's dependencies: an end is told before anything else, an install at work is waited for, and
@@ -46,6 +46,23 @@ export const isInstallTask = (taskId: string) => /-install\.[0-9a-f]{12}\.\d+$/.
  * @param run The run.
  */
 export const installsWaited = (run: Pick<Run, 'installs'>) => Object.values(run.installs ?? {}).filter((install) => !install.told);
+
+/**
+ * The tasks of the installs a run waits on that keep a step from being filed, that step alone where one is named: none for a run that was
+ * cancelled or whose worktrees were removed, nothing more of which is filed.
+ * @param run The run.
+ * @param step The step kept waiting; every one where not given.
+ */
+export const installsHolding = (run: Pick<Run, 'installs' | 'cancelledAt' | 'pruned'>, step?: string) =>
+  run.cancelledAt || run.pruned
+    ? []
+    : installsWaited(run).flatMap(({ task, steps = [] }) => ((step === undefined ? steps.length > 0 : steps.includes(step)) ? [task] : []));
+
+/**
+ * Every task a run's judgement reads: those its steps filed (`runTasks`), and the installs that keep one from being filed.
+ * @param run The run.
+ */
+export const judgedTasks = (run: Pick<Run, 'steps' | 'installs' | 'cancelledAt' | 'pruned'>) => [...runTasks(run), ...installsHolding(run)];
 
 /**
  * Every install task the run filed itself, never one of another run's it waited on.

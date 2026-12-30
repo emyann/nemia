@@ -205,9 +205,9 @@ const ranNote = (step: StepView, ranMs: number | null) =>
   ranMs === null ? '' : `${(step.current?.try ?? 0) > 1 ? 'its last try ran' : 'ran'} ${durationWords(ranMs, 'minute')}`;
 
 /**
- * The time box of each kind: at work for how long and since when, but queued, at rest, where its session or its check waits for room
- * (`queuedFor`: since its session ended where its check waits, else since it was filed), waiting since its session ended, done or
- * failed at its end and how long it ran, and to come after the steps it waits for.
+ * The time box of each kind: at work for how long and since when, but queued, at rest, where its session, its check or its install waits
+ * for room (`queuedFor`: since its session ended where its check or its install waits, else since it was filed), waiting since its session
+ * ended, done or failed at its end and how long it ran, and to come after the steps it waits for.
  */
 function timeOf(step: StepView, state: StepState, kind: StepKind, now: Date) {
   const { start, end, ranMs } = sessionOf(step);
@@ -318,8 +318,8 @@ function gateWords(step: StepView, now: Date) {
 }
 
 /**
- * The head's one note, the first that says something: why its session or its check waits to start (`stepQueuedSaid`), the agent's last
- * line, the calls its harness denied, its check's refusal, then its gate's words; null when none does.
+ * The head's one note, the first that says something: why its session, its check or its install waits to start (`stepQueuedSaid`), the
+ * agent's last line, the calls its harness denied, its check's refusal, then its gate's words; null when none does.
  */
 function noteOf(step: StepView, state: StepState, now: Date) {
   if (state === 'queued' && step.queuedFor) return { text: stepQueuedSaid(step.queuedFor), icon: 'info' } satisfies CardNote | null;

@@ -15,6 +15,7 @@ import type { BranchReader } from '../branches/branches.store.ts';
 import { doneWith } from '../views/views-words.ts';
 import { runOver } from '../run-ending/run-ending.ts';
 import { runTasks, type Run } from '../record/record.ts';
+import { judgedTasks } from '../workspace/index.ts';
 import type { StepSpec } from '../step/step.ts';
 import { namesPrograms, programsStanding } from '../program/program.verb.ts';
 import type { ProgramStanding } from '../program/index.ts';
@@ -41,15 +42,16 @@ import { unjudgedWord, type Parents } from '../views/views.verb.ts';
 export const BRIEF_LEFT_OUT = '(brief left out of the judgement: read the task from the engine)';
 
 /**
- * The views `run` is judged on: those of its own tasks and of the tasks of the runs it waits on or is held until, each with its brief
- * left out (`BRIEF_LEFT_OUT`), so a kept judgement holds none of the listing's other views nor any brief.
+ * The views `run` is judged on: those of its own tasks, of the installs that keep a step of it from being filed (`judgedTasks`) and of
+ * the tasks of the runs it waits on or is held until, each with its brief left out (`BRIEF_LEFT_OUT`), so a kept judgement holds none of
+ * the listing's other views nor any brief.
  * @param run The run judged.
  * @param tasksOf The tasks of each run the listing read, by run id.
  * @param views The listing's views of every task it read.
  */
 const judgedViews = (run: Run, tasksOf: ReadonlyMap<string, readonly string[]>, views: Views) => {
   const ids = [
-    ...runTasks(run),
+    ...judgedTasks(run),
     ...[...(run.after ?? []), ...(run.cancelledAt ? [] : (holdOf(run)?.until ?? []))].flatMap((id) => tasksOf.get(id) ?? []),
   ];
   const out = new Map<string, TaskView>();
@@ -167,7 +169,7 @@ export const judgementsOf = Effect.fn('judgementsOf')(function* (
 
 /**
  * `run` judged off the views a tick's pass read of its tasks (`RunRead`), where they are every task it has — a run's tries and checks
- * (`runTasks`) — and it waits on no run and is held until none, whose tasks the pass did not read: the same judgement `judgementsOf`
+ * (`judgedTasks`) — and it waits on no run and is held until none, whose tasks the pass did not read: the same judgement `judgementsOf`
  * makes (`judgedOne`) without listing the tasks again. Undefined where the pass's views fall short of that, so the caller judges it
  * off a listing as it always did.
  * @param e The engine, which a task the views lack is viewed through.
@@ -188,7 +190,7 @@ export const judgementOfRead = Effect.fn('judgementOfRead')(function* (
   programs: ProgramsHeld = {},
 ) {
   if (run.after?.length || (holdOf(run) && !run.cancelledAt)) return undefined;
-  if (!runTasks(run).every((id) => read.views.has(id))) return undefined;
+  if (!judgedTasks(run).every((id) => read.views.has(id))) return undefined;
   const listed: Listed = { views: read.views, tasksOf: new Map(), unreadable: new Map() };
   const one = yield* judgedOne(e, home, run, listed, git, programs, store);
   return one.judgement !== undefined && waitsAtGate(one.judgement.judged) ? undefined : one;

@@ -1,9 +1,10 @@
 /**
  * A run's worktree given its `node_modules` before anything is filed in it, on the pass's side: what the disk alone settles is done here
- * and now (`worktree.store.ts`), and an npm install is filed as a task of the engine on the `command` harness, walled as a check is, with
- * the folder, what the run's place says it needs besides itself, a cache of its own and no sign-in. A pass never waits for it, since the
- * engine that runs it ticks on the same loop: what waits on the folder is left out of the pass, and a later one reads where the task stands
- * (`installMove`). The checkout of a clone Nemia keeps is installed the same way, one task for every run that needs it.
+ * and now (`worktree.store.ts`), and an npm install is filed as a task of the engine on the `check` harness, walled as a check is, admitted
+ * by an amount and at a rank of its own (`installMemoryRequest`, `INSTALL_PRIORITY`), with the folder, what the run's place says it needs
+ * besides itself, a cache of its own and no sign-in. A pass never waits for it, since the engine that runs it ticks on the same loop: what
+ * waits on the folder is left out of the pass, and a later one reads where the task stands (`installMove`). The checkout of a clone Nemia
+ * keeps is installed the same way, one task for every run that needs it.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,12 +15,13 @@ import { checkMounts } from '../check/check-mounts/check-mounts.ts';
 import { isCloneFolder } from '../factory/clones/index.ts';
 import { besideMounts } from '../filed/beside/beside.ts';
 import { withinEffect } from '../meter/tally.store.ts';
+import { setting } from '../config/config.store.ts';
 import { cloneCache, runCache } from '../record/places.store.ts';
 import { lstatOf } from '../record/record.store.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { asked, type Engine } from '../runtime-client.ts';
-import { MOMENTUM } from '../status/status.ts';
+import { INSTALL_PRIORITY } from '../status/status.ts';
 import { besideHeard } from './beside.store.ts';
 import { folderHash, installMove, installTaskId, isInstallTask } from './install.ts';
 import { npmSaid } from './npm-said.verb.ts';
@@ -101,6 +103,21 @@ const recorded = (run: Run, folder: string, install: NonNullable<Run['installs']
   run.installs = { ...run.installs, [folder]: install };
 };
 
+/**
+ * The step `name` written on each install the run waits on for `worktree` or its repository's checkout, as one it keeps from being filed,
+ * so a reader of the run says of the step what its install waits for (`installsHolding`).
+ * @param run The run, which is written.
+ * @param name The step a pass left out.
+ * @param worktree The worktree the step works in.
+ */
+export const heldByInstall = (run: Run, name: string, worktree: string) => {
+  for (const folder of [worktree, run.repo]) {
+    const install = folder === undefined ? undefined : run.installs?.[folder];
+    if (folder === undefined || install === undefined || install.told || install.steps?.includes(name)) continue;
+    recorded(run, folder, { ...install, steps: [...(install.steps ?? []), name] });
+  }
+};
+
 /** An install to file where one is due: what asks for it, npm's arguments, and the cache it writes. */
 type Wanted = { readonly because: string; readonly args: readonly string[]; readonly cache: string };
 
@@ -121,11 +138,12 @@ const fileInstall = Effect.fnUntraced(function* (f: Installing, name: string, fo
     'file',
     f.e.file({
       id,
-      harness: 'command',
-      priority: MOMENTUM,
+      harness: 'check',
+      priority: INSTALL_PRIORITY,
       brief: `npm ${wanted.args.join(' ')}`,
       cwd: folder,
       deadlineSeconds: INSTALL_DEADLINE_SECONDS,
+      resources: { requests: { memory: yield* setting('installMemoryRequest') } },
       config: {
         command: ['npm', ...wanted.args],
         env: { WF_RUN: f.run.id, ...cacheEnv(cache) },
@@ -155,7 +173,8 @@ const installStep = Effect.fnUntraced(function* (f: Installing, name: string, fo
   const move = installMove({ due: wanted !== null, task: at.task });
   if (move === 'goOn') return { came: 'none' } satisfies Installed;
   if (move === 'wait') {
-    recorded(f.run, folder, { task: at.id, filed: at.filed, told: false, because: at.because });
+    const steps = f.run.installs?.[folder]?.steps;
+    recorded(f.run, folder, { task: at.id, filed: at.filed, told: false, because: at.because, ...(steps ? { steps } : {}) });
     return { came: 'waiting' } satisfies Installed;
   }
   if (move === 'file' && wanted) {

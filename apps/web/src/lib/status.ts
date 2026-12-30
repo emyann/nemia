@@ -23,7 +23,9 @@ export interface StepCodes {
   readonly reason: StepReason;
   readonly on: WaitOn | null;
   readonly via: AnswerVia | null;
-  /** Why its session or its check, filed, waits for room to start (the api's `queuedFor`); absent or null where nothing waits. */
+  /**
+   * Why its session, its check or its install, filed, waits for room to start (the api's `queuedFor`); absent or null where nothing waits.
+   */
   readonly queuedFor?: RunStepStatus['queuedFor'];
   /**
    * What a step whose reason is `Checking` is on (the api's `checking`); absent for any other, and on a record made before it was served.

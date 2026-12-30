@@ -22,7 +22,7 @@
     },
     {
       "term": "Changed",
-      "meaning": "what a run changed, before it is merged and after: for each branch of its result, the files changed, the lines added and removed, its groups, the commit it is at and the commit it is measured from, or why that is not known; read from the run's place when asked (`GET /api/runs/<run>/record?include=changed`, `nemia record <run> --include changed`), and in no status or list (`RunChanged`, `packages/objects/src/run-changed.ts`).",
+      "meaning": "what a run changed, before it is merged and after: for each branch of its result, the files changed, the lines added and removed, its groups, the commit it is at and the commit it is measured from, and each picture it changed with where it is read before and after (`runs.changedFile`), or why that is not known; read from the run's place when asked (`GET /api/runs/<run>/record?include=changed`, `nemia record <run> --include changed`), and in no status or list (`RunChanged`, `packages/objects/src/run-changed.ts`).",
       "type": "RunChanged"
     },
     {

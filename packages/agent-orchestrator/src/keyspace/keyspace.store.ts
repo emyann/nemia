@@ -72,9 +72,9 @@ import { compactTo, schemaDue, watchStart, type FileSpace, type PointerRefusal, 
 export const LOG_LIMIT = 8 * 1024 * 1024;
 
 /**
- * The page cache of a connection, in KiB: 32 MiB, taken only as pages are read. It is the size past which a daemon's statements read
- * little less from the file, where SQLite's own 2 MB has it read the same pages again and again
- * (`tools/store-measure/baselines/log1.txt` holds the bytes read at each size).
+ * The page cache of a connection, in KiB: 32 MiB, taken only as pages are read. SQLite's own 2 MB has a daemon read the same pages again
+ * and again, and no smaller size reads as little; a larger one reads less of a large store but gains little time, since the machine's
+ * file cache answers these reads, and it is the daemon's memory (`tools/store-measure/baselines/log1.txt` holds the figures).
  */
 export const CACHE_KIB = 32 * 1024;
 

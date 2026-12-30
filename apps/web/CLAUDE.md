@@ -383,7 +383,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   wrote there are removed; a target of the light theme, `-light`, is refused.
 - What a person does to a part — a press, the keyboard, the focus, where a link leads, what a press opens — is its story's play
   function (`play`, its helpers `packages/ui/stories/play.ts`), run by `npm run stories`. What needs the browser's own input or reads pixels
-  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`, `no-script.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
+  stays a browser test under `test/e2e/` (`cuts.test.ts`, `bars.test.ts`, `motion.test.ts`, `secondary.test.ts`, `menu-key.test.ts`, `no-script.test.ts`, `plain-view.test.ts`; `shelf.test.ts` reads the build's index alone), each story opened
   alone in Storybook's static build at `iframe.html?id=<id>` (`openStory`, `e2e/stories/built.ts`), which `--look` builds once and names
   in `LOOK_STORYBOOK`, and a test run alone builds itself: the pixels (`e2e/pixels.ts`), Enter on a link, which the browser turns into a
   click and a play function's keys never do (`e2e/keys.ts`), CSS's `:hover`, reduced motion and the dark theme. `node
@@ -899,7 +899,7 @@ e2e page*.
   element cut the leaving row's fade short in about one press of seven. `test/motion.test.ts` refuses one without it.
 - The kit's rows are put at their old place and let go within one frame: a test that reads what a person sees reads after the paint
   (`painted`, `test/e2e/motion.test.ts`), not in `requestAnimationFrame`.
-- Draw with `m` under `LazyMotion` (`MotionRoot`), never `motion.*`: the lean parts are about 5 kB and the features (`domMax`) load after the first page. A part that is not wrapped in `MotionRoot` draws still.
+- Draw with `m` under `LazyMotion` (`MotionRoot`), never `motion.*`: the lean parts are about 5 kB and the features (`domMax`) load after the first page. A `Moving` under neither `MotionRoot` nor a view's own `MovingRoot` (`packages/ui/src/parts/Moving.tsx`) opens nothing: what comes stays where its motion starts, out of sight.
 - Motion takes seconds and numbers, never a CSS variable: `MOTION` copies the look's own times (`--look-go`, `--look-come`) and the theme's `short-4`, and `test/motion.test.ts` refuses a copy that drifts. The same test refuses a duration past 350 ms and any loop it does not name.
 - `reducedMotion="user"` still fades opacity, so it is not the switch: `motionOf` is, and under reduced motion nothing moves, fades included.
 - A leaving item is `inert`, `aria-hidden` and `data-leaving` from the moment it leaves, so a test or a person reaches only what stays. The longest motion (110 + 180 ms) stays under `idle`'s QUIET_MS (500 ms, `test/e2e/checks.ts`).

@@ -1,15 +1,16 @@
 /**
- * The Template: a factory template Nemia builds in, served as an object no namespace holds (cluster-scoped), by its name. Its `spec` is
- * its manifest's spec as written (`nemia.yaml`): the content's version, the factory's instruction and rules, the settings a person
- * fills when applying it, who fills each `<workflow>/<step>`, and whether its runs follow merged revisions. Its `status` is what Nemia
- * read of it: where it is read from, its content's digest, the names of its workflows, agents and skills — each served as a
- * sub-resource, in the Schemas a namespace serves them in — and what stops it being read, where something does.
+ * The Template: a factory template Nemia builds in, or one a catalog lists, served as an object no namespace holds (cluster-scoped), by
+ * its name, a catalog's `<name>@<catalog>`. Its `spec` is its manifest's spec as written (`nemia.yaml`): the content's version, the
+ * factory's instruction and rules, the settings a person fills when applying it, who fills each `<workflow>/<step>`, and whether its runs
+ * follow merged revisions. Its `status` is what Nemia read of it: where it is read from, its content's digest, the names of its
+ * workflows, agents and skills — each served as a sub-resource, in the Schemas a namespace serves them in — what stops it being read,
+ * where something does, and for a catalog's the commit it is pinned to and its catalog's trust label.
  *
  * Applying it stays a Factory's action. Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
-import { REVISIONS_POLICIES, SETTING_TYPES } from './words.ts';
+import { CATALOG_TRUSTS, REVISIONS_POLICIES, SETTING_TYPES } from './words.ts';
 
 /** Text as a template writes it: the words themselves, or a file of the template (`{ path }`). */
 export const TemplateText = Schema.Union([
@@ -142,13 +143,31 @@ export const TemplateTrigger = Schema.Struct({
 }).annotate({ description: 'A card trigger of a template: the labels it matches and the workflow it sends a matching card to.' });
 export type TemplateTrigger = typeof TemplateTrigger.Type;
 
+/** Where a package taken from a catalog is read: its repository, its folder there and the commit it is pinned to. */
+export const PackageFrom = Schema.Struct({
+  repository: Schema.String.annotate({ description: 'The repository the package is taken from.' }),
+  path: Schema.String.annotate({ description: "The package's folder in the repository." }),
+  commit: Schema.String.annotate({ description: 'The commit it is pinned to.' }),
+}).annotate({
+  description:
+    'Where a package taken from a catalog is read: its repository, its folder and the commit; absent for one of Nemia or a folder.',
+});
+
+/** The catalog a template is listed by: its name, and the trust label the person gave it. */
+const TemplateCatalog = Schema.Struct({
+  name: Schema.String.annotate({ description: "The catalog's name." }),
+  trust: Schema.Literals(CATALOG_TRUSTS).annotate({ description: 'The trust label the person gave the catalog.' }),
+}).annotate({ description: 'The catalog that lists the template, with its trust label; absent for a template Nemia ships.' });
+
 /**
- * What Nemia read of it: where it is read from (`source`), its content's digest (absent where its tree does not read), the names of its
- * workflows, agents, skills and programs, its triggers, its access files and its MCP servers, sorted, and each problem that stops it
- * being read or applied, as a person reads one.
+ * What Nemia read of it: where it is read from (`source`), for a catalog's its pin (`from`) and its catalog, its content's digest (absent
+ * where its tree does not read), the names of its workflows, agents, skills and programs, its triggers, its access files and its MCP
+ * servers, sorted, and each problem that stops it being read or applied, as a person reads one.
  */
 export const TemplateStatus = Schema.Struct({
   source: Schema.String.annotate({ description: 'Where the template is read from.' }),
+  from: Schema.optionalKey(PackageFrom),
+  catalog: Schema.optionalKey(TemplateCatalog),
   digest: Schema.optionalKey(Schema.String.annotate({ description: "Its content's digest; absent where its tree does not read." })),
   workflows: Schema.Array(Schema.String).annotate({ description: 'The names of its workflows, sorted.' }),
   agents: Schema.Array(Schema.String).annotate({ description: 'The names of its agents, sorted.' }),
@@ -193,7 +212,7 @@ export type TemplateFiles = typeof TemplateFiles.Type;
 export const Template = Schema.Struct({
   apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
   kind: Schema.Literal('Template').annotate({
-    description: 'What the object is: a Template, a factory template Nemia builds in, applied to make a factory.',
+    description: 'What the object is: a Template, a factory template Nemia builds in or a catalog lists, applied to make a factory.',
   }),
   metadata: ObjectMeta,
   spec: TemplateSpec,

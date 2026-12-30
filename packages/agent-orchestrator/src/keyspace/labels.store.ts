@@ -36,17 +36,20 @@ export const labelsWritten = (tx: KeyTxn, kind: string, namespace: string, name:
 
 /**
  * A SQL condition on `labels` for one clause of a selector, and the parameters its `?` take, for the row at `row` (`namespace`,
- * `name` columns).
+ * `name` columns), a row of the empty namespace. A clause a label must meet starts from the labels, found by their key and value
+ * (`labels_selector_index`), and names the rows that carry it; the `+` keeps SQLite off the primary key there, which would read the
+ * labels of every row. A clause a row meets by lacking a label is asked of each row.
  */
 const clauseSql = (kind: string, row: string, clause: Clause) => {
   const here = `FROM labels AS l WHERE l.kind = ? AND l.namespace = ${row}.namespace AND l.name = ${row}.name AND l.key = ?`;
+  const carrying = `${row}.name IN (SELECT l.name FROM labels AS l WHERE l.kind = ? AND +l.namespace = '' AND l.key = ?`;
   const base: Cell[] = [kind, clause.key];
-  if (clause.op === 'exists') return { text: `EXISTS (SELECT 1 ${here})`, params: base };
-  if (clause.op === '=') return { text: `EXISTS (SELECT 1 ${here} AND l.value = ?)`, params: [...base, clause.value] };
+  if (clause.op === 'exists') return { text: `${carrying})`, params: base };
+  if (clause.op === '=') return { text: `${carrying} AND l.value = ?)`, params: [...base, clause.value] };
   if (clause.op === '!=') return { text: `NOT EXISTS (SELECT 1 ${here} AND l.value = ?)`, params: [...base, clause.value] };
   const marks = clause.values.map(() => '?').join(', ');
   return {
-    text: `${clause.op === 'in' ? '' : 'NOT '}EXISTS (SELECT 1 ${here} AND l.value IN (${marks}))`,
+    text: clause.op === 'in' ? `${carrying} AND l.value IN (${marks}))` : `NOT EXISTS (SELECT 1 ${here} AND l.value IN (${marks}))`,
     params: [...base, ...clause.values],
   };
 };
@@ -55,7 +58,8 @@ const clauseSql = (kind: string, row: string, clause: Clause) => {
  * The SQL condition that keeps the rows of `table` whose labels `selectors` select: the clauses of one selector AND'd, the selectors OR'd,
  * a condition true of every row where none is given.
  * @param kind The kind of the rows, as the `labels` table holds it.
- * @param row The alias or name of the table in the query, whose `namespace` and `name` columns name the row.
+ * @param row The alias or name of the table in the query, whose `namespace` and `name` columns name the row, every one of them in the
+ * empty namespace.
  * @param selectors The parsed selectors.
  */
 export const labelsWhere = (kind: string, row: string, selectors: Selectors) => {

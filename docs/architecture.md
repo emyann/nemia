@@ -861,7 +861,7 @@ and refuses the file, naming the release to open it with first, where a record o
 `0015_run_facts_recounted` opens again each run that succeeded but whose `run_facts` row says it never finished, its row removed, so
 the daemon's pass counts it again; `0020_run_clock_recounted` gives each run's clock its wait on other runs (`runsMs`), keeps a finished
 run's clock in the `doc` of its `run_facts` row in place of `wall_ms`, and has the pass judge every run again; `0021_run_holds_lifted`
-adds from when to when each hold stood on a run to its row (`lifted`) and a wait on a card to its clock (`cardsMs`); `0023_feed_folded`
+adds from when to when each hold stood on a run to its row (`lifted`) and a wait on a card to its clock (`cardsMs`); `0024_feed_folded`
 adds the row the feed carries of the lines it dropped, none until it drops some. A file
 of a migration below the baseline is refused `older` and one a newer release wrote `newer`, each by the Migrator's loader inside the
 Migrator's transaction, naming the command to type; a new migration is appended there, never an edit of one. A file that dropped its

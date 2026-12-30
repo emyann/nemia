@@ -287,12 +287,23 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
-/** `db` with no table of what the feed carries of the lines it dropped, as before `0023_feed_folded`. */
+/** `db` with no table of what the feed carries of the lines it dropped, as before `0024_feed_folded`. */
 const beforeFolded = (db: DatabaseSync) => db.exec('DROP TABLE feed_folded');
+
+/** `db` with the indexes it had before `0023_read_indexes`. */
+const beforeReadIndexes = (db: DatabaseSync) => {
+  for (const index of ['runs_stamps', 'runs_finished', 'runs_namespace_finished', 'runs_card', 'files_name'])
+    db.exec(`DROP INDEX ${index}_index`);
+  db.exec('CREATE INDEX runs_card_index ON runs (card)');
+  db.exec('CREATE INDEX tries_task_index ON tries (task)');
+  db.exec("CREATE INDEX run_duties_owed_index ON run_duties (name, run) WHERE mark IN ('asked', 'failed')");
+  db.exec('CREATE INDEX proposals_phase_index ON proposals (namespace, phase)');
+};
 
 /** `db` with no table of what was told of each run's lifecycle events, as before `0022_run_events`. */
 const beforeEvents = (db: DatabaseSync) => {
   beforeFolded(db);
+  beforeReadIndexes(db);
   db.exec('DROP TABLE run_events');
 };
 
@@ -360,7 +371,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 23);
+    assert.equal(KEYSPACE_SCHEMA, 24);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -372,6 +383,12 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     const ks = await Effect.runPromise(keyspaceIn(file, scope));
     await Effect.runPromise(putCatalog(ks, 'a', 'a'));
     await Effect.runPromise(Scope.close(scope, Exit.void));
+    const db = new DatabaseSync(file);
+    try {
+      beforeReadIndexes(db);
+    } finally {
+      db.close();
+    }
     for (const table of ['run_duties', 'session_attempts']) exec(file, `DROP TABLE ${table}`);
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
     exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
@@ -386,12 +403,35 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     assert.deepEqual(raw(file, 'SELECT namespace, name, revision, doc FROM catalogs'), rows);
   });
 
+  test("a file a client closed holds SQLite's statistics of what the client asked, and a file it only refused holds none", async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    const ks = await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(putCatalog(ks, 'a', 'a'));
+    await Effect.runPromise(ks.rows.all("SELECT name FROM catalogs WHERE namespace = '' AND name = 'a'", []));
+    assert.ok(!tablesOf(file).includes('sqlite_stat1'), 'none while it is open');
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    assert.deepEqual(raw(file, "SELECT tbl FROM sqlite_stat1 WHERE tbl = 'catalogs'"), [{ tbl: 'catalogs' }]);
+    exec(file, 'DROP TABLE sqlite_stat1');
+    exec(file, `INSERT INTO effect_sql_migrations (migration_id, name) VALUES (${KEYSPACE_SCHEMA + 1}, 'newer')`);
+    const again = Scope.makeUnsafe();
+    assert.deepEqual(await answered(keyspaceIn(file, again)), { refused: 'Invalid' });
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    assert.ok(!tablesOf(file).includes('sqlite_stat1'));
+  });
+
   test("a file of the release before the long-lived sessions' attempts gains their table, empty, and keeps its rows", async () => {
     const file = fileOf();
     const scope = Scope.makeUnsafe();
     const ks = await Effect.runPromise(keyspaceIn(file, scope));
     await Effect.runPromise(putCatalog(ks, 'a', 'a'));
     await Effect.runPromise(Scope.close(scope, Exit.void));
+    const db = new DatabaseSync(file);
+    try {
+      beforeReadIndexes(db);
+    } finally {
+      db.close();
+    }
     exec(file, 'DROP TABLE session_attempts');
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
     exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
@@ -577,7 +617,7 @@ describe('the feed written before it was bounded', () => {
     const db = new DatabaseSync(file);
     try {
       beforeFolded(db);
-      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 22');
+      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 23');
       db.exec("INSERT INTO feed (line) VALUES ('one'), ('two')");
     } finally {
       db.close();

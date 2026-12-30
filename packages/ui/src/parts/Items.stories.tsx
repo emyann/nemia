@@ -64,12 +64,14 @@ const partsIn = (canvasElement: HTMLElement) => {
   return { box, rows: within(box).getAllByRole('button'), details };
 };
 
-/** That one item is picked, the one at `at`, its detail alone drawn, and nothing runs past the box. */
+/** That one item is picked, the one at `at`, its detail alone drawn and seen whole, and nothing runs past the box. */
 async function pickedAt(canvasElement: HTMLElement, at: number) {
   const { box, rows, details } = partsIn(canvasElement);
   await waitFor(() => expect(details().length).toBe(1));
   await expect(rows.map((row) => row.getAttribute('aria-expanded'))).toEqual(rows.map((_, i) => String(i === at)));
   await expect(document.getElementById(rows[at].getAttribute('aria-controls')!)?.contains(details()[0])).toBe(true);
+  await waitFor(() => expect(getComputedStyle(details()[0]).opacity).toBe('1'));
+  await expect(details()[0].clientHeight).toBeGreaterThanOrEqual(details()[0].querySelector('dl')!.offsetHeight);
   await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   return { box, row: rows[at].getBoundingClientRect(), detail: details()[0].getBoundingClientRect() };
 }

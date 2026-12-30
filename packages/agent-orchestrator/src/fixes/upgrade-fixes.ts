@@ -477,8 +477,8 @@ export const commandLineFixes = (factory: string) =>
     factory,
   );
 
-/** A catalog read again, then the call refused. */
-const catalogRead = (call: RefusedCall, catalog: string) =>
+/** A catalog read again, then the call refused, where one was made. */
+const catalogRead = (call: RefusedCall | undefined, catalog: string) =>
   ({
     name: 'Read the catalog again',
     acts: [{ command: 'catalogs update', args: { name: { value: catalog } } }],
@@ -487,10 +487,10 @@ const catalogRead = (call: RefusedCall, catalog: string) =>
 
 /**
  * A package its catalog does not list: the catalog read again, for one added since.
- * @param call The call refused.
+ * @param call The call refused; undefined where a read refused, which no way out makes again.
  * @param catalog The catalog's name.
  */
-export const unlistedFixes = (call: RefusedCall, catalog: string) => served([catalogRead(call, catalog)]);
+export const unlistedFixes = (call: RefusedCall | undefined, catalog: string) => served([catalogRead(call, catalog)]);
 
 /**
  * A repository no catalog held is of, or whose catalogs do not list a template: a catalog added for it, or one read again.

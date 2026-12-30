@@ -33,6 +33,7 @@ const sameEdges = (a: StepSpec, b: StepSpec) =>
   a.kind === b.kind &&
   sameList(a.after, b.after) &&
   sameOptional(a.consumes, b.consumes) &&
+  a.triggerRule === b.triggerRule &&
   a.produces === b.produces &&
   a.resume === b.resume &&
   a.loop === b.loop &&

@@ -26,6 +26,7 @@ import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
 import { DENIED_CAP, DENIED_SHOWN, firstSentence, honoursAsks, oneLine, type Run, type StepStatus } from '../record/record.ts';
 import { satisfiesAfter, stepMeaningOf } from '../step-meaning/step-meaning.ts';
+import type { StoodWord } from '../omitted/omitted.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { checkVerdictOf, checksPhase, verdictWord, type CheckVerdict } from '../check/index.ts';
 import { routedRows, routedWords, routesSaid, type StepRouteSaid } from '../route/routed/index.ts';
@@ -277,9 +278,6 @@ export interface ListingInput {
   readonly answerOf?: (taskId: string) => string | undefined;
 }
 
-/** Where a step stands on a pass: its word, and its own work's (`standing`). */
-type Stood = { status: StepStatus; own: StepStatus };
-
 /** Whether a step carries a routing key a step's word reads: a condition's `routes:`, or a workflow node's `workflow:`. */
 const routes = (step: StepSpec) => step.routes !== undefined || step.workflow !== undefined || step.kind === 'card';
 
@@ -306,8 +304,17 @@ export function listing(input: ListingInput) {
   const { run } = read;
   const assessed = input.assessed ?? assess(read);
   const stoodOf = (step: StepSpec) =>
-    assessed.stepWords.get(step.name) ??
-    standing(step, run, read.phaseOf, read.signedOff, read.asked, read.steps, read.spendOf, read.verdictOf);
+    (assessed.stepWords.get(step.name) ??
+      standing(
+        step,
+        run,
+        read.phaseOf,
+        read.signedOff,
+        read.asked,
+        read.steps,
+        read.spendOf,
+        read.verdictOf,
+      )) satisfies StoodWord as StoodWord;
   const statuses = new Map(steps.map((s) => [s.name, stoodOf(s).status]));
   const words = steps.some(routes) ? routedWords(steps, run, statuses, read.signedOff) : statuses;
   const listed = answerNoted(
@@ -500,6 +507,35 @@ const notedSaid = (run: Run, name: string, saidTo: NonNullable<ListingInput['sai
   return [saidWord(heard), saidBeforeWord(unfiled + ahead)].filter(Boolean).join(' · ');
 };
 
+/** What a step's note says of the pass: the need that holds it, and the steps it runs without. */
+const besidesNote = (assessed: Assessment, run: Run, step: StepSpec) =>
+  [neededNote(assessed, run, step), withoutNote(run, step.name)].filter(Boolean).join(' · ');
+
+/** The row of a step neither its task nor its gate words: idle (`idleRow`), or omitted, with how it ended as its own row said it before. */
+const restingRow = (
+  read: AssessRead,
+  assessed: Assessment,
+  step: StepSpec,
+  dutyWordsOf: Parameters<typeof idleRow>[3],
+  stood: StoodWord,
+  waitingOnYou: string[],
+) => {
+  const { run } = read;
+  const ended = stood.omittedFrom;
+  if (ended === undefined) return idleRow(run, assessed, step.name, dutyWordsOf, stood, waitingOnYou);
+  const how =
+    stepMeaningOf(ended).budget === null
+      ? (judgedRow(ended, verdictRead(read, step.name), false)?.message ?? ended)
+      : budgetStatus(step, ended, read);
+  return { name: step.name, message: `omitted · ${how}`, ...coded({ reason: 'Omitted' }), branch: run.steps[step.name]?.branch ?? null };
+};
+
+/** The steps a filed step runs without (`StepRecord.without`); nothing where it runs on all it waits on. */
+const withoutNote = (run: Run, name: string) => {
+  const record = run.steps[name];
+  return record?.taskId && record.without?.length ? `without ${record.without.join(', ')}` : '';
+};
+
 /** Whether the step `name` of a run already begun is due and waits on a need of every session. */
 const neededBy = (assessed: Assessment, name: string) => assessed.dueOnNeeds?.steps.includes(name) === true;
 
@@ -567,7 +603,7 @@ function listedSteps(
     dutyWordsOf,
   }: ListingInput,
   assessed: Assessment,
-  stoodOf: (step: StepSpec) => Stood,
+  stoodOf: (step: StepSpec) => StoodWord,
   routed: ReadonlyMap<string, StepStatus>,
 ) {
   const { run, spendOf, sessionBlocked } = read;
@@ -581,7 +617,7 @@ function listedSteps(
   const atGates = new Set<string>();
   const priced = new Set<string>();
   const rows = steps.map((step) => {
-    const row: Listing['steps'][number] = idleRow(run, assessed, step.name, dutyWordsOf, stoodOf(step), waitingOnYou) ?? lineOf(step);
+    const row: Listing['steps'][number] = restingRow(read, assessed, step, dutyWordsOf, stoodOf(step), waitingOnYou) ?? lineOf(step);
     const spent = stepSpend(run, step.name, spendOf);
     const cost = spendKnown(spent) && !priced.has(step.name) ? { cost: spentWord(spent) } : {};
     const retry = due.find((r) => r.step === step.name);
@@ -599,7 +635,7 @@ function listedSteps(
               ? acceptedNote(step, run, accepted)
               : tryNote(step, run.steps[step.name], steps, Boolean(answerOf(run, step.name, answers)));
     const gate = atGates.has(step.name) && !retry ? gateNote(run, step.name, sendBackTo(step, run)) : '';
-    const note = [tried, gate, neededNote(assessed, run, step), row.note, notedSaid(run, step.name, saidTo)].filter(Boolean).join(' · ');
+    const note = [tried, gate, besidesNote(assessed, run, step), row.note, notedSaid(run, step.name, saidTo)].filter(Boolean).join(' · ');
     const roundDue = round && !retry ? { roundDue: true as const } : {};
     return { ...row, ...(note ? { note } : {}), ...roundDue, ...taskRow(run.steps[step.name]?.taskId, ranOnOf, deniedOf), ...cost };
   });
@@ -688,7 +724,7 @@ const idleRow = (
   assessed: Assessment,
   name: string,
   dutyWordsOf: ListingInput['dutyWordsOf'],
-  stood: Stood,
+  stood: StoodWord,
   waitingOnYou: string[],
 ) => setupRow(run, assessed, name, dutyWordsOf) ?? joinRow(run, name, stood.status, waitingOnYou);
 

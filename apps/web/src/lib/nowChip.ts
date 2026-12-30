@@ -32,13 +32,14 @@ const FAILED: ReadonlySet<StepState> = new Set(
   (Object.keys(STEP_FACTS) as StepState[]).filter((state) => STEP_FACTS[state].stands === 'failed'),
 );
 
-/** The states at rest: parked by the pause, queued for room, its answer sent, called off, passed by, unknown, sent on, or done. */
+/** The states at rest: parked by the pause, queued for room, its answer sent, called off, passed by, omitted, unknown, sent on, or done. */
 const AT_REST: ReadonlySet<StepState> = new Set([
   'paused',
   'queued',
   'answer-sent',
   'cancelled',
   'skipped',
+  'omitted',
   'unknown',
   'sent',
   'verified',

@@ -13,6 +13,7 @@ import { allowHint, deniedSaid, type RetryHow, retryRefusal, signoffWhy, type St
 import { acceptAsk, roundAsk } from '../round/round.ts';
 import { capOf, loopOver, raiseOf, roundOf, spentWord } from '../status/status.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
+import { isOmitted } from '../omitted/omitted.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { AssessRead } from '../tick/assess.ts';
 
@@ -196,7 +197,8 @@ const askBlocker = (step: StepSpec, read: AssessRead, namespace: string) =>
 
 /**
  * What a step that stops on a person for itself answers as a blocker, or undefined where nothing of its own stops it, or the run takes no
- * command of it now: a step at its gate is answered, one on its question too, beside what its failed check still offers (`askBlocker`),
+ * command of it now, or the run goes on without it (`omitted`): a step at its gate is answered, one on its question too,
+ * beside what its failed check still offers (`askBlocker`),
  * and one on a check has the check's own.
  * @param step The step.
  * @param stood Its word, and how it ended on its own work, its budget aside.
@@ -209,6 +211,7 @@ export function stepBlocker(
   read: AssessRead,
   at: { readonly namespace: string; readonly loop: string | null },
 ) {
+  if (isOmitted(stood.status)) return undefined;
   if (stepMeaningOf(stood.own).asks) return askBlocker(step, read, at.namespace);
   const { steps, run, phaseOf, signedOff, asked, verdictOf, spendOf } = read;
   const reason = BLOCKS[stood.status];

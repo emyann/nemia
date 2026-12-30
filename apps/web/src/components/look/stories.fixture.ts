@@ -28,7 +28,10 @@ const REFUSED_CHECK = {
   roundDue: false,
 } as const;
 
-/** What a step of each mark has coded, for a story that draws a graph by marks: `done` is verified, `failure` failed, `off` skipped. */
+/**
+ * What a step of each mark has coded, for a story that draws a graph by marks: `done` is verified, `failure` failed, `off` skipped, and
+ * `omitted`, drawn as `off`, a step the run went on without.
+ */
 export const CODES = {
   done: VERIFIED,
   alive: WORKING,
@@ -38,6 +41,7 @@ export const CODES = {
   waits: { phase: 'waiting', reason: 'Waiting', on: 'limit', via: null, verdict: null, note: null, roundDue: false },
   todo: TO_COME,
   off: { phase: 'succeeded', reason: 'Skipped', on: null, via: null, verdict: null, note: null, roundDue: false },
+  omitted: { phase: 'stopped', reason: 'Omitted', on: null, via: null, verdict: null, note: null, roundDue: false },
 } as const satisfies Record<string, Omit<RailStep, 'name'>>;
 
 /** A run at its gate: every step verified, the last waiting on a person's word. */

@@ -18,7 +18,8 @@
  * `0023_read_indexes` gives the lists of runs, their stamps, the runs of a card and the Files a card names an index each, and drops
  * the indexes no statement reads by.
  * `0024_feed_folded` adds what the feed carries of the lines it dropped, with no row until it first drops some.
- * `0025_products` adds the files folders of runs' steps and a row for each file in them, with no row until the daemon lists one.
+ * `0025_activity_spans` adds the table of how long each factory was at work or idle, and why, which the stats read; it starts empty.
+ * `0026_products` adds the files folders of runs' steps and a row for each file in them, with no row until the daemon lists one.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -775,6 +776,27 @@ const feedFolded = Effect.gen(function* () {
 });
 
 /**
+ * How long each factory was in each state, one row for each stretch of one state, written by the pass (`src/stats/idle.verb.ts`): at
+ * work, or idle for one reason. All the factories together are the one named `''`. A stretch still going on has no end, and says when it
+ * was last seen; a factory has at most one. Nothing says what a factory did before, so a store of before starts with none.
+ */
+const activitySpans = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE activity_spans
+(
+	factory TEXT NOT NULL,
+	from_ms INTEGER NOT NULL,
+	to_ms INTEGER,
+	seen_ms INTEGER NOT NULL,
+	state TEXT NOT NULL,
+	idle_since_ms INTEGER,
+	PRIMARY KEY (factory, from_ms)
+)`;
+  yield* sql`CREATE UNIQUE INDEX activity_spans_open_index ON activity_spans (factory) WHERE to_ms IS NULL`;
+  yield* sql`CREATE INDEX activity_spans_ended_index ON activity_spans (to_ms)`;
+});
+
+/**
  * The files folders of runs' steps (`product_folders`), each with who owns it, what its last listing was taken at and the try Nemia
  * began to remove its files at (`removing`), and a row for each file in one (`products`), written by
  * `src/store-files/products.store.ts`. An owner is held by what a name used again does not move: the revision its row was made at. A
@@ -826,7 +848,8 @@ export const KEYSPACE_MIGRATIONS = {
   '0022_run_events': runEvents,
   '0023_read_indexes': readIndexes,
   '0024_feed_folded': feedFolded,
-  '0025_products': productRows,
+  '0025_activity_spans': activitySpans,
+  '0026_products': productRows,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

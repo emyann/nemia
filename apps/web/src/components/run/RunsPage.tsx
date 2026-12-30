@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { X as XIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { FactoryActivityLine } from './FactoryActivityLine';
 import { FinishedTable } from './FinishedTable';
 import { FlightTable } from './FlightTable';
 import { FlightGraph, RUNS_VIEWS, RunsViewSwitch, useRunsView } from './RunsFlight';
@@ -209,8 +210,9 @@ function RunsTabs({ at, onMove, open, finished, view, onView, graph }: RunsTabsP
  * many of its parts are done and naming one that needs the person, which is counted where that run is and not here. Finished is one page of
  * the finished runs, the one the address' trail leads to, newest finished first. The address says which tab is open, and `onMove` is told
  * the place a press on a tab, or on the label tag's cross, leads to. Every time on the page is a fact to the minute, said against the
- * instant its answer was read at: nothing here counts by itself. A factory's page may read In flight as a graph, filling the height
- * left, kept for that factory in this browser (`useRunsView`).
+ * instant its answer was read at: nothing here counts by itself. A factory's page says over them whether it is at work
+ * or idle, and why (`FactoryActivityLine`), and may read In flight as a graph, filling the height left, kept for that factory in this
+ * browser (`useRunsView`).
  */
 export function RunsPage({ at, onMove }: { at: RunsAt; onMove: (place: RunsPlace) => void }) {
   const { data: open } = useSuspenseQuery(openRunsQuery(at.factory, at.l));
@@ -228,6 +230,7 @@ export function RunsPage({ at, onMove }: { at: RunsAt; onMove: (place: RunsPlace
   const graph = runsTab(at) === 'in-flight' && shown === 'graph' && openRows(open).length > 0;
   return (
     <Frame state="loaded" fills={graph}>
+      {at.factory !== undefined && <FactoryActivityLine factory={at.factory} />}
       <MovingGroup view={view}>
         {open.waiting.length > 0 && (
           <Moving key="waiting" moved="row">

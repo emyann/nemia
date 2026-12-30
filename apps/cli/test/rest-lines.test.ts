@@ -20,7 +20,7 @@ import {
 import { passesLines, seriesLines } from '../src/commands/rest/meters.ts';
 import { statusLines } from '../src/commands/rest/nemia.ts';
 import { quotaLines } from '../src/commands/rest/quota.ts';
-import { healthLines, statsLine, statsLines, type StatsRead } from '../src/commands/rest/stats-lines.ts';
+import { healthLines, idleLines, statsLine, statsLines, type StatsRead } from '../src/commands/rest/stats-lines.ts';
 
 /** A headline with nothing measured, `more` over it. */
 const headline = (more: Partial<StatsHeadline> = {}) =>
@@ -267,6 +267,33 @@ describe("`nemia quota`'s lines", () => {
     assert.ok(lines[1]?.includes('2026-11-19T09:00:00.000Z'), lines.join('\n'));
     assert.ok(!lines.slice(1).some((l) => l.includes('2026-11-20T10:00:00.000Z')), 'the last reading is not said as now');
     assert.equal(lines.filter((l) => l.includes('5-hour') || l.includes('week')).length, 2, lines.join('\n'));
+  });
+});
+
+describe('`idleLines`: how long each factory sat idle, in words', () => {
+  const HOUR = 3_600_000;
+  const none = { measuredMs: 0, idleMs: 0, share: null, emptyMs: 0, personMs: 0, outsideMs: 0, heldMs: 0 };
+  const days = { from: '2026-12-01', to: '2026-12-07' };
+  const total = { now: null, range: none, before: null, days: [] };
+  test('a reason that took time is said and one that took none is not; nothing measured reads —, never 0', () => {
+    const words = idleLines({
+      view: 'idle',
+      ...days,
+      before: { from: '2026-11-24', to: '2026-11-30' },
+      total,
+      factories: [
+        {
+          factory: 'quay',
+          now: { state: 'outside', since: '2026-12-07T09:00:00.000Z' },
+          range: { ...none, measuredMs: 4 * HOUR, idleMs: HOUR, share: 0.25, outsideMs: HOUR },
+          before: null,
+          days: [],
+        },
+      ],
+    });
+    hasLine(words, /^all together · idle — · /);
+    hasLine(words, /^quay · idle .*\(25%\) · waiting outside \S+ · now: waiting outside since 2026-12-07T09:00/);
+    assert.ok(!words.some((l) => /held|nothing queued/.test(l)));
   });
 });
 

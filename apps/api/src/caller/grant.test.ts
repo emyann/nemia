@@ -41,6 +41,7 @@ test('a read that names a run alone takes the factory of that run, and none wher
 /** The endpoints judged in the factory of the run their path names alone: reads, each of one run or of what it holds. */
 const BY_RUN = [
   'runs.baseFile',
+  'runs.changedFile',
   'runs.decision',
   'runs.record',
   'runs.show',

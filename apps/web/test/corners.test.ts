@@ -70,6 +70,8 @@ export const KEPT: Kept[] = [
   { file: 'src/components/look/StatTile.tsx', radius: 'rounded-sticker', why: STICKER },
   { file: 'src/components/look/grow.recipe.ts', radius: 'rounded-tr-[16px]', why: BEVEL },
   { file: 'src/components/look/grow.recipe.ts', radius: 'rounded-tr-[12px]', why: BEVEL },
+  { file: 'src/components/look/grow.recipe.ts', radius: 'rounded-bl-[8px]', why: BEVEL },
+  { file: 'src/components/look/grow.recipe.ts', radius: 'rounded-tr-[0px]', why: "The FAB's cut closed while its menu is open." },
   {
     file: 'src/components/nemia/NemiaRailFace.tsx',
     radius: 'rounded-face',

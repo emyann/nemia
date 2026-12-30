@@ -425,6 +425,7 @@ describe('what a run changed, once it is merged', () => {
             removed: 0,
             binary: 0,
             groups: [{ name: 'src', files: 1, added: 2, removed: 0, binary: 0 }],
+            pictures: [],
           },
         ],
       } satisfies RunChanged);

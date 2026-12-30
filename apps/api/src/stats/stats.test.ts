@@ -7,7 +7,7 @@
  */
 import { root } from '../../test/harness.ts';
 import { keepSteps, plantMarker, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
-import { describe, test } from 'vitest';
+import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { Effect, Schema } from 'effect';
 import { statsRecorded, statsRun as flowNumbers } from 'agent-orchestrator';
-import { Stats as StatsServed, StatsGroup } from 'objects';
+import { Stats as StatsServed, StatsGroup, StatsIdle } from 'objects';
 import { runWith } from '../../test/builtin-place.ts';
 import type { Stats } from './stats.ts';
 import { app, runtime } from '../app.ts';
@@ -547,6 +547,74 @@ test("GET /api/stats answers a long-lived session's memory off its rows, in the 
     );
     assert.equal(journals, 0, view);
   }
+});
+
+describe('GET /api/stats?view=idle: how long each factory, and all of them together, sat idle and why', () => {
+  const HOUR = 3_600_000;
+  beforeAll(async () => {
+    await asked('');
+    const db = new DatabaseSync(path.join(root, 'db', 'state.db'));
+    const put = db.prepare('INSERT INTO activity_spans (factory, from_ms, to_ms, seen_ms, state, idle_since_ms) VALUES (?, ?, ?, ?, ?, ?)');
+    const span = (day: string, factory: string, from: number, to: number, state: string) => {
+      const at = (hour: number) => Date.parse(`${day}T00:00:00.000Z`) + hour * HOUR;
+      put.run(factory, at(from), at(to), at(to), state, state === 'busy' ? null : at(from));
+    };
+    try {
+      span('2026-08-10', 'quay', 8, 9, 'busy');
+      span('2026-08-10', 'quay', 9, 10, 'outside');
+      span('2026-08-10', 'quay', 10, 11, 'busy');
+      span('2026-08-11', 'quay', 8, 10, 'busy');
+      span('2026-08-11', 'quay', 10, 12, 'person');
+      span('2026-08-11', 'loom', 8, 9, 'empty');
+      span('2026-08-11', 'loom', 9, 11, 'busy');
+      span('2026-08-11', 'loom', 11, 12, 'empty');
+      span('2026-08-11', '', 8, 11, 'busy');
+      span('2026-08-11', '', 11, 12, 'person');
+    } finally {
+      db.close();
+    }
+  });
+  const idleOn = async (day: string, more = '') => {
+    const { value, asked: journals } = await journalsAsked(async () => app.request(`/api/stats?view=idle&from=${day}&to=${day}${more}`));
+    assert.equal(value.status, 200);
+    assert.equal(journals, 0, 'no journal is opened');
+    return Schema.decodeUnknownSync(StatsIdle)(await value.json());
+  };
+  const factoryOf = (answer: StatsIdle, name: string) => answer.factories.find((f) => f.factory === name)?.range;
+  test('a factory whose only run waited an hour outside reads one hour idle, all of it outside', async () => {
+    const range = factoryOf(await idleOn('2026-08-10'), 'quay');
+    assert.deepEqual(range, {
+      measuredMs: 3 * HOUR,
+      idleMs: HOUR,
+      share: 1 / 3,
+      emptyMs: 0,
+      personMs: 0,
+      outsideMs: HOUR,
+      heldMs: 0,
+    });
+  });
+  test('two factories at work at different times: together they were idle less than either', async () => {
+    const answer = await idleOn('2026-08-11');
+    assert.deepEqual(
+      [answer.total.range.idleMs, factoryOf(answer, 'quay')?.idleMs, factoryOf(answer, 'loom')?.idleMs],
+      [HOUR, 2 * HOUR, 2 * HOUR],
+    );
+  });
+  test('ofFactory keeps one factory', async () => {
+    assert.deepEqual(
+      (await idleOn('2026-08-11', '&ofFactory=loom')).factories.map((f) => f.factory),
+      ['loom'],
+    );
+  });
+  test('a day before anything was measured answers no share, never 0', async () => {
+    assert.equal((await idleOn('2026-08-01')).total.range.share, null);
+  });
+  test('REFUSED: a filter that no idle time is of is a 422 naming it', async () => {
+    const res = await app.request('/api/stats?view=idle&agent=grace');
+    const body = (await res.json()) as { reason: string; details?: { causes?: { field: string }[] } };
+    assert.deepEqual([res.status, body.reason], [422, 'Invalid']);
+    assert.match(JSON.stringify(body.details?.causes), /agent/);
+  });
 });
 
 describe('GET /api/stats over a session recorded before the in-use figure, and one after', () => {

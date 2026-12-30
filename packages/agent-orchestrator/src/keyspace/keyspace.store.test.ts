@@ -287,14 +287,20 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
-/** What takes a file back to before `0025_products`: no row of a step's files, and no revision a run was last looked at for them. */
+/** What takes a file back to before `0026_products`: no row of a step's files, and no revision a run was last looked at for them. */
 const NO_PRODUCTS = `DROP INDEX runs_products_due_index;
   ALTER TABLE runs DROP COLUMN products_seen;
   DROP TABLE products;
   DROP TABLE product_folders;`;
 
+/** What takes a file back to before `0025_activity_spans`: nor any table of how long each factory was idle. */
+const NO_SPANS = `${NO_PRODUCTS} DROP TABLE activity_spans;`;
+
 /** What takes a file back to before `0024_feed_folded`: nor any table of what the feed carries of the lines it dropped. */
-const NO_FOLDED = `${NO_PRODUCTS} DROP TABLE feed_folded;`;
+const NO_FOLDED = `${NO_SPANS} DROP TABLE feed_folded;`;
+
+/** `db` as before `0025_activity_spans`. */
+const beforeSpans = (db: DatabaseSync) => db.exec(NO_SPANS);
 
 /** `db` as before `0024_feed_folded`. */
 const beforeFolded = (db: DatabaseSync) => db.exec(NO_FOLDED);
@@ -380,7 +386,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 25);
+    assert.equal(KEYSPACE_SCHEMA, 26);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -661,6 +667,28 @@ describe('the runs made before their lifecycle events were told', () => {
     await Effect.runPromise(Scope.close(again, Exit.void));
     assert.deepEqual(raw(file, 'SELECT name FROM runs ORDER BY name'), [{ name: 'going' }, { name: 'landed' }]);
     assert.deepEqual(raw(file, 'SELECT run FROM run_events'), []);
+  });
+});
+
+describe('the factories run before their idle time was measured', () => {
+  test('a file gains the table of it, empty, and keeps its runs: the time before is never measured', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    const db = new DatabaseSync(file);
+    try {
+      beforeSpans(db);
+      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 24');
+      planted(db, 'landed', 'succeeded', { day: '2026-12-01' });
+    } finally {
+      db.close();
+    }
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    assert.deepEqual(raw(file, 'SELECT name FROM runs'), [{ name: 'landed' }]);
+    assert.deepEqual(raw(file, 'SELECT factory FROM activity_spans'), []);
   });
 });
 

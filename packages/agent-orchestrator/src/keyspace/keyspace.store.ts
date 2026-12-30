@@ -16,7 +16,8 @@
  * file holds the workflow feed (`feed`, `feed_folded` and `feed_imports`: the Feed door's, `src/feed/feed.store.ts`) and the runtime's
  * tasks (`tasks`,
  * `task_events` and `task_imports`: `src/task-events/task-events.store.ts`) and the long-lived sessions' attempts (`session_attempts`, the
- * stats': `src/stats/rows.store.ts`), which are no kind and move no revision.
+ * stats': `src/stats/rows.store.ts`) and how long each factory was idle (`activity_spans`, the stats' too:
+ * `src/stats/idle-rows.store.ts`), which are no kind and move no revision.
  *
  * A row that names a File (a larger thing than a row holds) or a frozen record keeps the name in a row of its own (`card_files`,
  * `run_frozen`, a proposal's columns); each write's pointers are judged by `pointersHold` once `keyspaceWrite` decided it, in the same

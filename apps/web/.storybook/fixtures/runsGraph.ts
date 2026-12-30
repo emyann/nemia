@@ -3,6 +3,7 @@
  * the list answers them, and the finished runs they need as each is read by name. Typed by `objects`, so a key the api renames fails here.
  */
 import { http, HttpResponse } from 'msw';
+import { activityHandlers } from './idle';
 import type { AgentList, Run, RunStepStatus, StepRead } from 'objects';
 import { refusal } from './refusal';
 import { mayAll } from './remedies';
@@ -220,6 +221,7 @@ const answering = (open: Run[], named: Run[] = ENDED_RUNS, unread: string[] = []
   const waiting = open.filter((one) => one.status.state === 'waiting').length;
   const counts = { waiting, inFlight: open.length - waiting, onParts: 0, finished: 12 };
   return [
+  ...activityHandlers('person'),
     http.get(`/api/namespaces/${LIBRARY}/runs`, ({ request }) =>
       HttpResponse.json(listOf(asksFinished(request) ? named : open, counts)),
     ),

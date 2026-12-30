@@ -24,6 +24,7 @@ export { Instant } from './Instant.tsx';
 export { Json } from './Json.tsx';
 export { Level } from './Level.tsx';
 export { Markdown } from './Markdown.tsx';
+export { OpenWide } from './OpenWide.tsx';
 export { Moving, MovingGroup, useEmptied } from './Moving.tsx';
 export { KIND_GLYPH, ObjectChip } from './ObjectChip.tsx';
 export { Pending } from './Pending.tsx';

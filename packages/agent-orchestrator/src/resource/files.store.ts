@@ -70,6 +70,10 @@ const ROUTE_WORDS = {
     under: "a file the step's gate lists, from the repository's root",
     find: "GET /api/runs/<run> lists the files of each step's gate, each with the address its `before` and its `after` are read at.",
   },
+  changed: {
+    under: "a picture a branch of the run changed, from the repository's root",
+    find: "GET /api/runs/<run>/record?include=changed lists each branch's `pictures`, each with the address its `before` and its `after` are read at.",
+  },
 } as const;
 
 /**
@@ -77,7 +81,7 @@ const ROUTE_WORDS = {
  * in it, or an empty part, is refused before the disk is touched or the place is asked.
  * @param rel The path the route was asked for, from where it reads.
  * @param route Which route was asked, whose words the refusal says: a step's folder (`step`), a run's base (`base`),
- *   a volume's repository (`volume`) or a gate's files (`gate`).
+ *   a volume's repository (`volume`), a gate's files (`gate`) or the pictures a run changed (`changed`).
  */
 export function refusedPath(rel: string, route: keyof typeof ROUTE_WORDS) {
   if (!isFilePath(rel)) {

@@ -39,6 +39,10 @@ export type WorkingSet = {
   readonly advanced: Map<string, Advanced>;
   /** Each run its last reconcile could not judge, with why. */
   readonly unjudged: Map<string, UnjudgedWhy>;
+  /** Whether each run asks something of a person, as it was last observed, by id: what its factory's idle time is given its reason by. */
+  readonly asks: Map<string, boolean>;
+  /** The factories a card waits to start a run in, as the inbox was last read; undefined until it is. */
+  queuedIn: ReadonlySet<string> | undefined;
   /** The runs reconciled since the feed last said them, by id: the words the next emit of the feed says. */
   readonly reconciled: Map<string, Advanced>;
   /** The runs reconciled since the daemon's last report, by id: what the next pass reports of the runs. */
@@ -74,6 +78,8 @@ export const freshWorkingSet = (hubs: { finished?: PubSub.PubSub<string> } = {})
     rest: freshAtRest(),
     advanced: new Map(),
     unjudged: new Map(),
+    asks: new Map(),
+    queuedIn: undefined,
     reconciled: new Map(),
     reported: new Map(),
     views: [],
@@ -126,6 +132,7 @@ export const dropped = (set: WorkingSet, id: string, gone: boolean) => {
   set.rest.parents.delete(id);
   set.advanced.delete(id);
   set.unjudged.delete(id);
+  set.asks.delete(id);
   set.reconciled.delete(id);
   set.finishing.delete(id);
   for (const [card, run] of set.cardRuns) if (run.id === id) set.cardRuns.delete(card);

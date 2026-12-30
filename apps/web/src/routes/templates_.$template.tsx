@@ -4,7 +4,10 @@ import { LibraryReading } from '@/components/library/LibraryReading';
 import { ReadTrouble } from '@/components/look';
 import { templateQuery } from '@/lib/api/templates';
 
-/** One template, at /templates/$template: what it is, its workflows and agents, the factories and add-ons beside it (`TemplatePage`). */
+/**
+ * One template, a catalog's named `<name>@<catalog>`, at /templates/$template: what it is, its workflows and agents, the factories and
+ * add-ons beside it (`TemplatePage`).
+ */
 export const Route = createFileRoute('/templates_/$template')({
   staticData: { frame: 'wide' },
   loader: ({ context, params }) => context.queryClient.ensureQueryData(templateQuery(params.template)),

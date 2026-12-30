@@ -13,6 +13,7 @@ import { factoriesQuery } from '../../src/lib/api/factories';
 import { templateAgentsQuery, templateQuery, templateWorkflowsQuery, templatesQuery } from '../../src/lib/api/templates';
 import { AGENTS, MILL, WORKFLOWS, millFactory } from './applied';
 import { seeded } from './proposals';
+import { MILL_LISTED, MILL_SOURCE } from './templates';
 
 /** When the fixtures were made. */
 const AT = '2026-12-20T10:00:00.000Z';
@@ -111,9 +112,19 @@ const BLANK: Template = {
   status: { ...MILL.status, workflows: [], agents: [], skills: [], programs: [], mcpServers: [] },
 };
 
+/** `mill` of alice-packages with a default for its every setting: the api reads the workflows and agents of no other. */
+const MILL_FILLED: Template = {
+  ...MILL_LISTED,
+  spec: { ...MILL_LISTED.spec, settings: { ...MILL_LISTED.spec.settings, region: { type: 'string', description: 'Where the mill stands.', default: 'eu' } } },
+};
+
+/** The workflow and the agent of `mill` of alice-packages. */
+const GRIND = WORKFLOWS.slice(0, 1).map((one) => ({ ...one, metadata: { ...one.metadata, name: 'grind' } }));
+const MILLER = AGENTS.slice(0, 1).map((one) => ({ ...one, metadata: { ...one.metadata, name: 'miller' } }));
+
 /**
  * Every read of the Library's packages, under its query's key: the add-ons `addOns`, `mill`, its workflows and agents, `blank` read by
- * its name alone, the factories.
+ * its name alone, a catalog's `mill` with its own, the factories.
  * @param addOns The add-ons the Library lists.
  * @param factories The factories the board lists.
  */
@@ -129,6 +140,9 @@ export const packagesSeeded = (
     [templateQuery('blank').queryKey, BLANK],
     [templateWorkflowsQuery('blank').queryKey, []],
     [templateAgentsQuery('blank').queryKey, []],
+    [templateQuery(MILL_SOURCE).queryKey, MILL_FILLED],
+    [templateWorkflowsQuery(MILL_SOURCE).queryKey, GRIND],
+    [templateAgentsQuery(MILL_SOURCE).queryKey, MILLER],
     [addOnsQuery.queryKey, addOns],
     ...addOns.map((addOn) => [addOnQuery(addOn.metadata.name).queryKey, addOn] as [readonly unknown[], unknown]),
     [factoriesQuery.queryKey, factories],

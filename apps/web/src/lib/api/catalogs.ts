@@ -8,6 +8,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { Effect } from 'effect';
 import { Catalog, type CatalogAdd, CatalogList, type CatalogTrust, type CatalogWrite } from 'objects';
+import { CATALOGS_KEY } from './catalogSource.ts';
 import { call, listed, read, write } from './objects.ts';
 import { everyPage } from './read.ts';
 
@@ -29,9 +30,6 @@ const catalogs = {
   /** The Catalog `name` removed, what was installed from it kept: answers it as it was. */
   remove: (name: string) => call((c) => c.catalogs.delete({ params: { name } }), catalogWritten),
 };
-
-/** The key every read of a catalog is under, which a write invalidates. */
-export const CATALOGS_KEY = ['catalogs'] as const;
 
 /** Every catalog, as the api serves them. */
 export const catalogsQuery = queryOptions({

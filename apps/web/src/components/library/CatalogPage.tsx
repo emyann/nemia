@@ -5,9 +5,9 @@ import { CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogItem, type CatalogShap
 import { CutSelect, TextLink, TrustTag } from '@/components/look';
 import { Refusal, Instant, SideScroll } from 'ui/parts';
 import { Body, Button, Cell, Column, Row, Table, TableBody, TableHeader, Title } from 'ui/ds';
-import { catalogQuery, CATALOGS_KEY, setCatalogTrust } from '@/lib/api/catalogs';
+import { catalogQuery, setCatalogTrust } from '@/lib/api/catalogs';
+import { CATALOGS_KEY, templateSource } from '@/lib/api/catalogSource';
 import { catalogAddAsk } from '@/lib/catalogAdd';
-import { templateSource } from '@/lib/catalogTemplates';
 import { CatalogAddSheet } from './CatalogAddSheet';
 import { CatalogActions } from './CatalogCard';
 
@@ -26,7 +26,10 @@ const trustOf = (word: string) => CATALOG_TRUSTS.find((trust) => trust === word)
 /** A column's heading, in the look's small caps. */
 const HEAD = 'uppercase';
 
-/** The catalog's items: what each is for, whether it is installed, how many factories use it, and its Add, or a template's Create. */
+/**
+ * The catalog's items: what each is for, whether it is installed, how many factories use it, and its Add, or a template's Create. A
+ * template's name opens its page.
+ */
 function ItemsTable({
   items,
   offered,
@@ -67,7 +70,13 @@ function ItemsTable({
             <Row key={`${item.kind}:${item.name}`} id={`${item.kind}:${item.name}`} data-item={item.name}>
               <Cell className="break-all">
                 <Body size="medium" component="span" className="font-mono">
-                  {item.name}
+                  {makes(item) === undefined ? (
+                    item.name
+                  ) : (
+                    <TextLink to="/templates/$template" params={{ template: makes(item)! }}>
+                      {item.name}
+                    </TextLink>
+                  )}
                 </Body>
               </Cell>
               <Cell>{item.kind}</Cell>
@@ -95,10 +104,10 @@ function ItemsTable({
 }
 
 /**
- * One catalog, under the way back to the Library's Catalogs: where it is read from, the commit it was read at and when, its trust
- * label, which the person sets here, Update and Remove, and its items, each with what it says it is for and whether it is installed, a
- * template with a link to the New factory form with it chosen. A removal goes back to Catalogs. A write the api refuses is said in its
- * words.
+ * One catalog, under the way back to the Library's Catalogs: where it is read from, the commit it was read at and when, its trust label,
+ * which the person sets here, Update and Remove, and its items, each with what it says it is for and whether it is installed, a template
+ * with a link to its page and one to the New factory form with it chosen. A removal goes back to Catalogs. A write the api refuses is
+ * said in its words.
  * @param props.name The catalog's name.
  */
 export function CatalogPage({ name }: { name: string }) {

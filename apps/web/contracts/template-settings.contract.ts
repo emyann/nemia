@@ -3,7 +3,8 @@
  * setting is drawn (`settingFieldOf`, src/lib/templateSettings.ts) — open among those the template asks, folded under More
  * settings, or not at all where the factory's first writable volume sets it (`whenOrigin`) — and the `--set` word each field sends
  * (`setWordOf`): none for a field left blank or at its default, so the template's default fills it as at the command line, and
- * `<name>=<value>` for one the person filled.
+ * `<name>=<value>` for one the person filled. And the value a `--set` word gives a setting's field (`wordGivenOf`), so what a way out of
+ * a refusal sets is what the field then shows.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { SettingType } from 'objects';
@@ -71,3 +72,19 @@ const setWordOfSpec = spec<(setting: TemplateSettingRead, given: string) => stri
 
 /** `setWordOf`'s type, which src/lib/templateSettings.ts takes: `given` is the field's value as text, a switch's `true` or `false`. */
 export type SetWordOf = Implementation<typeof setWordOfSpec>;
+
+const wordGivenOfSpec = spec<(name: string, set: string) => string | null>({
+  ensures: {
+    anothersGivesNothing: {
+      description: 'A --set word of another setting, or that gives no value, gives this one nothing',
+      condition: ({ input: [name, set], output }) => set.startsWith(name + '=') || output === null,
+    },
+    itsOwnGivesItsValue: {
+      description: 'A --set word of the setting gives all that follows its first =, an empty value and one that holds = included',
+      condition: ({ input: [name, set], output }) => !set.startsWith(name + '=') || (output !== null && name + '=' + output === set),
+    },
+  },
+});
+
+/** `wordGivenOf`'s type, which src/lib/templateSettings.ts takes: the setting's name, and a `--set` word. */
+export type WordGivenOf = Implementation<typeof wordGivenOfSpec>;

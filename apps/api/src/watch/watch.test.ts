@@ -436,6 +436,37 @@ test('a watch of the runs by state sends no MODIFIED for the clock alone: a run 
   }
 });
 
+test('a watch of the runs resumed from a revision sends DELETED for a run its selector held that was removed since, and none for one it never kept', async (t) => {
+  const listed = async () => {
+    const { metadata, items } = (await (await app.request('/api/runs')).json()) as {
+      metadata: { resourceVersion: string };
+      items: { metadata: { name: string; labels: Record<string, string> } }[];
+    };
+    return { at: metadata.resourceVersion, items };
+  };
+  for (const id of ['r-held', 'r-other']) gatedRun(t, id);
+  for (const [id, team] of [
+    ['r-held', 'core'],
+    ['r-other', 'infra'],
+  ] as const)
+    await runDoorAt(root, (door) => door.labels.put(RunId.read(id), { team }));
+  await passed(runtime);
+  const { at, items } = await listed();
+  assert.equal(items.find((item) => item.metadata.name === 'r-held')?.metadata.labels.team, 'core');
+  dropRun(root, 'r-held');
+  dropRun(root, 'r-other');
+  const w = await watch(t, `/api/namespaces/default/runs?watch=true&resourceVersion=${at}&labelSelector=team%3Dcore`);
+  try {
+    const initial = await w.initial();
+    assert.deepEqual(
+      initial.map((e) => `${e.type} ${named(e)}`),
+      ['DELETED r-held'],
+    );
+  } finally {
+    await w.stop();
+  }
+});
+
 test('a watch of the runs that owe a duty sends a run ADDED when it is asked, and DELETED when it is answered', async (t) => {
   gatedRun(t, 'w-owes');
   plantDuties(root, 'w-owes', [{ name: 'preview-gone', phase: 'teardown', program: 'preview' }]);

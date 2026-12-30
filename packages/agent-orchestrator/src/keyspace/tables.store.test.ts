@@ -231,3 +231,36 @@ test("a table write announces its row's key, and the key `published' names inste
   assert.deepEqual(await announced(aFile('file_a')), [tableKeyOf('files', 'acme', 'file_a')]);
   assert.deepEqual(await announced({ ...aFile('file_a'), published: '/registry/runstatus/a' }), ['/registry/runstatus/a']);
 });
+
+test("the log keeps of the row a write found what a watch reads: a card's doc, a run's namespace and labels, nothing of any other", async () => {
+  const { file, keyspace, close } = await opened();
+  const put = (table: 'cards' | 'runs' | 'catalogs', verb: TableWriteOf['verb'], columns: TableWriteOf['columns']) =>
+    Effect.runPromise(keyspace.within((tx) => tx.put(table, { verb, namespace: '', name: 'a', expected: null, columns, files: [] })));
+  const status = (labels: Record<string, string>) =>
+    JSON.stringify({ metadata: { name: 'a', namespace: 'acme', labels }, status: { state: 'running' } });
+  const run = { run_namespace: 'acme', stamp_revision: 1, open: 1, doc: '{"id":"a"}' };
+  await put('cards', 'create', { filed_at: '', doc: 'one' });
+  await put('cards', 'update', { doc: 'two' });
+  await put('cards', 'delete', {});
+  await put('runs', 'create', run);
+  await put('runs', 'update', { status: status({ team: 'core' }) });
+  await put('runs', 'update', { status: status({ team: 'infra' }) });
+  await put('runs', 'update', { status: 'torn' });
+  await put('runs', 'delete', {});
+  await put('catalogs', 'create', { doc: 'one' });
+  await put('catalogs', 'update', { doc: 'two' });
+  const held = (team: string) => JSON.stringify({ metadata: { namespace: 'acme', labels: { team } } });
+  assert.deepEqual(raw(file, 'SELECT kind, was FROM changes ORDER BY revision'), [
+    { kind: 'cards', was: null },
+    { kind: 'cards', was: 'one' },
+    { kind: 'cards', was: 'two' },
+    { kind: 'runs', was: null },
+    { kind: 'runs', was: null },
+    { kind: 'runs', was: held('core') },
+    { kind: 'runs', was: held('infra') },
+    { kind: 'runs', was: null },
+    { kind: 'catalogs', was: null },
+    { kind: 'catalogs', was: null },
+  ]);
+  await close();
+});

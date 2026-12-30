@@ -101,7 +101,7 @@ const LEFT: Readonly<Record<string, string>> = {
 const RUNTIME_FILES = 'runtime files of its tasks';
 
 /** The group a kind of path is said under among what runs leave behind, or undefined for what no run leaves. */
-const leftAs = (kind: string) => (/^runtime (claude|check|command)/.test(kind) ? RUNTIME_FILES : LEFT[kind]);
+const leftAs = (kind: string) => (/^runtime (claude|check|command|program|machine)/.test(kind) ? RUNTIME_FILES : LEFT[kind]);
 
 /** A run as the walk reads it: when it finished, null while it has not. */
 type RunRead = { finished: number | null };

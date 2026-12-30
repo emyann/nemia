@@ -13,7 +13,7 @@ Read the factory's stats since the last review, against the same length of time 
 **Name this factory in every read.** `<factory>` below is the factory this run is in: the `namespace` that `nemia get runs/<run> -o json` serves the run in. The review reads its own factory's runs only: never leave `--factory <factory>` (or `-n <factory>`) off.
 
 **Run each read bare**: `nemia stats --json --factory <factory> --workflow stats-review`, `nemia stats --json --factory <factory> --by agent --from <day> --to <day>`,
-`nemia stats --json --factory <factory> --by step --from <day> --to <day>`, `nemia stats --json --factory <factory> --from <day> --to <day>` (the skill window, below), `nemia get cards -n <factory>`.
+`nemia stats --json --factory <factory> --by step --from <day> --to <day>`, `nemia stats --json --factory <factory> --from <day> --to <day>` (the skill window, below), `nemia get cards -n <factory>`. The reads of your skill `leave-out-the-declined` are run bare too, as it types them.
 
 ${{ if factory.repository }}
 Then groom the inbox: load your skill `groom-the-inbox` and follow it. Read each card in play against the repository, its text in the inbox folder your brief names with Read, Grep and

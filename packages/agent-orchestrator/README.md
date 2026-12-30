@@ -38,9 +38,10 @@ wf say r-xyz implement "Widen the scope to apps/api too."   # tell a running ste
 wf stats --by agent  # what the runs add up to: the range against the same number of days before it, a row per day and per step
 ```
 
-**Nemia ships two workflows.** `stats-review`, with its agent Argus and two skills, reads how the factory's work went and proposes corrections as
-cards; `instructions-review`, with its agent Themis and one skill, reads what every step is told, finds what contradicts or is no longer true, and
-lists the corrected text as changes a person answers at its gate, a yes applying each as a proposal. Every other workflow is a repository's own, one folder
+**Nemia ships two workflows.** `stats-review`, with its agent Argus and three skills, reads how the factory's work went and proposes corrections as
+cards; `instructions-review`, with its agent Themis and two skills, one of them shared with Argus, reads what every step is told, finds what
+contradicts or is no longer true, and lists the corrected text as changes a person answers at its gate, a yes applying each as a proposal. Neither proposes again what a person
+declined at an earlier run, unless its evidence changed (`leave-out-the-declined`, the shared skill). Every other workflow is a repository's own, one folder
 each under `<repo>/workflows/`, or a person's under `~/.agent-workflows/workflows/`; the board's builder and its Agents page write both. The
 names above — `dev`, `dev-planned` — are a repository's own folders, not ones this package brings. The shipped ones live in the package's
 `workflows/` (a folder each, with `agents/` and `skills/` beside them, where a workflow's agents and skills are looked for first), are

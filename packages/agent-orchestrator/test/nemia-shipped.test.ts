@@ -8,9 +8,10 @@
  * line shows her (`feedLineWords`)
  * beside the reason her selector asks for. Her plugin's agent is the file the keeper reads (`nemiaDefinition`), and it ships no MCP
  * server: the store's port serves her skills to a session outside it. Nothing of it hands her a way to the api but a verb: no shell's
- * HTTP client and no fetch (`aroundVerbsIn`). Each `nemia` line her files and the builtin skills (`skills/`) give is one its command takes
- * (`refusedLinesIn`), each skill her files read by name is one Nemia ships (`unshippedIn`), and no builtin skill names an agent of the
- * team (`teamIn`). Its wording is judged by a person at the landing step; this holds only what it names.
+ * HTTP client and no fetch (`aroundVerbsIn`). Each `nemia` line her files, the builtin skills (`skills/`) and the reviews' skills that
+ * read what was declined give is one its command takes (`refusedLinesIn`), each skill her files read by name is one Nemia ships
+ * (`unshippedIn`), and no builtin skill names an agent of the team (`teamIn`). Its wording is judged by a person at the
+ * landing step; this holds only what it names.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -158,6 +159,9 @@ test('each nemia line her files and the builtin skills give is one its command t
   assert.ok(linesIn(written().get('skills/create-a-factory/SKILL.md') ?? '').length > 5, 'and those of a skill of hers');
   assert.deepEqual(refusedLinesIn(written()), []);
   assert.deepEqual(refusedLinesIn(builtin), []);
+  const declines = [...shipped(BUILTIN_WORKFLOWS)].filter(([file]) => /^skills\/(?:leave-out-the-declined|groom-the-inbox)\//.test(file));
+  assert.equal(declines.length, 2, 'the skills of the shipped reviews that read what was declined');
+  assert.deepEqual(refusedLinesIn(new Map(declines)), []);
 });
 
 test('REFUSED: a line with a word its command does not take, a namespace that is no factory, a retired option or an unknown verb is named', () => {

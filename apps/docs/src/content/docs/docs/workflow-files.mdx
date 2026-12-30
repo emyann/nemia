@@ -40,6 +40,7 @@ Below the frontmatter, a `command`, a `wait` and a `join` hold no text. A `condi
 | `produces`           | the handoff the step makes: what its `output` schema describes. One step produces each handoff                                                                      |
 | `consumes`           | the handoffs the step reads. It starts once their producers have finished, so the order of a workflow follows from what its steps hand on                           |
 | `after`              | steps that must finish first where nothing is handed on. A step that already waits on one through a handoff is refused if it names it too                           |
+| `triggerRule`        | `all_done_min_one_success` starts the step once every step it waits on is over and at least one is done, even where others failed ([below](#run-on-what-finished))  |
 | `resume`             | an earlier step whose session this one continues, instead of starting a new one. It waits on that step                                                              |
 | `writable`           | the other folders of the factory this step may write, by name. Every other step only reads them                                                                     |
 | `reads`              | what the step may read of the store: `inbox`, the cards waiting to be started, or `costs`, what recent runs of its workflow cost                                    |
@@ -228,6 +229,26 @@ checkFailurePolicy:
         values:
           - 78
 ```
+
+## Run on what finished
+
+A step starts once every step it waits on is done, so one that fails stops the run. `triggerRule: all_done_min_one_success` lets a step
+that waits on several run on what the others made. The name is Airflow's.
+
+```yaml
+after: north, east, south
+triggerRule: all_done_min_one_success
+```
+
+The step starts once each step before it is over and at least one is done. A step that failed shows as `omitted`: the next step's brief
+says which are missing and why, nobody is asked, and the run can succeed. Three things still stop it:
+
+- A gate waiting for your approval, or a question waiting for your answer. The step starts once you have answered.
+- A step that never ran, because one before it failed.
+- Every step before it failing.
+
+Once the step has started, a step it ran without can't be tried again: start a new run instead. A step takes the key when it runs a
+session and waits on at least two steps.
 
 ## Sources
 

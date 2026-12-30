@@ -1,7 +1,8 @@
 /**
  * A fix's record, `<home>/fixes/<id>.json`: which need of which factory's workflow it fixes, which of the need's fixes it is, the
  * pattern of the code its output shows, and the runtime's task that runs it — what `fixOf` reads the fix back by. Written whole by a
- * temporary file and a rename; never its answers, which go to the task's environment alone.
+ * temporary file and a rename; never its answers, which go to the task's environment alone. Removed once the fix's task is forgotten
+ * (`forget/own/sweep.verb.ts`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,7 +30,7 @@ export type FixRecord = typeof FixRecord.Type;
  * The folder of the fixes' records of the store at `home`.
  * @param home The store's root folder.
  */
-export const fixesDir = (home: string) => path.join(home, 'fixes');
+const fixesDir = (home: string) => path.join(home, 'fixes');
 
 /**
  * The record of the fix `id` of the store at `home`.
@@ -52,6 +53,31 @@ export function writeFixRecord(home: string, record: FixRecord) {
 }
 
 /**
+ * Every fix's record of the store at `home` that reads, in no order; none where no fix was started.
+ * @param home The store's root folder.
+ */
+export function fixRecords(home: string) {
+  let names: string[];
+  try {
+    names = fileReads.readdirSync(fixesDir(home));
+  } catch {
+    return [];
+  }
+  return names.flatMap((name) => {
+    if (!name.endsWith('.json')) return [];
+    const record = readFixRecord(home, name.slice(0, -'.json'.length));
+    return record === undefined ? [] : [record];
+  });
+}
+
+/**
+ * Removes the record of a fix whose task the engine has forgotten; nothing where there is none.
+ * @param home The store's root folder.
+ * @param id The fix's id, as its record holds it.
+ */
+export const removeFixRecord = (home: string, id: string) => fs.rmSync(fixFile(home, id), { force: true });
+
+/**
  * The newest record, by `startedAt`, of a fix of the need `of.need` of the factory and workflow `of` names (a field `of` leaves out
  * matches a record that has none), only of its `index` where one is given, or undefined where the store has none.
  * @param home The store's root folder.
@@ -61,23 +87,13 @@ export function latestFixRecord(
   home: string,
   of: { readonly need: string; readonly factory?: string; readonly workflow?: string; readonly index?: number },
 ) {
-  let names: string[];
-  try {
-    names = fileReads.readdirSync(fixesDir(home));
-  } catch {
-    return undefined;
-  }
-  const records = names.flatMap((name) => {
-    if (!name.endsWith('.json')) return [];
-    const record = readFixRecord(home, name.slice(0, -'.json'.length));
-    return record !== undefined &&
+  const records = fixRecords(home).filter(
+    (record) =>
       record.need === of.need &&
       record.factory === of.factory &&
       record.workflow === of.workflow &&
-      (of.index === undefined || record.index === of.index)
-      ? [record]
-      : [];
-  });
+      (of.index === undefined || record.index === of.index),
+  );
   return records.reduce<FixRecord | undefined>((last, r) => (last === undefined || r.startedAt > last.startedAt ? r : last), undefined);
 }
 

@@ -1118,6 +1118,8 @@ const walkedStore = () => {
     'factories/acme/harness/claude/projects/-frozen-ab/s-1.jsonl',
     'factories/acme/harness/claude/projects/-live-runs-new-1-home-ab/s-2.jsonl',
     'engine/runs/claude/ae_old_1_plan_1.stdout',
+    'engine/runs/program/ae_program_acme_land_0a1b2c3d_1.stdout',
+    'engine/runs/machine/ae_upgrade_m1_1.stdout',
     'files/gone/a.png',
     'files/acme/b.png',
   ])
@@ -1151,6 +1153,11 @@ test("the walk tells the files a closeout of any try names, and what is left by 
   assert.deepEqual(kept.left['transcripts']?.over['3'], { runs: 1, files: 1, bytes: 4 }, 'by its session, whatever its folder is named');
   assert.equal(kept.left['transcripts']?.runs, 2, "and by its folder's name where the journal names no session");
   assert.equal(kept.left['runtime files of its tasks']?.over['7'].runs, 1);
+  assert.deepEqual(
+    kept.left['runtime files of its tasks']?.noRun,
+    { names: 2, files: 2, bytes: 8 },
+    "a program's file and one of a job of Nemia's own",
+  );
   assert.equal(kept.left['run caches']?.runs, 0, 'a kind nobody left is said, at none');
   assert.equal(fs.readdirSync(from, { recursive: true }).length, before, 'the store itself was not written');
 });

@@ -1,0 +1,42 @@
+# The tasks of no run, before and after Nemia forgets its own: a copy of the live store, 2026-12-30
+
+Taken on a writable copy of the read-only copy of 2026-12-30T05:56:57Z (26,920 tasks, 1,303 runs), never on the live store: its
+database, the runtime's folder, the records of upgrades, fixes and check turns, the factories, the local servers' packages and
+`programs.json`. One pass of the sweep (`ownTasksOnce`, `packages/agent-orchestrator/src/forget/own/sweep.verb.ts`) with its clock at the
+copy's time, and `kept.ts --at 2026-12-30T05:56:57Z` on each side of it.
+
+## What is left
+
+| the runtime's files of tasks of no run (`kept.ts`) | before | after |
+|---|---:|---:|
+| names | 864 | 50 |
+| files | 5,036 | 254 |
+| MB | 28.0 | 0.2 |
+
+| tasks of no run in the database | before | after | why the rest stay |
+|---|---:|---:|---|
+| programs' | 748 | 7 | the seven `programs.json` names, all at work |
+| upgrades | 137 | 36 | each started within 7 days |
+| fixes | 3 | 3 | the three newest |
+| installs of local servers | 3 | 3 | the three newest |
+| check turns | 1 | 1 | its harness's latest |
+
+The store's tasks went from 26,920 to 26,078. `files1.txt` counted 867 files of 162 such tasks: `kept.ts` then left out the harnesses
+`program` and `machine`, which it counts now. The four sessions of Nemia's own chat are no job and no program, and the sweep leaves them.
+
+## What the first pass costs
+
+The first pass forgot 842 tasks. How many go before the daemon's thread is let go (`BATCH`) was chosen by it:
+
+| tasks a batch | the pass | longest batch | longest the thread was held |
+|---|---:|---:|---:|
+| 25 | 5.9 s | 427 ms | 290 ms |
+| 10 (chosen), two takes | 6.5 s, 6.8 s | 196 ms, 202 ms | 188 ms, 141 ms |
+| 5 | 8.7 s | 147 ms | 295 ms, once; the next 87 ms |
+
+A batch lets the thread go inside it too, so it lasts longer than it holds. Each pass after the first found nothing to forget: 6 ms.
+
+## The bodies the journals named
+
+A dry `ae sweep` finds the same on both sides of the pass: 21 bodies (39 KB) no journal names, of 17,272. So the 842 journals forgotten
+left no body behind here. One a forgotten journal alone names stays until `Engine.sweep` runs, and nothing in the daemon calls it.

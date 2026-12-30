@@ -10,7 +10,7 @@
  * stopped landing left staged is taken back: so a program started again lands nothing twice.
  */
 import fs from 'node:fs';
-import { program } from '@nemia/sdk';
+import { type ConditionCall, program } from '@nemia/sdk';
 import { type Gate, acceptedHere, awaitingFiles, blendedWith, filesSaid, gatesBefore } from '../landing/accepted.ts';
 import { ENTERS_NONE, Unread, git, here, run, seconds, toItsEnd, walled } from '../landing/command.ts';
 import { type Handed, type Judging, answered, logged, orNotRun } from '../landing/hook.ts';
@@ -264,14 +264,20 @@ const landedOf = (call: Handed, given: Given) =>
     },
   );
 
+const SETTINGS = { localCheck: 'string', landingCheckMemoryRequest: 'string' } as const;
+
 const land = program({
   name: 'land',
   description: "Lands the factory's runs one at a time in the repository's own checkout, once each change is judged there.",
-  settings: { localCheck: 'string', landingCheckMemoryRequest: 'string' },
+  settings: SETTINGS,
 });
 
-land.condition('landed', { states: LANDED }, (call) =>
-  landedOf(call, { localCheck: call.settings.localCheck.trim(), localCheckMemory: call.settings.landingCheckMemoryRequest.trim() }),
-);
+/** The hook that answers each condition, by the condition's name. */
+export const hooks = {
+  landed: (call: ConditionCall<typeof SETTINGS>) =>
+    landedOf(call, { localCheck: call.settings.localCheck.trim(), localCheckMemory: call.settings.landingCheckMemoryRequest.trim() }),
+};
+
+land.condition('landed', { states: LANDED }, hooks.landed);
 
 export default land;

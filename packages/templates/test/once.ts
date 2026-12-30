@@ -1,7 +1,8 @@
 /**
  * One pass of a landing add-on's program in a process of its own, spawned by `hooks.ts`: every question its runs ask that is due is asked
- * once of the hook that answers it, run after run, by the SDK's own reading of what is due (`questions.ts`, `asks.ts`), and what the
- * program wrote and asked of Nemia is written to `ONCE_OUT`. Nemia is this file: what is written of a run
+ * once of the hook that answers it, run after run, and what the program wrote and asked of Nemia is written to `ONCE_OUT`. Nemia and the
+ * SDK's loop are this file, no entry of the SDK giving one pass: when a question is due is the SDK's to prove (its `asks.contract.ts`), and
+ * a built program asked by the real loop is `programs.boundary.test.ts`'s. What is written of a run
  * shows in its list, as the api's does, and the run a hook is handed is the one the test gave, so a test says what the next pass is served.
  */
 import { spawnSync } from 'node:child_process';
@@ -9,10 +10,10 @@ import fs from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import type { Run } from 'objects';
 import { NemiaError } from '@nemia/sdk';
-import { askDue, writeDue } from '../../sdk/src/asks.ts';
-import { saidOf } from '../../sdk/src/program.ts';
-import { conditionAsked } from '../../sdk/src/questions.ts';
 import type { Given } from './hooks.ts';
+
+type Step = Run['status']['steps'][number];
+type Checks = NonNullable<Step['checks']>;
 
 const given = JSON.parse(fs.readFileSync(process.env.ONCE_IN ?? '', 'utf8')) as Given;
 const items = given.runs as Run[];
@@ -90,24 +91,41 @@ const nemia = {
   request: async (...call: Parameters<typeof request>) => await Promise.resolve().then(() => request(...call)),
 };
 
-const { default: program } = (await import(given.program)) as { default: unknown };
-const conditions = saidOf(program)?.conditions ?? [];
-const factory = { name: 'f', settings: given.settings };
+/** A program's hooks, as its file exports them, each asked by what it is handed. */
+type Hooks = Record<string, (call: unknown) => Promise<Record<string, unknown> | null | undefined>>;
+
+/** The conditions a program looks at again once answered. */
+const REVISITED = ['ci'];
+
+/** Whether the condition a check waits on is asked now: reached and unanswered, or looked at again before its step is over. */
+const due = (step: Step, checks: Checks, at: number) => {
+  const { name = '', status = null } = checks[at]?.condition ?? {};
+  if (status === 'True' || status === 'False') return REVISITED.includes(name) && ['Checking', 'CheckFailed'].includes(step.reason ?? '');
+  return step.reason === 'Checking' && checks.slice(0, at).every((check) => check.verdict?.result === 'passed');
+};
+
+/** What of an answer a reader sees, a part not said as one that is empty: the same twice is not written twice. */
+const seen = (one: Record<string, unknown>) => [
+  ...['status', 'reason', 'message', 'subject', 'link'].map((field) => one[field] ?? null),
+  one.remedies ?? [],
+];
+
+const { hooks } = (await import(given.program)) as { hooks: Hooks };
 for (const run of items)
-  for (const condition of conditions)
-    for (const asking of conditionAsked(run, condition)) {
-      if (!askDue({ ...asking, calling: false, now: 0, notBefore: 0 })) continue;
-      const call = { ...factory, factory: factory.name, nemia, run, step: asking.step, try: asking.try, was: asking.was };
-      const about = `${run.metadata.name} ${asking.step?.name} ${asking.name}`;
+  for (const [name, hook] of Object.entries(hooks))
+    for (const step of run.status.steps) {
+      const checks = step.checks ?? (step.check === null ? [] : [step.check]);
+      const at = checks.findIndex((check) => check.condition?.name === name);
+      const was = checks[at]?.condition;
+      if (!was || !due(step, checks, at)) continue;
+      const call = { factory: 'f', settings: given.settings, nemia, run, step, try: was.try, was, signal: new AbortController().signal };
       try {
-        const answer = await condition.hook({ ...call, signal: new AbortController().signal } as never);
+        const answer = await hook(call);
         if (!answer) continue;
-        const { again: _again, ...said } = answer as { again?: number; status: string; message?: string; remedies?: unknown[] };
-        const body = { ...said, try: asking.try, message: said.message ?? '' } as never;
-        if (!writeDue(asking.was, body, isDeepStrictEqual(asking.remedies, said.remedies ?? []))) continue;
-        wrote([run.metadata.name, '', asking.step?.name ?? '', '', asking.name], body);
+        const { again: _again, ...said } = { message: '', ...answer } as Record<string, unknown>;
+        if (!isDeepStrictEqual(seen(was), seen(said))) wrote([run.metadata.name, '', step.name, '', name], { ...said, try: was.try });
       } catch (err) {
-        process.stderr.write(`${about}: ${err instanceof Error ? err.message : String(err)}\n`);
+        process.stderr.write(`${run.metadata.name} ${step.name} ${name}: ${err instanceof Error ? err.message : String(err)}\n`);
       }
     }
 fs.writeFileSync(process.env.ONCE_OUT ?? '', JSON.stringify({ written, asked, execs }));

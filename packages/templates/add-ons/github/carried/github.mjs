@@ -2943,11 +2943,18 @@ var github = program({
 });
 var slot;
 var slotFor = (call) => slot ??= slotAmong(unfinishedOf(call));
-github.condition("pushed", { states: STATES.pushed }, (call) => pushedOf(call, givenOf(call.settings)));
-github.condition("ci", { states: STATES.ci, revisit: true }, (call) => ciFor(call, givenOf(call.settings)));
-github.condition("turn", { states: STATES.turn }, (call) => turnOf(call, givenOf(call.settings), slotFor(call)));
-github.condition("landed", { states: STATES.landed }, (call) => landedOf(call, givenOf(call.settings), slotFor(call)));
-github.condition("base-ci", { states: STATES["base-ci"] }, (call) => baseCiOf(call, givenOf(call.settings)));
+var hooks = {
+  pushed: (call) => pushedOf(call, givenOf(call.settings)),
+  ci: (call) => ciFor(call, givenOf(call.settings)),
+  turn: (call) => turnOf(call, givenOf(call.settings), slotFor(call)),
+  landed: (call) => landedOf(call, givenOf(call.settings), slotFor(call)),
+  "base-ci": (call) => baseCiOf(call, givenOf(call.settings))
+};
+github.condition("pushed", { states: STATES.pushed }, hooks.pushed);
+github.condition("ci", { states: STATES.ci, revisit: true }, hooks.ci);
+github.condition("turn", { states: STATES.turn }, hooks.turn);
+github.condition("landed", { states: STATES.landed }, hooks.landed);
+github.condition("base-ci", { states: STATES["base-ci"] }, hooks["base-ci"]);
 var github_default = github;
 
 // ../../../sdk/src/answering.ts
@@ -3552,7 +3559,7 @@ var isExpired = (err) => err instanceof NemiaError && (err.code === 410 || err.c
 var handerOf = (working, place2) => {
   const { said, clock, log: log2, signal } = working;
   const runs = /* @__PURE__ */ new Map();
-  const hooks = said.events.map((hook) => ({ entry: entryOf(hook), hook: hook.hook }));
+  const hooks2 = said.events.map((hook) => ({ entry: entryOf(hook), hook: hook.hook }));
   let freed = () => {
   };
   const settled2 = (arrival) => {
@@ -3607,7 +3614,7 @@ var handerOf = (working, place2) => {
     const arrival = place2.takes(event.id);
     if (arrival === null) return;
     const heard = { event: event.name, workflow: event.workflow ?? null, step: event.step ?? null, labels: labelsOf(event.labels) };
-    const listening = hooks.filter(({ entry }) => listensTo(entry, heard));
+    const listening = hooks2.filter(({ entry }) => listensTo(entry, heard));
     if (listening.length === 0) return settled2(arrival);
     const owed = { arrival, hooks: listening.length };
     const handings = listening.map(({ hook }) => ({ event, owed, hook, standing: "ready", tries: 0 }));

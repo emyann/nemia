@@ -7,7 +7,7 @@
  * Everything is read afresh for each answer, from the api, GitHub and git: a pull request already merged, by this program before a restart
  * or by a person, reads as landed, and nothing lands twice.
  */
-import { program } from '@nemia/sdk';
+import { type ConditionCall, program } from '@nemia/sdk';
 import { unfinishedOf } from '../landing/unfinished.ts';
 import { type Slot, slotAmong } from '../landing/slot.ts';
 import { baseCiOf } from './base-ci.ts';
@@ -29,10 +29,21 @@ let slot: Slot | undefined;
 /** The factory's one slot, made by the first hook that needs it. */
 const slotFor = (call: Parameters<typeof unfinishedOf>[0]) => (slot ??= slotAmong(unfinishedOf(call)));
 
-github.condition('pushed', { states: STATES.pushed }, (call) => pushedOf(call, givenOf(call.settings)));
-github.condition('ci', { states: STATES.ci, revisit: true }, (call) => ciFor(call, givenOf(call.settings)));
-github.condition('turn', { states: STATES.turn }, (call) => turnOf(call, givenOf(call.settings), slotFor(call)));
-github.condition('landed', { states: STATES.landed }, (call) => landedOf(call, givenOf(call.settings), slotFor(call)));
-github.condition('base-ci', { states: STATES['base-ci'] }, (call) => baseCiOf(call, givenOf(call.settings)));
+type Asked = ConditionCall<typeof SETTINGS>;
+
+/** The hook that answers each condition, by the condition's name. */
+export const hooks = {
+  pushed: (call: Asked) => pushedOf(call, givenOf(call.settings)),
+  ci: (call: Asked) => ciFor(call, givenOf(call.settings)),
+  turn: (call: Asked) => turnOf(call, givenOf(call.settings), slotFor(call)),
+  landed: (call: Asked) => landedOf(call, givenOf(call.settings), slotFor(call)),
+  'base-ci': (call: Asked) => baseCiOf(call, givenOf(call.settings)),
+};
+
+github.condition('pushed', { states: STATES.pushed }, hooks.pushed);
+github.condition('ci', { states: STATES.ci, revisit: true }, hooks.ci);
+github.condition('turn', { states: STATES.turn }, hooks.turn);
+github.condition('landed', { states: STATES.landed }, hooks.landed);
+github.condition('base-ci', { states: STATES['base-ci'] }, hooks['base-ci']);
 
 export default github;

@@ -862,16 +862,16 @@ var landedOf = (call, given2) => answered(
     return await inTurn({ kind: "checkout", of: repo }, () => orNotRun(work), ageOf(judging.served));
   }
 );
+var SETTINGS = { localCheck: "string", landingCheckMemoryRequest: "string" };
 var land = program({
   name: "land",
   description: "Lands the factory's runs one at a time in the repository's own checkout, once each change is judged there.",
-  settings: { localCheck: "string", landingCheckMemoryRequest: "string" }
+  settings: SETTINGS
 });
-land.condition(
-  "landed",
-  { states: LANDED },
-  (call) => landedOf(call, { localCheck: call.settings.localCheck.trim(), localCheckMemory: call.settings.landingCheckMemoryRequest.trim() })
-);
+var hooks = {
+  landed: (call) => landedOf(call, { localCheck: call.settings.localCheck.trim(), localCheckMemory: call.settings.landingCheckMemoryRequest.trim() })
+};
+land.condition("landed", { states: LANDED }, hooks.landed);
 var land_default = land;
 
 // ../../../sdk/src/answering.ts
@@ -1476,7 +1476,7 @@ var isExpired = (err) => err instanceof NemiaError && (err.code === 410 || err.c
 var handerOf = (working, place2) => {
   const { said, clock, log: log2, signal } = working;
   const runs = /* @__PURE__ */ new Map();
-  const hooks = said.events.map((hook) => ({ entry: entryOf(hook), hook: hook.hook }));
+  const hooks2 = said.events.map((hook) => ({ entry: entryOf(hook), hook: hook.hook }));
   let freed = () => {
   };
   const settled = (arrival) => {
@@ -1531,7 +1531,7 @@ var handerOf = (working, place2) => {
     const arrival = place2.takes(event.id);
     if (arrival === null) return;
     const heard = { event: event.name, workflow: event.workflow ?? null, step: event.step ?? null, labels: labelsOf(event.labels) };
-    const listening = hooks.filter(({ entry }) => listensTo(entry, heard));
+    const listening = hooks2.filter(({ entry }) => listensTo(entry, heard));
     if (listening.length === 0) return settled(arrival);
     const owed = { arrival, hooks: listening.length };
     const handings = listening.map(({ hook }) => ({ event, owed, hook, standing: "ready", tries: 0 }));

@@ -5,11 +5,11 @@
   },
   "add-ons/github": {
     "version": "4.0.0",
-    "digest": "sha256:48793092d62cc5773eae610acd182a010f2e54827ce9e6aca55e46fa5407b30d"
+    "digest": "sha256:888c953cf3d06eaf35d63e1c8376ec0daf2108146ffed34b48d84ebf01a3e5e0"
   },
   "add-ons/local-landing": {
     "version": "4.0.0",
-    "digest": "sha256:64d1e90605b7f2a27f1f7b411c76997ae2671026dc0bd928381224045c1e7dad"
+    "digest": "sha256:d51a4a3667eb8a244a91ddcd4d43899fb9dced9b0a1b01576b7b598f39db7d3f"
   },
   "add-ons/security-review": {
     "version": "2.5.0",

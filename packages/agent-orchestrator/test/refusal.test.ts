@@ -287,10 +287,13 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * `agent-orchestrator/run` is three more for a step that runs on what finished before it: `omitted/omitted.ts`, which steps are omitted,
  * `brief/omitted.ts`, what the next one is told of them, and `workflow/trigger-rule.ts`, why a step may not say the key: all pure, and
  * touching no disk. The last is one more for `agent-orchestrator/workflow`.
+ *
+ * It is one more in each for the runtime's `harness/claude/permission-words.ts`, which `agent-runtime/vocabulary` gives
+ * `PERMISSION_ALWAYS` from, the answer whose rules Nemia's keeper keeps: constants and a pure reader, importing nothing.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 390, effect: 15 },
-  'agent-orchestrator/workflow': { all: 301, effect: 15 },
+  'agent-orchestrator/run': { all: 391, effect: 15 },
+  'agent-orchestrator/workflow': { all: 302, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

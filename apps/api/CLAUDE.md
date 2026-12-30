@@ -197,6 +197,8 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   root as it loads, so a test imports it at its head and hands the store it means as an environment record (`liveOf(ENV)`,
   `engine(ENV)`, `storeConfigLayer(ENV)`): only `test/harness.ts` sets the process's `WF_ROOT`, and
   `tools/guards/test/env-given.test.ts` refuses any other test file that writes a `WF_` variable as it loads.
+- **A GET or a HEAD looks at each path once, its caller's check and its revision included** (`lookedOnce`, `layer.ts`): what must see a file
+  as it is now within one request is a write's. The look closes with the answer, so a stream after it (a watch) reads the disk.
 - **A handler's body stays a plain `async` function inside `served`**: a failure yielded in `Effect.gen` never reaches a `try` around
   it, and the routes catch what they word themselves; `runPromise` rejects with the failure itself, so `app.onError` sees its kind.
   A package's program runs over the request's engine and the app's place with `runPlaced(placeService, e, …)`, a verb of the engine itself with `engineRead` (store.ts).

@@ -954,6 +954,14 @@ and `runs finished` entries (`src/runlist/runlist.verb.ts`) answer through the s
 both for an app; `wf stats` and `wf get runs` keep none, and the api's tests read every answer from them afresh as well (`WF_VERIFY_REST`).
 The informer is a cache of a pure function, in memory only, which a restart rebuilds, and so is the api's memory of template readings (`TemplateReadings`, *The Template door*); the rows of a run's tries are derived rows of the keyspace, written by the pass as each try settles.
 
+What a reading request takes from the disk goes through one seat (`fileReads`, `packages/agent-orchestrator/src/file-reads/file-reads.store.ts`),
+in three layers. A **look** is a GET's or a HEAD's: it asks a path once by each call, its absence and its refusal included, and every later
+question of that request takes that answer (`lookedOnce`, `apps/api/src/layer.ts`). The **process** keeps a file's bytes and a folder's entries
+only while one `stat` of the path still marks what was read, and never on a mark younger than two seconds, so an edit by hand shows on the
+next request, one of the same size within the same tick included (`contracts/kept-file.contract.ts`). What **ships** with the running code (its
+skills, workflows, servers and templates) is read once for the life of the process, since an upgrade starts another. A write, a daemon's
+pass and the CLI open no look and read the disk itself, but for what ships. `WF_VERIFY_REST` reads each kept answer afresh too, and refuses one that differs.
+
 ## The rules
 
 **1. Between packages, only the public contract.** Code outside packages/agent-runtime reaches it through

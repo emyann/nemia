@@ -111,6 +111,16 @@ test('a narrowed closeout keeps the shapes of exactly the fields it keeps; one w
   assert.equal('shapes' in closeoutNarrowed(closeoutOf(10), ['*']), false);
 });
 
+test('a closeout says who asked for exactly the fields a read names, and for none on a read that names none', () => {
+  const agent = { by: 'agent', name: 'planner', file: 'planner.json' } as const;
+  const step = { by: 'step', name: 'design', file: 'design.json' } as const;
+  const owned: StepCloseout = { ...closeoutOf(10), owners: { short: agent, long: step } };
+  assert.equal('owners' in closeoutNarrowed(owned, undefined), false);
+  assert.deepEqual(closeoutNarrowed(owned, ['long']).owners, { long: step });
+  assert.deepEqual(closeoutNarrowed(owned, ['*']).owners, { short: agent, long: step });
+  assert.equal('owners' in closeoutNarrowed(closeoutOf(10), ['*']), false);
+});
+
 test('an answer from before the run page’s keys decodes: no shapes, fields or artifacts folder, and a text task part with no source', () => {
   const decoded = Schema.decodeUnknownSync(StepTold)({
     body: null,

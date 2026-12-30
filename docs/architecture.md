@@ -655,6 +655,7 @@ The sweeps `up` forks, none of them a controller:
 | `retain` | removes the installed releases no one needs | the timer alone: releases are folders, and the processes that run them are the machine's | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |
 | `tokenSweep` | deletes the records of session tokens whose sessions have ended | each run's end (the `finished` hub), and the timer for a try, a keeper session or a program that ended mid-run, or a run deleted | `TOKEN_SWEEP_EVERY`, 1 min | `src/token/sweep.verb.ts` |
 | `frozenSweep` | removes frozen content no run names, once past its grace | `nemia delete runs` (a `run_forgetting` row, announced at `/registry/run_forgetting/`), and the timer for a delete made in another process | `FROZEN_SWEEP_EVERY`, 10 min | `src/frozen/sweep.verb.ts` |
+| `journalPacking` | packs the journals of tasks settled more than three days ago | the timer alone: a journal is due by its age | `PACK_EVERY`, 1 hour | `src/task-events/pack.verb.ts` |
 | `releaseCheck` | asks for the newest release | the timer alone: it asks a server | 6 h | `src/release/check.verb.ts` |
 | `needs`, `readied` | reads the machine's needs and the store's readiness | the timer alone: a need is met on the machine, which no key says | `NEEDS_EVERY`, 1 min | `src/needs/sweep.verb.ts` |
 | `definitionSweep` | reads the definitions' files again for the index | the timer alone: it reads files a person edits by hand | 2 s | `src/keyspace/compact.verb.ts` |
@@ -873,7 +874,8 @@ and refuses the file, naming the release to open it with first, where a record o
 the daemon's pass counts it again; `0020_run_clock_recounted` gives each run's clock its wait on other runs (`runsMs`), keeps a finished
 run's clock in the `doc` of its `run_facts` row in place of `wall_ms`, and has the pass judge every run again; `0021_run_holds_lifted`
 adds from when to when each hold stood on a run to its row (`lifted`) and a wait on a card to its clock (`cardsMs`); `0024_feed_folded`
-adds the row the feed carries of the lines it dropped, none until it drops some. A file
+adds the row the feed carries of the lines it dropped, none until it drops some; `0026_task_packs` adds the packs of settled tasks'
+journals (`task_packs`, `packed_tasks`), empty until the daemon's sweep moves some there. A file
 of a migration below the baseline is refused `older` and one a newer release wrote `newer`, each by the Migrator's loader inside the
 Migrator's transaction, naming the command to type; a new migration is appended there, never an edit of one. A file that dropped its
 first table is rebuilt once (`VACUUM`), by the sweep's rule on free space: a quarter of it or more, and at least 10 MiB (`shrinkDue`).
@@ -939,6 +941,15 @@ and both memory layers to each other (`packages/agent-runtime/test/journal-walks
 of their code: the shape — a door per aggregate, its invariants refused at it, one table of walks over every layer — belongs below both
 layers, and each keeps a runner of its own today (`test/door-walks.ts` above, `test/journal-walks.ts` and `test/engine-walks.ts` in the
 runtime). Hoisting one generic runner into `agent-runtime/testing`, which the orchestrator's doors would then take, is the candidate move.
+
+The orchestrator's store packs the journals of settled tasks (`src/task-events/pack.verb.ts`, a sweep of the daemon's, every hour): a task
+that settled more than three days ago, with nothing appended since, has its entries moved from `task_events` into a pack, a compressed
+row of several tasks' (`packs.store.ts`), in one transaction. When is `packDue`'s, proved by `contracts/pack-due.contract.ts`. Nothing is
+lost: `read` gives the packed entries and any row appended since as one journal, at the stamp it had, so a run judged again answers as it
+did. A packed entry has left the engine's feed, and a cursor from before the last one packed is answered `expired`. A forget writes each
+pack its tasks were in again without them, in its own transaction, so no text of a forgotten task is left. What the runtime's disk
+measure reads of a journal (`journalSummaryOf`) is kept beside each packed task and given back by `JournalOps.summaries`, so a new
+process opens no pack unless a reader asks for one of its tasks.
 
 Both shells are level-triggered, and wake on an event with a timer as backstop (*The controllers*, which states the rule once): a pass reads the world, decides and acts, and carries nothing between passes that the
 next could not read again. The one thing the orchestrator's tick keeps in memory is a cache under that rule, not beside

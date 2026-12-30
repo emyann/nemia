@@ -9,8 +9,7 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node"],
-    "rootDirs": ["sdlc/carried", "add-ons/github-landing/carried"]
+    "types": ["node"]
   },
-  "include": ["test", "sdlc/**/*.ts", "add-ons/**/*.ts", "released.ts", "contracts"]
+  "include": ["test", "programs", "sdlc/**/*.ts", "add-ons/**/*.ts", "released.ts", "contracts"]
 }

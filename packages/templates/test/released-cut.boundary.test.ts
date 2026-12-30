@@ -195,7 +195,7 @@ test("a major whose starting add-ons need it lands over the last major's base, w
   const at = world();
   ownOrchestrator(at.root);
   const [major] = at.at;
-  const starting = ['add-ons/github-landing', 'add-ons/local-landing'];
+  const starting = ['add-ons/github', 'add-ons/local-landing'];
   const needsIt = (text: string) => text.replace(/version: ">=\S+ </, `version: ">=${major} <`);
   const needsTheMajor = {
     ...Object.fromEntries(starting.map((addOn) => [`${addOn}/nemia.yaml`, needsIt])),
@@ -225,7 +225,7 @@ test("a minor its own starting add-on needs lands over the last minor's base, wh
   const at = world();
   ownOrchestrator(at.root);
   const [major, minor] = at.at;
-  const addOn = 'add-ons/github-landing';
+  const addOn = 'add-ons/github';
   const needing = (range: string) => (text: string) => text.replace(/version: ">=\S+ </, `version: ">=${range} <`);
   change(at, { [`${addOn}/nemia.yaml`]: needing(`${major}`) });
   ok(at.root, 'checkout', '-q', '-b', 'b');
@@ -241,6 +241,42 @@ test("a minor its own starting add-on needs lands over the last minor's base, wh
   assert.equal(ran.code, 0, ran.err);
   assert.deepEqual([record(at.ws).sdlc?.version, record(at.ws)[addOn]?.version], [`${major}.${minor + 1}.0`, taken]);
   assert.deepEqual(apart(at.ws), [], 'the record is sound on the merged tree');
+});
+
+test("a program both sides changed is built again from the merged sources, its bundle's conflict with it", () => {
+  const at = world();
+  for (const name of ['programs', 'contracts']) fs.cpSync(path.join(TEMPLATES, name), path.join(at.ws, name), { recursive: true });
+  const built = spawnSync('npm', ['run', '--silent', 'programs'], { cwd: at.ws, env: ENV, encoding: 'utf8' });
+  assert.equal(built.status, 0, built.stderr);
+  ok(at.root, 'add', '-A');
+  const digested = ['add-ons/github', 'add-ons/local-landing'].map((name) => [
+    name,
+    { version: versionOf(at.ws, name), digest: digestOf(at.ws, name, modesOf(at.ws)) },
+  ]);
+  fs.writeFileSync(path.join(at.ws, RELEASED), JSON.stringify({ ...record(at.ws), ...Object.fromEntries(digested) }));
+  ok(at.root, 'add', '-A');
+  ok(at.root, 'commit', '-q', '-m', 'the sources of the programs');
+  const addOn = 'add-ons/local-landing';
+  const bundle = path.join(at.ws, addOn, 'carried', 'land.mjs');
+  const [major, minor] = parts(versionOf(at.ws, addOn) ?? '');
+  const bumped = (text: string) => text.replace(/^( {2}version: )\S+$/m, `$1${major}.${minor + 1}.0`);
+  const side = (file: string, from: string, to: string) => {
+    change(at, { [`programs/${file}`]: (text) => text.replace(from, to), [`${addOn}/nemia.yaml`]: bumped });
+    fs.writeFileSync(bundle, `// built with ${to}\n${fs.readFileSync(bundle, 'utf8')}`);
+    ok(at.root, 'commit', '-q', '-am', 'its bundle');
+  };
+  ok(at.root, 'branch', 'b');
+  side('local-landing/land.ts', 'description: "Lands', 'description: "The base lands');
+  ok(at.root, 'checkout', '-q', 'b');
+  side('local-landing/land.ts', "land.condition('landed'", "void 'the branch';\nland.condition('landed'");
+  mergeBase(at.root);
+  assert.ok(unmerged(at.root).includes(`${WS}/${addOn}/carried/land.mjs`));
+  const ran = cut(at.root);
+  assert.equal(ran.code, 0, ran.err);
+  assert.deepEqual(unmerged(at.root), []);
+  const text = fs.readFileSync(bundle, 'utf8');
+  assert.ok(text.includes('The base lands') && !text.includes('// built with') && !text.includes('<<<<<<<'));
+  assert.deepEqual([versionOf(at.ws, addOn), apart(at.ws)], [`${major}.${minor + 1}.0`, []]);
 });
 
 test('a template the branch took away is recorded no more', () => {

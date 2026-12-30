@@ -32,7 +32,7 @@
 # lets a session write its workspace, so it does not hold them. The harness's config folder needs no rule: each session has its own.
 - Edit(//**/.claude/settings.local.json)
 # GitHub's merge, its approval, its writes of files behind the run's branch, and its run trigger: the landing program merges, a person
-# or the review step judges, the run's scripts push, and the ci-watch program re-runs.
+# or the review step judges, the run's scripts push, and the program github re-runs.
 - mcp__github__merge_pull_request
 - mcp__github__pull_request_review_write
 - mcp__github__push_files

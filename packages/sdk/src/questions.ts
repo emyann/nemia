@@ -5,7 +5,7 @@ import type { ConditionHook, DutyHook } from './program.ts';
 import type { Code, Step, Was } from './types.ts';
 
 /** One question of a run, as the api serves it. */
-export type Asked = Pick<Question, 'kind' | 'asked' | 'status'> & {
+export type Asked = Pick<Question, 'kind' | 'asked' | 'status' | 'revisit'> & {
   /** What tells it from every other of its run: a new try is a new question. */
   readonly key: string;
   /** The condition that answers it. */
@@ -18,6 +18,9 @@ export type Asked = Pick<Question, 'kind' | 'asked' | 'status'> & {
   readonly step: Step | undefined;
 };
 
+/** Why a step whose try was checked is not over: its checks run, or one refused the try and what follows is not settled. */
+const CHECKED: readonly (string | null | undefined)[] = ['Checking', 'CheckFailed'];
+
 /** Nothing written. */
 const NOTHING: Was = { status: null, reason: null, message: null, subject: null, link: null };
 
@@ -25,10 +28,11 @@ const NOTHING: Was = { status: null, reason: null, message: null, subject: null,
 const ANSWERED = { pending: null, done: 'True', failed: 'False' } as const satisfies Record<SetupDuty['state'], Was['status']>;
 
 /**
- * The questions a run asks about a condition, one for each step that has it among its checks.
+ * The questions a run asks about a condition, one for each step that has it among its checks. One answered is asked again only where its
+ * hook revisits, while the step's try stands checked.
  * @param run The run as the api serves it.
  */
-export const conditionAsked = (run: ServedRun, { name }: ConditionHook) =>
+export const conditionAsked = (run: ServedRun, { name, revisit }: ConditionHook) =>
   run.status.steps.flatMap((step) => {
     const checks = step.checks ?? (step.check === null ? [] : [step.check]);
     const at = checks.findIndex((check) => check.condition?.name === name);
@@ -45,6 +49,7 @@ export const conditionAsked = (run: ServedRun, { name }: ConditionHook) =>
           step.reason === 'Checking',
           checks.slice(0, at).map((check) => check.verdict?.result === 'passed'),
         ),
+        revisit: revisit && CHECKED.includes(step.reason),
         status,
         was: { status, reason: condition.reason as Code | null, message, subject, link },
         remedies: condition.remedies ?? [],
@@ -70,6 +75,7 @@ export const dutyAsked = (run: ServedRun, { name, phase }: DutyHook) => {
       name,
       try: duty.asked.try,
       asked: true,
+      revisit: false,
       status,
       was: { ...NOTHING, status, message },
       remedies: [],

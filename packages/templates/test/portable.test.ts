@@ -79,11 +79,6 @@ const ALLOWED: Array<{ what: string; files: RegExp; pattern: RegExp }> = [
     pattern: /https:\/\/(?:(?:code|docs|platform)\.claude\.com|docs\.anthropic\.com)\/\S*/g,
   },
   { what: "the run's branch prefix", files: /./, pattern: /(?<![\w$])wf\\?\//g },
-  {
-    what: "the parser's comment lines",
-    files: /^carried\/ci-log\.ts$/,
-    pattern: /^\s*\*.*(?:node --test|\btsc\b|oxlint|tsverify).*$/gm,
-  },
   { what: "the settings' defaults", files: /^(nemia\.yaml|workflows\/[^/]+\/WORKFLOW\.md)$/, pattern: /^\s*default:.*$/gm },
 ];
 
@@ -139,19 +134,6 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
   [/^roles\/[\w-]+\/role\.yaml$/, () => 'kind: Role\n'],
   [/^rolebindings\/[\w-]+\/rolebinding\.yaml$/, () => 'kind: RoleBinding'],
   [/^clusterrolebindings\/[\w-]+\/clusterrolebinding\.yaml$/, () => 'kind: ClusterRoleBinding'],
-  [/^carried\/ci-log\.ts$/, () => 'export function failures'],
-  [/^carried\/ci-write\.ts$/, () => 'export const conditionDue'],
-  [/^carried\/exec\.ts$/, () => 'export function run'],
-  [/^carried\/refresh\.ts$/, () => 'export function refresh'],
-  [/^carried\/landing\.ts$/, () => 'export function standing'],
-  [/^carried\/land-write\.ts$/, () => 'export const turnWrite'],
-  [/^carried\/land-states\.ts$/, () => 'export const LAND_STATES'],
-  [/^carried\/follow\.ts$/, () => 'export async function followRuns'],
-  [/^carried\/pace\.ts$/, () => 'export const nextPass'],
-  [/^carried\/send-back\.ts$/, () => 'export function sentBack'],
-  [/^carried\/accepted\.ts$/, () => 'export function gatesBefore'],
-  [/^carried\/condition\.ts$/, () => 'export function write'],
-  [/^carried\/remedies\.ts$/, () => 'export const MENDS'],
   [/^(?:carried|workflows\/[\w-]+)\/[\w-]+\.ts$/, (file) => `node ${path.basename(file)}`],
   [/^workflows\/[\w-]+\/[\w-]+\.md$/, (file) => STEP_HOLDS[path.basename(file, '.md')] ?? 'a step the guard knows'],
 ];
@@ -203,8 +185,6 @@ test('REFUSED: each allowance outside its place lets nothing through', () => {
     ['workflows/w/WORKFLOW.md', 'path: workflows/w/s.schema.json'],
     ['workflows/w/s.yaml', 'check: node workflows/w/x.ts'],
     ['carried/landing.ts', ' * a TypeScript error, as tsc prints it, and oxlint'],
-    ['workflows/w/ci-log.ts', ' * a TypeScript error, as tsc prints it'],
-    ['carried/ci-log.ts', 'const lint = "oxlint";'],
     ['RULES.md', 'default: npm test'],
   ]);
   assert.deepEqual(oursIn(files), [
@@ -213,8 +193,6 @@ test('REFUSED: each allowance outside its place lets nothing through', () => {
     'workflows/w/s.yaml: workflows/',
     'carried/landing.ts: oxlint',
     'carried/landing.ts: tsc',
-    'workflows/w/ci-log.ts: tsc',
-    'carried/ci-log.ts: oxlint',
     'RULES.md: npm',
   ]);
 });
@@ -223,7 +201,6 @@ test('each allowance lets through what stands in its place, and the matcher take
   const files = new Map([
     ['workflows/w/s.md', `Read https://code.claude.com/docs/en/overview. A branch of wf/<run>/<leaf>, \`wf\\/x\`; $WF_RUN.`],
     ['agents/x/agent.yaml', '- mcp__playwright__browser_click\n'],
-    ['carried/ci-log.ts', ' * oxlint draws its rule; tsc prints `error TS`; node --test prints `not ok`\n'],
     ['nemia.yaml', '      default: npm run --if-present lint\n'],
     ['RULES.md', 'a wfx of the workflows, $800, the implementer, From designs, B78'],
   ]);
@@ -246,12 +223,6 @@ test("no file of an add-on says this repository's words", () => {
   const dirs = fs.readdirSync(ADD_ONS).map((name) => path.join(ADD_ONS, name));
   assert.ok(dirs.length >= 2, 'the add-ons are read');
   for (const dir of dirs) assert.deepEqual(oursIn(filesOf(dir)), [], path.basename(dir));
-});
-
-test('the parser keeps its generic lines for node:test, tsc and oxlint, which the allowance is for', () => {
-  const text = sdlc().get('carried/ci-log.ts') ?? '';
-  assert.ok(text.includes('error TS'), "the parser reads tsc's error lines");
-  assert.match(text, /^\s*\*.*oxlint/m, "the parser's comment names oxlint's form");
 });
 
 test('REFUSED: an agent that names a skill not its role’s, or an MCP server', () => {

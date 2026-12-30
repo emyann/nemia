@@ -55,7 +55,7 @@ function checked(check: string, carried: string) {
 }
 
 for (const github of [true, false]) {
-  test(`with ${github ? 'github-landing' : 'local-landing'}, build and quick declare gh, its sign-in and the git identity it fills, in their WORKFLOW.md`, async () => {
+  test(`with ${github ? 'github' : 'local-landing'}, build and quick declare gh, its sign-in and the git identity it fills, in their WORKFLOW.md`, async () => {
     const { tree, store } = await renderedSdlc([], github ? 'github' : 'local');
     const carried = path.join(tree, 'workflows', 'carried');
     for (const workflow of LANDING) {
@@ -129,7 +129,7 @@ function checkedWith(check: string, added: readonly string[], calls: string, car
   }).status;
 }
 
-test('github-server is missing where github-landing is attached and the factory has not added the server, met once it has, and met with no ask where it is not', async () => {
+test('github-server is missing where the github add-on is attached and the factory has not added the server, met once it has, and met with no ask where it is not', async () => {
   const on = await renderedSdlc([], 'github');
   const off = await renderedSdlc();
   for (const workflow of LANDING) {

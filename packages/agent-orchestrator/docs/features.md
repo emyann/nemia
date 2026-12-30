@@ -5706,7 +5706,7 @@ refuses a slow round:
 4. A count of landings whose `push: main` run came back red — the number that says whether a merge queue is worth a card. A merge queue
    is named as the next follow-on in `docs/plan-github-ci.md`, §6, and is scheduled as nothing.
 
-The `ci-watch` program polls for the contexts and has no bound of its own: a step waits on its condition until the watcher writes it,
+The `github` program polls for the contexts and has no bound of its own: a step waits on its condition until the watcher writes it,
 so a reading 3 sizes nothing in a script.
 
 What it leaves: the merge queue, and Nemia reading several named checks through a place's `checks` verb with `checks:` — both the next

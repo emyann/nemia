@@ -18,13 +18,16 @@ const NAMESPACE = '';
 export type RowReads = { readonly rows: { readonly all: KeyTxn['rows']['all'] } };
 
 /**
- * The revision of the run's row, or undefined where it has none.
+ * The revision of the run's row and the one it was made at, which tells it from another made under its id; undefined where it has none.
  * @param tx The transaction, or the keyspace.
  * @param id The run's id.
  */
 export const runRow = (tx: RowReads, id: string) =>
   Effect.map(
-    tx.rows.all<{ readonly revision: number }>('SELECT revision FROM runs WHERE namespace = ? AND name = ?', [NAMESPACE, id]),
+    tx.rows.all<{ readonly revision: number; readonly created: number }>(
+      'SELECT revision, created_revision AS created FROM runs WHERE namespace = ? AND name = ?',
+      [NAMESPACE, id],
+    ),
     (rows) => rows[0],
   );
 
@@ -136,6 +139,81 @@ export const runRemoved = (tx: KeyTxn, id: string) =>
     yield* tx.rows.run('DELETE FROM run_frozen WHERE run_namespace = ? AND run = ?', [NAMESPACE, id]);
     return there;
   });
+
+/** What a listing of the run's files reads of its row: which run it is, whose, and what is said of all its folders. */
+export type RunToList = {
+  readonly revision: number;
+  readonly seen: number;
+  readonly created: number;
+  readonly factory: string;
+  readonly factoryCreated: number | null;
+  readonly finished: number;
+  readonly removed: number;
+};
+
+/**
+ * The run's row as a listing of its files reads it, undefined where it has none.
+ * @param tx The transaction, or the keyspace.
+ * @param id The run's id.
+ */
+export const runToList = (tx: RowReads, id: string) =>
+  Effect.map(
+    tx.rows.all<RunToList>(
+      `SELECT r.revision, r.products_seen AS seen, r.created_revision AS created, r.run_namespace AS factory,
+         (SELECT f.created_revision FROM factories AS f WHERE f.namespace = '' AND f.name = r.factory) AS factoryCreated,
+         COALESCE(r.state = 'finished', 0) AS finished,
+         CASE WHEN json_valid(r.pruned) THEN json_type(r.pruned, '$.artifacts') IS NOT NULL ELSE 0 END AS removed
+       FROM runs AS r WHERE r.namespace = '' AND r.name = ?`,
+      [id],
+    ),
+    ([row]) => row,
+  );
+
+/** A step that filed a task, as the run's record and the try's row say it: 1 for signed once what it named was collected, and for ended. */
+export type StepFiled = {
+  readonly step: string;
+  readonly task: string;
+  readonly try: number;
+  readonly signed: number;
+  readonly ended: number;
+};
+
+/**
+ * The run's steps that filed a task, each at its last try.
+ * @param tx The transaction, or the keyspace.
+ * @param id The run's id.
+ */
+export const stepsFiled = (tx: RowReads, id: string) =>
+  tx.rows.all<StepFiled>(
+    `SELECT s.step, s.task, s.try, s.signed,
+       COALESCE((SELECT t.ended FROM tries AS t WHERE t.run = ?1 AND t.step = s.step AND t.try = s.try), 0) AS ended
+     FROM (SELECT e.key AS step, e.value ->> '$.taskId' AS task, COALESCE(json_array_length(e.value, '$.tries'), 0) + 1 AS try,
+         COALESCE(e.value ->> '$.handedOff' = e.value ->> '$.taskId', 0)
+           OR COALESCE(e.value ->> '$.filesRead.taskId' = e.value ->> '$.taskId', 0) AS signed
+       FROM runs AS r, json_each(CASE WHEN json_valid(r.doc) THEN r.doc ELSE '{}' END, '$.steps') AS e
+       WHERE r.namespace = '' AND r.name = ?1 AND e.type = 'object') AS s
+     WHERE s.task IS NOT NULL`,
+    [id],
+  );
+
+/**
+ * The runs whose row moved since a listing of their files last looked at them, those at work first.
+ * @param tx The transaction, or the keyspace.
+ */
+export const runsToLookAt = (tx: RowReads) =>
+  Effect.map(
+    tx.rows.all<{ readonly name: string }>('SELECT name FROM runs WHERE revision > products_seen ORDER BY open DESC, name'),
+    (rows) => rows.map((row) => row.name),
+  );
+
+/**
+ * The run said looked at by a listing of its files, in `tx`, its revision not moved.
+ * @param tx The transaction.
+ * @param id The run's id.
+ * @param revision The revision its row was read at; the one it is at now where not given.
+ */
+export const runLookedAt = (tx: KeyTxn, id: string, revision?: number) =>
+  tx.rows.run("UPDATE runs SET products_seen = COALESCE(?, revision) WHERE namespace = '' AND name = ?", [revision ?? null, id]);
 
 /** A run's ask as its row holds it. */
 export type AskRow = { readonly run: string; readonly name: string; readonly spent: number; readonly doc: string };

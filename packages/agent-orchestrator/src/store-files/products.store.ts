@@ -10,12 +10,22 @@
  */
 import { Effect } from 'effect';
 import { fromThrow } from '../door/door.store.ts';
-import type { Cell, KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
+import type { KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
 import type { RunId } from '../record/record.model.ts';
 import type { Beside } from '../record/record.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import type { Marking } from '../runs/marks.store.ts';
-import { runPutIfThere, type RowReads } from '../runs/rows.store.ts';
+import {
+  runLookedAt,
+  runPutIfThere,
+  runRow,
+  runsToLookAt,
+  runToList,
+  stepsFiled,
+  type RowReads,
+  type RunToList,
+  type StepFiled,
+} from '../runs/rows.store.ts';
 import { listingDue, productWritten, type ListingFacts, type ProductRow, type ProductState } from './index.ts';
 import { BESIDE_STEP, dropFiles, folderListed, foldersThere, keepBeside } from './paths.store.ts';
 
@@ -40,47 +50,6 @@ export type ProductMethods = {
   /** The run's files folders that have a row, by step: one with no row, or no `listedAt`, was not listed yet. */
   readonly of: (id: RunId) => Effect.Effect<readonly ProductFolder[], Refusal>;
 };
-
-/** What a listing reads of the run's row: which run it is, whose, and what is said of all its folders. */
-type RunAt = {
-  readonly revision: number;
-  readonly seen: number;
-  readonly created: number;
-  readonly factory: string;
-  readonly factoryCreated: number | null;
-  readonly finished: number;
-  readonly removed: number;
-};
-
-/** The run's row as a listing reads it, undefined where it has none. */
-const runAt = (tx: RowReads, id: string) =>
-  Effect.map(
-    tx.rows.all<RunAt>(
-      `SELECT r.revision, r.products_seen AS seen, r.created_revision AS created, r.run_namespace AS factory,
-         (SELECT f.created_revision FROM factories AS f WHERE f.namespace = '' AND f.name = r.factory) AS factoryCreated,
-         COALESCE(r.state = 'finished', 0) AS finished,
-         CASE WHEN json_valid(r.pruned) THEN json_type(r.pruned, '$.artifacts') IS NOT NULL ELSE 0 END AS removed
-       FROM runs AS r WHERE r.namespace = '' AND r.name = ?`,
-      [id],
-    ),
-    ([row]) => row,
-  );
-
-/** A step that filed a task, as the run's record and the try's row say it: 1 for signed once what it named was collected, and for ended. */
-type StepAt = { readonly step: string; readonly task: string; readonly try: number; readonly signed: number; readonly ended: number };
-
-const stepsAt = (tx: RowReads, id: string) =>
-  tx.rows.all<StepAt>(
-    `SELECT s.step, s.task, s.try, s.signed,
-       COALESCE((SELECT t.ended FROM tries AS t WHERE t.run = ?1 AND t.step = s.step AND t.try = s.try), 0) AS ended
-     FROM (SELECT e.key AS step, e.value ->> '$.taskId' AS task, COALESCE(json_array_length(e.value, '$.tries'), 0) + 1 AS try,
-         COALESCE(e.value ->> '$.handedOff' = e.value ->> '$.taskId', 0)
-           OR COALESCE(e.value ->> '$.filesRead.taskId' = e.value ->> '$.taskId', 0) AS signed
-       FROM runs AS r, json_each(CASE WHEN json_valid(r.doc) THEN r.doc ELSE '{}' END, '$.steps') AS e
-       WHERE r.namespace = '' AND r.name = ?1 AND e.type = 'object') AS s
-     WHERE s.task IS NOT NULL`,
-    [id],
-  );
 
 /** A folder's row: what its last listing was taken at, and the try at which Nemia began to remove its files, null where it did not. */
 type FolderAt = {
@@ -121,8 +90,8 @@ const isDue = ({ facts, row }: Facing) =>
  * many moves it holds. `over` says the run is over whatever its row says.
  */
 const facing = (
-  run: RunAt,
-  steps: readonly StepAt[],
+  run: RunToList,
+  steps: readonly StepFiled[],
   rows: readonly FolderAt[],
   there: { readonly steps: readonly string[]; readonly moves: number },
   over: boolean,
@@ -170,7 +139,7 @@ const changesOf = ({ step, facts }: Facing, held: readonly Product[], seen: Awai
 };
 
 /** The rows of `changes` written over the folders' in `tx`, each statement one read of them all as JSON. */
-const changesWritten = (tx: KeyTxn, id: string, run: RunAt, changes: readonly Change[]) =>
+const changesWritten = (tx: KeyTxn, id: string, run: RunToList, changes: readonly Change[]) =>
   Effect.gen(function* () {
     const asJson = (some: readonly Change[]) => JSON.stringify(some.map((c) => [c.step, c.path, c.size, c.writtenMs, c.state]));
     const puts = changes.filter((c) => c.state !== null);
@@ -192,7 +161,7 @@ const changesWritten = (tx: KeyTxn, id: string, run: RunAt, changes: readonly Ch
   });
 
 /** The rows of `folders` made in `tx` where they have none, not listed yet, each under its owner. */
-const foldersMade = (tx: KeyTxn, id: string, run: RunAt, folders: readonly Facing[]) =>
+const foldersMade = (tx: KeyTxn, id: string, run: RunToList, folders: readonly Facing[]) =>
   Effect.forEach(
     folders.filter((folder) => folder.row === undefined),
     ({ step, facts }) =>
@@ -205,28 +174,15 @@ const foldersMade = (tx: KeyTxn, id: string, run: RunAt, folders: readonly Facin
   );
 
 /** Whether the row of the run is the one read (`run`), not another made since under its id, and has not moved from it. */
-const stillAt = (tx: KeyTxn, id: string, run: RunAt) =>
-  Effect.map(
-    tx.rows.all<{ readonly revision: number; readonly created: number }>(
-      "SELECT revision, created_revision AS created FROM runs WHERE namespace = '' AND name = ?",
-      [id],
-    ),
-    ([now]) => ({ same: now?.created === run.created, unmoved: now?.revision === run.revision }),
-  );
-
-/** The run said looked at, in `tx`: at its row's revision now where nothing else wrote it meanwhile, else at the one read. */
-const looked = (tx: KeyTxn, id: string, run: RunAt, unmoved: boolean) =>
-  tx.rows.run(`UPDATE runs SET products_seen = ${unmoved ? 'revision' : '?'} WHERE namespace = '' AND name = ?`, [
-    ...(unmoved ? [] : [run.revision]),
-    id,
-  ] satisfies Cell[]);
+const stillAt = (tx: KeyTxn, id: string, run: RunToList) =>
+  Effect.map(runRow(tx, id), (now) => ({ same: now?.created === run.created, unmoved: now?.revision === run.revision }));
 
 /**
  * The listing of the folders `due` of the run, written: its rows in transactions of at most `ROWS_A_WRITE`, the last of which marks each
  * folder listed at what it was judged by and puts the run's row once, where a row changed or a folder was listed for the first time. It
  * stops where the run is gone, or another was made under its id.
  */
-const listingWritten = ({ inside }: Marking, id: string, run: RunAt, due: readonly Facing[], changes: readonly Change[]) =>
+const listingWritten = ({ inside }: Marking, id: string, run: RunToList, due: readonly Facing[], changes: readonly Change[]) =>
   Effect.gen(function* () {
     const early = Math.max(0, Math.ceil(changes.length / ROWS_A_WRITE) - 1) * ROWS_A_WRITE;
     const written = (some: readonly Change[], last: boolean) =>
@@ -244,7 +200,7 @@ const listingWritten = ({ inside }: Marking, id: string, run: RunAt, due: readon
               [facts.try, facts.task, facts.ended ? 1 : 0, facts.removed ? 1 : 0, id, run.created, step],
             );
           if (some.length > 0 || due.some((folder) => (folder.row?.listedAt ?? null) === null)) yield* runPutIfThere(tx, id, 'products');
-          yield* looked(tx, id, run, unmoved);
+          yield* runLookedAt(tx, id, unmoved ? undefined : run.revision);
           return true;
         }),
       );
@@ -262,15 +218,15 @@ const read = <A>(ask: () => Promise<A>) => Effect.promise(ask);
 const listed = (home: string, marking: Marking, id: string, over = false) =>
   Effect.gen(function* () {
     const ks = yield* marking.held;
-    const run = ks === undefined ? undefined : yield* runAt(ks, id);
+    const run = ks === undefined ? undefined : yield* runToList(ks, id);
     if (ks === undefined || run === undefined) return false;
-    const steps = yield* stepsAt(ks, id);
+    const steps = yield* stepsFiled(ks, id);
     const rows = yield* foldersAt(ks, id, run.created);
     const due = facing(run, steps, rows, yield* read(() => foldersThere(home, id)), over || run.finished === 1).filter(isDue);
     if (due.length === 0) {
       if (run.revision > run.seen)
         yield* marking.inside((tx) =>
-          Effect.flatMap(stillAt(tx, id, run), ({ same }) => (same ? looked(tx, id, run, false) : Effect.void)),
+          Effect.flatMap(stillAt(tx, id, run), ({ same }) => (same ? runLookedAt(tx, id, run.revision) : Effect.void)),
         );
       return false;
     }
@@ -286,7 +242,7 @@ const listed = (home: string, marking: Marking, id: string, over = false) =>
 /** What the rows say of the run's files folders, in `ks`. */
 const foldersOf = (ks: Keyspace, id: string) =>
   Effect.gen(function* () {
-    const run = yield* runAt(ks, id);
+    const run = yield* runToList(ks, id);
     const folders: ProductFolder[] = [];
     for (const { id: folder, step, listedAt } of run === undefined ? [] : yield* foldersAt(ks, id, run.created))
       folders.push({ step, listedAt, products: yield* productsAt(ks, folder) });
@@ -300,15 +256,7 @@ const foldersOf = (ks: Keyspace, id: string) =>
  */
 export const productMethods = (home: string, marking: Marking) => {
   const methods: ProductMethods = {
-    due: () =>
-      Effect.flatMap(marking.held, (ks) =>
-        ks === undefined
-          ? Effect.succeed([])
-          : Effect.map(
-              ks.rows.all<{ readonly name: string }>('SELECT name FROM runs WHERE revision > products_seen ORDER BY open DESC, name'),
-              (rows) => rows.map((row) => row.name),
-            ),
-      ),
+    due: () => Effect.flatMap(marking.held, (ks) => (ks === undefined ? Effect.succeed([]) : runsToLookAt(ks))),
     list: (id) => listed(home, marking, id),
     of: (id) => Effect.flatMap(marking.held, (ks) => (ks === undefined ? Effect.succeed([]) : foldersOf(ks, id))),
   };
@@ -336,9 +284,8 @@ export const filesDropped = (home: string, marking: Marking, id: string) =>
   Effect.gen(function* () {
     yield* listedBeside(home, marking, id);
     yield* asked(marking, id, (tx) =>
-      tx.rows.run(
-        "UPDATE product_folders SET removing = try, removed = 0 WHERE run = ? AND run_created = (SELECT created_revision FROM runs WHERE namespace = '' AND name = ?)",
-        [id, id],
+      Effect.flatMap(runRow(tx, id), (run) =>
+        tx.rows.run('UPDATE product_folders SET removing = try, removed = 0 WHERE run = ? AND run_created = ?', [id, run?.created ?? null]),
       ),
     );
     const why = yield* fromThrow(() => dropFiles(home, id));

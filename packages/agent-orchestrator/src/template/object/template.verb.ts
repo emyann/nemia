@@ -28,7 +28,7 @@ import { renderedAt } from '../../factory/applied/rendered.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 import { catalogPackage, fetchedPackage } from '../../factory/applied/from-catalog.verb.ts';
-import { unlistedFixes } from '../../fixes/upgrade-fixes.ts';
+import { unlistedFixes } from '../../fixes/index.ts';
 import { kindRevisions } from '../../list-watch/kind-revisions.verb.ts';
 import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { heldCatalog } from '../../skills/catalog.verb.ts';

@@ -1,9 +1,10 @@
 /**
- * The viewer's sheet: a step's files, or those its gate asks a yes for, opened wide over the page, a tree of them beside the one open
- * (`ViewedFile`), as wide as the window lets it. It is a place of the address (`?view=`, `lib/viewAddress.ts`), mounted once at the root:
- * a link that opens it pushes the address, so Back closes it, and its Close takes the key out of the address. The run is the page's or the
- * bar's (`useViewedRun`). The sheet is the frame's own, so it opens from the press at once; what draws the file is loaded when one is
- * opened, the shape of its lines standing meanwhile. What it showed stays drawn while it closes, so it shrinks back into its press.
+ * The viewer's sheet: a step's files, those its gate asks a yes for, or the pictures a branch changed, opened wide over the page, a tree
+ * of them beside the one open (`ViewedFile`), as wide as the window lets it. It is a place of the address (`?view=`, `lib/viewAddress.ts`),
+ * mounted once at the root: a link that opens it pushes the address, so Back closes it, and its Close takes the key out of the address. The
+ * run is the page's or the bar's (`useViewedRun`). The sheet is the frame's own, so it opens from the press at once; what draws the file is
+ * loaded when one is opened, the shape of its lines standing meanwhile. What it showed stays drawn while it closes, so it shrinks back into
+ * its press.
  */
 import { Suspense, useState } from 'react';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
@@ -41,7 +42,7 @@ export function ViewerSheet() {
       variant="modal"
       isOpen={now !== null}
       onClose={close}
-      title={shown.at.of === 'gate' ? 'Changed files' : shown.at.step}
+      title={shown.at.of === 'step' ? shown.at.step : 'Changed files'}
       className="w-screen sm:w-[min(var(--frame-max),calc(100vw-56px))]"
     >
       <Suspense fallback={<FileReading name={shown.at.path} />}>

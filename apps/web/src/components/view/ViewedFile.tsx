@@ -1,14 +1,18 @@
 /**
- * The body of the viewer's sheet: the files of its step, or those of its gate, in a tree (`FileTree`, `runFileRows`) and
- * beside it the file the address names, a picture or a pair in the look's frame with the other pictures under it, any other file in the
- * board's one reader (`FileView`), as `runFileOpens` says. Another file chosen, in the tree, by the strip or by an arrow, takes the
- * address's place, so Back still closes the sheet. Loaded when a file is opened, so no page's first load holds it; the sheet around it is
- * `ViewerSheet`.
+ * The body of the viewer's sheet: the files of its step, those of its gate, or the pictures of a branch, in a tree (`FileTree`,
+ * `runFileRows`) and beside it the file the address names, a picture or a pair in the look's frame with the other pictures under it, any
+ * other file in the board's one reader (`FileView`), as `runFileOpens` says. Another file chosen, in the tree, by the strip or by an arrow,
+ * takes the address's place, so Back still closes the sheet. Loaded when a file is opened, so no page's first load holds it; the sheet
+ * around it is `ViewerSheet`.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { extensionOf, languageOf, treeWordOf } from 'ui/facts/fileForms';
 import { type FileFacts, fileNamed, filesShown } from 'ui/facts/filesShown';
+import { runChangedQuery } from '@/lib/api/run';
+import { branchPictures } from '@/lib/branchPictures';
+import { decidableRun, decisionStamp } from '@/lib/decide';
 import { gateFilesOf } from '@/lib/gateAnswered';
 import { bytesWord } from 'ui/facts/bytesWord';
 import { factsOfFile, runFileOpens, runFileRows } from '@/lib/runFiles';
@@ -23,8 +27,11 @@ import { FileTree, FileView, type FileContent, ReadTrouble } from '@/components/
 import { Markdown } from 'ui/parts';
 import { FileReading } from './FileReading';
 
+/** Whose the files of a sheet are, but a branch's: a step's own, or its gate's. */
+type OfStep = Exclude<ViewedAt, { of: 'changed' }>;
+
 /** The files the sheet lists: the step's own, or those its gate asks a yes for or was answered about; none for a step the run has not. */
-const filesOf = (step: StepView | undefined, of: ViewedAt['of']) => {
+const filesOf = (step: StepView | undefined, of: OfStep['of']) => {
   if (!step) return [];
   if (of === 'gate') return gateFilesOf(step);
   const { named, unnamed } = stepFilesOf(step);
@@ -32,31 +39,59 @@ const filesOf = (step: StepView | undefined, of: ViewedAt['of']) => {
 };
 
 /** Why there is no file at the address, and what to do: the gate's own words where it has not read its files. */
-const missing = ({ of, path }: ViewedAt, step: StepView | undefined) =>
+const missing = ({ of, path }: OfStep, step: StepView | undefined) =>
   of === 'step'
     ? `No file ${path}. Reopen it from the step.`
     : (step?.gate?.files?.message ?? `The gate no longer lists ${path}. Open the run.`);
 
 /**
- * The file `at` names in the run `run`, beside the files it stands among, that step alone read.
+ * The file `at` names in the run `run`, beside the files it stands among: those of a step, or the pictures of a branch.
  */
 export function ViewedFile({ run, at }: { run: string; at: ViewedAt }) {
-  const { path } = at;
+  return at.of === 'changed' ? <OfBranch run={run} at={at} /> : <OfStep run={run} at={at} />;
+}
+
+/** A file of a step, or of its gate, that step alone read. */
+function OfStep({ run, at }: { run: string; at: OfStep }) {
   const { view: plain, error: runError } = useRunRead(run);
   const { view, error: stepError } = useStepsRead(run, plain, [at.step]);
-  const error = runError ?? stepError;
   const step = view?.steps.find((s) => s.name === at.step);
-  const files: readonly FileFacts[] = filesOf(step, at.of);
-  const file = fileNamed(files, path);
+  return <Found at={at} files={view && filesOf(step, at.of)} error={runError ?? stepError} missing={missing(at, step)} />;
+}
+
+/** A picture a branch of the run changed, read as the run's page reads what it changed. */
+function OfBranch({ run, at }: { run: string; at: Exclude<ViewedAt, OfStep> }) {
+  const { view, error: runError } = useRunRead(run);
+  const asked = view !== undefined && decidableRun(view);
+  const { data, error } = useQuery({ ...runChangedQuery(run, view ? decisionStamp(view) : ''), enabled: asked });
+  const change = data?.branches.find(({ branch }) => branch === at.branch);
+  const files = change ? branchPictures(change) : [];
+  return (
+    <Found
+      at={at}
+      files={data || (view && !asked) ? files : undefined}
+      error={runError ?? error}
+      missing={change && 'error' in change ? change.error : `The branch no longer lists ${at.path}. Open the run.`}
+    />
+  );
+}
+
+/** What the sheet found: the files the address stands among, undefined while they are read, and why there is none at it. */
+type Found = { at: ViewedAt; files: readonly FileFacts[] | undefined; error: unknown; missing: string };
+
+/** The file `at` names among `files`, once they are read: until then its shape, and then the file, `missing` where none of them is it. */
+function Found({ at, files, error, missing: gone }: Found) {
+  const { path } = at;
+  const file = files && fileNamed(files, path);
   return (
     <div data-viewer-sheet={viewValue(at)} className="@container/viewer">
-      {!view && error ? (
+      {!files && error ? (
         <ReadTrouble what={path} error={error} />
-      ) : !view ? (
+      ) : !files ? (
         <FileReading name={path} />
       ) : !file ? (
         <Body size="medium" data-viewer="missing" className="text-failure">
-          {missing(at, step)}
+          {gone}
         </Body>
       ) : (
         <Opened at={at} files={files} file={file} />
@@ -104,7 +139,7 @@ function Opened({ at, files, file }: { at: ViewedAt; files: readonly FileFacts[]
         className="min-w-0 @3xl/viewer:sticky @3xl/viewer:top-0 @3xl/viewer:max-h-[calc(100dvh-7rem)] @3xl/viewer:self-start @3xl/viewer:overflow-y-auto"
       >
         <FileTree
-          label={at.of === 'gate' ? 'Changed files' : `Files of ${at.step}`}
+          label={at.of === 'step' ? `Files of ${at.step}` : 'Changed files'}
           rows={runFileRows(files)}
           selected={path}
           onOpen={(to) => {

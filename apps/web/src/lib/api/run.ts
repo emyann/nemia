@@ -111,9 +111,9 @@ export const runTimelineQuery = (id: string, stamp: string) =>
   });
 
 /**
- * What the run changed (`RunChanged`), merged or not: each branch of its result in counts and groups, read beside the object
- * (`record?include=changed`). Keyed by the stamp of the run's state (`decisionStamp`), so it is read again only when the run moves, the
- * answer before kept while it is.
+ * What the run changed (`RunChanged`), merged or not: each branch of its result in counts and groups, with the pictures it changed, read
+ * beside the object (`record?include=changed`). Keyed by the stamp of the run's state (`decisionStamp`), so it is read again only when the
+ * run moves, the answer before kept while it is.
  * @param id The run's id.
  * @param stamp The stamp of the run's state: a new one reads what it changed again.
  */

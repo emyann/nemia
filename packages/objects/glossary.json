@@ -617,6 +617,11 @@
       }
     },
     {
+      "term": "Place",
+      "meaning": "where a run's steps keep their work, served as an object in no namespace and read-only, at `GET /api/places` and `GET /api/places/<name>` and by `nemia get places`: its spec what it is for, its status its origin, always builtin, and the factories that use it, each one with a volume its steps may write (`Place`, `packages/objects/src/place.ts`).",
+      "type": "Place"
+    },
+    {
       "term": "UngrantedCall",
       "meaning": "one kind of call no role granted, counted by its caller, place and call, listed at `GET /api/ungrantedcalls` and read by `nemia get ungrantedcalls`; only where the roles are read (`UngrantedCall`, `packages/objects/src/ungranted.ts`).",
       "type": "UngrantedCall"

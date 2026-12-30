@@ -157,7 +157,7 @@ const WIDE: ReadonlyMap<string, string> = new Map<ViewPart, string>([
 ]);
 
 /** The parts that lay themselves out by the room they have, and so take the column's whole width; a table scrolls in a box of its own. */
-const FLUID: ReadonlySet<string> = new Set<ViewPart>(['Files', 'ChangedFiles', 'Items', 'Table']);
+const FLUID: ReadonlySet<string> = new Set<ViewPart>(['Budgets', 'Files', 'ChangedFiles', 'Items', 'Table']);
 
 /** The parts that hold others, each of which has a width of its own. */
 const HOLDERS: ReadonlySet<string> = new Set<ViewPart>(['Stack', 'Group']);
@@ -167,8 +167,8 @@ const WORDED: ReadonlySet<string> = new Set<ViewPart>(['Count', 'First']);
 
 /**
  * A held node of the part `type` in its box, or as it is for one that holds others: an inline part's own width, a wide part's scroll, the
- * whole width of the files, the items and a table, and any other part's whole width while the container is narrow, its reading column past
- * that.
+ * whole width of the budgets, the files, the items and a table, and any other part's whole width while the container is narrow, its
+ * reading column past that.
  */
 function Boxed({ type, children }: { type: string; children: ReactNode }) {
   if (HOLDERS.has(type)) return children;

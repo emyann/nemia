@@ -82,6 +82,7 @@ const FilesAnswerSchema = Schema.Struct({
       change: Schema.Literals(GATE_FILE_CHANGES),
       answer: Schema.Literals(GATE_FILE_ANSWERS),
       message: Schema.optionalKey(Schema.String),
+      says: Schema.optionalKey(Schema.String),
     }),
   ),
   message: Schema.optionalKey(Schema.String),
@@ -687,6 +688,8 @@ const Dollars = Schema.Finite.check(Schema.isGreaterThan(0));
 const BUDGET_WORDS = 'its budget is not an amount of dollars above zero';
 
 const Caps = Schema.Record(Schema.String, Dollars);
+/** What recent runs measured of the steps an approval caps, by step, as it was approved on. */
+const MeasuredKept = Schema.Record(Schema.String, Schema.Struct({ runs: Schema.Finite, median: Schema.Finite, p90: Schema.Finite }));
 /** The changes an approval declines or accepts, each by its applying node and its name in that node's list (`nemia approve --decline`,
  * `--accept`). */
 const ChangesNamed = Schema.Array(Schema.Struct({ node: Schema.NonEmptyString, name: Schema.NonEmptyString }));
@@ -705,6 +708,7 @@ const ApprovalFileSchema = Kept({
   answers: Schema.optionalKey(AnswersGiven),
   note: Schema.optionalKey(Said),
   budgets: Schema.optionalKey(Caps),
+  measured: Schema.optionalKey(MeasuredKept),
   declined: Schema.optionalKey(ChangesNamed),
   accepted: Schema.optionalKey(ChangesNamed),
   files: Schema.optionalKey(FilesAt),
@@ -769,6 +773,7 @@ const APPROVAL_WORDS: Record<string, string> = {
   answers: 'its answers are not each a question and the labels chosen',
   note: 'its note is not text, or is empty',
   budgets: 'its budgets are not dollars above zero',
+  measured: 'its measured costs are not each a count of runs, a median and a p90',
   declined: 'its declined changes are not each a node and a name',
   accepted: 'its accepted changes are not each a node and a name',
 };
@@ -785,7 +790,7 @@ export function approvalIn(text: string, step: string, n: number) {
   if ('unreadable' in held) return held.unreadable;
   const read = readAs(ApprovalFileSchema, held.read);
   if ('refused' in read) return read.refused === 'message' ? messageWords(held.read) : (APPROVAL_WORDS[read.refused] ?? NO_APPROVAL);
-  const { at, message, answers, note, budgets, declined, accepted, files, filesAnswer } = read.read;
+  const { at, message, answers, note, budgets, measured, declined, accepted, files, filesAnswer } = read.read;
   return {
     step,
     try: n,
@@ -794,6 +799,7 @@ export function approvalIn(text: string, step: string, n: number) {
     ...(answers === undefined ? {} : { answers }),
     ...(note === undefined ? {} : { note }),
     ...(budgets === undefined ? {} : { budgets: { ...budgets } }),
+    ...(measured === undefined ? {} : { measured }),
     ...(declined === undefined ? {} : { declined: declined.map((d) => ({ node: d.node, name: d.name })) }),
     ...(accepted === undefined ? {} : { accepted: accepted.map((d) => ({ node: d.node, name: d.name })) }),
     ...(files === undefined ? {} : { files }),

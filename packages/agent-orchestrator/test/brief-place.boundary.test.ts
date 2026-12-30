@@ -135,6 +135,8 @@ function hgPlace() {
   return {
     ...builtinGitPlace,
     declared: {
+      name: 'hg',
+      description: 'Gives each step a checkout of its own.',
       contract: HG_CONTRACT,
       say: {
         ...say,

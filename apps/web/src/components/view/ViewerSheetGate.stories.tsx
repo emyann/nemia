@@ -64,7 +64,7 @@ const opensAndCloses = async (
 
 /**
  * Opened by the address of the second of the gate's files: its before against its after, beside the tree of them all, which says what was
- * removed and added. Side and Blink compare it, and an arrow goes on to the next, the address following, still a gate's.
+ * removed and what is new. Side and Blink compare it, and an arrow goes on to the next, the address following, still a gate's.
  */
 export const Pair: Story = {
   play: async ({ canvasElement, userEvent }) => {
@@ -73,7 +73,7 @@ export const Pair: Story = {
     await expect(lineOf(sheet)).toHaveTextContent(`02/04 ${OWED.runs.path}`);
     const tree = within(within(sheet).getByRole('treegrid', { name: 'Changed files' }));
     await expect(tree.getByText('Removed')).toBeVisible();
-    await expect(tree.getByText('Added')).toBeVisible();
+    await expect(tree.getByText('New')).toBeVisible();
     await userEvent.click(within(sheet).getByRole('radio', { name: 'Side' }));
     await waitFor(() => expect(within(sheet).getByRole('radio', { name: 'Side' })).toBeChecked());
     await userEvent.keyboard('b');

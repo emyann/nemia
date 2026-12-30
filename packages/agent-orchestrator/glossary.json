@@ -133,7 +133,7 @@
     },
     {
       "term": "Approved budget",
-      "meaning": "the cap a gate's approval sets for a step after it: what the gated step's closeout proposed in a field of the `budgets` shape (`\"x-shape\": \"budgets\"`), with the amounts the person gave over it (`nemia approve --budget <step>=<amount>`), written into the approval file and read as the step's budget on every pass. A cap above the step's own `budget:` is said at the gate (`GateBudgets`), and no rule of auto approves it unasked. So is a run whose caps pass its factory's cost line.",
+      "meaning": "the cap a gate's approval sets for a step after it: what the gated step's closeout proposed in a field of the `budgets` shape (`\"x-shape\": \"budgets\"`), with the amounts the person gave over it (`nemia approve --budget <step>=<amount>`), written into the approval file, beside what recent runs had measured of the step, and read as the step's budget on every pass. A cap above the step's own `budget:` is said at the gate (`GateBudgets`), and no rule of auto approves it unasked. So is a run whose caps pass its factory's cost line.",
       "type": "GateBudgets",
       "see": {
         "label": "What a step may spend",

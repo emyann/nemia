@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { photograph, themeOf } from '../board.ts';
-import { expectVisible, idle } from '../checks.ts';
+import { expectCount, expectVisible, idle } from '../checks.ts';
 import { AGENTS } from '../seed.ts';
 import type { Page } from 'playwright';
 import type { PageSpec } from '../visit.ts';
@@ -11,7 +11,7 @@ const IMPORTED = 'importee';
 
 /** The workflow Nemia ships, and the other kinds of builtin the Library lists beside it, which a store with no factory holds. */
 const BUILT_IN_WORKFLOW = 'stats-review';
-const BUILT_IN = [`Workflow.${BUILT_IN_WORKFLOW}`, 'Agent.argus', 'Skill.grilling', 'McpServer.github'];
+const BUILT_IN = [`Workflow.${BUILT_IN_WORKFLOW}`, 'Agent.argus', 'Skill.grilling', 'McpServer.github', 'Place.git'];
 
 /**
  * The agents the harness keeps for its user, offered to import: a file the page plants where the api's harness keeps them (its config
@@ -44,8 +44,8 @@ async function imports(page: Page) {
 
 export default {
   /**
-   * The store's library, lit in the rail: each kind under its heading, the seeded agent and skill as the user library's. And the agents
-   * the harness keeps for its user are offered to import (`imports`).
+   * The store's library, lit in the rail: every kind in one list, the Places filter leaving the git place alone, the seeded agent and
+   * skill as the user library's. And the agents the harness keeps for its user are offered to import (`imports`).
    */
   name: 'library',
   route: '/library',
@@ -62,6 +62,12 @@ export default {
     );
     const built = (item: string) => page.locator(`[data-block-source="builtin"][data-library-item="${item}"]`);
     for (const item of BUILT_IN) await expectVisible(built(item), `${item} listed as built in`);
+    await page.getByRole('radio', { name: 'Places' }).click();
+    await page.waitForURL((url) => url.searchParams.get('kind') === 'place');
+    await expectCount(page.locator('[data-library-item], [data-block]'), 1, 'the Places filter leaves the git place alone');
+    await expectVisible(built('Place.git'), 'the git place under the Places filter');
+    await page.getByRole('radiogroup', { name: 'Kind' }).getByRole('radio', { name: 'All' }).click();
+    await page.waitForURL((url) => !url.searchParams.has('kind'));
     await built(`Workflow.${BUILT_IN_WORKFLOW}`).locator('a').first().click();
     await page.waitForURL((url) => url.pathname === `/workflows/builtin/${BUILT_IN_WORKFLOW}`);
     await idle(page);

@@ -37,7 +37,7 @@ import { viewServed, withHeld } from '../view/index.ts';
 import type { StepCost } from '../costs/index.ts';
 import { gateBudgets, type GateBudgets } from '../gate-budgets/gate-budgets.ts';
 import type { FilesAnswered, GateAnswers, GateFiles } from 'objects';
-import { filesAnsweredServed, gateFilesServed } from '../gate-files/gate-files.ts';
+import { fileSaysOf, filesAnsweredServed, gateFilesServed } from '../gate-files/gate-files.ts';
 import { gateChanges, NOT_JUDGED, type GateChange, type Judged } from '../gate-changes/gate-changes.ts';
 import { checkAlone } from '../record/record.ts';
 import { runNamespace } from '../run-list/index.ts';
@@ -717,7 +717,7 @@ export function gateOf(
   const role = gateRoleNamed(step);
   const budgets = gateBudgets(run, step, steps, closeoutOf(step.name), spendOf, costs);
   const changes = gateChanges(run, step, steps, closeoutOf, judged);
-  const files = gateFilesServed(run, step, approved);
+  const files = gateFilesServed(run, step, approved, fileSaysOf(steps, step.name, closeoutOf));
   return {
     awaiting: reason === 'AwaitingApproval',
     ...(role === null ? {} : { role: { name: role } }),

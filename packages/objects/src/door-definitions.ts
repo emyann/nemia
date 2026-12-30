@@ -71,6 +71,7 @@ export {
   TemplateTrigger,
 } from './template.ts';
 export { AddOn, AddOnBlocks, AddOnExtend, AddOnInsert, AddOnList, AddOnNeeds, AddOnSpec, AddOnStatus } from './add-on.ts';
+export { Place, PlaceList, PlaceSpec, PlaceStatus } from './place.ts';
 export { HarnessModelList, HarnessModels, ListedModelRead } from './models.ts';
 export { AgentCopied, AgentCopy, AgentInstructions, AgentInstructionsWrite, AgentSource, AgentSources } from './agent.ts';
 export { KeyField, KeyForm } from './workflow.ts';

@@ -1274,7 +1274,9 @@ step at the larger of its cap and its cost — is read against the line (`pastTh
 one sentence the board and `nemia decide` show as it is (`GateBudgets.line`), and no rule of auto approves that gate unasked
 (`withinBudget`). The line cuts nothing: a step's cap still ends its session, and a rule's `under` keeps its own amount of what the run
 has spent. While a gate's proposed budgets wait, the Run also says beside each cap the median and p90 of what recent finished runs of
-the workflow cost that step (`GateBudget.measured`, `costsRead`): null where none measured it, in a list, and once the gate is approved.
+the workflow cost that step (`GateBudget.measured`, `costsRead`): null where none measured it, and in a list. The approval keeps those figures
+(`Approval.measured`), and the gate serves them from there afterwards; one given before they were kept, or whose read of them failed,
+serves null.
 
 **A resumed session is charged its own spend.** A try, a round or a gate's answer that continues a session is a new task filed with
 `resumeFrom` — a resumed job on the Agent SDK — and handed what is left of the cap. A resume's cap bounds its own spend, not its
@@ -2887,6 +2889,12 @@ Nemia's own add-ons are served read only as the kind `AddOn`, cluster-scoped as 
 /api/addons/<name>`, `nemia get addons`; `src/template/object/add-on.verb.ts`): its manifest's spec, each key kept where it reads, and the
 workflows, agents, skills and programs it brings, with every problem its check finds. `status.icon` says the type and size of a picture that
 is taken, and `GET /api/addons/<name>/icon` (`addOnIcon`) serves its bytes, under headers that run nothing in it.
+
+The place Nemia ships is served read only the same way, as the kind `Place` (`GET /api/places`, `GET /api/places/<name>`, `nemia get places`;
+`src/place/object/place.verb.ts`): the name and the description the place declares of itself (`PlaceDeclared`), its origin, and the factories
+that use it. A factory uses the git place when it has a volume its steps may write, a repository it works on (`placeUsersOf`, proved by
+`contracts/place-users.contract.ts`): the answer is read off the factory's record, never off its runs or the folder on disk. A write of any
+factory moves the place's `resourceVersion`.
 
 ### A template's programs: `programs/<name>/program.yaml`
 

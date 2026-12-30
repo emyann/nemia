@@ -253,6 +253,16 @@ describe("an ask a verb would not write is refused in that verb's words, reason 
       const why = approvalIn(ask(`a10-${i}`, { at: AT, budgets }), 'plan', 1);
       assert.ok(typeof why === 'string' && why.includes('budgets'), JSON.stringify(why));
     }
+    const measured = { implement: { runs: 3, median: 6, p90: 11 } };
+    assert.deepEqual(approvalIn(ask('a14', { at: AT, budgets: { implement: 60 }, measured }), 'plan', 1), {
+      step: 'plan',
+      try: 1,
+      at: AT,
+      budgets: { implement: 60 },
+      measured,
+    });
+    const notNumbers = approvalIn(ask('a15', { at: AT, measured: { implement: { runs: 3, median: 'x', p90: 11 } } }), 'plan', 1);
+    assert.ok(typeof notNumbers === 'string' && notNumbers.includes('measured'), JSON.stringify(notNumbers));
     const answers = [
       { question: 'Which?', chose: ['a'], own: 'And b.' },
       { question: 'Why?', chose: [], none: true },

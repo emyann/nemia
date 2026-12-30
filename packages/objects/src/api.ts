@@ -41,6 +41,7 @@ import { namespaceParams, cardParams, templateParams, documentParams, subscripti
 import { ProposalsGroup } from './proposal-api.ts';
 import { CatalogsGroup } from './catalog-api.ts';
 import { AddOnsGroup } from './add-on-api.ts';
+import { PlacesGroup } from './place-api.ts';
 import { ClusterRoleBindingsGroup, ClusterRolesGroup, RoleBindingsGroup, RolesGroup } from './role-api.ts';
 import { RunsGroup } from './run-api.ts';
 import { FilesGroup } from './file-api.ts';
@@ -286,6 +287,7 @@ export const RESOURCE_PLURALS = {
   Skill: SkillsGroup.identifier,
   Template: TemplatesGroup.identifier,
   AddOn: 'addons',
+  Place: PlacesGroup.identifier,
   Program: ProgramsGroup.identifier,
   UngrantedCall: UngrantedCallsGroup.identifier,
   User: UsersGroup.identifier,
@@ -319,6 +321,7 @@ export const Api = HttpApi.make('nemia')
   .add(TemplatesGroup)
   .add(FactoryTemplateGroup)
   .add(AddOnsGroup)
+  .add(PlacesGroup)
   .add(ProgramsGroup)
   .add(SubscriptionsGroup)
   .add(EventsGroup)

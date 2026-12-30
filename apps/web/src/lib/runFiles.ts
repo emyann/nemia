@@ -41,9 +41,9 @@ export const runFileOpens: RunFileOpensOf = (file) => {
   return file.extension === 'md' || file.extension === 'markdown' ? 'markdown' : 'source';
 };
 
-/** What a file's row says after its name: its size, what is said of one listed with none, or why it opens nothing. */
+/** What a file's row says after its name: its size, how one listed with none changed, or why it opens nothing. */
 const wordOfFile = (file: FileFacts) => {
-  if ('url' in file) return file.size === undefined ? (file.says ?? null) : bytesWord(file.size);
+  if ('url' in file) return file.size === undefined ? ('mark' in file ? (file.mark ?? null) : null) : bytesWord(file.size);
   return 'pruned' in file ? 'pruned' : 'not served';
 };
 

@@ -56,6 +56,7 @@ test('a pair is handed both its pictures, its shared name and the sentence of it
       id: 'e2e/rest-after.png',
       name: 'e2e/rest',
       says: 'What e2e/rest shows.',
+      size: 10,
       kind: 'pair',
       before: '/api/e2e/rest-before.png',
       after: '/api/e2e/rest-after.png',
@@ -153,18 +154,25 @@ test("a gate's modified picture is a pair, a removed one the picture that goes, 
   const items = [
     owed('home.png', 'image'),
     owed('old.png', 'image', { change: 'removed', after: null }),
-    owed('new.png', 'image', { change: 'added', before: null }),
+    owed('new.png', 'image', { change: 'added', before: null, says: 'A calmer page.' }),
     owed('ink.yaml', 'text'),
     owed('face.woff2', 'other'),
   ];
   const { framed, chips } = filesShown(owedFiles(items), 'viewer');
-  const drawn = framed.map((file) => [file.id, file.kind, file.says, file.kind === 'pair' ? [file.before, file.after] : file.src]);
-  assert.deepEqual(drawn, [
-    ['home.png', 'pair', null, ['/b/home.png', '/a/home.png']],
-    ['old.png', 'picture', 'Removed', '/b/old.png'],
-    ['new.png', 'picture', 'Added', '/a/new.png'],
-    ['ink.yaml', 'text', null, '/a/ink.yaml'],
+  const drawn = framed.map((file) => [
+    file.id,
+    file.kind,
+    file.mark,
+    file.says,
+    file.kind === 'pair' ? [file.before, file.after] : file.src,
   ]);
+  assert.deepEqual(drawn, [
+    ['home.png', 'pair', undefined, null, ['/b/home.png', '/a/home.png']],
+    ['old.png', 'picture', 'Removed', null, '/b/old.png'],
+    ['new.png', 'picture', 'New', 'A calmer page.', '/a/new.png'],
+    ['ink.yaml', 'text', undefined, null, '/a/ink.yaml'],
+  ]);
+  assert.ok(!framed.some((file) => 'size' in file), 'a gate lists no size, so none is said');
   assert.deepEqual(
     chips.map((chip) => chip.name),
     ['face.woff2'],

@@ -288,6 +288,11 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     watch: { all: (s) => (u) => u.addOns.listAll({ query: watching(s) }) },
     get: { all: (name) => (c) => c.addOns.get({ params: { name } }) },
   },
+  Place: {
+    list: { all: (s) => (c) => everyPage((page) => c.places.listAll({ query: query(s, page) })) },
+    watch: { all: (s) => (u) => u.places.listAll({ query: watching(s) }) },
+    get: { all: (name) => (c) => c.places.get({ params: { name } }) },
+  },
   Subscription: {
     list: { all: (s) => (c) => everyPage((page) => c.subscriptions.listAll({ query: query(s, page) })) },
     watch: { all: (s) => (u) => u.subscriptions.listAll({ query: watching(s) }) },

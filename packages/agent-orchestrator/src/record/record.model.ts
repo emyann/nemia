@@ -173,6 +173,7 @@ const FilesAnswer = Schema.Struct({
       change: Schema.Literals(GATE_FILE_CHANGES),
       answer: Schema.Literals(GATE_FILE_ANSWERS),
       message: Schema.optionalKey(Schema.String),
+      says: Schema.optionalKey(Schema.String),
     }),
   ),
   message: Schema.optionalKey(Schema.String),
@@ -317,6 +318,9 @@ const Approval = Schema.Struct({
   ),
   note: Schema.optional(Schema.String),
   budgets: Schema.optional(Schema.Record(Schema.String, Schema.Number)),
+  measured: Schema.optional(
+    Schema.Record(Schema.String, Schema.Struct({ runs: Schema.Number, median: Schema.Number, p90: Schema.Number })),
+  ),
   declined: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
   accepted: Schema.optional(Schema.mutable(Schema.Array(Schema.Struct({ node: Schema.String, name: Schema.String })))),
   files: Schema.optional(Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.NullOr(Schema.String) }))),

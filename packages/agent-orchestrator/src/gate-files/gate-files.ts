@@ -5,8 +5,8 @@
  * (`gateFileAsked`, proved by `contracts/gate-file-asked.contract.ts`); the answers it was given, each kept once (`answersKept`, proved
  * by `contracts/files-answered.contract.ts`); and what follows of them on a run: when the gate holds nothing (`noFileOwed`), the branch
  * it reads (`gateBranchOf`), the loop its no goes to (`loopBefore`), the yeses and the answers kept (`filesKept`, `approvalsKept`), the
- * list as it is served (`gateFilesServed`), and the answers of a try as they are (`filesAnsweredServed`). Its reads and writes are
- * `gate-files.verb.ts`'s, `gate-file.verb.ts`'s and `answers.verb.ts`'s. Pure.
+ * list as it is served (`gateFilesServed`), what a step said of each (`fileSaysOf`), and the answers of a try as they are
+ * (`filesAnsweredServed`). Its reads and writes are `gate-files.verb.ts`'s, `gate-file.verb.ts`'s and `answers.verb.ts`'s. Pure.
  */
 import type {
   ApprovalCovers,
@@ -20,6 +20,7 @@ import type {
 } from '../../contracts/gate-files.contract.ts';
 import type { Actor } from 'objects';
 import { tryOf, type Approval, type Run, type StepRecord } from '../record/record.ts';
+import type { Closeout } from '../closeout/index.ts';
 import type { StepSpec } from '../step/step.ts';
 import { downstreamOf } from '../workspace/index.ts';
 import { typeOf } from '../resource/index.ts';
@@ -212,14 +213,47 @@ export function approvalsKept(run: Run, spent: readonly Approval[]) {
 /** A file declined, with what is wrong with it where words of its own came with it. */
 export type FileDeclined = FileAt & { readonly message?: string };
 
-/** What an answer is given with: which try it is for, when, and the words for the whole and who, each where there is one. */
-type AnswerGiven = AnswerMark & { readonly message?: string | undefined; readonly actor?: Actor | undefined };
+/** What was said of a gate's files before it, a sentence by path. */
+type FileSays = ReadonlyMap<string, string>;
+
+/**
+ * What the steps up to a gate said of the files they handed on, by path: of the gated step and every one before it, in the workflow's
+ * order, the last sentence said. A file is known by its path from the repository's root, exactly as its step wrote it.
+ * @param steps The run's steps, in the workflow's order.
+ * @param gate The gated step's name.
+ * @param closeoutOf The closeout of a step by its name, an error where it did not read, or undefined where it has none.
+ */
+export const fileSaysOf = (
+  steps: readonly StepSpec[],
+  gate: string,
+  closeoutOf: (step: string) => Closeout | { error: string } | undefined,
+) =>
+  new Map(
+    steps
+      .filter((s) => s.name === gate || downstreamOf(steps, s.name).has(gate))
+      .flatMap((s) => {
+        const closeout = closeoutOf(s.name);
+        if (closeout === undefined || 'error' in closeout) return [];
+        return closeout.artifacts.flatMap(({ path, says }) => (says ? [[path, says] as const] : []));
+      }),
+  ) satisfies FileSays;
+
+/**
+ * What an answer is given with: which try it is for, when, the words for the whole and who, each where there is one, and what was said of
+ * its files before it.
+ */
+type AnswerGiven = AnswerMark & {
+  readonly message?: string | undefined;
+  readonly actor?: Actor | undefined;
+  readonly says?: FileSays;
+};
 
 /**
  * An answer of a gate of files whole, as it is kept: each file listed, accepted unless it is declined, at the commits the list was read at.
  * Undefined where the gate lists no file.
  * @param read The list as the gate read it.
- * @param given Which try it is for, when, the files declined, and the words for the whole and who, each where there is one.
+ * @param given Which try it is for, when, the files declined, the words for the whole and who, each where there is one, and what was said
+ * of the files.
  */
 export function filesAnswerOf(
   read: Pick<GateFilesRead, 'base' | 'head' | 'owed'> | undefined,
@@ -228,12 +262,14 @@ export function filesAnswerOf(
   if (!read?.owed.length) return undefined;
   const files = read.owed.map(({ path, content, change }) => {
     const no = given.declined.find((d) => d.path === path);
+    const says = given.says?.get(path);
     return {
       path,
       content,
       change,
       answer: no === undefined ? 'accept' : 'decline',
       ...(no?.message ? { message: no.message } : {}),
+      ...(says === undefined ? {} : { says }),
     } as const;
   });
   return {
@@ -251,7 +287,7 @@ export function filesAnswerOf(
  * What an approval holds of a gate of files: each file accepted, and the answer whole; nothing where it accepts none.
  * @param record The gated step's record.
  * @param accepted The files it accepts, each at its content.
- * @param given Which try it is for, when, and the words and who, each where there is one.
+ * @param given Which try it is for, when, the words and who, each where there is one, and what was said of the files.
  */
 export function filesGranted(record: StepRecord | undefined, accepted: readonly FileAt[], given: AnswerGiven) {
   if (accepted.length === 0) return {};
@@ -334,19 +370,32 @@ export const filesAnsweredServed = (run: Run, step: string, tryNo: number, appro
       return { ...answer, items: files.map((f) => ({ ...f, ...served(f) })) };
     });
 
+/** Why the files of a gate are not read, for the try its record is on. */
+const unreadWhy = (record: Run['steps'][string] | undefined) => {
+  const unread = record?.gateFilesUnread;
+  if (unread !== undefined && unread.taskId === record?.taskId) return unread.message;
+  return 'The files the branch changed are not read yet: the next pass reads them once the step has signed off.';
+};
+
+/** What was said of the file at `path`, as a list of files serves it: no field where nothing was. */
+const saidAt = (says: FileSays, path: string) => {
+  const said = says.get(path);
+  return said === undefined ? {} : { says: said };
+};
+
 /**
  * The files a gate asks about, as the Run object and `nemia decide` serve them: each still owed a yes or accepted by the approval that
- * stands, with where it is read before and after, those accepted earlier in the run (`kept`), or why they are not read. Undefined for a
- * gate that asks about no file.
+ * stands, with where it is read before and after and what a step said of it, those accepted earlier in the run (`kept`), or why they are
+ * not read. Undefined for a gate that asks about no file.
  * @param run The run's record.
  * @param step The gated step.
  * @param approval The approval of the try the step is on, undefined where none stands.
+ * @param says What was said of the files before the gate (`fileSaysOf`); nothing where the caller shows none of it.
  */
-export function gateFilesServed(run: Run, step: StepSpec, approval: Approval | undefined) {
+export function gateFilesServed(run: Run, step: StepSpec, approval: Approval | undefined, says: FileSays = new Map()) {
   if (step.gateFiles === undefined) return undefined;
   const record = run.steps[step.name];
   const read = filesReadOf(record);
-  const unread = record?.gateFilesUnread;
   const yes = approval?.files ?? [];
   const served = servedAt(run.id, step.name, read?.base, read?.head);
   return {
@@ -356,14 +405,10 @@ export function gateFilesServed(run: Run, step: StepSpec, approval: Approval | u
       ...f,
       ...served(f),
       accepted: yes.some((a) => a.path === f.path && a.content === f.content),
+      ...saidAt(says, f.path),
     })),
     ...(record?.filesAccepted?.length ? { kept: record.filesAccepted } : {}),
-    message:
-      read !== undefined
-        ? null
-        : unread !== undefined && unread.taskId === record?.taskId
-          ? unread.message
-          : 'The files the branch changed are not read yet: the next pass reads them once the step has signed off.',
+    message: read === undefined ? unreadWhy(record) : null,
   };
 }
 
@@ -372,11 +417,19 @@ export function gateFilesServed(run: Run, step: StepSpec, approval: Approval | u
  * @param run The run's record.
  * @param steps The run's steps.
  * @param approvalOf The approval that stands of a step, by its name.
+ * @param closeoutOf The closeout of a step by its name, or undefined where it has none.
  */
-export const gatesFilesServed = (run: Run, steps: readonly StepSpec[], approvalOf: (step: string) => Approval | undefined) =>
+export const gatesFilesServed = (
+  run: Run,
+  steps: readonly StepSpec[],
+  approvalOf: (step: string) => Approval | undefined,
+  closeoutOf: (step: string) => Closeout | undefined,
+) =>
   Object.fromEntries(
     steps.flatMap((step) => {
-      const files = run.steps[step.name]?.taskId ? gateFilesServed(run, step, approvalOf(step.name)) : undefined;
+      const files = run.steps[step.name]?.taskId
+        ? gateFilesServed(run, step, approvalOf(step.name), fileSaysOf(steps, step.name, closeoutOf))
+        : undefined;
       return files === undefined ? [] : [[step.name, files] as const];
     }),
   );

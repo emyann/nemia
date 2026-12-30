@@ -603,7 +603,7 @@ const GateBudgets = Schema.Struct({
         }),
       ).annotate({
         description:
-          'What the step cost recent finished runs of the workflow; null where none measured it, in a list, and once the gate is approved.',
+          'What the step cost recent finished runs of the workflow, once approved as it stood at the approval; null where none measured it, in a list while the gate waits, and where the approval kept none.',
       }),
       spent: Schema.Finite.annotate({ description: "What the step's tries have cost this run so far, in dollars." }),
     }),
@@ -722,6 +722,11 @@ export const GateFiles = Schema.Struct({
         description: 'The address the file is read at as it is on the branch (steps.gateFile); null for a removed file.',
       }),
       accepted: Schema.Boolean.annotate({ description: 'Whether the approval that stands accepted the file at this content.' }),
+      says: Schema.optionalKey(
+        Schema.String.annotate({
+          description: 'What a step up to the gate said of the file, in a sentence, the last said; absent where none said any.',
+        }),
+      ),
     }),
   ).annotate({ description: 'The files the gate lists; empty where none is still to be accepted.' }),
   kept: Schema.optionalKey(

@@ -20,6 +20,9 @@
  * Stand-in `uname` and `sw_vers` say each platform in turn, so every platform's archive is picked on this host, and a Mac below
  * macOS 13.5 is refused before any download.
  *
+ * A Linux archive holds the folder of bubblewrap it is handed, and one handed none holds none; the build of that folder is CI's
+ * `wall-carried`. A pinned download that changed, or that never came, is refused.
+ *
  * `install.sh` is POSIX sh: each test parses it with `sh -n` first, so a bashism the host's sh refuses fails here.
  */
 import { test } from 'vitest';
@@ -29,6 +32,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { assetName, pack, PLATFORMS, SDK_PLATFORM_PREFIX, type Platform } from '../../release/archive.ts';
+import { BWRAP_DIR } from '../../release/bwrap.ts';
+import { fetched, Refusal, sha256Of } from '../../release/pinned.ts';
 
 const INSTALL = path.join(import.meta.dirname, '..', '..', 'release', 'install.sh');
 
@@ -91,6 +96,43 @@ const install = (home: string, root: string, args: string[], more: Record<string
   const ran = spawnSync('sh', [INSTALL, ...args], { env, encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] });
   return { status: ran.status, stdout: ran.stdout, out: `${ran.stdout}${ran.stderr}` };
 };
+
+test('an archive holds the bubblewrap it is handed, its program one to run, with its source and licences, and none where it is handed none', () => {
+  const bwrap = scratch('install-bwrap-');
+  const files = ['bubblewrap-0.0.0.tar.xz', 'bubblewrap.COPYING', 'libcap.License', 'musl.copyright'];
+  for (const name of files) fs.writeFileSync(path.join(bwrap, name), name);
+  fs.writeFileSync(path.join(bwrap, 'bwrap'), '#!/bin/sh\n', { mode: 0o755 });
+  const carriedBy = (platform: Platform, folder?: string) => {
+    const [root, out, unpacked] = ['install-tree-', 'install-out-', 'install-unpacked-'].map((prefix) => scratch(prefix));
+    const release = { tag: 'v1.2.3', source: 'file:///none', commit: 'f'.repeat(40), builtAt: '2026-11-11T00:00:00.000Z' };
+    const archive = pack({ ...fixture(root), ...release, platform, out, bwrap: folder });
+    assert.equal(spawnSync('tar', ['-xzf', archive, '-C', unpacked]).status, 0);
+    const at = path.join(unpacked, BWRAP_DIR);
+    return { at, names: fs.existsSync(at) ? fs.readdirSync(at).sort() : undefined };
+  };
+  const linux = carriedBy('linux-x64', bwrap);
+  assert.deepEqual(linux.names, [...files, 'bwrap'].sort());
+  assert.equal(fs.statSync(path.join(linux.at, 'bwrap')).mode & 0o111, 0o111);
+  assert.equal(carriedBy('darwin-arm64').names, undefined);
+});
+
+test('REFUSED: a pinned download that changed names the sum expected and the one received, and one that never came the sum expected', async () => {
+  const [dir, pinned] = [scratch('install-pinned-'), 'a'.repeat(64)];
+  const [came, file] = [path.join(dir, 'came'), path.join(dir, 'file')];
+  fs.writeFileSync(came, 'changed');
+  const refusedFor = async (url: string) => {
+    const error: unknown = await fetched({ url, sha256: pinned, pin: 'bwrap.json' }, file).then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    assert.ok(error instanceof Refusal);
+    return error.message;
+  };
+  const changed = await refusedFor('data:,changed');
+  assert.ok(changed.includes(pinned) && changed.includes(sha256Of(came)), changed);
+  assert.ok((await refusedFor('data:nothing')).includes(pinned));
+  assert.equal(await fetched({ url: 'data:,changed', sha256: sha256Of(came), pin: 'bwrap.json' }, file), file);
+});
 
 test('install.sh parses as POSIX sh', () => {
   const ran = spawnSync('sh', ['-n', INSTALL], { encoding: 'utf8' });

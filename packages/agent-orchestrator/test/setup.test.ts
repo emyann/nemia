@@ -90,15 +90,18 @@ const tornDown = async (id: string, artifacts = false) => {
   assert.equal(done.kind, 'pruned', done.refusal);
 };
 
-/** What the served object of run `id` says of its setup. */
-const setupServed = async (id: string) => {
+/** The object of run `id`, as it is served. */
+const objectOf = async (id: string) => {
   const object = await stage.runWith(
     stage.board().e,
     Effect.provideService(runObject(runRecord(ROOT, id), { memo: { said: new Map() } }), StoreRoot, ROOT),
   );
   assert.ok('status' in object, JSON.stringify(object));
-  return object.status.setup;
+  return object;
 };
+
+/** What the served object of run `id` says of its setup. */
+const setupServed = async (id: string) => (await objectOf(id)).status.setup;
 
 /** The served setup of run `id`, each duty by its name. */
 const dutiesOf = async (id: string) => {
@@ -208,7 +211,7 @@ test('a step whose worktree is due an install waits for it, walled with no sign-
   assert.ok(held.wakeAt !== undefined, 'the pass comes again by itself');
   const install = lastInstall();
   const spec = stage.board().tasks.get(install)?.spec;
-  assert.deepEqual([spec?.harness, spec?.cwd], ['command', path.join(ROOT, 'worktrees', id, 'run')]);
+  assert.deepEqual([spec?.harness, spec?.cwd], ['check', path.join(ROOT, 'worktrees', id, 'run')]);
   const { config } = spec ?? {};
   assert.deepEqual(config && 'command' in config && config.command, ['npm', 'ci', '--no-audit', '--no-fund']);
   assert.ok(config && !('secretEnv' in config), 'it is given no token');
@@ -225,6 +228,50 @@ test('a step whose worktree is due an install waits for it, walled with no sign-
   stage.board().end(install, 'succeeded', { exitCode: 0 });
   assert.deepEqual((await pass(id)).filed, ['implement']);
   assert.equal((await dutiesOf(id)).dependencies?.state, 'done');
+});
+
+/** The install filed last held for memory, as the engine says it of a task its pass left queued. */
+const heldForMemory = () => {
+  const install = lastInstall();
+  stage.board().plantWait(install, { for: 'memory', needBytes: 1.25 * 2 ** 30, roomBytes: 2 ** 29 });
+  return install;
+};
+
+/** Why each step of run `id` waits to start, as its object is served, by the step's name. */
+const queuedIn = async (id: string) => {
+  const object = await objectOf(id);
+  return Object.fromEntries(object.status.steps.map((step) => [step.name, step.queuedFor]));
+};
+
+test('a step whose install waits for memory says so, and says it no more once the install runs or the run is cancelled', async () => {
+  const { id } = await started({ ...ONE, 'review.md': REVIEW }, parting());
+  await pass(id);
+  const install = heldForMemory();
+  const wait = { for: 'memory', needBytes: 1.25 * 2 ** 30, roomBytes: 2 ** 29, keptBytes: null };
+  for (const when of ['on the pass that filed it', 'and on a later one']) {
+    assert.deepEqual(await queuedIn(id), { implement: { task: 'install', wait }, review: null }, when);
+    const row = await rowOf(id, 'implement');
+    names(row.note, 'install', 'memory', '1.3Gi', '512Mi');
+    assert.deepEqual([row.reason, 'on' in row ? row.on : null], ['Pending', null], 'due, and on nothing else');
+    await pass(id);
+  }
+  stage.board().settle(install, 'working');
+  assert.equal((await queuedIn(id)).implement, null, 'its install at work waits for no room');
+
+  const other = await started(ONE, parting());
+  await pass(other.id);
+  heldForMemory();
+  await stage.main(['cancel', other.id]);
+  assert.equal((await queuedIn(other.id)).implement, null, 'nothing more of a cancelled run is filed');
+});
+
+test('a try whose worktree is due an install says what the install waits for', async () => {
+  const { id, workspace } = await worked(ONE, 'failed');
+  fs.writeFileSync(path.join(workspace, 'package-lock.json'), '{ this is no lockfile');
+  await stage.runWith(stage.board().e, retryRun(id, 'implement', { mode: 'fresh' }));
+  await pass(id);
+  heldForMemory();
+  assert.equal((await queuedIn(id)).implement?.task, 'install');
 });
 
 test('a pass that dies between filing an install and writing the run down leaves the next one to adopt it', async () => {

@@ -397,12 +397,14 @@ export const RunStepStatus = Schema.Struct({
   }),
   queuedFor: Schema.NullOr(
     Schema.Struct({
-      task: Schema.Literals(QUEUED_TASKS).annotate({ description: 'Which task of the step waits to start: its session or its check.' }),
+      task: Schema.Literals(QUEUED_TASKS).annotate({
+        description: 'Which task of the step waits to start: its session, its check, or the install of its packages.',
+      }),
       wait: QueuedFor,
     }),
   ).annotate({
     description:
-      "Why the step's current task, its session or else its check, waits to start, as the engine last judged it; null where none waits.",
+      "Why the step's current task, its session, else its check, else the install of its packages, waits to start, as the engine last judged it; null where none waits.",
   }),
   checking: Schema.optionalKey(
     Schema.Literals(CHECKING_ON).annotate({

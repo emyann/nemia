@@ -595,7 +595,7 @@ for (`nemia retry`, `--round` among it: a `Retry` or a `Round` `by: 'ask'`) and 
 `ASKED_PRIORITY` (`status.ts`), above every filing of the work and below Nemia's own session; the run's own tries, a loop's `again`, a
 merge's round and every check keep their momentum. The engine keeps room for that priority (`keptRoom`, `storeAdmission`): `WF_KEPT_TURNS`
 places per pool beyond `WF_MAX_CONCURRENT` (1 when unset, 0 for none), and as many of a session's default ask of the machine's memory
-(`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), which no other work is admitted into, but that a check, or a line asked with `nemia exec`, may start in that memory, never in a
+(`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), which no other work is admitted into, but that a check, the install of a run's packages, or a line asked with `nemia exec`, may start in that memory, never in a
 kept place (`memoryLentTo`): it ends and gives it back, where a session or a program would hold it. Nothing running is stopped for it. A queued step or
 upgrade says why it waits, served as closed words (`queuedFor`: memory, a slot, or, for a step alone, the store paused) and said in `nemia get runs`'s note:
 `waits for memory: needs 2Gi, 1.5Gi free, 2.5Gi kept for a person's turn (WF_KEPT_TURNS)`, or `waits for the store to resume: paused
@@ -1733,12 +1733,17 @@ filed, it fills in the rest:
   npm said and to run it itself.
 - **An install is a task of the engine, walled** (`src/workspace/install.verb.ts`). It runs the scripts the
   branch's `package.json` and packages name, so it is never a process of the daemon: it is filed on the
-  `command` harness under `<run>-install.<folder>.<n>`, writes its folder and a cache of the run's own
+  `check` harness under `<run>-install.<folder>.<n>`, writes its folder and a cache of the run's own
   (`runs/<run>/cache`; a clone's is `caches/<clone>`), reaches the registry, and has no sign-in and an empty
   home. The pass that files it goes on: what waits on the folder is left out, the run's page says the packages
   are being installed and names `ae logs <task>`, and a later pass reads the end, tells it once and files the
   step (`installMove`, proved by `contracts/install-move.contract.ts`). `Run.installs` holds the last one of
-  each folder. It is ended after ten minutes, stopped by a cancel, and forgotten with the run. The run's cache
+  each folder. It asks `2560Mi` of the machine's memory
+  (`installMemoryRequest`), above the 2296Mi an `npm ci` of a repository of several workspaces was measured at; or what a session asks by
+  default where that is lower, and what a check asks where a session asks nothing. It is filed at `INSTALL_PRIORITY` (`src/status/status.ts`), a check's: above every session that
+  waits, but one raised after half an hour and filed before it, and it may start in the memory kept for a person's turn. While it waits to
+  start, each step it keeps from being filed says so (`installsHolding`): `install waits for memory: needs 2.5Gi, 512Mi free` in its note, and
+  `queuedFor` names the `install`. It is ended after ten minutes, stopped by a cancel, and forgotten with the run. The run's cache
   goes with its worktrees when they are torn down or pruned, or with their `node_modules` once it has rested an
   hour. A clone's stays, as the clone does: one a clone, reached by that clone's installs alone.
 - **Kept to its lockfile, at each filing.** A step merges its base, and a merge in between can move

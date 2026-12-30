@@ -269,8 +269,8 @@ export const SPAN_AT = ['unknown', 'queued', 'starting', 'running', 'ended', 'un
 /** One of `SPAN_AT`. */
 export type SpanAt = (typeof SPAN_AT)[number];
 
-/** Which task of a step waits to start: its session, or its check. */
-export const QUEUED_TASKS = ['session', 'check'] as const;
+/** Which task of a step waits to start: its session, its check, or the install of its packages, which comes before either. */
+export const QUEUED_TASKS = ['session', 'check', 'install'] as const;
 
 /** One of `QUEUED_TASKS`. */
 export type QueuedTask = (typeof QUEUED_TASKS)[number];

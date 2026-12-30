@@ -35,6 +35,11 @@ describe("queuedWords: a runs-page row's few words after queued, by its wait and
       { task: 'check', wait: { for: 'memory', needBytes: 4 * GI, roomBytes: 248 * 2 ** 20, keptBytes: 2 * GI } },
       ['memory', 'check', '4Gi', '248Mi', '2Gi'],
     ],
+    [
+      'an install, for memory',
+      { task: 'install', wait: { for: 'memory', needBytes: 1.25 * GI, roomBytes: GI, keptBytes: null } },
+      ['memory', 'install', '1Gi'],
+    ],
     ['a session, for a slot', { task: 'session', wait: { for: 'slot', pool: 'claude', ceiling: 4 } }, ['slot', 'claude', '4']],
     ['paused', { task: 'session', wait: { for: 'paused' } }, ['paused']],
   ];
@@ -48,8 +53,12 @@ describe("queuedWords: a runs-page row's few words after queued, by its wait and
 });
 
 describe('stepQueuedSaid and memoryWord', () => {
-  test('a check that waits is said as the check', () =>
-    assert.ok(stepQueuedSaid({ task: 'check', wait: { for: 'paused' } }).startsWith('Its check')));
+  test.each([
+    ['check', 'Its check'],
+    ['install', 'Its install'],
+  ] as const)('a step whose %s waits says it of that', (task, opens) =>
+    assert.ok(stepQueuedSaid({ task, wait: { for: 'paused' } }).startsWith(opens)),
+  );
   test('memory as the settings write it', () =>
     assert.deepEqual([memoryWord(4 * GI), memoryWord(2.5 * GI), memoryWord(512 * 2 ** 20)], ['4Gi', '2.5Gi', '512Mi']));
 });

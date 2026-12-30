@@ -141,6 +141,12 @@ const request = quantity('WF_MEMORY_REQUEST');
 /** What a check asks of the machine where nothing names an amount: above the highest peak measured of a check that only reads a folder. */
 const CHECK_REQUEST = '256Mi';
 
+/**
+ * What the install of a run's packages asks of the machine at most: above the highest peak measured of an `npm ci` of a repository of
+ * several workspaces and their build tools, 2296Mi where npm's cache holds its packages already, and 1042Mi where it fetches them.
+ */
+const INSTALL_REQUEST = '2560Mi';
+
 /** `WF_CHECK_MEMORY_REQUEST`: a quantity; undefined, the small default (`CHECK_REQUEST`), unset or blank. */
 const checkRequest = quantity('WF_CHECK_MEMORY_REQUEST');
 
@@ -411,6 +417,19 @@ export const checkMemoryRequest = (env: Env) => {
 };
 
 /**
+ * The memory the install of a run's packages asks of the machine, which the runtime admits it by: `INSTALL_REQUEST`, or what a session
+ * asks by default (`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`) where that is lower, so an install fits wherever a step on that default
+ * does; a step that names a lower `memoryRequest:` of its own may fit where its install waits. Where a session asks nothing, what a check
+ * asks (`checkMemoryRequest`): a machine nobody sized is not held to an amount it may never have.
+ * @param env The environment the variables are read from, as `process.env` holds it.
+ */
+export const installMemoryRequest = (env: Env) => {
+  const session = memoryRequest(env) ?? memoryLimit(env);
+  if (session === undefined) return checkMemoryRequest(env);
+  return isAbove(INSTALL_REQUEST, session) ? session : INSTALL_REQUEST;
+};
+
+/**
  * `WF_MEMORY_RESERVED`, the floor of the machine's memory the daemon keeps for itself and the machine, which it admits no session into:
  * a Kubernetes quantity, as written, or undefined — an eighth of the machine, 1 GiB at least (`reservedFor`) — when unset, empty or
  * blank. Refused in the runtime's words when it is anything else: read as the default, a mistyped value would keep a floor nobody set.
@@ -579,6 +598,7 @@ export type Settings = {
   readonly memoryLimit: string | undefined;
   readonly memoryRequest: string | undefined;
   readonly checkMemoryRequest: string;
+  readonly installMemoryRequest: string;
   readonly memoryReserved: string | undefined;
   readonly cgroupParent: string | undefined;
   readonly defaultFactoryStarts: boolean;
@@ -638,6 +658,9 @@ export const settingsOf = (env: Env) =>
     },
     get checkMemoryRequest() {
       return checkMemoryRequest(env);
+    },
+    get installMemoryRequest() {
+      return installMemoryRequest(env);
     },
     get memoryReserved() {
       return memoryReserved(env);

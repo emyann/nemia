@@ -238,8 +238,8 @@ export const unreadableJournal = (err: unknown) => {
 export const MACHINE_HARNESS = 'machine';
 
 /**
- * The harness a step's checks and a command asked in a run's folder (`execIn`) are filed on, and the pool they count in, which the memory
- * kept for a person's turn is lent to (`keptOf`).
+ * The harness a step's checks, the install of a run's packages (`treeFor`) and a command asked in a run's folder (`execIn`) are filed on,
+ * and the pool they count in, which the memory kept for a person's turn is lent to (`keptOf`).
  */
 const CHECK_HARNESS = 'check';
 
@@ -247,11 +247,11 @@ const CHECK_HARNESS = 'check';
  * The engine's harnesses: each a step runs on (`STEP_HARNESSES`, the runtime's that run a brief), as the runtime configures it by default
  * (`DEFAULT_HARNESSES`), then the run's `check` (`CHECK_HARNESS`): the runtime's command harness, under the name checks have always run
  * under, so the runtime keeps their streams in `runs/check/` and a check filed before it reads the same. It runs a step's `check:` command
- * as the task's `config` gives it (`checkArgv`, `src/check/check.ts`), and a line asked in a run's folder (`execIn`). Then the runtime's
- * command harness under its own name, `command`, on which a command node (`fileCommand`) and a script condition (`fileScripts`) are filed;
- * the same harness as `program`, on which a factory's programs are filed, in a pool the engine gives no ceiling (`ceilingOf`), so programs
- * never wait behind each other or behind scripts and checks; and as `machine` (`MACHINE_HARNESS`), on which a need's fix (`startFix`) and
- * a server's upgrade (`startUpgrade`) are filed.
+ * as the task's `config` gives it (`checkArgv`, `src/check/check.ts`), the install of a run's packages, and a line asked in a run's folder
+ * (`execIn`). Then the runtime's command harness under its own name, `command`, on which a command node (`fileCommand`) and a script
+ * condition (`fileScripts`) are filed; the same harness as `program`, on which a factory's programs are filed, in a pool the engine gives
+ * no ceiling (`ceilingOf`), so programs never wait behind each other or behind scripts and checks; and as `machine` (`MACHINE_HARNESS`), on
+ * which a need's fix (`startFix`) and a server's upgrade (`startUpgrade`) are filed.
  *
  * `program` and `machine` are `privileged`: they run on the host where the engine walls the rest. A program is the factory's own and may
  * hold a sign-in no session is given, and a fix or an upgrade changes the machine from the store's folder, which a wall refuses. No step,
@@ -532,9 +532,9 @@ export const storeAdmission = (root: string, config: Settings, totalBytes: () =>
 /**
  * The room the engine keeps for a person's turn, the turns at `ASKED_PRIORITY` or above: `WF_KEPT_TURNS` places in each pool beyond the
  * ceiling, and as many of a session's default ask of the machine's memory (`WF_MEMORY_REQUEST`, else `WF_MEMORY_LIMIT`), or places alone
- * where neither is set. That memory is lent to the checks and the commands asked (`CHECK_HARNESS`), which end and give it back; never to a
- * session, nor to a program, whose task never ends. None where `WF_KEPT_TURNS` is 0, or where a variable it reads is refused, as
- * `ceilingOf` gives no ceiling: the tick refuses its pass on the same read.
+ * where neither is set. That memory is lent to the checks, the installs and the commands asked (`CHECK_HARNESS`), which end and
+ * give it back; never to a session, nor to a program, whose task never ends. None where `WF_KEPT_TURNS` is 0, or where a variable it reads
+ * is refused, as `ceilingOf` gives no ceiling: the tick refuses its pass on the same read.
  */
 const keptOf = (config: Settings) => {
   try {

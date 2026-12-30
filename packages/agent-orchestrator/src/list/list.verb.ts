@@ -51,6 +51,7 @@ import { writerOfIn, type ProgramStanding } from '../program/index.ts';
 import { programsOfRuns } from '../program/program.verb.ts';
 import { readPause } from '../pause/pause.store.ts';
 import { currentTasks, finishingAmong, parkedAmong, type Pause, type Paused, type PauseHeld } from '../pause/pause.ts';
+import { judgedTasks } from '../workspace/index.ts';
 
 /**
  * How a caller reads a run (`listReading`): what it already holds, and what it asks to be read. Each left out is read as `nemia get runs`
@@ -119,7 +120,7 @@ export type ListReading = Listing & {
  */
 export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how: ListReadingHow) {
   const { git } = how;
-  const tasks = new Set(runTasks(run));
+  const tasks = new Set(judgedTasks(run));
   const own = how.views ? new Map([...how.views].filter(([id]) => tasks.has(id))) : undefined;
   const given = { ...(how.steps ? { steps: [...how.steps] } : {}), ...(own ? { views: own } : {}) };
   const { read: base } = yield* readRun(e, run, given);

@@ -147,16 +147,19 @@ const KIND_OF: Record<Exclude<StepPhase, 'pending' | 'stopped'>, StepKind> = {
 /**
  * A step's kind, by its phase (`KIND_OF`): at work while it or its check runs, at a gate while it waits on a person, done, failed, and
  * for a step to come or stopped, done where a session of it ran, else to come. A step a person's hold of the run stops (`held`) asks
- * nothing of anyone while the hold stands: no gate, as a step to come. A failed step that waits on a person (a check failed) is at a
- * gate: it is the person's to try again.
+ * nothing of anyone while the hold stands: no gate, as a step to come, and so is one a person answered, and one whose next try waits
+ * for its install (`queued`, whatever its last try's phase says). A failed step that waits on a person (a check failed) is at a gate: it
+ * is the person's to try again.
  * @param phase The step's phase.
  * @param state The step's state as the board draws it (`stepState`).
  * @param ran Whether a session of the step ran: a try of it has a task.
  */
 export function kindOf(phase: StepPhase, state: StepState, ran: boolean) {
   if (phase === 'failed' && waitsOnPerson(state, false)) return 'gate';
-  if (phase === 'pending' || phase === 'stopped' || state === 'held' || state === 'answer-sent') return ran ? 'done' : 'come';
-  return KIND_OF[phase];
+  const atRest = ran ? 'done' : 'come';
+  if (phase === 'pending' || phase === 'stopped' || state === 'held' || state === 'answer-sent') return atRest;
+  const kind = KIND_OF[phase];
+  return state === 'queued' && kind !== 'work' ? atRest : kind;
 }
 
 /** The frame's hue for a state, its drawing's own: `alive` at work, `yours` where it waits on a person, and none for every other. */
@@ -205,9 +208,19 @@ const ranNote = (step: StepView, ranMs: number | null) =>
   ranMs === null ? '' : `${(step.current?.try ?? 0) > 1 ? 'its last try ran' : 'ran'} ${durationWords(ranMs, 'minute')}`;
 
 /**
- * The time box of each kind: at work for how long and since when, but queued, at rest, where its session or its check waits for room
- * (`queuedFor`: since its session ended where its check waits, else since it was filed), waiting since its session ended, done or
- * failed at its end and how long it ran, and to come after the steps it waits for.
+ * Since when a step queued for room waits, null where no instant says it: since its session was filed where that waits, since its session
+ * ended where its check does, and since a person asked for the try where its install does, never since its last try ended.
+ */
+function queuedSince(step: StepView, { start, end }: Pick<ReturnType<typeof sessionOf>, 'start' | 'end'>) {
+  const task = step.queuedFor?.task;
+  if (task === 'install') return step.pendingAsk?.at ?? null;
+  return task === 'session' ? start : (end ?? start);
+}
+
+/**
+ * The time box of each kind: at work for how long and since when, but queued, at rest, where its session, its check or its install waits
+ * for room (`queuedSince`), waiting since its session ended, done or failed at its end and how long it ran, and to come after the steps it
+ * waits for.
  */
 function timeOf(step: StepView, state: StepState, kind: StepKind, now: Date) {
   const { start, end, ranMs } = sessionOf(step);
@@ -221,8 +234,7 @@ function timeOf(step: StepView, state: StepState, kind: StepKind, now: Date) {
   const at = (label: string, ink: CardTime['ink']) =>
     end === null ? untimed(label, ink) : { label, value: whenWords(new Date(end), now), note: ranNote(step, ranMs), ink };
   if (state === 'waiting-on-condition') return from(end ?? start, 'Waiting', 'muted') satisfies CardTime;
-  if (kind === 'work' && state === 'queued')
-    return from((step.queuedFor?.task === 'session' ? null : end) ?? start, 'Queued', 'muted') satisfies CardTime;
+  if (state === 'queued') return from(queuedSince(step, { start, end }), 'Queued', 'muted') satisfies CardTime;
   if (kind === 'work') return from(start, 'At work', 'alive') satisfies CardTime;
   if (kind === 'gate') return from(end ?? start, 'Waiting', 'yours') satisfies CardTime;
   if (kind === 'failed') return at('Failed', 'failure') satisfies CardTime;
@@ -318,8 +330,8 @@ function gateWords(step: StepView, now: Date) {
 }
 
 /**
- * The head's one note, the first that says something: why its session or its check waits to start (`stepQueuedSaid`), the agent's last
- * line, the calls its harness denied, its check's refusal, then its gate's words; null when none does.
+ * The head's one note, the first that says something: why its session, its check or its install waits to start (`stepQueuedSaid`), the
+ * agent's last line, the calls its harness denied, its check's refusal, then its gate's words; null when none does.
  */
 function noteOf(step: StepView, state: StepState, now: Date) {
   if (state === 'queued' && step.queuedFor) return { text: stepQueuedSaid(step.queuedFor), icon: 'info' } satisfies CardNote | null;

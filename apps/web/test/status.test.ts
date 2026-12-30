@@ -130,6 +130,24 @@ describe('stepState: each reason the api carries, read as the state a person act
     assert.equal(stepState({ ...codesOf('Waiting on limit'), queuedFor: check }, false, false), 'waiting-for-slot');
     assert.equal(stepState({ ...codesOf('CheckFailed'), queuedFor: check }, false, false), 'failed-check', 'a settled step is itself');
   });
+  test('a step kept from being filed by an install that waits for room is queued, whatever its last try said, unless its run stands still', () => {
+    const memory = { for: 'memory', needBytes: 2.5 * 2 ** 30, roomBytes: 2 ** 28, keptBytes: null } as const;
+    const queuedFor = { task: 'install', wait: memory } as const;
+    const pendingAsk = { act: 'retry', at: '2026-01-01T00:00:00.000Z' } as const;
+    for (const [name, codes] of [
+      ['not started', codesOf('Pending')],
+      ['its own next try due', codesOf('CheckFailed')],
+      ['a round due on work that passed', codesOf('CheckPassed')],
+      ['a try a person asked for', { ...codesOf('CheckFailed'), pendingAsk }],
+    ] as const) {
+      const state = stepState({ ...codes, queuedFor }, false, false);
+      assert.equal(state, 'queued', name);
+      assert.equal(waitsOnPerson(state, false), false, `${name}: it asks nobody`);
+    }
+    assert.equal(stepState({ ...codesOf('CheckFailed'), pendingAsk }, false, false), 'answer-sent', 'with no install, the ask is said');
+    assert.equal(stepState({ ...codesOf('CheckFailed'), queuedFor }, false, true), 'held');
+    assert.equal(stepState({ ...codesOf('CheckFailed'), queuedFor }, true, false), 'failed-check', 'called off');
+  });
   test('a step under its checks is at work only while a command of them runs here, whatever another waits for', () => {
     const memory = { for: 'memory', needBytes: 4 * 2 ** 30, roomBytes: 2 ** 28, keptBytes: null } as const;
     const queuedFor = { task: 'check', wait: memory } as const;

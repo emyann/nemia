@@ -25,7 +25,7 @@ import { stepNamed, type RunRead } from '../tick/told.verb.ts';
 import { isWaitNode } from '../wait-node/index.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import { ranShape, workspacePlan, type Provisioned } from '../workspace/index.ts';
-import { installAtWork, treeFor, type Installing, type TreeAsk } from '../workspace/install.verb.ts';
+import { heldByInstall, installAtWork, treeFor, type Installing, type TreeAsk } from '../workspace/install.verb.ts';
 import { cutNotes, workspaceAgain, workspaceAt, workspaceFor, type Uncut } from '../workspace/worktree.store.ts';
 import { heldBySetup, nextAttempt, setupDone, setupFailed, workspaceMove } from './setup.ts';
 
@@ -74,7 +74,10 @@ const failedFor = Effect.fnUntraced(function* (run: Run, step: string, made: Unc
  */
 const treeReady = Effect.fnUntraced(function* (f: Setting, name: string, workspace: string, ask: TreeAsk) {
   const tree = yield* treeFor(f, name, workspace, ask);
-  if (tree.state === 'waiting') return false;
+  if (tree.state === 'waiting') {
+    heldByInstall(f.run, name, workspace);
+    return false;
+  }
   if (isRepositoryRun(f.run) && f.run.isolate) yield* depsRecorded(f.run, name, workspace, tree.again?.deps);
   return true;
 });
@@ -228,7 +231,10 @@ export const setUp = Effect.fn('setUp')(function* (f: Setting, due: Filed) {
  */
 export const cutFor = Effect.fnUntraced(function* (home: string, f: Setting, step: StepSpec) {
   const at = workspaceAt(home, f.run, f.reads.steps, step);
-  if (at !== undefined && (yield* installAtWork(f, at))) return undefined;
+  if (at !== undefined && (yield* installAtWork(f, at))) {
+    heldByInstall(f.run, step.name, at);
+    return undefined;
+  }
   const made = yield* withinEffect('act', workspaceFor(home, f.run, f.reads.steps, step, yield* PlaceService));
   f.notes.push(...cutNotes(step.name, made));
   if (!('cut' in made)) {
@@ -239,7 +245,10 @@ export const cutFor = Effect.fnUntraced(function* (home: string, f: Setting, ste
   const { workspace } = made.cut;
   const inherited = Object.values(f.run.steps).some((record) => record.workspace === workspace);
   const tree = yield* treeFor(f, step.name, workspace, inherited ? 'filing' : 'cut');
-  if (tree.state === 'waiting') return undefined;
+  if (tree.state === 'waiting') {
+    heldByInstall(f.run, step.name, workspace);
+    return undefined;
+  }
   const deps = tree.again?.deps ?? tree.deps;
   if (isRepositoryRun(f.run) && f.run.isolate) yield* depsRecorded(f.run, step.name, workspace, deps);
   if (heldBySetup(f.run, step.name) !== undefined) return undefined;

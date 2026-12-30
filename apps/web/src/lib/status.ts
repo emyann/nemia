@@ -23,7 +23,9 @@ export interface StepCodes {
   readonly reason: StepReason;
   readonly on: WaitOn | null;
   readonly via: AnswerVia | null;
-  /** Why its session or its check, filed, waits for room to start (the api's `queuedFor`); absent or null where nothing waits. */
+  /**
+   * Why its session, its check or its install, filed, waits for room to start (the api's `queuedFor`); absent or null where nothing waits.
+   */
   readonly queuedFor?: RunStepStatus['queuedFor'];
   /**
    * What a step whose reason is `Checking` is on (the api's `checking`); absent for any other, and on a record made before it was served.
@@ -170,16 +172,19 @@ const ROOM_WAITS: ReadonlySet<StepState> = new Set(['working', 'waiting']);
  * A step's state from its codes, whether the run was called off, and whether a person holds the run: `held` for a state a hold stops
  * (`HELD_BY_A_HOLD`) on a run not called off, and `queued` where its session, filed, waits for memory, a slot or the
  * server's pause to start (`queuedFor`), or a command of its check has yet to start (`CHECKING`), so that a task the engine has not
- * admitted never reads as at work. `answer-sent` before all where a person's ask of it waits for the run to pick it up (`pendingAsk`): its
- * codes still say what it asked before, which nobody answers twice. `runHeld` has no
- * default, so the compiler names every caller that has to say it: a caller that forgot the hold would draw a held run's gate as asking
- * a person.
+ * admitted never reads as at work. On a run neither called off nor held, two come before all, since the codes still say what the step
+ * said before: `queued` where the install it waits for has yet to start, which keeps a try or a round that is due from being filed, then
+ * `answer-sent` where a person's ask of it waits for the run to pick it up (`pendingAsk`), which nobody answers twice. `runHeld` has
+ * no default, so the compiler names every caller that has to say it: a caller that forgot the hold would draw a held run's gate as
+ * asking a person.
  * @param codes The step's codes: its phase, reason, and what it waits on and via what.
  * @param runCancelled Whether the run was called off.
  * @param runHeld Whether a person holds the run.
  */
 export function stepState(codes: StepCodes, runCancelled: boolean, runHeld: boolean) {
-  if (codes.pendingAsk && !runCancelled && !runHeld) return 'answer-sent';
+  const goesOn = !runCancelled && !runHeld;
+  if (codes.queuedFor?.task === 'install' && goesOn) return 'queued';
+  if (codes.pendingAsk && goesOn) return 'answer-sent';
   const coded = codeState(codes, runCancelled);
   const state = codes.queuedFor && codes.on === null && ROOM_WAITS.has(coded) ? 'queued' : coded;
   return runHeld && !runCancelled && HELD_BY_A_HOLD.has(state) ? 'held' : state;

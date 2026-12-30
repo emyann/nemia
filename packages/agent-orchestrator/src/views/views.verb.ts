@@ -58,6 +58,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { ranOnWords, sessionRanOn } from '../release/index.ts';
 import { RunId } from '../record/record.model.ts';
+import { installsHolding } from '../workspace/index.ts';
 import { keptAtRest, runEndingOf } from '../run-ending/run-ending.ts';
 
 /**
@@ -228,7 +229,8 @@ const changesNone = (key: string) => {
  * a step answered without limit — the supervisor, which is answered for as long as a person keeps answering — would otherwise add one
  * journal read per answer to every pass, for ever, buying nothing.
  * The check of the try just behind each step's current one is read always, one view a step that never grows: whether a blocked step
- * may have it run again turns on its phase (`blockedRecheck`).
+ * may have it run again turns on its phase (`blockedRecheck`). So is each install that keeps a step from being filed
+ * (`installsHolding`), which the step's row says the wait of.
  *
  * Reads the tasks one at a time, in the order of the run's steps. Never fails: a view's refusal it dies of in the runtime's words
  * (`asked`), and of anything else as it was thrown.
@@ -236,13 +238,14 @@ const changesNone = (key: string) => {
 export const taskPhasesRead = Effect.fn('taskPhases')(function* (run: Run, { earlierTries = true }: { earlierTries?: boolean } = {}) {
   const e = yield* EngineService;
   const views = new Map<string, TaskView>();
-  for (const { taskId, check, tries } of Object.values(run.steps)) {
+  const ofSteps = Object.values(run.steps).flatMap(({ taskId, check, tries }) => {
     const last = tries?.at(-1)?.check;
     const behind = last ? checkTasksOf(last).map(([, id]) => id) : [];
     const earlier = earlierTries ? (tries ?? []).map((t) => t.taskId) : [];
     const checks = check ? checkTasksOf(check).map(([, id]) => id) : [];
-    for (const id of [taskId, ...checks, ...behind, ...earlier]) if (id && !views.has(id)) views.set(id, yield* asked('view', e.view(id)));
-  }
+    return [taskId, ...checks, ...behind, ...earlier];
+  });
+  for (const id of [...ofSteps, ...installsHolding(run)]) if (id && !views.has(id)) views.set(id, yield* asked('view', e.view(id)));
   return {
     views,
     phaseOf: (taskId: string) => phaseOfView(views.get(taskId)),

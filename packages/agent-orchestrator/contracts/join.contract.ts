@@ -3,12 +3,12 @@
  * condition starts, the routes of that condition that name it (`routes:`, on the condition's file) and the route it answered on the try
  * the condition is on. Worked out on every pass, beside
  * `stepStatus`, and carried nowhere: `skipped` spreads down the graph from the conditions' answers, and a join runs once one parent ran
- * and every other is skipped. `assess`'s ready loop acts on it.
+ * and every other is skipped or left out. `assess`'s ready loop acts on it.
  *
- * - `ready`: file it. Its route is taken (or no condition starts it), every parent is satisfied or skipped, and one ran — or it
+ * - `ready`: file it. Its route is taken (or no condition starts it), every parent is satisfied, skipped or left out, and one ran — or it
  * has no parent.
  * - `skipped`: it never runs on this route — its condition answered another, or every parent is skipped.
- * - `unreachable`: a parent stops what follows it, and its route does not skip it first.
+ * - `unreachable`: a parent stops what follows it, or none is left that ran, one of them left out; and its route does not skip it first.
  * - `waits`: neither yet — a parent still in flight, or a condition that has not answered.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
@@ -25,6 +25,13 @@ const satisfies = (w: NodeWord) => w === 'verified' || w === 'unverified' || w =
 
 /** A route not taken: neither satisfies nor stops. */
 const skipped = (w: NodeWord) => w === 'skipped';
+
+/**
+ * A parent the run goes on without (`left out`, contracts/left-out.contract.ts): it stopped, and this node said it runs on what finished.
+ * Over a plain string, so a law may name it before objects' `STEP_STATUSES` carries it.
+ */
+const LEFT_OUT: readonly string[] = ['left out'];
+const leftOut = (w: NodeWord) => LEFT_OUT.includes(w);
 
 /**
  * The machinery's stops (`stopsFollowers`, step-meaning.ts): each a person's, or a break — `lost`, a task the engine has no record of, and
@@ -72,17 +79,25 @@ const nodeFateSpec = spec<(routes: readonly string[] | undefined, answered: stri
     },
     readyExactlyWhenJoined: {
       description:
-        'A node is filed exactly when its route is taken, every parent is satisfied or skipped, and at least one ran — or it has none',
+        'A node is filed exactly when its route is taken, every parent is satisfied, skipped or left out, and at least one ran — or it has none',
       condition: ({ input: [routes, answered, parents], output }) =>
         (output === 'ready') ===
         (onRoute(routes, answered) &&
-          parents.every((p) => satisfies(p) || skipped(p)) &&
+          parents.every((p) => satisfies(p) || skipped(p) || leftOut(p)) &&
           (parents.length === 0 || parents.some(satisfies))),
     },
     aStopStopsWhatIsOnItsRoute: {
       description: 'A parent that stops what follows makes a node on its route unreachable, never ready and never skipped',
       condition: ({ input: [routes, answered, parents], output }) =>
         offRoute(routes, answered) || !parents.some(stops) || output === 'unreachable',
+    },
+    nothingLeftToRunOnIsUnreachable: {
+      description: 'A node on its route whose parents are all skipped or left out, one at least left out, is unreachable: nothing ran for it',
+      condition: ({ input: [routes, answered, parents], output }) =>
+        offRoute(routes, answered) ||
+        !parents.some(leftOut) ||
+        !parents.every((p) => skipped(p) || leftOut(p)) ||
+        output === 'unreachable',
     },
     skippedOnlyByARoute: {
       description: 'A node is skipped only by a route not taken: its own, or every parent skipped',

@@ -20,9 +20,10 @@ import type { StepStatus } from '../src/record/record.ts';
 
 /**
  * What a step after this one does on it: it is filed on it (`satisfies`), passes it by as a route not taken (`passes`), is stopped by it
- * until a person answers or for good (`stops`), or waits while it is unfiled or at work (`waits`).
+ * until a person answers or for good (`stops`), waits while it is unfiled or at work (`waits`), or is filed on what else finished, told
+ * this one gave nothing (`without`).
  */
-export type StepFollows = 'satisfies' | 'passes' | 'stops' | 'waits';
+export type StepFollows = 'satisfies' | 'passes' | 'stops' | 'waits' | 'without';
 
 /**
  * How a try takes a step on: a new session or the one it ended in (`session`), a new session alone, since none is left to continue
@@ -43,6 +44,8 @@ export type StepBudget = 'over' | 'cut';
 /** What one step word means to its readers. */
 export type StepMeaning = {
   readonly follows: StepFollows;
+  /** Whether a step after it that runs on what finished may go on without it: it is over, and only a person would take it up again. */
+  readonly passable: boolean;
   /** Whether its run is failed while the step stands so: the step broke, and only a person's try sends the run on. */
   readonly breaksRun: boolean;
   /** How a try takes it on, or null where no try is the way on. */
@@ -111,6 +114,14 @@ const stepMeaningSpec = spec<(status: StepStatus) => StepMeaning>({
       description:
         'A step after it is stopped exactly when it broke, was lost, or waits on a person: a question, a refused closeout, a gate, its rounds, its budget, a denied call, a failed check, a stopped part of its split',
       condition: ({ input: [s], output }) => (output.follows === 'stops') === is(s, STOPPING),
+    },
+    withoutExactlyWhenLeftOut: {
+      description: 'A step after it is filed without it exactly when it was left out: it neither satisfies, stops, nor is a route not taken',
+      condition: ({ input: [s], output }) => (output.follows === 'without') === is(s, ['left out']),
+    },
+    passableExactlyWhenOverWithNoGate: {
+      description: 'It may be left out exactly when it stops what follows and waits at no gate and on no part of a split',
+      condition: ({ input: [s], output }) => output.passable === (is(s, STOPPING) && !is(s, ['awaiting approval', 'part stopped'])),
     },
     breaksExactlyWhenNoPersonIsAsked: {
       description: 'Its run is failed exactly while its session failed or stopped, its check failed, or its task was lost',

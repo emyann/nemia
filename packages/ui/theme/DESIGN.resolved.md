@@ -746,11 +746,15 @@ right corner, on a button, a frame and a tag alike:
   button) is square, but for the one chosen among a few and a switch that is
   on, which are cut (*Choices*, *The switch*).
 
-Two cuts are drawn as a bevelled corner (`corner-shape`), not as a clip: the
-FAB's, 16 pixels, and the plate's it grows into, 12. The kit grows a surface
+The items of a FAB menu alone are cut twice: at the top right, and by a small
+notch at the bottom left, under their number (*The floating layer*).
+
+The cuts of what floats are drawn as a bevelled corner (`corner-shape`), not as
+a clip: the FAB's, 16 pixels, the plate's it grows into, 12, and a FAB menu's
+items', 12 and 8. The kit grows a surface
 from its button's own corner, which a clip would hide, and the FAB's cut
 closes to the plate's as it grows. A browser with no `corner-shape` draws
-both square. A question grown from an outlined button is square, as the
+them all square. A question grown from an outlined button is square, as the
 button is.
 
 A view of square controls alone reads as a form, not as Nemia: the cut on
@@ -899,10 +903,14 @@ machine bar and beside a docked sheet, at every width. The layer leaves room
 under the page, so the last of it is read clear of the FAB. One action is
 never a menu.
 
-Two actions that both add to the page are a FAB menu: its button is its icon
-alone, named to a screen reader, and turns into the cross that closes it. Its
-items stand over it, on the grown plate's neutral ground with their words, so
-the button is still the page's one filled action. Each opens a dialog, since
+Two actions that both add to the page are a FAB menu, and the board has one,
+drawn by its recipe (`fabMenuCutRecipe`) on every page. Its button is its icon
+alone, named to a screen reader. Its items stand over it, each a plate on the
+grown plate's neutral ground: a number, 01 nearest the button, which a screen
+reader does not say, then its icon and its words in capitals. A hairline trace
+joins each to the button. The number's cell turns yellow under the pointer,
+since to press the item is your move. Open, the button is a square in ink with
+the cross that closes it, since closing is not. Each opens a dialog, since
 the menu folds as an item is pressed. A viewer who may do one of the two is
 given the plain FAB with its words.
 
@@ -951,7 +959,7 @@ press: a step that newly waits on the person, and a count that changed.
 | It closes | back into its press | 200 | emphasized accelerate |
 | A FAB or a button grows into its form or its question | from its own box, corners and colour, where it stands | 300 | emphasized decelerate |
 | It folds back | into the FAB or the button | 200 | emphasized accelerate |
-| A FAB menu opens or closes | its items come out from behind the button, the nearest first, and go back; the icon fades into the cross | 350 at most, its delays included | emphasized decelerate |
+| A FAB menu opens or closes | its trace is drawn up from the button while its items slide 16 pixels in from the right, the nearest first, and they go back the same way; the button turns to ink as its icon fades into the cross | 350 at most, its delays included | emphasized decelerate |
 | A menu or a list of options | unrolls from its control | 200, and 150 to close | the kit's |
 | A card becomes the run it started | from the card's box to the run's head | 300 | emphasized |
 | A card or a row comes | up 8 pixels, fading in | 180 | standard decelerate |

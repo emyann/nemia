@@ -500,8 +500,8 @@ export function retriesDue(
   const due: Retry[] = [];
   const open = asks.filter((a) => pauseAskDue(run, a, phaseOf));
   for (const step of steps) {
-    if (filedWithout(run, step.name) !== undefined) continue;
-    const record = run.steps[step.name];
+    const record = recordTried(step, run);
+    if (!record) continue;
     const { status, modes, via, sendsBack, raise } = retryable(
       step,
       run,
@@ -514,7 +514,6 @@ export function retriesDue(
       verdictOf,
       tipOf,
     );
-    if (!record || !waitFiled(step, record)) continue;
     const phase = record.taskId ? phaseOf(record.taskId) : 'unknown';
     const unsettled = phase === 'pending' || phase === 'running';
     const ways = unsettled ? STOPPED_FIRST : modes;
@@ -547,6 +546,12 @@ export function retriesDue(
     }
   }
   return due;
+}
+
+/** The record of a step a try could be due of: none for a step not filed, nor one a step after it was filed without (`filedWithout`). */
+function recordTried(step: StepSpec, run: Run) {
+  const record = run.steps[step.name];
+  return record && waitFiled(step, record) && filedWithout(run, step.name) === undefined ? record : undefined;
 }
 
 /**

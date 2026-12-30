@@ -45,6 +45,7 @@ import { startable, startWorker } from './start-worker.ts';
 import { hostBackend } from '../host.ts';
 import type { Backend, Wrap, WrapFile } from '../backend.ts';
 import { ownFolderOf, writtenFile } from './own-folder.ts';
+import { sessionTempGone, sessionTempOf } from '../session-temp.ts';
 import { spawnFiles, spawnInput } from './spawn-files.ts';
 import { outputPageOf } from './output-page.ts';
 import { isOutputFile, outputCleared, streamIn, type KeptAt } from './kept-output.ts';
@@ -638,9 +639,9 @@ const foldersOf = (spec: HarnessSpec, root: string, sessions: readonly { name: s
 
 /**
  * What a detached runner keeps of a session, off one listing of its run folder: `files`, the session's run file and every file
- * beside it, each named by the run's name and an end after a dot, a name with no dot being no session's; and `records`, by
- * session name, the harness's own record of each of the sessions given, when the spec keeps one, found in one pass where the
- * spec has one (`transcript.records`).
+ * beside it, each named by the run's name and an end after a dot, a name with no dot being no session's, and its temp folder's path
+ * (`session-temp.ts`), there or not; and `records`, by session name, the harness's own record of each of the sessions given, when the
+ * spec keeps one, found in one pass where the spec has one (`transcript.records`).
  */
 const sessionFilesOf = (spec: HarnessSpec, root: string) => {
   const dir = path.join(root, 'runs', spec.name);
@@ -652,7 +653,7 @@ const sessionFilesOf = (spec: HarnessSpec, root: string) => {
     byRun.set(f.slice(0, dot), [...(byRun.get(f.slice(0, dot)) ?? []), path.join(dir, f)]);
   }
   return {
-    files: (name: string) => byRun.get(safe(name)) ?? [],
+    files: (name: string) => [...(byRun.get(safe(name)) ?? []), sessionTempOf(root, name)],
     records: (sessions: readonly { name: string; nativeId?: string }[]) => {
       const reader = spec.transcript;
       const ids = sessions.flatMap((s) => (s.nativeId ? [s.nativeId] : []));
@@ -675,7 +676,8 @@ const sessionFilesOf = (spec: HarnessSpec, root: string) => {
 
 /**
  * A detached runner's `forget`: the session's run file and every file beside it, its own folder whole among them, each named by the
- * run's name and an end after a dot; the harness's own record of its conversation, when the spec keeps one, left and named.
+ * run's name and an end after a dot, and its temp folder; the harness's own record of its conversation, when the spec
+ * keeps one, left and named.
  */
 const forgetRunOf = (spec: HarnessSpec, root: string) =>
   ((session, { dry }) =>
@@ -684,9 +686,15 @@ const forgetRunOf = (spec: HarnessSpec, root: string) =>
       return forgetFiles(spec.name, keeps.files(session.name), () => keeps.records([session]).get(session.name) ?? [], dry);
     })) satisfies NonNullable<RunnerOps['forget']>;
 
-/** The harness's `command` behind the wall's `wrap` where the backend has one: its `cmd` and `args` wrapped, the rest as it was. */
-const walledOf = <C extends { cmd: string; args: string[] }>(wrap: Wrap | undefined, command: C, io: HarnessIO, own: string) =>
-  wrap ? { ...command, ...wrap({ cmd: command.cmd, args: command.args, files: walledFilesOf(io, own) }) } : command;
+/**
+ * The harness's `command` behind the wall's `wrap` where the backend has one: its `cmd` and `args` wrapped, the wall's variables laid over
+ * its own, the rest as it was.
+ */
+const walledOf = (wrap: Wrap | undefined, command: ReturnType<HarnessSpec['command']>, io: HarnessIO, own: string) => {
+  if (wrap === undefined) return command;
+  const { env, ...walled } = wrap({ cmd: command.cmd, args: command.args, files: walledFilesOf(io, own) });
+  return { ...command, ...walled, ...(env === undefined ? {} : { env: { ...command.env, ...env } }) };
+};
 
 /**
  * What the runner named for a harness's command, which a wall gives back: the files it reads, and the run's own folder (`own`), the one
@@ -985,7 +993,8 @@ const stopRunOf = (spec: HarnessSpec, root: string, graceMs: number) => (name: s
 
 /**
  * A detached runner's `release`: nothing for a run still at work, whose worker's own exit writes what it cost; else its stop
- * (`stopRunOf`), failing while its harness's group or its scope still holds a process, so the engine asks again on its next pass.
+ * (`stopRunOf`), failing while its harness's group or its scope still holds a process, so the engine asks again on its next pass; then its
+ * temp folder removed.
  */
 const releaseOf = (spec: HarnessSpec, root: string, graceMs: number) =>
   ((session) =>
@@ -996,6 +1005,7 @@ const releaseOf = (spec: HarnessSpec, root: string, graceMs: number) =>
         if (!hit || wordOf(spec, root, name, hit.run, instantNow()) === 'working') return;
         const left = stopRunOf(spec, root, graceMs)(name);
         if (left) throw new Error(LEFT_RUNNING(name, left));
+        sessionTempGone(root, name);
       },
       catch: (cause) =>
         new RunnerError({ verb: 'release', message: `${spec.name}: ${cause instanceof Error ? cause.message : String(cause)}` }),

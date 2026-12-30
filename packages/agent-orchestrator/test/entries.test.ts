@@ -1265,6 +1265,7 @@ const PINNED: Record<string, string[]> = {
     'nodesAsNamed',
     'orderSteps',
     'outputFields',
+    'outputOwners',
     'ownSkill',
     'pageFilled',
     'pageSettings',

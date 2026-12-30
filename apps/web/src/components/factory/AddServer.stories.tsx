@@ -43,7 +43,7 @@ export const Asks: Story = {
     const page = within(canvasElement);
     for (const radio of page.getAllByRole('radio')) await expect(radio).not.toBeChecked();
     await expect(page.getAllByRole('radio').length).toBe(SERVERS.length);
-    await expect(canvasElement.querySelector('[data-add-server-press]')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Add' })).toBeDisabled();
     const files = canvasElement.querySelector('[data-add-server-choice="files"]');
     for (const part of ['files-stdio · @acme/files-server@1.2.3', '""', '--output-dir', '${WF_STEP_FILES}', 'LOG_LEVEL=info'])
       await expect(files).toHaveTextContent(part);
@@ -55,7 +55,7 @@ export const Chosen: Story = {
   play: async ({ canvasElement, args }) => {
     const page = within(canvasElement);
     await userEvent.click(page.getByRole('radio', { name: /github/ }));
-    await expect(canvasElement.querySelector('[data-add-server-press]')).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Add' })).toBeEnabled();
     await userEvent.click(page.getByRole('button', { name: 'Add' }));
     await expect(args.onAdd).toHaveBeenCalledWith(SERVERS[0]);
   },
@@ -99,7 +99,7 @@ export const Nothing: Story = {
   },
 };
 
-/** The api refused the add: its words are shown under the buttons. */
+/** The api refused the add: its words are shown above the buttons. */
 export const Refused: Story = {
   args: { error: new Error('github is held by the factory already.') },
   play: async ({ canvasElement }) => {

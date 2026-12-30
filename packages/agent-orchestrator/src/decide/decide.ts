@@ -2,6 +2,7 @@
  * What is left for a person to do about a run (`decision`), and the cost lines `nemia decide` prints (`costLine`, `runCostLines`). Pure.
  */
 import type { StepSpec } from '../step/step.ts';
+import { isOmitted } from '../omitted/omitted.ts';
 import { refusedCheck, tryOf, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import type { Verdict } from '../check/index.ts';
 import { budgetOf, roundSpans, runSpend, spendKnown, spentWord, stepSpend, type SpendOf } from '../status/status.ts';
@@ -132,7 +133,7 @@ function once(merged: (branch: string) => Merged) {
  * The steps are told apart by how each ended on its own work (`ownStatus`): blocked, a question; failed or stopped, a thing that broke;
  * a check that refused, a thing the run can name; a check that did not finish, one to run again. Being over budget is said beside that,
  * in `overBudget`, never in its place. A loop out of rounds, a cap reached and a call denied broke nothing: each makes the run `waiting`,
- * a person's call.
+ * a person's call. A step the run goes on without (`omitted`) is in none of them: it asks nobody anything, and fails nothing.
  *
  * Off the one read of the run (`AssessRead`) and its assessment (`assessed`, `assess` on that read where a caller has not judged it): each
  * step's standing is the assessment's (`stepWords`), so `nemia decide` stands no step the pass does not.
@@ -144,7 +145,7 @@ export function decision(read: AssessRead, merged: (branch: string) => Merged, a
   const { steps, run, phaseOf, signedOff: closeoutOf, asked: askedCloseout, verdictOf, spendOf } = read;
   if (run.cancelledAt) return { kind: 'cancelled', at: run.cancelledAt } satisfies Decision;
 
-  const { status, ready, retry, round } = assessed;
+  const { status, ready, omit, retry, round } = assessed;
   const standingOf = assessed.stepWords;
   const refiled = roundSpans(steps, round);
   const statusOf = new Map([...standingOf].map(([name, st]) => [name, refiled.has(name) ? st.own : st.status]));
@@ -157,7 +158,7 @@ export function decision(read: AssessRead, merged: (branch: string) => Merged, a
       .map((s) => s.name);
     return {
       kind: 'running',
-      waiting: [...new Set([...live, ...ready, ...retry.map((r) => r.step), ...round.map((r) => r.step)])].sort(),
+      waiting: [...new Set([...live, ...ready, ...omit, ...retry.map((r) => r.step), ...round.map((r) => r.step)])].sort(),
     } satisfies Decision;
   }
 
@@ -173,7 +174,7 @@ export function decision(read: AssessRead, merged: (branch: string) => Merged, a
 
   const named = (is: (meaning: StepMeaning) => boolean) =>
     [...standingOf]
-      .filter(([, st]) => is(stepMeaningOf(st.own)))
+      .filter(([, st]) => !isOmitted(st.status) && is(stepMeaningOf(st.own)))
       .map(([name]) => name)
       .sort();
   const awaitingAnswer = named((m) => m.asks);

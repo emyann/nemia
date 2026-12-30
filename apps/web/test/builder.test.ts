@@ -52,6 +52,7 @@ const spec = (fields: Partial<WorkflowStepSpec> = {}) =>
     ...UNSET,
     place: 'git',
     after: [],
+    triggerRule: null,
     consumes: [],
     disallowedTools: [],
     allowedTools: [],

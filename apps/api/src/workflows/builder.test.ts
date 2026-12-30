@@ -213,6 +213,7 @@ const spec = (fields: Partial<WorkflowStepSpec> = {}) =>
     codeMode: null,
     tracing: null,
     after: [],
+    triggerRule: null,
     resume: null,
     consumes: [],
     produces: null,

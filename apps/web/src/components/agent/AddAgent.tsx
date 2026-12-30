@@ -9,9 +9,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
-import { CutFrame, CutPress, ReadTrouble } from '@/components/look';
+import { CutFrame, Form, ReadTrouble } from '@/components/look';
 import { RadioTile, RadioTileGroup, Reading, ReadingLines, Refusal } from 'ui/parts';
-import { Body, Button, IconButton, Label, ModalDialog, Title } from 'ui/ds';
+import { Body, IconButton, Label, ModalDialog, Title } from 'ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
 import { agentAddOfferOf } from '@/lib/agents';
 import { agentsQuery, factoryAgentsQuery, type LibraryAgent } from '@/lib/api/agents';
@@ -22,7 +22,7 @@ const sayOf = (agent: Pick<LibraryAgent, 'description' | 'role'>) => agent.descr
 
 /**
  * The form: the agents offered, and Add, held until one is chosen and pending while the write is out. A refusal is shown in the api's
- * words under the buttons.
+ * words above the buttons.
  * @param props.agents The library's agents the box offers (`agentAddOfferOf` answered `add`).
  * @param props.pending Whether the write is out.
  * @param props.error The api's refusal of the last add, or null.
@@ -44,12 +44,17 @@ export function AddAgentForm({
 }) {
   const [agent, setAgent] = useState<string | null>(null);
   return (
-    <form
+    <Form
       data-add-agent
-      className="flex min-w-0 flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (agent !== null && !pending) onAdd(agent);
+      refusal={error && <Refusal error={error} not="Not added" />}
+      action={{
+        label: 'Add',
+        onSend: () => {
+          if (agent !== null && !pending) onAdd(agent);
+        },
+        pending,
+        isDisabled: agent === null,
+        onCancel,
       }}
     >
       {agents.length === 0 ? (
@@ -68,16 +73,7 @@ export function AddAgentForm({
           </RadioTileGroup>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <CutPress type="submit" data-add-agent-press pending={pending} isDisabled={agent === null}>
-          Add
-        </CutPress>
-        <Button variant="outlined" data-add-agent-cancel onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-      {error !== null && <Refusal error={error} not="Not added" />}
-    </form>
+    </Form>
   );
 }
 

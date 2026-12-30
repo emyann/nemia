@@ -18,6 +18,7 @@ interface Args {
 
 const onSend = fn();
 const onDiscard = fn();
+const onCancel = fn();
 
 /** The action at rest: nothing changed, so nothing to send. */
 const REST: FormAction = { label: 'Save', onSend, pending: false, isDisabled: true, note: 'New runs use the saved version.' };
@@ -38,6 +39,7 @@ const meta: Meta<Args> = {
   beforeEach: () => {
     onSend.mockClear();
     onDiscard.mockClear();
+    onCancel.mockClear();
   },
   render: ({ width, columns, action, refused }) => (
     <div style={{ ...ON_PLAIN, padding: 0 }}>
@@ -105,6 +107,33 @@ export const Sending: Story = {
     await userEvent.type(fieldIn(canvasElement, 'Name'), '{Enter}');
     await expect(onSend).not.toHaveBeenCalled();
     await expect(within(canvasElement).getByRole('button', { name: 'Discard changes' })).toBeDisabled();
+    atRest();
+  },
+};
+
+/** Cancels: Cancel stands after the action and sends nothing; it is off while the send is out, and not while there is nothing to send. */
+export const Cancels: Story = {
+  args: { action: { ...REST, onCancel } },
+  render: ({ action }) => (
+    <div style={{ ...ON_PLAIN, padding: 0 }}>
+      <div className="flex flex-col gap-8" style={{ width: 560 }}>
+        <Form label="Nothing to send" action={action}>
+          <Typed label="Name" hint="Lowercase, dashes." start="corner-shop" />
+        </Form>
+        <Form label="Being sent" action={action && { ...action, isDisabled: false, pending: true, quiet: true }}>
+          <Typed label="Name" hint="Lowercase, dashes." start="corner-shop" />
+        </Form>
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const buttonsOf = (form: string) => within(within(canvasElement).getByRole('form', { name: form })).getAllByRole('button');
+    const names = buttonsOf('Nothing to send').map((one) => one.textContent);
+    await expect(names, 'after the action').toEqual(['Save', 'Cancel']);
+    await expect(buttonsOf('Being sent')[1], 'off while the send is out').toBeDisabled();
+    await userEvent.click(buttonsOf('Nothing to send')[1]);
+    await expect(onCancel).toHaveBeenCalledTimes(1);
+    await expect(onSend, 'to cancel is not to send').not.toHaveBeenCalled();
     atRest();
   },
 };

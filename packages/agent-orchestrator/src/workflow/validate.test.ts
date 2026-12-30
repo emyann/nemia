@@ -104,6 +104,9 @@ const gateFiles = { gate: true as const, gateFiles: { paths: ['docs/**'], change
 const pastALoop = (more: Partial<StepSpec>) =>
   validate([step('build'), { ...step('check', ['build']), loop: 'build', rounds: 3 }, { ...step('ship', ['check']), ...more }]);
 
+/** `gather` after `after`, run on what finished of them. */
+const ruled = (after: string[]) => ({ ...step('gather', after), triggerRule: 'all_done_min_one_success' as const });
+
 const command = { kind: 'command' as const, run: 'true', agent: { name: 'clerk', body: '', keys: [], given: {} } };
 
 const ROWS: Row[] = [
@@ -138,6 +141,38 @@ const ROWS: Row[] = [
   {
     row: 'after: a diamond is a DAG, not a line',
     run: () => validate([step('a'), step('b', ['a']), step('c', ['a']), step('d', ['b', 'c'])]),
+  },
+  {
+    row: 'triggerRule: on a step after two',
+    run: () => validate([step('a'), step('b'), ruled(['a', 'b'])]),
+  },
+  {
+    row: 'triggerRule: REFUSED on a step after one, named twice',
+    run: () => validate([step('a'), ruled(['a', 'a'])]),
+    causes: [['FieldValueInvalid', 'steps[gather].triggerRule']],
+  },
+  {
+    row: 'triggerRule: REFUSED on a step that resumes one before it',
+    run: () => validate([step('a'), step('b'), { ...ruled(['a', 'b']), resume: 'a' }]),
+    causes: [['FieldValueInvalid', 'steps[gather].triggerRule']],
+  },
+  {
+    row: 'triggerRule: REFUSED on a step in a loop',
+    run: () => validate([step('a'), step('b'), ruled(['a', 'b']), looping('check', ['gather'], 'gather')]),
+    causes: [['FieldValueInvalid', 'steps[gather].triggerRule']],
+  },
+  {
+    row: 'triggerRule: REFUSED, a word it does not take',
+    run: () => folderOf('triggerRule: all_done'),
+    causes: [['FieldValueNotSupported', 'steps[review].triggerRule']],
+  },
+  {
+    row: 'triggerRule: REFUSED on a command',
+    run: () =>
+      folderOf(null, {
+        ship: '---\nkind: command\nafter: implement\nplace: git\nrun: "true"\ntriggerRule: all_done_min_one_success\n---\n',
+      }),
+    causes: [['FieldValueInvalid', 'steps[ship].triggerRule']],
   },
   {
     row: 'after: REFUSED, a step not here',

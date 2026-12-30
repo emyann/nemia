@@ -857,10 +857,25 @@ describe('retriesDue of a condition written again after its verdict (`rejudgedCo
     land: { taskId: 't3', check: { taskId: CHECK, tasks: { ci: CHECK } }, conditions: { ci } },
   };
   const at = phases({ t1: 'succeeded', t2: 'succeeded', t3: 'succeeded', [CHECK]: 'failed' });
-  const due = (rounds: Parameters<typeof retriesDue>[11] = []) =>
-    retriesDue(looped, onTry([], 'c1', { steps }), at, signedDone, asked, () => 1, [], undefined, undefined, undefined, undefined, rounds);
+  const due = (rounds: Parameters<typeof retriesDue>[11] = [], filed: Record<string, StepRecord> = {}) =>
+    retriesDue(
+      looped,
+      onTry([], 'c1', { steps: { ...steps, ...filed } }),
+      at,
+      signedDone,
+      asked,
+      () => 1,
+      [],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      rounds,
+    );
   test('its checks are judged again on one new try, naming the one written again', () =>
     assert.deepEqual(due(), [{ step: 'land', try: 2, mode: 'recheck', by: 'condition', again: ['ci'] }]));
+  test('a step after it was filed without it, so nothing is due', () =>
+    assert.deepEqual(due([], { gather: { taskId: 't4', without: ['land'] } }), []));
   test('a merge asked of the loop before it files its next try, so nothing is due here', () =>
     assert.deepEqual(
       due([{ step: 'review', round: 1, at: '2026-01-01T00:00:00Z', merge: { target: 'implement', try: 2, onto: 'main', sha: 'a' } }]),

@@ -7,7 +7,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { CatalogTrust, SkillInstallPlan } from 'objects';
 import type { CatalogChoice } from '../../../contracts/library-skill.contract';
 import { CopyId, RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
-import { CutSelect, CutTextField, PendingButton, PendingLine, TextLink, TrustTag } from '@/components/look';
+import { CutSelect, CutTextField, FormFields, PendingButton, PendingLine, TextLink, TrustTag } from '@/components/look';
 import { Body, Label } from 'ui/ds';
 import type { InstallSource } from '@/lib/api/skills';
 import { definitionLink } from '@/lib/factoryAddress';
@@ -149,14 +149,16 @@ export function UrlSource({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-3" data-skill-source-url>
-      <CutTextField
-        label="Source"
-        description="A skills.sh link, owner/repo, a git URL or a local path."
-        value={source}
-        onChange={onSource}
-        data-skill-source-text
-      />
-      <CutTextField label="Skill (optional)" value={skill} onChange={onSkill} data-skill-source-name />
+      <FormFields>
+        <CutTextField
+          label="Source"
+          description="A skills.sh link, owner/repo, a git URL or a local path."
+          value={source}
+          onChange={onSource}
+          data-skill-source-text
+        />
+        <CutTextField label="Skill (optional)" value={skill} onChange={onSkill} data-skill-source-name />
+      </FormFields>
       <div>
         <PendingButton variant="outlined" data-skill-source-look pending={pending} isDisabled={source.trim() === ''} onPress={onLook}>
           {pending ? 'Looking up…' : 'Look it up'}

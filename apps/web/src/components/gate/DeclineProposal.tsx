@@ -4,31 +4,38 @@
  */
 import { useState } from 'react';
 import { DECLINE_WORDS_MOST } from 'objects';
-import { CutPress, CutTextArea } from '@/components/look';
+import { CutTextArea, Form } from '@/components/look';
 import { Refusal } from 'ui/parts';
 import { Button, GrowSurface, GrowTrigger } from 'ui/ds';
 
-/** The form in the grown surface: the words, empty each time it opens, Cancel and Decline. */
+/** The form in the grown surface: the words, empty each time it opens, Decline and Cancel. */
 function DeclineForm({
   declining,
   isDisabled,
   refused,
   onDecline,
+  onCancel,
 }: {
   declining: boolean;
   isDisabled: boolean;
   refused: Error | null;
   onDecline: (message?: string) => void;
+  onCancel: () => void;
 }) {
   const [words, setWords] = useState('');
   return (
-    <form
-      aria-label="Decline the proposal"
+    <Form
+      label="Decline the proposal"
       data-proposal-decline-form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!isDisabled && !declining) onDecline(words.trim() === '' ? undefined : words.trim());
+      refusal={refused && <Refusal error={refused} not="Not declined" />}
+      action={{
+        label: 'Decline',
+        onSend: () => {
+          if (!isDisabled && !declining) onDecline(words.trim() === '' ? undefined : words.trim());
+        },
+        pending: declining,
+        isDisabled,
+        onCancel,
       }}
     >
       <CutTextArea
@@ -39,16 +46,7 @@ function DeclineForm({
         isReadOnly={declining}
         data-proposal-decline-why
       />
-      {refused && <Refusal error={refused} not="Not declined" />}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="outlined" slot="close" isDisabled={declining}>
-          Cancel
-        </Button>
-        <CutPress type="submit" pending={declining} isDisabled={isDisabled} data-proposal-decline-send>
-          Decline
-        </CutPress>
-      </div>
-    </form>
+    </Form>
   );
 }
 
@@ -87,7 +85,13 @@ export function DeclineProposal({
         Decline
       </Button>
       <GrowSurface head="title" title="Decline" className="w-96">
-        <DeclineForm declining={declining} isDisabled={isDisabled} refused={refused} onDecline={onDecline} />
+        <DeclineForm
+          declining={declining}
+          isDisabled={isDisabled}
+          refused={refused}
+          onDecline={onDecline}
+          onCancel={() => onOpenChange(false)}
+        />
       </GrowSurface>
     </GrowTrigger>
   );

@@ -17,6 +17,7 @@ import { folderPlace } from '../record/places.store.ts';
 import { tipBranches, tipsSeen } from '../branches/index.ts';
 import { inFlight, runAdmitted, slotNeed, slotWord, takesNoSlot, type RunSlot } from '../cap/cap.ts';
 import { holdsOpen } from '../gate/gate.ts';
+import { filedWithout, omittedBefore } from '../omitted/omitted.ts';
 import { isRepositoryRun, type Hold, type Run, type TaskPhase } from '../record/record.ts';
 import { waitsRead } from '../inbox/waited.verb.ts';
 import { gatesAsking } from '../step-asks/served.verb.ts';
@@ -281,6 +282,7 @@ export const advancePass = Effect.fn('advancePass')(
     const heldFirst = yield* holdFirst(f, admission.held, assessed.ready);
     const { tipped, tips } = keepTips(ran, steps, assessed.status, heads);
     const wrote =
+      noteOmissions(ran, steps, assessed) ||
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
       [tips, heldFirst, handed.marked, lacking.read, asksJudged.read, joins.wrote, gateFiles.wrote, marked.length, timed].some(Boolean) ||
       Boolean(settled.marks.settlesCounted) ||
@@ -564,18 +566,35 @@ function closerOf(e: Engine, views: ReadonlyMap<string, TaskView>) {
   return { closeWaiting, awaitsWord, waits, closed } satisfies PassCloser as PassCloser;
 }
 
-/** Close each step's task held open that waits for a word nobody is to give (`holdsOpen`): answers with the engine's refusals, worded. */
+/**
+ * Close each step's task held open that waits for a word nobody is to give (`holdsOpen`), or whose follower was filed without it: answers
+ * with the engine's refusals, worded.
+ */
 const closeHeldOpen = Effect.fnUntraced(function* (run: Run, r: RunRead, closer: PassCloser) {
   const notes: string[] = [];
   for (const step of r.steps) {
     const taskId = run.steps[step.name]?.taskId;
-    if (!taskId || !closer.waits(taskId) || holdsOpen(step, run, r.phaseOf, r.signedOff, r.asked, r.steps, r.spendOf, r.verdictOf))
-      continue;
+    if (!taskId || !closer.waits(taskId)) continue;
+    const settled = filedWithout(run, step.name) !== undefined;
+    if (!settled && holdsOpen(step, run, r.phaseOf, r.signedOff, r.asked, r.steps, r.spendOf, r.verdictOf)) continue;
     const refused = yield* closer.closeWaiting(step.name, taskId);
     if (refused) notes.push(refused);
   }
   return notes;
 });
+
+/**
+ * Write what each step due is about to be filed without (`StepRecord.without`), on the pass before its filing: a pass that dies between
+ * the filing and its record finds the task by its id, and the record already says which steps it runs without. Answers whether it wrote.
+ */
+const noteOmissions = (run: Run, steps: readonly StepSpec[], assessed: Assessment) => {
+  for (const step of steps.filter((s) => assessed.omit.includes(s.name))) {
+    const { without: _, ...record } = run.steps[step.name] ?? { taskId: null };
+    const without = omittedBefore(step, (name) => assessed.stepWords.get(name)?.status ?? 'pending');
+    run.steps[step.name] = { ...record, ...(without.length ? { without } : {}) };
+  }
+  return assessed.omit.length > 0;
+};
 
 /**
  * Whether the run files its roots on this pass: the runs it waits on as they stand (`parent`), whether it has started, what it needs of a

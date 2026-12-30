@@ -68,6 +68,20 @@ describe("edgesOf, loopLabel and edgeState: a run's edges, done, running or to c
       ['a->b'],
     );
   });
+  test('an edge that leaves an omitted step is untaken, and one that leaves a done step beside it is not', () => {
+    const edges = edgesOf(graphOf({ from: 'east', to: 'gather', kind: 'after' }, { from: 'west', to: 'gather', kind: 'after' }), [
+      step('east', 'omitted'),
+      step('west', 'verified'),
+      step('gather', 'working'),
+    ]);
+    assert.deepEqual(
+      edges.map((e) => [e.id, e.untaken]),
+      [
+        ['east->gather', true],
+        ['west->gather', false],
+      ],
+    );
+  });
   test('a route edge is labelled with its route, untaken where its condition took another or its target was skipped', () => {
     const route = (from: string, to: string, r: string) => ({ from, to, kind: 'route', route: r }) satisfies GraphEdge;
     const edges = edgesOf(

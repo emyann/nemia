@@ -934,7 +934,11 @@ refusal is said in it.
 fields in one order: the fields, what the last send was refused for, then the
 action's row, so a refusal stands where the person pressed. The row holds the
 form's one filled button, `Discard changes` once there is something to throw
-away, and a quiet line on what a send does. Parts stand 20 px apart and fields
+away, `Cancel` where the form stands in what closes, and a quiet line on what a
+send does. The row starts at the left, so `Cancel` stands after the button and
+never before it, in a dialog, a popover or a page alike; it is off only while the
+send is out. The button is outlined, not filled, where the page holds another
+filled press, or where the send writes nothing yet. Parts stand 20 px apart and fields
 16. Fields stand in one column where the form is narrow and in two or three where
 it has the room, by its own width and not the page's; one given `wide`, for a
 long line or a long text, takes the whole row. A form whose fields write as they are typed

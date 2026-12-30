@@ -146,11 +146,12 @@ function plantFolders() {
   return { plain, work };
 }
 
-/** `path` typed into the folder way's field and used. */
+/** `path` typed into the folder way's field, left by Tab, which closes the suggestions that stand over the press, and used. */
 async function useFolder(page: Page, at: string) {
   const step = page.locator('article[data-volume-step]');
   await step.getByRole('combobox', { name: /Folder/ }).fill(at);
-  await step.locator('[data-folder-use]').click();
+  await page.keyboard.press('Tab');
+  await step.getByRole('button', { name: 'Use this folder' }).click();
 }
 
 /**

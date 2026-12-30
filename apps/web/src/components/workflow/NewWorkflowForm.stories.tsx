@@ -48,7 +48,7 @@ export const Narrow: Story = {
   },
 };
 
-/** Refused: a name taken. The api's words stand under the form, what was typed stays, and nothing is said to be made. */
+/** Refused: a name taken. The api's words stand above the button, what was typed stays, and nothing is said to be made. */
 export const Refused: Story = {
   parameters: {
     msw: [

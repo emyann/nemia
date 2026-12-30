@@ -97,7 +97,7 @@ export default {
       await page.getByRole('button', { name: 'Add a skill' }).click();
       await expectVisible(add, "Add a skill opens the Library's box");
       await add.getByRole('textbox', { name: /Source/ }).fill(repo);
-      await expectCount(add.locator('[data-library-add-skill-press]:not([data-disabled])'), 0, 'Add waits for the look');
+      await expectCount(add.getByRole('button', { name: 'Add', exact: true, disabled: false }), 0, 'Add waits for the look');
       await add.getByRole('button', { name: 'Look it up' }).click();
       const plan = add.locator(`[data-skill-source-plan="${SKILL}"]`);
       await expectVisible(
@@ -106,7 +106,7 @@ export default {
       );
       await expectVisible(plan.getByText('MIT'), 'with its license');
       await photographBothWidths(page, OUT, 'library-skill', 'plan');
-      await add.locator('[data-library-add-skill-press]').click();
+      await add.getByRole('button', { name: 'Add', exact: true }).click();
       await page.waitForURL((url) => url.pathname === `/agents/skills/user/${SKILL}`);
       const use = page.locator('[data-library-skill-use]');
       await expectVisible(use.getByText('No factory uses it.'), "Add leads to the skill's page, which no factory uses yet");
@@ -122,7 +122,7 @@ export default {
       await pick.locator(`[data-add-skill-choice="${SKILL}"]`).click();
       await pick.locator('[data-add-skill-gets="named"]').click();
       await photographBothWidths(page, OUT, 'library-skill', 'pick');
-      await pick.locator('[data-add-skill-press]').click();
+      await pick.getByRole('button', { name: 'Add', exact: true }).click();
       const row = page.locator(`[data-factory-skill="${SKILL}"]`);
       await expectVisible(row, 'the skill is in the list');
 

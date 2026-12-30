@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { XIcon } from 'lucide-react';
 import { CutFrame, Form } from '@/components/look';
-import { Button, Dialog, IconButton, Modal, Title } from 'ui/ds';
+import { Dialog, IconButton, Modal, Title } from 'ui/ds';
 import { ACCESS_KEY } from '@/lib/api/roles';
 import { CUT_MODAL, CUT_PANEL } from '@/lib/classes';
 import { NotWritten } from './RoleBindings';
@@ -72,11 +72,7 @@ export function RoleForm({
         },
         pending,
         isDisabled,
-        beside: (
-          <Button variant="outlined" isDisabled={pending} onPress={close}>
-            Cancel
-          </Button>
-        ),
+        onCancel: close,
       }}
     />
   );

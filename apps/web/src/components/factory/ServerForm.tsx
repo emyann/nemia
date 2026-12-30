@@ -8,9 +8,9 @@
  */
 import { useState, type ReactNode } from 'react';
 import { HEADER_MASK } from 'objects';
-import { Body, Button, TextField } from 'ui/ds';
-import { Choice, ChoiceGroup } from 'ui/parts';
-import { CutPress, SlideAlong } from '@/components/look';
+import { Body, Button } from 'ui/ds';
+import { Choice, ChoiceGroup, Refusal } from 'ui/parts';
+import { Form, FormField, FormFields, SlideAlong } from '@/components/look';
 import type { BuiltinServer, McpServerWrite } from '@/lib/api/factories';
 import { draftOf, EMPTY_DRAFT, envOf, SERVER_KINDS, transportOf, writeOf, type ServerDraft, type ServerKind } from '@/lib/serverDraft';
 
@@ -33,36 +33,36 @@ const Note = ({ known, children }: { known: boolean; children: ReactNode }) => (
 function RemoteFields({ draft, set }: Fills) {
   return (
     <>
-      <TextField label="Address" name="url" value={draft.url} onChange={set('url')} placeholder="https://api.githubcopilot.com/mcp/" />
-      <TextField
+      <FormField label="Address" name="url" value={draft.url} onChange={set('url')} placeholder="https://api.githubcopilot.com/mcp/" />
+      <FormField
         label="Transport"
         name="transport"
         value={draft.transport}
         onChange={set('transport')}
         placeholder="http"
-        supportingText={<Note known={transportOf(draft) !== null}>http or sse.</Note>}
+        hint={<Note known={transportOf(draft) !== null}>http or sse.</Note>}
       />
-      <TextField
+      <FormField
         label="Headers"
         name="header"
         value={draft.header}
         onChange={set('header')}
         placeholder="X-MCP-Toolsets=actions,repos"
-        supportingText={
+        hint={
           <span data-server-header-note>
             <Typed>name=value</Typed>, separated by commas. <Typed>{HEADER_MASK}</Typed> keeps the recorded value.
           </span>
         }
       />
-      <TextField
+      <FormField
         label="OAuth client id"
         name="clientId"
         value={draft.clientId}
         onChange={set('clientId')}
         placeholder="Iv23li…"
-        supportingText="For a server that signs in."
+        hint="For a server that signs in."
       />
-      <TextField label="Callback port" name="callbackPort" value={draft.callbackPort} onChange={set('callbackPort')} placeholder="8791" />
+      <FormField label="Callback port" name="callbackPort" value={draft.callbackPort} onChange={set('callbackPort')} placeholder="8791" />
     </>
   );
 }
@@ -71,48 +71,48 @@ function RemoteFields({ draft, set }: Fills) {
 function LocalFields({ draft, set }: Fills) {
   return (
     <>
-      <TextField
+      <FormField
         label="Package"
         name="identifier"
         value={draft.identifier}
         onChange={set('identifier')}
         placeholder="@scope/server"
-        supportingText="From npm. Nemia installs it once on this machine."
+        hint="From npm. Nemia installs it once on this machine."
       />
-      <TextField
+      <FormField
         label="Version"
         name="version"
         value={draft.version}
         onChange={set('version')}
         placeholder="1.2.3"
-        supportingText="One exact version."
+        hint="One exact version."
       />
-      <TextField
+      <FormField
         label="Command"
         name="command"
         value={draft.command}
         onChange={set('command')}
-        supportingText="Optional, for a package with several."
+        hint="Optional, for a package with several."
       />
-      <TextField
+      <FormField
         label="Arguments"
         name="args"
-        multiline
+        area="medium"
         value={draft.args}
         onChange={set('args')}
-        supportingText={
+        hint={
           <>
             One a line, an empty one as <Typed>""</Typed>.
           </>
         }
       />
-      <TextField
+      <FormField
         label="Environment"
         name="env"
-        multiline
+        area="medium"
         value={draft.env}
         onChange={set('env')}
-        supportingText={
+        hint={
           <Note known={envOf(draft) !== null}>
             One <Typed>NAME=value</Typed> a line. Plain values only, never a secret.
           </Note>
@@ -156,6 +156,7 @@ function Fill({
  * @param props.recorded The factory's recorded servers, the same.
  * @param props.pending Whether a change is out.
  * @param props.recording Whether the change out is this form's.
+ * @param props.error Why the last record was refused, said above Record.
  * @param props.onRecord Called with the server's name and what is recorded of it.
  */
 export function ServerForm({
@@ -163,12 +164,14 @@ export function ServerForm({
   recorded = [],
   pending,
   recording = false,
+  error = null,
   onRecord,
 }: {
   builtin: readonly BuiltinServer[];
   recorded?: readonly BuiltinServer[];
   pending: boolean;
   recording?: boolean;
+  error?: Error | null;
   onRecord: (server: string, body: McpServerWrite) => void;
 }) {
   const [draft, setDraft] = useState<ServerDraft>(EMPTY_DRAFT);
@@ -181,13 +184,10 @@ export function ServerForm({
   };
   const Fields = draft.kind === 'local' ? LocalFields : RemoteFields;
   return (
-    <form
+    <Form
       data-server-form
-      className="flex min-w-0 flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        send();
-      }}
+      refusal={error && <Refusal error={error} not="Not recorded" />}
+      action={{ label: 'Record', onSend: send, pending: recording, isDisabled: held }}
     >
       <Fill data-server-builtin word="Built in:" servers={builtin} onFill={(one) => setDraft(draftOf(one))} />
       <Fill data-server-recorded word="Recorded:" servers={recorded} onFill={(one) => setDraft(draftOf(one))} />
@@ -195,20 +195,21 @@ export function ServerForm({
         <Choice id="remote">Remote</Choice>
         <Choice id="local">Local</Choice>
       </ChoiceGroup>
-      <TextField
-        label="Name"
-        name="name"
-        value={draft.name}
-        onChange={set('name')}
-        placeholder="github"
-        supportingText="Letters, digits, - and _."
-      />
-      <SlideAlong at={draft.kind} strip={SERVER_KINDS} className="flex flex-col gap-4">
-        <Fields draft={draft} set={set} />
-      </SlideAlong>
-      <CutPress pending={recording} isDisabled={held} onPress={send} className="self-start">
-        Record
-      </CutPress>
-    </form>
+      <FormFields>
+        <FormField
+          label="Name"
+          name="name"
+          value={draft.name}
+          onChange={set('name')}
+          placeholder="github"
+          hint="Letters, digits, - and _."
+        />
+        <SlideAlong at={draft.kind} strip={SERVER_KINDS}>
+          <FormFields>
+            <Fields draft={draft} set={set} />
+          </FormFields>
+        </SlideAlong>
+      </FormFields>
+    </Form>
   );
 }

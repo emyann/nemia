@@ -43,8 +43,11 @@ export const Local: Story = {
     await userEvent.type(form.getByRole('textbox', { name: 'Environment' }), 'LOG_LEVEL');
     await expect(record).toBeDisabled();
     await userEvent.type(form.getByRole('textbox', { name: 'Environment' }), '=info');
+    await userEvent.type(form.getByRole('textbox', { name: 'Version' }), '{Enter}');
+    await expect(args.onRecord, 'Enter in a line field records').toHaveBeenCalledTimes(1);
     await userEvent.click(record);
-    await expect(args.onRecord).toHaveBeenCalledWith('files', {
+    await expect(args.onRecord, 'and so does Record, once').toHaveBeenCalledTimes(2);
+    await expect(args.onRecord).toHaveBeenLastCalledWith('files', {
       type: 'stdio',
       package: { registryType: 'npm', identifier: '@acme/files-server', version: '1.2.3' },
       args: ['--output-dir', '/tmp/out'],

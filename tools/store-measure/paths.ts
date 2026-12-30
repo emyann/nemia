@@ -98,30 +98,71 @@ export const countsSince = (now: ReadonlyMap<string, number>, was: ReadonlyMap<s
 const inStore = (store: string | undefined, at: string) =>
   store === undefined ? 'outside the store' : storeKindOf(path.relative(store, at).split(path.sep).join('/'));
 
-/** The kind of a path of no copied store: the checkout's, else one beside the copy, where the measure keeps its home and its volume. */
-const besides = (under: (root: string) => boolean) => (under(CHECKOUT) ? 'the code running' : 'beside the copy');
+/**
+ * The kind of the path `at` of no copied store: the checkout's, else one beside the copy, by the name there, where the measure keeps its
+ * home, its volume and the board it serves.
+ */
+const besides = (at: string, checkout: boolean, beside: string) =>
+  checkout ? 'the code running' : `beside the copy: ${path.relative(beside, at).split(path.sep)[0] ?? ''}`;
+
+/** The kind of the path `at` among `stores`, as `kindsOf` says it. */
+function kindOfPath(at: string, stores: readonly string[]) {
+  const under = (root: string) => at === root || at.startsWith(`${root}${path.sep}`);
+  const store = stores.find(under);
+  const copied = store !== undefined && stores.indexOf(store) < 2;
+  const beside = path.dirname(stores[0] ?? at);
+  return copied || !(under(beside) || under(CHECKOUT)) ? inStore(store, at) : besides(at, under(CHECKOUT), beside);
+}
+
+const pathOf = (key: string) => path.resolve(key.slice(key.indexOf(' ') + 1));
 
 /**
  * Counts of the fence by `<call> <path>`, summed by what each path is (`storeKindOf`): a path under one of `stores` by its kind there, one
- * of this checkout's own `the code running`, one beside the copy `beside the copy`, any other `outside the store`.
+ * of this checkout's own `the code running`, one beside the copy `beside the copy: <name>`, any other `outside the store`.
  * @param counted The fence's counts.
  * @param stores The roots a path of the store may start with (`storesOf`), the copy's first.
  */
 export function kindsOf(counted: ReadonlyMap<string, number>, stores: readonly string[]) {
   const kinds: Counts = {};
   for (const [key, n] of counted) {
-    const at = path.resolve(key.slice(key.indexOf(' ') + 1));
-    const under = (root: string) => at === root || at.startsWith(`${root}${path.sep}`);
-    const store = stores.find(under);
-    const copied = store !== undefined && stores.indexOf(store) < 2;
-    const kind = copied || !(under(path.dirname(stores[0] ?? at)) || under(CHECKOUT)) ? inStore(store, at) : besides(under);
+    const kind = kindOfPath(pathOf(key), stores);
     kinds[kind] = (kinds[kind] ?? 0) + n;
   }
   return largestFirst(kinds);
 }
 
-/** What was read between two moments: the disk's reads and existence checks by kind of path, and the database's rows by table. */
-export type ReadsByKind = { reads: number; byKind: Counts; looks: number; looksByKind: Counts; rows: number; byTable: Counts };
+/** How many of the largest kinds have their paths kept, and how many paths of each. */
+const NAMED = { kinds: 8, paths: 6 };
+
+/**
+ * The most counted paths of each of the largest kinds of `counted`, as the fence keys them, a path under the copy from its folder.
+ * @param counted The fence's counts.
+ * @param stores The roots a path of the store may start with (`kindsOf`).
+ */
+export function mostOf(counted: ReadonlyMap<string, number>, stores: readonly string[]) {
+  const copy = `${path.dirname(stores[0] ?? path.sep)}${path.sep}`;
+  const keys = [...counted].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const named = (kind: string) => keys.filter(([key]) => kindOfPath(pathOf(key), stores) === kind).slice(0, NAMED.paths);
+  return Object.fromEntries(
+    Object.keys(kindsOf(counted, stores))
+      .slice(0, NAMED.kinds)
+      .map((kind) => [kind, Object.fromEntries(named(kind).map(([key, n]) => [key.replace(copy, ''), n]))]),
+  ) satisfies Record<string, Counts>;
+}
+
+/**
+ * What was read between two moments: the disk's reads and existence checks by kind of path, the paths read most of the largest kinds
+ * (`most`), and the database's rows by table.
+ */
+export type ReadsByKind = {
+  reads: number;
+  byKind: Counts;
+  most: Record<string, Counts>;
+  looks: number;
+  looksByKind: Counts;
+  rows: number;
+  byTable: Counts;
+};
 
 /** The three counters of a fence, taken at one moment. */
 export type Counted = Record<'reads' | 'looks' | 'tables', ReadonlyMap<string, number>>;
@@ -159,6 +200,7 @@ export function readsByKind(now: Counted, was: Counted, stores: readonly string[
   return {
     reads: sum(reads.values()),
     byKind: kindsOf(reads, stores),
+    most: mostOf(reads, stores),
     looks: sum(looks.values()),
     looksByKind: kindsOf(looks, stores),
     rows: sum(tables.values()),

@@ -53,7 +53,7 @@ import { tasksIn } from '../../store-measure/served.ts';
 import { entriesIn, programsForgotten, taskEntriesWritten, taskIdsIn, taskStoreOps } from '../../store-measure/test/store.ts';
 import { roundsRefusal } from '../../store-measure/rounds.ts';
 import { pageArgsOf } from '../../store-measure/page.ts';
-import { countedNow, kindsOf, readsByKind, storeKindOf } from '../../store-measure/paths.ts';
+import { countedNow, kindsOf, mostOf, readsByKind, storeKindOf } from '../../store-measure/paths.ts';
 import { keptArgsOf, keptIn, namedFile } from '../../store-measure/kept.ts';
 import { entryArgsOf } from '../../store-measure/entry.ts';
 import { holderOf, pagesOf, sourceSizes } from '../../store-measure/entry-figures.ts';
@@ -893,6 +893,16 @@ test("on an empty store the warm measure profiles each pass's allocation, and it
   assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
 });
 
+test('with no idle window, probe or list asked, the warm measure starts no daemon and judges no bar', () => {
+  const stores = ['--from', scratch('store-measure-warm-wf-'), '--engine', scratch('store-measure-warm-ae-')];
+  const json = path.join(scratch('store-measure-warm-out-'), 'warm.json');
+  const alone = ['--warmup', '0', '--passes', '1', '--idle', '0', '--probes', '0', '--lists', '0', '--json', json];
+  const ran = report([...stores, ...alone], { TMPDIR: scratch('store-measure-warm-tmp-') }, false, WARM);
+  assert.equal(ran.status, 0, ran.stderr);
+  const written = JSON.parse(fs.readFileSync(json, 'utf8')) as WarmMeasure;
+  assert.deepEqual([written.passes.length, written.daemon, written.bars], [1, null, []]);
+});
+
 test('the sampling profiler counts the objects a pass allocated and collected, and names the function that allocated them', () => {
   const ran = spawnSync(process.execPath, [ALLOCATING], { encoding: 'utf8', timeout: 120_000 });
   assert.equal(ran.status, 0, ran.stderr);
@@ -1031,7 +1041,10 @@ test("a counted path is a kind of the copy, of the store it came from, or else t
     'outside the store': 5,
     'the code running': 4,
     '<store>/inbox': 3,
-    'beside the copy': 3,
+    'beside the copy: volume': 3,
+  });
+  assert.deepEqual(mostOf(counted, [path.join(root, 'wf'), path.join(root, 'ae'), live])['the code running'], {
+    [`read ${path.join(checkout, 'package.json')}`]: 4,
   });
 });
 

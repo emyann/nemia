@@ -5,8 +5,8 @@
  *
  * It seeds a throwaway store in the temp folder with one finished build run of `--rounds` rounds (`seed.ts --rounds`, never the live
  * store; a run whose steps work in folders of the store), or copies the store `--from` names (`copyStore`), builds the board into the
- * same folder unless `--board` names a built one, serves both from the api's own process (`main.ts --no-tick`, the board's files and
- * `/api` on one origin with the build's precompressed copies, as a person's daemon sends them) and
+ * same folder unless `--board` names a built one, which it copies there, serves both from the api's own process (`main.ts --no-tick`,
+ * the board's files and `/api` on one origin with the build's precompressed copies, as a person's daemon sends them) and
  * opens the run's page `--repeat` times in Chromium, each visit in a browser context of its own, so each is cold. It counts what the
  * browser saw: requests and bytes on the wire (headers and the encoded body, pictures included) by where they went (`page-figures.ts`),
  * and three times from the navigation: the first contentful paint, the run's title in the page, and the page settled (no request but an
@@ -440,8 +440,9 @@ export async function main(args: readonly string[]) {
     const store = path.join(tmp, 'store');
     const seed = asked.of === undefined ? await seededRun(store, asked.rounds) : null;
     if (asked.of !== undefined) copyStore(asked.of.from, path.join(store, 'wf'));
-    const dist = asked.board ?? path.join(tmp, 'dist');
+    const dist = path.join(store, 'dist');
     if (asked.board === undefined) built(dist);
+    else fs.cpSync(asked.board, dist, { recursive: true });
     const token = await seatedOn(path.join(store, 'wf'));
     const started = await apiStarted(store, dist);
     api = started.child;

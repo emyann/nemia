@@ -1,0 +1,1748 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v26.15.1",
+    "platform": "linux",
+    "load": 5.75
+  },
+  "commit": "8b02ab6a0d407cf1b60fdbfbb256f506d732b3ea",
+  "date": "2026-12-30T07:42:06.026Z",
+  "board": {
+    "indexDigest": "84a39d076de0aa3e"
+  },
+  "seed": {
+    "run": "measure-rounds-01",
+    "rounds": 5,
+    "pictures": {
+      "count": 17,
+      "bytes": 3269491
+    }
+  },
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "visits": [
+    {
+      "requests": {
+        "board": 113,
+        "api": 19,
+        "picture": 0,
+        "stream": 2,
+        "other": 0
+      },
+      "bytes": {
+        "board": 1085334,
+        "api": 15232,
+        "picture": 0,
+        "stream": 0,
+        "other": 0
+      },
+      "open": 2,
+      "failed": 0,
+      "firstDrawMs": 752,
+      "readyMs": 732.8000001907349,
+      "settledMs": 972.7674939999997
+    },
+    {
+      "requests": {
+        "board": 113,
+        "api": 19,
+        "picture": 0,
+        "stream": 2,
+        "other": 0
+      },
+      "bytes": {
+        "board": 1085334,
+        "api": 15233,
+        "picture": 0,
+        "stream": 0,
+        "other": 0
+      },
+      "open": 2,
+      "failed": 0,
+      "firstDrawMs": 540,
+      "readyMs": 518.5,
+      "settledMs": 681.4518890000008
+    },
+    {
+      "requests": {
+        "board": 113,
+        "api": 19,
+        "picture": 0,
+        "stream": 2,
+        "other": 0
+      },
+      "bytes": {
+        "board": 1085334,
+        "api": 15233,
+        "picture": 0,
+        "stream": 0,
+        "other": 0
+      },
+      "open": 2,
+      "failed": 0,
+      "firstDrawMs": 604,
+      "readyMs": 585.1999998092651,
+      "settledMs": 682.939792000001
+    }
+  ],
+  "figures": {
+    "requests": {
+      "board": {
+        "p50": 113,
+        "p95": 113,
+        "p99": 113,
+        "max": 113,
+        "count": 3
+      },
+      "api": {
+        "p50": 19,
+        "p95": 19,
+        "p99": 19,
+        "max": 19,
+        "count": 3
+      },
+      "picture": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0,
+        "count": 3
+      },
+      "stream": {
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "max": 2,
+        "count": 3
+      },
+      "other": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0,
+        "count": 3
+      }
+    },
+    "bytes": {
+      "board": {
+        "p50": 1085334,
+        "p95": 1085334,
+        "p99": 1085334,
+        "max": 1085334,
+        "count": 3
+      },
+      "api": {
+        "p50": 15233,
+        "p95": 15233,
+        "p99": 15233,
+        "max": 15233,
+        "count": 3
+      },
+      "picture": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0,
+        "count": 3
+      },
+      "stream": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0,
+        "count": 3
+      },
+      "other": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0,
+        "count": 3
+      }
+    },
+    "firstDrawMs": {
+      "p50": 604,
+      "p95": 752,
+      "p99": 752,
+      "max": 752,
+      "count": 3
+    },
+    "readyMs": {
+      "p50": 585.1999998092651,
+      "p95": 732.8000001907349,
+      "p99": 732.8000001907349,
+      "max": 732.8000001907349,
+      "count": 3
+    },
+    "settledMs": {
+      "p50": 682.939792000001,
+      "p95": 972.7674939999997,
+      "p99": 972.7674939999997,
+      "max": 972.7674939999997,
+      "count": 3
+    }
+  },
+  "routes": [
+    {
+      "route": "/api/runs/:run",
+      "count": 3,
+      "bytes": 7017
+    },
+    {
+      "route": "/api/readiness",
+      "count": 3,
+      "bytes": 6687
+    },
+    {
+      "route": "/api/factorycommands",
+      "count": 3,
+      "bytes": 3345
+    },
+    {
+      "route": "/api/runs/:run/record?include=timeline",
+      "count": 3,
+      "bytes": 3207
+    },
+    {
+      "route": "/api/runs/:run/record?include=lines",
+      "count": 3,
+      "bytes": 3102
+    },
+    {
+      "route": "/api/factories?limit=500",
+      "count": 3,
+      "bytes": 2517
+    },
+    {
+      "route": "/api/daemon?include=quota",
+      "count": 3,
+      "bytes": 2432
+    },
+    {
+      "route": "/api/daemon?include=daemon",
+      "count": 3,
+      "bytes": 2316
+    },
+    {
+      "route": "/api/namespaces/measure/proposals?limit=500&fieldSelector=status.phase%3Dwaiting",
+      "count": 3,
+      "bytes": 2100
+    },
+    {
+      "route": "/api/namespaces/measure/cards?limit=500&fieldSelector=status.inPlay%3Dtrue",
+      "count": 3,
+      "bytes": 1560
+    },
+    {
+      "route": "/api/namespaces/measure/runs?limit=500&fieldSelector=status.state%21%3Dfinished",
+      "count": 3,
+      "bytes": 1455
+    },
+    {
+      "route": "/api/runs?limit=500&fieldSelector=status.state%21%3Dfinished",
+      "count": 3,
+      "bytes": 1455
+    },
+    {
+      "route": "/api/namespaces/default/agents?limit=500&origin=user",
+      "count": 3,
+      "bytes": 1395
+    },
+    {
+      "route": "/api/nemia",
+      "count": 3,
+      "bytes": 1356
+    },
+    {
+      "route": "/api/nemia/chat",
+      "count": 3,
+      "bytes": 1290
+    },
+    {
+      "route": "/api/server?include=version",
+      "count": 3,
+      "bytes": 1281
+    },
+    {
+      "route": "/api/wall",
+      "count": 3,
+      "bytes": 1248
+    },
+    {
+      "route": "/api/pause?include=paused",
+      "count": 3,
+      "bytes": 1020
+    },
+    {
+      "route": "/api/runs/:run/record?include=changed",
+      "count": 3,
+      "bytes": 915
+    }
+  ],
+  "served": {
+    "visits": [
+      {
+        "reads": 2330,
+        "byKind": {
+          "the code running": 1199,
+          "beside the copy: dist": 565,
+          "beside the copy: volume": 235,
+          "<store>/factories": 55,
+          "step files: handed over": 40,
+          "<store>/nemia/…": 35,
+          "<store>/workflows/…": 25,
+          "<store>/person-tokens": 24,
+          "<store>/tokens": 24,
+          "factory folders: the rest": 21,
+          "<store>/workflows": 12,
+          "outside the store": 10,
+          "<store>/inbox": 7,
+          "<store>/feed.jsonl": 6,
+          "<store>/feed.jsonl.importing": 6,
+          "<store>/queue": 6,
+          "step files: folders": 6,
+          "<store>/bare.json": 5,
+          "<store>/cordon": 5,
+          "<store>/custom-instructions/…": 5,
+          "<store>/subscriptions": 4,
+          "beside the copy: claude": 4,
+          "harness folders: the rest": 4,
+          "work folders": 4,
+          "<store>/models.json": 3,
+          "<store>/standing.json": 3,
+          "<store>/.git": 2,
+          "<store>/fixes": 2,
+          "beside the copy: .git": 2,
+          "run folders: the rest": 2,
+          "run marks": 2,
+          "<store>/claude-token": 1,
+          "<store>/daemon.json": 1,
+          "<store>/db": 1,
+          "<store>/db/…": 1,
+          "<store>/frozen/…": 1,
+          "<store>/tick-stats.json": 1,
+          "store root": 1
+        },
+        "most": {
+          "the code running": {
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 23,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 23,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 23,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 23,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grilling": 23,
+            "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills": 21
+          },
+          "beside the copy: dist": {
+            "stat dist/index.html": 113,
+            "read dist/assets/agentPage-i_rueeKc.js.br": 1,
+            "read dist/assets/AgentParts-DIA-3WXD.js.br": 1,
+            "read dist/assets/agents-DvMm71Ec.js.br": 1,
+            "read dist/assets/AmountField-GuvRtKuF.js.br": 1,
+            "read dist/assets/archivo-latin-wdth-normal-DY7AcnAa.woff2": 1
+          },
+          "beside the copy: volume": {
+            "lstat volume/workflows/agents/measurer.md": 31,
+            "read volume/workflows/agents/measurer.md": 17,
+            "readdir volume/workflows/measure-probe": 17,
+            "readdir volume/workflows/skills": 17,
+            "readdir volume/workflows/measure-seed": 12,
+            "readdir volume/workflows": 11
+          },
+          "<store>/factories": {
+            "readdir wf/factories": 29,
+            "stat wf/factories": 26
+          },
+          "step files: handed over": {
+            "lstat wf/runs/measure-rounds-01/artifacts/design/design-1.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/design/design-2.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-1-1.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-1-2.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-2-1.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-2-2.png": 2
+          },
+          "<store>/nemia/…": {
+            "read wf/nemia/session.json": 5,
+            "read wf/nemia/untrusted.json": 5,
+            "read wf/nemia/chat/answers.jsonl": 4,
+            "read wf/nemia/chat/outbox.jsonl": 4,
+            "read wf/nemia/unkept.json": 4,
+            "read wf/nemia/chat/delivered.jsonl": 3
+          },
+          "<store>/workflows/…": {
+            "readdir wf/workflows/skills": 19,
+            "readdir wf/workflows/agents": 6
+          },
+          "<store>/person-tokens": {
+            "stat wf/person-tokens": 23,
+            "readdir wf/person-tokens": 1
+          }
+        },
+        "looks": 152,
+        "looksByKind": {
+          "<store>/db/…": 71,
+          "beside the copy: volume": 43,
+          "outside the store": 8,
+          "step files: folders": 7,
+          "step files: handed over": 6,
+          "run folders: the rest": 4,
+          "the code running": 4,
+          "<store>/HEAD": 2,
+          "<store>/nemia/…": 2,
+          "<store>/releases": 2,
+          "beside the copy: HEAD": 2,
+          "<store>/tools/…": 1
+        },
+        "rows": 214,
+        "byTable": {
+          "task_events": 72,
+          "store_revision": 55,
+          "effect_sql_migrations": 21,
+          "standing_tokens": 21,
+          "factories": 20,
+          "runs": 13,
+          "sqlite_sequence": 6,
+          "run_duties": 2,
+          "changes": 1,
+          "no table": 1,
+          "run_asks": 1,
+          "run_children": 1
+        }
+      },
+      {
+        "reads": 1284,
+        "byKind": {
+          "beside the copy: dist": 565,
+          "the code running": 337,
+          "beside the copy: volume": 101,
+          "<store>/factories": 48,
+          "step files: handed over": 40,
+          "<store>/nemia/…": 35,
+          "<store>/person-tokens": 21,
+          "<store>/tokens": 21,
+          "factory folders: the rest": 21,
+          "<store>/workflows/…": 11,
+          "outside the store": 7,
+          "<store>/feed.jsonl": 6,
+          "<store>/feed.jsonl.importing": 6,
+          "<store>/workflows": 6,
+          "step files: folders": 6,
+          "<store>/cordon": 5,
+          "<store>/custom-instructions/…": 5,
+          "<store>/bare.json": 4,
+          "beside the copy: claude": 4,
+          "harness folders: the rest": 4,
+          "work folders": 4,
+          "<store>/inbox": 3,
+          "<store>/models.json": 3,
+          "<store>/queue": 3,
+          "<store>/standing.json": 3,
+          "<store>/.git": 2,
+          "<store>/fixes": 2,
+          "beside the copy: .git": 2,
+          "run folders: the rest": 2,
+          "run marks": 2,
+          "<store>/claude-token": 1,
+          "<store>/daemon.json": 1,
+          "<store>/subscriptions": 1,
+          "<store>/tick-stats.json": 1,
+          "store root": 1
+        },
+        "most": {
+          "beside the copy: dist": {
+            "stat dist/index.html": 113,
+            "read dist/assets/agentPage-i_rueeKc.js.br": 1,
+            "read dist/assets/AgentParts-DIA-3WXD.js.br": 1,
+            "read dist/assets/agents-DvMm71Ec.js.br": 1,
+            "read dist/assets/AmountField-GuvRtKuF.js.br": 1,
+            "read dist/assets/archivo-latin-wdth-normal-DY7AcnAa.woff2": 1
+          },
+          "the code running": {
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+            "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 7,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 7,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 7,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 7
+          },
+          "beside the copy: volume": {
+            "readdir volume/workflows/agents": 7,
+            "readdir volume/workflows/measure-probe": 7,
+            "read volume/workflows/measure-seed/WORKFLOW.md": 6,
+            "readdir volume/workflows/measure-seed": 6,
+            "lstat volume/workflows/agents/measurer.md": 5,
+            "readdir volume/workflows": 5
+          },
+          "<store>/factories": {
+            "readdir wf/factories": 24,
+            "stat wf/factories": 24
+          },
+          "step files: handed over": {
+            "lstat wf/runs/measure-rounds-01/artifacts/design/design-1.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/design/design-2.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-1-1.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-1-2.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-2-1.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-2-2.png": 2
+          },
+          "<store>/nemia/…": {
+            "read wf/nemia/session.json": 5,
+            "read wf/nemia/untrusted.json": 5,
+            "read wf/nemia/chat/answers.jsonl": 4,
+            "read wf/nemia/chat/outbox.jsonl": 4,
+            "read wf/nemia/unkept.json": 4,
+            "read wf/nemia/chat/delivered.jsonl": 3
+          },
+          "<store>/person-tokens": {
+            "stat wf/person-tokens": 21
+          },
+          "<store>/tokens": {
+            "stat wf/tokens": 21
+          }
+        },
+        "looks": 149,
+        "looksByKind": {
+          "<store>/db/…": 68,
+          "beside the copy: volume": 43,
+          "outside the store": 8,
+          "step files: folders": 7,
+          "step files: handed over": 6,
+          "run folders: the rest": 4,
+          "the code running": 4,
+          "<store>/HEAD": 2,
+          "<store>/nemia/…": 2,
+          "<store>/releases": 2,
+          "beside the copy: HEAD": 2,
+          "<store>/tools/…": 1
+        },
+        "rows": 119,
+        "byTable": {
+          "store_revision": 55,
+          "standing_tokens": 21,
+          "factories": 20,
+          "runs": 13,
+          "sqlite_sequence": 6,
+          "changes": 1,
+          "run_asks": 1,
+          "run_children": 1,
+          "run_duties": 1
+        }
+      },
+      {
+        "reads": 1284,
+        "byKind": {
+          "beside the copy: dist": 565,
+          "the code running": 337,
+          "beside the copy: volume": 101,
+          "<store>/factories": 48,
+          "step files: handed over": 40,
+          "<store>/nemia/…": 35,
+          "<store>/person-tokens": 21,
+          "<store>/tokens": 21,
+          "factory folders: the rest": 21,
+          "<store>/workflows/…": 11,
+          "outside the store": 7,
+          "<store>/feed.jsonl": 6,
+          "<store>/feed.jsonl.importing": 6,
+          "<store>/workflows": 6,
+          "step files: folders": 6,
+          "<store>/cordon": 5,
+          "<store>/custom-instructions/…": 5,
+          "<store>/bare.json": 4,
+          "beside the copy: claude": 4,
+          "harness folders: the rest": 4,
+          "work folders": 4,
+          "<store>/inbox": 3,
+          "<store>/models.json": 3,
+          "<store>/queue": 3,
+          "<store>/standing.json": 3,
+          "<store>/.git": 2,
+          "<store>/fixes": 2,
+          "beside the copy: .git": 2,
+          "run folders: the rest": 2,
+          "run marks": 2,
+          "<store>/claude-token": 1,
+          "<store>/daemon.json": 1,
+          "<store>/subscriptions": 1,
+          "<store>/tick-stats.json": 1,
+          "store root": 1
+        },
+        "most": {
+          "beside the copy: dist": {
+            "stat dist/index.html": 113,
+            "read dist/assets/agentPage-i_rueeKc.js.br": 1,
+            "read dist/assets/AgentParts-DIA-3WXD.js.br": 1,
+            "read dist/assets/agents-DvMm71Ec.js.br": 1,
+            "read dist/assets/AmountField-GuvRtKuF.js.br": 1,
+            "read dist/assets/archivo-latin-wdth-normal-DY7AcnAa.woff2": 1
+          },
+          "the code running": {
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+            "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 7,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 7,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 7,
+            "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 7
+          },
+          "beside the copy: volume": {
+            "readdir volume/workflows/agents": 7,
+            "readdir volume/workflows/measure-probe": 7,
+            "read volume/workflows/measure-seed/WORKFLOW.md": 6,
+            "readdir volume/workflows/measure-seed": 6,
+            "lstat volume/workflows/agents/measurer.md": 5,
+            "readdir volume/workflows": 5
+          },
+          "<store>/factories": {
+            "readdir wf/factories": 24,
+            "stat wf/factories": 24
+          },
+          "step files: handed over": {
+            "lstat wf/runs/measure-rounds-01/artifacts/design/design-1.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/design/design-2.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-1-1.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-1-2.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-2-1.png": 2,
+            "lstat wf/runs/measure-rounds-01/artifacts/implement/round-2-2.png": 2
+          },
+          "<store>/nemia/…": {
+            "read wf/nemia/session.json": 5,
+            "read wf/nemia/untrusted.json": 5,
+            "read wf/nemia/chat/answers.jsonl": 4,
+            "read wf/nemia/chat/outbox.jsonl": 4,
+            "read wf/nemia/unkept.json": 4,
+            "read wf/nemia/chat/delivered.jsonl": 3
+          },
+          "<store>/person-tokens": {
+            "stat wf/person-tokens": 21
+          },
+          "<store>/tokens": {
+            "stat wf/tokens": 21
+          }
+        },
+        "looks": 149,
+        "looksByKind": {
+          "<store>/db/…": 68,
+          "beside the copy: volume": 43,
+          "outside the store": 8,
+          "step files: folders": 7,
+          "step files: handed over": 6,
+          "run folders: the rest": 4,
+          "the code running": 4,
+          "<store>/HEAD": 2,
+          "<store>/nemia/…": 2,
+          "<store>/releases": 2,
+          "beside the copy: HEAD": 2,
+          "<store>/tools/…": 1
+        },
+        "rows": 119,
+        "byTable": {
+          "store_revision": 55,
+          "standing_tokens": 21,
+          "factories": 20,
+          "runs": 13,
+          "sqlite_sequence": 6,
+          "changes": 1,
+          "run_asks": 1,
+          "run_children": 1,
+          "run_duties": 1
+        }
+      }
+    ],
+    "quietSeconds": 10,
+    "quiet": {
+      "reads": 0,
+      "byKind": {},
+      "most": {},
+      "looks": 0,
+      "looksByKind": {},
+      "rows": 0,
+      "byTable": {}
+    },
+    "routes": [
+      {
+        "route": "/api/namespaces/default/agents?limit=500&origin=user",
+        "bytes": 113,
+        "read": {
+          "reads": 335,
+          "byKind": {
+            "the code running": 236,
+            "beside the copy: volume": 53,
+            "<store>/factories": 20,
+            "factory folders: the rest": 12,
+            "<store>/workflows": 5,
+            "<store>/workflows/…": 5,
+            "<store>/custom-instructions/…": 2,
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "the code running": {
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+              "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined": 8,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/groom-the-inbox": 6,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/judge-the-instructions": 6,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/read-the-stats": 6,
+              "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/workflows/skills/leave-out-the-declined/SKILL.md": 6
+            },
+            "beside the copy: volume": {
+              "lstat volume/workflows/agents/measurer.md": 4,
+              "readdir volume/workflows": 4,
+              "readdir volume/workflows/measure-probe": 4,
+              "lstat volume/.claude/agents": 3,
+              "lstat volume/.claude/skills": 3,
+              "lstat volume/workflows": 3
+            },
+            "<store>/factories": {
+              "readdir wf/factories": 10,
+              "stat wf/factories": 10
+            },
+            "factory folders: the rest": {
+              "read wf/factories/default/library.json": 5,
+              "lstat wf/factories/measure/NEMIA.md": 2,
+              "lstat wf/factories/measure/RULES.md": 2,
+              "read wf/factories/measure/library.json": 2,
+              "read wf/factories/default/skills.json": 1
+            },
+            "<store>/workflows": {
+              "lstat wf/workflows": 3,
+              "readdir wf/workflows": 2
+            },
+            "<store>/workflows/…": {
+              "readdir wf/workflows/skills": 4,
+              "readdir wf/workflows/agents": 1
+            },
+            "<store>/custom-instructions/…": {
+              "lstat wf/custom-instructions/argus.md": 1,
+              "lstat wf/custom-instructions/themis.md": 1
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            }
+          },
+          "looks": 39,
+          "looksByKind": {
+            "beside the copy: volume": 28,
+            "<store>/db/…": 11
+          },
+          "rows": 30,
+          "byTable": {
+            "store_revision": 21,
+            "factories": 8,
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/runs/:run",
+        "bytes": 14724,
+        "read": {
+          "reads": 80,
+          "byKind": {
+            "step files: handed over": 34,
+            "the code running": 18,
+            "beside the copy: volume": 8,
+            "step files: folders": 4,
+            "work folders": 4,
+            "<store>/factories": 2,
+            "<store>/workflows/…": 2,
+            "<store>/bare.json": 1,
+            "<store>/cordon": 1,
+            "<store>/custom-instructions/…": 1,
+            "<store>/models.json": 1,
+            "<store>/person-tokens": 1,
+            "<store>/standing.json": 1,
+            "<store>/tokens": 1,
+            "factory folders: the rest": 1
+          },
+          "most": {
+            "step files: handed over": {
+              "lstat wf/runs/measure-rounds-01/artifacts/design/design-1.png": 2,
+              "lstat wf/runs/measure-rounds-01/artifacts/design/design-2.png": 2,
+              "lstat wf/runs/measure-rounds-01/artifacts/implement/round-1-1.png": 2,
+              "lstat wf/runs/measure-rounds-01/artifacts/implement/round-1-2.png": 2,
+              "lstat wf/runs/measure-rounds-01/artifacts/implement/round-2-1.png": 2,
+              "lstat wf/runs/measure-rounds-01/artifacts/implement/round-2-2.png": 2
+            },
+            "the code running": {
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grilling": 1,
+              "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills": 1
+            },
+            "beside the copy: volume": {
+              "read volume/workflows/measure-seed/WORKFLOW.md": 3,
+              "read volume/workflows/agents/measurer.md": 1,
+              "read volume/workflows/measure-seed/hold.md": 1,
+              "readdir volume/workflows/agents": 1,
+              "readdir volume/workflows/measure-seed": 1,
+              "readdir volume/workflows/skills": 1
+            },
+            "step files: folders": {
+              "readdir wf/runs/measure-rounds-01/artifacts/design": 1,
+              "readdir wf/runs/measure-rounds-01/artifacts/implement": 1,
+              "readdir wf/runs/measure-rounds-01/artifacts/land": 1,
+              "readdir wf/runs/measure-rounds-01/artifacts/review": 1
+            },
+            "work folders": {
+              "readdir wf/runs/measure-rounds-01/work/design": 1,
+              "readdir wf/runs/measure-rounds-01/work/implement": 1,
+              "readdir wf/runs/measure-rounds-01/work/land": 1,
+              "readdir wf/runs/measure-rounds-01/work/review": 1
+            },
+            "<store>/factories": {
+              "readdir wf/factories": 1,
+              "stat wf/factories": 1
+            },
+            "<store>/workflows/…": {
+              "readdir wf/workflows/agents": 1,
+              "readdir wf/workflows/skills": 1
+            },
+            "<store>/bare.json": {
+              "read wf/bare.json": 1
+            }
+          },
+          "looks": 12,
+          "looksByKind": {
+            "<store>/db/…": 5,
+            "step files: folders": 5,
+            "<store>/releases": 1,
+            "beside the copy: volume": 1
+          },
+          "rows": 9,
+          "byTable": {
+            "runs": 2,
+            "store_revision": 2,
+            "factories": 1,
+            "run_asks": 1,
+            "run_duties": 1,
+            "sqlite_sequence": 1,
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/readiness",
+        "bytes": 5972,
+        "read": {
+          "reads": 66,
+          "byKind": {
+            "the code running": 22,
+            "beside the copy: volume": 14,
+            "factory folders: the rest": 3,
+            "outside the store": 3,
+            "step files: handed over": 3,
+            "<store>/factories": 2,
+            "<store>/fixes": 2,
+            "<store>/workflows/…": 2,
+            "harness folders: the rest": 2,
+            "<store>/.git": 1,
+            "<store>/bare.json": 1,
+            "<store>/claude-token": 1,
+            "<store>/custom-instructions/…": 1,
+            "<store>/models.json": 1,
+            "<store>/nemia/…": 1,
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1,
+            "beside the copy: .git": 1,
+            "beside the copy: claude": 1,
+            "run folders: the rest": 1,
+            "run marks": 1,
+            "step files: folders": 1
+          },
+          "most": {
+            "the code running": {
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grilling": 1,
+              "read /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/package.json": 1
+            },
+            "beside the copy: volume": {
+              "read volume/workflows/measure-probe/WORKFLOW.md": 4,
+              "readdir volume/workflows/measure-probe": 2,
+              "read volume/workflows/agents/measurer.md": 1,
+              "read volume/workflows/measure-probe/probe.md": 1,
+              "readdir volume/.claude/agents": 1,
+              "readdir volume/.claude/skills": 1
+            },
+            "factory folders: the rest": {
+              "lstat wf/factories/measure/RULES.md": 1,
+              "read wf/factories/measure/library.json": 1,
+              "read wf/factories/measure/skills.json": 1
+            },
+            "outside the store": {
+              "stat /.git": 1,
+              "stat /home/.git": 1,
+              "stat /home/nemia/.git": 1
+            },
+            "step files: handed over": {
+              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/.git": 1,
+              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/.git": 1,
+              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/store-measure-page-KfCYlq/.git": 1
+            },
+            "<store>/factories": {
+              "readdir wf/factories": 1,
+              "stat wf/factories": 1
+            },
+            "<store>/fixes": {
+              "readdir wf/fixes": 2
+            },
+            "<store>/workflows/…": {
+              "readdir wf/workflows/agents": 1,
+              "readdir wf/workflows/skills": 1
+            }
+          },
+          "looks": 25,
+          "looksByKind": {
+            "<store>/db/…": 5,
+            "outside the store": 5,
+            "the code running": 4,
+            "step files: handed over": 3,
+            "beside the copy: volume": 2,
+            "run folders: the rest": 2,
+            "<store>/HEAD": 1,
+            "<store>/tools/…": 1,
+            "beside the copy: HEAD": 1,
+            "step files: folders": 1
+          },
+          "rows": 6,
+          "byTable": {
+            "runs": 2,
+            "store_revision": 2,
+            "factories": 1,
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/nemia",
+        "bytes": 173,
+        "read": {
+          "reads": 59,
+          "byKind": {
+            "the code running": 43,
+            "<store>/nemia/…": 11,
+            "beside the copy: claude": 2,
+            "<store>/person-tokens": 1,
+            "<store>/subscriptions": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "the code running": {
+              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/.claude-plugin/plugin.json": 1,
+              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/agents/nemia.md": 1,
+              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/skills/bring-what-waits/SKILL.md": 1,
+              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/skills/commission-a-workflow/SKILL.md": 1,
+              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/skills/create-a-factory/SKILL.md": 1,
+              "open /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/nemia/skills/first-meeting/SKILL.md": 1
+            },
+            "<store>/nemia/…": {
+              "read wf/nemia/chat/answers.jsonl": 2,
+              "read wf/nemia/chat/outbox.jsonl": 2,
+              "read wf/nemia/session.json": 2,
+              "read wf/nemia/.claude/settings.local.json": 1,
+              "read wf/nemia/chat/answers-done.jsonl": 1,
+              "read wf/nemia/chat/delivered.jsonl": 1
+            },
+            "beside the copy: claude": {
+              "read claude/.claude.json": 2
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/subscriptions": {
+              "stat wf/subscriptions": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 4,
+          "looksByKind": {
+            "<store>/db/…": 4
+          },
+          "rows": 1,
+          "byTable": {
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/factories?limit=500",
+        "bytes": 1212,
+        "read": {
+          "reads": 55,
+          "byKind": {
+            "beside the copy: volume": 18,
+            "<store>/factories": 14,
+            "factory folders: the rest": 4,
+            "outside the store": 4,
+            "step files: handed over": 3,
+            "harness folders: the rest": 2,
+            "<store>/.git": 1,
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1,
+            "<store>/workflows": 1,
+            "beside the copy: .git": 1,
+            "beside the copy: claude": 1,
+            "run folders: the rest": 1,
+            "run marks": 1,
+            "step files: folders": 1,
+            "store root": 1
+          },
+          "most": {
+            "beside the copy: volume": {
+              "lstat volume/.claude/agents": 1,
+              "lstat volume/.claude/skills": 1,
+              "lstat volume/NEMIA.md": 1,
+              "lstat volume/workflows": 1,
+              "lstat volume/workflows/agents": 1,
+              "lstat volume/workflows/agents/measurer.md": 1
+            },
+            "<store>/factories": {
+              "readdir wf/factories": 7,
+              "stat wf/factories": 7
+            },
+            "factory folders: the rest": {
+              "lstat wf/factories/measure/NEMIA.md": 1,
+              "lstat wf/factories/measure/RULES.md": 1,
+              "read wf/factories/default/library.json": 1,
+              "read wf/factories/measure/library.json": 1
+            },
+            "outside the store": {
+              "stat /.git": 1,
+              "stat /home/.git": 1,
+              "stat /home/nemia/.git": 1,
+              "stat /registry/factories/measure": 1
+            },
+            "step files: handed over": {
+              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/.git": 1,
+              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/.git": 1,
+              "stat /home/nemia/.agent-workflows/runs/run-core-measure-file-reads-ownx/artifacts/implement/tmp/store-measure-page-KfCYlq/.git": 1
+            },
+            "harness folders: the rest": {
+              "read wf/factories/measure/harness/claude/.claude.json": 2
+            },
+            "<store>/.git": {
+              "stat /home/nemia/.agent-workflows/.git": 1
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            }
+          },
+          "looks": 30,
+          "looksByKind": {
+            "beside the copy: volume": 11,
+            "<store>/db/…": 8,
+            "outside the store": 3,
+            "step files: handed over": 3,
+            "run folders: the rest": 2,
+            "<store>/HEAD": 1,
+            "beside the copy: HEAD": 1,
+            "step files: folders": 1
+          },
+          "rows": 17,
+          "byTable": {
+            "store_revision": 10,
+            "factories": 5,
+            "changes": 1,
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/runs/:run/record?include=timeline",
+        "bytes": 7842,
+        "read": {
+          "reads": 38,
+          "byKind": {
+            "the code running": 18,
+            "beside the copy: volume": 8,
+            "<store>/factories": 2,
+            "<store>/workflows/…": 2,
+            "<store>/bare.json": 1,
+            "<store>/cordon": 1,
+            "<store>/custom-instructions/…": 1,
+            "<store>/models.json": 1,
+            "<store>/person-tokens": 1,
+            "<store>/standing.json": 1,
+            "<store>/tokens": 1,
+            "factory folders: the rest": 1
+          },
+          "most": {
+            "the code running": {
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/adapt-a-skill": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/build-a-step": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/create-an-agent": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grill-me": 1,
+              "lstat /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills/grilling": 1,
+              "readdir /home/nemia/.agent-workflows/worktrees/run-core-measure-file-reads-ownx/run/packages/agent-orchestrator/skills": 1
+            },
+            "beside the copy: volume": {
+              "read volume/workflows/measure-seed/WORKFLOW.md": 3,
+              "read volume/workflows/agents/measurer.md": 1,
+              "read volume/workflows/measure-seed/hold.md": 1,
+              "readdir volume/workflows/agents": 1,
+              "readdir volume/workflows/measure-seed": 1,
+              "readdir volume/workflows/skills": 1
+            },
+            "<store>/factories": {
+              "readdir wf/factories": 1,
+              "stat wf/factories": 1
+            },
+            "<store>/workflows/…": {
+              "readdir wf/workflows/agents": 1,
+              "readdir wf/workflows/skills": 1
+            },
+            "<store>/bare.json": {
+              "read wf/bare.json": 1
+            },
+            "<store>/cordon": {
+              "read wf/cordon": 1
+            },
+            "<store>/custom-instructions/…": {
+              "lstat wf/custom-instructions/measurer.md": 1
+            },
+            "<store>/models.json": {
+              "read wf/models.json": 1
+            }
+          },
+          "looks": 6,
+          "looksByKind": {
+            "<store>/db/…": 4,
+            "<store>/releases": 1,
+            "beside the copy: volume": 1
+          },
+          "rows": 7,
+          "byTable": {
+            "runs": 2,
+            "store_revision": 2,
+            "factories": 1,
+            "sqlite_sequence": 1,
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/nemia/chat",
+        "bytes": 151,
+        "read": {
+          "reads": 12,
+          "byKind": {
+            "<store>/nemia/…": 10,
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/nemia/…": {
+              "read wf/nemia/chat/answers.jsonl": 1,
+              "read wf/nemia/chat/asks-closed.jsonl": 1,
+              "read wf/nemia/chat/asks.jsonl": 1,
+              "read wf/nemia/chat/delivered.jsonl": 1,
+              "read wf/nemia/chat/outbox.jsonl": 1,
+              "read wf/nemia/chat/read.json": 1
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 2,
+          "looksByKind": {
+            "<store>/db/…": 2
+          },
+          "rows": 2,
+          "byTable": {
+            "runs": 1,
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/namespaces/measure/cards?limit=500&fieldSelector=status.inPlay%3Dtrue",
+        "bytes": 225,
+        "read": {
+          "reads": 10,
+          "byKind": {
+            "<store>/inbox": 3,
+            "<store>/queue": 3,
+            "<store>/factories": 2,
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/inbox": {
+              "stat wf/inbox": 3
+            },
+            "<store>/queue": {
+              "stat wf/queue": 3
+            },
+            "<store>/factories": {
+              "readdir wf/factories": 1,
+              "stat wf/factories": 1
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 8,
+          "looksByKind": {
+            "<store>/db/…": 8
+          },
+          "rows": 7,
+          "byTable": {
+            "store_revision": 4,
+            "factories": 1,
+            "run_children": 1,
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/runs/:run/record?include=lines",
+        "bytes": 755,
+        "read": {
+          "reads": 5,
+          "byKind": {
+            "<store>/factories": 2,
+            "<store>/cordon": 1,
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/factories": {
+              "readdir wf/factories": 1,
+              "stat wf/factories": 1
+            },
+            "<store>/cordon": {
+              "read wf/cordon": 1
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 3,
+          "looksByKind": {
+            "<store>/db/…": 3
+          },
+          "rows": 5,
+          "byTable": {
+            "store_revision": 2,
+            "factories": 1,
+            "runs": 1,
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/daemon?include=daemon",
+        "bytes": 494,
+        "read": {
+          "reads": 5,
+          "byKind": {
+            "<store>/daemon.json": 1,
+            "<store>/person-tokens": 1,
+            "<store>/standing.json": 1,
+            "<store>/tick-stats.json": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/daemon.json": {
+              "read wf/daemon.json": 1
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/standing.json": {
+              "read wf/standing.json": 1
+            },
+            "<store>/tick-stats.json": {
+              "read wf/tick-stats.json": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 1,
+          "byTable": {
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/namespaces/measure/proposals?limit=500&fieldSelector=status.phase%3Dwaiting",
+        "bytes": 116,
+        "read": {
+          "reads": 4,
+          "byKind": {
+            "<store>/factories": 2,
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/factories": {
+              "readdir wf/factories": 1,
+              "stat wf/factories": 1
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 3,
+          "looksByKind": {
+            "<store>/db/…": 3
+          },
+          "rows": 8,
+          "byTable": {
+            "store_revision": 6,
+            "factories": 1,
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/factorycommands",
+        "bytes": 836,
+        "read": {
+          "reads": 4,
+          "byKind": {
+            "<store>/factories": 2,
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/factories": {
+              "readdir wf/factories": 1,
+              "stat wf/factories": 1
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 2,
+          "looksByKind": {
+            "<store>/db/…": 2
+          },
+          "rows": 4,
+          "byTable": {
+            "store_revision": 2,
+            "factories": 1,
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/runs/:run/record?include=changed",
+        "bytes": 27,
+        "read": {
+          "reads": 3,
+          "byKind": {
+            "<store>/cordon": 1,
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/cordon": {
+              "read wf/cordon": 1
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 2,
+          "looksByKind": {
+            "<store>/db/…": 2
+          },
+          "rows": 2,
+          "byTable": {
+            "runs": 1,
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/pause?include=paused",
+        "bytes": 62,
+        "read": {
+          "reads": 3,
+          "byKind": {
+            "<store>/cordon": 1,
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/cordon": {
+              "read wf/cordon": 1
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 1,
+          "byTable": {
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/wall",
+        "bytes": 137,
+        "read": {
+          "reads": 3,
+          "byKind": {
+            "<store>/bare.json": 1,
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/bare.json": {
+              "read wf/bare.json": 1
+            },
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 1,
+          "byTable": {
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/namespaces/measure/runs?limit=500&fieldSelector=status.state%21%3Dfinished",
+        "bytes": 206,
+        "read": {
+          "reads": 2,
+          "byKind": {
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 3,
+          "byTable": {
+            "runs": 1,
+            "standing_tokens": 1,
+            "store_revision": 1
+          }
+        }
+      },
+      {
+        "route": "/api/runs?limit=500&fieldSelector=status.state%21%3Dfinished",
+        "bytes": 206,
+        "read": {
+          "reads": 2,
+          "byKind": {
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 3,
+          "byTable": {
+            "runs": 1,
+            "standing_tokens": 1,
+            "store_revision": 1
+          }
+        }
+      },
+      {
+        "route": "/api/daemon?include=quota",
+        "bytes": 533,
+        "read": {
+          "reads": 2,
+          "byKind": {
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 1,
+          "byTable": {
+            "standing_tokens": 1
+          }
+        }
+      },
+      {
+        "route": "/api/server?include=version",
+        "bytes": 148,
+        "read": {
+          "reads": 2,
+          "byKind": {
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 1,
+          "byTable": {
+            "standing_tokens": 1
+          }
+        }
+      }
+    ],
+    "lists": [
+      {
+        "route": "/api/runs?limit=50",
+        "bytes": 8643,
+        "read": {
+          "reads": 2,
+          "byKind": {
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 4,
+          "byTable": {
+            "run_duties": 1,
+            "runs": 1,
+            "standing_tokens": 1,
+            "store_revision": 1
+          }
+        }
+      },
+      {
+        "route": "/api/runs?limit=50",
+        "bytes": 8643,
+        "read": {
+          "reads": 2,
+          "byKind": {
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 4,
+          "byTable": {
+            "run_duties": 1,
+            "runs": 1,
+            "standing_tokens": 1,
+            "store_revision": 1
+          }
+        }
+      },
+      {
+        "route": "/api/runs?limit=50",
+        "bytes": 8643,
+        "read": {
+          "reads": 2,
+          "byKind": {
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 4,
+          "byTable": {
+            "run_duties": 1,
+            "runs": 1,
+            "standing_tokens": 1,
+            "store_revision": 1
+          }
+        }
+      },
+      {
+        "route": "/api/namespaces/measure/runs?limit=50",
+        "bytes": 8643,
+        "read": {
+          "reads": 2,
+          "byKind": {
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 4,
+          "byTable": {
+            "run_duties": 1,
+            "runs": 1,
+            "standing_tokens": 1,
+            "store_revision": 1
+          }
+        }
+      },
+      {
+        "route": "/api/namespaces/measure/runs?limit=50",
+        "bytes": 8643,
+        "read": {
+          "reads": 2,
+          "byKind": {
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 4,
+          "byTable": {
+            "run_duties": 1,
+            "runs": 1,
+            "standing_tokens": 1,
+            "store_revision": 1
+          }
+        }
+      },
+      {
+        "route": "/api/namespaces/measure/runs?limit=50",
+        "bytes": 8643,
+        "read": {
+          "reads": 2,
+          "byKind": {
+            "<store>/person-tokens": 1,
+            "<store>/tokens": 1
+          },
+          "most": {
+            "<store>/person-tokens": {
+              "stat wf/person-tokens": 1
+            },
+            "<store>/tokens": {
+              "stat wf/tokens": 1
+            }
+          },
+          "looks": 1,
+          "looksByKind": {
+            "<store>/db/…": 1
+          },
+          "rows": 4,
+          "byTable": {
+            "run_duties": 1,
+            "runs": 1,
+            "standing_tokens": 1,
+            "store_revision": 1
+          }
+        }
+      }
+    ]
+  }
+}

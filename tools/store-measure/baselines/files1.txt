@@ -1,0 +1,99 @@
+# What reads files, and which files the store keeps: a copy of the live store, 2026-12-30
+
+Taken on the read-only copy of 2026-12-30T05:56:57Z (1,303 runs, 1,294 finished), never on the live store, before the database
+indexes the store's files. The copy's bulk (worktrees, clones, installed dependencies) keeps its names and sizes, not its bytes.
+The reports are `warm9.json`, `page3.json`, `page3-many-files.json`, `page3-folder.json` and `kept1.json`, stamped 8b02ab6a0, the
+commit before the last edits to the tools. A read is one call that opens, reads, lists or stats a path; an existence check is apart.
+
+## The three largest sources of file reads
+
+| | a pass: 568 reads, 392 existence checks, 4,258 rows | a repository run's page: 7,072 reads, 1,638 checks, 11,809 rows |
+|---|---|---|
+| 1 | the list of factories: 149 (each of 5 folders stat 24 times, 5 other reads, and `factories/` itself 24) | the factories' own trees (`factories/<name>/tree`: agents, skills, rules, `factory.json`): 3,368 |
+| 2 | the running code's own files: 82 (28 are two `package.json` read 14 times each, to find `nemia`; next come the skills it ships) | the running code's own files, the most read being the skills it ships, each 33 times: 1,326 |
+| 3 | the factories' own trees: 64 (52 are four `factory.json`) | the list of factories: 679 (each of 5 folders 102 times, 67 other reads, `factories/` itself 102) |
+
+The five passes read exactly the same. Next in a pass come 39 reads of handed-over files (of runs in flight), 28 of frozen definitions
+and 28 of the programs' run files; its rows are card_claims 1,856, cards 978, ungranted_calls 598. A page also reads the board's
+own files 565 times, 113 of them a stat of `index.html`, one a request.
+
+The files steps handed over are not among the three. The page of a run with 8 of them read 8; that of a run whose steps
+left 2,710 read 58 of 7,136. No read was of a finished run's folder in the run list.
+
+## A run's page, each visit
+
+| run | requests (board, api, stream) | sent | files read, first visit then later | rows, first then later |
+|---|---|---|---|---|
+| a repository run, 8 steps | 134 (113, 19, 2) | 1,144 KB | 12,888, 7,072 | 12,041, 11,809 |
+| a repository run, 2,710 files handed over | 134 (113, 19, 2) | 1,144 KB | 12,966, 7,136 | 12,100, 11,868 |
+| a folder run, seeded, alone in its store | 134 (113, 19, 2) | 1,075 KB | 2,330, 1,284 | 214, 119 |
+
+The store holds no folder run today, so the seed's stands in; its store has two factories and one run, so its figures are not to be set
+against the others. Ten seconds with no page open read nothing. The page's dearest addresses, each asked alone:
+
+| address | files read | rows |
+|---|---|---|
+| agents of the default factory | 2,599 | 431 |
+| readiness | 1,548 | 1,350 |
+| factories | 887 | 194 |
+| factory commands | 510 | 11 |
+| cards in play | 430 (`inbox/` and `queue/` stat 201 times each) | 8,421 |
+| the run itself | 153 (210 with 2,710 files) | 119 (138) |
+
+So most of what a run's page reads is asked by the frame around it, not for the run.
+
+## The run list
+
+`/api/runs?limit=50`, and the same of one factory: 2 files (the tokens' folders), 1 existence check, 104 rows (runs 52, run_duties 50).
+The list of runs in flight the page asks: 20 files, 29 rows.
+
+## The files kept
+
+2,580,058 files, 66.2 GB. Handed over by 3,852 steps: 71,915 files, 6,294.5 MB, beside 3,015 closeouts. A closeout names 8,953 of them
+(1,058.9 MB); none names the other 62,962 (5,235.6 MB); 12 are named and not there.
+
+What runs leave, each as runs, MB:
+
+| kind | files | all | finished over 3 days ago | over 7 | over 30 | not finished |
+|---|---|---|---|---|---|---|
+| installed dependencies | 1,213,294 | 13, 16,259 | 3, 97 | 0 | 0 | 9, 14,642 |
+| transcripts | 11,170 | 840, 15,880 | 704, 12,443 | 518, 8,364 | 0 | 8, 40 |
+| handed-over files | 71,915 | 1,055, 6,295 | 960, 5,763 | 805, 5,148 | 348, 4,214 | 5, 2 |
+| worktrees, without dependencies | 150,483 | 17, 4,464 | 5, 1,165 | 0 | 0 | 9, 2,504 |
+| the runtime's files of its tasks | 160,737 | 1,273, 2,677 | 1,136, 1,680 | 950, 907 | 393, 435 | 9, 145 |
+| inputs | 587 | 113, 63 | 104, 61 | 87, 56 | 46, 17 | 0 |
+| check closeouts | 14,028 | 1,084, 62 | 965, 54 | 806, 40 | 346, 13 | 2, 0 |
+| check logs | 2,174 | 487, 3 | 444, 3 | 369, 3 | 95, 2 | 0 |
+| work folders, run caches | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Runs of a factory that is gone: 0. Paths under `runs/` of no known run: 0; under `worktrees/` two empty names (`.clearing`, `runs`).
+Uploads of no factory: 7 files, 0.1 MB. No transcript is older than 27 days; that fits Claude Code's own clean-up at 30, which
+was not checked. Outside the runs: clones 7,985 MB, tools 3,971, imported 3,930, releases 2,784, frozen 505, metrics 425, the database 399.
+
+## The runtime's own store, in files
+
+| kind | files | MB |
+|---|---|---|
+| sessions: logs | 6,602 | 867.1 |
+| sessions: captured output | 13,204 | 867.1 |
+| sessions: requests | 6,602 | 292.1 |
+| sessions: run files | 6,602 | 242.1 |
+| sessions: marks, own folders, closeout schemas | 27,507 | 160.3 |
+| checks: logs, captured output, run files, marks | 96,260 | 244.3 |
+| commands | 3,960 | 28.3 |
+| programs | 3,989 | 3.2 |
+| texts the database names (`bodies/`) | 17,272 | 88.5 |
+
+A task's log and its captured output are the same size in every kind, and byte for byte the same in 60 sessions compared, so the capture
+is kept twice; the copy cannot say whether the live store holds the two as one file on the disk.
+
+## What these figures cannot say
+
+- The fence knows finished runs from open ones by the seed's ids alone, so on a real store every read is counted by its path.
+- The pass is measured in process with nothing written between passes. The real daemon could not be: over a copy it starts the open
+  runs' sessions and clones the factories' volumes, which the fence refuses (it asked to write under the live store's `clones/`; nothing
+  was written). In that refused run its 70 seconds read 1,897,433 paths and 807,994 rows, mostly its sweep of the
+  disk (imported, clones, releases), which it makes every ten minutes. No report of it is kept.
+- The copy's records name the volumes by their live path, so a visit reads `clones/` there, not in the copy: 177 reads, of the volumes this
+  step could see. The volumes it could not see are missing, so a visit on the server reads more of them.
+- The copy leaves out credentials, uploads' links and backups. Times are read beside a machine at work (load 4 to 6).

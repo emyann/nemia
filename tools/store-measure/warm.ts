@@ -18,6 +18,8 @@
  * are runs of the seed's factory, so a store without it, as a copy of a real one, is measured with `--probes 0` and refused otherwise), and
  * `--lists` calls of each run read of the board (their answer times and what each read). The simulated
  * resident window an earlier measure ran (`--seconds`, `--every`, `--boards`) is gone: a daemon's own loop is what is measured now.
+ * With `--idle 0 --probes 0 --lists 0` no daemon is started and no bar is judged: the passes alone are measured, as on a copy of a real
+ * store, whose daemon would clone the volumes of its factories.
  *
  * It prints, and with `--json` writes, the report and the bars it reads (`bars.ts`); with `--compare`, each figure beside the earlier
  * report's; with `--against`, bar 3 (one run moving) is judged against that report, where it is one of the same store with no finished
@@ -437,7 +439,7 @@ function warmTable(report: WarmMeasure, before?: WarmMeasure) {
     tabled('warm', rows, report, before),
     site(`top sites by nearest code of ours, MB over ${report.passes.length} passes`, (m) => m.nemiaSites),
     site(`top sites by allocating frame, MB over ${report.passes.length} passes`, (m) => m.sites),
-    barsRendered(report.bars),
+    ...(report.bars.length ? [barsRendered(report.bars)] : []),
   ].join('\n\n');
 }
 
@@ -447,8 +449,12 @@ function warmTable(report: WarmMeasure, before?: WarmMeasure) {
  * @param root The folder holding the copy.
  * @param asked What the warm measure was asked.
  * @param open The report read from `--against`, which bar 3 is judged against.
+ * @param finishedRuns How many finished runs the store holds, which the bars are judged by.
+ * @returns The child's report, its bars, and what to say of a child that failed; no report and no bar where nothing of it was asked
+ * (`--idle 0 --probes 0 --lists 0`), and then no daemon is started.
  */
-async function daemonMeasured(root: string, asked: WarmAsked, open: WarmMeasure | undefined) {
+async function daemonMeasured(root: string, asked: WarmAsked, open: WarmMeasure | undefined, finishedRuns: number) {
+  if (asked.idle + asked.probes + asked.lists === 0) return { daemon: null, bars: [], refusals: [], said: [] };
   const within = 900 + asked.idle + 30 * asked.probes + asked.lists;
   const ran = await daemonRun(
     root,
@@ -456,7 +462,10 @@ async function daemonMeasured(root: string, asked: WarmAsked, open: WarmMeasure 
     within,
   );
   const against = open?.daemon && open.counts.finishedRuns === 0 ? figuresOf(open.daemon, 0) : undefined;
-  return { ran, against };
+  const said: string[] = [];
+  if (ran.report.failed !== null) said.push(`the daemon child failed: ${ran.report.failed}`);
+  if (!ran.report.completed && ran.stderr !== '') said.push(`the daemon child said, last: ${ran.stderr.trim().slice(-600)}`);
+  return { daemon: ran.report, bars: barsOf(figuresOf(ran.report, finishedRuns), against), refusals: ran.report.refusals, said };
 }
 
 /**
@@ -510,7 +519,7 @@ export async function main(args: readonly string[]) {
     } finally {
       fence.uninstall();
     }
-    const { ran, against } = await daemonMeasured(root, asked, open);
+    const child = await daemonMeasured(root, asked, open, numbers.counts.finishedRuns);
     const { passes } = numbers;
     const p50 = (pick: (p: (typeof passes)[number]) => number) => spreadOf(passes.map(pick)).p50;
     const report: WarmMeasure = {
@@ -531,14 +540,12 @@ export async function main(args: readonly string[]) {
       judgedInFull: numbers.judgedInFull,
       sites: numbers.sites,
       nemiaSites: numbers.nemiaSites,
-      daemon: ran.report,
-      bars: barsOf(figuresOf(ran.report, numbers.counts.finishedRuns), against),
-      refusals: [...fence.refusals, ...ran.report.refusals],
+      daemon: child.daemon,
+      bars: child.bars,
+      refusals: [...fence.refusals, ...child.refusals],
     };
     process.stdout.write(`${warmRendered(report, before)}\n`);
-    if (ran.report.failed !== null) process.stderr.write(`store-measure warm: the daemon child failed: ${ran.report.failed}\n`);
-    if (!ran.report.completed && ran.stderr !== '')
-      process.stderr.write(`store-measure warm: the daemon child said, last: ${ran.stderr.trim().slice(-600)}\n`);
+    for (const words of child.said) process.stderr.write(`store-measure warm: ${words}\n`);
     if (report.refusals.length) {
       for (const r of report.refusals) process.stderr.write(`store-measure warm: refused on a ${r.on}: ${r.kind} ${r.what}\n`);
       return refused('the measure refused itself: a read reached past the copy, as above. Find what asked it, and run it again', 1);

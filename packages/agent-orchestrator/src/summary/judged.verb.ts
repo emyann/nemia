@@ -654,17 +654,21 @@ export const judge = Effect.fn('judge')(function* (
     ...(store ? { store } : {}),
     programs,
   });
-  const { status, ready, check, retry, round } = read.assessed;
+  const { status, ready, omit, check, retry, round } = read.assessed;
   const waiting = runWaitingOf(run, read.waiting);
   const holding = holdingOf(run, read.holding ?? []);
   const unheld = unheldOf(run);
-  const due = liftsItself(holding) ? read.assessOf(unheld) : { ready, check, retry, round };
+  const due = liftsItself(holding) ? read.assessOf(unheld) : { ready, omit, check, retry, round };
   const tickReads = Boolean(held);
   const waitingOnYou = names.filter((name) => read.waitingOnYou.includes(name));
   const moving =
     inFlight(run, read.phaseOf).length > 0 ||
     (tickReads &&
-      ((due.ready.length > 0 && !waiting?.waitingOnYou) || due.check.length > 0 || due.retry.length > 0 || due.round.length > 0));
+      ((due.ready.length > 0 && !waiting?.waitingOnYou) ||
+        due.omit.length > 0 ||
+        due.check.length > 0 ||
+        due.retry.length > 0 ||
+        due.round.length > 0));
   const joining = joiningOf(run);
   const codes = runCodes(status, holding && [...holding.runs, ...(holding.cards ?? [])], read.steps, joining !== null && !moving);
   const assignee = yield* assigneeJudged(run, views, steps, { waitingOnYou, waiting, holding }, RUN_PHASE_IN_PLAY[codes.phase]);

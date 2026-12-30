@@ -96,8 +96,8 @@ export const takenOnFollow: TakenOnFollow = (names, filed, due) => names.filter(
 /**
  * The steps a run holds once the steps in `taken` have taken the folder's copy: a run takes new content, never a new shape. The
  * steps it froze stay, in its order; a step in `taken` that the folder holds reads the folder's copy but keeps the links it was
- * frozen with (`kind`, `after`, `consumes`, `produces`, `routes`, `resume`, `loop`, `forEach`), set or absent as the frozen step has them;
- * every other step is the frozen one.
+ * frozen with (`kind`, `after`, `triggerRule`, `consumes`, `produces`, `routes`, `resume`, `loop`, `forEach`), set or absent as the
+ * frozen step has them; every other step is the frozen one.
  * @param frozen The steps the run froze, in its order.
  * @param folder The steps the folder holds now.
  * @param taken The names of the steps that take the folder's copy.
@@ -106,12 +106,24 @@ export const followedSteps: FollowedSteps = (frozen, folder, taken) =>
   frozen.map((was) => {
     const now = taken.includes(was.name) ? folder.find((f) => f.name === was.name) : undefined;
     if (!now) return was;
-    const { kind: _k, after: _a, consumes: _i, produces: _p, routes: _w, resume: _r, loop: _l, forEach: _f, ...content } = now;
-    const { kind, after, consumes, produces, routes, resume, loop, forEach } = was;
+    const {
+      kind: _k,
+      after: _a,
+      triggerRule: _t,
+      consumes: _i,
+      produces: _p,
+      routes: _w,
+      resume: _r,
+      loop: _l,
+      forEach: _f,
+      ...content
+    } = now;
+    const { kind, after, triggerRule, consumes, produces, routes, resume, loop, forEach } = was;
     return {
       ...content,
       kind,
       after,
+      ...(triggerRule !== undefined ? { triggerRule } : {}),
       ...(consumes !== undefined ? { consumes } : {}),
       ...(produces !== undefined ? { produces } : {}),
       ...(routes !== undefined ? { routes } : {}),

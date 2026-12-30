@@ -71,6 +71,7 @@ export const waitKindOf: Record<StepState, WaitKind | null> = {
   held: null,
   cancelled: null,
   skipped: null,
+  omitted: null,
   sent: null,
   unreadable: null,
   unknown: null,

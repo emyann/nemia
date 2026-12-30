@@ -63,9 +63,9 @@ export function cancelPlan(read: AssessRead, assessed: Assessment = assess(read)
   const parts = going.length ? { parts: going } : {};
   if (stop.length) return { kind: 'cancel', stop, ...parts } satisfies CancelPlan;
 
-  const { ready, check, due, waitingOnPause, dueOnNeeds, status } = assessed;
+  const { ready, omit, check, due, waitingOnPause, dueOnNeeds, status } = assessed;
   const waits = [...assessed.stepWords.values()].some((w) => holdsTheRun(w.status));
-  const moving = [ready, check, due.retry, due.round, (waitingOnPause ?? dueOnNeeds)?.steps ?? []].some((names) => names.length > 0);
+  const moving = [ready, omit, check, due.retry, due.round, (waitingOnPause ?? dueOnNeeds)?.steps ?? []].some((names) => names.length > 0);
   if (!moving && !waits && !openJoins(run).length && (status === 'succeeded' || status === 'failed'))
     return { kind: 'finished', status } satisfies CancelPlan;
   return { kind: 'cancel', stop: [], ...parts } satisfies CancelPlan;

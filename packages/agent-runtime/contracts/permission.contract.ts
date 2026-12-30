@@ -7,8 +7,10 @@
  * `blockedPath`, `sdk.d.ts` of `@anthropic-ai/claude-agent-sdk` 0.3.358, unchanged from 0.3.316; its autoModeUnchecked, new since
  * 0.3.337, is set only under askWhenAutoModeCannotCheck, which the runtime does not set), with a shell call's command as typed;
  * never words rebuilt from the call's input. Three answers: allow once, always allow (the SDK's `suggestions` returned as
- * `updatedPermissions`, as its comment on `suggestions` says), and deny, with the person's own words as the message the session reads
- * where they wrote some.
+ * `updatedPermissions`, as its comment on `suggestions` says, each for the session alone), and deny, with the person's own words as the
+ * message the session reads where they wrote some. An update for a settings file is one Claude Code writes in the session's folder, where
+ * a session would write its own rules: it is returned for the session, and the rules it would have saved are said on the ask for the
+ * layer above to keep (`rules-saved.contract.ts`).
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
 import type { PermissionUpdate } from '@anthropic-ai/claude-agent-sdk';
@@ -68,15 +70,15 @@ const alwaysAllowed = (offer: PermissionOffer) =>
   offer.suppressAlwaysAllowRule !== true && offer.suggestions !== undefined && offer.suggestions.length > 0;
 
 /**
- * Whether `given` returns the SDK's `suggested` updates, one for one in their order, each of its kind and for its destination. The
+ * Whether `given` returns the SDK's `suggested` updates, one for one in their order, each of its kind and for the session alone. The
  * verifier models no identity of an object (`===` of two records or two arrays is refused as not modeled), so this says what of the
- * suggestions it can read; that the updates and the call's input are returned as the SDK gave them is held by
+ * suggestions it can read; that the updates' rules and the call's input are returned as the SDK gave them is held by
  * `test/attached-asks.boundary.test.ts`, which compares them whole on what the stand-in receives.
  */
-const sameRules = (given: PermissionUpdate[] | undefined, suggested: PermissionUpdate[]) =>
+const heldForTheSession = (given: PermissionUpdate[] | undefined, suggested: PermissionUpdate[]) =>
   given !== undefined &&
   given.length === suggested.length &&
-  given.every((u, i) => u.type === suggested.at(i)?.type && u.destination === suggested.at(i)?.destination);
+  given.every((u, i) => u.type === suggested.at(i)?.type && u.destination === 'session');
 
 /** Whether the ask's one question offers the choice `label`. */
 const offers = (ask: PermissionAsk, label: string) => (ask.questions.at(0)?.options ?? []).some((option) => option.label === label);
@@ -151,11 +153,11 @@ const permissionAnsweredSpec = spec<(held: PermissionHeld, given: string | undef
       condition: ({ input: [, given], output }) =>
         given === PERMISSION_ONCE ? output.behavior === 'allow' && output.updatedPermissions === undefined : true,
     },
-    alwaysSavesWhatTheSdkSuggested: {
-      description: 'Always allow, where it was offered, runs the call and returns the SDK’s suggestions to be saved',
+    alwaysHoldsForTheSession: {
+      description: 'Always allow, where it was offered, runs the call and returns the SDK’s suggestions for the session, none for a file',
       condition: ({ input: [held, given], output }) =>
         given === PERMISSION_ALWAYS && held.always
-          ? output.behavior === 'allow' && sameRules(output.updatedPermissions, held.suggestions)
+          ? output.behavior === 'allow' && heldForTheSession(output.updatedPermissions, held.suggestions)
           : true,
     },
     alwaysNotOfferedSavesNothing: {

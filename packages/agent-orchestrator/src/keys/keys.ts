@@ -13,7 +13,7 @@ import { expandShapes, SHAPE_KEY } from '../question/index.ts';
 import type { HarnessPrompt } from '../agents/agents.ts';
 import { nearTo } from '../near/near.ts';
 import { bareSkillOf, GIVEN_SKILL_FORMS, givenSkillOf, ONE_BARE_NAME, sameBareIn } from './given-skill.ts';
-import type { PlaceKind } from 'objects';
+import { TRIGGER_RULES, type PlaceKind } from 'objects';
 import type { GateFiles } from '../../contracts/gate-files.contract.ts';
 import { isObject } from 'effect/Predicate';
 
@@ -559,6 +559,24 @@ export function denialsOf(step: string, denials: string | undefined, harness: st
     });
   }
   return 'fail';
+}
+
+/**
+ * `triggerRule:` as written: a word of `TRIGGER_RULES`, or refused, naming it. A step without the line waits until every step before it
+ * is done.
+ * @param step The step's name, which a refusal starts with.
+ * @param rule The `triggerRule:` line's value, undefined where the step has none.
+ */
+export function triggerRuleOf(step: string, rule: string | undefined) {
+  if (rule === undefined) return undefined;
+  const named = TRIGGER_RULES.find((word) => word === rule);
+  if (named !== undefined) return named;
+  return refuse({
+    reason: 'FieldValueNotSupported',
+    field: 'triggerRule',
+    message: `${step}: \`triggerRule: ${rule}\` is not a rule a step is filed by. \`triggerRule: ${TRIGGER_RULES[0]}\` files it once every step it waits on is over and one of them at least is done. Without the line, it waits until all of them are done.`,
+    about: { of: 'value', word: rule, near: nearTo(rule, TRIGGER_RULES) },
+  });
 }
 
 /** The words `slot:` takes. One: a run is counted against the cap on runs in flight, or it is one that watches the counted ones. */

@@ -355,6 +355,7 @@ describe('each key a step has: read as written, and refused blank, twice or with
       budget: undefined,
       gate: undefined,
       slot: undefined,
+      triggerRule: undefined,
       remote: undefined,
       denials: undefined,
       reads: undefined,
@@ -949,6 +950,7 @@ const EVERY: Record<
     | 'view'
     | 'gateView'
     | 'slot'
+    | 'triggerRule'
     | 'agent'
     | 'skills'
     | 'mcp'
@@ -1080,6 +1082,16 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
         );
         assert.match(renderStep({ ...step, remote: false }), /^remote: false$/m, 'remote: false is written');
       },
+    },
+    {
+      row: 'triggerRule:, after after, before place',
+      run: () =>
+        assert.equal(
+          roundTrip('gather', '---\nkind: step\nplace: git\ntriggerRule: all_done_min_one_success\nafter: north, east\n---\nGather.\n'),
+          ['---', 'kind: step', 'after: north, east', 'triggerRule: all_done_min_one_success', 'place: git', '---', 'Gather.', ''].join(
+            '\n',
+          ),
+        ),
     },
     {
       row: 'slot: none, after place, before harness',

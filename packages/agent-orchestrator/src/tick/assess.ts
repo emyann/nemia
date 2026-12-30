@@ -17,6 +17,7 @@ import type { Closeout } from '../closeout/index.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import type { Verdict } from '../check/index.ts';
 import { roundsDue } from '../round/round.ts';
+import { omissionsWritten, omittedSteps, type StoodWord } from '../omitted/omitted.ts';
 import { nodeFate } from '../route/index.ts';
 import { routeTaken, routedWords } from '../route/routed/index.ts';
 import type { RunStatusWord } from 'objects';
@@ -34,6 +35,11 @@ export type Assessment = {
    * nor a workflow node (`send`).
    */
   ready: string[];
+  /**
+   * Steps ready to run on what finished whose record does not name the steps omitted before them (`omissionsWritten`). Write it; the next
+   * pass files them.
+   */
+  omit: string[];
   /** Workflow nodes (`workflow:`) due their run, on the route taken and never sent. Send these: each starts a run of its workflow. */
   send: string[];
   /** Steps that signed off with checks due: none filed yet, or one whose waits have all passed (`stepChecksDue`). File their checks. */
@@ -86,10 +92,11 @@ export type Assessment = {
    */
   waitingOnSetup?: { step: string; message: string; duty?: RunDuty }[];
   /**
-   * Where each step stands on this pass, before any try, round or routing moves it (`standing`): its word, and its own work's under it.
+   * Where each step stands on this pass, before any try, round or routing moves it (`standing`): its word, and its own work's under it; and
+   * `omitted` where the run goes on without it, the word it would read otherwise beside it (`omittedFrom`).
    * What the listing words each row from, and `decision` reads, so neither stands a step again.
    */
-  stepWords: ReadonlyMap<string, { status: StepStatus; own: StepStatus }>;
+  stepWords: ReadonlyMap<string, StoodWord>;
   /**
    * The tries and rounds due on this pass before the store's pause holds them back: what a person's ask, a check's
    * `retries:` or a loop's `again` makes due. `retry` and `round` are what of them the pass files now. None on a run cancelled or held,
@@ -152,6 +159,8 @@ export type AssessRead = {
  *   every session alone, the machine's wall: as the pause leaves one, its status kept, nothing due and what was due in `dueOnNeeds`.
  * - A step about to be tried again, and a looping step whose loop goes round again, is `running`: what waits on it waits. No step of a
  *   round due is `over budget` (`roundSpans`): the round is what a person raised the cap for.
+ * - A step that stopped, with nothing of the run's own due for it, is `omitted` where every step after it runs on what finished
+ *   (`omittedSteps`): it stops nothing, asks nobody, and leaves the run to succeed.
  * - A check already filed is never filed twice; a step that waits on one that stops its followers is `unreachable`, never left to hang.
  * - While the store is paused (`Run.pause`) nothing is due — no step, check, try or round — and what
  *   would be goes to `waitingOnPause`; a person's asks are honoured as for any run, so a step asked for again is `running`, and its ask
@@ -175,9 +184,10 @@ export function assess(read: AssessRead) {
   } = read;
   const [asks, roundAsks] = honoursAsks(run) ? [read.asks, read.roundAsks] : [[], []];
   const stood = new Map(steps.map((s) => [s.name, standing(s, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf)]));
-  const stepWords = new Map([...stood].map(([name, st]) => [name, { status: st.status, own: st.own }]));
+  const stepWords = new Map<string, StoodWord>([...stood].map(([name, st]) => [name, { status: st.status, own: st.own }]));
   const nothing = {
     ready: [],
+    omit: [],
     send: [],
     check: [],
     retry: [],
@@ -206,7 +216,8 @@ export function assess(read: AssessRead) {
   const round = roundsDue(steps, run, phaseOf, closeoutOf, askedCloseout, roundAsks, spendOf, verdictOf);
   unspent(status, stood, roundSpans(steps, round));
   for (const r of round) status.set(r.step, 'running');
-  const { ready, send, check, unreachable } = dueSteps(steps, run, status, closeoutOf, phaseOf);
+  omissionsLaid(steps, run, status, stepWords);
+  const { ready, omit, send, check, unreachable } = dueSteps(steps, run, status, closeoutOf, phaseOf);
 
   const all = [...status.values()];
   const overall: Assessment['status'] = succeeded(all)
@@ -226,6 +237,7 @@ export function assess(read: AssessRead) {
   const decide = toDecide(steps, run, overall, (name) => status.get(name) ?? 'pending', standings);
   const assessed: Assessment = {
     ready,
+    omit,
     send,
     check,
     retry: due,
@@ -284,7 +296,8 @@ function fateOf(
 /**
  * What of the run's steps is due on this pass, off each step's word: a check nobody has filed, a node whose fate is ready (`nodeFate`, its
  * condition's route and its parents' words) filed as a session, or sent its card where it is a workflow node —
- * never a table condition, which the pass answers unfiled, nor a join, which files nothing — and one that waits on a step that stops it,
+ * never a table condition, which the pass answers unfiled, nor a join, which files nothing; first told of the steps omitted before it
+ * (`omit`) — and one that waits on a step that stops it,
  * unreachable. Pure.
  */
 function dueSteps(
@@ -294,7 +307,13 @@ function dueSteps(
   closeoutOf: (step: string) => Closeout | undefined,
   phaseOf: (taskId: string) => TaskPhase,
 ) {
-  const due: Pick<Assessment, 'ready' | 'send' | 'check' | 'unreachable'> = { ready: [], send: [], check: [], unreachable: [] };
+  const due: Pick<Assessment, 'ready' | 'omit' | 'send' | 'check' | 'unreachable'> = {
+    ready: [],
+    omit: [],
+    send: [],
+    check: [],
+    unreachable: [],
+  };
   const wordOf = (name: string) => status.get(name) ?? 'pending';
   for (const step of steps) {
     const atWork = stepMeaningOf(wordOf(step.name)).atWork;
@@ -305,23 +324,24 @@ function dueSteps(
     if (fate === 'unreachable') due.unreachable.push(step.name);
     else if (fate !== 'ready' || step.route?.kind === 'table' || isJoin(step)) continue;
     else if (step.kind === 'workflow' || step.kind === 'card') due.send.push(step.name);
-    else due.ready.push(step.name);
+    else if (omissionsWritten(step, run, status)) due.ready.push(step.name);
+    else due.omit.push(step.name);
   }
   return due;
 }
 
-/** Whether a run's words say it succeeded: every node satisfied, sent or skipped, and at least one that ran. */
+/** Whether a run's words say it succeeded: every node satisfied, sent, skipped or omitted, and at least one that ran. */
 const succeeded = (all: readonly StepStatus[]) =>
-  all.every((s) => ['satisfies', 'passes'].includes(stepMeaningOf(s).follows)) && (all.length === 0 || all.some(satisfiesAfter));
+  all.every((s) => ['satisfies', 'passes', 'without'].includes(stepMeaningOf(s).follows)) && (all.length === 0 || all.some(satisfiesAfter));
 
 /** Every step the pass would file something of, by name (`steps`), and those among them whose check it would (`checks`). */
 const dueNamed = (a: Assessment) => ({
-  steps: [...new Set([...a.ready, ...a.send, ...a.check, ...a.retry.map((r) => r.step), ...a.round.map((r) => r.step)])],
+  steps: [...new Set([...a.ready, ...a.omit, ...a.send, ...a.check, ...a.retry.map((r) => r.step), ...a.round.map((r) => r.step)])],
   checks: [...new Set([...a.check, ...a.retry.filter((r) => r.mode === 'recheck').map((r) => r.step)])],
 });
 
 /** Nothing due: what a hold leaves of a pass's filings. */
-const nothingDue = () => ({ ready: [], send: [], check: [], retry: [], round: [] });
+const nothingDue = () => ({ ready: [], omit: [], send: [], check: [], retry: [], round: [] });
 
 /** The assessment as the store's pause leaves it (`Run.pause`): nothing due, and what was due named in `waitingOnPause`. Pure. */
 function underPause(run: Run, a: Assessment) {
@@ -335,6 +355,15 @@ function underNeeds(waitingOnNeeds: NeedWaited[], a: Assessment) {
   const dueOnNeeds = a.waitingOnPause ?? dueNamed(a);
   if (!waitingOnNeeds.length || !dueOnNeeds.steps.length) return a;
   return { ...a, ...nothingDue(), waitingOnNeeds, dueOnNeeds };
+}
+
+/** Lay `omitted` over the word of each step the run goes on without (`omittedSteps`), the word it would read otherwise beside it. */
+function omissionsLaid(steps: readonly StepSpec[], run: Run, status: Map<string, StepStatus>, stepWords: Map<string, StoodWord>) {
+  for (const name of omittedSteps(steps, run, status)) {
+    const { own, status: from } = stepWords.get(name) ?? { own: 'pending', status: 'pending' };
+    stepWords.set(name, { status: 'omitted', own, omittedFrom: from });
+    status.set(name, 'omitted');
+  }
 }
 
 /** Read each step of a round due (`roundSpans`) that is `over budget` as its own ending under it, in `status`: never one not stood. */

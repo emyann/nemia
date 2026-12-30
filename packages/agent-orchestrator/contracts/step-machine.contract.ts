@@ -28,8 +28,8 @@ const CHECKED: ReadonlySet<StepWord> = new Set<StepWord>(['checking', 'verified'
 /** Whether `word` is one of `words`: over plain strings, so a law may name a word the status does not carry yet. */
 const is = (word: string, words: readonly string[]) => words.includes(word);
 
-/** The words no step is left out from: nothing of it filed, its work done or at its gate, or a node that is no work of its own. */
-const NEVER_LEFT_OUT: readonly string[] = [
+/** The words no step is omitted from: nothing of it filed, its work done or at its gate, or a node that is no work of its own. */
+const NEVER_OMITTED: readonly string[] = [
   'pending',
   'skipped',
   'sent',
@@ -93,11 +93,9 @@ const stepMoveSpec = spec<(from: StepWord, to: StepWord) => StepTransition>({
         'A workflow node reads sent exactly from pending: the card it files is its whole work, with no session, check or gate before it',
       condition: ({ input: [from, to], output }) => to !== 'sent' || from === to || (output.kind === 'edge') === (from === 'pending'),
     },
-    onlyAStoppedStepIsLeftOut: {
-      description:
-        'A step is left out only from work or a stop: never one unfiled, skipped, done, sent, at its gate, or a join',
-      condition: ({ input: [from, to], output }) =>
-        !is(to, ['left out']) || !is(from, NEVER_LEFT_OUT) || output.kind === 'refused',
+    onlyAStoppedStepIsOmitted: {
+      description: 'A step is omitted only from work or a stop: never one unfiled, skipped, done, sent, at its gate, or a join',
+      condition: ({ input: [from, to], output }) => !is(to, ['omitted']) || !is(from, NEVER_OMITTED) || output.kind === 'refused',
     },
     aCardFiledStaysFiled: {
       description:

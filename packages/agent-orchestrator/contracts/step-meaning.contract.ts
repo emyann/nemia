@@ -115,12 +115,12 @@ const stepMeaningSpec = spec<(status: StepStatus) => StepMeaning>({
         'A step after it is stopped exactly when it broke, was lost, or waits on a person: a question, a refused closeout, a gate, its rounds, its budget, a denied call, a failed check, a stopped part of its split',
       condition: ({ input: [s], output }) => (output.follows === 'stops') === is(s, STOPPING),
     },
-    withoutExactlyWhenLeftOut: {
-      description: 'A step after it is filed without it exactly when it was left out: it neither satisfies, stops, nor is a route not taken',
-      condition: ({ input: [s], output }) => (output.follows === 'without') === is(s, ['left out']),
+    withoutExactlyWhenOmitted: {
+      description: 'A step after it is filed without it exactly when it was omitted: it neither satisfies, stops, nor is a route not taken',
+      condition: ({ input: [s], output }) => (output.follows === 'without') === is(s, ['omitted']),
     },
     passableExactlyWhenOverWithNoGate: {
-      description: 'It may be left out exactly when it stops what follows and waits at no gate and on no part of a split',
+      description: 'It may be omitted exactly when it stops what follows and waits at no gate and on no part of a split',
       condition: ({ input: [s], output }) => output.passable === (is(s, STOPPING) && !is(s, ['awaiting approval', 'part stopped'])),
     },
     breaksExactlyWhenNoPersonIsAsked: {

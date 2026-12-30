@@ -208,6 +208,7 @@ export const Step = Schema.Struct({
       }),
     ]),
   ),
+  without: Schema.optional(Schema.Array(StepName.OnRead)),
   join: Schema.optional(JoinRecord),
   refused: Schema.optional(Schema.Struct({ message: Schema.String, at: Schema.String })),
   pinned: Schema.optional(Schema.Array(Pin)),

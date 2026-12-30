@@ -55,6 +55,7 @@ import { blockedRecheck, blockedRecheckRead, type TipOf } from './blocked-rechec
 import { waitFiled } from '../wait-node/index.ts';
 import { rejudgedConditions } from '../condition/condition.ts';
 import { mergeMoves } from '../merge/merge.ts';
+import { filedWithout } from '../omitted/omitted.ts';
 
 /**
  * What the kernel's OOM killer did to each step's current check, and whose memory ran out (`outOfMemory`, read by `checkKills` in
@@ -110,7 +111,8 @@ const machineKilled = (checkKillOf: CheckKillOf, step: string) => checkKillOf(st
  *
  * A condition (`routes:`) is tried only while none of its followers has been filed or sent its card: once one has, the route is
  * settled for the run, and a new answer would leave a branch that ran beside one a new route takes. A node never filed — skipped on a
- * route not taken among them — has no try to take.
+ * route not taken among them — has no try to take. Nor has a step one after it was filed without (`filedWithout`): the run went on as
+ * if it had made nothing, and nothing after it would read a new try.
  *
  * Its arguments are `triedOn`'s. `harnessBlocked`: whether the harness marked a task's session blocked while its attempt runs, the
  * engine's `needs-human` (`harnessBlocked` in views.verb.ts). `spendOf`: what each task's sessions cost (`taskSpend`); left out, no step
@@ -123,7 +125,7 @@ const machineKilled = (checkKillOf: CheckKillOf, step: string) => checkKillOf(st
 export function retryable(...args: Parameters<typeof triedOn>) {
   const [step, run, , , , steps = []] = args;
   const tried = triedOn(...args);
-  if (!routeSettled(step, run, steps)) return tried;
+  if (!routeSettled(step, run, steps) && filedWithout(run, step.name) === undefined) return tried;
   const { sendsBack: _, raise: __, ...rest } = tried;
   return { ...rest, modes: [] };
 }

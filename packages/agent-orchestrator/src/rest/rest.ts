@@ -26,7 +26,7 @@ export type RestFacts = {
   run: Pick<Run, 'stepsFiles' | 'pruned' | 'hold' | 'assignee' | 'cancelledAt'>;
   status: Assessment['status'];
   /** What the pass found due: a step to file, a check, a try, or a round. */
-  due: Pick<Assessment, 'ready' | 'check' | 'retry' | 'round'>;
+  due: Pick<Assessment, 'ready' | 'omit' | 'check' | 'retry' | 'round'>;
   /** Whether the engine had settled every task of the run the pass read. A task at work, or waiting for a word, moves on its own. */
   settled: boolean;
   /** What the pass did: filed, checked, tried or looped anything, or wrote the record. */
@@ -101,7 +101,7 @@ export function restBlockers(f: RestFacts) {
   out.push(...personFilesOut(f.run));
   if (!f.settled) out.push('settled');
   if (f.acted) out.push('acted');
-  for (const key of ['ready', 'check', 'retry', 'round'] as const) if (f.due[key].length) out.push(`due.${key}`);
+  for (const key of ['ready', 'omit', 'check', 'retry', 'round'] as const) if (f.due[key].length) out.push(`due.${key}`);
   if (f.notes.length) out.push('notes');
   if (f.handOffDue.length) out.push('handOffDue');
   if (f.waiting.length) out.push('waiting');

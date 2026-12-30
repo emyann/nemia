@@ -1420,6 +1420,13 @@ Review the change in this workspace as a second engineer would, and look at it a
   condition's routes read, and after each node its `after:` names. `after:` is written only where nothing is handed on
   (a gate's `review`, a landing that waits on the run before it); an `after:` the handoffs already say is refused, naming
   the entry to delete. `loop:` stays written.
+- **`triggerRule: all_done_min_one_success`** files a step once each step it waits on is over and at least one is done, by
+  Airflow's name (`contracts/join.contract.ts`, `contracts/omitted.contract.ts`). A failed one is noted `omitted` in the
+  run's record on one pass, and the step is filed on a later one (`src/omitted/omitted.ts`), so a person who tries the
+  failed step again in between is not overtaken. Its brief says each one missing and why (`## Omitted`), it takes none of
+  their branches, and the run can succeed. A gate or a question is waited for, and a step that never ran, because one
+  before it failed, is not over: the run stops. Once a step was filed without it, an omitted step takes no try, no round
+  and no acceptance. Load refuses the key where it could not be kept (`src/workflow/trigger-rule.ts`).
 - **A producer whose closeout lacks a declared field, or cannot be read, is `unsigned`.** It did not
   say what it was asked to say, and nothing that waits on it is filed.
 
@@ -2285,7 +2292,7 @@ its own, and everything below reads the words back off the engine's view of the 
 
 ### A step's lifecycle
 
-A step's status is one of twenty-one words (`StepStatus`), worked out afresh on every pass from facts — its task's phase, its
+A step's status is one of twenty-two words (`StepStatus`), worked out afresh on every pass from facts — its task's phase, its
 closeout, its check, an approval, its spend (`ownStatus` and `standing`, `src/status/status.ts`). Nothing holds a step's state
 between passes, and no machine decides the word. What each word means to what reads it — what follows it does, whether it breaks the run, how a try takes it on — is one table, `STEP_MEANS` (`src/step-meaning/step-meaning.ts`), which every reader asks in place of a list of words of its own. A step whose task the engine has no record of reads `lost`: it breaks the run, and `nemia retry <run> <step> --fresh` takes it on. The step machine (`src/step-machine/step-machine.ts`) is the drawing of the moves
 those functions make: each word a state, each move an edge named by the fact that makes it (`STEP_EDGES`). A replay holds it to
@@ -2315,6 +2322,7 @@ stateDiagram-v2
   state "budget exhausted" as budget_exhausted
   state "over budget" as over_budget
   state "skipped" as skipped
+  state "omitted" as omitted
   state "sent" as sent
   state "joining" as joining
   state "part stopped" as part_stopped
@@ -2371,6 +2379,32 @@ stateDiagram-v2
   budget_exhausted --> checking: its check run on your word
   over_budget --> running: tried again, with a budget
   over_budget --> pending: a round on your word, with a budget
+  running --> omitted: the run goes on without it
+  checking --> omitted: the run goes on without it
+  blocked --> omitted: the run goes on without it
+  unsigned --> omitted: the run goes on without it
+  exhausted --> omitted: the run goes on without it
+  over_budget --> omitted: the run goes on without it
+  budget_exhausted --> omitted: the run goes on without it
+  denied --> omitted: the run goes on without it
+  failed_check --> omitted: the run goes on without it
+  failed --> omitted: the run goes on without it
+  stopped --> omitted: the run goes on without it
+  lost --> omitted: the run goes on without it
+  omitted --> blocked: no step before its follower is done
+  omitted --> unsigned: no step before its follower is done
+  omitted --> exhausted: no step before its follower is done
+  omitted --> over_budget: no step before its follower is done
+  omitted --> budget_exhausted: no step before its follower is done
+  omitted --> denied: no step before its follower is done
+  omitted --> failed_check: no step before its follower is done
+  omitted --> failed: no step before its follower is done
+  omitted --> stopped: no step before its follower is done
+  omitted --> lost: no step before its follower is done
+  omitted --> running: tried again, its follower not filed
+  omitted --> checking: checked again, its follower not filed
+  omitted --> unverified: accepted at its rounds, its follower not filed
+  omitted --> pending: a round on your word, its follower not filed
 ```
 <!-- diagram:step:end -->
 

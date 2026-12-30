@@ -911,6 +911,11 @@
       "type": "TriggerQuota"
     },
     {
+      "term": "Trigger rule",
+      "meaning": "when a step that waits on several starts, as its `triggerRule:` says, by Airflow's word: `all_done_min_one_success` starts it once each step before it is over and at least one is done. No Trigger: it files no run, and reads only the steps of its own (`TriggerRule`, `packages/objects/src/words.ts`).",
+      "type": "TriggerRule"
+    },
+    {
       "term": "Card file",
       "meaning": "a file a card carries: a File uploaded first to the card's namespace, named to the card by its id and the name it takes there (`CardFileRef`), at most `CARD_FILES_MOST` of them and `CARD_FILES_BYTES_MOST` together; read back as the card's status says it, whether its text names it and whether it is still kept (`CardFileStatus`) (`packages/objects/src/card.ts`).",
       "type": "CardFileRef"

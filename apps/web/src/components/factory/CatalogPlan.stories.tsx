@@ -80,7 +80,7 @@ const refusedFor = async (canvas: HTMLElement, words: string) => {
   return canvas.querySelector<HTMLElement>('[data-refused="factory"]')!;
 };
 
-/** Listed after the shipped ones, each with its catalog and trust label, two of one name apart; Preview waits on a name. */
+/** Listed after those Nemia builds in, each with its catalog and trust label, two of one name apart; Preview waits on a name. */
 export const Listed: Story = {
   play: async ({ canvasElement }) => {
     const tiles = [...canvasElement.querySelectorAll('[data-template-offer]')];

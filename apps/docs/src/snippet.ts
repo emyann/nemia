@@ -9,9 +9,12 @@ import path from 'node:path';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import type { Code, Nodes, Root } from 'mdast';
 
-/** The files a fence may name: what a template, an add-on, a workflow or a skill Nemia ships, or an example is written in, and the SDK's example programs. */
+/**
+ * The files a fence may name: what a template, an add-on, a workflow or a skill Nemia ships, or an example is written in, and the SDK's
+ * example programs.
+ */
 const SHOWN =
-  /^packages\/(?:(?:templates|agent-orchestrator\/(?:workflows|skills|wf-examples))\/[\w./-]+\.(?:md|yaml|json)|sdk\/examples\/[\w-]+\.ts)$/;
+  /^packages\/(?:(?:templates|agent-orchestrator\/(?:workflows|skills|wf-examples))\/[\w./-]+\.(?=(?:md|yaml|json)$)|sdk\/examples\/[\w-]+\.(?=ts$))(\w+)$/;
 
 /** The block a markdown file opens on, its two `---` lines included. */
 const FRONTMATTER = /^---\n[\s\S]*?\n---(?=\n|$)/;

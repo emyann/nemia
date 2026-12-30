@@ -12,10 +12,11 @@
  * digest of the content under it. The files are compared by git and linted only at the version taken, since a template whose starting
  * add-ons need its next version does not lint at its last. So two runs that
  * changed one template side by side never both claim one version. It writes the version into `nemia.yaml` and the record into
- * `released.json`, and `git add`s each, changing nothing else but the landing add-ons' built programs, which it builds again from the merged
- * sources first (`npm run programs`): a bundle of one side, or one git merged by its lines, is no build of the merged tree. It refuses, exit 1 with what to do on stderr and no manifest or record written,
- * where a file it derives conflicts outside the version line, where another file is left unmerged, or where a template changed and its
- * branch bumped nothing. A template the base does not record is new on the branch, and keeps the branch's version and record.
+ * `released.json`, and `git add`s each, changing nothing else but the landing add-ons' built programs, which it builds again from the
+ * merged sources first (`npm run programs`): a bundle of one side, or one git merged by its lines, is no build of the merged tree. It
+ * refuses, exit 1 with what to do on stderr and no manifest or record written, where a file it derives conflicts outside the version
+ * line, where another file is left unmerged, or where a template changed and its branch bumped nothing. A template the base does not
+ * record is new on the branch, and keeps the branch's version and record.
  *
  * The digest is the one `nemia template lint <folder>` prints, of the folder's files with their modes. A checkout's modes are its umask's,
  * so the digest is read over a scratch copy whose modes are git's (100644 a 0o644, 100755 a 0o755: `modesOf`), never over the checkout as

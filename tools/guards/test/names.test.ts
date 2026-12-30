@@ -344,6 +344,6 @@ const LANDING_KEPT = [
 test('the former add-on that landed on GitHub, and its program, are named only where the rename or the past is said', () => {
   const found = files()
     .filter((f) => !LANDING_KEPT.some((entry) => under(entry, f)))
-    .flatMap((f) => [...new Set(textOf(f).match(LANDING) ?? [])].map((name) => `${f}: ${name}`));
+    .flatMap((f) => [...new Set((textOf(f) ?? '').match(LANDING) ?? [])].map((name) => `${f}: ${name}`));
   assert.deepEqual(found, [], 'the add-on and its program are both `github` now');
 });

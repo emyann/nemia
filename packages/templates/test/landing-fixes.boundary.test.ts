@@ -162,7 +162,12 @@ function watched(id: string, ...lists: string[]) {
   for (const { run, step, name, tried, ...said } of pass.written) {
     const flags = Object.entries(said).filter(([, value]) => value !== null);
     nemia(
-      'condition', run, step, name, '--try', tried,
+      'condition',
+      run,
+      step,
+      name,
+      '--try',
+      tried,
       ...flags.flatMap(([flag, value]) => [`--${flag}`, typeof value === 'string' ? value : JSON.stringify(value)]),
     );
   }

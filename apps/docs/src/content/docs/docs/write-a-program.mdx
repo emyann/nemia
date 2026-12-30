@@ -146,7 +146,7 @@ that it is waiting, give it a time to start in with `startTimeoutSeconds`: if it
 
 A program can be any command, in any language. It reads the factory with `nemia get runs` and `nemia watch`, and answers with
 `nemia condition`. Nemia signs it in, and gives it the factory's name in `WF_FACTORY` and the api's address in `NEMIA_SERVER`. You then write
-the `program.yaml` yourself, and what the SDK does for you: asking again, reconnecting and starting over without missing a run.
+the program's file, `programs/<name>/program.yaml`, yourself, and what the SDK does for you: asking again, reconnecting and starting over without missing a run.
 
 Make the work safe to do twice either way. A program can stop after the work and before the answer, and it is then asked again.
 

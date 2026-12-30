@@ -4714,12 +4714,22 @@ roles, as any agent is, never a run:
   hers outside a binding is refused too) and asked of the person by her admission (`nemia admit`, a hook asked before each of her shell
   calls), and so is a write that cannot be undone or changes their settings or a factory (`cancel`, `rm`, `factory add`); the rest — a
   read, `start`, `hold`, `say`, `inbox add`, a retry that waits on no one — is hers. Each command's class in the table decides
-  (`class` on its entry, `src/admission/class.ts`), and a "don't ask again" never widens what waits. Her folder is Nemia's own, so the
+  (`class` on its entry, `src/admission/class.ts`), and an Always allow never widens what waits. Her folder is Nemia's own, so the
   keeper gives the harness's trust to it before it files her, in the same beat, and no person runs a command for it; only a write the
   harness's file refuses is said, as `untrusted` on `nemia status`, the board and `nemia doctor`, in words that name what to mend. A beat
   of the keeper that fails any other way is said too: her state reads `unkept`, `nemia status` serves the refusal's words and since when
   as `unkept`, her chat's presence carries them as `whyNot`, and the feed gets one `nemia not kept` line where the failing began
   (`reason: "NemiaUnkept"`); the keeper tries again each beat, and the first beat that keeps her clears it.
+- **Her session writes only `memory/`.** The wall holds the rest of `$WF_ROOT/nemia/` read-only to it: her record, her chat, her filed
+  instruction, and any settings there. What she drafts goes in `memory/drafts/`.
+- **An Always allow is kept by the keeper**, never by her session: it holds at once in the session it was given in, and the keeper writes
+  its rules to `$WF_ROOT/nemia/allows.json` (`{ "allow": [...] }`, a rule a line), which each later session of hers is filed with. To
+  take one back, delete its line and keep the file valid JSON: one that does not read allows nothing. A rule with a parenthesis inside its
+  own holds for its session alone, since no session can be filed with it. Rules an older Nemia kept in `.claude/settings.local.json` are
+  not read: she asks once more.
+- **Look at a `.claude/settings.json` or a `CLAUDE.md` in her folder.** Nemia writes neither, and leaves one that is there, since it
+  cannot tell who wrote it; her session reads both. Before the wall held her folder her session could write them, so delete what you did
+  not write.
 - **`admin` is Auto.** The binding to `admin` is Semi-auto with one difference: an answer the person's confirmed list allows in the run's
   current state is given unasked, since the roles grant her the answer; anything else asks, as under `edit`. A rule names the
   answer (`approve`, `retry`), the steps it holds at, a dollar line the run's spend stays under (`under`), and its

@@ -124,6 +124,23 @@ describe('codexSignInCopy: the copy carries what signs a session in, and no refr
   });
 });
 
+describe('codexSignInCopy: a sign-in Codex is writing in place is waited for', () => {
+  test('caught half written at a start, it leaves the copy running sessions read, which then says what was written', async () => {
+    const { plant, copy, file, copied } = machine();
+    plant(chatgpt(FRESH));
+    await copy().settled();
+    plant('');
+    const settling = copy().settled();
+    assert.equal(copied().tokens?.access_token, tokenOf(FRESH), 'not taken for a sign-out');
+    plant(chatgpt(FRESH + 1));
+    await settling;
+    assert.equal(copied().tokens?.access_token, tokenOf(FRESH + 1));
+    plant('{"auth_mode":');
+    await copy().settled();
+    assert.equal(fs.existsSync(file), false, 'one that stays so hands nothing');
+  });
+});
+
 describe('codexSignInCopy: the host’s own Codex renews, and no session', () => {
   test('a token within the margin is renewed once though two sessions start together, on the host’s home', async () => {
     const at = machine('cp "$CODEX_HOME/next.json" "$CODEX_HOME/auth.json"');

@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { setTimeout as pause } from 'node:timers/promises';
 import { Option, Schema } from 'effect';
 import type { CodexAuthMode, CodexCopyOf } from '../../../contracts/codex-copied.contract.ts';
 import type { HandedCopy } from '../detached/own-home.ts';
@@ -79,6 +80,18 @@ const codexStored = () => {
     return Option.getOrUndefined(readAuth(fs.readFileSync(authFile(), 'utf8')));
   } catch {
     return undefined;
+  }
+};
+
+/** How often a sign-in file that is there and does not decode is read again before it stands as no sign-in, and how far apart, in ms. */
+const [REREADS, REREAD_MS] = [10, 50];
+
+/** What the host's own sign-in file holds: Codex writes it in place, so one caught half written is read again until it is whole. */
+const codexStoredWhole = async () => {
+  for (let left = REREADS; ; left--) {
+    const stored = codexStored();
+    if (stored !== undefined || left === 0 || !fs.existsSync(authFile())) return stored;
+    await pause(REREAD_MS);
   }
 };
 
@@ -171,7 +184,7 @@ const renewalAsked = (program: string, root: string, stop: AbortSignal) =>
  */
 export const codexSignInCopy = (program: () => string, withinMs?: number) => (root: string) => {
   const copy = signInCopy(root);
-  const handing: Handing<Stored> = { copy, stored: codexStored, withinMs, ask: (stop) => renewalAsked(program(), root, stop) };
+  const handing: Handing<Stored> = { copy, stored: codexStoredWhole, withinMs, ask: (stop) => renewalAsked(program(), root, stop) };
   return {
     file: copy.file,
     settled: () => settled(handing),

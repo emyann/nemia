@@ -43,12 +43,12 @@ export type Copy<Stored> = {
 };
 
 /**
- * One copy, how the harness's file it follows is read (`stored`), how the harness is asked for a refresh (`ask`, ended by its signal), and
- * how long that may take, in milliseconds, `RENEW_MS` where absent.
+ * One copy, how the harness's file it follows is read (`stored`, which may wait for one being written), how the harness is asked for a
+ * refresh (`ask`, ended by its signal), and how long that may take, in milliseconds, `RENEW_MS` where absent.
  */
 export type Handing<Stored> = {
   readonly copy: Copy<Stored>;
-  readonly stored: () => Stored;
+  readonly stored: () => Stored | Promise<Stored>;
   readonly ask: (stop: AbortSignal) => Promise<unknown>;
   readonly withinMs?: number | undefined;
 };
@@ -118,12 +118,13 @@ const renewed = <Stored>({ copy, stored, ask, withinMs: ms = RENEW_MS }: Handing
   const until = Date.now() + ms;
   const run = async () => {
     try {
-      const now = stored();
+      const now = await stored();
       if (copy.kept(now) !== undefined) replaceFile(copy.file, copy.text(now, until), { mode: 0o600 });
       await bounded(ask, ms);
     } finally {
+      const after = await stored();
       renewing.delete(copy.file);
-      synced(copy, stored());
+      synced(copy, after);
     }
   };
   const done = Promise.resolve().then(run);
@@ -136,7 +137,7 @@ const renewed = <Stored>({ copy, stored, ask, withinMs: ms = RENEW_MS }: Handing
  * @param handing The copy and how its sign-in is refreshed.
  */
 export const settled = async <Stored>(handing: Handing<Stored>) => {
-  const stored = handing.stored();
+  const stored = await handing.stored();
   if (stepOf(handing.copy, stored, Date.now(), true) === 'refresh') return renewed(handing);
   synced(handing.copy, stored);
 };

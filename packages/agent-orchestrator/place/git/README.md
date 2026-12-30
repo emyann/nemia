@@ -24,7 +24,8 @@ and no process between. What each takes and answers:
 - `fetch` — the upstream of the branch checked out read again, as `follow` reads it, and no checkout moved: `{ "repo" }` answers
   `{ "state" }`: `fetched`, `no-upstream`, or `unfetched` with git's words in `message`.
 - `make` — a step's worktree: `{ "repo", "at", "name", "from", "also" }` cuts one at `at` on a new branch `name` from `from`, or takes up
-  the one already there on `name`, merges each branch of `also`, and copies in what `.worktreeinclude` lists and git ignores; asked
+  the one already there on `name`, merges each branch of `also`, and copies in what `.worktreeinclude` lists and git ignores,
+  a path a link of the worktree stands in the way of left out and named in `notes`; asked
   with `"given": { "from", "to" }`, it writes the folder `from` whole at `to` under the worktree, anew on every ask, and keeps it out of
   git with a `.gitignore` of `*` at its top; it answers `{ "workspace", "branch", "conflicts", "notes", "given" }`, `conflicts` the
   paths a merge left unmerged, `given` the `to` it copied to. With `"again": true` it brings back a worktree that is gone, on its branch as

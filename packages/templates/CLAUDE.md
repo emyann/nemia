@@ -6,7 +6,7 @@ layout gives a place sits inside a template's folder: the workspace's own files 
 `released.json`, `released.ts`, `contracts/`, `test/`) sit beside it, since a render would carry anything inside.
 A workflow of a template is the folder a factory holds: `WORKFLOW.md` (its description, `needs:` and body) and one markdown file per step, its keys in the frontmatter. The render copies the folder byte for byte: its settings are declared on its page (`settings:` of `WORKFLOW.md`), read in its files as `${{ settings.<name> }}`, and filled when the workflow loads, with the factory's values; an old `workflow.yaml` is refused with where its keys go.
 
-- `sdlc/` — the team that builds Nemia, with this repository's words taken out: five agents and five workflows, the role skills they
+- `sdlc/` — the team that builds Nemia, with this repository's words taken out: six agents and five workflows, the role skills they
   name, and the scripts their checks run, kept once in `carried/` (`local-check.ts`, the default `localCheck`, `needs.ts`, what build's and quick's needs check and
   fix, `parts.ts` and `probe.ts`), read by a check as `$WF_CARRIED_FILES/<script>.ts`;
   `change.ts` in `quick/`, read as `$WF_WORKFLOW_FILES/<script>.ts`. sdlc lands nothing itself: the land steps of build and quick, wait nodes (`waitsFor:` in the step file's frontmatter, with no body: no session, no agent, no workspace), come from the landing add-on a factory has, and so do its programs. What the repository a factory is applied to decides is a setting, declared by the page of the workflow that reads it, or by `nemia.yaml` where a file outside the workflows reads it, and written in text as `${{ settings.<name> }}`; a carried
@@ -30,7 +30,7 @@ A workflow of a template is the folder a factory holds: `WORKFLOW.md` (its descr
   no `tools:` list (front-door's `door` has one, since a judge whose fence writes is refused at load), and takes the one file, `every-agent.deny.yaml`: what reaches past the step and the wall does not hold (a push, a kill by name, a session by hand, the workspace's harness settings,
   GitHub's merge). The wall a session runs behind holds the rest: the store, the client's config and whatever else of the home it is not given. Each group kept says what the wall lets
   through, and goes when it no longer does. A fence is one text on every machine, so a rule macOS alone needs stays on all. **A rule is added only for harm outside the step's own workspace**; what an agent should not do inside it is said in its
-  instructions, as the read-only agents' (Iris, Agora, Usher) say they change nothing, and Seldon's that he writes what his step names alone. `test/fences.test.ts` proves on the rendered fences what
+  instructions, as the read-only agents' (Iris, Agora, Usher) say they change nothing, and Seldon's that he writes what his step names alone, and Hypatia's that she writes only in her own files folder. `test/fences.test.ts` proves on the rendered fences what
   each refuses, and that ordinary work runs. A line holding a `${{ settings.… }}` stays on the agent: a shared file's lines are not
   rendered with the settings.
 - **Two notes kept on purpose.** Each landing add-on adds its own section to implement's and review's notes (`github/{build,quick}-{implement,review}.md`, `local-landing/…`), whole, since a note is read by an agent whole, and the two ways share the rest in sdlc's. And every

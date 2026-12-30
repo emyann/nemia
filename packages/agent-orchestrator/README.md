@@ -1784,9 +1784,11 @@ filed, it fills in the rest:
   line at the root, as it does in gitignore. A path is copied from the main checkout only if git ignores
   it there, as Claude Code copies only ignored files. Anything else would land in the worktree untracked,
   and the hand-off's `git add -A` would commit it onto the run's branch, so it is refused and named.
-  Nothing already in the worktree is overwritten. A path the main checkout does not have is skipped and
-  named in the run's log line, never an error. A path outside the repository (`../x`, a drive path, or
-  one that leads out through a link) is refused by name: by `wf start`, and again at the cut.
+  Nothing already in the worktree is overwritten, and nothing is written through a link the branch holds,
+  which could lead out of the worktree: that path is left out, and the run's log names it and the link. A
+  path the main checkout does not have is skipped and named in the run's log line, never an error. A path
+  outside the repository (`../x`, a drive path, or one that leads out through a link) is refused by name:
+  by `wf start`, and again at the cut.
   **A listed `node_modules` is passed over**: it is provisioned as above, since a copy as it stands would
   resolve workspace packages to main's.
 
@@ -4714,12 +4716,23 @@ roles, as any agent is, never a run:
   hers outside a binding is refused too) and asked of the person by her admission (`nemia admit`, a hook asked before each of her shell
   calls), and so is a write that cannot be undone or changes their settings or a factory (`cancel`, `rm`, `factory add`); the rest — a
   read, `start`, `hold`, `say`, `inbox add`, a retry that waits on no one — is hers. Each command's class in the table decides
-  (`class` on its entry, `src/admission/class.ts`), and a "don't ask again" never widens what waits. Her folder is Nemia's own, so the
+  (`class` on its entry, `src/admission/class.ts`), and an Always allow never widens what waits. Her folder is Nemia's own, so the
   keeper gives the harness's trust to it before it files her, in the same beat, and no person runs a command for it; only a write the
   harness's file refuses is said, as `untrusted` on `nemia status`, the board and `nemia doctor`, in words that name what to mend. A beat
   of the keeper that fails any other way is said too: her state reads `unkept`, `nemia status` serves the refusal's words and since when
   as `unkept`, her chat's presence carries them as `whyNot`, and the feed gets one `nemia not kept` line where the failing began
   (`reason: "NemiaUnkept"`); the keeper tries again each beat, and the first beat that keeps her clears it.
+- **Her session writes only `memory/`.** The wall holds the rest of `$WF_ROOT/nemia/` read-only to it: her record, her chat, her filed
+  instruction, and any settings there. What she drafts goes in `memory/drafts/`.
+- **An Always allow is kept by the keeper**, never by her session: it holds at once in the session it was given in, and the keeper writes
+  its rules to `$WF_ROOT/nemia/allows.json` (`{ "allow": [...] }`, a rule a line), which each later session of hers is filed with. To take
+  one back, delete its line and keep the file valid JSON (no comma after the last rule): one that does not read allows nothing, and the
+  next Always allow moves it aside to `allows.unread-<n>.json` beside it, never over it, and says so in `nemia daemon log`. A rule with a
+  parenthesis inside its own holds for its session alone, since no session can be filed with it. Rules an older Nemia kept in
+  `.claude/settings.local.json` are not read: she asks once more.
+- **Look at a `.claude/settings.json` or a `CLAUDE.md` in her folder.** Nemia writes neither, and leaves one that is there, since it
+  cannot tell who wrote it; her session reads both. Before the wall held her folder her session could write them, so delete what you did
+  not write.
 - **`admin` is Auto.** The binding to `admin` is Semi-auto with one difference: an answer the person's confirmed list allows in the run's
   current state is given unasked, since the roles grant her the answer; anything else asks, as under `edit`. A rule names the
   answer (`approve`, `retry`), the steps it holds at, a dollar line the run's spend stays under (`under`), and its
@@ -5416,7 +5429,7 @@ What is under `WF_ROOT` (`~/.agent-workflows` by default), and what `wf rm` does
 | `models.json` | the models each harness lists, by canonical id, as the harness answered the daemon (`recordedModels`): what a load, a start, a retry and the template lint judge a model by, and what `GET /api/models` serves | the daemon, at its start and every hour (`askedModels`), a harness's answer replacing its own entry whole | not touched |
 | `feed` table (`db/state.db`) | what the tick judged of each run and step, a line each time it changed, and a line each time a daemon takes the store (`nemia watch`) | the daemon: its tick, and `up`'s start | kept: the run's lines stay, and the next pass writes its one `removed` |
 | `forgetting/<id>.json` | the engine's tasks of a run `wf rm` removed, until the engine forgets them | `wf rm`; the tick lifts it | written, then lifted once each task is forgotten |
-| `tasks` and `task_events` tables (`db/state.db`), and `engine/` | the engine's tasks and their events, as rows (`src/task-events/`), and under `engine/` the bodies and the harnesses' records | the engine | each task of the run forgotten through the runtime's `forget`, once settled |
+| `tasks`, `task_events`, `task_packs` and `packed_tasks` tables (`db/state.db`), and `engine/` | the engine's tasks and their events (`src/task-events/`): a row an event in `task_events`, until the task has been settled for more than three days with nothing appended since; then the daemon moves its events into a compressed pack in `task_packs`, and `packed_tasks` says which pack holds each task; and under `engine/` the bodies and the harnesses' records | the engine; the daemon's hourly sweep packs | each task of the run forgotten through the runtime's `forget`, once settled: its rows deleted, and its events taken out of their pack in the same transaction |
 | `wf/<id>/run`, in the repository (`wf/<id>/<step>` for a fork) | the run's line of work, or a fork's | the tick | kept; `--delete-branches` |
 
 **What it leaves for the daemon.** What a run froze (its workflow, its carried files, its agents) is kept once and shared by every run

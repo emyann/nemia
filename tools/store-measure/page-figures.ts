@@ -213,7 +213,7 @@ const routesRendered = (m: PageMeasure) =>
     : `\n\nRoutes of the api and its pictures, over every visit:\n\n| route | requests | bytes |\n| --- | ---: | ---: |\n${m.routes.map((r) => `| ${r.route} | ${r.count} | ${kb(r.bytes)} |`).join('\n')}`;
 
 const readRow = (name: string, read: ReadsByKind) =>
-  `| ${name} | ${read.reads}: ${countsSaid(read.byKind, 5)} | ${read.looks}: ${countsSaid(read.looksByKind, 3)} | ${read.rows}: ${countsSaid(read.byTable, 5)} |`;
+  `| ${name} | ${read.reads}: ${countsSaid(read.byKind, 5)} | ${read.byCall === undefined ? '—' : countsSaid(read.byCall, 4)} | ${read.repeated?.paths ?? '—'} | ${read.looks}: ${countsSaid(read.looksByKind, 3)} | ${read.rows}: ${countsSaid(read.byTable, 5)} |`;
 
 const servedRendered = ({ served }: PageMeasure) => {
   if (served === undefined) return '';
@@ -222,7 +222,7 @@ const servedRendered = ({ served }: PageMeasure) => {
     readRow(`${served.quietSeconds} s with no page open`, served.quiet),
     ...[...served.routes, ...served.lists].map((one) => readRow(`${one.route}, alone`, one.read)),
   ];
-  return `\n\nWhat the server read of the disk and the database:\n\n| when | files and folders read | existence checks | database rows |\n| --- | --- | --- | --- |\n${rows.join('\n')}`;
+  return `\n\nWhat the server read of the disk and the database:\n\n| when | files and folders read | by call | calls asked of one path twice or more | existence checks | database rows |\n| --- | --- | --- | ---: | --- | --- |\n${rows.join('\n')}`;
 };
 
 const varied = (m: PageMeasure) => {
@@ -239,6 +239,21 @@ export function rendered(m: PageMeasure) {
   return `${header(m)}\n\n| figure | p50 |\n| --- | ---: |\n${rows.join('\n')}${varied(m)}${routesRendered(m)}${servedRendered(m)}\n`;
 }
 
+/** Each address the server was asked alone: the files and folders read for it now, in the baseline, and their ratio. */
+const servedCompared = (now: PageMeasure, baseline: PageMeasure) => {
+  if (now.served === undefined || baseline.served === undefined) return '';
+  const named = ({ visits, routes }: Served) => [
+    ...visits.map((read, i) => [`visit ${i + 1}`, read.reads] as const),
+    ...routes.map((one) => [one.route, one.read.reads] as const),
+  ];
+  const before = new Map(named(baseline.served));
+  const rows = named(now.served).map(([name, n]) => {
+    const was = before.get(name);
+    return `| ${name} | ${n} | ${was ?? '—'} | ${was ? `${(n / was).toFixed(2)}x` : '—'} |`;
+  });
+  return `\n\nFiles and folders the server read, beside the baseline:\n\n| when | now | baseline | ratio |\n| --- | ---: | ---: | ---: |\n${rows.join('\n')}`;
+};
+
 /**
  * The report beside an earlier one: each figure now, before, and their ratio, `—` where the earlier has none.
  * @param now The measure now.
@@ -251,7 +266,7 @@ export function comparedWith(now: PageMeasure, baseline: PageMeasure) {
     const ratio = was === undefined || was.n === 0 ? '—' : `${(n / was.n).toFixed(2)}x`;
     return `| ${name} | ${value} | ${was?.value ?? '—'} | ${ratio} |`;
   });
-  return `${header(now)}\n\nBeside the baseline taken on ${baseline.commit.slice(0, 9)}:\n\n| figure | now | baseline | ratio |\n| --- | ---: | ---: | ---: |\n${rows.join('\n')}${varied(now)}${routesRendered(now)}${servedRendered(now)}\n`;
+  return `${header(now)}\n\nBeside the baseline taken on ${baseline.commit.slice(0, 9)}:\n\n| figure | now | baseline | ratio |\n| --- | ---: | ---: | ---: |\n${rows.join('\n')}${varied(now)}${servedCompared(now, baseline)}${routesRendered(now)}${servedRendered(now)}\n`;
 }
 
 /**

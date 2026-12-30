@@ -53,7 +53,7 @@ export function AddTriggerForm({
         <Body size="medium" colorRole="on-surface-variant" data-add-trigger-none>
           No workflows
         </Body>
-        <div>
+        <div className="flex justify-end">
           <Button variant="outlined" onPress={onCancel}>
             Cancel
           </Button>

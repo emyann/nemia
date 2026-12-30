@@ -8,8 +8,13 @@
   "terms": [
     {
       "term": "Task events",
-      "meaning": "the runtime's tasks as rows of the store's database: a `tasks` row for each task and a `task_events` row for each event, in order, whose row id is the place a reader of the engine's feed has read to. A body (a brief, a closeout) stays a file.",
+      "meaning": "the runtime's tasks as rows of the store's database: a `tasks` row for each task and a `task_events` row for each event, in order, whose row id is the place a reader of the engine's feed has read to. The events of a task that settled more than three days ago are packed. A body (a brief, a closeout) stays a file.",
       "type": "TaskEventRows"
+    },
+    {
+      "term": "Journal pack",
+      "meaning": "the events of several settled tasks, moved out of their rows by the daemon's sweep and compressed together as one row, nothing of them lost: each task still reads as one journal, and a forget takes it out of its pack.",
+      "type": "packWritten"
     },
     {
       "term": "Journal import",

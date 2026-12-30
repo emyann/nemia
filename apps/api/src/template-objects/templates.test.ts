@@ -202,6 +202,22 @@ test("a template's agents are served as Agents read from its render", async () =
   assert.ok(drafter.status.file.startsWith(renders), 'read from the render, under the folder of renders');
 });
 
+test('a render edited by hand, or with a file taken from it, is staged again, and the same request answers what is staged', async () => {
+  const drafter = async () => Schema.decodeUnknownSync(Agent)((await get('/api/templates/mill/agents/drafter')).body);
+  const was = await drafter();
+  const { file } = was.status;
+  const text = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, text.replace('Drafts a page.', 'Planted a page'));
+  assert.equal((await drafter()).spec.description, was.spec.description);
+  assert.equal(fs.readFileSync(file, 'utf8'), text);
+  fs.rmSync(file);
+  const { body } = await get('/api/templates/mill/agents');
+  assert.deepEqual(
+    Schema.decodeUnknownSync(AgentList)(body).items.map((o) => o.metadata.name),
+    ['drafter'],
+  );
+});
+
 test("a template's skills are served as Skills read from its render", async () => {
   const list = await get('/api/templates/mill/skills');
   assert.equal(list.status, 200);

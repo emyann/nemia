@@ -7,8 +7,11 @@
  */
 import type { OwnChip } from '../../contracts/step-chips.contract.ts';
 
-/** The page's own views, each opened by a link of its own: the step's full report, what it was told, and what its gate asks. */
-export const PAGE_VIEWS = { report: 'report', told: 'told', gate: 'gate' } as const;
+/**
+ * The page's own views, each opened by a link of its own: the step's full report, who asked for each field of its closeout, what it was
+ * told, and what its gate asks.
+ */
+export const PAGE_VIEWS = { report: 'report', fields: 'fields', told: 'told', gate: 'gate' } as const;
 
 /**
  * A step's route's `chip`: a value that is a word, and nothing else.

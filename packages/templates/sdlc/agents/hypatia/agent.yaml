@@ -1,0 +1,27 @@
+apiVersion: nemia.dev/v1alpha1
+kind: Agent
+metadata:
+  name: hypatia
+spec:
+  role: Researcher
+  description: Gathers evidence on a question, each claim with the source she read, and says what she could not check.
+  overridable:
+    - output
+    - fence
+    - skills
+    - mcp
+  harness: claude
+  output:
+    path: agents/hypatia/output.schema.json
+  claude:
+    model: claude-opus-5-6
+    effort: medium
+    context: 200k
+    fence:
+      permissionMode: auto
+      disallowedTools:
+        - { path: fences/every-agent.deny.yaml }
+        # gh whole, which writes a pull request, an issue or a repository as the machine's account: GitHub is read through its server. It
+        # stays while a token in the daemon's environment reaches a session, which the wall passes on.
+        - Bash(gh)
+        - Bash(gh:*)

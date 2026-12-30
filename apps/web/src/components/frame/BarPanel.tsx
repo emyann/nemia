@@ -9,7 +9,7 @@ import { usePagePlace } from '@/components/nav/useSeat';
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { XIcon } from 'lucide-react';
 import { Button, IconButton } from 'ui/ds';
-import { CutFrame, type FrameHue } from '@/components/look';
+import { CutFrame, FormsFloat, type FrameHue } from '@/components/look';
 import { barOpens, barValue, escapeDoes, focusGoesBack } from '@/lib/bar';
 import { useBar } from '@/lib/useBar';
 import { cn } from '@/lib/utils';
@@ -146,7 +146,7 @@ export function BarPanel({
         {description && <div className="w-full min-w-0 break-words text-on-surface-variant">{description}</div>}
       </div>
       <div data-bar-body className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
-        {children}
+        <FormsFloat>{children}</FormsFloat>
       </div>
     </aside>
   );

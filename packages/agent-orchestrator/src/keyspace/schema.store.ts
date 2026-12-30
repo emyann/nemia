@@ -19,6 +19,8 @@
  * the indexes no statement reads by.
  * `0024_feed_folded` adds what the feed carries of the lines it dropped, with no row until it first drops some.
  * `0025_activity_spans` adds the table of how long each factory was at work or idle, and why, which the stats read; it starts empty.
+ * `0026_task_packs` adds the packs the journals of settled tasks are moved to, and which pack holds each; it moves no row, the daemon's
+ * sweep does.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -795,6 +797,32 @@ const activitySpans = Effect.gen(function* () {
   yield* sql`CREATE INDEX activity_spans_ended_index ON activity_spans (to_ms)`;
 });
 
+/**
+ * The packed journals of settled tasks (`src/task-events/packs.store.ts`): `task_packs`, one row a pack, its entries compressed together
+ * and the feed's cursor of the last of them; and `packed_tasks`, one row for each task packed, with how many entries it had, the cursor of
+ * its first, their bytes, and what the runtime said its journal says. Both start empty: every entry stays in its row until the sweep.
+ */
+const taskPacks = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE task_packs
+(
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	last_cursor INTEGER NOT NULL,
+	doc BLOB NOT NULL
+)`;
+  yield* sql`CREATE INDEX task_packs_cursor_index ON task_packs (last_cursor)`;
+  yield* sql`CREATE TABLE packed_tasks
+(
+	task TEXT PRIMARY KEY NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+	pack INTEGER NOT NULL REFERENCES task_packs (id),
+	events INTEGER NOT NULL,
+	first_cursor INTEGER NOT NULL,
+	bytes INTEGER NOT NULL,
+	summary TEXT NOT NULL
+)`;
+  yield* sql`CREATE INDEX packed_tasks_pack_index ON packed_tasks (pack)`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -810,6 +838,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0023_read_indexes': readIndexes,
   '0024_feed_folded': feedFolded,
   '0025_activity_spans': activitySpans,
+  '0026_task_packs': taskPacks,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

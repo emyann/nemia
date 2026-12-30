@@ -117,6 +117,12 @@ export type PlainJournalOps = {
    */
   readonly stamps?: Effect.Effect<ReadonlyMap<string, string>, JournalError>;
   /**
+   * Optional: for each journal the store put away where a read costs more, its stamp then and the JSON of what `journalSummaryOf` gave of
+   * its entries, by task. A measure that knows nothing yet takes each whose stamp stands in place of reading the journal; a store that
+   * omits it has each read.
+   */
+  readonly summaries?: Effect.Effect<ReadonlyMap<string, { readonly stamp: string; readonly summary: string }>, JournalError>;
+  /**
    * Everything that has happened in this store since `after`, and where to resume.
    *
    * A cursor before the oldest line the store keeps has expired: the answer carries `expired`, the cursor the kept lines begin

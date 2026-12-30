@@ -925,7 +925,8 @@ taken in the transaction that writes it) and the inbox's cards and the tick's tr
 keyspace (`<kind>Records`), its memory stand-in the same code over a keyspace in memory (`STAND_INS`). A kind's files of before are
 imported by one decision (`src/keyspace/import.store.ts`, an `ImportKind` per kind: its folders, and for each file its key, where it is
 moved aside and how its text reads), each file the first time a process opens the keyspace after it, moved under `<root>/imported/` and
-never deleted; a file that does not read is left where it was. The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A
+never deleted; a file that does not read is left where it was. A pass of the tick asks for new files once for each kind
+(`importsAskedOnce`), so a file dropped during a pass is imported by the next one. The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A
 run's markers are rows of its own tables; the factory's record stays files until a card of its own moves it.
 
 **The Task door.** A task's journal is read and written through the runtime's `Journal` (`packages/agent-runtime/src/core/engine/journal.ts`),

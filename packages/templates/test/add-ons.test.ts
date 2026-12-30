@@ -17,7 +17,8 @@ import { ADD_ONS, copyOf, filesUnder, nemia, rendered, SDLC, storeEnv } from './
 const NAMES = fs.readdirSync(ADD_ONS).sort();
 
 const COPY = copyOf(SDLC);
-const OTHERS = NAMES.filter((name) => !name.endsWith('-landing'));
+/** The add-ons that go beside the landing a factory starts with. */
+const OTHERS = NAMES.filter((name) => name !== 'github' && name !== 'local-landing');
 const ATTACHED = OTHERS.map((name) => copyOf(path.join(ADD_ONS, name)));
 const attach = ATTACHED.map((dir) => ['--add-on', dir]);
 const SETS = ['acceptPaths=docs/** *.lock', 'acceptAdded=true'];

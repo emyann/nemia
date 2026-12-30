@@ -175,6 +175,24 @@ const LAYERS: { name: string; at: string[]; refused: string[]; allowed: string[]
     allowed: ['type:objects', 'type:../contracts/asks.contract.ts', './api.ts', 'node:fs', 'esbuild'],
   },
   {
+    name: 'programs',
+    at: ['packages/templates/programs/github', 'packages/templates/programs/landing'],
+    refused: [
+      'objects',
+      'objects/src/run.ts',
+      'effect',
+      'agent-orchestrator',
+      'agent-orchestrator/run',
+      'agent-runtime',
+      'ui/ds',
+      '@nemia/sdk/run',
+      '../../../sdk/src/asks.ts',
+      '../../sdlc/carried/parts.ts',
+      '../../contracts/ci-write.contract.ts',
+    ],
+    allowed: ['@nemia/sdk', 'type:objects', 'type:../../contracts/ci-write.contract.ts', 'node:path', '../landing/slot.ts', './states.ts'],
+  },
+  {
     name: 'ui',
     at: ['packages/ui/src', 'packages/ui/src/parts'],
     refused: [
@@ -205,6 +223,7 @@ const TESTS = [
   'packages/agent-runtime/test',
   'packages/objects/test',
   'packages/sdk/test',
+  'packages/templates/test',
   'packages/ui/test',
 ];
 

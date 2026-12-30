@@ -325,3 +325,25 @@ test("REFUSED: the board showing the former name alone, which elsewhere is the e
       `${entry} is on the board's list and holds no file`,
     );
 });
+
+/** The landing on GitHub's former add-on and its program, spelled in parts so that this file does not name them. */
+const LANDING = new RegExp(['ci-', 'github-'].map((start, at) => `${start}${['watch', 'landing'][at]}`).join('|'), 'g');
+
+/** Where the former names stay: the rename's own declaration, the records, past version notes, a dated measure, and the upgrades' tests. */
+const LANDING_KEPT = [
+  'packages/templates/add-ons/github/nemia.yaml',
+  'packages/templates/released.json',
+  'apps/docs/src/content/docs/docs/sdlc-upgrades.mdx',
+  'docs/playbook-operator.md',
+  'docs/design-2026-*.md',
+  'tools/store-measure/baselines/',
+  'packages/templates/test/landings.test.ts',
+  'packages/templates/test/upgrade-22.boundary.test.ts',
+];
+
+test('the former add-on that landed on GitHub, and its program, are named only where the rename or the past is said', () => {
+  const found = files()
+    .filter((f) => !LANDING_KEPT.some((entry) => under(entry, f)))
+    .flatMap((f) => [...new Set((textOf(f) ?? '').match(LANDING) ?? [])].map((name) => `${f}: ${name}`));
+  assert.deepEqual(found, [], 'the add-on and its program are both `github` now');
+});

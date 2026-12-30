@@ -23,12 +23,12 @@ It waits until the condition `landed` is true. A [program](/docs/write-a-program
 
 sdlc lands by one of two add-ons. A factory has one of them:
 
-| Add-on           | Where the work lands                   | What judges it                     |
-| ---------------- | -------------------------------------- | ---------------------------------- |
-| `local-landing`  | your own checkout, with nothing pushed | your check, run on the merged code |
-| `github-landing` | a pull request on GitHub               | your CI, on the pull request       |
+| Add-on          | Where the work lands                   | What judges it                     |
+| --------------- | -------------------------------------- | ---------------------------------- |
+| `local-landing` | your own checkout, with nothing pushed | your check, run on the merged code |
+| `github`        | a pull request on GitHub               | your CI, on the pull request       |
 
-A repository cloned from github.com starts with `github-landing`, and any other with `local-landing`. sdlc says
+A repository cloned from github.com starts with `github`, and any other with `local-landing`. sdlc says
 [how each one works](/docs/sdlc/#in-your-checkout-the-default) and [what GitHub needs first](/docs/sdlc/#before-you-apply-it-on-github).
 
 ## Land it yourself

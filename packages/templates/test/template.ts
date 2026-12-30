@@ -166,13 +166,13 @@ export async function rendered(factories: readonly Applied[]) {
   );
 }
 
-/** The carried folder as a run of sdlc with github-landing freezes it: the template's scripts and the add-on's, side by side. */
+/** The carried folder as a run of sdlc with the add-on github freezes it: the template's scripts and the add-on's, side by side. */
 export const GITHUB_CARRIED = scratch('wf-github-carried-');
-for (const from of [path.join(SDLC, 'carried'), path.join(ADD_ONS, 'github-landing', 'carried')])
+for (const from of [path.join(SDLC, 'carried'), path.join(ADD_ONS, 'github', 'carried')])
   fs.cpSync(from, GITHUB_CARRIED, { recursive: true });
 
-/** The settings github-landing declares, which a factory can give only once the add-on is attached. */
-const GITHUB_LANDING_SETTINGS = [
+/** The settings the add-on github declares, which a factory can give only once the add-on is attached. */
+const GITHUB_SETTINGS = [
   'ciCheck',
   'roundCheck',
   'roundCheckMemoryRequest',
@@ -180,6 +180,7 @@ const GITHUB_LANDING_SETTINGS = [
   'landingRefresh',
   'landingDerives',
   'landingInstall',
+  'landingInstallMemoryRequest',
   'landingParallel',
   'pullRequestLabels',
 ];
@@ -187,22 +188,22 @@ const GITHUB_LANDING_SETTINGS = [
 /**
  * What makes a factory land on GitHub, as the starting add-on of a folder that was not cloned from github.com is local-landing: its
  * `sets` as the factory is made with them, the `github` server its steps name, recorded, and the upgrade that detaches local-landing and
- * attaches github-landing with the landing settings among them.
- * @param sets Every `--set` word of the factory, those github-landing declares among them.
+ * attaches github with the landing settings among them.
+ * @param sets Every `--set` word of the factory, those github declares among them.
  */
 export function onGithub(sets: readonly string[] = []) {
-  const landing = sets.filter((one) => GITHUB_LANDING_SETTINGS.includes(one.split('=')[0] ?? ''));
+  const landing = sets.filter((one) => GITHUB_SETTINGS.includes(one.split('=')[0] ?? ''));
   return {
     sets: sets.filter((one) => !landing.includes(one)),
     github: true,
-    upgrades: [['--detach', 'local-landing', '--add-on', 'github-landing', ...landing.flatMap((one) => ['--set', one])]],
+    upgrades: [['--detach', 'local-landing', '--add-on', 'github', ...landing.flatMap((one) => ['--set', one])]],
   } satisfies Pick<Applied, 'sets' | 'github' | 'upgrades'>;
 }
 
 /**
  * sdlc as one factory gets it, a copy applied with `sets` and rendered (`rendered`): its tree, and the scratch store it is in.
  * @param sets The factory's `--set` words.
- * @param landing Which landing the factory has: local-landing, the start of a folder, or github-landing in its place.
+ * @param landing Which landing the factory has: local-landing, the start of a folder, or github in its place.
  */
 export async function renderedSdlc(sets: readonly string[] = [], landing: 'local' | 'github' = 'local') {
   const { sdlc } = await rendered([

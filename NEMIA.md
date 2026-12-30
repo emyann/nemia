@@ -36,7 +36,7 @@ another or drop, with what its stats say.
 - `build`'s design step's gate (Seldon's spec) is the person's when the spec changes the model, a layer's contract or anything of
   taste: a name, a shipped instruction, the board's look. Bring it with the spec's `why` and its placement findings quoted.
 - **A `build` or `quick` run's landing is not gated at all, and waits on nobody**: its review's pass files land on the next tick, and the land step,
-  a wait node with no session, waits on conditions the landing program and `ci-watch` write (`nemia approve <run> land` is refused there). There is nothing to
+  a wait node with no session, waits on conditions the landing add-on's program writes (`nemia approve <run> land` is refused there). There is nothing to
   bring the person about it. What is still theirs on such a run: a check that refused, a review that asked twice and is `exhausted` (`nemia retry <run>
   review --round`, or `nemia approve <run> review --message "<why>"`), and a landing that refused — whose words name what to fix, and which tries again
   with `nemia retry <run> land --recheck`. A person who wants to read a change before it lands says so when the run starts — `nemia start … --gate review`,
@@ -78,7 +78,7 @@ a run that passes it is the person's to continue.
 
 ## Never
 
-- Push, open a pull request or merge into `main` by hand: sdlc's `ci-watch` program pushes a run's branch and opens its pull request (`packages/templates/add-ons/github-landing/carried/pushed.ts`),
-  and a run's pull request is merged by sdlc's landing program (`packages/templates/sdlc/carried/land.ts`) once its review passes, or
+- Push, open a pull request or merge into `main` by hand: the program `github` pushes a run's branch and opens its pull request (`packages/templates/programs/github/pushed.ts`),
+  and a run's pull request is merged by the same program (`packages/templates/programs/github/landed.ts`) once its review passes, or
   after the person approves the review on a run started with `--gate review`.
 - Stop a process by its name: a run is cancelled with `nemia cancel`, held with `nemia hold`.

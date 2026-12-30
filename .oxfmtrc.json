@@ -7,7 +7,7 @@
   // Code only. Markdown is prose (briefs, agents, docs, and CLAUDE.md merged by union); JSON holds test fixtures pinned byte for byte
   // and agent schemas whose bytes are digested into versions; the route tree and the board's run mirror are generated; the skills are
   // vendored. So is the design system kit the shadcn CLI writes into packages/ui, with its skills, and the theme beside it is generated from
-  // its DESIGN.md, and MSW's worker in the board's Storybook is written by `npx msw init`. What is not ours is said by .gitattributes: tools/guards/test/comments.test.ts refuses a file marked there that no
+  // its DESIGN.md, MSW's worker in the board's Storybook is written by `npx msw init`, and an add-on's `.mjs` is the program `nemia-sdk build` bundled. What is not ours is said by .gitattributes: tools/guards/test/comments.test.ts refuses a file marked there that no
   // glob here skips.
   "ignorePatterns": [
     "**/*.md",
@@ -24,6 +24,7 @@
     "packages/ui/.claude/**",
     "packages/ui/src/ds/**",
     "packages/ui/theme/**",
-    "packages/*/workflows/**"
+    "packages/*/workflows/**",
+    "packages/templates/add-ons/*/carried/*.mjs"
   ]
 }

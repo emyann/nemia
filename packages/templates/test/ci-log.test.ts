@@ -8,7 +8,8 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { declaresCi, failures } from '../sdlc/carried/ci-log.ts';
+import { failures } from '../programs/github/ci-log.ts';
+import { declaresCi } from '../add-ons/github/carried/declares-ci.ts';
 
 describe('a tree declares CI where a workflow file sits directly under .github/workflows/', () => {
   const rows: Array<[string[], boolean]> = [

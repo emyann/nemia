@@ -47,7 +47,7 @@ async function expectRows(budgets: Locator, usd: { above: string; under: string 
 
 export default {
   /**
-   * A gate whose step proposes the budgets of the steps after it as data: a table, a row a step — its cap in a field, `above
+   * A gate whose step proposes the budgets of the steps after it as data: a row a step — its bar, its cap in a field, `above
    * the workflow's $40` where it is above it — and a line of the most the run can still spend, which follows the cap typed.
    * Review's amount changed from $8 to $6 in the closeout's own Budgets, the gate's field holds it, and Approve sends that change
    * alone (`budgets: [{ step: 'review', usd: 6 }]`); the api writes the caps into the approval, and the step, read again, shows the caps
@@ -122,7 +122,9 @@ export default {
       );
       await expectVisible(caps, `read again, ${gated}'s approval shows the caps it set`);
       await expectRows(caps, { above: `$${above.usd}`, under: `$${under.given}` }, 'approved');
-      await expectVisible(caps.locator('[data-why]', { hasText: above.why }), 'approved: and why the step proposed it');
+      await caps.getByRole('button', { name: 'Why these caps' }).click();
+      await expectVisible(caps.locator('[data-why]', { hasText: above.why }), 'approved: and why the step proposed it, a press away');
+      await expectCount(caps.locator('[data-budget] [role="meter"]'), 2, 'approved: each cap on its bar, as at the open gate');
       await expectVisible(caps.locator('[data-said]'), "approved: the run's line, what it spent and the most it may cost under these caps");
       await expectVisible(
         caps.locator(`[data-budget="${under.step}"] [data-amount]`, { hasText: `$${under.given.toFixed(2)}` }),

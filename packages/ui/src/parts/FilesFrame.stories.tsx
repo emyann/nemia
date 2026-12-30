@@ -113,6 +113,15 @@ type Story = StoryObj<typeof FilesFrame>;
 /** Takes the focus off what holds it, so the picture is of the part at rest. */
 const atRest = () => document.activeElement instanceof HTMLElement && document.activeElement.blur();
 
+/** Reads where the strip stands: at the right of the frame, or under it. */
+const stripStands = async (root: HTMLElement, where: 'beside' | 'under') => {
+  const [frame, strip] = ['[data-ticked-frame]', '[data-slot="carousel-scroller"]'].map((part) =>
+    root.querySelector(part)!.getBoundingClientRect(),
+  );
+  if (where === 'beside') await expect(strip.left).toBeGreaterThanOrEqual(frame.right);
+  else await expect(strip.top).toBeGreaterThanOrEqual(frame.bottom);
+};
+
 /** What a caller says at the left of the modes. */
 const HEAD = (
   <Body size="medium" component="span" colorRole="on-surface-variant">
@@ -181,12 +190,23 @@ export const OpenedWide: Story = {
     canvas.getByRole('dialog').focus();
     await userEvent.keyboard('{ArrowRight}');
     await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('02/03 catalogs-page-open'));
+    await stripStands(canvasElement, 'beside');
     await expect(canvas.getByRole('button', { name: 'Copy its address' })).toBeVisible();
     await userEvent.keyboard('{ArrowRight}');
     await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('03/03 inbox-narrow.png 390 × 844'));
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
     await compared(canvasElement);
     atRest();
+  },
+};
+
+/** One picture, new, with its bytes known: the word before its sentence, and its size said twice over, in pixels and in bytes. */
+export const Marked: Story = {
+  args: { files: [{ ...PAGE, mark: 'New', size: 214_016 }] },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(lineOf(canvasElement)).toHaveTextContent('inbox-empty.png 1440 × 900 · 209.0 KB'));
+    await expect(canvasElement.querySelector('[data-file-said]')).toHaveTextContent(`New ${PAGE.says}`);
+    await expect(canvasElement.querySelector('[data-slot="carousel"]'), 'one file alone has no strip').toBeNull();
   },
 };
 
@@ -287,6 +307,7 @@ export const Narrow: Story = {
     const top = () => canvasElement.querySelector('[data-ticked-frame]')!.getBoundingClientRect().top;
     await compared(canvasElement);
     await holds(canvasElement.querySelector('[data-place]')!);
+    await stripStands(canvasElement, 'under');
     await expect(fullsOf(canvasElement)).toHaveLength(2);
     const onPair = top();
     await userEvent.click(canvas.getByRole('button', { name: 'inbox-empty.png' }));
@@ -311,6 +332,7 @@ export const VeryWide: Story = {
   play: async ({ canvasElement }) => {
     await compared(canvasElement);
     await holds(canvasElement.querySelector('[data-place]')!);
+    await stripStands(canvasElement, 'beside');
     const frame = canvasElement.querySelector('[data-ticked-frame]')!.getBoundingClientRect();
     await expect(frame.height).toBeLessThanOrEqual(innerHeight * 0.7 + 1);
   },

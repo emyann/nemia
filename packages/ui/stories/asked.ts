@@ -163,20 +163,24 @@ export const owed = (...items: OwedFile[]) => ({ base: 'a1b2', head: 'b2c3', ite
 
 /** One of each way a file is changed and shown: three modified pictures, an added one, a removed one, a text and one with no preview. */
 export const OWED = {
-  home: owedFile('board/home.png'),
-  runs: owedFile('board/runs.png', { after: PAGE_GROWN }),
+  home: owedFile('board/home.png', { says: 'Home, its first row sent with no yellow edge, the others still asking.' }),
+  runs: owedFile('board/runs.png', { after: PAGE_GROWN, says: 'The runs, each with the step it is on.' }),
   phone: owedFile('board/phone.png', { before: PHONE_PICTURE, after: PHONE_PICTURE }),
-  added: owedFile('board/inbox.png', { change: 'added', before: null }),
+  added: owedFile('board/inbox.png', { change: 'added', before: null, says: 'The inbox with nothing in it.' }),
   removed: owedFile('board/old-home.png', { change: 'removed', content: null, after: null }),
   text: owedFile('theme/ink.yaml', { kind: 'text', before: owedAt('theme/ink.yaml'), after: owedAt('theme/ink.yaml') }),
   font: owedFile('theme/a-face-whose-name-is-as-long-as-a-file-can-reasonably-have.woff2', {
+    says: 'The face the numbers are set in, cut to what is drawn.',
     kind: 'other',
     before: owedAt('theme/face.woff2'),
     after: owedAt('theme/face.woff2'),
   }),
 };
 
-/** The budgets a step proposes for the two after it, or, approved, the caps its approval set; `past` puts them past the factory's line. */
+/**
+ * The budgets a step proposes for the two after it, or, approved, the caps its approval set, the first step at work since; `past` puts them
+ * past the factory's line.
+ */
 export const budgetsOf = (from: 'proposed' | 'approved', past = false) =>
   ({
     from,
@@ -189,12 +193,12 @@ export const budgetsOf = (from: 'proposed' | 'approved', past = false) =>
         workflow: 40,
         above: true,
         measured: { runs: 9, median: 21.4, p90: 48 },
-        spent: 0,
+        spent: from === 'approved' ? 31.2 : 0,
       },
       { step: 'land', usd: 8, said: '$8.00', why: null, workflow: 16, above: false, measured: null, spent: 0 },
     ],
-    said: 'spent $3.10 so far; at most $71.10 under these caps',
-    spent: { usd: 3.1, said: '$3.10' },
+    said: `spent ${from === 'approved' ? '$34.30' : '$3.10'} so far; at most $71.10 under these caps`,
+    spent: from === 'approved' ? { usd: 34.3, said: '$34.30' } : { usd: 3.1, said: '$3.10' },
     rest: { usd: 0, uncapped: ['publish'] },
     ...(past ? { line: { usd: 50, said: 'at most $71.10 passes the line of $50 the factory set for a run of build' } } : {}),
   }) satisfies NonNullable<ViewContext['data']['budgets']>;

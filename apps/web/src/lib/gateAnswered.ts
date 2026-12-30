@@ -43,8 +43,8 @@ export function answersShown(step: StepView) {
 }
 
 /**
- * The files of a step's gate, as the viewer's sheet lists them: those answered at the try shown, each saying its answer, else those the
- * gate lists.
+ * The files of a step's gate, as the viewer's sheet lists them: those answered at the try shown, each marked with its answer, else those
+ * the gate lists.
  * @param step The step, as the run's view has it.
  */
 export function gateFilesOf(step: StepView) {
@@ -52,6 +52,6 @@ export function gateFilesOf(step: StepView) {
   if (answered.length === 0) return owedFiles(step.gate?.files?.items ?? []);
   return answered.map(({ said, ...file }) => ({
     ...file,
-    says: file.says === undefined ? ANSWERED[said.answer] : `${file.says}, ${ANSWERED[said.answer].toLowerCase()}`,
+    mark: file.mark === undefined ? ANSWERED[said.answer] : `${file.mark}, ${ANSWERED[said.answer].toLowerCase()}`,
   }));
 }

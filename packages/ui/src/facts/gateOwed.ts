@@ -90,18 +90,19 @@ export const mayAnswer: MayAnswerOf = (holders, me) => {
   return holders.some((one) => one.kind === 'Group' || (one.kind === 'User' && one.name === me)) ? 'yes' : 'no';
 };
 
-/** What is said of a file by how the branch changed it: a modified one is shown beside its before, and needs no word. */
-const SAYS = { modified: undefined, removed: 'Removed', added: 'Added' } as const;
+/** The word of how the branch changed a file: a modified one is shown beside its before, and needs none. */
+const MARKS = { modified: undefined, removed: 'Removed', added: 'New' } as const;
 
 /**
- * The gate's files as `filesShown` takes a step's: a modified one with its before, a removed one as it was, an added one as it is.
+ * The gate's files as `filesShown` takes a step's: a modified one with its before, a removed one as it was, an added one as it is, each
+ * with the sentence a step said of it and the word of how it changed, where there is one.
  * @param items The files the gate lists, or those of an answer it was given.
  */
-export const owedFiles = (items: readonly Pick<OwedFile, 'path' | 'change' | 'kind' | 'before' | 'after'>[]) =>
-  items.flatMap(({ path, change, kind, before, after }) => {
+export const owedFiles = (items: readonly Pick<OwedFile, 'path' | 'change' | 'kind' | 'before' | 'after' | 'says'>[]) =>
+  items.flatMap(({ path, change, kind, before, after, says }) => {
     const url = after ?? before;
     if (url === null) return [];
-    const says = SAYS[change];
+    const mark = MARKS[change];
     return [
       {
         path,
@@ -110,6 +111,7 @@ export const owedFiles = (items: readonly Pick<OwedFile, 'path' | 'change' | 'ki
         url,
         kind,
         ...(says === undefined ? {} : { says }),
+        ...(mark === undefined ? {} : { mark }),
         ...(change === 'modified' && before !== null ? { before: { path, url: before } } : {}),
       },
     ];

@@ -71,13 +71,14 @@ export const QuestionsAndCards: Story = {
   },
 };
 
-/** The caps with no measured run behind them: a dash where a figure would be. A cap typed moves the most it can still spend. */
+/** The caps with no measured run behind them: each bar has its cap alone, and says so. A cap typed moves the most it can still spend. */
 export const BudgetsNotMeasured: Story = {
   args: { budgets: budgets(false) },
   play: async ({ canvasElement }) => {
     const still = () => canvasElement.querySelector('[data-still-to-spend]')!;
     await expect(still()).toHaveTextContent('$23.50');
-    await expect(canvasElement.querySelector('[data-budget="implement"] [data-median]')).toHaveTextContent('—');
+    await expect(canvasElement.querySelector('[data-budget="implement"]')).toHaveTextContent('not measured yet');
+    await expect(canvasElement.querySelector('[data-mark="median"], [data-mark="p90"], [data-median], [data-p90]')).toBeNull();
     const field = gateIn(canvasElement).getByRole('textbox', { name: 'The budget of implement, in dollars' });
     await userEvent.clear(field);
     await expect(pressIn(canvasElement)).toBeDisabled();

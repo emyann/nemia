@@ -2989,7 +2989,8 @@ spec:
   ended. A factory joins and leaves while the program runs, the others undisturbed. One whose files come to differ is served by another task,
   filed or told only once the first says it left (`stillLeaving`), so two processes never write one state folder, and joins again when they
   match. The last factory to leave stops it, and its folder is removed. A factory whose carried files do not read runs its own, with a
-  warning in the daemon's log. `contracts/programs-kept.contract.ts` proves who serves whom, and `test/program-state-kills.test.ts`
+  warning in the daemon's log. One whose state folder cannot be made is left out alone, neither recorded nor told, its program `Waiting`
+  and the daemon's log saying why, until a beat finds the folder right (`stateReady`). `contracts/programs-kept.contract.ts` proves who serves whom, and `test/program-state-kills.test.ts`
   searches the kills and the orders.
 - **A shared program's token is in no factory, and each request acts in the one it names** (`programActsIn`, `src/program/acts.ts`): its
   roles there are that factory's bindings for the program, and what it writes is that factory's program's write. In a factory it does not

@@ -164,6 +164,33 @@ A program can be any command, in any language. It reads the factory with `nemia 
 `nemia condition`. Nemia signs it in, and gives it the factory's name in `WF_FACTORY` and the api's address in `NEMIA_SERVER`. You then write
 the program's file, `programs/<name>/program.yaml`, yourself, and what the SDK does for you: asking again, reconnecting and starting over without missing a run.
 
+A program that says `shared: true` serves several factories from one process, so it is given neither `WF_FACTORY` nor
+`STATE_DIRECTORY`. It is given one `<folder>` instead, whose path is in `RUNTIME_DIRECTORY`, with two files:
+
+- `<folder>/factories.json` says which factories to serve. Nemia writes it. Read it when you start, and watch it: it changes while you run.
+
+  ```json
+  {
+    "generation": 3,
+    "factories": [{ "name": "mill", "stateDirectory": "/path/of/its/own" }]
+  }
+  ```
+
+  Keep what you remember for a factory in its `stateDirectory`, and name the factory in each command, as in `nemia get runs -n mill`.
+
+- `<folder>/serving.json` says which factories you are working for. You write it, with the `generation` you read as `observedGeneration`.
+
+  ```json
+  { "observedGeneration": 3, "factories": ["mill"] }
+  ```
+
+  Write it before you start on a new factory, and again once your last work for a factory that left has ended. Write a file beside it
+  and rename it into place, so it is never read half written.
+
+A factory that leaves waits for the second file to say you have finished with it. Until then, no other program does its work, so a
+program that never writes that file keeps it waiting for good. Start each line you print with `[factory/<name>] `, so each factory's
+log shows its own lines.
+
 Make the work safe to do twice either way. A program can stop after the work and before the answer, and it is then asked again.
 
 ## When a duty is asked

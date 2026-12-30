@@ -80,7 +80,7 @@ function OutlineNav({
   );
 }
 
-/** What a person types to change the file: the box, why the last save was refused, Save the one filled action, Cancel and the line beside them. */
+/** What a person types to change the file: the box, why the last save was refused, then Save, the one filled action, Cancel, the note. */
 function ItemForm({
   doing,
   noun,

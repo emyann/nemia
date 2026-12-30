@@ -150,7 +150,7 @@ function plantFolders() {
 async function useFolder(page: Page, at: string) {
   const step = page.locator('article[data-volume-step]');
   await step.getByRole('combobox', { name: /Folder/ }).fill(at);
-  await step.locator('[data-folder-use]').click();
+  await step.getByRole('button', { name: 'Use this folder' }).click();
 }
 
 /**

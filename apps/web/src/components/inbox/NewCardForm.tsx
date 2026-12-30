@@ -7,7 +7,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { X } from 'lucide-react';
 import { CARD_FILES_MOST } from 'objects';
 import { Body, Checkbox, IconButton } from 'ui/ds';
-import { CutComboBox, CutPress, CutSelect, CutTextArea, CutTextField, ReadTrouble } from '@/components/look';
+import { CutComboBox, CutSelect, CutTextArea, CutTextField, Form, ReadTrouble } from '@/components/look';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { fileCard, inboxPageQuery, queueCard } from '@/lib/api/inbox';
 import { cardFiling, factoriesOffered, factoryPreset, labelsMissingSaid } from '@/lib/inbox';
@@ -214,17 +214,20 @@ export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDo
   const picked = factory?.workflows?.includes(workflow) ? workflow : null;
   const { file, refusal } = useFiling({ idea: bodyOf(title, details), factory, after, given, starts, onDone });
   return (
-    <div className="flex flex-col gap-4">
-      <form
-        aria-label="New card"
-        className="flex flex-col gap-4"
-        onPaste={(event) => {
-          const pasted = [...event.clipboardData.files];
-          if (pasted.length > 0) setGiven(inputsAdded(given, pasted));
-        }}
-        onSubmit={(event) => {
-          event.preventDefault();
-          file.mutate({ label: labels, workflow: picked });
+    <div
+      className="flex flex-col gap-4"
+      onPaste={(event) => {
+        const pasted = [...event.clipboardData.files];
+        if (pasted.length > 0) setGiven(inputsAdded(given, pasted));
+      }}
+    >
+      <Form
+        label="New card"
+        action={{
+          label: 'File card',
+          onSend: () => file.mutate({ label: labels, workflow: picked }),
+          pending: file.isPending,
+          isDisabled: title.trim() === '',
         }}
       >
         <CutTextField label="Title" value={title} onChange={setTitle} isRequired />
@@ -252,12 +255,7 @@ export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDo
         <Checkbox isSelected={starts} onChange={setStarts} isDisabled={factory === null || picked === null}>
           Start it once it is filed
         </Checkbox>
-        <div className="flex items-center gap-3">
-          <CutPress pending={file.isPending} type="submit" isDisabled={title.trim() === ''}>
-            {file.isPending ? 'Filing…' : 'File card'}
-          </CutPress>
-        </div>
-      </form>
+      </Form>
       <RefusalBox refusal={refusal} not="Not filed" namespace={namespaceOf(factory?.name)} onDone={() => file.reset()} />
     </div>
   );

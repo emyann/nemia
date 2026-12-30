@@ -188,14 +188,7 @@ export function ServerForm({
         <Choice id="remote">Remote</Choice>
         <Choice id="local">Local</Choice>
       </ChoiceGroup>
-      <FormField
-        label="Name"
-        name="name"
-        value={draft.name}
-        onChange={set('name')}
-        placeholder="github"
-        hint="Letters, digits, - and _."
-      />
+      <FormField label="Name" name="name" value={draft.name} onChange={set('name')} placeholder="github" hint="Letters, digits, - and _." />
       <SlideAlong at={draft.kind} strip={SERVER_KINDS}>
         <FormFields>
           <Fields draft={draft} set={set} />

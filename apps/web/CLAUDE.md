@@ -234,7 +234,9 @@ for a way to one view of a step, a link or a press by the `ChipWay` it is handed
 `FrameGrid` for the one grid every page's column lays out on, `Pane` for a part of a tab under a small heading, with `Note` for its quiet
 line, `Facts` for labels and their values, a row each, and `Fold` for a line that opens to what it holds, drawn only while open;
 `Form` for a form of labelled fields, on React Aria's: its fields, what the last send was refused for, then its one action, in that order
-(`packages/ui/DESIGN.md`, *How a form is laid out*); with no `action` it draws no press and sends nothing, for fields that write as they are typed. In it
+(`packages/ui/DESIGN.md`, *How a form is laid out*); with no `action` it draws no press and sends nothing, for fields that write as they are typed. Its action's `onCancel` draws Cancel after
+the press, for a form in what closes, and `quiet` outlines the press, for a page whose filled press is another's. A form drawn by hand is
+refused unless `OWN_FORMS` (`apps/web/test/destinations.ts`) lists its file with why: a composer, one line, a gate's answer. In it
 `FormFields` for a grid of up to three columns by the form's own room, `FormSection` for a part under its legend, and `FormField` for a text
 field, a line or a growing `area`, with its hint. React Aria hands a form's props to any form under it, through a dialog too, so a
 dialog with a form of its own is opened from outside a `Form`, and its `refusal` never holds a `RefusalBox` (below);

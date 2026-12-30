@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CutPress } from '@/components/look';
-import { Button, ComboBox, ComboBoxItem } from 'ui/ds';
+import { CutPress, Form } from '@/components/look';
+import { Body, Button, ComboBox, ComboBoxItem } from 'ui/ds';
 import { folderNamesQuery } from '@/lib/api/folders';
 import { troubleOf } from '@/lib/api/read';
 import { useSettled } from '@/lib/useSettled';
@@ -38,12 +38,22 @@ export function FolderPick({
   const out = pending || lookUp.isPending;
   const path = typed.replace(/(.)\/+$/, '$1');
   return (
-    <form
+    <Form
       data-folder-pick
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (path.startsWith('/') && !out) lookUp.mutate(path);
+      refusal={
+        refused !== undefined && (
+          <Body component="p" size="small" role="alert" data-volume-refused className="m-0 break-words text-failure">
+            {refused}
+          </Body>
+        )
+      }
+      action={{
+        label: 'Use this folder',
+        onSend: () => {
+          if (path.startsWith('/') && !out) lookUp.mutate(path);
+        },
+        pending: out,
+        isDisabled: !path.startsWith('/'),
       }}
     >
       <ComboBox
@@ -70,17 +80,7 @@ export function FolderPick({
       >
         {(f) => <ComboBoxItem id={f.id} textValue={f.id} label={f.name} />}
       </ComboBox>
-      {refused !== undefined && (
-        <p role="alert" data-volume-refused className="m-0 text-body-small break-words text-failure">
-          {refused}
-        </p>
-      )}
-      <div>
-        <CutPress type="submit" data-folder-use isDisabled={!path.startsWith('/')} pending={out}>
-          Use this folder
-        </CutPress>
-      </div>
-    </form>
+    </Form>
   );
 }
 

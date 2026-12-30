@@ -35,7 +35,7 @@ export const Asks: Story = {
     const page = within(canvasElement);
     for (const radio of page.getAllByRole('radio')) await expect(radio).not.toBeChecked();
     await expect(page.getAllByRole('radio').length).toBe(AGENTS.length);
-    await expect(canvasElement.querySelector('[data-add-agent-press]')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Add' })).toBeDisabled();
   },
 };
 
@@ -43,9 +43,9 @@ export const Asks: Story = {
 export const Chosen: Story = {
   play: async ({ canvasElement, args }) => {
     const page = within(canvasElement);
-    await expect(canvasElement.querySelector('[data-add-agent-press]')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Add' })).toBeDisabled();
     await userEvent.click(page.getByRole('radio', { name: /scribe/ }));
-    await expect(canvasElement.querySelector('[data-add-agent-press]')).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Add' })).toBeEnabled();
     await userEvent.click(page.getByRole('button', { name: 'Add' }));
     await expect(args.onAdd).toHaveBeenCalledWith('scribe');
   },

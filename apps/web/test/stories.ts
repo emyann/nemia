@@ -2,9 +2,9 @@
  * The rules the board's stories are held to, as pure functions over file lists and sources, which `stories.test.ts` runs on fixtures
  * and on the tree against the baseline, `test/baseline/`: a component or page body with no story beside it (`storyless`), a story
  * given no args (`argless`), a title outside the board's categories (`offCategory`), an import of a second component system
- * (`secondSystem`), a control drawn by hand (`handDrawn`), a form drawn by hand (`ownForms`), a story whose axe only warns (`a11yTodos`), a play that reads a part visible
- * the moment it is found (`seenOnceFound`), and where the map of destinations (`destinations.ts`) falls short of what the board takes
- * (`mapGaps`). And what a story is for (`apps/web/CLAUDE.md`, *The ladder*): a story file beside a feature that only composes parts
+ * (`secondSystem`), a control drawn by hand (`handDrawn`), a form drawn by hand (`ownForms`), a story whose axe only warns
+ * (`a11yTodos`), a play that reads a part visible the moment it is found (`seenOnceFound`), and where the map of destinations
+ * (`destinations.ts`) falls short of what the board takes (`mapGaps`). And what a story is for (`apps/web/CLAUDE.md`, *The ladder*): a story file beside a feature that only composes parts
  * (`composed`), a file that holds more stories than a part's states come to (`crowdedStories`), and a story named by our own team
  * (`teamNamed`).
  * Paths are from the workspace root.
@@ -367,10 +367,14 @@ export const handDrawn = (file: string, source: string) => {
  */
 export const ownForms = (file: string, source: string) => {
   if (!file.startsWith(`${SRC}/`) || ofAnotherSystem(file) || !source.includes('<form')) return false;
-  const drawsOne = (node: Node): boolean =>
-    ((isJsxOpeningElement(node) || isJsxSelfClosingElement(node)) && isIdentifier(node.tagName) && node.tagName.text === 'form') ||
-    node.forEachChild((child) => drawsOne(child) || undefined) === true;
-  return drawsOne(parsed('x.tsx', source));
+  let found = false;
+  const visit = (node: Node) => {
+    if ((isJsxOpeningElement(node) || isJsxSelfClosingElement(node)) && isIdentifier(node.tagName) && node.tagName.text === 'form')
+      found = true;
+    node.forEachChild(visit);
+  };
+  visit(parsed('x.tsx', source));
+  return found;
 };
 
 /** The names that are the kit's button in the module `spec`; null for any other module. */

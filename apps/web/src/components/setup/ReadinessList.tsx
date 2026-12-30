@@ -1,9 +1,9 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, Play, Power, type LucideIcon } from 'lucide-react';
 import { type FixStart, type Readiness, type ReadinessFix, type ReadinessPiece, type ReadinessState, WALL_NEED } from 'objects';
-import { CutField, CutFrame, CutPress, PendingButton } from '@/components/look';
+import { CutFrame, CutTextField, Form, PendingButton } from '@/components/look';
 import { Reading, ReadingLines } from 'ui/parts';
-import { Button, Skeleton } from 'ui/ds';
+import { Skeleton } from 'ui/ds';
 import { cn } from 'ui/ds/utils';
 import { container, dotted, ringed } from 'ui/facts/meaning';
 import { answered, AREA_WORDS, fixKeyOf, piecesByArea, shownFixes, startOf } from '@/lib/setup';
@@ -35,7 +35,7 @@ const pressWord = (fix: ReadinessFix, pending: boolean) =>
 /**
  * One fix the server starts: a Start press, or for a fix that asks first, a press that opens a small form of its asks — a field each,
  * labelled by what it asks — whose Start sends the answers with the fix; a fix that takes a piece away (`removes`) is a Deactivate press.
- * A refusal of its start is said under it.
+ * A refusal of its start is said in the open form, above its Start, else under the press.
  */
 function StartableFix({ piece, fix, i, starts }: { piece: ReadinessPiece; fix: ReadinessFix; i: number; starts: Starts }) {
   const key = fixKeyOf(piece, fix, i);
@@ -45,60 +45,56 @@ function StartableFix({ piece, fix, i, starts }: { piece: ReadinessPiece; fix: R
   const pending = starts.starting === key;
   const start = () => starts.onStart(startOf(piece, fix, i, answers), key);
   const refused = starts.refused?.key === key ? starts.refused.message : undefined;
+  const refusal = refused !== undefined && (
+    <p role="alert" data-fix-refused className="text-body-small break-words text-failure">
+      Not started: {refused}
+    </p>
+  );
   return (
     <div data-fix-start={key} className="flex flex-col gap-2">
       {asks.length > 0 && open ? (
-        <form
-          aria-label={`Answers for: ${fix.message}`}
-          className="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (answered(asks, answers)) start();
+        <Form
+          label={`Answers for: ${fix.message}`}
+          refusal={refusal}
+          action={{
+            label: 'Start',
+            onSend: () => {
+              if (answered(asks, answers)) start();
+            },
+            pending,
+            isDisabled: !answered(asks, answers),
+            onCancel: () => setOpen(false),
           }}
         >
           {asks.map((ask) => (
-            <label key={ask.name} className="flex flex-col gap-1">
-              <span className="text-label-medium text-on-surface-variant">{ask.message}</span>
-              <CutField>
-                <input
-                  data-fix-ask={ask.name}
-                  name={ask.name}
-                  autoComplete="off"
-                  value={answers[ask.name] ?? ''}
-                  disabled={pending}
-                  onChange={(event) => setAnswers({ ...answers, [ask.name]: event.target.value })}
-                  className="w-full bg-transparent px-3.5 py-2 text-body-medium text-on-surface outline-none"
-                />
-              </CutField>
-            </label>
+            <CutTextField
+              key={ask.name}
+              label={ask.message}
+              data-fix-ask={ask.name}
+              name={ask.name}
+              autoComplete="off"
+              value={answers[ask.name] ?? ''}
+              isDisabled={pending}
+              onChange={(answer) => setAnswers({ ...answers, [ask.name]: answer })}
+            />
           ))}
-          <div className="flex flex-wrap items-center gap-2">
-            <CutPress pending={pending} type="submit" isDisabled={!answered(asks, answers)}>
-              {pending ? 'Starting…' : 'Start'}
-            </CutPress>
-            <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={() => setOpen(false)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
+        </Form>
       ) : (
-        <div>
-          <PendingButton
-            pending={pending}
-            variant="outlined"
-            size="xsmall"
-            icon={fix.kind === 'removes' ? Power : Play}
-            data-fix-press
-            onPress={asks.length > 0 ? () => setOpen(true) : start}
-          >
-            {pressWord(fix, pending)}
-          </PendingButton>
-        </div>
-      )}
-      {refused !== undefined && (
-        <p role="alert" data-fix-refused className="text-body-small break-words text-failure">
-          Not started: {refused}
-        </p>
+        <>
+          <div>
+            <PendingButton
+              pending={pending}
+              variant="outlined"
+              size="xsmall"
+              icon={fix.kind === 'removes' ? Power : Play}
+              data-fix-press
+              onPress={asks.length > 0 ? () => setOpen(true) : start}
+            >
+              {pressWord(fix, pending)}
+            </PendingButton>
+          </div>
+          {refusal}
+        </>
       )}
     </div>
   );

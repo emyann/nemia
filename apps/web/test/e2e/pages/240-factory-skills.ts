@@ -73,13 +73,17 @@ export default {
       const box = page.locator('[data-add-skill]');
       await expectVisible(box, 'Add a skill opens the Add box');
       await expectCount(box.locator('input[type="radio"]:checked'), 0, 'neither a skill nor who gets it is chosen at first');
-      await expectCount(box.locator('[data-add-skill-press][data-disabled]'), 1, 'and Add waits');
+      await expectCount(box.getByRole('button', { name: 'Add', exact: true, disabled: true }), 1, 'and Add waits');
       await expectVisible(box.locator(`[data-add-skill-choice="${id}"]`), `${id}, which the list lacks, is offered`);
       await box.locator(`[data-add-skill-choice="${id}"]`).click();
       await box.locator('[data-add-skill-gets="every-run"]').click();
-      await expectCount(box.locator('[data-add-skill-press]:not([data-disabled])'), 1, 'Add is held until both are chosen, then free');
+      await expectCount(
+        box.getByRole('button', { name: 'Add', exact: true, disabled: false }),
+        1,
+        'Add is held until both are chosen, then free',
+      );
       await photographBothWidths(page, OUT, 'factory-skills', 'add');
-      await box.locator('[data-add-skill-press]').click();
+      await box.getByRole('button', { name: 'Add', exact: true }).click();
       const added = page.locator(`[data-factory-skill="${id}"][data-skill-gets="every-run"]`);
       await expectVisible(added, `${id} is in the list, read Every run`);
       await expectVisible(added.locator('[data-skill-remove]'), 'and has a Remove');

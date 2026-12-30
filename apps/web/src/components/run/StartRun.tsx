@@ -12,10 +12,10 @@ import { ContextPicker, ShowOlder } from '../agent/ContextPicker';
 import { runsMoved } from '@/lib/runWrites';
 import { namespaceOf } from '@/lib/factories';
 import { Reading } from 'ui/parts';
-import { PendingButton, ReadTrouble } from '@/components/look';
+import { Form, FormField, ReadTrouble } from '@/components/look';
 import { listPicked, type Picked, pickOf, type Refusal, refusalOf } from '@/lib/refusal';
 import { RefusalBox } from '../remedy/RefusalBox';
-import { Body, Checkbox, Skeleton, TextField } from 'ui/ds';
+import { Body, Checkbox, Skeleton } from 'ui/ds';
 import { pastLimit, StartInputs } from './StartInputs';
 
 /**
@@ -35,10 +35,10 @@ import { pastLimit, StartInputs } from './StartInputs';
  * which is keyed by the run's state and read again under a key of its own.
  *
  * Files the run is handed (`StartInputs`), as the client hands a start its inputs, are uploaded when Start is pressed, one after another,
- * into the namespace the start goes to, then named among its inputs by their ids (`startRun`, `startCard`); the button says how many
- * are sent. A file past the files api's limit keeps the form from starting. The ids of those uploaded are kept while the form lives, so a
- * start refused for another reason sends none of them again; a start the api took clears them with the brief, and one refused for a file
- * the api keeps no more (`files.unkept`, by the refusal's causes alone) forgets that file's id, so the next press uploads it again.
+ * into the namespace the start goes to, then named among its inputs by their ids (`startRun`, `startCard`); each file listed
+ * says whether it is sent. A file past the files api's limit keeps the form from starting. The ids of those uploaded are kept while the
+ * form lives, so a start refused for another reason sends none of them again; a start the api took clears them with the brief, and
+ * one refused for a file the api keeps no more (`files.unkept`, by the refusal's causes alone) forgets that file's id, so the next press uploads it again.
  *
  * A card's inbox is read again after any answer to its start. Taken, the card stays in it, `started`; refused, it may have left or
  * started behind the page's back — a 404 for a card dropped, a 409 for one started — and this form with it. So the caller given
@@ -51,33 +51,25 @@ export function StartRun({ repo, ...asks }: Asks & { repo?: string }) {
   const { start, refusal, handed, brief, setBrief, after, setAfter, context, setContext } = useStart(asks);
   return (
     <div className="space-y-3">
-      <form
-        aria-label={card ? `Start ${card.name}` : `Start a run of ${workflow.name}`}
-        className={card ? 'space-y-2' : 'space-y-2 border-t border-outline-variant pt-4'}
-        onSubmit={(event) => {
-          event.preventDefault();
-          start.mutate({ workflow: workflow.name, brief, after, context, files: handed.files });
-        }}
-      >
-        <TextField
-          multiline
-          label={card ? 'Brief' : 'Start a run'}
-          value={brief}
-          onChange={setBrief}
-          placeholder="What to do"
-          className="w-full"
-        />
-        <StartInputs {...handed.drawn(start.isPending)} />
-        <AfterPicker selected={after} onChange={setAfter} />
-        <ContextPicker selected={context} onChange={setContext} />
-        <div className="flex flex-wrap items-center gap-3">
-          <StartPress pending={start.isPending} held={!brief.trim() || handed.files.some(pastLimit)}>
-            {startWords(start.isPending, handed.files.length, handed.sent)}
-          </StartPress>
-          <Where workflow={workflow} repo={repo} factory={place?.factory} card={!!card} />
-        </div>
-        {start.isSuccess && <StartedLine id={start.data.id} after={start.variables.after} />}
-      </form>
+      <div className={card ? undefined : 'border-t border-outline-variant pt-4'}>
+        <Form
+          label={card ? `Start ${card.name}` : `Start a run of ${workflow.name}`}
+          action={{
+            label: 'Start',
+            onSend: () => start.mutate({ workflow: workflow.name, brief, after, context, files: handed.files }),
+            pending: start.isPending,
+            isDisabled: !brief.trim() || handed.files.some(pastLimit),
+            quiet: true,
+            beside: <Where workflow={workflow} repo={repo} factory={place?.factory} card={!!card} />,
+          }}
+        >
+          <FormField label={card ? 'Brief' : 'Start a run'} area="small" value={brief} onChange={setBrief} placeholder="What to do" />
+          <StartInputs {...handed.drawn(start.isPending)} />
+          <AfterPicker selected={after} onChange={setAfter} />
+          <ContextPicker selected={context} onChange={setContext} />
+        </Form>
+      </div>
+      {start.isSuccess && <StartedLine id={start.data.id} after={start.variables.after} />}
       {!onRefused && (
         <RefusalBox
           refusal={refusal}
@@ -146,15 +138,6 @@ function useStart({ workflow, card, place, onStarted, onRefused }: Asks) {
   return { start, refusal, handed, brief, setBrief, after, setAfter, context, setContext };
 }
 
-/** The form's Start: it waits while its press is out (`pending`), and is disabled while `held`. */
-function StartPress({ pending, held, children }: { pending: boolean; held: boolean; children: string }) {
-  return (
-    <PendingButton pending={pending} variant="outlined" type="submit" size="xsmall" isDisabled={held}>
-      {children}
-    </PendingButton>
-  );
-}
-
 /** What a start was asked with. */
 type Asked = {
   workflow: string;
@@ -209,12 +192,8 @@ function useHandedFiles() {
     uploading: pending && files.length > 0,
     isDisabled: pending,
   });
-  return { files, sent, sending, refused, clear, drawn };
+  return { files, sending, refused, clear, drawn };
 }
-
-/** What the Start button says: Start, or while pressed, which file of how many it uploads, then Starting. */
-const startWords = (pending: boolean, files: number, sent: number) =>
-  !pending ? 'Start' : files > 0 && sent < files ? `Uploading ${sent + 1} of ${files}…` : 'Starting…';
 
 /**
  * That run `id` was started, linked to its page, and when its steps are filed: on the daemon's next pass, once each of `after` has

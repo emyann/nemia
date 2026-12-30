@@ -131,7 +131,7 @@ export const Cancels: Story = {
     const names = buttonsOf('Nothing to send').map((one) => one.textContent);
     await expect(names, 'after the action').toEqual(['Save', 'Cancel']);
     await expect(buttonsOf('Being sent')[1], 'off while the send is out').toBeDisabled();
-    await userEvent.click(buttonsOf('Nothing to send')[1]!);
+    await userEvent.click(buttonsOf('Nothing to send')[1]);
     await expect(onCancel).toHaveBeenCalledTimes(1);
     await expect(onSend, 'to cancel is not to send').not.toHaveBeenCalled();
     atRest();

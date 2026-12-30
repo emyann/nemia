@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { CutPress } from '@/components/look';
-import { TextField } from 'ui/ds';
+import { Form, FormField } from '@/components/look';
+import { Body } from 'ui/ds';
 
 /**
  * The new way's panel: a name, and an empty repository made for it in Nemia's store, `onMake` handed the name. `pending` while it is
@@ -18,32 +18,32 @@ export function NewRepository({
   const [name, setName] = useState('');
   const ready = /\S/.test(name);
   return (
-    <form
+    <Form
       data-new-repository
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (ready) onMake(name.trim());
+      refusal={
+        refused !== undefined && (
+          <Body component="p" size="small" role="alert" data-volume-refused className="m-0 break-words text-failure">
+            {refused}
+          </Body>
+        )
+      }
+      action={{
+        label: 'Make',
+        onSend: () => {
+          if (ready) onMake(name.trim());
+        },
+        pending,
+        isDisabled: !ready,
       }}
     >
-      <TextField
+      <FormField
         label="Name"
         placeholder="my-app"
-        supportingText="Lowercase letters, digits, ., - and _."
+        hint="Lowercase letters, digits, ., - and _."
         value={name}
         onChange={setName}
         isDisabled={pending}
       />
-      {refused !== undefined && (
-        <p role="alert" data-volume-refused className="m-0 text-body-small break-words text-failure">
-          {refused}
-        </p>
-      )}
-      <div>
-        <CutPress type="submit" data-new-make isDisabled={!ready} pending={pending}>
-          Make
-        </CutPress>
-      </div>
-    </form>
+    </Form>
   );
 }

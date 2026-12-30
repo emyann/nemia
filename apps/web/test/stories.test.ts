@@ -216,7 +216,8 @@ test("REFUSED: a control drawn by hand, by its element, an input by the look's C
 
 test("REFUSED: a feature that draws a form of its own; the look's Form, and a form the look or a vendored part draws, pass", () => {
   const own = "// @ts-nocheck\nconst X = () => (<div><form aria-label='X'><b /></form></div>);";
-  const theirs = "import { Form } from '@/components/look';\nconst say = 'a <form> of its own';\nconst X = () => <Form label='X'>{say}</Form>;";
+  const theirs =
+    "import { Form } from '@/components/look';\nconst say = 'a <form> of its own';\nconst X = () => <Form label='X'>{say}</Form>;";
   const feature = 'apps/web/src/components/run/X.tsx';
   assert.equal(ownForms(feature, own), true);
   assert.equal(ownForms(feature, theirs), false, "the look's Form, and the word in a text");

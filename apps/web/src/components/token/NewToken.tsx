@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocalTimeZone, today, type CalendarDate } from '@internationalized/date';
 import { expiresAtOf, OWNER_USER, type TokenMinted } from 'objects';
-import { Body, Button, DatePicker, Label } from 'ui/ds';
+import { Body, Button, DatePicker } from 'ui/ds';
 import { CopyId, RadioTile, RadioTileGroup, Refusal } from 'ui/parts';
-import { CutPress, CutTextField } from '@/components/look';
+import { CutTextField, Form, FormSection } from '@/components/look';
 import { BarPanel } from '../frame/BarPanel';
 import { mintToken, tokensQuery, whoamiQuery } from '@/lib/api/tokens';
 
@@ -13,17 +13,6 @@ const EXPIRIES = ['30d', '90d', 'date', 'never'] as const;
 
 /** One of `EXPIRIES`. */
 type Expiry = (typeof EXPIRIES)[number];
-
-/** A fieldset's legend, in the form's small caps. */
-function Legend({ children }: { children: string }) {
-  return (
-    <legend>
-      <Label size="small" component="span" className="uppercase text-on-surface-variant">
-        {children}
-      </Label>
-    </legend>
-  );
-}
 
 /** The token just made, shown once with its Copy, and the Done that clears it. */
 function Made({ made, onDone }: { made: TokenMinted; onDone: () => void }) {
@@ -55,12 +44,10 @@ function ExpiresField(props: {
   onDate: (date: CalendarDate | null) => void;
 }) {
   return (
-    <fieldset className="flex flex-col gap-2">
-      <Legend>Expires</Legend>
+    <FormSection legend="Expires">
       <RadioTileGroup
         aria-label="Expires"
         layout="column"
-        className="mt-2"
         value={props.expiry}
         onChange={(value) => props.onExpiry(EXPIRIES.find((each) => each === value) ?? '30d')}
       >
@@ -78,7 +65,7 @@ function ExpiresField(props: {
           className="max-w-sm"
         />
       )}
-    </fieldset>
+    </FormSection>
   );
 }
 
@@ -116,16 +103,17 @@ function NewToken() {
     create.mutate({ name: name.trim(), user: user.trim(), ...(expiresAt === null ? {} : { expiresAt }) });
   };
   return (
-    <section data-new-token aria-label="New token" className="flex flex-col gap-4">
-      <CutTextField label="Name" value={name} onChange={setName} placeholder="ops-laptop" />
-      <CutTextField label="User" value={user} onChange={setUser} placeholder={OWNER_USER} />
-      <ExpiresField expiry={expiry} onExpiry={setExpiry} date={date} onDate={setDate} />
-      <div>
-        <CutPress data-new-token-create pending={create.isPending} isDisabled={!ready} onPress={press}>
-          {create.isPending ? 'Creating…' : 'Create token'}
-        </CutPress>
-      </div>
-      {create.isError && <Refusal error={create.error} not="Not created" />}
+    <section className="flex flex-col gap-4">
+      <Form
+        data-new-token
+        label="New token"
+        refusal={create.isError && <Refusal error={create.error} not="Not created" />}
+        action={{ label: 'Create token', onSend: press, pending: create.isPending, isDisabled: !ready }}
+      >
+        <CutTextField label="Name" value={name} onChange={setName} placeholder="ops-laptop" />
+        <CutTextField label="User" value={user} onChange={setUser} placeholder={OWNER_USER} />
+        <ExpiresField expiry={expiry} onExpiry={setExpiry} date={date} onDate={setDate} />
+      </Form>
       {made && (
         <Made
           made={made}

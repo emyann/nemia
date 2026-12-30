@@ -54,7 +54,7 @@ export function AddTriggerForm({
           No workflows
         </Body>
         <div>
-          <Button variant="outlined" data-add-trigger-cancel onPress={onCancel}>
+          <Button variant="outlined" onPress={onCancel}>
             Cancel
           </Button>
         </div>

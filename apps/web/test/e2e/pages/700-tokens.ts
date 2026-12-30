@@ -59,7 +59,7 @@ async function creates(page: Page) {
   await form.getByRole('textbox', { name: 'User' }).fill('operator');
   const [answered] = await Promise.all([
     page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/tokens', { timeout: WAIT_MS }),
-    form.locator('[data-new-token-create]').click(),
+    form.getByRole('button', { name: 'Create token' }).click(),
   ]);
   if (answered.status() !== 201) throw new Refused(`the api creates ${MADE} — POST answered ${answered.status()}`);
   await expectVisible(page.locator(`[data-new-token-created="${MADE}"]`), 'the token is shown once');

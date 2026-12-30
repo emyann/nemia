@@ -23,7 +23,7 @@ export interface FormAction {
   readonly quiet?: boolean;
 }
 
-/** The row at a form's foot: the press that sends it, filled unless quiet, Discard changes, Cancel, the note, and what stands beside them. */
+/** The row at a form's foot: the press that sends it, filled unless quiet, Discard changes, Cancel, the note, and what else it holds. */
 function ActionRow({ action: { label, pending, isDisabled, onDiscard, onCancel, note, beside, quiet = false } }: { action: FormAction }) {
   return (
     <div className="flex flex-wrap items-center gap-3">

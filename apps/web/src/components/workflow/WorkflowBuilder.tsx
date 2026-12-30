@@ -37,7 +37,7 @@ import { ringed } from 'ui/facts/meaning';
 import { FLOOR_BOX } from '../../lib/classes';
 import { cn } from '../../lib/utils';
 import { Reading } from 'ui/parts';
-import { CutPress, PendingButton, ReadTrouble } from '@/components/look';
+import { CutPress, Form, FormField, FormFields, PendingButton, ReadTrouble } from '@/components/look';
 import { Button, Skeleton, TextField } from 'ui/ds';
 import { troubleLine } from '@/lib/api/read';
 
@@ -570,32 +570,36 @@ function AddStep({
   const [name, setName] = useState('');
   const [body, setBody] = useState('');
   const refused = name ? nameRefusal(steps, name) : null;
+  const ready = !nameRefusal(steps, name) && body.trim() !== '';
 
   return (
-    <form
-      aria-label="Add a step"
-      className="space-y-2 border border-dashed border-outline p-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!nameRefusal(steps, name) && body.trim()) onAdd(name, body);
-      }}
-    >
-      <div className="grid gap-2 @md/page:grid-cols-[12rem_minmax(0,1fr)]">
-        <div className="space-y-1">
-          <TextField label="Step name" value={name} onChange={setName} placeholder="verify" inputClassName="font-mono" />
-          {refused && <p className="text-body-small text-failure">{refused}</p>}
-        </div>
-        <TextField label="Instructions" multiline value={body} onChange={setBody} />
-      </div>
-      <div className="flex gap-2">
-        <Button type="submit" variant="outlined" size="xsmall" isDisabled={Boolean(nameRefusal(steps, name)) || !body.trim()}>
-          Add
-        </Button>
-        <Button variant="outlined" size="xsmall" onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+    <div className="border border-dashed border-outline p-3">
+      <Form
+        label="Add a step"
+        action={{
+          label: 'Add',
+          onSend: () => {
+            if (ready) onAdd(name, body);
+          },
+          pending: false,
+          isDisabled: !ready,
+          onCancel,
+          quiet: true,
+        }}
+      >
+        <FormFields>
+          <FormField
+            mono
+            label="Step name"
+            value={name}
+            onChange={setName}
+            placeholder="verify"
+            {...(refused ? { isInvalid: true, errorMessage: refused } : {})}
+          />
+          <FormField label="Instructions" area="small" value={body} onChange={setBody} />
+        </FormFields>
+      </Form>
+    </div>
   );
 }
 

@@ -29,7 +29,7 @@ function NothingToSchedule({ none, onCancel }: { none: boolean; onCancel: () => 
         {none ? 'No workflows' : 'Every workflow has a schedule. Remove one first.'}
       </Body>
       <div>
-        <Button variant="outlined" data-add-schedule-cancel onPress={onCancel}>
+        <Button variant="outlined" onPress={onCancel}>
           Cancel
         </Button>
       </div>

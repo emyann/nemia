@@ -188,8 +188,8 @@ and forgetting to wire it in:
   (`tools/guards/stand.ts`) says so, one job-level `if:` skips every job of work, the gate takes them skipped for that answer alone, and the
   run's summary names the commit and the run it stands on. gitleaks scans every push all the same, since it reads commits and not the tree.
   GitHub lets a run restore the caches of its own branch and of main alone, and a push that stands proves no contract, so
-  `.github/workflows/verdicts.yml` takes the verdicts the head's own run handed on as artifacts and saves them under main, where the next
-  pull request finds them.
+  `.github/workflows/verdicts.yml` takes the verdicts the head's own run handed on as artifacts and saves them under main, by a
+  key only main saves by, where the next pull request finds them beside its own.
   A dispatch on the `release` branch, made once main's own run has ended (`release-ci.yml`), stands on that run where it was green and the
   branch adds the version alone: `guards`, the one job the version reaches, runs, and the others are skipped. A dispatch on any other
   branch, main included, runs every job. Each job writes one line to the run's summary page saying whether it ran and why, which is where

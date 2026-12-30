@@ -2,7 +2,7 @@
  * A check turn's record, `<home>/turns/<id>.json`: which harness it runs through, the runtime's task that runs it, and when it was
  * started — what `turnOf` reads the turn back by, and the readiness read the harness's latest by (`latestTurnRecord`). Written whole
  * by a temporary file and a rename. Beside it, `<home>/turns/<id>/` is the turn's working folder, its own, since its session writes it and
- * no record of a turn may be a session's to write.
+ * no record of a turn may be a session's to write. Both are removed once the turn's task is forgotten (`forget/own/sweep.verb.ts`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,21 +59,40 @@ export function readTurnRecord(home: string, id: string) {
 }
 
 /**
+ * Every check turn's record of the store at `home` that reads, in no order; none where no turn was started.
+ * @param home The store's root folder.
+ */
+export function turnRecords(home: string) {
+  let names: string[];
+  try {
+    names = fs.readdirSync(turnsDir(home));
+  } catch {
+    return [];
+  }
+  return names.flatMap((name) => {
+    if (!name.endsWith('.json')) return [];
+    const record = readTurnRecord(home, name.slice(0, -'.json'.length));
+    return record === undefined ? [] : [record];
+  });
+}
+
+/**
+ * Removes the working folder of a turn whose task the engine has forgotten, then its record, so a removal cut short leaves the record that
+ * names the folder; nothing where there is none.
+ * @param home The store's root folder.
+ * @param id The turn's id, as its record holds it.
+ */
+export function removeTurnRecord(home: string, id: string) {
+  fs.rmSync(path.join(turnsDir(home), id), { recursive: true, force: true });
+  fs.rmSync(path.join(turnsDir(home), `${id}.json`), { force: true });
+}
+
+/**
  * The record of the turn last started through `harness`, by its start, or undefined where none was.
  * @param home The store's root folder.
  * @param harness The harness's name.
  */
 export function latestTurnRecord(home: string, harness: string) {
-  let names: string[];
-  try {
-    names = fs.readdirSync(turnsDir(home));
-  } catch {
-    return undefined;
-  }
-  const records = names.flatMap((name) => {
-    if (!name.endsWith('.json')) return [];
-    const record = readTurnRecord(home, name.slice(0, -'.json'.length));
-    return record !== undefined && record.harness === harness ? [record] : [];
-  });
+  const records = turnRecords(home).filter((record) => record.harness === harness);
   return records.reduce<TurnRecord | undefined>((last, r) => (last === undefined || r.startedAt > last.startedAt ? r : last), undefined);
 }

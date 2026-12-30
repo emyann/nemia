@@ -5901,6 +5901,7 @@ holding a concurrency slot forever.
 | `src/cancel/cancel.verb.ts`, `src/retry/retry.verb.ts`, `src/gate/gate.verb.ts`, `src/say/say.verb.ts`, `src/wait/wait.verb.ts`, `src/round/round.verb.ts` | what a person asks of a run: the programs `cancelRun`, `retryRun`, `approveRun`, `sayRun`, `roundRun`, `acceptRun`, `hold`, `unhold` and `release` (`src/wait/release.verb.ts`) |
 | `src/forget/forget.verb.ts` | a run forgotten (`wf rm`): the program `forgetRun`, and what it would forget of the engine's tasks of each run, counted dry for `wf prune` (`runsForgetting`) |
 | `src/forget/forgetting/forgetting.verb.ts` | the engine's tasks of a removed run forgotten through the runtime's `forget`: by `wf rm` (`forgetTasks`), and by the tick for what had not settled (`finishForgetting`); asked dry by `runsForgetting` (`engineForgetting`) |
+| `src/forget/own/own.ts`, `src/forget/own/sweep.verb.ts` | the tasks Nemia files for itself, of no run: which may be forgotten, pure (`jobsLetGo`, `programsLetGo`, proved by `contracts/own-tasks.contract.ts`), and the daemon's sweep that forgets them and removes their records (`ownTasksSweep`) |
 | `src/forget/prune/prune.verb.ts` | a finished run's worktrees pruned (`prune`, `wf prune`) |
 | `src/forget/prune/left-behind.verb.ts` | what a finished run left running ended by the teardown sweep, said on the feed, and the processes that hold a worktree answered (`endLeftBehind`, `LEFT_GRACE`) |
 | `src/list/list.verb.ts` | what a person reads of the runs: `wf get runs` (`list`) |

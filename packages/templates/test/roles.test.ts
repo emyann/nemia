@@ -60,7 +60,7 @@ const CALLS: ReadonlyArray<readonly [string, GrantCaller, readonly GrantRequest[
     (name) => [`agent ${name}`, agent(name), [...READS, ...MORE_READS, call('get', 'runs', 'steps'), call('create', 'proposals')]] as const,
   ),
   ['agent grace', agent('grace', 'implement'), [...READS, ...MORE_READS]],
-  ...['land', 'ci-watch'].map(
+  ...['github'].map(
     (name) =>
       [
         `program ${name}`,
@@ -68,6 +68,7 @@ const CALLS: ReadonlyArray<readonly [string, GrantCaller, readonly GrantRequest[
         [
           call('get', 'health', null, null),
           call('get', 'discovery', null, null),
+          call('get', 'factories'),
           call('list', 'runs'),
           call('watch', 'runs'),
           call('get', 'runs', null, null),

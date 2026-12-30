@@ -11,7 +11,7 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   job's claims: for a job that runs a turbo task, that task's `inputs` in `turbo.json` and the folders of the workspaces its workspace
   depends on (the guards': `guards#test`, `agent-orchestrator` and through it `agent-runtime`), and for `typecheck` each workspace's
   `test` inputs besides, since it checks the tests and what they import; for `lint`, `e2e`, `e2e-look`, `e2e-stories` and each
-  `contracts <leg>`, the table in `due.ts` (`WRITTEN`, `PROVED`, the files a contracts leg proves in a workspace it does not claim whole, `LINT_SKIPS`, `LINT_CONFIGS`, `LINT_READS`: every tsconfig and manifest, which the type-aware rules resolve through), which `test/due.test.ts` holds to
+  `contracts <leg>`, the table in `due.ts` (`WRITTEN`, `PROVED`, the files a contracts leg proves in a workspace it does not claim whole, `READ`, the files of a job that claims no workspace whole, as `wall-carried`, which builds the bubblewrap a release carries and runs the wall's real tests on it, `LINT_SKIPS`, `LINT_CONFIGS`, `LINT_READS`: every tsconfig and manifest, which the type-aware rules resolve through), which `test/due.test.ts` holds to
   `tools/contracts/legs.ts` and `.oxfmtrc.json`. It fails closed: a path in its `EVERYWHERE` (the lockfile, `turbo.json`, `ci.yml`,
   `due.ts` itself), a path no job claims, an event with no range, a branch's first push and a range git cannot resolve are due for
   every job. A range that changes only workspaces' own `test` and `build` entries of `turbo.json` is due the jobs that run them and no

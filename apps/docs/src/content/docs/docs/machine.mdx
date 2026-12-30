@@ -43,17 +43,20 @@ needs a toolchain. Nemia doesn't assume any language.
 
 ## The wall around each session
 
-Each session runs inside a wall that keeps it to the folders it was given. macOS has what it needs. Linux and WSL need bubblewrap:
+Each session runs inside a wall that keeps it to the folders it was given. macOS has what it needs. On Linux and WSL the wall is bubblewrap,
+which comes with Nemia. If your machine has its own, Nemia uses that one.
+
+Ubuntu 24.04 and later restrict user namespaces, which bubblewrap needs. There, install Ubuntu's own package first:
 
 ```bash
 sudo apt-get install bubblewrap
 ```
 
-Use `dnf` or `pacman` where that is your package manager. Ubuntu 23.10 and later also restrict user namespaces, which bubblewrap needs.
-`nemia doctor` shows the exact commands for your machine. If it shows two ways to allow them, prefer the first: it opens them to
-bubblewrap alone, the second to every program. Until the wall works, no session starts, and each run says what it waits on.
+Then allow it to make user namespaces: `nemia doctor` shows the exact commands for your machine. If it shows two ways to allow them,
+prefer the first: it opens them to bubblewrap alone, the second to every program. Until the wall works, no session starts, and each run
+says what it waits on.
 
-If you can't install it, you can let sessions run without a wall. Every session on this server can then read and write everything your
+If you can't do that, you can let sessions run without a wall. Every session on this server can then read and write everything your
 user can.
 
 ```bash

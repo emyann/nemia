@@ -33,12 +33,13 @@ The installer checks the machine first. It needs git, tar, curl or wget, and sha
 systemd's user manager and cgroup v2, which the service and per-session memory limits need. If one is missing, it warns you instead
 of stopping.
 
-It doesn't need root, and nothing is installed system-wide. On Linux and WSL, sessions also need bubblewrap, for the
-[wall](/docs/machine/#the-wall-around-each-session) around each one: `sudo apt-get install bubblewrap`.
+It doesn't need root, and nothing is installed system-wide. On Linux and WSL, the
+[wall](/docs/machine/#the-wall-around-each-session) around each session is bubblewrap, which comes with the release. Ubuntu 24.04 and
+later need one more step, which that page gives.
 
 ## What it installs
 
-Each Nemia release is one archive per platform. It includes its own Node, the code, the production dependencies, the board's built
+Each Nemia release is one archive per platform. It includes its own Node, bubblewrap on Linux, the code, the production dependencies, the board's built
 pages, and the templates.
 
 It downloads the archive for this machine and the release's checksums, rejects an archive whose checksum doesn't

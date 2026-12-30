@@ -5,19 +5,20 @@
  * `node tools/release/archive.ts --platform <p> --tag <vX.Y.Z> --source <download base> --out <dir>`, run in a checkout at the tag on a
  * machine of that platform: `npm ci` and the board's build in the checkout, the tracked tree copied by `git archive` beside the built
  * board, production dependencies alone installed in the copy (`npm ci --omit=dev`), the pinned Node of `node.json` fetched and verified
- * into `node/`, then `pack`: the SDK's platform packages taken out of the tree (`dropHarnessBinaries`: a release carries no harness, a
- * person activates one with `nemia doctor fix`), `bin/nemia`, `release.json`, the tar.gz with its entries at its root, and its
- * `SHA256SUMS` line. Given `--tree <dir> --node <dir>` it packs that tree with that Node and builds nothing, which is
- * how `tools/guards/test/install.test.ts` makes an archive with no network.
+ * into `node/`, on Linux bubblewrap built from its pinned source (`bwrap.ts`), then `pack`: the SDK's platform packages taken
+ * out of the tree (`dropHarnessBinaries`: a release carries no harness, a person activates one with `nemia doctor fix`), `bin/nemia`,
+ * `release.json`, the tar.gz with its entries at its root, and its `SHA256SUMS` line. Given `--tree <dir> --node <dir>` it packs that
+ * tree with that Node and builds nothing, which is how `tools/guards/test/install.test.ts` makes an archive with no network.
  *
  * Exit codes: 0 written, 1 refused or failed (the line says what to do), 2 an argument it does not take.
  */
 import { spawnSync } from 'node:child_process';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { builtBwrap, layBwrap } from './bwrap.ts';
+import { fetched, Refusal, run, sha256Of } from './pinned.ts';
 
 /** The platforms a release is built for, as `process.platform`-`process.arch` names them. */
 export const PLATFORMS = ['linux-x64', 'linux-arm64', 'darwin-x64', 'darwin-arm64'] as const;
@@ -28,9 +29,6 @@ type NodePin = { version: string; source: string; sha256: Record<Platform, strin
 
 const HERE = import.meta.dirname;
 const ROOT = path.join(HERE, '..', '..');
-
-/** The bound on one command: `npm ci` on a cold runner is the slowest. */
-const CALL_MS = 20 * 60_000;
 
 /**
  * The launcher at `bin/nemia`: POSIX sh that follows its own path through every symlink (`~/.local/bin/nemia`, then
@@ -51,9 +49,6 @@ root=$(cd "$(dirname "$self")/.." && pwd -P)
 exec "$root/node/bin/node" "$root/apps/cli/bin/nemia.ts" "$@"
 `;
 
-/** A refusal: its message says what to do, and the tool exits 1 with it. */
-class Refusal extends Error {}
-
 /** An argument the tool does not take: it exits 2 with the usage. */
 class Usage extends Refusal {}
 
@@ -65,18 +60,6 @@ export const platformOf = (name: string | undefined) => {
   const found = PLATFORMS.find((each) => each === name);
   if (found === undefined) throw new Refusal(`no platform ${String(name)}: pass --platform as one of ${PLATFORMS.join(', ')}`);
   return found;
-};
-
-/** The sha256 of a file, in hex. */
-export const sha256Of = (file: string) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-
-/** Runs `command` in `cwd`, inheriting the output, and refuses on a non-zero exit, naming the command. */
-const run = (command: string, args: string[], cwd: string) => {
-  const ran = spawnSync(command, args, { cwd, stdio: 'inherit', timeout: CALL_MS });
-  if (ran.status !== 0)
-    throw new Refusal(
-      `${command} ${args.join(' ')} failed in ${cwd} (${ran.error?.message ?? `exit ${String(ran.status)}`}): fix it and run again`,
-    );
 };
 
 /**
@@ -128,10 +111,11 @@ export const dropHarnessBinaries = (tree: string) => {
   return dropped;
 };
 
-/** What `pack` writes into a tree and from it. */
+/** What `pack` writes into a tree and from it; `bwrap` is the folder `builtBwrap` makes, absent for macOS, whose wall ships with it. */
 export type Packed = {
   tree: string;
   node: string;
+  bwrap?: string | undefined;
   platform: Platform;
   tag: string;
   source: string;
@@ -142,13 +126,14 @@ export type Packed = {
 
 /**
  * Packs `tree` as the release of `tag` for `platform`: the SDK's platform packages taken out (`dropHarnessBinaries`), `node` copied
- * to `node/`, the launcher to `bin/nemia`, `release.json` written
+ * to `node/`, `bwrap` where it is given to `bwrap/`, the launcher to `bin/nemia`, `release.json` written
  * last into the tree, then `<out>/nemia-<tag>-<platform>.tar.gz` with the tree's entries at its root and `<out>/SHA256SUMS` holding its
  * one line. Returns the archive's path.
  */
 export const pack = (given: Packed) => {
   dropHarnessBinaries(given.tree);
   fs.cpSync(given.node, path.join(given.tree, 'node'), { recursive: true, verbatimSymlinks: true });
+  if (given.bwrap !== undefined) layBwrap(given.bwrap, given.tree);
   fs.mkdirSync(path.join(given.tree, 'bin'), { recursive: true });
   fs.writeFileSync(path.join(given.tree, 'bin', 'nemia'), LAUNCHER, { mode: 0o755 });
   const release = {
@@ -176,13 +161,7 @@ const fetchNode = async (platform: Platform, work: string) => {
   const pin = nodePin();
   const base = `node-v${pin.version}-${platform}`;
   const url = `${pin.source}/v${pin.version}/${base}.tar.gz`;
-  const answer = await fetch(url, { signal: AbortSignal.timeout(CALL_MS) });
-  if (!answer.ok) throw new Refusal(`GET ${url} answered ${answer.status}: check node.json's version and source`);
-  const tarball = path.join(work, `${base}.tar.gz`);
-  fs.writeFileSync(tarball, Buffer.from(await answer.arrayBuffer()));
-  const got = sha256Of(tarball);
-  if (got !== pin.sha256[platform])
-    throw new Refusal(`${url} has sha256 ${got}, not node.json's ${pin.sha256[platform]}: take the line from its SHASUMS256.txt`);
+  const tarball = await fetched({ url, sha256: pin.sha256[platform], pin: 'node.json' }, path.join(work, `${base}.tar.gz`));
   run('tar', ['-xzf', tarball, '-C', work], work);
   return path.join(work, base);
 };
@@ -246,7 +225,8 @@ const archive = async (flags: Record<string, string>) => {
   try {
     const tree = buildTree(work);
     const node = await fetchNode(platform, work);
-    return pack({ tree, node, platform, tag, source, commit: commitOf(), builtAt, out });
+    const bwrap = platform.startsWith('linux-') ? await builtBwrap(work) : undefined;
+    return pack({ tree, node, bwrap, platform, tag, source, commit: commitOf(), builtAt, out });
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }

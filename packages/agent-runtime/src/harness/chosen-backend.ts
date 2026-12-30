@@ -7,13 +7,13 @@
 import type { StartsOnOf } from '../../contracts/wall-start.contract.ts';
 import type { Backend } from './backend.ts';
 import { hostBackend } from './host.ts';
-import { UNREAD, wallBackend, wallLast, type WallAt, type WallRead } from './wall-backend.ts';
+import { UNREAD, wallBackend, wallLast, type WallAt } from './wall-backend.ts';
 
 /** Leave to run bare, the layer above's: whether a session may, asked at each start, and what a refused one is told to do. */
 export type BareLeave = { readonly allowed: () => boolean; readonly words: string };
 
-/** Where the two backends are built, the leave to run bare, and how the machine's wall is read (`wallLast` where a test gives none). */
-export type ChosenAt = WallAt & { readonly bare?: BareLeave | undefined; readonly read?: () => WallRead | undefined };
+/** Where the two backends are built, and the leave to run bare. */
+export type ChosenAt = WallAt & { readonly bare?: BareLeave | undefined };
 
 /**
  * Where one session starts: in the wall wherever the machine makes one, else bare where it may, else nowhere.
@@ -29,7 +29,8 @@ export const startsOn: StartsOnOf = (wall, mayRunBare) => (wall === 'walls' ? 'w
  * @param at Where the two are built, whether a session may run bare (absent: every session may), and the wall's read.
  */
 export const chosenBackend = (at: ChosenAt) => {
-  const { bare, read = wallLast, ...where } = at;
+  const { bare, ...where } = at;
+  const read = where.read ?? wallLast;
   const wall = wallBackend(where);
   const host = hostBackend(where);
   return {

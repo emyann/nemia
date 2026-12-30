@@ -162,10 +162,10 @@ export const factoryPlan = (over: Partial<FactoryAddPlan> = {}) =>
       addOns: [{ name: 'night-shift', source: 'night-shift', version: '2.2.0', digest: 'sha256:3' }],
     },
     installs: {
-      runs: ['carried/furnace-temperature-and-floor-check.ts', 'grind/pour: npm run weigh'],
+      runs: ['carried file furnace-temperature-and-floor-check.ts', 'a command of grind/pour'],
       roles: [],
       servers: ['github'],
-      steps: ['add grind/pour', 'add grind/pack'],
+      steps: ['adds grind/pack', 'adds grind/pour'],
       reads: ['miller'],
       settings: ['heat=3'],
     },

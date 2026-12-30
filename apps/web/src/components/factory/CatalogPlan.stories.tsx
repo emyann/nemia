@@ -105,7 +105,7 @@ export const Previewed: Story = {
     await expect(plan.querySelector('[data-plan-template]')).toHaveTextContent(`${MILL_SOURCE}1.4.0at 1234567`);
     await expect(plan.querySelector('[data-trust="unreviewed"]')).toBeVisible();
     await expect(plan.querySelector('[data-plan-section="addons"]')).toHaveTextContent('night-shift 2.2.0');
-    await expect(plan.querySelector('[data-plan-installs="runs"]')).toHaveTextContent('npm run weigh');
+    await expect(plan.querySelector('[data-plan-installs="runs"]')).toHaveTextContent('a command of grind/pour');
     await expect(plan.querySelector('[data-plan-installs="roles"]'), 'a kind it installs none of is not drawn').toBeNull();
     await expect(plan.querySelector('[data-person-only]')).toBeNull();
     await expect(plan.querySelector('[data-plan-template]')).toHaveFocus();

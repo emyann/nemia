@@ -46,7 +46,7 @@ function held(name: string) {
     settings?: Record<string, unknown>;
   };
   const wiring = JSON.parse(fs.readFileSync(path.join(tree, 'factory.json'), 'utf8')) as { programs: Record<string, { writes: string[] }> };
-  const files = fs.readdirSync(tree, { recursive: true, encoding: 'utf8' }).filter((file) => /binding\.yaml$/.test(file));
+  const files = fs.readdirSync(tree, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('binding.yaml'));
   const bound = files.flatMap((file) => {
     const said = yaml.load(fs.readFileSync(path.join(tree, file), 'utf8')) as { spec: { subjects?: { kind: string; name: string }[] } };
     const programs = (said.spec.subjects ?? []).filter(({ kind }) => kind === 'Program').map((one) => one.name);

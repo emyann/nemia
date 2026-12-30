@@ -1,12 +1,13 @@
 /**
  * `node pull-request.ts declares-ci` — whether a CI context will judge this round, which the `local` check of the implement steps asks:
  * exit 0 where `HEAD`'s tree, or else the base's as the repository's own checkout has it (`main-worktree/HEAD`), declares a CI workflow
- * under `.github/workflows` (`declaresCi`, `declares-ci.ts`), and 1 where neither does, so the check runs the factory's local check, no context
- * being to come. A change that removes the base's CI workflow is still waited on: the gate is the base's, and no change turns it off.
+ * under `.github/workflows` (`declaresCi`, `declares-ci.ts`), and 1 where neither does, so the check runs the factory's local check, no
+ * context being to come. A change that removes the base's CI workflow is still waited on: the gate is the base's, and no change turns it off.
  *
  * It reads git alone, with no network and no sign-in, so it answers the same inside a wall. The push and the pull request are the
- * program `github`'s. It imports its sibling `declares-ci.ts` and no other: a run freezes the carried folder whole (`$WF_CARRIED_FILES`), so they are beside it wherever it runs. The template's own files ask whether this one is there to tell a
- * factory that lands on GitHub, so it keeps its name.
+ * program `github`'s. It imports its sibling `declares-ci.ts` and no other: a run freezes the carried folder whole
+ * (`$WF_CARRIED_FILES`), so it is beside it wherever it runs. The template's own files ask whether this one is there to tell a factory
+ * that lands on GitHub, so it keeps its name.
  */
 import { spawnSync } from 'node:child_process';
 import { declaresCi } from './declares-ci.ts';

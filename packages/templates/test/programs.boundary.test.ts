@@ -144,7 +144,7 @@ test("a command of one run that does not end holds up no other run's push or CI,
     stdio: 'ignore',
   });
   onTestFinished(() => void child.kill('SIGKILL'));
-  put(served('r-1', { repo: w.repo, workspace: first.run, startedAt: '2026-11-27T10:00:00Z' }) as unknown as ServedRun);
+  put(served('r-1', { repo: w.repo, workspace: first.run, startedAt: '2026-11-27T10:00:00Z' }));
   await until('r-1 exec');
   put({
     metadata: { name: 'r-2' },

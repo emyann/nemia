@@ -1,5 +1,5 @@
 /**
- * The condition `pushed` of a step's try, which `ci-watch.ts` writes: the step's branch on `origin` at its commit, and the one pull
+ * The condition `pushed` of a step's try, which the program `github` answers: the step's branch on `origin` at its commit, and the one pull
  * request CI judges, opened or brought up to date from the step's closeout (`title`, `description`) and labelled from its run's labels.
  * It acts on the host, with the machine's sign-in to GitHub, so no session and no check needs one. What is done is `pushedWrite`'s
  * (`ci-write.ts`): this module reads the world, does the act it answers, reads again and asks again, until the answer ends the pass.

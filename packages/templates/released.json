@@ -5,7 +5,7 @@
   },
   "add-ons/github": {
     "version": "4.0.0",
-    "digest": "sha256:6c53a71fea9ae92d9281c47037f893b9141134a03d9a6872d70630f668e76e66"
+    "digest": "sha256:4c5bcf483297ca8f6d406e84e97e6294127f6ff6a2c151e0ca866d4a8ee5d9e4"
   },
   "add-ons/local-landing": {
     "version": "4.0.0",
@@ -21,6 +21,6 @@
   },
   "sdlc": {
     "version": "22.0.0",
-    "digest": "sha256:32741f6f085bb8227222d4de9c1cfb1b78ca0d4d814a3ee1b164575541e661ee"
+    "digest": "sha256:fae23f1bed5edd4f2c6627de579b43c40fcb3552e59e2d23b1be043d95ce6f2f"
   }
 }

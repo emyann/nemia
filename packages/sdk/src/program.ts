@@ -23,7 +23,7 @@ export type EventHook = {
   readonly hook: (call: EventCall<SettingTypes, EventName>) => unknown;
 };
 
-/** The hook that answers a condition of a step, the states it says, undefined where it declares none, and whether it looks at an answer again. */
+/** The hook that answers a condition of a step, the states it says (undefined where it declares none), and whether it looks again. */
 export type ConditionHook = {
   readonly name: string;
   readonly states: readonly Code[] | undefined;

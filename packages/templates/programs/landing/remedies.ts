@@ -1,12 +1,12 @@
 /**
- * The fixes the landing's programs write beside a False they leave to a person (`nemia condition --remedies`): each of them, said once, so
- * the message beside it says only why. A command of Nemia's is an act, its name in the commands table and its arguments; a step outside
- * Nemia is a hint, with the page it is done on where it has one, and is always followed by the recheck that reads the world again once it
- * is done (`mended`). A False for a retry carries none: the step's next session answers it, and reads what to do in its message.
+ * The fixes the landing's programs write beside a False they leave to a person (`remedies` of a condition's answer): each of them, said
+ * once, so the message beside it says only why. A command of Nemia's is an act, its name in the commands table and its arguments; a step
+ * outside Nemia is a hint, with the page it is done on where it has one, and is always followed by the recheck that reads the world
+ * again once it is done (`mended`). A False for a retry carries none: the step's next session answers it, and reads what to do in its
+ * message.
  *
- * `nemia condition` refuses a fix whose command it would not take, and the condition is then never written: `test/remedies.test.ts`
- * has each one judged by Nemia's own readers. Pure. The type of a fix is `objects`' own, taken by a whole `import type`, which the
- * run's type stripping erases, so the frozen copy loads nothing of it.
+ * Nemia refuses a fix whose command it would not take, and the condition is then never written: `test/remedies.test.ts` has each one
+ * judged by Nemia's own readers. Pure. The type of a fix is `objects`' own, taken by a whole `import type`, which the build erases.
  */
 import type { Act, Remedy } from 'objects';
 

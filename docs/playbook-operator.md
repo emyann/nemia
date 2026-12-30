@@ -336,7 +336,7 @@ rm "$S"/node_modules; git worktree remove "$S"
   pause standing only until the daemon's next pass, which lifts it (the daemon's log says so); `nemia service status` shows whether
   a pause still stands. A start that leaves the unit with no process is refused (exit 2) saying the service is not running and naming
   `systemctl --user start <unit>`, which starts it; the restart's pause stands until that daemon's first pass lifts it.
-- **Main is fast-forwarded by the run**, not by hand: sdlc's landing program (`land`, which the factory runs beside `ci-watch`) merges the pull
+- **Main is fast-forwarded by the run**, not by hand: the landing add-on's program (`github`) merges the pull
   request on GitHub, then runs `git fetch origin && git merge --ff-only origin/main` in the owner's checkout where it is clean on `main` and
   behind it. Nothing is pushed afterwards, and GitHub deletes the head branch. Where the checkout is not clean on `main`, the merge stands and
   the program says so in the condition's words; the next landing brings it up.
@@ -355,12 +355,12 @@ rm "$S"/node_modules; git worktree remove "$S"
   failed. `nemia decide <run>` and the board list the ways out of it, each a command to run or a step to take elsewhere. A pull request merged by hand reads as landed: nothing is merged twice, and a restart of the program lands
   nothing twice. A condition can be written by hand at any time (`nemia condition <run> land <name> --status True`), and the program leaves it alone; the board
   and `nemia get runs <run>` show that command, with why, only where the program is down, not started or absent, or the wait is past its hour. After the merge,
-  the step waits on the condition `base-ci`, which the factory's `ci-watch` program writes from main's `ci` at the merge commit: a refusal that says main
+  the step waits on the condition `base-ci`, which the program `github` writes from main's `ci` at the merge commit: a refusal that says main
   is red there means the merge stands and main turned red. Read the jobs it names: re-run them where CI failed on its own account (a
   timeout), or land a fix; then `nemia retry <run> land --recheck`, and the program writes `True` once main's tip holding the merge is green. A
   message that no `ci` was reported at the merge means CI does not run on pushes to main for that factory: apply it with `--set
   landingWaitsOnCi=false`. A condition that stays `Unknown` with no change in its message means the program is not running or cannot read
-  GitHub: `nemia get programs -n <factory>` says whether it runs, `nemia programs log <factory> ci-watch` what it printed last, and `gh auth status` on the daemon's machine whether its sign-in holds.
+  GitHub: `nemia get programs -n <factory>` says whether it runs, `nemia programs log <factory> github` what it printed last, and `gh auth status` on the daemon's machine whether its sign-in holds.
 - **Upgrading a factory onto sdlc 8.0.0 retires Otto's land step.** From 8.0.0 the land steps of `build` and `quick` have no session and no agent: the
   `land` program lands each run, and Otto, his skill and his fence lines are gone. A run started on an earlier sdlc keeps Otto's land step in its frozen
   files, and after the upgrade his hire is gone: let every such run finish, or cancel it, **before** `nemia factory upgrade <factory> --to 8.0.0`
@@ -372,6 +372,12 @@ rm "$S"/node_modules; git worktree remove "$S"
   commands now run inside the wall: they write the worktree and a cache of the run's own and reach the network, but have no `gh`, git or npm
   sign-in and an empty home, so a command that read `~/.npmrc` or pushed something must stop. Try one on a run first: `nemia exec <run> '<command>'`.
   A run started before the upgrade keeps the programs' files it started with.
+- **Upgrade a factory onto sdlc 22 while nothing is landing.** Its add-on github-landing becomes `github`, and one program, `github`, takes over
+  from `ci-watch` and `land`: `nemia factory upgrade <factory> --to 22.0.0 --add-on github`, on a daemon at 1.122.1 or later. Settings and roles
+  are kept, and a condition keeps its name, so a run that waits goes on. A factory whose repository holds these templates (the nemia
+  factory) sets `landingDerives` in the same command, since `released.ts cut` now builds the programs again too:
+  `--set "landingDerives=packages/templates/released.json packages/templates/*/nemia.yaml packages/templates/add-ons/*/nemia.yaml
+  packages/templates/add-ons/*/carried/*.mjs packages/templates/add-ons/*/programs/*/program.yaml"`.
 - **Upgrade the daemon before a factory goes to github-landing 3.1.0 or local-landing 3.1.0** (sdlc 21.3.0). From these the landing programs
   ask `nemia exec` with `--start-timeout` and `--memory-request`, which Nemia v1.122.0 and before does not know: its `nemia` exits 2, the
   landing reads that as the command's own failure, and hands every landing that runs one to a person (`turn` False `RefreshRefused`, or
@@ -381,7 +387,7 @@ rm "$S"/node_modules; git worktree remove "$S"
   reads `NotRun`, naming the setting, until one of the two is changed; the landing then goes on by itself. A land
   step whose condition reads `AwaitingRoom` waits for the machine's memory to run the command it names, ahead of every session that has not
   started: it goes on by itself once what is at work gives the memory back. One that reads so for long asks more than the machine can give:
-  lower `landingInstallMemoryRequest` (github-landing) or `landingCheckMemoryRequest` (local-landing), or stop a session.
+  lower `landingInstallMemoryRequest` (github) or `landingCheckMemoryRequest` (local-landing), or stop a session.
 - **Hold every factory's upgrade onto sdlc 20 until its machine walls its sessions.** From 20.0.0 sdlc's agents carry no deny of the store, its
   credential, the client's config or the `nemia` verbs about the machine: the wall holds them, and nothing does where sessions run bare. Type
   `nemia bare` on the factory's machine; where it says they run with no wall, install the one it names and type it again; only then
@@ -450,7 +456,7 @@ its own `memoryRequest:` where it names one (an item of `checks:`), else its ste
 `256Mi` (or `WF_MEMORY_LIMIT` where that is lower), never what a session asks. A check known to be heavy names its own amount. In a factory
 on sdlc these are settings: `checkMemoryRequest` (`256Mi`) for every check that names none, `localCheckMemoryRequest` (`2560Mi`) for `local`,
 `implementCheckMemoryRequest` (empty: the small default) for the factory's own `implementCheck`, to set at `2560Mi` where that command builds,
-typechecks or tests, and github-landing's `roundCheckMemoryRequest` (`2560Mi`) for `round`. Where the repository declares CI, `local` only
+typechecks or tests, and the github add-on's `roundCheckMemoryRequest` (`2560Mi`) for `round`. Where the repository declares CI, `local` only
 prints a line: empty its amount as you upgrade the factory, `--set localCheckMemoryRequest=`.
 A request is not a limit: a check that outgrows it runs on, up to the daemon's `WF_MEMORY_LIMIT`. What it takes is off the memory available,
 so the next passes admit less, and nothing at work is stopped for it; where the sessions together pass their slice's ceiling, the kernel
@@ -724,7 +730,7 @@ off, `edit` stops at every gate, `admin` is what the person's custom instruction
 **For this factory's instruction (building Nemia):** the layers and `docs/architecture.md`; trial merges against main and every landing
 ahead; a web change's pictures are the implementer's, read by the reviewer; command-table and frame cards collide, so chain them; restart
 the daemon after code landings, paused, until release and upgrade (since replaced by `nemia upgrade`, *After a landing*); store names and the `wf/` branch prefix stay; a landing check has its
-own deadline (2700 s), measured from a week of landings, now bounding a receipt rather than a suite (main's `ci` at the merge is the condition `base-ci`, written by the `ci-watch` program); a landing merges the run's own
+own deadline (2700 s), measured from a week of landings, now bounding a receipt rather than a suite (main's `ci` at the merge is the condition `base-ci`, written by the program `github`); a landing merges the run's own
 green pull request and nothing is pushed by hand.
 
 **For the steps of `build`:** implement pictures the pages a web change touches (light, dark, the phone where it matters); review reads them
@@ -748,7 +754,7 @@ English; never push or open a pull request unless asked.
 | Every e2e pictured every page in two themes (about 85% of a landing) | the e2e asserts in dark only; the implementer pictures the change (`the-e2e-visits-its-two-theme-fuey`) |
 | A step could not read what it was pointed to | see *Empowering the agents* |
 | Two branches that merge cleanly but fail together | prose only: the operator's checks before a landing gate |
-| A landing staged in the owner's checkout judged a tree no CI had seen, and main was pushed by hand after it | the landing program merges the run's own green pull request (`packages/templates/sdlc/carried/land.ts`), `ci` required on its head, and fast-forwards the checkout; the land step runs no check, it waits on the program's conditions |
+| A landing staged in the owner's checkout judged a tree no CI had seen, and main was pushed by hand after it | the landing program merges the run's own green pull request (`packages/templates/programs/github/landed.ts`), `ci` required on its head, and fast-forwards the checkout; the land step runs no check, it waits on the program's conditions |
 
 ## What a supervisor agent needs
 

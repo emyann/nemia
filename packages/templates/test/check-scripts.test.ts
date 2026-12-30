@@ -7,8 +7,8 @@
  * the folders' own and a check moved or emptied cannot make the guard pass by reading nothing. A workflow's machine need
  * (`needs:` of its page) is read as a check too, its own check and each fix's command, and so is a program's `run:`
  * (`programs/<name>/program.yaml`), since the daemon runs them with the same two variables. sdlc's own checks name `pull-request.ts`
- * where the github add-on is attached, so what is read is sdlc with that add-on's carried folder, programs and checks laid over it, as a run
- * freezes them.
+ * where the github add-on is attached, so what is read is sdlc with that add-on's carried folder, programs and checks laid over it, as a
+ * run freezes them.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

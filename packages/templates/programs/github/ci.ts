@@ -389,7 +389,8 @@ function judgedAgainst(head: string | undefined, tip: string | undefined) {
 /**
  * The `ci` of a land step, already decided, judged again where its verdict no longer speaks of the head that lands (`rejudgeWrite`): a red
  * naming a head the run's branch left, or a pass at a head `landed` then found red. Written `Unknown`, on which the tick files the step's
- * next try; a tip GitHub was not given is pushed first, never forced, and judged when it is looked at again. GitHub is read only where one may be.
+ * next try; a tip GitHub was not given is pushed first, never forced, and judged when it is looked at again. GitHub is read only where
+ * one may be.
  */
 async function rejudged(a: Asked, landed: ServedCheck | undefined) {
   const { status, message } = a.was;

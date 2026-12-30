@@ -1,5 +1,5 @@
 /**
- * sdlc's watch on CI (`sdlc/carried/ci-watch.ts`, the program `programs/ci-watch/program.yaml` the daemon keeps running per factory):
+ * sdlc's watch on CI (`programs/github/ci.ts`, a hook of the program the daemon keeps running per factory):
  * one pass (`--once`) over a fixture of the factory's unfinished runs, served by a stub `nemia` first on the PATH, against a stub `gh`
  * answering from a fixture (`test/origin.ts`), in a scratch repository whose result branch is the step's. Each case reads what the
  * watcher wrote as the calls of `nemia condition` the stub recorded, and what it did to GitHub as the calls of `gh`.

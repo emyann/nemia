@@ -3,10 +3,10 @@
  * round whose pull request conflicts with its base (`ci`), so a conflict only in derived files costs the try nothing. CI must judge the
  * tree that lands, and two runs that change one derived file side by side (a version, a digest) would otherwise meet at the landing as a
  * conflict no review can answer. So the base is merged into the run's branch, in the worktree that has it checked out (a scratch one,
- * removed after, where none has); the factory's install is run there where it names one, so the dependencies are the merged tree's; then its
- * command that derives its files again; and the result is pushed for CI to judge. Both commands run what the branch holds, so each runs
- * behind the wall (`walled`), with no sign-in; the commit and the push are this program's. Where one could not be run, the merge is taken
- * back and the hook is asked again.
+ * removed after, where none has); the factory's install is run there where it names one, so the dependencies are the merged tree's; then
+ * its command that derives its files again; and the result is pushed for CI to judge. Both commands run what the branch holds, so each
+ * runs behind the wall (`walled`), with no sign-in; the commit and the push are this program's. Where one could not be run, the merge is
+ * taken back and the hook is asked again.
  *
  * The bound is mechanical, since the review read a head that no longer lands as is: the head pushed is git's plain merge of the reviewed
  * head and the base (`git merge-tree --write-tree`), differing from it only in the paths the factory derives. A command that exits

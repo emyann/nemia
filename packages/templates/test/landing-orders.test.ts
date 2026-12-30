@@ -1,8 +1,8 @@
 /**
- * The things the landing does one at a time, in every order its hooks' steps can take: the landing's slot (`landing/slot.ts`), and the locks
- * by name of a base and of a checkout (`landing/in-turn.ts`). The real functions are asked by hooks that wait where production waits, at
- * the api, GitHub and git, and each search is first shown to find the bug it is for. What a hook does between is a stand-in here: the
- * hooks themselves are driven whole, one order each, by `land.boundary.test.ts` and `programs.boundary.test.ts`.
+ * The things the landing does one at a time, in every order its hooks' steps can take: the landing's slot (`landing/slot.ts`), and the
+ * locks by name of a base and of a checkout (`landing/in-turn.ts`). The real functions are asked by hooks that wait where production
+ * waits, at the api, GitHub and git, and each search is first shown to find the bug it is for. What a hook does between is a stand-in
+ * here: the hooks themselves are driven whole, one order each, by `land.boundary.test.ts` and `programs.boundary.test.ts`.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

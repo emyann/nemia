@@ -9,8 +9,9 @@ import path from 'node:path';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import type { Code, Nodes, Root } from 'mdast';
 
-/** The files a fence may name: what a template, an add-on, a workflow or a skill Nemia ships, or an example is written in. */
-const SHOWN = /^packages\/(?:templates|agent-orchestrator\/(?:workflows|skills|wf-examples))\/[\w./-]+\.(md|yaml|json)$/;
+/** The files a fence may name: what a template, an add-on, a workflow or a skill Nemia ships, or an example is written in, and the SDK's example programs. */
+const SHOWN =
+  /^packages\/(?:(?:templates|agent-orchestrator\/(?:workflows|skills|wf-examples))\/[\w./-]+\.(?:md|yaml|json)|sdk\/examples\/[\w-]+\.ts)$/;
 
 /** The block a markdown file opens on, its two `---` lines included. */
 const FRONTMATTER = /^---\n[\s\S]*?\n---(?=\n|$)/;
@@ -43,7 +44,7 @@ export const remarkSnippet = (options: { root: string }) => (tree: Root, file: {
     const lang = SHOWN.exec(named)?.[1];
     if (lang === undefined || path.posix.normalize(named) !== named)
       throw new Error(
-        `${page}: a snippet fence cannot show "${named}": name a .md, .yaml or .json file under packages/templates/, packages/agent-orchestrator/workflows/, packages/agent-orchestrator/skills/ or packages/agent-orchestrator/wf-examples/, by its path from the root`,
+        `${page}: a snippet fence cannot show "${named}": name a .md, .yaml or .json file under packages/templates/, packages/agent-orchestrator/workflows/, packages/agent-orchestrator/skills/, packages/agent-orchestrator/wf-examples/, or a .ts file of packages/sdk/examples/, by its path from the root`,
         { cause: { page, named, refused: 'folder' } },
       );
     if (more.length > 0 || (part !== undefined && part !== 'frontmatter'))

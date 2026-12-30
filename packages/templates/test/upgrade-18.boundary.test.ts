@@ -2,8 +2,8 @@
  * A factory of sdlc 17 upgraded onto sdlc as it ships, past 18, where each landing became an add-on: one that held `github=true` gets
  * the add-on github and one that held `github=false`, or never set it, local-landing, each with the landing settings it set carried over,
  * the one program its add-on brings, and `github` said removed, as `storeRoot` is, which sdlc 20 took away.
- * What each program does is `land.boundary.test.ts` and `programs.boundary.test.ts`, and the declaration read at an upgrade is the orchestrator's
- * (`declared.test.ts`). sdlc 17 is read from git's history (`history.ts`).
+ * What each program does is `land.boundary.test.ts` and `programs.boundary.test.ts`, and the declaration read at an upgrade is the
+ * orchestrator's (`declared.test.ts`). sdlc 17 is read from git's history (`history.ts`).
  */
 import fs from 'node:fs';
 import path from 'node:path';

@@ -2,8 +2,8 @@
  * What the files that drive a landing program share (`land.boundary.test.ts`, the landing itself, and
  * `refresh.boundary.test.ts`, the refresh the program makes of a branch that lacks its base): a scratch world of a checkout on the
  * base with a bare `origin` and a run's branch in its own worktree, the runs served, and one pass of
- * a landing program (`hooks.ts`) with the stub `gh` of `origin.ts` first on the PATH. Two files and not one, since together they pass the 800
- * lines a file stops at.
+ * a landing program (`hooks.ts`) with the stub `gh` of `origin.ts` first on the PATH. Two files and not one, since together they pass
+ * the 800 lines a file stops at.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

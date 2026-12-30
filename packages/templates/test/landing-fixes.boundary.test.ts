@@ -144,7 +144,10 @@ const ran = (file: string, argv: readonly string[]) => {
 const nemia = (...argv: string[]) => ran(path.join(gh.bin, 'nemia'), argv);
 const readRun = (id: string) => JSON.parse(nemia('get', `runs/${id}`, '-o', 'json')) as Run;
 
-/** One pass of the program over the run `id`, GitHub answering `lists` in turn to the reads of the run's pull requests, counted since the first pass. */
+/**
+ * One pass of the program over the run `id`, GitHub answering `lists` in turn to the reads of the run's pull requests, counted since the
+ * first pass.
+ */
 function watched(id: string, ...lists: string[]) {
   gh.answers([
     { when: 'auth status' },
@@ -159,7 +162,7 @@ function watched(id: string, ...lists: string[]) {
   for (const { run, step, name, tried, ...said } of pass.written) {
     const flags = Object.entries(said).filter(([, value]) => value !== null);
     nemia(
-      ...['condition', run, step, name, '--try', tried],
+      'condition', run, step, name, '--try', tried,
       ...flags.flatMap(([flag, value]) => [`--${flag}`, typeof value === 'string' ? value : JSON.stringify(value)]),
     );
   }

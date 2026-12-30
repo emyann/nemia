@@ -147,7 +147,7 @@ how to merge it. A workflow that wants a merge, a pull request or a release make
 The `sdlc` template's `build` is a workflow, `packages/templates/sdlc/workflows/build/`: design, then implement, then review (which
 loops back to implement), then land. Its steps are `packages/templates/sdlc/workflows/build/design.md` (gated),
 `packages/templates/sdlc/workflows/build/implement.md` (with a check), `packages/templates/sdlc/workflows/build/review.md`
-(`loop: implement`, five rounds), and, from the landing add-on a factory has, `packages/templates/add-ons/github-landing/steps/land.md` (its `land` step, which waits on the landing program's conditions, started by the review's pass,
+(`loop: implement`, five rounds), and, from the landing add-on a factory has, `packages/templates/add-ons/github/steps/land.md` (its `land` step, which waits on the landing program's conditions, started by the review's pass,
 with no gate). A factory copies it from the template as its own. It isn't built into Nemia.
 
 ## Sources

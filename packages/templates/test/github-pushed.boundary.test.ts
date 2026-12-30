@@ -1,7 +1,7 @@
 /**
- * The condition `pushed`, as the `ci-watch` program writes it (`add-ons/github-landing/carried/pushed.ts`): one pass over a served run
+ * The condition `pushed`, as the `github` program writes it (`programs/github/pushed.ts`): one pass over a served run
  * whose implement step reached the condition, in a scratch repository whose `origin` is a bare one, so a push is a real push and its
- * refusal a real rejection, against a stub `gh` (`test/ci-watch.ts`, `test/origin.ts`). Which act is due is `pushedWrite`'s, proved by
+ * refusal a real rejection, against a stub `gh` (`test/github.ts`, `test/origin.ts`). Which act is due is `pushedWrite`'s, proved by
  * `contracts/ci-write.contract.ts`; here is only that each fact is read from the world and each act done on it.
  *
  * Its subject is a spawned script, git and `gh`: a boundary file.
@@ -341,7 +341,7 @@ describe('REFUSED for a person: what no try answers, nothing pushed', () => {
 
   test('no gh on the PATH', () => {
     const { repo, bare } = pushable();
-    const bin = scratch('wf-ci-watch-nogh-');
+    const bin = scratch('wf-github-nogh-');
     fs.symlinkSync(execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim(), path.join(bin, 'git'));
     const { status, unblock, fixes } = wrote(passed(repo, [], { more: { noGh: bin } }));
     assert.deepEqual([status, unblock, tip(bare, BRANCH), fixes[0]], ['False', 'person', null, 'Install the GitHub CLI']);
@@ -366,7 +366,7 @@ test('a hook the worktree holds, or its configuration names a folder of, does no
   for (const named of [false, true]) {
     const { repo, head, bare } = pushable();
     const hooks = named ? path.join(repo, 'planted') : path.join(repo, '.git', 'hooks');
-    const mark = path.join(scratch('wf-ci-watch-hook-'), 'ran');
+    const mark = path.join(scratch('wf-github-hook-'), 'ran');
     fs.mkdirSync(hooks, { recursive: true });
     fs.writeFileSync(path.join(hooks, 'pre-push'), `#!/bin/sh\ntouch '${mark}'\n`, { mode: 0o755 });
     if (named) gitIn(repo, 'config', 'core.hooksPath', hooks);

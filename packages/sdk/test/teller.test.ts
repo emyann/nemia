@@ -1,4 +1,7 @@
-/** The example the README and the docs site show, `examples/teller.ts`, at work: a failed build is told to the channel, no other event is. */
+/**
+ * The example the README and the docs site show, `examples/teller.ts`, at work: a failed build is told to the channel, no other event
+ * is.
+ */
 import { onTestFinished, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

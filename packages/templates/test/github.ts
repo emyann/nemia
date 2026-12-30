@@ -15,7 +15,7 @@ export const BRANCH = 'wf/r-1/run';
 
 /** A scratch repository on the result branch, one commit in, and the commit. */
 export function placed() {
-  const repo = scratch('wf-ci-watch-repo-');
+  const repo = scratch('wf-github-repo-');
   gitIn(repo, 'init', '-q', '-b', BRANCH);
   fs.writeFileSync(path.join(repo, 'a.ts'), 'export const a = 1;\n');
   gitIn(repo, 'add', '-A');

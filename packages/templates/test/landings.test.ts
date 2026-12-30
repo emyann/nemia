@@ -27,7 +27,10 @@ const TREES = await rendered([
   { name: 'local-first', template: COPY, upgrades: [['--add-on', 'security-review', '--add-on', 'accept-files']] },
 ]);
 
-/** sdlc as it was before 21, starting with no landing, and each landing as its 2.x was: the name it had, the range it needs, and no Nemia named. */
+/**
+ * sdlc as it was before 21, starting with no landing, and each landing as its 2.x was: the name it had, the range it needs, and no Nemia
+ * named.
+ */
 const SDLC_20 = copyOf(SDLC, {
   'nemia.yaml': (text) => text.replace(/^( {2}version:) \S+$/m, '$1 20.12.0').replace(/^ {2}addOns:\n(?: {4}- .*\n)+/m, ''),
 });

@@ -203,7 +203,7 @@ export function onGithub(sets: readonly string[] = []) {
 /**
  * sdlc as one factory gets it, a copy applied with `sets` and rendered (`rendered`): its tree, and the scratch store it is in.
  * @param sets The factory's `--set` words.
- * @param landing Which landing the factory has: local-landing, the start of a folder, or github-landing in its place.
+ * @param landing Which landing the factory has: local-landing, the start of a folder, or github in its place.
  */
 export async function renderedSdlc(sets: readonly string[] = [], landing: 'local' | 'github' = 'local') {
   const { sdlc } = await rendered([

@@ -8,8 +8,8 @@
  * files (`WF_CARRIED_FILES`, the rendered carried folder) on a base that holds none of the team, and refused, never read from the base,
  * where the variable is unset.
  *
- * Its `origin` is a bare repository and its `gh` a stub (`test/origin.ts`), so that either way, with the github add-on and at sdlc's default
- * in the checkout, the check is seen to push nothing and to call no `gh`: the push is the program `github`'s.
+ * Its `origin` is a bare repository and its `gh` a stub (`test/origin.ts`), so that either way, with the github add-on and at sdlc's
+ * default in the checkout, the check is seen to push nothing and to call no `gh`: the push is the program `github`'s.
  *
  * Its subject is git and a spawned script: a boundary file.
  */

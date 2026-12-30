@@ -18,7 +18,7 @@ export type Asked = Pick<Question, 'kind' | 'asked' | 'status' | 'revisit'> & {
   readonly step: Step | undefined;
 };
 
-/** Why a step whose try was checked is not over: its checks are being made, or one of them refused the try and what follows is not settled. */
+/** Why a step whose try was checked is not over: its checks run, or one refused the try and what follows is not settled. */
 const CHECKED: readonly (string | null | undefined)[] = ['Checking', 'CheckFailed'];
 
 /** Nothing written. */

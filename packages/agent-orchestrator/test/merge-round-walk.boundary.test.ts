@@ -276,7 +276,7 @@ test('a step past the loop that failed has the work sent back with words on a ba
     JSON.stringify(offered),
   );
 
-  const actor = { kind: 'agent' as const, agent: 'ci-watch' };
+  const actor = { kind: 'agent' as const, agent: 'github' };
   await runWith(e, mergeRun(id, 'review', { message: said.message, actor }));
   assert.deepEqual((await advance()).looped, ['review']);
   const moved = runRecord(ROOT, id).steps;

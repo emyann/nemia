@@ -133,7 +133,7 @@ async function askedSoFar(id: string, step: string, check: string) {
   return merges + asked.filter(Boolean).length;
 }
 
-/** The merge of the base asked of the run's implementer, with `words` where there are any: undefined once asked, else why it was refused. */
+/** The merge of the base asked of the run's implementer, with `words` if any: undefined once asked, else why it was refused. */
 async function mergeAsked(id: string, words: string | undefined) {
   const { nemia, factory } = here();
   try {

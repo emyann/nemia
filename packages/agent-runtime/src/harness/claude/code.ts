@@ -386,7 +386,7 @@ const copiedBefore = (spec: HarnessSpec, root: string, resumeFrom: string) => {
 
 /**
  * Forgetting a session of the runner `ops`: its conversation taken back first, unless `dry`, where no release had; and beside what the
- * jobs' runner removes, a held session's own folder, once it has ended.
+ * jobs' runner removes, the session's temp folder among it, a held session's own folder, once it has ended.
  */
 const forgetOf = (ops: RunnerOps, spec: HarnessSpec, root: string) =>
   ((session, { dry }) =>

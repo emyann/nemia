@@ -5,8 +5,8 @@
  * together: a step on Claude Code in a frozen home, one on Codex, and a check turn, on the daemon's own engine with stand-in harnesses. The
  * folder of Nemia's own session is read off her task. And the session in the frozen home, which every run of its digest shares, changes
  * nothing of it.
- * The store lies in the home and `TMPDIR` in a folder apart, or macOS would grant the store through it. Skipped where the machine cannot
- * wall, never on CI.
+ * The store lies in the home, and `TMPDIR` is a folder of the test's, so the temp folder each session is given on macOS goes with it.
+ * Skipped where the machine cannot wall, never on CI.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -76,6 +76,9 @@ const teamAt = (root: string, repo: string) => {
   return two;
 };
 
+/** The temp folder the run file `file` names to its session, or none. */
+const tempOf = (file: string) => (JSON.parse(fs.readFileSync(file, 'utf8')) as { env?: Record<string, string> }).env?.TMPDIR ?? '';
+
 /** Every path the run file `file`'s command lets its session write, as bubblewrap's arguments or the Seatbelt profile say it. */
 const writesOf = (file: string) => {
   const said = JSON.parse(fs.readFileSync(file, 'utf8')) as { cmd: string; args: string[] };
@@ -137,10 +140,15 @@ const filed = async (t: TestContext) => {
 /** A path a session may write: why it is safe, or, where it is not yet, what is wrong with it and the part or card that owes closing it. */
 type Row = { path: string; why: string; owed?: string };
 
-/** The rows of a session on macOS besides its own: the wall gives it the user's temp folder. */
-const onMac = (tmp: string) =>
+/** The row of a session on macOS besides those on Linux, where its `/tmp` is an empty one of its own. */
+const onMac = (runFile: string) =>
   (process.platform === 'darwin'
-    ? [{ path: tmp, why: 'every program of the user writes it', owed: 'card: A walled session on macOS has its own temp folder' }]
+    ? [
+        {
+          path: tempOf(runFile),
+          why: "the session's own temp folder, made anew for it inside the user's, which it neither reads nor writes",
+        },
+      ]
     : []) satisfies Row[];
 
 /** What each session of `filed` may write. The list: a new row is a new way out of a session's own files, and says why it is none. */
@@ -170,7 +178,7 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         { path: path.join(at.artifacts, 'homed'), why: "the step's own files folder, which later steps read as data" },
         { path: `${at.homed}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
         ...cloneFor('homed'),
-        ...onMac(at.tmp),
+        ...onMac(`${at.homed}.json`),
       ],
     },
     'a step on Codex, in its worktree': {
@@ -180,7 +188,7 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         { path: path.join(at.artifacts, 'placed'), why: "the step's own files folder, which later steps read as data" },
         { path: `${at.placed}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
         ...cloneFor('placed'),
-        ...onMac(at.tmp),
+        ...onMac(`${at.placed}.json`),
       ],
     },
     'a check turn': {
@@ -188,7 +196,7 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
       rows: [
         { path: path.join(at.root, 'turns', at.turn), why: "the turn's own folder, which holds no record" },
         { path: `${at.turned}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
-        ...onMac(at.tmp),
+        ...onMac(`${at.turned}.json`),
       ],
     },
   } satisfies Record<string, { runFile: string; rows: Row[] }>;
@@ -199,6 +207,16 @@ describe.skipIf(!walls && !process.env.CI)('what a filed, walled session may wri
     const at = await filed(t);
     for (const [session, { runFile, rows }] of Object.entries(LIST(at)))
       assert.deepEqual(writesOf(runFile), rows.map((r) => r.path).sort(), `${session}: a path not in the list needs a row that says why`);
+  });
+
+  test.skipIf(process.platform !== 'darwin')("the temp folder of each is inside the user's, and no other's", WAITED, async (t) => {
+    const at = await filed(t);
+    const folders = [at.homed, at.placed, at.turned].map((run) => tempOf(`${run}.json`));
+    assert.deepEqual(
+      folders.map((folder) => path.dirname(folder)),
+      [at.tmp, at.tmp, at.tmp],
+    );
+    assert.equal(new Set(folders).size, folders.length, folders.join(' '));
   });
 
   test('REFUSED: a session changes nothing of the frozen home it starts in, and writes its own files folder', WAITED, async (t) => {

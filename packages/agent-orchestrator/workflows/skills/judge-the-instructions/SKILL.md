@@ -46,6 +46,11 @@ reconciles them.
 
 ## List the corrections
 
+Load your skill `leave-out-the-declined` first and follow it for every correction you would list or ask about. Here the evidence has
+changed where the words quoted then, or the fence, check, command or file they are about, are no longer what they were, or where a step
+not named then is now told them. A `resourceVersion` that moved is no change of evidence. A correction left out is in neither
+`findings`, `changes` nor `open`, and an item for an object with one declined correction and one new holds the new one alone.
+
 One item of `changes` for each object, holding every correction to it: two that wait on one object undo each other, since the first
 applied makes the second out of date. Each is a `Proposal` item, `action` `create`, with a `name` (a lowercase word), a one-line
 `title` that says what it corrects, a `body` that quotes the words that disagree, says where each is, which stands and why, and `applyAt`
@@ -71,4 +76,5 @@ report that it is the template's to fix too, for every factory on it.
 `done` with the report, `findings` (each naming its items), `changes` and `open` empty. With something in `open`, list the items that do
 not depend on it, then sign off `blocked`, `needs` saying it in one line: the answers come back as your next turn, where you list the rest
 and give all the items again in the `done` closeout. The report is read in a minute: the findings, most harmful first, each in a few lines
-with its two quotes, then what is to fix elsewhere. No finding is a whole report: say what you read, and that it agrees.
+with its two quotes, then what is to fix elsewhere, then the line of the corrections left out as declined before, also
+where there is no finding. No finding is a whole report: say what you read, and that it agrees.

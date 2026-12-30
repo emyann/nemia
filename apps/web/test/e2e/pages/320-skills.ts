@@ -6,7 +6,7 @@ import { AGENTS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
 
-/** Every builtin skill: the package's own five, then the three of its builtin workflows (stats-review, instructions-review). */
+/** Every builtin skill: the package's own five, then the four of its builtin workflows (stats-review, instructions-review). */
 const BUILTIN_NAMES = [
   'adapt-a-skill',
   'build-a-step',
@@ -15,6 +15,7 @@ const BUILTIN_NAMES = [
   'grilling',
   'groom-the-inbox',
   'judge-the-instructions',
+  'leave-out-the-declined',
   'read-the-stats',
 ];
 

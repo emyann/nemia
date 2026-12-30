@@ -5200,7 +5200,8 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   `contracts/working-set.contract.ts`), only a write that names it brings it back. A start reads the rows of the runs not
   finished and no other. The working set lives in the
   daemon's memory and nowhere else, and a restart rebuilds it from those rows: it never decides what a full read would not.
-  The tests that tick set `WF_VERIFY_REST=1`, which judges every run the informer answers in full as well, throws where the two differ,
+  The tests that tick set `WF_VERIFY_REST=1`, which judges every run the informer answers in full as well, throws where the two differ
+  while what the run was judged on still stands (a write landing between the two is no difference),
   and refuses an unfinished run whose row is not open. It takes `1` or `0`, and unset or empty is off;
   anything else is refused by name, exit 2 (`verifiesRest`).
 

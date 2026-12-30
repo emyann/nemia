@@ -56,6 +56,15 @@ const readAs = (text: string) => {
 };
 
 /**
+ * The `WHERE` of a read of the entries, of the filters given alone, so each is searched by an index: a user's by theirs, and every user's
+ * from a day by the primary key, whose `received_at` opens with the entry's day.
+ */
+const auditWhere = (day: string | null, user: string | null) => {
+  if (user === null) return day === null ? { text: '', params: [] } : { text: 'WHERE received_at >= ?', params: [day] };
+  return day === null ? { text: 'WHERE username = ?', params: [user] } : { text: 'WHERE username = ? AND day >= ?', params: [user, day] };
+};
+
+/**
  * The door over the keyspace `open` opens when a method runs; a read asks `held`, and answers none where it answers no keyspace.
  * @param open Opens the keyspace the entries are held in.
  * @param held The keyspace a read reads, or undefined where the store holds none yet.
@@ -71,9 +80,10 @@ export function auditRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effec
       Effect.gen(function* () {
         const keyspace = yield* held;
         if (keyspace === undefined) return [];
+        const where = auditWhere(day, user);
         const rows = yield* keyspace.rows.all<{ readonly doc: string }>(
-          'SELECT doc FROM audit_events WHERE (? IS NULL OR day >= ?) AND (? IS NULL OR username = ?) ORDER BY received_at, audit_id',
-          [day, day, user, user],
+          `SELECT doc FROM audit_events ${where.text} ORDER BY received_at, audit_id`,
+          where.params,
         );
         return rows.flatMap((row) => readAs(row.doc) ?? []);
       }),

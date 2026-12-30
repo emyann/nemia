@@ -26,6 +26,7 @@ import { programSpecOf } from '../../program/index.ts';
 import { digestOf, entriesIn, stageFolder, treeWiringOf, type Entry } from '../../factory/applied/applied.store.ts';
 import { renderedAt } from '../../factory/applied/rendered.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
+import { FileReads } from '../../file-reads/file-reads.store.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 import { catalogPackage, fetchedPackage } from '../../factory/applied/from-catalog.verb.ts';
 import { unlistedFixes } from '../../fixes/index.ts';
@@ -96,7 +97,8 @@ const insideRefusal = (why: string, dir: string, name: string) =>
 /**
  * The template render of `entries` at `dir`, under the folder of renders `root`: `root` made this user's own, `0700`; `dir` staged where
  * it is not there, reused where it is this user's and its content digests as `entries` do, and staged again where it is this user's and
- * does not. `Conflict` where `root` or a folder on the way to `dir` is not this user's: nothing of it is served.
+ * does not. What is there is read off the disk itself, never through the look of the request (`FileReads`), which would go on to answer
+ * the documents from the folder replaced. `Conflict` where `root` or a folder on the way to `dir` is not this user's: nothing of it is served.
  */
 const renderStaged = Effect.fn('renderStaged')(function* (root: string, dir: string, entries: readonly Entry[], name: string) {
   const uid = yield* RenderOwner;
@@ -108,7 +110,12 @@ const renderStaged = Effect.fn('renderStaged')(function* (root: string, dir: str
     const why = notOwned(on, uid);
     if (why !== undefined) return yield* Effect.fail(insideRefusal(why, on, name));
   }
-  if (fs.existsSync(dir) && digestOf(entriesIn(dir)) !== digestOf(entries)) fs.rmSync(dir, { recursive: true, force: true });
+  const there = yield* Effect.provideService(
+    Effect.sync(() => entriesIn(dir)),
+    FileReads,
+    undefined,
+  );
+  if (fs.existsSync(dir) && digestOf(there) !== digestOf(entries)) fs.rmSync(dir, { recursive: true, force: true });
   stageFolder(dir, entries, false);
 });
 

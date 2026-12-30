@@ -23,6 +23,9 @@ export class Refusal extends Error {
 /** The refusal where the world could not be read, or a line not be run: said on stderr for the run, and the next pass asks again. */
 export class Unread extends Refusal {}
 
+/** The unread of a line `nemia exec` did not run to its end: its program writes it on the condition too, since it may last until mended. */
+export class NotRun extends Unread {}
+
 /** How long a call of `git` or `gh` may take, in milliseconds. */
 export const BOUND = 120_000;
 
@@ -121,28 +124,63 @@ export function run(cmd: string, args: string[], cwd?: string, timeout = BOUND) 
   return { status: r.status, out: r.stdout ?? '', err: (r.stderr ?? '').trim() || (r.error?.message ?? ''), missing };
 }
 
-/** How long a line may wait for its turn on the machine before it starts, in seconds, past the time it may run. */
-const QUEUE_SECONDS = 600;
+/** How long a line may wait for the machine's room before its caller is told that it waits, then once it was, in seconds. */
+const START_SECONDS = 10;
+const HELD_SECONDS = 600;
 
-/** What `nemia exec` exits with where the line did not run to its end, and where it ran past its time. */
+/** How long past its two bounds `nemia exec` is given to end by itself, in seconds, so the server has settled the line's task first. */
+const SETTLE_SECONDS = 60;
+
+/**
+ * What `nemia exec` exits with where the line did not run to its end, where it ran past its time, and where it was not started in its,
+ * which its own words say too.
+ */
 const NOT_RUN = 125;
 const PAST_ITS_TIME = 124;
+const NOT_ADMITTED = 75;
+const OWN_WORDS = 'nemia exec: ';
+
+/** Whether `nemia exec` said the line was not started: by its own words alone, which no line that failed with that code prints. */
+const notAdmitted = (ran: Ran) => ran.status === NOT_ADMITTED && ran.out === '' && ran.err.startsWith(OWN_WORDS);
+
+/** What a caller of `walled` gives besides the line. */
+type Room = {
+  /** The memory the line asks of the machine, a Kubernetes quantity; what a check asks by default where it is empty or not given. */
+  readonly memory?: string;
+  /** The factory's setting that holds `memory`, which a line that was not run names. */
+  readonly setting?: string;
+  /** Told, once, that the line waits for the machine's room, in Nemia's words, before it is waited on for longer. */
+  readonly held?: (words: string) => void;
+};
 
 /**
  * A line of the factory's that runs what a run's branch holds (an install, a refresh, a check), run in `folder` behind the wall by
  * `nemia exec` and never by this program, which has the machine's sign-in: what it printed, and its exit, null where it ran past its
- * time. An unread where it was not run or not to its end, so nobody takes that for the line's word.
+ * time. Nemia starts it ahead of every session that waits. Where the machine has no room for it at once, `held` is told and it is asked
+ * again, for longer. An unread where it was not started then either, and `NotRun` where it was not run or not to its end, so nobody takes
+ * that for the line's word: its task is settled by then, so nothing of it writes the folder after.
  * @param id The run whose branch the folder holds.
  * @param folder The run's worktree, or the repository's checkout, the line runs at the root of.
  * @param line The line, for `sh -c`.
  * @param secs How many seconds it may run.
+ * @param room What it asks of the machine, and who is told that it waits for it.
  */
-export function walled(id: string, folder: string, line: string, secs: number) {
+export function walled(id: string, folder: string, line: string, secs: number, room: Room = {}) {
   const bound = Math.max(1, Math.ceil(secs));
-  const args = ['exec', id, '--workdir', folder, '--timeout', String(bound), line];
-  const ran = run('nemia', args, undefined, (bound + QUEUE_SECONDS) * 1000);
-  if (ran.status === null || ran.status === NOT_RUN)
-    throw new Unread(`\`${line}\` was not run to its end in ${folder}, so the next pass asks again: ${ran.err}`);
+  const asks = room.memory ? ['--memory-request', room.memory] : [];
+  const startedIn = (start: number) => {
+    const args = ['exec', id, '--workdir', folder, '--timeout', String(bound), '--start-timeout', String(start), ...asks, line];
+    return run('nemia', args, undefined, (start + bound + SETTLE_SECONDS) * 1000);
+  };
+  let ran = startedIn(START_SECONDS);
+  if (notAdmitted(ran)) {
+    room.held?.(ran.err.slice(OWN_WORDS.length));
+    ran = startedIn(HELD_SECONDS);
+  }
+  const asking = room.memory && room.setting ? `, asking ${room.memory} (${room.setting})` : '';
+  const why = `\`${line}\` was not run to its end in ${folder}${asking}, so the next pass asks again: ${ran.err}`;
+  if (notAdmitted(ran)) throw new Unread(why);
+  if (ran.status === null || ran.status === NOT_RUN) throw new NotRun(why);
   return ran.status === PAST_ITS_TIME ? { ...ran, status: null } : ran;
 }
 

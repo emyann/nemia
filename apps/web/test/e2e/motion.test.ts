@@ -110,6 +110,17 @@ test("a trace's running title shimmers, and holds still where the person asked f
  */
 type Frame = { count: number; leaving: number; reached: number; opacity: number[]; height: number[]; box: number; transform: string[] };
 
+/**
+ * Has every animation the browser runs on the page stand still, from now on: one that starts stays where it starts, however late a loaded
+ * machine reads it. Answers the session that lets them go again.
+ */
+async function held(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Animation.enable');
+  await session.send('Animation.setPlaybackRate', { playbackRate: 0 });
+  return session;
+}
+
 /** The time between two frames `pressed` reads, in milliseconds. */
 const FRAME_MS = 16;
 
@@ -122,9 +133,7 @@ const FRAME_MS = 16;
  * the test's whole timeout away, so no stall between the read and the hold can pass it before the runner ends the test.
  */
 async function pressed(page: Page, press: string, watch: string, box: string, count: number) {
-  const session = await page.context().newCDPSession(page);
-  await session.send('Animation.enable');
-  await session.send('Animation.setPlaybackRate', { playbackRate: 0 });
+  const session = await held(page);
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + WAITED.timeout);
   const read = (press: string | null) =>
     page.evaluate(
@@ -1134,6 +1143,9 @@ test('REFUSED: a count rolls once when it changes, on a badge too, and changes a
 /** The line that comes with a tick. The tick itself is the kit's checkbox, which fades its own colours whatever a person asked for. */
 const DONE_LINE = '[data-ask="protect"] :has(> [data-ask-done])';
 
+/** How many frames a part has to start its move in once it is drawn: Motion starts one a frame or two after. */
+const STARTS_IN = 10;
+
 test('REFUSED: a thing to do says it is done by one line that comes with its tick, and at once under reduced motion', WAITED, async () => {
   const id = ids.find((one) => one === 'run-approved--every-ask');
   assert.ok(id, 'the story of an approval with everything asked is built');
@@ -1147,12 +1159,23 @@ test('REFUSED: a thing to do says it is done by one line that comes with its tic
           .evaluate((element) =>
             element.getAnimations({ subtree: true }).map((one) => Number(one.effect?.getComputedTiming().duration ?? 0)),
           );
+      await page.waitForLoadState('networkidle');
       assert.deepEqual(await moves('[data-approval]'), [], 'at rest nothing of the approval moves');
+      await held(page);
       await page.locator('[data-ask="protect"] label').click();
       await page.locator('[data-ask="protect"] [data-ask-done]').waitFor({ state: 'attached' });
+      await page.evaluate(async (frames) => {
+        for (let i = 0; i < frames; i += 1) await new Promise((drawn) => requestAnimationFrame(drawn));
+      }, STARTS_IN);
       const came = await moves(DONE_LINE);
       if (still) assert.deepEqual(came, [], 'nothing moves for a person who asked for that');
-      else assert.ok(came.length > 0 && came.every((ms) => ms <= 350), `the line comes in, in 350 ms at most: ${came}`);
+      else {
+        assert.notDeepEqual(came, [], `the line moves as it comes: nothing moved in the ${STARTS_IN} frames after it was drawn`);
+        assert.ok(
+          came.every((ms) => ms <= 350),
+          `the line comes in, in 350 ms at most: its moves take ${came.join(', ')} ms`,
+        );
+      }
       for (const wait of ['waits', 'met', 'never'])
         assert.deepEqual(await moves(`[data-ask-stands="${wait}"]`), [], `a wait that ${wait} does not move with it`);
     } finally {

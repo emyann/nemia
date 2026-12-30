@@ -1,16 +1,17 @@
 /**
- * The refresh of a branch onto its base, which two programs run: `land.ts`, sdlc's landing program, for the conditions `turn` and
- * `landed` (a base that moved after the turn), and `ci-watch.ts` for the condition `ci` of a round whose pull request conflicts with its
- * base, so a conflict only in derived files costs the try nothing. It runs wherever the run's pull request lacks the base, whether or not
- * the factory names a command that derives files of its own (`--refresh <cmd>`, the paths it owns `--derives <paths>`): CI must judge the
- * tree that lands, and two runs that change one derived file side by side (a version, a digest) would otherwise meet at the landing as a
- * conflict no review can answer. So the base is merged into the run's branch here, in the worktree that has the branch checked out (a
- * scratch one, removed after, where none has), the factory's install is run in it where it names one (`--install <cmd>`), so the
- * dependencies are the merged tree's and not the branch's (or none, in a scratch worktree), then the factory's command where it names
- * one, to derive its files again from the merged tree, and the result is pushed for CI to judge. Both run what the branch holds, so
- * each runs behind the wall (`walled`, `exec.ts`), with no sign-in; the commit and the push are this program's. Where one could not
- * be run (`Unread`), the merge is taken back and the next pass asks again; the condition `ci` waits on it, and the program merges it once
- * the condition `landed` is due. It imports `exec.ts` and `remedies.ts`, as a carried script may import a sibling the run froze with it.
+ * The refresh of a branch onto its base, which two programs run: `land.ts`, sdlc's landing program, for the conditions `turn` and `landed`
+ * (a base that moved after the turn), and `ci-watch.ts` for the condition `ci` of a round whose pull request conflicts with its base, so a
+ * conflict only in derived files costs the try nothing. It runs wherever the run's pull request lacks the base, whether or not the factory
+ * names a command that derives files of its own (`--refresh <cmd>`, the paths it owns `--derives <paths>`): CI must judge the tree that
+ * lands, and two runs that change one derived file side by side (a version, a digest) would otherwise meet at the landing as a conflict no
+ * review can answer. So the base is merged into the run's branch here, in the worktree that has the branch checked out (a scratch one,
+ * removed after, where none has), the factory's install is run in it where it names one (`--install <cmd>`), so the dependencies are the
+ * merged tree's and not the branch's (or none, in a scratch worktree), then the factory's command where it names one, to derive its files
+ * again from the merged tree, and the result is pushed for CI to judge. Both run what the branch holds, so each runs behind the wall
+ * (`walled`, `exec.ts`), with no sign-in; the commit and the push are this program's. Where one could not be run (`NotRun`, which the
+ * program writes on the condition), or the machine had no room for it in ten minutes (`Unread`), the merge is taken back and the next
+ * pass asks again; the condition `ci` waits on it, and the program merges it once the condition `landed` is due. It imports `exec.ts` and
+ * `remedies.ts`, as a carried script may import a sibling the run froze with it.
  *
  * A refusal says only why, and carries what mends it (`Refusal.mend`), which its program writes as the condition's fixes.
  *
@@ -43,6 +44,10 @@ type Asked = {
   derives: string;
   /** The factory's command that installs the merged tree's dependencies before `command`, or empty where it names none. */
   install: string;
+  /** The memory `install` asks of the machine, a Kubernetes quantity, or empty for what a check asks by default. */
+  installMemory: string;
+  /** Told which of the two commands waits for the machine's room, and for what, where the program says so of its condition. */
+  held?: (said: string) => void;
 };
 
 /**
@@ -155,6 +160,9 @@ function commandRefused(setting: string, at: string, where: string, a: Asked, me
     : new Refusal(message, MENDS.commandFailed(setting, { at: where, onto: a.onto }, bare));
 }
 
+/** What tells `a`'s program that the factory's `what`, its command `line`, waits for the machine's room, where it asked to be told. */
+const heldBy = (a: Asked, what: string, line: string) => (words: string) => a.held?.(`the factory's ${what} (\`${line}\`) ${words}`);
+
 /** What a command that ran said of its end: that it did not finish, or its exit. */
 const ended = (status: number | null) => (status === null ? 'did not finish' : `exited ${status}`);
 
@@ -164,7 +172,11 @@ const ended = (status: number | null) => (status === null ? 'did not finish' : `
  */
 function install(at: string, where: string, a: Asked) {
   if (!a.install) return;
-  const ran = walled(a.run, at, a.install, COMMAND_SECONDS);
+  const ran = walled(a.run, at, a.install, COMMAND_SECONDS, {
+    memory: a.installMemory,
+    setting: 'landingInstallMemoryRequest',
+    held: heldBy(a, 'install', a.install),
+  });
   if (ran.status !== 0)
     throw commandRefused(
       'landingInstall',
@@ -183,7 +195,7 @@ function install(at: string, where: string, a: Asked) {
  * plain merge still refuses. A person is sent to `where`, as `install` sends them.
  */
 function tried(at: string, where: string, a: Asked) {
-  const ran = a.command ? walled(a.run, at, a.command, COMMAND_SECONDS) : undefined;
+  const ran = a.command ? walled(a.run, at, a.command, COMMAND_SECONDS, { held: heldBy(a, 'refresh', a.command) }) : undefined;
   if (ran && ran.status !== 0)
     throw commandRefused(
       'landingRefresh',
@@ -245,7 +257,7 @@ function pushed(at: string, a: Asked) {
  * bounded by `tried`, then committed and pushed, whether or not
  * the command changed anything, so CI judges the tree that lands: the head pushed. Takes the merge back where `tried` refused, and
  * removes a scratch worktree. Refuses as `tried` does, and a worktree a person is working in.
- * @param a The pull request, its branch and tip, the base, and the factory's install, command and derived paths.
+ * @param a The pull request, its branch and tip, the base, the factory's install, command and derived paths, and who is told one waits.
  */
 export function refresh(a: Asked) {
   const held = checkedOut(a.branch);

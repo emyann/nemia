@@ -3,6 +3,7 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { SceneFold, SceneRun } from '@/lib/runsGraph';
 import { ACTION, isCard, LIST, shapeOf, type Place } from '@/lib/runsGraphPlaces';
 import { titleOf } from '@/lib/factory';
+import { markWidthOf } from '@/lib/graphMark';
 import { CHIP_TAG } from '@/lib/nowChip';
 import { nowOf, pieceWords, waitOf } from '@/lib/runWords';
 import { waitActionOf } from '@/lib/waitAction';
@@ -27,6 +28,9 @@ const OUT = { rest: 10, picked: 18 } as const;
 
 /** The cut of a run's frame by what it is drawn as, in pixels before it is scaled, which its state layer is clipped to. */
 const CUT = { md: 12, sm: 9 } as const;
+
+/** The room a card keeps beside its steps' graph, in pixels before it is scaled: its two sides, the gap, and its cost. */
+const BESIDE_STEPS = 102;
 
 /** What a person hears of a run on the graph: its id's end, its title, what it does now, what it waits on, and how many are behind it. */
 const nameOf = ({ id, run, unread, behind }: SceneRun) => {
@@ -175,6 +179,7 @@ export function RunPlace({ data: { place, item, asOf } }: NodeProps<RunPlaceNode
   const drawn = useContext(DrawnAs);
   const { onRun } = useContext(Presses);
   const [focused, setFocused] = useState(false);
+  const shape = shapeOf(place, drawn);
   const size = isCard(place, drawn) ? 'md' : 'sm';
   const picked = drawn.picked === item.id;
   return (
@@ -184,7 +189,7 @@ export function RunPlace({ data: { place, item, asOf } }: NodeProps<RunPlaceNode
       over={(scale) => (
         <>
           <CutCover
-            cut={CUT[size] * shapeOf(place, drawn).scale}
+            cut={CUT[size] * shape.scale}
             label={nameOf(item)}
             pressed={picked}
             data-graph-run={item.id}
@@ -199,7 +204,14 @@ export function RunPlace({ data: { place, item, asOf } }: NodeProps<RunPlaceNode
       {item.run === null ? (
         <Unread id={item.id} why={item.unread} />
       ) : (
-        <Run run={item.run} size={size} asOf={asOf} fill ringed={focused ? 'focus' : undefined} />
+        <Run
+          run={item.run}
+          size={size}
+          asOf={asOf}
+          fill
+          tight={shape.width < place.width && shape.width / shape.scale < markWidthOf(item.run, 's') + BESIDE_STEPS}
+          ringed={focused ? 'focus' : undefined}
+        />
       )}
     </Shape>
   );

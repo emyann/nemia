@@ -309,7 +309,8 @@ rm "$S"/node_modules; git worktree remove "$S"
      new head, and so does `gh workflow run release.yml` where a check failed, was cancelled or is missing on the head.
   4. Merge it, with the owner, once both are green. The merge sets the root `package.json` version on main, and the `release` workflow's `tag` job tags
      `v<x.y.z>` on that commit and makes the GitHub release with the same notes, a draft its `upload` job publishes once the archives
-     are attached.
+     are attached. Where a workflow file changed on main before the job ran, the tag goes on the landing that changed it, or the job fails
+     and its last line is the command to type (`tools/release/README.md`, `tag`).
   5. **Once, after the change that made this lands**, in this order: `nemia upgrade`, so the checks pass `WF_LABELS`; move the factory
      onto sdlc 2.1.0 with `pullRequestLabels="work=feature:feature work=fix:fix work=docs:docs work=cleanup:internal
      work=measure:internal"`. Then the owner turns on "Allow GitHub Actions to create and approve pull requests" (Settings → Actions →
@@ -371,6 +372,16 @@ rm "$S"/node_modules; git worktree remove "$S"
   commands now run inside the wall: they write the worktree and a cache of the run's own and reach the network, but have no `gh`, git or npm
   sign-in and an empty home, so a command that read `~/.npmrc` or pushed something must stop. Try one on a run first: `nemia exec <run> '<command>'`.
   A run started before the upgrade keeps the programs' files it started with.
+- **Upgrade the daemon before a factory goes to github-landing 3.1.0 or local-landing 3.1.0** (sdlc 21.3.0). From these the landing programs
+  ask `nemia exec` with `--start-timeout` and `--memory-request`, which Nemia v1.122.0 and before does not know: its `nemia` exits 2, the
+  landing reads that as the command's own failure, and hands every landing that runs one to a person (`turn` False `RefreshRefused`, or
+  `landed` False `Failed` with local-landing). The add-ons' own `needs` cannot refuse 1.122.0 itself, so the order is yours to hold. Keep
+  `landingInstallMemoryRequest` (1280Mi by default) and `landingCheckMemoryRequest` (2560Mi) at or under the daemon's `WF_MEMORY_LIMIT`: set
+  the one your landing uses with `--set` as you upgrade where the limit is lower. An amount above it is refused, and the land step's condition
+  reads `NotRun`, naming the setting, until one of the two is changed; the landing then goes on by itself. A land
+  step whose condition reads `AwaitingRoom` waits for the machine's memory to run the command it names, ahead of every session that has not
+  started: it goes on by itself once what is at work gives the memory back. One that reads so for long asks more than the machine can give:
+  lower `landingInstallMemoryRequest` (github-landing) or `landingCheckMemoryRequest` (local-landing), or stop a session.
 - **Hold every factory's upgrade onto sdlc 20 until its machine walls its sessions.** From 20.0.0 sdlc's agents carry no deny of the store, its
   credential, the client's config or the `nemia` verbs about the machine: the wall holds them, and nothing does where sessions run bare. Type
   `nemia bare` on the factory's machine; where it says they run with no wall, install the one it names and type it again; only then

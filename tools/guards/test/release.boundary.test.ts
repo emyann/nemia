@@ -41,17 +41,24 @@ type State = {
   runs?: Run[];
   /** The tags a release, draft or published, is made on. */
   releases?: string[];
+  /** Whether GitHub refuses the token every ref, whatever its commit. */
+  refsRefused?: boolean;
 };
 
 /**
  * The stub `gh`: logs its argv as one JSON line to `STUB_LOG`, reads and writes `STUB_STATE`, and answers as GitHub would the calls
  * the tool makes; a call it has no answer for exits 9. A dispatch records a queued run on the origin's \`release\` head as it is
- * then, and a pull request opened takes that head too.
+ * then, and a pull request opened takes that head too. A ref is refused, as GitHub documents it for a token with no `workflows`
+ * permission, on a commit whose workflow files are not those of the origin's main.
  */
 const STUB = `
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const releaseHead = () => execFileSync('git', ['ls-remote', 'origin', 'refs/heads/release'], { encoding: 'utf8' }).split('\\t')[0];
+const workflowsOf = (ref) => {
+  const origin = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim();
+  return execFileSync('git', ['--git-dir', origin, 'ls-tree', ref, '.github/workflows'], { encoding: 'utf8' });
+};
 const args = process.argv.slice(2);
 const stdin = args.includes('-') ? fs.readFileSync(0, 'utf8') : undefined;
 fs.appendFileSync(process.env.STUB_LOG, JSON.stringify({ args, stdin }) + '\\n');
@@ -94,6 +101,7 @@ if (args[0] === 'api') {
     print({ total_count: runs.length, workflow_runs: runs.map((run) => ({ head_sha: run.head, event: q.get('event'), status: run.status, conclusion: run.conclusion })) });
   }
   else if (method === 'POST' && route === 'repos/{owner}/{repo}/git/refs') {
+    if (state.refsRefused || workflowsOf(field('sha')) !== workflowsOf('main')) { process.stderr.write('gh: Resource not accessible by integration (HTTP 403)'); process.exit(1); }
     execFileSync('git', ['push', '--quiet', 'origin', field('sha') + ':' + field('ref')]);
     print({ ref: field('ref'), object: { sha: field('sha') } });
   }
@@ -543,6 +551,77 @@ test('tag tags the version main names on the commit that set it with a draft rel
     has(cut.calls, 'release', 'create', 'v1.0.0', '--draft', '--verify-tag'),
     'a tag a cut-off run left with no release is given its draft',
   );
+});
+
+/**
+ * A world past v1.0.0 whose release of a fix, 1.0.1, is merged: the `merge`; `landed`, which lands a labelled change, of a workflow file
+ * where it is given one; and `tagAt`, the commit v1.0.1 is on.
+ */
+const released = () => {
+  const w = world();
+  w.git(w.seed, 'tag', 'v1.0.0');
+  w.git(w.seed, 'push', '--quiet', 'origin', 'v1.0.0');
+  const fix = w.land('a fix');
+  w.state({ pulls: [merged(1, ['fix'], fix)], labels: [], next: 900 });
+  assert.equal(w.run('pr').status, 0);
+  w.git(w.seed, 'fetch', '--quiet', 'origin', 'release');
+  w.git(w.seed, 'merge', '--quiet', '--no-ff', '-m', 'Merge the release', 'FETCH_HEAD');
+  const merge = w.git(w.seed, 'rev-parse', 'HEAD');
+  w.git(w.seed, 'push', '--quiet', 'origin', 'main');
+  const landed = (number: number, label: string, workflow?: string) => {
+    if (workflow !== undefined) {
+      fs.mkdirSync(path.join(w.seed, '.github/workflows'), { recursive: true });
+      fs.writeFileSync(path.join(w.seed, '.github/workflows/pages.yml'), workflow);
+    }
+    const sha = w.land(`change ${number}`);
+    w.state({ ...w.read(), pulls: [...w.read().pulls, merged(number, [label], sha)] });
+    return sha;
+  };
+  const tagAt = () => w.git(w.origin, 'for-each-ref', '--format=%(objectname)', 'refs/tags/v1.0.1');
+  return { w, merge, landed, tagAt };
+};
+
+/** The command a person types, the last line said. */
+const lastLine = (out: string) => out.trim().split('\n').at(-1) ?? '';
+
+describe('tag, where GitHub refuses the commit that set the version', () => {
+  test("a workflow file changed right after the merge: the first landing that holds main's is tagged and given the draft, a cut-off run's too", () => {
+    const { w, landed, tagAt } = released();
+    landed(2, 'docs');
+    const workflow = landed(3, 'docs', 'on: push\n');
+    landed(4, 'fix');
+    const ran = w.run('tag');
+    assert.equal(ran.status, 0, ran.out);
+    assert.equal(tagAt(), workflow, 'neither the refused commits before it nor the tip after it');
+    assert.ok(has(ran.calls, 'release', 'create', 'v1.0.1', '--draft', '--verify-tag'));
+    assert.ok(named(ran.calls, 'release', 'create')[0].stdin?.endsWith(workflow), 'the notes run up to the commit tagged');
+
+    w.state({ ...w.read(), releases: [] });
+    const cut = w.run('tag');
+    assert.equal(cut.status, 0, cut.out);
+    assert.ok(named(cut.calls, 'release', 'create')[0].stdin?.endsWith(workflow), 'and so they do where the tag was there already');
+  });
+
+  test('REFUSED: the landings it would take in ask for a higher version: nothing is tagged, and the last line is the command that is', () => {
+    const { w, merge, landed, tagAt } = released();
+    landed(2, 'feature', 'on: push\n');
+    const ran = w.run('tag');
+    assert.equal(ran.status, 1, ran.out);
+    assert.equal(tagAt(), '');
+    assert.ok(!has(ran.calls, 'release', 'create'));
+    assert.ok(lastLine(ran.out).includes(`git push origin ${merge}:refs/tags/v1.0.1 && gh workflow run release.yml`), ran.out);
+  });
+
+  test('REFUSED: main has the same workflow files, so no other commit is tried, and the last line is the same command', () => {
+    const { w, merge, landed, tagAt } = released();
+    landed(2, 'docs');
+    w.state({ ...w.read(), refsRefused: true });
+    const ran = w.run('tag');
+    assert.equal(ran.status, 1, ran.out);
+    assert.equal(tagAt(), '');
+    assert.equal(named(ran.calls, 'repos/{owner}/{repo}/git/refs').length, 1);
+    assert.ok(lastLine(ran.out).includes(`git push origin ${merge}:refs/tags/v1.0.1 && gh workflow run release.yml`), ran.out);
+  });
 });
 
 test('tag does nothing where package.json names no version', () => {

@@ -122,6 +122,15 @@ export const reachedIn = (graph: HTMLElement) =>
 export const zoomOf = (graph: HTMLElement) => new DOMMatrix(getComputedStyle(graph.querySelector('.react-flow__viewport')!).transform).a;
 
 /**
+ * How large a text is drawn on the page, in pixels: its own size, scaled as its place and the zoom scale it.
+ * @param text The element that holds the text.
+ */
+export const textIn = (text: HTMLElement) => {
+  const box = text.closest<HTMLElement>('[data-run]')!;
+  return (parseFloat(getComputedStyle(text).fontSize) * box.getBoundingClientRect().width) / box.offsetWidth;
+};
+
+/**
  * Whether the graph's minimap is seen.
  * @param graph The graph.
  */

@@ -14,7 +14,7 @@ import { listedIn } from './definitions.ts';
 import { app, appOf, liveOf, runtime } from '../src/app.ts';
 import { ReadMemo } from '../src/layer.ts';
 import { Engine, StoreRoot } from '../src/store.ts';
-import { engine, Informer } from 'agent-orchestrator';
+import { engine, Informer, StepBringer } from 'agent-orchestrator';
 import { dropRun, dropRunStatus, keepSteps, plantRun } from 'agent-orchestrator/testing';
 import { root } from './harness.ts';
 
@@ -24,6 +24,11 @@ const OPEN = '/api/runs?fieldSelector=status.state!%3Dfinished';
 /** The names of the workflows `GET /api/namespaces/default/workflows?origin=user` lists as yours, through `on`. */
 const yoursOn = async (on: typeof app) =>
   (await listedIn<{ from: string; name: string }>(on, 'workflows', 'origin=user')).filter((w) => w.from === 'user').map((w) => w.name);
+
+test("the app's passes can ask what brings a step: a factory with no add-on answers none, and not that it could not be read", async () => {
+  const brought = Effect.flatMap(StepBringer, (ask) => ask(undefined, 'build', 'implement'));
+  assert.equal(await runtime.runPromise(brought), 'none');
+});
 
 describe("appOf: a mounted router reads the engine and the store's root of the app it was asked through, and an app keeps its reads of its own", () => {
   test("a mounted router's route reads the engine of the app it was asked through", async () => {

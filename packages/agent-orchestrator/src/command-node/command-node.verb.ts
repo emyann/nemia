@@ -4,7 +4,8 @@
  * (`WF_PARENT_ARTIFACTS`), the file it answers in (`WF_ANSWER`, read by the runtime once at exit) and a token minted for its task under
  * the agent it names (`WF_SESSION_TOKEN`), so the `nemia` it calls acts as that agent while it runs, asking the memory its `memory:` and
  * `memoryRequest:` name (`resourcesOf`), and mounted what a check is mounted (`checkMountsOf`) with its first parent's files folder to
- * read. What it said is read off its attempt on every pass (`commandCloseout`). A verb, reaching the runtime through the client
+ * read. Its line says which script is missing where one it names is not in its folders (`lineSaid`). What
+ * it said is read off its attempt on every pass (`commandCloseout`). A verb, reaching the runtime through the client
  * (`runtime-client.ts`).
  */
 import type { Refusal } from '../refusal/refusal.ts';
@@ -21,7 +22,8 @@ import { resourcesOf, type StepSpec } from '../step/step.ts';
 import { MOMENTUM } from '../status/status.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { artifactsDir } from '../record/record.store.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { stepFilesAt } from '../record/places.store.ts';
+import { lineSaid } from '../script-gone/script-gone.store.ts';
 import { checkCloseout, writeCheckCloseout } from '../check/check.store.ts';
 import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionTokenFor } from '../token/token.store.ts';
@@ -130,13 +132,13 @@ export const fileCommand = Effect.fn('fileCommand')(function* (
     const workspace = workspaceOf(run, step);
     const parentFiles = parent === undefined ? undefined : path.resolve(artifactsDir(home, run, parent));
     const closeout = parent === undefined ? undefined : f.reads.signedOff(parent);
+    const folders = stepFilesAt(home, run, step.name);
     const env = {
       ...checkEnvOf(run, step, {
         workspace,
         files,
         closeout: closeout && writeCheckCloseout(home, taskId, closeout),
-        ...(run.workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, run.workflowFiles) }),
-        ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
+        ...folders,
       }),
       ...(parentFiles === undefined ? {} : { WF_PARENT_ARTIFACTS: parentFiles }),
       WF_ANSWER: answer,
@@ -152,7 +154,7 @@ export const fileCommand = Effect.fn('fileCommand')(function* (
         cwd: workspace,
         deadlineSeconds: step.deadlineSeconds ?? CHECK_DEADLINE_SECONDS,
         config: {
-          command: ['sh', '-c', step.run],
+          command: ['sh', '-c', yield* lineSaid(run, step.name, step.run, folders)],
           env,
           secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
           niceness: CHECK_NICENESS,

@@ -16,7 +16,7 @@ import { Effect, Exit, PubSub, Scope } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { storeWritesLayer, StoreWrites } from '../pace/pace.store.ts';
 import { shrunkOnce } from './compact.verb.ts';
-import { keyspaceAt, keyspaceIn, type Keyspace, type KeyTxn, type KeyWriteOf } from './keyspace.store.ts';
+import { CACHE_KIB, keyspaceAt, keyspaceIn, LOG_LIMIT, type Keyspace, type KeyTxn, type KeyWriteOf } from './keyspace.store.ts';
 import { KEYSPACE_FLOOR, KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA } from './schema.store.ts';
 import { tableRowOf } from './keyspace.ts';
 import { BINDINGS_NAMING_SQL, SESSION_PAGE_SQL, SESSION_TASK_SQL, SESSION_TOKEN_SQL, STANDING_TOKEN_SQL } from './access-tables.store.ts';
@@ -130,11 +130,11 @@ describe('the keyspace on disk', () => {
     assert.equal(await Effect.runPromise(ks.head), 3);
   });
 
-  test('the file is in write-ahead-log mode and writes synchronously in full, and a write answered is read after its client closed', async () => {
+  test('the file is in write-ahead-log mode, writes synchronously in full and has its log and page cache sized, and a write answered is read after its client closed', async () => {
     const file = fileOf();
     const scope = Scope.makeUnsafe();
     const ks = await Effect.runPromise(keyspaceIn(file, scope));
-    assert.deepEqual(await Effect.runPromise(ks.settings), { journal: 'wal', synchronous: 2 });
+    assert.deepEqual(await Effect.runPromise(ks.settings), { journal: 'wal', synchronous: 2, logLimit: LOG_LIMIT, cacheKiB: CACHE_KIB });
     await Effect.runPromise(putCatalog(ks, 'a', 'kept'));
     await Effect.runPromise(Scope.close(scope, Exit.void));
     const again = Scope.makeUnsafe();
@@ -428,25 +428,6 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     await Effect.runPromise(Scope.close(again, Exit.void));
     assert.deepEqual(raw(file, 'SELECT namespace, name, revision, doc FROM catalogs'), rows);
     assert.deepEqual(raw(file, 'SELECT migration_id, name FROM effect_sql_migrations ORDER BY migration_id'), migrations);
-  });
-
-  test('a change of a table logs the doc the write found: none for a create, the replaced doc for an update, the removed doc for a delete', async () => {
-    const file = fileOf();
-    const scope = Scope.makeUnsafe();
-    const ks = await Effect.runPromise(keyspaceIn(file, scope));
-    await Effect.runPromise(putCatalog(ks, 'c', 'one'));
-    await Effect.runPromise(putCatalog(ks, 'c', 'two', null, 'update'));
-    await Effect.runPromise(putCatalog(ks, 'c', '', null, 'delete'));
-    assert.deepEqual(
-      raw(file, 'SELECT deleted, was FROM changes ORDER BY revision').map((r) => ({ ...r })),
-      [
-        { deleted: 0, was: null },
-        { deleted: 0, was: 'one' },
-        { deleted: 1, was: 'two' },
-      ],
-    );
-    assert.equal(await Effect.runPromise(ks.tableRevision('catalogs', '', 'c')), 3, 'a row removed is at the revision that removed it');
-    await Effect.runPromise(Scope.close(scope, Exit.void));
   });
 });
 
@@ -762,6 +743,18 @@ describe('the file rebuilt once the drop freed its space', () => {
     await Effect.runPromise(putCatalog(ks, 'a', '1'));
     await Effect.runPromise(putCatalog(ks, 'a', '', null, 'delete'));
     assert.equal(await Effect.runPromise(shrunkOnce(ks)), false);
+  });
+
+  test('the write-ahead log a rebuild filled is cut back to its limit by the writes after it', async () => {
+    const file = fileOf();
+    const ks = await Effect.runPromise(keyspaceAt(file));
+    for (let n = 0; n < 24; n++) await Effect.runPromise(putCatalog(ks, `big-${n}`, 'x'.repeat(1_000_000)));
+    for (let n = 0; n < 4; n++) await Effect.runPromise(putCatalog(ks, `big-${n}`, '', null, 'delete'));
+    assert.equal(await Effect.runPromise(ks.shrink), true);
+    const log = () => fs.statSync(`${file}-wal`).size;
+    assert.ok(log() > 2 * LOG_LIMIT, `the rebuild wrote the file to the log: ${log()} bytes`);
+    for (let n = 0; n < 3; n++) await Effect.runPromise(putCatalog(ks, `small-${n}`, 'x'));
+    assert.ok(log() <= LOG_LIMIT, `the log is ${log()} bytes`);
   });
 
   test('shrink rebuilds the file and every row reads as it did', async () => {

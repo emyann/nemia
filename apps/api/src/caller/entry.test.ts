@@ -248,6 +248,7 @@ describe('the endpoints a session is refused unless a role grants them: every no
       'POST pairings.approve',
       'POST pairings.ask',
       'POST pairings.claim',
+      'POST programs.restart',
       'POST proposals.approve',
       'POST proposals.decline',
       'POST readiness.fix',

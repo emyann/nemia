@@ -38,6 +38,7 @@ const diskDrawn = (canvasElement: HTMLElement) =>
 const meta: Meta<typeof FactorySettings> = {
   title: 'Pages/Factory settings',
   component: FactorySettings,
+  tags: ['network'],
   args: { name: FACTORY, search: {} },
   parameters: { layout: 'fullscreen', msw: [storageAnswer] },
 };

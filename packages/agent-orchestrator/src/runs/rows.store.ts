@@ -46,6 +46,26 @@ export const standsAt = (tx: RowReads, id: string, stamp: string) =>
     ([row]) => (row?.n ?? 0) > 0,
   );
 
+/** A run as the disk sweep places what it finds under it: `rests` is 1 once it is over or was never opened. */
+export type RunPlace = {
+  readonly name: string;
+  readonly factory: string;
+  readonly stamp: number;
+  readonly created: number;
+  readonly rests: number;
+};
+
+/**
+ * Every run's place: its factory, the stamp its row stands at, the revision it was made at, and whether it is at rest.
+ * @param tx Where to read, a transaction or the keyspace.
+ */
+export const runPlaces = (tx: RowReads) =>
+  tx.rows.all<RunPlace>(
+    `SELECT name, run_namespace AS factory, stamp_revision AS stamp, created_revision AS created,
+       (open = 0 OR COALESCE(state = 'finished', 0)) AS rests
+     FROM runs WHERE namespace = ''`,
+  );
+
 /**
  * The frozen records a run's record names, which a live run keeps (`run_frozen`): each must be there, and is named by one row.
  * @param tx The transaction.

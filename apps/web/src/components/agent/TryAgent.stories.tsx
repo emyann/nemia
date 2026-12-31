@@ -18,7 +18,7 @@ export default meta;
 type Story = StoryObj<typeof TryAgent>;
 
 /** The bytes of the files the try left. */
-const BYTES = NAMED.reduce((sum, file) => sum + ('size' in file ? (file.size ?? 0) : 0), 0);
+const BYTES = NAMED.reduce((sum, file) => sum + Number('size' in file ? file.size : 0), 0);
 
 /** The reads of a run whose one step is filed and left `count` files. */
 const triedReads = (count: number) => {

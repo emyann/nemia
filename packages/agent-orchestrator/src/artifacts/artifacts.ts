@@ -42,7 +42,7 @@ export const artifactsContract = (dir: string, inFolder = false) =>
         '',
         'A note, a log or a report reaches the steps after you and the person who decides one way: leave it in this',
         'folder, and name it in `artifacts` by its path from the folder, such as `note.md`. When you finish, the run',
-        `copies each such file into your files folder, \`${dir}\`, and keeps it there, before it checks your work.`,
+        'copies each such file out and keeps it, before it checks your work.',
         '',
         'Name every file you made for someone to read: one you leave in this folder and do not name is not kept, goes with',
         'the folder, and is said on this step as left behind.',

@@ -16,6 +16,7 @@ import type { KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Marking } from '../runs/marks.store.ts';
 import {
   runLookedAt,
+  runPlaces,
   runPutIfThere,
   runRow,
   runToList,
@@ -345,24 +346,18 @@ const measuredOnce = (home: string, marking: Marking, id: string, { stamp, sizes
 /** Every run, and the run of each task of a step or of a check. */
 const holdersOf = (ks: RowReads) =>
   Effect.gen(function* () {
-    const runs = yield* ks.rows.all<{
-      readonly name: string;
-      readonly factory: string;
-      readonly stamp: number;
-      readonly rests: number;
-      readonly transcripts: number;
-    }>(
-      `SELECT name, run_namespace AS factory, stamp_revision AS stamp, (open = 0 OR COALESCE(state = 'finished', 0)) AS rests,
-         EXISTS (SELECT 1 FROM run_folders AS d WHERE d.run = runs.name AND d.run_created = runs.created_revision
-           AND d.kind = 'transcript' AND d.state = 'there') AS transcripts
-       FROM runs WHERE namespace = ''`,
+    const runs = yield* runPlaces(ks);
+    const spoken = new Set(
+      (yield* ks.rows.all<{ readonly at: string }>(
+        "SELECT DISTINCT run || '/' || run_created AS at FROM run_folders WHERE kind = 'transcript' AND state = 'there'",
+      )).map(({ at }) => at),
     );
     const tasks = yield* ks.rows.all<TaskAt>(TASKS);
     return {
       runs: new Map(
-        runs.map(({ name, factory, stamp, rests, transcripts }) => [
+        runs.map(({ name, factory, stamp, created, rests }) => [
           name,
-          { factory, stamp: String(stamp), atRest: rests === 1, transcripts: transcripts === 1 },
+          { factory, stamp: String(stamp), atRest: rests === 1, transcripts: spoken.has(`${name}/${created}`) },
         ]),
       ),
       runOfTask: new Map(tasks.map((at) => [taskOf(at), at.run])),
@@ -391,7 +386,7 @@ const storageOf = (products: Storage['products'] | undefined, kinds: readonly Ki
         size: 0,
         unmeasured: 0,
       });
-  return { products: products ?? NOTHING, byproducts: of('byproduct'), uploads: of('upload') } satisfies Storage;
+  return { products: { ...(products ?? NOTHING) }, byproducts: of('byproduct'), uploads: of('upload') } satisfies Storage;
 };
 
 /** The sums of the folders `d` there are, by kind. */

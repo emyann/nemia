@@ -67,7 +67,7 @@ const BOTH = [
 export const Empty: Story = {
   parameters: served(),
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText('No secrets')).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText('No secrets')).toBeVisible());
   },
 };
 
@@ -76,7 +76,7 @@ export const Kept: Story = {
   parameters: served(...BOTH),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await expect(await page.findByText('Awaited')).toBeVisible();
+    await waitFor(() => expect(page.getByText('Awaited')).toBeVisible());
     await expect(page.getByRole('button', { name: 'Replace token' })).toBeVisible();
     await expect(page.queryByRole('button', { name: 'Remove password' })).toBeNull();
   },

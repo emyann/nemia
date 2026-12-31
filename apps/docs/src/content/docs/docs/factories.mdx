@@ -213,7 +213,7 @@ nemia propose -f files.yaml -n shop --title "Add the files server"
 
 ## Its secrets
 
-A Secret holds values a factory needs and nobody should read back, such as a token. Name one in a local server's `env` with
+A Secret holds values such as tokens. Name one in a local server's `env` with
 `secretKeyRef`, as in Kubernetes:
 
 ```yaml
@@ -226,8 +226,7 @@ env:
         key: token
 ```
 
-Then set the value, on the factory's Settings page, on the server's row of the MCP page, or in a terminal. The command reads it from
-stdin, so it is never in your shell's history:
+Then set the value on the factory's Settings page, on the server's row of the MCP page, or from stdin:
 
 ```bash
 nemia factory secret set shop github token < token.txt
@@ -237,25 +236,21 @@ nemia delete secrets/github -n shop            # remove the Secret
 ```
 
 - **A value is never shown again.** You see which keys are set, when, and what uses them. Setting a key again replaces it.
-- **You can name a key before it is set.** Steps that use the server wait, without spending a try, and say which command to type. They start
-  once it is set. Removing a Secret something uses makes its steps wait the same way.
-- **Only that server gets the value.** It is not in the agent's environment, on a command line, in the run's files or in its history.
-- **An agent can't set one**, whatever its roles. A person can, with the `edit` or `admin` role, and so can a program.
-- **It works with Claude Code.** Codex takes its servers on its command line, which other users of the machine can read, so a step on Codex
-  can't use a server that names a Secret.
-- **A value can't contain `${`**, which Claude Code would replace, and can't be empty.
-- **A new secret is a line of its own** when you approve a proposal.
+- **You can name a key before it is set.** Steps that need it wait, without spending a try, and say which command to type. Removing a
+  Secret in use makes them wait again.
+- **Only that server gets the value**: not the agent's environment, a command line, or the run's files.
+- **An agent can't set one**, whatever its roles. A person or a program with the `edit` or `admin` role can.
+- **It works with Claude Code only.** Codex takes its servers on its command line, which other users of the machine can read.
+- **A value can't be empty or contain `${`**, which Claude Code would replace.
 
-Keep these in mind, and give each token as few rights as it needs:
+Give each token as few rights as it needs:
 
-- **A step's commands run beside the server**, as the same user, so a command could find the server's secret. Any other process of that user
-  can read the value too, from the environment of the session's worker and of the server.
-- **A server that prints its variable** puts the value in the session's history. Nemia does not remove it.
-- **Values are not encrypted on disk.** They are files only the daemon's user can read, under `secrets/` in the store, so a backup of the
-  store holds them.
+- **Another process of the same user can read the value**, from the environment of the session's worker and of the server. A step's
+  commands run beside the server, so one could find it.
+- **A server that prints its variable** puts the value in the session's history.
+- **Values are not encrypted on disk.** Only the daemon's user can read the files, and a backup of the store holds them.
 
-It differs from a Kubernetes Secret in four ways: no one can read a value back, you set one key at a time, a Secret needs no manifest
-(`nemia apply` rejects it), and it has no type.
+Unlike in Kubernetes, no one can read a value back, and you set one key at a time, not a manifest.
 
 ## Open its home yourself
 

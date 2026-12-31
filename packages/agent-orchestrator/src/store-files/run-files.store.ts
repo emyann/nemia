@@ -242,14 +242,15 @@ const clearingDir = (home: string) => path.join(worktreesDir(home), '.clearing')
  * Folders of a worktree renamed whole into `worktrees/.clearing/`, each in one move, and then removed off the thread: how many. A removal
  * cut short is finished by `emptyClearing`.
  * @param home The store's root folder.
- * @param folders The folders, as they were found in the worktree now.
+ * @param worktree The worktree, by its path from `worktrees/`: its run's id, then its own name.
+ * @param folders The folders, each by its path from the worktree.
  */
-export async function foldersCleared(home: string, folders: readonly string[]) {
+export async function foldersCleared(home: string, worktree: string, folders: readonly string[]) {
   const moved: string[] = [];
   for (const folder of folders) {
     fs.mkdirSync(clearingDir(home), { recursive: true });
     const to = path.join(clearingDir(home), `${Date.now().toString(36)}-${randomUUID()}`);
-    fs.renameSync(folder, to);
+    fs.renameSync(path.join(worktreesDir(home), worktree, folder), to);
     moved.push(to);
   }
   await Promise.all(moved.map((to) => fs.promises.rm(to, { recursive: true, force: true })));

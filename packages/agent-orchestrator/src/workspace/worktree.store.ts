@@ -33,7 +33,7 @@ import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.
 import type { StepSpec } from '../step/step.ts';
 import { lstatOf } from '../record/record.store.ts';
 import { inputsDir } from '../store-files/paths.store.ts';
-import { foldersCleared } from '../store-files/run-files.store.ts';
+import { foldersCleared, worktreesReal } from '../store-files/run-files.store.ts';
 import type { Place } from '../place/place.store.ts';
 import type { Followed, PlaceRequests } from '../place/place.ts';
 
@@ -409,9 +409,14 @@ export function depsFolders(worktree: string) {
  * A link is never followed. A removal that was cut
  * short is finished by `emptyClearing`. Answers how many it cleared.
  * @param home The store's root folder, whose `worktrees/.clearing` takes what is cleared.
- * @param worktree The worktree's root folder.
+ * @param worktree The worktree's root folder, under the store's `worktrees/`.
  */
-export const clearDeps = (home: string, worktree: string) => foldersCleared(home, depsFolders(worktree));
+export const clearDeps = (home: string, worktree: string) =>
+  foldersCleared(
+    home,
+    path.relative(worktreesReal(home), fs.realpathSync(worktree)),
+    depsFolders(worktree).map((folder) => path.relative(worktree, folder)),
+  );
 
 /**
  * What a filing in a worktree did to its `node_modules` (`install.verb.ts`): provisioned where it had none, or cleared and

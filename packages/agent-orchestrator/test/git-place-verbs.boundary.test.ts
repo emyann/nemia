@@ -1059,6 +1059,29 @@ describe.skipIf(!LAYS)('the folder laid for a worktree in place of the one git s
     );
   });
 
+  test("what a session only reads is read at each path that shows it, where a folder of git's is a link to another inside", () => {
+    const { repo, shared, asked } = laidFor();
+    for (const [name, target] of [
+      ['hooks', 'myhooks'],
+      ['objects', 'objstore'],
+      ['info', 'deep/info'],
+    ] as const) {
+      fs.mkdirSync(path.join(shared, path.dirname(target)), { recursive: true });
+      fs.renameSync(path.join(shared, name), path.join(shared, target));
+      fs.symlinkSync(target, path.join(shared, name));
+    }
+    fs.symlinkSync('.', path.join(shared, 'whole'));
+    fs.mkdirSync(path.join(shared, 'team'));
+    fs.symlinkSync('team', path.join(shared, 'teams'));
+    fs.writeFileSync(path.join(shared, 'team', 'team.inc'), '[a]\n\tb = c\n');
+    git(repo, 'config', 'include.path', 'team/team.inc');
+    const answer = asked();
+    const accessOf = (name: string) => answer.filter((b) => b.path === path.join(shared, name)).map((b) => b.access);
+    for (const name of ['hooks', 'myhooks', 'objects/info', 'objstore/info', 'info', 'deep/info', 'whole', 'team', 'teams'])
+      assert.deepEqual(accessOf(name), ['read'], name);
+    for (const name of ['objects', 'objstore', 'deep', 'refs']) assert.deepEqual(accessOf(name), ['write'], name);
+  });
+
   test('where the configuration names Git LFS, its folder is made, so what a session stores there is in the repository', () => {
     const { repo, shared, asked } = laidFor();
     const given = () => asked().filter((b) => b.path === path.join(shared, 'lfs'));

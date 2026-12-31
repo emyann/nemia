@@ -127,7 +127,7 @@ worktree, `.git/nemia/<worktree>`, and the session finds that at `.git` (`layout
 - **Git's files are links** into the real folder, mounted whole and read-only at `nemia-host`: a session reads each as it is now, whoever
   replaced it. `HEAD` alone is a file, or git finds no repository, so a session reads the checkout's branch as it was when it started.
 - **A folder of git's that is a link is mounted from where it leads**, and what a session only reads in it, `objects/info` for one, is held at its
-  path there.
+  path there. Where the link leads to another folder of `.git`, it is held at that one's path too.
 - **`packed-refs` is a chain of eight links.** Git locks it to end a cherry-pick or a rebase, beside the fifth link it follows, so the lock is
   made in the laid folder. A folder stands where git would write the new file, so `git gc`, `git pack-refs` and the delete of a packed
   branch or tag are refused. Five is a limit inside git, measured on 2.43.0: `test/git-place-verbs.boundary.test.ts` fails, naming the

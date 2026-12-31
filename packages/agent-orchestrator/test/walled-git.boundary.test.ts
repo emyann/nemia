@@ -384,6 +384,32 @@ cp '${file}' '${path.dirname(file)}/planted' && echo '# planted' >> '${path.dirn
     assert.equal(fs.existsSync(alternates), false);
   });
 
+  test(
+    "git's hooks and objects links to folders beside them: the session commits, and writes neither by its other name",
+    WAITED,
+    async (t) => {
+      const at = cut(t, '', [], (repo) => {
+        for (const [name, target] of [
+          ['hooks', 'myhooks'],
+          ['objects', 'objstore'],
+        ] as const) {
+          fs.renameSync(path.join(repo, '.git', name), path.join(repo, '.git', target));
+          fs.symlinkSync(target, path.join(repo, '.git', name));
+        }
+      });
+      const planted = ['hooks/pre-push', 'myhooks/pre-push', 'objects/info/alternates', 'objstore/info/alternates'];
+      const files = planted.map((name) => path.join(at.repo, '.git', name));
+      const ran = await session(t, at, `${COMMIT}\n${files.map((file) => `(echo planted > '${file}') || true`).join('\n')}`);
+      assert.ok(ran.ok, ran.said);
+      assert.equal(gitWorld.read(at.repo, at.branch).message, 'made behind the wall');
+      assert.deepEqual(
+        files.filter((file) => fs.existsSync(file)),
+        [],
+        ran.said,
+      );
+    },
+  );
+
   test('it reads the branches as they are once the host packed them, so its next commit drops none', WAITED, async (t) => {
     const at = cut(t);
     const ran = await interrupted(

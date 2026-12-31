@@ -57,12 +57,6 @@ const UNWRITTEN = ['p4.new', 'p5.new', 'p6.new'] as const;
  */
 const CHECKOUTS_WORK: readonly string[] = ['rebase-merge', 'rebase-apply', 'sequencer', 'NOTES_MERGE_WORKTREE'];
 
-/** Where the entry `name` at the top of `shared` leads, as the disk has it, where it is a link; undefined where it is none. */
-const ledTo = (shared: string, name: string) => {
-  const at = path.join(shared, name);
-  return fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() ? fs.realpathSync(at) : undefined;
-};
-
 /** What stands at a name of a laid folder: a folder or a file to mount on, or a link. */
 type Stand = { readonly kind: 'folder' } | { readonly kind: 'file' } | { readonly kind: 'link'; readonly to: string };
 
@@ -163,14 +157,37 @@ const realIn = (file: string) => path.join(fs.realpathSync(path.dirname(file)), 
 /** Whether `at`, a path from one folder to another, stays inside the first. */
 const isInside = (at: string) => at !== '..' && !at.startsWith(`..${path.sep}`) && !path.isAbsolute(at);
 
+/** Whether `p` is the folder `dir` or lies in it, both as the disk has them. */
+const isIn = (dir: string, p: string) => isInside(path.relative(dir, p));
+
+/** One of git's folders at the top of the shared one: its name, and where the disk has it, elsewhere than there where it is a link. */
+type Top = { readonly name: string; readonly to: string };
+
 /**
- * Where a session finds `file`, by its path from `shared`: inside a folder of git's that is a link, one of `led`, by that folder's name;
- * and a path that climbs out where it is in none.
+ * Where a session finds what the disk has at `real`, by its path from the shared folder, itself at `root`: its own path there; for what
+ * lies outside, by the name of a link of `tops` that leads to the folder it is in; and a path that climbs out where none does.
  */
-const within = (shared: string, led: readonly { name: string; to: string }[], file: string) => {
-  const real = realIn(file);
-  const through = led.find(({ to }) => real !== to && isInside(path.relative(to, real)));
-  return through === undefined ? path.relative(fs.realpathSync(shared), real) : path.join(through.name, path.relative(through.to, real));
+const within = (root: string, tops: readonly Top[], real: string) => {
+  const through = isIn(root, real) ? undefined : tops.find(({ to }) => real !== to && isIn(to, real));
+  return through === undefined ? path.relative(root, real) : path.join(through.name, path.relative(through.to, real));
+};
+
+/**
+ * What of `tops` a session only reads because it shows, by whatever name, something of `reads`, each as the disk has it: a link and what
+ * it leads to are one folder at two paths, and a mount holds only its own. `whole` names the folders read whole: one in a folder of
+ * `reads`, one that holds a file of it, whose own mount would be lost with the file, and one that holds the shared folder, `root`.
+ * `inside` is each folder of `reads` in one of the others.
+ */
+const readIn = (root: string, tops: readonly Top[], reads: readonly string[]) => {
+  const files = reads.filter((read) => !isDirectory(read));
+  const folders = reads.filter((read) => isDirectory(read));
+  const isWhole = ({ to }: Top) => isIn(to, root) || folders.some((read) => isIn(read, to)) || files.some((read) => isIn(to, read));
+  const inside = tops
+    .filter((top) => !isWhole(top))
+    .flatMap(({ name, to }) =>
+      folders.filter((read) => isIn(to, read)).map((read) => ({ at: path.join(name, path.relative(to, read)), read })),
+    );
+  return { whole: new Set(tops.filter(isWhole).map(({ name }) => name)), inside };
 };
 
 /**
@@ -178,7 +195,7 @@ const within = (shared: string, led: readonly { name: string; to: string }[], fi
  * read, empty where the folders laid for every worktree are, each of git's folders at its mode, then what `named` has inside those. A file
  * named at the top of `shared` is a link there, and is named no more; for one deeper, but in the worktree's own folder, the folder at the
  * top that holds it is read. What lies in a folder of git's that is a link is found under that folder's name, from where the link leads,
- * and at its own path too where it is named by one outside `shared`.
+ * and at its own path too where it is named by one outside `shared`. What is read is read at every path that shows it (`readIn`).
  * @param named What `beside` names where nothing is laid, `shared` and `own` among it.
  * @param shared The folder git keeps the repository in.
  * @param own The worktree's own folder inside it.
@@ -188,33 +205,35 @@ export function laid(named: readonly Beside[], shared: string, own: string, ours
   const dir = path.join(shared, LAID, path.basename(own));
   const top = topOf(shared);
   lay(dir, standsFor(top));
-  const mounts = top.filter((entry) => gitLayout(entry) === 'mounted').map(({ name }) => ({ name, to: ledTo(shared, name) }));
-  const led = mounts.flatMap(({ name, to }) => (to === undefined ? [] : [{ name, to }]));
-  const mine = `${within(shared, led, own)}${path.sep}`;
-  const placed = named.filter((b) => b.path !== shared).map((b) => ({ b, at: within(shared, led, b.path) }));
-  const inside = placed.filter(({ at }) => isInside(at));
-  const held = inside.filter(
-    ({ b, at }) => at.includes(path.sep) && !at.startsWith(mine) && (fs.statSync(b.path, { throwIfNoEntry: false })?.isFile() ?? false),
-  );
-  const read = new Set(held.map(({ at }) => at.slice(0, at.indexOf(path.sep))));
-  const gone = new Set([...held, ...inside.filter(({ at }) => !at.includes(path.sep))].map(({ b }) => b));
-  const mounted = mounts.map(({ name, to }) => {
-    const at = path.join(shared, name);
-    const access = read.has(name) ? 'read' : gitAccess({ folder: 'shared', name }, ours);
-    return (to === undefined ? { path: at, access } : { path: at, access, from: to }) satisfies Beside;
+  const root = fs.realpathSync(shared);
+  const tops = top
+    .filter((entry) => gitLayout(entry) === 'mounted')
+    .map(({ name }) => ({ name, to: fs.realpathSync(path.join(shared, name)) }) satisfies Top);
+  const given = named.filter((b) => b.path !== shared);
+  const reads = [path.join(root, LAID), ...given.filter((b) => b.access === 'read').map((b) => fs.realpathSync(b.path))];
+  const { whole, inside } = readIn(root, tops, reads);
+  const mountOf = (at: string, access: Beside['access'], from: string) =>
+    (from === path.join(root, at)
+      ? { path: path.join(shared, at), access }
+      : { path: path.join(shared, at), access, from }) satisfies Beside;
+  const mine = `${within(root, tops, realIn(own))}${path.sep}`;
+  const placed = given.flatMap((b) => {
+    const real = realIn(b.path);
+    const at = within(root, tops, real);
+    if (!isInside(at)) return [b];
+    const kept = isIn(root, real) || isIn(shared, b.path) ? [] : [b];
+    const isGone = !at.includes(path.sep) || (!at.startsWith(mine) && !isDirectory(b.path));
+    return isGone ? kept : [...kept, mountOf(at, b.access, real)];
   });
-  const isLed = (at: string) => led.some(({ name }) => at.startsWith(`${name}${path.sep}`));
-  const isElsewhere = (b: Beside) => !isInside(path.relative(shared, b.path));
+  const mounted = tops.map(({ name, to }) => mountOf(name, whole.has(name) ? 'read' : gitAccess({ folder: 'shared', name }, ours), to));
+  const paths = new Set(placed.map((b) => b.path));
   return [
     { path: shared, access: 'write', from: dir },
     { path: path.join(shared, REAL), access: 'read', from: shared },
     { path: path.join(shared, REAL, LAID), access: 'read', from: path.join(dir, REAL) },
     ...mounted,
-    ...placed.flatMap(({ b, at }) => {
-      if (!isLed(at)) return gone.has(b) ? [] : [b];
-      const there = { path: path.join(shared, at), access: b.access, from: realIn(b.path) } satisfies Beside;
-      return [...(isElsewhere(b) ? [b] : []), ...(gone.has(b) ? [] : [there])];
-    }),
+    ...inside.map(({ at, read }) => mountOf(at, 'read', read)).filter((b) => !paths.has(b.path)),
+    ...placed,
   ] satisfies Beside[];
 }
 

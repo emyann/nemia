@@ -644,12 +644,47 @@ const besideIn = (home: string, workspace: string, config?: string, run: string 
   return beside;
 };
 
+/** Whether `beside` lays a folder for a worktree on this machine, in place of git's shared one: on Linux alone. */
+const LAYS = process.platform === 'linux';
+
+/**
+ * What `beside` answers of `shared` and `own` where it lays a folder: that folder at `shared`, the real one inside it to read, each folder
+ * git keeps there with the checkout's `HEAD`, git's lock held on the worktree's configuration, then what lies inside those.
+ */
+const laidIn = (shared: string, own: string, run?: string) => {
+  const dir = path.join(shared, 'nemia', path.basename(own));
+  const at = (name: string, access: string) => ({ path: path.join(shared, name), access });
+  const names = ['HEAD', 'branches', 'hooks', 'info', 'logs', 'modules', 'objects', 'refs', 'remotes', 'worktrees'];
+  const written = ['objects', 'refs', ...(run ? [] : ['HEAD', 'logs'])];
+  const ownRead = ['commondir', 'gitdir', 'config.worktree'].map((name) => ({ path: path.join(own, name), access: 'read' }));
+  return [
+    { ...at('', 'write'), path: shared, from: dir },
+    { ...at('nemia-host', 'read'), from: shared },
+    { ...at('nemia-host/nemia', 'read'), from: path.join(dir, 'nemia-host') },
+    ...names.map((name) => at(name, written.includes(name) ? 'write' : 'read')),
+    { path: path.join(own, 'config.worktree.lock'), access: 'read' },
+    at('logs/refs', 'write'),
+    at('objects/info', 'read'),
+    ...(run
+      ? [
+          at('refs/heads', 'read'),
+          at(`refs/heads/wf/${run}`, 'write'),
+          at('logs/refs/heads', 'read'),
+          at(`logs/refs/heads/wf/${run}`, 'write'),
+        ]
+      : [at('refs/heads/wf', 'read'), at('logs/refs/heads/wf', 'read')]),
+    { path: own, access: 'write' },
+    ...ownRead,
+  ];
+};
+
 /**
  * What `beside` answers of git's shared folder `shared`, and of a worktree's `own` inside it: written, but for what git obeys and the
  * branches, with their logs, that are not those of `run`, no run's where none is given.
  */
 const keptIn = (shared: string, own?: string, run?: string) => {
   const read = (dir: string, names: readonly string[]) => names.map((name) => ({ path: path.join(dir, name), access: 'read' }));
+  if (own !== undefined && LAYS) return laidIn(shared, own, run);
   return [
     { path: shared, access: 'write' },
     { path: path.join(shared, 'objects'), access: 'write' },
@@ -906,6 +941,203 @@ test("remove deletes a run's branches and then its folder, keeps one checked out
   assert.deepEqual(answerOf(run('remove', { repo: dir, workspaces: [at], branches: ['wf/r-1/build'] })).deleted, ['wf/r-1/build']);
   for (const folder of ['refs/heads/wf/r-1', 'logs/refs/heads/wf/r-1']) assert.equal(fs.existsSync(refFile(dir, folder)), false, folder);
   assert.deepEqual([inodes(), git(dir, 'rev-parse', 'main')], before);
+});
+
+/** Every entry of the folder `dir`, at any depth: a link by what it leads to, a file by its text. */
+const standing = (dir: string) =>
+  Object.fromEntries(
+    fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
+      .map((entry) => {
+        const at = path.join(entry.parentPath, entry.name);
+        const is = entry.isSymbolicLink() ? `to ${fs.readlinkSync(at)}` : entry.isDirectory() ? 'folder' : fs.readFileSync(at, 'utf8');
+        return [path.relative(dir, at), is] as const;
+      })
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  );
+
+/** A worktree a run cut, and what is laid for it as a session is filed there. */
+const laidFor = () => {
+  const home = fs.realpathSync(scratch('wf-git-beside-home-'));
+  const repo = fs.realpathSync(repository());
+  const shared = path.join(repo, '.git');
+  const { at, made } = cutIn(repo);
+  made();
+  const asked = () => besideIn(home, at, undefined, 'r-1');
+  return { home, repo, shared, at, asked, dir: path.join(shared, 'nemia', 'build') };
+};
+
+describe.skipIf(!LAYS)('the folder laid for a worktree in place of the one git shares', () => {
+  test("it holds a place for each of git's folders, and a link to each of its files as it is now", () => {
+    const { shared, asked, dir } = laidFor();
+    asked();
+    const links = ['COMMIT_EDITMSG', 'config', 'config.worktree', 'description', 'index', 'shallow'];
+    const folders = ['branches', 'hooks', 'info', 'logs', 'modules', 'nemia-host', 'objects', 'refs', 'remotes', 'worktrees'];
+    const chain = ['packed-refs', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
+    assert.deepEqual(standing(dir), {
+      HEAD: '',
+      ...Object.fromEntries([...folders, 'p4.new', 'p5.new', 'p6.new'].map((name) => [name, 'folder'])),
+      ...Object.fromEntries(links.map((name) => [name, `to nemia-host/${name}`])),
+      ...Object.fromEntries(chain.map((name, i) => [name, `to ${chain[i + 1] ?? 'nemia-host/packed-refs'}`])),
+    });
+    assert.equal(fs.existsSync(path.join(shared, 'shallow')), false, 'and nothing is made in the repository for a file it has not');
+  });
+
+  test('laid again after a session, it is as first laid, what stood is the same folder, and nothing is written through a link left there', () => {
+    const { home, repo, shared, asked, dir } = laidFor();
+    const answer = asked();
+    const first = standing(dir);
+    const inode = () => fs.statSync(path.join(dir, 'objects')).ino;
+    const before = [inode(), git(repo, 'rev-parse', 'main'), fs.readFileSync(path.join(shared, 'config'), 'utf8')];
+    const outside = path.join(home, 'outside');
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, 'kept'), 'mine\n');
+    for (const name of ['refs', 'HEAD', 'config', 'p5.new']) fs.rmSync(path.join(dir, name), { recursive: true });
+    for (const name of ['refs', 'HEAD', 'planted', 'p5.new']) fs.symlinkSync(outside, path.join(dir, name));
+    fs.writeFileSync(path.join(dir, 'config'), '[core]\n');
+    fs.writeFileSync(path.join(dir, 'commondir'), `${outside}\n`);
+    fs.writeFileSync(path.join(dir, 'p5.lock'), '');
+    fs.mkdirSync(path.join(dir, 'made', 'deep'), { recursive: true });
+    assert.deepEqual(asked(), answer);
+    assert.deepEqual(standing(dir), first);
+    assert.deepEqual([inode(), git(repo, 'rev-parse', 'main'), fs.readFileSync(path.join(shared, 'config'), 'utf8')], before);
+    fs.rmSync(path.join(shared, 'nemia'), { recursive: true });
+    fs.symlinkSync(outside, path.join(shared, 'nemia'));
+    assert.deepEqual(asked(), answer);
+    assert.deepEqual(standing(dir), first, 'nor is a link followed in place of the folder that holds it');
+    assert.deepEqual(standing(outside), { kept: 'mine\n' });
+  });
+
+  test('a folder a session locked is taken away too: laid again, the folder is as first laid, and remove goes on to the branches', () => {
+    const { repo, shared, at, asked, dir } = laidFor();
+    const answer = asked();
+    const first = standing(dir);
+    const locked = () => {
+      fs.mkdirSync(path.join(dir, 'x', 'y', 'z'), { recursive: true });
+      fs.rmSync(path.join(dir, 'config'));
+      fs.mkdirSync(path.join(dir, 'config', 'y'), { recursive: true });
+      for (const name of ['x/y', 'x', 'config', '.']) fs.chmodSync(path.join(dir, name), name === 'x' ? 0 : 0o500);
+    };
+    locked();
+    assert.deepEqual(asked(), answer);
+    assert.deepEqual(standing(dir), first);
+    locked();
+    const gone = answerOf(run('remove', { repo, workspaces: [at], branches: ['wf/r-1/build'] }));
+    assert.deepEqual([gone.removed, gone.deleted, fs.existsSync(path.join(shared, 'nemia'))], [[at], ['wf/r-1/build'], false]);
+  });
+
+  test('remove passes over a laid folder it cannot take away, and goes on to the branches', (t) => {
+    const { repo, shared, at, asked, dir } = laidFor();
+    asked();
+    const all = path.join(shared, 'nemia');
+    t.onTestFinished(() => fs.chmodSync(all, 0o700));
+    fs.chmodSync(all, 0o500);
+    const gone = answerOf(run('remove', { repo, workspaces: [at], branches: ['wf/r-1/build'] }));
+    assert.deepEqual([gone.removed, gone.deleted, fs.existsSync(dir)], [[at], ['wf/r-1/build'], true]);
+  });
+
+  test("a configuration git includes is a link where it lies beside git's own, and has the folder it lies in read where it lies deeper", () => {
+    const { repo, shared, asked } = laidFor();
+    git(repo, 'config', 'include.path', 'team.inc');
+    fs.writeFileSync(path.join(shared, 'team.inc'), '[include]\n\tpath = made/deep.inc\n');
+    fs.mkdirSync(path.join(shared, 'made'));
+    fs.writeFileSync(path.join(shared, 'made', 'deep.inc'), '');
+    const named = asked().filter((b) => b.path.includes('.inc') || b.path === path.join(shared, 'made'));
+    assert.deepEqual(named, [{ path: path.join(shared, 'made'), access: 'read' }]);
+    assert.equal(fs.readlinkSync(path.join(shared, 'nemia', 'build', 'team.inc')), 'nemia-host/team.inc');
+  });
+
+  test("a folder of git's that is a link is found where it leads, what lies in it too, and one the checkout rebases with is not given", () => {
+    const { home, repo, shared, asked } = laidFor();
+    for (const name of ['hooks', 'objects']) {
+      fs.renameSync(path.join(shared, name), path.join(home, name));
+      fs.symlinkSync(path.join(home, name), path.join(shared, name));
+    }
+    fs.mkdirSync(path.join(shared, 'rebase-merge'));
+    const answer = asked();
+    assert.deepEqual(
+      answer.filter((b) => b.from?.startsWith(home)),
+      [
+        { path: path.join(shared, 'hooks'), access: 'read', from: path.join(home, 'hooks') },
+        { path: path.join(shared, 'objects'), access: 'write', from: path.join(home, 'objects') },
+        { path: path.join(shared, 'objects/info'), access: 'read', from: path.join(home, 'objects/info') },
+      ],
+    );
+    assert.equal(
+      answer.some((b) => b.path.startsWith(home)),
+      false,
+    );
+    const team = path.join(home, 'hooks', 'team.inc');
+    fs.writeFileSync(team, '[a]\n\tb = c\n');
+    git(repo, 'config', 'include.path', team);
+    assert.deepEqual(
+      asked().filter((b) => b.path.includes('team.inc')),
+      [{ path: team, access: 'read' }],
+      'and a configuration in it is found at the path that names it',
+    );
+    assert.equal(
+      answer.some((b) => b.path.includes('rebase-merge')),
+      false,
+    );
+  });
+
+  test("what a session only reads is read at each path that shows it, where a folder of git's is a link to another inside", () => {
+    const { repo, shared, asked } = laidFor();
+    for (const [name, target] of [
+      ['hooks', 'myhooks'],
+      ['objects', 'objstore'],
+      ['info', 'deep/info'],
+    ] as const) {
+      fs.mkdirSync(path.join(shared, path.dirname(target)), { recursive: true });
+      fs.renameSync(path.join(shared, name), path.join(shared, target));
+      fs.symlinkSync(target, path.join(shared, name));
+    }
+    fs.symlinkSync('.', path.join(shared, 'whole'));
+    fs.mkdirSync(path.join(shared, 'team'));
+    fs.symlinkSync('team', path.join(shared, 'teams'));
+    fs.writeFileSync(path.join(shared, 'team', 'team.inc'), '[a]\n\tb = c\n');
+    git(repo, 'config', 'include.path', 'team/team.inc');
+    const answer = asked();
+    const accessOf = (name: string) => answer.filter((b) => b.path === path.join(shared, name)).map((b) => b.access);
+    for (const name of ['hooks', 'myhooks', 'objects/info', 'objstore/info', 'info', 'deep/info', 'whole', 'team', 'teams'])
+      assert.deepEqual(accessOf(name), ['read'], name);
+    for (const name of ['objects', 'objstore', 'deep', 'refs']) assert.deepEqual(accessOf(name), ['write'], name);
+  });
+
+  test('where the configuration names Git LFS, its folder is made, so what a session stores there is in the repository', () => {
+    const { repo, shared, asked } = laidFor();
+    const given = () => asked().filter((b) => b.path === path.join(shared, 'lfs'));
+    assert.deepEqual(given(), []);
+    git(repo, 'config', 'filter.lfs.clean', 'git-lfs clean -- %f');
+    assert.deepEqual(given(), [{ path: path.join(shared, 'lfs'), access: 'write' }]);
+  });
+
+  test("REFUSED: git's own rewrite of the worktree's configuration; remove takes away the worktree and what was laid for it", () => {
+    const { repo, shared, at, asked, dir } = laidFor();
+    git(repo, 'config', 'extensions.worktreeConfig', 'true');
+    asked();
+    assert.equal(gitOk(at, 'config', '--worktree', 'a.b', 'c'), false);
+    const other = path.join(shared, 'nemia', 'other');
+    fs.mkdirSync(other);
+    git(repo, 'worktree', 'add', '-q', '--detach', path.join(scratch('wf-git-other-'), 'other'));
+    assert.deepEqual(answerOf(run('remove', { repo, workspaces: [at], branches: [] })).removed, [at]);
+    assert.deepEqual([fs.existsSync(dir), fs.existsSync(other)], [false, true], 'and leaves what is laid for one that stands');
+  });
+});
+
+test('git follows five links to the file it locks, which what is laid in place of packed-refs rests on', () => {
+  const dir = repository();
+  const at = (name: string) => path.join(dir, '.git', name);
+  const names = ['config', ...Array.from({ length: 9 }, (_, i) => `c${i + 1}`)];
+  fs.renameSync(at('config'), at('real'));
+  for (const [i, name] of names.entries()) fs.symlinkSync(names[i + 1] ?? 'real', at(name));
+  git(dir, 'config', 'a.b', 'c');
+  const followed = names.findIndex((name) => !fs.lstatSync(at(name)).isSymbolicLink());
+  assert.equal(
+    followed,
+    5,
+    `${git(dir, '--version')} follows ${followed} links, and git 2.43.0, which the laid folder was measured on, follows 5: count CHAIN and UNWRITTEN of place/git/layout.ts again`,
+  );
 });
 
 test("remove keeps a branch of another run or the base that a session's link reaches, and one a rebase or a bisect holds", () => {

@@ -102,8 +102,8 @@ const standsFor = (top: readonly GitTop[]) => {
   return stands;
 };
 
-/** The flag that opens a folder to name it alone, which needs no right to read it (Linux's `O_PATH`, which Node does not name). */
-const NAMED_ALONE = 0o10000000;
+/** The flag that opens a folder to name it alone, which needs no right to read it (Linux's own, which Node does not name). */
+const O_PATH = 0o10000000;
 
 /**
  * The owner's rights put back on the folder `dir`, and on every folder in it where `deep`: a session can take them from what it made.
@@ -111,7 +111,7 @@ const NAMED_ALONE = 0o10000000;
  */
 function unlocked(dir: string, deep: boolean) {
   const { O_DIRECTORY, O_NOFOLLOW } = fs.constants;
-  const fd = fs.openSync(dir, NAMED_ALONE | O_DIRECTORY | O_NOFOLLOW);
+  const fd = fs.openSync(dir, O_PATH | O_DIRECTORY | O_NOFOLLOW);
   try {
     const held = `/proc/self/fd/${fd}`;
     const { mode } = fs.statSync(held);

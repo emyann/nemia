@@ -107,7 +107,7 @@ describe.skipIf(!walls && !process.env.CI)('a local MCP server, from its record 
     return new Promise<void>((up) => {
       server.listen(0, '127.0.0.1', () => {
         vi.stubEnv('npm_config_registry', `http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
-        e = engine({ ...ENV, npm_config_registry: process.env.npm_config_registry });
+        e = engine({ ...ENV, npm_config_registry: process.env.npm_config_registry, NEMIA_PASS_ENV: 'npm_config_registry' });
         up();
       });
     });

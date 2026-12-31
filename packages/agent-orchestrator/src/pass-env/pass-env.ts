@@ -70,6 +70,7 @@ const SET_BY_THE_SYSTEM: readonly string[] = [
 /**
  * Why a name of `NEMIA_PASS_ENV` is left out, or null where it is let through (`contracts/pass-env.contract.ts`).
  * @param asked The name as written, and what is Nemia's.
+ * @public
  */
 export const passRefusalOf: PassRefusalOf = (asked) => {
   if (!asked.wellFormed) return 'Malformed';
@@ -81,6 +82,7 @@ export const passRefusalOf: PassRefusalOf = (asked) => {
  * What is said of one variable of the daemon's: that it reads as a credential, that it is another, or null where there is nothing to say
  * (`contracts/pass-env.contract.ts`).
  * @param asked The variable's name in capitals, whether a run inherits it, and whether it is the person's to move.
+ * @public
  */
 export const leftVariableOf: LeftVariableOf = (asked) => {
   if (asked.inherited || asked.expected) return null;

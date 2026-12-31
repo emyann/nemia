@@ -68,6 +68,7 @@ const among = (variable: string, of: VariableNames) =>
 /**
  * Whether a process is started with one variable of the engine's environment (`contracts/inherited-env.contract.ts`).
  * @param asked The variable's name, the lists that may name it, and whether the process runs on the host.
+ * @public
  */
 export const inherits: Inherits = ({ variable, basics, harness, allowed, signIns, onHost, telemetry }) => {
   if (among(variable, telemetry)) return false;

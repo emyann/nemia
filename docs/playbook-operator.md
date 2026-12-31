@@ -433,7 +433,7 @@ daemon's environment*). **Before the upgrade**, since the release before cannot 
    `nemia daemon` says it.
 2. Each token a step, a check or a program uses (`GITHUB_TOKEN`, `GH_TOKEN`, `NPM_TOKEN`): `nemia factory secret set <factory> <secret>
    <key>`, and name it in the `env:` of what uses it.
-3. Each other variable a run needs (`JAVA_HOME`, a moved toolchain folder): add its name to `NEMIA_PASS_ENV`, by `nemia service install
+3. Each other variable a run needs (`JAVA_HOME`, `npm_config_registry`, a moved toolchain folder): add its name to `NEMIA_PASS_ENV`, by `nemia service install
    --env NEMIA_PASS_ENV=<names>` with the unit's other `--env`. The release before ignores it.
 4. An install that needs a token has `NEMIA_PASS_ENV` alone for now, which gives it to every run.
 

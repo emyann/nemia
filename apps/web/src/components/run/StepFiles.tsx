@@ -5,7 +5,7 @@
  * past by itself.
  */
 import { useEffect } from 'react';
-import { bytesWord } from 'ui/facts/bytesWord';
+import { bytesWords } from 'objects';
 import type { StepFiles as Page } from 'objects';
 import { Body, Skeleton } from 'ui/ds';
 import { Moving, MovingGroup, Reading } from 'ui/parts';
@@ -17,7 +17,7 @@ import { FileChips } from './HandedOn';
 
 /** What the folder comes to: how many files, the size of those kept, and how many are gone, where some are. */
 const totalsSaid = ({ count, size, gone }: Pick<Page, 'count' | 'size' | 'gone'>) =>
-  [`${count} ${count === 1 ? 'file' : 'files'}`, bytesWord(size), ...(gone > 0 ? [`${gone} gone`] : [])].join(' · ');
+  [`${count} ${count === 1 ? 'file' : 'files'}`, bytesWords(size), ...(gone > 0 ? [`${gone} gone`] : [])].join(' · ');
 
 /** The pages of the step's files folder. */
 function FolderPages({ run, step }: { run: string; step: StepView }) {

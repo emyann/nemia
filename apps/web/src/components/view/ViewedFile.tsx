@@ -18,7 +18,7 @@ import { decisionStamp } from '@/lib/decide';
 import { filesStamp } from '@/lib/lifecyclePath';
 import { useStepFiles } from '@/lib/useStepFiles';
 import { gateFilesOf } from '@/lib/gateAnswered';
-import { bytesWord } from 'ui/facts/bytesWord';
+import { bytesWords } from 'objects';
 import { factsOfFile, runFileOpens, runFileRows } from '@/lib/runFiles';
 import { type StepView, useRunRead, useStepsRead } from '@/lib/runView';
 import { fileKey } from 'ui/facts/fileKey';
@@ -210,7 +210,7 @@ function InReader({ file }: { file: FileFacts }) {
   const name = key.slice(key.lastIndexOf('/') + 1);
   const served = 'url' in file ? file : null;
   const bytes = served ? served.size : isGone(file) ? file.size : null;
-  const size = bytes === undefined || bytes === null ? null : bytesWord(bytes);
+  const size = bytes === undefined || bytes === null ? null : bytesWords(bytes);
   const header = {
     glyph: <Glyph name={treeWordOf(name, null).glyph} size={16} />,
     name,

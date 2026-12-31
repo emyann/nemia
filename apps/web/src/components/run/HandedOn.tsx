@@ -3,7 +3,7 @@ import type { StepArtifact } from 'ui/facts/closeoutParts';
 import type { StepValue } from '../../lib/api/tries.ts';
 import type { ServedFile } from 'ui/facts/filesShown';
 import { fileKey } from 'ui/facts/fileKey';
-import { bytesWord } from 'ui/facts/bytesWord';
+import { bytesWords } from 'objects';
 import { useViewer } from '../../lib/useViewer';
 import { Body, Chip as KitChip, Label } from 'ui/ds';
 import { FileLabel, GoneFiles } from 'ui/parts';
@@ -35,7 +35,7 @@ export function FileChips({ files, run, step }: { files: readonly StepArtifact[]
               className="inline-flex max-w-full min-w-0"
             >
               <KitChip {...viewer(fileKey(file))} className="max-w-full" classNames={{ label: 'min-w-0' }}>
-                <FileLabel name={file.name} size={bytesWord(file.size)} />
+                <FileLabel name={file.name} size={bytesWords(file.size)} />
               </KitChip>
             </li>
           ))}

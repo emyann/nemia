@@ -200,14 +200,16 @@ type FoldersRead = {
   readonly transcripts: ReturnType<typeof transcriptsOf> | undefined;
 };
 
-/** What a sweep has to say of the folders of the run `id`: undefined where it read none of them and the run has no transcript to clear. */
+/**
+ * What a sweep has to say of the folders of the run `id`: undefined where it read none of them and no row says one is
+ * there, which a look would then say gone. */
 const saidOf = ({ holders, resting, folders, transcripts }: FoldersRead, id: string) => {
   const rests = resting.has(id);
   const sizes: Folders = (rests ? folders.get(id) : undefined) ?? new Map();
   const named = transcripts === undefined ? null : (transcripts.get(id) ?? (transcripts.has(id) ? null : []));
   const kept = named?.map((one) => (rests ? one : { ...one, size: null })) ?? null;
-  const hasNone = kept === null || (kept.length === 0 && holders.runs.get(id)?.transcripts !== true);
-  return sizes.size === 0 && hasNone ? undefined : { sizes, transcripts: kept };
+  const hasNone = sizes.size === 0 && (kept ?? []).length === 0 && holders.runs.get(id)?.folders !== true;
+  return hasNone ? undefined : { sizes, transcripts: kept };
 };
 
 /**

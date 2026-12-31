@@ -8,7 +8,7 @@
  * The last rows of a listing are written in the transaction that marks its folders listed, so one cut short is still due, and still says
  * that something changed.
  */
-import { Effect } from 'effect';
+import { Effect, Exit } from 'effect';
 import { fromThrow } from '../door/door.store.ts';
 import { noProductFixes, runInPlayFixes } from '../fixes/index.ts';
 import type { KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
@@ -298,7 +298,8 @@ const untouched = (tx: KeyTxn, id: string, run: RunToList, due: readonly Facing[
  * The listing of the folders `due` of the run, written: its rows in transactions of at most `ROWS_A_WRITE`, the last of which marks each
  * folder listed at what it was judged by and puts the run's row once, where a row changed or a folder was listed for the first time. It
  * stops where the run is gone, or another was made under its id, and answers false where another write of a folder came between: what was
- * seen is then of before it. A folder listed as removed whose files were still there is not marked so, and is due again.
+ * seen is then of before it. A folder listed as removed whose files were still there is not marked so, and is due again. A run whose
+ * folders could not be `followed` is not said looked at, so it stays due.
  */
 const listingWritten = (
   { inside }: Marking,
@@ -307,6 +308,7 @@ const listingWritten = (
   due: readonly Facing[],
   changes: readonly Change[],
   still: ReadonlySet<string>,
+  followed: boolean,
 ) =>
   Effect.gen(function* () {
     const early = Math.max(0, Math.ceil(changes.length / ROWS_A_WRITE) - 1) * ROWS_A_WRITE;
@@ -332,7 +334,7 @@ const listingWritten = (
               [facts.try, facts.task, facts.ended ? 1 : 0, facts.checked, facts.removed && !still.has(step) ? 1 : 0, id, run.created, step],
             );
           if (some.length > 0 || due.some((folder) => (folder.row?.listedAt ?? null) === null)) yield* runPutIfThere(tx, id, 'products');
-          yield* runLookedAt(tx, id, unmoved ? undefined : run.revision);
+          if (followed) yield* runLookedAt(tx, id, unmoved ? undefined : run.revision);
           return 'written' as const;
         }),
       );
@@ -446,10 +448,42 @@ const lookSaid = (marking: Marking, id: string, run: RunToList) =>
     ? marking.inside((tx) => Effect.flatMap(stillAt(tx, id, run), ({ same }) => (same ? runLookedAt(tx, id, run.revision) : Effect.void)))
     : Effect.void;
 
+/** How a look lists: whom it asks what a closeout named, if the run is over whatever its row says, and if its folders were followed. */
+type Listing = { readonly told: Told; readonly over: boolean; readonly followed: boolean };
+
+/** Each files folder of a step of the run that is due listed. One look with nothing due is said, announced to nobody. */
+const filesListed = (
+  home: string,
+  marking: Marking,
+  ks: Keyspace,
+  id: string,
+  run: RunToList,
+  steps: readonly StepFiled[],
+  { told, over, followed }: Listing,
+) =>
+  Effect.gen(function* () {
+    const rows = yield* foldersAt(ks, id, run.created);
+    const due = facing(run, steps, rows, yield* read(() => foldersThere(home, id)), over || run.finished === 1).filter(isDue);
+    if (due.length === 0) {
+      if (followed) yield* lookSaid(marking, id, run);
+      return 'rests' as const;
+    }
+    const still = new Set<string>();
+    const changes: Change[] = [];
+    for (const folder of due) {
+      const said = yield* toldOf(folder, told);
+      const seen = yield* read(() => folderListed(home, id, folder.step, said));
+      if (seen.files.size > 0) still.add(folder.step);
+      changes.push(...changesOf(folder, folder.row === undefined ? [] : yield* productsAt(ks, folder.row.id), seen));
+    }
+    return (yield* listingWritten(marking, id, run, due, changes, still, followed)) ? ('listed' as const) : ('overtaken' as const);
+  });
+
 /**
  * One look at the run: a removal of a file cut short finished, each folder it leaves behind followed (`foldersFollowed`), then each files
  * folder of a step that is due listed, which alone says the run looked at. `overtaken` where another write came between, to be looked at
- * afresh.
+ * afresh. Folders that could not be followed, as where a name in a work folder does not read, stop no listing: the files are listed, the
+ * run stays due, and the look then fails as they did.
  * `over` says the run is over whatever its row says, as a removal of its files knows. A run with nothing due is said looked at, and
  * announced to nobody.
  */
@@ -460,25 +494,16 @@ const lookedAt = (home: string, marking: Marking, id: string, told: Told, over: 
     if (ks === undefined || before === undefined) return 'rests' as const;
     if (yield* removalsFinished(home, marking, ks, id)) return 'overtaken' as const;
     const steps = yield* stepsFiled(ks, id);
-    const followed = yield* foldersFollowed(home, marking, ks, id, before, steps);
-    if (followed === 'overtaken') return 'overtaken' as const;
-    if (followed === 'gone') return 'rests' as const;
-    const run = { ...before, revision: followed.revision };
-    const rows = yield* foldersAt(ks, id, run.created);
-    const due = facing(run, steps, rows, yield* read(() => foldersThere(home, id)), over || run.finished === 1).filter(isDue);
-    if (due.length === 0) {
-      yield* lookSaid(marking, id, run);
-      return followed.wrote ? ('listed' as const) : ('rests' as const);
+    const followed = yield* Effect.exit(foldersFollowed(home, marking, ks, id, before, steps));
+    if (Exit.isFailure(followed)) {
+      const look = yield* filesListed(home, marking, ks, id, before, steps, { told, over, followed: false });
+      return look === 'overtaken' ? look : yield* Effect.failCause(followed.cause);
     }
-    const still = new Set<string>();
-    const changes: Change[] = [];
-    for (const folder of due) {
-      const said = yield* toldOf(folder, told);
-      const seen = yield* read(() => folderListed(home, id, folder.step, said));
-      if (seen.files.size > 0) still.add(folder.step);
-      changes.push(...changesOf(folder, folder.row === undefined ? [] : yield* productsAt(ks, folder.row.id), seen));
-    }
-    return (yield* listingWritten(marking, id, run, due, changes, still)) ? ('listed' as const) : ('overtaken' as const);
+    if (followed.value === 'overtaken') return 'overtaken' as const;
+    if (followed.value === 'gone') return 'rests' as const;
+    const { revision, wrote } = followed.value;
+    const look = yield* filesListed(home, marking, ks, id, { ...before, revision }, steps, { told, over, followed: true });
+    return look === 'rests' && wrote ? ('listed' as const) : look;
   });
 
 /**

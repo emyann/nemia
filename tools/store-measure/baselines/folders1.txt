@@ -29,6 +29,8 @@ live store was neither read nor written.
 - The rows and the walk agree. Inputs, homes, check logs and check closeouts are the same to the file and to the byte. A worktree and its
   installed dependencies are read together: 185,497 files and 3,576.9 MB in the rows, and the same in the walk. A worktree with no
   `node_modules` of its own counts those deeper in it as its own, and the walk calls every one of them dependencies.
+  Since the review of this change the rows count those deeper than a worktree's root as the worktree's in every case, which moves bytes
+  between the two rows of a worktree and leaves their sum.
 - A row with no size is of a run that was not at rest when the copy was taken.
 - No transcript has a row here: the runtime finds a session's record at the path its journal names, which is in the store that was copied
   and not in the copy. `kept1.json` counts 15.9 GB of them, so a store's sums will be larger than these by as much of it as is there.

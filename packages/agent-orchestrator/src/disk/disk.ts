@@ -115,7 +115,9 @@ export function kindIn(kind: DiskKind, name: string) {
  * Where a name of the store is, as one word a walk carries: its kind, and after a space its spot, absent where neither it nor anything in
  * it is of a folder of a run that has a row. A spot is such a folder, `<kind>/<name>` (`RunFolder`), or one on the way to it: `trees`, the
  * run's folder of worktrees; `run`, its own; `steps`, that of its work folders; `files` and `step-files`, those of its steps' files; and
- * `closeouts`, the checks' folder. The closeouts of a run's checks stand together under `check-closeouts/<run>`.
+ * `closeouts`, the checks' folder. What is in a worktree is at `worktree/<name>/`, so the `node_modules` at its root alone is the folder
+ * of its dependencies, as it is the one a clearing takes, and one deeper is the worktree's. The closeouts of a run's checks stand together
+ * under `check-closeouts/<run>`.
  */
 const placed = (kind: DiskKind, spot: string | undefined) => (spot === undefined ? kind : `${kind} ${spot}`);
 
@@ -158,7 +160,8 @@ const spotIn = (spot: string | undefined, name: string, runOfTask: ReadonlyMap<s
   if (spot === undefined) return undefined;
   const inner = Object.hasOwn(SPOTS, spot) ? SPOTS[spot] : undefined;
   if (inner !== undefined) return inner(name, runOfTask);
-  return spot.startsWith('worktree/') && name === 'node_modules' ? `dependencies/${spot.slice('worktree/'.length)}` : spot;
+  if (!spot.startsWith('worktree/') || spot.endsWith('/')) return spot;
+  return name === 'node_modules' ? `dependencies/${spot.slice('worktree/'.length)}` : `${spot}/`;
 };
 
 /**
@@ -195,6 +198,9 @@ export const kindsOf = (places: Readonly<Record<string, number>>) => {
   return kinds;
 };
 
+/** The folder of a run the spot `spot` is of: a worktree's for what is in it. */
+const folderAt = (spot: string) => (spot.startsWith('worktree/') && spot.endsWith('/') ? spot.slice(0, -1) : spot);
+
 /**
  * What a walk read of each folder of a run it met, by the folder's spot (`<kind>/<name>`), its places of several kinds summed: null for
  * one a name of which did not read.
@@ -205,8 +211,9 @@ export const foldersOf = (places: Readonly<Record<string, { readonly size: numbe
   for (const [place, { size, files, unread }] of Object.entries(places)) {
     const { spot } = partsOf(place);
     if (spot === undefined || !spot.includes('/')) continue;
-    const held = folders.has(spot) ? folders.get(spot) : { size: 0, files: 0 };
-    folders.set(spot, held == null || unread > 0 ? null : { size: held.size + size, files: (held.files ?? 0) + files });
+    const folder = folderAt(spot);
+    const held = folders.has(folder) ? folders.get(folder) : { size: 0, files: 0 };
+    folders.set(folder, held == null || unread > 0 ? null : { size: held.size + size, files: (held.files ?? 0) + files });
   }
   return folders;
 };

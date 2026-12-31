@@ -9,7 +9,7 @@
  *
  * - how long the fill and each sweep took, the names the sweep read, and the longest each held the thread;
  * - the rows of each kind of folder, the files and the bytes of those measured, beside the same by the walk of `kept.ts` for the runs that
- *   finished: a folder is measured once its run is at rest. What a worktree with no `node_modules` of its own holds of them deeper is the
+ *   finished: a folder is measured once its run is at rest. What a worktree holds of `node_modules` deeper than its root is the
  *   worktree's in its row and installed dependencies to the walk, so the two are read together. A session's transcript is found by the
  *   runtime at the path its journal names, which is the store copied and not the copy, so a copy has no row of one;
  * - how many revisions the second sweep moved the store by: none, where nothing moved;

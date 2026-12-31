@@ -3250,7 +3250,7 @@ byproducts and uploads apart, with how many folders have no size yet. The runtim
 **A folder step is warned of what it leaves behind.** A file it means to keep is left in its work folder and named in its closeout, and the run
 copies it to its files folder. As the step signs off, the files in its work folder that the run did not give it (`given/`) and that no files
 folder holds as they are now are counted (`isLeftBehind`), and the step says how many there are and their size (`workLeft`), on the board, in
-`nemia step` and to an agent. The step has succeeded all the same.
+`nemia get runs <run>` and to an agent. The step has succeeded all the same.
 
 A file reaches a later step by its path, declared: an `implement` that declares `screenshots`, the absolute paths
 of its PNGs, hands them to a `review` that reads them with `consumes: implement`.

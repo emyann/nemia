@@ -6,11 +6,10 @@ import type { ReactNode } from 'react';
 import { spentTitle } from '@/lib/cost';
 import { durationWords } from '@/lib/duration';
 import { waitedMs } from '@/lib/factory';
-import { bytesWord } from 'ui/facts/bytesWord';
 import { RECEIPTS, type Receipt } from '@/lib/receipts';
 import type { RunDetail } from '@/lib/runView';
 import { ENDED, loadedSkillWord } from '@/lib/words';
-import { filesWords, foldersWords, STORAGE_LEAVES_OUT } from 'objects';
+import { bytesWords, filesWords, foldersWords, STORAGE_LEAVES_OUT } from 'objects';
 import { Checks as TryChecks, code, pathRow, Read, readRows, specRows, spentRows, when } from '../step/StepFacts';
 import { Markdown } from 'ui/parts';
 import { TextLink, Facts } from '../look';
@@ -127,13 +126,13 @@ function tornDownRow({ pruned, teardown }: RunDetail) {
   const { at, worktrees, artifacts } = pruned;
   const bytes = worktrees.reduce((sum, w) => sum + w.bytes, artifacts?.bytes ?? 0);
   const title = [
-    ...worktrees.map((w) => `${w.path}  ${bytesWord(w.bytes)}`),
-    ...(artifacts ? [`its files  ${bytesWord(artifacts.bytes)}`] : []),
+    ...worktrees.map((w) => `${w.path}  ${bytesWords(w.bytes)}`),
+    ...(artifacts ? [`its files  ${bytesWords(artifacts.bytes)}`] : []),
   ].join('\n');
   const later = artifacts && worktrees.length > 0 && artifacts.at !== at;
   return (
     <span data-torn-down data-files-gone={artifacts ? '' : undefined} title={title}>
-      {when(at)}, {bytesWord(bytes)} freed{artifacts && ', files gone'}
+      {when(at)}, {bytesWords(bytes)} freed{artifacts && ', files gone'}
       {later && <> {when(artifacts.at)}</>}
       {teardown?.state === 'done' && teardown.message !== null && <span className="block wrap-anywhere">{teardown.message}</span>}
     </span>

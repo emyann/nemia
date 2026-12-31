@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import { page } from 'vitest/browser';
 import { Receipts } from './Receipts';
 import { CODES, PLAN, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
 
@@ -123,5 +124,29 @@ export const Storage: Story = {
     await expect(fact('folders left')).toHaveTextContent('7 folders · 2.20 GB · 1 not measured');
     await expect(fact('given to it')).toHaveTextContent('1 folder · 47.0 KB');
     await expect(sheet).toHaveTextContent("The runtime's own files are left out.");
+  },
+};
+
+/** The same in a window of 360 pixels: each size wraps beside its label, whole, and nothing scrolls sideways. */
+export const StorageNarrow: Story = {
+  ...Storage,
+  render: (args) => (
+    <div style={{ minHeight: 560 }}>
+      <Receipts {...args} />
+    </div>
+  ),
+  beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(360, 800);
+    return async () => {
+      await page.viewport(innerWidth, innerHeight);
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    const folders = sheet.querySelector<HTMLElement>('[data-fact="folders left"] dd');
+    await expect(folders).toHaveTextContent('7 folders · 2.20 GB · 1 not measured');
+    await expect(folders?.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+    await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
   },
 };

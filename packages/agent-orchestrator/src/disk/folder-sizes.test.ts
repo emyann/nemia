@@ -40,6 +40,7 @@ const worked = async () => {
     ['src/a.ts', 100],
     ['b.md', 11],
     ['node_modules/x/index.js', 2000],
+    ['pkg/node_modules/y/index.js', 300],
   ] as const) {
     const file = path.join(s.home, 'worktrees', ID, 'make', at);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -60,7 +61,7 @@ const sizesOf = async (s: Store) =>
     ).map(({ at, size }) => [at, size]),
   );
 
-const TREES = { 'dependencies/make': 2000, 'worktree/make': 111 };
+const TREES = { 'dependencies/make': 2000, 'worktree/make': 411 };
 
 test('a run is measured once it rests, by the walk that reads each name once, and again only once it changed', async () => {
   const s = await worked();
@@ -93,7 +94,29 @@ test('a run is measured once it rests, by the walk that reads each name once, an
   await run(s.door.runs.rewrite(runOf({ make: stepAt('make', true, { n: 2 }) })));
   await s.over();
   await sweepOf(s, memory);
-  assert.deepEqual(await sizesOf(s), { ...TREES, 'worktree/make': 112 });
+  assert.deepEqual(await sizesOf(s), { ...TREES, 'worktree/make': 412 });
+});
+
+test('installs cleared from the root of a worktree leave its own size as it was, those deeper in it among it', async () => {
+  const s = await worked();
+  await s.over();
+  await sweepOf(s);
+  fs.rmSync(path.join(s.home, 'worktrees', ID, 'make', 'node_modules'), { recursive: true });
+  await sweepOf(s);
+  assert.deepEqual(await sizesOf(s), { 'worktree/make': 411 });
+});
+
+test('a folder removed by hand, which moves no stamp, is said gone by the next sweep, where the run has no other', async () => {
+  const s = await worked();
+  const memory = freshDiskMemory();
+  await s.over();
+  await sweepOf(s, memory);
+  fs.rmSync(path.join(s.home, 'worktrees', ID), { recursive: true });
+  await sweepOf(s, memory);
+  assert.deepEqual(await sizesOf(s), {});
+  const head = await run(s.ks.head);
+  await sweepOf(s, memory);
+  assert.equal(await run(s.ks.head), head);
 });
 
 test("a session's transcript has a row where the harness was handed its folder, and none where it is the machine user's own", async () => {

@@ -192,11 +192,11 @@ describe('the sizes a sweep read', () => {
     const read = await swept(s, { ...SIZES, 'dependencies/make': 900 });
     fs.rmSync(path.join(s.home, 'worktrees', ID, 'make', 'node_modules'), { recursive: true });
     await measured(s, read);
-    assert.deepEqual(await foldersOf(s), { 'dependencies/make': 'gone 700', 'worktree/make': 'there 910' });
+    assert.deepEqual(await foldersOf(s), { 'dependencies/make': 'gone 700', 'worktree/make': 'there 10' });
     fs.rmSync(path.join(s.home, 'worktrees', ID, 'make'), { recursive: true });
     await run(s.door.products.lookAgain(ID));
     await s.pass();
-    assert.deepEqual(await foldersOf(s), { 'dependencies/make': 'gone 700', 'worktree/make': 'gone 910' });
+    assert.deepEqual(await foldersOf(s), { 'dependencies/make': 'gone 700', 'worktree/make': 'gone 10' });
     assert.equal((await run(s.door.products.storage(ID))).byproducts.count, 0);
   });
 
@@ -241,6 +241,28 @@ describe('what a step leaves in its work folder', () => {
     await run(s.door.runs.rewrite(runOf({ make: inFolder(s, 'make', { n: 2, minute: 5 }) })));
     await s.pass();
     assert.deepEqual(await leftOf(s), { [stepAt('make', true, { n: 2 }).taskId]: { files: 1, size: 4 } });
+  });
+
+  test('REFUSED: a name in it that does not read stops no listing of the files the step handed over, and the run stays due', async (c) => {
+    if (process.getuid?.() === 0) return c.skip('root reads what a mode forbids');
+    const s = await aStore();
+    await run(s.door.runs.create(runOf({ make: inFolder(s, 'make') })));
+    put(s, `runs/${ID}/work/make/data/a`);
+    s.left('make', { 'report.md': 'named' });
+    const data = path.join(s.home, 'runs', ID, 'work', 'make', 'data');
+    fs.chmodSync(data, 0o000);
+    c.onTestFinished(() => fs.chmodSync(data, 0o755));
+    await s.pass();
+    const kept = async () => (await run(s.door.products.storage(ID))).products;
+    assert.deepEqual(await kept(), { count: 1, size: 5 });
+    assert.deepEqual(await run(s.door.products.due()), [ID]);
+    const head = await run(s.ks.head);
+    await s.pass();
+    assert.equal(await run(s.ks.head), head, 'a pass that finds the same writes nothing');
+    fs.chmodSync(data, 0o755);
+    await s.pass();
+    assert.deepEqual(await leftOf(s), { [stepAt('make', true).taskId]: { files: 1, size: 1 } });
+    assert.deepEqual(await run(s.door.products.due()), []);
   });
 
   test('by two steps of one folder is said once, on the last to sign off there, and what either named counts as kept', async () => {

@@ -53,8 +53,8 @@ export type Measured = {
   readonly transcripts: readonly Transcript[] | null;
 };
 
-/** Whose a run is, its stamp, whether its row says it is at rest, finished or closed, and whether a transcript of it has a row. */
-type RunHeld = { readonly factory: string; readonly stamp: string; readonly atRest: boolean; readonly transcripts: boolean };
+/** Whose a run is, its stamp, whether its row says it is at rest, finished or closed, and whether a row says a folder of it is there. */
+type RunHeld = { readonly factory: string; readonly stamp: string; readonly atRest: boolean; readonly folders: boolean };
 
 /** What the disk sweep reads of the rows: every run, and the run of each task of a step or of a check. */
 export type Holders = { readonly runs: ReadonlyMap<string, RunHeld>; readonly runOfTask: ReadonlyMap<string, string> };
@@ -303,18 +303,6 @@ export const foldersFollowed = (home: string, marking: Marking, ks: Keyspace, id
     return typeof wrote === 'string' ? wrote : { ...wrote, wrote: looked.wrote || wrote.wrote };
   });
 
-/**
- * The size a walk read of a folder there is. A worktree whose own root holds no `node_modules` has no row for its dependencies, so what the
- * walk met of them deeper in it is the worktree's.
- */
-const sizeOf = (folder: RunFolder, there: ReadonlySet<string>, sizes: Measured['sizes']) => {
-  const own = sizes.get(folderKey(folder)) ?? null;
-  const deps = folderKey({ kind: 'dependencies', name: folder.name });
-  if (own === null || folder.kind !== 'worktree' || there.has(deps) || !sizes.has(deps)) return own;
-  const inside = sizes.get(deps) ?? null;
-  return inside === null ? null : { size: own.size + inside.size, files: (own.files ?? 0) + (inside.files ?? 0) };
-};
-
 /** What the disk sweep read of the run's folders written over a look taken now; `overtaken` where another write came between. */
 const measuredOnce = (home: string, marking: Marking, id: string, { stamp, sizes, transcripts }: Measured) =>
   Effect.gen(function* () {
@@ -322,9 +310,8 @@ const measuredOnce = (home: string, marking: Marking, id: string, { stamp, sizes
     const run = ks === undefined ? undefined : yield* runToList(ks, id);
     if (ks === undefined || run === undefined) return 'gone' as const;
     const there = yield* lookOf(home, ks, id);
-    const keys = new Set(there.map(folderKey));
     const seen: Seen[] = [
-      ...there.map((folder) => ({ ...folder, task: null, measure: sizeOf(folder, keys, sizes) })),
+      ...there.map((folder) => ({ ...folder, task: null, measure: sizes.get(folderKey(folder)) ?? null })),
       ...(transcripts ?? []).map(({ session, task, size }) => ({
         kind: 'transcript' as const,
         name: session,
@@ -347,9 +334,9 @@ const measuredOnce = (home: string, marking: Marking, id: string, { stamp, sizes
 const holdersOf = (ks: RowReads) =>
   Effect.gen(function* () {
     const runs = yield* runPlaces(ks);
-    const spoken = new Set(
+    const holding = new Set(
       (yield* ks.rows.all<{ readonly at: string }>(
-        "SELECT DISTINCT run || '/' || run_created AS at FROM run_folders WHERE kind = 'transcript' AND state = 'there'",
+        "SELECT DISTINCT run || '/' || run_created AS at FROM run_folders WHERE state = 'there'",
       )).map(({ at }) => at),
     );
     const tasks = yield* ks.rows.all<TaskAt>(TASKS);
@@ -357,7 +344,7 @@ const holdersOf = (ks: RowReads) =>
       runs: new Map(
         runs.map(({ name, factory, stamp, created, rests }) => [
           name,
-          { factory, stamp: String(stamp), atRest: rests === 1, transcripts: spoken.has(`${name}/${created}`) },
+          { factory, stamp: String(stamp), atRest: rests === 1, folders: holding.has(`${name}/${created}`) },
         ]),
       ),
       runOfTask: new Map(tasks.map((at) => [taskOf(at), at.run])),

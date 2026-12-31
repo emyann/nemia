@@ -20,7 +20,7 @@ import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { execIn } from '../src/exec/exec.verb.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
-import { gitPlaceLayer } from '../src/place/builtin.store.ts';
+import { gitPlaceLayer } from '../src/place/builtin.verb.ts';
 import { RETRY } from '../src/retry/commands.verb.ts';
 import { advanceRun, engine, runWith, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -43,6 +43,7 @@ const VALUES = {
   check: 'planted-check-93ab55c0',
   node: 'planted-node-c4410e6b',
   again: 'planted-again-7d20f1aa',
+  lone: 'planted-lone-58bd03c6',
 };
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 
@@ -121,6 +122,18 @@ describe("a Secret's value reaches the step, the check and the command that name
       path.join(dir, 'tell.md'),
       `---\nkind: command\nagent: scout\nplace: git\nafter: see\nrun: ${TELL} && test -e ${path.join(BIN, 'pass')}\nenv:\n  NODE_TOKEN: ${named('node')}\n---\n`,
     );
+    const lone = path.join(ROOT, 'workflows', 'lone');
+    fs.mkdirSync(lone);
+    fs.writeFileSync(path.join(lone, 'WORKFLOW.md'), '---\ndescription: Checks.\n---\n');
+    const keyed = `run: ${TELL} && test -e ${path.join(BIN, 'good')}\n    env:\n      CHECK_TOKEN: ${named('lone')}`;
+    fs.writeFileSync(
+      path.join(lone, 'one.md'),
+      `---\nkind: step\nplace: git\nretries: 0\nchecks:\n  - name: check\n    ${keyed}\n---\nLook.\n`,
+    );
+    fs.writeFileSync(
+      path.join(lone, 'several.md'),
+      `---\nkind: step\nplace: git\nretries: 0\nchecks:\n  - name: ask\n    ${keyed}\n  - name: free\n    after: []\n    run: ${TELL}\n---\nLook.\n`,
+    );
     e = engine({ ...ENV, AE_CLAUDE_EXECUTABLE: path.join(BIN, 'claude') });
   });
   const s = story(test);
@@ -197,6 +210,46 @@ describe("a Secret's value reaches the step, the check and the command that name
     const env = { STEP_TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'step' } } } };
     await over(e, Effect.flatMap(execIn({ ...asked, env }, 10), Stream.runDrain).pipe(Effect.raceFirst(ticking(e))));
     assert.deepEqual(await printed(`${id}-exec.1`), { ...NONE, STEP_TOKEN: digest(VALUES.step) });
+  });
+
+  s.test("a lone check that waits leaves no record, and a step's other checks are filed while one of them waits", async (t) => {
+    id = (await over(e, startRun({ brief: 'look', repo: HERE, workflowDir: path.join(ROOT, 'workflows', 'lone') }))).id;
+    assert.deepEqual((await advanced()).filed, ['one', 'several']);
+    await ended(t, `${id}-one`);
+    await ended(t, `${id}-several`);
+    await advanced();
+    const held = await advanced();
+    assert.ok(waits(held.notes, 'one', 'lone') && waits(held.notes, 'several', 'lone'), held.notes.join('\n'));
+    assert.deepEqual(held.checked, []);
+    const { one, several } = runRecord(ROOT, id).steps;
+    assert.equal(one?.check, undefined, 'the lone check is not on the record, or it would never be filed');
+    const free = several?.check?.tasks?.['free'];
+    assert.ok(free);
+    await ended(t, free);
+    assert.deepEqual(await printed(free), NONE);
+    set('lone', VALUES.lone);
+    assert.deepEqual((await advanced()).checked, ['one', 'several']);
+    const task = runRecord(ROOT, id).steps['one']?.check?.taskId;
+    assert.ok(task);
+    await ended(t, task);
+    assert.deepEqual(await printed(task), { ...NONE, CHECK_TOKEN: digest(VALUES.lone) });
+  });
+
+  s.test('a recheck waits for the key of its check alone, and runs once it has a value', async (t) => {
+    const before = runRecord(ROOT, id).steps['one']?.check?.taskId;
+    secretFiles(ROOT).secrets.unset(DEFAULT_NAMESPACE, 'github', 'lone');
+    fs.writeFileSync(path.join(BIN, 'good'), '');
+    await advanced();
+    await handled(RETRY, { runId: id, step: 'one', mode: 'recheck' }, { e, env: ENV });
+    const held = await advanced();
+    assert.ok(waits(held.notes, 'one', 'lone'), held.notes.join('\n'));
+    assert.equal(runRecord(ROOT, id).steps['one']?.check?.taskId, before, 'no try is spent while it waits');
+    set('lone', VALUES.lone);
+    await advanced();
+    const task = runRecord(ROOT, id).steps['one']?.check?.taskId;
+    assert.ok(task && task !== before);
+    await ended(t, task);
+    assert.equal(await settled(task), 'succeeded');
   });
 
   s.test('no file of either store holds a value, plain or encoded, though the tasks name the Secret', () => {

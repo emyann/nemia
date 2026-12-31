@@ -1606,14 +1606,20 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     const [, read] = (await listedSteps('policed')) as [ListedStep, ListedStep];
     assert.equal(read.spec.checkFailurePolicy, line);
   });
-  test("a step's variables and the key of a Secret it is given are read back as they were saved, and its page names the key", async () => {
+  test('the variables of a step and of its check, and the keys of Secrets they are given, are read back as they were saved, and its page names the key', async () => {
     planned('given');
     const [plan, build] = (await listedSteps('given')) as [ListedStep, ListedStep];
     const env = { LEVEL: 'info', TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } };
-    const res = await put('given', { steps: [plan, { ...build, spec: { ...build.spec, env } }] });
+    const checks = [
+      { after: [], name: 'lint', run: 'npm test', env: { LINT: { valueFrom: { secretKeyRef: { name: 'npm', key: 'read' } } } } },
+    ];
+    const res = await put('given', {
+      steps: [plan, { ...build, spec: { ...build.spec, check: null, env, checks: JSON.stringify(checks) } }],
+    });
     assert.equal(res.status, 200, await res.clone().text());
     const [, read] = (await listedSteps('given')) as [ListedStep, ListedStep];
     assert.deepEqual(read.spec.env, env);
+    assert.deepEqual(JSON.parse(read.spec.checks ?? 'null'), checks);
     const page = (await (await app.request('/api/namespaces/default/workflows/given/steps/build?origin=user')).json()) as {
       secrets: unknown;
     };

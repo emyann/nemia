@@ -2,7 +2,8 @@
  * A run's teardown (agent-orchestrator, src/teardown/teardown.ts): when an ended run gives back what it holds, and why it has not. It is
  * worked out by the daemon's sweep from the run's row, the disk and the run's place each time it looks, and what it found is written on
  * the run's row, apart from the run's result. `teardownDueAt` says when it is due, `teardownStanding` where it stands, `teardownDuty`
- * where one duty of it stands, and `teardownLook` when the sweep looks at the run again.
+ * where one duty of it stands, and `teardownLook` when the sweep looks at the run again. A run's folders and its transcripts have each a
+ * clock and a look of their own, by these same functions, and `teardownNext` says which of the two looks comes first.
  *
  * Nothing here names who holds a duty or what it gives back, so any holder's duty is said the same way (`run-setup.contract.ts`).
  */
@@ -261,3 +262,24 @@ const teardownLookSpec = spec<(facts: TeardownLookFacts) => number | null>({
   },
 });
 export type TeardownLook = Implementation<typeof teardownLookSpec>;
+
+const teardownNextSpec = spec<(folders: number | null, transcripts: number | null) => number | null>({
+  requires: ({ input: [folders, transcripts] }) => (folders === null || whole(folders)) && (transcripts === null || whole(transcripts)),
+  ensures: {
+    aRunIsLeftOnceBothAreDone: {
+      description: 'The sweep looks at a run again exactly while its folders or its transcripts are left',
+      condition: ({ input: [folders, transcripts], output }) => (output === null) === (folders === null && transcripts === null),
+    },
+    neitherWaitsForTheOther: {
+      description: 'A run is looked at no later than the first moment either of them asks for',
+      condition: ({ input: [folders, transcripts], output }) =>
+        output === null || ((folders === null || output <= folders) && (transcripts === null || output <= transcripts)),
+    },
+    atAMomentOneOfThemAsks: {
+      description: 'A run is looked at at a moment one of them asks for, and at no other',
+      condition: ({ input: [folders, transcripts], output }) => output === null || output === folders || output === transcripts,
+    },
+  },
+});
+/** When the sweep looks at a run again, over when its folders and its transcripts, each a look of its own, ask for it. */
+export type TeardownNext = Implementation<typeof teardownNextSpec>;

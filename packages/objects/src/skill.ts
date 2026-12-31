@@ -9,7 +9,8 @@
  */
 import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
-import { CATALOG_TRUSTS, SKILL_HELD_IN, SKILL_SOURCE_TYPES } from './words.ts';
+import { CATALOG_TRUSTS } from './words-catalog.ts';
+import { SKILL_HELD_IN, SKILL_SOURCE_TYPES } from './words.ts';
 import { SKILL_UPDATE_KINDS } from './words-skill-update.ts';
 import { CardSkill, SkillCost, WriteMeta, definitionStatus } from './definition.ts';
 

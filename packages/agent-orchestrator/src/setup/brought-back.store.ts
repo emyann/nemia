@@ -49,13 +49,33 @@ const movedSince = (id: string) =>
   });
 
 /**
- * What the write of an ask did, refused as `Raced` where the run was pruned after the verb read it (`AskWritten.pruned`), or moved from the
- * stamp the ask was judged at (`AskWritten.moved`): what every verb that asks `broughtBack` writes its ask through.
+ * The refusal of an ask that would continue a session whose transcript was let go after the verb read the run (`AskWritten.letGo`), as
+ * `Raced`. Asked again, it is refused for good, and names the fresh try.
+ * @param id The run.
+ */
+const letGoSince = (id: string) =>
+  new Conflict({
+    message: `the transcripts of ${id} were let go while the try was asked, so it cannot continue its session. Ask a fresh one with --fresh.`,
+    details: { kind: 'Run', name: id, causes: [{ reason: 'Raced' }] },
+  });
+
+/**
+ * What the write of an ask did, refused as `Raced` where the run was pruned after the verb read it (`AskWritten.pruned`), moved from the
+ * stamp the ask was judged at (`AskWritten.moved`), or let the session it continues go (`AskWritten.letGo`): what every verb that asks
+ * `broughtBack` writes its ask through.
  * @param id The run.
  * @param write The write of the ask, carrying what `broughtBack` answered.
  */
 export const unlessRaced = <E, R>(id: string, write: Effect.Effect<AskWritten, E, R>) =>
   Effect.flatMap(write, (written) => {
-    const lost = written.written ? undefined : written.pruned ? pruningNow(id) : written.moved ? movedSince(id) : undefined;
+    const lost = written.written
+      ? undefined
+      : written.pruned
+        ? pruningNow(id)
+        : written.moved
+          ? movedSince(id)
+          : written.letGo
+            ? letGoSince(id)
+            : undefined;
     return lost === undefined ? Effect.succeed(written) : Effect.fail(lost);
   });

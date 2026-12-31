@@ -296,7 +296,7 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * `reference.ts`, `step-uses.ts` and `awaited.ts`: all pure, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 398, effect: 15 },
+  'agent-orchestrator/run': { all: 399, effect: 15 },
   'agent-orchestrator/workflow': { all: 309, effect: 15 },
 };
 

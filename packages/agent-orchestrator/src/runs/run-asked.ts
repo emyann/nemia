@@ -2,6 +2,7 @@
 import type { RunOutcome, TeardownReason, TeardownState } from 'objects';
 import type { RunPhase } from '../phase/phase.ts';
 import type { RunDuty } from '../duty/index.ts';
+import type { LetGo, PrunedFiles } from '../record/record.ts';
 
 /** What a read of runs is narrowed by, every part given held: each is a filter of the `runs` table. */
 export type RunWhere = {
@@ -50,8 +51,34 @@ export type TeardownFound = {
   readonly dueAt?: string;
   /** How many removals failed in a row, while the last one stands. */
   readonly failures?: number;
-  /** The bytes its worktrees took when they were found to hold unsaved work. */
+  /** The bytes its worktrees took when they were found to hold unsaved work, or its work folder when its going was announced. */
   readonly bytes?: number;
+  /** When its work folder's going was announced, an ISO 8601 time: only where the run was given a date. */
+  readonly announced?: string;
+  /** Where its transcripts stand, a clock and a look of their own; absent for a run that has none. */
+  readonly transcripts?: TranscriptsFound;
+};
+
+/** What the teardown sweep found of an ended run's transcripts. */
+export type TranscriptsFound = {
+  readonly state: TeardownState;
+  readonly reason: TeardownReason | null;
+  readonly message: string | null;
+  readonly dueAt?: string;
+  readonly failures?: number;
+  /** What they take, or took when they went; absent where none was measured. */
+  readonly bytes?: number;
+  readonly announced?: string;
+  /** When the sweep looks at them again, in epoch milliseconds, null once they are gone. */
+  readonly again: number | null;
+};
+
+/** A transcript of a session of a run, by its row: the session, the task it is held for, its size where measured, whether it is there. */
+export type TranscriptRow = {
+  readonly session: string;
+  readonly task: string | null;
+  readonly size: number | null;
+  readonly there: boolean;
 };
 
 /** An ended run by its row's columns alone, as the teardown reads it: no record is read. */
@@ -72,6 +99,14 @@ export type EndedRow = {
   readonly factory: string;
   /** The duties of its teardown. */
   readonly duties: readonly RunDuty[];
+  /** Its work folder's mark, put before the folder is removed; null where it has none. */
+  readonly work: PrunedFiles | null;
+  /** What its work folder and its cache take, null where one is there and was not measured. */
+  readonly workBytes: number | null;
+  readonly transcripts: readonly TranscriptRow[];
+  readonly letGo: LetGo | null;
+  /** The moment before which none of its folders goes, for a run that had ended before they had a clock; null for any other. */
+  readonly notBefore: number | null;
 };
 
 /** What a look of the teardown sweep writes of a run: what it found, at the stamp it judged, and when it looks again, null for never. */

@@ -132,7 +132,7 @@ doctor fix mise --factory nemia --workflow quick; …`), again only where what i
 "Ready"`, both the tick's. Each is read off the feed's own lines, never remembered, so a restarted daemon says it again exactly where the
 read moved, and a store the feed never called not ready is never said ready. Her session's definition is another such word, `definition behind`, `reason: "NemiaOutdated"`, while her open session was filed with another definition than the one shipped, and `definition current`, `reason: "NemiaCurrent"`, once it no longer was, after one that said behind; both the tick's, read off the feed the same way. `nemia upgrade`, once it has restarted the daemon onto the
 new release, runs that release's `nemia doctor --json` and prints the same pieces under a line saying the store is not ready, and still
-succeeds. The daemon's teardown sweep writes one more line of the store: `left running, ended`, `reason: "LeftEnded"`, `type: "Warning"`,
+succeeds. The daemon's teardown sweep writes `folders to go` (`FoldersDue`) and `folders gone` (`FoldersGone`) of a finished run's folders, and one more line of the store: `left running, ended`, `reason: "LeftEnded"`, `type: "Warning"`,
 `source: "daemon"`, labelled with its run alone (`labels.run`), once a sweep has ended processes a finished run's sessions left
 running (below, *The daemon frees a finished run itself*), its note the run and each process by its pid and command
 (`r-1 had finished, and a process it started still ran: pid 4242 (node)`); a deed, not a word that stands, so the fold keeps none
@@ -3533,9 +3533,10 @@ agent: note-writer
 - **Deciding.** A finished folder run is awaiting with no branches: `wf decide` names its folders and offers `wf rm`,
   never a git command, and the board reads its repository, base and branch as null. `wf rm` removes `runs/<id>/` with
   the record, and runs no git.
-- **The folders live until `wf rm`**, as a repository run's worktrees do, and not until the run ends. A run that ended on anything
-  but success is written again in them — a try, a round, an acceptance, a send-back from a gate — and a folder holds the only
-  copy of what a step did not name in its closeout. (`docs/features.md`, *Decided: a folder lives as long as its run*.)
+- **The folders outlive the run's end by its days**, three after a success and seven after anything else, and then go
+  (*A run's teardown*). Until then a run that ended on anything but success is written again in them — a try, a round, an
+  acceptance, a send-back from a gate — and a folder holds the only copy of what a step did not name in its closeout. The files it
+  did name stay until `wf rm`.
 
 What is not there yet: the Factory drawing a run's workspace, and connections to anything off the machine.
 
@@ -5638,7 +5639,7 @@ has is refused, not handed off.
   (below), since `--unmerged` gets past none of that; once that is cleared, the next `wf prune` says it.
 - **a worktree that is dirty** (its files named), **locked** (with the `git worktree unlock`), or
   **detached on a commit no branch holds** (with the `git switch -c` that keeps it).
-- **a folder run** (`place: folder`): its steps' folders are its work, kept until `wf rm`.
+- **a folder run** (`place: folder`): its steps' folders are its work: they go by its days (*A run's teardown*), and never by a prune.
 - whatever `wf rm` refuses, and for the same reasons: a step waiting at its gate, an ask no pass has spent.
 
 **A pruned run is marked, and set aside until a person asks something of it.** `wf prune` writes the `pruned` column of the run's row — when, and each worktree
@@ -5673,24 +5674,29 @@ factory's programs hold come after them, in the same shape, for a run in a folde
 
 ## A run's teardown
 
-An ended run gives back its worktree by one rule, whatever its workflow's last step is and whether or not its branch still exists on a
-remote. A sweep looks every 5 seconds at the rows that are due, and at no others (`teardownOnce`, `src/teardown/teardown.verb.ts`):
+An ended run gives back what it holds by one rule: its worktree, whatever its workflow's last step is and whether or not its branch still
+exists on a remote; a folder run's work folder, by the same days; and the transcripts of its sessions, later. Its files, its check logs, its
+closeouts, its inputs and its record have no clock: they go when the run is deleted. A sweep looks every 5 seconds at the rows that are due, and at no others (`teardownOnce`, `src/teardown/teardown.verb.ts`):
 
-| The run | Its worktree goes |
+| The run | Its worktree, or a folder run's work folder, goes |
 | --- | --- |
 | succeeded, every result branch on its base | at once |
 | succeeded, not merged | 3 days after its last activity (`WF_TEARDOWN_SUCCEEDED_DAYS`) |
 | failed or cancelled, merged or not | 7 days after its last activity (`WF_TEARDOWN_FAILED_DAYS`) |
+| any of them: its transcripts | 30 days after its last activity (`WF_TEARDOWN_TRANSCRIPTS_DAYS`) |
 
 A run whose row is closed, held or already pruned is looked at as soon as it is due; one that ended and never comes to rest, as where the
 repository refused to commit what a step left, is looked at from a minute after its last activity, so its unsaved work is said and counted.
 
-Both settings are whole numbers of days from 0, read when the daemon starts. The last activity is the last thing written of the run: a step's
+Each setting is a whole number of days from 0, or `never`, read when the daemon starts. A factory may set its own over any of them, shorter
+or longer: `nemia retention <factory> --succeeded-days 10 --transcripts-days never`, a row of the database (`retention`) and never a file of
+its tree; `server` follows the server again, and `--dry-run` says what is past the days already (`daysKept`, `src/teardown/retention.ts`,
+proved by `contracts/folder-retention.contract.ts`). The last activity is the last thing written of the run: a step's
 end, a retry, an approval, a condition. What a prune or the teardown writes is none. A run tried again starts its delay anew at its next end.
 
 - **Where it stands is served beside the result**, which never changes: `status.teardown`, null while the run has not ended, else a state, a
-  reason, since when, a message that says what to do, and its duties in the shape a setup's have: `worktree`, held by Nemia, which a run in a
-  folder has not, and each teardown duty a program of the factory holds.
+  reason, since when, a message that says what to do, and its duties in the shape a setup's have: `worktree`, or `work` for a run in a
+  folder, and `transcripts`, held by Nemia, each with the day it goes (`dueAt`), and each teardown duty a program of the factory holds.
 
   | State | Reason | Why |
   | --- | --- | --- |
@@ -5709,6 +5715,16 @@ end, a retry, an approval, a condition. What a prune or the teardown writes is n
 
 - **Saved work comes first.** A worktree goes only once all of it is committed and on a branch of the server's repository; it is never removed by
   force and no branch is deleted. What git ignores in it does not come back. `nemia doctor` counts the worktrees kept for unsaved work and their disk.
+- **A run that something still needs loses nothing.** Only a run that succeeded, failed or was cancelled is due: one in flight, at a gate or
+  held keeps its work folder and its transcripts, and so does one a run that is not over was started `--after`.
+- **What went is refused, and said.** A folder run whose work folder went runs nothing more: a retry is refused, naming a new run. Where only a
+  transcript went, a retry that continues its session is refused (`TranscriptGone`), naming a fresh try. The feed says each that went, with
+  its size (`FoldersGone`). A transcript something else removed first is said gone, and is no failure.
+- **A transcript goes through the runtime** (`Engine.removeRecords`), marked on the run first (`letGo`). One in the machine user's own folder
+  is theirs: it has no row and no clock, and Nemia sets none.
+- **A run that had ended before its folders had days is given a week.** The upgrade writes a date on its row (`folders_not_before`). Past its
+  days, it is announced on the feed with its size and the date (`FoldersDue`), and goes 7 days after that line at the soonest, whenever it was
+  written. `nemia doctor` counts what was announced and says when the first goes.
 - **Files left beside a worktree are kept.** What is in `worktrees/<id>` and in no worktree moves to `runs/<id>/artifacts/.beside-worktree/<time>/`
   once the place says no worktree is left there and no process works there (`keepBeside`, `src/store-files/paths.store.ts`), and the message says so.
   `nemia prune <id> --artifacts` removes them with the run's files. Such a teardown marks nothing on the run, so a list reads that its folder is
@@ -5720,7 +5736,8 @@ end, a retry, an approval, a condition. What a prune or the teardown writes is n
 - **At most 4 runs a sweep** are judged and removed (`TEARDOWN_A_SWEEP`), by one `git worktree remove` pass a repository. `nemia up` warns
   `<id>  not torn down: …` once while the words stand, and says `<id>  torn down: removed 1 worktree, 13.2 MB; …` of one that went.
 
-The rule is `src/teardown/teardown.ts`, proved by `contracts/run-teardown.contract.ts`.
+The rule is `src/teardown/teardown.ts`, proved by `contracts/run-teardown.contract.ts`; the work folders and transcripts are
+`src/teardown/folders.verb.ts`'s, at most 20 runs' transcripts a sweep.
 
 ## A program's duty
 

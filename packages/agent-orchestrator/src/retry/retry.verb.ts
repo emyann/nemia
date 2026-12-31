@@ -124,6 +124,15 @@ const notAsked = Effect.fnUntraced(function* (
 });
 
 /**
+ * The task whose session a retry goes on in, told to the write of its ask, which refuses one whose transcript was let go; none for a
+ * fresh try.
+ */
+const continuedBy = (run: Run, step: string, how: RetryHow) => {
+  const task = run.steps[step]?.taskId;
+  return how.mode === 'continue' && task ? { continues: task } : {};
+};
+
+/**
  * Ask for another try of a step — `nemia retry` — by writing the ask, and nothing else. The next tick honours it once.
  *
  * Refused before anything is written, with what to do instead (`retryRefusal`): a message that is empty or rides on `--recheck`, a step
@@ -213,7 +222,7 @@ export const retryRun = Effect.fn('retry')(function* (
   const judged = standing.sendsBack ? { stamp } : {};
   const written = yield* unlessRaced(
     id,
-    (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask, ...judged, ...mark }),
+    (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask, ...judged, ...continuedBy(run, stepName, how), ...mark }),
   );
   const file = written.where;
   if (!written.written) {

@@ -96,6 +96,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'factories.words': at('get', 'factories', 'words', 'factory words'),
   'factories.putWords': at('update', 'factories', 'words', 'factory words'),
   'factories.setAccess': at('update', 'factories', 'access', 'access'),
+  'factories.setRetention': at('update', 'factories', 'retention', 'retention'),
   'factories.commands': at('get', 'factories', 'commands', 'factory commands'),
   'factories.commandsAll': at('list', 'factorycommands', null, null),
   'factories.delete': at('delete', 'factories', null, 'delete'),
@@ -413,10 +414,11 @@ export const ACCESS_RESOURCES: readonly string[] = [
 
 /**
  * What acts on the machine outside every factory, each a plural covering its sub-resources: the catalogs and their plugins, a need's
- * fix and a harness's turn (`readiness`), an upgrade, a new repository, and whether sessions run with no wall (`wall`). Only the
- * built-in `admin` role grants their writes; `view` and `edit` still read them.
+ * fix and a harness's turn (`readiness`), an upgrade, a new repository, whether sessions run with no wall (`wall`), and how long a
+ * factory's runs keep their folders, which are removed for good (`factories/retention`). Only the built-in `admin` role grants their
+ * writes; `view` and `edit` still read them.
  */
-export const MACHINE_RESOURCES: readonly string[] = ['catalogs', 'readiness', 'upgrades', 'repositories', 'wall'];
+export const MACHINE_RESOURCES: readonly string[] = ['catalogs', 'readiness', 'upgrades', 'repositories', 'wall', 'factories/retention'];
 
 /** The verb a kind route does, as discovery reads it. */
 const verbOfRoute = (route: NonNullable<ReturnType<typeof routeOf>>) => {

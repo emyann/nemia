@@ -4603,6 +4603,9 @@ cannot be edited from the board. And the comment above `UNASKING`/`DEFAULT_MODE`
 
 ## Decided: a folder lives as long as its run
 
+*Changed on 2026-12-30: a finished run's work folder goes three days after a success and seven after anything else, its files kept
+(README, *A run's teardown*). What follows is why it was kept until then.*
+
 The slice named "a folder's lifetime — kept, cleaned, or none at all" was laid out at a plan gate on 22 September, and the owner
 chose the rule already there: a folder run's `runs/<id>/work/<step>` lives exactly as long as its record, until `wf rm`
 (`removeKeyed` in `forget.verb.ts`, `workRoot` in `places.store.ts`). Nothing was built but a test.

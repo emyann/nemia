@@ -814,6 +814,15 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                pause a timeout of its own
                                each tool's words: tools.md#pause-timeout
                                on the port: pause-timeout
+  nemia retention <factory> [--succeeded-days <n>] [--failed-days <n>] [--transcripts-days <n>] [--dry-run]
+                               how long the finished runs of a factory keep their work folders,
+                               worktrees and transcripts, and set it: days from 0, never to keep them,
+                               or server to follow the server. With no clock it changes none and says
+                               what holds, who set it and what is past it already. --dry-run says that
+                               of the days given. Only you set them
+                               reads with --dry-run; asked every time without it
+                               each tool's words: tools.md#retention
+                               on the port: retention
   nemia policy confirm <agent> <id> --words '<words>'
                                put in force a rule the agent proposed, or the default again, as its
                                words read: from then on, at auto, the answer it names is given unasked

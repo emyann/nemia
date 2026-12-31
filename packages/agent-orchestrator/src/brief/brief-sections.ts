@@ -827,6 +827,9 @@ const changeLines = (listed: readonly GateChange[]) =>
         .join('\n')}`
     : '';
 
+/** What a gate says on a run whose files were pruned, where it is never approved; undefined for every other run. */
+const gateGone = (run: Run) => (run.pruned?.artifacts ? filesGoneWords(run) : undefined);
+
 /**
  * What `nemia decide` prints under each gated step whose gate has something to say: `approved 23:10Z — "ship the second reading"` for the
  * try it is on, or `awaiting approval` with the two commands a person has, the approval with an `--answer` for each question the step's
@@ -863,7 +866,7 @@ export function gateLines(
     if (given) {
       lines[step.name] = approvedLine(given);
     } else if (stepMeaningOf(standing(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf).status).atGate) {
-      const gone = filesGoneWords(run);
+      const gone = gateGone(run);
       if (gone) {
         lines[step.name] = gone;
         continue;

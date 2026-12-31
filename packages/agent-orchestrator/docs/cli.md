@@ -1609,6 +1609,21 @@ nemia resume
   next pass files what waits
 ```
 
+## nemia retention
+
+How long the finished runs of a factory keep their work folders, worktrees and transcripts, and set it.
+
+Flags: `--succeeded-days`, `--failed-days`, `--transcripts-days`, `--dry-run`
+
+```text wrap
+nemia retention <factory> [--succeeded-days <n>] [--failed-days <n>] [--transcripts-days <n>] [--dry-run]
+  how long the finished runs of a factory keep their work folders,
+  worktrees and transcripts, and set it: days from 0, never to keep them,
+  or server to follow the server. With no clock it changes none and says
+  what holds, who set it and what is past it already. --dry-run says that
+  of the days given. Only you set them
+```
+
 ## nemia retry
 
 Try a step waiting on you again, once, on the next tick.

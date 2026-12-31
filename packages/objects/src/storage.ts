@@ -4,6 +4,7 @@
  * with the one line that warns of it (`workLeftWords`).
  */
 import { Schema } from 'effect';
+import { Retention } from './retention.ts';
 
 /** Folders and what they hold: how many, their bytes, and how many have no size yet. */
 const FoldersHeld = Schema.Struct({
@@ -42,13 +43,23 @@ export const FactoryStorage = Schema.Struct({
       size: Schema.Finite.annotate({ description: 'The bytes of its files and folders, summed.' }),
     }),
   ).annotate({ description: 'The runs that hold the most, the largest first, at most five.' }),
+  retention: Retention,
 }).annotate({ identifier: 'FactoryStorage' });
 export type FactoryStorage = typeof FactoryStorage.Type;
+
+/** The work folder of a folder run, once it was removed. */
+export const WorkGone = Schema.Struct({
+  at: Schema.String.annotate({ description: 'When it was removed, an ISO 8601 time.' }),
+  bytes: Schema.Finite.annotate({ description: 'The bytes it held.' }),
+}).annotate({ description: 'The work folder of a folder run, removed once its days were over; absent on any other.' });
 
 /** What a folder step left in its work folder as it signed off: the files neither copied in by the run nor kept in its files folder. */
 export const WorkLeft = Schema.Struct({
   files: Schema.Finite.annotate({ description: 'How many files.' }),
   size: Schema.Finite.annotate({ description: 'Their bytes, summed.' }),
+  goesAt: Schema.optionalKey(
+    Schema.String.annotate({ description: 'When the work folder goes, with them, an ISO 8601 time; absent where it has no date yet.' }),
+  ),
 }).annotate({ identifier: 'WorkLeft' });
 export type WorkLeft = typeof WorkLeft.Type;
 
@@ -64,9 +75,10 @@ export const bytesWords = (bytes: number) => {
 
 /**
  * The line that warns of what a step left in its work folder.
+ * @param goes The day the folder goes as its reader says it, or undefined where it has no date.
  */
-export const workLeftWords = ({ files, size }: WorkLeft) =>
-  `${files} file${files === 1 ? '' : 's'} left in its work folder · ${bytesWords(size)}`;
+export const workLeftWords = ({ files, size }: Pick<WorkLeft, 'files' | 'size'>, goes?: string) =>
+  `${files} file${files === 1 ? '' : 's'} left in its work folder · ${bytesWords(size)}${goes === undefined ? '' : ` · goes ${goes}`}`;
 
 /**
  * What folders come to as a person reads it: how many, their size, and how many have none yet.

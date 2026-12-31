@@ -26,6 +26,7 @@ import {
   teardownDutyHours,
   teardownFailedDays,
   teardownSucceededDays,
+  teardownTranscriptsDays,
   releaseCheck,
   folderRoots,
   servedNames,
@@ -58,6 +59,11 @@ describe('REFUSED at shipped defaults: each WF_ variable set to what it does not
     'WF_KEEP_WORKTREES neither 1 nor 0': [keepsWorktrees, 'WF_KEEP_WORKTREES', ['yes', 'true', '2', ' 1']],
     'WF_TEARDOWN_SUCCEEDED_DAYS not a whole number from 0': [teardownSucceededDays, 'WF_TEARDOWN_SUCCEEDED_DAYS', ['-1', '1.5', 'x']],
     'WF_TEARDOWN_FAILED_DAYS not a whole number from 0': [teardownFailedDays, 'WF_TEARDOWN_FAILED_DAYS', ['-1', '1.5', 'x']],
+    'WF_TEARDOWN_TRANSCRIPTS_DAYS not a whole number from 0, nor never': [
+      teardownTranscriptsDays,
+      'WF_TEARDOWN_TRANSCRIPTS_DAYS',
+      ['-1', '1.5', 'x', 'Never'],
+    ],
     'WF_TEARDOWN_DUTY_HOURS not a whole number from 0': [teardownDutyHours, 'WF_TEARDOWN_DUTY_HOURS', ['-1', '1.5', 'x']],
     'WF_DUTY_LATE_MINUTES not a whole number from 0': [dutyLateMinutes, 'WF_DUTY_LATE_MINUTES', ['-1', '1.5', 'x']],
     'WF_METRICS_MINUTE_DAYS below 2 or not a whole number': [metricsMinuteDays, 'WF_METRICS_MINUTE_DAYS', ['1', 'x', '-3', '0', '2.5']],
@@ -238,6 +244,16 @@ describe('each WF_ variable reads its default unset, empty or blank, and the val
         teardownFailedDays({ WF_TEARDOWN_FAILED_DAYS: '0' }),
       ],
       [3, 0, 7, 0],
+    ],
+    [
+      'transcripts are kept 30 days when unset, and never on each clock reads as the days an older release takes for it',
+      () => [
+        teardownTranscriptsDays({}),
+        teardownTranscriptsDays({ WF_TEARDOWN_TRANSCRIPTS_DAYS: 'never' }),
+        teardownSucceededDays({ WF_TEARDOWN_SUCCEEDED_DAYS: 'never' }),
+        teardownFailedDays({ WF_TEARDOWN_FAILED_DAYS: '99999' }),
+      ],
+      [30, 99_999, 99_999, 99_999],
     ],
     [
       "a worktree waits 24 hours for a program's duty and one is late after 60 minutes when unset, and the numbers a value names",

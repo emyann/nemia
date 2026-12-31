@@ -1,8 +1,8 @@
 /**
  * The paths the store keeps files at, and what is done on them: the layer's bottom. It makes, lists, sizes and removes the files folders of
  * runs' steps (`runs/<id>/artifacts/<step>`) and moves what was left beside a run's worktrees into them; the rows that follow are
- * `products.store.ts`'s. What of the store's other paths has not moved here yet is counted in `test/store-paths.baseline.ts`. It imports no
- * store file, since the record's store is over it.
+ * `products.store.ts`'s. The layer's other stores are over it, and no file outside the layer hands `fs` a kept path
+ * (`test/store-paths.test.ts`). It imports no store file, since the record's store is over it.
  */
 import fs from 'node:fs';
 import path from 'node:path';

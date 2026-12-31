@@ -262,22 +262,13 @@ adopting a template.
 ## Delete a factory
 
 ```bash
-nemia delete factories/shop                        # its runs go, the files they produced stay
-nemia delete factories/shop --products delete      # the files go too
-nemia delete factories/shop --cancel-runs          # cancels the runs that aren't finished first
+nemia delete factories/shop
 ```
 
 Or press **Delete…** at the end of the factory's **Settings**. Its runs go first, with their logs and transcripts, then its settings,
-secrets, and instruction. Branches stay. Nemia carries on if you close the page or the daemon restarts, and no new run starts in the
-factory meanwhile. If a run isn't finished, the delete is refused and lists it.
-
-- **The files its steps produced are kept** unless you say otherwise. They move to the `default` factory's list, for whoever may read files
-  there: `nemia get products -n default --field-selector spec.factory=shop`.
-- **Deleting one run removes its files** unless you add `--products keep`. The defaults differ because deleting a factory takes many runs you
-  haven't looked at.
-- **A transcript in your own Claude Code folder is never touched.** The answer says where it is.
-
-To find files whose run is gone, use `nemia get products --field-selector status.owner=removed`. `nemia delete products/<name>` removes one.
+secrets, and instruction. Branches stay, and so do the files its steps produced, unless you say otherwise. If a run isn't finished, the
+delete is refused and lists it. For the options, and where kept files are listed, see
+[What a delete keeps](/docs/machine/#what-a-delete-keeps).
 
 ## Sources
 

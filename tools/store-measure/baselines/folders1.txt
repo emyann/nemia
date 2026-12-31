@@ -34,6 +34,6 @@ live store was neither read nor written.
   and not in the copy. `kept1.json` counts 15.9 GB of them, so a store's sums will be larger than these by as much of it as is there.
 - The copy holds no folder run. The seed (the same command with no `--from`) holds 20: 40 work folders, 200 files, the same in both, and no
   read under one by the run list.
-- The longest holds are the walk's own, by a profile of both sweeps: listing and asking the names of a cold disk, one burst after another,
-  as the sweep did before it kept these rows. What the rows add is in no stretch over 0.4 s.
+- The longest holds are the walk's own: in a profile of both sweeps the five longest stretches are all it listing and asking the names of a
+  cold disk, one burst after another, as the sweep did before it kept these rows.
 - Half of the tries and checks of this store were written before a row named its task. Their tasks are told from the step and the try.

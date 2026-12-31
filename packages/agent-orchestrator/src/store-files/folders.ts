@@ -16,7 +16,6 @@ export const folderClass = (kind: RunFolderKind) => (kind === 'inputs' ? 'upload
 
 /**
  * Which folder of its run a name of the store is (contracts/run-folder.contract.ts), null for one that has no row.
- * @param found The name as a look finds it.
  */
 export const runFolderOf: RunFolderOf = ({ top, folder, leaf, directory }) => {
   if (!directory) return null;

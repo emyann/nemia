@@ -77,7 +77,6 @@ const noteOf = (step: RunStepStatus) =>
 
 /**
  * What files and folders come to on the disk, in one line: those handed over, those left behind and those a person handed, where there are.
- * @param storage What a run holds, or a factory's runs together.
  */
 export const storageLine = ({ products, byproducts, uploads }: Storage) =>
   [

@@ -1,7 +1,7 @@
 /**
  * The rows of the folders runs leave behind: the one writer of `run_folders`. Two readers of the disk feed it, and one pure function judges
  * both (`folderWritten`): a look, which reads names alone and says what is there (`foldersFollowed`), and the disk sweep's walk, which says
- * how large each is (`foldersMeasured`). The look is taken again before a size is written, so a walk from before a clean-up brings no
+ * how large each is (`measured`). The look is taken again before a size is written, so a walk from before a clean-up brings no
  * folder back. What a step left in its work folder is counted once a sign-off (`leftDue`), and kept on that folder's row.
  *
  * Every write is one transaction that finds the run's row where the look read it, and is taken again where another write came between
@@ -82,7 +82,6 @@ export type FolderMethods = {
 
 /**
  * A folder's kind and name as one key.
- * @param folder The folder.
  */
 export const folderKey = ({ kind, name }: RunFolder) => `${kind}/${name}`;
 

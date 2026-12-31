@@ -64,21 +64,18 @@ export const bytesWords = (bytes: number) => {
 
 /**
  * The line that warns of what a step left in its work folder.
- * @param left What it left.
  */
 export const workLeftWords = ({ files, size }: WorkLeft) =>
   `${files} file${files === 1 ? '' : 's'} left in its work folder · ${bytesWords(size)}`;
 
 /**
  * What folders come to as a person reads it: how many, their size, and how many have none yet.
- * @param held What was read of them.
  */
 export const foldersWords = ({ count, size, unmeasured }: Storage['byproducts']) =>
   [`${count} folder${count === 1 ? '' : 's'}`, bytesWords(size), ...(unmeasured === 0 ? [] : [`${unmeasured} not measured`])].join(' · ');
 
 /**
  * What files come to as a person reads it.
- * @param held What was read of them.
  */
 export const filesWords = ({ count, size }: Storage['products']) => `${count} file${count === 1 ? '' : 's'} · ${bytesWords(size)}`;
 

@@ -84,7 +84,6 @@ import { bodyVerbsOf } from './bodies.ts';
 import type { ForgetFailure, ForgetReport } from './forget.ts';
 import { keepingVerbsOf, type KeptRefused, type KeptReport } from './kept.ts';
 import type { RecordsFailure, RecordsReport, StrayReport } from './records.ts';
-import type { Secrets } from '../harness/secret-env.ts';
 import type { Masks } from '../harness/secret-mask.ts';
 import { maskedEvents, masksNow } from './masked.ts';
 import { transcriptGone } from './transcript-gone.ts';

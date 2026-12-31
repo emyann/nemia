@@ -440,6 +440,11 @@
       "meaning": "the engine's `reserved.memory`, the floor kept off the machine for the daemon and the machine itself, as kubelet's system-reserved: given, each pass reads the machine's memory once (`/proc/meminfo`) and admits by it beside the ceiling (`packages/agent-runtime/src/service/options.ts`, `packages/agent-runtime/src/service/machine.ts`)."
     },
     {
+      "term": "Inherited environment",
+      "meaning": "what a process started for a task takes of the engine's own environment, an allow list: the basics any program needs, what its harness signs in by (`HarnessDeclaration.inherits`), the names the engine was told to let through (`EngineOptions.inherits`) and, for a privileged harness, where the machine's own sign-ins answer; never its telemetry (`packages/agent-runtime/src/harness/inherited-env.ts`, `packages/agent-runtime/contracts/inherited-env.contract.ts`).",
+      "type": "VariableNames"
+    },
+    {
       "term": "Secret environment",
       "meaning": "the variables a task has its session's process hold from secrets, `config.secretEnv`: each variable with the name of its secret, and only names are journalled. The engine's `secrets` gives each value at every spawn and at every take-up of a held session, and it is written nowhere, as a Pod's secret key reference gives a container's variable.",
       "type": "HarnessArgs"

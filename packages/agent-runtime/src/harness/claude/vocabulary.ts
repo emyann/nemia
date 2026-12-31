@@ -567,7 +567,7 @@ const CLAUDE_SKILL_LISTING = { budgetFraction: 0.01, descriptionChars: 1536 } as
 /**
  * What a Claude Code session inherits of the engine's environment to sign in by and be found by: its long-lived token, the folders its
  * settings and sign-ins are in, the program to run, the switches that choose a cloud provider before any other sign-in, and every
- * `ANTHROPIC_` variable, a key, a profile or an endpoint (https://code.claude.com/docs/en/authentication, read 2026-12-31).
+ * `ANTHROPIC_` variable, a key, a profile or an endpoint (https://code.claude.com/docs/en/authentication).
  */
 export const CLAUDE_INHERITS: VariableNames = {
   names: [

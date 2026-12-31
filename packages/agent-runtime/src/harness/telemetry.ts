@@ -1,7 +1,8 @@
 /**
  * What every harness shares of a session's telemetry: the collector a process hands the engine (`Telemetry`), the variables no child
- * inherits from that process (`withoutTelemetry`, and `inheritedEnv` for a task's), the trace context of the span that filed a task (`traceparentOf`), and the runner that
- * tells each spawn where to export (`telemetered`). How a harness says them to its session is the harness's own (`claude/telemetry.ts`).
+ * inherits from that process (`withoutTelemetry`, and `inheritedEnv` for a task's), the trace context of the span that filed a task
+ * (`traceparentOf`), and the runner that tells each spawn where to export (`telemetered`). How a harness says them to its session is the
+ * harness's own (`claude/telemetry.ts`).
  */
 import type { RunnerOps } from './seam.ts';
 

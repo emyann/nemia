@@ -1022,6 +1022,22 @@ const statementOf = (spec: HarnessSpec, root: string, name: string) => {
 /** What a runner's workers are bounded by: the options' bounds, and the socket each wakes the engine on. */
 type RunnerBounds = ReturnType<typeof workerBoundsOf> & { wake: string };
 
+/** Where the files of the spawn under `name` are, by what each is for: the paths alone, none made. */
+const placesOf = (spec: HarnessSpec, root: string, name: string) => {
+  const own = path.join(root, 'runs', spec.name, safe(name));
+  return {
+    run: runPathOf(spec, root, name),
+    answer: ANSWER_FILE,
+    schema: `${own}.schema.json`,
+    mcp: `${own}.mcp.json`,
+    request: `${own}.request.json`,
+    output: outputFilesAt(own),
+    kept: saidFilesAt(own, spec.streams).kept,
+    stop: `${own}.stop`,
+    launched: besideRun(spec, root, name, LAUNCHED_END),
+  };
+};
+
 /** `detachedOps`, its workers' bounds read, `inheriting` what each inherits beside the basics and the harness's own names. */
 const runnerOf = (
   spec: HarnessSpec,
@@ -1033,12 +1049,7 @@ const runnerOf = (
   const dir = path.join(root, 'runs', spec.name);
   const runFile = (name: string) => runFileOf(spec, root, name);
   const logFile = (name: string) => path.join(dir, `${safe(name)}.log`);
-  const schemaFile = (name: string) => path.join(dir, `${safe(name)}.schema.json`);
-  const mcpFile = (name: string) => path.join(dir, `${safe(name)}.mcp.json`);
-  const requestFile = (name: string) => path.join(dir, `${safe(name)}.request.json`);
   const inboxFile = (name: string) => inboxFileOf(spec, root, name);
-  const stopFile = (name: string) => path.join(dir, `${safe(name)}.stop`);
-  const launchedFile = (name: string) => besideRun(spec, root, name, LAUNCHED_END);
   const saidFiles = (name: string) => saidFilesAt(path.join(dir, safe(name)), spec.streams);
 
   const readAll = () => runsIn(dir);
@@ -1073,20 +1084,10 @@ const runnerOf = (
           const r = { ...asked, cwd: path.resolve(asked.cwd) };
           const { argv, wrap, ...limit } = startable(r, backend, spec.reads?.(r));
           fs.mkdirSync(dir, { recursive: true });
-          const output = outputFilesAt(path.join(dir, safe(r.name)));
+          const files = placesOf(spec, root, r.name);
+          const { output } = files;
           outputs.delete(r.name);
           const inherited = inheritedEnv(process.env, { ...inheriting, harness: spec.inherits });
-          const files = {
-            run: runPathOf(spec, root, r.name),
-            answer: ANSWER_FILE,
-            schema: schemaFile(r.name),
-            mcp: mcpFile(r.name),
-            request: requestFile(r.name),
-            output,
-            kept: saidFiles(r.name).kept,
-            stop: stopFile(r.name),
-            launched: launchedFile(r.name),
-          };
           const io = spawnFiles(spec, r, files, inherited);
           const { cmd, args, env, ranIn } = walledOf(wrap, spec, r, io, ownFolderOf(runPathOf(spec, root, r.name)));
           const input = spawnInput(spec, r, inboxFile(r.name));
@@ -1098,7 +1099,7 @@ const runnerOf = (
             logFile: output.log,
             ...(env ? { env } : {}),
             ...(spec.streams ? { streams: { stdout: output.stdout, stderr: output.stderr } } : {}),
-            stopFile: stopFile(r.name),
+            stopFile: files.stop,
             ...(spec.start ? { start: spec.start } : {}),
             ...resumedOf(spec, r, (from) => carriedBy(readAll(), from, Date.now(), r.name)),
             ...(input ? { input } : {}),
@@ -1109,7 +1110,7 @@ const runnerOf = (
           );
           const worker = workerFor(r, logFile(r.name), limit.memoryLimit === undefined, inherited);
           const pid = startWorker(runFile(r.name), r.cwd, argv ?? [], worker);
-          if (pid !== undefined) writeLaunched(launchedFile(r.name), pid);
+          if (pid !== undefined) writeLaunched(files.launched, pid);
         },
         catch: (cause) => new RunnerError({ verb: 'spawn', message: `${spec.name}: ${String(cause)}`, refused: true }),
       }),

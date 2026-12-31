@@ -467,7 +467,10 @@ const endedCleared = (root: string) =>
     ),
   );
 
-/** The bounds a test shortens, the harness's bin, the names let through and the engine's secrets, on top of the backend (`attachedSessions`'s `options`). */
+/**
+ * The bounds a test shortens, the harness's bin, the names let through and the engine's secrets, on top of the backend
+ * (`attachedSessions`'s `options`).
+ */
 type HolderBounds = {
   letGoMs?: number;
   callsShare?: number;
@@ -492,7 +495,8 @@ type HolderBounds = {
  * @param root The engine's store root, under which each session's files are kept.
  * @param executable The Claude Code every session runs, a test's stand-in; absent, each session's start finds its own.
  * @param options The let-go's bound and share, the polls, the harness's bin and the backend, each its default
- *   where absent, `inherits`, the names of the engine's environment let through to every session, and `secrets`, what a session taken up is given its task's secrets by.
+ *   where absent, `inherits`, the names of the engine's environment let through to every session, and `secrets`, what a session
+ *   taken up is given its task's secrets by.
  */
 export const attachedSessions = (root: string, executable?: string, options: HolderBounds & { backend?: Backend } = {}) => {
   const live = new Map<string, Live>();

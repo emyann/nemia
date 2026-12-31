@@ -258,10 +258,10 @@ export type EngineOptions = {
    */
   harnessBin?: string;
   /**
-   * The names of this process's environment let through to every process a task starts, whatever its harness, as an administrator lists them
-   * in systemd's `PassEnvironment=`: beside them a process inherits what any program needs and what its harness signs in by, and nothing
-   * else (`inheritedEnv`). An unset one is ignored, and the telemetry's never pass. Carried by the runners and never by a task, so none is
-   * journalled. Absent: none.
+   * The names of this process's environment let through to every process a task starts, whatever its harness, as an administrator lists
+   * them in systemd's `PassEnvironment=`: beside them a process inherits what any program needs and what its harness signs in by, and
+   * nothing else (`inheritedEnv`). An unset one is ignored, and the telemetry's never pass. Carried by the runners and never by a task, so
+   * none is journalled. Absent: none.
    */
   inherits?: readonly string[];
   /**
@@ -734,7 +734,8 @@ const harnessConfigRefusalOf = (name: string, h: HarnessConfig) => {
  * word other than `'claude'`, or brought as
  * an object whose `pool` is not a name; a spec whose `can` cannot be read, or that carries a boolean `can` replaced (`specRefusalOf`);
  * a remote agent's entry `remoteConfigRefusal` refuses, its `pool` aside; a `holder` entry `holderRefusal` refuses; an
- * `unschedulable`, a `credentials` or a `missingCredential` that is not a function; an `inherits` that is no list of text; and a `telemetry` that names no collector.
+ * `unschedulable`, a `credentials` or a `missingCredential` that is not a function; an `inherits` that is no list of text;
+ * and a `telemetry` that names no collector.
  * @param options The engine's options as handed in, its `root` aside.
  */
 export const optionsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {

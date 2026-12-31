@@ -101,6 +101,8 @@ const runFileOf = (dir: string, spec: string, name: string) => path.join(dir, 'r
  * and `WORKER_BEAT_MS` (asserted below them in the test of the plan).
  */
 const QUICK = { stopGraceMs: 300, beatMs: 200 } as const;
+/** A worker let `NODE_OPTIONS` through, by which a test loads a hook into it. */
+const HOOKED = { inherits: ['NODE_OPTIONS'] } as const;
 /** A timer fires up to a millisecond before a clock read around it says its delay is gone: a floor at a timer's bound sits under it. */
 const TIMER_SLACK_MS = 50;
 
@@ -231,7 +233,7 @@ test('a stop that lands the moment the worker has published its pid is heard, no
       '}',
     ].join('\n'),
   );
-  const ops = detachedOps(sh('sleep 30'), dir);
+  const ops = detachedOps(sh('sleep 30'), dir, HOOKED);
   const was = process.env.NODE_OPTIONS;
   process.env.NODE_OPTIONS = `${was ?? ''} --import=${pathToFileURL(hook).href}`.trim();
   try {
@@ -429,7 +431,7 @@ describe('a worker ends all of its harness however its session ends: stopped, or
         '}',
       ].join('\n'),
     );
-    const ops = detachedOps(sh('echo $$ > pid; exec sleep 30'), dir, QUICK);
+    const ops = detachedOps(sh('echo $$ > pid; exec sleep 30'), dir, { ...QUICK, ...HOOKED });
     const was = process.env.NODE_OPTIONS;
     process.env.NODE_OPTIONS = `${was ?? ''} --import=${pathToFileURL(hook).href}`.trim();
     try {
@@ -539,7 +541,7 @@ test('a worker started with no run file says how to start it and exits 2, starti
 test('a stop that lands before the worker has published its pid is heard: the harness never starts', WAITED, async (t) => {
   const dir = root();
   const ran = path.join(dir, 'ran');
-  const ops = detachedOps(sh(`touch ${ran}; sleep 30`), dir);
+  const ops = detachedOps(sh(`touch ${ran}; sleep 30`), dir, HOOKED);
   const pid = await spawnFrozenBeforePublish(t, ops, dir, 'ae/t4/3');
   let heard = false;
   try {
@@ -569,7 +571,7 @@ test('a stop that lands before the worker has published its pid is heard: the ha
 test('a stop whose marker lands after the worker looked for it finds the pid it published, and is heard', WAITED, async (t) => {
   const dir = root();
   const ran = path.join(dir, 'ran');
-  const ops = detachedOps(sh(`touch ${ran}; sleep 30`), dir);
+  const ops = detachedOps(sh(`touch ${ran}; sleep 30`), dir, HOOKED);
   const pid = await spawnFrozenBeforePublish(t, ops, dir, 'ae/t4/4');
   const write = fs.writeFileSync;
   let held = false;

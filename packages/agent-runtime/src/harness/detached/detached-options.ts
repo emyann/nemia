@@ -18,7 +18,7 @@ export type DetachedOptions = {
   backend?: Backend;
   /** The names of the engine's environment let through to its workers beside what each inherits (`inheritedEnv`). Absent: none. */
   inherits?: readonly string[];
-  /** Whether its harness is privileged (`Privileged`), so its workers are told where the machine's own sign-ins answer. Absent: it is not. */
+  /** Whether its harness is privileged (`Privileged`): its workers are told where the machine's own sign-ins answer. Absent: it is not. */
   onHost?: boolean;
 };
 

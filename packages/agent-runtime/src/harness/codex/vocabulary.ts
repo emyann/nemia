@@ -78,7 +78,7 @@ const codexReach = () =>
 
 /**
  * What a Codex session inherits of the engine's environment to sign in by: the home its sign-in and settings are in, and the key
- * `codex exec` reads for a run signed in by one (https://learn.chatgpt.com/docs/non-interactive-mode, read 2026-12-31).
+ * `codex exec` reads for a run signed in by one (https://learn.chatgpt.com/docs/non-interactive-mode).
  */
 export const CODEX_INHERITS: VariableNames = { names: ['CODEX_HOME', 'CODEX_API_KEY'], families: [] };
 

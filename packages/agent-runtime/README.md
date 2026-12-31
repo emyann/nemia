@@ -1811,10 +1811,25 @@ yield* engine.file({ brief: 'do it', cwd, labels: { team: 'a' } }) // its sessio
 ```
 
 Claude Code is handed its metrics, events and spans over `http/json` (`claudeTelemetryEnv`, `harness/claude/telemetry.ts`): every
-session on the Agent SDK in its environment, with `TRACEPARENT` (`attachedOptions`). A process the runtime starts — the detached
-worker, a `claude` verb, an admission command, the quota's ask — is started without the engine's own telemetry (`withoutTelemetry`,
-`harness/telemetry.ts`): OpenTelemetry's variables, the trace context and Claude Code's switches. So a `command` or Codex session
-exports nothing, and a Claude Code session exports only as its runner tells it.
+session on the Agent SDK in its environment, with `TRACEPARENT` (`attachedOptions`). No process the runtime starts is handed the
+engine's own telemetry: OpenTelemetry's variables, the trace context and Claude Code's switches. A task's process inherits none
+(*What a task's process inherits*, below), and one that starts no task — a `claude` verb, an admission command, the quota's ask — is
+started without them alone (`withoutTelemetry`, `harness/telemetry.ts`). So a `command` or Codex session exports nothing, and a Claude
+Code session exports only as its runner tells it.
+
+**What a task's process inherits.** A process started for a task is given an allow list of the engine's environment, never the whole
+(`inheritedEnv`, `harness/inherited-env.ts`):
+
+- the basics any program needs: `PATH`, `HOME`, the user, the shell, the locale and time zone, `TMPDIR`, the XDG folders, the proxy
+  and the certificates it trusts;
+- what its harness signs in by and is found by (`HarnessDeclaration.inherits`): Claude Code's token, folders, provider switches and
+  every `ANTHROPIC_` variable; Codex's `CODEX_HOME` and `CODEX_API_KEY`; a `command` has none;
+- the names `Engine.layer({ inherits: ['JAVA_HOME'] })` lets through, whatever the harness: carried by the runners, never journalled;
+- for a privileged harness alone, where the machine's own sign-ins answer: `SSH_AUTH_SOCK` and `DBUS_SESSION_BUS_ADDRESS`.
+
+The telemetry passes by none of them. What a task names is laid over that: `config.env`, and `config.secretEnv` with its secrets'
+values. A secret exported to the engine's process therefore reaches no task by being there. `contracts/inherited-env.contract.ts`
+proves the rule, and `test/inherited-env.boundary.test.ts` holds that every road starts by it.
 
 A session's tools' inputs — a command's text, a file's path, an error's words — stay off unless the collector asks for them:
 `Engine.layer({ root, telemetry: { endpoint, toolDetails: true } })` (any `toolDetails` but `true` is refused). Claude Code is then handed
@@ -1864,7 +1879,7 @@ if (q.kind === 'windows') for (const l of q.limits) console.log(l.key, l.usedPer
 ```
 
 Claude Code answers it, as `claude`: the ask is the Agent SDK's own usage question, put to the Claude Code the sessions run — the
-engine's `claudeExecutable` where it names one, else the `AE_CLAUDE_EXECUTABLE` of the engine's environment, which every job inherits,
+engine's `claudeExecutable` where it names one, else the `AE_CLAUDE_EXECUTABLE` of the engine's environment, which every Claude Code job inherits,
 else `<harnessBin>/claude` where it exists, else the SDK's own bundled CLI, as a job runs it (`quotaExecutable`), never a `claude` on
 PATH — with no prompt (`claudeQuota`,
 `harness/claude/quota.ts`), so no model is called and no token spent. On a machine with only a release, that is the Claude Code a person
@@ -2408,7 +2423,8 @@ of pure code sits beside it.
 | `src/harness/trust.ts` | a harness's trust of a folder, off the harness's own file: whether it is given (`trustedFolder`), what it is in a person's words (`folderTrust`), the act of giving it (`trustFolder`) and of taking it back from a folder Nemia made and every folder inside it (`untrustFolder`, refused for the home directory or a folder holding it), each `undefined` for a harness that keeps no trust |
 | `src/harness/secret-env.ts` | the secrets a task names in `config.secretEnv`: what the engine's `secrets` answered for each (`secretEnvOf`, proved by `contracts/secret-env.contract.ts`) the asking that lays the values on a request (`secretsGiven`), at a take-up of a held session too, and the runner that asks at every spawn (`secreted`); and those a local MCP server names, handed to a job in its environment (`mcpSecretsHanded`), taken out of it (`mcpSecretsTaken`) and laid on that server (`withServerSecrets`); the values to mask, a request's (`secretValuesOf`) or a task's now (`secretValuesNow`) |
 | `src/harness/secret-mask.ts` | the mask over a secret's value: what is looked for (`masksOf`), over bytes or a text that come in pieces (`byteMask`, `textMask`), a whole text (`maskedText`) and a JSON value (`maskedJson`); what passes, waits or is masked is `maskCut`'s, proved by `contracts/mask-cut.contract.ts`. Plain, for the worker |
-| `src/harness/telemetry.ts` | where an engine's sessions export (`Telemetry`), the runner that tells each spawn (`telemetered`), the trace context of the span that filed a task (`traceparentOf`), and the variables no child inherits from the engine's process (`withoutTelemetry`) |
+| `src/harness/telemetry.ts` | where an engine's sessions export (`Telemetry`), the runner that tells each spawn (`telemetered`), the trace context of the span that filed a task (`traceparentOf`), and the telemetry's variables, which no child inherits from the engine's process (`withoutTelemetry`) |
+| `src/harness/inherited-env.ts` | what a process started for a task inherits of the engine's environment (`inheritedEnv`): the basics, its harness's own names, those let through and, on the host, where the machine's sign-ins answer; proved by `contracts/inherited-env.contract.ts` |
 | `src/harness/mcp.ts` | a task's MCP servers: what is refused, the configs written, and Claude Code's flags for them; for Codex, the server names its config already has and a task's servers as its `mcp_servers` table |
 | `src/harness/mcp-transports.ts` | the transports of an MCP server, a list and its word (`MCP_TRANSPORTS`, `McpTransport`), read by `mcp.ts` and its contract |
 | `src/harness/mcp-state.ts` | the state of each server a caller hands — connected, needs-auth, failed, pending, disabled — read in one short-lived Claude Code session (`mcpServersRead`), with a look that failed and a state word this runtime does not know both answering unread |

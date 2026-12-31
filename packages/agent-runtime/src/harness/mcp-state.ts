@@ -214,9 +214,10 @@ const saidOf = (s: McpServerStatus) => ({
  * A server with a token held (`how.tokenFiles`, by name) is handed the helper that reads it, laid after `mcpServerOf` as a task's session
  * is handed it (`withTokenHelpers`), so a server signed in by a code reads `connected` where a session would.
  * @param how How it is read: `ask`, the read itself (the real one where unset), `executable`, the program it runs, `tokenFiles`, the token
- *   file of each server that has one, `harnessFolder`, the harness folder the session runs under (`claudeFolderEnv`), `inherits`, the names of the
- *   engine's environment let through to it, and `withinMs`, its bound in milliseconds (`MCP_STATE_MS` where unset). A server whose token is held has its entry taken out of that folder's
- *   needs-auth cache first (`forgetHeldNeedsAuth`): the entry was written by a read before the sign-in, and would keep it `needs-auth`.
+ *   file of each server that has one, `harnessFolder`, the harness folder the session runs under (`claudeFolderEnv`), `inherits`, the
+ *   names of the engine's environment let through to it, and `withinMs`, its bound in milliseconds (`MCP_STATE_MS` where unset). A
+ *   server whose token is held has its entry taken out of that folder's needs-auth cache first (`forgetHeldNeedsAuth`): the entry was
+ *   written by a read before the sign-in, and would keep it `needs-auth`.
  */
 export const mcpServersRead = async (
   servers: Record<string, RemoteMcpServer>,

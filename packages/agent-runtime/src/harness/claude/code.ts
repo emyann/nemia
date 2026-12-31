@@ -124,9 +124,9 @@ const HEARD_FILE = 'heard';
  *
  * First, the config folder the session runs under is made ready (`claudeFolderReady`), on the host, where the folder it is made from is
  * there to read. Then, before the rest, the Claude Code the session would run (`executable`) is asked whether this machine is signed in,
- * within `signInMs` and in the environment the job is started in (`inherited`, `claudeSignedOutRefusal`): signed out, or with no answer, the spawn is refused, before anything runs. Where neither
- * `executable` nor the engine's `AE_CLAUDE_EXECUTABLE` names one, `<harnessBin>/claude`, where it exists at this spawn, is the job's
- * (`io.program`).
+ * within `signInMs` and in the environment the job is started in (`inherited`, `claudeSignedOutRefusal`): signed out, or with no
+ * answer, the spawn is refused, before anything runs. Where neither `executable` nor the engine's `AE_CLAUDE_EXECUTABLE` names one,
+ * `<harnessBin>/claude`, where it exists at this spawn, is the job's (`io.program`).
  */
 const claudePrepare = (
   r: SpawnRequest,

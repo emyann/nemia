@@ -48,8 +48,8 @@ const OTHER_ID = '5e551011-0000-4000-8000-00000000000b';
 
 /**
  * The stand-in Claude Code (`STAND_IN`) a job's road runs, its plan and folder set on this process's environment, which reaches it
- * because a job's own process lays the engine's environment under `Options.env` (`attachedOptions`). `JOB_ID` is the session id it
- * answers under, which `CLAUDE_INIT_START` reads off its first line.
+ * because the runner is told to let those two names through (`opsIn`). `JOB_ID` is the session id it answers under, which
+ * `CLAUDE_INIT_START` reads off its first line.
  */
 const fake = (plan: object = {}) => {
   const dir = tmp('bin');
@@ -85,7 +85,7 @@ const fake = (plan: object = {}) => {
 };
 
 /** The Claude Code runner over a store at `root`, its jobs run on the stand-in. */
-const opsIn = (root: string) => claudeCodeOps({ claudeExecutable: STAND_IN, root });
+const opsIn = (root: string) => claudeCodeOps({ claudeExecutable: STAND_IN, root, inherits: ['STANDIN_DIR', 'STANDIN_PLAN'] });
 
 /** What `read` answers, in test `t`, once it answers anything: read again every 100ms. */
 const looked = <T>(t: Waiter, read: () => Promise<T | undefined>, what: string) => until(t, read, what, { everyMs: 100 });

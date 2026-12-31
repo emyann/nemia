@@ -575,7 +575,8 @@ nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <
   for a program of the run's factory that a role allows (create on runs/exec): a program runs
   on the host, so it never runs a branch's code itself.
   --workdir: the repository's own folder, a worktree of the run, or one of its repository cut
-  elsewhere; left out, the run's first workspace
+  elsewhere; left out, the run's first workspace. In the repository's own folder it only reads the
+  repository's history: a line that commits runs in a worktree
   --timeout: the seconds it may run before it is ended; left out, as long as a check may
   --start-timeout: the seconds it may wait to start while the machine has no room: past them it
   is taken back, never run, and what it waited for is said; left out, as long as it takes. It
@@ -1831,10 +1832,10 @@ nemia skills use <name> --gets <every-run|one-repository|named> [--repository <v
 
 Start a run of a workflow from a brief, a text, or a card of the inbox.
 
-Flags: `--workflows`, `--repo`, `--after`, `--from`, `--input`, `--card`, `--gate`, `--model`, `--label`, `--brief`, `--factory`, `--no-worktree`
+Flags: `--workflows`, `--repo`, `--after`, `--from`, `--input`, `--card`, `--gate`, `--model`, `--label`, `--brief`, `--factory`
 
 ```text wrap
-nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
+nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
   start a run of a workflow from a brief, a text, or a card of the inbox
   --workflows <name>: the workflow, by its name, as its factory offers
   it (nemia workflows lists them); a card's own workflow: where it names

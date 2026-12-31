@@ -26,6 +26,7 @@ import { runLines } from '../src/object/lines.verb.ts';
 import { isRepositoryRun, shownNote } from '../src/run.ts';
 import { promised } from './promised.ts';
 import { runGiven, runOver } from './placed.ts';
+import { leftInCheckout } from './in-place.ts';
 import { story } from 'test-kit/checkpoints';
 import {
   advanceRun,
@@ -231,9 +232,8 @@ const repositoryRunOf = (run: Run) => {
 /** The run `placed` started, filed in a factory of its own that sets `RADIUS`: what its decision flags is that factory's. */
 const radiused = async (placed: Promise<Run>) => repositoryRunOf(inRadiusFactory(ROOT, (await placed).id));
 
-/** `nemia start`, for real, over a fresh repository, the steps working in the checkout itself. */
-const started = async (dir: string) =>
-  radiused(runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir, isolate: false })));
+/** `nemia start`, for real, over a fresh repository. */
+const started = async (dir: string) => radiused(runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir })));
 
 /** `run`'s whole decision as facts (`decisionFacts`), read on the git place over this file's store, the globs `sensitive` names in full. */
 const whole = async (e: Engine, run: RepositoryRun, sensitive?: readonly string[]) =>
@@ -460,7 +460,7 @@ const onMaster = {
   run: ['run not measured', '—', '—', 'not known'],
 };
 
-describe('the whole decisions of a run in the checkout, on master, by how its step ended', () => {
+describe('the whole decisions of a run stored as one that worked in the checkout, on master, by how its step ended', () => {
   const s = story(test);
   s.test(
     'the whole decision of a run from an inbox card, given a file, whose step its harness waits on and is told a word, and then denied a call',
@@ -473,7 +473,6 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
             brief: 'add a flag',
             repo: aRepo(),
             workflowDir: folder(),
-            isolate: false,
             from: { inbox: 'card-7' },
             inputs: [given],
           }),
@@ -503,6 +502,7 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
       b.settle(taskId, 'succeeded', SIGNED);
       await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       b.settle(`${run.id}-review`, 'succeeded', SIGNED);
+      await leftInCheckout(ROOT, run.id, runPlaced, 'master');
       assert.deepEqual(await whole(b.e, run), {
         verdicts: { outcome: 'succeeded', unverified: ['implement', 'review'] },
         blockers: [],
@@ -528,6 +528,7 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     b.settle(`${run.id}-implement`, 'failed', undefined, undefined, 'budget');
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+    await leftInCheckout(ROOT, run.id, runPlaced, 'master');
     assert.deepEqual(await whole(b.e, run), {
       verdicts: { outcome: 'waiting', budgetExhausted: ['implement'] },
       blockers: [['implement', null, 'BudgetExhausted', tried(run)]],
@@ -546,6 +547,7 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
     b.denials.set(`${run.id}-implement`, [{ tool: 'Write', what: '/tmp/w/notes.md' }]);
     b.settle(`${run.id}-implement`, 'succeeded', SIGNED);
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+    await leftInCheckout(ROOT, run.id, runPlaced, 'master');
     assert.deepEqual(await whole(b.e, run), {
       verdicts: { outcome: 'waiting', denied: ['implement'] },
       blockers: [['implement', null, 'Denied', tried(run)]],
@@ -564,6 +566,7 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
     b.closedOut.set(`${run.id}-implement`, true);
     b.settle(`${run.id}-implement`, 'succeeded', '{"outcome": "done", "summary": ');
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+    await leftInCheckout(ROOT, run.id, runPlaced, 'master');
     assert.deepEqual(await whole(b.e, run), {
       verdicts: { outcome: 'waiting', unsigned: ['implement'] },
       blockers: [['implement', null, 'Unsigned', tried(run)]],
@@ -587,6 +590,7 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
     b.logs.set(`${run.id}-implement-check`, '# pass 1\n');
     b.settle(`${run.id}-implement-check`, 'succeeded', undefined, 0);
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+    await leftInCheckout(ROOT, run.id, runPlaced, 'master');
     assert.deepEqual(await whole(b.e, run), {
       verdicts: { outcome: 'succeeded' },
       blockers: [],
@@ -659,8 +663,8 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
     'the whole decision of a run waiting on you, once a pass has read where its branch stands: verdicts, touched with a binary file, lesson, in full, each step, the totals, the branch and its notes, and land and drop — each task viewed once and the feed never read',
     async () => {
       const repo = aPackage();
-      const run = await radiused(runPlaced(startRun({ brief: 'add sub', repo, workflowDir: checked(), isolate: false })));
-      const branch = `wf/${run.id}`;
+      const run = await radiused(runPlaced(startRun({ brief: 'add sub', repo, workflowDir: checked() })));
+      const branch = `wf/${run.id}/work`;
       branchOff(repo, branch, () => {
         fs.appendFileSync(path.join(repo, 'packages/x/src/add.ts'), 'export const sub = (a, b) => a - b;\n');
         write(repo, 'packages/x/test/add.test.ts', "import assert from 'node:assert';\nassert.ok(true);\n");
@@ -678,7 +682,6 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
       const read = runRecord(ROOT, run.id);
       const record = {
         ...read,
-        isolate: true,
         steps: Object.fromEntries(Object.entries(read.steps).map(([name, step]) => [name, { ...step, branch }])),
       };
       plantRun(ROOT, run.id, JSON.stringify(record, null, 2));
@@ -768,18 +771,18 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
     const oneStep = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(oneStep, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(oneStep, 'work.md'), '---\nkind: step\nplace: git\n---\nwork it\n');
-    const first = (await runPlaced(startRun({ brief: 'first', repo: a.repo, workflowDir: oneStep, isolate: true }))).id;
+    const first = (await runPlaced(startRun({ brief: 'first', repo: a.repo, workflowDir: oneStep }))).id;
     await runWith(e, advanceRun(runRecord(ROOT, first)));
     settle(`${first}-work`, 'succeeded', SIGNED);
     await runWith(e, advanceRun(runRecord(ROOT, first)));
     const before = await ls();
     for (let k = 1; k < 4; k++) {
       const more = await runPlaced(
-        startRun({ brief: `more ${k}`, repo: a.repo, workflowDir: checked(), isolate: false, ...(k === 1 ? { after: [first] } : {}) }),
+        startRun({ brief: `more ${k}`, repo: a.repo, workflowDir: checked(), ...(k === 1 ? { after: [first] } : {}) }),
       );
-      branchOff(a.repo, `wf/${more.id}`, () => write(a.repo, `more-${k}.txt`, 'x\n'));
+      branchOff(a.repo, `wf/${more.id}/work`, () => write(a.repo, `more-${k}.txt`, 'x\n'));
       const record = runRecord(ROOT, more.id);
-      record.steps.implement = { ...record.steps.implement, branch: `wf/${more.id}` };
+      record.steps.implement = { ...record.steps.implement, branch: `wf/${more.id}/work` };
       plantRun(ROOT, more.id, JSON.stringify(record, null, 2));
     }
     const after = await ls();
@@ -797,13 +800,13 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
 });
 
 /** A run on main blocked on `implement`, read on a timed board: what it touched, read and offers, its step as `implement` says it. */
-const blockedOnMain = (run: RepositoryRun, implement: Record<string, unknown>, total: string[]) => ({
+const blockedOnBranch = (run: RepositoryRun, implement: Record<string, unknown>, total: string[]) => ({
   verdicts: { outcome: 'waiting', awaitingAnswer: ['implement'] },
   blockers: [],
   overBudget: null,
-  touched: [['main', [[], [], []]]],
+  touched: [[`wf/${run.id}/run`, [[], [], []]]],
   lesson: 'nothing written where the next agent reads',
-  inFull: [['main', []]],
+  inFull: [[`wf/${run.id}/run`, []]],
   steps: { implement },
   run: ['run not measured', ...total],
   results: [],
@@ -817,9 +820,7 @@ describe('the whole decisions of a run through its tries and on two branches', (
   s.test(
     'the whole decision of a running run, of a try asked for, of a step blocked with its question, and of a try a person answered',
     async () => {
-      const run = repositoryRunOf(
-        await radiused(runPlaced(startRun({ brief: 'add sub', repo: aPackage(), workflowDir: checked(), isolate: false }))),
-      );
+      const run = repositoryRunOf(await radiused(runPlaced(startRun({ brief: 'add sub', repo: aPackage(), workflowDir: checked() }))));
       const { e, settle } = timed();
       const running = (retrying: unknown[]) => ({
         decision: { running: true },
@@ -834,7 +835,7 @@ describe('the whole decisions of a run through its tries and on two branches', (
       await runWith(e, advanceRun(runRecord(ROOT, run.id)));
       assert.deepEqual(
         await whole(e, run),
-        blockedOnMain(
+        blockedOnBranch(
           run,
           {
             closeout: ['blocked', 'two readings', 'Rename --flag?', {}],
@@ -858,7 +859,7 @@ describe('the whole decisions of a run through its tries and on two branches', (
       await runWith(e, advanceRun(runRecord(ROOT, run.id)));
       assert.deepEqual(
         await whole(e, run),
-        blockedOnMain(
+        blockedOnBranch(
           run,
           {
             closeout: ['blocked', 'one reading', 'And the README?', {}],

@@ -92,18 +92,17 @@ const START_SPEC: Spec = {
       "the factory the run is started in, whose hires fill the workflow's steps; without it, the one whose repository holds --repo: nemia start <brief> --factory <name>",
       { port: { keys: ['namespace'], on: START_TOOLS } },
     ),
-    { flag: '--no-worktree', kind: 'switch', key: 'noWorktree', port: { keys: ['noWorktree'], on: START_TOOLS } },
   ],
   unknown: (arg) =>
     arg.startsWith('-')
-      ? `nemia start does not take ${arg}. It takes the brief, then --workflows <name>, --repo <r>, --no-worktree, and --after <runId> once per run to wait on; --from <runId> once per run to read as context; --input <file> once per file to hand its steps; --card <name> once per inbox card to hand its steps; --gate <step> once per step to gate; --model <step>=<model> once per step to run on another model; --label key=value (or key-) once per label; --factory <name>; and, for an inbox card, --brief "<brief>".`
+      ? `nemia start does not take ${arg}. It takes the brief, then --workflows <name>, --repo <r>, and --after <runId> once per run to wait on; --from <runId> once per run to read as context; --input <file> once per file to hand its steps; --card <name> once per inbox card to hand its steps; --gate <step> once per step to gate; --model <step>=<model> once per step to run on another model; --label key=value (or key-) once per label; --factory <name>; and, for an inbox card, --brief "<brief>".`
       : `nemia start takes one brief, and ${arg} is a second. Quote a brief with spaces — nemia start "<brief>" — or give it as a file: nemia start ./brief.md.`,
   apart: (_value, flag) => START_SPEC.flags.find((f) => f.flag === flag)?.takes ?? '',
 };
 
 /** `nemia start`'s usage, as the help lists it. */
 const START_USAGE =
-  '<brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]';
+  '<brief.md|card|"text"> --workflows <name> [--repo .] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]';
 
 /** `nemia start`: a run of a workflow, by its name, from a brief, a file's text or an inbox card. */
 export const START_WORDS = {

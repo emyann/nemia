@@ -56,7 +56,7 @@ async function oldRun(storeConverted = true) {
   fs.writeFileSync(path.join(dir, 'build.md'), '---\nkind: step\nplace: git\n---\nBuild.\n');
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
-  const run = await stage.runPlaced(startRun({ brief: 'build', repo, workflowDir: dir, isolate: false }));
+  const run = await stage.runPlaced(startRun({ brief: 'build', repo, workflowDir: dir }));
   const staging = scratch('wf-home-converted-copy-');
   fs.writeFileSync(path.join(staging, 'CLAUDE.md'), `# home ${planted}\n`);
   const hex = workflowFilesDigest(workflowFilesOf(staging));

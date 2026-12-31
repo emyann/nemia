@@ -53,7 +53,7 @@ async function oldRun(kept = false) {
   fs.writeFileSync(path.join(root, 'workflows', 'agents', `older-${planted}.md`), `---\n---\nYou build ${planted}.\n`);
   const repo = fs.mkdtempSync(path.join(root, 'repo-'));
   stage.place().world.repository(repo, {});
-  const run = await stage.runPlaced(startRun({ brief: 'build', repo, workflowDir: dir, isolate: false }));
+  const run = await stage.runPlaced(startRun({ brief: 'build', repo, workflowDir: dir }));
   const record = runRecord(root, run.id);
   const hexes = { workflow: record.workflowFiles!, carried: record.carriedFiles!, agent: record.agentFiles!.build };
   const own = path.join(root, 'runs', run.id);

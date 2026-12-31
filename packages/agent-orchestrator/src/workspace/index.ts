@@ -2,7 +2,6 @@
 export {
   GIVEN,
   LINE_NAME,
-  cutForRun,
   cutName,
   depsLines,
   downstreamOf,

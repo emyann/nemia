@@ -25,7 +25,7 @@ import {
   runsNow,
   runText,
 } from '../testing.ts';
-import { test, vi } from 'vitest';
+import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,6 +48,7 @@ import { isRepositoryRun, shownStatus } from '../src/run.ts';
 import { promised } from './promised.ts';
 import { Effect } from 'effect';
 import { eachTest, givenPlace, runGiven, runOver } from './placed.ts';
+import { leftInCheckout } from './in-place.ts';
 import { testPlace } from '../place/memory/index.ts';
 import type { PlaceService } from '../src/place/place.store.ts';
 import {} from './place-over.ts';
@@ -112,15 +113,15 @@ const commitsOf = (root: string, rev: string) => {
 const subjects = (root: string, rev = world().head(root)) =>
   commitsOf(root, rev).map((id) => world().read(root, id).message.split('\n')[0]) satisfies string[];
 
-/** A run record over `/repo`, without worktrees: a test of the record, not of git. */
-const aRun = (id: string, steps: Run['steps']) =>
+/** A run record over `repo`, which only a run that files a step needs to be there: a test of the record, not of git. */
+const aRun = (id: string, steps: Run['steps'], repo = '/repo') =>
   ({
     id,
-    repo: '/repo',
-    workspace: '/repo',
+    repo,
+    workspace: repo,
     baseRef: 'abc123',
     branch: 'main',
-    isolate: false,
+    isolate: true,
     brief: 'add a flag',
     workflowDir: WORKFLOW,
     steps,
@@ -162,7 +163,9 @@ const engineWith = (phase: Record<string, TaskPhase>, hold?: Promise<void>, clos
 };
 
 test('a cancel that lands mid-tick survives the tick', async () => {
-  const run = aRun('r-race', { implement: { taskId: 'r-race-implement' }, review: { taskId: null } });
+  const repo = aRepo();
+  const implement = { taskId: 'r-race-implement', workspace: repo, branch: 'main', handedOff: 'r-race-implement' };
+  const run = aRun('r-race', { implement, review: { taskId: null } }, repo);
   writeRun(run);
 
   let release!: () => void;
@@ -238,9 +241,9 @@ test("REFUSED at shipped defaults: a run is never started under an id the store 
   let draws = 0;
   // oxlint-disable-next-line landmines-testing/no-test-doubles -- fixes the random draws, so a collision is met
   vi.spyOn(Math, 'random').mockImplementation(() => (draws++ === 0 ? 0.5 : draws / 97));
-  const first = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW, isolate: false }));
+  const first = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW }));
   draws = 0;
-  const second = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW, isolate: false }));
+  const second = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW }));
   assert.notEqual(second.id, first.id, "the id drawn again: the first run's record has it");
 
   const runs = path.join(ROOT, 'runs');
@@ -248,13 +251,13 @@ test("REFUSED at shipped defaults: a run is never started under an id the store 
   fs.rmSync(path.join(runs, first.id), { recursive: true, force: true });
   plantAsk(ROOT, first.id, 'retry-implement-2', '{}');
   draws = 0;
-  const third = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW, isolate: false }));
+  const third = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW }));
   assert.notEqual(third.id, first.id, 'drawn again: the asks its record left have the id');
 
   dropAsk(ROOT, first.id, 'retry-implement-2');
   fs.mkdirSync(path.join(runs, first.id));
   draws = 0;
-  const fourth = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW, isolate: false }));
+  const fourth = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW }));
   assert.notEqual(fourth.id, first.id, "drawn again: the run's own directory has the id");
   assert.deepEqual(
     [first, second, third, fourth].map((run) => run.id.replace(/-[^-]+$/, '')),
@@ -417,8 +420,7 @@ const repositoryRunOf = (run: Run) => {
 };
 
 /** `nemia start`, for real, over a fresh repository, the steps working in the checkout itself. */
-const started = async (dir: string) =>
-  repositoryRunOf(await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir, isolate: false })));
+const started = async (dir: string) => repositoryRunOf(await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir })));
 
 test('a pass that filed a check and died before writing the run down is adopted, never filed twice', async () => {
   const run = await started(folder('check: npm test'));
@@ -898,8 +900,6 @@ test("REFUSED by the engine: a try's stop of a session that settled since the pa
   assert.deepEqual(filed.tried, ['implement'], 'settled, the try is filed');
 });
 
-const under = (...parts: string[]) => fs.existsSync(path.join(ROOT, ...parts));
-
 test('REFUSED at shipped defaults: a pass that read a run before `nemia delete runs` forgot it writes nothing back — the record stays gone', async () => {
   const repo = aRepo();
   const b = board();
@@ -931,46 +931,51 @@ test('REFUSED at shipped defaults: a pass that read a run before `nemia delete r
   );
 });
 
-test('REFUSED at shipped defaults: a pass that read a `--no-worktree` run before `nemia delete runs` forgot it hands nothing off and collects nothing afterwards — its workspace, the repository, is still there, and its files directory is not made again', async () => {
+/** A run stored as working in its repository's checkout: `implement` filed, `review` after it, and a person's edit there. */
+const stored = async () => {
   const repo = aRepo();
   const b = board();
-  const run = await runPlaced(startRun({ brief: 'notes on the base itself', repo, workflowDir: oneStep(), isolate: false }));
+  const dir = oneStep();
+  fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
+  const run = await runPlaced(startRun({ brief: 'notes on the base itself', repo, workflowDir: dir }));
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
-  fs.writeFileSync(path.join(repo, 'notes.md'), 'notes\n');
-  b.settle(`${run.id}-implement`, 'succeeded', { ...SIGNED, artifacts: ['notes.md'] });
+  fs.writeFileSync(path.join(repo, 'later.txt'), "a person's edit\n");
+  await leftInCheckout(ROOT, run.id, runPlaced);
+  return { repo, b, id: run.id };
+};
 
-  let release!: () => void;
-  const gate = new Promise<void>((r) => {
-    release = r;
-  });
-  let reading!: () => void;
-  const read = new Promise<void>((r) => {
-    reading = r;
-  });
-  const slow = {
-    ...b.e,
-    view: (id: string) =>
-      Effect.tap(b.e.view(id), () =>
-        Effect.promise(() => {
-          reading();
-          return gate;
-        }),
-      ),
-  };
-  const pass = runWith(slow, advanceRun(runRecord(ROOT, run.id)));
-  await read;
-  assert.equal((await runWith(b.e, forgetRun(run.id))).kind, 'forgotten');
-  fs.writeFileSync(path.join(repo, 'later.txt'), "a person's edit, after the run was forgotten\n");
-  release();
-  await pass;
+describe("a run stored as working in the repository's own checkout, which no start makes any more", () => {
+  const pass = (b: ReturnType<typeof board>, id: string) => runWith(b.e, advanceRun(runRecord(ROOT, id)));
 
-  assert.ok(!under('runs', run.id), 'no files directory without a record');
-  assert.equal(
-    uncommitted(repo),
-    'later.txt\nnotes.md',
-    "and nothing of a person's checkout committed under the step's name: the step's file and the person's edit, as they were left",
-  );
-  assert.deepEqual(subjects(repo), ['base']);
+  test("REFUSED: a step that finished there hands nothing off, and a person's edits are left uncommitted", async () => {
+    const { repo, b, id } = await stored();
+    b.settle(`${id}-implement`, 'succeeded', SIGNED);
+    await pass(b, id);
+    assert.deepEqual([uncommitted(repo), subjects(repo)], ['later.txt', ['base']]);
+    assert.equal(runRecord(ROOT, id).steps.implement.handOffRefused, undefined, 'and no hand-off was asked');
+  });
+
+  test('REFUSED: no step due is filed, the run says why once, and a second pass writes nothing', async () => {
+    const { b, id } = await stored();
+    b.settle(`${id}-implement`, 'succeeded', SIGNED);
+    await pass(b, id);
+    const failed = runRecord(ROOT, id).setup?.worktree?.review;
+    assert.deepEqual([failed?.reason, failed?.count, b.filings.length], ['MakeFailed', 1, 1]);
+    assert.ok(failed?.message.includes('nemia start'), failed?.message);
+    const text = runText(ROOT, id);
+    await pass(b, id);
+    assert.deepEqual([runText(ROOT, id), b.filings.length], [text, 1]);
+  });
+
+  test('REFUSED: a try a person asks of a step that failed there is not filed', async () => {
+    const { b, id } = await stored();
+    b.settle(`${id}-implement`, 'failed');
+    await pass(b, id);
+    await runWith(b.e, retryRun(id, 'implement', { mode: 'fresh' }));
+    await pass(b, id);
+    assert.equal(runRecord(ROOT, id).setup?.worktree?.implement?.reason, 'MakeFailed');
+    assert.equal(b.filings.length, 1);
+  });
 });
 
 test('REFUSED at shipped defaults: a pass that read a run before it was cancelled and `nemia delete runs` forgot it files no step of it afterwards — a follower due by what the pass read stays unfiled', async () => {

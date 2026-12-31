@@ -102,7 +102,7 @@ const PROPOSED = [
 async function atItsGate() {
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
-  const { id } = await stage.runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: WORKFLOW, isolate: false }));
+  const { id } = await stage.runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: WORKFLOW }));
   const pass = () => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
   await pass();
   stage

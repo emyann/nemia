@@ -327,7 +327,7 @@ describe('where a run mounts less: the default factory and a factory of one repo
       attachWorkflowAt(ROOT, { factory: 'solo', workflow: 'plain' });
       for (const factory of [undefined, 'default', 'solo']) {
         const run = await stage.runPlaced(
-          startRun({ brief: 'build it', repo: repos[0], workflowDir: plain, isolate: false, ...(factory ? { factory } : {}) }),
+          startRun({ brief: 'build it', repo: repos[0], workflowDir: plain, ...(factory ? { factory } : {}) }),
         );
         assert.equal('mounts' in runRecord(ROOT, run.id), false, `${String(factory)}: no key`);
         await pass(run.id);
@@ -335,8 +335,8 @@ describe('where a run mounts less: the default factory and a factory of one repo
         const frozen = frozenDir(ROOT, String(runRecord(ROOT, run.id).workflowFiles));
         assert.deepEqual(
           first.config?.mounts,
-          [...readOnly(frozen), ...walledOnly(artifactsDir(ROOT, run, 'implement'))],
-          `${String(factory)}: the run's copy of its workflow folder alone, and its own for the system that runs it`,
+          [...readOnly(frozen), ...walledOnly(artifactsDir(ROOT, run, 'implement'), repos[0])],
+          `${String(factory)}: the run's copy of its workflow folder alone, and its own and its repository for the system that runs it`,
         );
         assert.doesNotMatch(first.brief, /Folders of this factory|nemia start --input/, String(factory));
         stage.board().settle(first.id, 'succeeded', SIGNED);
@@ -344,8 +344,12 @@ describe('where a run mounts less: the default factory and a factory of one repo
         const review = filedFor(run.id, 'review');
         assert.deepEqual(
           review.config?.mounts,
-          [ruledOwn(artifactsDir(ROOT, run, 'review')), ...readOnly(artifactsDir(ROOT, run, 'implement'), frozen)],
-          `${String(factory)}: review's own folder, implement's and the workflow's files alone`,
+          [
+            ruledOwn(artifactsDir(ROOT, run, 'review')),
+            ...readOnly(artifactsDir(ROOT, run, 'implement'), frozen),
+            { path: repos[0], readOnly: true, backendOnly: true },
+          ],
+          `${String(factory)}: review's own folder, implement's and the workflow's files alone, and its repository for the system that runs it`,
         );
         assert.doesNotMatch(review.brief, /Folders of this factory/, String(factory));
       }
@@ -360,14 +364,12 @@ describe('where a run mounts less: the default factory and a factory of one repo
     'a factory folder that is no directory at start is left out of the mounts, and nemia start says so; none left, the record has no key',
     async () => {
       fs.rmSync(repos[2], { recursive: true });
-      const out = await started(['build it', '--workflows', plain, '--factory', 'trio', '--repo', repos[0], '--no-worktree']);
+      const out = await started(['build it', '--workflows', plain, '--factory', 'trio', '--repo', repos[0]]);
       assert.deepEqual(runRecord(ROOT, out.id).mounts, readOnly(repos[1]));
       assert.deepEqual(out.notMounted, [repos[2]], 'the start says the folder it left out');
       assert.deepEqual(out.facts.mounts, [repos[1]]);
       fs.rmSync(repos[1], { recursive: true });
-      const none = await stage.runPlaced(
-        startRun({ brief: 'build it', repo: repos[0], workflowDir: plain, isolate: false, factory: 'trio' }),
-      );
+      const none = await stage.runPlaced(startRun({ brief: 'build it', repo: repos[0], workflowDir: plain, factory: 'trio' }));
       assert.equal('mounts' in runRecord(ROOT, none.id), false);
     },
   );
@@ -377,7 +379,7 @@ describe('where a run mounts less: the default factory and a factory of one repo
     const [own, other] = [aRepo(), aRepo()];
     addFactoryAt(ROOT, { name: 'peers', volumes: [own, other].map((r) => `${r}:rw`) });
     attachWorkflowAt(ROOT, { factory: 'peers', workflow: 'asked' });
-    const run = await stage.runPlaced(startRun({ brief: 'ask it', repo: own, workflowDir: asked, isolate: false, factory: 'peers' }));
+    const run = await stage.runPlaced(startRun({ brief: 'ask it', repo: own, workflowDir: asked, factory: 'peers' }));
     assert.deepEqual(run.mounts, readOnly(other), 'the run mounts it');
     await pass(run.id);
     const filing = filedFor(run.id, 'ask');
@@ -416,7 +418,6 @@ const at = (plain: string, repo: string, factory?: string) => ({
   brief: 'build it',
   repo,
   workflowDir: plain,
-  isolate: false,
   ...(factory ? { factory } : {}),
 });
 /** `name` filed on `repos`, `plain` attached. */

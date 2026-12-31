@@ -142,8 +142,8 @@ const revisionOf = (kind: Pin['kind'], name: string, namespace = 'default') =>
     Effect.map(definitionRevisionsNow(true), (table) => (kind === 'rules' ? table.words(name) : table.of(KINDS[kind], namespace, name))),
   );
 
-const started = (dir: string, repo: string, how: { after?: string[]; isolate?: boolean; factory?: string } = {}) =>
-  runPlaced(startRun({ brief: 'build a thing', repo, workflowDir: dir, isolate: false, ...how }));
+const started = (dir: string, repo: string, how: { after?: string[]; factory?: string } = {}) =>
+  runPlaced(startRun({ brief: 'build a thing', repo, workflowDir: dir, ...how }));
 
 /** A script a check runs: it prints `word`. */
 const helperSaying = (word: string) => `console.log(${JSON.stringify(word)});\n`;
@@ -179,7 +179,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     async () => {
       const repo = aRepo();
       const first = team();
-      const parent = await started(first.dir, repo, { isolate: true });
+      const parent = await started(first.dir, repo);
       const b = board();
       await runWith(b.e, advanceRun(runRecord(ROOT, parent.id)));
       b.settle(`${parent.id}-build`, 'succeeded', { closeout: SIGNED });
@@ -188,7 +188,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       shippedByHand(repo, runRecord(ROOT, parent.id).branch!);
 
       const t = team('Do it as asked.');
-      const run = await started(t.dir, repo, { after: [parent.id], isolate: true });
+      const run = await started(t.dir, repo, { after: [parent.id] });
       const before = runRecord(ROOT, run.id).pinned;
       assert.equal(
         pinOf(before, 'agent', t.agent)!.n,
@@ -236,8 +236,8 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       addFactoryAt(ROOT, { name: factory, volumes: [repo].map((r) => `${r}:rw`) });
       attachWorkflowAt(ROOT, { factory, workflow: t.name });
       writeRules(ROOT, { name: factory }, 'Never push on a Friday.');
-      const parent = await started(team().dir, repo, { isolate: true });
-      const run = await started(t.dir, repo, { after: [parent.id], isolate: true, factory });
+      const parent = await started(team().dir, repo);
+      const run = await started(t.dir, repo, { after: [parent.id], factory });
 
       const rulesAt = pinOf(runRecord(ROOT, run.id).pinned, 'rules', factory)!.n;
       assert.equal(rulesAt, await revisionOf('rules', factory), "the run records the revision of its factory's rules, beside the rest");
@@ -591,7 +591,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     addFactoryAt(ROOT, { name: factory, volumes: [`${repo}:rw`] });
     attachWorkflowAt(ROOT, { factory, workflow: t.name });
     followed(ROOT, factory, 'follow');
-    const run = await started(t.dir, repo, { factory, isolate: true });
+    const run = await started(t.dir, repo, { factory });
     const b = board();
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     const before = frozenOf(run.id);
@@ -625,7 +625,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       addFactoryAt(ROOT, { name: factory, volumes: [`${repo}:rw`] });
       attachWorkflowAt(ROOT, { factory, workflow: t.name });
       followed(ROOT, factory, 'follow');
-      const run = await started(t.dir, repo, { factory, isolate: true });
+      const run = await started(t.dir, repo, { factory });
       const b = board();
       const pass = async () => runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       const rendered = () => runRecord(ROOT, run.id).agentFiles ?? {};
@@ -806,8 +806,8 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     assert.deepEqual(Object.keys(runRecord(ROOT, run.id).steps), ['build'], 'the verb re-pins content, never a step set');
 
     const held = team();
-    const parent = await started(held.dir, repo, { isolate: true });
-    const waiting = await started(t.dir, repo, { after: [parent.id], isolate: true });
+    const parent = await started(held.dir, repo);
+    const waiting = await started(t.dir, repo, { after: [parent.id] });
     await runWith(b.e, advanceRun(runRecord(ROOT, waiting.id)));
     assert.deepEqual(
       Object.keys(runRecord(ROOT, waiting.id).steps),
@@ -855,8 +855,8 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
 
 /** A run of `t` that waits `--after` a run that never settles: one that has filed nothing, and will not file while the test edits. */
 const waiting = async (t: Team, repo: string) => {
-  const parent = await started(team().dir, repo, { isolate: true });
-  return await started(t.dir, repo, { after: [parent.id], isolate: true });
+  const parent = await started(team().dir, repo);
+  return await started(t.dir, repo, { after: [parent.id] });
 };
 
 test('a run that has filed nothing keeps the step set it froze where the folder holds a set `nemia start` refuses', async () => {
@@ -1266,7 +1266,7 @@ const resolveCalls = async (f: () => Promise<void>) => {
 const twoOnOneFolder = async () => {
   const repo = aRepo();
   const t = team();
-  const [one, two] = [await started(t.dir, repo, { isolate: true }), await started(t.dir, repo, { isolate: true })];
+  const [one, two] = [await started(t.dir, repo), await started(t.dir, repo)];
   return { repo, t, one: runRecord(ROOT, one.id), two: runRecord(ROOT, two.id) };
 };
 
@@ -1466,7 +1466,7 @@ test('the pin pass reads through the doors: an agent the Agent door holds in mem
     yield* door.agents.write(AgentName.read('door-agent'), anAgent('door-agent'), undefined, { dir: agents, anywhere: true });
     return yield* door.agents.there(AgentName.read('door-agent'), { dir: agents });
   });
-  const run = { workflowDir: dir, isolate: true };
+  const run = { workflowDir: dir };
   const { held, resolved } = await Effect.runPromise(
     Effect.gen(function* () {
       const held = yield* there;

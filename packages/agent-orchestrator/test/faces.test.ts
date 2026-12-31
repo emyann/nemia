@@ -209,8 +209,7 @@ const repositoryRunOf = (run: Run) => {
   return run satisfies RepositoryRun;
 };
 /** `nemia start` over a fresh repository, the steps working in the checkout itself. */
-const started = async (dir: string) =>
-  repositoryRunOf(await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir, isolate: false })));
+const started = async (dir: string) => repositoryRunOf(await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir })));
 /** `nemia start` over `implement` (with `keys`) → `review`, run until implement's check settles `phase`, with the exit code given. */
 const throughCheck = async (keys: string, phase: EnginePhase, exitCode?: number) => {
   const run = await started(folder(keys));
@@ -638,7 +637,7 @@ describe("each verb's program, given its services, answers what its plain face a
     }
   });
   test("`nemia decide`'s program, given the engine as a service, answers what its plain face answers", async () => {
-    const run = await runPlaced(startRun({ brief: 'add sub', repo: aRepo(), workflowDir: folder(), isolate: false }));
+    const run = await runPlaced(startRun({ brief: 'add sub', repo: aRepo(), workflowDir: folder() }));
     const b = stage.board();
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     b.settle(`${run.id}-implement`, 'succeeded', { outcome: 'blocked', summary: 'two readings', artifacts: [], needs: 'Rename --flag?' });
@@ -698,16 +697,11 @@ describe("each verb's program, given its services, answers what its plain face a
   });
   test("REFUSED as a typed failure at `nemia start`: each refusal is the start program's `Invalid`, its face's, exit 2, and nothing is written", async () => {
     const repo = aRepo();
-    const fan = fs.mkdtempSync(path.join(ROOT, 'fan-'));
-    fs.writeFileSync(path.join(fan, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(fan, 'a.md'), '---\nkind: step\nplace: git\n---\nside a\n');
-    fs.writeFileSync(path.join(fan, 'b.md'), '---\nkind: step\nplace: git\n---\nside b\n');
     const cases: Array<[string, Parameters<typeof startRun>[0]]> = [
       ['--repo on a folder team', { brief: 'x', repo, repoNamed: true, workflowDir: folderTeam() }],
       ['a gate naming no step', { brief: 'x', repo, workflowDir: folder(), gates: ['nowhere'] }],
       ['an input not there', { brief: 'x', repo, workflowDir: folder(), inputs: [path.join(ROOT, 'no-such-input.md')] }],
       ['after an unknown run', { brief: 'x', repo, workflowDir: folder(), after: ['no-such-run'] }],
-      ['--no-worktree on a fan-out', { brief: 'x', repo, workflowDir: fan, isolate: false }],
     ];
     for (const [what, opts] of cases) {
       const before = runFolderNames(ROOT).sort();

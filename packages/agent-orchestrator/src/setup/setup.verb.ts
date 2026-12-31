@@ -78,7 +78,7 @@ const treeReady = Effect.fnUntraced(function* (f: Setting, name: string, workspa
     heldByInstall(f.run, name, workspace);
     return false;
   }
-  if (isRepositoryRun(f.run) && f.run.isolate) yield* depsRecorded(f.run, name, workspace, tree.again?.deps);
+  yield* depsRecorded(f.run, name, workspace, tree.again?.deps);
   return true;
 });
 
@@ -187,25 +187,47 @@ const treeAsked = (f: Setting, name: string, due: Filed) => {
 const filesAnything = (due: Filed) =>
   due.tries.some((r) => !r.stopFirst) || due.rounds.length > 0 || due.checks.length > 0 || due.ready.length > 0;
 
+/** Of `due`, the tries that only stop what came before them: what is left of a pass that may file nothing. */
+const onlyStops = (due: Filed) => ({ tries: due.tries.filter((r) => r.stopFirst), rounds: [], checks: [], ready: [] }) satisfies Filed;
+
+/** The steps `due` files anything for, each once: those filed again, and those ready for the first time. */
+const stepsOf = (due: Filed) => {
+  const tried = due.tries.filter((r) => !r.stopFirst).map((r) => r.step);
+  const filed = new Set([...tried, ...due.rounds.map((r) => r.target), ...due.checks]);
+  return { filed, all: new Set([...filed, ...due.ready]) };
+};
+
+/** Why nothing more is filed for a run stored while one could work in the repository's checkout. */
+const IN_CHECKOUT = "it works in the repository's own checkout, and a run no longer does: start it again with nemia start";
+
+/** `IN_CHECKOUT` written on `run` for each step due, once: where a failure stands already the run is left as it is. */
+const neverInCheckout = (run: Run, due: Filed, now: number) => {
+  for (const name of stepsOf(due).all)
+    if (run.setup?.worktree?.[name] === undefined) setupFailed(run, 'worktree', name, { reason: 'MakeFailed', message: IN_CHECKOUT }, now);
+};
+
 /**
- * The setup of a pass, before it files: the duties its programs hold asked, and nothing filed while one the run needs is not done
- * (`heldByDuties`); then each worktree a filing due needs and is not on disk made again from its branch, at its path
- * (`workspaceMove`), its dependencies brought to its lockfile, and what of the filing is ready to go: a step whose worktree failed is left
- * out until its next attempt, and one whose worktree an install is at work in until that ends. A ready step's
- * new worktree is cut as it is filed (`cutFor`). A run that cuts no worktree, and one whose worktrees all stand, files as it was due.
+ * The setup of a pass, before it files: nothing filed for a run stored as working in the checkout (`neverInCheckout`); the duties its
+ * programs hold asked, and nothing filed while one the run needs is not done (`heldByDuties`); then each worktree a filing due needs and
+ * is not on disk made again from its branch, at its path (`workspaceMove`), its dependencies brought to its lockfile, and what of the
+ * filing is ready to go: a step whose worktree failed is left out until its next attempt, and one whose worktree an install is at work in
+ * until that ends. A ready step's new worktree is cut as it is filed (`cutFor`). A run of folders, and one whose worktrees all stand,
+ * files as it was due.
  * @param f The pass's filing, whose run is written.
  * @param due What the pass is due to file.
  */
 export const setUp = Effect.fn('setUp')(function* (f: Setting, due: Filed) {
   const { run } = f;
   const now = yield* Clock.currentTimeMillis;
-  if (filesAnything(due) && (yield* f.mayFile) && (yield* heldByDuties(f, now)))
-    return { tries: due.tries.filter((r) => r.stopFirst), rounds: [], checks: [], ready: [] } satisfies Filed;
-  if (!isRepositoryRun(run) || !run.isolate) return due;
+  if (isRepositoryRun(run) && !run.isolate) {
+    neverInCheckout(run, due, now);
+    return onlyStops(due);
+  }
+  if (filesAnything(due) && (yield* f.mayFile) && (yield* heldByDuties(f, now))) return onlyStops(due);
+  if (!isRepositoryRun(run)) return due;
   const held = new Set<string>();
-  const tried = due.tries.filter((r) => !r.stopFirst).map((r) => r.step);
-  const filed = new Set([...tried, ...due.rounds.map((r) => r.target), ...due.checks]);
-  for (const name of new Set([...filed, ...due.ready])) {
+  const { filed, all } = stepsOf(due);
+  for (const name of all) {
     const named = filed.has(name) ? run.steps[name]?.workspace : readyIn(f, stepNamed(f, name));
     const ask = treeAsked(f, name, due);
     const stands = yield* readyOn(f, run, name, named, now);
@@ -250,7 +272,7 @@ export const cutFor = Effect.fnUntraced(function* (home: string, f: Setting, ste
     return undefined;
   }
   const deps = tree.again?.deps ?? tree.deps;
-  if (isRepositoryRun(f.run) && f.run.isolate) yield* depsRecorded(f.run, step.name, workspace, deps);
+  if (isRepositoryRun(f.run)) yield* depsRecorded(f.run, step.name, workspace, deps);
   if (heldBySetup(f.run, step.name) !== undefined) return undefined;
   const beside = yield* besideHeard(f, step, made.cut.workspace);
   return beside && { place: { ...made.cut, ...(deps ? { deps } : {}) }, beside };

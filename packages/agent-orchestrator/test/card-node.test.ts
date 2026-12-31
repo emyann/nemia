@@ -126,7 +126,7 @@ const planned = async (verb: Action, own: string | null, cards: (repo: string) =
   const run =
     own === null
       ? await stage.runPlaced(startRun({ brief: 'act on them', repo, workflowDir: path.join(repo, 'workflows', 'act') }))
-      : (await stage.runPlaced(startFromInbox({ name: own, callerRepo: repo, isolate: false }))).run;
+      : (await stage.runPlaced(startFromInbox({ name: own, callerRepo: repo }))).run;
   assert.deepEqual((await pass(run.id)).filed, ['plan']);
   stage.board().settle(`${run.id}-plan`, 'succeeded', {
     outcome: 'done',
@@ -231,7 +231,7 @@ describe('a patch node writes the cards as read, and leaves the run’s own card
         'patch',
         filed('own-b2'),
         async (repo) => {
-          await stage.runPlaced(startFromInbox({ name: started, callerRepo: repo, isolate: false }));
+          await stage.runPlaced(startFromInbox({ name: started, callerRepo: repo }));
           const free = filed('free-d4');
           const moved = filed('moved-e5');
           const versions = {
@@ -300,7 +300,7 @@ describe('a delete node removes the cards not started, never the run’s own', (
     id = (
       await planned('delete', filed('own-g7'), async (repo) => {
         const started = filed('busy-h8');
-        await stage.runPlaced(startFromInbox({ name: started, callerRepo: repo, isolate: false }));
+        await stage.runPlaced(startFromInbox({ name: started, callerRepo: repo }));
         const free = filed('free-i9');
         return [
           item(free, { resourceVersion: await versionOf(free) }),
@@ -355,7 +355,7 @@ describe("a card filed or written from a list carries the files of the run's car
     const swapped = filed('swapped-k2', 'Old body.\n', { 'old.png': old });
     const keeping = filed('keeping-l3', 'Old body.\n', { 'old.png': old });
     const own = filed('shots-m4', 'Look.\n', { 'shot.png': shot });
-    const { run } = await stage.runPlaced(startFromInbox({ name: own, callerRepo: repo, isolate: false }));
+    const { run } = await stage.runPlaced(startFromInbox({ name: own, callerRepo: repo }));
     assert.deepEqual((await pass(run.id)).filed, ['plan']);
     stage.board().settle(`${run.id}-plan`, 'succeeded', {
       outcome: 'done',

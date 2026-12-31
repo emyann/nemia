@@ -78,8 +78,9 @@ export type RunInput = typeof RunInput.Type;
 
 /**
  * What a start takes beside its workflow and brief, a brief's and a card's alike: each step's model for this run alone (`models`, step
- * to model, as `--model <step>=<model>` gives it), the steps gated (`gates`), a run with no worktree of its own (`noWorktree`), and the
- * files handed to its steps (`inputs`).
+ * to model, as `--model <step>=<model>` gives it), the steps gated (`gates`), and the
+ * files handed to its steps (`inputs`). A `noWorktree` sent here is refused: a run it would start in the repository's own checkout would
+ * be given worktrees with no word said.
  */
 export const startExtras = {
   models: Schema.optionalKey(
@@ -93,7 +94,10 @@ export const startExtras = {
     }),
   ),
   noWorktree: Schema.optionalKey(
-    Schema.Boolean.annotate({ description: 'Whether the run works with no worktree of its own (--no-worktree).' }),
+    Schema.Never.annotate({
+      description: 'Refused: a run in a repository always works in worktrees of its own.',
+      message: 'a run in a repository always works in worktrees of its own: leave noWorktree out',
+    }),
   ),
   inputs: Schema.optionalKey(
     Schema.Array(RunInput).annotate({ description: 'The files handed to its steps (`--input <file>`), each by its name.' }),

@@ -56,22 +56,18 @@ test("openPlace answers open's answer, and hands open the root and whether the r
       return { answer: OPENED };
     },
   });
-  assert.deepEqual(openPlace(place, '/r', true), OPENED);
-  assert.deepEqual(openPlace(place, '/q', false), OPENED);
-  assert.deepEqual(asked, [
-    { root: '/r', isolate: true },
-    { root: '/q', isolate: false },
-  ]);
+  assert.deepEqual(openPlace(place, '/r'), OPENED);
+  assert.deepEqual(asked, [{ root: '/r' }]);
 });
 
 test("REFUSED: openPlace when open refuses, in the place's words whole, as an Invalid with exit 2", () => {
   const words = '/r is not a git repository: run git init there and commit once, or name a repository with --repo';
-  assert.throws(() => openPlace(opening({ refused: words }), '/r', true), refusedFor('Invalid', 'FieldValueInvalid', { field: 'place' }));
+  assert.throws(() => openPlace(opening({ refused: words }), '/r'), refusedFor('Invalid', 'FieldValueInvalid', { field: 'place' }));
 });
 
 test('an open that is not heard is no refusal: openPlace throws a plain Error with why, which a queued card tries again', () => {
   assert.throws(
-    () => openPlace(opening(unreadBy('open', 'git: not found')), '/r', true),
+    () => openPlace(opening(unreadBy('open', 'git: not found')), '/r'),
     (err: Error) => err.constructor === Error && (err as { exitCode?: unknown }).exitCode === undefined,
   );
 });

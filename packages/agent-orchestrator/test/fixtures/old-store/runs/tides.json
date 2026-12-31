@@ -4,7 +4,7 @@
   "workspace": "@ROOT@/repo",
   "baseRef": "@BASE@",
   "branch": "main",
-  "isolate": false,
+  "isolate": true,
   "brief": "keep the tide tables",
   "workflowDir": "@ROOT@/workflows/tides",
   "workflow": [

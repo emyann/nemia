@@ -116,7 +116,7 @@ const solo = (() => {
 const runNaming = async (record: { taskId: string; tries?: Array<{ taskId: string; cause: 'retries' }> }) => {
   const repo = scratch('wf-restart-repo-');
   stand().world.repository(repo, {});
-  const run = await runPlaced(startRun({ brief: 'restart', repo, workflowDir: solo, isolate: false }));
+  const run = await runPlaced(startRun({ brief: 'restart', repo, workflowDir: solo }));
   assert.ok(rewriteRun(ROOT, { ...runRecord(ROOT, run.id), steps: { solo: record } }));
   return run.id;
 };

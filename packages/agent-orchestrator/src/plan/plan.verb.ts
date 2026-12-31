@@ -55,7 +55,6 @@ export const startPlan = Effect.fn('startPlan')(function* (opts: { dir: string; 
       const folder = yield* lifted(() => workflowFolder(card.workflow, opts.dir, opts.repo, factory?.tree, home));
       const steps = yield* stepsToStart(
         folder,
-        true,
         placesOf(home, opts.repo),
         factory,
         [],
@@ -83,7 +82,7 @@ export const startPlan = Effect.fn('startPlan')(function* (opts: { dir: string; 
     onRepo = onRepo || !isFolderTeam(steps);
     folders.set(card.name, folder);
   }
-  if (onRepo) openPlace(place, opts.repo, true);
+  if (onRepo) openPlace(place, opts.repo);
   const folderOf = (card: Card) => folders.get(card.name) ?? workflowFolder(card.workflow, opts.dir, opts.repo, factory?.tree, home);
   const startOne = opts.start ?? startRun;
   const started: Planned[] = [];

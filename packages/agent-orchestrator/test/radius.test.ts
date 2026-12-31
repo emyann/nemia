@@ -451,7 +451,7 @@ test('the screen reads the result branches, or — before a terminal step has on
   assert.deepEqual(
     branchesToRead([], ['main']),
     ['main'],
-    'a run that worked on its base branch itself (--no-worktree): that branch is its work',
+    'a run that worked on its base branch itself (`isolate` false): that branch is its work',
   );
   assert.deepEqual(branchesToRead(['main'], ['main'], 'main'), ['main'], 'a result branch is read whatever it is called');
 });

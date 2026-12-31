@@ -57,11 +57,10 @@ export type Asked = {
   label: string[] | undefined;
 };
 
-/** What a start of a brief and of a card both take beside: each step's model, as `<step>=<model>`, the gates, and no worktree. */
-const extrasOf = (body: Pick<RunStart, 'models' | 'gates' | 'noWorktree'>) => ({
+/** What a start of a brief and of a card both take beside: each step's model, as `<step>=<model>`, and the gates. */
+const extrasOf = (body: Pick<RunStart, 'models' | 'gates'>) => ({
   ...(body.models !== undefined ? { models: Object.entries(body.models).map(([step, model]) => `${step}=${model}`) } : {}),
   ...(body.gates !== undefined ? { gates: [...body.gates] } : {}),
-  ...(body.noWorktree === true ? { noWorktree: true } : {}),
 });
 
 /**

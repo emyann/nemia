@@ -743,7 +743,6 @@ describe('a run given inputs', () => {
         twoSteps(),
         '--repo',
         repo,
-        '--no-worktree',
         '--input',
         path.join(given, 'mock.png'),
         `--input=${path.join(given, 'notes', 'brief notes.md')}`,
@@ -758,14 +757,14 @@ describe('a run given inputs', () => {
     },
   );
   s.test('every step is told them under what was asked for, mounted read-only', async () => {
-    const line = `The person gave these files with what was asked for (\`nemia start --input\`). They are part of what was asked, there for you to build your understanding of the task: \`mock.png\`, a picture; \`brief notes.md\`, a text file. You may read them and must not write them, in \`${dir}\`. The folder is mounted read-only; read them with Read, Grep and Glob.`;
+    const line = `The person gave these files with what was asked for (\`nemia start --input\`). They are part of what was asked, there for you to build your understanding of the task: \`mock.png\`, a picture; \`brief notes.md\`, a text file. You may read them and must not write them, in \`${dir}\`. The folder is mounted read-only; read them with Read, Grep and Glob. The run copied the same files into \`given/inputs\` in your workspace`;
     await pass(id);
     stage.board().settle(`${id}-implement`, 'succeeded', signed());
     await pass(id);
     for (const name of ['implement', 'review']) {
       const brief = briefOf(`${id}-${name}`);
       const asked = brief.indexOf('## What was asked for\n\nadd a flag\n');
-      assert.ok(asked >= 0 && brief.indexOf(`\n\n## Files given with it\n\n${line}\n`) > asked, `${name}:\n${brief}`);
+      assert.ok(asked >= 0 && brief.indexOf(`\n\n## Files given with it\n\n${line}`) > asked, `${name}:\n${brief}`);
     }
   });
   s.test("the decision's run holds them, named in its inputs' line", async () => {
@@ -774,7 +773,7 @@ describe('a run given inputs', () => {
     assert.equal(inputsNote(inputsDir(ROOT, run), run.inputs, run.cards), `inputs  mock.png, brief notes.md  —  in ${dir}`);
   });
   s.test('a run given none has no key on its record, no inputs directory, and a brief without the line', async () => {
-    const plain = await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: twoSteps(), isolate: false }));
+    const plain = await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: twoSteps() }));
     const record = JSON.parse(runText(ROOT, plain.id) ?? '');
     assert.equal(Object.hasOwn(record, 'inputs'), false);
     assert.equal(fs.existsSync(path.join(ROOT, 'runs', plain.id, 'inputs')), false, 'no inputs directory');
@@ -811,11 +810,11 @@ describe('REFUSED at `nemia start`, before a run is written — exit 2, by kind 
   const starting =
     (workflowDir: string, ...inputs: string[]) =>
     () =>
-      stage.runPlaced(startRun({ brief: 'a run with files', repo, workflowDir, isolate: false, inputs }));
+      stage.runPlaced(startRun({ brief: 'a run with files', repo, workflowDir, inputs }));
   const typed =
     (...flags: string[]) =>
     () =>
-      stage.main(['start', 'a run with files', '--workflows', twoSteps(), '--repo', repo, '--no-worktree', ...flags]);
+      stage.main(['start', 'a run with files', '--workflows', twoSteps(), '--repo', repo, ...flags]);
   const rows: Array<[string, () => Promise<unknown>, reason?: string, field?: string]> = [
     ['an `output:` file that is not there', starting(noSchema), 'FieldValueNotFound', 'steps[review].output'],
     [
@@ -887,7 +886,7 @@ describe('a blocked step asks questions in two fields, and is answered by their 
   let id = '';
   s.test('plan signs off blocked, asking two questions in `open` and one in `later`', async () => {
     const dir = askingPlan();
-    const run = await stage.runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: dir, isolate: false }));
+    const run = await stage.runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: dir }));
     id = run.id;
     await pass(id);
     stage.board().settle(`${id}-plan`, 'succeeded', {
@@ -960,7 +959,7 @@ describe('REFUSED once a round: questions that do not read are unsigned, nudged 
   let id = '';
   const joined = { ...where, recommended: 'retry, gate' };
   s.test('plan signs off blocked, recommending two labels joined in one string', async () => {
-    const run = await stage.runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: askingPlan(), isolate: false }));
+    const run = await stage.runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: askingPlan() }));
     id = run.id;
     await pass(id);
     const said = { outcome: 'blocked', summary: 'Half.', artifacts: [], needs: 'Two questions.', open: [cut, joined], later: [when] };

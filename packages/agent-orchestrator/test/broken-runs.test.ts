@@ -99,8 +99,8 @@ const broken = () => {
   return { b, e: b.e };
 };
 
-const started = (brief: string, dir = FOLDER, more: { after?: string[]; isolate?: boolean } = {}) =>
-  stage.runPlaced(startRun({ brief, repo: REPO, workflowDir: dir, isolate: false, ...more }));
+const started = (brief: string, dir = FOLDER, more: { after?: string[] } = {}) =>
+  stage.runPlaced(startRun({ brief, repo: REPO, workflowDir: dir, ...more }));
 
 /** The run's record as an early tick wrote it: no workflow frozen on it, its steps read off `dir` on every pass. */
 const unfrozen = (id: string, dir: string) => {
@@ -180,7 +180,7 @@ describe('one broken run does not stop the others: each left out and said once, 
     runs.journal = (await started('the journal spoiled')).id;
     runs.gone = (await started('the folder taken away')).id;
     unfrozen(runs.gone, path.join(ROOT, 'no-such-folder'));
-    runs.checked = (await started('the check spoiled', CHECKED, { isolate: true })).id;
+    runs.checked = (await started('the check spoiled', CHECKED)).id;
     runs.tried = (await started('the earlier try spoiled')).id;
     runs.unplaced = (await started('the unfrozen one')).id;
     unfrozen(runs.unplaced, UNPLACED);

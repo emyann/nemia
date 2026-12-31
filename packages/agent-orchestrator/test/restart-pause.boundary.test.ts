@@ -120,7 +120,7 @@ describe("a restart with only a step's check running restarts at once, and the c
   let id = '';
   const shipOf = () => runRecord(ROOT, id).steps.ship;
   s.test("a run's last step signed off, its check filed and running", async () => {
-    id = (await stage.runPlaced(startRun({ brief: 'restart', repo, workflowDir: dir, isolate: true }))).id;
+    id = (await stage.runPlaced(startRun({ brief: 'restart', repo, workflowDir: dir }))).id;
     await pass();
     const work = runRecord(ROOT, id).steps.work;
     fs.writeFileSync(path.join(work.workspace!, 'work.txt'), 'work\n');

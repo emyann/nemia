@@ -89,7 +89,7 @@ describe("a card's files reach the run started from it", () => {
     const repo = aRepo();
     const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
     const file = await kept(bytes);
-    const { run } = await runPlaced(startFromInbox({ name: card('look-a1b2', { 'shot.png': file.id }), callerRepo: repo, isolate: false }));
+    const { run } = await runPlaced(startFromInbox({ name: card('look-a1b2', { 'shot.png': file.id }), callerRepo: repo }));
     const record = runRecord(ROOT, run.id);
     assert.deepEqual(record.inputs, ['shot.png']);
     assert.deepEqual(fs.readFileSync(path.join(inputsDir(ROOT, record), 'shot.png')), bytes);
@@ -98,14 +98,14 @@ describe("a card's files reach the run started from it", () => {
     const repo = aRepo();
     const before = runsNow();
     await assert.rejects(
-      runPlaced(startFromInbox({ name: card('look-c3d4', { 'shot.png': `file_${'0'.repeat(32)}` }), callerRepo: repo, isolate: false })),
+      runPlaced(startFromInbox({ name: card('look-c3d4', { 'shot.png': `file_${'0'.repeat(32)}` }), callerRepo: repo })),
       (err: Error & { _tag?: string }) => err._tag === 'Invalid',
     );
     const given = path.join(fs.mkdtempSync(path.join(ROOT, 'given-')), 'shot.png');
     fs.writeFileSync(given, 'another\n');
     const file = await kept(Buffer.from('x'));
     await assert.rejects(
-      runPlaced(startFromInbox({ name: card('look-e5f6', { 'shot.png': file.id }), callerRepo: repo, isolate: false, inputs: [given] })),
+      runPlaced(startFromInbox({ name: card('look-e5f6', { 'shot.png': file.id }), callerRepo: repo, inputs: [given] })),
       (err: Error & { _tag?: string }) => err._tag === 'Invalid',
     );
     assert.deepEqual(runsNow(), before, 'no run is written');
@@ -113,10 +113,7 @@ describe("a card's files reach the run started from it", () => {
   test('a card whose File is gone starts once the file is attached again under its name, and a kept one is still not given twice', async () => {
     const repo = aRepo();
     const name = card('look-a7b8', { 'shot.png': `file_${'0'.repeat(32)}` });
-    await assert.rejects(
-      runPlaced(startFromInbox({ name, callerRepo: repo, isolate: false })),
-      (err: Error & { _tag?: string }) => err._tag === 'Invalid',
-    );
+    await assert.rejects(runPlaced(startFromInbox({ name, callerRepo: repo })), (err: Error & { _tag?: string }) => err._tag === 'Invalid');
     const bytes = Buffer.from('again');
     const again = await kept(bytes);
     await served(INBOX_ATTACH.handler({ name, namespace: 'default', files: [{ file: again.id, name: 'shot.png' }] }));
@@ -127,7 +124,7 @@ describe("a card's files reach the run started from it", () => {
       served(INBOX_ATTACH.handler({ name, namespace: 'default', files: [{ file: twice.id, name: 'shot.png' }] })),
       (err: Error & { _tag?: string }) => err._tag === 'Invalid',
     );
-    const { run } = await runPlaced(startFromInbox({ name, callerRepo: repo, isolate: false }));
+    const { run } = await runPlaced(startFromInbox({ name, callerRepo: repo }));
     assert.deepEqual(fs.readFileSync(path.join(inputsDir(ROOT, runRecord(ROOT, run.id)), 'shot.png')), bytes);
   });
   test('REFUSED: an idea whose factory: is not the namespace it is filed in, nothing filed, naming where to file it; one naming default by name is filed there', async () => {

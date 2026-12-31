@@ -57,7 +57,7 @@ describe('pruneOffer, awaitingOf: what a finished run is offered to prune, and w
       'two result branches are both named',
     );
   });
-  test('a run that succeeded on its base branch itself (--no-worktree) is offered the third choice, which the package asks for, and told what its decision loses', () => {
+  test('a run that succeeded on its base branch itself (`isolate` false) is offered the third choice, which the package asks for, and told what its decision loses', () => {
     const offer = pruneOffer({ ...finished, onDisk: { worktrees: false, files: true } }, direct)!;
     assert.deepEqual(
       offer.choices.map((c) => [c.key, c.label, c.unavailable]),

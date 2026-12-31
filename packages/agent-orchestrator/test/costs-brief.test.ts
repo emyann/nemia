@@ -152,7 +152,7 @@ describe('Costs told to the step that reads them: after the approval and before 
     },
   );
   s.test('a step without the line is told none, and its pass reads no other run', async () => {
-    id = (await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW, isolate: false }))).id;
+    id = (await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW }))).id;
     viewed.length = 0;
     assert.deepEqual((await tick(id)).filed, ['design']);
     assert.equal(briefOf(taskOf(id, 'design')).includes(SECTION), false);
@@ -205,7 +205,7 @@ describe('Costs told to the step that reads them: after the approval and before 
     assert.equal(briefOf(nudged).includes(SECTION), false, briefOf(nudged));
   });
   s.test('a round whose target starts a new session is told the costs', async () => {
-    id = (await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: LOOPED, isolate: false }))).id;
+    id = (await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: LOOPED }))).id;
     assert.deepEqual((await tick(id)).filed, ['implement']);
     const first = taskOf(id, 'implement');
     assert.ok(briefOf(first).includes(SECTION), 'the first session is told them');

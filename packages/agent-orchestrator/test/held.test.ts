@@ -155,9 +155,7 @@ const stateOf = async (e: Engine, taskId: string) => Effect.runPromise(e.view(ta
  * A run of `folder(keys)` started in a fresh repository, its plan filed and started, and signed with `closeout`: where each test begins.
  */
 const signedPlan = async (keys: Parameters<typeof folder>[0], closeout: object, gates?: string[], usage?: Sighting['usage']) => {
-  const run = await runPlaced(
-    startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: folder(keys), isolate: false, ...(gates ? { gates } : {}) }),
-  );
+  const run = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: folder(keys), ...(gates ? { gates } : {}) }));
   const h = engine();
   assert.deepEqual((await h.pass(run.id)).filed, ['plan']);
   await h.pass(run.id);
@@ -257,7 +255,7 @@ test('a try of a waiting step that is not an answer — `--fresh`, `--model` —
 
 test("a held task whose job ended `done` with no statement (`closedOut: false`) waits as the runtime holds any `done` open, reads `unsigned`, and is closed: the run's sign-off nudge is a `-try2` task, never an answer to it — gated or not", async () => {
   for (const keys of [{}, { plan: 'gate: true' }]) {
-    const run = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: folder(keys), isolate: false }));
+    const run = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: folder(keys) }));
     const { e, pass, sessions } = engine();
     const plan = `${run.id}-plan`;
     await pass(run.id);
@@ -570,9 +568,7 @@ test("REFUSED by the engine: a close it will not journal is said on the pass, in
 });
 
 test('a run whose tasks were filed before tasks were held open is worked as it was: its gate settled at the sign-off, and a send-back is a `-try2` task', async () => {
-  const run = await runPlaced(
-    startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: folder({ plan: 'gate: true' }), isolate: false }),
-  );
+  const run = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: folder({ plan: 'gate: true' }) }));
   const h = engine();
   const file = h.e.file.bind(h.e);
   Object.assign(h.e, {
@@ -602,9 +598,7 @@ test('the files a task held open named are read once: one removed after its clos
   for (const [check, gates] of [['check: true'], ['check: true', ['plan']], [undefined, ['plan']]] as const) {
     const how = `${check ? 'checked' : 'no check'}, ${gates ? 'gated' : 'ungated'}`;
     const workflowDir = folder(check ? { plan: check } : {});
-    const run = await runPlaced(
-      startRun({ brief: 'add a flag', repo: aRepo(), workflowDir, isolate: false, ...(gates ? { gates: [...gates] } : {}) }),
-    );
+    const run = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir, ...(gates ? { gates: [...gates] } : {}) }));
     const { e, pass, sign } = engine();
     await pass(run.id);
     await pass(run.id);

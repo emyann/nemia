@@ -177,7 +177,7 @@ const runPrinting = async (t: TestContext, output: object) => {
   const repo = scratch('wf-terminal-skill-repo-');
   place.world.repository(repo, { 'a.txt': 'one\n' });
   const e = engine(ENV);
-  const run = await runPlaced(startRun({ brief: 'review the change', repo, workflowDir: folder(), isolate: false }));
+  const run = await runPlaced(startRun({ brief: 'review the change', repo, workflowDir: folder() }));
   await until(
     t,
     async () => {
@@ -206,7 +206,7 @@ test('a step given a terminal skill, its inputs said in its own words, runs to a
     /\*What was asked for\* in your brief/,
     "the step's paragraph is in the session's first message, under its policy",
   );
-  assert.deepEqual(unsignedOf(decided), [], 'the step signed off');
+  assert.equal(decided.decision.kind, 'merged', "the step signed off, and its branch is a person's to merge");
   assert.deepEqual(
     decided.closeouts.critique && 'output' in decided.closeouts.critique ? decided.closeouts.critique.output : undefined,
     FINDINGS,

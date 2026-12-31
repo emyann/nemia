@@ -12,10 +12,10 @@ import { exploreKills, NotExplored } from '@emyann/tsverify/lifecycle';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { factoryDoorAt } from '../src/factory/door/factories.store.ts';
-import { FACTORY_RM } from '../src/factory/factory.verb.ts';
-import { leftSecretsCleared } from '../src/secret/object.verb.ts';
+import { FACTORY_ADD, FACTORY_RM } from '../src/factory/factory.verb.ts';
 import { engineSecretOf, secretDoorAt, secretFiles, secretValueAt } from '../src/secret/secret.store.ts';
-import { createFactoryAt } from '../testing.ts';
+import { createFactoryAt, factoryText } from '../testing.ts';
+import { testPlace } from '../place/memory/index.ts';
 
 const HELD = scratch('wf-secret-kills-');
 const folder = () => fs.mkdtempSync(path.join(HELD, 'w-'));
@@ -71,25 +71,27 @@ const mill = { name: 'mill', volumes: [], workflows: [], hires: {}, schedules: {
 /** A factory removed with its Secrets, then another filed under its name; `kept` files it without clearing what was left, as the fault. */
 const refiled = (kept: boolean) => () => {
   const root = folder();
-  const run = <A, E>(program: Effect.Effect<A, E, any>) =>
-    Effect.runSync(
-      program.pipe(
-        Effect.provide(secretDoorAt(root)),
-        Effect.provide(factoryDoorAt(root)),
-        Effect.provideService(StoreRoot, root),
-      ) as Effect.Effect<A, E>,
-    );
+  const worked = folder();
+  const provided = <A, E>(program: Effect.Effect<A, E, any>) =>
+    program.pipe(
+      Effect.provide(secretDoorAt(root)),
+      Effect.provide(factoryDoorAt(root)),
+      Effect.provide(testPlace().layer),
+      Effect.provideService(StoreRoot, root),
+    ) as Effect.Effect<A, E>;
+  const run = <A, E>(program: Effect.Effect<A, E, any>) => Effect.runSync(provided(program));
   createFactoryAt(root, mill);
   secretFiles(root).secrets.set('mill', 'github', 'token', 'old', AT);
   const removed = () => void run(Effect.exit(FACTORY_RM.handler({ factory: 'mill' })));
   return {
     program: removed,
-    recovery: () => {
-      if (fs.existsSync(path.join(root, 'secrets', 'mill')) && !kept) run(leftSecretsCleared('mill'));
+    recovery: async () => {
+      if (factoryText(root, 'mill') !== undefined) removed();
+      if (kept) return void createFactoryAt(root, mill);
+      await Effect.runPromise(provided(FACTORY_ADD.handler({ name: 'mill', volumes: [`${worked}:ro`], noTrust: true })));
     },
     invariant: () => {
-      const filed = run(Effect.exit(Effect.sync(() => createFactoryAt(root, mill))));
-      if (filed._tag === 'Failure') return null;
+      if (factoryText(root, 'mill') === undefined) return 'no factory was filed again';
       return secretValueAt(root, TOKEN) === undefined ? null : 'the new factory reads a value of the old';
     },
     close: () => fs.rmSync(root, { recursive: true, force: true }),

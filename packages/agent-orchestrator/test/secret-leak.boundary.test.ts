@@ -237,4 +237,35 @@ describe("a Secret's value reaches the process of the server that names it, and 
       );
     },
   );
+
+  s.test('a round a review asks for is held while the Secret has no value', async (t) => {
+    const dir = path.join(ROOT, 'workflows', 'look-twice');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: Looks twice.\n---\n');
+    const head = '---\nkind: step\nagent: scout\nworkspace: folder\n';
+    fs.writeFileSync(path.join(dir, 'see.md'), `${head}---\nLook.\n`);
+    fs.writeFileSync(path.join(dir, 'judge.md'), `${head}after: see\nloop: see\noutput: again.json\n---\nJudge.\n`);
+    const again = { type: 'object', properties: { again: { type: 'boolean' } }, required: ['again'], additionalProperties: false };
+    fs.writeFileSync(path.join(dir, 'again.json'), JSON.stringify(again));
+    const { secrets } = secretFiles(ROOT);
+    secrets.set(DEFAULT_NAMESPACE, 'github', 'token', VALUE, new Date().toISOString());
+    id = (await over(e, startRun({ brief: 'look twice', repo: HERE, workflowDir: dir }))).id;
+    const judge = path.join(ROOT, 'runs', id, 'artifacts', 'judge');
+    fs.mkdirSync(files(), { recursive: true });
+    fs.writeFileSync(path.join(files(), 'go'), '');
+    let notes: readonly string[] = [];
+    const passed = async (done: () => boolean) => {
+      notes = (await advanced()).notes;
+      await over(e, e.tick());
+      return done();
+    };
+    await until(t, () => passed(() => fs.existsSync(path.join(judge, 'server.json'))), 'the judge started', { everyMs: 50 });
+    const first = runRecord(ROOT, id).steps['see']?.taskId;
+    secrets.remove(DEFAULT_NAMESPACE, 'github');
+    fs.writeFileSync(path.join(judge, 'again'), '');
+    fs.writeFileSync(path.join(judge, 'go'), '');
+    const waits = () => notes.some((note) => note.startsWith('see:') && note.includes('nemia factory secret set'));
+    await until(t, () => passed(waits), 'the round is held', { everyMs: 50 });
+    assert.equal(runRecord(ROOT, id).steps['see']?.taskId, first, 'no round is filed');
+  });
 });

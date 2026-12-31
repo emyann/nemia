@@ -57,6 +57,25 @@ describe('bwrapArgvOf: the grants laid as bubblewrap binds', () => {
       '--ro-bind /work/a/b/kept/c/deep',
     ]);
   });
+  test('a mount found elsewhere on the machine is bound from there, and so is a folder around a read-only mount inside it', () => {
+    const laid = bwrapArgvOf(
+      [
+        { path: '/work', mode: 'write', from: '/srv/laid' },
+        { path: '/work/a/kept', mode: 'read', from: '/srv/kept' },
+        { path: '/work/own', mode: 'write' },
+      ],
+      '/people/me',
+      '/work',
+      ['claude'],
+    );
+    const binds = laid.flatMap((arg, i) => (arg === '--bind' || arg === '--ro-bind' ? [[arg, laid[i + 1], laid[i + 2]]] : []));
+    assert.deepEqual(binds, [
+      ['--bind', '/srv/laid', '/work'],
+      ['--bind', '/srv/laid/a', '/work/a'],
+      ['--ro-bind', '/srv/kept', '/work/a/kept'],
+      ['--bind', '/work/own', '/work/own'],
+    ]);
+  });
   test('a PATH entry that is a link is made inside the wall, after the binds', () => {
     const linked = bwrapArgvOf(GRANTS, '/home/me', '/work', ['claude'], [['/opt/tools/bin', '/home/me/.local/bin']]);
     assert.deepEqual(linked.slice(linked.indexOf('--symlink'), linked.indexOf('--symlink') + 3), [
@@ -215,6 +234,11 @@ describe('wallOf: the laws tsverify leaves unknown, on rows', () => {
     assert.deepEqual(wallOf({ ...GIVEN, cwd: '/people' }), { kind: 'refused', path: '/people', holds: '/people/me' });
     assert.deepEqual(wallOf({ ...GIVEN, mounts: [{ path: '/', readOnly: true }] }), { kind: 'refused', path: '/', holds: '/people/me' });
     assert.deepEqual(wallOf({ ...GIVEN, writes: ['/srv'] }), { kind: 'refused', path: '/srv', holds: '/srv/store' });
+    for (const [from, holds] of [
+      ['/people', '/people/me'],
+      ['/srv/store', '/srv/store'],
+    ] as const)
+      assert.deepEqual(wallOf({ ...GIVEN, mounts: [{ path: '/work/a', readOnly: true, from }] }), { kind: 'refused', path: from, holds });
   });
   test('a folder inside a denied one is not refused, and a sibling that only shares a name prefix is not held', () => {
     assert.equal(wallOf({ ...GIVEN, cwd: '/srv/store/worktrees/a' }).kind, 'walled');
@@ -238,6 +262,25 @@ describe('wallOf: the laws tsverify leaves unknown, on rows', () => {
         { path: '/usr', mode: 'read' },
         { path: '/work/ro', mode: 'read' },
         { path: '/work/rw', mode: 'write' },
+      ],
+    });
+  });
+  test('each mount is found where it says this machine has it, and at its own path where it says nothing', () => {
+    const plan = wallOf({
+      ...GIVEN,
+      mounts: [
+        { path: '/work', readOnly: false, from: '/srv/laid' },
+        { path: '/work/kept', readOnly: true },
+        { path: '/work/kept/real', readOnly: true, from: '/srv/real' },
+      ],
+    });
+    assert.deepEqual(plan, {
+      kind: 'walled',
+      grants: [
+        { path: '/people/me/work', mode: 'write' },
+        { path: '/work', mode: 'write', from: '/srv/laid' },
+        { path: '/work/kept', mode: 'read' },
+        { path: '/work/kept/real', mode: 'read', from: '/srv/real' },
       ],
     });
   });

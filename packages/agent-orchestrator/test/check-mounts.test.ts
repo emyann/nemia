@@ -26,9 +26,11 @@ const stage = staged({ runWith, main: told, engineOf, env: ENV });
 
 const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null };
 const SHARED = '/code/app/.git';
+/** Where the machine has what a session finds at `SHARED`. */
+const LAID = '/code/app/.git/laid';
 const VOLUME = '/shared/cache';
 
-type Filed = { env: Record<string, string>; mounts: { path: string; readOnly: boolean; backendOnly?: true }[] };
+type Filed = { env: Record<string, string>; mounts: { path: string; readOnly: boolean; backendOnly?: true; from?: string }[] };
 
 /** plan, which a check judges, then the script condition `pick` over web and docs, then the command node `note` after web. */
 const folder = () => {
@@ -53,7 +55,7 @@ const pass = (id: string, answer: NonNullable<Parameters<typeof placeOver>[1]['b
     stage.board().e,
     advanceRun(runRecord(ROOT, id)).pipe(Effect.provide(PlaceService.layer(placeOver(stage.place().place, { beside: answer })))),
   );
-const heard = (id: string) => pass(id, () => ({ answer: { beside: [{ path: SHARED, access: 'write' }] } }));
+const heard = (id: string) => pass(id, () => ({ answer: { beside: [{ path: SHARED, access: 'write', from: LAID }] } }));
 
 /** The task `taskId` is filed only on the pass that hears the place: what it was filed with. */
 const filedOnceHeard = async (id: string, taskId: string) => {
@@ -81,6 +83,10 @@ const holds = ({ env, mounts }: Filed, reads: readonly string[]) => {
   );
   assert.deepEqual(at(false), [env.WF_ARTIFACTS, VOLUME, SHARED]);
   assert.ok(mounts.every((m) => m.backendOnly && path.isAbsolute(m.path)));
+  assert.deepEqual(
+    mounts.flatMap((m) => (m.from === undefined ? [] : [[m.path, m.from]])),
+    [[SHARED, LAID]],
+  );
 };
 
 describe('a check, a script condition and a command node are filed once the place has said what the workspace needs, and mounted it', () => {

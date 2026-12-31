@@ -71,6 +71,7 @@ export const Mount = Schema.Struct({
   readOnly: Schema.Boolean,
   ruled: Schema.optional(Schema.Literal(true)),
   backendOnly: Schema.optional(Schema.Literal(true)),
+  from: Schema.optional(Schema.String),
 }).annotate({ identifier: 'Mount' });
 export type Mount = typeof Mount.Type;
 

@@ -73,7 +73,7 @@ command it writes into the run file's plan (`detached.ts`), and the attached hol
 `spawnClaudeCodeProcess` door of `sdk.d.ts`; the SDK's `sandbox` option walls Claude Code's commands, not Claude Code, its servers or the other
 harnesses). The mechanisms are those of Anthropic's sandbox runtime: `sandbox-exec` with a generated profile on macOS, bubblewrap on Linux and WSL2.
 
-**What it grants** (`wallOf`, `contracts/wall.contract.ts`: two of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; the
+**What it grants** (`wallOf`, `contracts/wall.contract.ts`: three of its laws are proved, the rest held by rows of `src/harness/wall.test.ts`): the session's folder, written; each mount at its mode; the
 run's own folder, `<run>.own` beside its run file (`src/harness/detached/own-folder.ts`), which holds the home its harness runs under (a
 held session's config folder is granted by itself), where it writes its closeout, its hold, its
 bridge and what it heard of the plan: nothing else of `runs/`, which holds every session's run and request file; a temp folder of its own (below); and, to read, what the task has the harness read outside its folder (`HarnessSpec.reads`: for
@@ -163,6 +163,14 @@ which macOS removes itself once unread for 3 days.
   Debian 11 (its release notes). WSL2 is expected to work as Linux does, and was not tried by us. socat is not asked for: it only
   bridges a filtering proxy, and this wall filters nothing.
 
+- **A mount found elsewhere.** A mount's `from` is where this machine has what the session finds at its `path`, as a Pod's `hostPath` stands
+  beside a `mountPath`: bubblewrap binds the one at the other. It is judged as a path is, so a `from` that holds the home or a store refuses
+  the start. A mount with a `from` inside another stands at its path in that one, whatever link this machine has there. Seatbelt judges the
+  paths the machine has and can show none elsewhere, so on macOS a mount with a `from` refuses the start.
+- **A read-only file inside a folder the session writes.** On Linux its mount holds only until a program outside the wall replaces the file, by
+  a rename over it: the kernel then drops the mount, and the session writes the new file. A mount of a folder holds whatever is done to the
+  files in it. So a caller whose file another program may replace mounts the folder the file is in, or lays a folder of its own with `from`,
+  as the git place does (`packages/agent-orchestrator/place/git/layout.ts`). On macOS the path is judged by its name, whatever file is there.
 - **A mount that is not there.** A read-only one is left out: there is nothing to read, and bubblewrap refuses to bind it. Two still
   refuse the start on Linux: a writable one, whose writes would land in the wall's empty home and be lost, and a read-only one inside a
   folder the session writes, which it could otherwise make. `place` refuses them before anything starts, so a session and a command alike
@@ -233,7 +241,8 @@ orchestrator files a step's own files directory so, and what the step's workspac
 (for the git place, the folder a worktree shares with its repository, and the person's git configuration, to read); and every folder of a
 check, a script condition and a command node, since the command harness has no rule about a folder. On the host backend it
 changes nothing. A mount may be a file, and one whose path is a link is given under the path it was filed by and the path it names, so a
-configuration file linked from elsewhere is found where its program looks for it. On macOS each denied folder above a grant gives its
+configuration file linked from elsewhere is found where its program looks for it. It alone may say `from`: a harness's own tools and rules name
+what the machine has at a path, and not what the session finds there. On macOS each denied folder above a grant gives its
 metadata alone, so a program that resolves its paths folder by folder reaches the grant and reads nothing beside it.
 
 ## What a walled session cannot do

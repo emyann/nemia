@@ -163,20 +163,25 @@ const secretEnvOf = (draft: EnvDraft) => {
 export const envDraftOf = (env: Readonly<Record<string, EnvValue>> | undefined) =>
   ({ env: plainLines(env).join('\n'), secrets: partsOf(env).secrets }) satisfies EnvDraft as EnvDraft;
 
+/** A key of no Secret, which every check of an environment refuses: what a variable that cannot be saved as it is typed is sent as. */
+const UNREAD: EnvValue = { valueFrom: { secretKeyRef: { name: '', key: '' } } };
+
 /**
- * The environment `draft` says: whole where all of it reads; else with each row as it is typed, so what checks the save refuses the one
- * unfinished and nothing typed is dropped in silence.
+ * The environment `draft` says: each variable that reads as it is typed, and one no check takes in place of a line with no `=`, an
+ * unfinished row or a variable named twice, so the save is refused by its name and nothing typed is dropped in silence.
  * @param draft The fields as typed.
  */
 export const envTyped = (draft: EnvDraft) => {
-  const plain: Readonly<Record<string, EnvValue>> = envOf(draft) ?? {};
-  const rows = draft.secrets.filter(({ as, name, key }) => (as + name + key).trim() !== '');
-  return {
-    ...plain,
-    ...Object.fromEntries(
-      rows.map(({ as, name, key }) => [as.trim(), { valueFrom: { secretKeyRef: { name: name.trim(), key: key.trim() } } }]),
-    ),
-  } satisfies Record<string, EnvValue>;
+  const plain = linesOf(draft.env).map((line) => {
+    const pair = pairOf(line);
+    return { as: pair?.[0] ?? line.trim(), value: pair === null ? UNREAD : textOf(pair[1]) };
+  });
+  const given = draft.secrets
+    .filter(({ as, name, key }) => (as + name + key).trim() !== '')
+    .map(({ as, name, key }) => ({ as: as.trim(), value: { valueFrom: { secretKeyRef: { name: name.trim(), key: key.trim() } } } }));
+  const typed: readonly { readonly as: string; readonly value: EnvValue }[] = [...plain, ...given];
+  const twice = (as: string) => typed.filter((one) => one.as === as).length > 1;
+  return Object.fromEntries(typed.map(({ as, value }) => [as, twice(as) ? UNREAD : value])) satisfies Record<string, EnvValue>;
 };
 
 /** What the fields of a remote server record; null while one it needs is missing or says no transport. */

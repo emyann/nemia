@@ -1,7 +1,8 @@
 /**
  * The refs no git here may write through. A session writes some refs of the repository: its worktree's `HEAD`, its run's branches, a
- * remote's. One may be made to lead to a branch the session cannot write, as a symbolic ref or as a link of the file system, and git here,
- * outside the wall, would then move that branch when it fetches, pushes or commits. Refs are read as the files git keeps them in: git's own
+ * remote's. One may be made to lead to a branch the session cannot write, and git here, outside the wall, would then move that branch when
+ * it fetches, pushes or commits. A link of the file system is `links.ts`'s, asked before every git that writes, but at the two refs a landing
+ * can put back as they were, the branch that lands and its worktree's `HEAD`. Refs are read as the files git keeps them in: git's own
  * listing leaves out one that leads to a branch not made yet.
  */
 import fs from 'node:fs';
@@ -45,15 +46,13 @@ function* filesUnder(dir: string, but: string): Generator<string> {
 const isLink = (at: string) => fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
 
 /**
- * The first ref outside the branches that leads to a branch, or is a link, which a fetch or a push would write through; undefined where
- * none does. One that leads to another ref outside them is no such ref: the other is looked at too.
+ * The first ref outside the branches that leads by name to a branch, which a fetch or a push would write through; undefined where none
+ * does. One that leads to another ref outside them is no such ref: the other is looked at too.
  * @param shared The folder git keeps the repository in.
  */
 export function strayRemote(shared: string) {
   const refs = path.join(shared, 'refs');
-  if (isLink(refs)) return { file: refs, to: LINK } satisfies Stray as Stray;
   for (const file of filesUnder(refs, path.join(refs, 'heads'))) {
-    if (isLink(file)) return { file, to: LINK } satisfies Stray as Stray;
     const to = targetOf(file);
     if (to !== undefined && (to.startsWith('refs/heads/') || !to.startsWith('refs/'))) return { file, to } satisfies Stray as Stray;
   }

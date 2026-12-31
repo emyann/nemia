@@ -261,7 +261,21 @@ export const MENDS = {
     hint: `Read why the remote declined \`${branch}\`. Where it holds commits the branch here lacks, merge \`origin/${branch}\` into it.`,
     once: 'it can be pushed',
   }),
-  /** A ref kept in `file` that leads to a branch it should not, or is a link. */
+  /** The link `file`, in the folders git writes. */
+  linked: (file: string) => ({
+    name: 'Remove the link',
+    hint: `Read what ${file} leads to, then run \`rm ${quoted(file)}\`. Where it stood for a branch, put the branch back at its last commit, which its file under \`logs\` names.`,
+    once: 'it is removed',
+  }),
+  /** What `mend` mends, then the end of the merge it left in progress in the worktree `at`. */
+  leftMerging: (mend: Mend, at: string) => ({ ...mend, hint: `${mend.hint} Then run \`git -C ${quoted(at)} merge --abort\`.` }),
+  /** The folder `dir` of git's, which could not be listed. */
+  unlisted: (dir: string) => ({
+    name: 'Open the folder',
+    hint: `Run \`chmod u+rwx ${quoted(dir)}\`: it is one git writes, and nobody could read what is in it.`,
+    once: 'it is open',
+  }),
+  /** A ref kept in `file` that leads to a branch it should not. */
   stray: (file: string) => ({
     name: 'Remove the ref',
     hint: `Remove ${file}: it is a name git follows to another branch, and the work it hides is on that branch.`,

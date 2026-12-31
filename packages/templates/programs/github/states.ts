@@ -9,7 +9,7 @@
  * step that has yet to accept a file at the head that would land: the run holds no slot. `AwaitingRoom` is a command of the factory's (its
  * install, its refresh) that waits for the machine's memory or a place before it starts: written while the program waits on it, the
  * condition Unknown and the slot kept. `NotRun` is one that Nemia did not run to its end, or refused to run (it asks more memory than the
- * machine lets one hold): Unknown too, asked again, since it goes on by itself once what stopped it is mended.
+ * machine lets one hold), or a git the program did not start over a link a session may have left: Unknown too, asked again, since it goes on by itself once what stopped it is mended.
  */
 import type { Barred } from '../landing/remedies.ts';
 

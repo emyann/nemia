@@ -53,9 +53,7 @@ export const namedFor = (ours: string | null) =>
     ),
     ...[
       'packed-refs',
-      ...(ours === null
-        ? [EVERY_RUN, logsOf(EVERY_RUN)]
-        : ['HEAD', 'refs/heads', ours, 'logs/HEAD', logsOf('refs/heads'), logsOf(ours)]),
+      ...(ours === null ? [EVERY_RUN, logsOf(EVERY_RUN)] : ['HEAD', 'refs/heads', ours, 'logs/HEAD', logsOf('refs/heads'), logsOf(ours)]),
     ].map((name) => ({ folder: 'shared', name }) as const),
     ...['commondir', 'gitdir', 'config', 'config.worktree'].map((name) => ({ folder: 'own', name }) as const),
   ] satisfies readonly GitEntry[];

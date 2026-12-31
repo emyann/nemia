@@ -261,9 +261,33 @@ async function pushed(at: string, a: Asked) {
   return head;
 }
 
+/** The refusal `work` ends in, or undefined where it does its work. */
+async function refusalOf(work: () => Promise<void> | void) {
+  try {
+    await work();
+    return undefined;
+  } catch (err) {
+    if (err instanceof Refusal) return err;
+    throw err;
+  }
+}
+
+/**
+ * The merge in `at` taken back, to its end though the program is stopped: undefined, or why git may not, as where what the factory's
+ * commands ran left a link git would write through. The branch that lands says best how it is put back, where it is what is linked.
+ */
+const takenBack = (at: string, a: Asked) =>
+  toItsEnd(async () => {
+    const left = await refusalOf(async () => {
+      if (await merging(at)) await run('git', ['-C', at, 'merge', '--abort']);
+      await run('git', ['-C', at, 'reset', '-q', '--hard']);
+    });
+    return left && ((await refusalOf(() => refuseAlias(a))) ?? left);
+  });
+
 /**
  * The base merged in the worktree `at`, then installed, refreshed, bounded and pushed: the head pushed. Takes the merge back where any of
- * it refused, to its end though the program is stopped. A person is sent to `where`.
+ * it refused (`takenBack`), and where it cannot be, says that it is left there and how a person ends it. A person is sent to `where`.
  */
 async function merged(at: string, where: string, a: Asked) {
   await quiet(at, a.branch);
@@ -275,11 +299,10 @@ async function merged(at: string, where: string, a: Asked) {
     await tried(at, where, a);
     return await toItsEnd(async () => await pushed(at, a));
   } catch (err) {
-    await toItsEnd(async () => {
-      if (await merging(at)) await run('git', ['-C', at, 'merge', '--abort']);
-      await run('git', ['-C', at, 'reset', '-q', '--hard']);
-    });
-    throw err;
+    const left = await takenBack(at, a);
+    if (left === undefined) throw err;
+    const why = err instanceof Error && err.message !== left.message ? `${err.message} ` : '';
+    throw new Refusal(`${why}${left.message} The merge is left in progress in ${at}.`, left.mend && MENDS.leftMerging(left.mend, at));
   }
 }
 
@@ -291,8 +314,11 @@ async function scratched(at: string, a: Asked) {
     await inTurn(repository, async () => await git('a scratch worktree of the branch', 'worktree', 'add', '-q', at, a.branch));
     return await merged(at, `a checkout of \`${a.branch}\``, a);
   } finally {
-    await toItsEnd(async () => await inTurn(repository, async () => await run('git', ['worktree', 'remove', '--force', at])));
-    fs.rmSync(path.dirname(at), { recursive: true, force: true });
+    try {
+      await toItsEnd(async () => await inTurn(repository, async () => await run('git', ['worktree', 'remove', '--force', at])));
+    } finally {
+      fs.rmSync(path.dirname(at), { recursive: true, force: true });
+    }
   }
 }
 

@@ -46,16 +46,7 @@ const REMOTE: readonly string[] = ['fetch', 'push'];
 /** The entries the wall mounts by name, where a link is the person's: in either folder, in a worktree's own, and in the shared one. */
 const HELD_ANYWHERE: readonly string[] = ['config', 'config.worktree'];
 const HELD_OWN: readonly string[] = ['commondir', 'gitdir'];
-const HELD_SHARED: readonly string[] = [
-  'hooks',
-  'info',
-  'modules',
-  'remotes',
-  'branches',
-  'worktrees',
-  'objects',
-  'objects/info',
-];
+const HELD_SHARED: readonly string[] = ['hooks', 'info', 'modules', 'remotes', 'branches', 'worktrees', 'objects', 'objects/info'];
 
 /** Whether `name` is the entry `folder` or in it. */
 const within = (folder: string, name: string) => name === folder || name.startsWith(folder + '/');
@@ -186,7 +177,9 @@ export function* linkLook(kept: GitFolders, args: readonly string[]) {
 
 /** The entries read of a folder, each with what it is, no link followed. */
 const listedOf = (entries: readonly fs.Dirent[]) =>
-  entries.map((e) => ({ name: e.name, kind: e.isSymbolicLink() ? 'link' : e.isDirectory() ? 'folder' : 'other' }) satisfies Listed as Listed);
+  entries.map(
+    (e) => ({ name: e.name, kind: e.isSymbolicLink() ? 'link' : e.isDirectory() ? 'folder' : 'other' }) satisfies Listed as Listed,
+  );
 
 /** What a folder that could not be read holds: nothing where it is gone, as a branch's folder goes with it, else what nobody knows. */
 const unread = (err: unknown) => {
@@ -223,7 +216,9 @@ export const looked = <A>(look: Look<A>) =>
     while (!at.done) {
       const dirs = at.value;
       at = look.next(
-        yield* Effect.promise(() => Promise.all(dirs.map((dir) => fs.promises.readdir(dir, { withFileTypes: true }).then(listedOf, unread)))),
+        yield* Effect.promise(() =>
+          Promise.all(dirs.map((dir) => fs.promises.readdir(dir, { withFileTypes: true }).then(listedOf, unread))),
+        ),
       );
     }
     return at.value;

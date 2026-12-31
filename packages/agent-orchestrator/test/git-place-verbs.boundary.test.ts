@@ -981,7 +981,12 @@ const outsideOf = (file: string, text: string | Buffer = 'mine\n') => {
 };
 
 describe('REFUSED: a handoff over a link a session left in place of a file git writes, which it writes nothing through', () => {
-  for (const name of ['logs/refs/heads/wf/r-1/build', 'worktrees/build/logs/HEAD', 'worktrees/build/index', 'worktrees/build/COMMIT_EDITMSG'])
+  for (const name of [
+    'logs/refs/heads/wf/r-1/build',
+    'worktrees/build/logs/HEAD',
+    'worktrees/build/index',
+    'worktrees/build/COMMIT_EDITMSG',
+  ])
     test(`${name}: the outside file is as it was, and once the link is removed the handoff commits`, () => {
       const dir = repository();
       const { at, made } = cutIn(dir);

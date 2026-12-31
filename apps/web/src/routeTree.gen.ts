@@ -15,6 +15,7 @@ import { Route as AgentsRouteImport } from './routes/agents'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as CatalogsRouteImport } from './routes/catalogs'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as FilesRouteImport } from './routes/files'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as NemiaRouteImport } from './routes/nemia'
@@ -100,6 +101,11 @@ const CatalogsRoute = CatalogsRouteImport.update({
 const ChatRoute = ChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FilesRoute = FilesRouteImport.update({
+  id: '/files',
+  path: '/files',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InboxRoute = InboxRouteImport.update({
@@ -409,6 +415,7 @@ export interface FileRoutesByFullPath {
   '/audit': typeof AuditRoute
   '/catalogs': typeof CatalogsRoute
   '/chat': typeof ChatRoute
+  '/files': typeof FilesRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
   '/nemia': typeof NemiaRoute
@@ -473,6 +480,7 @@ export interface FileRoutesByTo {
   '/audit': typeof AuditRoute
   '/catalogs': typeof CatalogsRoute
   '/chat': typeof ChatRoute
+  '/files': typeof FilesRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
   '/nemia': typeof NemiaRoute
@@ -538,6 +546,7 @@ export interface FileRoutesById {
   '/audit': typeof AuditRoute
   '/catalogs': typeof CatalogsRoute
   '/chat': typeof ChatRoute
+  '/files': typeof FilesRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
   '/nemia': typeof NemiaRoute
@@ -604,6 +613,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/catalogs'
     | '/chat'
+    | '/files'
     | '/inbox'
     | '/library'
     | '/nemia'
@@ -668,6 +678,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/catalogs'
     | '/chat'
+    | '/files'
     | '/inbox'
     | '/library'
     | '/nemia'
@@ -732,6 +743,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/catalogs'
     | '/chat'
+    | '/files'
     | '/inbox'
     | '/library'
     | '/nemia'
@@ -797,6 +809,7 @@ export interface RootRouteChildren {
   AuditRoute: typeof AuditRoute
   CatalogsRoute: typeof CatalogsRoute
   ChatRoute: typeof ChatRoute
+  FilesRoute: typeof FilesRoute
   InboxRoute: typeof InboxRoute
   LibraryRoute: typeof LibraryRoute
   NemiaRoute: typeof NemiaRoute
@@ -897,6 +910,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/files': {
+      id: '/files'
+      path: '/files'
+      fullPath: '/files'
+      preLoaderRoute: typeof FilesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inbox': {
@@ -1301,6 +1321,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuditRoute: AuditRoute,
   CatalogsRoute: CatalogsRoute,
   ChatRoute: ChatRoute,
+  FilesRoute: FilesRoute,
   InboxRoute: InboxRoute,
   LibraryRoute: LibraryRoute,
   NemiaRoute: NemiaRoute,

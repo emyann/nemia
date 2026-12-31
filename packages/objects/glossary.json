@@ -875,7 +875,7 @@
     },
     {
       "term": "Product",
-      "meaning": "a file a step of a run left, as the api lists it with every run's: its run, step and path, its state (`kept`, `removed` or `lost`) and its size, never its bytes, which `GET /api/namespaces/<namespace>/products/<name>/content` answers (`Product`, `packages/objects/src/product.ts`). Its name carries its run, its files folder and its path's digest (`productNameOf`, `packages/objects/src/product-name.ts`). Whoever may delete the run may remove it, once the run is over. Not a File, which a person uploads.",
+      "meaning": "a file a step of a run left, as the api lists it with every run's: its run, step and path, its kind (`image`, `text` or `other`), its state (`kept`, `removed` or `lost`) and its size, never its bytes, which `GET /api/namespaces/<namespace>/products/<name>/content` answers (`Product`, `packages/objects/src/product.ts`). Its name carries its run, its files folder and its path's digest (`productNameOf`, `packages/objects/src/product-name.ts`). Whoever may delete the run may remove it, once the run is over. Not a File, which a person uploads.",
       "type": "Product"
     },
     {

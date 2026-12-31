@@ -48,6 +48,8 @@ test("?view= is read back as it was written, a step's file, a gate's and a branc
   }
   const picture = { of: 'changed', branch: 'wf/r-1/draw', path: 'shots/a:b.png' } as const;
   assert.deepEqual(viewOf(viewValue(picture)), picture);
+  const listed = { of: 'product', name: 'r-1.7.0123456789abcdef' } as const;
+  assert.deepEqual(viewOf(viewValue(listed)), listed);
   assert.deepEqual(viewSearch({ view: 'review/a.md', bar: 'run:r-1' }), { view: 'review/a.md' });
   for (const bad of ['review', 3, undefined]) assert.deepEqual(viewSearch({ view: bad }), {}, String(bad));
   const search = { bar: 'run:r-1', try: 'review:2' };

@@ -1,22 +1,30 @@
 /**
  * A file opened in the viewer's sheet, kept in the address: one a step has (`?view=<step>/<path>`), one its gate asks a yes for
- * (`?view=.gate/<step>/<path>`) or a picture a branch changed (`?view=.changed/<branch>:<path>`), so the sheet is a place of its own: a
- * link opens it, and Back closes it, since it is opened by a push (`viewOpened`). Validated at the root beside `bar` (`viewSearch`). Pure.
+ * (`?view=.gate/<step>/<path>`), a picture a branch changed (`?view=.changed/<branch>:<path>`) or a file of the list of every run's, by
+ * its name there (`?view=.product/<name>`), whose run may be gone, so the sheet is a place of its own: a link opens it, and Back closes it, since it is opened by a push (`viewOpened`). Validated at the root beside `bar` (`viewSearch`). Pure.
  */
 import type { ViewedAt, ViewOf } from '../../contracts/view-address.contract.ts';
 
 export type { ViewedAt } from '../../contracts/view-address.contract.ts';
 
-/** What a gate's address starts with, and a branch's, which no step's name does. */
+/** A file the sheet shows of a run that is there: any but one of the list of every run's, which names its own. */
+export type RunFileAt = Exclude<ViewedAt, { of: 'product' }>;
+
+/** What a gate's address starts with, a branch's, and a listed file's, which no step's name does. */
 const GATE = '.gate/';
 const CHANGED = '.changed/';
+const PRODUCT = '.product/';
 
 /**
- * The file `value` names: a branch's picture split at the first `:`, which no branch's name holds, and any other file at the first `/`
- * after what tells a gate's (the path keeps its own); none without both sides.
+ * The file `value` names: a listed file by all that follows what tells it, a branch's picture split at the first `:`, which no branch's
+ * name holds, and any other file at the first `/` after what tells a gate's (the path keeps its own); none without both sides.
  * @param value The address's `view`.
  */
 export const viewOf: ViewOf = (value) => {
+  if (value.startsWith(PRODUCT)) {
+    const name = value.slice(PRODUCT.length);
+    return name === '' ? undefined : { of: 'product', name };
+  }
   if (value.startsWith(CHANGED)) {
     const revision = value.slice(CHANGED.length);
     const colon = revision.indexOf(':');
@@ -36,8 +44,11 @@ export const viewOf: ViewOf = (value) => {
  * How `view` is written in the address, which `viewOf` reads back.
  * @param view The file the sheet shows.
  */
-export const viewValue = (view: ViewedAt) =>
-  view.of === 'changed' ? `${CHANGED}${view.branch}:${view.path}` : `${view.of === 'gate' ? GATE : ''}${view.step}/${view.path}`;
+export const viewValue = (view: ViewedAt) => {
+  if (view.of === 'product') return `${PRODUCT}${view.name}`;
+  if (view.of === 'changed') return `${CHANGED}${view.branch}:${view.path}`;
+  return `${view.of === 'gate' ? GATE : ''}${view.step}/${view.path}`;
+};
 
 /**
  * The root route's `view`: a value that names a file, and nothing else.

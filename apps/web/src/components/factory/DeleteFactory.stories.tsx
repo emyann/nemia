@@ -202,6 +202,8 @@ export const Deleted: Story = {
   play: async ({ canvasElement }) => {
     const said = canvasElement.querySelector<HTMLElement>('[data-factory-deleted]')!;
     for (const word of ['12 runs', '412 files', 'default', '~/sessions/work-mill']) await expect(said).toHaveTextContent(word);
+    await expect(within(said).getByRole('link', { name: /412 files/ })).toHaveAttribute('href', `/files?from=${FACTORY}`);
+    await expect(said).not.toHaveTextContent('nemia get');
     await settled(canvasElement);
   },
 };

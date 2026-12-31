@@ -15,7 +15,8 @@ import { commandOf, type GitFolders, linkLook } from './links.ts';
 /**
  * What a git of the host is configured with, over every file it reads: no hook, no file monitor, no command that goes on into a
  * repository inside this one, whose configuration may name programs, and no packing of refs when it tidies up. Packing moves
- * branches out of the folders whose mounts hold. Git packs them in `gc`, and newer git as a task of `git maintenance`, which reads a key of its own.
+ * branches out of the folders whose mounts hold. Git packs them in `gc`, and newer git as a task of `git maintenance`, which
+ * reads a key of its own.
  */
 const HOST_CONFIG = [
   ['core.hooksPath', '/dev/null'],

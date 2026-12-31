@@ -47,6 +47,16 @@ export type EngineForgetting = {
 };
 
 /**
+ * What a removal answers of the engine's tasks: what became of their transcripts is answered beside it, once, with the run's.
+ * @param f What the engine forgot; undefined where nothing was removed.
+ */
+export const engineAnswered = (f: EngineForgetting | undefined) => {
+  if (f === undefined) return null;
+  const { transcripts: _transcripts, ...answered } = f;
+  return answered;
+};
+
+/**
  * The share of `answer` that is the tasks `ids`: a refusal of the whole call is every run's.
  * @param answer What the engine answered of a call to forget tasks.
  * @param ids The ids of the run's tasks.

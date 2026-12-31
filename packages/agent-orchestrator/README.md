@@ -4384,7 +4384,8 @@ $ nemia delete factories/pipao
 factory is not finished, naming each, unless `--cancel-runs` has it cancel them first (`factoryDeletionAsked`). The sweep
 `factoryDeletionSweep` then does one step at a time, in the order `factoryDeletionStep` proves
 (`contracts/factory-deletion.contract.ts`): it cancels what is asked cancelled, removes each finished run as `nemia delete runs` does, at
-most eight a pass, and, once no run is left, the factory's row, its secrets and its folder. A run it cannot remove is written in `waiting`
+most eight a pass, and, once no run is left, the factory's row, its secrets and its folder. A factory with no run needs no sweep: the ask
+takes the same steps itself, so it is gone in the answer. A run it cannot remove is written in `waiting`
 with why and tried again at the next pass. Meanwhile no run starts in the factory and none of its name is made.
 
 The files its steps produced stay unless `--products delete` is said, where a run's own delete removes them unless `--products keep` is: a

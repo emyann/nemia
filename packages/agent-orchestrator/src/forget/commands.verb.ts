@@ -6,7 +6,7 @@
 import { StoreRoot } from '../config/root.store.ts';
 import { notForgottenLine, type Forgot } from './forget.ts';
 import { forgetRun } from './forget.verb.ts';
-import type { EngineForgetting } from './forgetting/forgetting.ts';
+import { engineAnswered } from './forgetting/forgetting.ts';
 import { pruneLines, type Pruning } from './prune/prune.ts';
 import { prune } from './prune/prune.verb.ts';
 import { Conflict, NotFound } from '../refusal/refusal.ts';
@@ -76,7 +76,7 @@ export const forgetRefusal = (forgot: Forgot) => {
  * tasks on the engine (`engine`, null where nothing was removed). The api removes a try alone (`onlyTry`), and a run only once it is gone
  * (`refuses`): what `forget` refused, or held, is a `Conflict` in its words, and a run gone since a `NotFound`.
  */
-export const RM: Handled<{ id: string; removed: boolean; engine: EngineForgetting | null; forgot: Forgot }, RmInput> = {
+export const RM: Handled<{ id: string; removed: boolean; engine: ReturnType<typeof engineAnswered>; forgot: Forgot }, RmInput> = {
   input: RmInput,
   handler: Effect.fnUntraced(function* (input: RmInput) {
     const home = yield* StoreRoot;
@@ -94,7 +94,7 @@ export const RM: Handled<{ id: string; removed: boolean; engine: EngineForgettin
     });
     const refused = input.refuses === true ? forgetRefusal(forgot) : null;
     if (refused) return yield* Effect.fail(refused);
-    return { id: forgot.id, removed: forgot.kind === 'forgotten', engine: forgot.engine ?? null, forgot };
+    return { id: forgot.id, removed: forgot.kind === 'forgotten', engine: engineAnswered(forgot.engine), forgot };
   }),
 };
 

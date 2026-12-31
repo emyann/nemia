@@ -110,8 +110,6 @@ const SkillUseObject = SkillUse.annotate({ identifier: 'SkillUse' });
 const SkillUseListObject = SkillUseList.annotate({ identifier: 'SkillUseList' });
 const VolumeObject = Volume.annotate({ identifier: 'Volume' });
 const VolumeListObject = VolumeList.annotate({ identifier: 'VolumeList' });
-/** An answer to a delete that goes on after it: a 202. */
-const takenLater = <S extends Schema.Top>(answer: S) => answer.pipe(Schema.annotate({ httpApiStatus: 202 }));
 
 /** The factories and a factory's MCP servers, each a page or the same page as a `Table` where the request asks for one, as the cards. */
 const FactoryListOrTable = [FactoryListObject, Table] as const;
@@ -206,11 +204,11 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
         }),
       ),
     },
-    success: takenLater(FactoryDeletion),
+    success: FactoryDeletion,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Deletes a factory with its runs, their transcripts and what else they left, then its secrets, instruction and rules; the files its steps produced are kept unless products=delete asks. The daemon goes on with it, after a restart too, and no run starts in the factory meanwhile. Answers FactoryDeletion with a 202, read on at /api/factories/:name/deletion; asked again it answers the delete under way. Conflict while a run is not finished, naming each and cancelRuns, unless cancelRuns=true; nothing is deleted then. A trust given to its places is left.',
+    'Deletes a factory with its runs, their transcripts and what else they left, then its secrets, instruction and rules; the files its steps produced are kept unless products=delete asks. The daemon goes on with it, after a restart too, and no run starts in the factory meanwhile. Answers FactoryDeletion: its state is removed where the factory had no run, else removing, read on at /api/factories/:name/deletion; asked again it answers the delete under way. Conflict while a run is not finished, naming each and cancelRuns, unless cancelRuns=true; nothing is deleted then. A trust given to its places is left.',
   ),
   HttpApiEndpoint.get('deletion', '/api/factories/:name/deletion', {
     params: factoryParams,

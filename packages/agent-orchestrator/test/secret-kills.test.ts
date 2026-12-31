@@ -13,7 +13,7 @@ import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { doorAt, factoryDoorAt } from '../src/factory/door/factories.store.ts';
 import { FactoryName } from '../src/factory/factory.model.ts';
-import { factoryCleared, factoryDeleted, factoryDeletionsOnce } from '../src/factory/deletion/deletion.verb.ts';
+import { factoryCleared, factoryDeletionsOnce } from '../src/factory/deletion/deletion.verb.ts';
 import { FACTORY_ADD } from '../src/factory/factory.verb.ts';
 import { engineSecretOf } from '../src/secret/index.ts';
 import { secretDoorAt, secretFiles, secretValueAt } from '../src/secret/secret.store.ts';
@@ -87,7 +87,7 @@ const refiled = (early: boolean) => async () => {
     ) as Effect.Effect<A, E>;
   createFactoryAt(root, mill);
   secretFiles(root).secrets.set('mill', 'github', 'token', 'old', AT);
-  await Effect.runPromise(provided(factoryDeleted('mill', { cancelRuns: false })));
+  await Effect.runPromise(doorAt(root, (door) => door.deletions.ask(FactoryName.read('mill'), { products: 'keep', cancelRuns: false })));
   await Effect.runPromise(doorAt(root, (door) => door.factories.remove(FactoryName.read('mill'))));
   return {
     program: () => Effect.runSync(provided(factoryCleared('mill'))),

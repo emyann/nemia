@@ -89,6 +89,31 @@ describe('a factory deleted', () => {
   });
 });
 
+describe('a factory with no run', () => {
+  test('is gone in the answer, with its folder, and no pass is waited for', async () => {
+    const s = await aDeletionStore();
+    await s.factory();
+    const folder = path.join(s.home, 'factories', MILL);
+    fs.mkdirSync(folder, { recursive: true });
+    const answered = await s.run(asked());
+    assert.deepEqual([answered.state, answered.runs, answered.waiting], ['removed', { removed: 0, left: 0 }, []]);
+    assert.deepEqual([await factoryThere(s), fs.existsSync(folder)], [false, false]);
+  });
+
+  test('cut before any write of its delete, is finished by the next pass', async () => {
+    let cuts = 0;
+    for (let n = 1, cut = true; cut; n++) {
+      const s = await aDeletionStore();
+      await s.factory();
+      cut = await s.cutAfter(n, asked());
+      await s.passes();
+      assert.deepEqual([(await s.run(factoryDeletion(MILL))).state, await factoryThere(s)], ['removed', false], `cut after its write ${n}`);
+      if (cut) cuts++;
+    }
+    assert.ok(cuts > 1, `${cuts} cuts`);
+  });
+});
+
 describe('a factory with a run that is not finished', () => {
   test('REFUSED: the run is named, the option that cancels it offered, and nothing is written', async () => {
     const s = await milled();

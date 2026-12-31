@@ -13,8 +13,10 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { addFactory, attachWorkflow, factoryDeletionsOnce, factoryText, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { addFactory, attachWorkflow, factoryDeletionsOnce, factoryText, keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { EngineService, runStatusesPassed } from 'agent-orchestrator';
 import { testEngine } from 'agent-runtime/testing';
+import { Effect } from 'effect';
 import { eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
@@ -29,7 +31,7 @@ const runWith = runOver(() => stand().layer);
 
 /** A factory's place: a plain folder, since no write here asks the place for anything. */
 const repo = scratch('nemia-api-factory-writes-');
-for (const name of ['mill', 'gone', 'kept', 'busy']) addFactory({ name, volumes: [repo].map((r) => `${r}:rw`) });
+for (const name of ['mill', 'gone', 'empty', 'kept', 'busy']) addFactory({ name, volumes: [repo].map((r) => `${r}:rw`) });
 attachWorkflow({ factory: 'mill', workflow: 'alpha' });
 
 const json = { 'content-type': 'application/json' };
@@ -62,15 +64,33 @@ describe('a person deletes a factory: the delete is asked, a pass carries it out
     'a DELETE answers removing, the factory says since when, and after a pass its delete reads removed and a GET of it is a 404',
     async () => {
       await refused('gone', () => app.request('/api/factories/gone/deletion'), 404);
-      const asked = await answered<FactoryDeletion>(send('DELETE', '/api/factories/gone'), 202);
-      assert.deepEqual([asked.name, asked.state, asked.products, asked.cancelRuns], ['gone', 'removing', 'keep', false]);
+      const unfinished = {
+        id: 'r-gone',
+        brief: 'Press.',
+        factory: 'gone',
+        place: { kind: 'folder' },
+        workspace: path.join(root, 'runs', 'r-gone', 'work'),
+        workflowDir: path.join(root, 'no-such-workflow'),
+        createdAt: '2026-12-30T10:00:00.000Z',
+        stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'codex', workspace: 'folder' }]),
+        steps: { write: { taskId: null } },
+      };
+      plantRun(root, 'r-gone', JSON.stringify(unfinished));
+      const asked = await answered<FactoryDeletion>(send('DELETE', '/api/factories/gone?cancelRuns=true'));
+      assert.deepEqual([asked.name, asked.state, asked.products, asked.cancelRuns], ['gone', 'removing', 'keep', true]);
       assert.equal((await answered<Factory>(app.request('/api/factories/gone'))).metadata.deletionTimestamp, asked.askedAt);
-      await runWith(engineFor(engine()), factoryDeletionsOnce());
-      assert.equal((await answered<FactoryDeletion>(app.request('/api/factories/gone/deletion'))).state, 'removed');
+      const pass = Effect.andThen(Effect.flatMap(EngineService, runStatusesPassed), factoryDeletionsOnce());
+      await runWith(engineFor(engine()), Effect.andThen(factoryDeletionsOnce(), pass));
+      const over = await answered<FactoryDeletion>(app.request('/api/factories/gone/deletion'));
+      assert.deepEqual([over.state, over.runs, over.waiting], ['removed', { removed: 1, left: 0 }, []]);
       assert.equal(fileOf('gone'), null);
       assert.equal((await app.request('/api/factories/gone')).status, 404);
     },
   );
+  s.test('a DELETE of a factory with no run answers removed, and a GET of it is a 404 at once', async () => {
+    assert.equal((await answered<FactoryDeletion>(send('DELETE', '/api/factories/empty'))).state, 'removed');
+    assert.equal((await app.request('/api/factories/empty')).status, 404);
+  });
   s.test('REFUSED: a factory not filed is a 404, a name that is no slug a 422, the default a 409, and every other is kept', async () => {
     await refused('gone', () => send('DELETE', '/api/factories/gone'), 404);
     await refused('kept', () => send('DELETE', '/api/factories/Not_A_Slug'), 422);

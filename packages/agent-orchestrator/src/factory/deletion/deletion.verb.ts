@@ -1,9 +1,10 @@
 /**
  * A factory's delete, asked (`factoryDeleted`), read (`factoryDeletion`) and carried out by a sweep of its own
  * (`factoryDeletionSweep`, the loop the daemon forks; `factoryDeletionsOnce`, one pass over every delete under way). The ask writes one
- * row and returns; the sweep alone acts. It reads what is left before each step and does the one `factoryDeletionStep` answers: a run
- * called off, a run removed as `nemia delete runs` removes it, the factory's row, its secrets and its folder. A run it cannot remove is
- * written down with why and tried again. A pass cut short leaves a store the next one reads the same way.
+ * row and returns, a factory with no run gone by then; the sweep does the rest. It reads what is left before each step and does the one
+ * `factoryDeletionStep` answers: a run called off, a run removed as `nemia delete runs` removes it, the factory's row, its secrets
+ * and its folder. A run it cannot remove is written down with why and tried again. A pass cut short leaves a store the next one reads the
+ * same way.
  */
 import path from 'node:path';
 import { type Duration, Effect } from 'effect';
@@ -30,22 +31,6 @@ const DELETION_EVERY = '1 minute' satisfies Duration.Input;
 
 /** The most runs one pass removes: the next pass follows at once, and what else the daemon does goes between. */
 export const REMOVED_A_PASS = 8;
-
-/**
- * `nemia delete factories/<name>`: the delete asked, and how it stands; refused where the name is no factory's, for the default factory,
- * and while a run is not finished unless `cancelRuns`.
- * @param factory The factory's name.
- * @param ask What becomes of the files its runs' steps produced (kept where nothing is said), whether its unfinished runs are cancelled
- *   first, and who asks.
- */
-export const factoryDeleted = Effect.fn('factoryDeleted')(function* (
-  factory: string,
-  ask: Omit<DeletionAsk, 'products'> & { readonly products?: ProductsFate },
-) {
-  yield* tried(() => refuseName(factory, 'rm'));
-  const door = yield* FactoryDoor;
-  return yield* door.deletions.ask(FactoryName.read(factory), { ...ask, products: productsFateOf('Factory', ask.products ?? null) });
-});
 
 /**
  * How the delete of a factory stands, one under way or the last one of the name; `NotFound` where none was asked.
@@ -165,19 +150,42 @@ const deletedOnce = Effect.fn('factoryDeletedOnce')(function* (factory: string) 
   }
 });
 
+/** One factory's delete carried on (`deletedOnce`), a failure of it said: the next pass goes on with it. */
+const carriedOn = (factory: string) =>
+  deletedOnce(factory).pipe(
+    Effect.catchCause((cause) =>
+      Effect.as(Effect.logWarning(`the delete of the factory ${factory} stopped, and goes on by itself: ${whyOf(cause)}`), false),
+    ),
+  );
+
+/**
+ * `nemia delete factories/<name>`: the delete asked, and how it stands; refused where the name is no factory's, for the default factory,
+ * and while a run is not finished unless `cancelRuns`. A factory with no run is carried through here, by the sweep's own steps, so it is
+ * gone in the answer; every other is the sweep's.
+ * @param factory The factory's name.
+ * @param ask What becomes of the files its runs' steps produced (kept where nothing is said), whether its unfinished runs are cancelled
+ *   first, and who asks.
+ */
+export const factoryDeleted = Effect.fn('factoryDeleted')(function* (
+  factory: string,
+  ask: Omit<DeletionAsk, 'products'> & { readonly products?: ProductsFate },
+) {
+  yield* tried(() => refuseName(factory, 'rm'));
+  const { deletions } = yield* FactoryDoor;
+  const name = FactoryName.read(factory);
+  const asked = yield* deletions.ask(name, { ...ask, products: productsFateOf('Factory', ask.products ?? null) });
+  if (asked.runs.left > 0) return asked;
+  yield* carriedOn(factory);
+  return yield* deletions.read(name);
+});
+
 /**
  * One pass: every delete under way, in turn, each as far as it goes. One that fails is said and stops no other. Answers whether a delete
  * has more runs to remove at once.
  */
 export const factoryDeletionsOnce = Effect.fn('factoryDeletionsOnce')(function* () {
   let more = false;
-  for (const { factory } of yield* (yield* FactoryDoor).deletions.underway())
-    more =
-      (yield* deletedOnce(factory).pipe(
-        Effect.catchCause((cause) =>
-          Effect.as(Effect.logWarning(`the delete of the factory ${factory} stopped, and goes on by itself: ${whyOf(cause)}`), false),
-        ),
-      )) || more;
+  for (const { factory } of yield* (yield* FactoryDoor).deletions.underway()) more = (yield* carriedOn(factory)) || more;
   return more;
 });
 

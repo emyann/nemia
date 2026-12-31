@@ -39,12 +39,12 @@ import {
 } from '../testing.ts';
 import { volumeBase } from '../src/factory/volume/volume.ts';
 import { detached } from './factory-planted.ts';
-import { engineOf } from '../src/runtime-client.ts';
+import { EngineService, engineOf } from '../src/runtime-client.ts';
 import { nemiaDefinition } from '../src/nemia/nemia.store.ts';
 import { writeRules } from '../src/factory/rules/rules.store.ts';
 import { writeInstructionText } from '../src/factory/instruction.store.ts';
 import { factsOf, told, type StartedAnswer } from './typed.ts';
-import { startFactory, wiredRepoFor, workflowFolder, type StartInput } from '../src/runner.ts';
+import { runStatusesPassed, startFactory, wiredRepoFor, workflowFolder, type StartInput } from '../src/runner.ts';
 import { inboxNameAt } from '../src/inbox/inbox.store.ts';
 import { Effect } from 'effect';
 import { StoreRoot } from '../src/config/root.store.ts';
@@ -658,18 +658,27 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       dropFactory(ROOT, 'default');
     },
   );
+  /** The factory `name` deleted, its runs cancelled first: asked, its runs' tasks stopped and the runs judged over, then carried out. */
+  const removedCancelling = async (name: string) => {
+    const typed = ['factory', 'rm', name, '--cancel-runs'];
+    await typedFrom(ROOT, typed);
+    for (const id of stage.board().stopped) stage.board().settle(id, 'stopped');
+    await stage.runWith(stage.board().e, Effect.flatMap(EngineService, runStatusesPassed));
+    await typedFrom(ROOT, typed);
+  };
   s.test('`nemia delete factories/<name>` removes the record, its rules and its instruction, and nothing of another factory', async () => {
     const rules = writeRules(ROOT, { name: 'pipao' }, 'Be kind.');
     setInstructionAt(ROOT, { factory: 'pipao', at: { store: true } });
     writeInstructionText(ROOT, 'pipao', 'Ship small.');
     const mono = factoryText(ROOT, 'mono');
-    await typedFrom(ROOT, ['factory', 'rm', 'pipao']);
+    await refusedBy(() => typedFrom(ROOT, ['factory', 'rm', 'pipao']), 'Conflict', { kind: 'Factory', reason: 'InFlight' });
+    await removedCancelling('pipao');
     assert.deepEqual([fs.existsSync(rules), fs.existsSync(path.join(FACTORIES, 'pipao'))], [false, false]);
     assert.deepEqual(factoryFiles(), ['mono']);
     assert.deepEqual(factoryText(ROOT, 'mono'), mono);
     plantFactory(ROOT, 'torn', '{');
     await typedFrom(ROOT, ['factory', 'rm', 'torn']);
-    await typedFrom(ROOT, ['factory', 'rm', 'mono']);
+    await removedCancelling('mono');
     assert.deepEqual(factoryFiles(), []);
   });
   s.test('REFUSED: an rm of a name with no factory touches no folder of that name', async () => {

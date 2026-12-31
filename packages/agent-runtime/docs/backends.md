@@ -165,7 +165,8 @@ which macOS removes itself once unread for 3 days.
 
 - **A mount found elsewhere.** A mount's `from` is where this machine has what the session finds at its `path`, as a Pod's `hostPath` stands
   beside a `mountPath`: bubblewrap binds the one at the other. It is judged as a path is, so a `from` that holds the home or a store refuses
-  the start. Seatbelt judges the paths the machine has and can show none elsewhere, so on macOS a mount with a `from` refuses the start.
+  the start. A mount with a `from` inside another stands at its path in that one, whatever link this machine has there. Seatbelt judges the
+  paths the machine has and can show none elsewhere, so on macOS a mount with a `from` refuses the start.
 - **A read-only file inside a folder the session writes.** On Linux its mount holds only until a program outside the wall replaces the file, by
   a rename over it: the kernel then drops the mount, and the session writes the new file. A mount of a folder holds whatever is done to the
   files in it. So a caller whose file another program may replace mounts the folder the file is in, or lays a folder of its own with `from`,

@@ -312,17 +312,24 @@ const exists = (p: string) => fs.existsSync(p);
 const sourceOf = (m: { readonly path: string; readonly from?: string | undefined }) => m.from ?? m.path;
 
 /**
- * The mount `m` by the paths the disk has. One found elsewhere (`from`) keeps its own last name: what this machine has at that path, a link
- * among them, is not what the session finds there.
+ * Where a session finds the mount `m`, one of `all` with a `from`: at its own last name, whatever this machine has there, a link among
+ * them; and inside another such mount, at its path in the outermost, since no link this machine has below that is what the session finds.
  */
-const realMount = (m: Mount) =>
+const foundAt = (m: Mount, all: readonly Mount[]) => {
+  const outermost = all
+    .filter((o) => o.from !== undefined && holds(o.path, m.path))
+    .reduce((outer, o) => (holds(o.path, outer.path) ? o : outer), m).path;
+  return path.join(realOf(path.dirname(outermost)), path.basename(outermost), path.relative(outermost, m.path));
+};
+
+/** The mount `m`, one of `all`, by the paths the disk has, but where one found elsewhere stands (`foundAt`). */
+const realMount = (m: Mount, all: readonly Mount[]) =>
   (m.from === undefined
     ? { path: realOf(m.path), readOnly: m.readOnly }
-    : {
-        path: path.join(realOf(path.dirname(m.path)), path.basename(m.path)),
-        readOnly: m.readOnly,
-        from: realOf(m.from),
-      }) satisfies WallMount as WallMount;
+    : { path: foundAt(m, all), readOnly: m.readOnly, from: realOf(m.from) }) satisfies WallMount as WallMount;
+
+/** Each of `mounts`, by the paths the disk has (`realMount`). */
+const realMounts = (mounts: readonly Mount[]) => mounts.map((m) => realMount(m, mounts));
 
 /** `p`, and the folder above it where it is a `bin`: a program's own tree (`<p>/lib`, `<p>/share`) lies beside its `bin`. */
 const withTree = (p: string) => (path.basename(p) === 'bin' ? [p, path.dirname(p)] : [p]);
@@ -353,7 +360,7 @@ const linksOf = (grants: readonly Grant[], named: readonly string[], mounts: rea
   const entries = (process.env.PATH ?? '').split(path.delimiter).filter((e) => path.isAbsolute(e));
   const there = [
     ...[...entries, ...named].filter(exists).map((e) => [e, realOf(e)] as const),
-    ...mounts.filter((m) => exists(sourceOf(m))).map((m) => [m.path, realMount(m).path] as const),
+    ...mounts.filter((m) => exists(sourceOf(m))).map((m) => [m.path, realMount(m, mounts).path] as const),
   ];
   const linked = new Map(there.filter(([e, real]) => real !== e && !grants.some((g) => holds(g.path, e))));
   return [...linked]
@@ -622,7 +629,7 @@ export const wallBackend = (at: WallAt) => {
       const denied = deniedNow(home, at);
       const cwd = realOf(r.cwd);
       const machine = machineOf(r, own, reads, at);
-      const mounts = mountsThere((r.config?.mounts ?? []).map(realMount), [cwd, ...machine.writes]);
+      const mounts = mountsThere(realMounts(r.config?.mounts ?? []), [cwd, ...machine.writes]);
       const missing = missingOf(mounts);
       if (missing !== undefined) return { refused: missing };
       const given = { cwd, mounts, writes: machine.writes, reads: machine.reads, denied };

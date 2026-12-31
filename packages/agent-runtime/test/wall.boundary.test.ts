@@ -239,6 +239,27 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
     },
   );
 
+  test.skipIf(process.platform !== 'linux')(
+    'a read-only mount inside one found elsewhere is held there, though this machine has a link at the path between them',
+    (t) => {
+      const dirs = planted(t);
+      const home = inHome(t, '.ae-wall-nested-');
+      const [there, laid, real] = [path.join(home, 'there'), path.join(home, 'laid'), path.join(home, 'real')];
+      for (const dir of [there, path.join(laid, 'inside'), path.join(real, 'kept')]) fs.mkdirSync(dir, { recursive: true });
+      fs.symlinkSync(real, path.join(there, 'inside'));
+      const placed = placedWith(dirs, [
+        { path: there, readOnly: false, backendOnly: true, from: laid },
+        { path: path.join(there, 'inside'), readOnly: false, backendOnly: true, from: real },
+        { path: path.join(there, 'inside', 'kept'), readOnly: true, backendOnly: true, from: path.join(real, 'kept') },
+      ]);
+      assert.ok(placed && 'wrap' in placed && placed.wrap !== undefined, JSON.stringify(placed));
+      const wrapped = placed.wrap({ cmd: 'sh', args: ['-c', `cd '${there}/inside'; echo x > made; echo x > kept/made; true`] });
+      const ran = spawnSync(wrapped.cmd, wrapped.args, { cwd: dirs.work, encoding: 'utf8' });
+      assert.equal(ran.status, 0, ran.stderr);
+      assert.deepEqual([fs.readdirSync(real), fs.readdirSync(path.join(real, 'kept'))], [['kept', 'made'], []]);
+    },
+  );
+
   test('REFUSED: a mount found where nothing is, or, on macOS, elsewhere than at its path, and the refusal names it', (t) => {
     const dirs = planted(t);
     const from = process.platform === 'darwin' ? dirs.ro : path.join(dirs.ro, 'gone');

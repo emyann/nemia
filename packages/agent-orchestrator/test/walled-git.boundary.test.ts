@@ -12,6 +12,7 @@ import { describe, test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { until, WAITED } from 'agent-runtime/testing';
 import { filedConfig } from '../src/filed/filed.ts';
@@ -367,6 +368,20 @@ cp '${file}' '${path.dirname(file)}/planted' && echo '# planted' >> '${path.dirn
       [],
       ran.said,
     );
+  });
+
+  test("git's objects a link to elsewhere: the session commits, and writes nothing git obeys there", WAITED, async (t) => {
+    const elsewhere = path.join(fs.mkdtempSync(path.join(fs.realpathSync(os.homedir()), 'elsewhere-')), 'objects');
+    const at = cut(t, '', [], (repo) => {
+      fs.renameSync(path.join(repo, '.git', 'objects'), elsewhere);
+      fs.symlinkSync(elsewhere, path.join(repo, '.git', 'objects'));
+    });
+    const alternates = path.join(at.repo, '.git', 'objects', 'info', 'alternates');
+    const ran = await session(t, at, `${COMMIT}\n(echo /planted > '${alternates}') || echo refused`);
+    assert.ok(ran.ok, ran.said);
+    assert.ok(ran.said.includes('refused'), ran.said);
+    assert.equal(gitWorld.read(at.repo, at.branch).message, 'made behind the wall');
+    assert.equal(fs.existsSync(alternates), false);
   });
 
   test('it reads the branches as they are once the host packed them, so its next commit drops none', WAITED, async (t) => {

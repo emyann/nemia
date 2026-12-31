@@ -126,6 +126,8 @@ worktree, `.git/nemia/<worktree>`, and the session finds that at `.git` (`layout
   the checkout itself is in the middle of (`rebase-merge`, `rebase-apply`, `sequencer`) is not given.
 - **Git's files are links** into the real folder, mounted whole and read-only at `nemia-host`: a session reads each as it is now, whoever
   replaced it. `HEAD` alone is a file, or git finds no repository, so a session reads the checkout's branch as it was when it started.
+- **A folder of git's that is a link is mounted from where it leads**, and what a session only reads in it, `objects/info` for one, is held at its
+  path there.
 - **`packed-refs` is a chain of eight links.** Git locks it to end a cherry-pick or a rebase, beside the fifth link it follows, so the lock is
   made in the laid folder. A folder stands where git would write the new file, so `git gc`, `git pack-refs` and the delete of a packed
   branch or tag are refused. Five is a limit inside git, measured on 2.43.0: `test/git-place-verbs.boundary.test.ts` fails, naming the
@@ -139,7 +141,8 @@ What a session makes directly in `.git` is its own: no other session and no git 
 laid again, each time something is filed in the worktree. That may be while a session works there: `nemia exec` can be asked then. What
 stands is left alone, so no mount is lost, and a lock git holds at that moment may be taken away. The one lock ordinary git takes there is that
 of `packed-refs`, which it can never write, so nothing is lost with it: git goes on and ends as it would have, which
-`test/walled-git.boundary.test.ts` holds.
+`test/walled-git.boundary.test.ts` holds. A folder the session took its own rights from is given them back and taken away as the rest is; a laid
+folder `remove` still cannot take away is passed over, and tried again at the next one.
 
 A session cannot fetch part of a history (`git fetch --depth`), nor deepen a shallow clone, since both write `shallow`. Where git's
 configuration names Git LFS, its folder `lfs` is made first, so that what a session stores is in the repository: **Git LFS itself was not

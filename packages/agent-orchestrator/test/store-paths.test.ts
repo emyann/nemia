@@ -22,7 +22,8 @@
  * - **`callbacks`**: the parameter a list's method (`GIVEN_BY`), or `Effect.forEach`, gives an element to is tainted where the list holds
  *   one, and the one `reduce` carries where what it starts from does: a function written there, or one of the file named there;
  * - **`held`**: a call of a function an object holds, a property's or a method, is a kept path where that function answers one: on the
- *   object itself, a name of it, an object around it, a parameter given it or what a call handed it answers, all in the file.
+ *   object itself, a name of it, an object around it, a parameter given it or what a call handed it answers, all in the file. That function
+ *   is written there or is one of `ROOTS` by its name; called by a key that is no literal, any the object holds may be the one.
  *
  * What holds a path is what is one or may answer one: the condition of a `?:` is neither, nor is an object for a function it holds, nor
  * that function named and not called, so a door made of functions that read the inbox is no path of the inbox.
@@ -247,20 +248,26 @@ function isKeptJoin(call: CallExpression) {
   );
 }
 
+/** The name of a function an object holds under a key that is computed, or asked for by one: it may be any. */
+const ANY = '*';
+
+/** The name an object's property or method has: `ANY` for a computed one. */
+const heldName = ({ name }: { readonly name: Node }) => (isIdentifier(name) || isStringLiteral(name) ? name.text : ANY);
+
 /** A function an object holds, as a property's value or a method, with the name it is held by: none for another node. */
 function heldFunctionOf(node: Node) {
   const fn = isMethodDeclaration(node) ? node : isPropertyAssignment(node) ? unwrappedNode(node.initializer) : undefined;
   if (!fn || !isSignatureDeclaration(fn) || !(isMethodDeclaration(node) || isPropertyAssignment(node))) return undefined;
-  const { name } = node;
-  return { fn, name: isIdentifier(name) || isStringLiteral(name) ? name.text : name.getText() };
+  return { fn, name: heldName(node) };
 }
 
-/** What a call asks of an object: the object, and the name of the function it calls on it. None for a call of anything else. */
+/** What a call asks of an object: the object, and the name of the function it calls on it, `ANY` for a key that is no literal. */
 function askedOf(call: CallExpression) {
   const callee = unwrapped(call.expression);
   if (isPropertyAccessExpression(callee)) return { holder: callee.expression, name: callee.name.text };
-  if (!isElementAccessExpression(callee) || !isStringLiteral(callee.argumentExpression)) return undefined;
-  return { holder: callee.expression, name: callee.argumentExpression.text };
+  if (!isElementAccessExpression(callee)) return undefined;
+  const key = callee.argumentExpression;
+  return { holder: callee.expression, name: isStringLiteral(key) ? key.text : ANY };
 }
 
 /** The names a parameter or a variable binds: its own, or each of the pattern it is destructured by. */
@@ -357,11 +364,18 @@ function sitesIn(source: SourceFile, checker: Checker, rules: readonly Rule[]) {
     const callee = unwrapped(call.expression);
     return (isIdentifier(callee) && roots.has(callee.text)) || (rules.includes('literal') && isKeptJoin(call));
   };
+  const rootHeldAt = (node: Node) => {
+    if (!isPropertyAssignment(node) && !isShorthandPropertyAssignment(node)) return undefined;
+    const value = isPropertyAssignment(node) ? unwrapped(node.initializer) : node.name;
+    return isIdentifier(value) && roots.has(value.text) ? heldName(node) : undefined;
+  };
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
   const doorsIn = (node: Node): string[] => {
     if (isIdentifier(node)) return [...(doors.get(symbolOf(node)?.id ?? -1) ?? [])];
     const held = heldFunctionOf(node);
     if (held) return returnsOf(held.fn).some(holds) ? [held.name] : [];
+    const root = rootHeldAt(node);
+    if (root !== undefined) return [root];
     if (isConditionalExpression(node)) return [...doorsIn(node.whenTrue), ...doorsIn(node.whenFalse)];
     if (isSignatureDeclaration(node)) return returnsOf(node).flatMap(doorsIn);
     const names: string[] = [];
@@ -372,7 +386,8 @@ function sitesIn(source: SourceFile, checker: Checker, rules: readonly Rule[]) {
   };
   const answersHeld = (call: CallExpression) => {
     const asked = rules.includes('held') ? askedOf(call) : undefined;
-    return asked !== undefined && doorsIn(asked.holder).includes(asked.name);
+    const names = asked ? doorsIn(asked.holder) : [];
+    return asked !== undefined && (asked.name === ANY ? names.length > 0 : names.includes(asked.name) || names.includes(ANY));
   };
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
   const holds = (node: Node): boolean => {
@@ -680,6 +695,11 @@ const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
     `${HEAD}const listed = (kind: Kind) => fs.readdirSync(kind.folder(home));\nexport const all = () => listed({ folder: (home: string) => inboxDir(home) });\n`,
     `${HEAD}const KINDS = { cards: { folder: (home: string) => inboxDir(home) } };\nconst { cards } = KINDS;\nconst at = cards.folder(home);\nfs.statSync(at);\n`,
     `${HEAD}const doorOf = (home: string) => ({ folder: () => inboxDir(home) });\nfs.rmSync(doorOf(home).folder());\n`,
+    `${HEAD}const KIND = { folder: inboxDir };\nfs.rmSync(KIND.folder(home));\n`,
+    `${HEAD}const KIND = { inboxDir };\nfs.rmSync(KIND.inboxDir(home));\n`,
+    "import fs from 'node:fs';\nimport { inboxDir as cards } from '../store-files/paths.store.ts';\nconst KIND = { folder: cards };\nfs.rmSync(KIND.folder(home));\n",
+    `${HEAD}const CARDS = { files: (home: string) => [inboxDir(home)] };\nfs.rmSync(CARDS[key](home)[0]);\n`,
+    `${HEAD}const CARDS = { [key]: (home: string) => [inboxDir(home)] };\nfs.rmSync(CARDS.files(home)[0]);\n`,
   ],
 };
 
@@ -698,6 +718,8 @@ const PASSING = [
   `${HEAD}const CARDS = {\n  files(home: string) {\n    return [inboxDir(home)];\n  },\n};\nfor (const card of doorOver(CARDS).entries()) fs.rmSync(card);\n`,
   `${HEAD}const CARDS = { files: (home: string) => [inboxDir(home)], name: 'cards' };\nconst named = nameOf(CARDS.files);\nfs.mkdirSync(path.join('/elsewhere', CARDS.name, named));\n`,
   `${HEAD}const CARDS = { files: (home: string) => [inboxDir(home)], kept: () => '/elsewhere' };\nfs.mkdirSync(CARDS.kept());\n`,
+  `${HEAD}const KIND = { folder: inboxDir };\nfs.mkdirSync(path.join('/elsewhere', nameOf(KIND.folder)));\n`,
+  `${HEAD}const PLACES = { kept: () => '/elsewhere' };\nfs.mkdirSync(PLACES[key]());\ntold(inboxDir());\n`,
   `${HEAD}const repo = given === inboxDir(home) ? '/one' : '/other';\nfs.statSync(repo);\n`,
   `${HEAD}for (const name of ['a', 'b']) fs.mkdirSync(path.join('/elsewhere', name));\n[inboxDir(home)].map((dir) => told(dir));\n`,
   `${HEAD}const told = (dir: string) => \`in \${dir}\`;\nconst made = (dir: string) => fs.mkdirSync(dir);\nexport const all = (at: string) => [told(inboxDir()), made(at)];\n`,

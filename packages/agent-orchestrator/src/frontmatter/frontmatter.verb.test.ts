@@ -98,6 +98,13 @@ test('a step in the inbox takes the harness of the agent beside it, and a store 
   assert.deepEqual([found?.rewritten, found?.kept], [[step], []]);
 });
 
+test('an inbox that is a link to itself is passed over, and the rest of the store is rewritten', async () => {
+  const home = scratch('wf-frontmatter-loop-');
+  fs.symlinkSync(path.join(home, 'inbox'), path.join(home, 'inbox'));
+  const file = put(path.join(home, 'workflows', 'build', 'land.md'), FORMER);
+  assert.deepEqual((await rewrite(home, {})).found?.rewritten, [file]);
+});
+
 test('REFUSED: a mode that cannot be set leaves the read-only file in place, unreplaced, and no hidden file beside it', () => {
   const dir = scratch('wf-frontmatter-mode-');
   const file = put(path.join(dir, 'land.md'), FORMER, 0o444);

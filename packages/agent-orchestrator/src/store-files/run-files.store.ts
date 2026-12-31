@@ -81,7 +81,10 @@ export const inboxReal = (home: string) => {
  * Every `*.md` file under the inbox, in order (`markdownIn`): none where the inbox is not a folder.
  * @param home The store's root folder.
  */
-export const inboxMarkdown = (home: string) => (isDirectory(inboxDir(home)) ? markdownIn(inboxDir(home)) : []);
+export const inboxMarkdown = (home: string) => {
+  const inbox = inboxDir(home);
+  return fs.existsSync(inbox) && isDirectory(inbox) ? markdownIn(inbox) : [];
+};
 
 /**
  * Whether anything is at a path from the inbox, a link followed.

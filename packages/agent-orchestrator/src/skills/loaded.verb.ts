@@ -19,7 +19,10 @@ import { BUILTIN_SKILLS, libraryRootOf, REPOSITORY_HOLDER } from './read.store.t
 /** A place a run reads skills from, with where it has the SKILL.md of a skill in one of its folders, undefined where it does not. */
 type SkillPlace = OriginRoot & { readonly at: (folder: string, skill: string) => string | undefined };
 
-/** Where an ordinary folder, one the store does not keep, has a skill. */
+/**
+ * Where a folder the run names by its path has a skill: a step's workspace, read from the run's record, which the store keeps, and the
+ * folders it does not keep (the repository, a mount, a volume, the library, Nemia's own skills, the workflow's root).
+ */
 const skillIn = (dir: string) => (folder: string, skill: string) => {
   const file = path.join(dir, folder, skill, 'SKILL.md');
   return fs.existsSync(file) ? file : undefined;

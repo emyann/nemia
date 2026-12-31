@@ -24,7 +24,7 @@ export const FILE_CLASSES: Readonly<Record<FileClass, ClassRule>> = {
   setting: {
     writer: 'A person, through the board or a command',
     lives: 'A row of the database',
-    tables: ['factories', 'access', 'servers'],
+    tables: ['factories', 'access', 'retention', 'servers'],
   },
   record: {
     writer: 'Nemia, of what it did and saw',

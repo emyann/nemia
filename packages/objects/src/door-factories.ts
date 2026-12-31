@@ -100,3 +100,13 @@ export { Volume, VolumeList, VolumeSpec, VolumeStatus, VolumeApply } from './vol
 export { listensWords, Program, ProgramDuty, ProgramList, ProgramListen, ProgramLog } from './program.ts';
 export { ProgramFactories, ProgramServing } from './program-factories.ts';
 export { FactoryAccess, FactoryAccessSet } from './factory-api.ts';
+export {
+  daysOfWord,
+  FactoryRetention,
+  FactoryRetentionSet,
+  keptDaysWords,
+  NEVER_DAYS,
+  Retention,
+  RETENTION_CLOCKS,
+  type RetentionClock,
+} from './retention.ts';

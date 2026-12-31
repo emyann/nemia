@@ -12,7 +12,7 @@ export type { FileSpace, Held, PointerRefusal, WriteRefusal, WriteVerb } from '.
  * The tables whose rows are one text, `doc`, a cluster-scoped record kept as it was: the factories' records, the frozen store's, the
  * conversions' marks and the definition index.
  */
-const DOC_TABLES = ['factories', 'access', 'servers', 'applied', 'frozen', 'conversions', 'definitions'] as const;
+const DOC_TABLES = ['factories', 'access', 'retention', 'servers', 'applied', 'frozen', 'conversions', 'definitions'] as const;
 
 /** A table of `DOC_TABLES`. */
 export type DocTable = (typeof DOC_TABLES)[number];

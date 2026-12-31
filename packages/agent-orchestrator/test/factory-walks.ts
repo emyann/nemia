@@ -360,6 +360,25 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { moved: { moved: [], left: [], skillOverrides: [] }, volumes: [{ path: '/repo', readOnly: false }] },
     },
   ],
+  'retention.read': [
+    {
+      name: 'no day of its own where none was set',
+      walk: ({ door }) => done(door.retention.read(nameOf('acme'))),
+      says: {},
+    },
+  ],
+  'retention.write': [
+    {
+      name: 'read back as written, and none again once it sets none',
+      walk: ({ door }) => {
+        done(door.retention.write(nameOf('acme'), { succeeded: 1 }));
+        const written = done(door.retention.read(nameOf('acme')));
+        done(door.retention.write(nameOf('acme'), {}));
+        return [written, done(door.retention.read(nameOf('acme')))];
+      },
+      says: [{ succeeded: 1 }, {}],
+    },
+  ],
   'access.read': [
     {
       name: 'record where none was written, for a factory and for the default one',

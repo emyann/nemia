@@ -14,8 +14,8 @@ import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { EnvValue } from './secret.ts';
 import { FactoryWritten } from './written.ts';
+import { CATALOG_TRUSTS } from './words-catalog.ts';
 import {
-  CATALOG_TRUSTS,
   LOCAL_TRANSPORT,
   MCP_STATES,
   MCP_TRANSPORTS,

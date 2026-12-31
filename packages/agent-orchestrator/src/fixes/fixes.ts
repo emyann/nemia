@@ -725,3 +725,17 @@ export const refusalLine = (thrown: unknown) =>
     .map((line) => line.trim())
     .filter(Boolean)
     .join(' / ');
+
+/**
+ * The way out of a factory whose own days do not read: it follows the server's again.
+ * @param factory The factory's name.
+ */
+export const followServerFixes = (factory: string) => {
+  const server = { value: 'server' };
+  return served([
+    {
+      name: 'Follow the server',
+      acts: [{ command: 'retention', args: { factory: { value: factory }, succeeded: server, failed: server, transcripts: server } }],
+    },
+  ]);
+};

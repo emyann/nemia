@@ -1,4 +1,4 @@
-/** The migration `0032_deletions` of the keyspace (`schema.store.ts`): the files kept past their run, and the deletes of factories. */
+/** The migration `0033_deletions` of the keyspace (`schema.store.ts`): the files kept past their run, and the deletes of factories. */
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 

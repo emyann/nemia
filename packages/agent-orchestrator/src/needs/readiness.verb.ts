@@ -76,6 +76,7 @@ import {
 } from '../service/index.ts';
 import { claudeTokenStatus, tokenAgeWords, tokenWarningLine, TOKEN_MAKER, TOKEN_NAME } from '../sign-in/sign-in.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { toGoOf, toGoWords, type ToGo } from '../teardown/index.ts';
 import { RunId } from '../record/record.model.ts';
 import { lastInstallsOf, type LastInstall } from './fix.verb.ts';
 import { fixCommandOf, type FixAt } from './needs.ts';
@@ -209,6 +210,12 @@ const unsavedPiece = ({ runs, bytes }: { readonly runs: number; readonly bytes: 
       ? 'no ended run keeps its worktree for unsaved work'
       : `${runs} ended ${runs === 1 ? 'run keeps its worktree' : 'runs keep their worktrees'} for unsaved work, ${sizeOf(bytes)}: read which work in each run's status.teardown (nemia get runs -o json), commit it on its branch or discard it, and the worktree is removed`,
   );
+
+/** The folders of ended runs that are to go once their notice is over take disk and keep nothing up: no run waits on them. */
+const FOLDERS: Of = { name: 'folders-to-go', area: 'machine', cost: 'server' };
+
+/** What of ended runs is announced to go: it is met whatever it is, and says how to keep it. */
+const foldersPiece = (toGo: ToGo | undefined) => piece(FOLDERS, 'met', toGoWords(toGo));
 
 /** The machine's wall, with its commands to type; met with none where a person allowed bare, saying who and since when. */
 const wallPiece = (wall: Wall) => {
@@ -1004,6 +1011,7 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
     () => [
       wallPiece(wall),
       unsavedPiece(unsaved),
+      foldersPiece(toGoOf(home)),
       ...droppedPieces(home, [DEFAULT_NAMESPACE, ...factories.map((f) => f.name)]),
       ...needPieces(memo, workflows, untrusted),
     ],

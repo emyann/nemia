@@ -35,6 +35,7 @@ import { PAUSE_ENTRIES } from '../pause/pause-timeout.verb.ts';
 import { BARE } from '../wall/wall.verb.ts';
 import { STATUS } from '../nemia/status.verb.ts';
 import { ACCESS } from '../role/access.verb.ts';
+import { RETENTION } from '../teardown/retention.verb.ts';
 import { MEMORY } from '../nemia/memory.verb.ts';
 import { SERVICE_COMMANDS } from '../service/restart.verb.ts';
 import { AUDIT_COMMANDS } from '../audit/commands.verb.ts';
@@ -92,6 +93,7 @@ export const COMMANDS: readonly (Command | Served)[] = [
   tableEntry(BARE),
   STATUS,
   ACCESS,
+  RETENTION,
   MEMORY,
   ...POLICY_ENTRIES,
   POLICY_REACH,

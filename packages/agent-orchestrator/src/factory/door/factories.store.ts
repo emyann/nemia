@@ -132,6 +132,10 @@ export function factoryDoorOver(layer: FactoryLayer) {
       read: layer.access.read,
       write: (name, mode) => Effect.andThen(nameChecked(name), layer.access.write(name, mode)),
     },
+    retention: {
+      read: layer.retention.read,
+      write: (name, days) => Effect.andThen(nameChecked(name), layer.retention.write(name, days)),
+    },
     rules: {
       read: (name) => notDefaultBy(name, 'rules', layer.rules.read(name)),
       write: (name, words) => notDefaultBy(name, 'rules', Effect.andThen(nameChecked(name), layer.rules.write(name, words))),
@@ -252,6 +256,7 @@ export const factoryLayerOf = (records: ReturnType<typeof factoryRecords>, files
     factories: records.factories,
     deletions: records.deletions,
     access: records.access,
+    retention: records.retention,
     servers: records.servers,
     status: records.status,
     rules: files.rules,
@@ -296,6 +301,7 @@ const ledgered = (home: string, layer: FactoryLayer) =>
         factory.tree === undefined ? layer.factories.rewrite(factory) : nemiaWrites(home, factory.name, layer.factories.rewrite(factory)),
     },
     access: { ...layer.access, write: (name, mode) => nemiaWrites(home, name, layer.access.write(name, mode)) },
+    retention: { ...layer.retention, write: (name, days) => nemiaWrites(home, name, layer.retention.write(name, days)) },
     rules: {
       ...layer.rules,
       write: (name, words) => nemiaWrites(home, name, layer.rules.write(name, words)),

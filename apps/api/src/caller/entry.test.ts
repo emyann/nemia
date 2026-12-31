@@ -272,6 +272,7 @@ describe('the endpoints a session is refused unless a role grants them: every no
       'PUT factories.put',
       'PUT factories.putWords',
       'PUT factories.setAccess',
+      'PUT factories.setRetention',
       'PUT hires.put',
       'PUT libraryadds.put',
       'PUT mcpservers.put',

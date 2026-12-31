@@ -484,6 +484,7 @@ const settingsRead = (config: Settings) => [
   config.keepWorktrees,
   config.teardownSucceededDays,
   config.teardownFailedDays,
+  config.teardownTranscriptsDays,
   config.teardownDutyHours,
   config.dutyLateMinutes,
 ];

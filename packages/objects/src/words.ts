@@ -582,6 +582,7 @@ export const RUN_CAUSES = [
   'OutsideRun',
   'Busy',
   'SecretAwaited',
+  'TranscriptGone',
 ] as const;
 
 /** One of `RUN_CAUSES`. */
@@ -985,6 +986,8 @@ export const EVENT_REASONS = [
   'CardWaitStalled',
   'CardWaitFreed',
   'LeftEnded',
+  'FoldersDue',
+  'FoldersGone',
   'NemiaUnkept',
   'Ungranted',
   'Declined',
@@ -1834,31 +1837,3 @@ export const SKILL_SOURCE_TYPES = ['github', 'git', 'local'] as const;
 
 /** One of `SKILL_SOURCE_TYPES`. */
 export type SkillSourceType = (typeof SKILL_SOURCE_TYPES)[number];
-
-/**
- * How far the person trusts a catalog, their word and nothing a check made: `official` (the vendor's own), `trusted` (read and
- * relied on) or `unreviewed` (a repository nobody has looked at, the one every catalog starts as). It is shown on the catalog and on each
- * skill installed from it. A skill's or a server's install is the same whatever it says; a factory's upgrade or first make that takes
- * code to run from a catalog nobody vouched for (`unreviewed`, or a catalog since removed) is filed by a person alone.
- */
-export const CATALOG_TRUSTS = ['official', 'trusted', 'unreviewed'] as const;
-
-/** One of `CATALOG_TRUSTS`. */
-export type CatalogTrust = (typeof CATALOG_TRUSTS)[number];
-
-/**
- * The shape a catalog's repository has: a Claude Code plugin marketplace (`marketplace`, `.claude-plugin/marketplace.json` listing
- * plugins), a repository of Nemia packages (`packages`, folders of `nemia.yaml`, with the blocks kept beside an `add-ons/` folder), or
- * a plain skill repository (`skills`, folders of SKILL.md).
- */
-export const CATALOG_SHAPES = ['marketplace', 'packages', 'skills'] as const;
-
-/** One of `CATALOG_SHAPES`. */
-export type CatalogShape = (typeof CATALOG_SHAPES)[number];
-
-/** Each shape of a catalog as a person reads it, the CLI's line and the board's alike. */
-export const CATALOG_SHAPE_WORDS = {
-  marketplace: 'plugin marketplace',
-  packages: 'package repository',
-  skills: 'skill repository',
-} as const satisfies Record<CatalogShape, string>;

@@ -51,3 +51,18 @@ export const FactoryDeletion = Schema.Struct({
   ).annotate({ description: 'The runs it waits on, each with why; tried again until they go.' }),
 }).annotate({ identifier: 'FactoryDeletion' });
 export type FactoryDeletion = typeof FactoryDeletion.Type;
+
+/** What a factory's delete is asked with, as its query says it: what becomes of the files, and whether its unfinished runs are cancelled. */
+export const deletionQuery = {
+  products: Schema.optionalKey(
+    Schema.Literals(PRODUCT_FATES).annotate({
+      description:
+        "What becomes of the files its runs' steps produced: keep, they stay on the disk and are listed under the default factory; delete, they go too. keep where left out.",
+    }),
+  ),
+  cancelRuns: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'true to cancel its runs that are not finished and wait for them; left out, one such run refuses the delete.',
+    }),
+  ),
+};

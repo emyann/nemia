@@ -14,7 +14,7 @@ import { valueVersion } from '../digest/digest.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Option, Schema } from 'effect';
-import { Actor, type CardAct, type PartStandingWord, type ProposalAct } from 'objects';
+import { Actor, type CardAct, type PartStandingWord, type ProposalAct, type StepProducts } from 'objects';
 import type { StepCost } from '../costs/index.ts';
 import { budgetsAwait } from '../gate-budgets/gate-budgets.ts';
 import { costsRead } from '../stats/rows.store.ts';
@@ -24,7 +24,7 @@ import { over, asked, EngineService, type TaskView } from '../runtime-client.ts'
 import { PlaceService } from '../place/place.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { artifactsDir } from '../store-files/paths.store.ts';
+import { runProducts } from '../store-files/read.verb.ts';
 import { budgetOf, isRepositoryRun, overBudget, placeOf, type Run, stepSpend } from '../run.ts';
 import { consumedOf } from '../workflow/index.ts';
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
@@ -73,7 +73,7 @@ import { keptBefore, saidOf, type Said } from '../say/say.ts';
  * (`driftNow`) and the judgement of the definition items behind a gate (`proposalsJudged`) over a request's own services, so it reads
  * the doors the api was given; without it the drift runs over the program's own.
  * `listed` judges the run as a list says it, which a board polls: no harness asked for a blocked session's last line, no drift read
- * through the doors and no step's artifacts folder read, so each step's `lastLine` is null, `kinds` empty and `artifactsFolder` absent
+ * through the doors and nothing of the files its steps left, so each step's `lastLine` is null, `kinds` empty and `products` absent
  * there, and the run read alone says them.
  */
 export type RunReads = {
@@ -185,20 +185,14 @@ function costOf(run: Run, name: string, at: RunReading) {
 /**
  * Every file a folder run's step folder holds (`folderFiles`), for a person who never opens a terminal; empty where there is no folder. A
  * folder that cannot be read answers with why instead of a list, since the board words an empty list as the step having made nothing.
- * And, unless `listed`, every file of the step's artifacts folder (`artifactsDir`), on every place, named by its closeout or not, linked
- * under the artifacts route: absent where the step has no such folder, as one not filed yet has none, and on a list's item, which reads
- * no artifacts folder: the run's own read carries it.
+ * And what the step left in its files folder, as totals (`runProducts`), on every place: absent where the step has no such folder, as one not
+ * filed yet has none, and on a list's item, which reads none of it.
  */
-function filesOf(run: Run, home: string, step: string, listed: boolean) {
+function filesOf(run: Run, step: string, left: ReadonlyMap<string, StepProducts>) {
   const dir = workFolderOf(run, step);
-  const { files, error } = dir ? folderFiles(run, step, dir, 'files') : { files: [], error: null };
-  if (listed) return { files, filesError: error };
-  const artifacts = artifactsDir(home, run, step);
-  return {
-    files,
-    filesError: error,
-    ...(fs.existsSync(artifacts) ? { artifactsFolder: folderFiles(run, step, artifacts, 'artifacts') } : {}),
-  };
+  const { files, error } = dir ? folderFiles(run, step, dir) : { files: [], error: null };
+  const products = left.get(step);
+  return { files, filesError: error, ...(products === undefined ? {} : { products }) };
 }
 
 /** What the engine filed a try with (`filedOf`), its fence in this layer's word. */
@@ -219,11 +213,11 @@ const prunedOf = (run: Run) =>
       }
     : null;
 
-/** What of a run `nemia prune` would find on disk: two stats, and no git. */
-function onDiskOf(run: Run, home: string) {
-  const files = path.dirname(artifactsDir(home, run, '_'));
-  return { worktrees: isRepositoryRun(run) && fs.existsSync(path.join(home, 'worktrees', run.id)), files: fs.existsSync(files) };
-}
+/** What of a run `nemia prune` would find: its worktrees, a stat and no git, and whether it keeps a file, as its rows say. */
+const onDiskOf = (run: Run, home: string, files: boolean) => ({
+  worktrees: isRepositoryRun(run) && fs.existsSync(path.join(home, 'worktrees', run.id)),
+  files,
+});
 
 /** What the sessions of every try of every step read, by price (`RunRead`), off the run's timeline; null where none of it was measured. */
 const runRead = ({ clock, steps, names }: RunReading) =>
@@ -524,8 +518,10 @@ const runObjectOf = Effect.fnUntraced(function* (
   const core = yield* runObjectCore(run, at, reads);
   const roles = reads.listed ? [] : core.status.steps.flatMap(({ gate }) => (gate?.role === undefined ? [] : [gate.role.name]));
   const holders = yield* gateHoldersNow(run, [...new Set(roles)]);
-  const kept = { teardown, owes: owedBy(run.duties, ended), holders, told };
-  return withDiskParts(core, diskPartsOf(run, at.home, at.folder, reads.listed ?? false, kept));
+  const keeps = yield* (yield* RunDoor).products.keeps(RunId.read(run.id));
+  const products = reads.listed ? new Map<string, StepProducts>() : yield* runProducts(run.id);
+  const kept = { teardown, owes: owedBy(run.duties, ended), holders, told, keeps, products };
+  return withDiskParts(core, diskPartsOf(run, at.home, at.folder, kept));
 });
 
 /** A digest of `value`, as every other kind's `resourceVersion` is taken (`valueVersion`). */
@@ -597,7 +593,7 @@ export const runObjectCore = Effect.fnUntraced(function* (
  * find (`onDisk`, which a prune, the teardown or a hand removes with no stamp moved), where its teardown stands (`teardown`, off its
  * row), the duties of its factory's programs it owes (`owes`, off their rows), where its setup stands (`setup`, which looks for a
  * worktree only of a run still in play, a run that is over being read off its record), each step's files in a folder run's step folder
- * (`files`, `filesError`) and in its artifacts folder (`artifactsFolder`, which a list's item leaves out), and what the workflow folder
+ * (`files`, `filesError`) and what it left in its files folder (`products`, which a list's item leaves out), and what the workflow folder
  * as it loads now says against the run (`warning`); and who holds each role its gates name, by the bindings as they stand (`holders`),
  * none on a list's item.
  */
@@ -607,7 +603,7 @@ export type RunDiskParts = {
   readonly teardown: RunStatus['teardown'];
   readonly owes: RunStatus['owes'];
   readonly warning: RunStatus['warning'];
-  readonly files: (step: string) => Pick<RunStepStatus, 'files' | 'filesError' | 'artifactsFolder'>;
+  readonly files: (step: string) => Pick<RunStepStatus, 'files' | 'filesError' | 'products'>;
   readonly holders: ReadonlyMap<string, readonly RoleSubject[]>;
 };
 
@@ -625,25 +621,28 @@ export const diskPartsHeld: Same<keyof RunDiskParts, InputsWatchedBy<'request'>>
  * @param run The run's record.
  * @param home The store's root.
  * @param folder The run's workflow folder as it loads now: its steps, or the warning of why it does not load.
- * @param listed Whether the object is a list's item, which reads no step's artifacts folder and lays no `artifactsFolder`.
  * @param kept What its rows say: where its teardown stands (`teardownOf`), null for a status recorded, which each read lays its own over;
- * what it owes (`owedBy`); who holds each role its gates name (`gateHoldersNow`); and what its programs' duties are told against.
+ * what it owes (`owedBy`); who holds each role its gates name (`gateHoldersNow`); what its programs' duties are told against; whether it
+ * keeps a file (`keeps`); and what each step left in its files folder (`runProducts`), none for a list's item.
  */
 export const diskPartsOf = (
   run: Run,
   home: string,
   folder: RunReading['folder'],
-  listed: boolean,
-  kept: Pick<RunDiskParts, 'teardown' | 'owes' | 'holders'> & { readonly told: DutyTold },
+  kept: Pick<RunDiskParts, 'teardown' | 'owes' | 'holders'> & {
+    readonly told: DutyTold;
+    readonly keeps: boolean;
+    readonly products: ReadonlyMap<string, StepProducts>;
+  },
 ) =>
   ({
-    onDisk: onDiskOf(run, home),
+    onDisk: onDiskOf(run, home, kept.keeps),
     setup: (over) => setupOf(run, over ? () => true : fs.existsSync, kept.told),
     teardown: kept.teardown,
     owes: kept.owes,
     holders: kept.holders,
     warning: folder.steps ? driftOf(run, folder.steps) : folder.warning,
-    files: (step) => filesOf(run, home, step, listed),
+    files: (step) => filesOf(run, step, kept.products),
   }) satisfies RunDiskParts;
 
 /**

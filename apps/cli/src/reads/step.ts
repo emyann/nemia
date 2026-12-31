@@ -69,11 +69,13 @@ export const closeoutPrinted = ({ try: n, closeout, unreadable, filesAnswered = 
 /** What a closeout is asked with to be read whole: every output field, and the body in pages of the most the api answers. */
 const WHOLE = { fields: '*', bodyLimit: String(BODY_PAGE.most) } as const;
 
-/** The flags that narrow a closeout where the api's answer is printed as it is, each with the key it is asked by. */
+/** The flags that narrow a closeout, or page the step's files, where the api's answer is printed as it is, each with the key it is asked by. */
 const NARROWS = [
   { flag: '--fields', key: 'fields' },
   { flag: '--body-from', key: 'bodyFrom' },
   { flag: '--body-limit', key: 'bodyLimit' },
+  { flag: '--files-from', key: 'filesFrom' },
+  { flag: '--files-limit', key: 'filesLimit' },
 ] as const;
 
 /** The one try of the step, its closeout asked as `query` says, as the `tries` part holds it. */
@@ -130,7 +132,7 @@ export async function step(args: Args) {
   const [narrow] = narrowed;
   if (narrow !== undefined)
     throw new Refused(
-      `nemia step prints the closeout whole without --json: drop ${narrow.flag}, or type \`nemia step ${runId} ${name} ${narrow.flag} ${narrow.value} --json\``,
+      `nemia step prints the closeout whole without --json: drop ${narrow.flag}, or type \`nemia step ${runId} ${name} ${narrow.key.startsWith('files') ? '--include files ' : ''}${narrow.flag} ${narrow.value} --json\``,
     );
   const read = await asked('step', (client) =>
     Effect.flatMap(

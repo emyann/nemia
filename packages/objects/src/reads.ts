@@ -1,6 +1,6 @@
 /**
  * How each read the api serves is bounded, so that no request makes the daemon build an answer it cannot hold. The numbers: a list's page
- * (`LIST_PAGE`), a conversation's (`TRANSCRIPT_PAGE`), a closeout's body's (`BODY_PAGE`), a log's tail (`LOG_TAIL`), a check's output's
+ * (`LIST_PAGE`), a conversation's (`TRANSCRIPT_PAGE`), a closeout's body's (`BODY_PAGE`), a step's files' (`STEP_FILES_PAGE`), a log's tail (`LOG_TAIL`), a check's output's
  * page (`CHECK_OUTPUT_PAGE`), a program's log's (`PROGRAM_LOG_PAGE`), the daemon's log's (`DAEMON_LOG_PAGE`), the pages of a repository's
  * files, lines, matches and commits (`REPOSITORY_FILES_PAGE` and its like), the output field a closeout keeps when none is named
  * (`SHORT_FIELD`), and the most any answer is, its JSON's length, before the api refuses to build it (`ANSWER_MOST`). And `READS`, one
@@ -20,6 +20,9 @@ export const LIST_PAGE: PageBounds = { byDefault: 20, most: 500 };
 
 /** A step's conversation's page: 200 events where neither `limit` nor `last` is asked, and never more than 1,000. */
 export const TRANSCRIPT_PAGE: PageBounds = { byDefault: 200, most: 1000 };
+
+/** A page of a step's files: 100 where no `filesLimit` is asked, and never more than 500. */
+export const STEP_FILES_PAGE: PageBounds = { byDefault: 100, most: 500 };
 
 /** A closeout's body's page, in characters: 40,000 where no `bodyLimit` is asked, and never more than 400,000. */
 export const BODY_PAGE: PageBounds = { byDefault: 40_000, most: 400_000 };
@@ -76,7 +79,7 @@ const LIST_BY_FIELD: ReadBound = { shape: 'page', narrow: ['limit', 'continue', 
 const ONE: ReadBound = { shape: 'one' };
 
 /** A step read by part: its answer's keys by name, a closeout's output's fields by name, its body by page. */
-const STEP: ReadBound = { shape: 'part', narrow: ['keys', 'fields', 'bodyFrom', 'bodyLimit'] };
+const STEP: ReadBound = { shape: 'part', narrow: ['keys', 'fields', 'bodyFrom', 'bodyLimit', 'filesFrom', 'filesLimit'] };
 
 /** One run judged, or the keys of it asked. */
 const RUN: ReadBound = { shape: 'one', narrow: ['keys'] };

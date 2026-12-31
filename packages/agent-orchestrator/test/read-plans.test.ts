@@ -147,9 +147,19 @@ describe('a read of the runs searches by a key', () => {
         ),
       ),
     );
-    const read = () => runtime.runPromise(Effect.flatMap(RunDoor, (door) => door.products.of(RunId.read('aaaa'))));
-    for (const table of ['product_folders', 'products'])
-      for (const plan of await plansOf(ks, table, read)) assert.match(plan, /^SEARCH \w+ USING (INDEX|PRIMARY KEY)[^;]*$/);
+    const id = RunId.read('aaaa');
+    const reads: readonly [string, (door: Effect.Success<typeof RunDoor>) => Effect.Effect<unknown, unknown>][] = [
+      ['product_folders AS f', (door) => door.products.standing(id)],
+      ['product_folders AS f', (door) => door.products.keeps(id)],
+      ['runs AS r CROSS JOIN product_folders', (door) => door.products.page(id, 'x', 'a', 10)],
+      ['runs AS r CROSS JOIN product_folders', (door) => door.products.named(id, 'x', ['a', 'b/c'])],
+    ];
+    for (const [table, read] of reads)
+      for (const plan of await plansOf(ks, table, () => runtime.runPromise(Effect.flatMap(RunDoor, read)))) {
+        assert.doesNotMatch(plan, /TEMP B-TREE/);
+        for (const step of plan.split('; '))
+          assert.match(step, /^(SEARCH \w+ USING (INDEX|COVERING INDEX|PRIMARY KEY)|SCAN n VIRTUAL TABLE|CORRELATED)/);
+      }
   });
 
   test('the runs of a card', async () => {

@@ -3,7 +3,7 @@
  * refusals an object's verbs and a definition's answer with; and the query every list of the `Api` takes. Shared by every group
  * (`api.ts`, `run-api.ts`, `card-api.ts`, …).
  *
- * A departure from Kubernetes: `metadata` is left out, and `details` carries Nemia's own `users`, `exposed`, `pruned` and
+ * A departure from Kubernetes: `metadata` is left out, and `details` carries Nemia's own `users`, `exposed`, `state` and
  * `remedies`, the ways out of the refusal, which its `message` then leaves out.
  * A second: a cause about a line of a file carries its `line` and `column`, which Kubernetes' `StatusCause` has no field for, and what
  * the reader suggests there, a `fix` to write or a `hint` in words.
@@ -12,7 +12,7 @@ import { Effect, Schema } from 'effect';
 import { DRY_RUN_ALL } from './commands-flags.ts';
 import { API_VERSION } from './meta.ts';
 import { RefusalRemedy } from './remedy.ts';
-import { CAUSE_CODES, KINDS, type StatusReason, STATUS_REASONS } from './words.ts';
+import { CAUSE_CODES, GONE_STATES, KINDS, type StatusReason, STATUS_REASONS } from './words.ts';
 
 /** One thing that made a refusal, as Kubernetes' `StatusCause`: a code, the field it is about and the words. */
 export const StatusCause = Schema.Struct({
@@ -74,9 +74,10 @@ export const StatusDetails = Schema.Struct({
         'Nemia: whether the store is marked exposed, reached beyond this machine (WF_EXPOSED); false where it is served on this machine alone, where nemia open signs a browser in.',
     }),
   ),
-  pruned: Schema.optionalKey(
-    Schema.String.annotate({
-      description: 'Nemia: when a thing a 410 refuses was removed (nemia prune --artifacts), as an ISO 8601 time.',
+  state: Schema.optionalKey(
+    Schema.Literals(GONE_STATES).annotate({
+      description:
+        'Nemia: why the bytes of a file a 410 refuses are gone: removed, Nemia removed them; lost, they went missing and Nemia did not remove them.',
     }),
   ),
   remedies: Schema.optionalKey(
@@ -207,8 +208,8 @@ export class RequestEntityTooLarge extends Schema.Class<RequestEntityTooLarge>('
 ) {}
 
 /**
- * A thing that was there and was removed on purpose, its record kept — a step's file `nemia prune --artifacts` removed: a 410, with when
- * it was removed (`details.pruned`), so a client tells it from one that never was (a 404).
+ * A thing that was there and is gone, its record kept — a step's file Nemia removed, or one whose bytes went missing: a 410 that says which
+ * (`details.state`), so a client tells it from one that never was (a 404).
  */
 export class Gone extends Schema.Class<Gone>('Gone')(statusOf(410, ['Gone']), { httpApiStatus: 410 }) {}
 

@@ -50,13 +50,29 @@ const wrongWith = async (s: Store) => {
   const kept = path.join(s.home, 'runs', ID, 'artifacts');
   const files = fs.existsSync(kept) ? fs.readdirSync(kept, { recursive: true, encoding: 'utf8' }) : [];
   const there = files.filter((f) => fs.statSync(path.join(kept, f)).isFile()).sort();
-  const folders = await run(s.door.products.of(ID));
+  const folders = await s.folders();
   const said = folders
     .flatMap((f) => f.products.filter((p) => p.state === 'kept').map((p) => path.join(f.step === '' ? '.beside-worktree' : f.step, p.path)))
     .sort();
   if (JSON.stringify(there) !== JSON.stringify(said)) return `${there.length} files are there, and ${said.length} are said kept`;
   if (folders.flatMap((f) => f.products).some((p) => p.state === 'lost')) return 'a file Nemia removed is said lost';
   return folders.length > 0 && folders.every((f) => f.listedAt !== null) ? null : 'a folder is not marked listed';
+};
+
+/** The files of a run being removed, its rows saying so, while a person opens each of them. */
+const opened = async () => {
+  const s = await worldStore();
+  fs.rmSync(s.folder('make'), { recursive: true });
+  await s.pass();
+  assert.equal(await stoppedAfter(s, 1, pruned), true);
+  return {
+    program: () => void dropFiles(s.home, ID),
+    recovery: async () => {
+      for (const file of ['b', 'c/d']) await run(s.door.products.opened(ID, 'more', file));
+    },
+    invariant: async () =>
+      (await s.folders()).some((f) => f.products.some((p) => p.state === 'lost')) ? 'a file Nemia removed is said lost' : null,
+  };
 };
 
 const pruned = (s: Store) => s.door.runs.dropFiles(ID);
@@ -92,6 +108,10 @@ describe('killed at any of its writes, and finished by the next pass', () => {
 
   test('a prune of the files, cut at each file it removes', async () => {
     await exploreKills(removal(true));
+  });
+
+  test('a prune of the files, each opened wherever the removal was cut, says none lost', async () => {
+    await exploreKills(opened);
   });
 
   test('REFUSED: a removal not written down before the bytes go', async () => {

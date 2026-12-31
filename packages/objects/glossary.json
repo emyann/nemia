@@ -787,6 +787,10 @@
       "meaning": "the questions a step asks that an act on it left with no answer, by title: an approval is refused over them, and another try, work sent back or a loop ended is taken and names them (`leftUnanswered`, `packages/agent-orchestrator/src/question/left-unanswered.ts`)."
     },
     {
+      "term": "Files part",
+      "meaning": "the part of a step's read that lists what its files folder holds, named by a closeout or not, a page at a time from a path (`filesFrom`, `filesLimit`), each file kept, removed or lost, with the totals of them all (`StepFiles`, `packages/objects/src/step-api.ts`). A run says the totals alone (`products`, `StepProducts`, `packages/objects/src/run-step.ts`)."
+    },
+    {
       "term": "Artifacts part",
       "meaning": "the part of a step's read that lists the files each closeout handed on, given only where `include` or a key names it; without it a closeout lists none and says how many it left out (`artifactsLeftOut`, `STEP_PARTS`, `packages/objects/src/step-api.ts`)."
     },
@@ -1300,7 +1304,7 @@
     },
     {
       "term": "Status",
-      "meaning": "what every refusal of the api answers, as Kubernetes' `Status` of its `meta` group: `kind`, `apiVersion`, `status: Failure`, the HTTP `code`, a closed `reason`, a `message` that names what to do next, and `details` with the object it is about and a cause for each thing at fault (`Status`, `packages/objects/src/api-errors.ts`). `metadata` is left out, and `details` also carries Nemia's `users`, `exposed`, `pruned` and `remedies`, its ways out.",
+      "meaning": "what every refusal of the api answers, as Kubernetes' `Status` of its `meta` group: `kind`, `apiVersion`, `status: Failure`, the HTTP `code`, a closed `reason`, a `message` that names what to do next, and `details` with the object it is about and a cause for each thing at fault (`Status`, `packages/objects/src/api-errors.ts`). `metadata` is left out, and `details` also carries Nemia's `users`, `exposed`, `state` and `remedies`, its ways out.",
       "type": "Status",
       "retired": [
         {
@@ -1346,7 +1350,7 @@
     },
     {
       "term": "Gone",
-      "meaning": "410: a thing that was there and was removed (`nemia prune --artifacts`), with when in `details.pruned`.",
+      "meaning": "410: a file that was there and whose bytes are gone, with why in `details.state`: `removed` by Nemia, or `lost`.",
       "type": "StatusReason"
     },
     {

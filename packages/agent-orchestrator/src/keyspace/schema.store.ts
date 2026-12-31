@@ -22,6 +22,7 @@
  * `0026_task_packs` adds the packs the journals of settled tasks are moved to, and which pack holds each; it moves no row, the daemon's
  * sweep does.
  * `0027_products` adds the files folders of runs' steps and a row for each file in them, with no row until the daemon lists one.
+ * `0028_product_base` keeps on a file's row whether the run's base holds the same bytes at its path, and at which commit; none is known yet.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -865,6 +866,16 @@ const productRows = Effect.gen(function* () {
   yield* sql`CREATE INDEX runs_products_due_index ON runs (open DESC, name) WHERE revision > products_seen`;
 });
 
+/**
+ * Whether a picture is the one the run's base holds at its path (`at_base`: `same` or `differs`), and the commit it was compared at
+ * (`base_ref`), which a merge moves: both null until its bytes were compared, and again once the file is written.
+ */
+const productBase = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE products ADD COLUMN base_ref TEXT`;
+  yield* sql`ALTER TABLE products ADD COLUMN at_base TEXT`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -882,6 +893,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0025_activity_spans': activitySpans,
   '0026_task_packs': taskPacks,
   '0027_products': productRows,
+  '0028_product_base': productBase,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

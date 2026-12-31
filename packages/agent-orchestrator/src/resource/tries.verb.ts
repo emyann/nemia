@@ -48,7 +48,10 @@ import { attemptVerdict } from '../check/index.ts';
 import { commandSaid, commandSignedOff, commandWords, isCommandNode } from '../command-node/index.ts';
 import type { CommandPrintedRead } from '../command-node/command-node.verb.ts';
 import { commandAnswer } from '../script/script.store.ts';
-import { filesNamed, valueOf, type StepArtifact, type StepValue } from './files.store.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
+import { typeOf } from './file-type.ts';
+import { workFolderOf } from './files.store.ts';
+import { filesNamed, nameUnder, valueOf, type StepArtifact, type StepValue } from './step-files.ts';
 import { checksIn, decidingCheck, severalChecks, type CheckStderr, type StepCheck } from './checks.verb.ts';
 import {
   authoredViewOf,
@@ -110,7 +113,7 @@ export type StepReply = { finding: string; answer: string; why: string };
  *
  * `output` is what it gave of the fields its `output:` declares, and `missing` those it did not (`declaredOutput`). `replies`
  * is a loop's target's answer to each finding it was handed, when its closeout gave them. `artifacts` are the files it named,
- * each as `filesNamed` reads it: a file the api serves from the step's files directory, or the path alone; `values` the values it
+ * each its path alone (`filesNamed`), what is known of it laid by a read that asks the files (`pairedTries`); `values` the values it
  * handed on, each with a `link` where it is an http(s) address (`valueOf`).
  *
  * `apiVersion` is the version it was given in, null for one given before v1, which is converted on read; `summary` is one line, cut
@@ -256,12 +259,12 @@ const attemptsOn = (state: TaskView['state'] | undefined, turn?: number) =>
 
 /**
  * How one try of a step signed off, off the engine's record of its turn's last attempt — as `closeoutOf` reads the current try's —
- * with what it gave of the fields its step declares, its `replies`, and each file it named as `filesNamed` reads it. Null for a
+ * with what it gave of the fields its step declares, its `replies`, and the path of each file it named (`filesNamed`). Null for a
  * try that gave none, and for one whose closeout could not be read, which `unreadableIn` answers for. `replies` stand apart from the
  * declared fields: a loop's target owes them beside what its step declares, and they are shown as answers, not as a field. `schema` is
  * built with `fromEntries`, as `declaredOutput` builds its fields, so a field JSON names `__proto__` is a property of its own. The
  * current try's `missing` are of the fields it was filed with (`filedOwed`): one its step declares since a revision followed is not.
- * @param home The store's folder, where the artifacts are read.
+ * @param home The store's folder, which a file's absolute path is told by; nothing is read there.
  * @param run The run's record.
  * @param name The step's name.
  * @param step The step's spec, whose declared output is read.
@@ -293,7 +296,12 @@ export function closeoutIn(
   const replies = c.output?.[LOOP_REPLIES];
   const declared = step.output?.schema.properties ?? {};
   const questions = askedQuestions(step, c);
-  const artifacts = filesNamed(home, run, name, c);
+  const dir = artifactsDir(home, run, name);
+  const artifacts = filesNamed(dir, c, workFolderOf(run, name));
+  const handed = artifacts.map(({ path }) => {
+    const under = nameUnder(path, dir);
+    return under === undefined ? { path } : { name: under, kind: typeOf(under).kind };
+  });
   return {
     apiVersion: c.apiVersion ?? null,
     outcome: c.outcome,
@@ -312,7 +320,7 @@ export function closeoutIn(
     tallies: (step.tally ?? []).flatMap((tally) => tallyValuesIn(tally, c.output)),
     questions,
     raw: said,
-    ...viewsOf(fields, declared, step.output, given, questions, { handed: filesHandedOf(artifacts), asks }),
+    ...viewsOf(fields, declared, step.output, given, questions, { handed: filesHandedOf(handed), asks }),
   } satisfies StepCloseout | null;
 }
 
@@ -518,7 +526,7 @@ const filesAnsweredIn = (run: Run, name: string, n: number) => {
  * turn a person answered, which signed and ended `done` for it, the task's own word being the turn it is on now. What a person said to a
  * try, and how it was reached as `nemia get runs` words it — `answered`, when a person answered it — are read off the step's record as it
  * stood on that try, the tries behind it: `answerOf` reads a step's current try.
- * @param home The store's folder, where the artifacts are read.
+ * @param home The store's folder, which a file's absolute path is told by; nothing is read there.
  * @param run The run's record.
  * @param name The step's name.
  * @param steps The run's steps.

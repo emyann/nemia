@@ -605,7 +605,7 @@ describe("a store's runs read on the list and on a run's page: each summarized w
         startedAt: at,
         cancelledAt: null,
         pruned: null,
-        onDisk: { worktrees: false, files: false },
+        onDisk: { worktrees: false, files: true },
         setup: run.status.setup,
         teardown: null,
         owes: [],
@@ -2630,7 +2630,7 @@ function seedFiles() {
   return { dir, named };
 }
 
-describe("a step's files: a closeout's files with where they are served, each served by its path with its type and refused as a path out, and read pruned once `nemia prune --artifacts` removed them", () => {
+describe("a step's files: a closeout's files with where they are served, each served by its path with its type and refused as a path out, and read removed once `nemia prune --artifacts` removed them", () => {
   const s = story(test);
   s.test(
     "a closeout's files under the step's files directory, at its top or in a folder beneath it, carry where the api serves them, their kind and size — any other path is the path alone",
@@ -2641,6 +2641,7 @@ describe("a step's files: a closeout's files with where they are served, each se
       const served = (name: string, kind: string, size: number) => ({
         path: path.join(dir, name),
         relativePath: name,
+        state: 'kept',
         name,
         url: `/api/runs/r-52/steps/shoot/files/${encodeURIComponent(name)}`,
         kind,
@@ -2781,7 +2782,7 @@ describe("a step's files: a closeout's files with where they are served, each se
     },
   );
   s.test(
-    "once `nemia prune --artifacts` removed a run's files, each file a closeout named there reads pruned, the route answers 410 saying so — not a 404 that reads as missing — and the run's page and its decision still answer",
+    "once `nemia prune --artifacts` removed a run's files, each file a closeout named there reads removed, and the run's page and its decision still answer",
     async () => {
       const { dir, named } = seedFiles();
       const files = { at: '2026-09-28T09:00:00.000Z', bytes: 3 * 1024 * 1024 };
@@ -2791,16 +2792,22 @@ describe("a step's files: a closeout's files with where they are served, each se
         const run = await objectOf(app, 'r-52');
         const marked = { at: files.at, worktrees: [], artifacts: files };
         assert.deepEqual(run.status.pruned, { ...marked, said: `${prunedWords(marked)}; ${prunedKept(marked)}` });
-        const said = `its files were removed at ${files.at} (nemia prune --artifacts)`;
         const shoot = await closeoutOf(app, 'r-52', 'shoot');
         assert.ok(shoot?.closeout);
-        const prunedOf = (i: number) => ({ path: named[i], relativePath: path.relative(dir, named[i]), pruned: said, prunedAt: files.at });
+        const removedOf = (i: number, kind: string) => {
+          const name = path.relative(dir, named[i]);
+          return { path: named[i], relativePath: name, state: 'removed', name, kind, size: null };
+        };
         assert.deepEqual(
           shoot.closeout.artifacts,
           [
-            ...[0, 1, 2, 3].map(prunedOf),
+            removedOf(0, 'image'),
+            removedOf(1, 'text'),
+            removedOf(2, 'other'),
+            removedOf(3, 'image'),
             { path: named[4] },
-            ...[5, 6, 7, 8, 9, 10].map(prunedOf),
+            ...[5, 6, 7, 8, 9].map((i) => removedOf(i, 'image')),
+            removedOf(10, 'text'),
             { path: 'RESPONSE.md', relativePath: 'RESPONSE.md' },
             { path: '/etc/hosts' },
           ],
@@ -2811,10 +2818,7 @@ describe("a step's files: a closeout's files with where they are served, each se
         const base = '/api/runs/r-52/steps/shoot/files';
         for (const name of ['shot.png', 'gone.png']) {
           const gone = await app.request(`${base}/${name}`);
-          assert.equal(gone.status, 410, name);
-          const body = (await gone.json()) as Status;
-          assert.equal(body.reason, 'Gone');
-          assert.equal(body.details?.pruned, files.at);
+          assert.equal(gone.status, 404, `${name}: Nemia never listed it, so it says nothing of it`);
         }
         assert.equal(
           (await app.request(`${base}/..%2Foutside.png`)).status,

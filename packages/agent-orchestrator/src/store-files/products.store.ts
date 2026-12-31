@@ -14,6 +14,7 @@ import type { KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
 import type { RunId } from '../record/record.model.ts';
 import type { Beside } from '../record/record.ts';
 import type { Refusal } from '../refusal/refusal.ts';
+import type { AtBase } from '../../contracts/file-before.contract.ts';
 import type { Marking } from '../runs/marks.store.ts';
 import {
   runLookedAt,
@@ -26,8 +27,17 @@ import {
   type RunToList,
   type StepFiled,
 } from '../runs/rows.store.ts';
-import { listingDue, productWritten, type ListingFacts, type ProductRow, type ProductState } from './index.ts';
-import { BESIDE_STEP, dropFiles, folderListed, foldersThere, keepBeside } from './paths.store.ts';
+import {
+  fileOpened,
+  filesRead,
+  listingDue,
+  productWritten,
+  type FilesFrom,
+  type ListingFacts,
+  type ProductRow,
+  type ProductState,
+} from './index.ts';
+import { BESIDE_STEP, dropFiles, fileFound, filesNow, folderListed, foldersThere, folderTop, keepBeside } from './paths.store.ts';
 
 /** The most rows one transaction writes, so none holds the thread for long. */
 const ROWS_A_WRITE = 500;
@@ -38,20 +48,53 @@ const ROWS_A_WRITE = 500;
  */
 export type Product = ProductRow & { readonly path: string };
 
-/** A files folder of a run as its rows say it: when it was last listed, null while it was not yet, and the files in it. */
-type ProductFolder = { readonly step: string; readonly listedAt: string | null; readonly products: readonly Product[] };
+/** Whether the run's base holds the same bytes at a file's path, and the commit it was compared at. */
+export type Compared = { readonly base: string; readonly at: Exclude<AtBase, 'none'> };
+
+/** A file a closeout named as its row says it, with how it compared to the run's base: null where its bytes were not compared yet. */
+export type ProductNamed = Product & { readonly compared: Compared | null };
+
+/** What the files of a folder come to: how many, the bytes of those kept, and how many are gone. */
+export type ProductTotals = { readonly count: number; readonly size: number; readonly gone: number };
+
+/** A files folder of a run as it stands for a read: where its files are taken from (`filesRead`), and what its rows come to. */
+export type FolderStands = ProductTotals & { readonly step: string; readonly from: FilesFrom };
+
+/** A page of a folder's files, in the order of their paths, and the path the next one starts at, null for none. */
+export type ProductPage = { readonly items: readonly Product[]; readonly next: string | null };
+
+/** What is said of one file opened, its bytes where it is served, and where its folder's files are taken from. */
+export type ProductOpened =
+  | { readonly said: 'served'; readonly bytes: Buffer; readonly from: FilesFrom }
+  | { readonly said: 'removed' | 'lost' | 'absent'; readonly bytes: null; readonly from: FilesFrom };
 
 /** The artifacts the closeout of a task told the runtime, by the task: none where it told none, or its journal does not read. */
 export type Told = (task: string) => Effect.Effect<readonly unknown[], Refusal>;
 
-/** The Run door's products: which runs a listing may be due of, the listing of one, and what its rows say. */
+/** The Run door's products: which runs a listing may be due of, the listing of one, what its rows say, and one file opened. */
 export type ProductMethods = {
   /** The runs whose row moved since a listing last looked at them, those at work first. */
   readonly due: () => Effect.Effect<readonly string[], Refusal>;
   /** List each files folder of the run that is due, what each signed try's closeout named asked of `told`: whether one was. */
   readonly list: (id: RunId, told: Told) => Effect.Effect<boolean, Refusal>;
-  /** The run's files folders that have a row, by step: one with no row, or no `listedAt`, was not listed yet. */
-  readonly of: (id: RunId) => Effect.Effect<readonly ProductFolder[], Refusal>;
+  /** Where each files folder of a step of the run stands, and what its rows come to. */
+  readonly standing: (id: RunId) => Effect.Effect<readonly FolderStands[], Refusal>;
+  /** Whether the run keeps a file, one of a folder not listed yet counted as kept. */
+  readonly keeps: (id: RunId) => Effect.Effect<boolean, Refusal>;
+  /** The rows of a step's folder from the path `from`, at most `limit` of them. */
+  readonly page: (id: RunId, step: string, from: string, limit: number) => Effect.Effect<ProductPage, Refusal>;
+  /** The rows of the paths of a step's folder: one with none, whose files Nemia removed, is said removed. */
+  readonly named: (id: RunId, step: string, paths: readonly string[]) => Effect.Effect<readonly ProductNamed[], Refusal>;
+  /** What the top of a step's folder holds now, on the disk; undefined where the folder is not there. */
+  readonly top: (id: RunId, step: string) => ReturnType<typeof topNow>;
+  /** Every file of a step's folder as it is on the disk now, judged against its rows with nothing written, in the order of their paths. */
+  readonly now: (id: RunId, step: string, told: Told) => Effect.Effect<readonly Product[], Refusal>;
+  /** The files there are on the disk now at the paths of a step's folder, judged against their rows with nothing written. */
+  readonly namedNow: (id: RunId, step: string, paths: readonly string[]) => Effect.Effect<readonly ProductNamed[], Refusal>;
+  /** One file opened: its bytes, or why there are none, which its row is made to say where it said kept. */
+  readonly opened: (id: RunId, step: string, path: string) => Effect.Effect<ProductOpened, Refusal>;
+  /** How files compared to the run's base kept on their rows, each where its row still is of the file compared. */
+  readonly compared: (id: RunId, step: string, files: readonly ProductNamed[]) => Effect.Effect<void, Refusal>;
 };
 
 /**
@@ -80,8 +123,17 @@ const foldersAt = (tx: RowReads, id: string, created: number) =>
 const productsAt = (tx: RowReads, folder: number) =>
   tx.rows.all<Product>('SELECT path, state, size, written_ms AS writtenMs FROM products WHERE folder = ? ORDER BY path', [folder]);
 
-/** A files folder of a run, where its step stands, whether its closeout is of the try it is on, and its row where it has one. */
-type Facing = { readonly step: string; readonly facts: ListingFacts; readonly named: boolean; readonly row: FolderAt | undefined };
+/**
+ * A files folder of a run, where its step stands, whether its closeout is of the try it is on, whether one of that try's checks is at work,
+ * and its row where it has one.
+ */
+type Facing = {
+  readonly step: string;
+  readonly facts: ListingFacts;
+  readonly named: boolean;
+  readonly checking: boolean;
+  readonly row: FolderAt | undefined;
+};
 
 /** Whether the folder is due a listing (`listingDue`). */
 const isDue = ({ facts, row }: Facing) =>
@@ -93,8 +145,8 @@ const isDue = ({ facts, row }: Facing) =>
   );
 
 /**
- * Every files folder of the run and where its step stands: each step that filed a task; once the run is over, each other folder there is,
- * which a node that files no task wrote, whose try is how many tasks the run has filed; each that has a row already; and the folder of what
+ * Every files folder of the run and where its step stands: each step that filed a task; each other folder there is, which a node that
+ * files no task wrote, done once the run is over, whose try is how many tasks the run has filed; each that has a row already; and the folder of what
  * was beside its worktrees, whose try is how many moves it holds. `over` says the run is over whatever its row says.
  */
 const facing = (
@@ -106,12 +158,12 @@ const facing = (
 ) => {
   const byStep = new Map(rows.map((row) => [row.step, row]));
   const filed = new Set(steps.map((s) => s.step));
-  const facingOf = (step: string, at: Omit<ListingFacts, 'removed'>, named: boolean) => {
+  const facingOf = (step: string, at: Omit<ListingFacts, 'removed'>, named: boolean, checking = false) => {
     const row = byStep.get(step);
     const removed = run.removed === 1 || (row !== undefined && row.removing === at.try);
-    return { step, facts: { ...at, removed }, named, row } satisfies Facing;
+    return { step, facts: { ...at, removed }, named, checking, row } satisfies Facing;
   };
-  const others = new Set([...(over ? there.steps : []), ...byStep.keys()].filter((step) => step !== BESIDE_STEP && !filed.has(step)));
+  const others = new Set([...there.steps, ...byStep.keys()].filter((step) => step !== BESIDE_STEP && !filed.has(step)));
   const moves = Math.max(there.moves, byStep.get(BESIDE_STEP)?.try ?? 0);
   return [
     ...steps.map((s) =>
@@ -119,6 +171,7 @@ const facing = (
         s.step,
         { try: s.try, task: s.task, signed: over || s.signed === 1, ended: s.ended === 1, checked: s.checked },
         s.signed === 1,
+        s.checking === 1,
       ),
     ),
     ...[...others].map((step) => facingOf(step, { try: run.filed, task: null, signed: over, ended: false, checked: 0 }, true)),
@@ -161,7 +214,8 @@ const changesWritten = (tx: KeyTxn, id: string, run: RunToList, changes: readonl
         `INSERT INTO products (folder, path, size, written_ms, state)
          SELECT f.id, c.value ->> 1, c.value ->> 2, c.value ->> 3, c.value ->> 4
          FROM json_each(?) AS c JOIN product_folders AS f ON f.run = ? AND f.run_created = ? AND f.step = c.value ->> 0 WHERE true
-         ON CONFLICT (folder, path) DO UPDATE SET size = excluded.size, written_ms = excluded.written_ms, state = excluded.state`,
+         ON CONFLICT (folder, path) DO UPDATE SET size = excluded.size, written_ms = excluded.written_ms, state = excluded.state,
+           base_ref = NULL, at_base = NULL`,
         [asJson(puts), id, run.created],
       );
     if (drops.length > 0)
@@ -296,14 +350,223 @@ const listed = (home: string, marking: Marking, id: string, told: Told, over = f
     return look === 'listed';
   });
 
-/** What the rows say of the run's files folders, in `ks`. */
-const foldersOf = (ks: Keyspace, id: string) =>
+/**
+ * Where each files folder of the run stands now (`facing`). The folders there are looked for only while one may have no row: a run over that
+ * was looked at since it last moved has a row for each, so its read looks at no folder.
+ */
+const facingNow = (home: string, ks: RowReads, id: string, run: RunToList) =>
+  Effect.gen(function* () {
+    const seen = run.finished === 1 && run.revision <= run.seen;
+    const there = seen ? { steps: [], moves: 0 } : yield* read(() => foldersThere(home, id));
+    return facing(run, yield* stepsFiled(ks, id), yield* foldersAt(ks, id, run.created), there, run.finished === 1);
+  });
+
+/** Where the folder's files are taken from (`filesRead`). */
+const fromOf = (folder: Facing) => {
+  const { signed, ended, removed } = folder.facts;
+  return filesRead({ signed, ended, removed, checking: folder.checking, due: isDue(folder) });
+};
+
+/** Where each files folder of a step stands, and what its rows come to, one read of the rows for the whole run. */
+const standingAt = (home: string, ks: RowReads, id: string) =>
   Effect.gen(function* () {
     const run = yield* runToList(ks, id);
-    const folders: ProductFolder[] = [];
-    for (const { id: folder, step, listedAt } of run === undefined ? [] : yield* foldersAt(ks, id, run.created))
-      folders.push({ step, listedAt, products: yield* productsAt(ks, folder) });
-    return folders;
+    if (run === undefined) return [];
+    const totals = new Map(
+      (yield* ks.rows.all<ProductTotals & { readonly step: string }>(
+        `SELECT f.step, COUNT(p.path) AS count, COALESCE(SUM(p.size) FILTER (WHERE p.state = 'kept'), 0) AS size,
+           COUNT(p.path) FILTER (WHERE p.state <> 'kept') AS gone
+         FROM product_folders AS f LEFT JOIN products AS p ON p.folder = f.id
+         WHERE f.run = ? AND f.run_created = ? GROUP BY f.step`,
+        [id, run.created],
+      )).map(({ step, count, size, gone }) => [step, { count, size, gone }]),
+    );
+    return (yield* facingNow(home, ks, id, run))
+      .filter(({ step }) => step !== BESIDE_STEP)
+      .map((folder) => ({
+        step: folder.step,
+        from: fromOf(folder),
+        ...(totals.get(folder.step) ?? { count: 0, size: 0, gone: 0 }),
+      })) satisfies FolderStands[];
+  });
+
+/**
+ * Whether the run keeps a file: a kept row; or, for a folder not listed yet, a run at work that filed something, or one over none of whose
+ * folders was listed, whose files nobody said removed.
+ */
+const keepsAny = (ks: RowReads, id: string) =>
+  Effect.gen(function* () {
+    const run = yield* runToList(ks, id);
+    if (run === undefined) return false;
+    if (run.finished === 0 && run.filed > 0) return true;
+    const [row] = yield* ks.rows.all<{ readonly kept: number; readonly folders: number; readonly unlisted: number }>(
+      `SELECT COUNT(*) AS folders, COUNT(*) FILTER (WHERE f.listed_at IS NULL) AS unlisted,
+         COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM products AS p WHERE p.folder = f.id AND p.state = 'kept')) AS kept
+       FROM product_folders AS f WHERE f.run = ? AND f.run_created = ?`,
+      [id, run.created],
+    );
+    if (row === undefined || row.kept > 0) return row !== undefined;
+    return run.removed === 0 && run.filed > 0 && (row.folders === 0 || row.unlisted > 0);
+  });
+
+/** The files of a step's folder from the path `from`, one more than `limit` read to say where the next page starts. */
+const pageAt = (ks: RowReads, id: string, step: string, from: string, limit: number) =>
+  Effect.map(
+    ks.rows.all<Product>(
+      `SELECT p.path, p.state, p.size, p.written_ms AS writtenMs
+       FROM runs AS r CROSS JOIN product_folders AS f ON f.run = r.name AND f.run_created = r.created_revision AND f.step = ?
+         CROSS JOIN products AS p ON p.folder = f.id
+       WHERE r.namespace = '' AND r.name = ? AND p.path >= ? ORDER BY p.path LIMIT ?`,
+      [step, id, from, limit + 1],
+    ),
+    (rows) => ({ items: rows.slice(0, limit), next: rows[limit]?.path ?? null }) satisfies ProductPage,
+  );
+
+/** A row of a named file, with how it compared to the base. */
+type NamedRow = Product & { readonly base: string | null; readonly atBase: Compared['at'] | null };
+
+/** The rows a step's folder has of `paths`, by path. */
+const rowsNamed = (ks: RowReads, id: string, step: string, paths: readonly string[]) =>
+  Effect.map(
+    ks.rows.all<NamedRow>(
+      `SELECT p.path, p.state, p.size, p.written_ms AS writtenMs, p.base_ref AS base, p.at_base AS atBase
+       FROM runs AS r CROSS JOIN product_folders AS f ON f.run = r.name AND f.run_created = r.created_revision AND f.step = ?
+         CROSS JOIN json_each(?) AS n CROSS JOIN products AS p ON p.folder = f.id AND p.path = n.value
+       WHERE r.namespace = '' AND r.name = ?`,
+      [step, JSON.stringify([...new Set(paths)]), id],
+    ),
+    (rows) =>
+      new Map(
+        rows.map(({ base, atBase, ...row }) => [
+          row.path,
+          { ...row, compared: base === null || atBase === null ? null : { base, at: atBase } } satisfies ProductNamed,
+        ]),
+      ),
+  );
+
+/** What a read says of a path: its row as `productWritten` would leave it, nothing written; null where it would have none. */
+const judgedAs = (path: string, held: ProductNamed | null, seen: Parameters<typeof productWritten>[1]) => {
+  const write = productWritten(held, seen);
+  if (write.kind === 'none') return held;
+  return write.kind === 'drop' ? null : ({ path, ...write.row, compared: null } satisfies ProductNamed);
+};
+
+/** Where the folder of `step` stands, undefined where the run has no such folder. */
+const facingOf = (home: string, ks: RowReads, id: string, step: string) =>
+  Effect.gen(function* () {
+    const run = yield* runToList(ks, id);
+    const folder = run === undefined ? undefined : (yield* facingNow(home, ks, id, run)).find((one) => one.step === step);
+    return run === undefined || folder === undefined ? undefined : { run, folder };
+  });
+
+/** The rows of `paths`, a path with none said removed where Nemia removed the folder's files, as a listing would of a named file. */
+const namedAt = (home: string, ks: RowReads, id: string, step: string, paths: readonly string[]) =>
+  Effect.gen(function* () {
+    if (paths.length === 0) return [];
+    const rows = yield* rowsNamed(ks, id, step, paths);
+    const bare = [...new Set(paths)].filter((path) => !rows.has(path));
+    const removed = bare.length > 0 && (yield* facingOf(home, ks, id, step))?.folder.facts.removed === true;
+    const said = removed ? bare.flatMap((path) => judgedAs(path, null, { file: null, named: true, removing: true }) ?? []) : [];
+    return [...rows.values(), ...said];
+  });
+
+/** Two paths in the order SQLite keeps them, by their UTF-8 bytes, so a page read off the disk goes on in the rows. */
+const byBytes = (a: Product, b: Product) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path));
+
+/** Every file of a step's folder as it is on the disk now, judged against its rows. */
+const nowAt = (home: string, ks: RowReads, id: string, step: string, told: Told) =>
+  Effect.gen(function* () {
+    const found = yield* facingOf(home, ks, id, step);
+    if (found === undefined) return [];
+    const { folder } = found;
+    const said = yield* toldOf(folder, told);
+    const seen = yield* read(() => folderListed(home, id, step, said));
+    const rows = new Map((folder.row === undefined ? [] : yield* productsAt(ks, folder.row.id)).map((row) => [row.path, row]));
+    const missed = new Set(seen.missed);
+    return [...new Set([...rows.keys(), ...seen.files.keys(), ...missed])]
+      .flatMap((path) => {
+        const held = rows.get(path);
+        const file = seen.files.get(path) ?? null;
+        const now = judgedAs(path, held === undefined ? null : { ...held, compared: null }, {
+          file,
+          named: missed.has(path),
+          removing: folder.facts.removed,
+        });
+        return now === null ? [] : [{ path, state: now.state, size: now.size, writtenMs: now.writtenMs } satisfies Product];
+      })
+      .sort(byBytes);
+  });
+
+/** The files there are on the disk now at `paths`, judged against their rows: a path with neither has no entry. */
+const namedNowAt = (home: string, ks: RowReads, id: string, step: string, paths: readonly string[]) =>
+  Effect.gen(function* () {
+    if (paths.length === 0) return [];
+    const folder = (yield* facingOf(home, ks, id, step))?.folder;
+    const rows = yield* rowsNamed(ks, id, step, paths);
+    const seen = yield* read(() => filesNow(home, id, step, paths));
+    return [...new Set(paths)].flatMap((path) => {
+      const held = rows.get(path) ?? null;
+      const file = seen.get(path) ?? null;
+      const named = folder?.named === true;
+      if (held === null && file === null && !named) return [];
+      return judgedAs(path, held, { file, named, removing: folder?.facts.removed === true }) ?? [];
+    });
+  });
+
+/** What the top of a step's folder holds now. */
+const topNow = (home: string, id: string, step: string) => read(() => folderTop(home, id, step));
+
+/**
+ * One file opened, and its row made to say what became of it where it said kept and nothing is there (`fileOpened`): written where the run
+ * and its folder are as they were read, and announced under the run; overtaken, the file is looked at again.
+ */
+const openedAt = (home: string, { held, inside }: Marking, id: string, step: string, path: string) =>
+  Effect.gen(function* () {
+    const ks = yield* held;
+    for (;;) {
+      const at = ks === undefined ? undefined : yield* facingOf(home, ks, id, step);
+      const row = ks === undefined || at === undefined ? undefined : (yield* rowsNamed(ks, id, step, [path])).get(path);
+      const { found, bytes } = yield* read(() => fileFound(home, id, step, path));
+      const removing = at?.folder.facts.removed === true;
+      const from = at === undefined ? ('rows' as const) : fromOf(at.folder);
+      const opened = fileOpened({ held: row?.state ?? null, found, removing, working: from === 'disk' });
+      if (opened.said === 'served') return { said: opened.said, bytes: bytes ?? Buffer.alloc(0), from } satisfies ProductOpened;
+      const answer = { said: opened.said, bytes: null, from } satisfies ProductOpened;
+      const folder = at?.folder.row;
+      if (!opened.write || at === undefined || row === undefined || folder === undefined) return answer;
+      const write = productWritten(row, { file: null, named: true, removing });
+      const wrote = yield* inside((tx) =>
+        Effect.gen(function* () {
+          const { same } = yield* stillAt(tx, id, at.run);
+          if (!same) return true;
+          if ((yield* foldersAt(tx, id, at.run.created)).find((one) => one.id === folder.id)?.version !== folder.version) return false;
+          if (write.kind === 'put') yield* changesWritten(tx, id, at.run, [{ step, path, ...write.row }]);
+          yield* tx.rows.run('UPDATE product_folders SET version = version + 1 WHERE id = ?', [folder.id]);
+          yield* runPutIfThere(tx, id, 'products');
+          return true;
+        }),
+      );
+      if (wrote) return answer;
+    }
+  });
+
+/** How `files` compared to the base kept on their rows, each whose row still has the size and time of the file compared. */
+const comparedAt = ({ held, inside }: Marking, id: string, step: string, files: readonly ProductNamed[]) =>
+  Effect.gen(function* () {
+    const known = files.flatMap(({ path, size, writtenMs, compared }) =>
+      compared === null ? [] : [[path, size, writtenMs, compared.base, compared.at]],
+    );
+    if (known.length === 0 || (yield* held) === undefined) return;
+    yield* inside((tx) =>
+      tx.rows.run(
+        `UPDATE products SET base_ref = c.value ->> 3, at_base = c.value ->> 4
+         FROM json_each(?) AS c, runs AS r, product_folders AS f
+         WHERE r.namespace = '' AND r.name = ? AND f.run = r.name AND f.run_created = r.created_revision AND f.step = ?
+           AND products.folder = f.id AND products.path = c.value ->> 0 AND products.state = 'kept'
+           AND products.size = c.value ->> 1 AND products.written_ms = c.value ->> 2`,
+        [JSON.stringify(known), id, step],
+      ),
+    );
   });
 
 /**
@@ -312,10 +575,20 @@ const foldersOf = (ks: Keyspace, id: string) =>
  * @param marking Where a write runs inside one transaction, and where a read reads.
  */
 export const productMethods = (home: string, marking: Marking) => {
+  const from = <A, E>(ask: (ks: Keyspace) => Effect.Effect<A, E>, none: A) =>
+    Effect.flatMap(marking.held, (ks) => (ks === undefined ? Effect.succeed(none) : ask(ks)));
   const methods: ProductMethods = {
-    due: () => Effect.flatMap(marking.held, (ks) => (ks === undefined ? Effect.succeed([]) : runsToLookAt(ks))),
+    due: () => from<readonly string[], never>(runsToLookAt, []),
     list: (id, told) => listed(home, marking, id, told),
-    of: (id) => Effect.flatMap(marking.held, (ks) => (ks === undefined ? Effect.succeed([]) : foldersOf(ks, id))),
+    standing: (id) => from<readonly FolderStands[], never>((ks) => standingAt(home, ks, id), []),
+    keeps: (id) => from((ks) => keepsAny(ks, id), false),
+    page: (id, step, first, limit) => from<ProductPage, never>((ks) => pageAt(ks, id, step, first, limit), { items: [], next: null }),
+    named: (id, step, paths) => from<readonly ProductNamed[], never>((ks) => namedAt(home, ks, id, step, paths), []),
+    top: (id, step) => topNow(home, id, step),
+    now: (id, step, told) => from<readonly Product[], Refusal>((ks) => nowAt(home, ks, id, step, told), []),
+    namedNow: (id, step, paths) => from<readonly ProductNamed[], never>((ks) => namedNowAt(home, ks, id, step, paths), []),
+    opened: (id, step, path) => openedAt(home, marking, id, step, path),
+    compared: (id, step, files) => comparedAt(marking, id, step, files),
   };
   return methods;
 };

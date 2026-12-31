@@ -9,7 +9,7 @@ import { RunHolding, RunWaiting, StepUsed } from './run.ts';
 import { Blocker, ServedAct } from './remedy.ts';
 import { GateChanges, GateFiles, LoadedSkill, relativePath, saidOfFile } from './run-step.ts';
 import { StepAsk } from './step-ask.ts';
-import { DECIDE_LABELS, LESSON_STATES } from './words.ts';
+import { DECIDE_LABELS, GONE_STATES, LESSON_STATES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
 const Strings = List(Schema.String);
@@ -275,6 +275,11 @@ export type StepQuestions = typeof StepQuestions.Type;
 export const DecisionFile = Schema.Struct({
   path: Schema.String.annotate({ description: 'The path of the file, as the closeout named it.' }),
   relativePath,
+  state: Schema.optionalKey(
+    Schema.Literals(GONE_STATES).annotate({
+      description: 'Why its bytes are gone: removed by Nemia, or lost; absent for a file that is there, and for one nothing is known of.',
+    }),
+  ),
   ...saidOfFile,
 }).annotate({ identifier: 'DecisionFile' });
 export type DecisionFile = typeof DecisionFile.Type;

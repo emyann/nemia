@@ -1,5 +1,7 @@
 /** The closed words. */
 export {
+  PRODUCT_STATES,
+  type ProductState,
   ANSWER_VIA,
   ARTIFACT_KINDS,
   type ArtifactKind,

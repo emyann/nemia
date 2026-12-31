@@ -65,11 +65,11 @@ const fileOpenedSpec = spec<(file: FileOpening) => FileOpened>({
     },
     whatWentSaysWhich: {
       description: 'A file whose row says removed or lost, and which is not there, is said to be so',
-      condition: ({ input: [f], output }) =>
-        f.found !== 'nothing' || f.held === null || f.held === 'kept' || output.said === f.held,
+      condition: ({ input: [f], output }) => f.found !== 'nothing' || f.held === null || f.held === 'kept' || output.said === f.held,
     },
     aKeptFileFoundGoneIsLost: {
-      description: 'A file kept by its row with nothing at its path is lost, or removed where Nemia removes the files, once nobody works there',
+      description:
+        'A file kept by its row with nothing at its path is lost, or removed where Nemia removes the files, once nobody works there',
       condition: ({ input: [f], output }) =>
         f.found !== 'nothing' || f.held !== 'kept' || f.working || output.said === (f.removing ? 'removed' : 'lost'),
     },
@@ -81,8 +81,7 @@ const fileOpenedSpec = spec<(file: FileOpening) => FileOpened>({
     },
     aRowIsWrittenOnce: {
       description: 'A row is written exactly where it says kept and the file is said to be removed or lost',
-      condition: ({ input: [f], output }) =>
-        output.write === (f.held === 'kept' && (output.said === 'removed' || output.said === 'lost')),
+      condition: ({ input: [f], output }) => output.write === (f.held === 'kept' && (output.said === 'removed' || output.said === 'lost')),
     },
   },
 });

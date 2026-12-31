@@ -38,7 +38,9 @@ import { pauseAsksVoid } from '../retry/index.ts';
 import { runsDir } from '../store-files/paths.store.ts';
 import { collectArtifacts, filesLacked, handCloseout } from '../artifacts/artifacts.store.ts';
 import { filesPaired } from '../file-before/file-before.store.ts';
-import { filesNamed } from '../resource/files.store.ts';
+import { workFolderOf } from '../resource/files.store.ts';
+import { filesNamed, nameUnder } from '../resource/step-files.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 import { headsFor, headsNow, standingSnapshot, type PassStanding } from '../standing/standing.verb.ts';
 import { restBlockers, type RestFacts } from '../rest/index.ts';
 import { conditionDueAt } from '../condition/condition.ts';
@@ -486,7 +488,12 @@ const handOffAll = Effect.fnUntraced(function* (run: Run, r: RunRead, place: Pla
     const step = r.steps.find((s) => s.name === name);
     const said = r.signedOff(name);
     if (!step || !said) continue;
-    const [paired = []] = yield* filesPaired(home, place, run, name, [filesNamed(home, run, name, said)]);
+    const dir = artifactsDir(home, run, name);
+    const files = filesNamed(dir, said, workFolderOf(run, name));
+    const paths = files.flatMap((file) => nameUnder(file.path, dir) ?? []);
+    const there = yield* door.products.namedNow(RunId.read(run.id), name, paths);
+    const rows = new Map(there.map((file) => [file.path, file]));
+    const [paired = []] = (yield* filesPaired(home, place, run, name, [files], rows)).paired;
     collected.push(...handCloseout(home, run, step, said, paired));
   }
   return { collected, marked };

@@ -53,9 +53,10 @@ test("a step's file is read off the run the store lists, never off a path made o
   fs.writeFileSync(path.join(dir, 'notes.md'), 'notes');
   const asked = { step: 'implement', name: 'notes.md' };
   assert.equal((await runWith(noEngine(), STEP_FILE.handler({ runId: started.id, ...asked }))).file?.toString(), 'notes');
-  assert.deepEqual(await runWith(noEngine(), STEP_FILE.handler({ runId: `x/../${started.id}`, ...asked })), { folder: null, file: null });
+  assert.deepEqual(await runWith(noEngine(), STEP_FILE.handler({ runId: `x/../${started.id}`, ...asked })), { folder: null, file: null, said: 'absent' });
   assert.deepEqual(await runWith(noEngine(), STEP_FILE.handler({ runId: started.id, ...asked, from: 'folder' })), {
     folder: null,
     file: null,
+    said: 'absent',
   });
 });

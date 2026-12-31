@@ -1873,7 +1873,7 @@ Its arguments:
     forgotten whole, with every step's tries (nemia delete --help)
 ```
 
-Removes one object of a kind, by its name: the kind's own delete, found through discovery. A run is forgotten whole, whatever started it. A factory is deleted with its runs, over time: the call answers removing, and the read of its deletion says when it is over. To remove a single try, a run started from an agent's page, name that run: it is a run of its own, and no other goes with it. One try of a step is not removed alone.
+Removes one object of a kind, by its name: the kind's own delete, found through discovery. A run is forgotten whole, whatever started it. A factory is deleted with its runs, over time: the call answers removing; the same call again answers how far it is, with the files kept and the transcripts left so far, and NotFound once it is over. Its kept files are then listed by get products in the default namespace. To remove a single try, a run started from an agent's page, name that run: it is a run of its own, and no other goes with it. One try of a step is not removed alone.
 
 Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
 

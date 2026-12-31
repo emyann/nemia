@@ -51,7 +51,8 @@ export async function deletedFactory(first: FactoryDeletion) {
   try {
     let now = first;
     while (now.state === 'removing') {
-      for (const line of now.waiting.map(({ run, why }) => `waiting on ${run}: ${why}\n`)) {
+      const stopped = now.message === undefined ? [] : [`stopped, and tried again: ${now.message}\n`];
+      for (const line of [...now.waiting.map(({ run, why }) => `waiting on ${run}: ${why}\n`), ...stopped]) {
         if (!said.has(line)) process.stderr.write(line);
         said.add(line);
       }

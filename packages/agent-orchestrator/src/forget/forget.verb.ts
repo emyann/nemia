@@ -141,10 +141,9 @@ export const forgetRun = Effect.fn('forget')(function* (id: string, how: ForgetH
     return unread;
   }
   const place = read && 'inventory' in read ? read : undefined;
-  if (fate === 'keep')
-    yield* (yield* RunDoor).products
-      .listWhole(RunId.read(id), toldTo(e))
-      .pipe(Effect.catchCause((cause) => Effect.fail(unlistedRefusal(id, whyOf(cause)))));
+  yield* (yield* RunDoor).products
+    .listWhole(RunId.read(id), toldTo(e))
+    .pipe(Effect.catchCause((cause) => (fate === 'keep' ? Effect.fail(unlistedRefusal(id, whyOf(cause))) : Effect.void)));
   const products = { fate, ...(yield* (yield* RunDoor).products.counted(RunId.read(id))) };
   const taskIds = yield* forgottenIds(e, run);
   yield* (yield* RunDoor).forgetting.write(RunId.read(id), taskIds);

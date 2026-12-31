@@ -32,9 +32,11 @@ export function sayWritten(written: Written, name: string, open?: () => void, no
  * Say that a run was removed, and how many transcripts stay where they are, as one in the person's own harness folder does: said until it
  * is put away, with a press that copies their paths.
  * @param id The run's id.
- * @param left The transcripts the removal left, as the api answers them.
+ * @param transcripts What became of its transcripts, as the api answers it.
  */
-export function sayRemoved(id: string, left: RunTranscripts['left']) {
+export function sayRemoved(id: string, { left, waiting = 0 }: RunTranscripts) {
+  if (left.length === 0 && waiting > 0)
+    return snackbar(`${WRITTEN.removed(id)}. Its session is still ending: a transcript in your own folder stays.`, { close: true });
   if (left.length === 0) return sayWritten('removed', id);
   const own = left.every((one) => one.reason === 'UsersOwn') ? ' in your own folder' : '';
   snackbar(`${WRITTEN.removed(id)}. ${left.length === 1 ? 'A transcript stays' : `${left.length} transcripts stay`}${own}.`, {

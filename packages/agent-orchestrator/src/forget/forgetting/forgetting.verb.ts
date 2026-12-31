@@ -7,7 +7,7 @@
  * door's `forgetting`), so a
  * pass reads it again until nothing of it is left: nothing is carried between passes.
  */
-import { Cause, Effect, Result } from 'effect';
+import { Cause, Effect, Exit, Result } from 'effect';
 import { EngineService, ForgetRefused, type ForgetReport } from '../../runtime-client.ts';
 import { engineWords, forgettingDone, forgettingOf, forgettingRefused, type EngineAnswer, type TaskKept } from './forgetting.ts';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -90,7 +90,7 @@ export type ForgettingLine = { text: string; warn?: true };
  * lifted when none is left (`forgetTasks`). A marker beside a record is a `nemia delete runs` not finished, and is not
  * touched: the run is still
  * listed, and its views are read. Answers a line for each run the engine forgot something of, or refused; none when there is no marker,
- * and then the engine is not asked. Never fails: what fails is a line.
+ * and then the engine is not asked. A run whose files do not go keeps its marker, and stops no other. Never fails: what fails is a line.
  */
 export const finishForgetting = () =>
   Effect.gen(function* () {
@@ -99,7 +99,12 @@ export const finishForgetting = () =>
       if (yield* (yield* RunDoor).runs.exists(RunId.read(id))) continue;
       const taskIds = yield* (yield* RunDoor).forgetting.read(RunId.read(id));
       if (!taskIds) continue;
-      yield* removeKeyed(yield* StoreRoot, id, { taskIds, fate: 'delete' });
+      const files = yield* Effect.exit(removeKeyed(yield* StoreRoot, id, { taskIds, fate: 'delete' }));
+      if (Exit.isFailure(files)) {
+        yield* engineForgetting(taskIds, { yes: true });
+        said.push({ text: `${id} (removed): its files could not be removed: ${(Cause.squash(files.cause) as Error).message}`, warn: true });
+        continue;
+      }
       const forgetting = yield* forgetTasks(id, taskIds);
       const refused = forgettingRefused(forgetting);
       if (forgetting.forgotten.length || refused)

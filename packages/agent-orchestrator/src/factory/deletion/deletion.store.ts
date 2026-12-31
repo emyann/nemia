@@ -21,7 +21,8 @@ export const FACTORY_DELETIONS_PREFIX = tableKeyOf('factory_deletions', '', '');
 
 /**
  * A deletion as its row holds it: what was asked, when and by whom; how many runs the factory had then; the files kept, known once the
- * factory's row is gone; the transcripts left; and why each run a pass could not remove is still there.
+ * factory's row is gone; the transcripts left; why each run a pass could not remove is still there; and why the last pass
+ * stopped, where it failed.
  */
 const DeletionSchema = Schema.Struct({
   factory: Schema.String,
@@ -34,6 +35,7 @@ const DeletionSchema = Schema.Struct({
   kept: Schema.NullOr(FactoryDeletion.fields.kept),
   transcripts: FactoryDeletion.fields.transcripts,
   waiting: FactoryDeletion.fields.waiting,
+  message: FactoryDeletion.fields.message,
 });
 export type Deletion = typeof DeletionSchema.Type;
 
@@ -44,7 +46,11 @@ const deletionIn = Schema.decodeUnknownSync(Schema.fromJsonString(DeletionSchema
 export type DeletionAsk = { readonly products: ProductsFate; readonly cancelRuns: boolean; readonly by?: Actor };
 
 /** What a pass learned: the transcripts one run's removal left, and why each run it could not remove stays. */
-export type DeletionLearned = { readonly transcripts?: FactoryDeletion['transcripts']; readonly waiting?: FactoryDeletion['waiting'] };
+export type DeletionLearned = {
+  readonly transcripts?: FactoryDeletion['transcripts'];
+  readonly waiting?: FactoryDeletion['waiting'];
+  readonly message?: string;
+};
 
 /** What is left of a factory being deleted: its deletion, whether its own row is there, and its runs. */
 export type FactoryLeft = { readonly deletion: Deletion; readonly factoryThere: boolean } & FactoryRunsLeft;
@@ -58,15 +64,12 @@ const deletionPut = (tx: KeyTxn, deletion: Deletion) =>
   putDocRow(tx, 'factory_deletions', deletion.factory, { state: deletion.state, doc: JSON.stringify(deletion) });
 
 /**
- * Whether the factory is being deleted, so nothing is started or made under its name.
+ * Whether the factory is deleted, its delete under way or over, so no run is filed in it: a factory made again under the name drops the row.
  * @param tx The transaction that would make it.
  * @param factory The factory's name.
  */
-export const deletionUnderway = (tx: RowReads, factory: string) =>
-  Effect.map(
-    tx.rows.all("SELECT 1 FROM factory_deletions WHERE namespace = '' AND name = ? AND state = 'removing'", [factory]),
-    (rows) => rows.length > 0,
-  );
+export const factoryIsDeleted = (tx: RowReads, factory: string) =>
+  Effect.map(tx.rows.all("SELECT 1 FROM factory_deletions WHERE namespace = '' AND name = ?", [factory]), (rows) => rows.length > 0);
 
 /**
  * The row of a delete that is over dropped, in the transaction that makes a factory of the name again; refused while it is under way.
@@ -95,7 +98,7 @@ export const deletionKept = (tx: KeyTxn, factory: string, kept: FactoryDeletion[
   );
 
 /** A delete refused for the runs of the factory that are not finished, named, and the same delete that cancels them. */
-const unfinishedRefusal = (factory: string, runs: readonly string[]) =>
+const unfinishedRefusal = (factory: string, runs: readonly string[], products: ProductsFate) =>
   new Conflict({
     message: `the factory ${factory} has ${runs.length} ${runs.length === 1 ? 'run' : 'runs'} not finished: ${runs.join(', ')}. Wait for them, or cancel them with the delete. Nothing was removed.`,
     details: {
@@ -103,7 +106,7 @@ const unfinishedRefusal = (factory: string, runs: readonly string[]) =>
       name: factory,
       users: [...runs],
       causes: [{ reason: 'InFlight' }],
-      remedies: deleteUnfinishedFixes(factory),
+      remedies: deleteUnfinishedFixes(factory, products),
     },
   });
 
@@ -134,6 +137,7 @@ const servedOf = (tx: RowReads, deletion: Deletion) =>
         : {}),
       transcripts,
       waiting: over ? [] : [...unfinished, ...others],
+      ...(over || deletion.message === undefined ? {} : { message: deletion.message }),
     } satisfies FactoryDeletion;
   });
 
@@ -161,6 +165,7 @@ export const deletionAsked = <E>(tx: KeyTxn, factory: string, ask: DeletionAsk, 
         unfinishedRefusal(
           factory,
           unfinished.map(({ run }) => run),
+          ask.products,
         ),
       );
     const next: Deletion = underway ?? {
@@ -226,20 +231,23 @@ export const deletionLeft = (tx: Parameters<typeof docRow>[0] & RowReads, factor
  * What a pass learned written on the deletion, where it says anything new: a write that says the same would wake the pass for nothing.
  * @param tx The transaction.
  * @param factory The factory's name.
- * @param learned The transcripts one more run left, and the runs that stay.
+ * @param learned The transcripts one more run left, the runs that stay, and why the pass failed.
  */
 export const deletionLearned = (tx: KeyTxn, factory: string, learned: DeletionLearned) =>
   Effect.gen(function* () {
     const deletion = yield* deletionRow(tx, factory);
     if (deletion === undefined) return;
     const { left, folders } = learned.transcripts ?? { left: 0, folders: [] };
+    const { message: before, ...rest } = deletion;
+    const message = learned.message ?? (learned.waiting === undefined ? before : undefined);
     const next: Deletion = {
-      ...deletion,
+      ...rest,
       transcripts: {
         left: deletion.transcripts.left + left,
         folders: [...new Set([...deletion.transcripts.folders, ...folders])].sort(),
       },
       waiting: learned.waiting ?? deletion.waiting,
+      ...(message === undefined ? {} : { message }),
     };
     if (JSON.stringify(next) !== JSON.stringify(deletion)) yield* deletionPut(tx, next);
   });

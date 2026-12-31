@@ -77,7 +77,7 @@ import { runKey, RUN_MARKERS } from './run-keys.ts';
 import { askName, askNamed, cardClaimNamed, childClaimNamed, runNamed, runPartNamed, spentAskNamed } from './run-names.ts';
 import { triesFiled, triesForgotten, triesSettled } from './tries.store.ts';
 import { productsForgotten, productsHeldOf, productsHoldName } from '../store-files/products-gone.store.ts';
-import { deletionUnderway } from '../factory/deletion/deletion.store.ts';
+import { factoryIsDeleted } from '../factory/deletion/deletion.store.ts';
 import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, standsAt, type AskRow } from './rows.store.ts';
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
@@ -112,13 +112,13 @@ export const nameKept = (id: string) =>
   });
 
 /**
- * A run started in a factory whose delete is under way, as a refusal.
+ * A run started in a factory whose delete is under way or over, as a refusal.
  * @param factory The factory's name.
  */
 export const factoryGoing = (factory: string) =>
   new Conflict({
     details: { kind: 'Factory', name: factory, causes: [{ reason: 'Removing' }], remedies: factoryGoingFixes() },
-    message: `the factory ${factory} is being deleted, and starts no run: start it in another factory.`,
+    message: `the factory ${factory} is deleted, and starts no run: start it in another factory.`,
   });
 
 /**
@@ -547,7 +547,7 @@ function createdRun(open: Opened) {
           Effect.gen(function* () {
             if ((yield* runRow(tx, run.id)) !== undefined) return yield* Effect.fail(runTaken(run.id));
             if (yield* productsHoldName(tx, run.id)) return yield* Effect.fail(nameKept(run.id));
-            if (run.factory !== undefined && (yield* deletionUnderway(tx, run.factory)))
+            if (run.factory !== undefined && (yield* factoryIsDeleted(tx, run.factory)))
               return yield* Effect.fail(factoryGoing(run.factory));
             const place = by === undefined ? undefined : { parent: by.run, node: by.node, part: by.part ?? '' };
             if (place !== undefined) {

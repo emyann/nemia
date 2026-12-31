@@ -11,6 +11,7 @@ import { Effect } from 'effect';
 import { aDeletionStore, MILL } from '../../../test/deletion-stage.ts';
 import { runOf } from '../../../test/products-stage.ts';
 import { forgetRun } from '../../forget/forget.verb.ts';
+import { RunId } from '../../record/record.model.ts';
 import { productName } from '../../store-files/product-list.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { factoryDeleted, factoryDeletion, REMOVED_A_PASS } from './deletion.verb.ts';
@@ -168,6 +169,51 @@ describe('while a factory is being deleted', () => {
       ),
     );
     assert.equal(made?._tag, 'Conflict');
+  });
+
+  test('REFUSED: a run filed once its delete is over, as by a start that read the factory before', async () => {
+    const s = await aDeletionStore();
+    await s.factory();
+    assert.equal((await s.run(asked())).state, 'removed');
+    const started = await s.refused(s.door.runs.create({ ...runOf({}, 'r-9'), factory: MILL }));
+    assert.deepEqual(started?.details?.causes, [{ reason: 'Removing' }]);
+  });
+
+  test('a file kept before that cannot be removed is said on the deletion, until it can', async () => {
+    const s = await milled();
+    await s.run(forgetRun('r-1', { products: 'keep' }));
+    const at = path.join(s.home, 'runs', 'r-1', 'artifacts', 'make');
+    fs.chmodSync(at, 0o500);
+    try {
+      await s.run(asked({ products: 'delete' }));
+      await s.passes();
+      const waits = await s.run(factoryDeletion(MILL));
+      assert.deepEqual([waits.state, waits.waiting, typeof waits.message], ['removing', [], 'string']);
+    } finally {
+      fs.chmodSync(at, 0o755);
+    }
+    await s.passes();
+    const over = await s.run(factoryDeletion(MILL));
+    assert.deepEqual([over.state, over.message], ['removed', undefined]);
+  });
+
+  test('a deleted run whose files cannot be removed holds back no other', async () => {
+    const s = await aDeletionStore();
+    const [stuck, next] = ['b-1', 'b-2'].map((id) => path.join(s.home, 'runs', id, 'inputs'));
+    for (const at of [stuck, next]) {
+      fs.mkdirSync(at, { recursive: true });
+      fs.writeFileSync(path.join(at, 'card.md'), 'the card');
+    }
+    for (const id of ['b-1', 'b-2']) await s.run(s.door.forgetting.write(RunId.read(id), []));
+    fs.chmodSync(stuck, 0o500);
+    try {
+      await s.passes();
+      assert.deepEqual([fs.existsSync(stuck), fs.existsSync(next)], [true, false]);
+    } finally {
+      fs.chmodSync(stuck, 0o755);
+    }
+    await s.passes();
+    assert.equal(fs.existsSync(stuck), false);
   });
 
   test('a run whose files do not read stays, with why, and so does the factory, until they do', async () => {

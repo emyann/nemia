@@ -129,6 +129,10 @@ const transcriptWords = ({ transcripts: { left } }: RunRemoved) =>
         .map(({ path, reason, tasks }) => `${path} (${LEFT_WHY[reason]}${tasks?.length ? `: ${tasks.join(', ')}` : ''})`)
         .join(', ')}`;
 
+/** What becomes of the transcripts of the sessions still ending, which nothing could be told of yet. */
+const endingWords = ({ transcripts: { waiting = 0 } }: RunRemoved) =>
+  waiting === 0 ? '' : 'its transcripts go once its sessions end, but those in your own folder stay';
+
 /**
  * The one line `nemia delete runs` prints of a run it forgot: what it did with the run, the files kept, what the engine did with its tasks,
  * and each transcript left.
@@ -136,5 +140,5 @@ const transcriptWords = ({ transcripts: { left } }: RunRemoved) =>
  */
 export function forgottenLine(r: RunRemoved) {
   const engine = r.engine ? engineWords(r.engine, r.id) : '';
-  return [storeLine(r), keptWords(r), engine, transcriptWords(r)].filter(Boolean).join('; ');
+  return [storeLine(r), keptWords(r), engine, transcriptWords(r), endingWords(r)].filter(Boolean).join('; ');
 }

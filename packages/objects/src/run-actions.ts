@@ -750,6 +750,9 @@ export const RunTranscripts = Schema.Struct({
       tasks: Schema.optionalKey(Strings.annotate({ description: 'The tasks still kept that name its session, where that is why.' })),
     }),
   ).annotate({ description: 'The transcripts left where they are.' }),
+  waiting: Schema.optionalKey(
+    describedNumber('How many of its sessions are still ending: their transcripts go later, but those in your own harness folder stay.'),
+  ),
 }).annotate({ description: "What became of the transcripts of the run's sessions." });
 export type RunTranscripts = typeof RunTranscripts.Type;
 

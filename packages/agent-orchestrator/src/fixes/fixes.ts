@@ -4,6 +4,7 @@
  * wrong. A way out is commands of the commands table, the refused call made again with what changes in it, or a hint where no command is
  * the fix; each is judged as it is built (`refusalRemedies`), so one that names what the table no longer has is left out. Pure.
  */
+import type { ProductsFate } from 'objects';
 import {
   ACT_WORDS,
   type Act,
@@ -115,12 +116,22 @@ export const editFactory = (factory: string) => ({ command: 'edit', args: { reso
 /**
  * A factory's delete refused for its runs that are not finished: the same delete, which cancels them first.
  * @param factory The factory's name.
+ * @param products What the refused delete does with the files.
  */
-export const deleteUnfinishedFixes = (factory: string) =>
+export const deleteUnfinishedFixes = (factory: string, products: ProductsFate) =>
   served([
     {
       name: 'Cancel the runs and delete it',
-      acts: [{ command: 'delete', args: { resource: { value: `factories/${factory}` }, cancelRuns: { value: true } } }],
+      acts: [
+        {
+          command: 'delete',
+          args: {
+            resource: { value: `factories/${factory}` },
+            ...(products === 'delete' ? { products: { value: products } } : {}),
+            cancelRuns: { value: true },
+          },
+        },
+      ],
     },
   ]);
 

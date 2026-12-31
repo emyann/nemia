@@ -23,5 +23,8 @@ export const forgottenOf = (f: Forgot) => ({
   ...(f.folder ? { folder: true as const } : {}),
   ...(f.unfrozen !== undefined ? { unfrozen: f.unfrozen } : {}),
   products: f.products ?? { fate: 'delete' as const, files: 0, bytes: 0 },
-  transcripts: f.engine?.transcripts ?? { removed: 0, bytes: 0, left: [] },
+  transcripts: {
+    ...(f.engine?.transcripts ?? { removed: 0, bytes: 0, left: [] }),
+    ...(f.engine?.waiting.length ? { waiting: f.engine.waiting.length } : {}),
+  },
 });

@@ -49,6 +49,11 @@ export const FactoryDeletion = Schema.Struct({
       why: Schema.String.annotate({ description: 'Why it is still there, and what would let it go.' }),
     }),
   ).annotate({ description: 'The runs it waits on, each with why; tried again until they go.' }),
+  message: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'Why the last pass stopped, where it failed on something other than a run; tried again by itself.',
+    }),
+  ),
 }).annotate({ identifier: 'FactoryDeletion' });
 export type FactoryDeletion = typeof FactoryDeletion.Type;
 

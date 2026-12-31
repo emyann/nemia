@@ -337,7 +337,7 @@ const deletionAsked = (name: string, { products, cancelRuns }: { readonly produc
     const by = actorOf(s.caller);
     return s.inRequest(
       factoryDeleted(name, {
-        cancelRuns: cancelRuns !== undefined,
+        cancelRuns: cancelRuns === 'true',
         ...(products === undefined ? {} : { products }),
         ...(by === undefined ? {} : { by }),
       }),

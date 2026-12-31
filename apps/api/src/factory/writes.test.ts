@@ -76,6 +76,7 @@ describe('a person deletes a factory: the delete is asked, a pass carries it out
         steps: { write: { taskId: null } },
       };
       plantRun(root, 'r-gone', JSON.stringify(unfinished));
+      assert.equal((await send('DELETE', '/api/factories/gone?cancelRuns=false')).status, 409);
       const asked = await answered<FactoryDeletion>(send('DELETE', '/api/factories/gone?cancelRuns=true'));
       assert.deepEqual([asked.name, asked.state, asked.products, asked.cancelRuns], ['gone', 'removing', 'keep', true]);
       assert.equal((await answered<Factory>(app.request('/api/factories/gone'))).metadata.deletionTimestamp, asked.askedAt);

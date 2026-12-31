@@ -30,7 +30,7 @@ export function RemoveRun({ id, onClose, leave = false }: { id: string; onClose:
     mutationFn: () => namespaceNow().then((ns) => removeRun(ns, id, fate)),
     onSuccess: async ({ transcripts }) => {
       onClose();
-      sayRemoved(id, transcripts.left);
+      sayRemoved(id, transcripts);
       if (leave) await navigate({ to: '/runs' });
       queryClient.removeQueries({ queryKey: ['runs', id], exact: true });
       await runsMoved(queryClient);

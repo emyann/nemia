@@ -150,11 +150,16 @@ const deletedOnce = Effect.fn('factoryDeletedOnce')(function* (factory: string) 
   }
 });
 
-/** One factory's delete carried on (`deletedOnce`), a failure of it said: the next pass goes on with it. */
+/** One factory's delete carried on (`deletedOnce`), a failure of it said and written on the deletion: the next pass goes on with it. */
 const carriedOn = (factory: string) =>
   deletedOnce(factory).pipe(
     Effect.catchCause((cause) =>
-      Effect.as(Effect.logWarning(`the delete of the factory ${factory} stopped, and goes on by itself: ${whyOf(cause)}`), false),
+      Effect.gen(function* () {
+        yield* Effect.logWarning(`the delete of the factory ${factory} stopped, and goes on by itself: ${whyOf(cause)}`);
+        const { deletions } = yield* FactoryDoor;
+        yield* Effect.ignoreCause(deletions.learned(FactoryName.read(factory), { message: whyOf(cause) }));
+        return false;
+      }),
     ),
   );
 

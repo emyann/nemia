@@ -18,7 +18,7 @@ describe('a run deleted, its files with it or kept', () => {
     const s = await aDeletionStore();
     await s.made();
     const forgot = await s.run(forgetRun(ID));
-    assert.deepEqual([forgot.kind, forgot.products], ['forgotten', { fate: 'delete', files: 0, bytes: 0 }]);
+    assert.deepEqual([forgot.kind, forgot.products], ['forgotten', { fate: 'delete', files: 2, bytes: 19 }]);
     assert.deepEqual(s.onDisk(), []);
     assert.deepEqual(await s.listed(), []);
   });

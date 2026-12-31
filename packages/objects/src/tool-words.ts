@@ -546,7 +546,7 @@ const GENERAL_SAID: Readonly<Record<GeneralVerb, string>> = {
     'The last line of the answer says what was done, <plural>/<name> created, configured or unchanged, ending (dry run) where nothing was written.',
   ].join(' '),
   delete:
-    "Removes one object of a kind, by its name: the kind's own delete, found through discovery. A run is forgotten whole, whatever started it. A factory is deleted with its runs, over time: the call answers removing, and the read of its deletion says when it is over. To remove a single try, a run started from an agent's page, name that run: it is a run of its own, and no other goes with it. One try of a step is not removed alone.",
+    "Removes one object of a kind, by its name: the kind's own delete, found through discovery. A run is forgotten whole, whatever started it. A factory is deleted with its runs, over time: the call answers removing; the same call again answers how far it is, with the files kept and the transcripts left so far, and NotFound once it is over. Its kept files are then listed by get products in the default namespace. To remove a single try, a run started from an agent's page, name that run: it is a run of its own, and no other goes with it. One try of a step is not removed alone.",
   label: "Edits the labels of a run or a card, in kubectl's words: the kind's own labels route, found through discovery.",
   copy: "Copies a library item of a kind, by its name: the kind's own copy route, found through discovery.",
 };

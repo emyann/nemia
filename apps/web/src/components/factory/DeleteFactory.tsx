@@ -109,7 +109,7 @@ function Question({ name, onCancel }: { name: string; onCancel: () => void }) {
 }
 
 /** How far the delete is: the runs left, and each it waits on with why. */
-function Progress({ deletion: { runs, waiting }, onClose }: { deletion: FactoryDeletion; onClose: () => void }) {
+function Progress({ deletion: { runs, waiting, message }, onClose }: { deletion: FactoryDeletion; onClose: () => void }) {
   return (
     <div data-delete-progress={runs.left} className="flex min-w-0 flex-col gap-4">
       <PendingLine at="now">{runs.left === 0 ? 'Deleting…' : `Deleting… ${runsWords(runs.left)} left`}</PendingLine>
@@ -123,6 +123,11 @@ function Progress({ deletion: { runs, waiting }, onClose }: { deletion: FactoryD
           ))}
           <MoreRuns of={waiting.length} />
         </ul>
+      )}
+      {message !== undefined && (
+        <Body size="small" component="p" data-delete-stopped className="break-words">
+          Stopped, trying again: {message}
+        </Body>
       )}
       <Body size="small" component="p" colorRole="on-surface-variant">
         It goes on if you leave.

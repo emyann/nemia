@@ -262,7 +262,7 @@ export const StraysPruned = Schema.Struct({
     Schema.Struct({
       path: Schema.String.annotate({ description: "Where it is, from the store's root." }),
       bytes: describedNumber('What it holds, in bytes; 0 where it was not read.'),
-      checkout: Schema.Boolean.annotate({ description: 'Whether a git checkout is in it, which Nemia never removes.' }),
+      repository: Schema.Boolean.annotate({ description: 'Whether a git repository is in it, which Nemia never removes.' }),
       removed: Schema.Boolean.annotate({ description: 'Whether this call removed it.' }),
     }),
   ).annotate({ description: 'Each file or folder no run names that waited on a person.' }),
@@ -771,7 +771,7 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
     error: [BadRequest, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
-    "Removes the files and folders in the store that no run names and that wait on a person, as after a database is put back from an older copy; one that holds a git checkout is left. With preview, lists them and removes nothing. Refused to an agent's session (Forbidden, reason PersonOnly) but for a preview. Answers StraysPruned.",
+    "Removes the files and folders in the store that no run names and that wait on a person, as after a database is put back from an older copy; one that holds a git repository is left. With preview, lists them and removes nothing. Refused to an agent's session (Forbidden, reason PersonOnly) but for a preview. Answers StraysPruned.",
   ),
   HttpApiEndpoint.get('wall', '/api/wall', { success: Wall, error: readErrors }).annotate(
     OpenApi.Description,

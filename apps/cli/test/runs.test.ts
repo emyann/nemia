@@ -306,7 +306,7 @@ test('nemia prune --strays lists the files no run names that wait on a person, a
   const listed = await store.nemia(['prune', '--strays']);
   assert.equal(listed.code, 0, `${listed.out}${listed.err}`);
   assert.match(listed.out, /^runs\/r-newer {2}4 B$/m);
-  assert.match(listed.out, /^worktrees\/r-newer .*git checkout/m);
+  assert.match(listed.out, /^worktrees\/r-newer .*git repository/m);
   assert.ok(fs.existsSync(folder), 'nothing goes unasked');
   const removed = await store.nemia(['prune', '--strays', '--yes']);
   assert.equal(removed.code, 0, `${removed.out}${removed.err}`);

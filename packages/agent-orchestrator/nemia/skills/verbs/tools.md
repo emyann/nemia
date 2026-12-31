@@ -1287,7 +1287,7 @@ Its arguments:
     --strays, alone, is for the files in the store that no run names
     and that Nemia found but removes only on your word, as after its
     database is put back from an older copy: listed, then removed. A
-    git checkout among them is left: it is yours to remove.
+    folder that holds a git repository is left for you to remove.
 ```
 
 Lets go of what a run no longer needs: its lines, its worktrees and its files, keeping what cannot go yet with why; with preview, lists what it would free and removes nothing. Answers RunPruned.

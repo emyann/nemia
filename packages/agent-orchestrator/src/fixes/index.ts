@@ -24,6 +24,7 @@ export {
   noHandedCardFixes,
   noLogFixes,
   noProductFixes,
+  strayFixes,
   noRunFixes,
   notThereFixes,
   noWorkflowFixes,

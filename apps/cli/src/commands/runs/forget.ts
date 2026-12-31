@@ -117,8 +117,8 @@ async function removed(ready: readonly Ready[], payload: object, tally: Tally) {
 }
 
 /** A stray as `nemia prune --strays` lists it. */
-const strayLine = ({ path, bytes, checkout }: StraysPruned['strays'][number]) =>
-  `${path}  ${bytesWords(bytes)}${checkout ? '  left: a git checkout, yours to remove' : ''}`;
+const strayLine = ({ path, bytes, repository }: StraysPruned['strays'][number]) =>
+  `${path}  ${bytesWords(bytes)}${repository ? '  left: it holds a git repository, for you to remove' : ''}`;
 
 /** `nemia prune --strays [--yes]`: the files no run names that wait on a person, listed, then removed on `--yes` or a person's y. */
 async function strays(args: Args) {
@@ -129,7 +129,7 @@ async function strays(args: Args) {
     );
   const listed = (await asked(PRUNE_WORDS.name, (c) => c.server.pruneStrays({ payload: { preview: true } }))).strays;
   said(listed.map(strayLine));
-  const goes = listed.filter((one) => !one.checkout);
+  const goes = listed.filter((one) => !one.repository);
   if (goes.length === 0) {
     said(['nothing to prune: no file that no run names waits on you']);
     return 0;
@@ -140,7 +140,7 @@ async function strays(args: Args) {
     return 0;
   }
   const done = (await asked(PRUNE_WORDS.name, (c) => c.server.pruneStrays({ payload: {} }))).strays;
-  const left = done.filter((one) => !one.removed && !one.checkout);
+  const left = done.filter((one) => !one.removed && !one.repository);
   said([`${done.filter((one) => one.removed).length} removed`]);
   if (left.length === 0) return 0;
   throw new Refused(

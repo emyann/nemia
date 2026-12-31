@@ -6,6 +6,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
@@ -117,7 +118,7 @@ describe('bytes no row names go 7 days after the feed said them', () => {
     assert.deepEqual((await reasonsOf(s)).sort(), ['StrayFilesFound', 'StrayFilesFound', 'StrayFilesRemoved']);
     const { strays } = await prunedBy(s, 9, false);
     assert.deepEqual(
-      strays.map(({ path: at, checkout: git, removed }) => [at, git, removed]),
+      strays.map(({ path: at, repository, removed }) => [at, repository, removed]),
       [['worktrees/cloned', true, false]],
     );
     assert.ok(fs.existsSync(checkout));
@@ -349,7 +350,7 @@ describe('transcripts no task names', () => {
   test('those of a factory’s folder, a deleted one’s too, are found and go by the runtime 7 days later; a person’s own folder is never asked', async () => {
     const s = await settled();
     left(folderOf(s, 'deleted'), 'one');
-    left('/home/person/.claude', 'theirs');
+    left(path.join(os.homedir(), '.claude'), 'theirs');
     for (const day of [0, 6]) await sweepOn(s, day);
     assert.deepEqual(await straysFound(s), ['transcript claude/deleted/one']);
     assert.equal(engine().strays.length, 2);

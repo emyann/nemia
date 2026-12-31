@@ -31,7 +31,7 @@ export const PRUNE_WORDS = {
     '--strays, alone, is for the files in the store that no run names',
     'and that Nemia found but removes only on your word, as after its',
     'database is put back from an older copy: listed, then removed. A',
-    'git checkout among them is left: it is yours to remove.',
+    'folder that holds a git repository is left for you to remove.',
   ],
   spec: {
     positionals: [{ key: 'runId', takes: 'many', kind: 'name', port: RUN_NAMED }],

@@ -23,6 +23,7 @@ import {
   noHandedCardFixes,
   noLogFixes,
   noProductFixes,
+  strayFixes,
   noRunFixes,
   noWorkflowFixes,
   unknownRunFixes,
@@ -151,6 +152,7 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
   "noLogFixes('/store/daemon.log')": [noLogFixes('/store/daemon.log'), [[]]],
   "runInPlayFixes('r-1')": [runInPlayFixes('r-1'), [[], ['nemia cancel r-1']]],
   'noProductFixes()': [noProductFixes(), [[]]],
+  'strayFixes()': [strayFixes(), [['nemia prune --strays']]],
   'cardlessFixes()': [cardlessFixes(), [["nemia inbox add '<idea>'"]]],
   "rulesFixes('dev', START_CALL)": [rulesFixes('dev', START_CALL), [['nemia factory words dev --clear-rules', "nemia start '<brief>'"]]],
   "untrustedFixes('dev', cardStartCall('fix-it'))": [

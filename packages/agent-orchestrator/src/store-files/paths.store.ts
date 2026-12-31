@@ -447,9 +447,8 @@ export const strayLooked = async (home: string, kind: Exclude<StrayKind, 'transc
   const there = st?.isDirectory() === true;
   const trees =
     there && kind === 'run-worktrees' ? [place, ...(await fs.promises.readdir(place)).map((tree) => path.join(place, tree))] : [];
-  const checkout = await anyOf(
-    trees,
-    async (tree) => (await orGone(fs.promises.lstat(path.join(tree, '.git')).catch(notInFile), undefined)) !== undefined,
+  const checkout = await anyOf(trees, async (tree) =>
+    ((await orGone(fs.promises.readdir(tree).catch(notInFile), undefined)) ?? []).includes('.git'),
   );
   return { there, checkout, size: null };
 };

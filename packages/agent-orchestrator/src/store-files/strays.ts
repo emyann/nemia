@@ -92,7 +92,7 @@ export type StraySized = StrayName & { readonly size: number | null };
  * A stray's kind and name as one key.
  * @param stray The stray.
  */
-export const strayKey = ({ kind, name }: StrayName) => `${kind} ${name}`;
+export const strayKey = (stray: StrayName) => `${stray.kind} ${stray.name}`;
 
 /**
  * The name of a file in a step's files folder as a stray.
@@ -147,7 +147,7 @@ const PLACES: Readonly<Record<StrayKind, (name: string) => string>> = {
  * Where a person finds a stray, from the store's root.
  * @param stray The stray.
  */
-export const strayWhere = ({ kind, name }: StrayName) => PLACES[kind](name);
+export const strayWhere = (stray: StrayName) => PLACES[stray.kind](stray.name);
 
 /** How many strays a line of the feed names before it says how many more there are. */
 const NAMED = 5;

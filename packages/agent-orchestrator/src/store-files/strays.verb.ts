@@ -9,6 +9,7 @@ import type { StraysPruned } from 'objects';
 import type { ProposalCaller } from '../caller/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { harnessFoldersAt } from '../factory/harness-folder/harness-folders.store.ts';
+import { strayFixes } from '../fixes/index.ts';
 import type { FeedAppended } from '../feed/index.ts';
 import { committedLines } from '../feed/feed.verb.ts';
 import { declarationOf, HARNESSES } from '../harness/harness.ts';
@@ -208,8 +209,8 @@ export const straysSettled = Effect.fn('straysSettled')(function* (memory: Stray
 export const straysPruned = Effect.fn('straysPruned')(function* (caller: ProposalCaller, preview: boolean) {
   if (!preview && caller.kind !== 'user')
     return yield* new Forbidden({
-      message: "only a person lets the files no run names go, not an agent's session: type nemia prune --strays in your own shell.",
-      details: { causes: [{ reason: 'PersonOnly' }] },
+      message: "Only a person removes the files no run names, not an agent's session. Nothing was removed.",
+      details: { causes: [{ reason: 'PersonOnly' }], remedies: strayFixes() },
     });
   const home = yield* StoreRoot;
   const { products } = yield* RunDoor;
@@ -225,7 +226,7 @@ export const straysPruned = Effect.fn('straysPruned')(function* (caller: Proposa
     strays: looks.map((look) => ({
       path: strayWhere(look),
       bytes: look.size ?? 0,
-      checkout: look.checkout,
+      repository: look.checkout,
       removed: gone.has(strayKey(look)),
     })),
   } satisfies StraysPruned;

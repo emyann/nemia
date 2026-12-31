@@ -77,7 +77,8 @@ npx nemia-sdk build teller.ts --to ./my-add-on
 `--to` names the folder of a template or an add-on, the one that holds its `nemia.yaml`. The build writes two files there:
 
 - `carried/teller.mjs`, your program and all it imports, in one file;
-- `programs/teller/program.yaml`, what Nemia reads of it: the conditions it writes, the events it listens to, its duties and its settings.
+- `programs/teller/program.yaml`, what Nemia reads of it: the conditions it writes, the events it listens to, its duties, its settings
+  and its variables.
 
 Commit both. A factory takes a template as files and installs nothing. Declare each setting in the `nemia.yaml`, as for any program. In
 your CI, run the same line with `--check`: it writes nothing and fails where either file is not what your code makes.
@@ -108,12 +109,31 @@ be stopped, and called again.
 
 - `nemia.run(name)` reads a run.
 - `nemia.step(run, step)` reads the last try of a step, with what it signed off with.
-- `nemia.exec(run, command, { workdir, timeoutSeconds, startTimeoutSeconds, memoryRequest })` runs a shell line in a folder of the run,
+- `nemia.exec(run, command, { workdir, timeoutSeconds, startTimeoutSeconds, memoryRequest, env })` runs a shell line in a folder of the run,
   inside the wall. Run a branch's own code only this way. It answers `reason`, `exitCode`, `stdout` and `stderr`; only `Exited` says
   anything of the work. `NotAdmitted` means it did not start within `startTimeoutSeconds`, and `message` says what it waited for.
+  `env` hands the line keys the program's own `env` names, and no other.
 - `nemia.request(method, path, body)` makes any other call of the api.
 
 A refused call throws a `NemiaError`, with the `code` and the `reason` the api gave.
+
+## Give it a Secret
+
+Name a key of one of the factory's Secrets in `env`, and read its value in your hooks:
+
+```ts
+const issues = program({
+  name: 'issues',
+  description: 'Opens an issue for each failed run.',
+  env: { TRACKER_TOKEN: { valueFrom: { secretKeyRef: { name: 'tracker', key: 'token' } } } },
+});
+
+issues.on('RunFailed', async ({ event }) => openIssue(event, process.env.TRACKER_TOKEN));
+```
+
+The program starts once every key it names has a value, and its status says which one it waits for. A new value reaches it when it starts
+again: `nemia programs restart <factory> <program>`. The build runs your file without the values, so read them in a hook. A shared program
+can't name a Secret.
 
 ## What you can count on
 

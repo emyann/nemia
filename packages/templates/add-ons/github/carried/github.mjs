@@ -59,6 +59,7 @@ function program(says) {
       description: says.description,
       shared: says.shared ?? false,
       settings: says.settings ?? {},
+      env: says.env ?? {},
       events,
       conditions,
       duties
@@ -3529,7 +3530,8 @@ var declarationOf = (said) => {
         states: states.length === 0 ? void 0 : Object.fromEntries(states),
         listens: said.events.map(({ event, narrowed: { workflow, step, labels } }) => filled({ event, workflow, step, labels })),
         duties: said.duties.map(({ name, phase, optional }) => filled({ condition: name, phase, optional: optional || void 0 })),
-        settings: Object.keys(said.settings)
+        settings: Object.keys(said.settings),
+        env: Object.keys(said.env).length === 0 ? void 0 : said.env
       })
     }
   };

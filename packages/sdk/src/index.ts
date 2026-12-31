@@ -18,9 +18,11 @@ export type {
   Program,
   Remedy,
   Run,
+  SecretValue,
   Settings,
   SettingType,
   SettingTypes,
   Step,
+  Variables,
   Was,
 } from './types.ts';

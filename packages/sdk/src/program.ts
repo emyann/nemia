@@ -14,6 +14,7 @@ import type {
   Narrowed,
   Program,
   SettingTypes,
+  Variables,
 } from './types.ts';
 
 /** A hook on an event, and what it is narrowed to. */
@@ -46,6 +47,7 @@ export type Said = {
   readonly description: string;
   readonly shared: boolean;
   readonly settings: SettingTypes;
+  readonly env: Variables;
   readonly events: readonly EventHook[];
   readonly conditions: readonly ConditionHook[];
   readonly duties: readonly DutyHook[];
@@ -67,8 +69,8 @@ const named = (what: string, name: string) => {
 
 /**
  * A new program. Add its hooks, then export it as the file's default.
- * @param says What it is called, what it does in a sentence, whether factories share it, and the settings of the factory it reads, each
- * with its type.
+ * @param says What it is called, what it does in a sentence, whether factories share it, the settings of the factory it reads, each
+ * with its type, and the variables it is given.
  */
 export function program<const S extends SettingTypes = Readonly<Record<never, never>>>(says: {
   readonly name: string;
@@ -79,6 +81,11 @@ export function program<const S extends SettingTypes = Readonly<Record<never, ne
    */
   readonly shared?: boolean;
   readonly settings?: S;
+  /**
+   * The variables its process is given, each a text or a key of one of the factory's Secrets. It starts once every key has a value. A
+   * shared program names no Secret.
+   */
+  readonly env?: Variables;
 }) {
   named('program', says.name);
   const events: EventHook[] = [];
@@ -108,6 +115,7 @@ export function program<const S extends SettingTypes = Readonly<Record<never, ne
       description: says.description,
       shared: says.shared ?? false,
       settings: says.settings ?? {},
+      env: says.env ?? {},
       events,
       conditions,
       duties,

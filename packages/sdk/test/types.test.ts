@@ -7,11 +7,12 @@ import assert from 'node:assert/strict';
 import {
   type LifecycleEvent as ServedName,
   LIFECYCLE_EVENT_NAMES,
+  type Program as ServedObject,
   type Run as ServedRun,
   type RunConditionWrite,
   STEP_EVENTS,
 } from 'objects';
-import { type Answer, type EventName, program, type Remedy, type Run } from '../src/index.ts';
+import { type Answer, type EventName, program, type Remedy, type Run, type Variables } from '../src/index.ts';
 import type { StepEventName } from '../src/types.ts';
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -47,6 +48,7 @@ test('the public types agree with what the api serves', () => {
   same<Same<StepEventName, (typeof STEP_EVENTS)[number]>>(true);
   same<ServedRun extends Run ? true : false>(true);
   same<Same<Answer['status'], RunConditionWrite['status']>>(true);
+  same<Same<Variables[string], NonNullable<ServedObject['spec']['env']>[string]>>(true);
   same<NonNullable<RunConditionWrite['remedies']>[number] extends Remedy ? true : false>(true);
   assert.equal(LIFECYCLE_EVENT_NAMES.length, 10);
 });

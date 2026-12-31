@@ -183,6 +183,7 @@ export {
   type AuditOutcome,
   OUTSIDE_FILE_CHANGES,
   type OutsideFileChange,
+  ACTOR_KINDS,
   CALLER_KINDS,
   type CallerKind,
   APPROVED_BY,

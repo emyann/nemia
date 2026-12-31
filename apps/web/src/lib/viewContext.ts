@@ -8,7 +8,7 @@ import { gateOfStep } from './gate.ts';
 import { answersShown } from './gateAnswered.ts';
 import type { Draft } from 'ui/facts/question-draft/questionDraft';
 import type { RunDetail, StepView } from './runView.ts';
-import { stepFilesOf } from './stepPart.ts';
+import { namedFilesOf } from './stepPart.ts';
 import { viewStandOf } from 'ui/facts/viewStand';
 
 /** What the context reads of a run: its id, whether it was called off, which of its steps wait on a person, and its graph. */
@@ -51,7 +51,7 @@ const dataOf = (run: ViewRun, step: StepView, old: boolean, { draft, held }: { d
     budgets: gate?.budgets,
     changes: gate?.changes,
     asks: old ? null : step.stepAsks,
-    files: stepFilesOf(step).named,
+    files: namedFilesOf(step),
     owed: owedOf(gate?.files),
     answered: answersShown(step),
   } satisfies ViewPlain['data'];

@@ -91,6 +91,8 @@ export const TABLE_ABOUT: Record<string, string> = {
     'The files folders of each run’s steps, one row for each: which try and task it was last listed at, whether that try had ended, whether Nemia removed its files, and when it was listed, empty while it was not yet.',
   products:
     'The files steps left, one row for each file of each folder, named by its step or not, with its size, when it was written and its state: kept, removed by Nemia, or lost.',
+  run_folders:
+    'The folders runs leave behind, one row for each, by its kind and its name and never its path: whose session it is where it is a transcript, whether it is there or gone, the size and files last measured once its run was at rest, and, for a work folder, the try that signed off last in it and what that try left there.',
   labels: 'The labels of the rows of the tables that select by label, one row for each label of each row.',
   run_frozen:
     'The frozen workflow files each run points at, one row for each run and what it froze, so that what a run uses is never swept.',

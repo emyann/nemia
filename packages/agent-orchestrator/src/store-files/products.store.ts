@@ -8,7 +8,7 @@
  * The last rows of a listing are written in the transaction that marks its folders listed, so one cut short is still due, and still says
  * that something changed.
  */
-import { Effect } from 'effect';
+import { Effect, Exit } from 'effect';
 import { fromThrow } from '../door/door.store.ts';
 import { noProductFixes, runInPlayFixes } from '../fixes/index.ts';
 import type { KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
@@ -39,6 +39,7 @@ import {
   type ProductRow,
   type ProductState,
 } from './index.ts';
+import { folderMethods, foldersFollowed, foldersForgotten, type FolderMethods } from './folders.store.ts';
 import {
   productCalled,
   productsPaged,
@@ -95,10 +96,13 @@ export type ProductOpened =
 export type Told = (task: string) => Effect.Effect<readonly unknown[], Refusal>;
 
 /** The Run door's products: which runs a listing may be due of, the listing of one, what its rows say, and one file opened. */
-export type ProductMethods = {
+export type ProductMethods = FolderMethods & {
   /** The runs whose row moved since a listing last looked at them, those at work first. */
   readonly due: () => Effect.Effect<readonly string[], Refusal>;
-  /** List each files folder of the run that is due, what each signed try's closeout named asked of `told`: whether one was. */
+  /**
+   * Follow the folders the run leaves behind, and list each files folder of it that is due, what each signed try's closeout named asked of
+   * `told`: whether anything was written.
+   */
   readonly list: (id: RunId, told: Told) => Effect.Effect<boolean, Refusal>;
   /** Where each files folder of a step of the run stands, and what its rows come to. */
   readonly standing: (id: RunId) => Effect.Effect<readonly FolderStands[], Refusal>;
@@ -294,7 +298,8 @@ const untouched = (tx: KeyTxn, id: string, run: RunToList, due: readonly Facing[
  * The listing of the folders `due` of the run, written: its rows in transactions of at most `ROWS_A_WRITE`, the last of which marks each
  * folder listed at what it was judged by and puts the run's row once, where a row changed or a folder was listed for the first time. It
  * stops where the run is gone, or another was made under its id, and answers false where another write of a folder came between: what was
- * seen is then of before it. A folder listed as removed whose files were still there is not marked so, and is due again.
+ * seen is then of before it. A folder listed as removed whose files were still there is not marked so, and is due again. A run whose
+ * folders could not be `followed` is not said looked at, so it stays due.
  */
 const listingWritten = (
   { inside }: Marking,
@@ -303,6 +308,7 @@ const listingWritten = (
   due: readonly Facing[],
   changes: readonly Change[],
   still: ReadonlySet<string>,
+  followed: boolean,
 ) =>
   Effect.gen(function* () {
     const early = Math.max(0, Math.ceil(changes.length / ROWS_A_WRITE) - 1) * ROWS_A_WRITE;
@@ -328,7 +334,7 @@ const listingWritten = (
               [facts.try, facts.task, facts.ended ? 1 : 0, facts.checked, facts.removed && !still.has(step) ? 1 : 0, id, run.created, step],
             );
           if (some.length > 0 || due.some((folder) => (folder.row?.listedAt ?? null) === null)) yield* runPutIfThere(tx, id, 'products');
-          yield* runLookedAt(tx, id, unmoved ? undefined : run.revision);
+          if (followed) yield* runLookedAt(tx, id, unmoved ? undefined : run.revision);
           return 'written' as const;
         }),
       );
@@ -376,6 +382,14 @@ const removalFinished = (home: string, { inside }: Marking, { run: id, step, pat
       return stays ? ({ is: atRest ? 'changed' : 'inPlay' } as const) : null;
     }),
   );
+
+/** Every removal of the run's files cut short, finished; whether there was one, so the run is to be looked at afresh. */
+const removalsFinished = (home: string, marking: Marking, ks: RowReads, id: string) =>
+  Effect.gen(function* () {
+    const removing = yield* productsRemoving(ks, id);
+    for (const one of removing) yield* removalFinished(home, marking, one);
+    return removing.length > 0;
+  });
 
 /** Why a product of a run in play is not removed, and when it can be. */
 const stillInPlay = (id: string) =>
@@ -428,27 +442,30 @@ const removedAs = (home: string, marking: Marking, name: string) =>
     return now === undefined ? yield* none : now;
   });
 
-/**
- * One look at the run's files folders, each that is due listed: `overtaken` where another write came between, to be looked at afresh.
- * `over` says the run is over whatever its row says, as a removal of its files knows. A run with nothing due is said looked at, and
- * announced to nobody.
- */
-const lookedAt = (home: string, marking: Marking, id: string, told: Told, over: boolean) =>
+/** The run said looked at where it moved since and stands as it was read, announced to nobody. */
+const lookSaid = (marking: Marking, id: string, run: RunToList) =>
+  run.revision > run.seen
+    ? marking.inside((tx) => Effect.flatMap(stillAt(tx, id, run), ({ same }) => (same ? runLookedAt(tx, id, run.revision) : Effect.void)))
+    : Effect.void;
+
+/** How a look lists: whom it asks what a closeout named, if the run is over whatever its row says, and if its folders were followed. */
+type Listing = { readonly told: Told; readonly over: boolean; readonly followed: boolean };
+
+/** Each files folder of a step of the run that is due listed. One look with nothing due is said, announced to nobody. */
+const filesListed = (
+  home: string,
+  marking: Marking,
+  ks: Keyspace,
+  id: string,
+  run: RunToList,
+  steps: readonly StepFiled[],
+  { told, over, followed }: Listing,
+) =>
   Effect.gen(function* () {
-    const ks = yield* marking.held;
-    const run = ks === undefined ? undefined : yield* runToList(ks, id);
-    if (ks === undefined || run === undefined) return 'rests' as const;
-    const removing = yield* productsRemoving(ks, id);
-    for (const one of removing) yield* removalFinished(home, marking, one);
-    if (removing.length > 0) return 'overtaken' as const;
-    const steps = yield* stepsFiled(ks, id);
     const rows = yield* foldersAt(ks, id, run.created);
     const due = facing(run, steps, rows, yield* read(() => foldersThere(home, id)), over || run.finished === 1).filter(isDue);
     if (due.length === 0) {
-      if (run.revision > run.seen)
-        yield* marking.inside((tx) =>
-          Effect.flatMap(stillAt(tx, id, run), ({ same }) => (same ? runLookedAt(tx, id, run.revision) : Effect.void)),
-        );
+      if (followed) yield* lookSaid(marking, id, run);
       return 'rests' as const;
     }
     const still = new Set<string>();
@@ -459,12 +476,39 @@ const lookedAt = (home: string, marking: Marking, id: string, told: Told, over: 
       if (seen.files.size > 0) still.add(folder.step);
       changes.push(...changesOf(folder, folder.row === undefined ? [] : yield* productsAt(ks, folder.row.id), seen));
     }
-    return (yield* listingWritten(marking, id, run, due, changes, still)) ? ('listed' as const) : ('overtaken' as const);
+    return (yield* listingWritten(marking, id, run, due, changes, still, followed)) ? ('listed' as const) : ('overtaken' as const);
   });
 
 /**
- * List each files folder of the run that is due, whatever pass or verb asks: whether one was. A listing another write overtook is taken
- * again, so the last word on a folder is of a walk no write came after.
+ * One look at the run: a removal of a file cut short finished, each folder it leaves behind followed (`foldersFollowed`), then each files
+ * folder of a step that is due listed, which alone says the run looked at. `overtaken` where another write came between, to be looked at
+ * afresh. Folders that could not be followed, as where a name in a work folder does not read, stop no listing: the files are listed, the
+ * run stays due, and the look then fails as they did.
+ * `over` says the run is over whatever its row says, as a removal of its files knows. A run with nothing due is said looked at, and
+ * announced to nobody.
+ */
+const lookedAt = (home: string, marking: Marking, id: string, told: Told, over: boolean) =>
+  Effect.gen(function* () {
+    const ks = yield* marking.held;
+    const before = ks === undefined ? undefined : yield* runToList(ks, id);
+    if (ks === undefined || before === undefined) return 'rests' as const;
+    if (yield* removalsFinished(home, marking, ks, id)) return 'overtaken' as const;
+    const steps = yield* stepsFiled(ks, id);
+    const followed = yield* Effect.exit(foldersFollowed(home, marking, ks, id, before, steps));
+    if (Exit.isFailure(followed)) {
+      const look = yield* filesListed(home, marking, ks, id, before, steps, { told, over, followed: false });
+      return look === 'overtaken' ? look : yield* Effect.failCause(followed.cause);
+    }
+    if (followed.value === 'overtaken') return 'overtaken' as const;
+    if (followed.value === 'gone') return 'rests' as const;
+    const { revision, wrote } = followed.value;
+    const look = yield* filesListed(home, marking, ks, id, { ...before, revision }, steps, { told, over, followed: true });
+    return look === 'rests' && wrote ? ('listed' as const) : look;
+  });
+
+/**
+ * Follow the run's folders and list each files folder of it that is due, whatever pass or verb asks: whether anything was written. A
+ * listing another write overtook is taken again, so the last word on a folder is of a walk no write came after.
  */
 const listed = (home: string, marking: Marking, id: string, told: Told, over = false) =>
   Effect.gen(function* () {
@@ -747,6 +791,7 @@ export const productMethods = (home: string, marking: Marking) => {
   const from = <A, E>(ask: (ks: Keyspace) => Effect.Effect<A, E>, none: A) =>
     Effect.flatMap(marking.held, (ks) => (ks === undefined ? Effect.succeed(none) : ask(ks)));
   const methods: ProductMethods = {
+    ...folderMethods(home, marking),
     due: () => from<readonly string[], never>(runsDue, []),
     list: (id, told) => listed(home, marking, id, told),
     standing: (id) => from<readonly FolderStands[], never>((ks) => standingAt(home, ks, id), []),
@@ -821,7 +866,7 @@ export const besideKept = (home: string, marking: Marking, id: string, within: s
   });
 
 /**
- * Every row of the run's files removed, in `tx`, those of a run made before under its id too.
+ * Every row of the run's files and folders removed, in `tx`, those of a run made before under its id too.
  * @param tx The transaction that removes the run.
  * @param id The run's id.
  */
@@ -829,4 +874,5 @@ export const productsForgotten = (tx: KeyTxn, id: string) =>
   Effect.gen(function* () {
     yield* tx.rows.run('DELETE FROM products WHERE folder IN (SELECT id FROM product_folders WHERE run = ?)', [id]);
     yield* tx.rows.run('DELETE FROM product_folders WHERE run = ?', [id]);
+    yield* foldersForgotten(tx, id);
   });

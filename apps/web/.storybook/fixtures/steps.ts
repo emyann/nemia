@@ -145,8 +145,6 @@ export const stepOf = (codes: Codes, tries: StepTry[], gated = false) => ({
   taskParts: null,
   taskId: codes === CODES.come ? null : 't-design-1',
   workspace: null,
-  files: [],
-  filesError: null,
   branch: null,
   ...codes,
   note: null,

@@ -6,10 +6,10 @@ import type { ReactNode } from 'react';
 import { spentTitle } from '@/lib/cost';
 import { durationWords } from '@/lib/duration';
 import { waitedMs } from '@/lib/factory';
-import { bytesWord } from 'ui/facts/bytesWord';
 import { RECEIPTS, type Receipt } from '@/lib/receipts';
 import type { RunDetail } from '@/lib/runView';
 import { ENDED, loadedSkillWord } from '@/lib/words';
+import { bytesWords, filesWords, foldersWords, STORAGE_LEAVES_OUT } from 'objects';
 import { Checks as TryChecks, code, pathRow, Read, readRows, specRows, spentRows, when } from '../step/StepFacts';
 import { Markdown } from 'ui/parts';
 import { TextLink, Facts } from '../look';
@@ -126,13 +126,13 @@ function tornDownRow({ pruned, teardown }: RunDetail) {
   const { at, worktrees, artifacts } = pruned;
   const bytes = worktrees.reduce((sum, w) => sum + w.bytes, artifacts?.bytes ?? 0);
   const title = [
-    ...worktrees.map((w) => `${w.path}  ${bytesWord(w.bytes)}`),
-    ...(artifacts ? [`its files  ${bytesWord(artifacts.bytes)}`] : []),
+    ...worktrees.map((w) => `${w.path}  ${bytesWords(w.bytes)}`),
+    ...(artifacts ? [`its files  ${bytesWords(artifacts.bytes)}`] : []),
   ].join('\n');
   const later = artifacts && worktrees.length > 0 && artifacts.at !== at;
   return (
     <span data-torn-down data-files-gone={artifacts ? '' : undefined} title={title}>
-      {when(at)}, {bytesWord(bytes)} freed{artifacts && ', files gone'}
+      {when(at)}, {bytesWords(bytes)} freed{artifacts && ', files gone'}
       {later && <> {when(artifacts.at)}</>}
       {teardown?.state === 'done' && teardown.message !== null && <span className="block wrap-anywhere">{teardown.message}</span>}
     </span>
@@ -165,6 +165,16 @@ function startedRow(run: RunDetail) {
   );
 }
 
+/** What the run holds on the disk: the files its steps left, the folders its work left behind and what it was given, each if it has any. */
+const diskRows = ({ storage }: RunDetail) =>
+  (storage === undefined
+    ? []
+    : [
+        ['files kept', filesWords(storage.products)],
+        ['folders left', foldersWords(storage.byproducts)],
+        ...(storage.uploads.count === 0 ? [] : [['given to it', foldersWords(storage.uploads)] satisfies [string, string]]),
+      ]) satisfies Array<[string, string]>;
+
 /**
  * Where the run ran: a folder run has no repository, base or branch, and names where its work is instead, the one thing a person needs
  * to find what it made; when it was created and started, when it was called off, when it was torn down, its workflow, and what it was
@@ -187,8 +197,10 @@ function Where({ run }: { run: RunDetail }) {
           [ENDED.cancelled.word, cancelledRow(run)],
           ['torn down', tornDownRow(run)],
           ['workflow', code(run.workflowDir)],
+          ...diskRows(run),
         ]}
       />
+      {run.storage && <Nothing>{STORAGE_LEAVES_OUT}</Nothing>}
       <StartedFrom run={run} />
     </>
   );

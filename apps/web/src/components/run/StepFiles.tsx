@@ -2,22 +2,22 @@
  * The files a step left that its closeout did not name, read a page at a time from the api once this is drawn: what its files folder comes
  * to in one line, each file as a chip that opens the viewer, one whose bytes are gone as a row that says which it is, and Show more
  * where another page is left, whose files come in under the last ones as one group; a page that held only files the closeout named is read
- * past by itself. The files of a folder step's own folder come first.
+ * past by itself.
  */
 import { useEffect } from 'react';
-import { bytesWord } from 'ui/facts/bytesWord';
+import { bytesWords } from 'objects';
 import type { StepFiles as Page } from 'objects';
 import { Body, Skeleton } from 'ui/ds';
 import { Moving, MovingGroup, Reading } from 'ui/parts';
 import { PendingButton, ReadTrouble } from '@/components/look';
 import type { StepView } from '@/lib/runView';
-import { notNamed, stepFilesOf } from '@/lib/stepPart';
+import { notNamed } from '@/lib/stepPart';
 import { useStepFiles } from '@/lib/useStepFiles';
 import { FileChips } from './HandedOn';
 
 /** What the folder comes to: how many files, the size of those kept, and how many are gone, where some are. */
 const totalsSaid = ({ count, size, gone }: Pick<Page, 'count' | 'size' | 'gone'>) =>
-  [`${count} ${count === 1 ? 'file' : 'files'}`, bytesWord(size), ...(gone > 0 ? [`${gone} gone`] : [])].join(' · ');
+  [`${count} ${count === 1 ? 'file' : 'files'}`, bytesWords(size), ...(gone > 0 ? [`${gone} gone`] : [])].join(' · ');
 
 /** The pages of the step's files folder. */
 function FolderPages({ run, step }: { run: string; step: StepView }) {
@@ -68,11 +68,9 @@ function FolderPages({ run, step }: { run: string; step: StepView }) {
  * @param props.step The step, as the run's view has it.
  */
 export function StepFiles({ run, step }: { run: string; step: StepView }) {
-  const { unnamed } = stepFilesOf(step);
   const { count = 0, deeper = false, error = null } = step.products ?? {};
   return (
     <div data-step-files className="flex min-w-0 flex-col gap-3">
-      {unnamed.length > 0 && <FileChips files={unnamed} run={run} step={step.name} />}
       {error !== null && (
         <Body size="medium" component="p" data-files-unread className="m-0 wrap-anywhere text-failure">
           {error}

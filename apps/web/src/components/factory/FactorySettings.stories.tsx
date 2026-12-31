@@ -7,7 +7,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { factoryTriggersQuery } from '@/lib/api/factories';
 import { FactorySettings } from './FactorySettings';
 import { FACTORY, factoryView } from '../../../.storybook/fixtures/proposals';
-import { RULES_WORDS, settingsFactory, settingsSeeded } from '../../../.storybook/fixtures/settings';
+import { RULES_WORDS, settingsFactory, settingsSeeded, storageAnswer } from '../../../.storybook/fixtures/settings';
 
 /** The page's column at `width` pixels, as the frame's main is: its parts lay out by the room it has. */
 const column = (width: number, children: ReactNode) => (
@@ -27,6 +27,10 @@ const shaped = (
 /** The sideways scroll of the page is none. */
 const noSideways = () => expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
 
+/** What its runs hold on the disk is read and drawn. */
+const diskDrawn = (canvasElement: HTMLElement) =>
+  waitFor(() => expect(canvasElement.querySelector('[data-disk="files"]')).toHaveTextContent('412 files · 700.0 MB'));
+
 /**
  * A factory's settings page, one story a state: a factory made from a template, wide and narrow; one with no template; the default
  * factory; what waits on the person; the Automation and the Rules tabs; what Nemia reads; and a name no factory has.
@@ -34,8 +38,9 @@ const noSideways = () => expect(document.documentElement.scrollWidth).toBeLessTh
 const meta: Meta<typeof FactorySettings> = {
   title: 'Pages/Factory settings',
   component: FactorySettings,
+  tags: ['network'],
   args: { name: FACTORY, search: {} },
-  parameters: { layout: 'fullscreen' },
+  parameters: { layout: 'fullscreen', msw: [storageAnswer] },
 };
 export default meta;
 
@@ -45,6 +50,7 @@ type Story = StoryObj<typeof meta>;
 export const WithTemplate: Story = {
   render: () => shaped(settingsSeeded(settingsFactory()), 1100),
   play: async ({ canvasElement, userEvent }) => {
+    await diskDrawn(canvasElement);
     const page = within(canvasElement);
     await page.findByRole('tablist', { name: 'Settings' });
     await expect(page.getAllByRole('tab').map((tab) => tab.textContent?.replace(/\s+\d+$/, ''))).toEqual([
@@ -71,6 +77,7 @@ export const WithTemplate: Story = {
 export const WithTemplateNarrow: Story = {
   render: () => shaped(settingsSeeded(settingsFactory()), 360),
   play: async ({ canvasElement }) => {
+    await diskDrawn(canvasElement);
     await within(canvasElement).findByRole('tablist', { name: 'Settings' });
     const cards = [...canvasElement.querySelectorAll('[data-settings-cards] > *')].map((card) => card.getBoundingClientRect());
     await expect(new Set(cards.map((box) => Math.round(box.left))).size, 'stacked in one column').toBe(1);
@@ -82,6 +89,7 @@ export const WithTemplateNarrow: Story = {
 export const WithoutTemplate: Story = {
   render: () => shaped(settingsSeeded(settingsFactory({ template: null }), RULES_WORDS, null, false), 1100),
   play: async ({ canvasElement }) => {
+    await diskDrawn(canvasElement);
     const page = within(canvasElement);
     await page.findByRole('tablist', { name: 'Settings' });
     await expect(page.queryByRole('tab', { name: 'Template' })).toBeNull();
@@ -94,6 +102,7 @@ export const WithoutTemplate: Story = {
 export const DefaultFactory: Story = {
   render: () => shaped(settingsSeeded({ ...factoryView(DEFAULT_NAMESPACE, true), upgrade: null }), 1100, {}, DEFAULT_NAMESPACE),
   play: async ({ canvasElement }) => {
+    await diskDrawn(canvasElement);
     await expect(within(canvasElement).queryByRole('tablist')).toBeNull();
     await expect(canvasElement.querySelector('[data-nemia-factory-binding]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-factory-access-section]')).not.toBeNull();
@@ -124,6 +133,7 @@ const waiting = () =>
 export const Waiting: Story = {
   render: () => shaped(waiting(), 1100),
   play: async ({ canvasElement }) => {
+    await diskDrawn(canvasElement);
     await within(canvasElement).findByRole('region', { name: 'Waits on you' });
     await expect([...canvasElement.querySelectorAll('[data-wait]')].map((row) => row.getAttribute('data-wait'))).toEqual([
       'error',
@@ -141,6 +151,7 @@ export const Waiting: Story = {
 export const WaitingNarrow: Story = {
   render: () => shaped(waiting(), 360),
   play: async ({ canvasElement }) => {
+    await diskDrawn(canvasElement);
     await within(canvasElement).findByRole('region', { name: 'Waits on you' });
     await noSideways();
   },
@@ -175,6 +186,7 @@ const automation = (width: number) => {
 export const Automation: Story = {
   render: () => automation(1100),
   play: async ({ canvasElement }) => {
+    await diskDrawn(canvasElement);
     await expect(canvasElement.querySelector('[data-automation="triggers"]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-automation="schedules"]')).not.toBeNull();
     await expect(within(canvasElement).getByRole('tab', { name: 'Automation 2' })).toBeVisible();
@@ -185,6 +197,7 @@ export const Automation: Story = {
 export const Rules: Story = {
   render: () => shaped(settingsSeeded(settingsFactory()), 1100, { tab: 'rules' }),
   play: async ({ canvasElement }) => {
+    await diskDrawn(canvasElement);
     const page = within(canvasElement);
     await page.findByRole('navigation', { name: 'Rules' });
     await expect(canvasElement.querySelectorAll('[data-outline-item]').length).toBe(6);
@@ -198,6 +211,7 @@ export const NemiaReads: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await page.findByRole('heading', { name: 'Instruction' });
+    await diskDrawn(canvasElement);
     await expect(page.getByRole('link', { name: 'Factory' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-reader-text]')?.textContent ?? '').toContain('Ask before a change');
   },

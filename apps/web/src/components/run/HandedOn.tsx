@@ -1,15 +1,12 @@
-/** What a closeout handed on that no part of a view draws: files it did not name, as chips, its folder in a line, and its values. */
+/** What a closeout handed on that no part of a view draws: files it did not name, as chips, and its values. */
 import type { StepArtifact } from 'ui/facts/closeoutParts';
 import type { StepValue } from '../../lib/api/tries.ts';
 import type { ServedFile } from 'ui/facts/filesShown';
 import { fileKey } from 'ui/facts/fileKey';
-import { bytesWord } from 'ui/facts/bytesWord';
-import { useViewedRun } from '../../lib/useViewedRun';
+import { bytesWords } from 'objects';
 import { useViewer } from '../../lib/useViewer';
-import { type ViewedAt, viewOpened, viewValue } from '../../lib/viewAddress';
 import { Body, Chip as KitChip, Label } from 'ui/ds';
 import { FileLabel, GoneFiles } from 'ui/parts';
-import { TextLink } from '@/components/look';
 
 /** The step whose files are drawn, and its run. */
 type Of = { run: string; step: string };
@@ -38,7 +35,7 @@ export function FileChips({ files, run, step }: { files: readonly StepArtifact[]
               className="inline-flex max-w-full min-w-0"
             >
               <KitChip {...viewer(fileKey(file))} className="max-w-full" classNames={{ label: 'min-w-0' }}>
-                <FileLabel name={file.name} size={bytesWord(file.size)} />
+                <FileLabel name={file.name} size={bytesWords(file.size)} />
               </KitChip>
             </li>
           ))}
@@ -46,42 +43,6 @@ export function FileChips({ files, run, step }: { files: readonly StepArtifact[]
       )}
       <GoneFiles files={files.filter((file) => !('url' in file))} />
     </div>
-  );
-}
-
-/**
- * How much a step's folder holds, in one line: how many files, their size, and a link that opens the first served in the viewer's sheet,
- * whose tree lists them all; an empty folder said so.
- * @param props.files The files of the folder.
- * @param props.run The run's id.
- * @param props.step The step's name.
- */
-export function FolderLine({ files, run, step }: { files: readonly StepArtifact[] } & Of) {
-  const served = files.filter((file): file is ServedFile => 'url' in file);
-  if (files.length === 0) return <>Its folder is empty.</>;
-  return (
-    <span className="flex flex-wrap items-center gap-x-1">
-      Its folder: {files.length} {files.length === 1 ? 'file' : 'files'}
-      {served.length > 0 && <> · {bytesWord(served.reduce((sum, file) => sum + file.size, 0))}</>}
-      {served[0] && (
-        <span data-opens-view={fileKey(served[0])} className="font-medium underline underline-offset-4">
-          <OpensFolder run={run} view={{ of: 'step', step, path: fileKey(served[0]) }} />
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** The link that opens a folder in the viewer at the file `view` names, where `useViewer` opens it. */
-function OpensFolder({ run, view }: { run: string; view: ViewedAt }) {
-  return useViewedRun() === run ? (
-    <TextLink to="." search={(prev) => viewOpened(prev, view)} routerOptions={{ resetScroll: false }}>
-      Open
-    </TextLink>
-  ) : (
-    <TextLink to="/runs/$runId" params={{ runId: run }} search={{ view: viewValue(view) }} target="_blank" rel="noreferrer">
-      Open
-    </TextLink>
   );
 }
 

@@ -6,15 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Closeout } from '../closeout/index.ts';
+import { checkCloseout } from '../store-files/paths.store.ts';
 import { REFUSAL_FILE_BYTES, type KeptFile, type RefusalKept } from './check.ts';
-
-/**
- * Where a check finds the closeout of the step it judges (`writeCheckCloseout`): beside the run records, outside every workspace, since a
- * file inside one would be committed by the next hand-off and ride the branch.
- * @param home The store's root folder.
- * @param taskId The id of the check's task.
- */
-export const checkCloseout = (home: string, taskId: string) => path.join(home, 'checks', `${taskId}.closeout.json`);
 
 /**
  * Write the closeout of the step a check judges where the check reads it (`WF_CLOSEOUT`): flat, as the harness returned it, the fields its

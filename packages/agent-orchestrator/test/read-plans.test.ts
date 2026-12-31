@@ -163,6 +163,30 @@ describe('a read of the runs searches by a key', () => {
       }
   });
 
+  test("what a run's folders come to and what its steps left, by the run's key; a factory's, by its own index", async () => {
+    const ks = await stored();
+    const id = RunId.read('aaaa');
+    const plansFor = (table: string, read: (door: Effect.Success<typeof RunDoor>) => Effect.Effect<unknown, unknown>) =>
+      plansOf(ks, table, () => runtime.runPromise(Effect.flatMap(RunDoor, read)), { nested: true });
+    const ofRun = [
+      ...(await plansFor('run_folders AS d', (door) => door.products.storage(id))),
+      ...(await plansFor('run_folders', (door) => door.products.workLeft(id))),
+    ];
+    for (const plan of ofRun) assert.match(plan, /^SEARCH \w+ USING INDEX sqlite_autoindex_run_folders_1 \(run=\? AND run_created=\?/);
+    const ofFactory = [
+      ...(await plansFor('run_folders AS d', (door) => door.products.factoryStorage('default', 5))),
+      ...(await plansFor('product_folders AS f', (door) => door.products.factoryStorage('default', 5))),
+    ];
+    assert.ok(ofFactory.length > 0);
+    for (const plan of ofFactory) {
+      assert.match(plan, /SEARCH [df] USING INDEX (run|product)_folders_factory_index \(factory=\?\)/);
+      assert.doesNotMatch(plan, /SCAN (d|f|p|w|run_folders|product_folders|products)\b/);
+    }
+    const pages = await plansOf(ks, 'run_folders AS w', () => runtime.runPromise(runList({ limit: 1 })), { nested: true });
+    for (const plan of pages)
+      assert.match(plan, /SEARCH w USING INDEX sqlite_autoindex_run_folders_1 \(run=\? AND run_created=\? AND kind=\?\)/);
+  });
+
   test('the files of every run as one list, 72,000 of them: a page and what the whole comes to, each by an index', async () => {
     const ks = await stored();
     await runtime.runPromise(

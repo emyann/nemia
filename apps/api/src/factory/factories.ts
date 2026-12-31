@@ -48,6 +48,7 @@ import {
   factoryExportLinked,
   factoryExportSent,
   factoryImported,
+  factoryStorage,
   Invalid as Refused,
   withResolutionProposerAs,
   withUpgradeCaller,
@@ -58,6 +59,7 @@ import {
   Api,
   DRY_RUN_ALL,
   type Factory,
+  type FACTORY_INCLUDES,
   type FactoryAdoptWrite,
   type FactoryCreate,
   type FactoryExport,
@@ -184,11 +186,16 @@ const created = ({ name, volumes, template, sets, noTrust, plan }: FactoryCreate
     );
   });
 
-/** The factory `name`, with its settings and what reads each in its status where `include` asks them. */
-const factoryRead = (s: Served, name: string, include: 'settings' | undefined) =>
+/** The factory `name`, with its settings and what reads each, or what its runs hold on the disk, in its status where `include` asks it. */
+const factoryRead = (s: Served, name: string, include: (typeof FACTORY_INCLUDES)[number] | undefined) =>
   Effect.gen(function* () {
     const factory: Factory = yield* factoryObject(s.home, name);
     if (include === undefined) return factory;
+    if (include === 'storage') {
+      const storage = yield* factoryStorage(name);
+      const held: Factory = { ...factory, status: { ...factory.status, storage } };
+      return held;
+    }
     const settings = yield* factorySettings(s.caller, name, { home: s.home });
     const read: Factory = { ...factory, status: { ...factory.status, settings } };
     return read;

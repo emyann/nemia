@@ -12,7 +12,8 @@ import { productsFateOf, type Actor, type ProductsFate } from 'objects';
 import { nemiaWrites } from '../../audit/ledger.store.ts';
 import { cancelRun } from '../../cancel/cancel.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
-import { forgetRefusal, RM } from '../../forget/commands.verb.ts';
+import { forgetRefusal } from '../../forget/commands.verb.ts';
+import { forgetRun } from '../../forget/forget.verb.ts';
 import { paced, whyOf } from '../../pace/paced.verb.ts';
 import { RUNS_PREFIX, RUNSTATUS_PREFIX } from '../../runs/index.ts';
 import { RunDoor } from '../../runs/runs.store.ts';
@@ -49,9 +50,12 @@ const earlierRemoved = Effect.fnUntraced(function* (factory: string) {
     for (const row of page) yield* products.remove(productName(row));
 });
 
-/** The run `run` removed, with its files as the delete says, or the refusal why not; the transcripts it left, written down. */
+/**
+ * The run `run` removed once its sessions have ended, with its files as the delete says, or the refusal why not; the transcripts it left,
+ * which only an ended session's are known of.
+ */
 const runRemoved = Effect.fnUntraced(function* (run: string, products: ProductsFate) {
-  const { forgot } = yield* RM.handler({ runId: run, products });
+  const forgot = yield* forgetRun(run, { products, onceSettled: true });
   const refused = forgetRefusal(forgot);
   if (refused !== null && refused._tag !== 'NotFound') return yield* Effect.fail(refused);
   const left = forgot.engine?.transcripts.left ?? [];

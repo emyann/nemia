@@ -39,7 +39,7 @@ export function sayRemoved(id: string, transcripts: RunTranscripts) {
   if (left.length === 0 && waiting === 0) return sayWritten('removed', id);
   if (left.length === 0) return snackbar('Run removed. A session still ending may leave its transcript.', { close: true });
   const own = left.every((one) => one.reason === 'UsersOwn') ? ' in your own folder' : '';
-  snackbar(`Run removed. ${left.length === 1 ? 'A transcript stays' : `${left.length} transcripts stay`}${own}.`, {
+  snackbar(`${left.length === 1 ? 'A transcript stays' : `${left.length} transcripts stay`}${own}.`, {
     action: {
       label: left.length === 1 ? 'Copy path' : 'Copy paths',
       onPress: () => {

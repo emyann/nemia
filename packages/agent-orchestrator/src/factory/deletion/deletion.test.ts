@@ -8,10 +8,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
+import { testEngine } from 'agent-runtime/testing';
 import { aDeletionStore, MILL } from '../../../test/deletion-stage.ts';
 import { runOf } from '../../../test/products-stage.ts';
 import { forgetRun } from '../../forget/forget.verb.ts';
 import { RunId } from '../../record/record.model.ts';
+import { stepTaskId } from '../../record/record.ts';
+import { engineOf, EngineService } from '../../runtime-client.ts';
 import { productName } from '../../store-files/product-list.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { factoryDeleted, factoryDeletion, REMOVED_A_PASS } from './deletion.verb.ts';
@@ -223,6 +226,25 @@ describe('while a factory is being deleted', () => {
     }
     await s.passes();
     assert.equal(fs.existsSync(stuck), false);
+  });
+
+  test('a run whose session is still ending stays, so the transcript it leaves is counted once it has', async () => {
+    const board = testEngine();
+    const s = await aDeletionStore(() => EngineService.layer({ ...engineOf(board.layer), close: () => Effect.void }));
+    await s.factory();
+    await s.made('r-1', { factory: MILL });
+    const task = stepTaskId({ id: 'r-1' }, 'make');
+    await s.run(Effect.flatMap(EngineService, (e) => e.file({ id: task, brief: 'make it', cwd: s.home })));
+    board.keeps(task, { sessions: [{ name: 's-1', sessionId: 's-1', place: 'UsersOwn', bytes: 5 }] });
+    board.settle(task, 'input-required', { closeout: { outcome: 'blocked', summary: 'a word', artifacts: [], needs: 'which' } });
+    await s.run(asked());
+    await s.passes();
+    const ending = await s.run(factoryDeletion(MILL));
+    assert.deepEqual([ending.state, ending.waiting.map(({ run }) => run), ending.transcripts.left], ['removing', ['r-1'], 0]);
+    board.settle(task, 'succeeded');
+    await s.passes();
+    const over = await s.run(factoryDeletion(MILL));
+    assert.deepEqual([over.state, over.transcripts], ['removed', { left: 1, folders: ['/UsersOwn'] }]);
   });
 
   test('a run whose files do not read stays, with why, and so does the factory, until they do', async () => {

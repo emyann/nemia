@@ -4416,7 +4416,8 @@ factory is not finished, naming each, unless `--cancel-runs` has it cancel them 
 `factoryDeletionSweep` then does one step at a time, in the order `factoryDeletionStep` proves
 (`contracts/factory-deletion.contract.ts`): it cancels what is asked cancelled, removes each finished run as `nemia delete runs` does, at
 most eight a pass, and, once no run is left, the factory's row, its secrets and its folder. A factory with no run needs no sweep: the ask
-takes the same steps itself, so it is gone in the answer. A run it cannot remove is written in `waiting`
+takes the same steps itself, so it is gone in the answer. A run goes only once its sessions have ended (`onceSettled`), one held open for a
+word closed first, so that every transcript left is counted on the deletion. A run it cannot remove is written in `waiting`
 with why and tried again at the next pass, and what stops a pass with no run to name, as a kept file it cannot remove, in `message`, which
 the CLI and the board say until a pass gets further. Meanwhile no run starts in the factory and none of its name is made; once it is over, a
 start that read the factory before is still refused, until one of the name is made again.

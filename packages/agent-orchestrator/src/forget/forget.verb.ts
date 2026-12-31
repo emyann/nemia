@@ -81,6 +81,9 @@ type Worktrees = Pick<Forgot, 'removed' | 'handedOff' | 'gone' | 'left'>;
  * reads its folder, which may be gone: the run is then judged without its steps (`forgetRefusal`). Where the result stands against the
  * base branch is read only for a result not yet on the base: one git already has holds nothing.
  *
+ * Asked to wait for its sessions (`onceSettled`), as a factory's delete does, a run with a task not settled is refused once its tasks held
+ * open are closed: the transcripts a session leaves are known only when it has ended, and nobody reads them of a run already gone.
+ *
  * Once nothing refuses, a task held open that waits for a word is closed, as no pass reads the run again to close it; one the engine
  * refuses to close, answered, settled or stopped since it was read, waits for nothing. A folder run's folders are under its own directory,
  * and go with its record: no worktree, no branch, and no git asked. A repository run goes in an order `nemia delete runs` can
@@ -141,11 +144,15 @@ export const forgetRun = Effect.fn('forget')(function* (id: string, how: ForgetH
     return unread;
   }
   const place = read && 'inventory' in read ? read : undefined;
+  const taskIds = yield* forgottenIds(e, run);
+  if (how.onceSettled === true) {
+    const ending = yield* sessionsEnding(e, f, taskIds);
+    if (ending) return { ...said, kind: 'refused', refusal: ending, ...nothing() } satisfies Forgot;
+  }
   yield* (yield* RunDoor).products
     .listWhole(RunId.read(id), toldTo(e))
     .pipe(Effect.catchCause((cause) => (fate === 'keep' ? Effect.fail(unlistedRefusal(id, whyOf(cause))) : Effect.void)));
   const products = { fate, ...(yield* (yield* RunDoor).products.counted(RunId.read(id))) };
-  const taskIds = yield* forgottenIds(e, run);
   yield* (yield* RunDoor).forgetting.write(RunId.read(id), taskIds);
   yield* closeWaitingTasks(e, run, f.views);
   if (!isRepositoryRun(run) || !place) {
@@ -231,6 +238,18 @@ const readForgetting = Effect.fn('readForgetting')(function* (e: Engine, id: str
  */
 const forgottenIds = Effect.fnUntraced(function* (e: Engine, run: Run) {
   return [...new Set([...runTasks(run), ...ownInstallTasks(run), ...(yield* execTasks(e, run.id))])];
+});
+
+/**
+ * Why a run deleted only once its sessions have ended (`onceSettled`) waits, or undefined where each has: its tasks held open are closed
+ * first, since a run that is over is read by no pass that would close them.
+ */
+const sessionsEnding = Effect.fnUntraced(function* (e: Engine, { run, views }: Forgetting, taskIds: readonly string[]) {
+  yield* closeWaitingTasks(e, run, views);
+  const { waiting } = yield* engineForgetting(taskIds, { yes: false });
+  return waiting.length === 0
+    ? undefined
+    : `its sessions are still ending, and it goes once they have: ${waiting.map(({ why }) => why).join('; ')}`;
 });
 
 /**

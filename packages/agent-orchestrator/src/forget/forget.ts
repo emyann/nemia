@@ -26,9 +26,10 @@ import { engineWords, type EngineForgetting } from './forgetting/forgetting.ts';
  * How `nemia delete runs` treats a run's branches. Kept by default, since a branch is where the work is: `deleteBranches`
  * deletes each one merged
  * into the run's base branch, and `forceUnmerged`, beside it, each one that is not — and the work on it. `products` says what becomes of
- * the files its steps produced: they go with the run where it is left out (`productsFateOf`).
+ * the files its steps produced: they go with the run where it is left out (`productsFateOf`). `onceSettled` refuses a run whose
+ * sessions have not all ended, so that its answer names every transcript left.
  */
-export type ForgetHow = { deleteBranches?: boolean; forceUnmerged?: boolean; products?: ProductsFate };
+export type ForgetHow = { deleteBranches?: boolean; forceUnmerged?: boolean; products?: ProductsFate; onceSettled?: boolean };
 
 /**
  * The command a verb of the run's forgetting is typed as: a run forgotten is `nemia delete runs`.

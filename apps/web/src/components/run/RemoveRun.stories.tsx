@@ -117,6 +117,12 @@ const whole = (args: Parameters<typeof RemoveRun>[0]) => (
   </div>
 );
 
+/** The snackbar `said` shows its words whole: the kit cuts what passes two lines. */
+const uncut = async (said: HTMLElement) => {
+  const words = said.querySelector<HTMLElement>('.line-clamp-2')!;
+  await expect(words.scrollHeight).toBeLessThanOrEqual(words.clientHeight);
+};
+
 /** A transcript in the person's own folder: the snackbar says it stays until it is put away, and offers its path. */
 export const LeavesATranscript: Story = {
   tags: ['overlay'],
@@ -129,6 +135,27 @@ export const LeavesATranscript: Story = {
     await expect(sent).toEqual(['whole=true&products=delete']);
     await expect(said).toHaveTextContent('your own folder');
     await expect(within(said).getByRole('button', { name: 'Copy path' })).toBeVisible();
+    await uncut(said);
+    await settled(canvasElement);
+  },
+};
+
+/** The same in a phone's window: its words are whole beside the press that copies the path. */
+export const LeavesATranscriptNarrow: Story = { ...LeavesATranscript, beforeEach: phone };
+
+/** Many transcripts in a phone's window, the longest the snackbar says: whole there too. */
+export const LeavesManyNarrow: Story = {
+  ...LeavesATranscript,
+  parameters: {
+    msw: api(Array.from({ length: 12 }, (_, i) => ({ path: `~/sessions/work-mill/${i}.jsonl`, reason: 'UsersOwn' as const }))),
+  },
+  beforeEach: phone,
+  play: async ({ canvasElement }) => {
+    await read(canvasElement);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove' }));
+    const said = await snackbarShown(canvasElement.ownerDocument.body);
+    await expect(said).toHaveTextContent('12 transcripts');
+    await uncut(said);
     await settled(canvasElement);
   },
 };
@@ -144,8 +171,7 @@ export const SessionEndingNarrow: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove' }));
     const said = await snackbarShown(canvasElement.ownerDocument.body);
     await expect(said).toHaveTextContent('still ending');
-    const words = said.querySelector<HTMLElement>('.line-clamp-2')!;
-    await expect(words.scrollHeight).toBeLessThanOrEqual(words.clientHeight);
+    await uncut(said);
     await settled(canvasElement);
   },
 };

@@ -737,7 +737,9 @@ export const RunStatus = Schema.Struct({
   onDisk: Schema.Struct({
     worktrees: Schema.Boolean.annotate({ description: 'Whether its worktrees are still on disk.' }),
     files: Schema.Boolean.annotate({ description: "Whether its steps' files directory is still on disk." }),
-    work: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether a folder run’s work folder is on disk; absent on any other.' })),
+    work: Schema.optionalKey(
+      Schema.Boolean.annotate({ description: 'Whether a folder run’s work folder is on disk; absent on any other.' }),
+    ),
   }).annotate({
     description: "What of the run is still on disk: its worktrees or its work folder, and its steps' files directory.",
   }),

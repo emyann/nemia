@@ -34,7 +34,7 @@ export const dutySaid: DutySaidOf = (facts) => {
   return { how: facts.reason === 'Failed' ? 'failed' : 'asked', skip: false };
 };
 
-/** One row of what a run owes: the worktree, or a duty of its setup or its teardown. */
+/** One row of what a run owes: the worktree or the work folder, or a duty of its setup or its teardown. */
 export type OwesRow = {
   /** What tells the row from another, and one asking of a duty from the next. */
   readonly key: string;
@@ -43,7 +43,7 @@ export type OwesRow = {
   readonly program: string | null;
   readonly word: string;
   readonly hue: Hue;
-  /** When the worktree goes, an ISO 8601 time; null for any other row. */
+  /** When the worktree or the work folder goes, an ISO 8601 time; null for any other row. */
   readonly goes: string | null;
   /** What stands under the row: the api's sentence of it, or, of a late duty that failed, the words of that answer; null for neither. */
   readonly message: string | null;
@@ -73,8 +73,8 @@ const dutyRow = (duty: SetupDuty | TeardownDuty, phase: 'setup' | 'teardown', en
 };
 
 /**
- * The rows of what `run` owes, in the order its page draws them: while it goes, each duty of its setup; once it has ended, its worktree,
- * then each duty of its teardown as the api serves them.
+ * The rows of what `run` owes, in the order its page draws them: while it goes, each duty of its setup; once it has ended, its worktree or
+ * its work folder, then each duty of its teardown as the api serves them.
  * @param run The run's setup, its teardown, and what it has on disk.
  * @param now The instant it is now, which sets how much of a date is said.
  */
@@ -82,7 +82,8 @@ export const owesOf = (run: Pick<RunDetail, 'setup' | 'teardown' | 'onDisk'>, no
   const { teardown } = run;
   if (teardown === null) return run.setup.flatMap((duty) => dutyRow(duty, 'setup', false)) satisfies OwesRow[];
   const { state, reason, at, dueAt, message } = teardown;
-  const stands = worktreeSaid({ state, reason, looked: at !== null, onDisk: run.onDisk.worktrees });
+  const folder = run.onDisk.work === true;
+  const stands = worktreeSaid({ state, reason, looked: at !== null, onDisk: run.onDisk.worktrees || folder });
   const own = stands === null ? null : WORKTREE_OWED[stands];
   const goes = stands === 'NotDue' ? dueAt : null;
   const worktree: OwesRow[] =
@@ -91,7 +92,7 @@ export const owesOf = (run: Pick<RunDetail, 'setup' | 'teardown' | 'onDisk'>, no
       : [
           {
             key: 'worktree',
-            name: 'worktree',
+            name: folder ? 'work folder' : 'worktree',
             program: null,
             word: goes === null ? own.word : goesAt(instantWords(new Date(goes), now)),
             hue: own.hue,

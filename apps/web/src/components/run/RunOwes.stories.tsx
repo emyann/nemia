@@ -3,7 +3,17 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { RunDetail } from '@/lib/runView';
-import { DUE_LATER, LATE, LATE_FAILED, owesClient, SETUP_FAILED, THREE_LATE, UNHELD, UNSAVED } from '../../../.storybook/fixtures/owes';
+import {
+  DUE_LATER,
+  FOLDER_LATER,
+  LATE,
+  LATE_FAILED,
+  owesClient,
+  SETUP_FAILED,
+  THREE_LATE,
+  UNHELD,
+  UNSAVED,
+} from '../../../.storybook/fixtures/owes';
 import { MERGED } from '../../../.storybook/fixtures/runPage';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { settled } from 'ui/stories/play';
@@ -71,6 +81,17 @@ export const Due: Story = {
   args: { run: DUE_LATER },
   play: async ({ canvasElement }) => {
     for (const box of await boxesOf(canvasElement)) await expect(within(box).getByText('Goes 18 Nov 5:30 PM')).toBeVisible();
+  },
+};
+
+/** An ended folder run whose work folder goes at an instant to come. */
+export const FolderDue: Story = {
+  args: { run: FOLDER_LATER },
+  play: async ({ canvasElement }) => {
+    for (const box of await boxesOf(canvasElement)) {
+      await expect(within(box).getByText('work folder')).toBeVisible();
+      await expect(within(box).getByText('Goes 18 Nov 5:30 PM')).toBeVisible();
+    }
   },
 };
 

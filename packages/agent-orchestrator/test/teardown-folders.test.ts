@@ -18,13 +18,12 @@ import { configGiven } from './config-given.ts';
 import { readFeed } from './feed-sync.ts';
 import { told } from './typed.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
-import { FactoryName } from '../src/factory/factory.model.ts';
-import { FactoryDoor } from '../src/factory/door/factories.store.ts';
-import type { OwnDays } from '../src/factory/door/retention.store.ts';
+import type { FactoryRetentionSet } from 'objects';
 import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import { RunId } from '../src/record/record.model.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
-import { cancelRun, retryRun, runWith as runEngine, startRun } from '../src/runner.ts';
+import { cancelRun, retentionSet, retryRun, runWith as runEngine, startRun } from '../src/runner.ts';
+import { NotFound } from '../src/refusal/refusal.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { teardownOnce } from '../src/teardown/teardown.verb.ts';
@@ -156,15 +155,9 @@ const linesOf = (id: string, reason: string) =>
   readFeed(ROOT).lines.flatMap((line) => ('reason' in line && line.reason === reason && line.note?.startsWith(id) ? [line.note] : []));
 const said = (id: string, reason: string) => linesOf(id, reason).length;
 
-/** The days the factory of every run here sets for its own, looked at again as `nemia retention` has it. */
-const factoryKeeps = (own: OwnDays) =>
-  stage.runWith(
-    engine(),
-    Effect.gen(function* () {
-      yield* (yield* FactoryDoor).retention.write(FactoryName.read(DEFAULT_NAMESPACE), own);
-      yield* (yield* RunDoor).runs.foldersDue({ factory: DEFAULT_NAMESPACE });
-    }),
-  );
+/** The days the factory of every run here sets for its own, by `nemia retention`; a clock left out follows the server. */
+const factoryKeeps = (own: FactoryRetentionSet) =>
+  stage.runWith(engine(), retentionSet(DEFAULT_NAMESPACE, { succeeded: 'server', failed: 'server', transcripts: 'server', ...own }, false));
 
 /** The run given a date before which none of its folders goes, as the migration gives one that had ended. */
 const given = async (id: string, at: number) => {
@@ -311,6 +304,21 @@ describe('a finished run lets its work folder and its transcripts go once their 
       assert.deepEqual([...(await has(run)), said(run.id, 'FoldersGone')], [false, false, 2]);
     },
   );
+  s.test('a dry run of new days says who sets each and what is past them, and changes nothing', async () => {
+    const run = await finished();
+    const preview = await stage.runWith(engine(), retentionSet(DEFAULT_NAMESPACE, { succeeded: 0, transcripts: 'never' }, true));
+    assert.deepEqual(preview.retention, {
+      succeeded: { days: 0, by: 'factory' },
+      failed: { days: 7, by: 'server' },
+      transcripts: { days: null, by: 'factory' },
+    });
+    assert.ok(preview.past.runs >= 1);
+    await sweep(inDays(1));
+    assert.deepEqual(await has(run), [true, true]);
+    const held = await stage.runWith(engine(), retentionSet(DEFAULT_NAMESPACE, {}, true));
+    assert.deepEqual(held.retention.succeeded, { days: 3, by: 'server' });
+    await assert.rejects(stage.runWith(engine(), retentionSet('nowhere', {}, false)), NotFound);
+  });
   s.test('announced late, as by a daemon that was off, it still has its whole week', async () => {
     const run = await finished();
     await given(run.id, inDays(107));

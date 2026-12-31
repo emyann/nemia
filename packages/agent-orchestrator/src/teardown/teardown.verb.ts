@@ -270,6 +270,9 @@ const workLooked = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, sta
   return { row, wrote: wroteOf(row, sweep, dueAt, { ...stands, message: words() }) } satisfies Looked;
 });
 
+/** Whether the pass that waits for `row` tells its person when its folder goes: once, of a run closed that no later run follows. */
+const toAnnounce = (row: EndedRow, sweep: Sweep) => row.found?.announced === undefined && row.closed && !sweep.followed.has(row.id);
+
 /**
  * What the row alone says of a run whose worktrees or work folder stands, one that waits for a duty among them, or null where its place is
  * asked.
@@ -299,7 +302,7 @@ const offTheRow = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep) {
         : stands.reason === 'DutyAsked'
           ? dutiesWords(row, sweep)
           : waitingWords({ id: row.id, ending: endingOf(row), left }, dueAt);
-  const said = announce && row.found?.announced === undefined && stands.reason === 'NotDue' && row.closed && !sweep.followed.has(row.id);
+  const said = announce && stands.reason === 'NotDue' && toAnnounce(row, sweep);
   if (!said && row.found?.announced === undefined) return wroteOf(row, sweep, dueAt, { ...stands, message });
   const bytes =
     row.found?.bytes ?? row.workBytes ?? (yield* freedBytes(workFoldersOf(yield* StoreRoot, row.id))).reduce((sum, n) => sum + n, 0);

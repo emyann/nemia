@@ -288,8 +288,7 @@ describe('a pointer never dangles', () => {
 const BASELINE = 13;
 
 /** What undoes the days a finished run keeps its folders, as a file of the release before them has none. */
-const NO_RETENTION =
-  'DROP TABLE retention; ALTER TABLE runs DROP COLUMN let_go; ALTER TABLE runs DROP COLUMN folders_not_before;';
+const NO_RETENTION = 'DROP TABLE retention; ALTER TABLE runs DROP COLUMN let_go; ALTER TABLE runs DROP COLUMN folders_not_before;';
 
 /** What takes a file back to before `0030_run_folders`: no row of a folder a run left. */
 const NO_FOLDERS = `${NO_RETENTION} DROP TABLE run_folders;`;
@@ -819,7 +818,11 @@ describe('the runs that ended before their folders had days', () => {
     const week = 7 * 24 * 60 * 60 * 1000;
     const given = raw(file, 'SELECT name, teardown_due AS due, folders_not_before AS until FROM runs ORDER BY name');
     assert.deepEqual(
-      given.map(({ name, due, until }) => [name, due, until === null ? null : Number(until) >= from + week - 1000 && Number(until) <= Date.now() + week + 1000]),
+      given.map(({ name, due, until }) => [
+        name,
+        due,
+        until === null ? null : Number(until) >= from + week - 1000 && Number(until) <= Date.now() + week + 1000,
+      ]),
       [
         ['failed', 0, true],
         ['landed', 0, true],

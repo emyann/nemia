@@ -123,10 +123,11 @@ function Skills({ run }: { run: RunDetail }) {
  */
 function tornDownRow({ pruned, teardown }: RunDetail) {
   if (!pruned) return undefined;
-  const { at, worktrees, artifacts } = pruned;
-  const bytes = worktrees.reduce((sum, w) => sum + w.bytes, artifacts?.bytes ?? 0);
+  const { at, worktrees, artifacts, work } = pruned;
+  const bytes = worktrees.reduce((sum, w) => sum + w.bytes, (artifacts?.bytes ?? 0) + (work?.bytes ?? 0));
   const title = [
     ...worktrees.map((w) => `${w.path}  ${bytesWords(w.bytes)}`),
+    ...(work ? [`its work folder  ${bytesWords(work.bytes)}`] : []),
     ...(artifacts ? [`its files  ${bytesWords(artifacts.bytes)}`] : []),
   ].join('\n');
   const later = artifacts && worktrees.length > 0 && artifacts.at !== at;

@@ -1,5 +1,5 @@
 /**
- * How long what a finished run leaves is kept (agent-orchestrator, src/teardown/retention.ts; no code yet): which count of days holds for a
+ * How long what a finished run leaves is kept (agent-orchestrator, src/teardown/retention.ts): which count of days holds for a
  * factory (`daysKept`), and when a folder goes once its clock is known (`folderGoes`). The clock itself is the teardown's
  * (`teardownDueAt`, `run-teardown.contract.ts`), for a transcript as for a worktree and a work folder, so there is one rule for all.
  */

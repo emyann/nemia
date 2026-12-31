@@ -83,7 +83,7 @@ export const FactoryRetention = Schema.Struct({
 export type FactoryRetention = typeof FactoryRetention.Type;
 
 /**
- * How long a clock keeps a thing, in words: `3 days`, `1 day` or `never goes`. Pure.
+ * How long a clock keeps a thing, in words: `3 days`, `1 day` or `never go`. Pure.
  * @param days The days, null for a thing that never goes.
  */
-export const keptDaysWords = (days: number | null) => (days === null ? 'never goes' : `${days} ${days === 1 ? 'day' : 'days'}`);
+export const keptDaysWords = (days: number | null) => (days === null ? 'never go' : `${days} ${days === 1 ? 'day' : 'days'}`);

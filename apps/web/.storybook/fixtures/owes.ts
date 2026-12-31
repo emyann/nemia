@@ -66,6 +66,17 @@ export const SETUP_FAILED = {
   ],
 } satisfies RunDetail;
 
+/** A folder run that failed, its work folder removed on a day to come. */
+export const FOLDER_LATER = {
+  ...ended(
+    FAILED,
+    { state: 'waiting', reason: 'NotDue', dueAt: '2026-11-18T17:30:00.000Z', message: 'it failed: its work folder is removed later' },
+    [own('pending')],
+    false,
+  ),
+  onDisk: { worktrees: false, files: true, work: true },
+} satisfies RunDetail;
+
 /** A run that failed, its worktree given back on a day to come. */
 export const DUE_LATER = ended(
   FAILED,

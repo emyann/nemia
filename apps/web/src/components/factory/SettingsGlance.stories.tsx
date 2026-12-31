@@ -51,12 +51,18 @@ export const WithoutTemplate: Story = {
   },
 };
 
-/** What its runs hold on the disk: files and folders apart, two folders with no size yet, and the largest runs as links. */
+/** What its runs hold on the disk: files and folders apart, two folders with no size yet, how long they are kept, and the largest runs. */
 export const Disk: Story = {
   args: { storage: STORAGE },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-disk="files"]')).toHaveTextContent('412 files · 700.0 MB');
     await expect(canvasElement.querySelector('[data-disk="folders"]')).toHaveTextContent('96 folders · 20.00 GB · 2 not measured');
+    const kept = within(within(canvasElement).getByRole('list', { name: 'Kept' })).getAllByRole('listitem');
+    await expect(kept.map((line) => line.textContent)).toEqual([
+      'After success 3 days · set by server',
+      'After failure 10 days · set by factory',
+      'Transcripts never go · set by factory',
+    ]);
     const runs = within(within(canvasElement).getByRole('list', { name: 'Largest runs' })).getAllByRole('link');
     await expect(runs.map((run) => run.getAttribute('href'))).toEqual(STORAGE.largest.map(({ run }) => `/runs/${run}`));
   },

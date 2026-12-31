@@ -281,5 +281,5 @@ const teardownNextSpec = spec<(folders: number | null, transcripts: number | nul
     },
   },
 });
-/** When the sweep looks at a run again, over when its folders and its transcripts, each a look of its own, ask for it (no code yet). */
+/** When the sweep looks at a run again, over when its folders and its transcripts, each a look of its own, ask for it. */
 export type TeardownNext = Implementation<typeof teardownNextSpec>;

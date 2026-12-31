@@ -4,12 +4,22 @@
  * Template and Programs are drawn for a factory made from a template alone.
  */
 import { Body, Label } from 'ui/ds';
-import { bytesWords, type FactoryStorage, filesWords, foldersWords, type Program, STORAGE_LEAVES_OUT } from 'objects';
+import {
+  bytesWords,
+  type FactoryStorage,
+  filesWords,
+  foldersWords,
+  keptDaysWords,
+  type Program,
+  type Retention,
+  RETENTION_CLOCKS,
+  STORAGE_LEAVES_OUT,
+} from 'objects';
 import { RankTag, RouteLink, TextLink } from '@/components/look';
 import type { Factory } from '@/lib/api/factories';
 import { ink } from 'ui/facts/meaning';
 import { rankOn } from 'ui/facts/rank';
-import { ACCESS_WORDS } from '@/lib/words';
+import { ACCESS_WORDS, KEPT_WORDS } from '@/lib/words';
 
 /** The template's source as a person reads it: without the `builtin:` it is named by. */
 const sourceWord = (source: string) => source.replace(/^builtin:/, '');
@@ -34,7 +44,23 @@ function Item({ name, label, tab, children }: { name: string; label: string; tab
   );
 }
 
-/** What the factory's runs hold on the disk: their files and their folders apart, then the largest runs, each a link to its page. */
+/** How long the factory's finished runs keep their folders and their transcripts, each with who set it. */
+function Kept({ retention }: { retention: Retention }) {
+  return (
+    <ul aria-label="Kept" data-disk="kept" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+      {RETENTION_CLOCKS.map((clock) => (
+        <li key={clock} className="max-w-full min-w-0 [overflow-wrap:anywhere]">
+          {KEPT_WORDS[clock]} {keptDaysWords(retention[clock].days)} · set by {retention[clock].by}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * What the factory's runs hold on the disk: their files and their folders apart, how long those are kept, then the largest runs, each a
+ * link to its page.
+ */
 function Disk({ storage }: { storage: FactoryStorage }) {
   return (
     <Body component="div" size="small" data-glance-disk className="flex min-w-0 flex-col gap-1 text-on-surface-variant">
@@ -46,6 +72,7 @@ function Disk({ storage }: { storage: FactoryStorage }) {
         <span data-disk="folders">{foldersWords(storage.byproducts)}</span>
         {storage.uploads.count > 0 && <span data-disk="uploads">{foldersWords(storage.uploads)} given</span>}
       </p>
+      <Kept retention={storage.retention} />
       {storage.largest.length > 0 && (
         <ul aria-label="Largest runs" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
           {storage.largest.map(({ run, size }) => (

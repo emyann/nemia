@@ -216,7 +216,7 @@ type Offerable = Pick<RunDetail, 'cancelledAt' | 'waitingOnYou' | 'pruned' | 'st
 /** What `askTaken` reads of the step `step` of `run`, standing in `state`, besides the call-off and the hold. */
 const askedFacts = (run: Offerable, step: string, state: StepState) => ({
   tornDown: run.pruned !== null,
-  filesGone: run.pruned !== null && run.pruned.artifacts !== null,
+  filesGone: run.pruned !== null && (run.pruned.artifacts !== null || run.pruned.work !== undefined),
   named: run.waitingOnYou.includes(step),
   waits: waitsOnPerson(state, false),
 });

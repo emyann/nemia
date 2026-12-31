@@ -5,7 +5,7 @@
  * `status.ts` reads a step's codes into its state, `runWords.ts` and `stepPart.ts` compose; each reads its words from here. No word here is
  * the runtime's: a person hovering over a chip reads what the state means to them, never how it is kept.
  */
-import type { AccessMode, CatalogTrust, Program, ProposalPhase } from 'objects';
+import type { AccessMode, CatalogTrust, Program, ProposalPhase, RetentionClock } from 'objects';
 import type { DutySaid, WorktreeSaid } from '../../contracts/run-owes.contract.ts';
 import type { CardState } from './api/inbox.ts';
 import type { RunOutcome } from './api/runs.ts';
@@ -384,9 +384,11 @@ export const ENDED: Record<RunOutcome, Ended> = {
 /** What a row of what a run owes says: its word, the hue it is drawn in, and whether the api's sentence stands under it. */
 type Owed = { readonly word: string; readonly hue: Hue; readonly says: boolean };
 
-/** Why an ended run's worktree still stands (`worktreeSaid`), as its row says it; `goesAt` says the first with its moment. */
+/**
+ * Why an ended run's worktree or work folder still stands (`worktreeSaid`), as its row says it; `goesAt` says the first with its moment.
+ */
 export const WORKTREE_OWED = {
-  NotDue: { word: 'Goes later', hue: 'grey', says: false },
+  NotDue: { word: 'Kept', hue: 'grey', says: false },
   NotSettled: { word: 'Settling', hue: 'grey', says: true },
   Held: { word: 'Held', hue: 'grey', says: true },
   KeepWorktrees: { word: 'Kept', hue: 'grey', says: true },
@@ -397,8 +399,15 @@ export const WORKTREE_OWED = {
   RemoveFailed: { word: 'Not removed', hue: 'failure', says: true },
 } as const satisfies Record<WorktreeSaid, Owed>;
 
+/** What each clock of a finished run keeps, as the factory's Disk lines name it. */
+export const KEPT_WORDS = {
+  succeeded: 'After success',
+  failed: 'After failure',
+  transcripts: 'Transcripts',
+} as const satisfies Record<RetentionClock, string>;
+
 /**
- * When an ended run's worktree goes, as its row says it.
+ * When an ended run's worktree or work folder goes, as its row says it.
  * @param at The moment, in words.
  */
 export const goesAt = (at: string) => `Goes ${at}`;

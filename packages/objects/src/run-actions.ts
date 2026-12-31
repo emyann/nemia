@@ -731,7 +731,7 @@ export const ProductsLeft = Schema.Struct({
     description:
       'What became of the files the steps produced: keep, they stay and are listed as files whose run is gone; delete, they went.',
   }),
-  files: describedNumber('How many files that is.'),
+  files: describedNumber('How many files that is, of those that could be listed when it was deleted.'),
   bytes: describedNumber('Their sizes summed, in bytes.'),
 }).annotate({ description: 'What became of the files the steps produced, how many and their size.' });
 export type ProductsLeft = typeof ProductsLeft.Type;

@@ -35,10 +35,10 @@ export function sayWritten(written: Written, name: string, open?: () => void, no
  * @param transcripts What became of its transcripts, as the api answers it.
  */
 export function sayRemoved(id: string, { left, waiting = 0 }: RunTranscripts) {
-  const ending = waiting === 0 ? '' : ' A session is still ending: its transcript stays if it is in your own folder.';
-  if (left.length === 0) return ending === '' ? sayWritten('removed', id) : snackbar(`${WRITTEN.removed(id)}.${ending}`, { close: true });
+  if (left.length === 0 && waiting === 0) return sayWritten('removed', id);
+  if (left.length === 0) return snackbar('Run removed. A session still ending may leave its transcript.', { close: true });
   const own = left.every((one) => one.reason === 'UsersOwn') ? ' in your own folder' : '';
-  snackbar(`${WRITTEN.removed(id)}. ${left.length === 1 ? 'A transcript stays' : `${left.length} transcripts stay`}${own}.${ending}`, {
+  snackbar(`Run removed. ${left.length === 1 ? 'A transcript stays' : `${left.length} transcripts stay`}${own}.`, {
     action: {
       label: left.length === 1 ? 'Copy path' : 'Copy paths',
       onPress: () => {

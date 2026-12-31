@@ -111,7 +111,7 @@ export const Removed: Story = {
 
 /** The question over the whole window's height, so the snackbar at its foot is in the picture. */
 const whole = (args: Parameters<typeof RemoveRun>[0]) => (
-  <div style={{ maxWidth: 400, minHeight: '43rem' }}>
+  <div style={{ maxWidth: 400, minHeight: 'calc(100vh - 3rem)' }}>
     <RemoveRun {...args} />
     <SnackbarRegion />
   </div>
@@ -144,7 +144,8 @@ export const SessionEndingNarrow: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove' }));
     const said = await snackbarShown(canvasElement.ownerDocument.body);
     await expect(said).toHaveTextContent('still ending');
-    await expect(said.scrollWidth).toBeLessThanOrEqual(said.clientWidth);
+    const words = said.querySelector<HTMLElement>('.line-clamp-2')!;
+    await expect(words.scrollHeight).toBeLessThanOrEqual(words.clientHeight);
     await settled(canvasElement);
   },
 };

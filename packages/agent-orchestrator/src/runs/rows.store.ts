@@ -8,6 +8,7 @@
 import { Clock, Effect, Option, Schema } from 'effect';
 import { KeyRefused, type Cell, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { tableKeyOf, tableRowOf } from '../keyspace/index.ts';
+import { ENDED } from './ended.ts';
 import { runStatusKey } from './run-keys.ts';
 import { runWriteMoves, type RunPart } from '../run-status/index.ts';
 
@@ -376,3 +377,11 @@ export const asksSetAside = (tx: KeyTxn, id: string, names: readonly string[], v
     if (moved.length > 0) yield* runPutIfThere(tx, id, 'ask');
     return moved;
   });
+
+/**
+ * The ended runs of a factory made due for a look, in the transaction that writes its days: none is left waiting on the days before.
+ * @param tx The transaction.
+ * @param factory The factory whose days are written.
+ */
+export const foldersDueIn = (tx: KeyTxn, factory: string) =>
+  tx.rows.run(`UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND run_namespace = ? AND ${ENDED}`, [factory]);

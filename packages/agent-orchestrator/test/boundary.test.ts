@@ -351,6 +351,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/factory/door/layer.store.ts',
     'src/factory/door/access.store.ts',
     'src/factory/door/retention.store.ts',
+    'src/runs/rows.store.ts',
     'src/skills/skill-list.store.ts',
   ],
   'src/factory/door/retention.store.ts': [],

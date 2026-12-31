@@ -39,7 +39,7 @@ import {
 } from '../factory.store.ts';
 import { accessOf, accessText } from './access.store.ts';
 import { ownDaysOf, ownDaysText } from './retention.store.ts';
-import { foldersDueIn } from '../../runs/marks.store.ts';
+import { foldersDueIn } from '../../runs/rows.store.ts';
 import type { AccessMode } from 'objects';
 import { serversOf, serversTextOf } from '../servers/servers.store.ts';
 import { statusOf, statusText, writeTreeWiring } from '../applied/applied.store.ts';

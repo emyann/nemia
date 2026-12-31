@@ -35,7 +35,6 @@ import { FilingCheck } from '../task-events/task-events.store.ts';
 import { dutyMethods, setupReopenedIn } from './duties.store.ts';
 import { eventMethods } from './events.store.ts';
 import { runPutIfThere, standsAt } from './rows.store.ts';
-import { ENDED } from './ended.ts';
 import type { TeardownLooked } from './run-asked.ts';
 import type { RunPart } from '../run-status/index.ts';
 
@@ -544,14 +543,6 @@ const calledMethods = (home: string, { inside, held }: Marking) =>
     pruned: (id) =>
       Effect.map(markerHeld(held, id, 'pruned'), (there) => (there === undefined ? undefined : (prunedIn(there) as Pruned | undefined))),
   }) satisfies Pick<Shape['runs'], 'calledOff' | 'cancel' | 'prune' | 'letGo' | 'pruned'>;
-
-/**
- * The ended runs of a factory made due for a look, in the transaction that writes its days: none is left waiting on the days before.
- * @param tx The transaction.
- * @param factory The factory whose days are written.
- */
-export const foldersDueIn = (tx: KeyTxn, factory: string) =>
-  tx.rows.run(`UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND run_namespace = ? AND ${ENDED}`, [factory]);
 
 /**
  * What the teardown sweep found of each run it looked at, written in one transaction: only while the run's row is at the stamp it was

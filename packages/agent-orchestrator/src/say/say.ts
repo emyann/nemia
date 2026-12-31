@@ -1,7 +1,8 @@
 /**
  * Words a person says to a step's session while it runs (`nemia say`): what the engine journalled (`Said`, `SaidTo`), what the package
  * refuses before the engine is asked (`sayRefusal`), when the words are kept for a step's first try instead (`saidAhead`, `keptBefore`),
- * and how `nemia get runs` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`). Pure.
+ * and how `nemia get runs` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`), those a factory said to tell its new
+ * rules among them (`saidByFactory`, `rulesToldWord`). Pure.
  */
 import type { SaidAfter } from 'objects';
 import { holdOf } from '../wait-point/wait-point.ts';
@@ -13,11 +14,11 @@ import type { SayRefusal } from '../../contracts/say-refusal.contract.ts';
 import { AGENT_OPENS, AGENT_WRITES } from './agent-frame/agent-frame.ts';
 
 /**
- * A person's words, said to a step's session while it ran (`nemia say`), as the engine journalled them: when, to which attempt of the
- * step's task, the words as given, and the last event of the session's transcript before they went (`after`, `{ kind, id }`, null when
- * the engine read none). `ahead` where the session had not begun, so the words wait for its brief, and `by`, who said them, as a person
- * reads it, `actor` the same as data. The engine's own `Said`, named here because this file does not import the engine: views.verb.ts
- * reads it off the task's `state.said`. The engine's journal is the record, and the run keeps no copy.
+ * Words said to a step's session while it ran, a person's (`nemia say`) or its factory's (`tellRules`), as the engine journalled them:
+ * when, to which attempt of the step's task, the words as given, and the last event of the session's transcript before they went (`after`,
+ * `{ kind, id }`, null when the engine read none). `ahead` where the session had not begun, so the words wait for its brief, and `by`, who
+ * said them, as a person reads it, `actor` the same as data. The engine's own `Said`, named here because this file does not import the
+ * engine: views.verb.ts reads it off the task's `state.said`. The engine's journal is the record, and the run keeps no copy.
  */
 export type Said = {
   at: string;
@@ -135,19 +136,34 @@ export const saidWord = (times: number) => (times > 0 ? `said to ${times}×` : '
 export const saidBeforeWord = (times: number) => (times > 0 ? `said to ${times}× before it ran` : '');
 
 /**
+ * Whether the factory said the words, to tell a session at work its changed rules (`tellRules`), and no person or agent did.
+ * @param said The engine's entry as journalled, whose `actor` says who spoke.
+ */
+export const saidByFactory = (said: Pick<Said, 'actor'>) => said.actor?.kind === 'factory';
+
+/**
+ * How `nemia get runs` notes a step whose current try its factory told its changed rules: `told new rules 1×`. Empty when it was told
+ * none.
+ * @param times How many times the factory told the step's current try its new rules.
+ */
+export const rulesToldWord = (times: number) => (times > 0 ? `told new rules ${times}×` : '');
+
+/**
  * What `nemia decide` prints under a step, before its closeout: each thing a person said to its sessions while they ran (`nemia say`), in
  * the order given — when, to which try, and to which attempt where it was not the first, or for which try they were kept (`ahead`) — and
  * the words as data, in a fence longer than any run of backticks in them (`fenced`), as a try's brief carries an answer: words that read as
- * a heading or a command are shown as what was said. Pure. None when nothing was said, so the screen of a step nobody spoke to is what it
+ * a heading or a command are shown as what was said. What the step's factory told it of its changed rules is one line, without the words:
+ * the rules are the factory's to read. Pure. None when nothing was said, so the screen of a step nobody spoke to is what it
  * was.
  * @param said What a person said to the step's sessions, in the order given: when, to which try and attempt, whether kept ahead of it, and
  * the words.
  */
 export function saidLines(said: readonly SaidTo[]) {
-  return said.flatMap((s) => [
-    `${s.ahead ? 'kept for' : 'said to'} try ${s.try}${s.attempt > 1 ? `, attempt ${s.attempt}` : ''}, at ${s.at}:`,
-    ...fenced(s.text, 'text'),
-  ]);
+  return said.flatMap((s) => {
+    const to = `try ${s.try}${s.attempt > 1 ? `, attempt ${s.attempt}` : ''}, at ${s.at}`;
+    if (saidByFactory(s)) return [`the factory's new rules ${s.ahead ? 'kept for' : 'told to'} ${to}`];
+    return [`${s.ahead ? 'kept for' : 'said to'} ${to}:`, ...fenced(s.text, 'text')];
+  });
 }
 
 /**

@@ -324,6 +324,7 @@ export function nextTry(record: StepRecord, retry: Retry, taskId?: string, reche
     handOffRefused: ____,
     filesRead,
     asksRead,
+    rulesHeld,
     gateFiles: __,
     gateFilesUnread: ___,
     ...rest
@@ -347,6 +348,7 @@ export function nextTry(record: StepRecord, retry: Retry, taskId?: string, reche
     ...rest,
     ...(same && filesRead ? { filesRead } : {}),
     ...(same && asksRead ? { asksRead } : {}),
+    ...(rulesHeld?.taskId === next ? { rulesHeld } : {}),
     taskId: next,
     tries: [...tries, over],
   };

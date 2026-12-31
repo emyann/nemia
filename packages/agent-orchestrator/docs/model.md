@@ -222,6 +222,7 @@ erDiagram
     object handOffRefused "optional"
     object filesRead "optional"
     object asksRead "optional"
+    object rulesHeld "optional"
     object gateFiles "optional"
     object gateFilesUnread "optional"
     list filesAccepted "optional"

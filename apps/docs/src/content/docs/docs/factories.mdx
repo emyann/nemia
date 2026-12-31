@@ -127,6 +127,8 @@ nemia factory words pipao --clear-rules        # remove them
 - A run reads them when it starts and keeps them (`StepAgent.factoryRules`), like every revision it resolved. An edit affects runs
   started after it. A run already in progress gets it only if the factory follows revisions or a person refreshes the run
   ([its revisions](#its-revisions)).
+- When a run in progress gets an edit, each session at work in it is told once what changed, in the factory's name. A step that
+  starts later is told nothing: it already has the new rules.
 - They only add text. A frontmatter block is rejected (`factoryRulesRefusal`): rules set no key, grant no tool, and widen no fence.
 - A factory without rules adds nothing, and the default factory has none.
 
@@ -151,6 +153,9 @@ decides whether it should, with one key in its file, `revisions`:
 - `pinned`, the default: a run keeps what it resolved the first time it started a step, until a person refreshes it with
   `nemia refresh <run>`.
 - `follow`: each step uses the files as they are when it starts, retries, or begins a new round.
+
+A session at work keeps the step it was given, but it is told when the factory's [rules](#its-rules) change: soon after the edit with
+`follow`, and after the refresh with `pinned`.
 
 Either way, a run that hasn't started any step yet picks up the current files when it starts its first one.
 [What a run in progress takes](/docs/factory-file/#revisions) says the rest.
@@ -259,5 +264,6 @@ adopting a template.
 This page is based on `packages/agent-orchestrator/README.md` (_Factories: a named grouping in the store_ and its sections through
 _A factory's instruction_, and _Five layers_), and on `packages/agent-orchestrator/src/factory/factory.ts`,
 `packages/agent-orchestrator/src/factory/factory.store.ts`, `packages/agent-orchestrator/src/factory/instruction.store.ts`,
-`packages/agent-orchestrator/src/revisions/pin.verb.ts`, `packages/agent-orchestrator/src/factory/rules/rules.store.ts`,
+`packages/agent-orchestrator/src/revisions/pin.verb.ts`, `packages/agent-orchestrator/src/rules-told/rules-told.verb.ts`,
+`packages/agent-orchestrator/src/factory/rules/rules.store.ts`,
 `packages/agent-orchestrator/src/factory/upgrade/upgrade.verb.ts`, `packages/agent-orchestrator/src/factory/applied/applied.verb.ts`, and `packages/agent-orchestrator/src/trust/home.verb.ts`.

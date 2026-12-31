@@ -81,6 +81,7 @@ test('who made it is said short, with the token or the run beside it', () => {
     who: 'reviewer',
     through: 'from r-1',
   });
+  assert.deepEqual(auditBy(event({ actor: { kind: 'factory', factory: 'bakery' } })), { who: 'the factory bakery', through: null });
   assert.equal(auditBy(event({ user: { username: 'system:anonymous', groups: [] } })).who, 'Someone unknown');
 });
 

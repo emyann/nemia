@@ -71,6 +71,20 @@ export function readRules(file: string) {
 }
 
 /**
+ * The rules of `factory` as a session of it is to hold them now: the words, empty where it has none; null where they cannot be told — a
+ * file that does not read as rules, or the tree of a factory made from a template not there, which says nothing of its rules.
+ * @param home The store's root ($WF_ROOT).
+ * @param factory The factory: its name, and its tree where it was made from a template.
+ */
+export function rulesNow(home: string, factory: Pick<Factory, 'name' | 'tree'>) {
+  const file = rulesAt(home, factory);
+  const { words, error } = readRules(file);
+  if (error !== null) return null;
+  if (words === null && factory.tree !== undefined && !fs.existsSync(path.dirname(file))) return null;
+  return words ?? '';
+}
+
+/**
  * What a factory's rules hold, as one word, or `null` for a factory with no rules — no file, or a blank one. A digest of the words as they
  * read and of why they cannot be told (`readRules`), so mending a rules file that does not read moves it, as editing the words does. It is
  * the fourth kind a run resolves, beside its workflow folder, its agents and its skills (`revisions/pin.verb.ts`).

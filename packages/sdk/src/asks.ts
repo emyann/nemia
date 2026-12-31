@@ -2,7 +2,7 @@
  * When a program's hook is asked for an answer, and when what it answers is sent. Pure, and proved by `contracts/asks.contract.ts`; its
  * constants are the contract's own, said again here, since a source takes no value of a contract, and the laws hold the two equal.
  */
-import type { AskAgainAfter, AskDue, Question, Reached, WriteDue } from '../contracts/asks.contract.ts';
+import type { AskAgainAfter, AskDue, OnChecksOf, Question, Reached, WriteDue } from '../contracts/asks.contract.ts';
 
 export type { AnswerEnded, Question, Said } from '../contracts/asks.contract.ts';
 
@@ -14,8 +14,17 @@ const LONGEST_THROW_MS = 300_000;
 const decided = (q: Question) => q.status === 'True' || (q.status === 'False' && q.kind === 'condition');
 
 /**
+ * How a step stands to the checks of its try, a wait past an hour (`AwaitingCondition`) being a wait still.
+ * @param reason Why the step stands where it does, as the api serves it.
+ */
+export const onChecks: OnChecksOf = (reason) => {
+  if (reason === 'Checking' || reason === 'AwaitingCondition') return 'waits';
+  return reason === 'CheckFailed' ? 'refused' : 'neither';
+};
+
+/**
  * Whether a step has reached a condition it waits on.
- * @param checking Whether the step is checking its try.
+ * @param checking Whether the step waits on the checks of its try.
  * @param ahead Whether each check listed before the condition passed on that try, in order.
  */
 export const reached: Reached = (checking, ahead) => checking && ahead.every((passed) => passed);

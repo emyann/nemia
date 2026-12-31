@@ -40,8 +40,8 @@ export const RUNTIME_EXTENSION = 'urn:agent-runtime:session:v1';
  * `forgetSession` removes what the harness keeps of a settled session, or, dry, lists it.
  * `sessionKept` names where the harness keeps what it has of many sessions at once, and removes nothing. `sessionRecordsIn`
  * lists the harness's records under the folders it is handed, and `removeSessionRecords` removes those of the sessions named from the
- * folders handed alone. `compactSessions` rewrites
- * the captures of every ended session to what their readers read, or, dry, counts them.
+ * folders handed alone. `compactSessions` reduces the output of every ended session, each capture to what its readers read and the
+ * whole kept once, or, dry, counts it.
  */
 const SESSION_METHODS = [
   'findSession',

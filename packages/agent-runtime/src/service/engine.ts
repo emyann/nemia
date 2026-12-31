@@ -630,11 +630,12 @@ export type EngineShape = {
    */
   readonly kept: () => Effect.Effect<KeptReport, KeptRefused | JournalError>;
   /**
-   * Count the captures each harness keeps of its sessions whose worker has ended, with their bytes and what they would keep of the
-   * conversation's lines: only what the harness's readers read, as a capture is once its session ends (`RunnerOps.compact`); given
-   * `{ yes: true }`, rewrite them so, one at a time, and keep what was read of each anew. Each capture reads the same after as before,
-   * or is left whole and named, as is one at work, one no run file names and one its reader refuses; no journal, no final answer and
-   * no other file is written. A harness that keeps every capture whole is not asked. Refused — `CompactRefused`, nothing written — for
+   * Count the output each harness keeps of its sessions whose worker has ended, with its bytes and what it would take reduced: of a
+   * conversation's capture, only what the harness's readers read, and all of it once, the log and the order of its streams, as output is
+   * once its session ends (`RunnerOps.compact`); given `{ yes: true }`, reduce it so, one session at a time, and keep what was read of each
+   * capture anew. `logs`, `output` and `outputPage` answer after as before; what cannot be reduced so is left whole and named, as is output
+   * at work, output kept in parts, what no run file names and a capture its reader refuses. No journal, no final answer and no other
+   * file is written. A harness that keeps no session's output on this disk is not asked. Refused — `CompactRefused`, nothing written — for
    * an argument other than nothing or `{ yes }`.
    */
   readonly compact: (options?: { yes?: boolean }) => Effect.Effect<CompactReport, CompactRefused | RunnerError>;

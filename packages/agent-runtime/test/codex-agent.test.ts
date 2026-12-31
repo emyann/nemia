@@ -366,6 +366,7 @@ describe(
             'sessionKept',
             'sessionRecordsIn',
             'removeSessionRecords',
+            'compactSessions',
           ],
           say: false,
         });

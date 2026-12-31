@@ -223,10 +223,16 @@ const RunFileSchema = Schema.StructWithRest(
     stopGraceMs: Schema.optionalKey(Schema.Finite),
     beatMs: Schema.optionalKey(Schema.Finite),
     /**
-     * The size the run's output is kept within, written by the spawn of a long-lived run (`boundedOutput`): its log and its streams are in
+     * The size the run's output is kept within, written by the spawn of a long-lived run (`plannedOutput`): its log and its streams are in
      * parts (`kept-output.ts`). Absent: each is one file, kept whole.
      */
     keep: Schema.optionalKey(Schema.Struct({ stream: PartBounds, log: PartBounds })),
+    /**
+     * The worker keeps the run's output once at its end (`keepCounted`, `kept-once.ts`), written by the spawn of a run whose streams are
+     * kept whole and as they are. Absent: a run in parts, one whose capture is cut first (`HarnessSpec.keepOutput`), and one spawned
+     * before.
+     */
+    once: Schema.optionalKey(Schema.Literal(true)),
     /** The socket the worker wakes the engine on at its end (`wakeSocketOf`); absent from one spawned before. */
     wake: Schema.optionalKey(Schema.String),
     /** The harness printed the line that closes its input, and the worker ended its stdin: words said now reach nobody. */

@@ -47,6 +47,11 @@
       "type": "KeptRoom"
     },
     {
+      "term": "Kept once",
+      "meaning": "how the output of an ended detached session is kept: its log alone, with the order its two streams were written there in (`<run>.order`), each stream read out of the log (`packages/agent-runtime/src/harness/detached/kept-once.ts`). Its type says why a session's streams stay in files of their own instead: no run file says its worker has ended, it is at work, its output is in parts, or its log holds other bytes.",
+      "type": "KeptApart"
+    },
+    {
       "term": "Append refusal",
       "meaning": "why the Task door refused an append, on `JournalError.reason`: `MalformedId`, `FiledTwice`, `NotFiled` or `AttemptOutOfOrder`.",
       "type": "AppendRefusalReason",

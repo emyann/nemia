@@ -436,17 +436,20 @@ export type RunnerOps = {
    */
   readonly removeRecords?: (asked: RecordsAsked) => Effect.Effect<RecordsRemoved, RunnerError>;
   /**
-   * Rewrite each capture this harness keeps of a session whose worker has ended to what its readers read, as a capture is once its
-   * session ends: optional, for a harness that keeps less of an ended capture (`HarnessSpec.keepOutput`). With `dry`, nothing is
-   * written and the answer says what would be. One capture at a time; a capture already kept is counted and left as it is.
+   * Reduce what this harness keeps of the output of each session whose worker has ended, as it is once a session ends: each capture
+   * rewritten to what its readers read, where the harness keeps less of one (`HarnessSpec.keepOutput`), and the whole then kept once, the
+   * log and the order of its streams (`HarnessSpec.streams`). Optional, for a harness that does either. Every read of the output answers
+   * as before. With `dry`, nothing is written and the answer says what would be. One session at a time, the thread given back between
+   * two; output already kept so is counted, never opened.
    */
   readonly compact?: (options: { dry: boolean }) => Effect.Effect<SessionsCompacted, RunnerError>;
 };
 
 /**
- * What a harness's `compact` did, or would do: `captures`, the capture files it found; `compacted`, those it rewrote; their bytes
- * `before` and `after`, as their sizes say, a capture left counted alike in both; and `left`, each capture it did not rewrite that
- * still holds more than its readers read, or could not be told, by file name, and why.
+ * What a harness's `compact` did, or would do: `captures`, the logs and streams' own files it found; `compacted`, those it rewrote or
+ * removed, each once; the bytes of all of them `before` and `after`, the orders of the streams among them, as their sizes say, what is left
+ * counted alike in both; and `left`, each capture that still holds more than its readers read, and each session's output not kept once, by
+ * file name, and why.
  */
 export type SessionsCompacted = {
   captures: number;

@@ -1,0 +1,44 @@
+# The output of ended runs, before it is kept once and after
+
+Taken 2026-12-30 on one copy of the store `kept1.json` was measured on, its database and `engine/runs` alone (`kept.ts` on it gave the
+figures of `kept1.json` for every kind below, file for file), then one pass of the sweep's own program (`src/engine-output/compact.verb.ts`), then
+`kept.ts` again: `kept2.json`. The kinds the copy left out are not in `kept2.json`. MB are millions of bytes.
+
+| kind | files before | files after | MB before | MB after |
+| --- | ---: | ---: | ---: | ---: |
+| claude: supervisor logs | 6602 | 6602 | 867.1 | 154.6 |
+| claude: output | 13204 | 0 | 867.1 | 0 |
+| check: supervisor logs | 19250 | 19250 | 92.5 | 92.5 |
+| check: output | 38500 | 0 | 92.5 | 0 |
+| command: supervisor logs | 781 | 781 | 12.3 | 12.3 |
+| command: output | 1562 | 0 | 12.3 | 0 |
+| program: supervisor logs | 666 | 666 | 0.9 | 0.9 |
+| program: output | 1332 | 270 | 0.9 | 0.1 |
+| machine: supervisor logs | 36 | 36 | 0.02 | 0.02 |
+| machine: output | 72 | 0 | 0.02 | 0 |
+| every harness: stream orders | 0 | 27200 | 0 | 0.2 |
+| all | 82005 | 54805 | 1945.6 | 260.6 |
+
+The 270 files left are the two streams of 135 programs whose output is kept in parts, as a long-lived run's is. Of the claude logs, 145 were
+sessions' captures that ended and were never cut to what their readers read: the 712.6 MB the logs lost, and as much of the output.
+
+## What every reader reads
+
+The log and each stream of the 27,335 runs, hashed as the runner reads them before the pass and after: 81,715 of 82,005 the same. The other
+290 are the logs and stdouts of the 145 captures cut, which the pass cuts only where what is kept reads the same as the whole.
+
+## What a pass costs
+
+The program, started by hand on the copy: 86.7 s, a peak of 527 MB resident in its own process. A second pass: 2.4 s, a peak of 261 MB, nothing
+rewritten.
+
+The daemon, resident, while its first sweep ran: a seeded store of 300 finished runs (`seed.ts`) holding the claude, check and command runs of
+the copy, run by `daemon.ts` through 780 s of idle at the shipped wait of ten minutes. The sweep's program wrote from 606 s to 700 s.
+
+| | before the sweep | the most, from the sweep's start | after |
+| --- | ---: | ---: | ---: |
+| the first sweep, 26,633 runs to reduce | 303 to 310 MB | 485 MB, for 42 s | 303 to 312 MB |
+| the same store again, nothing to reduce | 303 MB | 459 MB, for 9 s | 289 to 293 MB |
+
+The rise is there with nothing to reduce too: the walk of the disk (`disk`, every ten minutes) falls at the same moment. The daemon holds none of
+the output itself.

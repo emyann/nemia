@@ -4,6 +4,8 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { grown } from 'ui/stories/play';
 import type { RoleBinding, RoleSubject, SelfSubjectReview, User } from 'objects';
 import { useState, useSyncExternalStore } from 'react';
 import { GateRole } from '@/components/gate/GateRole';
@@ -11,8 +13,12 @@ import { whoamiQuery } from '@/lib/api/tokens';
 import { refusal } from './fixtures/refusal';
 import { bindingOf, FACTORY } from './fixtures/roles';
 
-/** A user, as a binding names one. */
-export const user = (name: string) => ({ kind: 'User', name }) satisfies RoleSubject;
+/** A user, as a binding names one, held until `expiresAt` where one is given. */
+export const user = (name: string, expiresAt?: string) =>
+  ({ kind: 'User', name, ...(expiresAt === undefined ? {} : { expiresAt }) }) satisfies RoleSubject;
+
+/** The time `hours` from now, as a binding writes it. */
+export const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
 /** The binding named as the role is, as a story's writes left it: null where none was written yet. */
 let bound: RoleBinding | null = null;
@@ -99,3 +105,24 @@ export const roleHandlers = (users: readonly string[], refused?: string, again?:
     return HttpResponse.json(bound);
   }),
 ];
+
+/** The press that opens the form. */
+export const handOnPress = () => screen.getByRole('button', { name: 'Hand on' });
+
+/** Closes the suggestions, which typing in the field opened, so the rest of the form is reached. */
+export const suggestionsShut = async () => {
+  if (screen.queryByRole('listbox')) await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+};
+
+/** Presses Hand on and answers the plate it grew into, once it has read who the binding names. */
+export const openHandOn = async () => {
+  await userEvent.click(handOnPress());
+  const plate = await grown('Hand on signer');
+  await within(plate).findByRole('button', { name: 'Take back from kim' });
+  return plate;
+};
+
+/** The holders the line names, in order. */
+export const namedOn = (root: HTMLElement) =>
+  [...root.querySelectorAll('[data-gate-holder]:not([data-leaving])')].map((one) => one.textContent?.replace(',', ''));

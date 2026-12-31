@@ -3,7 +3,7 @@
  * answer is taken (`gateAnswerOf`), whether a binding hands a role's gates (`handsGateOf`), which gates a role's rules answer
  * (`gateReachOf`), and what a pass does with an object of access of a factory's tree (`treeAccessOf`). Pure.
  */
-import { GATE_RESOURCES, type RoleRule, type RoleSubject } from 'objects';
+import { GATE_RESOURCES, holdEndOf, type RoleRule, type RoleSubject } from 'objects';
 import type { GateAnswerOf, GateReach, GateReachOf, HandsGateOf, TreeAccessOf } from '../../contracts/gate-role.contract.ts';
 import type { BoundGrant } from '../../contracts/role-grant.contract.ts';
 import { grantOf } from './grant.ts';
@@ -60,22 +60,29 @@ export const gateReachOf: GateReachOf = (rules) => {
   return reach;
 };
 
+/** Whether the hold `one` lasts longer than `other`: until a later end, or with none where `other` has one. */
+const outlasts = (one: RoleSubject, other: RoleSubject) =>
+  (holdEndOf(one) ?? Number.POSITIVE_INFINITY) > (holdEndOf(other) ?? Number.POSITIVE_INFINITY);
+
 /**
- * Who may answer the gates that name `role` in `factory`: the subjects of each binding that hands them, each once, in the bindings' order.
+ * Who may answer the gates that name `role` in `factory`: the subjects of each binding that hands them, each once, in the bindings' order,
+ * and held until the last end of what the bindings give them, or none where one gives no end.
  * @param role The role a gate names.
  * @param factory The factory the gate's run is in.
  * @param bound Every binding that could hold a caller there, each with its role's rules.
  */
-export const gateHoldersOf = (role: string, factory: string, bound: readonly BoundGrant[]) => [
-  ...new Map(
-    bound
-      .filter((grant) => handsGateOf(role, factory, grant))
-      .flatMap((grant) => grant.subjects.map((subject) => [subjectSaid(subject), subject] satisfies [string, RoleSubject])),
-  ).values(),
-];
+export const gateHoldersOf = (role: string, factory: string, bound: readonly BoundGrant[]) => {
+  const holders = new Map<string, RoleSubject>();
+  for (const subject of bound.filter((grant) => handsGateOf(role, factory, grant)).flatMap((grant) => grant.subjects)) {
+    const held = holders.get(subjectSaid(subject));
+    if (held === undefined || outlasts(subject, held)) holders.set(subjectSaid(subject), subject);
+  }
+  return [...holders.values()];
+};
 
 /**
- * A binding's subject in words: its kind and its name, with the workflow of a step and the factory it names.
+ * A binding's subject in words: its kind and its name, with the workflow of a step and the factory it names; never when its hold ends,
+ * since a subject is told from another by these words.
  * @param subject The subject.
  */
 export const subjectSaid = (subject: RoleSubject) => {

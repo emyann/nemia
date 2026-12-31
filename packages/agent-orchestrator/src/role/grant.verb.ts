@@ -1,11 +1,13 @@
 /**
  * The bindings that could hold a caller's request (`boundGrantsFor`), each with the rules of the role it names: what the pure
- * judgement (`grantOf`) is handed. Read through the Role door, the roles' one door.
+ * judgement (`grantOf`) is handed. Read through the Role door, the roles' one door. A subject whose hold has ended (`holdStands`) is
+ * dropped here, where a binding becomes a grant, so every judgement of access agrees and none reads the clock itself; the bindings as
+ * recorded (`recordedGrantsFor`, `recordedGrantsEverywhere`) are read by the rule against escalation alone, which judges later instants.
  */
-import { Effect } from 'effect';
-import type { RoleRule } from 'objects';
+import { Clock, Effect } from 'effect';
+import { type RoleRule, standingSubjects } from 'objects';
 import type { BoundGrant, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
-import type { GrantedRules } from './escalation.ts';
+import { type Escalation, escalationOf, type GrantedRules } from './escalation.ts';
 import { gateRulesOf } from './gate-role.ts';
 import { grantOf } from './grant.ts';
 import { builtinClusterRoleBindings, builtinClusterRoles, builtinRoleBindings } from './builtin.ts';
@@ -33,12 +35,65 @@ export const gatesHeldBy = (kind: 'Role' | 'RoleBinding', factory: string, name:
   });
 
 /**
- * The bindings of the factory `factory` (none where null: a request in no factory), every ClusterRoleBinding and Nemia's built-in ones
- * (`system:owner`, `system:gates`, `system:discovery`, and in the factory its `system:stats-review`), each with its role's rules: a Role
- * of the binding's namespace, or a ClusterRole written or built in. A role that is gone gives no rules.
+ * `grants` with the subjects whose hold stands at `at` alone: what each grants then.
+ * @param grants The bindings as recorded, each with its role's rules.
+ * @param at The instant, in milliseconds; at `Number.POSITIVE_INFINITY` only a hold with no end stands.
+ */
+export const grantsAt = (grants: readonly BoundGrant[], at: number) =>
+  grants.map((grant) => ({ ...grant, subjects: standingSubjects(grant.subjects, at) }) satisfies BoundGrant);
+
+/** `grants` as they stand now, by the Clock. */
+const grantsNow = (grants: readonly BoundGrant[]) => Effect.map(Clock.currentTimeMillis, (now) => grantsAt(grants, now));
+
+/**
+ * The last instant a hold until `end` stands, and never before now: `Number.POSITIVE_INFINITY` for one with no end.
+ * @param end When it ends, in milliseconds, or null where it lasts until taken back.
+ * @param now The present, in milliseconds, where an end already past is judged.
+ */
+export const lastInstantOf = (end: number | null, now: number) => (end === null ? Number.POSITIVE_INFINITY : Math.max(now, end - 1));
+
+/** Whether a write stays within what its writer holds for as long as it gives it; `soon` where they hold it now, and not to the end. */
+export type EscalationUntil =
+  | Exclude<Escalation, { decision: 'escalates' }>
+  | (Extract<Escalation, { decision: 'escalates' }> & { soon: boolean });
+
+/**
+ * Whether `writer` holds all `granted` would grant until each of `ends`: `escalationOf` at the last instant of each, or now where the
+ * write gives no hold. A hold may end and never starts later than now, so what is held at an instant is held at each before it.
+ * @param writer Who writes.
+ * @param recorded The bindings as recorded, their ended subjects with them.
+ * @param granted What the write would grant, by scope.
+ * @param ends The end of each hold it gives, in milliseconds, null for one with none.
+ */
+export const escalationUntil = (
+  writer: GrantCaller,
+  recorded: readonly BoundGrant[],
+  granted: readonly GrantedRules[],
+  ends: readonly (number | null)[],
+) =>
+  Effect.map(Clock.currentTimeMillis, (now) => {
+    const at = (instant: number) => escalationOf(writer, grantsAt(recorded, instant), granted);
+    const instants = ends.length === 0 ? [now] : [...new Set(ends.map((end) => lastInstantOf(end, now)))];
+    const escalation = instants.map(at).find((one) => one.decision === 'escalates');
+    return (
+      escalation === undefined ? { decision: 'within' } : { ...escalation, soon: at(now).decision === 'within' }
+    ) satisfies EscalationUntil;
+  });
+
+/**
+ * The bindings that could hold a request in `factory` (`recordedGrantsFor`), with the subjects whose hold stands now alone.
  * @param factory The factory the request acts in, or null where it acts in none.
  */
-export const boundGrantsFor = (factory: string | null) =>
+export const boundGrantsFor = (factory: string | null) => Effect.flatMap(recordedGrantsFor(factory), grantsNow);
+
+/**
+ * The bindings of the factory `factory` (none where null: a request in no factory), every ClusterRoleBinding and Nemia's built-in ones
+ * (`system:owner`, `system:gates`, `system:discovery`, and in the factory its `system:stats-review`), each with its role's rules: a Role
+ * of the binding's namespace, or a ClusterRole written or built in. A role that is gone gives no rules. As recorded: a subject whose
+ * hold has ended is among them.
+ * @param factory The factory the request acts in, or null where it acts in none.
+ */
+export const recordedGrantsFor = (factory: string | null) =>
   Effect.gen(function* () {
     const door = yield* RoleDoor;
     const clusterRules = (name: string) => Effect.map(rulesOfRoleRef(door, null, { kind: 'ClusterRole', name }), (rules) => rules ?? []);
@@ -93,11 +148,17 @@ const builtinFactoryGrants = <E, R>(factories: readonly string[], rulesOf: (name
   });
 
 /**
- * Every binding of the store, each with its role's rules: every factory's RoleBindings (a Role of the binding's namespace, or a
- * ClusterRole), every ClusterRoleBinding and Nemia's built-in ones. What a decision across factories is handed (`escalationOf`, the MCP
- * port's listing).
+ * Every binding of the store (`recordedGrantsEverywhere`), with the subjects whose hold stands now alone. What a decision across factories
+ * is handed (the MCP port's listing).
  */
-export const boundGrantsEverywhere = Effect.gen(function* () {
+export const boundGrantsEverywhere = Effect.suspend(() => Effect.flatMap(recordedGrantsEverywhere, grantsNow));
+
+/**
+ * Every binding of the store, each with its role's rules: every factory's RoleBindings (a Role of the binding's namespace, or a
+ * ClusterRole), every ClusterRoleBinding and Nemia's built-in ones. As recorded: a subject whose
+ * hold has ended is among them.
+ */
+export const recordedGrantsEverywhere = Effect.gen(function* () {
   const door = yield* RoleDoor;
   const at = new Date(0).toISOString();
   const clusterRules = (name: string) => Effect.map(rulesOfRoleRef(door, null, { kind: 'ClusterRole', name }), (rules) => rules ?? []);

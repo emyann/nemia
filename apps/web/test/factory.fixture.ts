@@ -235,7 +235,7 @@ export const factoryCommands = (name = 'mill', over: Partial<FactoryCommands> = 
 export const scheduleList = (...items: Schedule[]) =>
   ({ apiVersion: 'nemia/v1', kind: 'ScheduleList', metadata: {}, items }) satisfies ScheduleList;
 
-/** The server `github` of `mill`, its header served masked, signing in through an OAuth client; `status` its state, where read. */
+/** The server `github` of `mill`, its header served as recorded, signing in through an OAuth client; `status` its state, where read. */
 export const mcpServerObject = (status?: McpServer['status']) =>
   ({
     apiVersion: 'nemia/v1',

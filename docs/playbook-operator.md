@@ -297,17 +297,20 @@ rm "$S"/node_modules; git worktree remove "$S"
 
        A server no factory added (`nemia get mcpservers -n <factory>`, for each factory, does not list it) loses its headers' values, since a
        Secret belongs to a factory. To keep one, add the server to a factory first, or keep the value yourself.
-     - **Before, copy the database and the library's file** (`db/state.db`, `workflows/mcpservers.json`) to a place of your own. The copy
+     - **Before, copy the database, the library's file and the proposals' files** (`db/state.db`, `workflows/mcpservers.json`, `files/`)
+       to a place of your own, the daemon stopped: the upgrade rewrites a header inside an open proposal's file where it lies. The copy
        holds every value in plain text: delete it once the release stands.
      - **Free disk**: as much as `db/state.db` beside it, and as much again in the temp folder. On a seeded store the upgrade took about
        0.3 s for 1,000 finished runs, and the rebuild within five minutes after it 0.2 s (`tools/store-measure/baselines/headers-moved1.txt`).
      - **After**, `nemia get secrets -n <factory>` lists the Secrets made, each named for its server with a key for each header, and the
-       daemon's log says each as it is made. The upgrade prints each server and header it let go the value of, and `nemia doctor` says them
-       until the server is added to a factory or changed. A header of a server Nemia or a plugin publishes stays in plain text.
+       daemon's log says each as it is made. Where `nemia upgrade` restarts the service itself, it prints each server and header
+       whose value was let go; after a restart by hand, run `nemia doctor`, which says them until the server is added to a factory or
+       changed. A header of a server Nemia or a plugin publishes stays in plain text.
      - **What still holds an old value**: the files of runs started before it (`engine/runs/`), `engine/imported/`, and any backup, until they are
        removed. Where a header is a real token, issue a new one and revoke the old. A new value asks a new sign-in of a server that signs in.
-     - **To roll back,** stop the daemon, put both copies back (and remove `db/state.db-wal` and `db/state.db-shm`), then
-       `nemia upgrade <an older tag>`. A run started after the upgrade is lost by it, and so is any change a person made since.
+     - **To roll back,** stop the daemon, put the three copies back (`files/` whole, in place of the one there; and remove
+       `db/state.db-wal` and `db/state.db-shm`), then `nemia upgrade <an older tag>`. A run started after the upgrade is
+       lost by it, and so is any change a person made since.
 - **Cut a product release** (`tools/release/README.md`). These are GitHub releases `v<x.y.z>`, apart from the local `nemia-*` tags
   above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Each
   release publishes `@nemia/sdk` to npm at its version, once a person has published it the first time (*The package on npm* there).

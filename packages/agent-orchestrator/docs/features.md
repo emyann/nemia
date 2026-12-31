@@ -6004,8 +6004,10 @@ A remote server's header was kept in plain text in the factory's record, in the 
 served as a mask a form sent back. A header is now plain and served as written, or names a key of one of the factory's Secrets, as a
 variable of a local server does, and the mask is gone.
 
-- **The value reaches the connection alone**: the task's journal holds the Secret's name, and Claude Code is handed a variable's name in the
-  server's config and the value in its own environment, never on the command line. A step whose header's key has no value waits.
+- **The value reaches the connection alone**: the task's journal holds the Secret's name. The runtime hands the value to the session's
+  worker in an environment variable, which the worker takes out before it starts anything, and the worker lays it in the server's
+  `headers`, sent to Claude Code over the SDK's `initialize` message: never on the command line, nor in the agent's environment. A step
+  whose header's key has no value waits.
 - **The sign-in stands**: the harness files it under the header as sent, which the move leaves the same. A value changed asks a new sign-in.
 - **The upgrade moves what was kept** (`src/keyspace/headers-moved.store.ts`, migration 0031): each header a person gave becomes a key of a
   Secret named for its server, and every record names it. The header of a library server no factory added has no factory to belong to: its

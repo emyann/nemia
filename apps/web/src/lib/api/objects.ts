@@ -811,14 +811,14 @@ const SERVER_WRITTEN = "The server may be recorded: read the factory's servers a
 /** What a sign-in or a sign-out may have done, and what to look at before asking again. */
 const SIGN_IN_ASKED = "The sign-in may have changed: read the server's state again before asking again.";
 
-/** A factory's MCP servers, in its namespace (the factory's name), each header's value served masked; and their sign-ins. */
+/** A factory's MCP servers, in its namespace (its name), each header served as recorded, plain or naming a Secret's key; and their sign-ins. */
 export const mcpServers = {
   /** Every server the factory `namespace` records, with the state its harness reports of each, every page. */
   list: (namespace: string) =>
     everyPage((asked) =>
       call((c) => c.mcpservers.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(McpServerList)),
     ),
-  /** The server `name` recorded as `server`; a header sent as the mask keeps the value stored. */
+  /** The server `name` recorded as `server`, its headers kept as they are sent. */
   put: (namespace: string, name: string, server: McpServerWrite) =>
     call((c) => c.mcpservers.put({ params: { namespace, name }, query: {}, payload: server }), write(McpServer, SERVER_WRITTEN)),
   /** The server `name` taken off the record: answers it as it was. */

@@ -428,7 +428,8 @@
       "retired": [
         {
           "spelling": "wf",
-          "card": "slice-4: the command table and the rename to nemia"
+          "card": "slice-4: the command table and the rename to nemia",
+          "kept": [{"path":"packages/agent-orchestrator/contracts/git-access.contract.ts","why":"the prefix of every run's branches, `wf/<run>/`, which the branches on disk and on the remote hold"},{"path":"packages/agent-orchestrator/contracts/git-strays.contract.ts","why":"the prefix of every run's branches, `wf/<run>/`, which the branches on disk and on the remote hold"},{"path":"packages/agent-orchestrator/place/git/access.ts","why":"the prefix of every run's branches, `wf/<run>/`, which the branches on disk and on the remote hold"},{"path":"packages/agent-orchestrator/place/git/declared.ts","why":"the prefix of every run's branches, `wf/<run>/`, which the branches on disk and on the remote hold"}]
         }
       ],
       "see": {
@@ -1772,6 +1773,38 @@
         "is": "not-a-lifecycle",
         "why": "the word a condition is written with, not a state a condition moves through"
       }
+    },
+    {
+      "term": "File class",
+      "meaning": "what a thing the store keeps is, by who writes it, which says where it lives: a `definition` (a file git can hold), a `setting` or a `record` (a row), a `product` or an `upload` (a file with a row), a `byproduct` (a folder of its run). `FILE_CLASSES` (`packages/agent-orchestrator/src/store-files/store-files.ts`) says each.",
+      "type": "FileClass"
+    },
+    {
+      "term": "Product",
+      "meaning": "a file a step left in its files folder, named in its closeout or not, at any depth: a row of `products` under its folder's row of `product_folders`, with its size, when it was written and its state. What the run writes there itself (the closeout, what the step was given, its checks' logs) and a link are none (`packages/agent-orchestrator/src/store-files/products.store.ts`).",
+      "type": "Product"
+    },
+    {
+      "term": "Product state",
+      "meaning": "what became of a product: `kept` while it is there, `removed` where Nemia removed it, `lost` where a closeout names it and it is not there. A file its own step deleted has no row. `productMove` (`packages/agent-orchestrator/src/store-files/products.ts`) says what each fact does in each state, and `productWritten`, which the store asks before it writes, what a listing makes of one row by it.",
+      "type": "ProductState",
+      "lifecycle": {
+        "is": "machine",
+        "files": [
+          "packages/agent-orchestrator/contracts/product-state.contract.ts",
+          "packages/agent-orchestrator/src/store-files/products.ts",
+          "packages/agent-orchestrator/src/store-files/products.store.ts"
+        ],
+        "move": "productWritten",
+        "store": "packages/agent-orchestrator/src/store-files/products.store.ts",
+        "writers": [],
+        "tables": []
+      }
+    },
+    {
+      "term": "Listing",
+      "meaning": "one look at a step's files folder that brings its products' rows to what is there, due as the step signs off, as its try ends and after its files are removed (`listingDue`, `packages/agent-orchestrator/src/store-files/products.ts`). A folder never listed is said so, never as empty.",
+      "type": "ListingFacts"
     },
     {
       "term": "Try row",

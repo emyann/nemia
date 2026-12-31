@@ -102,9 +102,12 @@ export default {
         status: { steps: Array<{ name: string; said?: unknown }> };
       };
       const onRecord = object.status.steps.find((s) => s.name === SAYING.step)?.said;
-      const [{ by, ...carried } = {}, ...others] = Array.isArray(onRecord) ? (onRecord as Array<{ by?: string }>) : [];
+      const [{ by, actor, ...carried } = {}, ...others] = Array.isArray(onRecord)
+        ? (onRecord as Array<{ by?: string; actor?: { kind?: string; user?: string } }>)
+        : [];
+      const byOwner = by !== undefined && actor?.kind === 'user' && actor.user === 'owner';
       const { try: _try, taskId: _task, ...journalled } = entry;
-      if (by === undefined || others.length > 0 || JSON.stringify(carried) !== JSON.stringify(journalled)) {
+      if (!byOwner || others.length > 0 || JSON.stringify(carried) !== JSON.stringify(journalled)) {
         throw new Refused(
           `the step's detail carries what was said and by whom, off the engine's journal — it carries ${JSON.stringify(onRecord)}`,
         );

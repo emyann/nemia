@@ -21,6 +21,11 @@ export const CODEX_EFFORTS: readonly string[] = ['none', 'minimal', 'low', 'medi
 /** The command that logs Codex in on a machine with no browser, which a refusal and a layer above name. */
 export const CODEX_SIGN_IN_COMMAND = 'codex login --device-auth';
 
+/**
+ * The same command, signing in to the file in Codex's home whatever store its settings name: what a walled session's sign-in is read from.
+ */
+export const CODEX_FILE_SIGN_IN_COMMAND = `${CODEX_SIGN_IN_COMMAND} -c 'cli_auth_credentials_store="file"'`;
+
 /** The Codex this release was tested with: `@openai/codex` on npm, at the version `codex --version` answers. */
 export const CODEX_PIN = '0.154.0';
 

@@ -229,7 +229,7 @@ describe('a version that counts on the wall warns on a machine that cannot make 
   });
   test('nothing is said where the machine walls', async () => {
     millAfter(await made('walled'), COUNTS);
-    stood().plantWall({ kind: 'walls' });
+    stood().plantWall({ kind: 'walls', program: '/usr/bin/bwrap' });
     assert.equal(((await upgrade('walled', '--to', '1.0.0', '--dry-run')) as Plan).unwalled, undefined);
   });
   test('nothing is said where the version declares nothing, or declares that it does not', async () => {

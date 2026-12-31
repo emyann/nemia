@@ -13,6 +13,7 @@ import { attachedSessions } from '../src/harness/claude/attached.ts';
 import { filesOf, readRun, type AttachedRun } from '../src/harness/claude/attached-file.ts';
 import type { SpawnRequest } from '../src/harness/seam.ts';
 import type { Backend } from '../src/harness/backend.ts';
+import type { Secrets } from '../src/harness/secret-env.ts';
 import { hostBackend, type ScopeAt } from '../src/harness/host.ts';
 import { scratch } from 'test-kit/scratch';
 import { writeWhole } from '../src/core/engine/drain.ts';
@@ -71,15 +72,16 @@ const POLL_MS = 20;
 
 /**
  * A holder of the sessions under `root`, for a scope the test closes, its let-go bound `letGoMs` and the share of it the calls in flight
- * may take, `callsShare`, where each is given, and where a limited session's scope is made (`at`, `ScopeAt`). A call held at its hook
- * and a take-up's wait for a process to be gone read every `POLL_MS`, shortened from the holder's shipped polls. `said` keeps every
- * line the holder logged as it holds and as it lets go, at its level, so what it says is read rather than printed.
+ * may take, `callsShare`, where each is given, and `at`: where a limited session's scope is made (`ScopeAt`), and the `secrets` a session
+ * taken up is given. A call held at its hook and a take-up's wait for a process to be gone read every `POLL_MS`, shortened from the
+ * holder's shipped polls. `said` keeps every line the holder logged as it holds and as it lets go, at its level, so what it says is read
+ * rather than printed.
  */
 export const holder = async (
   root: string,
   letGoMs?: number,
   callsShare?: number,
-  at: ScopeAt & { memoryBeatMs?: number; backend?: Backend } = {},
+  at: ScopeAt & { memoryBeatMs?: number; backend?: Backend; secrets?: Secrets } = {},
 ) => {
   const attached = attachedSessions(root, STAND_IN, {
     holdPollMs: POLL_MS,
@@ -88,6 +90,7 @@ export const holder = async (
     ...(callsShare === undefined ? {} : { callsShare }),
     backend: at.backend ?? hostBackend(at),
     ...(at.memoryBeatMs === undefined ? {} : { memoryBeatMs: at.memoryBeatMs }),
+    ...(at.secrets === undefined ? {} : { secrets: at.secrets }),
   });
   const scope = Scope.makeUnsafe();
   const said: string[] = [];

@@ -10,14 +10,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * What a git of the host is configured with, over every file it reads: no hook, no file monitor, and no command that goes on into a
- * repository inside this one, whose configuration may name programs.
+ * What a git of the host is configured with, over every file it reads: no hook, no file monitor, no command that goes on into a
+ * repository inside this one, whose configuration may name programs, and no packing of refs when it tidies up. Packing replaces
+ * `packed-refs`, which on Linux drops the mount that keeps a session at work from writing it, and moves branches out of the folders
+ * whose mounts hold. Git packs them in `gc`, and newer git as a task of `git maintenance`, which reads a key of its own.
  */
 const HOST_CONFIG = [
   ['core.hooksPath', '/dev/null'],
   ['core.fsmonitor', 'false'],
   ['submodule.recurse', 'false'],
   ['fetch.recurseSubmodules', 'false'],
+  ['gc.packRefs', 'false'],
+  ['maintenance.pack-refs.enabled', 'false'],
 ] as const;
 
 /** Whether `dir` is a folder git keeps a repository in. */
@@ -42,8 +46,11 @@ function keptAt(dir: string) {
   return keepsRepository(dir) ? fs.realpathSync(dir) : undefined;
 }
 
-/** The folder git keeps the repository of `cwd` in, the one its worktrees share, found as git finds it; undefined where there is none. */
-function sharedOf(cwd: string) {
+/**
+ * The folder git keeps the repository of `cwd` in, the one its worktrees share, found as git finds it; undefined where there is none.
+ * @param cwd A folder of the repository, or of a worktree of it.
+ */
+export function sharedOf(cwd: string) {
   for (let at = path.resolve(cwd); ; at = path.dirname(at)) {
     const kept = keptAt(at);
     if (kept !== undefined || path.dirname(at) === at) return kept;

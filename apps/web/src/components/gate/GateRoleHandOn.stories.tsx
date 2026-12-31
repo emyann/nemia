@@ -43,13 +43,21 @@ const open = async () => {
 const named = (root: HTMLElement) =>
   [...root.querySelectorAll('[data-gate-holder]:not([data-leaving])')].map((one) => one.textContent?.replace(',', ''));
 
-/** Grown: whom the role was handed to, and the field for another; Hand on waits for a name. Escape folds it, the focus on its press. */
+/**
+ * Grown: whom the role was handed to, and the field for another; Hand on waits for a name. Escape folds it, and so does Cancel, which
+ * writes nothing: the focus is back on its press.
+ */
 export const Grown: Story = {
   play: async () => {
     const plate = await open();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(plate).not.toBeInTheDocument());
     await expect(press()).toHaveFocus();
+    const second = await open();
+    await userEvent.click(within(second).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(second).not.toBeInTheDocument());
+    await expect(press()).toHaveFocus();
+    await expect(puts).toEqual([]);
     const again = await open();
     await expect(within(again).getByRole('button', { name: 'Hand on' })).toBeDisabled();
     await expect(within(again).getByRole('link', { name: 'Roles' })).toHaveAttribute('href', '/factories/nemia/roles');
@@ -129,9 +137,11 @@ export const TakenBack: Story = {
     const plate = await open();
     await userEvent.click(within(plate).getByRole('button', { name: 'Take back from kim' }));
     await reading.reached();
+    await expect(within(plate).getByRole('button', { name: 'Cancel' }), 'off while the write is out').toBeDisabled();
     await waitFor(() => expect(plate.querySelector('[data-hand-on-holder="kim"]')).toBeNull());
     reading.letGo();
     await waitFor(() => expect(within(plate).getByRole('button', { name: 'Take back from sam' })).toBeEnabled());
+    await expect(within(plate).getByRole('button', { name: 'Cancel' })).toBeEnabled();
     await expect(puts).toEqual([{ roleRef: { kind: 'Role', name: 'signer' }, subjects: [user('owner'), user('sam')] }]);
     await waitFor(() => expect(named(canvasElement)).toEqual(['owner', 'sam']));
     await expect(plate.querySelector('[data-hand-on]'), 'the keyboard stays in the form').toHaveFocus();

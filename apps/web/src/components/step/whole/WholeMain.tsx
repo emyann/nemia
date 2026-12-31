@@ -1,11 +1,11 @@
 /**
  * The main view of a step's page: what the chip shown draws, under the line that names it. An Out chip draws what a node decided or waits
- * on, or its part of the closeout, an In chip what another step handed on, and the page's own views its full report, its instructions,
- * and what its gate asks, or the files it was answered about. With no chip it says what there is of the step beside its state, and takes
- * no room where that is nothing. A press on a chip brings its view in along the plate, once.
+ * on, or its part of the closeout, an In chip what another step handed on, and the page's own views its full report, who asked for each
+ * field, its instructions, and what its gate asks, or the files it was answered about. With no chip it says what there is of the step
+ * beside its state, and takes no room where that is nothing. A press on a chip brings its view in along the plate, once.
  */
 import { digestFieldOf, fieldWords, type StepRoute } from 'objects';
-import { SlideAlong } from '@/components/look';
+import { SlideAlong, type ChipWay } from '@/components/look';
 import { Body } from 'ui/ds';
 import { partTitle } from 'ui/facts/fieldTitle';
 import { PAGE_VIEWS } from '@/lib/chipAddress';
@@ -23,6 +23,7 @@ import { StepBody, Told } from '../Told';
 import { readAllOf, type OpensField } from './opensField';
 import { ViewLine } from './ViewLine';
 import { WholeChip } from './WholeChip';
+import { WholeFields } from './WholeFields';
 import { WholeState } from './WholeState';
 import { WholeTake } from './WholeTake';
 
@@ -92,6 +93,7 @@ type MainProps = {
   outs: readonly OutChip[];
   shown: string | null;
   opens: OpensField;
+  way: ChipWay;
 };
 
 /** The gate: the files answered at the try shown, once they are, else what it asks of the current try. */
@@ -102,7 +104,7 @@ function GateView({ run, step }: Pick<MainProps, 'run' | 'step'>) {
 }
 
 /** What the chip shown draws. */
-function View({ run, step, part, title, ins, outs, shown, opens }: MainProps) {
+function View({ run, step, part, title, ins, outs, shown, opens, way }: MainProps) {
   const out = outs.find((chip) => chip.key === shown);
   if (out?.of === 'route' || out?.of === 'conditions')
     return (
@@ -141,6 +143,13 @@ function View({ run, step, part, title, ins, outs, shown, opens }: MainProps) {
         </div>
       </>
     );
+  if (shown === PAGE_VIEWS.fields)
+    return (
+      <>
+        <ViewLine name="Fields" />
+        <WholeFields page={run.workflowPage} owners={step.closeout?.owners ?? {}} gave={part.gave} outs={outs} way={way} />
+      </>
+    );
   if (shown === PAGE_VIEWS.told && part.detail !== 'none')
     return (
       <>
@@ -156,8 +165,8 @@ function View({ run, step, part, title, ins, outs, shown, opens }: MainProps) {
 /**
  * The main view.
  * @param props The run, the step and its part; its title, null where it is the step's name; what it takes and what it hands out;
- *   the key of the chip shown, null for none; the instant its times are said at; and what opens a step's page on a field a chip cut, null
- * where this is that page.
+ *   the key of the chip shown, null for none; the instant its times are said at; what opens a step's page on a field a chip cut, null
+ * where this is that page; and the way to the step's views.
  */
 export function WholeMain(props: MainProps) {
   const at = props.shown ?? 'state';

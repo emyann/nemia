@@ -48,4 +48,4 @@ export { deniedApart, refusedCallsOf } from './denied-apart.ts';
 export type { RefusedCalls } from './denied-apart.ts';
 export { filedRefusal, lineOf } from './filed-as.ts';
 export type { FiledFlags, FiledStep } from './filed-as.ts';
-export { mergedOutput, withViews } from './merged-output.ts';
+export { mergedOutput, outputOwners, withViews } from './merged-output.ts';

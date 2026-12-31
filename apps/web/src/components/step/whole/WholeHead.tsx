@@ -20,6 +20,7 @@ import { WholeTitle } from './WholeTitle';
  * @param props.title Its title in its own words, null for its name and its state.
  * @param props.told Whether there is something it was told.
  * @param props.said Whether it said something, which its full report draws.
+ * @param props.fields Whether who asked for its fields is known.
  * @param props.way The way to its views, by the page's address.
  */
 export function WholeHead({
@@ -29,6 +30,7 @@ export function WholeHead({
   title,
   told,
   said,
+  fields,
   way,
 }: {
   run: RunDetail;
@@ -37,6 +39,7 @@ export function WholeHead({
   title: string | null;
   told: boolean;
   said: boolean;
+  fields: boolean;
   way: ChipLinks;
 }) {
   return (
@@ -58,7 +61,7 @@ export function WholeHead({
           <StateTag head={head} />
         </div>
       )}
-      <WholeTitle step={step} title={title} said={said} way={way} level="h1" />
+      <WholeTitle step={step} title={title} said={said} fields={fields} way={way} level="h1" />
     </header>
   );
 }

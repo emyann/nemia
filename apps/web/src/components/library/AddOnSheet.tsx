@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { Moving, MovingGroup } from 'ui/parts';
 import { PendingLine } from '@/components/look';
-import { Body, Button, SideSheet } from 'ui/ds';
+import { Body, SideSheet } from 'ui/ds';
 import type { AddOnOfferOf } from '../../../contracts/add-on-offer.contract';
-import { PlanOffer, UpgradePlanView, UpgradeRefused } from '../factory/template/UpgradePreview';
+import { SheetOffer, UpgradePlanView, UpgradeRefused } from '../factory/template/UpgradePreview';
 import { usePreviewed } from '../factory/template/usePreviewed';
 
 /** The sheet stands at the window's right, as the frame's: the kit's 360 pixel floor is lifted so a phone's width holds it. */
@@ -56,12 +56,7 @@ export function AddOnSheet({
           {plan !== null && (
             <Moving key="plan" moved="card" className="flex min-w-0 flex-col gap-4">
               <UpgradePlanView plan={plan} versions={line} />
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <PlanOffer plan={plan} press={file} pending={filing} label={words.label} />
-                <Button variant="outlined" onPress={onClose}>
-                  Cancel
-                </Button>
-              </div>
+              <SheetOffer plan={plan} press={file} pending={filing} label={words.label} onCancel={onClose} />
             </Moving>
           )}
         </MovingGroup>

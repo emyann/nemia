@@ -316,6 +316,7 @@ export const StoredEventSchema = Schema.Union([
     ),
     ahead: Schema.optionalKey(Schema.Literal(true)),
     by: Schema.optionalKey(Schema.String),
+    actor: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   }),
   Input,
   event('closed', {}),
@@ -326,13 +327,14 @@ export const StoredEventSchema = Schema.Union([
     note: Schema.optionalKey(Schema.String),
     nativeId: Schema.optionalKey(Schema.String),
   }),
+  event('records-let-go', {}),
 ]);
 
 /** An event as it was written, a former shape included: what `upgrade` takes. */
 export type StoredEvent = typeof StoredEventSchema.Type;
 
 /** The kinds of event a runtime has written. */
-const EVENT_KINDS: readonly string[] = StoredEventSchema.members.map((m) => m.schema.fields.kind.literal);
+export const EVENT_KINDS: readonly string[] = StoredEventSchema.members.map((m) => m.schema.fields.kind.literal);
 /** One entry of the store's feed as a store holds it: which task an event happened to. */
 export const StoredFeedEntrySchema = Schema.StructWithRest(Schema.Struct({ taskId: Schema.String, event: StoredEventSchema }), Rest);
 

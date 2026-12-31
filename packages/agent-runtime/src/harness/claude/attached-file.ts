@@ -21,7 +21,7 @@ import type { SpawnRequest } from '../seam.ts';
 import type { RecordFolders } from '../transcript.ts';
 import { IMAGE } from '../image.ts';
 import { alive, processStart } from '../../process/alive.ts';
-import { leftRecordOf } from './taken.ts';
+import { leftRecordOf } from '../taken.ts';
 import { ATTACHED_STATES, attachedMove, OPEN, SIGHTED_AS, type AttachedEvent } from './attached-machine.ts';
 import { DRAIN_FILE, drainFolder, holderDrainOf, putHolderDrain, writeWhole, type HolderDrain } from '../../core/engine/drain.ts';
 
@@ -93,9 +93,17 @@ const runFields = {
   unscoped: Schema.optionalKey(Schema.String),
   /** Why a session that asked for Code Mode was ended: Claude Code refused it, in its own words and with the fix (`codeModeWatch`). */
   codeModeRefusal: Schema.optionalKey(Schema.String),
+  /**
+   * Why a holder taking the session up ended it without resuming it: a secret its task names was not given (`secretsGiven`), naming the
+   * variable. The session's `Sighting.error`.
+   */
+  error: Schema.optionalKey(Schema.String),
   /** What its claude.ai bridge came to, where one was asked for: its facts, or why there is none. */
   bridge: Schema.optionalKey(BridgeFactsSchema),
-  /** The spawn, its brief left out: what a holder resumes the session with. */
+  /**
+   * The spawn, its brief and its secrets' values left out: what a holder resumes the session with, the secrets asked for anew by the names
+   * in `config.secretEnv`. A file written before the values were left out still holds them (`secretEnv`), until its next write.
+   */
   request: Schema.Record(Schema.String, Schema.Unknown),
 };
 
@@ -193,6 +201,7 @@ const PermissionFactsSchema = Schema.Struct({
   blockedPath: Schema.optionalKey(Schema.String),
   always: Schema.Boolean,
   defaultToNo: Schema.Boolean,
+  saves: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
 });
 
 const decodePermission = Schema.decodeUnknownOption(PermissionFactsSchema);
@@ -355,7 +364,7 @@ export const readRun = (file: string) => {
 /**
  * Writes `run` whole (`writeWhole`, `replaceFile`), so no reader sees half of it, at the word `attachedMove` gives the event from the
  * word the file says now: on an edge the word it lands on, on `stays` the file's own, and nothing where the move is refused. The run
- * file's one writer.
+ * file's one writer, so it is where a secret's value (`SpawnRequest.secretEnv`) is left out of the request, whoever wrote it there.
  * @param root The engine's store root.
  * @param run The run file to write, under its session's name; its `state` is the move's, never its own.
  * @param event What is asked of the file (`AttachedEvent`).
@@ -368,7 +377,8 @@ export const writeRun = (root: string, run: AttachedFacts, event: AttachedEvent)
   if (move.kind === 'refused') return undefined;
   const state = move.kind === 'edge' ? move.to : from;
   if (state === 'none') return undefined;
-  const written: AttachedRun = { ...run, state };
+  const { secretEnv: _, ...request } = run.request;
+  const written: AttachedRun = { ...run, request, state };
   writeWhole(file, written);
   return written;
 };
@@ -393,7 +403,8 @@ export const everyRun = (root: string) => {
 
 /**
  * The spawn as a run file keeps it: everything but the brief, which a resume does not say again. The token files are kept, paths and
- * not secrets, so a session taken up again connects with the held token.
+ * not secrets, so a session taken up again connects with the held token. The secrets' values are left out as the file is written
+ * (`writeRun`).
  */
 export const keptRequest = ({ brief: _, ...kept }: SpawnRequest) => kept;
 

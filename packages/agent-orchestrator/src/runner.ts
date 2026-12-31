@@ -15,7 +15,8 @@
  * beneath the rest — so no cycle forms among them (`test/boundary.test.ts`).
  *
  * What of the I/O never names the engine sits beneath the verbs, and this file re-exports what it exported of them:
- * `record.store.ts` (a run's id, its files' names, a step's check stderr, artifacts and inputs), `files.store.ts` (the inbox's folder,
+ * `record.store.ts` (a run's id, its files' names, a step's check stderr and inputs), `store-files/paths.store.ts` (a step's files folder),
+ * `files.store.ts` (the inbox's folder,
  * `inboxDir`), the Run door (`RunDoor`, `runs.store.ts`), which a run's record and a person's files beside it are
  * read and written through, `daemon.store.ts` (`tick.json` and who ticks the store), `feed.store.ts` (the feed's table),
  * `worktree.store.ts`
@@ -289,7 +290,8 @@ export {
   takeoverLine,
 } from './daemon/index.ts';
 export type { DaemonFile, DaemonStanding, Identity, Liveness } from './daemon/index.ts';
-export { artifactsDir, inputsDir, runId } from './record/record.store.ts';
+export { inputsDir, runId } from './record/record.store.ts';
+export { artifactsDir } from './store-files/paths.store.ts';
 export { stepsOf } from './steps/steps.verb.ts';
 export { inboxDir } from './record/files.store.ts';
 export { keptRuns, RunDoor, runFound } from './runs/runs.store.ts';
@@ -539,6 +541,7 @@ export { hireList, hireObject } from './factory/object/hire.verb.ts';
 export { settingOrigin } from './factory/hire/hire.ts';
 export { templatedKeys } from './template/templated.store.ts';
 export { TemplateReadings, templateReadingsLayer } from './template/readings.verb.ts';
+export { FileReads, fileReadsLayer, lookClosed, lookOpened, readingIn, type ReadsHeld } from './file-reads/file-reads.store.ts';
 export { stepBringerLayer } from './factory/applied/add-ons.verb.ts';
 export { StepBringer } from './script-gone/script-gone.store.ts';
 export { volumeList, volumeObject } from './factory/object/volume.verb.ts';

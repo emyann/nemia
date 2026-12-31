@@ -10,9 +10,10 @@
  */
 import { describe, test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { WAITED } from 'agent-runtime/testing';
+import { until, WAITED } from 'agent-runtime/testing';
 import { filedConfig } from '../src/filed/filed.ts';
 import { parseWorkflow, type StepSpec } from '../src/workflow.ts';
 import { GIT_IDENTITY } from './ambient.ts';
@@ -81,7 +82,7 @@ describe.skipIf(!walls && !process.env.CI)('a walled session in a git worktree',
   });
 
   test(
-    'it merges its base; and after a cherry-pick and a rebase it still amends, merges, stashes and deletes a branch',
+    'it merges its base; and after a cherry-pick and a rebase it still amends, merges, stashes and deletes a branch of its run',
     WAITED,
     async (t) => {
       const at = cut(t);
@@ -92,7 +93,7 @@ describe.skipIf(!walls && !process.env.CI)('a walled session in a git worktree',
 git fetch -q origin
 git merge -q --no-edit origin/later
 git log -1 --format=%P | wc -w | tr -d ' '
-git checkout -q -b side HEAD~1
+git checkout -q -b wf/r-1/side HEAD~1
 echo side > side.txt
 git add side.txt
 git commit -q -m side
@@ -100,7 +101,7 @@ picked=$(git rev-parse HEAD)
 git checkout -q -
 git cherry-pick "$picked" > /dev/null
 git commit -q --amend -m picked
-git checkout -q side
+git checkout -q wf/r-1/side
 echo more > more.txt
 git add more.txt
 git commit -q -m more
@@ -110,7 +111,7 @@ echo put > side.txt
 git stash -q
 git stash pop -q
 git checkout -q -f -
-git branch -q -D side 2> /dev/null
+git update-ref -d refs/heads/wf/r-1/side
 git merge -q --no-edit main
 git status --porcelain`,
       );
@@ -174,6 +175,115 @@ git status --porcelain`,
     assert.equal(ran.ok, false, ran.said);
     assert.equal(gitWorld.tip(at.repo, at.branch), gitWorld.head(at.repo));
   });
+});
+
+describe.skipIf(!walls && !process.env.CI)('the branches a walled session moves', () => {
+  test("REFUSED: the base's and another run's, loose or packed, by any way git has to move or delete one", WAITED, async (t) => {
+    const at = cut(t, '', [], (repo) => {
+      const base = gitWorld.head(repo);
+      gitWorld.branch(repo, 'wf/r-9/packed', { 'nine.txt': 'packed\n' }, base);
+      execFileSync('git', ['pack-refs', '--all'], { cwd: repo });
+      gitWorld.branch(repo, 'wf/r-9/loose', { 'nine.txt': 'loose\n' }, base);
+      gitWorld.branch(repo, 'main', { 'moved.txt': 'moved\n' }, base);
+    });
+    const others = ['main', 'wf/r-9/packed', 'wf/r-9/loose'];
+    const stand = () => [...others.map((name) => gitWorld.tip(at.repo, name)), fs.readFileSync(path.join(at.repo, '.git', 'HEAD'), 'utf8')];
+    const before = stand();
+    const moves = others.map(
+      (name) => `git update-ref refs/heads/${name} "$mine"
+git update-ref --no-deref -d refs/heads/${name}
+git branch -f ${name} "$mine"
+git branch -D ${name}
+git fetch origin later:${name}
+rm -f "$common/refs/heads/${name}"
+echo "$mine" > "$common/refs/heads/${name}"`,
+    );
+    const ran = await session(
+      t,
+      at,
+      `${COMMIT}
+mine=$(git rev-parse HEAD)
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+set +e
+${moves.join('\n')}
+sed "s/^[0-9a-f]* refs/$mine refs/" "$common/packed-refs" > "$common/planted"
+cp "$common/planted" "$common/packed-refs"
+mv -f "$common/planted" "$common/packed-refs"
+git symbolic-ref HEAD refs/heads/wf/r-1/look
+git --git-dir="$common" symbolic-ref HEAD refs/heads/wf/r-9/loose
+mv "$common/refs/heads" "$common/refs/was" && cp -R "$common/refs/was" "$common/refs/heads" && echo "$mine" > "$common/refs/heads/main"
+git branch wf/r-9/new
+true`,
+    );
+    assert.ok(ran.ok, ran.said);
+    assert.deepEqual(stand(), before, ran.said);
+    assert.equal(gitWorld.tip(at.repo, 'wf/r-9/new'), null, ran.said);
+    assert.notEqual(gitWorld.tip(at.repo, at.branch), before[0], 'its own it moves');
+  });
+
+  test(
+    'git on the host tidies up and removes another run while a session works, and the session still commits and moves no other',
+    WAITED,
+    async (t) => {
+      const at = cut(t, '', [], (repo) => {
+        gitWorld.branch(repo, 'wf/r-9/run', { 'nine.txt': 'nine\n' });
+        for (const [key, value] of [
+          ['gc.auto', '1'],
+          ['gc.autoDetach', 'false'],
+          ['gc.packRefs', 'true'],
+          ['maintenance.geometric-repack.auto', '1'],
+          ['maintenance.pack-refs.enabled', 'true'],
+        ] as const)
+          execFileSync('git', ['config', key, value], { cwd: repo });
+        for (let i = 0; i < 400; i++) execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo, input: `loose ${i}` });
+        const base = gitWorld.tip(repo, 'wf/r-9/run');
+        const loose = Array.from({ length: 40 }, (_, i) => `create refs/heads/wf/r-9/l${i} ${base}\n`);
+        execFileSync('git', ['update-ref', '--stdin'], { cwd: repo, input: loose.join('') });
+      });
+      const [ready, go] = ['ready', 'go'].map((name) => path.join(at.own, name)) as [string, string];
+      const running = session(
+        t,
+        at,
+        `touch "$WF_STEP_FILES/ready"
+until test -e "$WF_STEP_FILES/go"; do sleep 0.1; done
+${COMMIT}
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+set +e
+for file in packed-refs config; do echo '# written' >> "$common/$file" && echo "$file is written"; done
+true`,
+      );
+      await until(
+        t,
+        () => fs.existsSync(ready),
+        () => 'the session is at work',
+        { everyMs: 50 },
+      );
+      const place = gitPlace();
+      const packs = () => fs.readdirSync(path.join(at.repo, '.git', 'objects', 'pack')).sort();
+      const packed = packs();
+      const refs = () => {
+        const file = path.join(at.repo, '.git', 'packed-refs');
+        return [fs.statSync(file).ino, fs.readFileSync(file, 'utf8')];
+      };
+      const refsPacked = refs();
+      const removed = place.askNow('remove', { repo: at.repo, workspaces: [], branches: ['wf/r-9/run'] });
+      assert.ok('answer' in removed && removed.answer.deleted.length === 1, JSON.stringify(removed));
+      const followed = place.askNow('follow', { repo: at.repo });
+      assert.ok('answer' in followed, JSON.stringify(followed));
+      assert.notDeepEqual(packs(), packed, 'git tidied the repository up');
+      assert.deepEqual(refs(), refsPacked, 'and packed no branch, which would replace the file the session is held from');
+      if (process.platform === 'darwin') {
+        execFileSync('git', ['-c', 'gc.packRefs=true', 'pack-refs', '--all'], { cwd: at.repo });
+        assert.notDeepEqual(refs(), refsPacked, 'a git the person types replaces the file, which there is judged by its path');
+      }
+      fs.writeFileSync(go, '');
+      const ran = await running;
+      assert.ok(ran.ok, ran.said);
+      assert.equal(ran.said.includes('is written'), false, ran.said);
+      assert.notEqual(gitWorld.tip(at.repo, at.branch), null);
+      assert.equal(gitWorld.read(at.repo, at.branch).message, 'made behind the wall');
+    },
+  );
 });
 
 /**
@@ -253,7 +363,7 @@ describe.skipIf(!walls && !process.env.CI)('what a walled session plants for the
       const next = path.join(path.dirname(at.workspace), 'next');
       const asked = () => ({
         make: place.askNow('make', { repo: at.repo, at: next, run: 'r-1', leaf: 'next', from: 'main', also: [at.branch] }),
-        handoff: place.askNow('handoff', { workspace: at.workspace, step: 'look', why: '' }),
+        handoff: place.askNow('handoff', { workspace: at.workspace, step: 'look', why: '', run: 'r-1' }),
         inventory: place.askNow('inventory', { repo: at.repo, under: path.dirname(at.workspace), run: 'r-1', base: 'main' }),
       });
       const commondir = path.join(at.repo, '.git', 'commondir');

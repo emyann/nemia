@@ -50,8 +50,8 @@ write, `nemia apply -f binding.yaml -n <name>`: you never bind yourself.
 ## 4. Its workflows, agents and skills, written into yours
 
 You write a factory's workflows, agents and skills yourself, into yours, never into its repositories. Each write prompts the person: say
-what it writes and why, then run it. Each is one object, which holds its files' text. Draft it as a file in your own folder, under
-`drafts/<factory>/`, check it with `nemia apply -f <file> --dry-run`, then save it with `nemia apply -f <file>`:
+what it writes and why, then run it. Each is one object, which holds its files' text. Draft it as a file in your memory, under
+`memory/drafts/<factory>/`, check it with `nemia apply -f <file> --dry-run`, then save it with `nemia apply -f <file>`:
 
 - an agent: its keys and instructions, with the result schema its `output` names in `spec.output`, and the views its `view` and
   `gateView` name in `spec.view` and `spec.gateView`, each its file's name and text;
@@ -91,14 +91,14 @@ Two files, each told to someone else.
 
 **Its rules** are what every agent hired into the factory is told, in every step of every run started there, after the agent's custom
 instructions and before the step's own policy: the factory's rules and policies, whoever does the work. Draft them in
-`drafts/<factory>/RULES.md`, show them, then `nemia factory words <factory> --rules drafts/<factory>/RULES.md`; `nemia factory words
+`memory/drafts/<factory>/RULES.md`, show them, then `nemia factory words <factory> --rules memory/drafts/<factory>/RULES.md`; `nemia factory words
 <factory>` reads them back and `--clear-rules` removes them. They are kept in your store, never in a repository, and only add words: a
 frontmatter block is refused. A run freezes them when it starts, so an edit reaches only the runs started after it. A factory with none
 tells nothing.
 
 **Its instruction** is yours: what you are to know about the factory, which wins over your habits there. No step is told it. Draft it
-in `drafts/<factory>/NEMIA.md` and show it. The person may keep it in the repository (`NEMIA.md` in its first folder, which they place); or, kept in the store,
-`nemia factory words <factory> --store`, then `nemia factory words <factory> --instruction drafts/<factory>/NEMIA.md`.
+in `memory/drafts/<factory>/NEMIA.md` and show it. The person may keep it in the repository (`NEMIA.md` in its first folder, which they place); or, kept in the store,
+`nemia factory words <factory> --store`, then `nemia factory words <factory> --instruction memory/drafts/<factory>/NEMIA.md`.
 Where the factory's workflows read a card's labels, the values each label key takes are the factory's own (`labelValues`), and
 filing, labelling and starting refuse any other value of such a key. A factory made from a template takes them from its setting
 where it has one (its `settings` say), given with `--set` as it is made. One made by hand keeps them in its `spec.labelValues`, a key

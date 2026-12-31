@@ -24,7 +24,7 @@ import type { RunDuty } from '../duty/index.ts';
 import type { ConditionWriter } from '../program/index.ts';
 import type { AttemptMemory, EnginePhase } from '../views/views-words.ts';
 import { memoryBytesWord, outOfMemory, outOfMemoryWords } from '../out-of-memory/index.ts';
-import { DENIED_CAP, DENIED_SHOWN, firstSentence, honoursAsks, oneLine, type Run, type StepStatus } from '../record/record.ts';
+import { DENIED_CAP, DENIED_SHOWN, firstSentence, honoursAsks, oneLine, unhandedOf, type Run, type StepStatus } from '../record/record.ts';
 import { satisfiesAfter, stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { StoodWord } from '../omitted/omitted.ts';
 import type { Closeout } from '../closeout/index.ts';
@@ -49,7 +49,7 @@ import {
 import { budgetWord } from '../money/money.ts';
 import { durationWord } from '../usage/usage.ts';
 import { acceptedNote, exhaustedNote, heldLater, heldNote, roundDueNote } from '../round/round.ts';
-import { saidBeforeWord, saidWord } from '../say/say.ts';
+import { keptBefore, saidBeforeWord, saidWord } from '../say/say.ts';
 import { askedQuestions } from '../question/index.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { filesGoneWords } from '../forget/prune/prune.ts';
@@ -499,17 +499,22 @@ const answerNoted = ({ steps, read, answerOf }: ListingInput, listed: Listing) =
 
 /**
  * How often a step was said to (`nemia say`): to its current try's sessions (`saidWord`), and before a session of that try began
- * (`saidBeforeWord`): the words kept on its task, and, while it is on its first try or has none, those of the run's `saidBefore`.
+ * (`saidBeforeWord`): the words kept on its task, and those kept before it was filed (`keptBefore`).
  */
 const notedSaid = (run: Run, name: string, saidTo: NonNullable<ListingInput['saidTo']>) => {
   const { heard, ahead } = saidTo(name);
-  const unfiled = run.steps[name]?.tries?.length ? 0 : (run.saidBefore?.[name]?.length ?? 0);
-  return [saidWord(heard), saidBeforeWord(unfiled + ahead)].filter(Boolean).join(' · ');
+  return [saidWord(heard), saidBeforeWord(keptBefore(run, name).length + ahead)].filter(Boolean).join(' · ');
 };
 
-/** What a step's note says of the pass: the need that holds it, and the steps it runs without. */
+/** What a step's note says of the pass: why its work is not handed off, the need that holds it, and the steps it runs without. */
 const besidesNote = (assessed: Assessment, run: Run, step: StepSpec) =>
-  [neededNote(assessed, run, step), withoutNote(run, step.name)].filter(Boolean).join(' · ');
+  [
+    ...unhandedOf(run.steps[step.name]).map((why) => `its work is not handed off: ${why}`),
+    neededNote(assessed, run, step),
+    withoutNote(run, step.name),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 /** The row of a step neither its task nor its gate words: idle (`idleRow`), or omitted, with how it ended as its own row said it before. */
 const restingRow = (

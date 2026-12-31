@@ -4,7 +4,6 @@
  * on each call, and a read writes nothing: a factory with no record keeps its adds derived until its first add or removal writes the record
  * whole.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import {
   LOCAL_TRANSPORT,
@@ -15,6 +14,7 @@ import {
   type LibraryAddList,
   type McpServerSpec,
 } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { AGENTS_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
 import { DEFAULT_NAMESPACE, type Factory, type FactoryListing, workedOn } from '../factory/factory.ts';
 import { FactoryDoor, listedAt } from '../factory/door/factories.store.ts';
@@ -51,7 +51,7 @@ import {
  * @param name The factory's name, `default` among them.
  */
 export const recordedAt = (home: string, name: string) =>
-  (fs.statSync(libraryAddsFile(home, name), { throwIfNoEntry: false })?.mtime ?? new Date(0)).toISOString();
+  (fileReads.statSync(libraryAddsFile(home, name), { throwIfNoEntry: false })?.mtime ?? new Date(0)).toISOString();
 
 /** A factory's adds, and whether they are its record's (`recorded`) or derived from what its workflows resolve today. */
 export type FactoryAdds = { readonly recorded: boolean; readonly adds: readonly FactoryAdd[] };
@@ -69,7 +69,8 @@ const inFolder = (file: string, dir: string) => path.dirname(path.resolve(file))
 const treeAgentSkills = (tree: string) => agentFilesIn(path.join(tree, 'workflows')).flatMap(agentSkillsGiven);
 
 /** Whether a factory's tree holds the skill `skill` itself (`<tree>/workflows/skills/<skill>/SKILL.md`). */
-const treeHoldsSkill = (tree: string, skill: string) => fs.existsSync(path.join(tree, 'workflows', SKILLS_FOLDER, skill, 'SKILL.md'));
+const treeHoldsSkill = (tree: string, skill: string) =>
+  fileReads.existsSync(path.join(tree, 'workflows', SKILLS_FOLDER, skill, 'SKILL.md'));
 
 /** The repositories the factory `name` is read on, or one undefined for the store's workflows alone; none for a factory with no file. */
 function filledPlaces(listing: readonly FactoryListing[], name: string) {
@@ -207,7 +208,7 @@ export const factoryAdds = (home: string, name: string) =>
  */
 function libraryOrigin(home: string, ref: LibraryRef) {
   if (ref.kind === 'Agent')
-    return (fs.statSync(path.join(libraryDir(home), AGENTS_FOLDER, `${ref.name}.md`), { throwIfNoEntry: false })?.isFile()
+    return (fileReads.statSync(path.join(libraryDir(home), AGENTS_FOLDER, `${ref.name}.md`), { throwIfNoEntry: false })?.isFile()
       ? 'user'
       : undefined) satisfies DefinitionOrigin | undefined as DefinitionOrigin | undefined;
   const there = libraryServerThere(home, ref.name);
@@ -223,7 +224,7 @@ function libraryOrigin(home: string, ref: LibraryRef) {
 function ownOrigins(listing: readonly FactoryListing[], name: string, ref: LibraryRef) {
   const factory = name === DEFAULT_NAMESPACE ? undefined : factoryNamed(listing, name);
   if (factory === undefined || ref.kind === 'McpServer') return [] satisfies DefinitionOrigin[] as DefinitionOrigin[];
-  const at = (root: string) => fs.existsSync(path.join(root, AGENTS_FOLDER, `${ref.name}.md`));
+  const at = (root: string) => fileReads.existsSync(path.join(root, AGENTS_FOLDER, `${ref.name}.md`));
   const out: DefinitionOrigin[] = [];
   if (factory.tree !== undefined && at(path.join(factory.tree, 'workflows'))) out.push('factory');
   if (workedOn(factory).some((repo) => at(path.join(path.resolve(repo), REPOSITORY_HOLDER)))) out.push('repo');

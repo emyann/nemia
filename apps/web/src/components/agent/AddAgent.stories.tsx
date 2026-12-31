@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { AddAgentForm } from './AddAgent';
+import { floating } from '../../../.storybook/floating';
 
 /** The agents of the library the box offers: two with their words, one with only its role. */
 const AGENTS = [
@@ -18,6 +19,7 @@ const meta: Meta<typeof AddAgentForm> = {
   component: AddAgentForm,
   args: { agents: AGENTS, onAdd: fn(), onCancel: fn() },
   decorators: [
+    floating,
     (Story) => (
       <div className="max-w-[640px] p-4">
         <Story />

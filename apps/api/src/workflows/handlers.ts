@@ -329,6 +329,7 @@ const writing = (s: Served, name: string, read: string | undefined) => ({
   placeService: s.placeService,
   config: s.config,
   trace: s.trace,
+  reads: s.reads,
   name,
   dir: path.join(s.home, 'workflows', name),
   repo: repoLayer(s),

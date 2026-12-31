@@ -24,6 +24,7 @@ import {
   checkAlone,
   lackedOf,
   refusedAsksOf,
+  unhandedOf,
   refusedCheck,
   SETTLED,
   tryOf,
@@ -189,6 +190,10 @@ export const branchWord = (run: Pick<Run, 'branch'>, s: BranchStanding) =>
  * **So are the files it names.** A closeout whose `artifacts` names a file the run did not have when the step signed off
  * (`StepRecord.filesRead`, read off the disk once by the tick, `filesDue`) is `unsigned` too, before any check: the step after would be
  * handed a name with no file behind it. Read off the record, never the disk: a file a check or a prune removes later unsigns nothing.
+ *
+ * **So is the work it left uncommitted.** Where the run's place refuses to commit it (`StepRecord.handOffRefused`), as when the session
+ * ended on a branch that is not the run's, the step is `unsigned` until it is: a check, and the step after, would judge or start
+ * without it.
  *
  * **The check's own phase is the verdict.** The detached worker maps the command's exit code to
  * `done` or `failed`; the exit code its attempt recorded is the number shown to a person, and
@@ -486,7 +491,8 @@ const rechecked = (st: StepRecord) => {
 /**
  * Whether a closeout a step gave is one the run does not accept, which reads `unsigned`: short of a field the step owes (`owedFields`), a
  * looping step's with no yes or no for `again`, one that named a file the run did not have when it signed off, as the tick read it
- * (`lackedOf`), one that asks a wait or lists a card the store refuses (`refusedAsksOf`), or one the run refuses (`closeoutRefusals`: a
+ * (`lackedOf`), one that asks a wait or lists a card the store refuses (`refusedAsksOf`), one whose work the
+ * place refused to commit (`unhandedOf`), or one the run refuses (`closeoutRefusals`: a
  * `needs` on a `done` v1 closeout, a question field that does not read).
  */
 const unaccepted = (step: StepSpec, run: Run, steps: readonly StepSpec[], said: Closeout) =>
@@ -494,6 +500,7 @@ const unaccepted = (step: StepSpec, run: Run, steps: readonly StepSpec[], said: 
   (Boolean(step.loop) && typeof said.output?.again !== 'boolean') ||
   lackedOf(run.steps[step.name]).length > 0 ||
   refusedAsksOf(run.steps[step.name]).length > 0 ||
+  unhandedOf(run.steps[step.name]).length > 0 ||
   closeoutRefusals(step, said, steps).length > 0;
 
 /**

@@ -431,7 +431,8 @@ export const RunStepStatus = Schema.Struct({
     }),
   ),
   said: List(Said).annotate({
-    description: "Words said to the step's session (nemia say), before it began or while it ran, as journalled.",
+    description:
+      "Words said to the step's current try (nemia say), in the order said: those kept before the step was filed, on its first try alone, then those kept for its session or said to it.",
   }),
   asked: Schema.NullOr(
     Schema.Struct({

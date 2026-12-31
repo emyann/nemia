@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import type { Card, CardResent } from 'objects';
+import { floating } from '../../../.storybook/floating';
 import { FACTORY } from '../../../.storybook/fixtures/proposals';
 import { ResendCard } from './ResendCard';
 import { refusal } from '../../../.storybook/fixtures/refusal';
@@ -55,6 +56,7 @@ const meta: Meta<typeof ResendCard> = {
   tags: ['network'],
   title: 'Store/ResendCard',
   component: ResendCard,
+  decorators: [floating],
   args: { entry: { name: 'ship-it', factory: FACTORY }, workflows: ['intake', 'build', 'quick'], onRefused: () => undefined },
   parameters: { msw: [takes] },
   render: (args) => (

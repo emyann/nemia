@@ -9,6 +9,7 @@ import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 import { KEYSPACE_MIGRATIONS } from '../src/keyspace/schema.store.ts';
+import { FILE_CLASSES } from '../src/store-files/index.ts';
 
 /** The migrations as the keyspace holds them: each an Effect over the SQL client. */
 type Migrations = Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
@@ -77,10 +78,19 @@ export const TABLE_ABOUT: Record<string, string> = {
     'What the feed carries of the older lines it dropped, one row at most: the id of the last of them, and what they last said of each thing.',
   feed_imports: 'The old feed files this store has taken into the feed table, each by its digest, so that none is taken twice.',
   tasks: "The runtime's tasks, one row each, with how many events it holds and the settled mark the engine kept of it.",
-  task_events: "The runtime's tasks' events, one row each in order, whose id is the cursor the engine's feed is read by.",
+  task_events:
+    "The runtime's tasks' events not packed yet, one row each in order, whose id is the cursor the engine's feed is read by. Those of a task that settled some days ago are in a pack.",
+  task_packs:
+    'The packed events of settled tasks, one row for each pack, which holds those of several tasks compressed together, with the cursor of the last of them.',
+  packed_tasks:
+    'Which pack holds the events of each packed task, one row for each, with how many they are, their bytes, the cursor of the first and what the disk measure reads of them.',
   task_imports:
     "The imports of the runtime's journal files into the task rows, each with its counts: the latest starts the hold of the copy.",
   files: 'The files the store keeps, one row for each, with their digest, size and document.',
+  product_folders:
+    'The files folders of each run’s steps, one row for each: which try and task it was last listed at, whether that try had ended, whether Nemia removed its files, and when it was listed, empty while it was not yet.',
+  products:
+    'The files steps left, one row for each file of each folder, named by its step or not, with its size, when it was written and its state: kept, removed by Nemia, or lost.',
   labels: 'The labels of the rows of the tables that select by label, one row for each label of each row.',
   run_frozen:
     'The frozen workflow files each run points at, one row for each run and what it froze, so that what a run uses is never swept.',
@@ -278,6 +288,12 @@ export const schemaDocument = (schema: Schema) => {
       "# The store's database",
       `<!-- Generated from the migrations by \`${SCHEMA_COMMAND}\`. Do not edit by hand: change a migration, then run the command. -->`,
       'The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db` and `<store>/db/audit.db`, and the same migrations lay out both. This page lists each table the migrations leave, with its columns, foreign keys and indexes.',
+      '## What the store keeps, and where',
+      'What Nemia keeps is of six classes. Who writes a thing decides its class, and its class decides where it lives.',
+      grid(
+        ['Class', 'Who writes it', 'Where it lives', 'Tables'],
+        Object.entries(FILE_CLASSES).map(([name, { writer, lives, tables }]) => [name, writer, lives, codes([...tables])]),
+      ),
       '## Migrations',
       grid(
         ['Id', 'Name'],

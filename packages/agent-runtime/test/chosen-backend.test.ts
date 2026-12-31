@@ -1,8 +1,9 @@
 /**
  * Where a session starts is chosen at each start (`chosenBackend`; the choice itself is proved, `contracts/wall-start.contract.ts`): an
  * engine built where the machine cannot wall, and given a wall while it runs, walls its next session; and the leave to run bare is
- * asked at every start. A walled start is refused the folder Claude Code keeps its sign-ins in, and a walled Claude Code reads a copy of
- * its login. On Linux the wall's program is a stand-in on PATH, which refuses, then notes that it was run and runs its command.
+ * asked at every start. The program a session is walled by is the one the probe ran. A walled start is refused the folder Claude Code
+ * keeps its sign-ins in, and a walled Claude Code reads a copy of its login. On Linux the wall's program is a stand-in on PATH, which
+ * refuses, then notes that it was run and runs its command.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -113,6 +114,17 @@ describe('an engine built where the machine cannot wall', WAITED, () => {
     undo();
     assert.equal((await ran(sub, engine, cwd)).settled, 'succeeded');
     if (process.platform !== 'darwin') assert.equal(fs.readFileSync(noted, 'utf8'), 'walled\n');
+  });
+
+  s.test('runs the program the probe ran, though another of its name now comes first on PATH', async (sub) => {
+    const earlier = scratch('ae-chosen-earlier-');
+    const [other, before] = [path.join(earlier, 'noted'), fs.existsSync(noted) ? fs.readFileSync(noted, 'utf8') : ''];
+    planted(earlier, other);
+    vi.stubEnv('PATH', [earlier, bin, process.env.PATH ?? ''].join(path.delimiter));
+    sub.onTestFinished(() => void vi.unstubAllEnvs());
+    assert.equal((await ran(sub, engine, cwd)).settled, 'succeeded');
+    assert.equal(fs.existsSync(other), false, 'the one the probe never ran walls nothing');
+    if (process.platform !== 'darwin') assert.equal(fs.readFileSync(noted, 'utf8'), `${before}walled\n`);
   });
 
   s.test('refuses, walled, a session of any harness the folder Claude Code keeps its sign-ins in', async (sub) => {

@@ -40,6 +40,9 @@ const plant = (file: string, bytes = 8192) => {
   return file;
 };
 
+/** A record at `path` of the session `n-1`, in a folder handed, as a harness names it. */
+const recordAt = (path: string) => ({ sessionId: 'n-1', path, place: 'Handed' as const });
+
 /** Where Claude Code keeps the transcript of the session `id`, in the project folder `project`. */
 const transcriptAt = (project: string, id: string) => path.join(config, 'projects', project, `${id}.jsonl`);
 
@@ -118,6 +121,7 @@ describe('`ae kept`: what each task of a store keeps on the disk, counted once, 
       output: blocksOf(runFile),
       files: 0,
       records: blocksOf(transcript) + folder,
+      sessions: [{ name: 'ae/t1/1', sessionId: 'sess-1', place: 'UsersOwn', bytes: blocksOf(transcript) + folder }],
     });
     assert.ok(kept.records > 0 && kept.journal > 0 && kept.output > 0, 'each part was measured');
   });
@@ -253,6 +257,7 @@ describe('REFUSED: what kept does not count, or cannot read, is said and stops n
           output: 0,
           files: 0,
           records: blocksOf(transcript),
+          sessions: [{ name: 'ae/u2/1', sessionId: 'sess-u2', place: 'UsersOwn', bytes: blocksOf(transcript) }],
         },
       ],
     );
@@ -285,7 +290,7 @@ describe('REFUSED: what kept does not count, or cannot read, is said and stops n
     const unreadable = `/no${String.fromCharCode(0)}where`;
     const measuring: RunnerOps = {
       ...nothing,
-      kept: () => Effect.succeed({ 'ae/p1/1': { files: [unreadable, real], records: [unreadable, record] } }),
+      kept: () => Effect.succeed({ 'ae/p1/1': { files: [unreadable, real], records: [unreadable, record].map(recordAt) } }),
     };
     await journalled(root, 'p1', { harness: 'naming' });
     const kept = await keptOf(engineOn(root, { naming: measuring }), 'p1');
@@ -313,6 +318,7 @@ describe("kept: what each harness names of a session — Claude Code's job, a re
       output: blocksOf(job),
       files: blocksOf(run),
       records: blocksOf(transcript),
+      sessions: [{ name: 'ae/c1/1', sessionId: 'sess-c1', place: 'UsersOwn', bytes: blocksOf(transcript) }],
     });
   });
   test("a remote harness names a session's entry, open or let go of, and no record", async () => {
@@ -355,7 +361,7 @@ describe("kept: what each harness names of a session — Claude Code's job, a re
       ...nothing,
       kept: (sessions) => {
         asked.push(sessions);
-        return Effect.succeed({ 'ae/s1/1': { files: [file], records: [record] }, 'ae/s2/1': { files: [file], records: [] } });
+        return Effect.succeed({ 'ae/s1/1': { files: [file], records: [recordAt(record)] }, 'ae/s2/1': { files: [file], records: [] } });
       },
     };
     const failing: RunnerOps = { ...nothing, kept: () => Effect.fail(new RunnerError({ verb: 'kept', message: 'fake: no disk today' })) };
@@ -374,6 +380,7 @@ describe("kept: what each harness names of a session — Claude Code's job, a re
         output: 0,
         files: blocksOf(file),
         records: blocksOf(record),
+        sessions: [{ name: 'ae/s1/1', sessionId: 'n-1', place: 'Handed', bytes: blocksOf(record) }],
       },
       { taskId: 's2', harness: 'keeping', journal: journal('s2'), bodies: 0, output: 0, files: 0 },
     ]);

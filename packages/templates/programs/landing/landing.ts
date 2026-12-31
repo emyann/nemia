@@ -3,7 +3,7 @@
  * (`tips`), what a commit leaves out of them (`leftOut`), the merge that brought them into the base (`mergeOf`), how two commits stand
  * (`descends`), and the one fetch of `origin`. A read that fails refuses.
  */
-import { Refusal, type Ran, git, run, sharedOf } from './command.ts';
+import { Refusal, type Ran, git, refuseStrayRemote, run, sharedOf } from './command.ts';
 import { here } from './here.ts';
 import { inTurn } from './in-turn.ts';
 
@@ -106,6 +106,7 @@ const queued = new Map<string, Promise<Ran>>();
 
 /**
  * Fetches `origin`, one fetch of a repository at a time: what was asked while another ran is one fetch after it, made for all who asked.
+ * Refuses, nothing fetched, while a ref outside the branches leads to one, which the fetch would move.
  * @param cwd A folder of the repository; the hook's where none is given.
  */
 export const fetched = (cwd = here().cwd) => {
@@ -116,6 +117,7 @@ export const fetched = (cwd = here().cwd) => {
   const made = inTurn({ kind: 'repository', of }, async () => {
     await Promise.resolve();
     queued.delete(key);
+    refuseStrayRemote(cwd, '`origin` is not fetched');
     return await run('git', ['fetch', 'origin'], cwd);
   });
   queued.set(key, made);

@@ -150,6 +150,7 @@ const Said = Schema.Struct({
   after: Schema.optional(Schema.NullOr(Schema.Struct({ kind: Schema.String, id: Schema.String }))),
   ahead: Schema.optional(Schema.Literal(true)),
   by: Schema.optional(Schema.String),
+  actor: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
 const Input = Schema.Struct({ at: Schema.String, text: Schema.String, config: Schema.optional(HarnessArgsSchema) });
 
@@ -195,6 +196,7 @@ export const Task = Schema.Struct({
   closed: Schema.Boolean,
   stopRequested: Schema.Boolean,
   settled: Schema.NullOr(Outcome),
+  recordsLetGoAt: Schema.optional(Schema.String),
 })
   .check(Schema.makeFilter((task) => attemptsGap(task.attempts) ?? true))
   .annotate({ identifier: 'Task' });

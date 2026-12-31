@@ -17,7 +17,8 @@ import type { StepSpec } from '../step/step.ts';
 import { inside } from '../workspace/index.ts';
 import { artifactPlace, HANDED_CLOSEOUT, type ArtifactFile } from './artifacts.ts';
 import type { LackedFile, Run } from '../record/record.ts';
-import { artifactsDir, lstatOf, statUnder } from '../record/record.store.ts';
+import { lstatOf, statUnder } from '../record/record.store.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 
 /**
  * Why a declared file is one the run does not have, as far as its name and the step's files directory `dir` say: refused by its name

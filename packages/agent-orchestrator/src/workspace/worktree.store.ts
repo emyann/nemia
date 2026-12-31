@@ -32,7 +32,8 @@ import {
 import { folderPlace, inputsRoot } from '../record/places.store.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
-import { lstatOf, runsDir } from '../record/record.store.ts';
+import { lstatOf } from '../record/record.store.ts';
+import { runsDir } from '../store-files/paths.store.ts';
 import type { Place } from '../place/place.store.ts';
 import type { Followed, PlaceRequests } from '../place/place.ts';
 

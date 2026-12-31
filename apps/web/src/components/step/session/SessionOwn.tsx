@@ -1,7 +1,7 @@
 /**
  * What a step's session has that the one turn shape has no arm for, drawn through the family's one escape hatch (`drawOwn`), as her
  * asks are hers: the brief it was told, folded to a line that opens, so the session's own words are read before what it was handed; the
- * words a person said to it, while it ran or before it started, as their own bubble with where they reached the session; and its closeout,
+ * words said to it, while it ran or before it started, as their own bubble with whose they are and where they stand; and its closeout,
  * one line that links to what it said, drawn once in the step's part.
  *
  * It lives in the step session's own folder, not the family's: a brief, a told turn and a closeout are one conversation's alone, and
@@ -9,12 +9,12 @@
  */
 import { use } from 'react';
 import { FlagIcon, ScrollTextIcon, SendIcon } from 'lucide-react';
-import { CodeBlock } from 'ui/parts';
+import { CodeBlock, Moving } from 'ui/parts';
 import { TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle } from '@/components/look';
 import { Who } from '@/components/conversation/Said';
 import { mark } from '@/lib/conversation';
 import { container } from 'ui/facts/meaning';
-import { closeoutOf, type ToolCall } from '@/lib/transcript';
+import { closeoutOf, type Shown, type ToolCall } from '@/lib/transcript';
 import { Button } from 'ui/ds';
 import type { SessionOwn as Own } from '@/lib/sessionItems';
 import { cn } from '@/lib/utils';
@@ -45,23 +45,34 @@ function Brief({ text, marks }: { text: string; marks: string }) {
   );
 }
 
+/** Where words said to the step stand, as their heading says it. */
+const STANDS = { kept: 'kept until it starts', before: 'before it started', running: 'while it ran' } as const;
+
+/** The mark words are drawn under, by whose they are. */
+const WHOSE = { you: 'told', person: 'told-person', agent: 'told-peer' } as const;
+
+/** Whose words they are, as their heading says it. */
+const whoSaid = (who: Shown['who']) =>
+  who.kind === 'you' ? 'You said' : who.kind === 'person' ? `${who.name} said` : `${who.name} · agent`;
+
+type ToldProps = { told: Extract<Own, { what: 'told' }>; marks: string };
+
 /**
- * What was said to the session, off the engine's journal, with when it was said and — once the session's transcript shows it reaching it
- * — that it is in its conversation. A person's words at the right, as the family draws a person's (`You said, while it ran`, or `before it
- * started` for words kept for its brief); an agent's (`by`) at the left in a ring, under its name, as the family draws another agent's
- * (`Peer`), never as the person's. Drawn once: the session's own line for them is taken out (`heardIn`). The words as given, not as
- * markdown: they are on the record as typed.
+ * What was said to the step, off the run's record and the engine's journal, with where it stands, when it was said and — once the
+ * session's transcript shows it reaching it — that it is in its conversation. The viewer's words at the right, as the family draws a
+ * person's (`You said, while it ran`); another person's or an agent's at the left in a ring, under their name, as the family draws another
+ * agent's (`Peer`), never as the viewer's. Drawn once: the session's own line for them is taken out (`heardIn`). The words as given, not
+ * as markdown: they are on the record as typed.
  */
-function Told({ told, marks }: { told: Extract<Own, { what: 'told' }>; marks: string }) {
-  const peer = told.by !== null;
-  const which = peer ? 'told-peer' : 'told';
-  const when = told.ahead ? 'before it started' : 'while it ran';
+function Told({ told, marks }: ToldProps) {
+  const which = WHOSE[told.who.kind];
+  const yours = told.who.kind === 'you';
   return (
     <div
       {...mark(marks, 'message', which)}
-      className={cn('flex max-w-[94%] flex-col gap-1.5', peer ? 'items-start self-start' : 'items-end self-end')}
+      className={cn('flex max-w-[94%] flex-col gap-1.5', yours ? 'items-end self-end' : 'items-start self-start')}
     >
-      <Who who={peer ? `${told.by} · agent, ${when}` : `You said, ${when}`} at={told.at}>
+      <Who who={`${whoSaid(told.who)}, ${STANDS[told.stands]}`} at={told.at}>
         {told.arrived !== null && (
           <span
             {...mark(marks, 'arrived', told.arrived)}
@@ -71,18 +82,28 @@ function Told({ told, marks }: { told: Extract<Own, { what: 'told' }>; marks: st
             · in its conversation
           </span>
         )}
-        <SendIcon aria-hidden="true" className="size-3 text-on-surface-variant" />
+        <SendIcon aria-hidden="true" className="size-3 shrink-0 text-on-surface-variant" />
       </Who>
       <div
         {...mark(marks, 'bubble', which)}
         className={cn(
-          'max-h-72 overflow-y-auto px-3.5 py-2.5 whitespace-pre-wrap text-body-medium text-on-surface ring-1 ring-inset',
-          peer ? 'ring-outline' : 'ring-outline-variant',
+          'max-h-72 max-w-full overflow-y-auto px-3.5 py-2.5 break-words whitespace-pre-wrap text-body-medium text-on-surface ring-1 ring-inset',
+          yours ? 'ring-outline-variant' : 'ring-outline',
         )}
       >
         {told.text}
       </div>
     </div>
+  );
+}
+
+/** Words this page just sent rise in once, from their send; any others stand where they are. */
+function ToldArriving({ told, marks }: ToldProps) {
+  if (!told.justSent) return <Told told={told} marks={marks} />;
+  return (
+    <Moving moved="card" {...mark(marks, 'arriving')} className="flex shrink-0 flex-col">
+      <Told told={told} marks={marks} />
+    </Moving>
   );
 }
 
@@ -128,6 +149,6 @@ function Closeout({ call, marks }: { call: ToolCall; marks: string }) {
 /** One of the step session's own items, by what it is. */
 export function SessionOwn({ own, marks }: { own: Own; marks: string }) {
   if (own.what === 'brief') return <Brief text={own.text} marks={marks} />;
-  if (own.what === 'told') return <Told told={own} marks={marks} />;
+  if (own.what === 'told') return <ToldArriving told={own} marks={marks} />;
   return <Closeout call={own.call} marks={marks} />;
 }

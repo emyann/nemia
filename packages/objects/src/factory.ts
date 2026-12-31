@@ -182,10 +182,12 @@ const InstallLines = (description: string) => Schema.Array(Schema.String).annota
  */
 const Installs = Schema.Struct({
   runs: InstallLines('What it runs on the machine that the factory did not: each carried file, program and step command new or changed.'),
-  roles: InstallLines('The roles and bindings it gives, new or changed: what it can do in Nemia.'),
+  roles: InstallLines(
+    "The roles and bindings it gives, new or changed: what it can do in Nemia. One that sets the factory's Secrets says so.",
+  ),
   servers: InstallLines('The MCP servers its sessions load that no session of the factory loaded.'),
   secrets: InstallLines(
-    'The keys of Secrets its steps and checks newly name, each as `<workflow>/<step>: secret <name>/<key> as <VARIABLE>`, a check named after its step.',
+    'The keys of Secrets its steps, checks and programs newly name, each as `<workflow>/<step>: secret <name>/<key> as <VARIABLE>`, a check named after its step, and a program as `program <name>`.',
   ),
   steps: InstallLines('The steps it adds, changes or removes, each as `<verb> <workflow>/<step>`.'),
   reads: InstallLines('The agents that read new text: of their own, or of a step they are hired into.'),
@@ -697,7 +699,7 @@ export const FactoryAddPlan = Schema.Struct({
   personOnly: Schema.optionalKey(
     Schema.Literal(true).annotate({
       description:
-        'True where only a person makes the factory, since the template runs code from a catalog nobody vouched for; absent otherwise.',
+        "True where only a person makes the factory, since the template runs code from a catalog nobody vouched for, or brings a role that sets the factory's Secrets; absent otherwise.",
     }),
   ),
   digest: Schema.String.annotate({ description: "The plan's digest." }),
@@ -818,7 +820,7 @@ export const FactoryUpgradePlan = Schema.Struct({
   personOnly: Schema.optionalKey(
     Schema.Literal(true).annotate({
       description:
-        'True where only a person files the upgrade, since it takes code to run from a catalog nobody vouched for; absent otherwise.',
+        "True where only a person files the upgrade, since it takes code to run from a catalog nobody vouched for, or brings a role that sets the factory's Secrets; absent otherwise.",
     }),
   ),
   unwalled: Unwalled,

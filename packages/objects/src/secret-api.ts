@@ -21,7 +21,7 @@ export class SecretsGroup extends HttpApiGroup.make('secrets').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Lists a factory's Secrets, a page at a time: each that has a key set or that something names, with which keys are set, when, and which are awaited and by whom. It never serves a value. Answers a SecretList, or the same page as a Table where the request asks for one.",
+    "Lists a factory's Secrets, a page at a time: each that has a key set or that something names, with which keys are set, when and by whom, and which are awaited and by what. It never serves a value. Answers a SecretList, or the same page as a Table where the request asks for one.",
   ),
   HttpApiEndpoint.get('get', '/api/namespaces/:namespace/secrets/:name', {
     params: secretParams,
@@ -29,7 +29,7 @@ export class SecretsGroup extends HttpApiGroup.make('secrets').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Reads one Secret of a factory by its name: which keys are set, when, and which are awaited and by whom, never a value. NotFound where no key of it is set and nothing names it. Answers the Secret.',
+    'Reads one Secret of a factory by its name: which keys are set, when and by whom, and which are awaited and by what, never a value. NotFound where no key of it is set and nothing names it. Answers the Secret.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/secrets/:name', {
     params: secretParams,

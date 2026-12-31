@@ -226,6 +226,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'programs.list': at('list', 'programs', null, 'get'),
   'programs.get': at('get', 'programs', null, 'get'),
   'programs.log': at('get', 'programs', 'log', 'programs log'),
+  'programs.restart': at('create', 'programs', 'restart', 'programs restart'),
   'subscriptions.listAll': at('list', 'subscriptions', null, 'get'),
   'subscriptions.get': at('get', 'subscriptions', null, 'get'),
   'subscriptions.put': at('update', 'subscriptions', null, 'apply'),

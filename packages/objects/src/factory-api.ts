@@ -835,4 +835,12 @@ export class ProgramsGroup extends HttpApiGroup.make('programs').add(
     OpenApi.Description,
     "Reads what one of a factory's programs printed, its standard output and error as one, a page at a time: the last lines of its latest start where no place is named, those before or after a position a page gave, or the last lines of an earlier start. A read takes at most 256 KiB, so a page of long lines holds fewer than it asked. The latest output is kept, a few MiB of each of the last five starts, and older output is deleted: a read of a place whose lines are gone answers the first ones kept, and gone says so. Answers ProgramLog. Invalid for a position given before the program's declaration or its factory changed, since what it printed until then is not kept.",
   ),
+  HttpApiEndpoint.post('restart', '/api/namespaces/:namespace/programs/:name/restart', {
+    params: cardParams,
+    success: Program,
+    error: [...objectErrors, Forbidden],
+  }).annotate(
+    OpenApi.Description,
+    "Starts one of a factory's programs again: its process is asked to stop, and the daemon starts another within seconds of its end, with the values its Secrets hold then; one that is down is started too. What the earlier starts printed is no longer kept. A program that is to start already, or that waits, is left as it is. Answers the Program, whose status says where it stands. Conflict (reason SecretAwaited) where the program runs and a key of a Secret it names has no value, since it would stop and not start: it goes on running, and the remedy sets the key. Forbidden (reason Ungranted) for a program factories share, where the caller has no role over every factory: one process serves them all.",
+  ),
 ) {}

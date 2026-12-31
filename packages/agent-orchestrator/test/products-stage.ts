@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
+import type { ProductState } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { memoryKeyspace, type Keyspace } from '../src/keyspace/keyspace.store.ts';
 import { RunId } from '../src/record/record.model.ts';
@@ -16,6 +17,13 @@ import { RunDoor, runDoorChecked } from '../src/runs/runs.store.ts';
 import { engineOf, EngineService } from '../src/runtime-client.ts';
 import { productsOnce } from '../src/store-files/products.verb.ts';
 import { aRun } from './run-walks.ts';
+
+/** A files folder of a run as its rows hold it: when it was last listed, null while it was not yet, and the files in it. */
+type FolderRows = {
+  readonly step: string;
+  readonly listedAt: string | null;
+  readonly products: readonly { path: string; state: ProductState; size: number | null; writtenMs: number | null }[];
+};
 
 const ROOT = scratch('wf-products-');
 const run = Effect.runPromise;
@@ -57,11 +65,25 @@ export const storeOf = (ks: Keyspace, home = fs.mkdtempSync(path.join(ROOT, 's-'
   const door = runDoorChecked(runRecords(home, Effect.succeed(through), Effect.succeed(through)));
   const engine = EngineService.layer(engineOf(testEngine().layer));
   const folder = (step: string, id: string = ID) => path.join(home, 'runs', id, 'artifacts', step);
+  const rowsOf = async (id: string) => {
+    const rows = await run(
+      ks.rows.all<{ step: string; listedAt: string | null; products: string }>(
+        `SELECT f.step, f.listed_at AS listedAt, (SELECT json_group_array(json_object('path', p.path, 'state', p.state, 'size', p.size,
+             'writtenMs', p.written_ms) ORDER BY p.path) FROM products AS p WHERE p.folder = f.id) AS products
+         FROM product_folders AS f JOIN runs AS r ON r.name = f.run AND r.created_revision = f.run_created WHERE f.run = ? ORDER BY f.step`,
+        [id],
+      ),
+    );
+    return rows.map((row) => ({ ...row, products: JSON.parse(row.products) as FolderRows['products'] })) satisfies FolderRows[];
+  };
   return {
     home,
     ks,
     door,
     folder,
+    engine,
+    /** The run's files folders that have a row, by step, with the files in each. */
+    folders: (id: string = ID) => rowsOf(id),
     /** Files written in a step's files folder, by path. */
     left: (step: string, files: Readonly<Record<string, string>>, id: string = ID) => {
       fs.mkdirSync(folder(step, id), { recursive: true });
@@ -82,7 +104,7 @@ export const storeOf = (ks: Keyspace, home = fs.mkdtempSync(path.join(ROOT, 's-'
     /** Each folder with a row: `null` where it was not listed yet, else each path and its state. */
     rows: async (id: string = ID) =>
       Object.fromEntries(
-        (await run(door.products.of(RunId.read(id)))).map(({ step, listedAt, products }) => [
+        (await rowsOf(id)).map(({ step, listedAt, products }) => [
           step,
           listedAt === null ? null : Object.fromEntries(products.map((p) => [p.path, p.state])),
         ]),

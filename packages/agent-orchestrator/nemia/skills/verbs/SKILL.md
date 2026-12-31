@@ -242,15 +242,17 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                each branch of its result changed, merged or not); --json: as JSON
                                each tool's words: tools.md#record
                                on the port: record
-  nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--json]
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--files-from <path>] [--files-limit <n>] [--json]
                                what a step's try signed off with: its latest, or --try <n>; --include <parts>,
                                comma-separated: tries (the default), artifacts (the tries, with the files
-                               each handed on, counted alone otherwise), told (what the step was told, its brief
+                               each handed on, counted alone otherwise), files (a page of what its files folder
+                               holds, with its totals), told (what the step was told, its brief
                                by layer and its task by part) and path (the path its task walked through the
                                runtime's lifecycle); the other parts as YAML, --json: all as JSON;
                                with either, --fields <names>, comma-separated: the closeout fields to answer,
                                * for all, where a long one is left out otherwise; --body-from <n> and
-                               --body-limit <n>: the characters of its body to answer;
+                               --body-limit <n>: the characters of its body to answer; --files-from <path>
+                               and --files-limit <n>: the page of its files, from the next the page before gave;
                                --keys <names>, comma-separated: those keys of the answer alone, as
                                tries.check or tries.closeout.summary, as YAML, or JSON with --json;
                                a name --fields or --keys gives that the answer does not hold is refused,

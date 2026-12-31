@@ -4,10 +4,11 @@
  * pattern of every door (`src/door/door.store.ts`), as `place-walks.ts` is the place's: a door names its own rows and sides, and this
  * file names no aggregate.
  *
- * A walk's acts are Effects, run at once (`act`): what one succeeds with, or `{ refused: <kind> }` for a refusal, since each layer words
- * its own; a door whose layer may suspend is walked the same way by `walkedOn`, its acts awaited (`acted`, `settled`). An answer is
- * compared after `told`, the side's root read as `<root>`. What one layer alone can be asked — a file planted on
- * disk, the store's pause — is a test of that layer's own file, never a walk. `unwalked` names a method with no walk.
+ * A walk's acts are Effects, run at once (`act`), or awaited where one method looks at the disk (`settled`): what one succeeds with, or
+ * `{ refused: <kind> }` for a refusal, since each layer words its own; a door whose layer may suspend is walked the same way by `walkedOn`,
+ * its acts awaited (`acted`, `settled`). An answer is compared after `told`, the side's root read as `<root>`. What one layer alone can be
+ * asked — a file planted on disk, the store's pause — is a test of that layer's own file, never a walk. `unwalked` names a method with no
+ * walk.
  */
 import assert from 'node:assert/strict';
 import { Cause, Effect, Exit, Layer, type Context } from 'effect';
@@ -74,7 +75,7 @@ export const unwalked = (door: object, walks: Readonly<Record<string, readonly u
  */
 export function walksOn<D extends object>(walks: Readonly<Record<string, readonly DoorWalk<D>[]>>, sideOf: () => DoorSide<D>) {
   const first = sideOf();
-  const covered: readonly [string, () => void] = [
+  const covered: readonly [string, () => void | Promise<void>] = [
     `every method of the door has a walk, on ${first.layer}`,
     () => assert.deepEqual(unwalked(first.door, walks), []),
   ];
@@ -85,14 +86,14 @@ export function walksOn<D extends object>(walks: Readonly<Record<string, readonl
         (w) =>
           [
             `${method}: ${w.name}`,
-            () => {
+            async () => {
               const side = sideOf();
-              assert.deepEqual(told(w.walk(side), side.root), w.says);
+              assert.deepEqual(told(await w.walk(side), side.root), w.says);
             },
           ] as const,
       ),
     ),
-  ] satisfies Array<readonly [name: string, body: () => void]>;
+  ] satisfies Array<readonly [name: string, body: () => void | Promise<void>]>;
 }
 
 /** An act of a door whose layer may suspend, run to its end: what it succeeded with, or `{ refused }` naming the refusal's kind. */

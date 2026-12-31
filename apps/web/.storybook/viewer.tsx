@@ -44,7 +44,7 @@ export const STEP = {
 export const RUN: Run = { ...FLOOR_RUN, status: { ...FLOOR_RUN.status, steps: [STEP] } };
 
 /** Every read of `run`, by its key, and the data it holds, each step with the tries `tries`; its files' texts apart. */
-const readsOf = (run: Run, tries: readonly StepTry[] = []) =>
+export const readsOf = (run: Run, tries: readonly StepTry[] = []) =>
   [
     [runObjectQuery(run.metadata.name).queryKey, run],
     [runLinesQuery(run.metadata.name).queryKey, linesOf(run.metadata.name)],

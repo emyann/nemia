@@ -1,12 +1,14 @@
 /**
  * A step's conversation, read and followed (`/api/runs/:runId/steps/:step/transcript`), and its task's path through the runtime's
  * lifecycle (`/api/runs/:runId/steps/:step?include=path`), read through the objects' client as `objects` says them (`StepTranscript`,
- * `TranscriptEvent`, `StepPath`, `LifecycleGraph`); the conversation is followed as server-sent events of the same path.
+ * `TranscriptEvent`, `StepPath`, `LifecycleGraph`); the conversation is followed as server-sent events of the same path. And the files the
+ * step left (`?include=files`, `StepFiles`), a page at a time.
  */
-import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
 import {
   ServedFile,
+  STEP_FILES_PAGE,
   StepPath as StepPathAnswer,
   StepStreamEvent,
   StepTranscript as StepTranscriptAnswer,
@@ -157,6 +159,40 @@ export const stepPathQuery = (
     placeholderData: keepPreviousData,
     staleTime: tryNumber === null ? 0 : Infinity,
     refetchInterval: (query) => poll(query.state.data),
+  });
+
+/** The part `files` of a step from the path `from`, at most `limit` of them. */
+const filesRead = (run: string, step: string, from: string | null, limit: number) =>
+  stepRead(run, step, { include: 'files', filesLimit: String(limit), ...(from === null ? {} : { filesFrom: from }) }).then((answer) =>
+    partOf(answer.files, 'files'),
+  );
+
+/**
+ * The files a step left, a page after another in the order of their paths, each with the totals of them all. Read once one opens them, and
+ * every page open read again where the step moved (`useStepFiles`), so the key carries no stamp.
+ * @param run The run's id.
+ * @param step The step's name.
+ */
+export const stepFilesQuery = (run: string, step: string) =>
+  infiniteQueryOptions({
+    queryKey: ['runs', run, 'steps', step, 'files'] as const,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => filesRead(run, step, pageParam, STEP_FILES_PAGE.byDefault),
+    getNextPageParam: (last) => last.next,
+    staleTime: 0,
+  });
+
+/**
+ * One file a step left, by its path, for an address that names one in no page read yet; null where the step left none there.
+ * @param run The run's id.
+ * @param step The step's name.
+ * @param stamp The stamp the step's files are read under (`filesStamp`).
+ * @param path The file's path from the step's folder.
+ */
+export const stepFileAtQuery = (run: string, step: string, stamp: string, path: string) =>
+  queryOptions({
+    queryKey: ['runs', run, 'steps', step, 'files', stamp, 'at', path] as const,
+    queryFn: async () => (await filesRead(run, step, path, 1)).items.find((file) => file.relativePath === path) ?? null,
   });
 
 /**

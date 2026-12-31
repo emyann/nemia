@@ -26,22 +26,35 @@ export function pathPoll(read: StepPath | undefined, final: readonly string[], c
   return last && final.includes(last.state) ? false : PATH_POLL_MS;
 }
 
-/** What a step's stamp reads of it: its task, its attempts and its current try, which the run's object and the step rows both carry. */
-type Stamped = Pick<RunStepStatus, 'taskId' | 'attempts'> & { readonly current?: RunStepStatus['current'] };
+/**
+ * What a step's stamp reads of it: its task, its attempts and its current try, which the run's object and the step rows both carry, and
+ * what its files come to.
+ */
+type Stamped = Pick<RunStepStatus, 'taskId' | 'attempts' | 'products'> & { readonly current?: RunStepStatus['current'] };
 
 /**
  * What keys a step's sub-resources by its state in the run object — its tries and what it was told (`stepTriesQuery`, `stepToldQuery`),
  * and its current try's path: its task, how many attempts it has had, and its current try, by number, round, phase, reason, outcome and
- * verdict. The feed's events read the object again, and a step that moved reads them again under a key of its own; what it cost, and
- * what a person said to it, move none of it.
- * @param step The step's status in the run object: its task, its attempts and its current try.
+ * verdict, and how many of its files are gone, so one found lost is read again. The feed's events read the object again, and a step that
+ * moved reads them again under a key of its own; what it cost, and what a person said to it, move none of it.
+ * @param step The step's status in the run object: its task, its attempts, its current try and what its files come to.
  */
 export const stepStamp = <S extends Stamped>(step: S) => {
   const c = step.current;
   const now = c
     ? [c.try, c.round, c.phase, c.reason, c.outcome ?? '-', c.verdict ? `${c.verdict.result}:${c.verdict.exit ?? '-'}` : '-'].join('.')
     : '-';
-  return `${step.taskId ?? '-'}|${step.attempts.count}|${now}`;
+  return `${step.taskId ?? '-'}|${step.attempts.count}|${now}${step.products?.gone ? `|${step.products.gone}` : ''}`;
+};
+
+/**
+ * What keys the files a step left (`stepFilesQuery`): its stamp (`stepStamp`) and what they come to, so they are read again once either
+ * moves.
+ * @param step The step's status in the run object.
+ */
+export const filesStamp = <S extends Stamped>(step: S) => {
+  const { count = 0, size = 0 } = step.products ?? {};
+  return `${stepStamp(step)}|${count}|${size}`;
 };
 
 /**

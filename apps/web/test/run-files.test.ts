@@ -12,6 +12,7 @@ const served = (rel: string, size = 1) =>
   ({
     path: `/wf/a/${rel}`,
     relativePath: rel,
+    state: 'kept',
     name: rel,
     url: `/f/${rel}`,
     kind: 'text',
@@ -73,10 +74,11 @@ test('runFileRows: a folder and a file of one name are two rows, and a file is k
   );
 });
 
-test('runFileRows: a folder, a pruned file and one not served open nothing; a file served opens', () => {
+test('runFileRows: a folder, a file gone and one not served open nothing, a gone one saying which it is; a file served opens', () => {
   const files: StepArtifact[] = [
     served('e2e/a.png'),
-    { path: 'old.png', relativePath: 'old.png', pruned: 'removed by a prune of its files', prunedAt: '2026-10-10T09:00:00.000Z' },
+    { path: 'old.png', relativePath: 'old.png', state: 'removed', name: 'old.png', kind: 'image', size: 2048 },
+    { path: 'run.log', relativePath: 'run.log', state: 'lost', name: 'run.log', kind: 'text', size: null },
     { path: 'RESPONSE.md' },
   ];
   assert.deepEqual(
@@ -85,4 +87,15 @@ test('runFileRows: a folder, a pruned file and one not served open nothing; a fi
       .map(({ id }) => id),
     ['e2e/a.png'],
   );
+  assert.deepEqual(
+    runFileRows(files)
+      .slice(2)
+      .map(({ word }) => word),
+    ['Removed · 2.0 KB', 'Lost', 'not served'],
+  );
+});
+
+test('runFileRows: a folder is counted only where every file was read', () => {
+  const wordOf = (whole: boolean) => runFileRows([served('e2e/a.png')], whole)[0]?.word;
+  assert.deepEqual([wordOf(true), wordOf(false)], ['1', null]);
 });

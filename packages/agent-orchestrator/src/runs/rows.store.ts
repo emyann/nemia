@@ -175,7 +175,7 @@ export const runToList = (tx: RowReads, id: string) =>
 /**
  * A step that filed a task, as the run's record and the rows of its try say it: 1 for signed once what it named was collected, and for
  * ended once its session did; and how many of its checks ended. A check at work reads `unfinished`, as one stopped does, so that word is
- * counted once the run is over, when none is at work.
+ * counted once the run is over, when none is at work; and whether one is at work, which none is once the run is over.
  */
 export type StepFiled = {
   readonly step: string;
@@ -184,6 +184,7 @@ export type StepFiled = {
   readonly signed: number;
   readonly ended: number;
   readonly checked: number;
+  readonly checking: number;
 };
 
 /**
@@ -196,7 +197,9 @@ export const stepsFiled = (tx: RowReads, id: string) =>
     `SELECT s.step, s.task, s.try, s.signed,
        COALESCE((SELECT t.ended FROM tries AS t WHERE t.run = ?1 AND t.step = s.step AND t.try = s.try), 0) AS ended,
        (SELECT COUNT(*) FROM checks AS c WHERE c.run = ?1 AND c.step = s.step AND c.try = s.try
-         AND (c.verdict <> 'unfinished' OR (c.verdict = 'unfinished' AND s.over))) AS checked
+         AND (c.verdict <> 'unfinished' OR (c.verdict = 'unfinished' AND s.over))) AS checked,
+       (NOT s.over AND EXISTS (SELECT 1 FROM checks AS c WHERE c.run = ?1 AND c.step = s.step AND c.try = s.try
+         AND c.verdict = 'unfinished')) AS checking
      FROM (SELECT COALESCE(r.state = 'finished', 0) AS over, e.key AS step, e.value ->> '$.taskId' AS task, COALESCE(json_array_length(e.value, '$.tries'), 0) + 1 AS try,
          COALESCE(e.value ->> '$.handedOff' = e.value ->> '$.taskId', 0)
            OR COALESCE(e.value ->> '$.filesRead.taskId' = e.value ->> '$.taskId', 0) AS signed

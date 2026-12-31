@@ -699,6 +699,7 @@ const PINNED: Record<string, string[]> = {
     'StepBringer',
     'stepBringerLayer',
     'stepNamesOf',
+    'stepProducts',
     'stepsFilled',
     'stepSpend',
     'stepsOf',

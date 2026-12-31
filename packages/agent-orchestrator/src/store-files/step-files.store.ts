@@ -1,11 +1,12 @@
 /**
  * What the run itself writes in a step's files folder (`runs/<id>/artifacts/<step>`) and among the checks' files (`checks/`): the folder
  * made before its step runs, the step's closeout, the copies of what it named in its workspace, what a check printed, what a script or a
- * command node is asked and answers, and what a join hands on. What the step leaves there is listed by `paths.store.ts`.
+ * command node is asked and answers, and what a join hands on. And what is there of what the step handed over: one file looked for
+ * (`stepFileThere`), and all of them (`artifactFiles`). Their rows are written off `paths.store.ts`'s listing.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { HANDED_CLOSEOUT } from '../artifacts/artifacts.ts';
+import { artifactPlace, HANDED_CLOSEOUT, type ArtifactFile } from '../artifacts/artifacts.ts';
 import type { Run } from '../record/record.ts';
 import { artifactsDir, checkCloseout, checkOutputFile } from './paths.store.ts';
 
@@ -34,6 +35,52 @@ export const stepFilesMade = (home: string, run: Of, step: string) => {
  * @param step The step's name.
  */
 export const stepFilesThere = (home: string, run: Of, step: string) => fs.existsSync(artifactsDir(home, run, step));
+
+/**
+ * Whether a file of a step's files folder is a regular file inside it, with every link on the way to either followed.
+ * @param home The store's root folder.
+ * @param run The run.
+ * @param step The step's name.
+ * @param rel The file's path from the folder.
+ */
+export const stepFileThere = (home: string, run: Of, step: string, rel: string) => {
+  const dir = artifactsDir(home, run, step);
+  try {
+    const real = fs.realpathSync(path.join(dir, rel));
+    return artifactPlace(real, fs.realpathSync(dir)) === 'files' && fs.statSync(real).isFile();
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Every file in a step's files directory, every level down, with its size: where a near name of a file it lacked is looked for
+ * (`lackLines`). Regular files only, and no link is followed, so nothing outside the directory is listed because something inside it
+ * points there. Not the closeout the run wrote there (`HANDED_CLOSEOUT`), which is no file the step handed over.
+ * @param home The store's root.
+ * @param run The run, by its id.
+ * @param stepName The step's name.
+ */
+export function artifactFiles(home: string, run: Of, stepName: string) {
+  const found: ArtifactFile[] = [];
+  const top = artifactsDir(home, run, stepName);
+  const walk = (dir: string) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const at = path.join(dir, entry.name);
+      if (dir === top && entry.name === HANDED_CLOSEOUT) continue;
+      if (entry.isDirectory()) walk(at);
+      else if (entry.isFile()) found.push({ path: at, bytes: fs.lstatSync(at).size });
+    }
+  };
+  walk(top);
+  return found.sort((a, b) => a.path.localeCompare(b.path));
+}
 
 /**
  * A step's closeout written in its files folder, a link left at its name taken away first and never written through.

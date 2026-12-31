@@ -250,6 +250,20 @@ const bytesOf = (row: EndedRow) => {
   return sizes.length === 0 ? {} : { bytes: sizes.reduce((sum, n) => sum + n, 0) };
 };
 
+/** What a look that leaves transcripts where they are carries on: what they take, and when their going was announced, said once. */
+const carriedOf = (row: EndedRow) => {
+  const announced = row.found?.transcripts?.announced;
+  return { ...bytesOf(row), ...(announced === undefined ? {} : { announced }) };
+};
+
+/**
+ * What is written of transcripts that are to go and that this sweep has no room for: left due, their notice kept. Pure.
+ * @param row The ended run's row.
+ * @param now The time now, in milliseconds since the epoch.
+ */
+export const transcriptsQueued = (row: EndedRow, now: number) =>
+  ({ state: 'owed', reason: null, message: null, ...carriedOf(row), again: now }) satisfies TranscriptsFound as TranscriptsFound;
+
 /** What is found of transcripts none of which is there: `gone` where the run is not marked so, before their time or after, else done. */
 const transcriptsGone = (row: EndedRow, early: boolean) => {
   const covered = row.transcripts.every((t) => t.task === null || (row.letGo?.tasks.includes(t.task) ?? false));
@@ -349,7 +363,7 @@ export const transcriptsStay = (row: EndedRow, left: { readonly shared: boolean;
       state: 'kept',
       reason: 'InUse',
       message: left.message,
-      ...bytesOf(row),
+      ...carriedOf(row),
       again: now + TRANSCRIPTS_AGAIN,
     } satisfies TranscriptsFound as TranscriptsFound;
   const failures = (row.found?.transcripts?.failures ?? 0) + 1;
@@ -359,7 +373,7 @@ export const transcriptsStay = (row: EndedRow, left: { readonly shared: boolean;
     reason: 'RemoveFailed',
     message: left.message,
     failures,
-    ...bytesOf(row),
+    ...carriedOf(row),
     again,
   } satisfies TranscriptsFound as TranscriptsFound;
 };

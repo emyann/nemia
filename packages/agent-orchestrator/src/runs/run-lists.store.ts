@@ -213,6 +213,7 @@ const keptListsOf = (held: Held) =>
                 `SELECT COUNT(DISTINCT name) AS runs, SUM(bytes) AS bytes, MIN(due) AS first FROM (
                     SELECT name, teardown ->> '$.bytes' AS bytes, teardown ->> '$.dueAt' AS due FROM runs
                       WHERE namespace = '' AND teardown_due IS NOT NULL AND json_valid(teardown) AND teardown ->> '$.announced' IS NOT NULL
+                      AND teardown ->> '$.dueAt' IS NOT NULL
                     UNION ALL
                     SELECT name, teardown ->> '$.transcripts.bytes', teardown ->> '$.transcripts.dueAt' FROM runs
                       WHERE namespace = '' AND teardown_due IS NOT NULL AND json_valid(teardown) AND teardown ->> '$.transcripts.announced' IS NOT NULL

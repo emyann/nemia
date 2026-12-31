@@ -876,6 +876,18 @@ const RUNS: Record<string, Walk[]> = {
       },
       says: [1, 7, at],
     },
+    {
+      name: 'a run announced and then held, which has no day any more, is not',
+      walk: ({ door }) => {
+        const before = act(door.runs.announced()) as { runs: number };
+        made(door, 'w-announced-held');
+        const stamp = act(door.runs.stamp(idOf('w-announced-held'))) as string;
+        const found = { state: 'kept', reason: 'Held', at, message: null, bytes: 7, announced: at } as const;
+        act(door.runs.looked([{ id: 'w-announced-held', stamp, found, again: 1 }]));
+        return (act(door.runs.announced()) as { runs: number }).runs - before.runs;
+      },
+      says: 0,
+    },
   ],
   'runs.letGo': [
     {
@@ -889,19 +901,6 @@ const RUNS: Record<string, Walk[]> = {
         return [moved, act(door.runs.letGo(id, { at, tasks: ['w-let-go-implement'], bytes: 1 }, act(door.runs.stamp(id)) as string))];
       },
       says: [false, true],
-    },
-  ],
-  'runs.foldersDue': [
-    {
-      name: 'a run not ended is made due for no look',
-      walk: ({ door }) => {
-        made(door, 'w-folders-due');
-        act(door.runs.foldersDue({ factory: 'default' }));
-        return (act(door.runs.teardownDue(Number.MAX_SAFE_INTEGER, 1000)) as readonly { id: string }[]).some(
-          ({ id }) => id === 'w-folders-due',
-        );
-      },
-      says: false,
     },
   ],
   'products.removed': [

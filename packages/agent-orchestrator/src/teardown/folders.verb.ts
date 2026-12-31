@@ -18,7 +18,7 @@ import type { EndedRow, TeardownFound, TranscriptsFound } from '../runs/index.ts
 import { RunDoor } from '../runs/runs.store.ts';
 import { workFoldersOf, workRemoved } from '../store-files/paths.store.ts';
 import type { Retention } from './retention.verb.ts';
-import { foldersNews, transcriptsLook, transcriptsStay } from './teardown.ts';
+import { foldersNews, transcriptsLook, transcriptsQueued, transcriptsStay } from './teardown.ts';
 
 /** The most runs one sweep lets the transcripts of go: they go in one call of the runtime, which reads every journal once for all. */
 const TRANSCRIPTS_A_SWEEP = 20;
@@ -46,12 +46,16 @@ const tasksToLetGo = Effect.fnUntraced(function* (row: EndedRow) {
   return views.map((view) => view.state.taskId);
 });
 
-/** What one call of the runtime left of the transcripts of the tasks asked: why, by session. */
+/**
+ * What one call of the runtime left of the transcripts of the tasks asked that Nemia was to remove: why, by session. One in the machine
+ * user's own folder is not Nemia's, so it counts as nothing left.
+ */
 const recordsGoneOf = Effect.fnUntraced(function* (tasks: readonly string[]) {
   const report = yield* (yield* EngineService).removeRecords(tasks, { yes: true });
   const left = new Map<string, { readonly shared: boolean; readonly message: string }>();
   for (const { sessions } of report.tasks)
-    for (const { sessionId, left: stays } of sessions) {
+    for (const { sessionId, left: all } of sessions) {
+      const stays = all.filter((l) => l.reason !== 'UsersOwn');
       const [first] = stays;
       if (first === undefined) continue;
       const shared = stays.every((l) => l.reason === 'Named');
@@ -138,7 +142,7 @@ const transcriptsLooked = Effect.fnUntraced(function* (row: EndedRow, sweep: Fol
   const { now, keeps, retentionIn, followed } = sweep;
   const look = transcriptsLook(row, { days: retentionIn(row.factory).transcripts.days, keeps, followed: followed.has(row.id), now });
   if (look === 'none') return { row } satisfies Swept;
-  if (look === 'go' && !room) return { row, found: { state: 'owed', reason: null, message: null, again: now } } satisfies Swept;
+  if (look === 'go' && !room) return { row, found: transcriptsQueued(row, now) } satisfies Swept;
   if (look === 'go') return yield* goingNow(row, now);
   if ('gone' in look) return yield* goneMarked(row, look.gone === 'early', now);
   return { row, found: look } satisfies Swept;

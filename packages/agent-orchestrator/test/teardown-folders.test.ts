@@ -25,7 +25,7 @@ import { runList } from '../src/run-list/run-list.verb.ts';
 import { cancelRun, retentionSet, retryRun, runWith as runEngine, startRun } from '../src/runner.ts';
 import { NotFound } from '../src/refusal/refusal.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
-import { engineOf } from '../src/runtime-client.ts';
+import { EngineService, engineOf } from '../src/runtime-client.ts';
 import { teardownOnce } from '../src/teardown/teardown.verb.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
 import { hold, unhold } from '../src/wait/wait.verb.ts';
@@ -86,16 +86,29 @@ async function started(folder = ONE, more: { after?: string[] } = {}) {
   return { id, task, work, product };
 }
 
-/** The runtime told that `task` keeps the transcript of `session`, beside one in the user's own folder, and the first given its row. */
+/**
+ * The runtime told that `task` keeps the transcript of `session`, with a record of the same session in the user's own folder and another
+ * session wholly there, and the first given its row.
+ */
 const keeps = async (id: string, task: string, session: string) => {
   stage.board().keeps(task, {
     records: 50,
     sessions: [
       { name: task, sessionId: session, place: 'Handed', bytes: 30 },
+      { name: task, sessionId: session, place: 'UsersOwn', bytes: 20 },
       { name: task, sessionId: `own-${session}`, place: 'UsersOwn', bytes: 20 },
     ],
   });
   await transcriptsSeen(id, [{ session, task, size: 30 }]);
+};
+
+/** The records the runtime still keeps of `task`, each by its place and its session. */
+const recordsOf = async (task: string) => {
+  const { tasks } = await stage.runWith(
+    engine(),
+    Effect.flatMap(EngineService, (e) => e.kept()),
+  );
+  return tasks.find((one) => one.taskId === task)?.sessions?.map(({ place, sessionId }) => `${place} ${sessionId}`);
 };
 
 /** What the sweep of the disk read of the run's transcripts written as it writes it. */
@@ -187,7 +200,10 @@ describe('a finished run lets its work folder and its transcripts go once their 
     assert.deepEqual(await has(run), [false, true]);
     await sweep(inDays(31));
     assert.deepEqual(await has(run), [false, false], 'thirty days on, its transcript too');
-    assert.deepEqual([(await dutyOf(run.id, 'transcripts'))?.state, said(run.id, 'FoldersGone')], ['done', 2]);
+    const duty = await dutyOf(run.id, 'transcripts');
+    assert.deepEqual([duty?.state, duty?.message, said(run.id, 'FoldersGone')], ['done', null, 2]);
+    const own = [`UsersOwn s-${run.id}`, `UsersOwn own-s-${run.id}`];
+    assert.deepEqual(await recordsOf(run.task), own, "the person's own transcripts stay, and are no failure");
   });
   s.test('seven days after a failure, and after a cancel', async () => {
     const failed = await finished('failed');
@@ -304,6 +320,13 @@ describe('a finished run lets its work folder and its transcripts go once their 
       assert.deepEqual([...(await has(run)), said(run.id, 'FoldersGone')], [false, false, 2]);
     },
   );
+  s.test('more announced runs than one sweep lets go of all go in the sweeps after their day, each announced once', async () => {
+    const runs = [];
+    for (let k = 0; k < 23; k++) runs.push(await finished());
+    for (const { id } of runs) await given(id, inDays(107));
+    for (const day of [100, 107.1, 107.2, 107.3, 107.4]) await sweep(inDays(day));
+    for (const run of runs) assert.deepEqual([...(await has(run)), said(run.id, 'FoldersDue')], [false, false, 2]);
+  });
   s.test('a dry run of new days says who sets each and what is past them, and changes nothing', async () => {
     const run = await finished();
     const preview = await stage.runWith(engine(), retentionSet(DEFAULT_NAMESPACE, { succeeded: 0, transcripts: 'never' }, true));

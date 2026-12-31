@@ -39,6 +39,7 @@ import {
 } from '../factory.store.ts';
 import { accessOf, accessText } from './access.store.ts';
 import { ownDaysOf, ownDaysText } from './retention.store.ts';
+import { foldersDueIn } from '../../runs/marks.store.ts';
 import type { AccessMode } from 'objects';
 import { serversOf, serversTextOf } from '../servers/servers.store.ts';
 import { statusOf, statusText, writeTreeWiring } from '../applied/applied.store.ts';
@@ -250,7 +251,8 @@ const accessRecords = ({ home, open, recordOf }: Context) =>
   }) satisfies FactoryLayer['access'];
 
 /**
- * The days of the door as records: a write of none holds no record, and one that changes them counts the generation, as the access does.
+ * The days of the door as records: a write of none holds no record, and one that changes them counts the generation, as the access does, and
+ * makes the factory's ended runs due for a look, so new days never stand with no run woken.
  */
 const retentionRecords = ({ home, open, recordOf }: Context) =>
   ({
@@ -265,6 +267,7 @@ const retentionRecords = ({ home, open, recordOf }: Context) =>
               if ((yield* tx.docGet(retentionKey(name)))?.value === text) return;
               if (text === undefined) yield* dropIn(tx, retentionKey(name));
               else yield* putIn(tx, retentionKey(name), text);
+              yield* foldersDueIn(tx, name);
               yield* countedIn(home, tx, name);
             }),
           )

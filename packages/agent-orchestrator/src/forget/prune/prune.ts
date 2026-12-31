@@ -138,8 +138,8 @@ export const pruneAgain = (id: string, { unmerged = false, artifacts = false }: 
  * branches, its files directory and the engine's record. So it takes only what is rebuildable, and refuses where a worktree still holds
  * anything else:
  *
- * - **a folder run**: its steps' folders are its work, not a checkout of a branch, and they are kept until `nemia delete runs`
- * forgets the run.
+ * - **a folder run**: its steps' folders are its work, not a checkout of a branch, and its teardown removes them once their days are
+ * over.
  * - **a run that is not over** (`decision` says running), or whose workflow no longer reads, so that nobody can say.
  * - **whatever holds `nemia delete runs`** (`held`): a task in flight, anything due, an ask no pass has spent, a step at its
  * gate. A run waiting on

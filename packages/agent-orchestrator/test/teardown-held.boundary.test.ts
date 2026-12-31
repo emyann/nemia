@@ -1,7 +1,8 @@
 /**
  * What only git shows of a run's teardown (`teardownOnce`), on the shipped git place: a worktree that holds a change, is locked or is on no
- * branch is kept, its row saying why and what its work takes, said once in the log, and torn down once a person saw to it; and a run whose
- * branch was deleted on the remote, and never merged, is torn down in its turn, its own branch kept.
+ * branch is kept, its row saying why and what its work takes, said once in the log, and torn down once a person saw to it; a run whose
+ * branch was deleted on the remote, and never merged, is torn down in its turn, its own branch kept; and a folder run's work folder is
+ * kept while a process works in it.
  */
 import { secretsStandIn } from './promised.ts';
 import { runRecord, markerText } from '../testing.ts';
@@ -10,7 +11,8 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { Effect, Logger, References } from 'effect';
 import { clockAt } from './steered.ts';
 import { Engine, type Sighting } from 'agent-runtime';
@@ -68,6 +70,11 @@ const aRepo = () => {
 const WORK = fs.mkdtempSync(path.join(ROOT, 'wf-work-'));
 fs.writeFileSync(path.join(WORK, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(WORK, 'work.md'), '---\nkind: step\nplace: git\nharness: codex\n---\nwork it\n');
+
+/** A workflow of one step, `work`, that works in a folder. */
+const FOLDER = fs.mkdtempSync(path.join(ROOT, 'wf-folder-'));
+fs.writeFileSync(path.join(FOLDER, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+fs.writeFileSync(path.join(FOLDER, 'work.md'), '---\nkind: step\nplace: folder\nharness: codex\n---\nwork it\n');
 
 const tasks = new Map<string, unknown[]>();
 const starts = new Map<string, number>();
@@ -265,4 +272,28 @@ test('a run whose branch was deleted on the remote, never merged, is torn down i
   assert.deepEqual([await found([id]), whole(id)], [['waiting NotDue'], true]);
   assert.deepEqual([(await sweep({ now: STARTED + 3.1 * day })).freed, gone(id)], [[id], true]);
   assert.ok(git(repo, 'rev-parse', branch), 'its branch is in the repository of the server');
+});
+
+test('REFUSED: a work folder a process works in is kept and says in use, and goes once the process has ended', async (t) => {
+  const { id } = await runPlaced(startRun({ brief: 'do it', workflowDir: FOLDER }));
+  await ticked(() => atWork(id), `${id}'s work at work`);
+  sign(id);
+  await ticked((pass) => !atWork(id) && answerOf(pass, id)?.status !== 'running', `${id} past its work`);
+  const { WF_RUN: _run, WF_STEP_FILES: _files, WF_ARTIFACTS: _artifacts, ...env } = process.env;
+  const child = spawn(process.execPath, ['-e', "process.stdout.write('ready'); setInterval(() => {}, 1000);"], {
+    cwd: lane(id),
+    env,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  t.onTestFinished(() => void child.kill('SIGKILL'));
+  await once(child.stdout, 'data');
+  const time = { now: STARTED + 3.1 * 24 * HOUR };
+  await sweep(time);
+  assert.deepEqual([await found([id]), fs.existsSync(lane(id))], [['kept InUse'], true]);
+  const exited = once(child, 'exit');
+  child.kill('SIGKILL');
+  await exited;
+  time.now += TEARDOWN_AGAIN;
+  await sweep(time);
+  assert.equal(fs.existsSync(lane(id)), false);
 });

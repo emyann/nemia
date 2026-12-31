@@ -3533,9 +3533,10 @@ agent: note-writer
 - **Deciding.** A finished folder run is awaiting with no branches: `wf decide` names its folders and offers `wf rm`,
   never a git command, and the board reads its repository, base and branch as null. `wf rm` removes `runs/<id>/` with
   the record, and runs no git.
-- **The folders live until `wf rm`**, as a repository run's worktrees do, and not until the run ends. A run that ended on anything
-  but success is written again in them — a try, a round, an acceptance, a send-back from a gate — and a folder holds the only
-  copy of what a step did not name in its closeout. (`docs/features.md`, *Decided: a folder lives as long as its run*.)
+- **The folders outlive the run's end by its days**, three after a success and seven after anything else, and then go
+  (*A run's teardown*). Until then a run that ended on anything but success is written again in them — a try, a round, an
+  acceptance, a send-back from a gate — and a folder holds the only copy of what a step did not name in its closeout. The files it
+  did name stay until `wf rm`.
 
 What is not there yet: the Factory drawing a run's workspace, and connections to anything off the machine.
 
@@ -5717,7 +5718,7 @@ end, a retry, an approval, a condition. What a prune or the teardown writes is n
 - **What went is refused, and said.** A folder run whose work folder went runs nothing more: a retry is refused, naming a new run. Where only a
   transcript went, a retry that continues its session is refused (`TranscriptGone`), naming a fresh try. The feed says each that went, with
   its size (`FoldersGone`). A transcript something else removed first is said gone, and is no failure.
-- **A transcript goes through the runtime** (`Engine.removeRecords`), marked on the run first (`let_go`). One in the machine user's own folder
+- **A transcript goes through the runtime** (`Engine.removeRecords`), marked on the run first (`letGo`). One in the machine user's own folder
   is theirs: it has no row and no clock, and Nemia sets none.
 - **A run that had ended before its folders had days is given a week.** The upgrade writes a date on its row (`folders_not_before`). Past its
   days, it is announced on the feed with its size and the date (`FoldersDue`), and goes 7 days after that line at the soonest, whenever it was

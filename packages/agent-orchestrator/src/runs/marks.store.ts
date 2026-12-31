@@ -546,6 +546,14 @@ const calledMethods = (home: string, { inside, held }: Marking) =>
   }) satisfies Pick<Shape['runs'], 'calledOff' | 'cancel' | 'prune' | 'letGo' | 'pruned'>;
 
 /**
+ * The ended runs of a factory made due for a look, in the transaction that writes its days: none is left waiting on the days before.
+ * @param tx The transaction.
+ * @param factory The factory whose days are written.
+ */
+export const foldersDueIn = (tx: KeyTxn, factory: string) =>
+  tx.rows.run(`UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND run_namespace = ? AND ${ENDED}`, [factory]);
+
+/**
  * What the teardown sweep found of each run it looked at, written in one transaction: only while the run's row is at the stamp it was
  * judged at, so a run moved since is judged again, and with no revision where nothing it says has changed. Answers the runs written.
  */
@@ -569,11 +577,7 @@ const teardownMethods = ({ inside }: Marking) =>
           return written;
         }),
       ),
-    foldersDue: ({ factory }: { readonly factory: string }) =>
-      inside((tx) =>
-        tx.rows.run(`UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND run_namespace = ? AND ${ENDED}`, [factory]),
-      ).pipe(Effect.asVoid),
-  }) satisfies Pick<Shape['runs'], 'looked' | 'foldersDue'>;
+  }) satisfies Pick<Shape['runs'], 'looked'>;
 
 /**
  * The Run door's markers beside a run: written in `open`, read from `held`; the store's pause and a run's files directory are read in

@@ -69,7 +69,7 @@ const written = (value: number | 'never' | 'server') => (value === 'server' ? un
 /**
  * A factory's days set, or, under `dryRun`, only previewed: the days that hold after, who set each, and what is past them already, which
  * the next sweep removes, or announces a week before where the run was given a date. A clock left out stays as it is. Its finished runs
- * are looked at again at once. `NotFound` where the store lists no such factory.
+ * are made due for a look by the same write. `NotFound` where the store lists no such factory.
  * @param factory The factory.
  * @param set The clocks to set.
  * @param dryRun Whether to preview alone.
@@ -101,10 +101,7 @@ export const retentionSet = Effect.fn('retentionSet')(function* (factory: string
     }),
   );
   const { runs } = yield* RunDoor;
-  if (!dryRun) {
-    yield* door.retention.write(name, own);
-    yield* runs.foldersDue({ factory });
-  }
+  if (!dryRun) yield* door.retention.write(name, own);
   const held = yield* heldBy(own);
   const now = yield* Clock.currentTimeMillis;
   const past = yield* runs.pastDays({

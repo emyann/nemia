@@ -1039,8 +1039,6 @@ export type RunStore = {
     }) => { readonly runs: number; readonly bytes: number };
     /** The ended runs whose folders or transcripts were announced and still stand, what those take, and the first date one goes. */
     readonly announced: () => { readonly runs: number; readonly bytes: number; readonly first: string | null };
-    /** Makes the ended runs of a factory due for a look, once its days changed. */
-    readonly foldersDue: (at: { readonly factory: string }) => void;
     /** How many ended runs keep their worktrees because their work is unsaved, and the bytes those took when they were last looked at. */
     readonly unsaved: () => { readonly runs: number; readonly bytes: number };
     /**

@@ -55,6 +55,7 @@ export const TABLE_ABOUT: Record<string, string> = {
   applied: 'What the factory controller last observed of each factory, one row for each.',
   conversions: 'Marks that say a one-time conversion of the store is done, one row for each.',
   definitions: 'The index of the workflow and agent definitions found in the files, rebuilt by the store’s sweep.',
+  retention: 'How long the finished runs of a factory keep their folders, one row for each factory that set days of its own.',
   factories: 'The factories, one row for each, with the document that says their volumes, workflows and hires.',
   frozen: 'What runs froze, kept once under the digest of its content, which each run that names it points to.',
   servers: 'The MCP servers of each factory, one row for each factory.',

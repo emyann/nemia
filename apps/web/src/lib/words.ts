@@ -401,8 +401,8 @@ export const WORKTREE_OWED = {
 
 /** What each clock of a finished run keeps, as the factory's Disk lines name it. */
 export const KEPT_WORDS = {
-  succeeded: 'After success',
-  failed: 'After failure',
+  succeeded: 'Folders after success',
+  failed: 'Folders after failure',
   transcripts: 'Transcripts',
 } as const satisfies Record<RetentionClock, string>;
 

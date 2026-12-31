@@ -59,8 +59,8 @@ export const Disk: Story = {
     await expect(canvasElement.querySelector('[data-disk="folders"]')).toHaveTextContent('96 folders · 20.00 GB · 2 not measured');
     const kept = within(within(canvasElement).getByRole('list', { name: 'Kept' })).getAllByRole('listitem');
     await expect(kept.map((line) => line.textContent)).toEqual([
-      'After success 3 days · set by server',
-      'After failure 10 days · set by factory',
+      'Folders after success 3 days · set by server',
+      'Folders after failure 10 days · set by factory',
       'Transcripts never go · set by factory',
     ]);
     const runs = within(within(canvasElement).getByRole('list', { name: 'Largest runs' })).getAllByRole('link');

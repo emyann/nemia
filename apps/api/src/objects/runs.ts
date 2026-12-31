@@ -61,6 +61,7 @@ import {
   RECORD_PARTS,
   Run,
   type RunList,
+  type ProductsFate,
   type RunApprove,
   type RunConditionWrite,
   type ExecStreamEvent,
@@ -294,7 +295,12 @@ const given = <K extends string, V>(key: K, value: V | undefined) => (value === 
 const asJson = <A>(value: A) => JSON.parse(JSON.stringify(value)) as A;
 
 /** The query of a removal: `whole`, `deleteBranches` and `forceUnmerged`, each asked where it is `true`. */
-type RemoveQuery = { readonly whole?: string; readonly deleteBranches?: string; readonly forceUnmerged?: string };
+type RemoveQuery = {
+  readonly whole?: string;
+  readonly deleteBranches?: string;
+  readonly forceUnmerged?: string;
+  readonly products?: ProductsFate;
+};
 
 /**
  * A try removed (`nemia delete runs`, a try alone, its refusals thrown), or with `whole` any run as `nemia delete runs`
@@ -312,7 +318,8 @@ const removed = (at: At, query: RemoveQuery) =>
         ...(query.deleteBranches === 'true' ? { deleteBranches: true } : {}),
         ...(query.forceUnmerged === 'true' ? { forceUnmerged: true } : {}),
       };
-      const asked = { runId: at.name, ...branches, ...(query.whole === 'true' ? {} : { onlyTry: true }), refuses: true };
+      const products = query.products === undefined ? {} : { products: query.products };
+      const asked = { runId: at.name, ...branches, ...products, ...(query.whole === 'true' ? {} : { onlyTry: true }), refuses: true };
       const { id, removed, engine, forgot } = await s.inRequest(RM.handler(asked));
       return { id, removed, engine, ...forgottenOf(forgot) };
     },

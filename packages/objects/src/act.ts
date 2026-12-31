@@ -25,7 +25,8 @@ import {
 import { COMMAND_WORDS } from './commands.ts';
 import { EDIT_WORDS } from './commands-client.ts';
 import { COPY_WORDS, DECIDE_WORDS, DELETE_WORDS, LABEL_WORDS } from './commands-general.ts';
-import { runDeleteQuery } from './delete-switches.ts';
+import { factoryDeleteQuery, runDeleteQuery } from './delete-switches.ts';
+import { PRODUCT_FATES } from './words-deletion.ts';
 import { kindRoutesOf } from './discovery.ts';
 import { kindRouteOf } from './kind-route.ts';
 import { offPortWhy, wordKeysOf } from './port-words.ts';
@@ -515,14 +516,28 @@ export function actCall(table: ActTable, act: Act, namespace: string) {
   return callOf(tool, general.given, route.namespaced ? namespace : undefined);
 }
 
+/**
+ * The arguments of a delete as the endpoint of its kind takes them: the choices a run or a factory takes as its query, any other's as
+ * given.
+ */
+function deleteRouted(resource: string, given: Omit<ActCall['arguments'], 'resource'>) {
+  const { deleteBranches, forceUnmerged, cancelRuns, products: asked, ...kept } = given;
+  const switches = {
+    deleteBranches: deleteBranches === true,
+    forceUnmerged: forceUnmerged === true,
+    cancelRuns: cancelRuns === true,
+    products: PRODUCT_FATES.find((fate) => fate === asked) ?? null,
+  };
+  if (resource === RESOURCE_PLURALS.Run) return { ...kept, ...runDeleteQuery(switches) };
+  return resource === RESOURCE_PLURALS.Factory ? { ...kept, ...factoryDeleteQuery(switches) } : given;
+}
+
 /** The tool of the endpoint a general call finds, with the arguments that endpoint takes. */
 function routedTo(verb: GeneralVerb, given: ActCall['arguments']) {
   const { resource, ...rest } = given;
   const route = routeFor(verb, String(resource));
   if (route === undefined) return null;
-  const { deleteBranches, forceUnmerged, ...kept } = rest;
-  const switches = { deleteBranches: deleteBranches === true, forceUnmerged: forceUnmerged === true };
-  const args = verb === 'delete' && resource === RESOURCE_PLURALS.Run ? { ...kept, ...runDeleteQuery(switches) } : rest;
+  const args = verb === 'delete' ? deleteRouted(String(resource), rest) : rest;
   return { tool: routeToolOf(Api, route.endpoint), args };
 }
 

@@ -67,6 +67,9 @@ const pause = (refuse?: Refuse) => call((c) => c.server.pause({ payload: { why: 
 /** A pause lifted through the objects' client (`DELETE /api/pause`): a write whose endpoint takes no body, sent `{}`. */
 const resume = () => call((c) => c.server.resume(), write(Resumed, MAY));
 
+/** What a removal says of the files and the transcripts where neither is left. */
+const NOTHING_LEFT = { products: { fate: 'keep', files: 0, bytes: 0 }, transcripts: { removed: 0, bytes: 0, left: [] } };
+
 describe("a write through the objects' client: sent as JSON, its answer decoded, and a refusal of the api's kept in its words and status", () => {
   test("a write is sent as JSON by its method, and resolves with the schema's keys alone", async (t) => {
     const sent = answering(t, { pause: PAUSE, colour: 'blue' }, 201);
@@ -156,9 +159,10 @@ describe('each family of writes: its answer decoded, an answer unread refused wi
       [sent[0]?.url, JSON.parse(text(sent[0]?.init?.body) ?? '')],
       ['/api/namespaces/acme/runs/r%201/prune', { artifacts: false, unmerged: true }],
     );
-    const removed = answering(t, { id: 'r-1', removed: true, engine: null });
-    assert.deepEqual(await removeRun('default', 'r-1'), { id: 'r-1', removed: true, engine: null });
-    assert.deepEqual([removed[0]?.url, removed[0]?.init?.method], ['/api/namespaces/default/runs/r-1', 'DELETE']);
+    const gone = { id: 'r-1', removed: true, engine: null, ...NOTHING_LEFT };
+    const removed = answering(t, gone);
+    assert.deepEqual(await removeRun('default', 'r-1', 'keep'), gone);
+    assert.deepEqual([removed[0]?.url, removed[0]?.init?.method], ['/api/namespaces/default/runs/r-1?whole=true&products=keep', 'DELETE']);
     const hold = { at: 'now', until: ['a-1'] };
     const lifted = answering(t, { id: 'r-1', lifted: true, hold });
     assert.deepEqual(await liftHold('default', 'r-1'), { id: 'r-1', lifted: true, hold });
@@ -170,12 +174,12 @@ describe('each family of writes: its answer decoded, an answer unread refused wi
       pruneRun('default', 'r-1', { artifacts: false, unmerged: false }),
       unread('POST /api/namespaces/default/runs/r-1/prune', ['left'], { input: 2 }),
     );
-    answering(t, { id: 'r-1', removed: 'yes', engine: null });
-    const err = await rejection(removeRun('default', 'r-1'));
+    answering(t, { id: 'r-1', removed: 'yes', engine: null, ...NOTHING_LEFT });
+    const err = await rejection(removeRun('default', 'r-1', 'delete'));
     assert.ok(err instanceof UnreadAnswer, String(err));
     assert.deepEqual([err.place?.path, err.place?.input], [['removed'], 'yes']);
     answering(t, statusOf(409, 'r-1 is still running: cancel it first.'), 409);
-    const refused = await rejection(removeRun('default', 'r-1'));
+    const refused = await rejection(removeRun('default', 'r-1', 'delete'));
     assert.ok(refused instanceof WriteRefusal && refused.status === 409, String(refused));
   });
   test('runs: a hold is put with the runs it waits on and its why, a blank why not sent, and resolves with the hold the api wrote', async (t) => {

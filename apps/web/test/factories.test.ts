@@ -31,6 +31,7 @@ const factory = (name: string, extra: Partial<Factory> = {}) =>
   ({
     name,
     default: false,
+    deleting: false,
     worksOn: ['/code/nemia'],
     workflows: ['build'],
     hires: { 'build/implement': 'implementer' },

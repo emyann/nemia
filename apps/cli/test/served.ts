@@ -6,7 +6,8 @@
  * person's own machine; a test that means a client with none removes `<root>/credential`. `nemia` runs the bin on it, waited on for its
  * end, never for a length of time.
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { credentialKeptNow } from 'agent-orchestrator/testing';
@@ -30,6 +31,22 @@ export const statusPassOver = (env: NodeJS.ProcessEnv) =>
       "import { engine, runStatusesPassed, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; const e = engine(process.env); await runWith(e, builtin(Effect.provide(runStatusesPassed(e), storeConfigLayer(process.env))));",
     ],
     { cwd: API, env, stdio: 'pipe' },
+  );
+
+/**
+ * One pass over the factories being deleted (`factoryDeletionsOnce`), in a process of the api's package on the environment `env`: the
+ * api these tests serve runs no sweep, and the client waits for one.
+ * @param env The environment the store's root and its settings are read from.
+ */
+export const deletionPassOver = (env: NodeJS.ProcessEnv) =>
+  promisify(execFile)(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      "import { engine, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { factoryDeletionsOnce } from 'agent-orchestrator/testing'; import { Effect } from 'effect'; await runWith(engine(process.env), builtin(Effect.provide(factoryDeletionsOnce(), storeConfigLayer(process.env))));",
+    ],
+    { cwd: API, env },
   );
 
 /** How a child ended, and what it said on each stream. */

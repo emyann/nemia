@@ -33,6 +33,7 @@ import {
   SAID_AFTER,
   WRITTEN_CONDITION_STATUSES,
 } from './words.ts';
+import { PRODUCT_FATES, TRANSCRIPT_LEFT } from './words-deletion.ts';
 
 /** Strings, given many times. */
 const Strings = Schema.Array(Schema.String);
@@ -724,8 +725,40 @@ export const BranchWhy = Schema.Union([
 });
 export type BranchWhy = typeof BranchWhy.Type;
 
+/** The files the steps of a deleted run or factory produced: what became of them, how many and their bytes. */
+export const ProductsLeft = Schema.Struct({
+  fate: Schema.Literals(PRODUCT_FATES).annotate({
+    description:
+      'What became of the files the steps produced: keep, they stay and are listed as files whose run is gone; delete, they went.',
+  }),
+  files: describedNumber('How many files that is, of those that could be listed when it was deleted.'),
+  bytes: describedNumber('Their sizes summed, in bytes.'),
+}).annotate({ description: 'What became of the files the steps produced, how many and their size.' });
+export type ProductsLeft = typeof ProductsLeft.Type;
+
+/** The transcripts of a deleted run: how many went with their bytes, and each that stayed, with why. */
+export const RunTranscripts = Schema.Struct({
+  removed: describedNumber("How many transcripts were removed from Nemia's store."),
+  bytes: describedNumber('What they took on the disk, in bytes.'),
+  left: Schema.Array(
+    Schema.Struct({
+      path: Schema.String.annotate({ description: 'Where the transcript is, a path on the machine Nemia runs on.' }),
+      reason: Schema.Literals(TRANSCRIPT_LEFT).annotate({
+        description:
+          "Why it stayed: UsersOwn, in the person's own harness folder, which Nemia never touches; Outside, in no folder of Nemia's; Named, a task still kept names its session; Unsure, whether one does could not be told.",
+      }),
+      tasks: Schema.optionalKey(Strings.annotate({ description: 'The tasks still kept that name its session, where that is why.' })),
+    }),
+  ).annotate({ description: 'The transcripts left where they are.' }),
+  waiting: Schema.optionalKey(
+    describedNumber('How many of its sessions are still ending: their transcripts go later, but those in your own harness folder stay.'),
+  ),
+}).annotate({ description: "What became of the transcripts of the run's sessions." });
+export type RunTranscripts = typeof RunTranscripts.Type;
+
 /**
- * What a removal answers: the run, that it was removed, what the engine forgot of its tasks (null with none); and what `nemia
+ * What a removal answers: the run, that it was removed, what the engine forgot of its tasks (null with none), what became of the files
+ * its steps produced (`products`) and of its sessions' transcripts (`transcripts`); and what `nemia
  * delete runs` prints
  * of it: the worktrees removed (`worktrees`), what each held uncommitted, committed first (`handedOff`), those already gone (`gone`), the
  * files removed, the record first (`files`), what became of each branch and why (`branches`), its base branch and repository, whether it
@@ -737,6 +770,8 @@ export const RunRemoved = Schema.Struct({
   engine: Schema.NullOr(EngineForgetting).annotate({
     description: 'What the engine forgot of its tasks, and what waits to be forgotten until it settles; null where it had none.',
   }),
+  products: ProductsLeft,
+  transcripts: RunTranscripts,
   worktrees: Schema.optionalKey(Strings.annotate({ description: 'The worktrees removed.' })),
   handedOff: Schema.optionalKey(
     Schema.Array(

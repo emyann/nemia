@@ -64,10 +64,13 @@ const base = `http://127.0.0.1:${(standIn.address() as AddressInfo).port}`;
 /** The typed client, as this test calls it: each group's endpoints by name, a call taking its path and query. */
 type Calls = Readonly<Record<string, Readonly<Record<string, (parts: object) => Effect.Effect<unknown, unknown>>>>>;
 
+/** The keys that take only some values, each with one it takes; any other takes any text. */
+const FILLED: Readonly<Record<string, unknown>> = { try: 1, dryRun: 'All', products: 'keep', cancelRuns: 'true' };
+
 /** The endpoint `name` (`<group>.<endpoint>`) called with each key of its path and query filled, on a client made with `options`. */
 const called = (name: string, options: Partial<ApiClientOptions> = {}) => {
   const keys = endpointKeysOf(Api, name);
-  const fill = (ks: readonly string[]) => Object.fromEntries(ks.map((k) => [k, k === 'try' ? 1 : k === 'dryRun' ? 'All' : `a-${k}`]));
+  const fill = (ks: readonly string[]) => Object.fromEntries(ks.map((k) => [k, FILLED[k] ?? `a-${k}`]));
   const [group = '', endpoint = ''] = name.split('.');
   return Effect.runPromiseExit(
     apiClient({ baseUrl: base, ...options }).pipe(

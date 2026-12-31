@@ -387,6 +387,7 @@ const factoryOn = (name: string, repos: string[], error: string | null = null) =
   ({
     name,
     default: name === 'default',
+    deleting: false,
     worksOn: repos,
     workflows: name === 'default' ? null : ['good'],
     hires: {},

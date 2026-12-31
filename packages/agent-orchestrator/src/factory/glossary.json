@@ -21,6 +21,15 @@
       }
     },
     {
+      "term": "Deletion",
+      "meaning": "the delete of a factory, asked once and carried out by the daemon until nothing of it is left: `removing` while a run, its row, its secrets or its folder is there, then `removed`, until a factory of the name is made again. It is a row of `factory_deletions`, whose next step is proved by `packages/agent-orchestrator/contracts/factory-deletion.contract.ts`.",
+      "type": "Deletion",
+      "see": {
+        "label": "Factories",
+        "href": "/factories/#delete-a-factory"
+      }
+    },
+    {
       "term": "Generation",
       "meaning": "the count of changes to a factory's spec, Kubernetes' `metadata.generation`, kept on its file as `generation`: filed at 1, one more for each write through the Factory door that changes its repositories, workflows, hires, volumes, harness settings, revisions policy, template or level, none for a schedule or its instruction's place (`generationAfter`, proved by `packages/agent-orchestrator/contracts/generation.contract.ts`, in `packages/agent-orchestrator/src/factory/door/generation.ts`). A file written before the counter reads as 1. The controller writes the generation it read as the status's `observedGeneration`.",
       "type": "GenerationAfter"

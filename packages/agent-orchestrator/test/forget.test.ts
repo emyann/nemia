@@ -120,13 +120,21 @@ const board = () => {
       tick: () => Effect.succeed(QUIET),
       tallied: undefined,
       close: (id: string) => Effect.sync(() => void closed.push(id)),
-      forget: (taskIds: readonly string[], options?: { yes?: boolean }) => {
+      forget: (taskIds: readonly string[], options?: { yes?: boolean; records?: boolean }) => {
         if (refusing.whole !== undefined) {
-          b.forgets.push({ taskIds: [...taskIds], yes: options?.yes === true });
+          b.forgets.push({
+            taskIds: [...taskIds],
+            yes: options?.yes === true,
+            ...(options?.records ? { records: true } : {}),
+          });
           return Effect.fail(new ForgetRefused({ reason: 'BadArgument', message: refusing.whole }));
         }
         if (refusing.task && taskIds.includes(refusing.task.taskId)) {
-          b.forgets.push({ taskIds: [...taskIds], yes: options?.yes === true });
+          b.forgets.push({
+            taskIds: [...taskIds],
+            yes: options?.yes === true,
+            ...(options?.records ? { records: true } : {}),
+          });
           return Effect.fail(new ForgetRefused({ reason: 'WrongState', ...refusing.task }));
         }
         return forget(taskIds, options);
@@ -299,7 +307,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
       assert.ok(forgot.files.includes(runNamed(id)), forgot.files.join(', '));
       assert.deepEqual(forgot.branches, [{ branch, deleted: false, why: 'default' }], 'its branch kept, as no flag asked otherwise');
       assert.equal(forgot.engine?.forgotten.length, 3, 'the engine forgot its 3 tasks');
-      assert.deepEqual(board().forgets.slice(before), [{ taskIds: tasks, yes: true }], 'one call, over its tasks');
+      assert.deepEqual(board().forgets.slice(before), [{ taskIds: tasks, yes: true, records: true }], 'one call, over its tasks');
       const left = await listed();
       assert.deepEqual(
         tasks.filter((task) => left.includes(task)),
@@ -815,6 +823,29 @@ describe('the engine refuses to forget: a task left unsettled waits with its mar
     assert.deepEqual([again.kind, again.engine?.forgotten, again.engine?.waiting], ['missing', [task], []]);
     assert.ok(!(await listed()).includes(task) && !stands(run.id));
   });
+  s.test('a removed run whose files cannot go has its tasks forgotten, and keeps its marker until the files go', async () => {
+    const run = await stage.runPlaced(startRun({ brief: 'a word asked', repo: aRepo(), workflowDir: oneStep('harness: claude') }));
+    await pass(run.id);
+    const task = `${run.id}-implement`;
+    board().settle(task, 'input-required', BLOCKED);
+    await stage.runWith(e(), forgetRun(run.id));
+    board().settle(task, 'succeeded', BLOCKED);
+    const stuck = path.join(ROOT, 'runs', run.id, 'inputs');
+    fs.mkdirSync(stuck, { recursive: true });
+    fs.writeFileSync(path.join(stuck, 'card.md'), 'the card');
+    fs.chmodSync(stuck, 0o500);
+    try {
+      assert.deepEqual(
+        (await tick()).forgetting?.map((line) => line.warn),
+        [true],
+      );
+      assert.deepEqual([(await listed()).includes(task), stands(run.id), fs.existsSync(stuck)], [false, true, true]);
+    } finally {
+      fs.chmodSync(stuck, 0o755);
+    }
+    await tick();
+    assert.deepEqual([stands(run.id), fs.existsSync(stuck)], [false, false]);
+  });
   s.test(
     "a marker beside the run's record is a `nemia delete runs` not finished: a pass forgets nothing of it; one that does not read is said each pass, with how a person removes it",
     async () => {
@@ -893,8 +924,8 @@ describe('the engine refuses to forget: a task left unsettled waits with its mar
         assert.deepEqual(
           board().forgets.slice(before),
           [
-            { taskIds: tasks, yes: true },
-            { taskIds: rest, yes: true },
+            { taskIds: tasks, yes: true, records: true },
+            { taskIds: rest, yes: true, records: true },
           ],
           'all of them, then the rest',
         );

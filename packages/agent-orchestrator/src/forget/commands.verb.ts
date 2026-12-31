@@ -6,19 +6,20 @@
 import { StoreRoot } from '../config/root.store.ts';
 import { notForgottenLine, type Forgot } from './forget.ts';
 import { forgetRun } from './forget.verb.ts';
-import type { EngineForgetting } from './forgetting/forgetting.ts';
+import { engineAnswered } from './forgetting/forgetting.ts';
 import { pruneLines, type Pruning } from './prune/prune.ts';
 import { prune } from './prune/prune.verb.ts';
 import { Conflict, NotFound } from '../refusal/refusal.ts';
 import { Effect, Schema } from 'effect';
-import { PRUNE_WORDS, RunPrune } from 'objects';
+import { PRODUCT_FATES, PRUNE_WORDS, RunPrune } from 'objects';
 import { tryOf } from '../summary/reads.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { checked, type Handled, type Served } from '../command/entry.verb.ts';
 
 /**
- * What `nemia delete runs` takes of one run: the run, its two switches, and the two the api sets: `onlyTry`, removing a try
+ * What `nemia delete runs` takes of one run: the run, its two switches, what becomes of the files its steps produced
+ * (`products`, gone with the run where it is left out), and the two the api sets: `onlyTry`, removing a try
  * alone — a run started
  * from an agent's page (`tryOf`) — and `refuses`, failing with what removed nothing (`forgetRefusal`) where the command line says it as
  * a line.
@@ -27,6 +28,7 @@ export const RmInput = Schema.Struct({
   runId: Schema.String,
   deleteBranches: Schema.optionalKey(Schema.Boolean),
   forceUnmerged: Schema.optionalKey(Schema.Boolean),
+  products: Schema.optionalKey(Schema.Literals(PRODUCT_FATES)),
   onlyTry: Schema.optionalKey(Schema.Boolean),
   refuses: Schema.optionalKey(Schema.Boolean),
 });
@@ -74,7 +76,7 @@ export const forgetRefusal = (forgot: Forgot) => {
  * tasks on the engine (`engine`, null where nothing was removed). The api removes a try alone (`onlyTry`), and a run only once it is gone
  * (`refuses`): what `forget` refused, or held, is a `Conflict` in its words, and a run gone since a `NotFound`.
  */
-export const RM: Handled<{ id: string; removed: boolean; engine: EngineForgetting | null; forgot: Forgot }, RmInput> = {
+export const RM: Handled<{ id: string; removed: boolean; engine: ReturnType<typeof engineAnswered>; forgot: Forgot }, RmInput> = {
   input: RmInput,
   handler: Effect.fnUntraced(function* (input: RmInput) {
     const home = yield* StoreRoot;
@@ -88,10 +90,11 @@ export const RM: Handled<{ id: string; removed: boolean; engine: EngineForgettin
     const forgot = yield* forgetRun(runId, {
       deleteBranches: input.deleteBranches === true,
       forceUnmerged: input.forceUnmerged === true,
+      ...(input.products === undefined ? {} : { products: input.products }),
     });
     const refused = input.refuses === true ? forgetRefusal(forgot) : null;
     if (refused) return yield* Effect.fail(refused);
-    return { id: forgot.id, removed: forgot.kind === 'forgotten', engine: forgot.engine ?? null, forgot };
+    return { id: forgot.id, removed: forgot.kind === 'forgotten', engine: engineAnswered(forgot.engine), forgot };
   }),
 };
 

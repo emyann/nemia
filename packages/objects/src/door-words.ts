@@ -368,3 +368,12 @@ export { EDITABLE_KINDS, type EditableKind } from './words-definition.ts';
 export { PRODUCT_STATES } from './product-state.ts';
 export type { GoneState, ProductState } from './product-state.ts';
 export { SKILL_UPDATE_KINDS, type SkillUpdateKind } from './words-skill-update.ts';
+export {
+  FACTORY_DELETION_STATES,
+  type FactoryDeletionState,
+  PRODUCT_FATES,
+  PRODUCT_OWNERS,
+  type ProductOwner,
+  TRANSCRIPT_LEFT,
+  type TranscriptLeft,
+} from './words-deletion.ts';

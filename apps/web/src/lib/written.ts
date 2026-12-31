@@ -1,4 +1,6 @@
+import type { RunTranscripts } from 'objects';
 import { snackbar } from 'ui/ds';
+import { copyAndSay } from 'ui/parts';
 
 /** A write whose thing leaves the page once it succeeds: a run removed, pruned or held, a card filed, a proposal declined. */
 type Written = 'removed' | 'pruned' | 'held' | 'filed' | 'started' | 'declined';
@@ -24,4 +26,29 @@ const WRITTEN: Record<Written, (name: string) => string> = {
 export function sayWritten(written: Written, name: string, open?: () => void, note?: string) {
   const said = note === undefined ? WRITTEN[written](name) : `${WRITTEN[written](name)}. ${note}`;
   snackbar(said, open ? { action: { label: 'Open', onPress: open } } : {});
+}
+
+/**
+ * Say that a run was removed, and how many transcripts stay where they are, as one in the person's own harness folder does: said until it
+ * is put away, with a press that copies their paths.
+ * @param id The run's id.
+ * @param transcripts What became of its transcripts, as the api answers it.
+ */
+export function sayRemoved(id: string, transcripts: RunTranscripts) {
+  const { left, waiting = 0 } = transcripts;
+  if (left.length === 0 && waiting === 0) return sayWritten('removed', id);
+  if (left.length === 0) return snackbar('Run removed. A session still ending may leave its transcript.', { close: true });
+  const own = left.every((one) => one.reason === 'UsersOwn') ? ' in your own folder' : '';
+  snackbar(`${left.length === 1 ? 'A transcript stays' : `${left.length} transcripts stay`}${own}.`, {
+    action: {
+      label: left.length === 1 ? 'Copy path' : 'Copy paths',
+      onPress: () => {
+        const paths = left.map((one) => one.path).join('\n');
+        copyAndSay(paths, (said) => {
+          if (said !== 'copy') snackbar(said === 'copied' ? 'Copied' : `Not copied: ${paths}`);
+        });
+      },
+    },
+    close: true,
+  });
 }

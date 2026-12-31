@@ -127,6 +127,7 @@ export function factoryDoorOver(layer: FactoryLayer) {
       remove: (name) => notDefaultBy(name, 'rm', layer.factories.remove(name)),
       moveVolumes: layer.factories.moveVolumes,
     },
+    deletions: { ...layer.deletions, ask: (name, ask) => notDefaultBy(name, 'rm', layer.deletions.ask(name, ask)) },
     access: {
       read: layer.access.read,
       write: (name, mode) => Effect.andThen(nameChecked(name), layer.access.write(name, mode)),
@@ -253,6 +254,7 @@ function factoryFiles(home: string, read: FactoryRead) {
 export const factoryLayerOf = (records: ReturnType<typeof factoryRecords>, files: Pick<FactoryLayer, 'rules' | 'instruction' | 'folder'>) =>
   ({
     factories: records.factories,
+    deletions: records.deletions,
     access: records.access,
     retention: records.retention,
     servers: records.servers,

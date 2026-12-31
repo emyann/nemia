@@ -60,6 +60,7 @@ fs.writeFileSync(
 const listed: FactoryListed = {
   factories: [acme, stray],
   untrusted: [{ factory: 'acme', place: repo, harness: 'Claude Code', folder: repo, withheld: 'its hooks', never: null }],
+  deleting: new Map([['acme', '2026-12-31T10:00:00.000Z']]),
 };
 
 const objectsOf = (read: FactoryListed) =>
@@ -187,7 +188,7 @@ test("a cloned volume's origin is on its spec, and a volume given no URL has non
   };
   const { name: _n, file: _f, ...millFiled } = mill;
   fs.writeFileSync(mill.file, JSON.stringify(millFiled));
-  const served = objectsOf({ factories: [mill], untrusted: [] }).find((o) => o.metadata.name === 'mill');
+  const served = objectsOf({ factories: [mill], untrusted: [], deleting: new Map() }).find((o) => o.metadata.name === 'mill');
   assert.equal(served?.spec.volumes.at(0)?.origin, 'https://h/o/r.git');
   assert.ok(served && Schema.is(FactorySchema)(served));
   assert.equal(

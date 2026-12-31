@@ -27,6 +27,7 @@ import { Effect } from 'effect';
 import { HttpEffect, type HttpServerRequest, HttpServerResponse } from 'effect/http';
 import {
   accessSet,
+  actorOf,
   cloneTarget,
   definitionsSearched,
   factoryTable,
@@ -37,7 +38,8 @@ import {
   factoryObject,
   factorySettings,
   FACTORY_PUT,
-  FACTORY_RM,
+  factoryDeleted,
+  factoryDeletion,
   FACTORY_TRUST,
   FACTORY_WORDS,
   FACTORY_ADD,
@@ -59,6 +61,7 @@ import {
 } from 'agent-orchestrator';
 import {
   Api,
+  type ProductsFate,
   DRY_RUN_ALL,
   type FactoryRetentionSet,
   type Factory,
@@ -329,6 +332,27 @@ const resolved = (factory: string, { conflict, ours, theirs, text }: FactoryReso
     return s.inRequest(proposing(FACTORY_RESOLVE.handler({ factory, conflict, ours, theirs, text })));
   });
 
+/** `nemia delete factories`: `name`'s delete asked by the request's caller, and how it stands; the daemon goes on with it. */
+const deletionAsked = (name: string, { products, cancelRuns }: { readonly products?: ProductsFate; readonly cancelRuns?: string }) =>
+  answeredWrite(async (s: Served) => {
+    factoryNamed(`DELETE /api/factories/${name}`, name, 'params.name');
+    const by = actorOf(s.caller);
+    return s.inRequest(
+      factoryDeleted(name, {
+        cancelRuns: cancelRuns === 'true',
+        ...(products === undefined ? {} : { products }),
+        ...(by === undefined ? {} : { by }),
+      }),
+    );
+  });
+
+/** How the delete of `name` stands, one under way or the last one of the name. */
+const deletionRead = (name: string) =>
+  answered((s: Served) => {
+    factoryNamed(`GET /api/factories/${name}/deletion`, name, 'params.name');
+    return s.inRequest(factoryDeletion(name));
+  });
+
 /** The days of the factory `name` set, or previewed under a dry run. */
 const retentionPut = (name: string, set: FactoryRetentionSet, dryRun: boolean) =>
   answeredWrite((s: Served) => s.inRequest(retentionSet(name, set, dryRun)));
@@ -373,13 +397,8 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
     .handle('setRetention', ({ params: { name }, payload, query }) => retentionPut(name, payload, query.dryRun !== undefined))
     .handle('words', ({ params: { name } }) => words('GET', name))
     .handle('putWords', ({ params: { name }, payload }) => words('PUT', name, payload))
-    .handle('delete', ({ params: { name } }) =>
-      answeredWrite(async (s: Served) => {
-        factoryNamed(`DELETE /api/factories/${name}`, name, 'params.name');
-        const { file, instruction } = await s.inRequest(FACTORY_RM.handler({ factory: name }));
-        return { name, file, instruction };
-      }),
-    )
+    .handle('delete', ({ params: { name }, query }) => deletionAsked(name, query))
+    .handle('deletion', ({ params: { name } }) => deletionRead(name))
     .handle('trust', ({ params: { name } }) =>
       answeredWrite(async (s: Served) => {
         factoryNamed(`POST /api/factories/${name}/trust`, name, 'params.name');

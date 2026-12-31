@@ -9,7 +9,10 @@ import { Predicate } from 'effect';
 import {
   Api,
   DEFAULT_NAMESPACE,
+  deletedKindOf,
   deleteSwitchesOf,
+  factoryDeleteQuery,
+  PRODUCT_FATES,
   RESOURCE_PLURALS,
   type KindRoute,
   kindRouteOf,
@@ -93,25 +96,37 @@ const untakenOf = (queryKeys: readonly string[], args: Readonly<Record<string, u
     : `get takes ${untaken.join(' and ')} on a list of cards alone: give resource cards and no name, or leave ${untaken.length === 1 ? 'it' : 'them'} out`;
 };
 
-/** The words of a delete's refusal, by why its branch switches may not be given. */
+/** The words of a delete's refusal, by why its choices may not be given. */
 const SWITCHES_REFUSED = {
   'runs-only': 'delete takes deleteBranches and forceUnmerged on a run alone: give resource runs, or leave them out',
+  'factories-only': 'delete takes cancelRuns on a factory alone: give resource factories, or leave it out',
+  'no-products': 'delete takes products on a run or a factory alone: give resource runs or factories, or leave it out',
   'forced-alone': 'delete takes forceUnmerged beside deleteBranches alone: give deleteBranches: true too, or leave it out',
 } as const;
 
 /**
- * A delete's arguments as its endpoint takes them: a run's branch switches judged (`deleteSwitchesOf`), and sent beside `whole` in the
- * query of a run's delete (`runDeleteQuery`); the words of the refusal where they may not be given, or one is no boolean.
+ * A delete's arguments as its endpoint takes them: its choices judged (`deleteSwitchesOf`), and sent in the query of a run's delete,
+ * beside `whole` (`runDeleteQuery`), or of a factory's (`factoryDeleteQuery`); the words of the refusal where they may not be given, or
+ * one is not a value it takes.
  */
-function deleteArgs(resource: string, { deleteBranches, forceUnmerged, ...args }: Readonly<Record<string, unknown>>) {
-  for (const [key, value] of Object.entries({ deleteBranches, forceUnmerged }))
+function deleteArgs(resource: string, { deleteBranches, forceUnmerged, products, cancelRuns, ...args }: Readonly<Record<string, unknown>>) {
+  for (const [key, value] of Object.entries({ deleteBranches, forceUnmerged, cancelRuns }))
     if (value !== undefined && typeof value !== 'boolean')
       return `delete takes ${key} as true or false: ${JSON.stringify(value)} is neither`;
-  const run = resource === RESOURCE_PLURALS.Run;
-  const switches = { deleteBranches: deleteBranches === true, forceUnmerged: forceUnmerged === true };
-  const judged = deleteSwitchesOf(run, switches);
+  const fate = PRODUCT_FATES.find((one) => one === products) ?? null;
+  if (products !== undefined && fate === null)
+    return `delete takes products as ${PRODUCT_FATES.join(' or ')}: ${JSON.stringify(products)} is neither`;
+  const kind = deletedKindOf(resource === RESOURCE_PLURALS.Run ? 'Run' : resource === RESOURCE_PLURALS.Factory ? 'Factory' : resource);
+  const switches = {
+    deleteBranches: deleteBranches === true,
+    forceUnmerged: forceUnmerged === true,
+    products: fate,
+    cancelRuns: cancelRuns === true,
+  };
+  const judged = deleteSwitchesOf(kind, switches);
   if (judged !== 'taken') return SWITCHES_REFUSED[judged];
-  return run ? { ...args, ...runDeleteQuery(switches) } : args;
+  if (kind === 'Run') return { ...args, ...runDeleteQuery(switches) };
+  return kind === 'Factory' ? { ...args, ...factoryDeleteQuery(switches) } : args;
 }
 
 /**

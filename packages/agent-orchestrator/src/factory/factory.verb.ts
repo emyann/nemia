@@ -4,7 +4,7 @@
  * parses, words and prints: a factory filed, which the api serves as the Factory's `create`; and its rules and instruction
  * (words.verb.ts), which the api serves.
  * Beside them the handlers the api calls where no command's words say them (`Handled`): a factory written whole (`FACTORY_PUT`, the
- * Factory's `put`), removed (`FACTORY_RM`), and hired into and fired from (a Hire's writes,
+ * Factory's `put`), and hired into and fired from (a Hire's writes,
  * `/api/namespaces/:namespace/hires/<workflow>.<step>`).
  * Their handlers answer data, which the api encodes.
  */
@@ -20,15 +20,11 @@ import { clonesOf, FactoryDoor, refuseName, volumesGiven, wiringPart } from './d
 import { cloned } from './clones/clones.verb.ts';
 import { volumesTrusted, writableRooted } from './volume/volume.verb.ts';
 import { ownAgentRefusal } from './wiring/own-agent.store.ts';
-import { FactoryName } from './factory.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { skillListsWritten } from '../skills/skill-list.verb.ts';
 import { leftSecretsCleared } from '../secret/object.verb.ts';
-import { SecretDoor } from '../secret/secret.store.ts';
 import { wire } from './wiring/wire.verb.ts';
 import { objectServersJudged } from '../workflows/named-servers.verb.ts';
-import { removeInstructionFolder } from './instruction.store.ts';
-import { nemiaWrites } from '../audit/ledger.store.ts';
 import { FACTORY_WORDS } from './words.verb.ts';
 import { TEMPLATED_FACTORY_VERBS } from '../adopt/templated.verb.ts';
 import type { PlaceTrust } from '../trust/trust.ts';
@@ -145,33 +141,6 @@ export const FACTORY_FIRE: Handled<{ file: string; fired: string }, FireInput> =
           new NotFound({ message: unhiredFireRefusal(factory, step, was.hires), details: wiringPart(factory, { verb: 'fire', step }) }),
         );
       return { file, fired };
-    }),
-};
-
-/** What `nemia delete factories/<name>` takes: the factory, by its name. */
-export const FactoryRmInput = Schema.Struct({ factory: Schema.String });
-export type FactoryRmInput = typeof FactoryRmInput.Type;
-
-/**
- * `nemia delete factories/<name>`: one factory's file removed, then the instruction the store keeps for it, its folder whole
- * (`instruction`, null for
- * none). Refused as `removeFactory` refuses, before the folder is touched.
- */
-export const FACTORY_RM: Handled<{ file: string; instruction: string | null }, FactoryRmInput> = {
-  input: FactoryRmInput,
-  handler: ({ factory: name }) =>
-    Effect.gen(function* () {
-      const home = yield* StoreRoot;
-      yield* tried(() => refuseName(name, 'rm'));
-      const door = yield* FactoryDoor;
-      const file = yield* door.factories.remove(FactoryName.read(name));
-      yield* (yield* SecretDoor).secrets.removeAll(name);
-      const removed = nemiaWrites(
-        home,
-        name,
-        tried(() => removeInstructionFolder(home, name)),
-      );
-      return { file, instruction: yield* removed };
     }),
 };
 

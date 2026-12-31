@@ -32,6 +32,8 @@ import { asideOf, kindKeyspace, kindKeyspaceHeld, namesIn, othersIn, type Import
 import { dropDocRow, docRow, docRows, putDocRow, type DocRow } from '../keyspace/rows.store.ts';
 import { labelled, labelsDrop, labelsWritten, type LabelSelectors } from '../keyspace/labels.store.ts';
 import type { KeyRefused, Keyspace, KeyTxn } from '../keyspace/keyspace.store.ts';
+import { cardWrittenAt } from '../store-files/run-files.store.ts';
+import { inboxDir } from '../store-files/paths.store.ts';
 import { DEFAULT_NAMESPACE, FILE_ID_PREFIX } from 'objects';
 
 /** One card of the inbox as the door lists it: its file, its text, when it was filed and the revision of its record. */
@@ -159,12 +161,6 @@ export function cardDoorOver(door: CardDoorShape) {
   } satisfies CardDoorShape;
 }
 
-/**
- * The inbox of the store `home`: where its cards are filed.
- * @param home The store's root folder.
- */
-const inboxAt = (home: string) => path.join(home, 'inbox');
-
 /** The tick's tries of the store `home` before the keyspace: outside the inbox, which is a person's. */
 const queueAt = (home: string) => path.join(home, 'queue');
 
@@ -212,7 +208,7 @@ export function cardNameAt(home: string, given: string) {
     }
   };
   const at = path.resolve(given);
-  return inboxNameOf(path.join(real(path.dirname(at)), path.basename(at)), real(inboxAt(home)));
+  return inboxNameOf(path.join(real(path.dirname(at)), path.basename(at)), real(inboxDir(home)));
 }
 
 /**
@@ -501,18 +497,18 @@ export function cardRecords(
  */
 export const CARD_FILES: ImportKind = {
   name: 'cards',
-  folders: (home) => [inboxAt(home), queueAt(home)],
+  folders: (home) => [inboxDir(home), queueAt(home)],
   files: (home) => [
-    ...namesIn(inboxAt(home), '.md')
+    ...namesIn(inboxDir(home), '.md')
       .filter((name) => Option.isSome(Schema.decodeUnknownOption(CardName.OnCreate)(name)))
       .map((name) => {
-        const file = path.join(inboxAt(home), `${name}.md`);
+        const file = path.join(inboxDir(home), `${name}.md`);
         return {
           file,
           row: { table: 'cards' as const, namespace: '', name },
           aside: asideOf(home, file),
           read: (text: string) => {
-            const at = fs.statSync(file, { throwIfNoEntry: false })?.mtime.toISOString() ?? new Date().toISOString();
+            const at = cardWrittenAt(home, name) ?? new Date().toISOString();
             return {
               columns: { filed_at: at, doc: JSON.stringify({ text, filedAt: at }) },
               then: (tx: KeyTxn) => cardIndexed(tx, name, text),
@@ -534,8 +530,8 @@ export const CARD_FILES: ImportKind = {
       }),
   ],
   strays: (home) =>
-    othersIn(inboxAt(home), '.md').map((entry) => ({
-      entry: path.join(inboxAt(home), entry),
+    othersIn(inboxDir(home), '.md').map((entry) => ({
+      entry: path.join(inboxDir(home), entry),
       why: 'a card is a file <name>.md, and this is none: file the idea with nemia inbox add',
     })),
 };

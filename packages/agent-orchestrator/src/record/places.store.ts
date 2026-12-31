@@ -7,12 +7,9 @@
  * `advance` makes for a step, what it does when the step is finished, and where it all lives, which is under the run's own directory in the
  * store, so `nemia delete runs` forgets it with the record and runs no git.
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import { inputsDir, workRoot } from '../store-files/paths.store.ts';
+import { givenCopied, givenOwned, workFolderMade } from '../store-files/run-files.store.ts';
 import type { FolderRun } from './record.ts';
-import { GIVEN, givenPlan, type WorkspacePlan } from '../workspace/index.ts';
-import { Conflict } from '../refusal/refusal.ts';
+import { givenPlan, type WorkspacePlan } from '../workspace/index.ts';
 
 /**
  * What a folder run's steps are told of their workspace, under `## Your workspace` in each brief: the folder is the run's, and what a
@@ -33,46 +30,6 @@ export type Place = {
 };
 
 /**
- * Replaces `to` with a copy of the directory `from`, taken now, or with nothing when `from` is not there. The copy leaves out:
- * - every symlink, unfollowed: a link in a step's folder pointing out of it undoes the fence, as `writeWorkflow` refuses by name;
- * - the source's own `given/` directory, which the run made for that step: what a step waits on is what that step made. A regular file
- *   a step wrote and called `given` is its work, and is copied.
- *
- * `to` is emptied first, never merged over: a step is filed again after a person sends work back to it (`sentBack`), and its copy then
- * holds no file the parent has since deleted or renamed.
- */
-function copyGiven(from: string, to: string) {
-  fs.rmSync(to, { recursive: true, force: true });
-  if (!fs.existsSync(from)) return;
-  const skip = path.join(from, GIVEN);
-  fs.cpSync(from, to, {
-    recursive: true,
-    force: true,
-    filter: (src) => {
-      const at = fs.lstatSync(src);
-      return !at.isSymbolicLink() && !(src === skip && at.isDirectory());
-    },
-  });
-}
-
-/**
- * Refuses, with exit 2 and nothing removed, a `<workspace>/given` that is a link or not a directory: `copyGiven` empties and writes that
- * path on each filing, and would otherwise remove and write wherever the link points, outside the folder. Passes when it is absent.
- */
-function ownGiven(workspace: string) {
-  const at = path.join(workspace, GIVEN);
-  const found = fs.lstatSync(at, { throwIfNoEntry: false });
-  if (!found || (found.isDirectory() && !found.isSymbolicLink())) return;
-  const what = found.isSymbolicLink() ? 'a link' : 'not a directory';
-  throw new Conflict({
-    details: { causes: [{ reason: 'FieldValueInvalid', field: GIVEN }] },
-    message:
-      `${at} is ${what}, and \`${GIVEN}/\` in a step's folder is the run's own: it is emptied and written each time the step is filed, so it is never followed. ` +
-      `Remove or rename it — the step's own work belongs outside \`${GIVEN}/\` — and the next tick files the step.`,
-  });
-}
-
-/**
  * The `folder` kind. Each step gets `runs/<id>/work/<step>`, except a step that continues another's session (`inherit`), which works in
  * that step's folder, since a harness session is tied to the directory it ran in. A fork and a fan-in each get a folder of their own, and
  * nothing is merged into it: what the steps before it made reaches it as their declared output (`consumes:`), their collected artifacts,
@@ -90,17 +47,16 @@ export const folderPlace = (home: string) =>
         if (!from) throw new Error(`${step}: ${plan.from} has no folder yet`);
         return { workspace: from, notes: [] };
       }
-      const workspace = path.join(workRoot(home, run.id), step);
-      fs.mkdirSync(workspace, { recursive: true });
+      const workspace = workFolderMade(home, run.id, step);
       const given = givenPlan(run, plan);
       const notes: string[] = [];
-      if (given.inputs || given.from.length > 0) ownGiven(workspace);
+      if (given.inputs || given.from.length > 0) givenOwned(home, run.id, step);
       if (given.inputs) {
-        copyGiven(inputsDir(home, run), path.join(workspace, given.inputs));
+        givenCopied(home, run, step, given.inputs);
         notes.push(`${given.inputs}: the files nemia start --input gave the run and the cards --card handed it, copied in`);
       }
       for (const g of given.from) {
-        copyGiven(g.source, path.join(workspace, g.dir));
+        givenCopied(home, run, step, g.dir, g.source);
         notes.push(`${g.dir}: ${g.step}'s folder, copied in`);
       }
       return { workspace, notes };

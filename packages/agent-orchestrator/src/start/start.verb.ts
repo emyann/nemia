@@ -41,7 +41,8 @@ import { inboxNameRefusal } from '../inbox/index.ts';
 import { trustRunHome } from '../trust/home.verb.ts';
 import { storeRootRefusal } from './store-root.ts';
 import { runId } from '../record/record.store.ts';
-import { artifactsDir, workRoot, inboxDir, cardsDir, inputsDir } from '../store-files/paths.store.ts';
+import { artifactsDir, workRoot, inboxDir, inputsDir } from '../store-files/paths.store.ts';
+import { inputsCopied } from '../store-files/run-files.store.ts';
 import { agentFilesOf, dependencyFilesOf } from '../agents/agents.store.ts';
 import { skillsOfRun } from '../skills/given.store.ts';
 import { carriedFilesOf, FrozenDoor, homeFilesOf } from '../frozen/frozen.store.ts';
@@ -674,10 +675,8 @@ function copyInputs(home: string, run: Run, inputs: readonly InputFile[], cards:
   if (!inputs.length && !cards.size) return;
   const dir = inputsDir(home, run);
   try {
-    fs.mkdirSync(dir, { recursive: true });
-    for (const f of inputs) fs.copyFileSync(f.resolved, path.join(dir, inputName(f)), fs.constants.COPYFILE_EXCL);
-    if (cards.size) fs.mkdirSync(cardsDir(home, run));
-    for (const [name, text] of cards) fs.writeFileSync(path.join(cardsDir(home, run), `${name}.md`), text, { flag: 'wx' });
+    const sources = inputs.map((f) => ({ name: inputName(f), source: f.resolved }));
+    inputsCopied(home, run, sources, cards);
   } catch (err) {
     throw Object.assign(
       new Error(

@@ -7,7 +7,6 @@
  * under the store's root its caller hands it (`home`): a program reads it from `StoreRoot`, and no module reads one as it loads.
  */
 import fs from 'node:fs';
-import path from 'node:path';
 import { Option, Result, Schema, type Effect } from 'effect';
 import { Actor, GATE_FILE_ANSWERS, GATE_FILE_CHANGES, refusedIn } from 'objects';
 import { fileReads } from '../file-reads/file-reads.store.ts';
@@ -1042,32 +1041,6 @@ export const lstatOf = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false })
  * @param at The path.
  */
 export const isDirectory = (at: string) => Boolean(fileReads.statSync(at, { throwIfNoEntry: false })?.isDirectory());
-
-/**
- * The files under a folder, each by its path in it, in name order: none where the folder is not there.
- * @param at The folder.
- */
-// oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
-export const filesUnder = (at: string): string[] =>
-  fs.existsSync(at) && isDirectory(at)
-    ? fs
-        .readdirSync(at, { withFileTypes: true })
-        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-        .flatMap((e) => (e.isDirectory() ? filesUnder(path.join(at, e.name)).map((f) => path.join(e.name, f)) : [e.name]))
-    : [];
-
-/**
- * The names of the folders directly in a folder, in name order: none where it is not there.
- * @param at The folder.
- */
-export const foldersIn = (at: string) =>
-  isDirectory(at)
-    ? fs
-        .readdirSync(at, { withFileTypes: true })
-        .filter((e) => e.isDirectory())
-        .map((e) => e.name)
-        .sort()
-    : [];
 
 /**
  * A run id a person can read, and by the same rule a card's name and a proposal's.

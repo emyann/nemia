@@ -223,6 +223,19 @@ export const keptBeside = (home: string, id: string) => {
   const entries = namesIn(kept).reduce((sum, move) => sum + namesIn(path.join(kept, move)).length, 0);
   return entries === 0 ? undefined : ({ entries, at: kept } satisfies Beside);
 };
+/**
+ * The names of the files in the store's folder of checks; throws as the folder's read does.
+ * @param home The store's root folder.
+ */
+export const checkFiles = (home: string) => fs.readdirSync(path.join(home, 'checks'));
+
+/**
+ * Remove a run's folder of worktrees where it is empty; throws where it is not, or is not there.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const emptyWorktreesRemoved = (home: string, id: string) => fs.rmdirSync(path.join(home, 'worktrees', id));
+
 /** The folder's step, `''`, where a listing names the folder of what was beside a run's worktrees: no step has that name. */
 export const BESIDE_STEP = '';
 

@@ -67,8 +67,8 @@ import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import type { Place } from '../place/place.store.ts';
 import type { PlaceSay } from '../place/place.ts';
 import { composeBrief, remoteBrief } from '../brief/index.ts';
-import { filesUnder, foldersIn, isDirectory } from '../record/record.store.ts';
 import { artifactsDir, inputsDir, stepFilesAt } from '../store-files/paths.store.ts';
+import { handedFolders } from '../store-files/run-files.store.ts';
 import { startFoundAt } from '../frozen/frozen.store.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { factoryOrNone, FactoryDoor } from '../factory/door/factories.store.ts';
@@ -320,18 +320,11 @@ export const handedRunsFor = (home: string, run: Pick<Run, 'context' | 'handedTh
 const handedRunsAt = (home: string, ids: readonly string[], through: readonly { run: string; through: string }[]) =>
   [...[...new Set(ids)].map((id) => ({ id, through: undefined })), ...through.map((h) => ({ id: h.run, through: h.through }))]
     .filter((e, at, all) => all.findIndex((o) => o.id === e.id) === at)
-    .map((e) => {
-      const artifacts = path.dirname(artifactsDir(home, { id: e.id }, 'step'));
-      const inputs = inputsDir(home, { id: e.id });
-      const hasInputs = isDirectory(inputs);
-      const hasArtifacts = isDirectory(artifacts);
-      return {
-        run: e.id,
-        ...(e.through === undefined ? {} : { through: e.through }),
-        ...(hasArtifacts ? { artifacts, stepFolders: foldersIn(artifacts) } : {}),
-        ...(hasInputs ? { inputs, inputFiles: filesUnder(inputs) } : {}),
-      };
-    });
+    .map((e) => ({
+      run: e.id,
+      ...(e.through === undefined ? {} : { through: e.through }),
+      ...handedFolders(home, e.id),
+    }));
 
 /**
  * What a step of `run` is filed with (`filedConfig`): its folders, the MCP servers the run's factory records (`servers`, as `toldOf` read

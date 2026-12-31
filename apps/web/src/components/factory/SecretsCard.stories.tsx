@@ -120,6 +120,18 @@ export const StepsNarrow: Story = {
   },
 };
 
+/** Keys two programs of one name set, this factory's and another's, at a phone's width: the other is named with its factory. */
+export const SettersNarrow: Story = {
+  tags: ['network'],
+  parameters: served(secret('github', [TOKEN, { ...TOKEN, key: 'app', setBy: 'system:program:mill:vault-copy', usedBy: [] }])),
+  render: Narrow.render!,
+  play: async ({ canvasElement }) => {
+    const other = await within(canvasElement).findByText(/^by mill\/vault-copy$/);
+    await expect(other.scrollWidth).toBeLessThanOrEqual(other.clientWidth);
+    await expect(within(canvasElement).getByText(/^by vault-copy$/)).toBeVisible();
+  },
+};
+
 /** The question a removal asks: who uses what goes. Cancel stands first, and Remove takes the Secret off the card. */
 export const Removing: Story = {
   tags: ['overlay'],

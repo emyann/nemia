@@ -4,7 +4,8 @@
  * A task naming a secret the engine does not give ends `unstartable` before anything runs, naming the variable.
  *
  * A held session's too, on the stand-in Claude Code: no file under the root holds the value while it runs, parked, or taken up again,
- * when it is asked for anew, the value an MCP server of its names with it, which reaches that server alone; and what becomes of a value a run file was written with before `writeRun` left it out.
+ * when it is asked for anew, the value an MCP server of its names with it, which reaches that server alone; and what becomes of a value a
+ * run file was written with before `writeRun` left it out.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -118,7 +119,12 @@ describe('a held session given a secret: no file keeps its value, and a session 
   };
   const built = () =>
     builtEngine(
-      EngineService.layer({ root, harnesses: { claude: 'claude' }, claudeExecutable: STAND_IN, secrets: (name) => (name === 'one' ? `held-value-${++asks}` : `server-value-${asks}`) }),
+      EngineService.layer({
+        root,
+        harnesses: { claude: 'claude' },
+        claudeExecutable: STAND_IN,
+        secrets: (name) => (name === 'one' ? `held-value-${++asks}` : `server-value-${asks}`),
+      }),
     );
   const held = async () => {
     engine = built();

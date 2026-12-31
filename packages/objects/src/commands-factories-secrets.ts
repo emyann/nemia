@@ -37,7 +37,8 @@ export const FACTORY_SECRET_SET_WORDS = {
 /** `nemia factory secret unset <factory> <secret> <key>`: a key removed, and its value with it. */
 export const FACTORY_SECRET_UNSET_WORDS = {
   name: 'factory secret unset',
-  served: [{ endpoint: 'secrets.unsetKey' }],
+  served: [{ endpoint: 'secrets.unsetKey', tool: false }],
+  port: { off: "no session removes a key, whatever its roles: a person types it, or removes it on the factory's page" },
   usage: SECRET_USAGE,
   help: ["a key of a factory's Secret removed with its value; what names it waits", 'until it is set again'],
   spec: writerSpec('factory secret unset', SECRET_USAGE, WHICH_KEY, []),

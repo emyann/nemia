@@ -23,6 +23,7 @@ import {
   heldUnnamedWords,
   runFactoryOf,
   runNamedAlone,
+  sessionBarredWords,
   userUngrantedWords,
   ungrantedWords,
 } from '../caller/index.ts';
@@ -267,7 +268,8 @@ const unreadAnswered = Effect.fnUntraced(function* (
  * The judgement of the roles bound to the caller, for the endpoint `name` of the group `group` called with `args`: its request
  * (`grantRequestOf`, a run named alone judged in its own factory, `runFactoryOf`) judged by the package (`callJudged`), which
  * `auth.canI` asks too. A user's ungranted call is refused at every mode, recorded nowhere, and a session's is recorded once and refused
- * where its verdict says so (`ungrantedAnswered`). A call refused answers `Forbidden`, reason `ungranted`, naming the factory that
+ * where its verdict says so (`ungrantedAnswered`), but one no session makes, which no rule could grant: refused `PersonOnly` and recorded
+ * nowhere as ungranted. A call refused answers `Forbidden`, reason `ungranted`, naming the factory that
  * refuses and how to add the rule. Where a mode cannot be read, or the roles cannot be read while a factory is at refuse, the call is
  * answered `Failed`, never let through unjudged; at record whatever else fails here is logged and the handler runs as it would have.
  * @param group The endpoint's group.
@@ -298,6 +300,11 @@ const grantJudged = Effect.fnUntraced(function* (group: string, name: string, ar
   const call = yield* Effect.promise(() => s.inRequest(callJudged(judged.request, who, held)));
   if (call.kind === 'unread') return yield* unreadAnswered(call, endpoint, judged.command);
   if (call.verdict.kind === 'granted') return undefined;
+  if (call.verdict.kind === 'refused' && call.verdict.by === 'session' && who.kind === 'subject')
+    return new Forbidden({
+      details: { causes: [{ reason: 'PersonOnly' }] },
+      message: sessionBarredWords(route, judged.request, judged.command, who),
+    });
   if (who.kind === 'subject') return yield* ungrantedAnswered(s, judged, who, call.verdict, route);
   return call.verdict.kind === 'refused' ? ungranted(userUngrantedWords(route, judged.request, judged.command, who.name)) : undefined;
 });

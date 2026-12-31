@@ -23,6 +23,7 @@ import { ownAgentRefusal } from './wiring/own-agent.store.ts';
 import { FactoryName } from './factory.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { skillListsWritten } from '../skills/skill-list.verb.ts';
+import { leftSecretsCleared, SecretDoor } from '../secret/index.ts';
 import { wire } from './wiring/wire.verb.ts';
 import { objectServersJudged } from '../workflows/named-servers.verb.ts';
 import { removeInstructionFolder } from './instruction.store.ts';
@@ -98,6 +99,7 @@ export const FACTORY_ADD: Served<Filed | AddPlanned> = {
       const factory: Factory = { name, volumes, workflows: [...BUILTIN_WORKFLOW_NAMES], hires: {}, schedules: {}, ...stored };
       const file = yield* Effect.gen(function* () {
         const door = yield* FactoryDoor;
+        yield* leftSecretsCleared(name);
         return yield* door.factories.create(factory);
       });
       yield* skillListsWritten(home, name);
@@ -162,6 +164,7 @@ export const FACTORY_RM: Handled<{ file: string; instruction: string | null }, F
       yield* tried(() => refuseName(name, 'rm'));
       const door = yield* FactoryDoor;
       const file = yield* door.factories.remove(FactoryName.read(name));
+      yield* (yield* SecretDoor).secrets.removeAll(name);
       const removed = nemiaWrites(
         home,
         name,

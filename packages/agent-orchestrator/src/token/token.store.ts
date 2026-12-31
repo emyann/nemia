@@ -39,6 +39,7 @@ import type { KeyRefused, KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../workflow.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
+import { secretValueAt } from '../secret/secret.store.ts';
 import type { TokenRecord } from './token.ts';
 
 /**
@@ -152,7 +153,7 @@ const derivedToken = (home: string, task: string) => crypto.createHmac('sha256',
  * @param home The store's root folder.
  */
 export const sessionSecrets = (home: string) => (name: string, task: string) =>
-  name === SESSION_SECRET ? derivedToken(home, task) : undefined;
+  name === SESSION_SECRET ? derivedToken(home, task) : secretValueAt(home, name);
 
 /** The refusals of a standing token's name or its user's, or none. */
 function personRefusal(name: string, user: string) {

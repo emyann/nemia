@@ -8,6 +8,7 @@ import type { CallVerdict } from '../../contracts/access-verdict.contract.ts';
 import { accessModeOf, strictestAccessMode } from './access.verb.ts';
 import type { GrantCaller, GrantRequest } from './grant.ts';
 import { grantAnswered } from './grant.verb.ts';
+import { sessionBarred } from './session-barred.ts';
 import { callVerdictOf } from './verdict.ts';
 
 /**
@@ -42,7 +43,9 @@ const modesRead = (request: GrantRequest, own: string | null, everywhere: boolea
   }).pipe(Effect.exit);
 
 /**
- * What `request` of `who` becomes: judged against the bindings that could hold it (`grantAnswered`), the built-in ones before any read of
+ * What `request` of `who` becomes: refused before a role or a mode is read where no session makes such a call (`sessionBarred`), so
+ * neither a role nor what cannot be read lets it through; else judged against the bindings that could hold it (`grantAnswered`), the
+ * built-in ones before any read of
  * the store, so the owner reads nothing; a user's ungranted call refused with no mode read; a session's by the access modes of the
  * factory the request acts in and of its own (`callVerdictOf`). It never fails: what could not be read is said by `unread`.
  * @param request What the call asks, in the words a role rule names it.
@@ -52,6 +55,7 @@ const modesRead = (request: GrantRequest, own: string | null, everywhere: boolea
  * may do a call can say: a write then reaches past a session's own factory, and one factory at refuse refuses. A call made is in one.
  */
 export const callJudged = Effect.fnUntraced(function* (request: GrantRequest, who: GrantCaller, held: boolean, everywhere = false) {
+  if (sessionBarred(request, who)) return { kind: 'judged', verdict: { kind: 'refused', by: 'session' } } satisfies CallJudged;
   const answer = yield* Effect.exit(grantAnswered(request, who));
   if (Exit.isFailure(answer)) {
     const { cause } = answer;

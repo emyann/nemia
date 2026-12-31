@@ -115,6 +115,25 @@ export const userUngrantedWords = (route: string, request: GrantRequest, command
 };
 
 /**
+ * The words of a write of a Secret refused to a session, whatever its roles (`sessionBarred`): who keeps it, and the command a person
+ * types.
+ * @param route The method and path of the request.
+ * @param request What the request asks, in the words a role rule names it.
+ * @param command The command word that reaches its endpoint, or null where none does.
+ * @param who The subject that called.
+ */
+export const sessionBarredWords = (
+  route: string,
+  request: GrantRequest,
+  command: string | null,
+  who: Extract<GrantCaller, { readonly kind: 'subject' }>,
+) => {
+  const [secret, factory] = [request.name ?? '<secret>', request.factory ?? DEFAULT_NAMESPACE];
+  const typed = command === 'delete' ? `nemia delete secrets/${secret} -n ${factory}` : `nemia ${command} ${factory} ${secret} <key>`;
+  return `${route} writes a Secret, which no session does, whatever its roles: ${who.holds} ${who.name} asks a person to type ${typed}${command === 'factory secret set' ? ', the value on stdin' : ''}.`;
+};
+
+/**
  * The words of a call the person keeps (a command asked of them first, or out of an agent's reach) that no row of the table of request
  * attributes names, so no rule can grant it: the person does it.
  * @param route The method and path of the request.

@@ -364,7 +364,8 @@ export const readRun = (file: string) => {
 /**
  * Writes `run` whole (`writeWhole`, `replaceFile`), so no reader sees half of it, at the word `attachedMove` gives the event from the
  * word the file says now: on an edge the word it lands on, on `stays` the file's own, and nothing where the move is refused. The run
- * file's one writer, so it is where a secret's value (`SpawnRequest.secretEnv`, `mcpSecretEnv`) is left out of the request, whoever wrote it there.
+ * file's one writer, so it is where a secret's value (`SpawnRequest.secretEnv`, `mcpSecretEnv`) is left out of the request, whoever wrote
+ * it there.
  * @param root The engine's store root.
  * @param run The run file to write, under its session's name; its `state` is the move's, never its own.
  * @param event What is asked of the file (`AttachedEvent`).

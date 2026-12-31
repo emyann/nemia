@@ -7,7 +7,9 @@
  * write that names no run wakes it. Between two backstops, a store nothing writes to is read
  * not at all.
  *
- * Four wakes are not store writes. What files or stops a task outside a pass, the programs' beat or a command asked in a run, says so
+ * Five wakes are not writes of the keyspace. A factory's Secret written says so (`SECRETS_PREFIX`) and names every run not finished,
+ * since a
+ * step of one may wait for the key. What files or stops a task outside a pass, the programs' beat or a command asked in a run, says so
  * (`ENGINE_MOVED`), so the engine starts or ends it then. A detached session's end reaches it on the runtime's stream of ended task ids
  * (`Engine.ended`), which names the runs that own the tasks, and a look at the live sessions' run files every `LOOK_EVERY` (`Engine.look`)
  * names the same where a message was lost, so a lost message costs that long at most. And each key's next due instant arms one timer for
@@ -34,6 +36,7 @@ import { Clock, Duration, Effect, PubSub, Schedule, Stream } from 'effect';
 import { EngineService } from '../runtime-client.ts';
 import { evictedBy } from '../rest/index.ts';
 import { ENGINE_MOVED, StoreWrites } from '../pace/pace.store.ts';
+import { SECRETS_PREFIX } from '../secret/index.ts';
 import { RUNSTATUS_PREFIX, runOfKey } from '../runs/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { ENGINE_KEY, STORE_KEY, tickStep, type Pass, type TickOptions, type TickPlan } from '../tick/tick.verb.ts';
@@ -174,6 +177,7 @@ export const runController = <E>(
               const run = runOfKey(name);
               if (run !== null) yield* queue.add(run);
               else if (name === ENGINE_MOVED) yield* queue.add(ENGINE_KEY);
+              else if (name.startsWith(SECRETS_PREFIX)) yield* everyRun;
               else if (name.startsWith('/registry/') && !QUIET.some((p) => name.startsWith(p))) yield* queue.add(STORE_KEY);
             }),
           ),

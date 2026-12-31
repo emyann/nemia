@@ -129,7 +129,8 @@ type BytesOf<S extends McpServer> = S extends LocalMcpServer ? LocalMcpServer : 
  * `oauth` sits outside the hash, which is why it may be edited without asking for a new sign-in; a header may not (measured,
  * finding 6).
  *
- * A server the harness starts is rebuilt the same way, in the order `type`, `command`, `args`, `env`, `secretEnv`; it signs in to nothing, so no
+ * A server the harness starts is rebuilt the same way, in the order `type`, `command`, `args`, `env`, `secretEnv`; it signs in to
+ * nothing, so no
  * sign-in rests on its bytes. Pure.
  * @param server The recorded server, a remote one or one the harness starts.
  */

@@ -37,7 +37,8 @@ type SpawnAt = {
  * who its worker was, and the stop asked of it, which its worker would otherwise read as asked of this one and start nothing. A spec with
  * `needsRequest` is handed its servers in the request and names no config file, though its own config under the name is written or cleared
  * all the same, so a re-spawn leaves no servers behind. The request is written owner-only: it carries the task's `config`, whose `mcp` may
- * hold an `env` or a header that is a secret. The secrets the engine gave at this spawn (`secretEnv`, `mcpSecretEnv`) are left out: the worker
+ * hold an `env` or a header that is a secret. The secrets the engine gave at this spawn (`secretEnv`, `mcpSecretEnv`) are left out: the
+ * worker
  * holds them in its environment.
  * @param spec The harness the run is spawned on.
  * @param r The spawn asked for: the schema of its final answer, its servers, its `cwd` and `config`.

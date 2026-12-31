@@ -18,6 +18,7 @@ export const accessDecisionOf: AccessDecisionOf = (call) => {
   const { verdict } = call;
   if (verdict.kind === 'granted') return { allowed: true, reason: 'RoleGrants' };
   if (verdict.kind === 'recorded') return { allowed: true, reason: 'FactoryRecords' };
+  if (verdict.by === 'session') return { allowed: false, reason: 'SessionBarred' };
   if (verdict.by === 'user') return { allowed: false, reason: 'NoRole' };
   if (verdict.by === 'person') return { allowed: false, reason: 'PersonKeeps' };
   if (verdict.by === 'outside') return { allowed: false, reason: 'OutsideFactory' };

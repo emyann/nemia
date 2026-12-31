@@ -6,7 +6,6 @@
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
-import { SECRET_USER_KINDS } from './words.ts';
 
 /**
  * What a Secret's name and a key's are made of: letters, digits, `-`, `_` and `.`, the first none of them a dot, 128 at most. Both are a
@@ -32,6 +31,9 @@ export const EnvValue = Schema.Union([Schema.String, SecretValueFrom]).annotate(
   description: 'A plain value, served as written, or valueFrom.secretKeyRef, the key of a Secret whose value is given and never served.',
 });
 export type EnvValue = typeof EnvValue.Type;
+
+/** The kinds of what names a key of a Secret (`SecretUser`): an MCP server the factory records or added from the library. */
+const SECRET_USER_KINDS = ['McpServer'] as const;
 
 /** What names a key of a Secret, and the variable it is given as. */
 export const SecretUser = Schema.Struct({

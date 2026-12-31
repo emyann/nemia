@@ -676,7 +676,8 @@ export type AccessRefusal = (typeof ACCESS_REFUSALS)[number];
  * Why a call would be let through or not, as a caller that asks is told (`AccessDecision.reason`): a role bound to it grants the call
  * (`RoleGrants`), or none does and its factory only records such a call (`FactoryRecords`), a user is held to its roles (`NoRole`), the
  * person keeps the call (`PersonKeeps`), a session writes into another factory than its own (`OutsideFactory`), a factory refuses such a
- * call (`FactoryRefuses`) or no agent's or step's session makes it, whatever its roles (`SessionBarred`); or the roles or an access mode could not be read (`Unread`).
+ * call (`FactoryRefuses`) or no agent's or step's session makes it, whatever its roles (`SessionBarred`); or the roles or an access mode
+ * could not be read (`Unread`).
  */
 export const ACCESS_REASONS = [
   'RoleGrants',
@@ -1156,13 +1157,9 @@ export const APPROVED_BY = ['person', 'rule'] as const;
 /** One of `APPROVED_BY`. */
 export type ApprovedBy = (typeof APPROVED_BY)[number];
 
-/** The kinds of what names a key of a Secret (`SecretUser`): an MCP server the factory records or added from the library. */
-export const SECRET_USER_KINDS = ['McpServer'] as const;
-
-/** One of `SECRET_USER_KINDS`. */
-export type SecretUserKind = (typeof SECRET_USER_KINDS)[number];
-
-/** The kinds a proposal carries: a factory's definitions and wiring, never what is the person's (its volumes, its Secrets, its template). */
+/**
+ * The kinds a proposal carries: a factory's definitions and wiring, never what is the person's (its volumes, its Secrets, its template).
+ */
 export const PROPOSABLE_KINDS = [
   'Workflow',
   'Agent',

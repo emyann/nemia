@@ -3,7 +3,8 @@
  * names in `config.secretEnv` (`secretEnvOf`), the asking that lays the values on a request (`secretsGiven`), and the runner that asks at
  * every spawn (`secreted`). The secrets its local MCP servers name (`config.mcp.<name>.secretEnv`) are asked with them, and reach that
  * server alone: carried to a job in its environment, one variable a value (`mcpSecretsHanded`), taken out of it before anything of the
- * session is built (`mcpSecretsTaken`), and laid in the server's own `env` (`withServerSecrets`). A holder asks the same way each time it takes a session up (`claude/attached.ts`). The values are never on
+ * session is built (`mcpSecretsTaken`), and laid in the server's own `env` (`withServerSecrets`). A holder asks the same way each time it
+ * takes a session up (`claude/attached.ts`). The values are never on
  * `config`, which is journalled.
  */
 import { Effect } from 'effect';
@@ -71,7 +72,8 @@ export const mcpSecretsTaken = (r: SpawnRequest, env: Record<string, string | un
   });
   if (taken.length === 0) return r;
   const valued = taken.map(({ value, ...named }) => {
-    if (value === undefined) throw new Error(`the MCP server ${named.server} was given no value for \`${named.variable}\`, the secret ${named.secret}.`);
+    if (value === undefined)
+      throw new Error(`the MCP server ${named.server} was given no value for \`${named.variable}\`, the secret ${named.secret}.`);
     return { ...named, value };
   });
   return { ...r, mcpSecretEnv: byServer(valued) } satisfies SpawnRequest;

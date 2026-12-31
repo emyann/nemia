@@ -1,9 +1,10 @@
 /**
  * A Secret's value on the real path, on real processes: a factory's local server names a key, a step that names the server is held until
  * the key is set, and its session is then started by the real engine, worker and job on a stand-in for Claude Code that starts the server
- * as Claude Code does. The server has the value. The session's own environment, every command line of the machine and every file under the
- * store, the engine's and the database included, do not, while it runs and once it has ended, but for the Secret's own file: not even once
- * the session has printed the value, said it in its closeout and been denied a call that holds it, nor once a check, a program and a
+ * as Claude Code does, beside a remote server whose Authorization header names the same key. Each server has the value. The session's own
+ * environment, every command line of the machine and every file under the store, the engine's and the database included, do not, while it
+ * runs and once it has ended, but for the Secret's own file: not even once the session has printed the value, said it in its closeout and
+ * been denied a call that holds it, nor once a check, a program and a
  * `nemia exec` given one have printed it, whole and split over two writes. What is kept says `***` in its place.
  *
  * What a program saw it says by digest, since what it writes is under the store that is searched.
@@ -88,11 +89,13 @@ const ended = (token) => {
 const taken = (said) => {
   if (said.type === 'control_request') {
     if (said.request.subtype === 'initialize') {
-      servers = Object.values(said.request.mcpServers ?? {});
+      const given = Object.values(said.request.mcpServers ?? {});
+      servers = given.filter((s) => s.command !== undefined);
       out = servers[0].args[0];
       for (const { command, args, env } of servers) spawn(command, args, { env: { ...process.env, ...env }, stdio: ['pipe', 'ignore', 'ignore'] });
       const own = Object.values(process.env).map((v) => createHash('sha256').update(v).digest('hex'));
-      fs.writeFileSync(path.join(out, 'agent.json'), JSON.stringify({ own, argv: process.argv.slice(2), keys: servers.map((s) => Object.keys(s).sort()) }));
+      const sent = given.filter((s) => s.command === undefined).map((s) => createHash('sha256').update(s.headers.Authorization).digest('hex'));
+      fs.writeFileSync(path.join(out, 'agent.json'), JSON.stringify({ own, sent, argv: process.argv.slice(2), keys: servers.map((s) => Object.keys(s).sort()) }));
     }
     line({ type: 'control_response', response: { subtype: 'success', request_id: said.request_id, response: { mcp_servers_applied: true, settings_applied: true } } });
     return;
@@ -109,6 +112,13 @@ const NOTES = {
   package: { registryType: 'npm', identifier: 'acme-notes', version: '1.0.0' },
   args: ['${WF_STEP_FILES}'],
   env: { LEVEL: 'info', TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } },
+} as const;
+
+/** A remote server beside it, whose Authorization header is the same key's value, whole. */
+const API = {
+  type: 'http',
+  url: 'https://api.example/mcp',
+  headers: { Authorization: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } },
 } as const;
 
 /**
@@ -159,12 +169,12 @@ describe("a Secret's value reaches the process of the server that names it, and 
     fs.writeFileSync(path.join(installed, 'acme-notes', 'cli.js'), SERVER, { mode: 0o755 });
     fs.symlinkSync('../acme-notes/cli.js', path.join(installed, '.bin', 'acme-notes'));
     fs.mkdirSync(path.join(ROOT, 'workflows', 'agents'), { recursive: true });
-    fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'scout.md'), '---\nmcp: notes\n---\nYou look.\n');
+    fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'scout.md'), '---\nmcp: notes, api\n---\nYou look.\n');
     const dir = path.join(ROOT, 'workflows', 'look');
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: Looks.\n---\n');
     fs.writeFileSync(path.join(dir, 'see.md'), '---\nkind: step\nagent: scout\nworkspace: folder\n---\nLook.\n');
-    writeFactoryServers(ROOT, DEFAULT_NAMESPACE, { notes: NOTES });
+    writeFactoryServers(ROOT, DEFAULT_NAMESPACE, { notes: NOTES, api: API });
     e = engine({ ...ENV, AE_CLAUDE_EXECUTABLE: path.join(BIN, 'claude') });
   });
   const s = story(test);
@@ -207,7 +217,8 @@ describe("a Secret's value reaches the process of the server that names it, and 
       { everyMs: 50 },
     );
     assert.deepEqual(said('server.json'), { token: digest(VALUE), level: 'info' });
-    const agent = said('agent.json') as { own: string[]; argv: string[]; keys: string[][] };
+    const agent = said('agent.json') as { own: string[]; sent: string[]; argv: string[]; keys: string[][] };
+    assert.deepEqual(agent.sent, [digest(VALUE)], 'the remote server is sent its header whole');
     assert.ok(agent.own.length > 0 && !agent.own.includes(digest(VALUE)), "the agent's own environment has no such value");
     assert.deepEqual(agent.keys, [['args', 'command', 'env', 'type']]);
     assert.deepEqual(spelled(), []);

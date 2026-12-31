@@ -148,10 +148,16 @@ const serverLine = (name: string, server: Readonly<Record<string, unknown>>) => 
   return `server ${name} ${said(server.type, 'http')} ${said(server.url, '')}`;
 };
 
-/** The lines of the server `name`: its own (`serverLine`), then one for each key of a Secret it is given, so a person reads each apart. */
+/**
+ * The lines of the server `name`: its own (`serverLine`), then one for each key of a Secret it is given, so a person reads each apart. A
+ * header's says the address its value is sent to, so an address that changes lists it again.
+ */
 const serverLines = (name: string, server: Readonly<Record<string, unknown>>) => [
   serverLine(name, server),
   ...secretsNamed(server.env).map((named) => `server ${name}: secret ${named.name}/${named.key} as ${named.as}`),
+  ...secretsNamed(server.headers).map(
+    (named) => `server ${name}: secret ${named.name}/${named.key} as the header ${named.as}, sent to ${String(server.url)}`,
+  ),
 ];
 
 /**

@@ -354,7 +354,9 @@ async function visited(
 
 /** The seed's rounds run written into `store`: what the seed says of it. */
 async function seededRun(store: string, rounds: number) {
-  const seed = await seeded({ out: store, finished: 0, open: 0, batch: 1, rounds }, (line) => process.stderr.write(`${line}\n`));
+  const seed = await seeded({ out: store, finished: 0, open: 0, batch: 1, rounds, headers: 0 }, (line) =>
+    process.stderr.write(`${line}\n`),
+  );
   if (!seed.rounds) throw new Error('the seed wrote no rounds run: run seed.ts --rounds N by hand and read what it says');
   return seed.rounds;
 }

@@ -521,7 +521,7 @@ A check — `npm test`, a build — is a process, not an agent, and runs on the 
 |---|---|
 | `command` | the program and its arguments, a list of strings, the program first, no shell between: `["sh", "-c", "npm test"]` |
 | `env` | variables laid over the worker's own environment, names to strings: `{ "CI": "1" }`. Journalled with the task, so it carries no secret |
-| `secretEnv` | variables whose values are secrets, by the secret's name: `{ "API_TOKEN": "api-token" }`. Only names are journalled; the engine's `secrets` (`(name, task) => value or undefined`) gives each value at every spawn and each time a held session is taken up, and it reaches the process alone, never a journal, the feed or a run file, and is masked in what the session says of it (*What a secret's value is masked in*). A name it gives no value for refuses the spawn, and ends a held session `failed` rather than resume it. A local server of `mcp` takes a `secretEnv` of its own, whose values reach that server's process alone, on a harness that declares `serverSecretEnv` (Claude Code) |
+| `secretEnv` | variables whose values are secrets, by the secret's name: `{ "API_TOKEN": "api-token" }`. Only names are journalled; the engine's `secrets` (`(name, task) => value or undefined`) gives each value at every spawn and each time a held session is taken up, and it reaches the process alone, never a journal, the feed or a run file, and is masked in what the session says of it (*What a secret's value is masked in*). A name it gives no value for refuses the spawn, and ends a held session `failed` rather than resume it. A local server of `mcp` takes a `secretEnv` of its own, whose values reach that server's process alone, and a remote one a `secretHeaders`, each value a whole header of its connection, on a harness that declares `serverSecrets` (Claude Code) |
 | `niceness` | 0 to 19: above 0 the process runs under `nice -n`, and in the idle IO class (`ionice -c3`) where the machine runs that — asked once a process, as the command would run it |
 | `terminationMessagePath` | an absolute path the process may write its last words to, read once when it exits (below) |
 
@@ -993,8 +993,11 @@ runtime started. The 0600 line of the other paths holds here as well, by another
 all the same (measured on Claude Code 2.1.306 on the old argv delivery, and held on the new one by `test/live.test.ts`), so a server given
 `--output-dir ${WF_STEP_FILES:-/tmp/playwright-mcp}` writes outside the workspace here.
 
-`mcpServerOf` (`src/harness/mcp.ts`) writes a server's bytes in one key order, a remote one's (`type`, `url`, `headers`, `oauth`) and a local one's
-(`type`, `command`, `args`, `env`). A state read (`mcpState`) takes remote servers alone and refuses a local one, since reading its state would start it.
+`mcpServerOf` (`src/harness/mcp.ts`) writes a server's bytes in one key order, a remote one's (`type`, `url`, `headers`, `secretHeaders`, `oauth`) and a local one's
+(`type`, `command`, `args`, `env`, `secretEnv`). A header given from a secret is laid in `headers` and passed through it again at each spawn
+(`withServerSecrets`, `src/harness/secret-env.ts`), so its sign-in key is that of the same header in plain text: a state read, a held token's file
+and a session all compute it with the values given, which is why a spawn's secrets are asked before its tokens. A new value is a new key, and
+asks for a new sign-in. A server whose `Authorization` is given is handed no token, and its sign-in is refused. A state read (`mcpState`) takes remote servers alone and refuses a local one, since reading its state would start it.
 
 **Strict is not the whole fence.** Claude in Chrome — which drives the operator's own browser, and
 whatever they are signed in to there — is switched on by a user setting

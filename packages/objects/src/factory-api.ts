@@ -356,7 +356,7 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Records an MCP server in the person's library, whole, its headers kept masked; a factory gets it once it adds it. With ?dryRun=All every check runs and nothing is written: the answer is the McpServer as it would read, or the same refusal.",
+    "Records an MCP server in the person's library, whole, each header in plain text or named by a key of a Secret, which each factory that adds it holds a value of; a factory gets it once it adds it. With ?dryRun=All every check runs and nothing is written: the answer is the McpServer as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('deleteLibrary', '/api/mcpservers/:name', {
     params: libraryParams,
@@ -373,7 +373,7 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Lists a factory's MCP servers in its namespace, a page at a time, each header's value masked, and a local one with where its install stands; ?labelSelector= keeps those whose labels match. Answers an McpServerList, or the same page as a Table where the request asks for one.",
+    "Lists a factory's MCP servers in its namespace, a page at a time, each header as recorded, plain text or the key of a Secret it names, and a local one with where its install stands; ?labelSelector= keeps those whose labels match. Answers an McpServerList, or the same page as a Table where the request asks for one.",
   ),
   HttpApiEndpoint.get('get', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
@@ -381,7 +381,7 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Reads one of a factory's MCP servers by its name, each header's value masked. Answers the McpServer, or its PartialObjectMetadata, read from the record without asking the harness for its state, where the request's Accept asks for it.",
+    "Reads one of a factory's MCP servers by its name, each header as recorded, plain text or the key of a Secret it names. Answers the McpServer, or its PartialObjectMetadata, read from the record without asking the harness for its state, where the request's Accept asks for it.",
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
@@ -391,7 +391,7 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Records an MCP server in a factory under the name in the path: a remote one by its url, a header sent as the mask keeping the value stored, or a local one by its package at an exact version, which Nemia then installs once on this machine. Answers the McpServer as it reads after, with the file written and the address or the package it replaced. With ?dryRun=All nothing is written and the harness is not asked: it runs every check the write runs and answers the McpServer as the write would leave it, its state not read.',
+    'Records an MCP server in a factory under the name in the path: a remote one by its url, each header plain text or a key of a Secret (an Authorization only a key), or a local one by its package at an exact version, which Nemia then installs once on this machine. Answers the McpServer as it reads after, with the file written and the address or the package it replaced. With ?dryRun=All nothing is written and the harness is not asked: it runs every check the write runs and answers the McpServer as the write would leave it, its state not read.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,

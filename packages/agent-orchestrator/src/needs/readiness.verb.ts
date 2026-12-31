@@ -3,15 +3,15 @@
  * activated, with the command or the fix that puts it there and what it costs while missing (`cost`: a run waits on it, or it keeps the
  * server up or open) — each declared harness's two needs (installed, signed in), the service and its linger, the bind, the machine
  * (cgroup v2, the user's service manager, the tools folder, whether the sessions' memory fits it, whether their slice holds them to
- * what it allocates, the worktrees kept for unsaved work, and Nemia's folder where the keeper could not trust it), the places' needs,
- * every factory's workflows' needs, the places' repository needs in each factory's repository, a factory at all, and a newer release —
- * and whether a run was ever started here (`ran`). Composed
- * from facts the package already holds; the machine's are read through `ReadinessFacts`, which a test hands its own. A verb: it
- * reads the store, this process's needs' readings (`NeedsMemory`), or the checks run now where it keeps none.
+ * what it allocates, the worktrees kept for unsaved work, the library's headers an upgrade let go of the value of, and Nemia's folder
+ * where the keeper could not trust it), the places' needs, every factory's workflows' needs, the places' repository needs in each
+ * factory's repository, a factory at all, and a newer release — and whether a run was ever started here (`ran`). Composed from facts the
+ * package already holds; the machine's are read through `ReadinessFacts`, which a test hands its own. A verb: it reads the store, this
+ * process's needs' readings (`NeedsMemory`), or the checks run now where it keeps none.
  */
 import { fileReads } from '../file-reads/file-reads.store.ts';
 import { sizeOf } from '../artifacts/artifacts.ts';
-import { workedOn } from '../factory/factory.ts';
+import { DEFAULT_NAMESPACE, workedOn } from '../factory/factory.ts';
 import { placedVolumes } from '../factory/volume/index.ts';
 import os from 'node:os';
 import path from 'node:path';
@@ -48,6 +48,7 @@ import { listedAt } from '../factory/door/factories.store.ts';
 import type { Factory, FactoryListing } from '../factory/factory.ts';
 import { workflowDirAt, workflowNeedsRead } from '../folder/folder.store.ts';
 import { placesOf } from '../folder/lookup.store.ts';
+import { headersOwed } from '../library/headers-dropped.store.ts';
 import { addedOf } from '../library/library.store.ts';
 import { factoryFills } from '../factory/rules/rules.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
@@ -75,7 +76,7 @@ import {
 } from '../service/index.ts';
 import { claudeTokenStatus, tokenAgeWords, tokenWarningLine, TOKEN_MAKER, TOKEN_NAME } from '../sign-in/sign-in.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { toGoOf, type ToGo } from '../teardown/index.ts';
+import { toGoOf, toGoWords, type ToGo } from '../teardown/index.ts';
 import { RunId } from '../record/record.model.ts';
 import { lastInstallsOf, type LastInstall } from './fix.verb.ts';
 import { fixCommandOf, type FixAt } from './needs.ts';
@@ -176,6 +177,30 @@ const WALL: Of = { name: WALL_NEED, area: 'machine', cost: 'run' };
 /** The worktrees kept because their work is unsaved take disk and keep nothing up: no run waits on them. */
 const UNSAVED: Of = { name: 'unsaved-worktrees', area: 'machine', cost: 'server' };
 
+/** The headers an upgrade let go of the value of keep nothing up: no factory added their server, so no run waits on one. */
+const HEADERS_DROPPED: Of = { name: 'headers-dropped', area: 'machine', cost: 'server' };
+
+/** The library's servers whose header lost its value to an upgrade, each by name, until a factory adds the server or it is changed. */
+const droppedPieces = (home: string, factories: readonly string[]) => {
+  let owed: ReturnType<typeof headersOwed>;
+  try {
+    owed = headersOwed(home, factories);
+  } catch (error) {
+    if (!isRefusal(error)) throw error;
+    return [piece(HEADERS_DROPPED, 'unknown', error.message)];
+  }
+  if (owed.length === 0) return [];
+  const each = owed.map(({ server, header }) => `${header} of ${server}`).join(', ');
+  return [
+    piece(
+      HEADERS_DROPPED,
+      'missing',
+      `the upgrade let go of the value of ${owed.length} ${owed.length === 1 ? 'header' : 'headers'} of your library's MCP servers, since no factory added them and a Secret belongs to a factory: ${each}. Add the server to a factory and set the key its header names there, or remove the server`,
+      owed.map(({ server, ref }) => typed(`once a factory added ${server}`, `nemia factory secret set <factory> ${ref.name} ${ref.key}`)),
+    ),
+  ];
+};
+
 /** How many ended runs keep their worktrees for work no commit or no branch holds, and the disk they took when last looked at. */
 const unsavedPiece = ({ runs, bytes }: { readonly runs: number; readonly bytes: number }) =>
   piece(
@@ -189,18 +214,8 @@ const unsavedPiece = ({ runs, bytes }: { readonly runs: number; readonly bytes: 
 /** The folders of ended runs that are to go once their notice is over take disk and keep nothing up: no run waits on them. */
 const FOLDERS: Of = { name: 'folders-to-go', area: 'machine', cost: 'server' };
 
-/** How many ended runs have folders or transcripts announced to go, what those take, and when the first goes, with how to keep them. */
-const foldersPiece = (toGo: ToGo | undefined) => {
-  if (toGo === undefined) return piece(FOLDERS, 'met', 'not counted yet: the daemon counts them a few seconds after it starts');
-  const { runs, bytes, first } = toGo;
-  return piece(
-    FOLDERS,
-    'met',
-    runs === 0
-      ? 'no folder of an ended run waits to go'
-      : `the folders and transcripts of ${runs} ended ${runs === 1 ? 'run' : 'runs'}, ${sizeOf(bytes)}, go once their notice is over${first === null ? '' : `, the first at ${first}`}: to keep a factory's, type nemia retention <factory> --succeeded-days never --failed-days never --transcripts-days never`,
-  );
-};
+/** What of ended runs is announced to go: it is met whatever it is, and says how to keep it. */
+const foldersPiece = (toGo: ToGo | undefined) => piece(FOLDERS, 'met', toGoWords(toGo));
 
 /** The machine's wall, with its commands to type; met with none where a person allowed bare, saying who and since when. */
 const wallPiece = (wall: Wall) => {
@@ -993,7 +1008,13 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
     () => harnessPieces(home, memo, facts, wanted, installs),
     () => [...servicePieces(facts), bindPiece(facts)],
     () => machinePieces(home, facts),
-    () => [wallPiece(wall), unsavedPiece(unsaved), foldersPiece(toGoOf(home)), ...needPieces(memo, workflows, untrusted)],
+    () => [
+      wallPiece(wall),
+      unsavedPiece(unsaved),
+      foldersPiece(toGoOf(home)),
+      ...droppedPieces(home, [DEFAULT_NAMESPACE, ...factories.map((f) => f.name)]),
+      ...needPieces(memo, workflows, untrusted),
+    ],
     () => [...repositoryPieces(memo, factories, untrusted), factoryPiece(factories), releasePiece(home, facts)],
   ];
   const pieces: ReadinessPiece[] = [];

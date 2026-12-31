@@ -26,7 +26,9 @@ import { folderMade, leftMsOf, RENEW_MS, settled, signInWatch, synced, type Copy
 import type { HandedToken } from '../mcp-handed.ts';
 import { claudeExecutableOf, SIGN_IN_FOLDER } from '../mcp-sign-in.ts';
 import { claudeMcpStatus } from '../mcp-state.ts';
+import { givesAuthorization } from '../mcp.ts';
 import { tokenFileOf } from '../mcp-token.ts';
+import { serversGiven } from '../secret-env.ts';
 import type { RemoteMcpServer, SpawnRequest } from '../seam.ts';
 import { ownFolderOf } from '../detached/own-folder.ts';
 import { filesOf } from './attached-file.ts';
@@ -155,7 +157,10 @@ const loginHanding = (at: ClaudeHandedAt) =>
     ask: () => (at.asks ?? ASKS).login(at, at.renewMs ?? RENEW_MS),
   }) satisfies Handing<Stored>;
 
-/** A server as a session is handed it, where it is one Claude Code signs in to by itself: remote, and with no helper of its own. */
+/**
+ * A server as a session is handed it, where it is one Claude Code signs in to by itself: remote, and with no helper and no `Authorization`
+ * header of its own.
+ */
 const signsInItself = (server: unknown): server is RemoteMcpServer =>
   typeof server === 'object' &&
   server !== null &&
@@ -163,11 +168,12 @@ const signsInItself = (server: unknown): server is RemoteMcpServer =>
   typeof server.url === 'string' &&
   'type' in server &&
   typeof server.type === 'string' &&
-  !('headersHelper' in server);
+  !('headersHelper' in server) &&
+  !givesAuthorization(server as RemoteMcpServer);
 
-/** Each server of a session that Claude Code signs in to by itself, by name, with its copy and its refresh. */
-const serverHandings = (at: ClaudeHandedAt, config: HarnessArgs | undefined) =>
-  Object.entries(config?.mcp ?? {}).flatMap(([name, server]) => {
+/** Each server of `mcp`, its secrets given, that Claude Code signs in to by itself, by name, with its copy and its refresh. */
+const serverHandings = (at: ClaudeHandedAt, mcp: HarnessArgs['mcp']) =>
+  Object.entries(mcp ?? {}).flatMap(([name, server]) => {
     if (!signsInItself(server)) return [];
     const key = mcpKeyOf(name, server);
     const copy = serverCopy(at.root, key);
@@ -216,7 +222,7 @@ export const withClaudeHanded = async (at: ClaudeHandedAt, r: SpawnRequest) => {
   if (!claudeKeepsFile(at.platform)) return { ...r, ...folders } satisfies SpawnRequest;
   const stored = claudeStored();
   const credentialsFolder = signsInElsewhere(r.config) ? undefined : folderMade(at.root, LOGIN_FOLDER);
-  const servers = serverHandings(at, r.config).filter(
+  const servers = serverHandings(at, serversGiven(r)).filter(
     ({ name, key }) => !Object.hasOwn(r.mcpTokenFiles ?? {}, name) && stored.server(key) !== undefined,
   );
   for (const { copy } of servers) folderMade(path.dirname(copy.file));
@@ -247,7 +253,7 @@ export const claudeHandedOn = (backend: Backend | undefined, at: ClaudeHandedAt)
  * What the tick keeps fresh for the Claude Code tasks in flight: the login's copy and each of their servers', where a walled session was
  * handed one (its folder is there). Each says when it next needs the host, null for never, and how it is brought up to date.
  * @param at Where the copies are made and how Claude Code is asked.
- * @param tasks The working folder and configuration of each Claude Code task in flight.
+ * @param tasks The working folder and configuration of each Claude Code task in flight, its servers' secrets given (`serversNow`).
  */
 export const claudeSourcesOf = (
   at: ClaudeHandedAt,
@@ -255,7 +261,7 @@ export const claudeSourcesOf = (
 ) => {
   if (tasks.length === 0) return [];
   const stored = claudeStored();
-  const servers = tasks.flatMap(({ config }) => serverHandings(at, config));
+  const servers = tasks.flatMap(({ config }) => serverHandings(at, config?.mcp));
   const ours = servers.filter(({ name, server }) => !fs.existsSync(tokenFileOf(at.root, name, server)));
   return [loginHanding(at), ...ours]
     .filter(({ copy }) => fs.existsSync(path.dirname(copy.file)))

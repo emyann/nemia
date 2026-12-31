@@ -118,6 +118,8 @@ export const TABLE_ABOUT: Record<string, string> = {
   run_said: 'The words said to each run, in order, one row for each.',
   runs: 'The runs, one row for each: its record, the columns a list reads, its markers, its status and the revisions that tell a pass the run moved.',
   store_revision: 'The store’s revision counter: its latest revision and the last revision whose old records were cleaned up.',
+  rebuild_owed:
+    'Whether the file is owed a rebuild since an upgrade took values out of its rows: one row until its free pages and its log are cleared.',
   sweeps: 'When the store last swept its old records, and the revision it swept up to.',
 };
 

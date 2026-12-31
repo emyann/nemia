@@ -2,7 +2,8 @@
  * What the copies of Claude Code's own sign-ins rest on (`src/harness/claude/handed.ts`, `docs/harness.md`, *Claude Code's credentials
  * file*), none of it documented, so a bump that moves one fails here and not as a session signed out: the bundled Claude Code finds a
  * server's browser sign-in under `mcpKeyOf`, refreshes it as it connects once it lapses within the margin, and writes the new refresh token
- * in its own file; and it finds a login in a copy that holds no refresh token. Beside them, that nothing a walled session leaves in its
+ * in its own file; it finds a login in a copy that holds no refresh token; and a sign-out clears a sign-in it wrote itself where a header
+ * is given it by a variable's name, whose value it writes nowhere. Beside them, that nothing a walled session leaves in its
  * config folder holds the host that makes it ready, asked of a child so that one held is ended and fails; and a job's conversation
  * through the runner, on the stand-in Claude Code: read while it runs, taken back once nothing of it does, resumed by the next.
  *
@@ -26,6 +27,7 @@ import { readHanded } from '../src/harness/mcp-handed.ts';
 import { claudeExecutableOf } from '../src/harness/mcp-sign-in.ts';
 import { hostBackend } from '../src/harness/host.ts';
 import type { RemoteMcpServer } from '../src/harness/seam.ts';
+import { mcpSignInVerbsOf } from '../src/service/mcp-sign-in.ts';
 import { until, WAITED } from '../src/waits/index.ts';
 
 /** A JSON-RPC message, of which the server reads what it answers by. */
@@ -37,7 +39,10 @@ const answerOf = (m: Message) =>
     ? { protocolVersion: m.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 's', version: '1' } }
     : { tools: [] };
 
-/** A provider that grants `access-2` for `refresh-1`, once, and the MCP server that takes `access-2` alone; the refresh tokens shown. */
+/**
+ * A provider that grants `access-2` for a code, and for `refresh-1`, once, and the MCP server that takes `access-2` alone; the refresh
+ * tokens shown.
+ */
 const provider = async (t: TestContext) => {
   const shown: (string | null)[] = [];
   const server = http.createServer((request, response) => {
@@ -61,7 +66,10 @@ const provider = async (t: TestContext) => {
           token_endpoint_auth_methods_supported: ['none'],
         });
       if (pathname === '/token') {
-        const token = new URLSearchParams(text).get('refresh_token');
+        const form = new URLSearchParams(text);
+        if (form.get('grant_type') === 'authorization_code')
+          return say(200, { access_token: 'access-2', refresh_token: 'refresh-2', token_type: 'Bearer', expires_in: 28_800 });
+        const token = form.get('refresh_token');
         shown.push(token);
         if (token !== 'refresh-1' || shown.length > 1) return say(400, { error: 'invalid_grant' });
         return say(200, { access_token: 'access-2', refresh_token: 'refresh-2', token_type: 'Bearer', expires_in: 28_800 });
@@ -79,6 +87,15 @@ const provider = async (t: TestContext) => {
     return new Promise<void>((resolve) => void server.close(() => resolve()));
   });
   return { url: `http://localhost:${(server.address() as AddressInfo).port}/mcp`, shown };
+};
+
+/** A port of this machine nothing listens on now. */
+const freePort = async () => {
+  const taken = http.createServer();
+  await new Promise<void>((resolve) => taken.listen(0, 'localhost', resolve));
+  const { port } = taken.address() as AddressInfo;
+  await new Promise<void>((resolve) => void taken.close(() => resolve()));
+  return port;
 };
 
 /** Claude Code's credentials folder and a home of scratch, the engine's own for the test, the file holding `stored`. */
@@ -126,6 +143,49 @@ describe('the copies of Claude Code’s own sign-ins, on the real Claude Code', 
     const own = JSON.parse(fs.readFileSync(file, 'utf8')) as { mcpOAuth: Record<string, { refreshToken?: string }> };
     assert.equal(own.mcpOAuth[key]?.refreshToken, 'refresh-2', 'Claude Code’s file holds the new refresh token, under the same key');
   });
+
+  test(
+    'a sign-out clears the sign-in of a server whose header a secret gives, and its value is in no file of Claude Code',
+    WAITED,
+    async (t) => {
+      const { url } = await provider(t);
+      const { root, file } = engineOf(t, {});
+      const folder = path.join(root, 'folder');
+      fs.mkdirSync(folder);
+      const secrets = () => 'a-planted-value';
+      const github: RemoteMcpServer = {
+        type: 'http',
+        url,
+        secretHeaders: { 'x-team': 'a-secret' },
+        oauth: { clientId: 'cid', callbackPort: await freePort() },
+      };
+      const verbs = mcpSignInVerbsOf(
+        { claude: 'claude' },
+        root,
+        undefined,
+        { route: async () => ({ route: 'browser' }) },
+        undefined,
+        secrets,
+      );
+      const started = await Effect.runPromise(verbs.mcpSignIn('github', github, folder));
+      const asked = new URL(started.route === 'browser' ? started.authUrl : '').searchParams;
+      await fetch(`${asked.get('redirect_uri')}?code=c&state=${encodeURIComponent(asked.get('state') ?? '')}`);
+      await until(
+        t,
+        async () => (await Effect.runPromise(verbs.mcpSignInState('github', folder))).state === 'connected',
+        () => 'the sign-in never read connected',
+        { everyMs: 100 },
+      );
+      const keys = () => Object.keys((JSON.parse(fs.readFileSync(file, 'utf8')) as { mcpOAuth?: object }).mcpOAuth ?? {});
+      assert.deepEqual(keys(), [mcpKeyOf('github', { type: 'http', url, headers: { 'x-team': 'a-planted-value' } })]);
+      await Effect.runPromise(verbs.mcpSignOut('github', github, folder));
+      assert.deepEqual(keys(), []);
+      const held = fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+      assert.ok(held.length > 0);
+      for (const { parentPath, name } of held)
+        assert.ok(!fs.readFileSync(path.join(parentPath, name), 'utf8').includes('a-planted-value'), name);
+    },
+  );
 
   test('a login is found in a copy that holds no refresh token', async (t) => {
     const { root } = engineOf(t, { claudeAiOauth: LOGIN });

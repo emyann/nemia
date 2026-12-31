@@ -467,3 +467,15 @@ export const workFilesNow = async (home: string, id: string, folder: string, ste
     copies: kept.flatMap((there) => there.get(rel) ?? []),
   }));
 };
+
+/**
+ * The file a File's record of `namespace` names, as it stands: where it is, its text and its mode; undefined where it is not there.
+ * @param home The store's root folder.
+ * @param namespace The namespace, a factory's name or `default`.
+ * @param id The File's id.
+ */
+export const keptText = (home: string, namespace: string, id: string) => {
+  const file = path.join(home, 'files', namespace, id);
+  if (!fs.existsSync(file)) return undefined;
+  return { file, text: fs.readFileSync(file, 'utf8'), mode: fs.statSync(file).mode & 0o777 };
+};

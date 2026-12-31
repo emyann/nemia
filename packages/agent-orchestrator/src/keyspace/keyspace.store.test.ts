@@ -290,8 +290,11 @@ const BASELINE = 13;
 /** What undoes the days a finished run keeps its folders, as a file of the release before them has none. */
 const NO_RETENTION = 'DROP TABLE retention; ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before;';
 
+/** What takes a file back to before `0031_headers_moved`: nothing says it is owed a rebuild. */
+const NO_OWED = `${NO_RETENTION} DROP TABLE rebuild_owed;`;
+
 /** What takes a file back to before `0030_run_folders`: no row of a folder a run left. */
-const NO_FOLDERS = `${NO_RETENTION} DROP TABLE run_folders;`;
+const NO_FOLDERS = `${NO_OWED} DROP TABLE run_folders;`;
 
 /** What takes a file back to before `0029_product_list`: no mark of a removal asked, and no index of the list's. */
 const NO_LIST = `${NO_FOLDERS} DROP INDEX products_removing_index;
@@ -407,7 +410,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 31);
+    assert.equal(KEYSPACE_SCHEMA, 32);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -807,7 +810,7 @@ describe('the runs that ended before their folders had days', () => {
       db.exec("UPDATE runs SET state = 'finished', phase = 'succeeded', teardown_due = NULL WHERE name = 'landed'");
       db.exec("UPDATE runs SET state = 'waiting', phase = 'failed', teardown_due = NULL WHERE name = 'failed'");
       db.exec("UPDATE runs SET state = 'inFlight', phase = 'running', teardown_due = NULL WHERE name = 'open'");
-      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 30');
+      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 31');
     } finally {
       db.close();
     }

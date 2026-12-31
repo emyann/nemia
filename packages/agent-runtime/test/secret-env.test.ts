@@ -178,10 +178,11 @@ describe('a held session given a secret: no file keeps its value, and a session 
   let scope!: Scope.Closeable;
   let asks = 0;
   const values = ['held-value-1', 'held-value-2', 'server-value-1', 'server-value-2'];
-  const serverSeen = () => {
+  const serverSeen = (name = 'notes') => {
     const asked = lines(dir, 'initialize.jsonl').at(-1) as { mcpServers?: Record<string, unknown> } | undefined;
-    return asked?.mcpServers?.['notes'];
+    return asked?.mcpServers?.[name];
   };
+  const apiWith = (value: string) => ({ type: 'http', url: 'http://127.0.0.1:9/mcp', headers: { Authorization: value, team: 'x' } });
   const built = () =>
     builtEngine(
       EngineService.layer({
@@ -212,7 +213,10 @@ describe('a held session given a secret: no file keeps its value, and a session 
         config: {
           env: { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify({ turns: 'many' }) },
           secretEnv: { S: 'one' },
-          mcp: { notes: { command: 'true', env: { LEVEL: 'info' }, secretEnv: { TOKEN: 'two' } } },
+          mcp: {
+            notes: { command: 'true', env: { LEVEL: 'info' }, secretEnv: { TOKEN: 'two' } },
+            api: { type: 'http', url: 'http://127.0.0.1:9/mcp', headers: { team: 'x' }, secretHeaders: { Authorization: 'three' } },
+          },
         },
       }),
     );
@@ -237,6 +241,7 @@ describe('a held session given a secret: no file keeps its value, and a session 
   });
   s.test("a value its MCP server names is on that server alone, not in the session's own environment", () => {
     assert.deepEqual(serverSeen(), { command: 'true', env: { LEVEL: 'info', TOKEN: 'server-value-1' } });
+    assert.deepEqual(serverSeen('api'), apiWith('server-value-1'), 'a header, whole, among the plain ones');
     assert.ok(!fs.readFileSync(path.join(dir, 'env.json'), 'utf8').includes('server-value-1'));
     assert.ok(!fs.readFileSync(path.join(dir, 'argv.jsonl'), 'utf8').includes('server-value-1'));
   });
@@ -251,6 +256,7 @@ describe('a held session given a secret: no file keeps its value, and a session 
     await idleOn(sub, 'held-value-2');
     assert.equal(runNow()?.sessionId, before);
     assert.deepEqual(serverSeen(), { command: 'true', env: { LEVEL: 'info', TOKEN: 'server-value-2' } }, 'its server too');
+    assert.deepEqual(serverSeen('api'), apiWith('server-value-2'));
     assert.equal((await Effect.runPromise(engine.view(id))).state.attempts.length, 1, 'the same attempt');
     assert.deepEqual(holdingAny(root, values), []);
   });

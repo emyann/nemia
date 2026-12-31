@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import { ReadRefusal, UnreadAnswer } from '../src/lib/api/read.ts';
 import { cardQuery, inboxPageQuery, type InboxCardPage, type InboxPage } from '../src/lib/api/inbox.ts';
 import { ceilingsQuery, type Ceilings } from '../src/lib/api/ceilings.ts';
-import { HEADER_MASK } from 'objects';
 import {
   clearCostLine,
   clearRules,
@@ -323,7 +322,7 @@ describe("the factories are read as objects and made the pages' view: the Factor
   });
 });
 
-test("a factory's servers are McpServer objects beside Nemia's builtin ones, each header masked, and the mask is sent back as it came", async (t) => {
+test("a factory's servers are McpServer objects beside Nemia's builtin ones, each header sent back as it came", async (t) => {
   const sent = serving(t, (url, method) => {
     if (url.startsWith('/api/namespaces/mill/mcpservers') && method === 'GET')
       return mcpServerList(
@@ -339,8 +338,8 @@ test("a factory's servers are McpServer objects beside Nemia's builtin ones, eac
   assert.deepEqual(
     read.servers.map((one) => [one.name, one.state, one.tools, one.headers]),
     [
-      ['github', 'connected', 3, { 'X-MCP-Toolsets': HEADER_MASK }],
-      ['linear', null, undefined, { 'X-MCP-Toolsets': HEADER_MASK }],
+      ['github', 'connected', 3, { 'X-MCP-Toolsets': 'actions,repos' }],
+      ['linear', null, undefined, { 'X-MCP-Toolsets': 'actions,repos' }],
     ],
   );
   assert.deepEqual(
@@ -358,7 +357,7 @@ test("a factory's servers are McpServer objects beside Nemia's builtin ones, eac
   assert.deepEqual(sent.at(-1), {
     method: 'PUT',
     url: '/api/namespaces/mill/mcpservers/github',
-    body: { type: 'http', url: 'https://api.githubcopilot.com/mcp/', headers: { 'X-MCP-Toolsets': HEADER_MASK } },
+    body: { type: 'http', url: 'https://api.githubcopilot.com/mcp/', headers: { 'X-MCP-Toolsets': 'actions,repos' } },
   });
 });
 

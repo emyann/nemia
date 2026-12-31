@@ -27,10 +27,10 @@ export const declarationOf = (harness: string | undefined) => {
 };
 
 /**
- * Whether harness `harness` can give an MCP server it starts a value of a Secret (`serverSecretEnv`), and no other process of it. Pure.
+ * Whether harness `harness` can give an MCP server it starts a value of a Secret (`serverSecrets`), and no other process of it. Pure.
  * @param harness The harness's name, or undefined for the default one.
  */
-export const givesServersSecrets = (harness: string | undefined) => declarationOf(harness)?.can.includes('serverSecretEnv') ?? false;
+export const givesServersSecrets = (harness: string | undefined) => declarationOf(harness)?.can.includes('serverSecrets') ?? false;
 
 /**
  * Whether a task on harness `harness` runs an agent's session, which costs something: false only for one the runtime declares runs no

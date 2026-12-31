@@ -53,7 +53,7 @@ keychain can take its place. A value is written and never read back: a read is b
 
 - **`secretUsers` is the one list of what names a key** (`src/secret/users.verb.ts`): the read, a removal's answer and the wait of a step
   all ask it, and `awaitedUses` (`contracts/secret-awaited.contract.ts`) which of them have no value.
-- **What names a key**: a local server's `env`, a step's, a command node's and each check's, and one command asked by a person
+- **What names a key**: a local server's `env`, a remote one's `headers`, a step's, a command node's and each check's, and one command asked by a person
   (`nemia exec --secret`). One reader of the reference (`src/secret/reference.ts`), one judge of a variable (`variableRefusal`,
   `contracts/step-variable.contract.ts`). A step is not given its checks' variables, nor a check its step's.
 - **Only a workflow of the factory's tree, of the store or of Nemia's own may name one** (`namesSecrets`): a repository's branch could write

@@ -587,9 +587,6 @@ export const RUN_CAUSES = [
 /** One of `RUN_CAUSES`. */
 export type RunCause = (typeof RUN_CAUSES)[number];
 
-/** What an MCP server's header value is served as: never a value a header is sent with. Sent back, it keeps the stored value. */
-export const HEADER_MASK = '********';
-
 /** Where a step's agent came from: its own file's `agent:`, the factory's hire, neither, or both, which a start refuses. */
 export const FILL_ORIGINS = ['step', 'factory', 'unfilled', 'refused'] as const;
 

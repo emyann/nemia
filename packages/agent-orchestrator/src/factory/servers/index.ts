@@ -3,10 +3,13 @@
  */
 export {
   factoryServerRefusal,
+  headersFacts,
   isLocalServer,
+  reachedServer,
   serverFacts,
   serverNameRefusal,
   serverRead,
+  serverSecrets,
   type FactoryServer,
   type FactoryServers,
   type HandedServer,

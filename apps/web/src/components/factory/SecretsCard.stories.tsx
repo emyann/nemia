@@ -65,6 +65,7 @@ const BOTH = [
 
 /** No Secret set, none named. */
 export const Empty: Story = {
+  tags: ['network'],
   parameters: served(),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(within(canvasElement).getByText('No secrets')).toBeVisible());
@@ -73,6 +74,7 @@ export const Empty: Story = {
 
 /** Two Secrets: a key set and unused, one set and used, and one awaited. */
 export const Kept: Story = {
+  tags: ['network'],
   parameters: served(...BOTH),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
@@ -84,6 +86,7 @@ export const Kept: Story = {
 
 /** The same at a phone's width: a key's parts stack, and nothing is cut. */
 export const Narrow: Story = {
+  tags: ['network'],
   ...Kept,
   render: (args) => (
     <div style={{ width: 328 }}>
@@ -115,6 +118,7 @@ export const Removing: Story = {
 
 /** A Secret removed leaves the card, and the others stay. */
 export const Removed: Story = {
+  tags: ['network'],
   parameters: served(...BOTH),
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Remove github' }));
@@ -127,6 +131,7 @@ export const Removed: Story = {
 
 /** The value is held by the open dialog alone: closed and opened again, its field is empty. */
 export const ValueForgotten: Story = {
+  tags: ['network'],
   parameters: served(...BOTH),
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement);

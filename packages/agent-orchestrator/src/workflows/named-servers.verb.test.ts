@@ -132,6 +132,20 @@ describe('a server that names a Secret is refused where a step on Codex would be
     fs.writeFileSync(path.join(workflows, 'agents', 'seer.md'), agentNaming('a').replace('claude', 'codex'));
     assert.equal((await refusalOf(FACTORY_HIRE.handler({ factory: 'hired', step: 'dev/open', agent: 'seer' }))).kind, 'Invalid');
   });
+  test('REFUSED: an Agent put on Codex that fills a step whose own line names it', async () => {
+    factory('filled');
+    writeFactoryServers(ROOT, 'filled', { a: secretive });
+    await run(objectWritten(PLACE, 'filled', onClaude));
+    const agent = (harness: string) =>
+      ({
+        kind: 'Agent',
+        metadata: { name: 'scout' },
+        verb: 'update',
+        spec: { keys: { harness }, instructions: 'Look.' },
+      }) satisfies ProposedObject;
+    assert.equal((await refusalOf(objectWritten(PLACE, 'filled', agent('codex')))).kind, 'Invalid');
+    await run(objectWritten(PLACE, 'filled', agent('claude')));
+  });
   test('REFUSED: a server that starts naming one while a step on Codex names the server', async () => {
     factory('later');
     await run(objectWritten(PLACE, 'later', codex));

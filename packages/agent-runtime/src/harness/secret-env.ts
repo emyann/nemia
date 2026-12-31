@@ -17,7 +17,10 @@ import type { McpServer, RunnerOps, SpawnRequest } from './seam.ts';
  * What the engine gives a session's secret: the value of the secret `name` for the task `task`, or `undefined` where it has none.
  * Asked at every spawn and each time a held session is taken up, and kept nowhere.
  */
-export type Secrets = (name: string, task: string) => string | undefined;
+export type Secrets = ((name: string, task: string) => string | undefined) & {
+  /** What a person does where the secret `name` has no value, said in place of the engine's own words. */
+  readonly absent?: (name: string) => string | undefined;
+};
 
 /**
  * Whether the session starts with every variable its task names, or is refused naming each whose secret was not given.
@@ -119,7 +122,10 @@ export const secretsGiven = (secrets: Secrets | undefined, r: SpawnRequest) => {
   const asked: SecretAsked[] = named.map(({ variable, secret }) => ({ variable, secret, value: secrets?.(secret, task) }));
   const decided = secretEnvOf(asked);
   if (decided.kind === 'refused') {
-    const missing = asked.filter((a) => a.value === undefined).map((a) => `\`${a.variable}\` names the secret ${a.secret}`);
+    const absent = asked.filter((a) => a.value === undefined);
+    const said = absent.map((a) => secrets?.absent?.(a.secret));
+    if (said.every((words) => words !== undefined)) return { kind: 'refused', message: `${said.join('; ')}.` } satisfies SecretsGiven;
+    const missing = absent.map((a) => `\`${a.variable}\` names the secret ${a.secret}`);
     return {
       kind: 'refused',
       message: `${missing.join(', ')}, which the engine gave no value for. Give \`Engine.layer\` a \`secrets\` that answers for it, or take \`secretEnv\` off the task.`,

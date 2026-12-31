@@ -25,6 +25,7 @@ import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { teamCopy } from './team.ts';
 import { templated as programsAt, seededClock } from './templated.ts';
+import { secretFiles } from '../src/secret/secret.store.ts';
 import { checkedTree, packageSkillNames } from '../src/template/template.store.ts';
 import { dropRecord, factoryText, plantKey, readFactoriesAt, readFactoryAt, recordRevision, recordText } from '../testing.ts';
 import { appliedDir, treeDir } from '../src/factory/applied/applied.store.ts';
@@ -205,9 +206,12 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     fs.rmSync(again);
   });
   s.test("apply of the archive with --set files only the factory's record, and trusts the repository it names", async () => {
+    const { secrets } = secretFiles(ROOT);
+    secrets.set('trip', 'left', 'token', 'old', '2026-12-31T00:00:00.000Z');
     const made = (await stage.main(['factory', 'add', 'trip', '--template', archive, '--volume', `${repo}:rw`, '--set', 'budget=7'])) as {
       trusts: ReadonlyArray<{ place: string; wrote?: boolean }>;
     };
+    assert.deepEqual(secrets.keys('trip'), [], 'a Secret a factory removed under that name left is not handed on');
     assert.deepEqual(
       (fs.existsSync(FACTORIES) ? (fs.readdirSync(FACTORIES, { recursive: true }) as string[]) : []).filter((f) => f.startsWith('trip')),
       ['trip', 'trip/harness', 'trip/skills.json', 'trip/harness/claude', 'trip/harness/claude/.claude.json'],

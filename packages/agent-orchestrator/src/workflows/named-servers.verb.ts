@@ -198,8 +198,8 @@ const takesSecret = (server: NonNullable<ServerNow>) => 'env' in server && secre
 
 /**
  * Refuse (`Invalid`) the write of an agent or of a server that leaves a step of `factory` on a harness which cannot give the server it
- * names
- * the Secret the server takes (`secretsKept`): the steps `object` reaches, read with all its proposal writes.
+ * names the Secret the server takes (`secretsKept`): each step the agent fills, whichever line names the server, or each that names the
+ * server, read with all its proposal writes.
  * @param factory The factory the object is written into.
  * @param object The object written: an Agent, an McpServer or a LibraryAdd.
  * @param objects Every object of its proposal, itself among them.
@@ -210,17 +210,15 @@ export const secretStepsJudged = Effect.fnUntraced(function* (
   objects: readonly ProposedObject[] = [object],
 ) {
   if (factory === DEFAULT_NAMESPACE) return;
-  const reached =
-    object.kind === 'Agent' ? agentWritten(object).servers : [object.kind === 'McpServer' ? object.metadata.name : serverAdded(object)];
+  const written = object.kind === 'McpServer' ? object.metadata.name : object.kind === 'Agent' ? undefined : serverAdded(object);
   const servers = yield* serversNow(factory, objects);
-  const taking = reached.filter((name) => {
-    const server = name === undefined ? undefined : servers.get(name);
-    return server !== undefined && takesSecret(server);
-  });
+  const taking = [...servers].flatMap(([name, server]) =>
+    server !== undefined && takesSecret(server) && (object.kind === 'Agent' || name === written) ? [name] : [],
+  );
   const filed = taking.length === 0 ? undefined : yield* factoryOrNone(factory);
   if (filed === undefined) return;
   const named = yield* stepsNamingServers(filed, besideOf(objects));
-  const steps = named.filter(({ server }) => taking.includes(server));
+  const steps = named.filter(({ server, agent }) => taking.includes(server) && (object.kind !== 'Agent' || agent === object.metadata.name));
   yield* secretsKept(
     factory,
     object,

@@ -62,7 +62,7 @@ let servers = [];
 const worked = () => {
   if (!fs.existsSync(path.join(out, 'go')) || !fs.existsSync(path.join(out, 'server.json'))) return void setTimeout(worked, 25);
   line({ type: 'result', subtype: 'success', is_error: false, session_id: '5ec2e7000000000000000001', num_turns: 1, result: 'done', total_cost_usd: 0,
-    structured_output: { apiVersion: 'nemia/v1', outcome: 'done', summary: 'looked', body: null, artifacts: [], needs: null } });
+    structured_output: { apiVersion: 'nemia/v1', outcome: 'done', summary: 'looked', body: null, artifacts: [], needs: null, ...(fs.existsSync(path.join(out, 'again')) ? { again: true } : {}) } });
 };
 const taken = (said) => {
   if (said.type === 'control_request') {
@@ -221,6 +221,10 @@ describe("a Secret's value reaches the process of the server that names it, and 
       assert.deepEqual(
         (await over(e, e.view(task))).state.attempts.map(({ reason }) => reason),
         ['unstartable'],
+      );
+      assert.ok(
+        JSON.stringify((await over(e, e.view(task))).state.attempts).includes(`nemia factory secret set ${DEFAULT_NAMESPACE} github token`),
+        'the refusal says the command that sets the key',
       );
       assert.equal(fs.existsSync(path.join(files(), 'server.json')), false);
       await advanced();

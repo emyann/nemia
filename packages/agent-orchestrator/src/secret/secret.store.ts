@@ -48,14 +48,18 @@ const named = (factory: string, name: string, key?: string) => {
   if (key !== undefined && !SECRET_NAME.test(key)) throw nameRefusal('key', factory);
 };
 
+/** Whether a read failed since nothing is there, the one failure that says a Secret has no value. */
+const isAbsent = (e: unknown) => e instanceof Error && 'code' in e && e.code === 'ENOENT';
+
 /** What the Secret's file holds, or undefined where there is none; a file that does not read is refused by its path, never by its text. */
 const readSecret = (home: string, factory: string, name: string) => {
   const file = secretFile(home, factory, name);
   let text: string;
   try {
     text = fs.readFileSync(file, 'utf8');
-  } catch {
-    return undefined;
+  } catch (e) {
+    if (isAbsent(e)) return undefined;
+    throw e;
   }
   const read = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(SecretFile))(text));
   if (read !== undefined) return read;
@@ -69,8 +73,9 @@ const readSecret = (home: string, factory: string, name: string) => {
 const namesIn = (dir: string) => {
   try {
     return fs.readdirSync(dir);
-  } catch {
-    return [];
+  } catch (e) {
+    if (isAbsent(e)) return [];
+    throw e;
   }
 };
 
@@ -128,8 +133,9 @@ export const secretFiles = (home: string) => ({
     /** One key and its value removed: `NotFound` where it has none. */
     unset: (factory: string, name: string, key: string) => {
       named(factory, name, key);
-      const { [key]: gone, ...left } = readSecret(home, factory, name) ?? {};
-      if (gone !== undefined) return written(home, factory, name, left);
+      const held = readSecret(home, factory, name) ?? {};
+      const { [key]: _, ...left } = held;
+      if (Object.hasOwn(held, key)) return written(home, factory, name, left);
       throw new NotFound({
         message: `the Secret ${name} of ${factory} has no value under ${key}. Nothing was removed.`,
         details: { kind: 'Secret', name, remedies: secretFixes(factory, name) },
@@ -175,6 +181,17 @@ export const secretValueAt = (home: string, secret: string) => {
   } catch {
     return undefined;
   }
+};
+
+/**
+ * What a person does where the engine's secret `secret` names a key of a factory's Secret that has no value: the Secret, the key and the
+ * command that sets it; undefined for any other name.
+ * @param secret The name the engine asked by.
+ */
+export const secretAbsent = (secret: string) => {
+  const [factory, name, key] = secret.startsWith(ENGINE_SECRET) ? secret.slice(ENGINE_SECRET.length).split('/') : [];
+  if (factory === undefined || name === undefined || key === undefined) return undefined;
+  return `the Secret ${name} of ${factory} has no value under ${key}: nemia factory secret set ${factory} ${name} ${key}, the value on stdin`;
 };
 
 /** The Secret door's shape: the files' methods, each an Effect. */

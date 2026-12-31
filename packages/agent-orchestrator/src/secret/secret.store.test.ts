@@ -39,6 +39,16 @@ test('a key is replaced, a key is removed, and the last one takes the file with 
   assert.equal(secrets.remove('shop', 'github'), false);
 });
 
+test('REFUSED: a Secret whose file cannot be read is not said to hold no key, and an inherited name is no key of it', () => {
+  const home = scratch('wf-secret-unread-');
+  const { secrets } = secretFiles(home);
+  secrets.set('mill', 'github', 'token', 'one', '2026-12-31T00:00:00.000Z');
+  assert.throws(() => secrets.unset('mill', 'github', 'constructor'), /no value under constructor/);
+  fs.mkdirSync(path.join(home, 'secrets', 'mill', 'unread'));
+  assert.throws(() => secrets.keys('mill'), { code: 'EISDIR' });
+  assert.throws(() => secrets.set('mill', 'unread', 'token', 'two', '2026-12-31T00:00:00.000Z'), { code: 'EISDIR' });
+});
+
 test('REFUSED: a name or a key that is no name of a file', () => {
   const root = home();
   const { secrets } = secretFiles(root);

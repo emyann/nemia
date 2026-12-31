@@ -294,6 +294,10 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
       assert.equal(typed.code, 2, 'a value typed as an argument is refused');
       const empty = await nemia(['factory', 'secret', 'set', 'mill', 'github', 'token'], '\n');
       assert.equal(empty.code, 2);
+      const terminal = { NODE_OPTIONS: '--import=data:text/javascript,process.stdin.isTTY=true' };
+      const shown = await nemia(['factory', 'secret', 'set', 'mill', 'github', 'shown'], `${VALUE}\n`, terminal);
+      assert.equal(shown.code, 2, 'a value typed at a terminal is refused');
+      assert.doesNotMatch(await out(['get', 'secrets', '-n', 'mill', '-o', 'json']), /shown/);
       const removed = await nemia(['factory', 'secret', 'unset', 'mill', 'github', 'token']);
       assert.equal(removed.code, 0, removed.err);
       assert.equal((await nemia(['delete', 'secrets/github', '-n', 'mill'])).code, 2, 'nothing is left of it');

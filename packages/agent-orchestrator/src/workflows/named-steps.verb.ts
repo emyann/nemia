@@ -101,7 +101,7 @@ export const stepsNamingServers = Effect.fnUntraced(function* (factory: Factory,
   const after = factoryAfter(factory, beside);
   const repo = workedOn(after)[0] ?? after.tree;
   const places = { home, ...(repo === undefined ? {} : { repo }) };
-  const named: { workflow: string; step: string; server: string; harness: string | undefined }[] = [];
+  const named: { workflow: string; step: string; server: string; agent: string | undefined; harness: string | undefined }[] = [];
   for (const { dir, workflow } of workflowsFilled(repo, home, after)) {
     if (beside.written.has(workflow)) continue;
     const agents = yield* door.found({ dir, places });
@@ -111,9 +111,10 @@ export const stepsNamingServers = Effect.fnUntraced(function* (factory: Factory,
         tried(() => stepRead({ name: step, text })),
         () => ({ agent: undefined, servers: [], harness: undefined }),
       );
-      const given = agentGives(hires[step] ?? agent, beside.agents, agents);
+      const filledBy = hires[step] ?? agent;
+      const given = agentGives(filledBy, beside.agents, agents);
       for (const server of new Set([...given.servers, ...servers]))
-        named.push({ workflow, step, server, harness: harness ?? given.harness });
+        named.push({ workflow, step, server, agent: filledBy, harness: harness ?? given.harness });
     }
   }
   return named;

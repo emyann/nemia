@@ -205,7 +205,7 @@ export function FactoryServers({ name }: { name: string }) {
             pending={change.isPending}
             removing={change.isPending && change.variables.kind === 'remove' ? change.variables.server : undefined}
             onRemove={(server) => ask({ kind: 'remove', server })}
-          />{' '}
+          />
           <ServerForm
             builtin={data.builtin}
             recorded={servers}

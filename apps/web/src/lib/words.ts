@@ -5,7 +5,15 @@
  * `status.ts` reads a step's codes into its state, `runWords.ts` and `stepPart.ts` compose; each reads its words from here. No word here is
  * the runtime's: a person hovering over a chip reads what the state means to them, never how it is kept.
  */
-import type { AccessMode, CatalogTrust, Program, ProposalPhase, RetentionClock } from 'objects';
+import {
+  type AccessMode,
+  bytesWords,
+  type CatalogTrust,
+  type FactoryRetention,
+  type Program,
+  type ProposalPhase,
+  type RetentionClock,
+} from 'objects';
 import type { DutySaid, WorktreeSaid } from '../../contracts/run-owes.contract.ts';
 import type { CardState } from './api/inbox.ts';
 import type { RunOutcome } from './api/runs.ts';
@@ -405,6 +413,30 @@ export const KEPT_WORDS = {
   failed: 'Folders after failure',
   transcripts: 'Transcripts',
 } as const satisfies Record<RetentionClock, string>;
+
+/** Runs past their days and the disk they take, as a dry run counts them. */
+type Past = FactoryRetention['past'];
+
+/**
+ * How many runs are past a factory's days already, and what they take: the size left out while none is measured.
+ * @param past The runs and their bytes.
+ */
+export const pastWords = ({ runs, bytes }: Past) => {
+  if (runs === 0) return 'No run is past these days.';
+  const size = bytes > 0 ? `, ${bytesWords(bytes)},` : '';
+  return runs === 1 ? `1 run${size} is past these days.` : `${runs} runs${size} are past these days.`;
+};
+
+/**
+ * How much more goes than with the days a factory keeps now, or null where nothing more does.
+ * @param more The runs newly past their days, and the bytes that are.
+ */
+export const moreWords = ({ runs, bytes }: Past) => {
+  if (runs <= 0 && bytes <= 0) return null;
+  const size = bytes > 0 ? bytesWords(bytes) : null;
+  if (runs <= 0) return `${size} more than with the saved days.`;
+  return `${runs} more ${runs === 1 ? 'run' : 'runs'}${size === null ? '' : `, ${size},`} than with the saved days.`;
+};
 
 /**
  * When an ended run's worktree or work folder goes, as its row says it.

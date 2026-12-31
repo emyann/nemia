@@ -29,7 +29,9 @@ import {
 } from '../harness/mcp-sign-in.ts';
 import { deviceCodeOf, pollOnce, routeOf, type DeviceCode, type SignInRoute } from '../harness/mcp-device.ts';
 import { dropToken, holdToken } from '../harness/mcp-token.ts';
+import { givesAuthorization } from '../harness/mcp.ts';
 import type { RemoteMcpServer } from '../harness/seam.ts';
+import { serversNow, unansweredWords, type Secrets } from '../harness/secret-env.ts';
 import { verbHarnessOf, type HarnessDeclared } from '../harness/declaration.ts';
 import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import { callbackRefusal, pastedOf, redirectOf, redirectUriOf, type CallbackRefusal } from '../harness/mcp-callback.ts';
@@ -193,6 +195,10 @@ const signInRefused = (name: unknown, server: unknown, noClaude: () => string | 
   return unsupported === undefined ? undefined : ({ message: unsupported, reason: 'Unsupported' } as const);
 };
 
+/** Why the server `name` is not signed in to: its `Authorization` header is what signs it in, and a sign-in would never be read. */
+const authorizedByHeader = (name: string) =>
+  `\`${name}\` is given its \`Authorization\` header, which is how it signs in: there is no sign-in to make. Take the header off it to sign in here instead.`;
+
 /** Why the server `name` cannot be signed in to by the browser: its provider offers no code, and it names no callback port. */
 const noCallbackPort = (name: string) =>
   `\`${name}\` signs in by the browser, which needs a callback port, and it names none. Give it \`oauth: { "clientId": "…", "callbackPort": 8791 }\`, as its app is registered.`;
@@ -272,10 +278,16 @@ const cliFor = (seams: SignInSeams, executable: string | undefined, harnessBin: 
  * Claude Code's sign-in of `server` cleared in `cwd` by `cli`, under the harness folder `folder`, or why not: no CLI was found, or the
  * remove failed.
  */
-const clearedFromClaude = async (cli: McpCli | string, name: string, server: RemoteMcpServer, cwd: string, folder: string | undefined) => {
+const clearedFromClaude = async (
+  cli: McpCli | string,
+  name: string,
+  { recorded, given }: { readonly recorded: RemoteMcpServer; readonly given: RemoteMcpServer },
+  cwd: string,
+  folder: string | undefined,
+) => {
   if (typeof cli === 'string') return cli;
   mkdirSync(cwd, { recursive: true });
-  return clearSignIn(cli, name, server, cwd, folder);
+  return clearSignIn(cli, name, recorded, cwd, folder, given.headers);
 };
 
 /**
@@ -366,6 +378,7 @@ const refuseHeld = (message: string) => refuse(message, 'Held');
  * @param executable The harness program a browser sign-in runs, or undefined to look for one.
  * @param seams What a test gives in place of the real program and the provider's metadata; none by default.
  * @param harnessBin The folder the harness's program is looked for in first, or undefined for none.
+ * @param secrets What the engine gives for a secret a header names, or undefined for none.
  */
 export const mcpSignInVerbsOf = (
   harnesses: Record<string, HarnessConfig>,
@@ -373,8 +386,15 @@ export const mcpSignInVerbsOf = (
   executable: string | undefined,
   seams: SignInSeams = {},
   harnessBin?: string,
+  secrets?: Secrets,
 ) => {
   const signIns = signInsHeld();
+  const valued = Effect.fnUntraced(function* (name: string, recorded: RemoteMcpServer) {
+    const { servers, unanswered } = serversNow(secrets, { [name]: recorded });
+    const given = servers[name];
+    if (given === undefined || !('url' in given)) return yield* refuse(unansweredWords(secrets, unanswered));
+    return given;
+  });
   const devices = devicesHeld(signIns, root, seams.pace ?? 1);
   const { byPort, claimed, waitsOn, portOf, settle, cancel } = portsHeld(signIns);
   const cwd = path.join(root, SIGN_IN_FOLDER);
@@ -410,10 +430,12 @@ export const mcpSignInVerbsOf = (
     }).pipe(Effect.ensuring(Effect.sync(() => claimed.delete(port))));
   });
 
-  const mcpSignIn = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder?: string) {
+  const mcpSignIn = Effect.fnUntraced(function* (name: string, recorded: RemoteMcpServer, folder?: string) {
     const key = signInKeyOf(name, folder);
-    const refused = signInRefused(name, server, noClaude);
+    const refused = signInRefused(name, recorded, noClaude);
     if (refused) return yield* refuse(refused.message, refused.reason);
+    if (givesAuthorization(recorded)) return yield* refuse(authorizedByHeader(name));
+    const server = yield* valued(name, recorded);
     const clientId = server.oauth?.clientId;
     if (clientId === undefined) return yield* refuse(noClient(name), 'BadArgument');
     if (signInMove(signIns.read(key).state, 'start').kind === 'refused' || !devices.claim(key)) {
@@ -428,9 +450,9 @@ export const mcpSignInVerbsOf = (
   const mcpSignInState = (name: string, folder?: string) =>
     Effect.sync(() => signIns.read(signInKeyOf(name, folder))) satisfies Effect.Effect<McpSignInState>;
 
-  const mcpSignOut = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder?: string) {
+  const mcpSignOut = Effect.fnUntraced(function* (name: string, recorded: RemoteMcpServer, folder?: string) {
     const key = signInKeyOf(name, folder);
-    const refused = signInRefused(name, server, noClaude);
+    const refused = signInRefused(name, recorded, noClaude);
     if (refused) return yield* refuse(refused.message, refused.reason);
     const ends = SIGN_OUT_ENDS[signIns.read(key).state];
     const port = portOf(key);
@@ -441,9 +463,10 @@ export const mcpSignInVerbsOf = (
       return { ended: ends } satisfies McpSignedOut;
     }
     if (port !== undefined) return yield* refuseHeld(`${waitsOn(port)}: it is being started. Ask again in a moment.`);
+    const given = yield* valued(name, recorded);
     signIns.move(key, 'sign-out');
-    if (dropToken(root, name, server)) return { ended: ends } satisfies McpSignedOut;
-    const why = yield* Effect.promise(() => clearedFromClaude(cliFor(seams, executable, harnessBin), name, server, cwd, folder));
+    if (dropToken(root, name, given)) return { ended: ends } satisfies McpSignedOut;
+    const why = yield* Effect.promise(() => clearedFromClaude(cliFor(seams, executable, harnessBin), name, { recorded, given }, cwd, folder));
     if (why) return yield* refuse(why);
     return { ended: ends } satisfies McpSignedOut;
   });

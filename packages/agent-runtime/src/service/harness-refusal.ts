@@ -40,9 +40,12 @@ type Asked = {
 const commandKeyOf = (spec: Filed) =>
   (['command', 'niceness', 'terminationMessagePath'] as const).find((k) => spec.config?.[k] !== undefined);
 
-/** The first local MCP server of a task that names a secret, or undefined. */
+/** What the first MCP server of a task that names a secret names one for, as `<server>.secretEnv` or `<server>.secretHeaders.<header>`. */
 const secretServerOf = (spec: Filed) =>
-  Object.entries(spec.config?.mcp ?? {}).find(([, server]) => 'command' in server && server.secretEnv !== undefined)?.[0];
+  Object.entries(spec.config?.mcp ?? {}).flatMap(([name, server]) => {
+    if ('command' in server) return server.secretEnv === undefined ? [] : [`${name}.secretEnv`];
+    return Object.keys(server.secretHeaders ?? {}).map((header) => `${name}.secretHeaders.${header}`);
+  })[0];
 
 /** The capability a mount asks, by its mode. */
 const mountWord = (mount: { readOnly?: boolean }) => (mount.readOnly ? 'readOnlyMount' : 'writableMount');
@@ -84,7 +87,7 @@ const mayAskWords = (spec: Filed, held: boolean) =>
  * 4. a `codex`: its session would start without the trust it names;
  * 5. a `command`, a `niceness` or a `terminationMessagePath`: its session would run something else than the process they name;
  * 6. an `env` on a harness that spawns no process of the session's own;
- * 7. a `secretEnv` on a local MCP server, on a harness that would put its value where others read it, a command line;
+ * 7. a `secretEnv` on a local MCP server or a `secretHeaders` on a remote one, on a harness that would put its value where others read it, a command line;
  * 8. a mount in `mounts` on a harness that does not hold its mode: its session would not reach the folder as asked;
  * 9. a `callAdmission` on a harness that runs no command before a call: its session would make every call unadmitted;
  * 10. a `harnessFolder`: its session would run under the harness's own folder, whatever the task says;
@@ -150,11 +153,11 @@ const ASKED: readonly Asked[] = [
     },
   },
   {
-    words: ['serverSecretEnv'],
-    asks: (spec) => askedIf(secretServerOf(spec) !== undefined, 'serverSecretEnv'),
+    words: ['serverSecrets'],
+    asks: (spec) => askedIf(secretServerOf(spec) !== undefined, 'serverSecrets'),
     says: (spec) =>
-      `\`mcp.${secretServerOf(spec)}.secretEnv\` gives a server's process a secret, and the \`${spec.harness}\` harness has no way to hand one over that other users of the machine cannot read.`,
-    fix: { leave: (spec) => `leave \`mcp.${secretServerOf(spec)}.secretEnv\` off`, none: () => 'gives a server a secret' },
+      `\`mcp.${secretServerOf(spec)}\` gives a server a secret, and the \`${spec.harness}\` harness has no way to hand one over that other users of the machine cannot read.`,
+    fix: { leave: (spec) => `leave \`mcp.${secretServerOf(spec)}\` off`, none: () => 'gives a server a secret' },
   },
   {
     words: ['readOnlyMount', 'writableMount'],

@@ -91,10 +91,30 @@ const sdkBundledClaude = (from: string) => {
   }
 };
 
+/** The headers of `server` in the order its bytes list them, each with the variable its value is in where a secret gives it. */
+const headersAdded = (server: RemoteMcpServer) => {
+  const secret = server.secretHeaders ?? {};
+  const { headers = {} } = mcpServerOf({ type: server.type, url: server.url, headers: { ...server.headers, ...secret } });
+  return Object.entries(headers).map(([name, value], n) =>
+    Object.hasOwn(secret, name) ? { name, variable: `AE_MCP_HEADER_${n}` } : { name, value },
+  );
+};
+
+/** The value of each header a secret gives `server`, by the variable `mcpAddArgs` writes in its place. */
+const headersEnv = (server: RemoteMcpServer, values: Readonly<Record<string, string>>) =>
+  Object.fromEntries(
+    headersAdded(server).flatMap(({ name, variable }) => {
+      const value = values[name];
+      return variable === undefined || value === undefined ? [] : [[variable, value]];
+    }),
+  );
+
 /**
  * The argv of `claude mcp add` for `server` under `name`, as `mcpServerOf` hands its bytes — the headers in its order, which is the
  * order the key is computed over. The headers come before the other options, never last: `--header` takes many values, and would read
  * the name as one more header (measured). It stores nothing a sign-in needs: it adds the server so that a remove finds its key.
+ * A header given from a secret is written as a variable's name, `${AE_MCP_HEADER_<n>}`, which Claude Code keeps so in its `.claude.json` and
+ * replaces by the variable's value where it computes the key (measured on 2.1.358): its value is in the child's environment alone.
  * Exported only for the tests that import it.
  * @param name The name the server is added under.
  * @param server The remote server, its URL, headers and OAuth app.
@@ -108,7 +128,7 @@ export const mcpAddArgs = (name: string, server: RemoteMcpServer) => {
     'local',
     '--transport',
     s.type,
-    ...Object.entries(s.headers ?? {}).flatMap(([k, v]) => ['--header', `${k}: ${v}`]),
+    ...headersAdded(server).flatMap((h) => ['--header', `${h.name}: ${h.variable === undefined ? h.value : `\${${h.variable}}`}`]),
     ...(s.oauth === undefined ? [] : ['--client-id', s.oauth.clientId]),
     ...(s.oauth?.callbackPort === undefined ? [] : ['--callback-port', String(s.oauth.callbackPort)]),
     name,
@@ -126,9 +146,17 @@ export const mcpAddArgs = (name: string, server: RemoteMcpServer) => {
  * @param server The remote server, added again first so that the remove finds its key.
  * @param cwd The folder the sign-in added it in, whose local scope it is cleared from.
  * @param folder The harness folder the sign-in ran under, whose own `.claude.json` holds the local scope; undefined for the engine's own.
+ * @param values The value of each header the server is given from a secret, by the header's name; none by default.
  */
-export const clearSignIn = async (cli: McpCli, name: string, server: RemoteMcpServer, cwd: string, folder?: string) => {
-  const env = { ...withoutTelemetry(process.env), ...claudeFolderEnv(folder) };
+export const clearSignIn = async (
+  cli: McpCli,
+  name: string,
+  server: RemoteMcpServer,
+  cwd: string,
+  folder?: string,
+  values: Readonly<Record<string, string>> = {},
+) => {
+  const env = { ...withoutTelemetry(process.env), ...claudeFolderEnv(folder), ...headersEnv(server, values) };
   await cli(mcpAddArgs(name, server), { cwd, env });
   const removed = await cli(['mcp', 'remove', '--scope', 'local', name], { cwd, env });
   if (removed.code === 0) return undefined;

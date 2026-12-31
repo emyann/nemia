@@ -40,6 +40,10 @@ type Asked = {
 const commandKeyOf = (spec: Filed) =>
   (['command', 'niceness', 'terminationMessagePath'] as const).find((k) => spec.config?.[k] !== undefined);
 
+/** The first local MCP server of a task that names a secret, or undefined. */
+const secretServerOf = (spec: Filed) =>
+  Object.entries(spec.config?.mcp ?? {}).find(([, server]) => 'command' in server && server.secretEnv !== undefined)?.[0];
+
 /** The capability a mount asks, by its mode. */
 const mountWord = (mount: { readOnly?: boolean }) => (mount.readOnly ? 'readOnlyMount' : 'writableMount');
 
@@ -80,18 +84,19 @@ const mayAskWords = (spec: Filed, held: boolean) =>
  * 4. a `codex`: its session would start without the trust it names;
  * 5. a `command`, a `niceness` or a `terminationMessagePath`: its session would run something else than the process they name;
  * 6. an `env` on a harness that spawns no process of the session's own;
- * 7. a mount in `mounts` on a harness that does not hold its mode: its session would not reach the folder as asked;
- * 8. a `callAdmission` on a harness that runs no command before a call: its session would make every call unadmitted;
- * 9. a `harnessFolder`: its session would run under the harness's own folder, whatever the task says;
- * 10. a long-lived task (`restartPolicy: 'Always'`) on a harness whose session ends with its turn; with no process holding the sessions,
+ * 7. a `secretEnv` on a local MCP server, on a harness that would put its value where others read it, a command line;
+ * 8. a mount in `mounts` on a harness that does not hold its mode: its session would not reach the folder as asked;
+ * 9. a `callAdmission` on a harness that runs no command before a call: its session would make every call unadmitted;
+ * 10. a `harnessFolder`: its session would run under the harness's own folder, whatever the task says;
+ * 11. a long-lived task (`restartPolicy: 'Always'`) on a harness whose session ends with its turn; with no process holding the sessions,
  *     a harness that keeps one open ends its spawn `unstartable` (`LONG_LIVED_UNHELD`), which is not this refusal: whether a holder is
  *     there is the world's, read at the spawn;
- * 11. a `network: 'none'` on a remote agent, which no backend of ours walls (`networkWords`);
- * 12. a `mayAsk` on a harness that holds no call for a person (`mayAskWords`);
- * 13. a list in `enabledSkills` on a harness that cannot close a session's skills, whose session would hold every skill it finds;
+ * 12. a `network: 'none'` on a remote agent, which no backend of ours walls (`networkWords`);
+ * 13. a `mayAsk` on a harness that holds no call for a person (`mayAskWords`);
+ * 14. a list in `enabledSkills` on a harness that cannot close a session's skills, whose session would hold every skill it finds;
  *     `'default'` goes anywhere;
- * 14. a `pictures` on a harness that shows a session no picture, whose session would start without them;
- * 15. a memory limit (`resources.limits.memory`) on a remote agent, whose process is the other party's and no cgroup of this host's
+ * 15. a `pictures` on a harness that shows a session no picture, whose session would start without them;
+ * 16. a memory limit (`resources.limits.memory`) on a remote agent, whose process is the other party's and no cgroup of this host's
  *     holds: an engine's `defaultLimits` never lands on such a task (`defaultsOf` in `admissionOf`), so a default makes none
  *     unfileable.
  */
@@ -143,6 +148,13 @@ const ASKED: readonly Asked[] = [
       leave: (spec) => `leave \`${spec.config?.env === undefined ? 'secretEnv' : 'env'}\` off`,
       none: () => "spawns a session's process",
     },
+  },
+  {
+    words: ['serverSecretEnv'],
+    asks: (spec) => askedIf(secretServerOf(spec) !== undefined, 'serverSecretEnv'),
+    says: (spec) =>
+      `\`mcp.${secretServerOf(spec)}.secretEnv\` gives a server's process a secret, and the \`${spec.harness}\` harness has no way to hand one over that other users of the machine cannot read.`,
+    fix: { leave: (spec) => `leave \`mcp.${secretServerOf(spec)}.secretEnv\` off`, none: () => 'gives a server a secret' },
   },
   {
     words: ['readOnlyMount', 'writableMount'],

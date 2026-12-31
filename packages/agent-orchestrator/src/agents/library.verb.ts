@@ -20,7 +20,7 @@ import type { AgentWritten } from './agents.store.ts';
 import { AgentDoor, type AgentRemoved } from './agent-door.store.ts';
 import { AgentName } from './agents.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { agentServersJudged } from '../workflows/named-servers.verb.ts';
+import { agentServersJudged, secretStepsJudged } from '../workflows/named-servers.verb.ts';
 import {
   definitionDoorSaid,
   definitionJudged,
@@ -121,7 +121,10 @@ export const AGENTS_WRITE: Handled<AgentWritten, AgentWriteInput> = {
       const there = yield* door.agents.there(judged, at);
       const namespace = from === 'factory' ? factory : undefined;
       if (there.kind === 'held') yield* definitionJudged('Agent', namespace, judged, version, 'write');
-      if (namespace !== undefined) yield* agentServersJudged(namespace, draft.name, draft.mcp);
+      if (namespace !== undefined) {
+        yield* agentServersJudged(namespace, draft.name, draft.mcp);
+        yield* secretStepsJudged(namespace, { kind: 'Agent', metadata: { name: draft.name }, spec: draft });
+      }
       const held = version === undefined ? undefined : there.kind === 'held' ? there.version : version;
       const written = yield* definitionDoorSaid(
         'Agent',

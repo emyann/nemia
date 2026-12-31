@@ -66,3 +66,25 @@ export const LocalNarrow: Story = {
     atRest();
   },
 };
+
+/** A variable given from a Secret, named beside the plain ones, in a narrow column. */
+export const LocalWithSecret: Story = {
+  args: { width: 328 },
+  play: async ({ canvasElement, args, userEvent }) => {
+    const form = await localChosen(canvasElement);
+    await userEvent.type(form.getByRole('textbox', { name: 'Package' }), '@acme/notes');
+    await userEvent.type(form.getByRole('textbox', { name: 'Version' }), '1.2.3');
+    await userEvent.click(form.getByRole('button', { name: 'Use a secret' }));
+    await userEvent.type(form.getByRole('textbox', { name: 'Variable' }), 'TOKEN');
+    await expect(form.getByRole('button', { name: 'Record' })).toBeDisabled();
+    await userEvent.type(form.getByRole('textbox', { name: 'Secret' }), 'github');
+    await userEvent.type(form.getByRole('textbox', { name: 'Key' }), 'token');
+    await userEvent.click(form.getByRole('button', { name: 'Record' }));
+    await expect(args.onRecord).toHaveBeenLastCalledWith(
+      'files',
+      expect.objectContaining({ env: { TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } } }),
+    );
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    atRest();
+  },
+};

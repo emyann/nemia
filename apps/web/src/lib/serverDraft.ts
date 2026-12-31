@@ -3,12 +3,15 @@
  * (`draftOf`), and what they record (`writeOf`), which sends the fields of the kind chosen alone.
  */
 import { Option, Schema } from 'effect';
-import { LOCAL_TRANSPORT, MCP_TRANSPORTS, type McpServerWrite } from 'objects';
+import { type EnvValue, LOCAL_TRANSPORT, MCP_TRANSPORTS, type McpServerWrite, SECRET_NAME } from 'objects';
 import type { BuiltinServer } from './api/factories.ts';
 
 /** The kinds of a server, in the order the form offers them. */
 export const SERVER_KINDS = ['remote', 'local'] as const;
 export type ServerKind = (typeof SERVER_KINDS)[number];
+
+/** A variable given a key of one of the factory's Secrets, as typed. */
+export type SecretDraft = { as: string; name: string; key: string };
 
 /** The form's fields as typed, both kinds' at once, so a change of kind loses none. */
 export type ServerDraft = {
@@ -24,6 +27,7 @@ export type ServerDraft = {
   command: string;
   args: string;
   env: string;
+  secrets: readonly SecretDraft[];
 };
 
 /** A form nobody has filled. */
@@ -40,6 +44,7 @@ export const EMPTY_DRAFT: ServerDraft = {
   command: '',
   args: '',
   env: '',
+  secrets: [],
 };
 
 /** The text a line that is one JSON string holds; null for any other line, which is read as it is typed. */
@@ -56,12 +61,28 @@ export const lineOf = (text: string) =>
 /** What `line` says: `lineOf` read back. */
 const textOf = (line: string) => quotedText(line) ?? line;
 
+/** The variables of an environment, each `plain` or given from a `secret`. */
+const partsOf = (env: Readonly<Record<string, EnvValue>> | undefined) => {
+  const plain: { as: string; value: string }[] = [];
+  const secrets: SecretDraft[] = [];
+  for (const [as, value] of Object.entries(env ?? {}))
+    if (typeof value === 'string') plain.push({ as, value });
+    else secrets.push({ as, ...value.valueFrom.secretKeyRef });
+  return { plain, secrets };
+};
+
+/** Each plain variable as its `NAME=value` line. */
+const plainLines = (env: Readonly<Record<string, EnvValue>> | undefined) =>
+  partsOf(env).plain.map(({ as, value }) => `${as}=${lineOf(value)}`);
+
 /**
- * Each value of an environment as its `NAME=value` line.
+ * Each variable of an environment as a line: `NAME=value`, and `NAME from secret/key` for one given from a Secret.
  * @param env The environment, by name.
  */
-export const envLines = (env: Readonly<Record<string, string>> | undefined) =>
-  Object.entries(env ?? {}).map(([name, value]) => `${name}=${lineOf(value)}`);
+export const envLines = (env: Readonly<Record<string, EnvValue>> | undefined) => [
+  ...plainLines(env),
+  ...partsOf(env).secrets.map(({ as, name, key }) => `${as} from ${name}/${key}`),
+];
 
 const pairs = (values: Readonly<Record<string, string>> | undefined) => Object.entries(values ?? {}).map(([k, v]) => `${k}=${v}`);
 
@@ -84,7 +105,8 @@ export const draftOf = (server: BuiltinServer) =>
     version: server.package?.version ?? '',
     command: server.command ?? '',
     args: (server.args ?? []).map(lineOf).join('\n'),
-    env: envLines(server.env).join('\n'),
+    env: plainLines(server.env).join('\n'),
+    secrets: partsOf(server.env).secrets,
   }) satisfies ServerDraft;
 
 /**
@@ -115,6 +137,22 @@ export const envOf = (draft: ServerDraft) => {
   return whole.length === read.length ? Object.fromEntries(whole.map(([name, value]) => [name, textOf(value)])) : null;
 };
 
+/**
+ * The variables `draft` gives from a Secret, a row left blank not counted; null while one is unfinished, or named twice.
+ * @param draft The form's fields.
+ */
+const secretEnvOf = (draft: ServerDraft) => {
+  const rows = draft.secrets
+    .map(({ as, name, key }) => ({ as: as.trim(), name: name.trim(), key: key.trim() }))
+    .filter(({ as, name, key }) => as + name + key !== '');
+  const taken = new Set(Object.keys(envOf(draft) ?? {}));
+  for (const { as, name, key } of rows) {
+    if (as === '' || taken.has(as) || !SECRET_NAME.test(name) || !SECRET_NAME.test(key)) return null;
+    taken.add(as);
+  }
+  return Object.fromEntries(rows.map(({ as, name, key }) => [as, { valueFrom: { secretKeyRef: { name, key } } }]));
+};
+
 /** What the fields of a remote server record; null while one it needs is missing or says no transport. */
 const remoteOf = (draft: ServerDraft) => {
   const type = transportOf(draft);
@@ -137,12 +175,13 @@ const remoteOf = (draft: ServerDraft) => {
   } satisfies McpServerWrite;
 };
 
-/** What the fields of a local server record; null while its package or its version is missing, or a line of its environment is none. */
+/** What the fields of a local server record; null while its package or its version is missing, or a variable of its environment is none. */
 const localOf = (draft: ServerDraft) => {
-  const env = envOf(draft);
+  const [plain, given] = [envOf(draft), secretEnvOf(draft)];
   const [identifier, version, command] = [draft.identifier.trim(), draft.version.trim(), draft.command.trim()];
   const args = linesOf(draft.args).map(textOf);
-  if (identifier === '' || version === '' || env === null) return null;
+  if (identifier === '' || version === '' || plain === null || given === null) return null;
+  const env = { ...plain, ...given };
   return {
     type: LOCAL_TRANSPORT,
     package: { registryType: 'npm', identifier, version },

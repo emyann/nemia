@@ -36,15 +36,21 @@ export type CallModes = { readonly request: CallMode; readonly caller: CallMode 
 export type CallKept = { readonly held: boolean; readonly outside: boolean };
 
 /**
- * What a judged call becomes: `granted`; `recorded`; or `refused`, by what refuses it (`user`, the caller is a user, held to its bindings
- * at every mode; else `person`, a call the person keeps, at every mode; else `outside`, a write into another factory than the session's
- * own, at every mode; else `request`, the factory the request acts in, where it refuses; else `caller`, the caller's own factory), which
- * the refusal's words name.
+ * What the roles and the modes make of a call: `granted`; `recorded`; or `refused`, by what refuses it (`user`, the caller is a user,
+ * held to its bindings at every mode; else `person`, a call the person keeps, at every mode; else `outside`, a write into another
+ * factory than the session's own, at every mode; else `request`, the factory the request acts in, where it refuses; else `caller`, the
+ * caller's own factory), which the refusal's words name.
  */
-export type CallVerdict =
+export type RolesVerdict =
   | { readonly kind: 'granted' }
   | { readonly kind: 'recorded' }
   | { readonly kind: 'refused'; readonly by: 'user' | 'person' | 'outside' | 'request' | 'caller' };
+
+/**
+ * What a call becomes: what the roles and the modes make of it, or refused before either is read, as a call no agent's or step's session
+ * makes (`session`, `sessionBarred`, proved by `session-barred.contract.ts`).
+ */
+export type CallVerdict = RolesVerdict | { readonly kind: 'refused'; readonly by: 'session' };
 
 /** Whether one of the modes in force refuses. */
 const refusing = (modes: CallModes) => modes.request === 'refuse' || modes.caller === 'refuse';
@@ -52,7 +58,7 @@ const refusing = (modes: CallModes) => modes.request === 'refuse' || modes.calle
 /** Whether the call is refused at every mode, whoever made it: the person keeps it, or it writes outside the caller's own factory. */
 const keptEverywhere = (kept: CallKept) => kept.held || kept.outside;
 
-const callVerdictSpec = spec<(answer: GrantAnswer, caller: GrantCaller, modes: CallModes, kept: CallKept) => CallVerdict>({
+const callVerdictSpec = spec<(answer: GrantAnswer, caller: GrantCaller, modes: CallModes, kept: CallKept) => RolesVerdict>({
   ensures: {
     aUserIsHeldToItsBindings: {
       description: 'A user’s call its bindings do not grant is refused as the user’s, whatever the modes, and never recorded',

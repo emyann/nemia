@@ -121,7 +121,7 @@ export type ApplyServed = {
 
 /** The command that makes an object of a kind apply does not make: its name, and the words after it. */
 export type MadeBy = {
-  readonly command: 'inbox add' | 'factory add' | 'catalogs add' | 'propose';
+  readonly command: 'inbox add' | 'factory add' | 'factory secret set' | 'catalogs add' | 'propose';
   readonly words: string;
 };
 
@@ -276,6 +276,7 @@ export const APPLY_RULES: { readonly [K in Kind]: ApplyRule } = {
       request: { params: { namespace: at.namespace }, query: at.query, payload: { metadata: { name: at.name }, spec } },
     };
   }),
+  Secret: { ...UNWRITTEN, madeBy: { command: 'factory secret set', words: '<factory> <secret> <key>, the value on stdin' } },
   Template: UNWRITTEN,
   AddOn: UNWRITTEN,
   Place: UNWRITTEN,

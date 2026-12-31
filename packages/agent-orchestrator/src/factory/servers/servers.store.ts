@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
-import { LOCAL_TRANSPORT, MCP_TRANSPORTS, PACKAGE_REGISTRIES } from 'objects';
+import { EnvValue, LOCAL_TRANSPORT, MCP_TRANSPORTS, PACKAGE_REGISTRIES } from 'objects';
 import { fileReads } from '../../file-reads/file-reads.store.ts';
 import { serversKey } from '../door/index.ts';
 import { firstRefusal } from '../../record/record.store.ts';
@@ -43,7 +43,7 @@ export const LocalServerSchema = Schema.StructWithRest(
     }),
     command: Schema.optionalKey(Schema.String),
     args: Schema.optionalKey(Schema.Array(Schema.String)),
-    env: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+    env: Schema.optionalKey(Schema.Record(Schema.String, EnvValue)),
   }),
   [Schema.Record(Schema.String, Schema.Unknown)],
 );

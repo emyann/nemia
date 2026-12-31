@@ -9,6 +9,7 @@ import { FACTORY_HOME_WORDS } from './commands-factories-home.ts';
 import { FACTORY_MANUAL } from './commands-factories-manual.ts';
 import { FACTORY_MOVE_WORDS } from './commands-factories-move.ts';
 import { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
+import { FACTORY_SECRET_SET_WORDS, FACTORY_SECRET_UNSET_WORDS } from './commands-factories-secrets.ts';
 import {
   FACTORY_ADOPT_WORDS,
   FACTORY_RESOLVE_WORDS,
@@ -200,6 +201,8 @@ export const FACTORY_WORDS = [
   FACTORY_UPGRADE_WORDS,
   FACTORY_RESOLVE_WORDS,
   FACTORY_SERVER_SIGN_IN_WORDS,
+  FACTORY_SECRET_SET_WORDS,
+  FACTORY_SECRET_UNSET_WORDS,
   FACTORY_WORDS_WORDS,
   FACTORY_COMMANDS_WORDS,
   FACTORY_PERMISSIONS_WORDS,

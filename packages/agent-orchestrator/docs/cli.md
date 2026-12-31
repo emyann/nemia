@@ -819,6 +819,29 @@ nemia factory search <factory> <pattern> [--fixed] [--ignore-case] [--kind <kind
   text itself; --ignore-case: any case; --kind Workflow|Agent|Skill: that kind alone
 ```
 
+## nemia factory secret set
+
+A key of a factory's Secret set, or replaced, to what stdin holds, one trailing line break left out.
+
+```text wrap
+nemia factory secret set <factory> <secret> <key> < <file>
+  a key of a factory's Secret set, or replaced, to what stdin holds, one
+  trailing line break left out: printf %s "$TOKEN" | nemia factory secret
+  set <factory> <secret> <key>. No command reads it back; what waited for
+  it starts. A server names it in its env as
+  { valueFrom: { secretKeyRef: { name, key } } }
+```
+
+## nemia factory secret unset
+
+A key of a factory's Secret removed with its value.
+
+```text wrap
+nemia factory secret unset <factory> <secret> <key>
+  a key of a factory's Secret removed with its value; what names it waits
+  until it is set again
+```
+
 ## nemia factory server sign-in
 
 Where the sign-in of a factory's MCP server stands, as YAML.

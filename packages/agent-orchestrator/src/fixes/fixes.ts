@@ -85,6 +85,28 @@ export const again = (call: RefusedCall | undefined, args: Act['args'] = {}, was
     : { again: { command: call.command, args: { ...call.args, ...args }, ...(was === undefined ? {} : { was: { ...was } }) } };
 
 /**
+ * The ways out of a refusal about a factory's Secret: the ones it has read, and a key of it set, the value given on stdin.
+ * @param factory The factory the Secret is of.
+ * @param name The Secret's name; undefined where what was given is none.
+ */
+export const secretFixes = (factory: string, name?: string) =>
+  served(
+    [
+      {
+        name: 'Set a key',
+        acts: [
+          {
+            command: 'factory secret set',
+            args: { factory: { value: factory }, secret: name === undefined ? { open: 'secret' } : { value: name }, key: { open: 'key' } },
+          },
+        ],
+      },
+      { name: 'Read its Secrets', acts: [{ command: 'get', args: { resource: { value: 'secrets' } } }] },
+    ],
+    factory,
+  );
+
+/**
  * The command that opens a factory in the person's editor.
  * @param factory The factory's name.
  */

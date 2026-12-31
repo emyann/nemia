@@ -23,6 +23,7 @@ import {
   heldUnnamedWords,
   runFactoryOf,
   runNamedAlone,
+  sessionBarredWords,
   userUngrantedWords,
   ungrantedWords,
 } from '../caller/index.ts';
@@ -287,7 +288,8 @@ const callAsked = Effect.fnUntraced(function* (group: string, name: string, args
 /**
  * The judgement of the roles bound to the caller, for the call `asked` (`callAsked`): its request judged by the package
  * (`callJudged`), which `auth.canI` asks too. A user's ungranted call is refused at every mode, recorded nowhere, and a session's is
- * recorded once and refused where its verdict says so (`ungrantedAnswered`). A call refused answers `Forbidden`, reason `ungranted`,
+ * recorded once and refused where its verdict says so (`ungrantedAnswered`), but one no session makes, which no rule could grant:
+ * refused `PersonOnly` and recorded nowhere as ungranted. A call refused answers `Forbidden`, reason `ungranted`,
  * naming the factory that refuses and how to add the rule. Where a mode cannot be read, or the roles cannot be read while a factory is at
  * refuse, the call is answered `Failed`, never let through unjudged; at record whatever else fails here is logged and the handler runs as
  * it would have.
@@ -312,6 +314,11 @@ const grantJudged = Effect.fnUntraced(function* (
   const call = yield* Effect.promise(() => s.inRequest(callJudged(judged.request, who, held, false, serves)));
   if (call.kind === 'unread') return yield* unreadAnswered(call, endpoint, judged.command);
   if (call.verdict.kind === 'granted') return undefined;
+  if (call.verdict.kind === 'refused' && call.verdict.by === 'session' && who.kind === 'subject')
+    return new Forbidden({
+      details: { causes: [{ reason: 'PersonOnly' }] },
+      message: sessionBarredWords(route, judged.request, judged.command, who),
+    });
   if (who.kind === 'subject') return yield* ungrantedAnswered(s, judged, who, call.verdict, route, call.refusing);
   return call.verdict.kind === 'refused' ? ungranted(userUngrantedWords(route, judged.request, judged.command, who.name)) : undefined;
 });

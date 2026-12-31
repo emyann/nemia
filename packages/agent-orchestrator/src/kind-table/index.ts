@@ -15,6 +15,7 @@ export {
   hireTable,
   libraryAddTable,
   scheduleTable,
+  secretTable,
   skillUseTable,
   subscriptionTable,
   triggerTable,

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
-import type { McpServer, McpServerList, SignedOut, SignInState } from 'objects';
+import type { McpServer, McpServerList, SecretList, SignedOut, SignInState } from 'objects';
 import { expect, waitFor, within } from 'storybook/test';
 import type { FactoryServer, BuiltinServer } from '@/lib/api/factories';
 import { FactoryServers, ServerRow } from './FactoryServers';
@@ -131,6 +131,9 @@ const github = (state: 'connected' | 'needs-auth') =>
 
 /** The record's reads: the first answered by `first`, each later one held until the story answers it with github needing a sign-in. */
 const record = (first: () => Response) => [
+  http.get('/api/namespaces/:namespace/secrets', () =>
+    HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'SecretList', metadata: { remainingItemCount: 0 }, items: [] } satisfies SecretList),
+  ),
   http.get('/api/mcpservers', () => page([])),
   http.get('/api/namespaces/:namespace/mcpservers', async () => {
     reads.made += 1;
@@ -261,5 +264,33 @@ export const SignInCancelled: StoryObj = {
     await expect(signIn).toBeDisabled();
     await answered(canvasElement);
     await waitFor(() => expect(signIn).toBeEnabled());
+  },
+};
+
+/** A local server whose environment names a Secret with no value: the key it awaits, and Set. */
+export const AwaitsSecret: StoryObj = {
+  args: {},
+  render: () => (
+    <div style={{ width: 328 }}>
+      <ul>
+        <ServerRow
+          server={server('notes', null, {
+            type: 'stdio',
+            package: { registryType: 'npm', identifier: '@acme/notes', version: '1.2.3' },
+            env: { LOG: 'info', TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } },
+            install: { phase: 'installed' },
+          })}
+          pending={false}
+          onRemove={() => {}}
+          awaits={[{ name: 'github', key: 'token' }]}
+        />
+      </ul>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement);
+    await expect(row.getByText('TOKEN from github/token')).toBeVisible();
+    await expect(row.getByText('Awaited')).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Set github/token' })).toBeVisible();
   },
 };

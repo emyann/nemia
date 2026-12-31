@@ -18,7 +18,7 @@ import { nodeChild } from './child.ts';
 import { scratch } from 'test-kit/scratch';
 import { runGiven } from './placed.ts';
 import { startRun } from '../src/start/start.verb.ts';
-import { gitPlaceLayer } from '../src/place/builtin.store.ts';
+import { gitPlaceLayer } from '../src/place/builtin.verb.ts';
 
 import { LINE_NAME } from '../src/run.ts';
 import type { Env } from '../src/config/config.store.ts';

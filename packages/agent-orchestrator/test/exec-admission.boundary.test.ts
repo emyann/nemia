@@ -18,7 +18,7 @@ import { plantRun } from '../testing.ts';
 import { settingsOf, type Env } from '../src/config/config.store.ts';
 import { execIn, type ExecInput } from '../src/exec/exec.verb.ts';
 import { ENGINE_MOVED, StoreWrites } from '../src/pace/pace.store.ts';
-import { gitPlaceLayer } from '../src/place/builtin.store.ts';
+import { gitPlaceLayer } from '../src/place/builtin.verb.ts';
 import { engineOf, storeAdmission, storeLimits } from '../src/runtime-client.ts';
 import { runWith } from '../src/runner.ts';
 import { gitPlace } from '../place/git/place.ts';

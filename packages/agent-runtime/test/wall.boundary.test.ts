@@ -17,7 +17,8 @@
  * start. A file of the user's temp folder is neither read nor written; on macOS, where the system gives a session no private one, each
  * finds a folder of its own as `TMPDIR`, short enough for a socket's path and gone once its session is released. The real Claude Code the
  * Agent SDK bundles, against a stand-in Messages API on this machine, runs its Bash call and its
- * subagent's, and on macOS keeps its own temp files in that folder. Skipped,
+ * subagent's, and on macOS keeps its own temp files in that folder. And a command of the host's that writes only what it is given
+ * (`writesOnly`) reads the home and reaches a socket there, and writes nothing outside, through a link neither. Skipped,
  * with the probe's words, where the machine cannot wall; never skipped on CI, where the legs install what the wall needs.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
@@ -50,6 +51,7 @@ import { detachedOps, type HarnessSpec } from '../src/harness/detached/detached.
 import type { Mount } from '../src/harness/mounts.ts';
 import type { HarnessIO } from '../src/harness/detached/harness-io.ts';
 import { wallBackend, wallNow } from '../src/harness/wall-backend.ts';
+import { writesOnly } from '../src/harness/writes-only.ts';
 import { Engine } from '../src/service/engine.ts';
 import { until, WAITED } from '../src/waits/index.ts';
 import { builtEngine } from './engine.ts';
@@ -1146,5 +1148,56 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('the real Claude Code, 
       calls.map(() => true),
       said,
     );
+  });
+});
+
+/** A folder a command is given to write, with a path kept from it inside, and a file of the home outside it. */
+const givenOnly = (t: TestContext) => {
+  const home = fs.realpathSync(inHome(t, '.ae-writes-only-'));
+  const outside = path.join(home, 'outside');
+  fs.writeFileSync(outside, 'mine\n');
+  const given = fs.realpathSync(scratch('ae-writes-only-'));
+  const kept = path.join(given, 'kept');
+  fs.writeFileSync(kept, 'kept\n');
+  fs.symlinkSync(outside, path.join(given, 'link'));
+  assert.ok(machine.kind === 'walls', cannot);
+  const paths = [{ path: kept, mode: 'read' } as const, { path: given, mode: 'write' } as const];
+  const { program } = machine;
+  const tell = (...command: string[]) => {
+    const { cmd, args } = writesOnly(program, paths, given, command);
+    return spawnSync(cmd, args, { cwd: given, encoding: 'utf8' });
+  };
+  return { home, outside, given, kept, tell };
+};
+
+describe.skipIf(cannot !== undefined && !process.env.CI)('a command of the host that writes only what it is given', () => {
+  test('it writes the folder it is given, where it is typed, and gives back its own exit code', (t) => {
+    const { given, tell } = givenOnly(t);
+    const ran = tell('sh', '-c', 'pwd; echo made > made.txt; exit 7');
+    assert.deepEqual([ran.status, ran.stdout.trim()], [7, given], ran.stderr);
+    assert.equal(fs.readFileSync(path.join(given, 'made.txt'), 'utf8'), 'made\n');
+  });
+
+  test('REFUSED: a write in the home, over a path kept inside the folder it is given, and through a link there', (t) => {
+    const { home, outside, kept, given, tell } = givenOnly(t);
+    for (const script of [`echo x > '${home}/new'`, `echo x >> '${kept}'`, `mv -f '${given}/made' '${kept}'`, `echo x >> '${given}/link'`])
+      assert.notEqual(tell('sh', '-c', `echo x > '${given}/made'; ${script}`).status, 0, script);
+    assert.deepEqual(fs.readdirSync(home), ['outside']);
+    assert.deepEqual(
+      [outside, kept].map((file) => fs.readFileSync(file, 'utf8')),
+      ['mine\n', 'kept\n'],
+    );
+  });
+
+  test('it reads the home, and reaches a program that listens on a socket there', async (t) => {
+    const { home, outside, tell } = givenOnly(t);
+    assert.equal(tell('cat', outside).stdout, 'mine\n');
+    const socket = path.join(home, 's');
+    const script = `require('node:net').createServer((c) => c.end('heard')).listen(process.argv[1], () => console.log('up'))`;
+    const server = spawn(process.execPath, ['-e', script, socket], { stdio: ['ignore', 'pipe', 'inherit'] });
+    t.onTestFinished(() => void server.kill());
+    await new Promise((resolve) => server.stdout.once('data', resolve));
+    const ran = tell(process.execPath, '-e', `require('node:net').connect(process.argv[1]).pipe(process.stdout)`, socket);
+    assert.equal(ran.stdout, 'heard', ran.stderr);
   });
 });

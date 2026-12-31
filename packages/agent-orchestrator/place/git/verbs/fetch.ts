@@ -9,13 +9,13 @@ import { unfetched, upstreamOf } from '../upstream.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
 
 /** The verb's body. */
-export function* fetch({ repo }: PlaceRequests['fetch']) {
+export function* fetch({ repo }: PlaceRequests['fetch'], folder: () => string) {
   if (!isDirectory(repo)) return refused(`${repo} is not a directory, so there is no remote of it to read`) satisfies Reply<'fetch'>;
   if ((yield* gitSays(repo, ['rev-parse', '--git-dir'])) === undefined)
     return refused(`${repo} is not a git repository, so there is no remote of it to read`) satisfies Reply<'fetch'>;
   const branch = yield* gitSays(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
   const upstream = branch ? yield* upstreamOf(repo, branch) : undefined;
   if (!upstream || upstream.remote === '.') return { state: 'no-upstream' } satisfies Reply<'fetch'>;
-  const failed = yield* unfetched(repo, upstream);
+  const failed = yield* unfetched(repo, upstream, folder());
   return (failed === undefined ? { state: 'fetched' } : { state: 'unfetched', message: failed }) satisfies Reply<'fetch'>;
 }

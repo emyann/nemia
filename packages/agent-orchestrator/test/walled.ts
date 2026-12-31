@@ -15,7 +15,7 @@ import { scratch } from 'test-kit/scratch';
 import { pathWithWall } from 'test-kit/unwalled';
 import type { Env } from '../src/config/config.store.ts';
 import { engine, type Engine } from '../src/runtime-client.ts';
-import { gitPlace } from '../place/git/place.ts';
+import { builtinGitPlace } from '../src/place/builtin.verb.ts';
 import { gitWorld } from './git-world.ts';
 
 process.env.PATH = pathWithWall();
@@ -36,7 +36,7 @@ export const worktreeCut = (t: TestContext, leaf: string, cloned?: (repo: string
   const repo = path.join(fs.mkdtempSync(path.join(home, 'repo-')), 'work');
   vi.stubEnv('TMPDIR', fs.realpathSync(scratch('wf-walled-tmp-')));
   t.onTestFinished(() => void vi.unstubAllEnvs());
-  const place = gitPlace();
+  const place = builtinGitPlace;
   const heard = <A>(outcome: { answer: A } | object) => {
     assert.ok('answer' in outcome, JSON.stringify(outcome));
     return outcome.answer;

@@ -21,7 +21,7 @@ import type { Env } from '../src/config/config.store.ts';
 import { CHANGED_FILE } from '../src/changed-file/changed-file.verb.ts';
 import { type ChangedMemo, changedMemo } from '../src/changed-file/changed-lists.verb.ts';
 import { runChangedOf } from '../src/object/changed.verb.ts';
-import { builtinGitPlace } from '../src/place/builtin.store.ts';
+import { builtinGitPlace } from '../src/place/builtin.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import type { PlaceOutcome } from '../src/place/place.ts';
 import { engineOf, runWith as runEngine } from '../src/runner.ts';

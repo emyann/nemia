@@ -106,6 +106,7 @@ export function passOf(given: Given, bin: string, env: Record<string, string>, r
       GIT_COMMITTER_EMAIL: 't@t',
       ONCE_IN: handed,
       ONCE_OUT: out,
+      ONCE_STATE: scratch('wf-hooks-state-'),
       ...env,
     },
     encoding: 'utf8',

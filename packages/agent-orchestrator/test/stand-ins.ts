@@ -101,7 +101,7 @@ const ENTRY = ['agent-orchestrator', `${O}/src/runner.ts`];
 
 /** The real place, as the package ships it. */
 const REAL_PLACE: Names = {
-  modules: [...ENTRY, `${O}/src/place/builtin.store.ts`],
+  modules: [...ENTRY, `${O}/src/place/builtin.verb.ts`],
   names: ['gitPlaceLayer', 'builtinGitPlace', 'builtin'],
 };
 

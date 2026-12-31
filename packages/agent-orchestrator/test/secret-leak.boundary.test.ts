@@ -19,7 +19,7 @@ import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
 import { packageFolder, packageHash } from '../src/factory/local-servers/install.store.ts';
-import { gitPlaceLayer } from '../src/place/builtin.store.ts';
+import { gitPlaceLayer } from '../src/place/builtin.verb.ts';
 import { advanceRun, engine, runWith, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { secretFiles } from '../src/secret/secret.store.ts';

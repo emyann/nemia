@@ -11,7 +11,7 @@ import { scratch } from 'test-kit/scratch';
 import { refusedFor } from '../../test/assessed.ts';
 import { mergesOf } from './merges.verb.ts';
 import { atStore, keepSteps, plantRun } from '../../testing.ts';
-import { builtinGitPlace } from '../place/builtin.store.ts';
+import { builtinGitPlace } from '../place/builtin.verb.ts';
 
 const ROOT = scratch('wf-merge-root-');
 

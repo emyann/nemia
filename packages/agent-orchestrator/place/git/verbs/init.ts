@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { failedWords, git, gitSays, refused } from '../git.ts';
+import { agentStarted } from '../signing.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
 
 /** The message of the empty first commit. */
@@ -31,6 +32,7 @@ export function* init({ dir }: PlaceRequests['init']) {
     made = true;
   }
   if ((yield* gitSays(dir, ['rev-parse', '--verify', '--quiet', 'HEAD'])) !== undefined) return { repo: dir, made };
+  yield* agentStarted(dir);
   try {
     yield* git(dir, ['commit', '--quiet', '--allow-empty', '--no-verify', '-m', FIRST]);
   } catch (err) {

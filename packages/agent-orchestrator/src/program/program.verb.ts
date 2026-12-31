@@ -30,7 +30,7 @@ import { Effect } from 'effect';
 import { holdersOf, isLate, type DutyHolders } from '../duty/index.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { EngineService, asked, type Engine } from '../runtime-client.ts';
+import { EngineService, asked, wallCarried, type Engine } from '../runtime-client.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
 import { needsEnv } from '../needs/needs.verb.ts';
@@ -46,6 +46,7 @@ import {
   claimOf,
   keptAfter,
   programDownMessage,
+  programPath,
   programStatus,
   programTaskId,
   programServedLater,
@@ -76,11 +77,11 @@ import type { FiledProgram } from '../../contracts/programs-kept.contract.ts';
 import { DEFAULT_NAMESPACE, type FactoryListing, type Program } from '../factory/factory.ts';
 
 /**
- * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell, its stdout and stderr
- * one stream, the tools folder and the daemon's own bin first on its path, its carried files, its session token named as a secret the
- * engine gives it, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a session's defaults, at a priority above every step
- * and check (`PROGRAM_PRIORITY`). Where an api ticks the store, its url too, as `NEMIA_SERVER`, so a program reaches the api without a
- * CLI.
+ * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell, its stdout and stderr one
+ * stream, the tools folder and the daemon's own bin first on its path and the wall an install carries last (`programPath`), its carried
+ * files, its session token named as a secret the engine gives it, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a
+ * session's defaults, at a priority above every step and check (`PROGRAM_PRIORITY`). Where an api ticks the store, its url too, as
+ * `NEMIA_SERVER`, so a program reaches the api without a CLI.
  * @param home The store's root folder.
  * @param server The url of the api ticking the store, or undefined where none does.
  * @param program The program as the template declares it.
@@ -99,9 +100,8 @@ const programFiling = (
     readonly factory?: string;
   },
 ) => {
-  const bin = ownBin();
   const base = {
-    PATH: bin === undefined ? process.env.PATH : `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
+    PATH: programPath(ownBin(), process.env.PATH, wallCarried()),
     ...(server === undefined ? {} : { NEMIA_SERVER: server }),
     ...of.env,
   };

@@ -20,3 +20,13 @@ export const endsAt = (ends: Ends, now: number) => {
   const at = expiresAtOf(ends[ends.when], new Date(now));
   return typeof at === 'string' && Date.parse(at) > now ? at : undefined;
 };
+
+/**
+ * Why the time typed cannot be a hold's end, in words; null where it can, none is typed yet, or no time is asked.
+ * @param ends What the form holds.
+ * @param now The moment it is read, in milliseconds.
+ */
+export const timeRefused = (ends: Ends, now: number) => {
+  if (ends.when !== 'at' || ends.at === '' || endsAt(ends, now) !== undefined) return null;
+  return expiresAtOf(ends.at, new Date(now)) === undefined ? 'Give a year of four digits' : 'That time has passed';
+};

@@ -438,6 +438,9 @@ export const bindingsNaming = (agent: string) =>
 const wordsOf = (request: GrantRequest) =>
   `${request.verb} on ${request.resource}${request.subresource === null ? '' : `/${request.subresource}`}${request.name === null ? '' : ` ${request.name}`} ${request.factory === null ? 'store-wide' : `in ${request.factory}`}`;
 
+/** The kinds that carry no end to give: what they grant, they grant for good. */
+const ENDLESS: ReadonlySet<RoleKind> = new Set(['Role', 'ClusterRole']);
+
 /**
  * Fails `Forbidden` where `escalation` escalates, naming the permission and the fix.
  * @param escalation The decision.
@@ -452,7 +455,7 @@ const refuseEscalation = (escalation: EscalationUntil, kind: RoleKind, name: str
         new Forbidden({
           details: { kind, name, causes: [{ reason: 'Escalates' }] },
           message: escalation.soon
-            ? `the ${ROLE_WHAT[kind]} ${name} would grant ${wordsOf(escalation.missing)} for longer than you hold it: give an end no later than your own, or ask someone who holds it for longer to do this. Nothing was written.`
+            ? `the ${ROLE_WHAT[kind]} ${name} would grant ${wordsOf(escalation.missing)} for longer than you hold it: ${ENDLESS.has(kind) ? 'ask someone who holds it with no end' : 'give an end no later than your own, or ask someone who holds it for longer'} to do this. Nothing was written.`
             : `the ${ROLE_WHAT[kind]} ${name} would ${does} ${wordsOf(escalation.missing)}, which you do not hold: ask someone who holds it to do this, or have a role that grants it bound to you first. Nothing was written.`,
         }),
       );

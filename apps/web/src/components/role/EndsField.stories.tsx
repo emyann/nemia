@@ -55,3 +55,11 @@ export const Passed: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent('passed');
   },
 };
+
+/** A year of more digits than a time takes is said so, never that it has passed. */
+export const LongYear: Story = {
+  args: { ends: { ...AT, at: '20300-12-31T18:00' } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent('four digits');
+  },
+};

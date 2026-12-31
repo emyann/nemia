@@ -1,7 +1,7 @@
 import { CutSelect, CutTextField } from '@/components/look';
 import { Body } from 'ui/ds';
 import { Moving, MovingGroup, useNow } from 'ui/parts';
-import { endsAt, type Ends } from '@/lib/ends';
+import { type Ends, timeRefused } from '@/lib/ends';
 
 /** The ways a hold ends, as Ends offers them. */
 const WAYS = [
@@ -22,13 +22,13 @@ const LENGTHS = [
 /**
  * When a role handed on ends: never, until taken back, after a length, or at a time, each asked in a field that comes under it as it is
  * picked. The time is the browser's own typed field, in the page's flow: no surface opens over the grown plate that holds the form. One
- * that has passed is said so; the form that holds it reads the end as it is sent (`endsAt`).
+ * that has passed, or that does not read, is said so; the form that holds it reads the end as it is sent (`endsAt`).
  * @param props.ends What is asked so far.
  * @param props.onEnds Given what is asked at each change.
  */
 export function EndsField({ ends, onEnds }: { ends: Ends; onEnds: (ends: Ends) => void }) {
   const now = useNow(30_000);
-  const passed = ends.when === 'at' && ends.at !== '' && endsAt(ends, now) === undefined;
+  const refused = timeRefused(ends, now);
   return (
     <div data-ends={ends.when} className="flex min-w-0 flex-col gap-4">
       <CutSelect
@@ -52,9 +52,9 @@ export function EndsField({ ends, onEnds }: { ends: Ends; onEnds: (ends: Ends) =
               value={ends.at}
               onChange={(at) => onEnds({ ...ends, at })}
             />
-            {passed && (
+            {refused !== null && (
               <Body size="small" component="p" role="status" className="m-0 mt-2 text-failure">
-                That time has passed
+                {refused}
               </Body>
             )}
           </Moving>

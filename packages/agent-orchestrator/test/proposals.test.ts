@@ -8,7 +8,7 @@
  * the Proposal door's own refusals. Kinds
  * and `_tag`s are asserted, never a sentence. The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { beforeAll, describe, test } from 'vitest';
+import { beforeAll, describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1561,6 +1561,25 @@ test('REFUSED: an approver whose hold ends approves no binding that lasts longer
     assert.equal((await refusalOf(approveProgram(kim, 'lent', metadata.name, PLACE))).reason, 'Escalates');
   const short = await made({ name: 'lee-signs' }, to('lent-lee', end));
   assert.equal((await run(approveProgram(kim, 'lent', short.metadata.name, PLACE))).status.phase, 'approved');
+});
+
+test('REFUSED: an approver whose only role over the factory has ended approves nothing, with no write between; just before the end they do', async (t) => {
+  factory('ended');
+  await plantRun('r-ended', 'ended');
+  const kim: Caller = { kind: 'user', name: 'ended-kim' };
+  const end = '2099-01-01T06:00:00.000Z';
+  const subjects = [{ kind: 'User' as const, name: 'ended-kim', expiresAt: end }];
+  await run(clusterRoleBindingPut(OWNER, 'ended-kim', { roleRef: { kind: 'ClusterRole', name: 'admin' }, subjects }));
+  const made = async (body: string) => {
+    const spec = { title: 'A change', objects: [await devChanged('ended', body)], applyAt: 'run-end' as const };
+    return (await run(proposeProgram(agentOf('implementer', 'ended', 'r-ended'), 'ended', spec, PLACE))).metadata.name;
+  };
+  const [before, after] = [await made('Before.\n'), await made('After.\n')];
+  t.onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(end) - 1000 });
+  assert.equal((await run(approveProgram(kim, 'ended', before, PLACE))).status.phase, 'approved');
+  vi.setSystemTime(Date.parse(end));
+  assert.equal((await refusalOf(approveProgram(kim, 'ended', after, PLACE))).reason, 'Ungranted');
 });
 
 test('REFUSED: a write of access that touches a gate’s role with nobody known to have approved it, and a gate that names no role there is', async () => {

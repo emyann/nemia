@@ -301,4 +301,6 @@ test('a holder until an end hands the role on until then at the latest, and the 
   assert.deepEqual([await onToken(), await mayAnswer()], [['admin', 'users-relay'], true]);
   vi.useFakeTimers({ toFake: ['Date'], now: six });
   assert.deepEqual([await roles(), await onToken(), await mayAnswer()], [['admin'], ['admin'], false]);
+  const late = await send('PUT', relay, kim, naming(owner, held, user('users-relay-sam', seven)));
+  assert.deepEqual([late.status, await reasonOf(late)], [403, 'Escalates'], 'once ended, there is nothing to hand on');
 });

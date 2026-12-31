@@ -70,7 +70,7 @@ export const Ending: Story = {
   },
 };
 
-/** The same in a 360 px column: the table scrolls in its own box, and the page does not. */
+/** The same in a 360 px column, the table scrolled in its own box to whom it names: each end is whole in its cell, and the page stands. */
 export const EndingNarrow: Story = {
   ...Ending,
   decorators: [
@@ -82,6 +82,15 @@ export const EndingNarrow: Story = {
   ],
   play: async ({ canvasElement }) => {
     const column = canvasElement.querySelector('[data-column]')!;
+    const table = canvasElement.querySelector('[data-framed-end]')!;
+    table.scrollLeft = table.scrollWidth;
+    const box = table.getBoundingClientRect();
+    const ends = [...canvasElement.querySelectorAll('[data-hold-end]')].map((one) => one.getBoundingClientRect());
+    await expect(ends).toHaveLength(2);
+    for (const end of ends) {
+      await expect(end.left).toBeGreaterThanOrEqual(box.left);
+      await expect(end.right).toBeLessThanOrEqual(box.right);
+    }
     await expect(column.scrollWidth).toBeLessThanOrEqual(column.clientWidth);
   },
 };

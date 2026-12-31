@@ -806,13 +806,12 @@ describe.skipIf(!walls && !process.env.CI)('the git of the host, behind a wall o
     fs.writeFileSync(path.join(at.workspace, '.gitattributes'), 'left.txt filter=held\n');
     fs.writeFileSync(path.join(at.workspace, 'left.txt'), 'left\n');
     const given = { deadlineMs: 4_000, graceMs: 2_000 };
+    const locks = () => fs.readdirSync(path.join(at.repo, '.git', 'worktrees', 'look')).filter((name) => name.endsWith('.lock'));
+    const before = locks();
     const held = builtinGitPlace.askNow('handoff', { workspace: at.workspace, step: 'look', why: '', run: 'r-1' }, given);
     assert.ok('unread' in held, JSON.stringify(held));
     assert.ok(fs.existsSync(reached), 'git was at its filter, its index locked');
-    assert.deepEqual(
-      fs.readdirSync(path.join(at.repo, '.git', 'worktrees', 'look')).filter((name) => name.endsWith('.lock')),
-      [],
-    );
+    assert.deepEqual(locks(), before);
   });
 
   test('the first git of a process that cannot wait is behind the wall too', WAITED, (t) => {

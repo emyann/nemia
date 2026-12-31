@@ -4524,11 +4524,8 @@ beside it changes these readers and no more.
   that is no repository lists the store's own folder teams and files for them (`apps/api/test/folder-run.test.ts`). An api with
   *no* repository to point at is the Factory-workspaces slice, and is not this one.
 - **Where the work is.** A run carries `work` — the directory under the store it makes its folders in — where a git run has a
-  repository, a base and a branch; each step of it carries `files`, everything its folder holds now: each file a name reaches with
-  its size and a url, and what the route serves by no name — a directory, a link, a name it refuses — by its path alone, as any
-  path a closeout named that the api does not serve. Not only what a closeout named: what is in the folder, named or not, which is
-  the only way to see what a step left behind that it forgot to name. And nothing the list leaves out, since the board turns an
-  empty list into *the folder is empty*: a step whose work went into `notes/` is not a step that made nothing (`folderFiles`).
+  repository, a base and a branch; each step of it carries what it left in its folder
+  as it signed off, how many files and their size (`workLeft`), and no list of them: a step names the files it means to keep.
 - **Read on the board.** `GET /api/runs/<run>/steps/<step>/files/<name>` mirrors the artifacts route guard for guard: a name and
   never a path, opened without following a link, served uncached, unsniffed and sandboxed. A text file opens in a tab; the run's
   page says where its work is and each step's folder, copyable, where a git run's says repo, base and branch, and the Factory's
@@ -4586,11 +4583,8 @@ The fix is a copy, and the brief names the copy.
   file the parent has since deleted or renamed, which is the brief's sentence made false and a step raising findings about work that
   is gone. A round is not such a filing: `validateLoops` holds a loop's steps to a chain, so each continues the one before in its
   folder, and the round files the target itself in the folder its record keeps.
-- **And the board leaves it out.** `folderFiles` (`apps/api/src/steps/artifacts.ts`) lists everything a folder step's folder holds, by name
-  where the route serves it and by path where it cannot — a directory, a link — so that *the folder is empty* is never said of a step
-  whose work went into `notes/`. The run's own `given/` is not that step's work, and listed it would stand in the folder of every step
-  of every run started with `--input`: it is left out, under the name the package exports (`GIVEN`), and a regular file a step wrote
-  called `given` is still listed.
+- **And it is not the step's work.** The run's own `given/` is left out of what a step is said to have left in its folder (`isLeftBehind`), under
+  the name the package exports (`GIVEN`); a regular file a step wrote called `given` counts.
 - **What it does not do.** No size cap: a folder team that writes something large hands every fan-in child a whole copy of it. No
   case yet.
 - **Tests.** `test/folder.boundary.test.ts` runs a real fan-in (`a`, `b` → `c`) started with `--input` on the fake board and asserts, for
@@ -4618,11 +4612,10 @@ chose the rule already there: a folder run's `runs/<id>/work/<step>` lives exact
   bytes as `artifacts/write/note.md`. The other's write step left its folder empty, and review was never filed. The second copy the
   card worried about is one small file.
 - **Why kept.** `collectArtifacts` copies only what a closeout *names*, so a folder holds the only copy of what a step left unnamed,
-  and the board lists folders for exactly that (`folderFiles`). A run that ended on anything but success is written again in its
+  and the step says how much it left there (`workLeft`). A run that ended on anything but success is written again in its
   folders: `wf retry` (a nudge continues a session tied to that directory, and `--fresh` files there too), `nemia retry --round`, `nemia approve` of a loop
   out of rounds (the steps after a loop continue its folders), and a gate's send-back (`sentBack`); only a run whose every step succeeded is
-  never written again (`retryRefusal`). Removing a folder would also make the board lie: `folderFiles` reads a missing folder as an
-  empty one, and the run's page says *the folder is empty*. People are told where the folders are, by `wf start` and `wf decide`,
+  never written again (`retryRefusal`). People are told where the folders are, by `wf start` and `wf decide`,
   and `wf decide` offers `wf rm` as *forgets the run with its folders and files*.
 - **Not built, and what each would have cost.** *Cleaned* at a run's end: breaks every path above, and needs a new word on the
   board for a folder that is gone. A verb to drop `work/` and keep the record: a second forget with its own refusals, for 3 KB. A

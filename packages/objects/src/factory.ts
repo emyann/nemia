@@ -24,6 +24,7 @@ import { Schema } from 'effect';
 import { TriggerSpec } from './trigger.ts';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactorySettings } from './factory-settings.ts';
+import { FactoryStorage } from './storage.ts';
 import { PackageFrom } from './template.ts';
 import { Unwalled } from './wall.ts';
 import { FactoryWritten } from './written.ts';
@@ -404,6 +405,12 @@ export const FactoryStatus = Schema.Struct({
   untrusted: Schema.Array(FactoryUntrusted).annotate({ description: 'Its places a harness does not trust now.' }),
   error: Schema.optionalKey(Schema.String.annotate({ description: 'Why its record does not read; absent on a factory that reads.' })),
   settings: Schema.optionalKey(FactorySettings),
+  storage: Schema.optionalKey(
+    FactoryStorage.annotate({
+      description:
+        "What its runs hold on the disk together, and the largest of them, answered where ?include=storage asks it. The runtime's own files, its journals and its sessions' output, are left out.",
+    }),
+  ),
 }).annotate({
   description:
     'What the controller last observed of the factory: its conditions, the template version applied, an upgrade waiting, its untrusted places, and why its record does not read.',

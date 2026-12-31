@@ -22,7 +22,7 @@
  * - `folderPlace.make` runs every time a step is filed, and a person's objection at a gate unfiles a step (`sentBack`) keeping its
  *   folder: the copy is replaced, never laid over the one before, or the step reads a file its parent has since deleted or renamed.
  * - The run makes no `given/` where a step has neither parent nor inputs, so a step's own file called `given` is work like any other
- *   (`folderFiles` lists it so) and reaches the step after it.
+ *   and reaches the step after it.
  * - `<folder>/given` is the run's to empty and write each time the step is filed: a link there is never followed, or the filing would
  *   remove and write wherever it points.
  */

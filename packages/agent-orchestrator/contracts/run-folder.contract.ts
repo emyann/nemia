@@ -77,7 +77,8 @@ const runFolderOfSpec = spec<(found: FolderFound) => RunFolder | null>({
         !(f.directory && isAlone(f)) || (output !== null && output.kind === f.folder && output.name === ''),
     },
     nothingElse: {
-      description: 'Nothing else has a row: no clone, no factory’s folder, no upload, no frozen content, and no name inside a folder that has one',
+      description:
+        'Nothing else has a row: no clone, no factory’s folder, no upload, no frozen content, and no name inside a folder that has one',
       condition: ({ input: [f], output }) =>
         (inWorktree(f) && (f.leaf === null || f.leaf === 'node_modules')) || isWork(f) || isAlone(f) || output === null,
     },
@@ -129,25 +130,19 @@ const folderWrittenSpec = spec<(held: FolderRow | null, seen: FolderSeen) => Fol
     whatWasReadIsItsSize: {
       description: 'A folder that is there and was measured has a row of that measure',
       condition: ({ input: [held, seen], output }) =>
-        !seen.there ||
-        seen.measure === null ||
-        sameMeasure(output.kind === 'put' ? output.row.measure : standing(held), seen.measure),
+        !seen.there || seen.measure === null || sameMeasure(output.kind === 'put' ? output.row.measure : standing(held), seen.measure),
     },
     notMeasuredKeepsWhatItWas: {
       description: 'A folder that is there and was not measured keeps its last size, and has none where it was made since',
       condition: ({ input: [held, seen], output }) =>
-        !seen.there ||
-        seen.measure !== null ||
-        sameMeasure(output.kind === 'put' ? output.row.measure : standing(held), standing(held)),
+        !seen.there || seen.measure !== null || sameMeasure(output.kind === 'put' ? output.row.measure : standing(held), standing(held)),
     },
     aFolderGoneKeepsItsLastSize: {
       description: 'The row of a folder that is gone says so, with the size it last had, whatever a walk that began before read of it',
       condition: ({ input: [held, seen], output }) =>
         seen.there ||
         held === null ||
-        (output.kind === 'put'
-          ? output.row.state === 'gone' && sameMeasure(output.row.measure, held.measure)
-          : held.state === 'gone'),
+        (output.kind === 'put' ? output.row.state === 'gone' && sameMeasure(output.row.measure, held.measure) : held.state === 'gone'),
     },
     whatChangesNothingIsNotWritten: {
       description: 'A row that would say what it says already is not written',

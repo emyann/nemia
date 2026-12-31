@@ -10,6 +10,7 @@ import { Option, Schema } from 'effect';
 import { HANDED_CLOSEOUT, isFilePath } from '../artifacts/artifacts.ts';
 import type { Beside, Run } from '../record/record.ts';
 import { GIVEN } from '../workspace/index.ts';
+import { runFolderOf, type RunFolder } from './folders.ts';
 import type { FileSeen, FoundAt } from './products.ts';
 
 /**
@@ -34,6 +35,14 @@ const filesDir = (home: string, id: string) => path.join(runsDir(home), id, 'art
  * @param step The step's name.
  */
 export const artifactsDir = (home: string, run: Pick<Run, 'id'>, step: string) => path.join(filesDir(home, run.id), step);
+
+/**
+ * Where a check finds the closeout of the step it judges (`writeCheckCloseout`): beside the run records, outside every workspace, since a
+ * file inside one would be committed by the next hand-off and ride the branch.
+ * @param home The store's root folder.
+ * @param taskId The id of the check's task.
+ */
+export const checkCloseout = (home: string, taskId: string) => path.join(home, 'checks', `${taskId}.closeout.json`);
 
 /** What is at a path, its link not followed: undefined where nothing is. */
 const at = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false });
@@ -312,4 +321,79 @@ export const foldersThere = async (home: string, id: string) => {
     steps: top.filter((name) => name !== BESIDE),
     moves: top.includes(BESIDE) ? (await folders(path.join(filesDir(home, id), BESIDE))).length : 0,
   };
+};
+
+/** The names in `dir`, none where it is not there or is no folder of its own, a link among them. */
+const entriesOf = async (dir: string) =>
+  (await orGone(fs.promises.lstat(dir), undefined))?.isDirectory() ? orGone(fs.promises.readdir(dir, { withFileTypes: true }), []) : [];
+
+/** Whether a folder of its own is at `at`, a link being none. */
+const isFolder = async (at: string) => (await orGone(fs.promises.lstat(at), undefined))?.isDirectory() ?? false;
+
+/** Whether `is` answers so of one of `items`, asked in turn until one does. */
+const anyOf = async <A>(items: readonly A[], is: (item: A) => Promise<boolean>) => {
+  for (const item of items) if (await is(item)) return true;
+  return false;
+};
+
+/**
+ * The folders there are now of a run, each once, by its kind and name (`runFolderOf`): names alone are read, and no link is followed, so
+ * a factory's volume linked among them is none. Its checks' logs and its checks' closeouts are said as one folder each. A folder that is
+ * not there is left out; rejects with what the filesystem said where one does not read.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param tasks The tasks of the run and of its checks, whose closeouts are looked for.
+ */
+export const runFoldersThere = async (home: string, id: string, tasks: readonly string[]) => {
+  const found: RunFolder[] = [];
+  const met = (top: string, folder: string, leaf: string | null, directory: boolean) => {
+    const one = runFolderOf({ top, folder, leaf, directory });
+    if (one !== null) found.push(one);
+  };
+  const trees = path.join(home, 'worktrees', id);
+  for (const entry of await entriesOf(trees)) {
+    met('worktrees', entry.name, null, entry.isDirectory());
+    if (entry.isDirectory()) met('worktrees', entry.name, 'node_modules', await isFolder(path.join(trees, entry.name, 'node_modules')));
+  }
+  const own = path.join(runsDir(home), id);
+  for (const entry of await entriesOf(own)) {
+    met('runs', entry.name, null, entry.isDirectory());
+    if (entry.name === WORK) for (const step of await entriesOf(path.join(own, WORK))) met('runs', WORK, step.name, step.isDirectory());
+  }
+  const steps = (await entriesOf(filesDir(home, id))).filter((entry) => entry.isDirectory());
+  if (await anyOf(steps, (step) => isFolder(path.join(filesDir(home, id), step.name, CHECKS))))
+    found.push({ kind: 'check-logs', name: '' });
+  if (await anyOf(tasks, async (task) => (await orGone(fs.promises.lstat(checkCloseout(home, task)), undefined))?.isFile() ?? false))
+    found.push({ kind: 'check-closeouts', name: '' });
+  return found;
+};
+
+/** The folder of a run that holds the folders its steps work in. */
+const WORK = 'work';
+
+/**
+ * The name of the work folder of the run that `workspace` is, null for a workspace that is none, as a repository is. Told by the path's
+ * end, so a store read where it was copied to answers the same.
+ * @param id The run's id.
+ * @param workspace The folder a step works in, as the run's record says it.
+ */
+export const workFolderNamed = (id: string, workspace: string | null) =>
+  workspace !== null && path.dirname(workspace).endsWith(`${path.sep}${path.join('runs', id, WORK)}`) ? path.basename(workspace) : null;
+
+/**
+ * The regular files of a work folder of the run, each whether the run copied it in, and the files at the same path in the files folders of
+ * `steps`. No link is followed, and the walk gives up the thread as it goes.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param folder The work folder's name.
+ * @param steps The steps that worked there.
+ */
+export const workFilesNow = async (home: string, id: string, folder: string, steps: readonly string[]) => {
+  const files = await walked(path.join(runsDir(home), id, WORK, folder), false);
+  const kept: ReadonlyMap<string, FileSeen>[] = [];
+  for (const step of steps) kept.push(await filesNow(home, id, step, [...files.keys()]));
+  return [...files].map(([rel, file]) => ({
+    file: { ...file, given: rel.startsWith(`${GIVEN}/`) },
+    copies: kept.flatMap((there) => there.get(rel) ?? []),
+  }));
 };

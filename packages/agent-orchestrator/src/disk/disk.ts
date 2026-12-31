@@ -7,6 +7,7 @@
  * sweep `disk.verb.ts`'s.
  */
 import type { DiskWalked } from '../../contracts/disk-walked.contract.ts';
+import type { FolderMeasure } from '../store-files/index.ts';
 
 /**
  * The parts a reading is said by: the runs' worktrees, their records and files, the content they froze and share (`frozen/`), the
@@ -109,6 +110,106 @@ export function kindIn(kind: DiskKind, name: string) {
   if (kind === 'checkout') return name === 'node_modules' ? 'dependencies' : 'checkout';
   return kind;
 }
+
+/**
+ * Where a name of the store is, as one word a walk carries: its kind, and after a space its spot, absent where neither it nor anything in
+ * it is of a folder of a run that has a row. A spot is such a folder, `<kind>/<name>` (`RunFolder`), or one on the way to it: `trees`, the
+ * run's folder of worktrees; `run`, its own; `steps`, that of its work folders; `files` and `step-files`, those of its steps' files; and
+ * `closeouts`, the checks' folder. The closeouts of a run's checks stand together under `check-closeouts/<run>`.
+ */
+const placed = (kind: DiskKind, spot: string | undefined) => (spot === undefined ? kind : `${kind} ${spot}`);
+
+/** The kind of a place, and its spot where it has one. */
+const partsOf = (place: string) => {
+  const space = place.indexOf(' ');
+  return (space < 0 ? { kind: place, spot: undefined } : { kind: place.slice(0, space), spot: place.slice(space + 1) }) as {
+    kind: DiskKind;
+    spot: string | undefined;
+  };
+};
+
+/** The spot of a name directly in a folder of a run, by the folder's name. */
+const RUN_SPOTS: Readonly<Record<string, string>> = {
+  artifacts: 'files',
+  work: 'steps',
+  cache: 'cache/',
+  home: 'home/',
+  inputs: 'inputs/',
+};
+
+/** The end of the name of a check's closeout, after its task's. */
+const CLOSEOUT_END = '.closeout.json';
+
+/** The spot of a name in each spot that is on the way to a folder, or the one folder its parts are of. */
+const SPOTS: Readonly<Record<string, (name: string, runOfTask: ReadonlyMap<string, string>) => string | undefined>> = {
+  trees: (name) => (name.startsWith('.') ? undefined : `worktree/${name}`),
+  run: (name) => (Object.hasOwn(RUN_SPOTS, name) ? RUN_SPOTS[name] : undefined),
+  steps: (name) => `work/${name}`,
+  files: () => 'step-files',
+  'step-files': (name) => (name === 'checks' ? 'check-logs/' : undefined),
+  closeouts: (name, runOfTask) => {
+    const run = name.endsWith(CLOSEOUT_END) ? runOfTask.get(name.slice(0, -CLOSEOUT_END.length)) : undefined;
+    return run === undefined ? undefined : `check-closeouts/${run}`;
+  },
+};
+
+/** The spot of the name `name` in the spot `spot`, `runOfTask` telling whose a check's closeout is. */
+const spotIn = (spot: string | undefined, name: string, runOfTask: ReadonlyMap<string, string>) => {
+  if (spot === undefined) return undefined;
+  const inner = Object.hasOwn(SPOTS, spot) ? SPOTS[spot] : undefined;
+  if (inner !== undefined) return inner(name, runOfTask);
+  return spot.startsWith('worktree/') && name === 'node_modules' ? `dependencies/${spot.slice('worktree/'.length)}` : spot;
+};
+
+/**
+ * The place of a root of a walk.
+ * @param root The root.
+ */
+export const placeAt = (root: Pick<DiskRoot, 'part' | 'kind' | 'name'>) => {
+  if (root.part === 'checks') return placed(root.kind, 'closeouts');
+  if (root.name === undefined || root.name.includes('.')) return placed(root.kind, undefined);
+  return placed(root.kind, root.part === 'worktrees' ? 'trees' : 'run');
+};
+
+/**
+ * The place of the name `name` inside a folder at `place`.
+ * @param place The folder's place.
+ * @param name The name inside it.
+ * @param runOfTask The run of each task, by which a check's closeout is its run's.
+ */
+export const placeIn = (place: string, name: string, runOfTask: ReadonlyMap<string, string>) => {
+  const { kind, spot } = partsOf(place);
+  return placed(kindIn(kind, name), spotIn(spot, name, runOfTask));
+};
+
+/**
+ * The bytes of each kind, off the bytes of each place.
+ * @param places The bytes a walk read of each place.
+ */
+export const kindsOf = (places: Readonly<Record<string, number>>) => {
+  const kinds: Record<string, number> = {};
+  for (const [place, bytes] of Object.entries(places)) {
+    const { kind } = partsOf(place);
+    kinds[kind] = (kinds[kind] ?? 0) + bytes;
+  }
+  return kinds;
+};
+
+/**
+ * What a walk read of each folder of a run it met, by the folder's spot (`<kind>/<name>`), its places of several kinds summed: null for
+ * one a name of which did not read.
+ * @param places What the walk read of the files of each place.
+ */
+export const foldersOf = (places: Readonly<Record<string, { readonly size: number; readonly files: number; readonly unread: number }>>) => {
+  const folders = new Map<string, FolderMeasure | null>();
+  for (const [place, { size, files, unread }] of Object.entries(places)) {
+    const { spot } = partsOf(place);
+    if (spot === undefined || !spot.includes('/')) continue;
+    const held = folders.has(spot) ? folders.get(spot) : { size: 0, files: 0 };
+    folders.set(spot, held == null || unread > 0 ? null : { size: held.size + size, files: (held.files ?? 0) + files });
+  }
+  return folders;
+};
 
 /**
  * The run a name under a part kept by run belongs to, among `ids`: the id the name is, else the longest id the name starts with before

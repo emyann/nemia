@@ -25,7 +25,7 @@ import { runController } from '../src/controller/run.verb.ts';
 import { cardList } from '../src/object/card.verb.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
 import { readinessOf } from '../src/needs/readiness.verb.ts';
-import { diskOnce } from '../src/disk/disk.verb.ts';
+import { diskOnce, freshDiskMemory } from '../src/disk/disk.verb.ts';
 import { runStatusesHeld } from '../src/run-status/run-status.store.ts';
 import { runStatusesPassed } from '../src/run-status/run-status.verb.ts';
 import { howOf } from '../src/summary/how.verb.ts';
@@ -51,10 +51,10 @@ const stage = staged({ runWith, main: typed, engineOf, env: ENV });
 const QUIET = { tasks: 0, actions: 0, running: {}, views: [] as unknown[], refused: [] as unknown[], unreadable: [], unobserved: [] };
 
 /**
- * The door's key-only listings: they read one row of the keyspace for each run (`claims`: for each card claim; `refs`: a run's columns),
- * and no record, which bar 7 counts apart as `keys`.
+ * The door's key-only listings: they read one row of the keyspace for each run (`claims`: for each card claim; `refs`: a run's columns;
+ * `holders`: a task's too), and no record, which bar 7 counts apart as `keys`.
  */
-const KEY_ONLY: ReadonlySet<string> = new Set(['stamps', 'ids', 'claims', 'refs']);
+const KEY_ONLY: ReadonlySet<string> = new Set(['stamps', 'holders', 'ids', 'claims', 'refs']);
 
 /**
  * The other calls that name no run: the controller's `opened` and `settle` (open flags, which finished runs have closed), and
@@ -85,6 +85,13 @@ const counted = (real: typeof RunDoor.Service, calls: Call[]) => ({
       },
     ]),
   ) as typeof real.runs,
+  products: {
+    ...real.products,
+    holders: () => {
+      calls.push({ method: 'holders', id: undefined });
+      return real.products.holders();
+    },
+  },
 });
 
 /**
@@ -200,7 +207,7 @@ test(
         const recorded = new Map([...(yield* runStatusesHeld()).entries()].map(([id, held]) => [id, held.record.status.phase]));
         const read = Effect.gen(function* () {
           yield* readinessOf();
-          yield* diskOnce([], { said: new Set(), tallies: new Map() });
+          yield* diskOnce([], freshDiskMemory());
           yield* runList({});
           return yield* cardList(e, yield* howOf(), {});
         });
@@ -226,7 +233,7 @@ test(
       'the reads that name no run are the key-only listings, which bar 7 counts apart as key rows, and the bounded ones',
     );
     assert.ok(
-      calls.some((c) => c.method === 'stamps') && calls.some((c) => c.method === 'ids'),
+      calls.some((c) => c.method === 'holders') && calls.some((c) => c.method === 'ids'),
       'and the disk sweep and readiness did run, each listing the keys once',
     );
     assert.deepEqual(

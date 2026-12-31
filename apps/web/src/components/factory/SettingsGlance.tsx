@@ -78,7 +78,7 @@ function Disk({ storage }: { storage: FactoryStorage }) {
               <RouteLink to="/runs/$runId" params={{ runId: run }} className="flex min-w-0 font-mono underline underline-offset-2">
                 <FileName name={run} />
               </RouteLink>
-              <span data-run-size className="shrink-0 whitespace-pre">{` ${bytesWords(size)}`}</span>
+              <span className="shrink-0 whitespace-pre">{` ${bytesWords(size)}`}</span>
             </li>
           ))}
         </ul>

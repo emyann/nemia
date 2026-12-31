@@ -53,10 +53,15 @@ keychain can take its place. A value is written and never read back: a read is b
 
 - **`secretUsers` is the one list of what names a key** (`src/secret/users.verb.ts`): the read, a removal's answer and the wait of a step
   all ask it, and `awaitedUses` (`contracts/secret-awaited.contract.ts`) which of them have no value.
-- **A step whose server names a key with no value is not filed** (`src/tick/servers-ready.verb.ts`): no try is spent, and its note says the
-  key and the command. A write publishes `/secrets/<factory>`, which wakes the open runs; the controller's backstop meets a write of another
+- **What names a key**: a local server's `env`, a step's, a command node's and each check's, and one command asked by a person
+  (`nemia exec --secret`). One reader of the reference (`src/secret/reference.ts`), one judge of a variable (`variableRefusal`,
+  `contracts/variable-refusal.contract.ts`). A step is not given its checks' variables, nor a check its step's.
+- **Only a workflow of the factory's tree, of the store or of Nemia's own may name one** (`namesSecrets`): a repository's branch could write
+  any other, and hand itself a value nobody agreed to. A start of one is refused, saying how to move it, and `secretUsers` leaves it out.
+- **What names a key with no value is not filed** (`src/tick/servers-ready.verb.ts`, `src/tick/secrets-ready.verb.ts`): no try is spent, and
+  its note and its row say the key and the command. A write publishes `/secrets/<factory>`, which wakes the open runs; the controller's backstop meets a write of another
   process.
-- **A task names, never holds**: its config carries `secret/<factory>/<name>/<key>` for each variable, and the engine asks `sessionSecrets` at
+- **A task names, never holds**: its `secretEnv`, or its server's, carries `secret/<factory>/<name>/<key>` for each variable, and the engine asks `sessionSecrets` at
   each spawn and each take-up. A Secret removed between the filing and the spawn ends that attempt as `unstartable`, and the wait holds
   the next.
 - **A session sets none, whatever its roles** (`contracts/session-barred.contract.ts`), asked first in the one judgement of a call.

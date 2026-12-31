@@ -75,6 +75,20 @@ describe("nemia exec exits with the line's own code, and 124 or 125 where it did
     assert.deepEqual(JSON.parse(body), { command: 'npm ci && npm test', workdir: folder, timeoutSeconds: 60 });
   });
 
+  test('each --secret is sent as the reference it names, and one that is no reference is refused with nothing sent', async () => {
+    sent = event('ended', { reason: 'Exited', exitCode: 0 });
+    const given = ['--secret', 'GITHUB_TOKEN=github/token', '--secret', 'NPM_TOKEN=npm/publish'];
+    assert.equal((await api.nemia(['exec', 'r-1', ...given, 'true'])).code, 0);
+    const ref = (name: string, key: string) => ({ valueFrom: { secretKeyRef: { name, key } } });
+    assert.deepEqual(JSON.parse(body), {
+      command: 'true',
+      env: { GITHUB_TOKEN: ref('github', 'token'), NPM_TOKEN: ref('npm', 'publish') },
+    });
+    body = '';
+    assert.notEqual((await api.nemia(['exec', 'r-1', '--secret', 'GITHUB_TOKEN=github', 'true'])).code, 0);
+    assert.equal(body, '');
+  });
+
   test('75: not started in the time it was given, with what it waited for on stderr, and what it asks and waits is sent', async () => {
     const message = 'waits for memory: needs 1Gi, 512Mi free';
     sent = event('ended', { reason: 'NotAdmitted', exitCode: null, message });

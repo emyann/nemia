@@ -1606,6 +1606,20 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     const [, read] = (await listedSteps('policed')) as [ListedStep, ListedStep];
     assert.equal(read.spec.checkFailurePolicy, line);
   });
+  test("a step's variables and the key of a Secret it is given are read back as they were saved, and its page names the key", async () => {
+    planned('given');
+    const [plan, build] = (await listedSteps('given')) as [ListedStep, ListedStep];
+    const env = { LEVEL: 'info', TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } };
+    const res = await put('given', { steps: [plan, { ...build, spec: { ...build.spec, env } }] });
+    assert.equal(res.status, 200, await res.clone().text());
+    const [, read] = (await listedSteps('given')) as [ListedStep, ListedStep];
+    assert.deepEqual(read.spec.env, env);
+    const page = (await (await app.request('/api/namespaces/default/workflows/given/steps/build?origin=user')).json()) as {
+      secrets: unknown;
+    };
+    assert.deepEqual(page.secrets, [{ as: 'TOKEN', name: 'github', key: 'token' }]);
+  });
+
   test("a gate that names a role and files by settings is served as its file writes it, and today's in the step resolved; what is served, sent back, writes it again", async () => {
     const dir = planned('signed');
     const gate = {

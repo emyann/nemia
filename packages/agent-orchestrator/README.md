@@ -1800,13 +1800,14 @@ add` would have refused the branch on every pass after.
 
 ### One line in a run's folder: `nemia exec`
 
-`nemia exec <run> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] <line>`,
+`nemia exec <run> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] [--secret <VARIABLE>=<secret>/<key>] <line>`,
 as `kubectl exec`, has one shell line run in a folder of a run, behind the wall and with the environment of the run's checks, and the run's own cache
 (`src/exec/exec.verb.ts`). It is for a person, and for a program of the run's factory: a program runs on the host with
 the machine's sign-ins, so it never runs what a branch holds itself. The folder is the repository's checkout, a
 worktree of the run, or one cut elsewhere of its repository, never another run's (`execReaches`), and one line is at
 work in a folder at a time (`execRefusal`, both proved by `contracts/exec-refusal.contract.ts`). The output is streamed,
-then the end; a caller that goes has the line stopped. After a restart of the daemon a line already filed runs on with
+then the end; a caller that goes has the line stopped. `--secret` gives the line a key of one of the factory's Secrets, for a person alone:
+a program and an agent are refused by the kind of their token, and a key with no value refuses the line (`SecretAwaited`). After a restart of the daemon a line already filed runs on with
 no reader, to its deadline, and its folder is busy until then.
 
 The line is filed on the `check` harness at `EXEC_PRIORITY` (`src/status/status.ts`): above every session and check that waits, one

@@ -244,3 +244,23 @@ describe('a start whose step names a server its factory does not hold', () => {
     assert.equal((await started()).factory, 'serverless');
   });
 });
+
+test("REFUSED before a run is written: a workflow of a repository that names a Secret; the same one starts from the store's own", async () => {
+  const repo = aRepo();
+  const named = (dir: string) => {
+    const ref = '{ valueFrom: { secretKeyRef: { name: github, key: token } } }';
+    fs.writeFileSync(path.join(dir, 'work.md'), `---\nkind: step\nplace: git\nenv: { TOKEN: ${ref} }\n---\nwork it\n`);
+    return dir;
+  };
+  const start = (workflowDir: string) => runPlaced(startRun({ brief: 'name one', repo, workflowDir }));
+  const count = () => fs.readdirSync(ROOT, { recursive: true }).length;
+  const before = count();
+  await assert.rejects(start(named(folder())), (e: { _tag?: string; details?: StatusDetails }) => {
+    assert.deepEqual([e._tag, e.details?.causes?.map((c) => c.field)], ['Invalid', ['steps.work.env.TOKEN']]);
+    return true;
+  });
+  assert.equal(count(), before);
+  const kept = path.join(ROOT, 'workflows', 'kept');
+  fs.cpSync(named(folder()), kept, { recursive: true });
+  assert.ok((await start(kept)).id);
+});

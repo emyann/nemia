@@ -565,10 +565,10 @@ writes nothing. `nemia explain <resource>` says what a resource takes.
 
 Run one shell line in a folder of the run, behind the wall the run's checks run behind.
 
-Flags: `--workdir`, `--timeout`, `--start-timeout`, `--memory-request`
+Flags: `--workdir`, `--timeout`, `--start-timeout`, `--memory-request`, `--secret`
 
 ```text wrap
-nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] <command line>
+nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] [--secret <VAR>=<secret>/<key>]... <command line>
   run one shell line in a folder of the run, behind the wall the run's checks run behind: it
   writes that folder and a cache of its own, reaches the network, and has no sign-in and an
   empty home. What it prints comes as it prints it, each stream on its own. For a person, and
@@ -582,6 +582,9 @@ nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <
   goes ahead of every session that has not started, whenever it was asked
   --memory-request: the memory it asks of the machine, which it waits for (1Gi); left out, what a
   check asks (WF_CHECK_MEMORY_REQUEST)
+  --secret: a variable the line is given the value of a key of a Secret of the run's factory as
+  (GITHUB_TOKEN=github/token), as often as there are; for a person alone. The code it runs is the
+  run's branch's, and holds the value: give a token with few rights
   It exits with the line's own code, 75 when it was not started in its --start-timeout, 124 when
   it was ended past its time, and 125 when it did not run to an end otherwise: refused, the
   daemon out of reach, stopped or killed.

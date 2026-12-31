@@ -87,6 +87,15 @@ describe('a line asked in a run', () => {
     assert.equal(lines().length, 0);
   });
 
+  test("REFUSED: an agent's token of the run's own factory names a Secret, a person's a key with no value or no variable, and nothing is filed", async () => {
+    const naming = (as: string) => ({ env: { [as]: { valueFrom: { secretKeyRef: { name: 'github', key: 'unset' } } } } });
+    assert.equal((await asked(SESSION, naming('TOKEN'))).status, 403);
+    const unset = await asked(PERSON, naming('TOKEN'));
+    assert.deepEqual([unset.status, causeOf(await unset.json())?.reason], [409, 'SecretAwaited']);
+    assert.equal((await asked(PERSON, naming('NOT A NAME'))).status, 422);
+    assert.equal(lines().length, 0);
+  });
+
   test("REFUSED: another run's worktree is named", async () => {
     const res = await asked(PERSON, { workdir: OTHERS });
     assert.equal(res.status, 422);

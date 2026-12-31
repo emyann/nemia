@@ -8,7 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { exploreKills, NotExplored } from '@emyann/tsverify/lifecycle';
+import { productName, productsPaged } from '../src/store-files/product-list.store.ts';
 import type { Keyspace } from '../src/keyspace/keyspace.store.ts';
+import { runPut } from '../src/runs/rows.store.ts';
 import { dropFiles } from '../src/store-files/paths.store.ts';
 import { aStore, ID, runOf, stepAt, storeOf, type Store } from './products-stage.ts';
 
@@ -126,7 +128,55 @@ const removal = (said: boolean) => async () => {
   };
 };
 
+/** The product `b` of the step `more`, by its name. */
+const oneProduct = async (s: Store) => {
+  const rows = await run(productsPaged(s.ks, { factory: null, selected: { step: 'more' } }, null, 10));
+  const row = rows.find((one) => one.path === 'b');
+  assert.ok(row !== undefined);
+  return productName(row);
+};
+
+/** A store whose run is over, its two files of `more` listed. */
+const overStore = async () => {
+  const s = await worldStore();
+  fs.rmSync(s.folder('make'), { recursive: true });
+  await s.over();
+  await s.pass();
+  return s;
+};
+
 describe('killed at any of its writes, and finished by the next pass', () => {
+  test('a person removing one file, cut after each of its transactions and at the file itself, ends removed and never lost', async () => {
+    for (const n of [1, 2]) {
+      const s = await overStore();
+      const name = await oneProduct(s);
+      assert.equal(await stoppedAfter(s, n, (at) => at.door.products.remove(name)), true);
+      await s.pass();
+      assert.equal(await wrongWith(s), null, `cut after its transaction ${n}`);
+      assert.equal((await s.rows()).more?.b, 'removed');
+    }
+    await exploreKills(async () => {
+      const s = await overStore();
+      const name = await oneProduct(s);
+      assert.equal(await stoppedAfter(s, 1, (at) => at.door.products.remove(name)), true);
+      return {
+        program: () => fs.unlinkSync(path.join(s.folder('more'), 'b')),
+        recovery: async () => void (await s.pass()),
+        invariant: () => wrongWith(s),
+      };
+    });
+  });
+
+  test('a run opened again once a removal of its file was asked keeps the file', async () => {
+    const s = await overStore();
+    const name = await oneProduct(s);
+    assert.equal(await stoppedAfter(s, 1, (at) => at.door.products.remove(name)), true);
+    await run(s.ks.within((tx) => runPut(tx, ID, 'status', { open: 1 })));
+    await s.pass();
+    assert.equal((await s.rows()).more?.b, 'kept');
+    assert.equal(await wrongWith(s), null);
+  });
+
   test.each([
     ['a listing', 2, (s: Store) => s.door.products.list(ID, () => Effect.succeed([]))],
     ['a prune of files not listed yet', 4, pruned],

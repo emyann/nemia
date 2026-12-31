@@ -512,6 +512,7 @@ export {
   roleBindingTable,
   roleTable,
   ungrantedCallTable,
+  productTable,
   userTable,
   catalogTable,
   scheduleTable,
@@ -705,6 +706,7 @@ export { tailOf, type LastSaid, type StepCheck, type StepLog } from './resource/
 export { refusedPath } from './resource/files.store.ts';
 export type { StepArtifact, StepValue } from './step-files/step-files.ts';
 export { factoryStorage, stepProducts } from './store-files/read.verb.ts';
+export { productBytes, productGet, productRemoved, productsListed } from './store-files/product-list.verb.ts';
 export { kindsDrift, REVISION_KINDS, stepsDrift, type Drift } from './revisions/revisions.ts';
 export { driftNow } from './revisions/pin.verb.ts';
 export type { Pin } from './revisions/revisions.ts';

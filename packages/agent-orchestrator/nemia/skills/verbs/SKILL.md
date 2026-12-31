@@ -259,6 +259,11 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                naming those it does, and each try says how much it asks of you (asked)
                                each tool's words: tools.md#step
                                on the port: step
+  nemia download <product> [--out <path>]
+                               write out a file a step of a run left, by the name nemia get products
+                               gives it: to --out, or to a file of its own name where the command is typed;
+                               a file that is there already is never written over
+                               CLI only: a session reads the file as the resource nemia:///api/namespaces/<factory>/products/<name>/content, which its Product names
   nemia repo files <factory> <volume> [<path>] [--match <glob>] [--ref <ref> | --run <runId>] [--limit <n>] [--continue <token>]
                                the files of a factory's repository: one folder's, the root's by default, or
                                with --match <glob> every file it names (src/**/*.ts); at the base branch, or

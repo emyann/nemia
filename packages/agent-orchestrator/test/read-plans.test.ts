@@ -20,6 +20,7 @@ import { CardName } from '../src/inbox/inbox.model.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
 import { recordIn, runStatusesWritten } from '../src/run-status/run-status.store.ts';
 import { RunId } from '../src/record/record.model.ts';
+import { productsListed } from '../src/store-files/product-list.verb.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { plantRun } from '../testing.ts';
 import { configGiven } from './config-given.ts';
@@ -184,6 +185,53 @@ describe('a read of the runs searches by a key', () => {
     const pages = await plansOf(ks, 'run_folders AS w', () => runtime.runPromise(runList({ limit: 1 })), { nested: true });
     for (const plan of pages)
       assert.match(plan, /SEARCH w USING INDEX sqlite_autoindex_run_folders_1 \(run=\? AND run_created=\? AND kind=\?\)/);
+  });
+
+  test('the files of every run as one list, 72,000 of them: a page and what the whole comes to, each by an index', async () => {
+    const ks = await stored();
+    await runtime.runPromise(
+      ks.within((tx) =>
+        Effect.gen(function* () {
+          yield* tx.rows.run(
+            `WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2400)
+             INSERT INTO product_folders (run, run_created, step, factory, try, ended, checked, removed)
+             SELECT 'r-' || (i / 4), 1, 's-' || (i % 4), 'f-' || (i % 3), 1, 1, 0, 0 FROM n`,
+            [],
+          );
+          yield* tx.rows.run(
+            `WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30)
+             INSERT INTO products (folder, path, size, written_ms, state)
+             SELECT f.id, 'p-' || i, i, i, 'kept' FROM product_folders AS f, n WHERE f.run LIKE 'r-%'`,
+            [],
+          );
+        }),
+      ),
+    );
+    const asked = [
+      [null, undefined, 'INTEGER PRIMARY KEY', 72_000],
+      ['f-1', undefined, 'INDEX product_folders_factory_index', 24_000],
+      [null, 'spec.step=s-1', 'INDEX product_folders_step_index', 18_000],
+      [null, 'spec.run=r-9', 'INDEX sqlite_autoindex_product_folders_1', 120],
+      [null, 'status.state=lost', 'INTEGER PRIMARY KEY', 0],
+    ] as const;
+    for (const [factory, fieldSelector, index, files] of asked) {
+      const ask = { fieldSelector, limit: 5 };
+      const first = await runtime.runPromise(productsListed(factory, ask));
+      assert.equal(first.metadata.totals.kept.files, files);
+      const next = first.metadata.continue;
+      for (const query of [ask, ...(next === undefined ? [] : [{ ...ask, continue: next }])])
+        for (const plan of await plansOf(ks, 'product_folders AS f', () => runtime.runPromise(productsListed(factory, query)))) {
+          const [folders = '', products] = plan
+            .replace(fieldSelector === 'spec.run=r-9' ? '; USE TEMP B-TREE FOR ORDER BY' : '', '')
+            .split(/; (.*)/);
+          assert.match(folders, new RegExp(`^(SCAN f$|SEARCH f USING (COVERING )?${index} )`));
+          assert.ok(
+            folders !== 'SCAN f' || (index === 'INTEGER PRIMARY KEY' && next === undefined) || query === ask,
+            'the first page alone starts at the newest',
+          );
+          assert.ok(products === undefined || products === 'SEARCH p USING PRIMARY KEY (folder=?)', plan);
+        }
+    }
   });
 
   test('the runs of a card', async () => {

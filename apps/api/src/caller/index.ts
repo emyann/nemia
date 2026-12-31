@@ -12,6 +12,7 @@ export {
   grantRequestOf,
   heldUnnamedWords,
   runNamedAlone,
+  runNamedBy,
   sessionBarredWords,
   userUngrantedWords,
   ungrantedWords,

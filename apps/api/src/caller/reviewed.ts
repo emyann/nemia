@@ -41,14 +41,21 @@ const given = (text: string | undefined) => (text === undefined || text === '' ?
 /** The resource `asked` names, as a role rule writes it. */
 const ruleOf = (asked: ResourceAttributes) => ruleResourceOf({ resource: asked.resource, subresource: given(asked.subresource) ?? null });
 
+/** The verbs of the resource `rule` no rule names since the roles judge them as another request (`judgedAs`), as a product's `delete`. */
+const judgedVerbs = (rule: string) =>
+  Object.values(REQUEST_ATTRIBUTES).flatMap((row) => (row.judgedAs !== undefined && ruleResourceOf(row) === rule ? [row.verb] : []));
+
 /**
- * Which key of `asked` names what no role rule can: its resource, its sub-resource, or a verb that resource does not take, with the verbs
- * it does; none where a rule could name the call.
+ * Which key of `asked` names what the roles judge nothing by: its resource, its sub-resource, or a verb that resource does not take, with
+ * the verbs it does; none where a rule could name the call, or the request it is judged as.
  * @param asked The call asked about.
  */
 export const unnamedIn = (asked: ResourceAttributes) => {
   const row = RULE_VOCABULARY.find((entry) => entry.resource === ruleOf(asked));
-  if (row !== undefined) return row.verbs.includes(asked.verb) ? undefined : ({ key: 'verb', verbs: row.verbs } as const);
+  if (row !== undefined) {
+    const verbs = [...row.verbs, ...judgedVerbs(row.resource)];
+    return verbs.includes(asked.verb) ? undefined : ({ key: 'verb', verbs } as const);
+  }
   const known = RULE_VOCABULARY.some((entry) => entry.resource === asked.resource || entry.resource.startsWith(`${asked.resource}/`));
   return { key: known ? 'subresource' : 'resource', verbs: [] } as const;
 };
@@ -95,7 +102,7 @@ export const reviewedCallOf = (
   const read = grantRequestOf(found.endpoint, params, asked.verb === 'watch' ? { watch: true } : {}, runFactory);
   if (read === undefined) return undefined;
   return {
-    request: read.request satisfies GrantRequest as GrantRequest,
+    request: read.request satisfies GrantRequest,
     held: callKept(found.endpoint, { method: found.method }),
     everywhere: found.takes.includes('namespace') && read.request.factory === null,
   };

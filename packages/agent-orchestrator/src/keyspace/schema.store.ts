@@ -878,6 +878,19 @@ const productBase = Effect.gen(function* () {
 });
 
 /**
+ * The products read as one list, and one of them removed: a product a person asked to remove is marked (`removing`) until its bytes are
+ * gone and its row says so, so a removal cut short is finished by the sweep, which finds it by its own index; and the folders of a factory
+ * and of a step are found by an index each, in the order of their ids. A run's are found by the key they had.
+ */
+const productList = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE products ADD COLUMN removing INTEGER NOT NULL DEFAULT 0`;
+  yield* sql`CREATE INDEX products_removing_index ON products (folder) WHERE removing = 1`;
+  yield* sql`CREATE INDEX product_folders_factory_index ON product_folders (factory)`;
+  yield* sql`CREATE INDEX product_folders_step_index ON product_folders (step)`;
+});
+
+/**
  * The folders runs leave behind (`run_folders`), a row for each, by its kind and its name among its run's of that kind, never a path:
  * whether it is there, its size when last measured, and, for a work folder, the try it was last counted at and what was left in it
  * (`left_*`). Written by `src/store-files/folders.store.ts`. An owner is held as `product_folders` holds it, and no key points at `runs`.
@@ -908,7 +921,6 @@ const runFolders = Effect.gen(function* () {
 	UNIQUE (run, run_created, kind, name)
 )`;
   yield* sql`CREATE INDEX run_folders_factory_index ON run_folders (factory)`;
-  yield* sql`CREATE INDEX product_folders_factory_index ON product_folders (factory)`;
   yield* sql`UPDATE runs SET products_seen = 0`;
 });
 
@@ -930,7 +942,8 @@ export const KEYSPACE_MIGRATIONS = {
   '0026_task_packs': taskPacks,
   '0027_products': productRows,
   '0028_product_base': productBase,
-  '0029_run_folders': runFolders,
+  '0029_product_list': productList,
+  '0030_run_folders': runFolders,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

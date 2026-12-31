@@ -208,6 +208,7 @@ describe('the endpoints a session is refused unless a role grants them: every no
       'DELETE mcpservers.deleteLibrary',
       'DELETE mcpservers.signOut',
       'DELETE nemia.dropRule',
+      'DELETE products.delete',
       'DELETE readiness.signInCancel',
       'DELETE rolebindings.delete',
       'DELETE roles.delete',

@@ -126,9 +126,7 @@ describe('which folders of a run have a row', () => {
     });
     const db = new DatabaseSync(file);
     try {
-      db.exec(
-        `DROP TABLE run_folders; DROP INDEX product_folders_factory_index; DELETE FROM effect_sql_migrations WHERE migration_id > 28`,
-      );
+      db.exec(`DROP TABLE run_folders; DELETE FROM effect_sql_migrations WHERE migration_id > 29`);
     } finally {
       db.close();
     }

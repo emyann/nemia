@@ -1814,13 +1814,11 @@
     },
     {
       "term": "Work left",
-      "meaning": "what a folder step left in its work folder as it signed off: how many files and their size, those the run gave it (`given/`) and those a files folder holds left out (`isLeftBehind`, `packages/agent-orchestrator/src/store-files/left.ts`). The step succeeds all the same, and says it as a warning.",
-      "type": "WorkLeft"
+      "meaning": "what a folder step left in its work folder as it signed off: how many files and their size, those the run gave it (`given/`) and those a files folder holds left out (`isLeftBehind`, `packages/agent-orchestrator/src/store-files/left.ts`). The step succeeds all the same, and says it as a warning."
     },
     {
       "term": "Storage",
-      "meaning": "what a run or a factory holds on the disk, summed off the rows: its products, its byproducts and what was uploaded to it, each apart, with how many folders have no size yet. The runtime's own files are in none (`packages/objects/src/storage.ts`).",
-      "type": "Storage"
+      "meaning": "what a run or a factory holds on the disk, summed off the rows: its products, its byproducts and what was uploaded to it, each apart, with how many folders have no size yet. The runtime's own files are in none (`packages/objects/src/storage.ts`)."
     },
     {
       "term": "Try row",

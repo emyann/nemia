@@ -114,7 +114,8 @@ const candidatesOf = Effect.fnUntraced(function* (home: string, answers: readonl
  * - each is asked `depsIdle`, with the stamp it has now (`runs.stamps()`) and the clock kept of it, and the clock it answers is kept;
  * - of those due, a run with a process of its own, or one working in any of its worktrees, keeps its dependencies this sweep;
  * - up to `DEPS_A_SWEEP` of the rest have each `node_modules` cleared (`clearDeps`), and the run's cache of what its installs fetched, said
- *   once (`depsClearedLine`). A run that waits on an install is not at rest.
+ *   once (`depsClearedLine`), and a look at the run asked for, so its folders' rows say they are gone. A run that waits on an install is
+ *   not at rest.
  *
  * Level-triggered: a run moved has a new stamp and a new clock; one cleared holds none and is no candidate.
  * @param answers What the working set holds of each run.
@@ -133,7 +134,7 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (answers: read
     memory.resting.clear();
     return [] as string[];
   }
-  const door = (yield* RunDoor).runs;
+  const { runs: door, products } = yield* RunDoor;
   const { candidates, resting, stamps } = yield* candidatesOf(home, answers);
   const standing = new Set(candidates.map((c) => c.id));
   for (const id of memory.resting.keys()) if (!standing.has(id)) memory.resting.delete(id);
@@ -168,6 +169,7 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (answers: read
       if ((yield* door.stamp(RunId.read(id))) !== stamps.get(id) || holds(id)) return { moved: true as const, bytes: 0 };
       yield* Effect.tryPromise(() => Promise.all(installed.map((worktree) => clearDeps(home, worktree))));
       yield* Effect.tryPromise(() => fs.promises.rm(cache, { recursive: true, force: true }));
+      yield* products.lookAgain(id);
       return { moved: false as const, bytes };
     }).pipe(Effect.result);
     if (outcome._tag === 'Success' && outcome.success.moved) continue;

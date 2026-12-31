@@ -890,6 +890,40 @@ const productList = Effect.gen(function* () {
   yield* sql`CREATE INDEX product_folders_step_index ON product_folders (step)`;
 });
 
+/**
+ * The folders runs leave behind (`run_folders`), a row for each, by its kind and its name among its run's of that kind, never a path:
+ * whether it is there, its size when last measured, and, for a work folder, the try it was last counted at and what was left in it
+ * (`left_*`). Written by `src/store-files/folders.store.ts`. An owner is held as `product_folders` holds it, and no key points at `runs`.
+ * Every run is due a look again, so a run of before has its rows made by the pass that makes a new one's.
+ */
+const runFolders = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE run_folders
+(
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	run TEXT NOT NULL,
+	run_created INTEGER NOT NULL,
+	factory TEXT NOT NULL,
+	factory_created INTEGER,
+	kind TEXT NOT NULL,
+	name TEXT NOT NULL,
+	task TEXT,
+	state TEXT NOT NULL,
+	size INTEGER,
+	files INTEGER,
+	measured_at TEXT,
+	gone_at TEXT,
+	left_step TEXT,
+	left_try INTEGER,
+	left_task TEXT,
+	left_files INTEGER,
+	left_bytes INTEGER,
+	UNIQUE (run, run_created, kind, name)
+)`;
+  yield* sql`CREATE INDEX run_folders_factory_index ON run_folders (factory)`;
+  yield* sql`UPDATE runs SET products_seen = 0`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -909,6 +943,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0027_products': productRows,
   '0028_product_base': productBase,
   '0029_product_list': productList,
+  '0030_run_folders': runFolders,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

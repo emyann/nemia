@@ -105,6 +105,7 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
       told,
       keeps: yield* door.products.keeps(RunId.read(run.id)),
       products: new Map(),
+      workLeft: new Map(),
     };
     const answer = withDiskParts(core, diskPartsOf(run, home, yield* folders(run), kept));
     const summary = summaryOf(one.judgement, home);

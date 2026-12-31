@@ -179,6 +179,7 @@ export const RUN_INPUTS = {
   owes: 'request',
   warning: 'request',
   files: 'request',
+  storage: 'request',
   holders: 'request',
 } as const satisfies Record<string, Watch>;
 

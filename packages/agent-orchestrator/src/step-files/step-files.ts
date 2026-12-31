@@ -52,16 +52,14 @@ export function valueOf(v: { name: string; value: string }) {
 }
 
 /**
- * Where the api serves the file at `rel` under a step's folder: the files route, then the path encoded whole as one segment, its `/` as
- * `%2F`, as the route takes it, and `?from=folder` for a folder step's own folder (`files`; the step's files directory, `artifacts`, is
- * what the route reads where none is said).
+ * Where the api serves the file at `rel` under a step's files folder: the files route, then the path encoded whole as one segment, its `/`
+ * as `%2F`, as the route takes it.
  * @param run The run, by its id.
  * @param step The step's name.
- * @param route The folder the file is read from.
  * @param rel The file's path under it.
  */
-export const urlOf = (run: Pick<Run, 'id'>, step: string, route: 'files' | 'artifacts', rel: string) =>
-  `/api/runs/${encodeURIComponent(run.id)}/steps/${encodeURIComponent(step)}/files/${encodeURIComponent(rel)}${route === 'files' ? '?from=folder' : ''}`;
+export const urlOf = (run: Pick<Run, 'id'>, step: string, rel: string) =>
+  `/api/runs/${encodeURIComponent(run.id)}/steps/${encodeURIComponent(step)}/files/${encodeURIComponent(rel)}`;
 
 /**
  * The path under a step's files folder of a file its closeout named: an absolute path there, or one from the workspace root, at which the
@@ -108,7 +106,7 @@ const saidByRow = (run: Pick<Run, 'id'>, step: string, { path: name, state, size
   const { kind } = typeOf(name);
   const gone = goneAs(state);
   if (gone !== null) return { state: gone, name, kind, size };
-  return isFilePath(name) ? { state: 'kept' as const, name, url: urlOf(run, step, 'artifacts', name), kind, size: size ?? 0 } : {};
+  return isFilePath(name) ? { state: 'kept' as const, name, url: urlOf(run, step, name), kind, size: size ?? 0 } : {};
 };
 
 /**

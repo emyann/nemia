@@ -1,0 +1,186 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v26.15.1",
+    "platform": "linux",
+    "load": 4.13
+  },
+  "commit": "3faa93b98da407438cfc0822483c5f1cb7d4bac2",
+  "date": "2026-12-31T07:36:58.148Z",
+  "from": "~/store-copy-measure/store",
+  "runs": 1303,
+  "fill": {
+    "ms": 17859.051531000005,
+    "passes": {
+      "p50": 97.12872999999672,
+      "p95": 175.4863839999889,
+      "p99": 302.45567900000606,
+      "max": 398.5055810000049,
+      "count": 163
+    },
+    "held": {
+      "p50": 5.353471,
+      "p95": 12.804095,
+      "p99": 33.243135,
+      "max": 35.586047,
+      "count": 163
+    }
+  },
+  "sweeps": {
+    "first": {
+      "ms": 74738.89708700002,
+      "names": 2873598,
+      "held": 5146.411007
+    },
+    "second": {
+      "ms": 65080.811344999995,
+      "names": 2576567,
+      "held": 5486.149631
+    },
+    "revisions": 0
+  },
+  "list": {
+    "ms": 2477.4179379999987,
+    "underWork": 0
+  },
+  "kinds": {
+    "work": {
+      "rows": {
+        "rows": 0,
+        "there": 0,
+        "runs": 0,
+        "files": 0,
+        "bytes": 0,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "worktree": {
+      "rows": {
+        "rows": 17,
+        "there": 17,
+        "runs": 17,
+        "files": 67528,
+        "bytes": 2056494218,
+        "unmeasured": 9
+      },
+      "walked": {
+        "runs": 8,
+        "files": 67047,
+        "bytes": 1959785992
+      }
+    },
+    "dependencies": {
+      "rows": {
+        "rows": 10,
+        "there": 10,
+        "runs": 10,
+        "files": 117969,
+        "bytes": 1520358048,
+        "unmeasured": 9
+      },
+      "walked": {
+        "runs": 4,
+        "files": 118450,
+        "bytes": 1617066274
+      }
+    },
+    "cache": {
+      "rows": {
+        "rows": 0,
+        "there": 0,
+        "runs": 0,
+        "files": 0,
+        "bytes": 0,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 0,
+        "files": 0,
+        "bytes": 0
+      }
+    },
+    "home": {
+      "rows": {
+        "rows": 2,
+        "there": 2,
+        "runs": 2,
+        "files": 22,
+        "bytes": 62236,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 2,
+        "files": 22,
+        "bytes": 62236
+      }
+    },
+    "inputs": {
+      "rows": {
+        "rows": 113,
+        "there": 113,
+        "runs": 113,
+        "files": 587,
+        "bytes": 62893169,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 113,
+        "files": 587,
+        "bytes": 62893169
+      }
+    },
+    "transcript": {
+      "rows": {
+        "rows": 0,
+        "there": 0,
+        "runs": 0,
+        "files": 0,
+        "bytes": 0,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 832,
+        "files": 11114,
+        "bytes": 15839555147
+      }
+    },
+    "check-logs": {
+      "rows": {
+        "rows": 487,
+        "there": 487,
+        "runs": 487,
+        "files": 2174,
+        "bytes": 3322224,
+        "unmeasured": 0
+      },
+      "walked": {
+        "runs": 487,
+        "files": 2174,
+        "bytes": 3322224
+      }
+    },
+    "check-closeouts": {
+      "rows": {
+        "rows": 1084,
+        "there": 1084,
+        "runs": 1084,
+        "files": 14001,
+        "bytes": 62100253,
+        "unmeasured": 2
+      },
+      "walked": {
+        "runs": 1082,
+        "files": 14001,
+        "bytes": 62100253
+      }
+    }
+  },
+  "refusals": []
+}

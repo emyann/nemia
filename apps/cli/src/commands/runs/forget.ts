@@ -4,11 +4,10 @@
  * each run previewed by the api (`preview`), the space it holds listed, then removed on `--yes` or a person's y at the terminal.
  */
 import readline from 'node:readline/promises';
-import { type Args, PRUNE_WORDS, type RunPruned } from 'objects';
+import { type Args, bytesWords, PRUNE_WORDS, type RunPruned } from 'objects';
 import { asked, everyPage, pageOf } from '../../objects.ts';
 import { Refused } from '../../refused.ts';
 import { listArg, namespaceOfRun, said, switchArg } from '../requests.ts';
-import { sizeOf } from './forgotten.ts';
 
 /** The runs named, in the order typed. */
 const idsOf = (args: Args) => listArg(args, 'runId') satisfies readonly string[];
@@ -131,7 +130,7 @@ export async function prune(args: Args) {
   const tally: Tally = { left: [], failed: false };
   const ready = await previewed(named ? ids : await overRuns(), named, payload, tally);
   if (!ready.length) return noneReady(named, artifacts, tally);
-  const total = sizeOf(ready.reduce((sum, r) => sum + (r.preview.bytes ?? 0), 0));
+  const total = bytesWords(ready.reduce((sum, r) => sum + (r.preview.bytes ?? 0), 0));
   said([`${ready.length} run${ready.length > 1 ? 's' : ''} to prune, ${total} in all`]);
   if (await removing(args, ready, named)) await removed(ready, payload, tally);
   return tallied(PRUNE_WORDS.name, 'pruned', tally);

@@ -11,6 +11,7 @@
  * Node runs a test's TypeScript as it is, and not a component's JSX: `./tsx.ts` registers the hooks that load one. Registered before
  * the components are imported, so every import of one below is dynamic. `npm run e2e` looks at the same components on the pages.
  */
+import { stepFilesQuery } from '../src/lib/api/steps.ts';
 import { NOTHING_BESIDE } from '../src/lib/api/library.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -356,7 +357,10 @@ const triesRead = (open: unknown[], finished: unknown[] = []) =>
     ],
   ] satisfies Array<[readonly unknown[], unknown]>;
 
-/** A try's run as its page reads it: one step, `try`, filed, with what it spent of its dollar and the files its folder holds. */
+/** The file a try wrote, as a page of its files holds it. */
+const NOTE = { path: 'note.md', name: 'note.md', url: '/api/runs/r-t/steps/try/files/note.md', kind: 'text', state: 'kept', size: 120 };
+
+/** A try's run as its page reads it: one step, `try`, filed, with what it spent of its dollar and what its files come to. */
 function tryDetail(fields: Record<string, unknown> = {}) {
   const run = runWith(null);
   {
@@ -375,8 +379,7 @@ function tryDetail(fields: Record<string, unknown> = {}) {
           name: 'try',
           status: 'done',
           taskId: 't-t',
-          filesError: null,
-          files: [{ path: 'note.md', name: 'note.md', url: '/api/runs/r-t/steps/try/files/note.md', kind: 'text', size: 120 }],
+          products: { count: 1, size: 120, gone: 0, deeper: false, error: null },
           spent: { said: '$0.12', usd: 0.12, measured: 1, unmeasured: 0 },
           budget: { usd: 1, said: '$1', of: '$0.12 of $1', over: false },
         },
@@ -405,6 +408,7 @@ test('REFUSED: a second try while one moves — the button is held, and the late
       [tried('r-old', { createdAt: '2026-09-01T00:00:00.000Z' })],
     ),
     ...readsOf(tryDetail({ status: 'running' })),
+    [stepFilesQuery('r-t', 'try').queryKey, { pages: [{ count: 1, size: 120, gone: 0, items: [NOTE], next: null }], pageParams: [null] }],
   ]);
   assert.match(html, /data-try-held[^>]*>A try is still running \(r-t\): one at a time\./);
   assert.match(html, /<button(?=[^>]*type="submit")[^>]*disabled=""/);

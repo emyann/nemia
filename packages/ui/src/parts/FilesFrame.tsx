@@ -5,7 +5,7 @@ import type { FileRead } from '../facts/viewContext.ts';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Body, Chip, Label, Title } from '../ds/index.ts';
 import { cn, focusRing } from '../ds/utils.ts';
-import { bytesWord } from '../facts/bytesWord.ts';
+import { bytesWords } from 'objects';
 import { fileLines } from '../facts/fileLines.ts';
 import { blinked, fileAfter, linesDrawn, type Compared, type CompareMode, type PictureSize } from '../facts/filesFrame.ts';
 import { markScrolls } from './useScrollMark.ts';
@@ -305,7 +305,7 @@ const factOf = (file: FrameFile, read: FileRead | null, pictures: PicturesRead |
   if (pictures === undefined) return null;
   if ('pair' in pictures) return pairWord(pictures.pair);
   if (pictures.size === null) return null;
-  return [sizeWord(pictures.size), ...(file.size === undefined ? [] : [bytesWord(file.size)])].join(' · ');
+  return [sizeWord(pictures.size), ...(file.size === undefined ? [] : [bytesWords(file.size)])].join(' · ');
 };
 
 /** The links to the pictures of a file at their full size: of those read, none while one is out or where it failed. */

@@ -10,9 +10,9 @@ export default {
   /**
    * A run that worked in folders, with no repository: its facts say where its work is, copyable; the Decide section says what `wf decide`
    * says of such a run, and offers the one command it offers; every step says the mode it ran in, unmarked, since every step of a folder
-   * team runs in dontAsk; each step says how many files its folder holds, and its link opens the sheet, whose tree lists each with its
-   * size, served as text and never cached; and it says its place (`place: folder`). Nowhere on the page is there a word about git: the
-   * run's brief, summaries and verdict say none either (`seedFolder`), so a word found there comes from the board.
+   * team runs in dontAsk; the last step to sign off in the work folder warns of the file left there, once; the file the first named is
+   * drawn there, served as text and never cached; and each says its place (`place: folder`). Nowhere on the page is there a word about
+   * git: the run's brief, summaries and verdict say none either (`seedFolder`), so a word found there comes from the board.
    */
   name: 'folder',
   route: `/runs/${FOLDER.id}`,
@@ -54,31 +54,23 @@ export default {
         section.locator('[data-fact="place"] dd').getByText('folder', { exact: true }),
         `${step}'s facts say place: folder — the seed froze its former spelling, workspace: folder, which reads as the key`,
       );
-      const files = section.locator('[aria-label="Files"]');
-      await expectVisible(files.getByText(/2 files · \d+ B/), `${step}'s folder holds two files, and the page says so with their size`);
+      const left = opened.locator('[data-work-left]');
+      if (step === FOLDER.steps[1])
+        await expectVisible(left.getByText(/1 file/), `${step}, the last to sign off in the folder, warns of the file left there unnamed`);
+      else await expectCount(left, 0, `${step} warns of nothing: what the folder holds is said once`);
     }
 
-    const noted = await openFold(await openedPart(page, FOLDER.steps[0]), 'detail');
-    await noted.locator('[aria-label="Files"] [data-opens-view]').click();
-    const tree = page.locator('[data-viewer-sheet] [data-file-tree]');
-    const rowOf = (file: string) => tree.locator(`[data-file-row="${file}"]`);
-    for (const file of [FOLDER.note, FOLDER.outline])
-      await expectVisible(rowOf(file).locator('[data-file-word]', { hasText: /^\d+ B$/ }), `the sheet's tree lists ${file} with its size`);
-    await rowOf(FOLDER.outline).click();
-    await expectVisible(page.locator(`[data-viewer-sheet$="/${FOLDER.outline}"]`), `a press on ${FOLDER.outline} opens it`);
-    await page.reload({ waitUntil: 'load' });
+    await openedPart(page, FOLDER.steps[0]);
     const [served] = await Promise.all([
       page.waitForResponse(
         (r) => r.request().method() === 'GET' && decodeURIComponent(new URL(r.url()).pathname).endsWith(`/${FOLDER.note}`),
-        {
-          timeout: WAIT_MS,
-        },
+        { timeout: WAIT_MS },
       ),
-      rowOf(FOLDER.note).click(),
+      page.reload({ waitUntil: 'load' }),
     ]);
     await expectVisible(
-      page.locator('[data-viewer-sheet] [data-file-view] [data-markdown]', { hasText: FOLDER.line }),
-      `a press on ${FOLDER.note} opens it in the viewer's sheet, drawn as markdown`,
+      page.locator('[data-markdown]', { hasText: FOLDER.line }).first(),
+      `${FOLDER.note}, the file the step named, is drawn as markdown under what it gave`,
     );
     const headers = served.headers();
     if (served.status() !== 200 || !headers['content-type']?.startsWith('text/plain') || headers['cache-control'] !== 'private, no-cache') {
@@ -89,8 +81,6 @@ export default {
     const body = await served.text();
     if (!body.includes(FOLDER.line))
       throw new Refused(`the api serves what ${FOLDER.note} holds — it answered ${JSON.stringify(body.slice(0, 120))}`);
-    await page.goBack();
-    await expectCount(page.locator('[data-viewer-sheet]'), 0, 'Back closes the sheet');
     const said = (await article.innerText()).replace(/\s+/g, ' ');
     const met = GIT_WORD.exec(said);
     if (met)

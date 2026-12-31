@@ -62,6 +62,17 @@ export const runProducts = Effect.fn('runProducts')(function* (runId: string) {
   return new Map(said.flatMap(([step, products]) => (products === undefined ? [] : [[step, products] as const])));
 });
 
+/** How many runs of a factory are said to hold the most. */
+const LARGEST = 5;
+
+/**
+ * What the runs of a factory hold on the disk together, off the rows of their files and folders, and those that hold the most.
+ * @param factory The factory's name.
+ */
+export const factoryStorage = Effect.fn('factoryStorage')(function* (factory: string) {
+  return yield* (yield* RunDoor).products.factoryStorage(factory, LARGEST);
+});
+
 /** Where a read of a step's files starts and how many it answers. */
 type PageAsked = { readonly from?: string; readonly limit?: number };
 

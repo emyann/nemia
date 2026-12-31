@@ -129,7 +129,9 @@ export const Storage: Story = {
 
 /** The same in a window of 360 pixels: each size wraps beside its label, whole, and nothing scrolls sideways. */
 export const StorageNarrow: Story = {
-  ...Storage,
+  tags: ['overlay'],
+  parameters: { at: '/?receipt=where' },
+  args: { run: { ...DONE, storage: HELD } },
   render: (args) => (
     <div style={{ minHeight: 560 }}>
       <Receipts {...args} />

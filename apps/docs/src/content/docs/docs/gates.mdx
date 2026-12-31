@@ -62,10 +62,12 @@ Then hand it to a user, and take it back, in one command each:
 
 ```sh
 nemia bind signer sam --factory acme
+nemia bind signer sam --factory acme --expires 8h
 nemia bind signer sam --factory acme --off
 ```
 
-On the board, the gate says who holds its role, and **Hand on** beside it does the same. Without the optional rule, only you can hand
+On the board, the gate says who holds its role, and **Hand on** beside it does the same. With an end, `--expires` or **Ends**, sam's hold stops by itself at that time. Nobody can hand the role on for longer
+than they hold it. Without the optional rule, only you can hand
 the role on. With it, a holder can too, and can also take it back from anyone but you. The change holds at once, also for a run that
 already waits, and the factory's Roles page lists it as a binding named `signer`.
 

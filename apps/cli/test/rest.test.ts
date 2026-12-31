@@ -269,6 +269,7 @@ test('`nemia bind` hands a role to a user and takes it back by the binding named
   const [held] = ((await bound()) as { subjects: { expiresAt?: string }[] }).subjects;
   const end = Date.parse(held?.expiresAt ?? '') - 8 * 3_600_000;
   assert.ok(end >= from && end <= Date.now(), 'the end is eight hours from the write');
+  assert.match((await typed(['get', 'rolebindings', '-n', 'forge'])).out, /User\/kim until 2/, 'the list says until when');
   await typed(['bind', 'signer', 'kim', '--factory', 'forge']);
   assert.deepEqual(await bound(), naming('kim'), 'typed again with none, it lasts until taken back');
 });

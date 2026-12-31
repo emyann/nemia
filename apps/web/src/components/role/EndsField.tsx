@@ -45,7 +45,13 @@ export function EndsField({ ends, onEnds }: { ends: Ends; onEnds: (ends: Ends) =
         )}
         {ends.when === 'at' && (
           <Moving key="at" as="div" moved="row">
-            <CutTextField label="Time" type="datetime-local" value={ends.at} onChange={(at) => onEnds({ ...ends, at })} />
+            <CutTextField
+              label="Time"
+              type="datetime-local"
+              className="[&_input]:pr-3.5"
+              value={ends.at}
+              onChange={(at) => onEnds({ ...ends, at })}
+            />
             {passed && (
               <Body size="small" component="p" role="status" className="m-0 mt-2 text-failure">
                 That time has passed

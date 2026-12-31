@@ -39,6 +39,7 @@ import type { KeyRefused, KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../workflow.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
+import { secretAbsent, secretValueAt } from '../secret/secret.store.ts';
 import type { TokenRecord } from './token.ts';
 
 /**
@@ -148,11 +149,13 @@ const derivedToken = (home: string, task: string) => crypto.createHmac('sha256',
 
 /**
  * What the engine's `secrets` is given for the store `home`: the session token of a task for `SESSION_SECRET`, and none for any other
- * name. Asked at every spawn, so the token is never at rest.
+ * name. Asked at every spawn, so the token is never at rest. `absent` says how a key of a factory's Secret with no value is set.
  * @param home The store's root folder.
  */
-export const sessionSecrets = (home: string) => (name: string, task: string) =>
-  name === SESSION_SECRET ? derivedToken(home, task) : undefined;
+export const sessionSecrets = (home: string) =>
+  Object.assign((name: string, task: string) => (name === SESSION_SECRET ? derivedToken(home, task) : secretValueAt(home, name)), {
+    absent: secretAbsent,
+  });
 
 /** The refusals of a standing token's name or its user's, or none. */
 function personRefusal(name: string, user: string) {

@@ -117,6 +117,7 @@ test('the document is the one Effect writes of the Api, and holds, for each of K
     Trigger: '/api/namespaces/{namespace}/triggers/{name}',
     Hire: '/api/namespaces/{namespace}/hires/{name}',
     Volume: '/api/namespaces/{namespace}/volumes/{name}',
+    Product: '/api/namespaces/{namespace}/products/{name}',
     Program: '/api/namespaces/{namespace}/programs/{name}',
     Workflow: '/api/namespaces/{namespace}/workflows/{name}',
     Agent: '/api/namespaces/{namespace}/agents/{name}',
@@ -135,6 +136,7 @@ test('the document is the one Effect writes of the Api, and holds, for each of K
     ClusterRoleBinding: '/api/clusterrolebindings/{name}',
     Catalog: '/api/catalogs/{name}',
     LibraryAdd: '/api/namespaces/{namespace}/libraryadds/{name}',
+    Secret: '/api/namespaces/{namespace}/secrets/{name}',
     SkillUse: '/api/namespaces/{namespace}/skilluses/{name}',
   } as const;
   for (const kind of KINDS) {

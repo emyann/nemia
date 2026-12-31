@@ -48,6 +48,14 @@ export const unheldWords = (factory: string, missing: readonly NamedServer[]) =>
   `${missing.map(({ step, server }) => `${step} names the MCP server ${server}`).join(', ')}, which ${factory} does not hold: ${HOLD_IT}.`;
 
 /**
+ * What is said of the servers `named` of `factory` that take a key of a Secret, each named by a step whose harness gives no server one.
+ * @param factory The factory's name.
+ * @param named Each such server, with the step that names it and its harness.
+ */
+export const secretHarnessWords = (factory: string, named: readonly (NamedServer & { readonly harness?: string | undefined })[]) =>
+  `${named.map(({ step, server, harness }) => `${step} names the MCP server ${server} on the harness ${harness ?? 'of the agent'}`).join(', ')}, and ${factory} gives that server a Secret, which this harness cannot keep to the server alone: run the step on a harness that can, take the server off its mcp line, or give the server no Secret.`;
+
+/**
  * What is said of a server steps still name as it is taken off `factory`: each step, then what to do.
  * @param factory The factory's name.
  * @param server The server's name.

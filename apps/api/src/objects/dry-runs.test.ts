@@ -215,6 +215,7 @@ describe('the namespaced writes, which always refuse, under ?dryRun=All', () => 
       ['put', '/api/mcpservers/{name}'],
       ['put', '/api/namespaces/{namespace}/libraryadds/{name}'],
       ['put', '/api/namespaces/{namespace}/skilluses/{name}'],
+      ['put', '/api/namespaces/{namespace}/secrets/{name}/keys/{key}'],
       ['post', '/api/namespaces/{namespace}/workflows'],
       ['post', '/api/namespaces/{namespace}/agents'],
       ['put', '/api/namespaces/{namespace}/agents/{name}'],

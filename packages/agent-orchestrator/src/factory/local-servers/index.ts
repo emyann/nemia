@@ -10,6 +10,8 @@ export {
   LOCAL_REFUSED,
   localServerLine,
   localServerSeen,
+  secretRefOf,
+  secretsNamed,
   type LocalServer,
   type RecordFolders,
 } from './local.ts';

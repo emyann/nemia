@@ -675,8 +675,9 @@ export type AccessRefusal = (typeof ACCESS_REFUSALS)[number];
 /**
  * Why a call would be let through or not, as a caller that asks is told (`AccessDecision.reason`): a role bound to it grants the call
  * (`RoleGrants`), or none does and its factory only records such a call (`FactoryRecords`), a user is held to its roles (`NoRole`), the
- * person keeps the call (`PersonKeeps`), a session writes into another factory than its own (`OutsideFactory`) or a factory refuses such a
- * call (`FactoryRefuses`); or the roles or an access mode could not be read (`Unread`).
+ * person keeps the call (`PersonKeeps`), a session writes into another factory than its own (`OutsideFactory`), a factory refuses such a
+ * call (`FactoryRefuses`) or no agent's or step's session makes it, whatever its roles (`SessionBarred`); or the roles or an access mode
+ * could not be read (`Unread`).
  */
 export const ACCESS_REASONS = [
   'RoleGrants',
@@ -685,6 +686,7 @@ export const ACCESS_REASONS = [
   'PersonKeeps',
   'OutsideFactory',
   'FactoryRefuses',
+  'SessionBarred',
   'Unread',
 ] as const;
 
@@ -1155,7 +1157,9 @@ export const APPROVED_BY = ['person', 'rule'] as const;
 /** One of `APPROVED_BY`. */
 export type ApprovedBy = (typeof APPROVED_BY)[number];
 
-/** The kinds a proposal carries: a factory's definitions and wiring, never what is the person's (its volumes, its template). */
+/**
+ * The kinds a proposal carries: a factory's definitions and wiring, never what is the person's (its volumes, its Secrets, its template).
+ */
 export const PROPOSABLE_KINDS = [
   'Workflow',
   'Agent',
@@ -1311,6 +1315,7 @@ export const KINDS = [
   'LibraryAdd',
   'SkillUse',
   'Volume',
+  'Secret',
   'Workflow',
   'Agent',
   'Skill',
@@ -1318,6 +1323,7 @@ export const KINDS = [
   'AddOn',
   'Place',
   'Program',
+  'Product',
   'UngrantedCall',
   'User',
   'Subscription',
@@ -1863,13 +1869,3 @@ export const CATALOG_ITEM_KINDS = ['plugin', 'template', 'add-on', 'workflow', '
 
 /** One of `CATALOG_ITEM_KINDS`. */
 export type CatalogItemKind = (typeof CATALOG_ITEM_KINDS)[number];
-
-/**
- * What an update of an installed skill does or would do: nothing, it is current (`current`); only the pin moves, its folder being the same
- * (`repinned`); the folder is written and the pin moves (`updated`); or it is refused and nothing is written: the skill was edited in the
- * library (`edited`), its folder is gone from the library (`missing`), or it is gone from its source (`gone`).
- */
-export const SKILL_UPDATE_KINDS = ['current', 'repinned', 'updated', 'edited', 'missing', 'gone'] as const;
-
-/** One of `SKILL_UPDATE_KINDS`. */
-export type SkillUpdateKind = (typeof SKILL_UPDATE_KINDS)[number];

@@ -12,6 +12,7 @@
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
+import { EnvValue } from './secret.ts';
 import { FactoryWritten } from './written.ts';
 import {
   CATALOG_TRUSTS,
@@ -51,8 +52,9 @@ const started = {
     }),
   ),
   env: Schema.optionalKey(
-    Schema.Record(Schema.String, Schema.String).annotate({
-      description: "A local server's environment by name, plain values served as written: never a secret.",
+    Schema.Record(Schema.String, EnvValue).annotate({
+      description:
+        "A local server's environment by name: a plain value, served as written, or a secret by the key of a Secret that holds it (valueFrom.secretKeyRef), given to the server's process alone.",
     }),
   ),
 };

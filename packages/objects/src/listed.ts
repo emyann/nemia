@@ -20,6 +20,7 @@ export const LISTED_WITHOUT: { readonly [K in Kind]: readonly string[] } = {
   LibraryAdd: [],
   SkillUse: [],
   Volume: [],
+  Secret: [],
   Workflow: [
     'spec.body',
     'spec.nodes[].body',
@@ -36,6 +37,7 @@ export const LISTED_WITHOUT: { readonly [K in Kind]: readonly string[] } = {
   AddOn: [],
   Place: [],
   Program: [],
+  Product: [],
   UngrantedCall: [],
   User: [],
   Subscription: [],

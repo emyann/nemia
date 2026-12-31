@@ -3,6 +3,7 @@
  * (`upgrade-fixes.ts`) and of a make or a takeover by a template (`make-fixes.ts`), by name.
  */
 export {
+  secretFixes,
   FILE_CALL,
   START_CALL,
   cardRepoFixes,
@@ -21,6 +22,7 @@ export {
   noFactoryFixes,
   noHandedCardFixes,
   noLogFixes,
+  noProductFixes,
   noRunFixes,
   notThereFixes,
   noWorkflowFixes,
@@ -35,6 +37,7 @@ export {
   resendCall,
   resendCardFixes,
   rulesFixes,
+  runInPlayFixes,
   severalFactoriesFixes,
   startCallOf,
   startedFixes,

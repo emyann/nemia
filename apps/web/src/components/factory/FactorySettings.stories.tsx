@@ -90,7 +90,7 @@ export const WithoutTemplate: Story = {
   },
 };
 
-/** The default factory: General alone with no strip, Nemia and Access only. */
+/** The default factory: General alone with no strip, Nemia, Access and Secrets only. */
 export const DefaultFactory: Story = {
   render: () => shaped(settingsSeeded({ ...factoryView(DEFAULT_NAMESPACE, true), upgrade: null }), 1100, {}, DEFAULT_NAMESPACE),
   play: async ({ canvasElement }) => {

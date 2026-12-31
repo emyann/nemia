@@ -411,7 +411,9 @@ export { refusalLines, tickRun, type Pass } from './tick/tick.verb.ts';
 export { runSlots, slotsOf } from './cap/cap.verb.ts';
 export type { StandingMerge } from './branches/index.ts';
 export type { Collision, Collisions } from './collide/collide.ts';
-export { serversHeldBy } from './workflows/named-servers.verb.ts';
+export { secretStepsJudged, serversHeldBy } from './workflows/named-servers.verb.ts';
+/** A factory's Secrets: which keys are set, when and awaited by whom, never a value, and the writes of one. */
+export { removeSecret, secretObject, secretObjects, setSecretKey, unsetSecretKey } from './secret/object.verb.ts';
 export { factoryDraftIn, factoryDraftOf, foldersLoaded, type FolderLoaded } from './workflows/workflows.verb.ts';
 export type { SkillPage } from './skills/skills.verb.ts';
 export { acceptRun, roundRun, type Accepted, type RoundAsked } from './round/round.verb.ts';
@@ -510,9 +512,11 @@ export {
   roleBindingTable,
   roleTable,
   ungrantedCallTable,
+  productTable,
   userTable,
   catalogTable,
   scheduleTable,
+  secretTable,
   skillTable,
   subscriptionTable,
   templateTable,
@@ -702,6 +706,7 @@ export { tailOf, type LastSaid, type StepCheck, type StepLog } from './resource/
 export { refusedPath } from './resource/files.store.ts';
 export type { StepArtifact, StepValue } from './step-files/step-files.ts';
 export { stepProducts } from './store-files/read.verb.ts';
+export { productBytes, productGet, productRemoved, productsListed } from './store-files/product-list.verb.ts';
 export { kindsDrift, REVISION_KINDS, stepsDrift, type Drift } from './revisions/revisions.ts';
 export { driftNow } from './revisions/pin.verb.ts';
 export type { Pin } from './revisions/revisions.ts';

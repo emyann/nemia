@@ -85,6 +85,28 @@ export const again = (call: RefusedCall | undefined, args: Act['args'] = {}, was
     : { again: { command: call.command, args: { ...call.args, ...args }, ...(was === undefined ? {} : { was: { ...was } }) } };
 
 /**
+ * The ways out of a refusal about a factory's Secret: the ones it has read, and a key of it set, the value given on stdin.
+ * @param factory The factory the Secret is of.
+ * @param name The Secret's name; undefined where what was given is none.
+ */
+export const secretFixes = (factory: string, name?: string) =>
+  served(
+    [
+      {
+        name: 'Set a key',
+        acts: [
+          {
+            command: 'factory secret set',
+            args: { factory: { value: factory }, secret: name === undefined ? { open: 'secret' } : { value: name }, key: { open: 'key' } },
+          },
+        ],
+      },
+      { name: 'Read its Secrets', acts: [{ command: 'get', args: { resource: { value: 'secrets' } } }] },
+    ],
+    factory,
+  );
+
+/**
  * The command that opens a factory in the person's editor.
  * @param factory The factory's name.
  */
@@ -227,6 +249,20 @@ const RUN_NAMED = {
  */
 export const unknownRunFixes = (command: keyof typeof RUN_NAMED) =>
   served([{ name: 'Name another run', ...again({ command, args: {} }, RUN_NAMED[command]) }]);
+
+/**
+ * A file of a run still in play, asked away: it waits for the run, or the run is ended first.
+ * @param run The run's id.
+ */
+export const runInPlayFixes = (run: string) =>
+  served([
+    { name: 'Wait for the run', hint: 'Remove the file again once the run has finished and is closed, a few seconds after.' },
+    { name: 'End the run first', acts: [{ command: 'cancel', args: { runId: { value: run } } }] },
+  ]);
+
+/** No product of the name given: words, since a list is read to find another. */
+export const noProductFixes = () =>
+  served([{ name: 'Name another file', hint: 'List the products again, of its run or its factory, and take the name the list gives.' }]);
 
 /**
  * No card of the name given: another named in the call made again, or the idea filed.

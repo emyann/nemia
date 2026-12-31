@@ -55,12 +55,20 @@ type CopyOptions = { readonly file: string | undefined; readonly keep: readonly 
  */
 export type KindCalls = {
   readonly list: {
-    readonly in?: (namespace: string, labelSelector: readonly string[], fieldSelector?: string) => Call<Page | Table>;
-    readonly all?: (labelSelector: readonly string[], fieldSelector?: string) => Call<Page | Table>;
+    readonly in?: (
+      namespace: string,
+      labelSelector: readonly string[],
+      fieldSelector?: string,
+      page?: Partial<PageAsked>,
+    ) => Call<Page | Table>;
+    readonly all?: (labelSelector: readonly string[], fieldSelector?: string, page?: Partial<PageAsked>) => Call<Page | Table>;
     /** The store's library of a definition kind, in no namespace, which `-A` reads. */
     readonly library?: (labelSelector: readonly string[]) => Call<Page | Table>;
   };
-  /** The URL of each list's watch (`?watch=true`), keyed as `list` is, built by the same `Api`'s `urlBuilder`. */
+  /**
+   * The URL of each list's watch (`?watch=true`), none for a kind the api lets nobody watch, keyed as `list` is, built by the same `Api`'s
+   * `urlBuilder`.
+   */
   readonly watch: {
     readonly in?: (namespace: string, labelSelector: readonly string[], fieldSelector?: string) => (urls: ObjectsUrls) => string;
     readonly all?: (labelSelector: readonly string[], fieldSelector?: string) => (urls: ObjectsUrls) => string;
@@ -95,6 +103,12 @@ const runWatching = (labelSelector: readonly string[], fieldSelector: string | u
 /** The Run list's query: a list's, and `fieldSelector` where one was given. */
 const runQuery = (labelSelector: readonly string[], fieldSelector: string | undefined, page: PageAsked) => ({
   ...query(labelSelector, page),
+  ...(fieldSelector === undefined ? {} : { fieldSelector }),
+});
+
+/** The Product list's query: the one page asked, since a store keeps too many files to print them all, and `fieldSelector` where given. */
+const productQuery = (fieldSelector: string | undefined, page: Partial<PageAsked> | undefined) => ({
+  ...page,
   ...(fieldSelector === undefined ? {} : { fieldSelector }),
 });
 
@@ -189,6 +203,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     watch: { in: (namespace, s) => (u) => u.libraryadds.list({ params: { namespace }, query: watching(s) }) },
     get: { in: (namespace, name) => (c) => c.libraryadds.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.libraryadds.delete({ params: { namespace, name } }) },
+  },
+  Secret: {
+    list: { in: (namespace, s) => (c) => everyPage((page) => c.secrets.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.secrets.list({ params: { namespace }, query: watching(s) }) },
+    get: { in: (namespace, name) => (c) => c.secrets.get({ params: { namespace, name } }) },
+    delete: { in: (namespace, name) => (c) => c.secrets.delete({ params: { namespace, name } }) },
   },
   SkillUse: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.skilluses.list({ params: { namespace }, query: query(s, page) })) },
@@ -333,6 +353,18 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     watch: { all: (s) => (u) => u.catalogs.listAll({ query: watching(s) }) },
     get: { all: (name) => (c) => c.catalogs.get({ params: { name } }) },
     delete: { all: (name) => (c) => c.catalogs.delete({ params: { name } }) },
+  },
+  Product: {
+    watch: {},
+    list: {
+      in: (namespace, _s, f, page) => (c) => c.products.list({ params: { namespace }, query: productQuery(f, page) }),
+      all: (_s, f, page) => (c) => c.products.listAll({ query: productQuery(f, page) }),
+    },
+    get: {
+      in: (namespace, name) => (c) => c.products.get({ params: { namespace, name } }),
+      all: (name) => (c) => c.products.getAll({ params: { name } }),
+    },
+    delete: { in: (namespace, name) => (c) => c.products.delete({ params: { namespace, name } }) },
   },
   UngrantedCall: {
     watch: {},

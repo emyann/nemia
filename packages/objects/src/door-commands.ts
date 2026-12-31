@@ -103,6 +103,7 @@ export {
   FACTORY_WORDS,
 } from './commands-factories.ts';
 export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
+export { FACTORY_SECRET_SET_WORDS, FACTORY_SECRET_UNSET_WORDS } from './commands-factories-secrets.ts';
 export { FACTORY_ADOPT_WORDS, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS } from './commands-factories-templated.ts';
 export { APPLY_WORDS } from './commands-apply.ts';
 export { COPY_WORDS, DECIDE_WORDS, DELETE_WORDS, EXPLAIN_WORDS, LABEL_WORDS, PROPOSE_WORDS } from './commands-general.ts';
@@ -148,6 +149,7 @@ export { SKILLS_ADD_WORDS, SKILLS_DROP_WORDS, SKILLS_UPDATE_WORDS, SKILLS_USE_WO
 export { CATALOGS_ADD_WORDS, CATALOGS_TRUST_WORDS, CATALOGS_UPDATE_WORDS } from './commands-definitions-catalogs.ts';
 export { PLUGINS_ADD_WORDS, PLUGINS_UPDATE_WORDS } from './commands-definitions-plugins.ts';
 export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from './commands-library.ts';
+export { DOWNLOAD_WORDS } from './commands-general-download.ts';
 export { READ_WORDS, RECORD_WORDS, STEP_WORDS, WATCH_WORDS } from './commands-reads.ts';
 export { CHECK_OUTPUT_WORDS } from './commands-reads.ts';
 export { INBOX_SORTS } from './inbox-sorts.ts';

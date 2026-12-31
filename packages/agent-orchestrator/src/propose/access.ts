@@ -5,7 +5,7 @@
 import { fenceReach } from 'agent-runtime/vocabulary';
 import type { Access, AccessChangeOf, AccessTogetherOf, WidenedByOf } from '../../contracts/proposal-access.contract.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
-import { isLocalWritten, localServerLine } from '../factory/local-servers/index.ts';
+import { isLocalWritten, localServerLine, secretsNamed } from '../factory/local-servers/index.ts';
 import { FENCE_KEYS } from '../workflow/index.ts';
 
 /** A step's fence keys this reads, by the layer's own list (`FENCE_KEYS`): its allows, its denies and its permission mode. */
@@ -147,6 +147,12 @@ const serverLine = (name: string, server: Readonly<Record<string, unknown>>) => 
   return `server ${name} ${said(server.type, 'http')} ${said(server.url, '')}`;
 };
 
+/** The lines of the server `name`: its own (`serverLine`), then one for each key of a Secret it is given, so a person reads each apart. */
+const serverLines = (name: string, server: Readonly<Record<string, unknown>>) => [
+  serverLine(name, server),
+  ...secretsNamed(server.env).map((named) => `server ${name}: secret ${named.name}/${named.key} as ${named.as}`),
+];
+
 /** Accesses joined: every rule of each, and the furthest mode. */
 const joined = (all: readonly Access[]) => ({
   allows: all.flatMap((a) => a.allows),
@@ -156,7 +162,8 @@ const joined = (all: readonly Access[]) => ({
 
 /**
  * The access of an object of `kind` whose spec is `spec`, as `accessChange` compares it: an Agent's keys; a Workflow's nodes' keys, each
- * rule led by its step; a Hire's agent in its step; an McpServer's address; a Factory's attached workflows; a Role's rules, each verb on
+ * rule led by its step; a Hire's agent in its step; an McpServer's address and each key of a Secret it is given; a Factory's attached
+ * workflows; a Role's rules, each verb on
  * each resource; a RoleBinding's subjects. A Skill lets nothing through of its own. A spec absent (an object not there) is
  * `NO_ACCESS`. Pure.
  * @param kind The object's kind: Agent, Workflow, Hire, McpServer, Factory, Role, RoleBinding or Skill; any other lets nothing through.
@@ -180,9 +187,9 @@ export function accessOf(kind: string, name: string, spec: unknown) {
         mode: 0,
       };
     case 'McpServer':
-      return { allows: [serverLine(name, s)], denies: [], mode: 0 };
+      return { allows: serverLines(name, s), denies: [], mode: 0 };
     case 'LibraryAdd':
-      return s.kind === 'McpServer' ? { allows: [serverLine(String(s.name), recordOf(s.server))], denies: [], mode: 0 } : NO_ACCESS;
+      return s.kind === 'McpServer' ? { allows: serverLines(String(s.name), recordOf(s.server)), denies: [], mode: 0 } : NO_ACCESS;
     case 'Role':
       return {
         allows: (Array.isArray(s.rules) ? s.rules.map(recordOf) : []).flatMap((rule) =>

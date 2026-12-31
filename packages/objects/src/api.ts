@@ -4,7 +4,7 @@
  * endpoint says what it does on itself (`OpenApi.Description`), in the api's words.
  *
  * Its groups each live in the file of their concept: `runs` (`run-api.ts`), `steps` (`step-api.ts`), `cards` (`card-api.ts`), the
- * factory and its parts (`factory-api.ts`), the definitions (`definition-api.ts`), `proposals`
+ * factory and its parts (`factory-api.ts`, its Secrets in `secret-api.ts`), the definitions (`definition-api.ts`), `proposals`
  * (`proposal-api.ts`), the roles and their bindings (`role-api.ts`), and the machine's (`server-api.ts`, `nemia-api.ts`, `readiness.ts`,
  * `upgrade.ts`, `pairing.ts`, `token.ts`).
  * Every refusal is an object with one key, `error`, the sentence that says what to do next; a Conflict carries the `users` that hold
@@ -58,6 +58,7 @@ import { UpgradesGroup } from './upgrade.ts';
 import { LinksGroup, PairingsGroup } from './pairing.ts';
 import { SessionGroup } from './session.ts';
 import { TokensGroup } from './token.ts';
+import { ProductsGroup } from './product-api.ts';
 import { UngrantedCallsGroup } from './ungranted.ts';
 import { UsersGroup } from './user.ts';
 import { AuditGroup } from './audit.ts';
@@ -75,6 +76,7 @@ import {
   TriggersGroup,
   VolumesGroup,
 } from './factory-api.ts';
+import { SecretsGroup } from './secret-api.ts';
 import {
   AgentListObject,
   AgentObject,
@@ -292,6 +294,7 @@ export const RESOURCE_PLURALS = {
   LibraryAdd: LibraryAddsGroup.identifier,
   SkillUse: SkillUsesGroup.identifier,
   Volume: VolumesGroup.identifier,
+  Secret: SecretsGroup.identifier,
   Workflow: WorkflowsGroup.identifier,
   Agent: AgentsGroup.identifier,
   Skill: SkillsGroup.identifier,
@@ -299,6 +302,7 @@ export const RESOURCE_PLURALS = {
   AddOn: 'addons',
   Place: PlacesGroup.identifier,
   Program: ProgramsGroup.identifier,
+  Product: ProductsGroup.identifier,
   UngrantedCall: UngrantedCallsGroup.identifier,
   User: UsersGroup.identifier,
   Subscription: SubscriptionsGroup.identifier,
@@ -324,6 +328,7 @@ export const Api = HttpApi.make('nemia')
   .add(HiresGroup)
   .add(LibraryAddsGroup)
   .add(SkillUsesGroup)
+  .add(SecretsGroup)
   .add(VolumesGroup)
   .add(WorkflowsGroup)
   .add(AgentsGroup)
@@ -340,6 +345,7 @@ export const Api = HttpApi.make('nemia')
   .add(ClusterRolesGroup)
   .add(RoleBindingsGroup)
   .add(ClusterRoleBindingsGroup)
+  .add(ProductsGroup)
   .add(UngrantedCallsGroup)
   .add(UsersGroup)
   .add(CatalogsGroup)

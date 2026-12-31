@@ -11,8 +11,12 @@ import { whoamiQuery } from '@/lib/api/tokens';
 import { refusal } from './fixtures/refusal';
 import { bindingOf, FACTORY } from './fixtures/roles';
 
-/** A user, as a binding names one. */
-export const user = (name: string) => ({ kind: 'User', name }) satisfies RoleSubject;
+/** A user, as a binding names one, held until `expiresAt` where one is given. */
+export const user = (name: string, expiresAt?: string) =>
+  ({ kind: 'User', name, ...(expiresAt === undefined ? {} : { expiresAt }) }) satisfies RoleSubject;
+
+/** The time `hours` from now, as a binding writes it. */
+export const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
 /** The binding named as the role is, as a story's writes left it: null where none was written yet. */
 let bound: RoleBinding | null = null;

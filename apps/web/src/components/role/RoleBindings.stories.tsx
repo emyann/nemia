@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
-import { ACCESS_BINDINGS, accessStands, acts, ESCALATES, written } from '../../../.storybook/fixtures/roles';
+import { ACCESS_BINDINGS, accessStands, acts, bindingOf, ESCALATES, written } from '../../../.storybook/fixtures/roles';
+import { inHours, user } from '../../../.storybook/gateRole';
 import { settled } from 'ui/stories/play';
 import { heldBindingOf } from '@/lib/roles';
 import { RoleBindings } from './RoleBindings';
 
-/** The bindings a viewer may take users off: Take back pressed, and refused. */
+/** The bindings a viewer may take users off: Take back pressed, refused, and holds that end. */
 const meta: Meta<typeof RoleBindings> = {
   title: 'Factory/RoleBindings',
   component: RoleBindings,
@@ -51,5 +52,36 @@ export const Refused: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent(ESCALATES));
     await expect(canvasElement.querySelector('[data-binding="signers"]')).toHaveTextContent('user kim');
     await settled(canvasElement);
+  },
+};
+
+/** A binding that gives a role until an end, one passed, and with none. */
+const ENDING = [bindingOf('signer', 'signer', [user('kim', inHours(6)), user('lee', inHours(-1)), user('sam')])].map(heldBindingOf);
+
+/** A hold that ends, one that has ended and one with no end: each is said, and all three can be taken back. */
+export const Ending: Story = {
+  args: { bindings: ENDING },
+  play: async ({ canvas, canvasElement }) => {
+    const said = [...canvasElement.querySelectorAll('[data-binding-subject]')].map((one) => one.textContent);
+    await expect(said[0]).toMatch(/^user kim until /);
+    await expect(said[1]).toMatch(/^user lee ended /);
+    await expect(said[2]).toBe('user sam');
+    await expect(canvas.getAllByRole('button', { name: /^Take back/ })).toHaveLength(3);
+  },
+};
+
+/** The same in a 360 px column: the table scrolls in its own box, and the page does not. */
+export const EndingNarrow: Story = {
+  ...Ending,
+  decorators: [
+    (Drawn) => (
+      <div data-column style={{ width: 360 }}>
+        <Drawn />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const column = canvasElement.querySelector('[data-column]')!;
+    await expect(column.scrollWidth).toBeLessThanOrEqual(column.clientWidth);
   },
 };

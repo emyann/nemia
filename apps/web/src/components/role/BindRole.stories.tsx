@@ -19,8 +19,8 @@ import { heldBindingOf, heldRoleOf, rolesToBind } from '@/lib/roles';
 import { BindRole } from './BindRole';
 
 /**
- * The dialog that binds a role to a user, open: at rest, sent, a role's first binding, a user who holds the role, `owner`, a binding in the
- * way, refused, and in a narrow window.
+ * The dialog that binds a role to a user, open: at rest, sent, sent with an end, a role's first binding, a user who holds the role,
+ * `owner`, a binding in the way, refused, and in a narrow window.
  */
 const meta: Meta<typeof BindRole> = {
   title: 'Factory/BindRole',
@@ -98,6 +98,29 @@ export const Sent: Story = {
         },
       },
     ]);
+    await settled(document.body);
+  },
+};
+
+/** The binding named as the role is, which gives it to `kim` with no end. */
+const SIGNER = bindingOf('signer', 'signer', [
+  { kind: 'User', name: 'owner' },
+  { kind: 'User', name: 'kim' },
+]);
+
+/** The role's own binding names the user with no end; one asked now is written in its place, the others left. */
+export const Until: Story = {
+  args: { bindings: [...ACCESS_BINDINGS, SIGNER].map(heldBindingOf) },
+  beforeEach: accessStandsWith({ bindings: [SIGNER] }),
+  play: async ({ args }) => {
+    const dialog = await filled('signer', 'kim');
+    await userEvent.click(dialog.getByRole('button', { name: /Ends/ }));
+    await userEvent.click(await within(document.body).findByRole('option', { name: 'After' }));
+    await expect(dialog.queryByRole('status')).toBeNull();
+    await userEvent.click(dialog.getByRole('button', { name: 'Bind' }));
+    await waitFor(() => expect(args.onClose).toHaveBeenCalled());
+    const body = written[0]?.body as { subjects: { name: string; expiresAt?: string }[] };
+    await expect(body.subjects.filter((one) => one.expiresAt !== undefined).map((one) => one.name)).toEqual(['kim']);
     await settled(document.body);
   },
 };

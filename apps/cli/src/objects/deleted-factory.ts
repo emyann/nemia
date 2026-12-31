@@ -1,7 +1,7 @@
 /**
  * `nemia delete factories/<name>` past its ask: the api answers at once and the daemon goes on, so the client reads the delete until it is
- * over (`deletedFactory`), says each run it waits on once on stderr, and ends with one line: the runs removed, the files kept and where
- * they are listed, and the transcripts left and where. It never sends the delete again, which could reach a new factory of the name.
+ * over (`deletedFactory`), says each run it waits on, and why it stopped, once on stderr, and ends with one line: the runs removed, the
+ * files kept and where they are listed, and the transcripts left and where. It never sends the delete again, which could reach a new factory of the name.
  */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { bytesWords, type FactoryDeletion } from 'objects';
@@ -37,7 +37,16 @@ export const deletedFactoryLine = (deletion: FactoryDeletion) =>
     .join('; ');
 
 /**
- * The delete `first` read until it is over: each run it waits on said once, and again where the reason changes.
+ * What holds a delete that is under way: each run it waits on with why, then why the last pass stopped.
+ * @param deletion The delete as the api answers it.
+ */
+export const heldLines = ({ waiting, message }: FactoryDeletion) => [
+  ...waiting.map(({ run, why }) => `waiting on ${run}: ${why}\n`),
+  ...(message === undefined ? [] : [`stopped, and tried again: ${message}\n`]),
+];
+
+/**
+ * The delete `first` read until it is over: what holds it said once, and again where the reason changes.
  * @param first The delete as its ask answered it.
  */
 export async function deletedFactory(first: FactoryDeletion) {
@@ -51,8 +60,7 @@ export async function deletedFactory(first: FactoryDeletion) {
   try {
     let now = first;
     while (now.state === 'removing') {
-      const stopped = now.message === undefined ? [] : [`stopped, and tried again: ${now.message}\n`];
-      for (const line of [...now.waiting.map(({ run, why }) => `waiting on ${run}: ${why}\n`), ...stopped]) {
+      for (const line of heldLines(now)) {
         if (!said.has(line)) process.stderr.write(line);
         said.add(line);
       }

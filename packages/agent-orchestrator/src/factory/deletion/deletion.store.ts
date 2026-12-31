@@ -63,8 +63,11 @@ const deletionRow = (tx: Parameters<typeof docRow>[0], factory: string) =>
 const deletionPut = (tx: KeyTxn, deletion: Deletion) =>
   putDocRow(tx, 'factory_deletions', deletion.factory, { state: deletion.state, doc: JSON.stringify(deletion) });
 
+/** Whether the delete of the factory is under way, so none is made under its name. */
+const deletionUnderway = (tx: RowReads, factory: string) => Effect.map(deletionRow(tx, factory), (row) => row?.state === 'removing');
+
 /**
- * Whether the factory is deleted, its delete under way or over, so no run is filed in it: a factory made again under the name drops the row.
+ * Whether the factory is deleted, its delete under way or over, so no run is filed in it: one made again under the name drops the row.
  * @param tx The transaction that would make it.
  * @param factory The factory's name.
  */
@@ -258,6 +261,8 @@ export const deletionLearned = (tx: KeyTxn, factory: string, learned: DeletionLe
  * @param factory The factory's name.
  */
 export const deletionOver = (tx: KeyTxn, factory: string) =>
-  Effect.flatMap(deletionRow(tx, factory), (deletion) =>
-    deletion === undefined ? Effect.void : deletionPut(tx, { ...deletion, state: 'removed', waiting: [] }),
-  );
+  Effect.flatMap(deletionRow(tx, factory), (deletion) => {
+    if (deletion === undefined) return Effect.void;
+    const { message: _, ...rest } = deletion;
+    return deletionPut(tx, { ...rest, state: 'removed', waiting: [] });
+  });

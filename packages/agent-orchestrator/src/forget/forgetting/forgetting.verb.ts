@@ -83,6 +83,33 @@ export const forgetTasks = Effect.fn('forgetTasks')(function* (id: string, taskI
 /** A line of what a pass forgot of removed runs (`finishForgetting`): a warning where the engine refused. */
 export type ForgettingLine = { text: string; warn?: true };
 
+/** What fails while a removed run is finished, as the line that says it. */
+const failedLine = (words: string, cause: Cause.Cause<unknown>) =>
+  ({ text: `${words}: ${(Cause.squash(cause) as Error).message}`, warn: true }) satisfies ForgettingLine;
+
+/**
+ * One removed run finished: its files, then its tasks. Its tasks are forgotten where its files do not go too, the marker kept then for the
+ * files. Answers its line where there is something to say. Never fails.
+ */
+const finishedRun = (id: string) =>
+  Effect.gen(function* () {
+    const { runs, forgetting: markers } = yield* RunDoor;
+    if (yield* runs.exists(RunId.read(id))) return [];
+    const taskIds = yield* markers.read(RunId.read(id));
+    if (!taskIds) return [];
+    const files = yield* Effect.exit(removeKeyed(yield* StoreRoot, id, { taskIds, fate: 'delete' }));
+    if (Exit.isFailure(files)) {
+      yield* engineForgetting(taskIds, { yes: true });
+      return [failedLine(`${id} (removed): its files could not be removed`, files.cause)];
+    }
+    const forgetting = yield* forgetTasks(id, taskIds);
+    const refused = forgettingRefused(forgetting);
+    if (!forgetting.forgotten.length && !refused) return [];
+    return [
+      { text: `${id} (removed): ${engineWords(forgetting, { id })}`, ...(refused ? { warn: true as const } : {}) },
+    ] satisfies ForgettingLine[];
+  }).pipe(Effect.catchCause((cause) => Effect.succeed([failedLine(`${id} (removed): it was not finished on this pass`, cause)])));
+
 /**
  * Once a pass: for each run `nemia delete runs` left a marker of whose record is gone, what is still under its id removed (`removeKeyed`,
  * which spares the files that delete kept), its tasks forgotten that have settled
@@ -90,34 +117,11 @@ export type ForgettingLine = { text: string; warn?: true };
  * lifted when none is left (`forgetTasks`). A marker beside a record is a `nemia delete runs` not finished, and is not
  * touched: the run is still
  * listed, and its views are read. Answers a line for each run the engine forgot something of, or refused; none when there is no marker,
- * and then the engine is not asked. A run whose files do not go keeps its marker, and stops no other. Never fails: what fails is a line.
+ * and then the engine is not asked. One run that fails is
+ * its own line, and stops no other. Never fails.
  */
 export const finishForgetting = () =>
   Effect.gen(function* () {
-    const said: ForgettingLine[] = [];
-    for (const id of yield* (yield* RunDoor).forgetting.list()) {
-      if (yield* (yield* RunDoor).runs.exists(RunId.read(id))) continue;
-      const taskIds = yield* (yield* RunDoor).forgetting.read(RunId.read(id));
-      if (!taskIds) continue;
-      const files = yield* Effect.exit(removeKeyed(yield* StoreRoot, id, { taskIds, fate: 'delete' }));
-      if (Exit.isFailure(files)) {
-        yield* engineForgetting(taskIds, { yes: true });
-        said.push({ text: `${id} (removed): its files could not be removed: ${(Cause.squash(files.cause) as Error).message}`, warn: true });
-        continue;
-      }
-      const forgetting = yield* forgetTasks(id, taskIds);
-      const refused = forgettingRefused(forgetting);
-      if (forgetting.forgotten.length || refused)
-        said.push({ text: `${id} (removed): ${engineWords(forgetting, { id })}`, ...(refused ? { warn: true as const } : {}) });
-    }
-    return said;
-  }).pipe(
-    Effect.catchCause((cause) =>
-      Effect.succeed([
-        {
-          text: `the tasks of removed runs were not forgotten on this pass: ${(Cause.squash(cause) as Error).message}`,
-          warn: true as const,
-        },
-      ]),
-    ),
-  );
+    const lines = yield* Effect.forEach(yield* (yield* RunDoor).forgetting.list(), finishedRun);
+    return lines.flat();
+  }).pipe(Effect.catchCause((cause) => Effect.succeed([failedLine('the tasks of removed runs were not forgotten on this pass', cause)])));

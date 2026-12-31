@@ -17,7 +17,8 @@ import { nowLines, pauseLines, timeoutLines } from '../src/commands/runs/pause.t
 import { inputsOf, modelsOf, planCardOf } from '../src/commands/runs/start.ts';
 import { startedLines } from '../src/commands/runs/started.ts';
 import { forgottenLine } from '../src/commands/runs/forgotten.ts';
-import { FILE_LIMIT, type RunRemoved, type RunStarted } from 'objects';
+import { heldLines } from '../src/objects/deleted-factory.ts';
+import { FILE_LIMIT, type FactoryDeletion, type RunRemoved, type RunStarted } from 'objects';
 
 /** `act` refused, exit 2. */
 const refused = (act: () => unknown) =>
@@ -521,6 +522,30 @@ test('nemia delete runs says the files it kept and how to list them, and each tr
   });
   for (const word of ['left 2 transcripts', '~/.claude/projects/x/s.jsonl', '/w/engine/t.jsonl', 'r-2-make'])
     assert.ok(left.includes(word), word);
+});
+
+test('nemia delete runs says that a session still ending may leave a transcript in the own folder, and nothing of one where none is', () => {
+  const ending = { removed: 0, bytes: 0, left: [], waiting: 1 };
+  const line = forgottenLine({ id: 'r-1', removed: true, engine: null, ...NOTHING_KEPT, transcripts: ending });
+  assert.match(line, /your own folder/);
+});
+
+test('nemia delete factories says what holds the delete: each run it waits on, and why the last pass stopped', () => {
+  const deletion = {
+    name: 'mill',
+    state: 'removing',
+    products: 'keep',
+    cancelRuns: false,
+    askedAt: '2026-12-31T10:00:00.000Z',
+    runs: { removed: 1, left: 0 },
+    kept: { files: 0, bytes: 0 },
+    transcripts: { left: 0, folders: [] },
+    waiting: [],
+  } satisfies FactoryDeletion;
+  assert.deepEqual(heldLines(deletion), []);
+  const [waits, stopped] = heldLines({ ...deletion, waiting: [{ run: 'r-1', why: 'r-2 waits on it' }], message: 'EACCES: one.png' });
+  assert.match(waits, /r-1.*r-2 waits on it/);
+  assert.match(stopped, /EACCES: one\.png/);
 });
 
 test('nemia delete runs prints the run it forgot in one line, worded off the answer, as it printed the api’s line', () => {

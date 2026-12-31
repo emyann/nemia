@@ -8,7 +8,7 @@ import { phone } from 'ui/stories/phone';
 import { grown, settled } from 'ui/stories/play';
 import { factoryDeletionQuery } from '@/lib/api/factories';
 import { FACTORY } from '../../../.storybook/fixtures/proposals';
-import { REMOVED, REMOVING } from '../../../.storybook/fixtures/deletions';
+import { REMOVED, REMOVING, STOPPED } from '../../../.storybook/fixtures/deletions';
 import { listOf, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { storageAnswer } from '../../../.storybook/fixtures/settings';
 import { DeleteFactory, GoneFactory } from './DeleteFactory';
@@ -153,6 +153,20 @@ export const RemovingNarrow: Story = {
     await expect(surface.querySelector('[data-delete-waits]')).toHaveTextContent('k2p4');
   },
 };
+
+/** Stopped on a file it cannot remove, no run left: the surface says why, and that it tries again. */
+export const Stopped: Story = {
+  args: { deletion: STOPPED },
+  parameters: { msw: [http.get('/api/factories/:name/deletion', () => HttpResponse.json(STOPPED)), ...api()] },
+  play: async ({ canvasElement }) => {
+    const surface = await open(canvasElement, 'Deleting…');
+    await fits(surface);
+    await expect(surface.querySelector('[data-delete-stopped]')).toHaveTextContent('order-totals.png');
+  },
+};
+
+/** The same in a phone's window: the path breaks, and nothing is cut. */
+export const StoppedNarrow: Story = { ...Stopped, beforeEach: phone };
 
 /** Refused, a run having started since: the question stays, with the api's words. */
 export const Refused: Story = {

@@ -84,6 +84,12 @@ describe('a removal answers each key of what `nemia delete runs` did with the ru
       transcripts: LEFT,
     });
   });
+  test('a session still ending is counted with the transcripts, since what it leaves is not known yet', () => {
+    const task = 'r-1-implement';
+    const ending = { forgotten: [], waiting: [task], why: ['w'], refused: [], refusedWhy: [], left: [], journalBytes: 0, feedLines: 0 };
+    const { transcripts } = forgottenOf(forgot({ engine: { ...ending, transcripts: { removed: 0, bytes: 0, left: [] } } }));
+    assert.deepEqual(transcripts, { removed: 0, bytes: 0, left: [], waiting: 1 });
+  });
   test('a folder run says so; a run on its base itself says it cut no worktree; nothing else is sent empty', () => {
     assert.deepEqual(forgottenOf(forgot({ folder: true, files: ['runs/r-1.json'] })), {
       worktrees: [],

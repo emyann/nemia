@@ -171,6 +171,15 @@ describe('while a factory is being deleted', () => {
     assert.equal(made?._tag, 'Conflict');
   });
 
+  test('REFUSED for a run not finished: the way out is the same delete, with what becomes of the files as it was asked', async () => {
+    const s = await aDeletionStore();
+    await s.factory();
+    await s.made('r-9', { factory: MILL, open: true });
+    const way = async (products: 'keep' | 'delete') => JSON.stringify((await s.refused(asked({ products })))?.details);
+    assert.match(await way('delete'), /delete factories\/mill --products delete --cancel-runs/);
+    assert.doesNotMatch(await way('keep'), /--products/);
+  });
+
   test('REFUSED: a run filed once its delete is over, as by a start that read the factory before', async () => {
     const s = await aDeletionStore();
     await s.factory();

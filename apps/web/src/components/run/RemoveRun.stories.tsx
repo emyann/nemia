@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { SnackbarRegion } from 'ui/ds';
 import type { Run, RunRemoved } from 'objects';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
+import { phone } from 'ui/stories/phone';
 import { settled, snackbarShown } from 'ui/stories/play';
 import { RemoveRun } from './RemoveRun';
 
@@ -23,8 +24,8 @@ const HOLDS = {
 /** The queries the removals of a story were sent with. */
 const sent: string[] = [];
 
-/** The api with the run, removed as asked, `left` its transcripts that stay. */
-const api = (left: RunRemoved['transcripts']['left'] = []) => [
+/** The api with the run, removed as asked: `left` its transcripts that stay, `waiting` its sessions still ending. */
+const api = (left: RunRemoved['transcripts']['left'] = [], waiting = 0) => [
   http.get('/api/runs/:name', () => HttpResponse.json(HOLDS)),
   http.delete('/api/namespaces/:namespace/runs/:name', ({ params, request }) => {
     const query = new URL(request.url).searchParams;
@@ -34,7 +35,7 @@ const api = (left: RunRemoved['transcripts']['left'] = []) => [
       removed: true,
       engine: null,
       products: { fate: query.get('products') === 'keep' ? 'keep' : 'delete', files: 14, bytes: 2_621_440 },
-      transcripts: { removed: 2, bytes: 4096, left },
+      transcripts: { removed: 2, bytes: 4096, left, ...(waiting > 0 ? { waiting } : {}) },
     } satisfies RunRemoved);
   }),
 ];
@@ -108,14 +109,18 @@ export const Removed: Story = {
   },
 };
 
+/** The question over the whole window's height, so the snackbar at its foot is in the picture. */
+const whole = (args: Parameters<typeof RemoveRun>[0]) => (
+  <div style={{ maxWidth: 400, minHeight: '43rem' }}>
+    <RemoveRun {...args} />
+    <SnackbarRegion />
+  </div>
+);
+
 /** A transcript in the person's own folder: the snackbar says it stays until it is put away, and offers its path. */
 export const LeavesATranscript: Story = {
   tags: ['overlay'],
-  render: (args) => (
-    <div style={{ width: 400, minHeight: '43rem' }}>
-      <RemoveRun {...args} />
-    </div>
-  ),
+  render: whole,
   parameters: { msw: api([{ path: '~/sessions/work-mill/5d2c.jsonl', reason: 'UsersOwn' }]) },
   play: async ({ canvasElement }) => {
     await read(canvasElement);
@@ -124,6 +129,22 @@ export const LeavesATranscript: Story = {
     await expect(sent).toEqual(['whole=true&products=delete']);
     await expect(said).toHaveTextContent('your own folder');
     await expect(within(said).getByRole('button', { name: 'Copy path' })).toBeVisible();
+    await settled(canvasElement);
+  },
+};
+
+/** Its session still ending, in a phone's window: the snackbar says its transcript may stay, and nothing in it is cut. */
+export const SessionEndingNarrow: Story = {
+  tags: ['overlay'],
+  render: whole,
+  parameters: { msw: api([], 1) },
+  beforeEach: phone,
+  play: async ({ canvasElement }) => {
+    await read(canvasElement);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove' }));
+    const said = await snackbarShown(canvasElement.ownerDocument.body);
+    await expect(said).toHaveTextContent('still ending');
+    await expect(said.scrollWidth).toBeLessThanOrEqual(said.clientWidth);
     await settled(canvasElement);
   },
 };

@@ -49,7 +49,7 @@ import {
 import { budgetWord } from '../money/money.ts';
 import { durationWord } from '../usage/usage.ts';
 import { acceptedNote, exhaustedNote, heldLater, heldNote, roundDueNote } from '../round/round.ts';
-import { keptBefore, saidBeforeWord, saidWord } from '../say/say.ts';
+import { keptBefore, rulesToldWord, saidBeforeWord, saidWord } from '../say/say.ts';
 import { askedQuestions } from '../question/index.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { filesGoneWords } from '../forget/prune/prune.ts';
@@ -195,7 +195,7 @@ export interface ListingInput {
    * How many times a person said something to each step's current try (`nemia say`), off the engine's `said` on its task: to its session
    * (`heard`), and before that session began (`ahead`).
    */
-  readonly saidTo?: (step: string) => { readonly heard: number; readonly ahead: number };
+  readonly saidTo?: (step: string) => { readonly heard: number; readonly ahead: number; readonly rules: number };
   /** The cap on runs in flight holding this run (`heldRuns`), if it does: what its roots say where `waiting` would be. */
   readonly slot?: RunSlot;
   /**
@@ -499,11 +499,12 @@ const answerNoted = ({ steps, read, answerOf }: ListingInput, listed: Listing) =
 
 /**
  * How often a step was said to (`nemia say`): to its current try's sessions (`saidWord`), and before a session of that try began
- * (`saidBeforeWord`): the words kept on its task, and those kept before it was filed (`keptBefore`).
+ * (`saidBeforeWord`): the words kept on its task, and those kept before it was filed (`keptBefore`). And how often its factory told that
+ * try its new rules (`rulesToldWord`).
  */
 const notedSaid = (run: Run, name: string, saidTo: NonNullable<ListingInput['saidTo']>) => {
-  const { heard, ahead } = saidTo(name);
-  return [saidWord(heard), saidBeforeWord(keptBefore(run, name).length + ahead)].filter(Boolean).join(' · ');
+  const { heard, ahead, rules } = saidTo(name);
+  return [saidWord(heard), saidBeforeWord(keptBefore(run, name).length + ahead), rulesToldWord(rules)].filter(Boolean).join(' · ');
 };
 
 /** What a step's note says of the pass: why its work is not handed off, the need that holds it, and the steps it runs without. */
@@ -598,7 +599,7 @@ function listedSteps(
     closeoutOf,
     answers = [],
     waits = [],
-    saidTo = () => ({ heard: 0, ahead: 0 }),
+    saidTo = () => ({ heard: 0, ahead: 0, rules: 0 }),
     slot,
     waitingOf = () => undefined,
     deniedOf = () => refusedCallsOf(undefined),

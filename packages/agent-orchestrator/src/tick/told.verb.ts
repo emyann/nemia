@@ -46,6 +46,7 @@ import {
   taskPhasesRead,
 } from '../views/views.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
+import { saidByFactory } from '../say/say.ts';
 import { RunId } from '../record/record.model.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -561,8 +562,8 @@ export const stepNamed = (f: TriedReads, name: string) =>
 /**
  * What was said to the step and read by no session of it, in the order said: the words kept for each try just behind the one being filed
  * whose session never began (`neverBegan`), walked back to the first try that began, and, where none did, those kept before the step was
- * filed (the run's `saidBefore`). An earlier try's task is read off the engine only while every try after it never began. Fails with
- * what the engine refuses of a read.
+ * filed (the run's `saidBefore`). What its factory told it of its rules is left out: the try's own prompt holds them. An earlier try's
+ * task is read off the engine only while every try after it never began. Fails with what the engine refuses of a read.
  * @param e The engine.
  * @param f What the pass read: the run and the engine's views of its tasks.
  * @param name The step's name.
@@ -574,7 +575,8 @@ export const unheardFor = Effect.fn('unheardFor')(function* (e: Engine, f: Tried
   for (const taskId of behind) {
     const view = f.reads.views.get(taskId) ?? (yield* asked('view', e.view(taskId)));
     if (!neverBegan(view)) return kept;
-    kept.unshift(...saidIn(view).map(({ at, text, by }) => ({ at, text, ...(by === undefined ? {} : { by }) })));
+    const said = saidIn(view).filter((s) => !saidByFactory(s));
+    kept.unshift(...said.map(({ at, text, by }) => ({ at, text, ...(by === undefined ? {} : { by }) })));
   }
   return [...(f.run.saidBefore?.[name] ?? []), ...kept];
 });

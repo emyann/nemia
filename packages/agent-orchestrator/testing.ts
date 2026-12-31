@@ -865,6 +865,7 @@ const pointsOf = (text: string) => {
       frozenHome: named('frozenHome'),
       agentFiles,
       stepFolders: (parsed as Pick<Run, 'stepFolders'>).stepFolders,
+      steps: (parsed as Partial<Pick<Run, 'steps'>>).steps ?? {},
     },
   ).points;
 };

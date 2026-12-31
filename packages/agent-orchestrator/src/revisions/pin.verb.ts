@@ -27,6 +27,7 @@ import { agentFilesOf } from '../agents/agents.store.ts';
 import { carriedFilesOf, FrozenDoor } from '../frozen/frozen.store.ts';
 import { workflowFilesDigest, workflowFilesOf } from '../frozen/files.store.ts';
 import { stepsFilesOf } from '../frozen/steps.store.ts';
+import { rulesFilesOf } from '../frozen/rules.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { workflowVersion } from '../folder/version.store.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
@@ -35,7 +36,7 @@ import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import { WorkflowDir } from '../folder/folder.model.ts';
 import { AgentName, SkillName } from '../agents/agents.model.ts';
 import type { Refusal } from '../refusal/refusal.ts';
-import { factoryFills, rulesVersion } from '../factory/rules/rules.store.ts';
+import { factoryFills, rulesNow, rulesVersion } from '../factory/rules/rules.store.ts';
 import { revisionsOf, type Factory } from '../factory/factory.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { placedVolumes } from '../factory/volume/index.ts';
@@ -45,7 +46,7 @@ import { stepsOf } from '../steps/steps.verb.ts';
 import { hasStarted } from '../wait/wait.ts';
 import { Conflict } from '../refusal/refusal.ts';
 import type { SkillsFound } from '../agents/agents.ts';
-import { setAside, type Run, type Spent } from '../record/record.ts';
+import { setAside, type Run, type Spent, type StepRecord } from '../record/record.ts';
 import { repoAllows, untrustedSaid, type Allows } from '../trust/allows.verb.ts';
 import { definitionRevisionsNow, definitionsSwept } from '../definition-index/definition-index.store.ts';
 import type { FrozenFolders } from '../../contracts/step-folders.contract.ts';
@@ -175,11 +176,11 @@ function once<A extends unknown[], T>(f: (...args: A) => T, key: (...args: A) =>
 }
 
 /**
- * What one pass reads once for every run whose kinds it resolves: the factory a run is in, its workflow folder loaded, the skills found
- * beside that folder (the Skill door's `found`), the allow rules that folder's repository grants a session, the digest of one kind and
- * name (through the Agent, Skill and Workflow doors), and the definitions' revisions — read after one sweep of the index (`revision`), or
- * only read (`looked`), which writes nothing. Ten runs waiting on one folder read and digest that folder once a pass between them, not
- * ten times, and the reads are charged to the `revisions` phase.
+ * What one pass reads once for every run whose kinds it resolves: the factory a run is in, that factory's rules, its workflow folder
+ * loaded, the skills found beside that folder (the Skill door's `found`), the allow rules that folder's repository grants a session, the
+ * digest of one kind and name (through the Agent, Skill and Workflow doors), and the definitions' revisions — read after one sweep of the
+ * index (`revision`), or only read (`looked`), which writes nothing. Ten runs waiting on one folder read and digest that folder once a
+ * pass between them, not ten times, and the reads are charged to the `revisions` phase.
  *
  * It shares a read of the world, never a judgement: what stays per run is judged per run —
  * `refreshedNow`'s intersection with the step set the run already names, the `rules` kind named by the run's own factory, and the steps
@@ -191,6 +192,8 @@ function once<A extends unknown[], T>(f: (...args: A) => T, key: (...args: A) =>
  */
 export type PassRevisions = {
   readonly factory: (run: Pick<Run, 'factory'>) => Effect.Effect<Factory | undefined, Refusal>;
+  /** The rules of the run's factory as their file reads now (`rulesNow`), or null where it, or the factory, does not read. */
+  readonly rules: (run: Pick<Run, 'factory'>) => Effect.Effect<string | null>;
   readonly skills: (run: FolderRun) => Effect.Effect<SkillsFound, Refusal>;
   readonly steps: (run: FolderRun) => Effect.Effect<StepSpec[], Refusal>;
   readonly allows: (run: FolderRun) => Allows;
@@ -215,6 +218,23 @@ const runOfKey = (key: string) => {
 };
 
 /**
+ * A pass's reader of a factory's rules (`PassRevisions.rules`), each factory's file read once.
+ * @param factory The pass's reader of a run's factory.
+ */
+const rulesRead = (home: string, factory: PassRevisions['factory']) =>
+  Effect.map(
+    Cache.make({
+      capacity: PASS_KEYS,
+      lookup: (name: string) =>
+        factory({ factory: name }).pipe(
+          Effect.map((owner) => (owner === undefined ? null : within('revisions', () => rulesNow(home, owner)))),
+          Effect.orElseSucceed(() => null),
+        ),
+    }),
+    (read) => (run: Pick<Run, 'factory'>) => Cache.get(read, runNamespace(run.factory)),
+  );
+
+/**
  * A pass's one reader of what a resolve reads (`PassRevisions`), holding nothing yet: a program, since each read through a door is a
  * `Cache` of that pass, keyed by what it reads and holding the `Exit`, so a concurrent miss waits on the one lookup and a failure is kept.
  */
@@ -230,6 +250,7 @@ export const passRevisions = Effect.fn('passRevisions')(function* () {
     lookup: (name: string) => withinEffect('revisions', factoryOrNone(name)),
   });
   const factory = (run: Pick<Run, 'factory'>) => Cache.get(factoryCache, runNamespace(run.factory));
+  const rules = yield* rulesRead(home, factory);
   const skillsCache = yield* Cache.make({
     capacity: PASS_KEYS,
     lookup: (key: string) =>
@@ -294,9 +315,7 @@ export const passRevisions = Effect.fn('passRevisions')(function* () {
           ? table.words(of.name)
           : table.of(of.kind === 'workflow' ? 'Workflow' : of.kind === 'agent' ? 'Agent' : 'Skill', runNamespace(run.factory), of.name),
       )) satisfies Numbering;
-  const revision = numbered(true);
-  const looked = numbered(false);
-  return { factory, skills, steps, allows, digest, revision, looked } satisfies PassRevisions;
+  return { factory, rules, skills, steps, allows, digest, revision: numbered(true), looked: numbered(false) } satisfies PassRevisions;
 });
 
 /** The pass's reader `read` where one was handed, else one made for this call alone. */
@@ -468,15 +487,37 @@ const stepFoldersOf = (run: Run, steps: readonly StepSpec[], taken: readonly str
 };
 
 /**
+ * The record of each step whose task was given other rules of its factory than `steps`, the set the run is about to hold, says: marked
+ * with those its session holds (`StepRecord.rulesHeld`), which only the frozen step it was filed from still says. One marked already for
+ * its task holds what the mark says.
+ */
+const rulesHeldBefore = Effect.fnUntraced(function* (run: Run, steps: readonly StepSpec[]) {
+  const door = yield* FrozenDoor;
+  const marked: [name: string, record: StepRecord][] = [];
+  if (!hasStarted(run)) return marked;
+  for (const { name, agent } of yield* Effect.orDie(stepsOf(run))) {
+    const record = run.steps[name];
+    const taskId = record?.taskId;
+    if (!agent || !record || !taskId || record.rulesHeld?.taskId === taskId) continue;
+    const held = agent.factoryRules ?? '';
+    const next = steps.find((step) => step.name === name);
+    if ((next?.agent?.factoryRules ?? '') === held) continue;
+    marked.push([name, { ...record, rulesHeld: { taskId, files: yield* door.frozen.keep(rulesFilesOf(held)) } }]);
+  }
+  return marked;
+});
+
+/**
  * Render again the agent files (`agentFilesOf`) of each step that took the folder's copy (`taken`), so a pin the run took reaches the
  * prompt its next filing is given; and read the workflow folder again, setting `run.workflowFiles` to its digest, so a check line the run
  * took and the scripts it runs are the one revision: a refresh can no longer give a run a check whose scripts are not where its line reads
  * them. A step the run kept as it froze it keeps what its definition was read with: the folders it read (`Run.stepFolders`) and its
  * rendered agent, rendered only where it has none, so an add-on detached or a skill removed takes nothing from it. Each is kept in the
  * frozen store (`FrozenDoor`) under the digest of its content, new content under a new digest, and never written over: a step at work keeps
- * the folder it was filed with. The record's fields are set last, so a write that throws leaves the run the copies it had. The carried
- * folder beside the workflow is kept again with it, and `run.carriedFiles` set to what is there now: none where the folder is gone. A
- * folder that is no directory on the disk — a workflow read through another door — keeps the copies the run had.
+ * the folder it was filed with, and its record the rules it was given (`rulesHeldBefore`). The record's fields are set last, so a write
+ * that throws leaves the run the copies it had. The carried folder beside the workflow is kept again with it, and `run.carriedFiles` set
+ * to what is there now: none where the folder is gone. A folder that is no directory on the disk — a workflow read through another door —
+ * keeps the copies the run had.
  */
 const renderAgain = Effect.fn('renderAgain')(function* (run: Run, resolved: Pick<Resolved, 'steps' | 'taken'>, given?: PassRevisions) {
   const { steps, taken } = resolved;
@@ -509,6 +550,8 @@ const renderAgain = Effect.fn('renderAgain')(function* (run: Run, resolved: Pick
   for (const [name, files] of folders.agents) agentFiles[name] = yield* door.frozen.keep(files);
   const stepsFiles = yield* door.frozen.keep(stepsFilesOf(steps));
   const stepFolders = stepFoldersOf(run, steps, taken, { workflow: workflowFiles, carried: carriedFiles });
+  const rulesHeld = yield* rulesHeldBefore(run, steps);
+  for (const [name, record] of rulesHeld) run.steps[name] = record;
   if (stepFolders !== undefined) run.stepFolders = stepFolders;
   else delete run.stepFolders;
   if (workflowFiles !== undefined) run.workflowFiles = workflowFiles;
@@ -591,8 +634,10 @@ const firstResolve = Effect.fnUntraced(function* (run: Run, read: PassRevisions)
  * Whether the run's factory follows revisions (`revisions: follow`), read through the pass's memo of it. A factory that no longer reads —
  * its file removed or broken since the run started — follows nothing: the run keeps what it resolved, as a pinned run does, and the
  * factory's refusal is the start's and the verbs' to say, not every pass's.
+ * @param run The run, whose factory is read.
+ * @param read What the pass reads once of each factory.
  */
-const follows = (run: Run, read: PassRevisions) =>
+export const follows = (run: Run, read: PassRevisions) =>
   read.factory(run).pipe(
     Effect.map((factory) => revisionsOf(factory) === 'follow'),
     Effect.orElseSucceed(() => false),

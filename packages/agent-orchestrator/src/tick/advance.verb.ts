@@ -67,6 +67,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { runOver } from '../run-ending/run-ending.ts';
 import { rowsDue } from '../stats/try-rows.verb.ts';
 import { tellRun } from '../run-events/run-events.verb.ts';
+import { tellingsOf, tellRules } from '../rules-told/rules-told.verb.ts';
 
 /**
  * One pass's work: the steps it filed, the steps whose checks it filed, the steps it tried again, and where the run stands — and `notes`,
@@ -98,7 +99,8 @@ export type Advanced = {
   blockers?: string[];
   /**
    * The first moment only the clock changes the run's judgement: the earliest instant a condition a step's checks wait on turns overdue
-   * (`conditionDueAt`), in milliseconds since the epoch. Absent where none stands: a write wakes the run, or the backstop.
+   * (`conditionDueAt`), or a session left untold its factory's new rules can be told, in milliseconds since the
+   * epoch. Absent where none stands: a write wakes the run, or the backstop.
    */
   wakeAt?: number;
   /** What the pass judged of the run and of each step, in the words the feed keeps (`feedWords`): what `tick` writes where they changed. */
@@ -165,6 +167,8 @@ const dueOf = (
  *   feed on the next pass, as the engine's `pending`.
  * - tells the run's lifecycle events not told yet (`tellRun`), before it files anything over what it read, so none is lost to a filing or a
  *   kill.
+ * - tells each session at work the change of its factory's rules it is owed (`tellRules`), a few a pass, before the run takes new files,
+ *   which move what the frozen steps say the session was given.
  * - files the tries due, then the rounds, then the checks, then the ready steps, each under the id the run derives and looked up first,
  *   since filing an id the engine already holds would journal it twice. Before each filing it reads the store again (`mayFile`): a run
  *   called off, forgotten, pruned or held while the pass was at work — a worktree cut can take minutes — is filed nothing more on this
@@ -258,10 +262,10 @@ export const advancePass = Effect.fn('advancePass')(
       yield* behindNow(ran, assessed.status === 'succeeded', revisions),
     );
     yield* tellRun(ran, reads, assessed, feed);
-    const { followed, pinned, ...due } = yield* followedDue(ran, took, assessed, admission, revisions);
+    const next = yield* followedDue(e, ran, reads, { took, assessed, admission, revisions, tellings: pass?.tellings });
 
     const notes: string[] = [...took.notes, ...askNotes, ...handed.collected, ...lacking.notes, ...asksJudged.notes, ...joins.notes];
-    notes.push(...gateFiles.notes, ...lift.notes, ...closeNotes, ...followed.notes);
+    notes.push(...gateFiles.notes, ...lift.notes, ...closeNotes, ...next.notes);
     const f: Filing = {
       e: { ...e, file: (spec) => e.file(inParts(spec)) },
       run: ran,
@@ -275,7 +279,7 @@ export const advancePass = Effect.fn('advancePass')(
       home,
     };
     const before = [ran.setup, ran.installs];
-    const set = yield* serversReady(f, yield* setUp(f, dueOf(due, assessed.check)));
+    const set = yield* serversReady(f, yield* setUp(f, dueOf(next, assessed.check)));
     const { tried, rechecked } = yield* fileTries(f, set.tries);
     const looped = yield* fileRounds(f, set.rounds);
     const checked = yield* fileChecks(f, [...set.checks, ...rechecked]);
@@ -286,9 +290,9 @@ export const advancePass = Effect.fn('advancePass')(
       noteOmissions(ran, steps, assessed) ||
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
       [tips, heldFirst, handed.wrote, lacking.read, asksJudged.read, joins.wrote, gateFiles.wrote, marked.length, timed].some(Boolean) ||
-      Boolean(settled.marks.settlesCounted) ||
+      Boolean(settled.marks.settlesCounted || next.told) ||
       [ran.setup, ran.installs].some((now, i) => now !== before[i]);
-    yield* pinsWritten(ran, pinned, wrote, {
+    yield* pinsWritten(ran, next.pinned, wrote, {
       asks,
       rounds: roundAsks,
       voided: pauseAsksVoid(steps, ran, asks, phaseOf, spendOf),
@@ -301,28 +305,41 @@ export const advancePass = Effect.fn('advancePass')(
       acts: { moved: wrote || stopped || closer.closed.size > 0, counted: rows !== undefined },
       tipped: [...new Set([...tipped, ...(isRepositoryRun(ran) ? gateBranches(steps, ran) : [])])],
       openWait: [...asking.values()].some((gate) => gate.waits > 0),
-      setupAt: setupWake(ran, setupSteps(assessed), yield* Clock.currentTimeMillis, yield* dutyLateMs, installsAwaited(f) || set.awaited),
+      wakes: yield* wakesOf(f, assessed, set.awaited, next.tellAt),
     });
   },
   (advanced, _e: Engine, run: Run, _slot?: RunSlot, _pass?: PassRead) => advanced.pipe(Effect.annotateLogs({ run: run.id })),
 );
 
+/** What `followedDue` judges by: the head of the pass's pins, its assessment and admission, and what it shares with every other run. */
+type FollowGiven = {
+  readonly took: PinnedPass;
+  readonly assessed: Assessment;
+  readonly admission: Admission;
+  readonly revisions: PassRead['revisions'];
+  readonly tellings: PassRead['tellings'] | undefined;
+};
+
 /**
- * The steps, tries and rounds the pass files, once a following factory's run has taken the files (`followPass`): what is due, or, where
- * the pass re-pinned, nothing, so the next pass files them on the new pins; and what the pass owes the store of its pins, `took` (the head
- * of the pass's, `pinPass`) and the follow's together (`pinned`).
+ * The steps, tries and rounds the pass files, once its sessions at work are told their factory's new rules (`tellRules`) and then a
+ * following factory's run has taken the files (`followPass`), which moves what the frozen steps say a session was given: what is due, or,
+ * where the pass re-pinned, nothing, so the next pass files them on the new pins; what the pass owes the store of its pins, `took` (the
+ * head of the pass's, `pinPass`) and the follow's together (`pinned`); and whether a session was told, and when one left untold can be.
  */
-const followedDue = Effect.fnUntraced(function* (
-  run: Run,
-  took: PinnedPass,
-  assessed: Assessment,
-  admission: Admission,
-  revisions: PassRead['revisions'],
-) {
+const followedDue = Effect.fnUntraced(function* (e: Engine, run: Run, reads: RunRead, given: FollowGiven) {
+  const { took, assessed, admission, revisions } = given;
+  const telling = yield* tellRules(e, run, reads, revisions, given.tellings ?? tellingsOf());
   const due = [...admission.ready, ...assessed.retry.map((r) => r.step), ...assessed.round.map((r) => r.target)];
   const followed = yield* followPass(run, due, revisions);
-  if (!followed.wrote) return { followed, pinned: took, ready: admission.ready, retry: assessed.retry, round: assessed.round };
-  return { followed, pinned: { ...took, wrote: true }, ready: [], retry: [], round: [] };
+  const said = { notes: [...telling.notes, ...followed.notes], told: telling.wrote, tellAt: telling.wakeAt };
+  if (!followed.wrote) return { ...said, pinned: took, ready: admission.ready, retry: assessed.retry, round: assessed.round };
+  return { ...said, pinned: { ...took, wrote: true }, ready: [], retry: [], round: [] };
+});
+
+/** The instants only the clock changes the pass's judgement at: its setup's (`setupWake`), and that of a session left untold (`tellAt`). */
+const wakesOf = Effect.fnUntraced(function* (f: Filing, assessed: Assessment, awaited: boolean, tellAt: number | null) {
+  const now = yield* Clock.currentTimeMillis;
+  return [setupWake(f.run, setupSteps(assessed), now, yield* dutyLateMs, installsAwaited(f) || awaited), tellAt];
 });
 
 /**
@@ -721,7 +738,7 @@ function answerOf(
   assessed: Assessment,
   admission: Admission,
   done: Done,
-  pass: { acts: { moved: boolean; counted: boolean }; tipped: string[]; openWait: boolean; setupAt: number | null },
+  pass: { acts: { moved: boolean; counted: boolean }; tipped: string[]; openWait: boolean; wakes: readonly (number | null)[] },
 ) {
   const { steps, views, phaseOf } = r;
   const { held, waiting } = admission;
@@ -745,7 +762,7 @@ function answerOf(
   };
   const blockers = restBlockers(facts);
   const counted = pass.acts.counted && restBlockers({ ...facts, acted: pass.acts.moved }).length === 0;
-  const wakes = [conditionWakeOf(run, steps), pass.setupAt].filter((at) => at !== null);
+  const wakes = [conditionWakeOf(run, steps), ...pass.wakes].filter((at) => at !== null);
   const wakeAt = wakes.length ? Math.min(...wakes) : null;
   const advanced: Advanced = {
     run,

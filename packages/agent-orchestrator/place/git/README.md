@@ -38,10 +38,11 @@ and no process between. What each takes and answers:
   included, and a worktree's own folder in it; inside them, each entry git obeys (`read`, as `access.ts` says: the configuration, the hooks,
   `info`, other worktrees, submodules, the old files of a remote's address, and what says where the repository is), with the
   worktree's `.git` file; the branches (`refs/heads`, `packed-refs` and the checkout's `HEAD`, `read`) but the run's own
-  (`refs/heads/wf/<run>`, `write`), and with `run` null every branch (`write`) but the runs' (`refs/heads/wf`, `read`); and each file git read its configuration from there, with the files those include, and the person's ignore
+  (`refs/heads/wf/<run>`, `write`), and with `run` null every branch (`write`) but the runs' (`refs/heads/wf`, `read`); the branches' logs
+  as the branches (`logs/refs/heads` and the checkout's `logs/HEAD`, `read`, but `logs/refs/heads/wf/<run>`, `write`); and each file git read its configuration from there, with the files those include, and the person's ignore
   file (`read`). An entry git would obey if it appeared is made first, empty, since what is not there cannot be mounted, and a checkout's `worktrees` holds a locked entry, `nemia-held`,
-  so git does not take the folder away with the last worktree; the run's folder of branches holds `nemia-held.lock` for the same reason, which git
-  passes over, and which is never written through: a link a session left in its place is taken away, and one in place of the folder is refused. A repository that keeps its refs in no files (`reftable`) is refused, since one branch could not be told from another. A file an include names in a folder the session writes is named (`read`)
+  so git does not take the folder away with the last worktree; the run's folders of branches and of their logs each hold `nemia-held.lock` for the same reason, which git
+  passes over. Nothing it makes is made through a link: one a session left in its place is refused, naming it. A repository that keeps its refs in no files (`reftable`) is refused, since one branch could not be told from another. A file an include names in a folder the session writes is named (`read`)
   whether its condition holds or not, and refused where it is not there; so is a configuration file reached through a link there, since
   the link could be replaced. So a session commits, fetches, merges, rebases, cherry-picks and stashes,
   makes a branch under `wf/<run>/` and deletes it with `git update-ref -d refs/heads/wf/<run>/<name>`; another branch moved, made or
@@ -95,7 +96,7 @@ and no process between. What each takes and answers:
   each branch under `refs/heads/<prefix>` with whether it is merged into `base`. A `repo` that is no directory answers both empty.
 - `remove` — take it away: `{ "repo", "workspaces", "branches" }` removes each worktree, never forced, prunes git's list, and deletes each
   branch with `git update-ref`, which rewrites neither the configuration nor, for a branch that is not packed, `packed-refs`, then each
-  run's folder of branches left empty. It keeps a branch a worktree is on, one a rebase or a bisect is in the middle of, and one reached
+  run's folder of branches and of their logs left empty. It keeps a branch a worktree is on, one a rebase or a bisect is in the middle of, and one reached
   through a link a session left, which is another branch's file; it answers `{ "removed", "left", "deleted", "kept" }`, what git would not remove or delete in its words.
 - `export` — a tag's tree written into an empty folder, from git's object store, never a working tree, for `nemia upgrade`:
   `{ "repo", "tag", "into" }` answers `{ "commit" }`. The tree gets an empty repository of its own, nothing committed, so its checks can
@@ -126,11 +127,23 @@ is run or read as configuration (`host.ts`):
   merge into a workspace that holds one, and says so.
 - **A `commondir` in the folder the worktrees share refuses every verb**, naming the file. Git makes none there, and it would send git to
   another folder for its configuration. A person reads what it names and removes it.
+- **Git that writes is not started over a link.** Git follows a link where it writes: `index`, a log, `COMMIT_EDITMSG`, `FETCH_HEAD`,
+  `rr-cache`, a folder of `refs` or of `objects`. So before each git that writes, the place looks for a link in the folders that git
+  writes and refuses, naming the link, where it leads and what a person types to remove it (`links.ts`, decided by
+  `contracts/git-links.contract.ts`). A folder there that cannot be listed is refused too, and so is a link at any ref the
+  worktree's `HEAD` leads through or at its log, since a commit writes the log of each. The folders are opened by the names git opens, so
+  one renamed `LOGS` on a disk that takes it for `logs` is looked in. A link among another run's branches or their
+  logs stops that run alone, one among the remote's stops a fetch and a push alone, and one at an entry `beside` mounts by name, such as
+  `hooks`, is the person's and stops nothing. A link anywhere else in the shared folder stops every run until it is removed.
+- **Git that only reads writes nothing**, and no link stops it: `GIT_OPTIONAL_LOCKS=0` keeps `git status` from writing the index.
 - **Nothing is written through a ref a session led elsewhere.** A session writes its worktree's `HEAD`, its run's branches and a remote's
-  refs, and could make one a symbolic ref or a link to a branch it may not write. `handoff`, `make`, `follow` and `fetch` look first and
+  refs, and could make one a symbolic ref to a branch it may not write. `handoff`, `make`, `follow` and `fetch` look first and
   refuse, naming the file and the command that puts it right (`strays.ts`).
 - **Tidying up packs no refs** (`gc.packRefs`, and `maintenance.pack-refs.enabled`, which newer git reads in its place). Git packs by replacing `packed-refs`, and on Linux a file replaced under a session is no
   longer held from it.
+
+A session at work while git runs here can still put a link in place between the look and git's write, in what every session writes: the
+logs of the remote's branches and the folders of `objects`.
 
 Three things are left to the person. A command their own configuration names is run as written, so it must be no file a session writes, such as
 a filter that is a script of the worktree. And on Linux a session can make that `commondir` in a clone or a checkout it works from: the

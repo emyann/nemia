@@ -11,6 +11,9 @@
  * those of one folder, `refs/heads/wf/<run>`, which a session in a workspace cut for its run is told as `ours`; a session in the
  * checkout itself is told none (null), and writes the checkout's branches and no run's.
  *
+ * Git appends a line to a branch's log each time the branch moves, a file at the branch's own path under `logs`, and follows a link there.
+ * So the logs are kept as the branches are: a session could otherwise have the host's git write, for another run, a file it chose.
+ *
  * What a name cannot say is not here: an entry that does not exist cannot be mounted. The place makes those git would obey if they
  * appeared, but `commondir` in the shared folder, which no repository has there: the git a host runs is told the shared folder instead.
  */
@@ -52,6 +55,12 @@ const holdsRuns = (e: GitEntry) => e.folder === 'shared' && e.name === 'refs/hea
 /** Whether the entry holds every branch, or names the one the checkout is on, which is the base other runs start from. */
 const holdsBase = (e: GitEntry) => e.folder === 'shared' && (e.name === 'refs/heads' || e.name === 'HEAD');
 
+/** Whether the entry is the folder that holds the logs of every run's branches. */
+const holdsRunLogs = (e: GitEntry) => e.folder === 'shared' && e.name === 'logs/refs/heads/wf';
+
+/** Whether the entry holds the log of every branch, or is the log of the checkout's `HEAD`. */
+const holdsBaseLog = (e: GitEntry) => e.folder === 'shared' && (e.name === 'logs/refs/heads' || e.name === 'logs/HEAD');
+
 /** Whether git obeys the entry, whoever the session works for. */
 const obeyed = (e: GitEntry) => configures(e) || leadsElsewhere(e) || applies(e) || holdsOthers(e);
 
@@ -87,10 +96,25 @@ const gitAccessSpec = spec<(entry: GitEntry, ours: string | null) => GitAccess>(
       description: "A session writes the folder of its own run's branches, so it commits, and makes and deletes a branch there",
       condition: ({ input: [e, ours], output }) => (e.folder === 'shared' && e.name === ours ? output === 'write' : true),
     },
+    otherRunsLogsAreRead: {
+      description: "The log of another run's branch is read-only to every session, so no link is put where git appends for that run",
+      condition: ({ input: [e], output }) => (holdsRunLogs(e) ? output === 'read' : true),
+    },
+    baseLogIsRead: {
+      description: "A session in a workspace of its run's own only reads the log of the base branch, and of the checkout's HEAD",
+      condition: ({ input: [e, ours], output }) => (ours !== null && holdsBaseLog(e) ? output === 'read' : true),
+    },
+    ownLogsAreWritten: {
+      description: "A session writes the logs of its own run's branches, which a commit there appends to",
+      condition: ({ input: [e, ours], output }) =>
+        ours !== null && e.folder === 'shared' && e.name === 'logs/' + ours ? output === 'write' : true,
+    },
     ordinaryWorkIsWritten: {
       description: 'Everything else is written, so a session fetches, stashes, merges and rebases, and one in the checkout commits there',
       condition: ({ input: [e, ours], output }) =>
-        obeyed(e) || holdsRuns(e) || packsBranches(e) || (ours !== null && holdsBase(e)) ? true : output === 'write',
+        obeyed(e) || holdsRuns(e) || holdsRunLogs(e) || packsBranches(e) || (ours !== null && (holdsBase(e) || holdsBaseLog(e)))
+          ? true
+          : output === 'write',
     },
   },
 });

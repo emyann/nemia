@@ -2,7 +2,7 @@ import { createRequire as nemiaRequire } from 'node:module';
 const require = nemiaRequire(import.meta.url);
 
 // land.ts
-import fs3 from "node:fs";
+import fs5 from "node:fs";
 
 // ../../../sdk/src/error.ts
 var NemiaError = class extends Error {
@@ -73,8 +73,8 @@ var saidOf = (value) => typeof value === "object" && value !== null && SAID in v
 
 // ../landing/command.ts
 import { spawn } from "node:child_process";
-import fs from "node:fs";
-import path from "node:path";
+import fs3 from "node:fs";
+import path3 from "node:path";
 
 // ../landing/here.ts
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -106,6 +106,135 @@ var inTurn = async ({ kind, of }, work, order = "") => {
     else next.go();
   }
 };
+
+// ../landing/links.ts
+import fs2 from "node:fs";
+import path2 from "node:path";
+
+// ../landing/strays.ts
+import fs from "node:fs";
+import path from "node:path";
+var unlessGone = (read) => {
+  try {
+    return read();
+  } catch (err) {
+    if (err.code === "ENOENT") return void 0;
+    throw err;
+  }
+};
+function targetOf(file) {
+  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return void 0;
+  const named2 = /^ref:\s*(.*?)\s*$/m.exec(unlessGone(() => fs.readFileSync(file, "utf8")) ?? "")?.[1];
+  return named2 === void 0 ? void 0 : path.posix.normalize(named2).replace(/^refs\/heads\//i, "refs/heads/");
+}
+var isLink = (at) => fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+function linkOn(root, file) {
+  for (let at = file; at !== root && path.dirname(at) !== at; at = path.dirname(at)) if (isLink(at)) return at;
+  return void 0;
+}
+
+// ../landing/links.ts
+var READING = [
+  "status",
+  "diff",
+  "config",
+  "remote",
+  "ls-remote",
+  "symbolic-ref",
+  "worktree list",
+  "rev-parse",
+  "rev-list",
+  "for-each-ref",
+  "merge-base",
+  "cherry",
+  "log",
+  "cat-file",
+  "ls-tree",
+  "ls-files"
+];
+var REMOTE = ["fetch", "push"];
+var HELD = {
+  either: ["config", "config.worktree"],
+  own: ["commondir", "gitdir"],
+  shared: ["hooks", "info", "modules", "remotes", "branches", "worktrees", "objects", "objects/info"]
+};
+var ofRefs = (folder, name) => [folder, `logs/${folder}`].some((at) => name === at || name.startsWith(`${at}/`));
+function stops(command, ours, { folder, name }) {
+  const held3 = [...HELD.either, ...HELD[folder]];
+  if (held3.includes(name)) return false;
+  if (folder === "own") return true;
+  if (ofRefs("refs/remotes", name)) return REMOTE.includes(command);
+  if (/^(?:logs\/)?refs\/heads\/wf\//.test(name)) return ours !== null && ofRefs(ours, name);
+  return true;
+}
+function commandOf(args) {
+  let at = 0;
+  while (args[at]?.startsWith("-")) at += args[at] === "-c" || args[at] === "-C" ? 2 : 1;
+  const [command = "", next = ""] = args.slice(at);
+  return command === "worktree" ? `${command} ${next}` : command;
+}
+var RUN_BRANCH = /(?:^|[:+])(?:refs\/heads\/)?wf\/([^/]+)\//;
+function runsOf(said) {
+  const runs = said.flatMap((words) => RUN_BRANCH.exec(words)?.[1] ?? []);
+  return [...new Set(runs)].map((run3) => `refs/heads/wf/${run3}`);
+}
+var MOST_LEADS = 10;
+var folderOf = (ref) => ref.startsWith("refs/") && !/^refs\/(?:bisect|rewritten|worktree)\//.test(ref) ? "shared" : "own";
+function leadsOf(kept) {
+  const leads = [];
+  for (let at = path2.join(kept.own, "HEAD"); leads.length < MOST_LEADS; ) {
+    const target = targetOf(at);
+    if (target === void 0) break;
+    leads.push(target);
+    at = path2.join(kept[folderOf(target)], target);
+  }
+  return leads;
+}
+function linkOnTheWay(kept, leads) {
+  for (const ref of leads) {
+    const root = kept[folderOf(ref)];
+    const link = linkOn(root, path2.join(root, ref)) ?? linkOn(root, path2.join(root, "logs", ref));
+    if (link) return link;
+  }
+  return void 0;
+}
+var ENTERED = ["refs", "logs", "rr-cache"];
+var LISTED = ["objects", "objects/pack"];
+var listed = async (dir) => {
+  try {
+    return await fs2.promises.readdir(dir, { withFileTypes: true });
+  } catch (err) {
+    const { code } = err;
+    return code === "ENOENT" || code === "ENOTDIR" ? [] : null;
+  }
+};
+var entryIn = ({ folder, name }, leaf) => ({ folder, name: name === "" ? leaf : `${name}/${leaf}` });
+var topsOf = ({ shared, own }) => [
+  ...["", ...ENTERED, ...LISTED].map((name) => ({ folder: "shared", name })),
+  ...own === shared ? [] : ["", ...ENTERED].map((name) => ({ folder: "own", name }))
+];
+async function linkedIn(kept, args) {
+  const command = commandOf(args);
+  if (READING.includes(command)) return void 0;
+  const leads = leadsOf(kept);
+  const onTheWay = linkOnTheWay(kept, leads);
+  if (onTheWay) return { file: onTheWay, is: "link" };
+  const runs = [null, ...runsOf([...leads, ...args])];
+  const stopped = (entry) => runs.some((ours) => stops(command, ours, entry));
+  const enters = (entry) => entry.name.includes("/") && ENTERED.includes(entry.name.split("/")[0] ?? "") && stopped(entry);
+  const at = (entry) => path2.join(kept[entry.folder], entry.name);
+  let folders = topsOf(kept);
+  while (folders.length > 0) {
+    const all = await Promise.all(folders.map(async (under) => ({ under, held: await listed(at(under)) })));
+    const found = all.flatMap(({ under, held: held3 }) => (held3 ?? []).map((it) => ({ it, entry: entryIn(under, it.name) })));
+    const link = found.find(({ it, entry }) => it.isSymbolicLink() && stopped(entry));
+    if (link) return { file: at(link.entry), is: link.entry.name === "HEAD" ? "head" : "link" };
+    const closed = all.find(({ held: held3 }) => held3 === null);
+    if (closed) return { file: at(closed.under), is: "unlisted" };
+    folders = found.filter(({ it, entry }) => it.isDirectory() && enters(entry)).map(({ entry }) => entry);
+  }
+  return void 0;
+}
 
 // ../landing/remedies.ts
 var LINK = /^(?=.{1,2048}$)https?:\/\/\S+$/;
@@ -277,7 +406,27 @@ var MENDS = {
     hint: `Read why the remote declined \`${branch}\`. Where it holds commits the branch here lacks, merge \`origin/${branch}\` into it.`,
     once: "it can be pushed"
   }),
-  /** A ref kept in `file` that leads to a branch it should not, or is a link. */
+  /** The link `file` in place of a worktree's `HEAD`, without which the worktree is none. */
+  linkedHead: (file) => ({
+    name: "Put the worktree back on its branch",
+    hint: `Read what ${file} leads to, then run \`rm ${quoted(file)} && echo 'ref: refs/heads/<its branch>' > ${quoted(file)}\`, with the name of the worktree's branch.`,
+    once: "it is back"
+  }),
+  /** The link `file`, in the folders git writes. */
+  linked: (file) => ({
+    name: "Remove the link",
+    hint: `Read what ${file} leads to, then run \`rm ${quoted(file)}\`. Where it stood for a branch, put the branch back at its last commit, which its file under \`logs\` names.`,
+    once: "it is removed"
+  }),
+  /** What `mend` mends, then the end of the merge it left in progress in the worktree `at`. */
+  leftMerging: (mend, at) => ({ ...mend, hint: `${mend.hint} Then run \`git -C ${quoted(at)} merge --abort\`.` }),
+  /** The folder `dir` of git's, which could not be listed. */
+  unlisted: (dir) => ({
+    name: "Open the folder",
+    hint: `Run \`chmod u+rwx ${quoted(dir)}\`: it is one git writes, and nobody could read what is in it.`,
+    once: "it is open"
+  }),
+  /** A ref kept in `file` that leads to a branch it should not. */
   stray: (file) => ({
     name: "Remove the ref",
     hint: `Remove ${file}: it is a name git follows to another branch, and the work it hides is on that branch.`,
@@ -346,6 +495,9 @@ var Refusal = class extends Error {
 };
 var Unread = class extends Refusal {
 };
+var LinkLeft = class extends Refusal {
+};
+var saidWhole = ({ message, mend }) => mend === void 0 ? message : `${message} ${mend.hint}`;
 var NotRun = class extends Unread {
 };
 var BOUND = 12e4;
@@ -359,36 +511,39 @@ var GIT_CONFIG = [
   ["maintenance.pack-refs.enabled", "false"]
 ];
 var ENTERS_NONE = "--ignore-submodules=dirty";
-var keepsRepository = (dir) => ["HEAD", "objects", "refs"].every((name) => fs.existsSync(path.join(dir, name)));
+var keepsRepository = (dir) => ["HEAD", "objects", "refs"].every((name) => fs3.existsSync(path3.join(dir, name)));
+var asOne = (dir) => ({ shared: dir, own: dir });
 function keptAt(dir) {
-  const at = path.join(dir, ".git");
-  const found = fs.statSync(at, { throwIfNoEntry: false });
-  if (found?.isDirectory() && keepsRepository(at)) return at;
-  if (!found?.isFile()) return keepsRepository(dir) ? dir : void 0;
-  const named2 = /^gitdir: (.+)$/m.exec(fs.readFileSync(at, "utf8"))?.[1];
+  const at = path3.join(dir, ".git");
+  const found = fs3.statSync(at, { throwIfNoEntry: false });
+  if (found?.isDirectory() && keepsRepository(at)) return asOne(at);
+  if (!found?.isFile()) return keepsRepository(dir) ? asOne(dir) : void 0;
+  const named2 = /^gitdir: (.+)$/m.exec(fs3.readFileSync(at, "utf8"))?.[1];
   if (named2 === void 0) return void 0;
-  const own = path.resolve(dir, named2);
-  const shared = path.dirname(path.dirname(own));
-  return path.basename(path.dirname(own)) === "worktrees" && keepsRepository(shared) ? shared : own;
+  const own = path3.resolve(dir, named2);
+  const shared = path3.dirname(path3.dirname(own));
+  return path3.basename(path3.dirname(own)) === "worktrees" && keepsRepository(shared) ? { shared, own } : asOne(own);
 }
-function sharedOf(cwd) {
-  for (let at = path.resolve(cwd); ; at = path.dirname(at)) {
+function keptFor(cwd) {
+  for (let at = path3.resolve(cwd); ; at = path3.dirname(at)) {
     const kept = keptAt(at);
-    if (kept !== void 0 || path.dirname(at) === at) return kept;
+    if (kept !== void 0 || path3.dirname(at) === at) return kept;
   }
 }
 function workedIn(args, cwd) {
   let at = cwd;
-  for (let i = 0; args[i] === "-C"; i += 2) at = path.resolve(at, args[i + 1] ?? ".");
+  for (let i = 0; args[i] === "-C"; i += 2) at = path3.resolve(at, args[i + 1] ?? ".");
   return at;
 }
-function gitEnv(cwd) {
-  const shared = sharedOf(cwd);
-  const planted = shared && path.join(shared, "commondir");
-  if (planted && fs.lstatSync(planted, { throwIfNoEntry: false }))
+async function gitEnv(cmd, args, cwd) {
+  const kept = keptFor(cwd);
+  const shared = kept?.shared;
+  const planted = shared && path3.join(shared, "commondir");
+  if (planted && fs3.lstatSync(planted, { throwIfNoEntry: false }))
     throw new Refusal(
       `${planted} is there, which sends git to another folder for its configuration, and git makes no such file: a session may have left it. No git is run there: read what it names, remove it, and the landing goes on.`
     );
+  if (cmd === "git" && kept) await refuseLinked(kept, args);
   const from = Number(process.env.GIT_CONFIG_COUNT) || 0;
   const pairs = GIT_CONFIG.flatMap(([key, value], i) => [
     [`GIT_CONFIG_KEY_${from + i}`, key],
@@ -398,8 +553,23 @@ function gitEnv(cwd) {
     ...process.env,
     ...shared && !keepsRepository(cwd) ? { GIT_COMMON_DIR: shared } : {},
     ...Object.fromEntries(pairs),
-    GIT_CONFIG_COUNT: String(from + GIT_CONFIG.length)
+    GIT_CONFIG_COUNT: String(from + GIT_CONFIG.length),
+    GIT_OPTIONAL_LOCKS: "0"
   };
+}
+async function refuseLinked(kept, args) {
+  const linked = await linkedIn(kept, args);
+  if (linked === void 0) return;
+  const { file, is } = linked;
+  if (is === "unlisted")
+    throw new LinkLeft(
+      `${file} could not be listed, so git might write through a link in it. A session may have closed it. Nothing is written there.`,
+      MENDS.unlisted(file)
+    );
+  throw new LinkLeft(
+    `${file} is a link to ${JSON.stringify(fs3.readlinkSync(file))}, and git would write there in its place. A session may have left it. Nothing is written there.`,
+    is === "head" ? MENDS.linkedHead(file) : MENDS.linked(file)
+  );
 }
 var SEATS = 8;
 var held2 = /* @__PURE__ */ new Map();
@@ -442,7 +612,7 @@ var spawned = (cmd, args, cwd, timeout, env, signal) => new Promise((resolve) =>
 });
 var run = async (cmd, args, cwd = here().cwd, timeout = BOUND) => {
   const { signal, factory } = here();
-  return seated(factory, async () => spawned(cmd, args, cwd, timeout, gitEnv(workedIn(args, cwd)), signal));
+  return seated(factory, async () => spawned(cmd, args, cwd, timeout, await gitEnv(cmd, args, workedIn(args, cwd)), signal));
 };
 var START_SECONDS = 10;
 var HELD_SECONDS = 600;
@@ -499,13 +669,13 @@ async function mergeOf(named2, onto) {
 }
 var short = (sha) => sha.slice(0, 12);
 async function tips(id) {
-  const listed = await git(
+  const listed2 = await git(
     `the result branches of ${id}`,
     "for-each-ref",
     "--format=%(refname:short) %(objectname)",
     `refs/heads/wf/${id}/`
   );
-  return listed.split("\n").filter(Boolean).map((line) => {
+  return listed2.split("\n").filter(Boolean).map((line) => {
     const [branch, tip] = line.split(" ");
     return { branch, tip };
   });
@@ -558,7 +728,7 @@ async function blendedWith(gates, onto, head) {
   const fork = await git(`where ${head.slice(0, 12)} forked from ${onto}`, "merge-base", onto, head);
   const read = await Promise.all([differing(fork, onto), differing(fork, head), differing(onto, head)]);
   const [theirs, ours, apart] = read.map((paths) => new Set(paths));
-  return asked.filter((path4) => theirs?.has(path4) && ours?.has(path4) && apart?.has(path4)).sort();
+  return asked.filter((path6) => theirs?.has(path6) && ours?.has(path6) && apart?.has(path6)).sort();
 }
 var NAMED = 10;
 var filesSaid = (paths) => `${paths.slice(0, NAMED).join(", ")}${paths.length > NAMED ? ` and ${paths.length - NAMED} more` : ""}`;
@@ -580,7 +750,7 @@ async function awaitingFiles(id, gates, named2) {
 }
 
 // ../landing/hook.ts
-import fs2 from "node:fs";
+import fs4 from "node:fs";
 
 // ../landing/served.ts
 var servedOf = (run3) => run3;
@@ -599,7 +769,8 @@ var orNotRun = async (work) => {
   try {
     return await work();
   } catch (err) {
-    if (err instanceof NotRun) return { status: "Unknown", reason: "NotRun", message: err.message };
+    if (err instanceof NotRun || err instanceof LinkLeft)
+      return { status: "Unknown", reason: "NotRun", message: saidWhole(err) };
     throw err;
   }
 };
@@ -608,8 +779,8 @@ var answered = async (name, call, folder, judge) => {
   if (was.status === "Unknown" && was.reason === SENT_BACK) return void 0;
   const served = servedOf(call.run);
   const id = served.metadata.name;
-  const path4 = ["namespaces", factory, "runs", id, "steps", step.name, "conditions", name].map(encodeURIComponent).join("/");
-  const put = (said) => nemia.request("PUT", `/api/${path4}`, { ...said, try: tried });
+  const path6 = ["namespaces", factory, "runs", id, "steps", step.name, "conditions", name].map(encodeURIComponent).join("/");
+  const put = (said) => nemia.request("PUT", `/api/${path6}`, { ...said, try: tried });
   let told = false;
   const held3 = async (message) => {
     try {
@@ -623,7 +794,7 @@ var answered = async (name, call, folder, judge) => {
   };
   try {
     const cwd = folder(served);
-    if (!cwd || !fs2.existsSync(cwd)) throw new Unread(`the folder ${cwd ?? "(none)"} to read the repository in does not exist`);
+    if (!cwd || !fs4.existsSync(cwd)) throw new Unread(`the folder ${cwd ?? "(none)"} to read the repository in does not exist`);
     const said = await within({ cwd, signal, nemia, factory, log: log2 }, () => judge({ served, step: step.name, tried, was, held: held3 }));
     if (told && said !== void 0 && saysAs(was, said)) await put(said);
     return said;
@@ -645,9 +816,9 @@ var SEND_BACKS = 2;
 var sendBackWrite = (r) => r.cause !== "other" && r.sent < SEND_BACKS ? "send" : "refuse";
 
 // ../landing/send-back.ts
-async function readAt(path4) {
+async function readAt(path6) {
   try {
-    return await here().nemia.request("GET", path4);
+    return await here().nemia.request("GET", path6);
   } catch (err) {
     if (!(err instanceof NemiaError)) throw err;
     throw new Refusal(`${err.message}, so the merges asked of this run are unknown`);
@@ -667,8 +838,8 @@ var triedSaid = (sent) => sent.map(
 async function mergeAsked(id, words) {
   const { nemia, factory } = here();
   try {
-    const path4 = `/api/namespaces/${encodeURIComponent(factory)}/runs/${encodeURIComponent(id)}/refresh`;
-    await nemia.request("POST", path4, { base: true, ...words === void 0 ? {} : { message: words } });
+    const path6 = `/api/namespaces/${encodeURIComponent(factory)}/runs/${encodeURIComponent(id)}/refresh`;
+    await nemia.request("POST", path6, { base: true, ...words === void 0 ? {} : { message: words } });
     return void 0;
   } catch (err) {
     if (!(err instanceof NemiaError)) throw err;
@@ -738,8 +909,8 @@ ${dirty}` };
 }
 async function readHeads(repo) {
   const file = (await run("git", ["rev-parse", "--git-path", "MERGE_HEAD"], repo)).out.trim();
-  const path4 = file.startsWith("/") ? file : `${repo}/${file}`;
-  return fs3.existsSync(path4) ? fs3.readFileSync(path4, "utf8").split("\n").filter(Boolean) : [];
+  const path6 = file.startsWith("/") ? file : `${repo}/${file}`;
+  return fs5.existsSync(path6) ? fs5.readFileSync(path6, "utf8").split("\n").filter(Boolean) : [];
 }
 var taken = (repo) => toItsEnd(async () => {
   await run("git", ["merge", "--abort"], repo);
@@ -943,8 +1114,8 @@ var declarationOf = (said) => {
 };
 
 // ../../../sdk/src/serving.ts
-import fs5 from "node:fs";
-import path3 from "node:path";
+import fs7 from "node:fs";
+import path5 from "node:path";
 
 // ../../../sdk/src/answering.ts
 import { isDeepStrictEqual } from "node:util";
@@ -1300,10 +1471,10 @@ var callsOf = ({ server, token, factory, signal }) => {
   const unreached = (what, err) => new NemiaError(0, "Unreachable", `${what}: the api at ${base} did not answer (${err instanceof Error ? err.message : String(err)})`, {
     cause: err
   });
-  const targetOf = (name, params, query) => {
-    const path4 = REQUESTS[name].path.replace(/:([A-Za-z]+)/g, (_all, key) => encodeURIComponent(params[key] ?? ""));
+  const targetOf2 = (name, params, query) => {
+    const path6 = REQUESTS[name].path.replace(/:([A-Za-z]+)/g, (_all, key) => encodeURIComponent(params[key] ?? ""));
     const asked = new URLSearchParams(Object.entries(query).filter((one) => typeof one[1] === "string"));
-    return asked.size === 0 ? path4 : `${path4}?${asked.toString()}`;
+    return asked.size === 0 ? path6 : `${path6}?${asked.toString()}`;
   };
   const request = async (method, target, body) => {
     const what = `${method} ${target}`;
@@ -1313,10 +1484,10 @@ var callsOf = ({ server, token, factory, signal }) => {
     });
     return text === "" ? void 0 : jsonOf(text);
   };
-  const call = (name, params, query = {}, body) => request(REQUESTS[name].method, targetOf(name, { namespace: factory, ...params }, query), body);
+  const call = (name, params, query = {}, body) => request(REQUESTS[name].method, targetOf2(name, { namespace: factory, ...params }, query), body);
   async function* stream(name, params, query, body) {
     const { method } = REQUESTS[name];
-    const target = targetOf(name, { namespace: factory, ...params }, query);
+    const target = targetOf2(name, { namespace: factory, ...params }, query);
     const unopened = new AbortController();
     const bound = setTimeout(() => unopened.abort(new Error("it did not open in time")), BOUND_MS);
     const ends = AbortSignal.any([signal, unopened.signal]);
@@ -1388,7 +1559,7 @@ var apiOf = (caller) => {
       run: async (name) => await call("run", { name }),
       step,
       exec,
-      request: (method, path4, body) => request(method, path4, body)
+      request: (method, path6, body) => request(method, path6, body)
     }
   };
 };
@@ -1412,15 +1583,15 @@ var startOf = (kept, expired) => {
 };
 
 // ../../../sdk/src/place.ts
-import fs4 from "node:fs";
-import path2 from "node:path";
+import fs6 from "node:fs";
+import path4 from "node:path";
 var RECENT = 1e3;
 var isPlace = (value) => {
   const place2 = value;
   return typeof place2?.after === "string" && typeof place2.at === "string" && Array.isArray(place2.settled);
 };
 var placeIn = (dir) => {
-  const file = path2.join(dir, "events.json");
+  const file = path4.join(dir, "events.json");
   let after2;
   let before = [];
   let arrived = [];
@@ -1431,8 +1602,8 @@ var placeIn = (dir) => {
     const settled2 = [...before, ...arrived.filter((one) => one.settled && !one.mark).map((one) => one.cursor)];
     const says = JSON.stringify({ after: after2, settled: settled2 });
     if (says === written) return;
-    fs4.writeFileSync(`${file}.new`, JSON.stringify({ after: after2, settled: settled2, at: (/* @__PURE__ */ new Date()).toISOString() }));
-    fs4.renameSync(`${file}.new`, file);
+    fs6.writeFileSync(`${file}.new`, JSON.stringify({ after: after2, settled: settled2, at: (/* @__PURE__ */ new Date()).toISOString() }));
+    fs6.renameSync(`${file}.new`, file);
     written = says;
   };
   const move = () => {
@@ -1451,9 +1622,9 @@ var placeIn = (dir) => {
   return {
     /** The place the file holds, read as the program starts: its cursor, and what it is to `startOf`. */
     read: () => {
-      if (!fs4.existsSync(file)) return { kept: { kind: "none" }, after: "" };
+      if (!fs6.existsSync(file)) return { kept: { kind: "none" }, after: "" };
       try {
-        const place2 = JSON.parse(fs4.readFileSync(file, "utf8"));
+        const place2 = JSON.parse(fs6.readFileSync(file, "utf8"));
         if (isPlace(place2)) {
           after2 = place2.after;
           before = place2.settled;
@@ -1462,7 +1633,7 @@ var placeIn = (dir) => {
       } catch {
         before = [];
       }
-      return { kept: { kind: "unread", since: fs4.statSync(file).mtime.toISOString() }, after: "" };
+      return { kept: { kind: "unread", since: fs6.statSync(file).mtime.toISOString() }, after: "" };
     },
     /** The arrival of an event that is handed over, which `settle` is given; null for a repeat, which is not. */
     takes: (cursor) => {
@@ -1675,14 +1846,14 @@ var attached = (running, factory, log2) => {
   return { ended: served(), leave: () => left.abort() };
 };
 var writtenWhole = (file, text) => {
-  if (fs5.existsSync(file) && fs5.readFileSync(file, "utf8") === text) return;
-  const hidden = path3.join(path3.dirname(file), `.${path3.basename(file)}.${process.pid}`);
-  fs5.writeFileSync(hidden, text);
-  fs5.renameSync(hidden, file);
+  if (fs7.existsSync(file) && fs7.readFileSync(file, "utf8") === text) return;
+  const hidden = path5.join(path5.dirname(file), `.${path5.basename(file)}.${process.pid}`);
+  fs7.writeFileSync(hidden, text);
+  fs7.renameSync(hidden, file);
 };
 var watched = (dir, signal, wake) => {
   try {
-    fs5.watch(dir, { signal }, wake).on("error", () => {
+    fs7.watch(dir, { signal }, wake).on("error", () => {
     });
   } catch {
     return;
@@ -1698,7 +1869,7 @@ var servingShared = async (running, dir) => {
   let unread;
   const say = () => {
     const serving = { observedGeneration, factories: [...atWork.keys()] };
-    writtenWhole(path3.join(dir, "serving.json"), `${JSON.stringify(serving)}
+    writtenWhole(path5.join(dir, "serving.json"), `${JSON.stringify(serving)}
 `);
   };
   const begin = (factory) => {
@@ -1712,7 +1883,7 @@ var servingShared = async (running, dir) => {
     ends.add(end);
   };
   const pass = () => {
-    const told = JSON.parse(fs5.readFileSync(path3.join(dir, "factories.json"), "utf8"));
+    const told = JSON.parse(fs7.readFileSync(path5.join(dir, "factories.json"), "utf8"));
     const due = servingDue(
       told.factories.map(({ name }) => name),
       [...atWork].map(([factory, { leaving }]) => ({ factory, leaving }))

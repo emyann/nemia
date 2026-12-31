@@ -172,7 +172,7 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
     [
       {
         path: shared,
-        why: 'every worktree of the clone shares it: what git obeys in it and every branch is read-only, and the host runs no hook, refuses a commondir and writes through no ref that leads to a branch',
+        why: 'every worktree of the clone shares it: what git obeys in it and every branch is read-only, and the host runs no hook, refuses a commondir, writes through no ref that leads to a branch, and starts no git that writes where a link stands',
       },
       {
         path: path.join(shared, 'objects'),
@@ -185,10 +185,18 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
               path: path.join(shared, 'refs'),
               why: 'the wall binds it so the folder of branches is not moved: tags, stashes and what a fetch reads are written there',
             },
+            ...['logs', 'logs/refs'].map((name) => ({
+              path: path.join(shared, name),
+              why: "the wall binds it so the logs of branches are not moved: those of a stash and of a remote's branches are written there",
+            })),
           ]),
       {
         path: path.join(shared, 'refs', 'heads', 'wf', at.run),
         why: "its own run's branches, in a folder of their own: every other branch lies outside it",
+      },
+      {
+        path: path.join(shared, 'logs', 'refs', 'heads', 'wf', at.run),
+        why: "the logs of its own run's branches, in a folder of their own: git appends to one at each commit there",
       },
       {
         path: path.join(shared, 'worktrees', path.basename(at.workspaceOf(step))),

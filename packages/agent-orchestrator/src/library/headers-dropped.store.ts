@@ -44,7 +44,7 @@ export const addsServer = (home: string, factory: string, server: string) => {
 
 /**
  * Each header still owed the value an upgrade let go: the library's server names the key the upgrade gave it, and none of `factories` added
- * the server. One a factory added is no longer said here: the factory's awaited Secrets say it.
+ * the server. Each comes with that key (`ref`). One a factory added is no longer said here: the factory's awaited Secrets say it.
  * @param home The store's root folder.
  * @param factories The factories' names, `default` among them.
  */
@@ -53,10 +53,11 @@ export const headersOwed = (home: string, factories: readonly string[]) => {
   if (dropped.length === 0) return [];
   const servers = libraryServers(home);
   const added = (server: string) => factories.some((factory) => addsServer(home, factory, server));
-  return dropped.filter(({ server, header }) => {
+  return dropped.flatMap(({ server, header }) => {
     const held = servers[server];
-    if (held === undefined || isLocalServer(held)) return false;
-    return secretRefOf(held.headers?.[header])?.name === movedName(server) && !added(server);
+    if (held === undefined || isLocalServer(held)) return [];
+    const ref = secretRefOf(held.headers?.[header]);
+    return ref?.name === movedName(server) && !added(server) ? [{ server, header, ref }] : [];
   });
 };
 

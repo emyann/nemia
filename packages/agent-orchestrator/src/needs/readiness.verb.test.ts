@@ -496,6 +496,11 @@ test("a library server's header whose value an upgrade let go is named until a f
       url: 'https://docs.example/mcp',
       headers: { 'X-Key': { valueFrom: { secretKeyRef: { name: 'unused', key: 'X-Key' } } } },
     },
+    'my docs': {
+      type: 'http',
+      url: 'https://docs.example/mcp',
+      headers: { 'X!Key': { valueFrom: { secretKeyRef: { name: 'my-docs', key: 'X-Key-2' } } } },
+    },
   });
   const said = async () => {
     const read = await Effect.runPromise(
@@ -513,6 +518,9 @@ test("a library server's header whose value an upgrade let go is named until a f
   assert.match(dropped?.message ?? '', /X-Key of unused/);
   writeLibraryAdds(home, 'default', [{ kind: 'McpServer', name: 'unused' }]);
   assert.equal(await said(), undefined);
+  recordHeadersDropped(home, [{ server: 'my docs', header: 'X!Key' }]);
+  const [fix] = (await said())?.fixes ?? [];
+  assert.match(fix?.command ?? '', / my-docs X-Key-2$/, "the command names the Secret's name and key, which the header's name need not be");
 });
 
 test('the read finds the runs their needs may hold by their open flags: it lists no run and reads no finished one', async () => {

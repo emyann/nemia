@@ -195,7 +195,7 @@ const droppedPieces = (home: string, factories: readonly string[]) => {
       HEADERS_DROPPED,
       'missing',
       `the upgrade let go of the value of ${owed.length} ${owed.length === 1 ? 'header' : 'headers'} of your library's MCP servers, since no factory added them and a Secret belongs to a factory: ${each}. Add the server to a factory and set the key its header names there, or remove the server`,
-      owed.map(({ server, header }) => typed(`once a factory added ${server}`, `nemia factory secret set <factory> ${server} ${header}`)),
+      owed.map(({ server, ref }) => typed(`once a factory added ${server}`, `nemia factory secret set <factory> ${ref.name} ${ref.key}`)),
     ),
   ];
 };

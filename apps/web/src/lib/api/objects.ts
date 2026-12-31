@@ -811,7 +811,7 @@ const SERVER_WRITTEN = "The server may be recorded: read the factory's servers a
 /** What a sign-in or a sign-out may have done, and what to look at before asking again. */
 const SIGN_IN_ASKED = "The sign-in may have changed: read the server's state again before asking again.";
 
-/** A factory's MCP servers, in its namespace (its name), each header served as recorded, plain or naming a Secret's key; and their sign-ins. */
+/** A factory's MCP servers, in its namespace (its name), each header as recorded, plain or naming a Secret's key; and their sign-ins. */
 export const mcpServers = {
   /** Every server the factory `namespace` records, with the state its harness reports of each, every page. */
   list: (namespace: string) =>

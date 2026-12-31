@@ -1,6 +1,6 @@
 /**
  * Whether a variable written in the `env:` of a step or of a check is taken, and why it is not (agent-orchestrator,
- * src/variables/variable.ts, `variableRefusal`; no code yet): the one judgement a workflow's loader, a proposal of one and a command asked
+ * src/variables/variable.ts, `variableRefusal`): the one judgement a workflow's loader, a proposal of one and a command asked
  * in a run's folder all make. And from which workflow folders a Secret may be named at all (`namesSecrets`). Pure.
  *
  * What names a variable is judged as it is written, never its value: a value is a plain text or a reference to a key of a Secret, and what

@@ -527,7 +527,7 @@ reads as it was written.
 
 A step's keys are a closed list — `after`, `resume`, `consumes`, `produces`, `workspace`, `slot`, `agent`, `harness`, `model`, `effort`, `context`,
 `permissionMode`, `sandbox`, `tools`, `disallowedTools`, `allowedTools`, `remote`, `deadlineSeconds`, `memory`, `budget`, `check`,
-`retries`, `checkFailurePolicy`, `gate`, `output`, `tally`, `loop`, `rounds` — and a key the parser does not know is refused by name before anything is spent, as is a value
+`retries`, `checkFailurePolicy`, `gate`, `output`, `tally`, `loop`, `rounds`, `env` — and a key the parser does not know is refused by name before anything is spent, as is a value
 it cannot use (`src/workflow/step-file.ts`). The fence keys among them (`permissionMode`, `sandbox`, `tools`, `disallowedTools`,
 `allowedTools`) are written under the block of the harness the step runs on, below. `guide` is refused with a reason of its own, and so is `maxAttempts`, retired on 2026-09-23 with
 the runtime's own: the runtime makes one attempt at a session, and trying again is the run's — `retries:` and `wf retry`
@@ -2743,7 +2743,7 @@ checks:
     enabled: false
 ```
 
-- **Each entry is `{ name, run | condition, after?, enabled?, memoryRequest? }`.** `run:` is a shell line, as a GitHub Actions step's, and `condition: <name>` in its place waits on a condition a program or a person writes; a `name` is lower-case
+- **Each entry is `{ name, run | condition, after?, enabled?, memoryRequest?, env? }`.** `run:` is a shell line, as a GitHub Actions step's, and `condition: <name>` in its place waits on a condition a program or a person writes; a `name` is lower-case
   words joined by `-`. A check with no `after:` waits on the one above it, so a plain list is a chain; `after: []` waits on nothing, and
   two such run side by side; `after: [a, b]` waits on both. `enabled: false` takes a check out and hands its waits on to the checks
   that waited on it; a workflow writes it as `enabled: "${{ settings.<name> }}"` for a boolean setting its page declares (`settings:` beside `description:` and `needs:`), which the factory's value fills as `true` or `false` when the workflow loads. A step file reads a setting as `${{ settings.<name> }}`, picks text with `case(settings.<name>, 'a', 'b')`, and keeps one passage with whole-line `${{ if settings.<name> }}`, `${{ else }}` and `${{ end }}` lines; a run keeps the values it started with, and a setting read but not declared is refused at load. Load refuses a repeated name, an `after:` naming no check or itself, a cycle, an unknown key, every check turned
@@ -2751,6 +2751,12 @@ checks:
 - **A check asks its own memory**: `memoryRequest: 256Mi` on a `run:` is what it asks of the machine, a container's request, in place of the
   step's `checkMemory:`. Give it to each light check beside a heavy one: a check that waits for memory goes before every newer session. Load
   refuses one the runtime reads no quantity off, and one on a condition.
+- **`env:` gives a process variables of its own**, on a step, on a command node and on each `run:` check: `NAME: text`, or a key of one of
+  the factory's Secrets, `NAME: { valueFrom: { secretKeyRef: { name: github, key: read } } }`. No other process has them: a check does not
+  get its step's, nor a step its check's. The run holds the reference and never the value, a key with no value holds the step, the node or
+  the check until it is set, spending no try, and only a workflow of the factory, of the store or of Nemia's own may name a Secret. Load
+  refuses a variable Nemia sets (`WF_…`, `NEMIA_…`), one the harness sets or its block gives too, and one the system's loader reads
+  (`LD_…`, `DYLD_…`), which would run code before the wall stands.
 - **A condition check runs nothing**, as a wait on a CI service at a commit does: the step is judged once its writer writes it.
 
   ```yaml

@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import { type Nemia, NemiaError, type Run, type Step, type Was } from '@nemia/sdk';
-import { NotRun, Refusal, Unread } from './command.ts';
+import { LinkLeft, NotRun, Refusal, saidWhole, Unread } from './command.ts';
 import { here, within } from './here.ts';
 import { SENT_BACK, type ServedRun, servedOf } from './served.ts';
 
@@ -54,14 +54,16 @@ const saysAs = (was: Was, said: Word) =>
 export const logged = (of: string, what: string) => here().log(`${of}: ${what}`);
 
 /**
- * What `work` answers, or where a command of the factory's was not run to its end, that it was not and why: it is asked again.
- * @param work What may run one.
+ * What `work` answers, or where a command of the factory's was not run to its end, or git was not started over a link a session may have
+ * left, that it was not and why: it is asked again.
+ * @param work What may run one, or git.
  */
 export const orNotRun = async <T>(work: () => Promise<T>) => {
   try {
     return await work();
   } catch (err) {
-    if (err instanceof NotRun) return { status: 'Unknown' as const, reason: 'NotRun' as const, message: err.message };
+    if (err instanceof NotRun || err instanceof LinkLeft)
+      return { status: 'Unknown' as const, reason: 'NotRun' as const, message: saidWhole(err) };
     throw err;
   }
 };

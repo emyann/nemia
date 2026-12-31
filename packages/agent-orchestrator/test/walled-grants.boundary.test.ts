@@ -179,7 +179,7 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
       process.platform === 'darwin'
         ? {
             path: shared,
-            why: 'every worktree of the clone shares it: what git obeys in it and every branch is read-only, and the host runs no hook, refuses a commondir and writes through no ref that leads to a branch',
+            why: 'every worktree of the clone shares it: what git obeys in it and every branch is read-only, and the host runs no hook, refuses a commondir, writes through no ref that leads to a branch, and starts no git that writes where a link stands',
           }
         : {
             path: path.join(shared, 'nemia', path.basename(at.workspaceOf(step))),
@@ -196,7 +196,10 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
               path: path.join(shared, 'refs'),
               why: "tags, stashes and what a fetch reads are written there; every branch but its run's is read-only in it, and the host writes through no ref that leads to one",
             },
-            { path: path.join(shared, 'logs'), why: 'what each ref was, which git reads as data and runs nothing of' },
+            {
+              path: path.join(shared, 'logs', 'refs'),
+              why: "the logs of a stash and of a remote's branches are written there; those of every branch but its run's are read-only in it",
+            },
             {
               path: path.join(shared, 'lfs'),
               why: "given where git's configuration names Git LFS, as this repository's does: the large files it keeps, which are data",
@@ -205,6 +208,10 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
       {
         path: path.join(shared, 'refs', 'heads', 'wf', at.run),
         why: "its own run's branches, in a folder of their own: every other branch lies outside it",
+      },
+      {
+        path: path.join(shared, 'logs', 'refs', 'heads', 'wf', at.run),
+        why: "the logs of its own run's branches, in a folder of their own: git appends to one at each commit there",
       },
       {
         path: path.join(shared, 'worktrees', path.basename(at.workspaceOf(step))),

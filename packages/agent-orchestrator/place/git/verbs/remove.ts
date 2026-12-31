@@ -2,8 +2,8 @@
  * `remove`: take away what a run left in a repository. Takes `{ repo, workspaces, branches }`; removes each worktree of `workspaces` by
  * `git worktree remove`, never forced, so git refuses one that holds a change; then prunes git's list of worktrees whose directory is gone,
  * and takes away the folder laid for each (`layout.ts`); then deletes each branch of `branches`, and a run's folder of branches once none
- * is left in it. Answers `{ removed, left, deleted, kept }`: what went, and what git would not remove or delete, each with why. Refuses a
- * repository that is no directory.
+ * is left in it, and that of their logs. Answers `{ removed, left, deleted, kept }`: what went, and what git would not remove or delete,
+ * each with why. Refuses a repository that is no directory.
  *
  * A branch is deleted by `git update-ref`: `git branch -D` rewrites git's configuration and `packed-refs` each time, and on Linux a session
  * at work in the checkout itself, given either to read, could then write the new one. A branch packed before is still taken out of
@@ -11,7 +11,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { EVERY_RUN } from '../access.ts';
+import { EVERY_RUN, logsOf } from '../access.ts';
 import { failedWords, git, gitSays, HELD_REFS, isDirectory, refused } from '../git.ts';
 import { sharedOf } from '../host.ts';
 import { laidForgotten } from '../layout.ts';
@@ -66,19 +66,22 @@ function* heldIn(repo: string) {
   return new Map([...midWork(repo), ...out]);
 }
 
-/** The folders of the runs that `branches` are of taken away, each once the file that keeps it there is all it holds. */
+/**
+ * The folders of the runs that `branches` are of taken away, and those of their logs, each once the file that keeps it there is all it
+ * holds; one reached through a link is another's, and is left.
+ */
 function emptied(repo: string, branches: readonly string[]) {
   const shared = sharedOf(repo);
   if (shared === undefined) return;
   const [, , every] = EVERY_RUN.split('/');
   for (const run of new Set(
     branches.map((branch) => branch.split('/')).flatMap(([top, id, leaf]) => (top === every && leaf ? [id ?? ''] : [])),
-  )) {
-    const dir = path.join(shared, EVERY_RUN, run);
-    if (!isDirectory(dir) || fs.readdirSync(dir).some((name) => name !== HELD_REFS)) continue;
-    fs.rmSync(path.join(dir, HELD_REFS), { force: true });
-    fs.rmdirSync(dir);
-  }
+  ))
+    for (const dir of [EVERY_RUN, logsOf(EVERY_RUN)].map((every) => path.join(shared, every, run))) {
+      if (linkIn(shared, dir) || !isDirectory(dir) || fs.readdirSync(dir).some((name) => name !== HELD_REFS)) continue;
+      fs.rmSync(path.join(dir, HELD_REFS), { force: true });
+      fs.rmdirSync(dir);
+    }
 }
 
 /** The verb's body. */

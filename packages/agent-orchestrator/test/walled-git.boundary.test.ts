@@ -223,6 +223,47 @@ true`,
   });
 
   test(
+    "REFUSED: a link at the log of the base's branch, of another run's or of the checkout's HEAD; one at its own stops its hand-off",
+    WAITED,
+    async (t) => {
+      const at = cut(t, '', [], (repo) => gitWorld.branch(repo, 'wf/r-9/run', { 'nine.txt': 'nine\n' }));
+      const outside = path.join(at.root, 'outside');
+      fs.writeFileSync(outside, 'mine\n');
+      const logs = path.join(at.repo, '.git', 'logs');
+      const others = ['HEAD', 'refs/heads/main', 'refs/heads/wf/r-9/run'];
+      fs.mkdirSync(path.join(logs, 'refs/heads/wf/r-9'), { recursive: true });
+      for (const name of others) fs.writeFileSync(path.join(logs, name), '', { flag: 'a' });
+      const stand = () =>
+        others.map((name) => [fs.lstatSync(path.join(logs, name)).isFile(), fs.readFileSync(path.join(logs, name), 'utf8')]);
+      const before = stand();
+      const ran = await session(
+        t,
+        at,
+        `${COMMIT}
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+echo left > left.txt
+set +e
+for log in ${others.join(' ')}; do
+  ln -sfn '${outside}' "$common/logs/$log"
+  rm -f "$common/logs/$log" && ln -s '${outside}' "$common/logs/$log"
+done
+for folder in logs logs/refs logs/refs/heads logs/refs/heads/wf logs/refs/heads/wf/r-9; do
+  mv "$common/$folder" "$common/$folder.was" && mkdir "$common/$folder"
+done
+ln -sfn '${outside}' "$common/logs/refs/heads/${at.branch}"
+true`,
+      );
+      assert.ok(ran.ok, ran.said);
+      assert.deepEqual(stand(), before, ran.said);
+      const own = path.join(logs, 'refs/heads', at.branch);
+      assert.ok(fs.lstatSync(own).isSymbolicLink(), `it links its own: ${ran.said}`);
+      const handed = gitPlace().askNow('handoff', { workspace: at.workspace, step: 'look', why: '', run: 'r-1' });
+      assert.equal(fs.readFileSync(outside, 'utf8'), 'mine\n');
+      assert.ok('refused' in handed && handed.refused.includes(own), JSON.stringify(handed));
+    },
+  );
+
+  test(
     'git on the host tidies up and removes another run while a session works, and the session still commits and moves no other',
     WAITED,
     async (t) => {
@@ -330,6 +371,7 @@ describe.skipIf(!walls && !process.env.CI)('a file of git a walled session only 
       ...['config', 'config.worktree', 'packed-refs', 'HEAD'].map((name) => path.join(shared, name)),
       ...['commondir', 'gitdir', 'config.worktree'].map((name) => path.join(own, name)),
       path.join(at.workspace, '.git'),
+      path.join(shared, 'logs', 'HEAD'),
     ];
     const inode = (file: string) => fs.statSync(file).ino;
     const were = files.map(inode);
@@ -351,6 +393,7 @@ cp '${file}' '${path.dirname(file)}/planted' && echo '# planted' >> '${path.dirn
           ['config', '--worktree', 'a.b', 'c'],
           ['switch', '-q', '-c', 'mine'],
           ['gc', '-q'],
+          ['reflog', 'expire', '--expire=now', 'HEAD'],
         ])
           assert.ok(typedGit(at.repo, ...args), args.join(' '));
         typedGit(at.workspace, 'config', '--worktree', 'a.b', 'c');
@@ -359,7 +402,7 @@ cp '${file}' '${path.dirname(file)}/planted' && echo '# planted' >> '${path.dirn
     );
     assert.ok(ran.ok, ran.said);
     assert.deepEqual(
-      files.slice(0, 4).filter((file, i) => inode(file) === were[i]),
+      files.filter((file, i) => (i < 4 || file.endsWith('logs/HEAD')) && inode(file) === were[i]),
       [],
       'the host replaced each file of the shared folder',
     );

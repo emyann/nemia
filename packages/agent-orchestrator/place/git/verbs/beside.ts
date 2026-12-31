@@ -5,13 +5,14 @@
  * `gitAccess` says; the `.git` file of a worktree, read; and, read, each file git took its configuration from in that workspace, the files
  * those include among them, and the person's ignore file. So nothing the session writes is what a git outside the wall is configured by.
  * Each is absolute, there and named once, by the name git reads it by, a link as the link. An entry git would obey if it appeared is made
- * first, empty, since what is not there cannot be mounted: a `config.worktree` in each folder, and the folders of hooks, attributes,
- * submodules, remotes and worktrees. Branches are read but those of `run`, the run the workspace was cut for, whose folder is written; with
- * `run` null, for a session in the checkout itself, the checkout's are written and no run's. A file an include names is read too where the
+ * first, empty, since what is not there cannot be mounted: a `config.worktree` in each folder, the folders of hooks, attributes,
+ * submodules, remotes and worktrees, and the log of the checkout's `HEAD`. Branches are read, and their logs, but those of `run`, the run
+ * the workspace was cut for, whose two folders are written; with `run` null, for a session in the checkout itself, the checkout's are
+ * written and no run's. A file an include names is read too where the
  * session could write it, whether git takes it now or not. A folder in no repository answers none. Refuses a `workspace` that is no
- * directory, a file an include names that is not there and that the session could make, a repository that keeps its branches in no files
- * or the run's behind a link,
- * and a file to read reached through a link the session could replace.
+ * directory, a file an include names that is not there and that the session could make, a repository that keeps its branches in no files,
+ * a link in place of a file or a folder it makes, which it would write through, and a file to read reached through a
+ * link the session could replace.
  *
  * On Linux a worktree's session is given a folder laid for it in place of the shared one, where git's files are links and no file it reads
  * rests on a mount a git outside the wall takes away (`laid`, `layout.ts`). Its worktree's own folder stays the real one, since the host
@@ -22,10 +23,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { GitFolder } from '../../../contracts/git-access.contract.ts';
-import { EVERY_RUN, gitAccess, namedFor } from '../access.ts';
+import { EVERY_RUN, gitAccess, logsOf, namedFor } from '../access.ts';
 import { git, gitSays, HELD_REFS, isDirectory, refused, runRefs } from '../git.ts';
 import { laid } from '../layout.ts';
-import { linkIn } from '../strays.ts';
+import { linkIn, quoted } from '../strays.ts';
 import type { PlaceAnswers, PlaceRequests } from '../../../src/place/place.ts';
 
 /** One path beside a workspace, and whether its programs read it or write it. */
@@ -79,8 +80,11 @@ const isBranch = (shared: string) =>
  */
 const HELD_CONFIG = 'config.worktree.lock';
 
-/** The folders made where a session is given a laid folder, where one it made would be its own alone: the record of what each ref was. */
-const MADE_LAID = ['logs'];
+/**
+ * The folder of the logs of every ref, made where a session is given a laid folder and named to write: `logs` above it holds the log of the
+ * checkout's `HEAD`, a file git replaces, so the session only reads it whole.
+ */
+const REF_LOGS = logsOf('refs');
 
 /** What git's configuration names the programs of Git LFS by, which keeps its files in a folder of the shared one, `lfs`. */
 const LFS = '^filter\\.lfs\\.';
@@ -95,34 +99,50 @@ function held(file: string, why: string) {
   fs.writeFileSync(file, `${why}\n`, { flag: 'wx' });
 }
 
+/** The files made in the folder `shared`, and in the worktree's folder `own`, for a session whose run's branches are in `ours`. */
+const filesOf = (shared: string, own: string, ours: string | null) => [
+  ...new Set([shared, own].map((dir) => path.join(dir, 'config.worktree'))),
+  path.join(shared, 'packed-refs'),
+  ...(ours === null ? [] : [path.join(shared, 'logs', 'HEAD')]),
+];
+
+/** The folder of the run's branches made in `shared`, `ours`, or of every run's where it is null, and that of their logs. */
+const runFoldersOf = (shared: string, ours: string | null) =>
+  [ours ?? EVERY_RUN, logsOf(ours ?? EVERY_RUN)].map((name) => path.join(shared, name));
+
+/** `text` in a new file at `file`, where nothing is there yet; what is there is left as it is, and no link is followed. */
+function madeFile(file: string, text = '') {
+  if (fs.lstatSync(file, { throwIfNoEntry: false })) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text, { flag: 'wx' });
+}
+
 /**
  * What git would obey if it appeared in the folder `shared`, or in the worktree's folder `own`, made there empty; the file git packs refs
- * into; and the folder of the run's branches, `ours`, or of every run's where it is null, with the file that keeps it there.
+ * into, and the log of the checkout's `HEAD`; and the folders of the branches of a run and of their logs (`runFoldersOf`), each with the
+ * file that keeps it there.
  */
 function madeIn(shared: string, own: string, ours: string | null) {
   for (const name of MADE) fs.mkdirSync(path.join(shared, name), { recursive: true });
-  for (const dir of [shared, own]) fs.writeFileSync(path.join(dir, 'config.worktree'), '', { flag: 'a' });
-  fs.writeFileSync(path.join(shared, 'packed-refs'), '', { flag: 'a' });
-  if (ours !== null || !isBranch(shared)) {
-    const refs = path.join(shared, ours ?? EVERY_RUN);
-    fs.mkdirSync(refs, { recursive: true });
-    held(path.join(refs, HELD_REFS), 'keeps this folder there while a session works, and is no branch');
-  }
-  if (own !== shared) return;
-  fs.mkdirSync(path.join(shared, HELD), { recursive: true });
-  fs.writeFileSync(path.join(shared, HELD, 'locked'), 'keeps this folder there, so that a session can only read it\n');
+  for (const file of filesOf(shared, own, ours)) madeFile(file);
+  if (ours !== null || !isBranch(shared))
+    for (const folder of runFoldersOf(shared, ours)) {
+      fs.mkdirSync(folder, { recursive: true });
+      held(path.join(folder, HELD_REFS), 'keeps this folder there while a session works, and is no branch');
+    }
+  if (own === shared) madeFile(path.join(shared, HELD, 'locked'), 'keeps this folder there, so that a session can only read it\n');
 }
 
 /**
  * The folder `dir`, git's shared one or a worktree's own as `folder` says, to write, and what is there of its entries named one by one for
- * a session whose run's branches are in `ours`. A branch named as the folder of every run's is no folder, and is left out.
+ * a session whose run's branches are in `ours`. A branch named as the folder of every run's is no folder, nor is its log, and is left out.
  */
 const foldersOf = (folder: GitFolder, dir: string, ours: string | null) => [
   { path: dir, access: 'write' } satisfies Beside,
   ...namedFor(ours)
     .filter((entry) => entry.folder === folder)
     .map((entry) => ({ path: path.join(dir, entry.name), access: gitAccess(entry, ours) }) satisfies Beside)
-    .filter((entry) => (entry.path === path.join(dir, EVERY_RUN) ? isDirectory(entry.path) : fs.existsSync(entry.path))),
+    .filter((entry) => (runFoldersOf(dir, null).includes(entry.path) ? isDirectory(entry.path) : fs.existsSync(entry.path))),
 ];
 
 /** `file`, then each folder above it. */
@@ -164,13 +184,13 @@ function* includedFrom(workspace: string, origins: readonly string[]) {
 function* givenOf(workspace: string, answer: readonly Beside[], shared: string, own: string, ours: string | null) {
   if (own === shared || process.platform !== 'linux') return answer;
   const lfs = yield* gitSays(workspace, ['config', '--get-regexp', LFS]);
-  for (const name of [...MADE_LAID, ...(lfs ? ['lfs'] : [])]) fs.mkdirSync(path.join(shared, name), { recursive: true });
+  for (const name of [REF_LOGS, ...(lfs ? ['lfs'] : [])]) fs.mkdirSync(path.join(shared, name), { recursive: true });
   const lock = path.join(own, HELD_CONFIG);
   held(
     lock,
     "Nemia holds git's lock on config.worktree while this worktree stands: a walled session here reads that file and must not write it",
   );
-  return laid([{ path: lock, access: 'read' }, ...answer], shared, own, ours);
+  return laid([{ path: lock, access: 'read' }, { path: path.join(shared, REF_LOGS), access: 'write' }, ...answer], shared, own, ours);
 }
 
 /** The verb's body. */
@@ -184,9 +204,11 @@ export function* beside({ workspace, run }: PlaceRequests['beside']) {
       `${path.join(shared, 'refs', 'heads')} is no folder, so ${shared} keeps its branches in no files of their own, and a session could not be held to its run's: convert the repository (git refs migrate --ref-format=files), then ask again`,
     );
   const ours = run === null ? null : runRefs(run);
-  const link = linkIn(shared, path.join(shared, ours ?? EVERY_RUN));
+  const link = [...runFoldersOf(shared, ours), ...filesOf(shared, own, ours)].map((file) => linkIn(shared, file)).find(Boolean);
   if (link)
-    return refused(`${link} is a link, so a session given the branches under it would write those it leads to: remove it, then ask again`);
+    return refused(
+      `${link} is a link, so what is made there for a session, and what the session writes, would be made where it leads: read what it leads to, then remove it (rm ${quoted(link)}), then ask again`,
+    );
   madeIn(shared, own, ours);
   const top = yield* gitSays(workspace, ['rev-parse', '--path-format=absolute', '--show-toplevel']);
   const pointer = path.join(top ?? workspace, '.git');

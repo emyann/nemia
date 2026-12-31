@@ -2,7 +2,8 @@
  * What the hooks of the landing's programs do to run a command, said once: the refusal they are refused by, a bounded call of `git` or
  * `gh` that holds no other hook up, a line of the branch's own code run behind the wall, the push of a run's branch, and the two reads
  * of `gh` they make the same way. Every git started here, and every git `gh` starts, runs no hook and is told which folder the
- * repository is in, since a session may have written what git would run. Where a command runs, and what ends it, is `here.ts`'s.
+ * repository is in, since a session may have written what git would run. And no git that writes is started here where a link stands in the
+ * folders it writes (`links.ts`), since a session may have left it. Where a command runs, and what ends it, is `here.ts`'s.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,6 +11,7 @@ import path from 'node:path';
 import { NemiaError } from '@nemia/sdk';
 import { here } from './here.ts';
 import { inTurn } from './in-turn.ts';
+import { type GitFolders, linkedIn } from './links.ts';
 import { type Mend, type Why, MENDS } from './remedies.ts';
 import { type Stray, strayRemote } from './strays.ts';
 
@@ -24,6 +26,15 @@ export class Refusal extends Error {
 
 /** The refusal where the world could not be read, or a line not be run: said on stderr for the run, and the hook is asked again. */
 export class Unread extends Refusal {}
+
+/** The refusal of a git that writes, over a link or a closed folder in the ones it would write: it goes on by itself once mended. */
+export class LinkLeft extends Refusal {}
+
+/**
+ * What a refusal says where no fix is written beside it: why, then what mends it where who refused knows.
+ * @param refusal The refusal.
+ */
+export const saidWhole = ({ message, mend }: Refusal) => (mend === undefined ? message : `${message} ${mend.hint}`);
 
 /** The unread of a line Nemia did not run to its end: its program writes it on the condition too, since it may last until mended. */
 export class NotRun extends Unread {}
@@ -57,29 +68,35 @@ export const ENTERS_NONE = '--ignore-submodules=dirty';
 /** Whether `dir` is a folder git keeps a repository in. */
 const keepsRepository = (dir: string) => ['HEAD', 'objects', 'refs'].every((name) => fs.existsSync(path.join(dir, name)));
 
-/** The folder git keeps the repository in whose top is `dir`, the one its worktrees share; undefined where `dir` is no top. */
+/** The folders of a repository in no worktree, which are one. */
+const asOne = (dir: string) => ({ shared: dir, own: dir }) satisfies GitFolders;
+
+/** The folders git keeps the repository in whose top is `dir`: its own, and the one its worktrees share; undefined where it is none. */
 function keptAt(dir: string) {
   const at = path.join(dir, '.git');
   const found = fs.statSync(at, { throwIfNoEntry: false });
-  if (found?.isDirectory() && keepsRepository(at)) return at;
-  if (!found?.isFile()) return keepsRepository(dir) ? dir : undefined;
+  if (found?.isDirectory() && keepsRepository(at)) return asOne(at);
+  if (!found?.isFile()) return keepsRepository(dir) ? asOne(dir) : undefined;
   const named = /^gitdir: (.+)$/m.exec(fs.readFileSync(at, 'utf8'))?.[1];
   if (named === undefined) return undefined;
   const own = path.resolve(dir, named);
   const shared = path.dirname(path.dirname(own));
-  return path.basename(path.dirname(own)) === 'worktrees' && keepsRepository(shared) ? shared : own;
+  return path.basename(path.dirname(own)) === 'worktrees' && keepsRepository(shared) ? ({ shared, own } satisfies GitFolders) : asOne(own);
 }
 
-/**
- * The folder git keeps the repository of `cwd` in, the one its worktrees share, found as git finds it; undefined where there is none.
- * @param cwd A folder of the repository, or of a worktree of it.
- */
-export function sharedOf(cwd: string) {
+/** The folders git keeps the repository of `cwd` in, found as git finds them; undefined where there is none. */
+function keptFor(cwd: string) {
   for (let at = path.resolve(cwd); ; at = path.dirname(at)) {
     const kept = keptAt(at);
     if (kept !== undefined || path.dirname(at) === at) return kept;
   }
 }
+
+/**
+ * The folder git keeps the repository of `cwd` in, the one its worktrees share; undefined where there is none.
+ * @param cwd A folder of the repository, or of a worktree of it.
+ */
+export const sharedOf = (cwd: string) => keptFor(cwd)?.shared;
 
 /** The folder `args` have git work in from `cwd`: each `-C` they open with, in turn. */
 function workedIn(args: readonly string[], cwd: string) {
@@ -89,18 +106,21 @@ function workedIn(args: readonly string[], cwd: string) {
 }
 
 /**
- * The environment of a git, or of a `gh` that starts one, working in `cwd`: this process's, what it already configures git with kept and
- * `GIT_CONFIG` after it. Refuses, naming the file, where the repository's shared folder was given a `commondir`, which git makes in none:
- * git would read its configuration in the folder it names.
+ * The environment of `cmd` given `args`, a git, or a `gh` that starts one, working in `cwd`: this process's, what it already configures git
+ * with kept and `GIT_CONFIG` after it, and no optional lock, since `status` would else write the index. Refuses, naming the file, where the
+ * repository's shared folder was given a `commondir`, which git makes in none: git would read its configuration in the folder it names.
+ * Refuses a git that writes where a link stands in the folders it writes; a `gh` only has git read.
  */
-function gitEnv(cwd: string) {
-  const shared = sharedOf(cwd);
+async function gitEnv(cmd: 'git' | 'gh', args: readonly string[], cwd: string) {
+  const kept = keptFor(cwd);
+  const shared = kept?.shared;
   const planted = shared && path.join(shared, 'commondir');
   if (planted && fs.lstatSync(planted, { throwIfNoEntry: false }))
     throw new Refusal(
       `${planted} is there, which sends git to another folder for its configuration, and git makes no such file: a session may have left ` +
         'it. No git is run there: read what it names, remove it, and the landing goes on.',
     );
+  if (cmd === 'git' && kept) await refuseLinked(kept, args);
   const from = Number(process.env.GIT_CONFIG_COUNT) || 0;
   const pairs = GIT_CONFIG.flatMap(([key, value], i) => [
     [`GIT_CONFIG_KEY_${from + i}`, key],
@@ -111,7 +131,24 @@ function gitEnv(cwd: string) {
     ...(shared && !keepsRepository(cwd) ? { GIT_COMMON_DIR: shared } : {}),
     ...Object.fromEntries(pairs),
     GIT_CONFIG_COUNT: String(from + GIT_CONFIG.length),
+    GIT_OPTIONAL_LOCKS: '0',
   };
+}
+
+/** Refuses the git given `args` over `kept` where a link, or a folder that could not be listed, stops it, naming it and what mends it. */
+async function refuseLinked(kept: GitFolders, args: readonly string[]) {
+  const linked = await linkedIn(kept, args);
+  if (linked === undefined) return;
+  const { file, is } = linked;
+  if (is === 'unlisted')
+    throw new LinkLeft(
+      `${file} could not be listed, so git might write through a link in it. A session may have closed it. Nothing is written there.`,
+      MENDS.unlisted(file),
+    );
+  throw new LinkLeft(
+    `${file} is a link to ${JSON.stringify(fs.readlinkSync(file))}, and git would write there in its place. A session may have left it. Nothing is written there.`,
+    is === 'head' ? MENDS.linkedHead(file) : MENDS.linked(file),
+  );
 }
 
 /**
@@ -174,7 +211,7 @@ const spawned = (cmd: string, args: readonly string[], cwd: string, timeout: num
  */
 export const run = async (cmd: 'git' | 'gh', args: readonly string[], cwd = here().cwd, timeout = BOUND) => {
   const { signal, factory } = here();
-  return seated(factory, async () => spawned(cmd, args, cwd, timeout, gitEnv(workedIn(args, cwd)), signal));
+  return seated(factory, async () => spawned(cmd, args, cwd, timeout, await gitEnv(cmd, args, workedIn(args, cwd)), signal));
 };
 
 /** How long a line may wait for the machine's room before its caller is told that it waits, then once it was, in seconds. */

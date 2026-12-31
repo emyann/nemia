@@ -235,8 +235,8 @@ reads otherwise), the builtin rule in force while none is confirmed
 read off the run by a verb (`seenOf`, `src/admission/seen.verb.ts`), and admission gives unasked what the list allows in a run at
 `auto` (`nemia admit --auto <agent>`), naming no agent of its own.
 
-**The store's files are one layer's** (`src/store-files/`): it makes, opens, moves and removes the paths the store keeps, and what did so
-elsewhere before is a debt that only shrinks (`test/store-paths.baseline.ts`). What the store keeps is of six classes by who writes it, each
+**The store's files are one layer's** (`src/store-files/`): it makes, opens, moves and removes the paths the store keeps, and no
+file outside it hands `fs` one of them (`test/store-paths.test.ts`, with no exception). What the store keeps is of six classes by who writes it, each
 living in one place (`FILE_CLASSES`, drawn in `packages/agent-orchestrator/docs/database.md`). A file a step leaves is a product, and has a
 row under the run: listed level-triggered by `productSweep`, its state moved by one function (`productMove`) and written by one store. A
 folder a run leaves behind (a work folder, a worktree, its installs, a transcript) is a byproduct and has one row, none for a file in it:
@@ -917,10 +917,10 @@ A record stays under 1.5 MiB (`RECORD_CEILING`, etcd's) and names what is larger
 foreign keys (`files`, and `run_frozen` for the frozen records a run points to), which a compaction leaves and a
 watch never reads. Each write's pointers are judged by `pointersHold` (`src/keyspace/keyspace.ts`, proved by the same contract) in its
 own transaction, so a record that points to a key not live is refused `dangling` and the delete of a key a live record points to is
-refused `referenced`. Files are the kind a pointer names: the File door (`src/start/files.store.ts`, its stand-in `fileDoorMemory`) holds
+refused `referenced`. Files are the kind a pointer names: `Uploads` (`src/store-files/uploads.store.ts`, its stand-in `uploadsMemory`) holds
 each as a row of `files` (`namespace`, id), its `digest` sha256 of its bytes, which stay a file under `<root>/files/<namespace>/`,
 written before the record and removed after it, and named by objects' `FilePointer` (OCI's descriptor with the File's id). Its prune lets
-go of a File through the keyspace, so one a live record points to is kept, and removes bytes no record names once they are a day old. A
+go of a File through the keyspace, so one a live record points to is kept; bytes no row names, which a cut-off upload leaves, are strays the disk sweep finds. A
 store's File records of before it are imported once, each hashed, and moved aside under `<root>/imported/files/`.
 
 **Frozen content** is what a run froze — its workflow folder, its carried folder, its dependencies' plugin and each step's rendered agent folder — kept
@@ -1051,7 +1051,7 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
   SQLite file), record/places.store.ts, skills/read.store.ts (where agents and skills are looked for, and the skills read there),
   meter/tally.store.ts (the pass's meter), whole-file/whole-file.store.ts (`writeWhole`, a file's text written to a hidden file beside
   it and renamed over it), process/alive.store.ts (`alive`, whether a pid is there, a refusal for want of permission counting as there)
-  and config/config.store.ts, store-files/paths.store.ts (the paths the store keeps and what is done on them), and pace/pace.store.ts (the signal of the keys the store wrote), which import no store file; the keyspace imports the signal alone; config/root.store.ts, the store's
+  and config/config.store.ts, store-files/paths.store.ts (the paths the store keeps and what is done on them, which the layer's step-files, run-files, frozen-files and upload-files are over), and pace/pace.store.ts (the signal of the keys the store wrote), which import no store file; the keyspace imports the signal alone; config/root.store.ts, the store's
   root as the service a program is given, imports config.store.ts and nothing else. agents/read.store.ts (the
   agents read, and a person's custom instructions) imports only skills/read.store.ts; folder/folder.store.ts imports only
   agents/read.store.ts and skills/read.store.ts; record/record.store.ts imports only the bottom stores and folder.store.ts;

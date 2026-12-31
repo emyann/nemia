@@ -3279,8 +3279,8 @@ read and none of its own. For a run at rest whose files were listed, a row whose
 back. Bytes no row names are a *stray*, kept as a row of `strays` and said on the feed once (`StrayFilesFound`). What is done with one is
 `strayFate`'s, proved by `contracts/stray.contract.ts`, whose first law is that nothing a row names is removed:
 
-- a file in a step's files folder, a check's closeout, the worktrees of no run, and a transcript in a factory's harness folder that no task
-  names are removed 7 days after the feed said them (`STRAY_KEPT`), counted from the finding's row and never from the file's own time, and
+- a file in a step's files folder, a check's closeout, the worktrees of no run, the bytes or the part a cut-off upload left with no row, and a
+  transcript in a factory's harness folder that no task names are removed 7 days after the feed said them (`STRAY_KEPT`), counted from the finding's row and never from the file's own time, and
   the feed says what went and its size (`StrayFilesRemoved`);
 - where a sweep's strays hold a whole run's folder, or come to more than a hundredth of the store (`STRAY_SHARE`, with 1 MiB the least), the
   rows are likelier wrong than the files, as after the database is put back from an older copy: nothing goes by the clock, the line waits on
@@ -3289,8 +3289,10 @@ back. Bytes no row names are a *stray*, kept as a row of `strays` and said on th
 - what holds a git checkout, at any depth, or is in one, is never removed, by either: it is looked for again just before a removal;
 - a run's folder no row names is judged by the second sweep that meets it, since a start writes the folder before the row, and the first
   judges no stray at all;
+- bytes of an upload with no row are let be for a day after they were last written, since they come before their row, so an upload being
+  sent is never judged however long it takes; one with a row is never a stray, named or not: `Uploads` lets go of it by its own day;
 - a run in play or not listed yet, a link, and everything else in the store (a factory's own files, `frozen/`, `clones/`, `caches/`,
-  `files/`, the runtime's) is never judged. Where `runs/` lists none of the runs the rows hold, as with a disk not mounted, the sweep
+  the runtime's) is never judged. Where `runs/` lists none of the runs the rows hold, as with a disk not mounted, the sweep
   judges nothing and logs so.
 
 What the clock of a finished run's folders takes (`folderGoes`) is that clock's alone: a work folder is in a folder its run names, and a
@@ -4278,7 +4280,7 @@ run 'wf tick' (or 'wf up') to start it
   [--get <file>]` lists them or writes one out. A card carries 32 files and 256 MiB at most, each name a file's own, never
   `cards`, and its files change only until a run is started from it (`cardFilesRefusal`, `src/inbox/card-files.ts`, proved by
   `contracts/card-files.contract.ts`). A File is kept while any inbox entry's text names its id, or a record of the keyspace points
-  to it, and let go of a day after its upload once none does (the File door's `pruned`). Every run started from the card has its files copied into its `inputs/`, beside
+  to it, and let go of a day after its upload once none does (`pruned` of `Uploads`, `src/store-files/uploads.store.ts`). Every run started from the card has its files copied into its `inputs/`, beside
   each `--input`, a name the two share refused; and a step that waits on none, filed a session of its own on a harness that shows
   pictures, is shown the pictures among them in its first message (`picturesShown`, `src/filed/pictures/pictures.ts`, proved by
   `contracts/pictures-shown.contract.ts`; the harness argument `pictures`), each held back named in its brief with why, and both
@@ -6013,7 +6015,7 @@ holding a concurrency slot forever.
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
 | `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once in `frozen/<hex>/` by the digest of its content (`FrozenDoor`, `workflowFilesOf`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`), and the sweep of what no run names (`frozenSweep`) |
-| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), one list of them all (`product-list.store.ts`, `product-list.verb.ts`, its selector `product-field.ts`), the removal of one (`product-removal.ts`), their rows (`products.store.ts`), the folders a run leaves behind (`folders.ts`, their rows `folders.store.ts`) and what a step left in its own (`left.ts`), the sweep that lists them (`products.verb.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
+| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), what the run writes in a step's files folder (`step-files.store.ts`), a run's inputs, work, cache and worktrees (`run-files.store.ts`), what runs froze and the layout of before (`frozen-files.store.ts`), the uploads (`uploads.ts`, their bytes `upload-files.store.ts`, their rows `uploads.store.ts`, the records of before them `uploads-former.store.ts`), the products' states and when a folder is listed (`products.ts`), one list of them all (`product-list.store.ts`, `product-list.verb.ts`, its selector `product-field.ts`), the removal of one (`product-removal.ts`), their rows (`products.store.ts`), the folders a run leaves behind (`folders.ts`, their rows `folders.store.ts`) and what a step left in its own (`left.ts`), the sweep that lists them (`products.verb.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
 | `src/engine-output/sweep.verb.ts`, `src/engine-output/compact.verb.ts` | the daemon's daily pass over the output of ended runs (`outputSweep`), ten minutes after its first pass and once a day after, and the program it starts and waits on, which asks the engine's `compact`, so that no output is read in the daemon's memory |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |

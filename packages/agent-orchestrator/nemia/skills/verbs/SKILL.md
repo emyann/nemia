@@ -804,7 +804,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                --artifacts, nothing more of it can run.
                                A pruned run keeps what it froze, which goes only once the run is
                                deleted (nemia delete runs) and no other run names it.
-                               --strays, alone, lists the files in the store that no run names:
+                               --strays, alone, lists the files no run, card or proposal names:
                                each with the date Nemia removes it, or none where it waits on your
                                word, as after its database is put back from an older copy. Those
                                listed that wait are then removed. A folder that holds a git

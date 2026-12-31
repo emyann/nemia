@@ -291,7 +291,7 @@ const goesAt = (one: Stray, look: StrayLook) =>
 export const straysPruned = Effect.fn('straysPruned')(function* (caller: ProposalCaller, paths: readonly string[] | undefined) {
   if (paths !== undefined && caller.kind !== 'user')
     return yield* new Forbidden({
-      message: "Only a person removes the files no run names, not an agent's session. Nothing was removed.",
+      message: "Only a person removes the files no run, card or proposal names, not an agent's session. Nothing was removed.",
       details: { causes: [{ reason: 'PersonOnly' }], remedies: strayFixes() },
     });
   const home = yield* StoreRoot;

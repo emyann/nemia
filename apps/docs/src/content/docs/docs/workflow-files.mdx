@@ -45,8 +45,9 @@ Below the frontmatter, a `command`, a `wait` and a `join` hold no text. A `condi
 | `writable`           | the other folders of the factory this step may write, by name. Every other step only reads them                                                                     |
 | `reads`              | what the step may read of the store: `inbox`, the cards waiting to be started, or `costs`, what recent runs of its workflow cost                                    |
 | `slot`               | `none` when the run takes none of the places for runs at work. Only for a workflow of one step, one that watches other runs                                         |
+| `env`                | the variables its session or its command is given: a plain value, or a key of a [Secret](/docs/secrets/). Its checks have their own                                 |
 | `check`              | a command that measures the work ([Checks](/docs/checks/))                                                                                                          |
-| `checks`             | several named checks, each with its command (`run`) or a condition it waits on (`condition`), and the checks it waits on (`after`)                                  |
+| `checks`             | several named checks, each with its command (`run`) and its variables (`env`), or a condition it waits on (`condition`), and the checks it waits on (`after`)       |
 | `checkMemory`        | the memory a check asks of the machine, such as `256Mi`                                                                                                             |
 | `retries`            | how many times the run sends the work back on its own after a check refuses it. None by default                                                                     |
 | `checkFailurePolicy` | which exit codes of a check are yours to resolve ([below](#check-failure-policy))                                                                                   |

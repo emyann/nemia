@@ -170,7 +170,7 @@ nemia edit factories/pipao                                # change one, in a fac
 nemia factory upgrade pipao --dry-run --set ciCheck=build # preview the change, in one made from a template
 ```
 
-A setting never holds a secret: anyone who can read the factory sees it. Use a [Secret](#its-secrets).
+A setting never holds a secret: anyone who can read the factory sees it. Use a [Secret](/docs/secrets/).
 
 An agent, or you, can also [propose the change](/docs/proposals/#what-a-proposal-can-change), so it is approved and kept on record.
 [Factory file](/docs/factory-file/#change-a-setting) says how the change merges with your own edits, and who settles a conflict.
@@ -208,49 +208,19 @@ nemia propose -f files.yaml -n shop --title "Add the files server"
 - **It can come from your library instead.** A plugin's local servers land there, and a factory
   [adds one as its own copy](/docs/skill-sources/#install-a-plugin).
 - **To give a secret, name one.** A plain value in `env` is shown to anyone who can read the factory. A
-  [Secret](#its-secrets) is not.
+  [Secret](/docs/secrets/) is not.
 - **You see all of it before you approve**: the package, the command, each argument, and each value.
 
 ## Its secrets
 
-A Secret holds values such as tokens. Name one in a local server's `env` with
-`secretKeyRef`, as in Kubernetes:
-
-```yaml
-env:
-  LOG_LEVEL: info
-  GITHUB_TOKEN:
-    valueFrom:
-      secretKeyRef:
-        name: github
-        key: token
-```
-
-Then set the value on the factory's Settings page, on the server's row of the MCP page, or from stdin:
+A Secret holds values such as tokens. A step, a check, a command, or a local server names one, and Nemia gives it the value. Set it on
+the factory's Settings page, on a server's row of the MCP page, or from stdin:
 
 ```bash
 nemia factory secret set shop github token < token.txt
-nemia get secrets -n shop                      # which keys are set, and which are awaited
-nemia factory secret unset shop github token   # remove one key
-nemia delete secrets/github -n shop            # remove the Secret
 ```
 
-- **A value is never shown again.** You see which keys are set, when, and what uses them. Setting a key again replaces it.
-- **You can name a key before it is set.** Steps that need it wait, without spending a try, and say which command to type. Removing a
-  Secret in use makes them wait again.
-- **Only that server gets the value**: not the agent's environment, a command line, or the run's files.
-- **An agent can't set one**, whatever its roles. A person or a program with the `edit` or `admin` role can.
-- **It works with Claude Code only.** Codex takes its servers on its command line, which other users of the machine can read.
-- **A value can't be empty or contain `${`**, which Claude Code would replace.
-
-Give each token as few rights as it needs:
-
-- **Another process of the same user can read the value**, from the environment of the session's worker and of the server. A step's
-  commands run beside the server, so one could find it.
-- **A server that prints its variable** puts the value in the session's history.
-- **Values are not encrypted on disk.** Only the daemon's user can read the files, and a backup of the store holds them.
-
-Unlike in Kubernetes, no one can read a value back, and you set one key at a time, not a manifest.
+No one can read a value back. [Secrets](/docs/secrets/) says how to name one, and who can see it.
 
 ## Open its home yourself
 

@@ -1,8 +1,8 @@
 /**
  * A factory's MCP server record: what it refuses, what its store keeps, and what its writes keep.
  *
- * The two refusals the card rests on are each proven by the fixture that would pass without them: an `Authorization` header, against
- * the same entry with a toolset header, which is kept; and a bare command, against the same command given its package.
+ * Which header is refused, and for what, is proved (`contracts/server-header.contract.ts`): here, that a write asks it, names the header's
+ * field and writes nothing. A bare command is refused against the same command given its package.
  *
  * The store takes its root as a required `home: string`, so every call here names this file's own scratch root and nothing reads the
  * person's: that is what `test/root-given.test.ts` holds for the whole package, and this file is the fixture that shows it.
@@ -19,8 +19,8 @@ import { builtinServers } from './servers.store.ts';
 import { factoryText, plantKey, readFactoryServers, recordText, writeFactoryServers } from '../../../testing.ts';
 import { serversKey } from '../door/index.ts';
 import { Effect } from 'effect';
-import { HEADER_MASK } from 'objects';
-import { FACTORY_SERVER_ADD, FACTORY_SERVER_RM, listedOf } from './servers.verb.ts';
+import { FORMER_HEADER_MASK } from '../../former/header-mask.ts';
+import { FACTORY_SERVER_ADD, FACTORY_SERVER_RM } from './servers.verb.ts';
 import { handled } from '../../../test/typed.ts';
 import type { Env } from '../../config/config.store.ts';
 
@@ -127,19 +127,6 @@ test('the default factory is given a record of its own, and no factory record is
   assert.equal(factoryText(ROOT, DEFAULT_NAMESPACE), undefined, 'the default factory is still no record');
 });
 
-test('REFUSED: an Authorization header, by name — and the same entry with a toolset header is kept', () => {
-  const refused = factoryServerRefusal({ ...GITHUB, headers: { Authorization: 'Bearer ghp_x' } });
-  assert.match(refused!, /`Authorization` is a credential/);
-  assert.match(refused!, /a factory's record is a plain file/);
-  assert.match(refused!, /A factory's server signs in instead/, 'and the sentence names the road');
-  assert.match(
-    factoryServerRefusal({ ...GITHUB, headers: { authorization: 'Bearer ghp_x' } })!,
-    /`authorization` is a credential/,
-    'refused however it is cased: a header name is case-insensitive on the wire',
-  );
-  assert.equal(factoryServerRefusal(GITHUB), undefined, 'the same entry with a toolset header is kept — the next card needs it');
-});
-
 test('REFUSED: a bare command, told to give its package; the same command as a program of a package at an exact version is kept', () => {
   assert.match(factoryServerRefusal({ command: 'npx', args: ['-y', 'some-server'] })!, /"package"/);
   const pkg = { registryType: 'npm', identifier: 'some-server', version: '1.2.3' };
@@ -163,13 +150,13 @@ test("a local server's record round-trips beside a remote one's", () => {
   assert.deepEqual(readFactoryServers(ROOT, 'local'), { files, github: GITHUB });
 });
 
-test("REFUSED: a url that is no address, a transport the harness loads nothing from, headers that are not strings, and a name that is no server's", () => {
+test("REFUSED: a url that is no address, a transport the harness loads nothing from, headers that are no map, and a name that is no server's", () => {
   assert.match(factoryServerRefusal({ type: 'http', url: 'api.githubcopilot.com' })!, /`url` is the address it is reached at/);
   assert.match(factoryServerRefusal({ type: 'http' })!, /`url` is the address it is reached at/);
   assert.match(factoryServerRefusal({ type: 'http', url: '' })!, /`url` is the address it is reached at/);
   assert.match(factoryServerRefusal({ url: 'https://e.example/mcp' })!, /transport is "http" or "sse".*Give "type": "http"/s);
   assert.match(factoryServerRefusal({ type: 'ftp', url: 'https://e.example/mcp' })!, /transport is "http" or "sse"/);
-  assert.match(factoryServerRefusal({ type: 'http', url: 'https://e.example/mcp', headers: { X: 1 } })!, /`headers` are strings by name/);
+  assert.equal(typeof factoryServerRefusal({ type: 'http', url: 'https://e.example/mcp', headers: 'X' }), 'string');
   assert.match(factoryServerRefusal('github')!, /A server is \{ "type": "http"/);
   assert.match(serverNameRefusal('two words')!, /is not a server's name: letters, digits, - and _/);
   assert.match(serverNameRefusal('')!, /A server is named, and this name is empty/);
@@ -178,46 +165,64 @@ test("REFUSED: a url that is no address, a transport the harness loads nothing f
   assert.equal(factoryServersRefusal({ github: GITHUB }), undefined);
 });
 
-describe("a server's headers are served masked, and a mask sent back keeps the value the record holds", () => {
+describe("a server's headers as a write takes them: plain text or a key of a Secret, kept as written, any other refused by its field", () => {
   let root!: string;
   beforeAll(() => {
-    root = scratch('wf-servers-mask-');
+    root = scratch('wf-servers-headers-');
   });
-  const add = async (server: string, ...headers: string[]) => {
-    const sent = Object.fromEntries(headers.map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+  const REFERENCE = { valueFrom: { secretKeyRef: { name: 'docs', key: 'authorization' } } };
+  type Refused = { _tag?: string; details?: { causes?: { field: string }[] } };
+  const add = async (headers: Record<string, unknown>) => {
     const program = storeGiven(
       root,
       ENV,
     )(
-      FACTORY_SERVER_ADD.handler({ factory: DEFAULT_NAMESPACE, server, url: 'https://docs.example/mcp', headers: sent }),
-    ) as unknown as Effect.Effect<{ server: { headers?: Record<string, string> } }, { _tag?: string }>;
+      FACTORY_SERVER_ADD.handler({
+        factory: DEFAULT_NAMESPACE,
+        server: 'docs',
+        url: 'https://docs.example/mcp',
+        headers: headers as never,
+      }),
+    ) as unknown as Effect.Effect<{ server: { headers?: unknown } }, Refused>;
     return Effect.runPromise(program).then(
-      (answer) => answer,
-      (err: { _tag?: string }) => ({ refused: err._tag }),
+      (answer) => answer.server.headers,
+      (err: Refused) => [err._tag, err.details?.causes?.[0]?.field],
     );
   };
-  const headersOf = (name: string) => {
-    const server = readFactoryServers(root, DEFAULT_NAMESPACE)[name];
-    return server === undefined || isLocalServer(server) ? undefined : server.headers;
-  };
-  test('a read masks every value', () => {
-    const read = listedOf('docs', { type: 'http', url: 'https://docs.example/mcp', headers: { 'X-Key': 'secret' } }, {});
-    assert.deepEqual('headers' in read && read.headers, { 'X-Key': HEADER_MASK });
+  const recorded = () => recordText(root, serversKey(DEFAULT_NAMESPACE));
+
+  test('plain text and an Authorization that names a key are answered and recorded as written', async () => {
+    const headers = { 'X-Toolsets': 'repos', Authorization: REFERENCE };
+    assert.deepEqual(await add(headers), headers);
+    const { docs } = readFactoryServers(root, DEFAULT_NAMESPACE);
+    assert.deepEqual(docs === undefined || isLocalServer(docs) ? undefined : docs.headers, headers);
   });
-  test('an add answers the server masked, and writes the values sent', async () => {
-    const answer = await add('docs', 'X-Key=secret', 'X-Toolsets=repos');
-    assert.deepEqual('server' in answer && answer.server.headers, { 'X-Key': HEADER_MASK, 'X-Toolsets': HEADER_MASK });
-    assert.deepEqual(headersOf('docs'), { 'X-Key': 'secret', 'X-Toolsets': 'repos' });
+
+  for (const [why, name, value] of [
+    ['a credential in plain text', 'Authorization', 'Bearer planted-value'],
+    ['a credential in plain text, however it is cased', 'authorization', 'Bearer planted-value'],
+    ['the mask a release before this one served', 'X-Key', FORMER_HEADER_MASK],
+    ['a reference that names no key', 'X-Key', { valueFrom: {} }],
+  ] as const)
+    test(`REFUSED Invalid by the header's field, the record as it was: ${why}`, async () => {
+      const before = recorded();
+      assert.deepEqual(await add({ 'X-Toolsets': 'fresh', [name]: value }), ['Invalid', `spec.headers.${name}`]);
+      assert.equal(recorded(), before);
+    });
+
+  test('REFUSED Invalid: one header given twice, by two spellings of its name', async () => {
+    const before = recorded();
+    assert.equal(((await add({ 'X-Key': 'a', 'x-key': 'b' })) as unknown[])[0], 'Invalid');
+    assert.equal(recorded(), before);
   });
-  test('a mask sent for a stored header keeps the stored value on disk, beside a value sent anew', async () => {
-    await add('docs', `X-Key=${HEADER_MASK}`, 'X-Toolsets=actions');
-    assert.deepEqual(headersOf('docs'), { 'X-Key': 'secret', 'X-Toolsets': 'actions' });
-  });
-  test('REFUSED Invalid: a mask sent for a header the server holds no value of, and nothing is written', async () => {
-    const before = recordText(root, serversKey(DEFAULT_NAMESPACE));
-    assert.deepEqual(await add('docs', 'X-Key=fresh', `X-New=${HEADER_MASK}`), { refused: 'Invalid' });
-    assert.deepEqual(await add('other', `X-Key=${HEADER_MASK}`), { refused: 'Invalid' });
-    assert.equal(recordText(root, serversKey(DEFAULT_NAMESPACE)), before);
+
+  test('a refusal never says the value it refuses', () => {
+    const said = factoryServerRefusal({
+      type: 'http',
+      url: 'https://docs.example/mcp',
+      headers: { Authorization: 'Bearer planted-value' },
+    });
+    assert.ok(said !== undefined && !said.includes('planted-value'));
   });
 });
 

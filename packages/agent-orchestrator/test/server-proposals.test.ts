@@ -7,13 +7,14 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { HEADER_MASK, type ProposedObject } from 'objects';
+import type { ProposedObject } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../place/memory/index.ts';
 import { addFactoryAt, readFactoryServers, writeFactoryServers } from '../testing.ts';
 import { approveProgram } from '../src/approval/approve.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { FORMER_HEADER_MASK } from '../src/former/header-mask.ts';
 import { writeLibraryServers } from '../src/library/library.store.ts';
 import { addedServers, libraryAddWritten } from '../src/library/library.verb.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
@@ -129,20 +130,35 @@ test('REFUSED Invalid at its filing: a bare command, and a header a direct write
   assert.equal(await tagOf(proposed(serverOf('docs', { type: 'http', url: 'https://docs.example/mcp', headers }))), 'Invalid');
 });
 
-test('a masked header proposed keeps the value the record holds, and one with no value held is not applied', async () => {
-  writeFactoryServers(ROOT, FACTORY, { docs: { type: 'http', url: 'https://docs.example/mcp', headers: { 'X-Key': 'kept' } } });
-  const applied = async (headers: Record<string, string>) => {
+describe('a header that names a key of a Secret shows at the gate, where it is new or is sent somewhere new', () => {
+  const REFERENCE = { valueFrom: { secretKeyRef: { name: 'docs', key: 'authorization' } } };
+  const at = (url: string, headers: Record<string, unknown>) => ({ type: 'http', url, headers });
+  const widenedBy = async (spec: unknown) => {
     const now = await run(currentOf(PLACE, FACTORY, 'McpServer', 'docs'));
-    const server = serverOf('docs', { type: 'http', url: 'https://docs.example/v2', headers });
-    const p = await proposed({ ...server, metadata: { name: 'docs', resourceVersion: now.version ?? undefined } });
-    return run(approveProgram(OWNER, FACTORY, p.metadata.name, PLACE)).then(
-      (a) => a.status.phase,
-      () => 'refused',
-    );
+    const p = await proposed({ ...serverOf('docs', spec), metadata: { name: 'docs', resourceVersion: now.version ?? undefined } });
+    return p.status.changes[0]?.widenedBy;
   };
-  assert.equal(await applied({ 'X-Key': HEADER_MASK }), 'applied');
-  const docs = { type: 'http', url: 'https://docs.example/v2', headers: { 'X-Key': 'kept' } };
-  assert.deepEqual(readFactoryServers(ROOT, FACTORY).docs, docs);
-  assert.notEqual(await applied({ 'X-New': HEADER_MASK }), 'applied');
-  assert.deepEqual(readFactoryServers(ROOT, FACTORY).docs, docs, 'the record is as it was');
+  const sent = (url: string) => `server docs: secret docs/authorization as the header Authorization, sent to ${url}`;
+  const s = story(test);
+
+  s.test('newly named, it is listed with the address it is sent to', async () => {
+    writeFactoryServers(ROOT, FACTORY, { docs: { type: 'http', url: 'https://docs.example/mcp', headers: { 'X-Key': 'plain' } } });
+    const listed = await widenedBy(at('https://docs.example/mcp', { 'X-Key': 'plain', Authorization: REFERENCE }));
+    assert.ok(listed?.includes(sent('https://docs.example/mcp')), JSON.stringify(listed));
+  });
+
+  s.test('already named, it is listed again only where the address changes', async () => {
+    writeFactoryServers(ROOT, FACTORY, {
+      docs: { type: 'http', url: 'https://docs.example/mcp', headers: { Authorization: REFERENCE } },
+    });
+    const line = sent('https://docs.example/mcp');
+    assert.ok(!(await widenedBy(at('https://docs.example/mcp', { Authorization: REFERENCE, 'X-Key': 'plain' })))?.includes(line));
+    assert.ok(
+      (await widenedBy(at('https://other.example/mcp', { Authorization: REFERENCE })))?.includes(sent('https://other.example/mcp')),
+    );
+  });
+
+  s.test('REFUSED Invalid at its filing: the mask a release before this one served', async () => {
+    assert.equal(await tagOf(proposed(serverOf('docs', at('https://docs.example/mcp', { 'X-Key': FORMER_HEADER_MASK })))), 'Invalid');
+  });
 });

@@ -1,7 +1,7 @@
 /**
  * A factory's MCP servers as objects (`McpServer`, `McpServerList`, from `objects`), in the factory's namespace: its record as `nemia
  * get mcpservers` lists it (`FACTORY_SERVERS`: its record, and the library servers it added, those marked `status.origin`), each
- * header's value masked (`serverFacts`), never a secret served, and the state the harness reports read live, in one ask for the list
+ * header as recorded (`serverFacts`), plain text or the key of a Secret it names and never that key's value, and the state the harness reports read live, in one ask for the list
  * (`mcpServerMetadata` reads one server's metadata with no ask); why the states were not read, where the look failed, is each server's
  * `status.error`. The default factory records none. And Nemia's builtin servers (`builtinServerList`), each with its spec alone and no
  * namespace: a server a factory may record, offered, not one any factory has; its headers as Nemia gives
@@ -28,7 +28,7 @@ import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery 
  * @param at The revisions of the McpServer kind.
  */
 export const mcpServerOf = (s: ServerListed, namespace: string, filedAt: string, unread: string | null, at: AtRevisions) => {
-  const spec = serverFacts(s, true);
+  const spec = serverFacts(s);
   const error = s.error ?? (s.install === undefined ? unread : null) ?? undefined;
   const status: NonNullable<McpServer['status']> = {
     ...(s.state === null ? {} : { state: s.state }),
@@ -130,7 +130,7 @@ export const mcpServerUnread = Effect.fn('mcpServerUnread')(function* (
 ) {
   const at = yield* atRevisions('McpServer', home);
   const { factory } = yield* factoryFiled(home, namespace);
-  return mcpServerOf({ ...serverFacts(server, true), name, state: null }, namespace, factory.metadata.creationTimestamp, null, at);
+  return mcpServerOf({ ...serverFacts(server), name, state: null }, namespace, factory.metadata.creationTimestamp, null, at);
 });
 
 /**
@@ -142,7 +142,7 @@ export const builtinServerList = Effect.fn('builtinServerList')(function* (query
   const filedAt = bornAt(dir);
   const at = yield* atRevisions('McpServer', yield* StoreRoot);
   const servers: McpServer[] = builtinServers(dir).map(({ name, ...server }) => {
-    const spec = serverFacts(server, false);
+    const spec = serverFacts(server);
     return {
       apiVersion: API_VERSION,
       kind: 'McpServer',

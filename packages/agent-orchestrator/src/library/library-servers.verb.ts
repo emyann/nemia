@@ -8,7 +8,7 @@ import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { builtinServers, BUILTIN_SERVERS } from '../factory/servers/servers.store.ts';
 import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '../object/listed.verb.ts';
-import { headersKept, serverGiven } from '../factory/servers/servers.verb.ts';
+import { serverGiven } from '../factory/servers/servers.verb.ts';
 import { serverFacts } from '../factory/servers/index.ts';
 import { installedPlugins, libraryServers, serverDigest, writeLibraryServers } from './library.store.ts';
 import { CatalogDoor } from '../skills/catalog.store.ts';
@@ -18,7 +18,7 @@ import { libraryUsers, recordedAt } from './library.verb.ts';
 type ServerInstalled = NonNullable<NonNullable<McpServer['status']>['installed']>;
 
 /**
- * The library's MCP servers as objects, in no namespace: the user library's, each header masked, then each builtin no user server of its
+ * The library's MCP servers as objects, in no namespace: the user library's, then each builtin no user server of its
  * name shadows, each with the factories that add it.
  * @param home The store's root.
  * @param at The revisions of the McpServer kind, read now where none are given.
@@ -30,13 +30,13 @@ export const libraryServerObjects = Effect.fn('libraryServerObjects')(function* 
   const filedAt = recordedAt(home, DEFAULT_NAMESPACE);
   const own = yield* Effect.all(
     Object.entries(mine).map(([name, server]) =>
-      serverObject(home, name, serverFacts(server, true), 'user', filedAt, stamps, installedOf(home, name, server, catalogs)),
+      serverObject(home, name, serverFacts(server), 'user', filedAt, stamps, installedOf(home, name, server, catalogs)),
     ),
   );
   const builtin = yield* Effect.all(
     builtinServers(BUILTIN_SERVERS)
       .filter((s) => mine[s.name] === undefined)
-      .map(({ name, ...server }) => serverObject(home, name, serverFacts(server, false), 'builtin', filedAt, stamps, undefined)),
+      .map(({ name, ...server }) => serverObject(home, name, serverFacts(server), 'builtin', filedAt, stamps, undefined)),
   );
   return [...own, ...builtin].sort((a, b) =>
     a.metadata.name < b.metadata.name ? -1 : a.metadata.name > b.metadata.name ? 1 : 0,
@@ -93,18 +93,16 @@ const serverObject = (
   });
 
 /**
- * The library's server `name` recorded in the user library from `write`, a header sent as the mask keeping the value held, refused
- * `Invalid` as a factory's server write is. With `dryRun` nothing is recorded, and the answer is the record as it would be stored.
+ * The library's server `name` recorded in the user library from `write`, refused `Invalid` as a factory's server write is. A
+ * key of a Secret a header names is each factory's own that adds the server, since the library has none. With `dryRun` nothing is recorded, and the answer is the record as it would be stored.
  * @param home The store's root.
  * @param name The server's name.
  * @param write The server's write as it was sent.
  */
 export function libraryServerWritten(home: string, name: string, write: McpServerWrite, { dryRun = false }: { dryRun?: boolean } = {}) {
   const server = serverGiven(name, write);
-  const mine = libraryServers(home);
-  const kept = headersKept(server, mine[name]);
-  if (!dryRun) writeLibraryServers(home, { ...mine, [name]: kept });
-  return kept;
+  if (!dryRun) writeLibraryServers(home, { ...libraryServers(home), [name]: server });
+  return server;
 }
 
 /**
@@ -123,7 +121,7 @@ export const libraryServerPreviewed = Effect.fn('libraryServerPreviewed')(functi
   return yield* serverObject(
     home,
     name,
-    serverFacts(server, true),
+    serverFacts(server),
     'user',
     recordedAt(home, DEFAULT_NAMESPACE),
     yield* atRevisions('McpServer', home),

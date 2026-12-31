@@ -1,6 +1,6 @@
 /**
- * What names a key of a factory's Secrets (`secretUsers`), the one list of it: each variable of a local server the factory records or
- * added from the library, and of a step or a check of a workflow it offers. What else comes to name one is listed here too, so a read, a
+ * What names a key of a factory's Secrets (`secretUsers`), the one list of it: each variable of a local server, and each header of a remote
+ * one, that the factory records or added from the library, and of a step or a check of a workflow it offers. What else comes to name one is listed here too, so a read, a
  * removal and the wait of a step cannot differ.
  */
 import { Effect } from 'effect';
@@ -9,7 +9,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { FactoryDoor, factoryOrNone } from '../factory/door/factories.store.ts';
 import { workedOn, type Factory } from '../factory/factory.ts';
 import { FactoryName } from '../factory/factory.model.ts';
-import { isLocalServer, type FactoryServers } from '../factory/servers/index.ts';
+import { serverSecrets, type FactoryServers } from '../factory/servers/index.ts';
 import { addedServerList } from '../library/library.verb.ts';
 import { tried } from '../runtime-client.ts';
 import { frontmatterValues } from '../frontmatter/frontmatter.ts';
@@ -17,12 +17,11 @@ import { stepFilled } from '../folder/folder.ts';
 import { workflowSettings } from '../folder/folder.store.ts';
 import { stepTextsIn, workflowsFilled } from '../roster/fills.store.ts';
 import { splitFrontmatter } from '../step/step.ts';
-import { secretsNamed } from './reference.ts';
 import { stepUses, type StepNaming } from './step-uses.ts';
 import { mayNameSecrets } from './workflow-kept.store.ts';
 
 /**
- * Each key of a Secret the servers `servers` name, by the server's name, then the variable's.
+ * Each key of a Secret the servers `servers` name, by the server's name, then the variable's or the header's.
  * @param servers The servers a factory's sessions are handed, by name.
  */
 export const serverUses = (servers: FactoryServers) =>
@@ -30,7 +29,7 @@ export const serverUses = (servers: FactoryServers) =>
     .sort()
     .flatMap((server) => {
       const recorded = servers[server];
-      const named = recorded === undefined || !isLocalServer(recorded) ? [] : secretsNamed(recorded.env);
+      const named = recorded === undefined ? [] : serverSecrets(recorded);
       return named.map(({ name, key, as }) => ({ name, key, by: { kind: 'McpServer', name: server, as } }) satisfies SecretUse);
     });
 
@@ -70,7 +69,7 @@ export const workflowUses = (home: string, factory: Factory | undefined) =>
     .flatMap(({ dir, workflow }) => stepTextsIn(dir).flatMap(({ step, text }) => textUses(workflow, dir, step, text, factory)));
 
 /**
- * Each use of a key of the factory's Secrets: what names it, and the variable it is given as: its servers', then its workflows' steps' and
+ * Each use of a key of the factory's Secrets: what names it, and the variable or header it is given as: its servers', then its workflows' steps' and
  * their checks'. Fails where the factory's servers or its adds do not read, in their words, rather than say that nothing names a key.
  * @param factory The factory's name, `default` among them.
  */

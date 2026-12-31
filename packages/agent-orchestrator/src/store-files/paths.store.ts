@@ -11,7 +11,9 @@ import { HANDED_CLOSEOUT, isFilePath } from '../artifacts/artifacts.ts';
 import type { Beside, Run } from '../record/record.ts';
 import { GIVEN } from '../workspace/index.ts';
 import { runFolderOf, type RunFolder } from './folders.ts';
+import { GIT_NAME } from './met.ts';
 import type { FileSeen, FoundAt } from './products.ts';
+import { stepFileOf, type StrayKind } from './strays.ts';
 
 /**
  * The folder of every run's record and the files beside it: `runs/` under the store's root.
@@ -480,6 +482,87 @@ export const runFoldersThere = async (home: string, id: string, tasks: readonly 
     found.push({ kind: 'check-closeouts', name: '' });
   return found;
 };
+
+/**
+ * The step whose files folder has the name `folder`, `BESIDE_STEP` for that of what was beside a run's worktrees.
+ * @param folder The name of a folder of the run's files directory.
+ */
+export const stepOfFolder = (folder: string) => (folder === BESIDE ? BESIDE_STEP : folder);
+
+/** Where a stray that is no step's file and no transcript is. */
+const strayAt = (home: string, kind: WholeStray, name: string) =>
+  kind === 'run-folder'
+    ? path.join(runsDir(home), name)
+    : kind === 'run-worktrees'
+      ? path.join(home, 'worktrees', name)
+      : checkCloseout(home, name);
+
+/** A stray the store keeps outside the files of a step, and the runtime does not. */
+type WholeStray = Exclude<StrayKind, 'step-file' | 'transcript'>;
+
+/** Whether a git checkout is in the folder `at`, at any depth, no link followed. Rejects where a folder in it does not read. */
+const holdsCheckout = async (at: string) => {
+  const inside = [at];
+  for (let dir = inside.pop(); dir !== undefined; dir = inside.pop()) {
+    const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    if (entries.some((entry) => entry.name === GIT_NAME)) return true;
+    for (const entry of entries) if (entry.isDirectory()) inside.push(path.join(dir, entry.name));
+  }
+  return false;
+};
+
+/** Whether the file at `rel` in the files folder `folder` is in a git checkout: one of the folders above it, up to that one, is. */
+const inCheckout = (folder: string, rel: string) => {
+  const above = path.dirname(rel) === '.' ? [] : path.dirname(rel).split('/');
+  const dirs = [folder, ...above.map((_, n) => path.join(folder, ...above.slice(0, n + 1)))];
+  return anyOf(dirs, async (dir) => (await fs.promises.readdir(dir)).includes(GIT_NAME));
+};
+
+/**
+ * What is there now of a stray, no link followed: whether it is still what its kind says, a folder or a file; its size where it is a file;
+ * and whether a git checkout is in it, or it is in one. Rejects with what the filesystem said where it does not read.
+ * @param home The store's root folder.
+ * @param kind What it may be a stray of.
+ * @param name Its name.
+ * @param walked Whether a checkout is in the folder, where a walk just read it whole; it is walked where not given.
+ */
+export const strayLooked = async (home: string, kind: Exclude<StrayKind, 'transcript'>, name: string, walked?: boolean) => {
+  if (kind === 'step-file') {
+    const { run, folder, path: rel } = stepFileOf(name);
+    const file = (await filesNow(home, run, stepOfFolder(folder), [rel])).get(rel);
+    const checkout = file !== undefined && (await inCheckout(path.join(filesDir(home, run), folder), rel));
+    return { there: file !== undefined, checkout, size: file?.size ?? null };
+  }
+  const place = strayAt(home, kind, name);
+  const st = await orGone(fs.promises.lstat(place), undefined);
+  if (kind === 'check-closeout') return { there: st?.isFile() === true, checkout: false, size: st?.size ?? null };
+  const there = st?.isDirectory() === true;
+  return { there, checkout: there && (walked ?? (await holdsCheckout(place))), size: null };
+};
+
+/**
+ * The closeout of a check removed, one already gone taken as removed: whether it went.
+ * @param home The store's root folder.
+ * @param task The check's task.
+ */
+export const closeoutTaken = (home: string, task: string) => {
+  try {
+    fs.rmSync(checkCloseout(home, task), { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * A stray that is no step's file and no transcript removed, a folder off the thread with no link in it followed. Rejects with what the
+ * filesystem said where it would not go.
+ * @param home The store's root folder.
+ * @param kind What it is a stray of.
+ * @param name Its name.
+ */
+export const strayTaken = (home: string, kind: WholeStray, name: string) =>
+  fs.promises.rm(strayAt(home, kind, name), { recursive: true, force: true });
 
 /** The folder of a run that holds the folders its steps work in. */
 const WORK = 'work';

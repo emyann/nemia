@@ -152,7 +152,7 @@ export type {
   Usage,
 } from 'agent-runtime';
 /** What the engine's `forget` removed, or would, and its refusal by task (`engineForgetting`). */
-export { ForgetRefused, type ForgetReport, type KeptReport } from 'agent-runtime';
+export { ForgetRefused, type ForgetReport, type KeptReport, type StrayReport } from 'agent-runtime';
 /** How long after an attempt's start the engine's `say` waits for its session: what a pass that must not wait lets go by (`tellRules`). */
 export { SAY_LOOKS_MS } from 'agent-runtime';
 /** The name the engine gives a task's session, which is the name `claude agents` lists it under (`harnessWaitLine`). */

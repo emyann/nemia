@@ -812,6 +812,7 @@ export { slotsRead } from './cap/slots-read.verb.ts';
 export { PAUSE, pauseNowOf, PAUSED, RESUME } from './pause/commands.verb.ts';
 export { TIMEOUT as PAUSE_TIMEOUT } from './pause/pause-timeout.verb.ts';
 export { allowBare, disallowBare, wallNowRead } from './wall/wall.verb.ts';
+export { straysPruned } from './store-files/strays.verb.ts';
 export { passesNow } from './meter/passes.verb.ts';
 export { SERIES } from './series/commands.verb.ts';
 export { SUBSCRIBE, UNSUBSCRIBE } from './subscription/subscription.verb.ts';

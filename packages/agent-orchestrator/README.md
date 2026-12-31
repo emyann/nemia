@@ -3281,6 +3281,33 @@ reads each name of the store once, writes the size of each folder of a run at re
 run and a factory say what they hold, summed off the rows (`status.storage`; a factory's where `include=storage` asks): products,
 byproducts and uploads apart, with how many folders have no size yet. The runtime's own files are in none of the sums.
 
+**The files and the rows are made to agree by the disk sweep** (`straysSettled`, `src/store-files/strays.verb.ts`), off the names its walk
+read and none of its own. For a run at rest whose files were listed, a row whose bytes are gone reads `lost`, and `kept` again once they are
+back. Bytes no row names are a *stray*, kept as a row of `strays` and said on the feed once (`StrayFilesFound`). What is done with one is
+`strayFate`'s, proved by `contracts/stray.contract.ts`, whose first law is that nothing a row names is removed:
+
+- a file in a step's files folder, a check's closeout, the worktrees of no run, and a transcript in a factory's harness folder that no task
+  names are removed 7 days after the feed said them (`STRAY_KEPT`), counted from the finding's row and never from the file's own time, and
+  the feed says what went and its size (`StrayFilesRemoved`);
+- where a sweep's strays hold a whole run's folder, or come to more than a hundredth of the store (`STRAY_SHARE`, with 1 MiB the least), the
+  rows are likelier wrong than the files, as after the database is put back from an older copy: nothing goes by the clock, the line waits on
+  a person, and `nemia prune --strays` removes them on that person's word. It lists every stray, each the clock takes with its date, and
+  removes those it listed that wait, never one that came after;
+- what holds a git checkout, at any depth, or is in one, is never removed, by either: it is looked for again just before a removal;
+- a run's folder no row names is judged by the second sweep that meets it, since a start writes the folder before the row, and the first
+  judges no stray at all;
+- a run in play or not listed yet, a link, and everything else in the store (a factory's own files, `frozen/`, `clones/`, `caches/`,
+  `files/`, the runtime's) is never judged. Where `runs/` lists none of the runs the rows hold, as with a disk not mounted, the sweep
+  judges nothing and logs so.
+
+What the clock of a finished run's folders takes (`folderGoes`) is that clock's alone: a work folder is in a folder its run names, and a
+transcript its run's row says is there, announced or not, or whose run let its transcripts go (`letGo`), is no stray, so none is found,
+removed or read as lost for having gone.
+
+Transcripts are the runtime's to find and to remove (`strayRecords`), asked at most once an hour for the harness folders of this store's
+factories, a deleted one's among them, and never for a person's own. A finding its answer leaves out is asked for by its session, and is said
+gone only where its folder was read and no task names it.
+
 **A folder step is warned of what it leaves behind.** A file it means to keep is left in its work folder and named in its closeout, and the run
 copies it to its files folder. As the step signs off, the files in its work folder that the run did not give it (`given/`) and that no files
 folder holds as they are now are counted (`isLeftBehind`), and the step says how many there are and their size (`workLeft`), on the board, in

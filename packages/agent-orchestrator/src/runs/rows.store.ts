@@ -252,6 +252,38 @@ export const runToList = (tx: RowReads, id: string) =>
   );
 
 /**
+ * Those of the runs `ids` a row of the Run door still says, one whose own row is gone too: its asks, what was said to it, a run it started
+ * or was started by, or its deletion under way.
+ * @param tx The transaction, or the keyspace.
+ * @param ids The runs' ids.
+ */
+export const runsSaid = (tx: RowReads, ids: readonly string[]) =>
+  Effect.map(
+    tx.rows.all<{ readonly name: string }>(
+      `SELECT n.value AS name FROM json_each(?) AS n WHERE EXISTS (SELECT 1 FROM runs AS r WHERE r.namespace = '' AND r.name = n.value)
+         OR EXISTS (SELECT 1 FROM run_forgetting AS r WHERE r.namespace = '' AND r.name = n.value)
+         OR EXISTS (SELECT 1 FROM run_asks AS r WHERE r.run = n.value) OR EXISTS (SELECT 1 FROM run_said AS r WHERE r.run = n.value)
+         OR EXISTS (SELECT 1 FROM run_children AS r WHERE r.parent = n.value) OR EXISTS (SELECT 1 FROM run_children AS r WHERE r.child = n.value)`,
+      [JSON.stringify(ids)],
+    ),
+    (rows) => rows.map((row) => row.name),
+  );
+
+/**
+ * Those of the runs `ids` whose transcripts were let go once their days were over (`letGo`), not `early` by another hand.
+ * @param tx The transaction, or the keyspace.
+ * @param ids The runs' ids.
+ */
+export const runsLetGo = (tx: RowReads, ids: readonly string[]) =>
+  Effect.map(
+    tx.rows.all<{ readonly name: string }>(
+      "SELECT name FROM runs WHERE namespace = '' AND json_valid(letGo) AND letGo ->> '$.early' IS NULL AND name IN (SELECT value FROM json_each(?))",
+      [JSON.stringify(ids)],
+    ),
+    (rows) => new Set(rows.map((row) => row.name)),
+  );
+
+/**
  * A step that filed a task, as the run's record and the rows of its try say it: 1 for signed once what it named was collected, and for
  * ended once its session did; and how many of its checks ended. A check at work reads `unfinished`, as one stopped does, so that word is
  * counted once the run is over, when none is at work; and whether one is at work, which none is once the run is over. Beside them, the

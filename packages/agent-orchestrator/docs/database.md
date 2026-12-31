@@ -12,7 +12,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | --- | --- | --- | --- |
 | definition | A person, or an agent whose proposal a person approved | A file of its factory’s own files or of a repository, which git can hold. The store keeps an index of it, and a clone of the repository under `clones/`, shared by every run, which has no row. | `definitions` |
 | setting | A person, through the board or a command | A row of the database | `factories`, `access`, `retention`, `servers` |
-| record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed`, `frozen` |
+| record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed`, `frozen`, `strays` |
 | product | A step of a run, for whoever reads its work | A file under `runs/<id>/artifacts/<step>`, with a row | `product_folders`, `products` |
 | byproduct | A step or a tool as it works, for itself alone | A folder of its run, such as its worktrees, its installs, its cache and its check logs, with a row for the folder and none for a file in it. What the runtime keeps of its own has none. | `run_folders` |
 | upload | A person, who hands a file to Nemia | A file kept under its digest, with a row; or a copy in the inputs folder of a run, which has one row | `files`, `run_folders` |
@@ -41,7 +41,8 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | 30 | `run_folders` |
 | 31 | `headers_moved` |
 | 32 | `folder_retention` |
-| 33 | `deletions` |
+| 33 | `strays` |
+| 34 | `deletions` |
 
 ## access
 
@@ -825,6 +826,7 @@ The folders runs leave behind, one row for each, by its kind and its name and ne
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `run_folders_factory_index` | `factory` | no |  |
+| `run_folders_transcript_index` | `name` | no | `kind = 'transcript'` |
 | `sqlite_autoindex_run_folders_1` | `run`, `run_created`, `kind`, `name` | yes |  |
 
 ## run_forgetting
@@ -1035,6 +1037,21 @@ The store’s revision counter: its latest revision and the last revision whose 
 | --- | --- | --- | --- | --- |
 | `head` | INTEGER | no |  |  |
 | `compacted` | INTEGER | no |  |  |
+
+## strays
+
+The files and folders the store keeps that no run names, one row for each found, by its kind and its name and never its path: when the feed said it, its size, whether it waits on a person, and whether its removal has begun.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `kind` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `found_ms` | INTEGER | no |  |  |
+| `size` | INTEGER | yes |  |  |
+| `waits` | INTEGER | no |  |  |
+| `removing` | INTEGER | no | 0 |  |
 
 ## subscriptions
 

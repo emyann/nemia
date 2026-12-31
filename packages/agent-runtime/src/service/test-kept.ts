@@ -1,7 +1,7 @@
-/** The stand-in's `kept` and `removeRecords` (`testEngine`), in a file of their own: `test-engine.ts` is at its length. */
+/** The stand-in's `kept`, `removeRecords` and `strayRecords` (`testEngine`), in a file of their own: `test-engine.ts` is at its length. */
 import { Effect } from 'effect';
 import { JournalError } from '../core/engine/index.ts';
-import type { SessionRecords } from './records.ts';
+import { strayAskRefusal, type SessionRecords, type StrayReport } from './records.ts';
 import { KeptRefused, type SessionSize } from './kept.ts';
 import { recordFate } from './record-fate.ts';
 /** What `kept` reads of a task the stand-in holds: the harness it was filed on. */
@@ -94,3 +94,40 @@ export const recordsGone = (ids: readonly string[], sizes: Map<string, TestKeeps
     }
   return tasks;
 };
+
+/**
+ * A record as a test plants it for `strayRecords`: whose, where, its size and when it was last written. `left` says why it stays, the tasks
+ * that name it where any do, which is told only of a session asked for; `unlisted` that its folder is not looked in.
+ */
+export type TestStray = {
+  readonly harness: string;
+  readonly folder: string;
+  readonly sessionId: string;
+  readonly bytes: number;
+  readonly writtenAt: string;
+  readonly left?: Omit<SessionRecords['left'][number], 'path'>;
+  readonly unlisted?: boolean;
+};
+
+/**
+ * `strayRecords` over the records `strays`, which a test plants and takes away by hand: refused as the engine refuses it, else those under
+ * the folders asked, of the sessions asked where any are, and with `yes` they are no longer planted. A record's path is made up from its
+ * folder and its session.
+ * @param strays The records planted, which a removal takes from.
+ */
+export const strayRecordsVerbOf = (strays: TestStray[]) =>
+  function (folders: readonly string[], options?: { readonly sessions?: readonly string[]; readonly yes?: boolean }) {
+    const refused = strayAskRefusal([...arguments]);
+    if (refused) return Effect.fail(refused);
+    return Effect.sync(() => {
+      const under = strays.filter((s) => folders.includes(s.folder));
+      const met = under.filter((s) => !s.unlisted && (options?.sessions?.includes(s.sessionId) ?? s.left?.tasks === undefined));
+      if (options?.yes) for (const s of met) if (s.left === undefined) strays.splice(strays.indexOf(s), 1);
+      const records = met.map(({ left, unlisted: _, ...s }) => {
+        const path = `${s.folder}/${s.sessionId}.jsonl`;
+        return left === undefined ? { ...s, removed: [path], left: [] } : { ...s, bytes: 0, removed: [], left: [{ ...left, path }] };
+      });
+      const unread = [...new Set(under.filter((s) => s.unlisted).map((s) => s.folder))];
+      return { removed: options?.yes === true, records, left: unread } satisfies StrayReport;
+    });
+  };

@@ -12,7 +12,9 @@ import { productName, productsPaged } from '../src/store-files/product-list.stor
 import type { Keyspace } from '../src/keyspace/keyspace.store.ts';
 import { runPut } from '../src/runs/rows.store.ts';
 import { dropFiles } from '../src/store-files/paths.store.ts';
+import { testEngine } from 'agent-runtime/testing';
 import { aStore, ID, runOf, stepAt, storeOf, type Store } from './products-stage.ts';
+import { DAY, FIRST, plantedAt, strayLinesOf, straysFound, sweptOn } from './strays-stage.ts';
 
 const AT = '2026-12-30T10:00:00.000Z';
 const run = Effect.runPromise;
@@ -145,7 +147,70 @@ const overStore = async () => {
   return s;
 };
 
+/** The strays a kill is searched over: a file beside a step's own, and the worktrees of no run. */
+const STRAYS = [
+  { kind: 'step-file', name: `${ID}/more/stray.md`, at: `runs/${ID}/artifacts/more/stray.md` },
+  { kind: 'run-worktrees', name: 'gone', at: 'worktrees/gone' },
+] as const;
+
+/** A store whose two strays were found 8 days before, their removal marked where `marked`. */
+const strayStore = async (marked: boolean) => {
+  const s = await overStore();
+  plantedAt(s, STRAYS[0].at);
+  for (const file of ['a.md', 'make/b.md', 'make/deep/c.md']) plantedAt(s, `${STRAYS[1].at}/${file}`);
+  await sweptOn(s, testEngine(), 0);
+  const looks = STRAYS.map(({ kind, name }) => ({ kind, name, size: 5, there: true, checkout: false, unread: false }));
+  if (marked) assert.equal((await run(s.door.products.straysJudged(looks, 0, FIRST + 8 * DAY))).take.length, 2);
+  return s;
+};
+
+/** What is wrong once a sweep took the strays, null where nothing is: bytes left, a finding left, or a removal not said once of each. */
+const straysWrong = async (s: Store) => {
+  const left = STRAYS.filter(({ at }) => fs.existsSync(path.join(s.home, at)));
+  if (left.length > 0) return `${left[0]?.at} is there`;
+  if ((await straysFound(s)).length > 0) return 'a finding is left';
+  const notes = (await strayLinesOf(s)).flatMap(({ reason, note }) => (reason === 'StrayFilesRemoved' ? [note] : [])).join(' ');
+  const times = STRAYS.map(({ at }) => notes.split(at).length - 1);
+  return times.every((n) => n === 1) ? null : `said removed ${times.join(' and ')} times`;
+};
+
+/** The bytes of the strays going, their removal `marked` in their rows before or not, and a sweep of a new daemon after. */
+const straysGoing = (marked: boolean) => async () => {
+  const s = await strayStore(marked);
+  return {
+    program: () => {
+      for (const { at } of STRAYS) fs.rmSync(path.join(s.home, at), { recursive: true });
+    },
+    recovery: async () => void (await sweptOn(s, testEngine(), 8)),
+    invariant: () => straysWrong(s),
+  };
+};
+
 describe('killed at any of its writes, and finished by the next pass', () => {
+  test('a removal of strays, cut at each entry it removes, ends with the bytes gone, no finding and each said removed once', async () => {
+    await exploreKills(straysGoing(true));
+  });
+
+  test('a sweep that removes strays, cut after each of its transactions, ends the same', async () => {
+    let cuts = 0;
+    for (let n = 1, cut = true; cut; n++) {
+      const s = await strayStore(false);
+      cut = await stoppedAfter(s, n, (at) => Effect.promise(() => sweptOn(at, testEngine(), 8)));
+      await sweptOn(s, testEngine(), 8);
+      assert.equal(await straysWrong(s), null, `cut after its transaction ${n}`);
+      if (cut) cuts++;
+    }
+    assert.ok(cuts >= 4, `${cuts} cuts`);
+  });
+
+  test('REFUSED: the bytes of strays gone before their removal is marked', async () => {
+    const found = await exploreKills(straysGoing(false)).then(
+      () => 'explored',
+      (failed: unknown) => (failed instanceof NotExplored ? failed.verdict.status : Promise.reject(failed)),
+    );
+    assert.equal(found, 'broken');
+  });
+
   test('a person removing one file, cut after each of its transactions and at the file itself, ends removed and never lost', async () => {
     for (const n of [1, 2]) {
       const s = await overStore();

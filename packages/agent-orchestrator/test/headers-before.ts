@@ -54,7 +54,8 @@ const MOVES = 31;
  */
 export const beforeHeadersMoved = (home: string) => {
   const db = new DatabaseSync(keyspaceFile(home));
-  db.exec('DROP TABLE IF EXISTS rebuild_owed; DROP TABLE factory_deletions; DROP TABLE retention');
+  db.exec('DROP TABLE IF EXISTS rebuild_owed; DROP TABLE retention; DROP TABLE strays; DROP INDEX run_folders_transcript_index');
+  db.exec('DROP TABLE factory_deletions');
   db.exec('DROP INDEX product_folders_gone_index; DROP INDEX product_folders_former_index');
   db.exec('ALTER TABLE product_folders DROP COLUMN run_gone; ALTER TABLE product_folders DROP COLUMN former_factory');
   db.exec('ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before');

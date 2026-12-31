@@ -319,6 +319,15 @@ export const runInPlayFixes = (run: string) =>
     { name: 'End the run first', acts: [{ command: 'cancel', args: { runId: { value: run } } }] },
   ]);
 
+/** Files no run names, which only a person lets go: the command that lists them and asks. */
+export const strayFixes = () =>
+  served([
+    {
+      name: 'Have a person remove them',
+      acts: [{ command: 'prune', args: { strays: { value: true } } }],
+    },
+  ]);
+
 /** No product of the name given: words, since a list is read to find another. */
 export const noProductFixes = () =>
   served([{ name: 'Name another file', hint: 'List the products again, of its run or its factory, and take the name the list gives.' }]);

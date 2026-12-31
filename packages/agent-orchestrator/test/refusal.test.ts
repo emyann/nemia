@@ -294,9 +294,12 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * It is six more in each for the variables a step, a command and a check are given: `workflow/step-env.ts`, which reads a step's `env:`,
  * `variables/variable.ts`, which judges each variable, and `secret/index.ts`, the face they read a reference through, with its
  * `reference.ts`, `step-uses.ts` and `awaited.ts`: all pure, and touching no disk.
+ *
+ * `agent-orchestrator/run` is one more for `feed/stray-line.ts`, the feed's line of the files no run names, which the feed's face gives:
+ * pure, importing the feed's own two files.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 399, effect: 15 },
+  'agent-orchestrator/run': { all: 400, effect: 15 },
   'agent-orchestrator/workflow': { all: 309, effect: 15 },
 };
 

@@ -257,6 +257,7 @@ describe('the endpoints a session is refused unless a role grants them: every no
       'POST runs.cancel',
       'POST runs.exec',
       'POST runs.prune',
+      'POST server.pruneStrays',
       'POST session.signIn',
       'POST skills.create',
       'POST skills.read',

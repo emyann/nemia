@@ -19,8 +19,8 @@ import type { Run } from '../record/record.ts';
 import { trustFolder, untrustFolder } from '../runtime-client.ts';
 import type { StepSpec } from '../workflow.ts';
 import { homeTrustRefused, homeUntrustRefused } from './trust.ts';
-import { harnessFolderFor, harnessFolderOf } from '../factory/harness-folder/harness-folder.ts';
-import { factoriesDirAt } from '../factory/door/factories.store.ts';
+import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
+import { harnessFoldersAt } from '../factory/harness-folder/harness-folders.store.ts';
 
 /** The words of what a write threw. */
 const threwWords = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -58,17 +58,10 @@ export function trustRunHome(home: string, run: Pick<Run, 'id' | 'frozenHome' | 
   return undefined;
 }
 
-/**
- * The harness folders of `harness` that are there, one for each named factory that has one: where a run's trust may be kept besides
- * the harness's own file.
- */
-const harnessFoldersAt = (home: string, harness: string) => {
+/** The harness folders a run's trust may be kept in besides the harness's own file; none where they do not read. */
+const keptFolders = (home: string, harness: string) => {
   try {
-    return fs
-      .readdirSync(factoriesDirAt(home), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => harnessFolderOf(home, entry.name, harness))
-      .filter((folder) => fs.existsSync(folder));
+    return harnessFoldersAt(home, harness).map(({ folder }) => folder);
   } catch {
     return [];
   }
@@ -93,7 +86,7 @@ function takenBack(home: string, folders: readonly string[]) {
   const left: string[] = [];
   for (const harness of HARNESSES)
     for (const folder of folders) {
-      for (const kept of [undefined, ...harnessFoldersAt(home, harness)]) {
+      for (const kept of [undefined, ...keptFolders(home, harness)]) {
         const refused = untrustedIn(harness, folder, kept);
         if (refused !== undefined) left.push(refused);
       }

@@ -5908,3 +5908,29 @@ Tested in `test/walled-git.boundary.test.ts`, `test/walled-grants.boundary.test.
 `test/lifecycle.test.ts`, and the templates' `test/refresh.boundary.test.ts`.
 
 What it leaves: on Linux, `packed-refs` replaced on the host while a session works is held from that session no longer.
+
+## Shipped: git on the host follows no link a session made (2026-12-31)
+
+A walled session writes parts of git's folders and could leave a link there in place of a file. Git on the host, outside the wall, then
+wrote the file the link names, anywhere the person can write.
+
+- **Which files git writes through a link**, measured with git 2.43: `index` (a plain `status` too), `logs/**`, `COMMIT_EDITMSG`,
+  `FETCH_HEAD`, `gc.pid`, `packed-refs`, `shallow`, `MERGE_RR`, `rr-cache`, and what is under a linked folder of `refs` or `objects`. It
+  replaces `ORIG_HEAD`, `MERGE_HEAD` and `MERGE_MSG`. The host refuses a link at any of them, since the list is git's to change.
+- **Asked at the one place every git passes**: `hostGit` in the place (`place/git/links.ts`, `contracts/git-links.contract.ts`), `gitEnv` in
+  the landing's programs (`packages/templates/programs/landing/links.ts`). Git that only reads is never refused, and runs with
+  `GIT_OPTIONAL_LOCKS=0`. The refusal names the link and what a person types to remove it.
+- **Refused, not removed**: a link may be a person's, and what it leads to is worth reading first.
+- **Logs are not turned off**: with `core.logAllRefUpdates=false` git still appends to a log that is there.
+- **The look is scoped**: another run's branches and logs are not entered, and the remote's only before a fetch or a push. On a clone of
+  1,108 remote branches it takes about 5 ms before a commit and 15 to 28 ms before a fetch, the thread free where the ask is not a
+  held one.
+- **The logs are granted as the branches are**: a session writes its own run's, and reads those of other runs, of the base and of the
+  checkout's `HEAD` (`contracts/git-access.contract.ts`).
+
+Tested in `test/git-place-verbs.boundary.test.ts`, `test/walled-git.boundary.test.ts`, `test/walled-grants.boundary.test.ts`, and the
+templates' `test/refresh.boundary.test.ts`.
+
+What it leaves: a check before git starts can be raced by a session at work. On a branch's log, 40 of 69 commits made while a loop swapped
+the link wrote through it. That log is now read-only to other runs; the logs of the remote's branches and the folders of `objects` are
+not, since a fetch and a commit write them. Only the host's git behind the wall closes that.

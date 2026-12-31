@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Effect } from 'effect';
+import { linkLook, lookedNow } from '../place/git/links.ts';
 import { gitPlace } from '../place/git/place.ts';
 import type { PlaceOutcome, PlaceVerb } from '../src/runner.ts';
 import { unknownHoles } from '../src/place/place.ts';
@@ -644,7 +646,7 @@ const besideIn = (home: string, workspace: string, config?: string, run: string 
 
 /**
  * What `beside` answers of git's shared folder `shared`, and of a worktree's `own` inside it: written, but for what git obeys and the
- * branches that are not those of `run`, no run's where none is given.
+ * branches, with their logs, that are not those of `run`, no run's where none is given.
  */
 const keptIn = (shared: string, own?: string, run?: string) => {
   const read = (dir: string, names: readonly string[]) => names.map((name) => ({ path: path.join(dir, name), access: 'read' }));
@@ -652,8 +654,14 @@ const keptIn = (shared: string, own?: string, run?: string) => {
     { path: shared, access: 'write' },
     { path: path.join(shared, 'objects'), access: 'write' },
     ...read(shared, ['objects/info', 'config', 'config.worktree', 'hooks', 'info', 'modules', 'remotes', 'branches', 'worktrees']),
-    ...read(shared, ['packed-refs', ...(run ? ['HEAD', 'refs/heads'] : ['refs/heads/wf'])]),
-    ...(run ? [{ path: path.join(shared, 'refs/heads/wf', run), access: 'write' }] : []),
+    ...read(shared, ['packed-refs', ...(run ? ['HEAD', 'refs/heads'] : ['refs/heads/wf', 'logs/refs/heads/wf'])]),
+    ...(run
+      ? [
+          { path: path.join(shared, 'refs/heads/wf', run), access: 'write' },
+          ...read(shared, ['logs/HEAD', 'logs/refs/heads']),
+          { path: path.join(shared, 'logs/refs/heads/wf', run), access: 'write' },
+        ]
+      : []),
     ...(own ? [{ path: own, access: 'write' }, ...read(own, ['commondir', 'gitdir', 'config.worktree'])] : []),
   ];
 };
@@ -837,33 +845,39 @@ test('REFUSED: make over a branch of the run that is another name of the base, o
   assert.equal(answerOf(run('make', { ...request, from: later })).branch, 'wf/r-1/build', 'and is made once it is gone');
 });
 
-/** What a session leaves among the refs of the remote, so that a fetch would move a branch here. */
-const FETCHED_INTO: readonly { name: string; left: (clone: string) => void }[] = [
+/** What a session leaves among the refs of the remote, so that a fetch would move a branch here, and how each verb's outcome says it. */
+const FETCHED_INTO: readonly {
+  name: string;
+  left: (clone: string) => void;
+  said: (outcome: PlaceOutcome<'follow' | 'fetch'>) => string | undefined;
+}[] = [
   {
     name: 'a link in place of the folder of the remote',
-    left: (clone) => {
-      fs.rmSync(refFile(clone, 'refs/remotes/origin'), { recursive: true });
-      fs.symlinkSync(refFile(clone, 'refs/heads'), refFile(clone, 'refs/remotes/origin'));
-    },
+    left: (clone) => linkedTo(refFile(clone, 'refs/remotes/origin'), refFile(clone, 'refs/heads')),
+    said: refusalOf,
   },
   {
     name: "a remote's branch that is another name of one here",
     left: (clone) => leads(clone, 'refs/remotes/origin/main', 'refs/heads/kept'),
+    said: (outcome) => {
+      const answer = answerOf(outcome);
+      assert.equal(answer.state, 'unfetched');
+      return 'message' in answer ? answer.message : undefined;
+    },
   },
 ];
 
 describe('no fetch moves a branch here through a ref a session left', () => {
-  for (const { name, left } of FETCHED_INTO)
-    test(`follow and fetch are unfetched over ${name}, and say which to remove`, () => {
+  for (const { name, left, said } of FETCHED_INTO)
+    test(`follow and fetch read nothing over ${name}, and say which to remove`, () => {
       const { clone, from } = behindOrigin();
       git(clone, 'branch', 'kept');
       git(clone, 'pack-refs', '--all');
       git(clone, 'update-ref', 'refs/heads/main', from);
       left(clone);
       for (const verb of ['follow', 'fetch'] as const) {
-        const answer = answerOf(run(verb, { repo: clone }));
-        assert.equal(answer.state, 'unfetched');
-        assert.ok('message' in answer && answer.message.includes("(rm '"), JSON.stringify(answer));
+        const words = said(run(verb, { repo: clone }));
+        assert.ok(words?.includes("(rm '"), words);
         assert.deepEqual([git(clone, 'rev-parse', 'refs/heads/main'), git(clone, 'rev-parse', 'refs/heads/kept')], [from, from]);
       }
     });
@@ -890,7 +904,7 @@ test("remove deletes a run's branches and then its folder, keeps one checked out
   assert.ok(first.kept[0]?.said.includes(at), JSON.stringify(first.kept));
   assert.ok(fs.existsSync(refFile(dir, 'refs/heads/wf/r-1')), 'its folder stands while a branch does');
   assert.deepEqual(answerOf(run('remove', { repo: dir, workspaces: [at], branches: ['wf/r-1/build'] })).deleted, ['wf/r-1/build']);
-  assert.equal(fs.existsSync(refFile(dir, 'refs/heads/wf/r-1')), false);
+  for (const folder of ['refs/heads/wf/r-1', 'logs/refs/heads/wf/r-1']) assert.equal(fs.existsSync(refFile(dir, folder)), false, folder);
   assert.deepEqual([inodes(), git(dir, 'rev-parse', 'main')], before);
 });
 
@@ -935,9 +949,190 @@ test('beside makes the file that holds the folder of branches in place of a link
   }
   assert.deepEqual([git(dir, 'rev-parse', 'main'), fs.readFileSync(outside, 'utf8')], [base, 'mine\n']);
   assert.equal(fs.existsSync(path.join(home, 'nowhere')), false);
-  linkedTo(path.dirname(held), refFile(dir, 'refs/heads/wf/r-9'));
-  const linked = refusalOf(gitPlace({ env: { ...ENV, HOME: home } }).askNow('beside', { workspace: at, run: 'r-1' }));
-  assert.ok(linked.includes(path.dirname(held)), linked);
+  for (const made of [
+    'refs/heads/wf/r-1',
+    'logs/refs/heads/wf/r-1',
+    'logs/HEAD',
+    'packed-refs',
+    'config.worktree',
+    'worktrees/build/config.worktree',
+  ]) {
+    const entry = refFile(dir, made);
+    const was = `${entry}.was`;
+    fs.renameSync(entry, was);
+    fs.symlinkSync(path.join(home, 'nowhere'), entry);
+    const linked = refusalOf(gitPlace({ env: { ...ENV, HOME: home } }).askNow('beside', { workspace: at, run: 'r-1' }));
+    assert.ok(linked.includes(`(rm '${entry}')`), linked);
+    assert.equal(fs.existsSync(path.join(home, 'nowhere')), false, made);
+    fs.rmSync(entry);
+    fs.renameSync(was, entry);
+  }
+});
+
+/** An outside file that holds `text`, and a link to it, or to a file not there beside it, in place of `file`. */
+const outsideOf = (file: string, text: string | Buffer = 'mine\n') => {
+  const at = path.join(fs.realpathSync(scratch('wf-git-outside-')), 'outside');
+  fs.writeFileSync(at, text);
+  const before = fs.readFileSync(at);
+  return {
+    linked: () => linkedTo(file, at),
+    leadsNowhere: () => linkedTo(file, `${at}.none`),
+    untouched: () => assert.deepEqual([fs.readFileSync(at), fs.existsSync(`${at}.none`)], [before, false], `written through ${file}`),
+  };
+};
+
+describe('REFUSED: a handoff over a link a session left in place of a file git writes, which it writes nothing through', () => {
+  for (const name of [
+    'logs/refs/heads/wf/r-1/build',
+    'worktrees/build/logs/HEAD',
+    'worktrees/build/index',
+    'worktrees/build/COMMIT_EDITMSG',
+  ])
+    test(`${name}: the outside file is as it was, and once the link is removed the handoff commits`, () => {
+      const dir = repository();
+      const { at, made } = cutIn(dir);
+      made();
+      const file = refFile(dir, name);
+      const outside = outsideOf(file, name.endsWith('index') ? fs.readFileSync(file) : undefined);
+      fs.writeFileSync(path.join(at, 'f'), 'left\n');
+      const asked = () => run('handoff', { workspace: at, step: 'build', why: '', run: 'r-1' });
+      for (const link of [outside.linked, outside.leadsNowhere]) {
+        link();
+        const outcome = asked();
+        outside.untouched();
+        assert.ok(refusalOf(outcome).includes(`(rm '${file}')`), refusalOf(outcome));
+      }
+      typed(refusalOf(asked()));
+      assert.equal(typeof answerOf(asked()).commit, 'string');
+      assert.equal(git(at, 'show', 'HEAD:f'), 'left');
+      outside.untouched();
+    });
+});
+
+test('REFUSED: a handoff on a HEAD that leads to the branch of the run through another ref, over a link at the log of that branch', () => {
+  const dir = repository();
+  const { at, made } = cutIn(dir);
+  made();
+  fs.writeFileSync(refFile(dir, 'worktrees/build/HEAD'), 'ref: refs/x\n');
+  fs.writeFileSync(refFile(dir, 'refs/x'), 'ref: refs/heads/wf/r-1/build\n');
+  const outside = outsideOf(refFile(dir, 'logs/refs/heads/wf/r-1/build'));
+  outside.linked();
+  fs.writeFileSync(path.join(at, 'f'), 'left\n');
+  assert.ok(refusalOf(run('handoff', { workspace: at, step: 'build', why: '', run: 'r-1' })));
+  outside.untouched();
+});
+
+describe('REFUSED: a commit over a link at a log git opens, however it comes to open it', () => {
+  const kept = (dir: string) => ({ shared: path.join(dir, '.git'), own: path.join(dir, '.git/worktrees/build') });
+
+  for (const through of ['refs/x', 'refs/remotes/origin/x', 'refs/worktree/x'])
+    for (const linked of [through, 'refs/heads/wf/r-1/build'])
+      test(`HEAD leads through ${through}, the link at the log of ${linked}`, () => {
+        const dir = repository();
+        cutIn(dir).made();
+        const of = (ref: string) => (ref.startsWith('refs/worktree/') ? `worktrees/build/${ref}` : ref);
+        const logOf = (ref: string) => (ref.startsWith('refs/worktree/') ? `worktrees/build/logs/${ref}` : `logs/${ref}`);
+        for (const [file, says] of [
+          [refFile(dir, 'worktrees/build/HEAD'), through],
+          [refFile(dir, of(through)), 'refs/heads/wf/r-1/build'],
+        ] as const) {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, `ref: ${says}\n`);
+        }
+        assert.equal(lookedNow(linkLook(kept(dir), ['commit'])), undefined);
+        const log = refFile(dir, logOf(linked));
+        fs.mkdirSync(path.dirname(log), { recursive: true });
+        outsideOf(log).linked();
+        assert.ok(lookedNow(linkLook(kept(dir), ['commit']))?.includes(log));
+      });
+
+  test('a folder renamed in other letters, on a disk that takes them for the same', () => {
+    const dir = repository();
+    cutIn(dir).made();
+    const { own } = kept(dir);
+    outsideOf(path.join(own, 'logs/HEAD')).linked();
+    const look = linkLook(kept(dir), ['commit']);
+    let at = look.next();
+    while (!at.done)
+      at = look.next(
+        at.value.map((asked) =>
+          fs.existsSync(asked)
+            ? fs.readdirSync(asked, { withFileTypes: true }).map((e) => ({
+                name: asked === own ? e.name.toUpperCase() : e.name,
+                kind: e.isSymbolicLink() ? 'link' : e.isDirectory() ? 'folder' : 'other',
+              }))
+            : [],
+        ),
+      );
+    assert.ok(at.value?.includes(path.join(own, 'logs/HEAD')));
+  });
+});
+
+test('REFUSED: a merge that conflicts, a fetch and a trial, over a link where git keeps conflicts, logs of the remote or objects', async () => {
+  const outside = fs.realpathSync(scratch('wf-git-outside-'));
+  const dir = repository();
+  const [one, two] = ['one', 'two'].map((name) => (branched(dir, name, 'f', `${name}\n`), name)) as [string, string];
+  linkedTo(refFile(dir, 'rr-cache'), outside);
+  const merged = run('make', { ...cutIn(dir).request, also: [one, two] });
+  assert.deepEqual(fs.readdirSync(outside), [], 'no conflict is kept there');
+  assert.ok(refusalOf(merged).includes(refFile(dir, 'rr-cache')), refusalOf(merged));
+  fs.rmSync(refFile(dir, 'rr-cache'));
+
+  const folders = Array.from({ length: 256 }, (_, i) => refFile(dir, `objects/${i.toString(16).padStart(2, '0')}`));
+  for (const folder of folders) if (!fs.existsSync(folder)) fs.symlinkSync(outside, folder);
+  const tried = run('trial', { repo: dir, trials: [{ onto: one, branch: two }] });
+  assert.deepEqual(fs.readdirSync(outside), [], 'no object is made there');
+  assert.ok(refusalOf(tried).includes(refFile(dir, 'objects/')), refusalOf(tried));
+
+  const { clone } = behindOrigin();
+  const log = refFile(clone, 'logs/refs/remotes/origin/main');
+  const logged = outsideOf(log);
+  for (const link of [logged.linked, logged.leadsNowhere]) {
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    link();
+    const place = gitPlace({ env: ENV });
+    for (const outcome of [place.askNow('follow', { repo: clone }), await Effect.runPromise(place.ask('follow', { repo: clone }))]) {
+      logged.untouched();
+      assert.ok(refusalOf(outcome).includes(`(rm '${log}')`), refusalOf(outcome));
+    }
+  }
+});
+
+test('REFUSED: a git that writes, where a folder a link could be in cannot be listed, naming it', () => {
+  const { clone } = behindOrigin();
+  const closed = refFile(clone, 'logs/refs/remotes/origin');
+  fs.mkdirSync(closed, { recursive: true });
+  fs.chmodSync(closed, 0o300);
+  const words = refusalOf(run('follow', { repo: clone }));
+  fs.chmodSync(closed, 0o700);
+  assert.ok(words.includes(`'${closed}'`), words);
+});
+
+test('inventory over a worktree whose index is a link answers, and writes nothing through it', () => {
+  const dir = repository();
+  const { at, made } = cutIn(dir);
+  made();
+  const index = refFile(dir, 'worktrees/build/index');
+  const outside = outsideOf(index, fs.readFileSync(index));
+  outside.linked();
+  fs.utimesSync(path.join(at, 'f'), 1, 1);
+  assert.equal(answerOf(run('inventory', { repo: dir, under: path.dirname(at), run: 'r-1', base: 'main' })).workspaces.length, 1);
+  outside.untouched();
+});
+
+test("a link among another run's branches and logs, a person's folder of hooks that is one, and those in a folder git does not write stop nothing", () => {
+  const dir = repository();
+  const outside = fs.realpathSync(scratch('wf-git-outside-'));
+  git(dir, 'branch', 'wf/r-9/run');
+  for (const name of ['logs/refs/heads/wf/r-9/run', 'refs/heads/wf/r-9/part', 'hooks', 'nemia/build/config']) {
+    fs.mkdirSync(path.dirname(refFile(dir, name)), { recursive: true });
+    linkedTo(refFile(dir, name), outside);
+  }
+  const { at, made } = cutIn(dir);
+  assert.equal(made().branch, 'wf/r-1/build');
+  fs.writeFileSync(path.join(at, 'f'), 'left\n');
+  assert.equal(typeof answerOf(run('handoff', { workspace: at, step: 'build', why: '', run: 'r-1' })).commit, 'string');
+  assert.deepEqual(fs.readdirSync(outside), []);
 });
 
 test("beside of a checkout names git's folder inside it and a configuration of the person's that lies there, to read; one that is a link is refused", () => {

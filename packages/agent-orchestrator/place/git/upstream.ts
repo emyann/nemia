@@ -1,8 +1,8 @@
 /**
  * The branch of a remote that a branch follows (git's upstream), and its fetch: what `follow` brings a checkout up to, `fetch` reads
  * alone and `locate` answers the base branch from. The remote is read with the machine's own credentials, and only the one branch of it;
- * a fetch moves git's record of the remote and no checkout. None is made while a ref outside the branches leads to one (`strayUnder`),
- * which the fetch would move.
+ * a fetch moves git's record of the remote and no checkout. None is made while a ref outside the branches leads by name to one
+ * (`strayUnder`), which the fetch would move.
  */
 import { sharedOf } from './host.ts';
 import { failedWords, gitSays, printed } from './git.ts';

@@ -1,6 +1,7 @@
 /**
  * What a walled session may do to an entry of the folders git keeps a repository in: the names git obeys are read, and the branches that
- * are not its run's, every other is written (`contracts/git-access.contract.ts`). `beside` names each of `namedFor` to the filing.
+ * are not its run's with their logs, every other is written (`contracts/git-access.contract.ts`). `beside` names each
+ * of `namedFor` to the filing.
  */
 import type { GitAccessOf, GitEntry } from '../../contracts/git-access.contract.ts';
 
@@ -15,11 +16,17 @@ const SHARED: readonly string[] = ['hooks', 'info', 'modules', 'worktrees', 'obj
 /** The folder that holds the branches of every run. */
 export const EVERY_RUN = 'refs/heads/wf';
 
-/** The entries that hold branches of more runs than one: the file git packs them into, and the folder of every run's. */
-const RUNS: readonly string[] = ['packed-refs', EVERY_RUN];
+/**
+ * The folder of the logs of the branches in the folder `refs`: git appends to each as its branch moves.
+ * @param refs A folder of branches, from the shared one, such as `refs/heads`.
+ */
+export const logsOf = (refs: string) => `logs/${refs}`;
 
-/** The entries that hold the base branch, or say which it is. */
-const BASE: readonly string[] = ['HEAD', 'refs/heads'];
+/** The entries that hold branches of more runs than one, or their logs: the file git packs them into, and the folder of every run's. */
+const RUNS: readonly string[] = ['packed-refs', EVERY_RUN, 'logs/refs/heads/wf'];
+
+/** The entries that hold the base branch or its log, or say which branch it is. */
+const BASE: readonly string[] = ['HEAD', 'refs/heads', 'logs/HEAD', 'logs/refs/heads'];
 
 /**
  * Whether a session writes `entry` of git's folders or only reads it.
@@ -45,8 +52,9 @@ export const namedFor = (ours: string | null) =>
     ...['objects', 'objects/info', 'config', 'config.worktree', 'hooks', 'info', 'modules', 'remotes', 'branches', 'worktrees'].map(
       (name) => ({ folder: 'shared', name }) as const,
     ),
-    ...['packed-refs', ...(ours === null ? [EVERY_RUN] : ['HEAD', 'refs/heads', ours])].map(
-      (name) => ({ folder: 'shared', name }) as const,
-    ),
+    ...[
+      'packed-refs',
+      ...(ours === null ? [EVERY_RUN, logsOf(EVERY_RUN)] : ['HEAD', 'refs/heads', ours, 'logs/HEAD', logsOf('refs/heads'), logsOf(ours)]),
+    ].map((name) => ({ folder: 'shared', name }) as const),
     ...['commondir', 'gitdir', 'config', 'config.worktree'].map((name) => ({ folder: 'own', name }) as const),
   ] satisfies readonly GitEntry[];

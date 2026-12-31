@@ -389,7 +389,7 @@ spec:
 ```
 
 - `resourceNames` lists the Secrets it may set. Leave it empty and it may set every Secret of the factory.
-- **Only a person can approve an add-on with a role that sets Secrets.** The approval says so.
+- **Only a person can approve a template or an add-on with a role that sets Secrets**, and only from its preview, which says so.
 - **It can't read a value back.** To let it see which keys are set, add `get` on `secrets`.
 - **The settings page says who set each key**, so you can tell the program's from yours.
 - **A program that uses the token keeps the old value until it starts again.** Steps and checks take the new one the next time they start.

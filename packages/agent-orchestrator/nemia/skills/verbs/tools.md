@@ -296,10 +296,11 @@ Its arguments:
     a git URL, cloned; each writable one trusted for its steps unless --no-trust;
     with --template, made from a template that passes its check, its settings
     given with --set; the daemon renders its tree; a template a catalog
-    lists is made only by the --plan its --dry-run printed
+    lists, or one with a role that sets Secrets, is made only by the --plan
+    its --dry-run printed
 ```
 
-Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read, and made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).
+Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read. It, and any template that brings a role that sets the factory's Secrets, is made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).
 
 Calls `POST /api/factories`.
 
@@ -311,7 +312,7 @@ Its arguments:
 - template (--template at a shell): The template to make the factory from; none files it by hand.
 - sets (--set at a shell): The template's settings as `--set` words, `<key>=<value>`; asked only with a template.
 - noTrust (--no-trust at a shell): Whether to leave its places untrusted.
-- plan (--plan at a shell): The digest the preview of a template a catalog lists printed: that template is made only by the plan previewed.
+- plan (--plan at a shell): The digest its preview printed: a template a catalog lists, or one that brings a role that sets the factory's Secrets, is made only by the plan previewed.
 
 ## factory_adopt
 

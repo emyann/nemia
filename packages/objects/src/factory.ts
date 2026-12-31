@@ -674,7 +674,8 @@ export const FactoryCreate = Schema.Struct({
   noTrust: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether to leave its places untrusted.' })),
   plan: Schema.optionalKey(
     Schema.String.annotate({
-      description: 'The digest the preview of a template a catalog lists printed: that template is made only by the plan previewed.',
+      description:
+        "The digest its preview printed: a template a catalog lists, or one that brings a role that sets the factory's Secrets, is made only by the plan previewed.",
     }),
   ),
 });

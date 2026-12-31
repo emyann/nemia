@@ -731,7 +731,8 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                a git URL, cloned; each writable one trusted for its steps unless --no-trust;
                                with --template, made from a template that passes its check, its settings
                                given with --set; the daemon renders its tree; a template a catalog
-                               lists is made only by the --plan its --dry-run printed
+                               lists, or one with a role that sets Secrets, is made only by the --plan
+                               its --dry-run printed
                                reads with --dry-run; asked every time without it
                                each tool's words: tools.md#factory_add
                                on the port: factory_add

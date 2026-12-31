@@ -38,7 +38,7 @@ import { filedByAPerson } from './filer.verb.ts';
 import { Clock, Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
-import { installedBy, runsOrGiven, type Installed } from './installed.ts';
+import { givesSecretsWrite, installedBy, runsOrGiven, type Installed } from './installed.ts';
 import { breaksSaid, installsSaid, movesSaid, personSaid, rewritesSaid, suggestsSaid, unwalledSaid } from './plan-said.verb.ts';
 import { addOnMoves, renamesSince, sameAccepts, type AddOnMove } from '../applied/packages.ts';
 import {
@@ -482,19 +482,33 @@ const personOnlyOf = (asked: Asked) =>
 
 /**
  * Whether the upgrade `asked` as `args` give it is held to its preview's `--plan`: for the reasons `planReasons` says, and besides where
- * it takes a catalog's template that runs something new, and nobody vouched for the catalog (`planAskedOf`).
+ * it takes a catalog's template that runs something new, and nobody vouched for the catalog, or brings a role that sets the factory's
+ * Secrets, whatever its template (`planAskedOf`).
  */
-const planRequired = (asked: Asked, args: Args) =>
-  planAskedOf({
+const planRequired = (asked: Asked, args: Args) => {
+  const installs = installsNew(asked);
+  return planAskedOf({
     write: 'upgrade',
     catalog: asked.at.from !== undefined,
     trust: asked.at.from === undefined ? null : asked.trust,
-    runs: asked.at.from !== undefined && runsOrGiven(installsNew(asked)),
+    runs: asked.at.from !== undefined && runsOrGiven(installs),
+    setsSecrets: givesSecretsWrite(installs),
     otherwise: planReasons(asked, args),
   });
+};
+
+/** What the upgrade `asked` as `args` give it does that a person previews first (`planRequired`), as its refusal says it. */
+const plannedWhy = (asked: Asked, args: Args) => {
+  const { name } = asked.factory;
+  if (asked.switched !== undefined)
+    return `switches ${name} from ${asked.switched.from} onto ${asked.switched.to}, another template, with no common base`;
+  if (givesSecretsWrite(installsNew(asked))) return `brings a role that sets ${name}'s Secrets`;
+  if (planReasons(asked, args)) return `rewrites ${name}'s settings or its add-ons`;
+  return `runs something new from ${asked.source}, a catalog's template nobody vouched for`;
+};
 
 /**
- * The upgrade `asked`, held to the plan a person previewed: refused where it changes the factory's settings and no `--plan` is given
+ * The upgrade `asked`, held to the plan a person previewed: refused where it needs one (`planRequired`) and no `--plan` is given
  * (`Invalid`), and where a `--plan` given is not the plan of the upgrade now (`Conflict`); each naming the preview to run.
  */
 function planHeld(home: string, asked: Asked, args: Args, verb: string, notDone: string) {
@@ -502,7 +516,7 @@ function planHeld(home: string, asked: Asked, args: Args, verb: string, notDone:
   if (plan === undefined) {
     if (!planRequired(asked, args)) return asked;
     throw new Invalid({
-      message: `${verb}: this upgrade ${asked.switched === undefined ? (planReasons(asked, args) ? `rewrites ${asked.factory.name}'s settings or its add-ons` : `runs something new from ${asked.source}, a catalog's template nobody vouched for`) : `switches ${asked.factory.name} from ${asked.switched.from} onto ${asked.switched.to}, another template, with no common base`}, so it files only a plan a person previewed. ${notDone}`,
+      message: `${verb}: this upgrade ${plannedWhy(asked, args)}, so it files only a plan a person previewed. ${notDone}`,
       details: { kind: 'Factory', name: asked.factory.name, remedies: previewFixes(asOf(asked.factory.name, args)) },
     });
   }

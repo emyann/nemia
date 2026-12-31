@@ -1,6 +1,6 @@
 /**
  * A step's and a check's `env:` read from its file and written back from a draft. Which variable is refused is proved
- * (`contracts/variable-refusal.contract.ts`); this holds that each place that may name one asks that judge, and that the others refuse the
+ * (`contracts/step-variable.contract.ts`); this holds that each place that may name one asks that judge, and that the others refuse the
  * key.
  */
 import { describe, test } from 'vitest';
@@ -38,6 +38,13 @@ describe('env: in a file', () => {
       'checks.ci.env',
       'a check that waits on a condition, which runs nothing',
       `place: git\nchecks:\n  - name: ci\n    condition: ci\n    ${WRITTEN.replaceAll('\n', '\n    ')}`,
+    ],
+    ['env.LD_PRELOAD', "a variable the system's loader reads, on a session", 'place: git\nenv: { LD_PRELOAD: /tmp/a.so }'],
+    ['env.LD_LIBRARY_PATH', 'one on a command node', 'place: git\nafter: work\nrun: npm test\nenv: { LD_LIBRARY_PATH: /tmp }', 'command'],
+    [
+      'checks.lint.env.DYLD_INSERT_LIBRARIES',
+      'one on a check',
+      'place: git\nchecks:\n  - name: lint\n    run: npm run lint\n    env: { DYLD_INSERT_LIBRARIES: /tmp/a.so }',
     ],
     ['env', 'a node that starts nothing', `after: verify\nwaitsFor: [ready]\n${WRITTEN}`, 'wait'],
   ] as const)

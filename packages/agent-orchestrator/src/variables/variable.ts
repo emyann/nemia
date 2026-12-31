@@ -42,6 +42,13 @@ export const cacheEnv = (cache: string) => ({ npm_config_cache: path.join(cache,
 /** The variables Nemia sets itself on a check, a command node or a command asked in a run's folder, besides its own `WF_…`. */
 const COMMAND_VARIABLES: readonly string[] = Object.keys(cacheEnv('/'));
 
+/**
+ * Why a variable the system's loader reads is never taken: it loads code into whatever starts the process, the program that builds its
+ * wall first of all, before the wall stands. Undefined for any other.
+ */
+const loaderOwned = (name: string) =>
+  /^(LD|DYLD)_/.test(name) ? "The system's loader reads it before the step's wall stands. Delete the line" : undefined;
+
 /** What else gives the process of an `env:` a variable. */
 export type VariablesBeside = {
   /** Why what runs the process sets the variable `name` itself, with what to do; undefined where it does not. */
@@ -53,7 +60,9 @@ export type VariablesBeside = {
 /** What gives a variable to a check, a command node or a command asked in a run's folder: Nemia alone, and no harness's block. */
 export const COMMAND_BESIDE: VariablesBeside = {
   owned: (name) =>
-    COMMAND_VARIABLES.includes(name) ? 'Nemia sets it on every command, to the cache the command may write. Delete the line' : undefined,
+    COMMAND_VARIABLES.includes(name)
+      ? 'Nemia sets it on every command, to the cache the command may write. Delete the line'
+      : loaderOwned(name),
   beside: [],
 };
 
@@ -71,7 +80,7 @@ export const variablesBeside = (step: {
   const harness = step.harness ?? DEFAULT_HARNESS;
   const knobs = Object.hasOwn(HARNESS_KNOBS, harness) ? HARNESS_KNOBS[harness] : undefined;
   return {
-    owned: (name) => (knobs === undefined ? undefined : passRefusal(knobs, 'env', name)?.message),
+    owned: (name) => loaderOwned(name) ?? (knobs === undefined ? undefined : passRefusal(knobs, 'env', name)?.message),
     beside: Object.keys(step.passed?.env ?? {}),
   } satisfies VariablesBeside;
 };

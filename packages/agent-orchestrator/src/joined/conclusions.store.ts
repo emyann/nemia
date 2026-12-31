@@ -3,11 +3,9 @@
  * concluded. Written whole before the join is marked passed, and read by every try of the steps right after it, so a part retried or
  * forgotten later changes nothing of what they are told.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { Option, Schema } from 'effect';
 import type { JoinedParts, ParentCloseout } from '../brief/index.ts';
-import { artifactsDir } from '../store-files/paths.store.ts';
+import { partsText, partsWritten } from '../store-files/step-files.store.ts';
 import type { Run } from '../record/record.ts';
 
 const Account = Schema.Struct({ name: Schema.String, summary: Schema.String, output: Schema.Record(Schema.String, Schema.Unknown) });
@@ -36,32 +34,15 @@ export type Conclusions = typeof Conclusions.Type;
 
 const conclusionsIn = Schema.decodeUnknownOption(Schema.fromJsonString(Conclusions));
 
-const fileOf = (home: string, run: Pick<Run, 'id'>, join: string) => path.join(artifactsDir(home, run, join), 'parts.json');
-
 /**
- * Write what a join hands on, whole: under a name of its own, then renamed over the file, so a reader sees all of it or none and a link
- * left at that name is replaced rather than followed.
+ * Write what a join hands on, whole (`partsWritten`).
  * @param home The store's home folder.
  * @param run The run of the join.
  * @param join The join's name.
  * @param conclusions Its split and what each part concluded.
  */
 export function concluded(home: string, run: Pick<Run, 'id'>, join: string, conclusions: Conclusions) {
-  const file = fileOf(home, run, join);
-  const temporary = `${file}.${process.pid}.tmp`;
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.rmSync(temporary, { force: true });
-  fs.writeFileSync(temporary, `${JSON.stringify(conclusions, null, 2)}\n`, { flag: 'wx' });
-  fs.renameSync(temporary, file);
-}
-
-/** The text of a join's file, or null where it is gone or is no plain file. */
-function textOf(file: string) {
-  try {
-    return fs.lstatSync(file).isFile() ? fs.readFileSync(file, 'utf8') : null;
-  } catch {
-    return null;
-  }
+  partsWritten(home, run, join, `${JSON.stringify(conclusions, null, 2)}\n`);
 }
 
 /**
@@ -75,7 +56,7 @@ export function joinedHanded(home: string, run: Pick<Run, 'id' | 'steps'>, join:
   const record = run.steps[join]?.join;
   const none: readonly (JoinedParts | ParentCloseout)[] = [];
   if (record === undefined) return none;
-  const text = textOf(fileOf(home, run, join));
+  const text = partsText(home, run, join);
   const read = text === null ? undefined : Option.getOrUndefined(conclusionsIn(text));
   if (read === undefined) {
     const unreadable = `the file the join ${join} kept of it does not read`;

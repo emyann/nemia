@@ -6,8 +6,6 @@
  * is `handedOf`'s (`handed.verb.ts`). A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
 import type { Refusal } from '../refusal/refusal.ts';
-import fs from 'node:fs';
-import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Effect } from 'effect';
 import { asked, over, type Engine } from '../runtime-client.ts';
@@ -53,7 +51,8 @@ import { heldLine, picturesFiled, type PicturesFiled } from '../filed/pictures/p
 import { closeoutSchemaOf, parseCloseout, type Closeout } from '../closeout/index.ts';
 import { transcriptGone } from '../retry/index.ts';
 import { modeWord, nextTry, sessionModel, tryWord, type Retry } from '../retry/index.ts';
-import { artifactsDir, checkCloseout, inputsDir, stepFilesAt } from '../store-files/paths.store.ts';
+import { inputsDir, stepFilesAt } from '../store-files/paths.store.ts';
+import { checksMade, stepFilesMade } from '../store-files/step-files.store.ts';
 import { writeCheckCloseout, writeCheckOutputs } from '../check/check.store.ts';
 import type { Cut } from '../workspace/worktree.store.ts';
 import { cutFor, depsGiven } from '../setup/setup.verb.ts';
@@ -337,12 +336,12 @@ const remoteTry = (r: Retry, status: StepStatus, unheard: RetryBriefing['unheard
  * @param step The step.
  * @param record The step's record, whose check names the tasks.
  */
-const checkRefusalsHanded = Effect.fnUntraced(function* (f: Filing, files: string, step: StepSpec, record: StepRecord) {
+const checkRefusalsHanded = Effect.fnUntraced(function* (f: Filing, step: StepSpec, record: StepRecord) {
   const plan = stepChecks(step);
   const only = plan.length === 1 ? plan[0] : undefined;
   if (!record.check) return {};
-  if (only) return { refusal: yield* refusalHanded(f, files, checkLine(only), record.check.taskId) };
-  return { refusals: yield* refusalsHanded(f, files, plan, (name) => currentCheckTask(f.run, step.name, name)) };
+  if (only) return { refusal: yield* refusalHanded(f, step.name, checkLine(only), record.check.taskId) };
+  return { refusals: yield* refusalsHanded(f, step.name, plan, (name) => currentCheckTask(f.run, step.name, name)) };
 });
 
 /** How each step stopped, by its name, for a step told what it was filed without (`omittedSection`): its word before it was omitted. */
@@ -365,15 +364,14 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
   const { e, run, reads } = f;
   if (isCommandNode(step)) return yield* fileCommand(f, step, taskId, landing.beside).pipe(Effect.as(undefined));
   const record = recordNamed(run, r.step);
-  const files = artifactsDir(home, run, r.step);
-  fs.mkdirSync(files, { recursive: true });
+  const files = stepFilesMade(home, run, r.step);
   const remote = isRemoteHarness(step.harness);
   const continued =
     r.mode === 'continue' && !remote && record.taskId !== null && !transcriptGone(run, record.taskId)
       ? sessionIn(reads.views, record.taskId)
       : undefined;
   const resumeFrom = resumeOn(continued, step, f, record);
-  const { refusal, refusals } = remote ? {} : yield* checkRefusalsHanded(f, files, step, record);
+  const { refusal, refusals } = remote ? {} : yield* checkRefusalsHanded(f, step, record);
   const closeouts = yield* askingReads(f, r, resumeFrom);
   const checked = remote ? [] : yield* checksHandedRead(run, reads.steps, step).pipe(over(asRead(f)));
   const status = triedFrom(step, run, reads.phaseOf, reads.signedOff, reads.asked, reads.steps, reads.spendOf);
@@ -415,9 +413,9 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
  * What a try is handed of the check that refused it (`refusalWholeRead`): the refusal with its tails, and each stream whole, written into
  * the try's files folder (`writeCheckOutputs`) — or why they could not be, and the try is filed with the tails alone.
  */
-const refusalHanded = Effect.fnUntraced(function* (f: Filing, files: string, command: string, taskId: string) {
+const refusalHanded = Effect.fnUntraced(function* (f: Filing, step: string, command: string, taskId: string) {
   const { refusal, whole } = yield* refusalWholeRead(command, taskId).pipe(over(asRead(f)));
-  return { ...refusal, kept: writeCheckOutputs(files, taskId, whole) } satisfies CheckRefusal;
+  return { ...refusal, kept: writeCheckOutputs(f.home, f.run, step, taskId, whole) } satisfies CheckRefusal;
 });
 
 /**
@@ -425,19 +423,14 @@ const refusalHanded = Effect.fnUntraced(function* (f: Filing, files: string, com
  * one, under its name, and the names of those that passed; a check never filed, behind a refusal, is neither. Undefined where every check
  * passed.
  */
-const refusalsHanded = Effect.fnUntraced(function* (
-  f: Filing,
-  files: string,
-  plan: readonly CheckSpec[],
-  taskOf: (name: string) => string,
-) {
+const refusalsHanded = Effect.fnUntraced(function* (f: Filing, step: string, plan: readonly CheckSpec[], taskOf: (name: string) => string) {
   const refused: CheckRefusal[] = [];
   const passed: string[] = [];
   for (const check of plan) {
     const phase = f.reads.phaseOf(taskOf(check.name));
     if (phase === 'succeeded') passed.push(check.name);
     else if (phase === 'failed' || phase === 'stopped')
-      refused.push({ name: check.name, ...(yield* refusalHanded(f, files, checkLine(check), taskOf(check.name))) });
+      refused.push({ name: check.name, ...(yield* refusalHanded(f, step, checkLine(check), taskOf(check.name))) });
   }
   return refused.length ? { refused, passed } : undefined;
 });
@@ -575,8 +568,7 @@ function roundSpec(
 ) {
   const { run, reads } = f;
   const record = recordNamed(run, r.target);
-  const files = artifactsDir(home, run, r.target);
-  fs.mkdirSync(files, { recursive: true });
+  const files = stepFilesMade(home, run, r.target);
   const resumeFrom = resumeOn(record.taskId ? sessionIn(reads.views, record.taskId) : undefined, target, f, record);
   const pictured = picturesAgain(home, f, target, resumeFrom);
   return {
@@ -752,9 +744,8 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
   if ((yield* asked('view', e.view(taskId))).state.brief) return false;
   if (check.condition !== undefined) return yield* fileConditionCheck(f, name, check.condition, taskId);
   const command = check.run;
-  fs.mkdirSync(path.dirname(checkCloseout(home, taskId)), { recursive: true });
-  const files = artifactsDir(home, run, name);
-  fs.mkdirSync(files, { recursive: true });
+  checksMade(home);
+  const files = stepFilesMade(home, run, name);
   const firstThing = checkFirst(f, name, workspace);
   const closeout = f.reads.signedOff(name);
   const folders = stepFilesAt(home, run, name);
@@ -903,8 +894,7 @@ export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, 
     if (!made) continue;
     const { place, beside } = made;
     if (!(yield* f.mayFile)) break;
-    const files = artifactsDir(home, run, name);
-    fs.mkdirSync(files, { recursive: true });
+    const files = stepFilesMade(home, run, name);
     const checked = isRemoteHarness(step.harness) ? [] : yield* checksHandedRead(run, f.reads.steps, step).pipe(over(asRead(f)));
     const said = {
       beside,

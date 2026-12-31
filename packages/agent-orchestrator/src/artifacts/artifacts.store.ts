@@ -2,7 +2,7 @@
  * The files a step hands over: each one its closeout names, copied out of its workspace into the step's files directory
  * (`collectArtifacts`), each it named that the run does not have, and why (`filesLacked`, off the disk alone, as the step signs off),
  * those that are there for the step after (`filesHanded`), and what that directory holds (`artifactFiles`), the step's closeout written
- * there for the steps after it (`handCloseout`, `holdsCloseout`).
+ * there for the steps after it (`handCloseout`). The writes are the store's layer's (`store-files/step-files.store.ts`).
  *
  * Beneath the verbs, beside `record.store.ts` and `worktree.store.ts`: it imports neither the engine nor a verb, and
  * `runner.ts` re-exports `artifactFiles`. The closeout itself is read off the engine's record, so `closeoutOf` is
@@ -16,8 +16,8 @@ import type { StepSpec } from '../step/step.ts';
 import { inside } from '../workspace/index.ts';
 import { artifactPlace, HANDED_CLOSEOUT, type ArtifactFile } from './artifacts.ts';
 import type { LackedFile, Run } from '../record/record.ts';
-import { lstatOf } from '../record/record.store.ts';
 import { artifactsDir } from '../store-files/paths.store.ts';
+import { closeoutHanded, fileCollected } from '../store-files/step-files.store.ts';
 
 /**
  * Why a declared file is one the run does not have, as far as its name and the step's files directory `dir` say: refused by its name
@@ -96,25 +96,13 @@ type Paired = { readonly before?: { readonly path: string; readonly from?: Befor
  */
 export function handCloseout(home: string, run: Run, step: StepSpec, said: Closeout, paired: readonly Paired[]) {
   const dir = artifactsDir(home, run, step.name);
-  const file = path.join(dir, HANDED_CLOSEOUT);
   try {
-    if (lstatOf(file)?.isSymbolicLink()) fs.unlinkSync(file);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify(handedCloseout(step, said, handedFiles(dir, said, paired)), null, 2)}\n`);
+    closeoutHanded(home, run, step.name, `${JSON.stringify(handedCloseout(step, said, handedFiles(dir, said, paired)), null, 2)}\n`);
     return [];
   } catch (e) {
     return [`${step.name}: ${HANDED_CLOSEOUT} not written — ${(e as Error).message}`];
   }
 }
-
-/**
- * Whether step `stepName`'s files directory holds the closeout the tick writes there (`handCloseout`): a file, never a link.
- * @param home The store's root.
- * @param run The run, by its id.
- * @param stepName The step's name.
- */
-export const holdsCloseout = (home: string, run: Pick<Run, 'id'>, stepName: string) =>
-  lstatOf(path.join(artifactsDir(home, run, stepName), HANDED_CLOSEOUT))?.isFile() ?? false;
 
 /**
  * Which of the files a step's closeout named are in its files directory now, each by its absolute path there, and how many are not: what
@@ -211,42 +199,10 @@ export function collectArtifacts(home: string, run: Run, stepName: string, close
     const at = inWorkspace(workspace, rel);
     if (at.kind !== 'file') continue;
     try {
-      if (copyBlocked(dir, rel)) continue;
-      const to = path.join(dir, rel);
-      fs.mkdirSync(path.dirname(to), { recursive: true });
-      const from = fs.statSync(at.real);
-      const there = lstatOf(to);
-      if (there && there.size === from.size && Math.abs(there.mtimeMs - from.mtimeMs) < 1) continue;
-      fs.copyFileSync(at.real, to);
-      fs.utimesSync(to, from.atime, from.mtime);
-      copied.push(rel);
+      if (fileCollected(home, run, stepName, rel, at.real)) copied.push(rel);
     } catch {}
   }
   return copied.length ? [`${stepName}: collected ${copied.join(', ')} into ${dir}`] : [];
-}
-
-/**
- * Whether a copy of `rel` into `dir` would go through something a step may have made there: `dir`, or a directory on the way to the copy,
- * that is there and is not a plain directory — a link, a file — or something in the copy's place that is not a regular file. A directory
- * on the way that is not there yet blocks nothing, since it is made plain. Looks, and makes nothing: what `collectArtifacts` refuses to
- * write through.
- */
-function copyBlocked(dir: string, rel: string) {
-  let at = dir;
-  for (const part of [
-    '.',
-    ...path
-      .dirname(rel)
-      .split(path.sep)
-      .filter((p) => p && p !== '.'),
-  ]) {
-    at = path.join(at, part);
-    const st = lstatOf(at);
-    if (!st) return false;
-    if (!st.isDirectory()) return true;
-  }
-  const there = lstatOf(path.join(dir, rel));
-  return Boolean(there && !there.isFile());
 }
 
 /** Whether `file` is a regular file inside `dir`, with every link on the way to either followed. */

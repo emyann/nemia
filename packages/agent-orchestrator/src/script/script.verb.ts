@@ -7,7 +7,6 @@
  * A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
 import type { Refusal } from '../refusal/refusal.ts';
-import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { asked, type Engine, type TaskView } from '../runtime-client.ts';
@@ -18,7 +17,8 @@ import { routeWords, type StepSpec } from '../step/step.ts';
 import { MOMENTUM, stepStatus, type SpendOf } from '../status/status.ts';
 import { answeredRoute, routeSettled } from '../route/routed/index.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { artifactsDir, stepFilesAt } from '../store-files/paths.store.ts';
+import { stepFilesAt } from '../store-files/paths.store.ts';
+import { answerCleared, requestWritten, stepFilesMade } from '../store-files/step-files.store.ts';
 import { WORKFLOW_FILES } from '../filed/filed.ts';
 import { failingWith } from '../script-gone/script-gone.ts';
 import { scriptGone } from '../script-gone/script-gone.store.ts';
@@ -122,13 +122,13 @@ const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec 
     const workspace = (parent === undefined ? undefined : run.steps[parent]?.workspace) ?? run.workspace;
     const beside = yield* besideHeard(f, { name: step.name }, workspace);
     if (!beside) return false;
-    const files = path.resolve(artifactsDir(home, run, step.name));
-    fs.mkdirSync(files, { recursive: true });
+    const files = path.resolve(stepFilesMade(home, run, step.name));
     const request = path.join(files, REQUEST_FILE);
     const answer = path.join(files, ANSWER_FILE);
     const closeouts = Object.fromEntries(step.after.map((p) => [p, f.reads.signedOff(p)?.output ?? {}]));
-    fs.writeFileSync(request, `${JSON.stringify({ v: 1, step: step.name, routes: routeWords(step), closeouts }, null, 2)}\n`);
-    fs.rmSync(answer, { force: true });
+    const asks = { v: 1, step: step.name, routes: routeWords(step), closeouts };
+    requestWritten(home, run, step.name, REQUEST_FILE, `${JSON.stringify(asks, null, 2)}\n`);
+    answerCleared(home, run, step.name, ANSWER_FILE);
     const command = ['node', path.join(folders.workflowFiles, script)];
     const gone = yield* scriptGone(run, step.name, [{ variable: WORKFLOW_FILES, file: script }], folders);
     const env = {

@@ -34,6 +34,9 @@ export const FactoryDeletion = Schema.Struct({
         'The namespace the kept files are listed in from then on, each saying the factory it came from (spec.factory); absent until they are there, or where none was kept.',
     }),
   ),
+  keptLine: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The line a person types to list the kept files; absent where keptIn is.' }),
+  ),
   transcripts: Schema.Struct({
     left: describedNumber('How many transcripts stay where they are.'),
     folders: Schema.Array(Schema.String).annotate({

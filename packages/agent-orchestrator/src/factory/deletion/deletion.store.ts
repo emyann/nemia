@@ -129,7 +129,9 @@ const servedOf = (tx: RowReads, deletion: Deletion) =>
       askedAt,
       runs: { removed: over ? deletion.runs : Math.max(0, deletion.runs - left.count), left: over ? 0 : left.count },
       kept: products === 'keep' ? counted : { files: 0, bytes: 0 },
-      ...(homed ? { keptIn: DEFAULT_NAMESPACE } : {}),
+      ...(homed
+        ? { keptIn: DEFAULT_NAMESPACE, keptLine: `nemia get products -n ${DEFAULT_NAMESPACE} --field-selector spec.factory=${name}` }
+        : {}),
       transcripts,
       waiting: over ? [] : [...unfinished, ...others],
     } satisfies FactoryDeletion;

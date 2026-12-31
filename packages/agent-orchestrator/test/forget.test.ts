@@ -126,7 +126,7 @@ const board = () => {
           b.forgets.push({
             taskIds: [...taskIds],
             yes: options?.yes === true,
-            ...(options?.records === undefined ? {} : { records: options.records }),
+            ...(options?.records ? { records: true } : {}),
           });
           return Effect.fail(new ForgetRefused({ reason: 'BadArgument', message: refusing.whole }));
         }
@@ -134,7 +134,7 @@ const board = () => {
           b.forgets.push({
             taskIds: [...taskIds],
             yes: options?.yes === true,
-            ...(options?.records === undefined ? {} : { records: options.records }),
+            ...(options?.records ? { records: true } : {}),
           });
           return Effect.fail(new ForgetRefused({ reason: 'WrongState', ...refusing.task }));
         }

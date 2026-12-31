@@ -18,10 +18,10 @@ const goesOn = (name: string) =>
   `the delete of ${name} goes on in the daemon: type nemia delete factories/${name} again to follow it, until nemia get factories no longer lists it\n`;
 
 /** What the delete kept, where it is listed and who may read it there. */
-const keptWords = ({ name, kept, keptIn }: FactoryDeletion) =>
+const keptWords = ({ kept, keptIn, keptLine }: FactoryDeletion) =>
   keptIn === undefined
     ? ''
-    : `kept ${some(kept.files, 'file')} (${bytesWords(kept.bytes)}), now listed in ${keptIn}, for whoever may read its files: nemia get products -n ${keptIn} --field-selector spec.factory=${name}`;
+    : `kept ${some(kept.files, 'file')} (${bytesWords(kept.bytes)}), now listed in ${keptIn}, for whoever may read its files: ${keptLine ?? ''}`;
 
 /** The transcripts it left, and where. */
 const transcriptWords = ({ transcripts: { left, folders } }: FactoryDeletion) =>

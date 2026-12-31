@@ -46,6 +46,7 @@ const SAID = {
   baseRed: MENDS.baseRed(BRANCH, PAGE),
   pushDeclined: MENDS.pushDeclined(BRANCH),
   linked: MENDS.linked(`/a/folder/logs/refs/heads/${BRANCH}`),
+  linkedHead: MENDS.linkedHead('/a/folder/worktrees/run/HEAD'),
   leftMerging: MENDS.leftMerging(MENDS.linked('/a/folder/index'), '/a/worktree'),
   unlisted: MENDS.unlisted('/a/folder/logs/refs/heads'),
   stray: MENDS.stray(`/a/folder/refs/heads/${BRANCH}`),

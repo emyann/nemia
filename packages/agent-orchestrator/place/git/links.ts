@@ -13,7 +13,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import type { GitEntry } from '../../contracts/git-access.contract.ts';
 import type { GitLinkStopsOf } from '../../contracts/git-links.contract.ts';
-import { filesUnder, loggedAt, putBack, quoted } from './strays.ts';
+import { filesUnder, folderOf, leadsOf, linkIn, loggedAt, putBack, quoted } from './strays.ts';
 
 /** The commands that write nothing in git's folders as the host types them, its optional locks off. */
 const READING: readonly string[] = [
@@ -95,24 +95,20 @@ export function commandOf(args: readonly string[]) {
 /** A branch of a run's named in an argument, by its short name or its whole one, or as what a refspec writes. */
 const RUN_BRANCH = /(?:^|[:+])(?:refs\/heads\/)?wf\/([^/]+)\//;
 
-/** What the `HEAD` of the folder `own` says, or nothing where it is no file. */
-const headOf = (own: string) => {
-  const head = path.join(own, 'HEAD');
-  return fs.lstatSync(head, { throwIfNoEntry: false })?.isFile() ? fs.readFileSync(head, 'utf8').replace(/^ref:\s*/, '') : '';
-};
-
-/** The folders of the branches of the runs a git writes for: those its arguments `args` name, and that of the branch its worktree is on. */
-const runsOf = (own: string, args: readonly string[]) => [
+/** The folders of the branches of the runs `said` names: the arguments of a git, and the refs its worktree's `HEAD` leads through. */
+const runsOf = (said: readonly string[]) => [
   ...new Set(
-    [headOf(own), ...args].flatMap((said) => {
-      const run = RUN_BRANCH.exec(said)?.[1];
+    said.flatMap((words) => {
+      const run = RUN_BRANCH.exec(words)?.[1];
       return run === undefined ? [] : [`refs/heads/wf/${run}`];
     }),
   ),
 ];
 
-/** The folders looked in to their end, and those whose own entries alone are looked at: git replaces what is in a folder of objects. */
+/** The folders looked in to their end. */
 const ENTERED: readonly string[] = ['refs', 'logs', 'rr-cache'];
+
+/** The folders whose own entries alone are looked at: git replaces what is in a folder of objects. */
 const LISTED: readonly string[] = ['objects', 'objects/pack'];
 
 /**
@@ -144,12 +140,27 @@ const unlistedWords = (dir: string) =>
 const entryIn = ({ folder, name }: GitEntry, leaf: string) =>
   ({ folder, name: name === '' ? leaf : `${name}/${leaf}` }) satisfies GitEntry as GitEntry;
 
-/** The tops of the folders `kept`, one in a checkout. */
+/**
+ * The folders of `kept` a look starts in, one set in a checkout: the two tops, and each folder under them that git opens, by the name git
+ * opens it by. A disk that takes `LOGS` for `logs` lists the first and gives git the second.
+ */
 const topsOf = ({ shared, own }: GitFolders) =>
   [
-    { folder: 'shared', name: '' },
-    ...(own === shared ? [] : [{ folder: 'own', name: '' } as const]),
+    ...['', ...ENTERED, ...LISTED].map((name) => ({ folder: 'shared', name }) as const),
+    ...(own === shared ? [] : ['', ...ENTERED].map((name) => ({ folder: 'own', name }) as const)),
   ] satisfies GitEntry[] as readonly GitEntry[];
+
+/** The link a commit would write through at a ref of `leads` or at its log, by the names git opens; undefined where there is none. */
+function linkOnTheWay(kept: GitFolders, leads: readonly string[]) {
+  for (const ref of leads) {
+    const folder = folderOf(ref);
+    for (const name of [ref, `logs/${ref}`]) {
+      const link = linkIn(kept[folder], path.join(kept[folder], name));
+      if (link) return { folder, name: path.relative(kept[folder], link) } satisfies GitEntry as GitEntry;
+    }
+  }
+  return undefined;
+}
 
 /**
  * Why git may not be started for a link in the folders it would write, in words that name the link and what removes it; undefined where
@@ -160,19 +171,21 @@ const topsOf = ({ shared, own }: GitFolders) =>
 export function* linkLook(kept: GitFolders, args: readonly string[]) {
   const command = commandOf(args);
   if (READING.includes(command)) return undefined;
-  const runs = [null, ...runsOf(kept.own, args)];
+  const leads = leadsOf(kept);
+  const runs = [null, ...runsOf([...leads, ...args])];
   const stops = (entry: GitEntry) => runs.some((ours) => gitLinkStops({ command, ours }, entry));
-  const enters = (entry: GitEntry) =>
-    (entry.folder === 'shared' && LISTED.includes(entry.name)) || (ENTERED.includes(entry.name.split('/')[0] ?? '') && stops(entry));
+  const enters = (entry: GitEntry) => entry.name.includes('/') && ENTERED.includes(entry.name.split('/')[0] ?? '') && stops(entry);
   const at = (entry: GitEntry) => path.join(kept[entry.folder], entry.name);
+  const onTheWay = linkOnTheWay(kept, leads);
+  if (onTheWay) return linkWords(kept, onTheWay, at(onTheWay));
   let folders = topsOf(kept);
   while (folders.length > 0) {
     const all: readonly (readonly Listed[] | null)[] = yield folders.map(at);
-    const closed = folders.find((_, i) => !all[i]);
-    if (closed) return unlistedWords(at(closed));
     const found = folders.flatMap((under, i) => (all[i] ?? []).map(({ name, kind }) => ({ kind, entry: entryIn(under, name) })));
     const link = found.find(({ kind, entry }) => kind === 'link' && stops(entry));
     if (link) return linkWords(kept, link.entry, at(link.entry));
+    const closed = folders.find((_, i) => !all[i]);
+    if (closed) return unlistedWords(at(closed));
     folders = found.filter(({ kind, entry }) => kind === 'folder' && enters(entry)).map(({ entry }) => entry);
   }
   return undefined;

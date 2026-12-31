@@ -182,7 +182,7 @@ async function refuseLinked(kept: GitFolders, args: readonly string[]) {
     );
   throw new LinkLeft(
     `${file} is a link to ${JSON.stringify(fs.readlinkSync(file))}, and git would write there in its place. A session may have left it. Nothing is written there.`,
-    MENDS.linked(file),
+    is === 'head' ? MENDS.linkedHead(file) : MENDS.linked(file),
   );
 }
 

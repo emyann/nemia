@@ -261,6 +261,12 @@ export const MENDS = {
     hint: `Read why the remote declined \`${branch}\`. Where it holds commits the branch here lacks, merge \`origin/${branch}\` into it.`,
     once: 'it can be pushed',
   }),
+  /** The link `file` in place of a worktree's `HEAD`, without which the worktree is none. */
+  linkedHead: (file: string) => ({
+    name: 'Put the worktree back on its branch',
+    hint: `Read what ${file} leads to, then run \`rm ${quoted(file)} && echo 'ref: refs/heads/<its branch>' > ${quoted(file)}\`, with the name of the worktree's branch.`,
+    once: 'it is back',
+  }),
   /** The link `file`, in the folders git writes. */
   linked: (file: string) => ({
     name: 'Remove the link',

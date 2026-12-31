@@ -11,6 +11,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
+import { linkLook, lookedNow } from '../place/git/links.ts';
 import { gitPlace } from '../place/git/place.ts';
 import type { PlaceOutcome, PlaceVerb } from '../src/runner.ts';
 import { unknownHoles } from '../src/place/place.ts';
@@ -1006,6 +1007,65 @@ describe('REFUSED: a handoff over a link a session left in place of a file git w
       assert.equal(git(at, 'show', 'HEAD:f'), 'left');
       outside.untouched();
     });
+});
+
+test('REFUSED: a handoff on a HEAD that leads to the branch of the run through another ref, over a link at the log of that branch', () => {
+  const dir = repository();
+  const { at, made } = cutIn(dir);
+  made();
+  fs.writeFileSync(refFile(dir, 'worktrees/build/HEAD'), 'ref: refs/x\n');
+  fs.writeFileSync(refFile(dir, 'refs/x'), 'ref: refs/heads/wf/r-1/build\n');
+  const outside = outsideOf(refFile(dir, 'logs/refs/heads/wf/r-1/build'));
+  outside.linked();
+  fs.writeFileSync(path.join(at, 'f'), 'left\n');
+  assert.ok(refusalOf(run('handoff', { workspace: at, step: 'build', why: '', run: 'r-1' })));
+  outside.untouched();
+});
+
+describe('REFUSED: a commit over a link at a log git opens, however it comes to open it', () => {
+  const kept = (dir: string) => ({ shared: path.join(dir, '.git'), own: path.join(dir, '.git/worktrees/build') });
+
+  for (const through of ['refs/x', 'refs/remotes/origin/x', 'refs/worktree/x'])
+    for (const linked of [through, 'refs/heads/wf/r-1/build'])
+      test(`HEAD leads through ${through}, the link at the log of ${linked}`, () => {
+        const dir = repository();
+        cutIn(dir).made();
+        const of = (ref: string) => (ref.startsWith('refs/worktree/') ? `worktrees/build/${ref}` : ref);
+        const logOf = (ref: string) => (ref.startsWith('refs/worktree/') ? `worktrees/build/logs/${ref}` : `logs/${ref}`);
+        for (const [file, says] of [
+          [refFile(dir, 'worktrees/build/HEAD'), through],
+          [refFile(dir, of(through)), 'refs/heads/wf/r-1/build'],
+        ] as const) {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, `ref: ${says}\n`);
+        }
+        assert.equal(lookedNow(linkLook(kept(dir), ['commit'])), undefined);
+        const log = refFile(dir, logOf(linked));
+        fs.mkdirSync(path.dirname(log), { recursive: true });
+        outsideOf(log).linked();
+        assert.ok(lookedNow(linkLook(kept(dir), ['commit']))?.includes(log));
+      });
+
+  test('a folder renamed in other letters, on a disk that takes them for the same', () => {
+    const dir = repository();
+    cutIn(dir).made();
+    const { own } = kept(dir);
+    outsideOf(path.join(own, 'logs/HEAD')).linked();
+    const look = linkLook(kept(dir), ['commit']);
+    let at = look.next();
+    while (!at.done)
+      at = look.next(
+        at.value.map((asked) =>
+          fs.existsSync(asked)
+            ? fs.readdirSync(asked, { withFileTypes: true }).map((e) => ({
+                name: asked === own ? e.name.toUpperCase() : e.name,
+                kind: e.isSymbolicLink() ? 'link' : e.isDirectory() ? 'folder' : 'other',
+              }))
+            : [],
+        ),
+      );
+    assert.ok(at.value?.includes(path.join(own, 'logs/HEAD')));
+  });
 });
 
 test('REFUSED: a merge that conflicts, a fetch and a trial, over a link where git keeps conflicts, logs of the remote or objects', async () => {

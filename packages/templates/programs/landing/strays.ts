@@ -24,8 +24,11 @@ const unlessGone = <A>(read: () => A) => {
   }
 };
 
-/** What the ref kept in `file` leads to: another's name, as git spells a branch's whatever the case of the disk; undefined for none. */
-function targetOf(file: string) {
+/**
+ * What the ref kept in `file` leads to: another's name, as git spells a branch's whatever the case of the disk; undefined for none.
+ * @param file The file.
+ */
+export function targetOf(file: string) {
   if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return undefined;
   const named = /^ref:\s*(.*?)\s*$/m.exec(unlessGone(() => fs.readFileSync(file, 'utf8')) ?? '')?.[1];
   return named === undefined ? undefined : path.posix.normalize(named).replace(/^refs\/heads\//i, 'refs/heads/');
@@ -44,6 +47,16 @@ function* filesUnder(dir: string, but: string): Generator<string> {
 
 /** Whether `at` is a link of the file system. */
 const isLink = (at: string) => fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+
+/**
+ * The link `file` is reached through under `root`, itself or the nearest folder above it; undefined where there is none.
+ * @param root The folder whose own links do not count.
+ * @param file The file, under it, there or not.
+ */
+export function linkOn(root: string, file: string) {
+  for (let at = file; at !== root && path.dirname(at) !== at; at = path.dirname(at)) if (isLink(at)) return at;
+  return undefined;
+}
 
 /**
  * The first ref outside the branches that leads by name to a branch, which a fetch or a push would write through; undefined where none
@@ -66,7 +79,8 @@ export function strayRemote(shared: string) {
  */
 export function strayBranch(shared: string, branch: string) {
   const file = path.join(shared, 'refs', 'heads', branch);
-  for (let at = file; at !== shared; at = path.dirname(at)) if (isLink(at)) return { file: at, to: LINK } satisfies Stray as Stray;
+  const link = linkOn(shared, file);
+  if (link) return { file: link, to: LINK } satisfies Stray as Stray;
   const to = targetOf(file);
   return to === undefined ? undefined : ({ file, to } satisfies Stray as Stray);
 }

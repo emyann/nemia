@@ -40,6 +40,7 @@ import {
 import { SEND_BACKS as SENT_BACKS } from '../programs/landing/land-write.ts';
 import type { Nemia } from '@nemia/sdk';
 import { run as started, within } from '../programs/landing/command.ts';
+import { linkedIn } from '../programs/landing/links.ts';
 import { forwarded } from '../programs/landing/send-back.ts';
 
 /** What a pass did. */
@@ -358,6 +359,37 @@ test('REFUSED: a landing over a link a session left where git writes: nothing go
     assert.deepEqual([...stateOf(r), message.includes(`rm '${link}'`)], ['Unknown', 'NotRun', true], message);
     fs.rmSync(link);
     assert.deepEqual(stateOf(turn(w, given(commands(w).cut))), ['True', 'Refreshed'], name);
+  }
+});
+
+test('REFUSED: a landing in a worktree whose HEAD is a link: typed as it says, the worktree is on its branch and it lands', () => {
+  const w = world('derived');
+  const head = gitIn(w.runs[RUN].run, 'rev-parse', '--path-format=absolute', '--git-path', 'HEAD').trim();
+  fs.rmSync(head);
+  fs.symlinkSync(`refs/heads/${RESULT}`, head);
+  const { message, remedies } = written(turn(w, given(commands(w).cut)));
+  const said = (remedies ?? []).map((r) => ('hint' in r ? r.hint : '')).join(' ');
+  const line = /run `([^`]*)`/i.exec(said)?.[1];
+  assert.ok(line, message);
+  execFileSync('sh', ['-c', line.replace('<its branch>', RESULT)]);
+  assert.equal(fs.lstatSync(head).isSymbolicLink(), false);
+  assert.deepEqual(stateOf(turn(w, given(commands(w).cut))), ['True', 'Refreshed']);
+});
+
+test('REFUSED: a commit where HEAD leads to the branch through another ref, over a link at the log of either', async () => {
+  for (const linked of ['refs/remotes/origin/x', `refs/heads/${RESULT}`]) {
+    const w = world('derived');
+    const shared = path.join(fs.realpathSync(w.repo), '.git');
+    const own = gitIn(w.runs[RUN].run, 'rev-parse', '--absolute-git-dir').trim();
+    fs.writeFileSync(path.join(own, 'HEAD'), 'ref: refs/remotes/origin/x\n');
+    fs.mkdirSync(path.join(shared, 'refs/remotes/origin'), { recursive: true });
+    fs.writeFileSync(path.join(shared, 'refs/remotes/origin/x'), `ref: refs/heads/${RESULT}\n`);
+    assert.equal(await linkedIn({ shared, own }, ['commit']), undefined);
+    const log = path.join(shared, 'logs', linked);
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    fs.rmSync(log, { force: true });
+    fs.symlinkSync(path.join(shared, '..', 'outside'), log);
+    assert.deepEqual(await linkedIn({ shared, own }, ['commit']), { file: log, is: 'link' });
   }
 });
 

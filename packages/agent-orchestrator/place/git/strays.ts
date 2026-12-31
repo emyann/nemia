@@ -54,6 +54,30 @@ const targetOf = (file: string) => {
   return named === undefined ? undefined : path.posix.normalize(named).replace(/^refs\/heads\//i, 'refs/heads/');
 };
 
+/** The refs git keeps for each worktree in its own folder, all others in the shared one. */
+const OWN_REFS = /^refs\/(?:bisect|rewritten|worktree)\//;
+
+/**
+ * The folder of the two `kept` that holds the ref `ref` and its log.
+ * @param ref The ref, by its whole name.
+ */
+export const folderOf = (ref: string) => (ref.startsWith('refs/') && !OWN_REFS.test(ref) ? 'shared' : 'own');
+
+/**
+ * The refs a worktree's `HEAD` leads through, one after another, by name: none where it names a commit. A commit writes the log of each.
+ * @param kept The folder git keeps the repository in, and the worktree's own.
+ */
+export function leadsOf(kept: { readonly shared: string; readonly own: string }) {
+  const leads: string[] = [];
+  for (let at = path.join(kept.own, 'HEAD'); leads.length < MOST_LEADS;) {
+    const target = targetOf(at);
+    if (target === undefined) break;
+    leads.push(target);
+    at = path.join(kept[folderOf(target)], target);
+  }
+  return leads;
+}
+
 /**
  * Where the ref kept in `file` strays to, followed to its end through the refs of the folder `shared`: the name git would write;
  * undefined where git may write through it.
@@ -159,7 +183,7 @@ export function strayHead(shared: string, own: string, ours: string, workspace: 
   }
   const target = targetOf(head);
   if (target === undefined) return undefined;
-  if (target.startsWith('refs/') && !gitStrays({ target, ours })) {
+  if (target.startsWith(`${ours}/`)) {
     const file = path.join(shared, target);
     const to = strayTo(shared, file, ours);
     return to && strayWords(file, to, restored(shared, file, true));

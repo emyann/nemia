@@ -170,8 +170,61 @@ var inTurn = async ({ kind, of }, work, order = "") => {
 };
 
 // ../landing/links.ts
+import fs2 from "node:fs";
+import path2 from "node:path";
+
+// ../landing/strays.ts
 import fs from "node:fs";
 import path from "node:path";
+var LINK = "a link";
+var unlessGone = (read2) => {
+  try {
+    return read2();
+  } catch (err) {
+    if (err.code === "ENOENT") return void 0;
+    throw err;
+  }
+};
+function targetOf(file) {
+  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return void 0;
+  const named3 = /^ref:\s*(.*?)\s*$/m.exec(unlessGone(() => fs.readFileSync(file, "utf8")) ?? "")?.[1];
+  return named3 === void 0 ? void 0 : path.posix.normalize(named3).replace(/^refs\/heads\//i, "refs/heads/");
+}
+function* filesUnder(dir, but) {
+  for (const entry of unlessGone(() => fs.readdirSync(dir, { withFileTypes: true })) ?? []) {
+    const at = path.join(dir, entry.name);
+    if (at === but) continue;
+    if (entry.isDirectory()) yield* filesUnder(at, but);
+    else yield at;
+  }
+}
+var isLink = (at) => fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+function linkOn(root, file) {
+  for (let at = file; at !== root && path.dirname(at) !== at; at = path.dirname(at)) if (isLink(at)) return at;
+  return void 0;
+}
+function strayRemote(shared) {
+  const refs = path.join(shared, "refs");
+  for (const file of filesUnder(refs, path.join(refs, "heads"))) {
+    const to = targetOf(file);
+    if (to !== void 0 && (to.startsWith("refs/heads/") || !to.startsWith("refs/"))) return { file, to };
+  }
+  return void 0;
+}
+function strayBranch(shared, branch) {
+  const file = path.join(shared, "refs", "heads", branch);
+  const link = linkOn(shared, file);
+  if (link) return { file: link, to: LINK };
+  const to = targetOf(file);
+  return to === void 0 ? void 0 : { file, to };
+}
+function strayHead(own, branch) {
+  const file = path.join(own, "HEAD");
+  const to = isLink(file) ? LINK : targetOf(file) ?? "a commit and no branch";
+  return to === `refs/heads/${branch}` ? void 0 : { file, to };
+}
+
+// ../landing/links.ts
 var READING = [
   "status",
   "diff",
@@ -212,46 +265,70 @@ function commandOf(args) {
   return command === "worktree" ? `${command} ${next}` : command;
 }
 var RUN_BRANCH = /(?:^|[:+])(?:refs\/heads\/)?wf\/([^/]+)\//;
-function runsOf(own, args) {
-  const head = path.join(own, "HEAD");
-  const on = fs.lstatSync(head, { throwIfNoEntry: false })?.isFile() ? fs.readFileSync(head, "utf8").replace(/^ref:\s*/, "") : "";
-  const runs = [on, ...args].flatMap((said) => RUN_BRANCH.exec(said)?.[1] ?? []);
+function runsOf(said) {
+  const runs = said.flatMap((words) => RUN_BRANCH.exec(words)?.[1] ?? []);
   return [...new Set(runs)].map((run3) => `refs/heads/wf/${run3}`);
+}
+var MOST_LEADS = 10;
+var folderOf2 = (ref) => ref.startsWith("refs/") && !/^refs\/(?:bisect|rewritten|worktree)\//.test(ref) ? "shared" : "own";
+function leadsOf(kept) {
+  const leads = [];
+  for (let at = path2.join(kept.own, "HEAD"); leads.length < MOST_LEADS; ) {
+    const target = targetOf(at);
+    if (target === void 0) break;
+    leads.push(target);
+    at = path2.join(kept[folderOf2(target)], target);
+  }
+  return leads;
+}
+function linkOnTheWay(kept, leads) {
+  for (const ref of leads) {
+    const root = kept[folderOf2(ref)];
+    const link = linkOn(root, path2.join(root, ref)) ?? linkOn(root, path2.join(root, "logs", ref));
+    if (link) return link;
+  }
+  return void 0;
 }
 var ENTERED = ["refs", "logs", "rr-cache"];
 var LISTED = ["objects", "objects/pack"];
 var listed = async (dir) => {
   try {
-    return await fs.promises.readdir(dir, { withFileTypes: true });
+    return await fs2.promises.readdir(dir, { withFileTypes: true });
   } catch (err) {
     const { code } = err;
     return code === "ENOENT" || code === "ENOTDIR" ? [] : null;
   }
 };
 var entryIn = ({ folder, name }, leaf) => ({ folder, name: name === "" ? leaf : `${name}/${leaf}` });
-var topsOf = ({ shared, own }) => [{ folder: "shared", name: "" }, ...own === shared ? [] : [{ folder: "own", name: "" }]];
+var topsOf = ({ shared, own }) => [
+  ...["", ...ENTERED, ...LISTED].map((name) => ({ folder: "shared", name })),
+  ...own === shared ? [] : ["", ...ENTERED].map((name) => ({ folder: "own", name }))
+];
 async function linkedIn(kept, args) {
   const command = commandOf(args);
   if (READING.includes(command)) return void 0;
-  const runs = [null, ...runsOf(kept.own, args)];
+  const leads = leadsOf(kept);
+  const onTheWay = linkOnTheWay(kept, leads);
+  if (onTheWay) return { file: onTheWay, is: "link" };
+  const runs = [null, ...runsOf([...leads, ...args])];
   const stopped = (entry) => runs.some((ours) => stops(command, ours, entry));
-  const enters = (entry) => entry.folder === "shared" && LISTED.includes(entry.name) || ENTERED.includes(entry.name.split("/")[0] ?? "") && stopped(entry);
-  const at = (entry) => path.join(kept[entry.folder], entry.name);
+  const enters = (entry) => entry.name.includes("/") && ENTERED.includes(entry.name.split("/")[0] ?? "") && stopped(entry);
+  const at = (entry) => path2.join(kept[entry.folder], entry.name);
   let folders = topsOf(kept);
   while (folders.length > 0) {
     const all = await Promise.all(folders.map(async (under) => ({ under, held: await listed(at(under)) })));
-    const closed = all.find(({ held: held2 }) => held2 === null);
-    if (closed) return { file: at(closed.under), is: "unlisted" };
     const found = all.flatMap(({ under, held: held2 }) => (held2 ?? []).map((it) => ({ it, entry: entryIn(under, it.name) })));
     const link = found.find(({ it, entry }) => it.isSymbolicLink() && stopped(entry));
-    if (link) return { file: at(link.entry), is: "link" };
+    if (link) return { file: at(link.entry), is: link.entry.name === "HEAD" ? "head" : "link" };
+    const closed = all.find(({ held: held2 }) => held2 === null);
+    if (closed) return { file: at(closed.under), is: "unlisted" };
     folders = found.filter(({ it, entry }) => it.isDirectory() && enters(entry)).map(({ entry }) => entry);
   }
   return void 0;
 }
 
 // ../landing/remedies.ts
-var LINK = /^(?=.{1,2048}$)https?:\/\/\S+$/;
+var LINK2 = /^(?=.{1,2048}$)https?:\/\/\S+$/;
 var given = (value) => ({ value });
 var rechecked = ({ id, step }) => ({ command: "retry", args: { runId: given(id), step: given(step), mode: given("recheck") } });
 var recheck = (at, name = "Check again") => ({ name, acts: [rechecked(at)] });
@@ -262,7 +339,7 @@ function relabel(at, labels) {
   return [{ name: "Label the run and check again", acts: [label, rechecked(at)] }];
 }
 function mended(at, { name, hint, once, link }) {
-  const done = link !== void 0 && LINK.test(link) ? { name, hint, link } : { name, hint };
+  const done = link !== void 0 && LINK2.test(link) ? { name, hint, link } : { name, hint };
   const next = once === void 0 ? { name: "End the run", acts: [{ command: "cancel", args: { runId: given(at.id) } }] } : recheck(at, `Check again once ${once}`);
   return [done, next];
 }
@@ -430,6 +507,12 @@ var MENDS = {
     hint: `Read why the remote declined \`${branch}\`. Where it holds commits the branch here lacks, merge \`origin/${branch}\` into it.`,
     once: "it can be pushed"
   }),
+  /** The link `file` in place of a worktree's `HEAD`, without which the worktree is none. */
+  linkedHead: (file) => ({
+    name: "Put the worktree back on its branch",
+    hint: `Read what ${file} leads to, then run \`rm ${quoted(file)} && echo 'ref: refs/heads/<its branch>' > ${quoted(file)}\`, with the name of the worktree's branch.`,
+    once: "it is back"
+  }),
   /** The link `file`, in the folders git writes. */
   linked: (file) => ({
     name: "Remove the link",
@@ -502,52 +585,6 @@ var MENDS = {
     once: "it is mended"
   })
 };
-
-// ../landing/strays.ts
-import fs2 from "node:fs";
-import path2 from "node:path";
-var LINK2 = "a link";
-var unlessGone = (read2) => {
-  try {
-    return read2();
-  } catch (err) {
-    if (err.code === "ENOENT") return void 0;
-    throw err;
-  }
-};
-function targetOf(file) {
-  if (!fs2.statSync(file, { throwIfNoEntry: false })?.isFile()) return void 0;
-  const named3 = /^ref:\s*(.*?)\s*$/m.exec(unlessGone(() => fs2.readFileSync(file, "utf8")) ?? "")?.[1];
-  return named3 === void 0 ? void 0 : path2.posix.normalize(named3).replace(/^refs\/heads\//i, "refs/heads/");
-}
-function* filesUnder(dir, but) {
-  for (const entry of unlessGone(() => fs2.readdirSync(dir, { withFileTypes: true })) ?? []) {
-    const at = path2.join(dir, entry.name);
-    if (at === but) continue;
-    if (entry.isDirectory()) yield* filesUnder(at, but);
-    else yield at;
-  }
-}
-var isLink = (at) => fs2.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
-function strayRemote(shared) {
-  const refs = path2.join(shared, "refs");
-  for (const file of filesUnder(refs, path2.join(refs, "heads"))) {
-    const to = targetOf(file);
-    if (to !== void 0 && (to.startsWith("refs/heads/") || !to.startsWith("refs/"))) return { file, to };
-  }
-  return void 0;
-}
-function strayBranch(shared, branch) {
-  const file = path2.join(shared, "refs", "heads", branch);
-  for (let at = file; at !== shared; at = path2.dirname(at)) if (isLink(at)) return { file: at, to: LINK2 };
-  const to = targetOf(file);
-  return to === void 0 ? void 0 : { file, to };
-}
-function strayHead(own, branch) {
-  const file = path2.join(own, "HEAD");
-  const to = isLink(file) ? LINK2 : targetOf(file) ?? "a commit and no branch";
-  return to === `refs/heads/${branch}` ? void 0 : { file, to };
-}
 
 // ../landing/command.ts
 var place = new AsyncLocalStorage();
@@ -642,7 +679,7 @@ async function refuseLinked(kept, args) {
     );
   throw new LinkLeft(
     `${file} is a link to ${JSON.stringify(fs3.readlinkSync(file))}, and git would write there in its place. A session may have left it. Nothing is written there.`,
-    MENDS.linked(file)
+    is === "head" ? MENDS.linkedHead(file) : MENDS.linked(file)
   );
 }
 var SEATS = 8;
@@ -1374,7 +1411,7 @@ async function pushed(at, a) {
   refuseStray(
     strayHead(own, a.branch),
     `the merge of \`${a.onto}\` is not committed in ${at}`,
-    ({ file, to }) => MENDS.strayHead(file, at, a.branch, to === LINK2)
+    ({ file, to }) => MENDS.strayHead(file, at, a.branch, to === LINK)
   );
   refuseStrayRemote(at, `\`${a.branch}\` is not pushed`);
   await gitAt(

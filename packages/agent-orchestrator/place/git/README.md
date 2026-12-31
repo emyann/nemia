@@ -130,7 +130,9 @@ is run or read as configuration (`host.ts`):
 - **Git that writes is not started over a link.** Git follows a link where it writes: `index`, a log, `COMMIT_EDITMSG`, `FETCH_HEAD`,
   `rr-cache`, a folder of `refs` or of `objects`. So before each git that writes, the place looks for a link in the folders that git
   writes and refuses, naming the link, where it leads and what a person types to remove it (`links.ts`, decided by
-  `contracts/git-links.contract.ts`). A folder there that cannot be listed is refused too. A link among another run's branches or their
+  `contracts/git-links.contract.ts`). A folder there that cannot be listed is refused too, and so is a link at any ref the
+  worktree's `HEAD` leads through or at its log, since a commit writes the log of each. The folders are opened by the names git opens, so
+  one renamed `LOGS` on a disk that takes it for `logs` is looked in. A link among another run's branches or their
   logs stops that run alone, one among the remote's stops a fetch and a push alone, and one at an entry `beside` mounts by name, such as
   `hooks`, is the person's and stops nothing. A link anywhere else in the shared folder stops every run until it is removed.
 - **Git that only reads writes nothing**, and no link stops it: `GIT_OPTIONAL_LOCKS=0` keeps `git status` from writing the index.

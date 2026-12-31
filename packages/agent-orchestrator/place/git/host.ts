@@ -6,8 +6,8 @@
  *
  * What a session may write is held by `beside` and its own wall; this holds what that wall cannot: a hook in the worktree itself, where the
  * person's `core.hooksPath` is relative, a repository inside the worktree, with a configuration of its own, a `commondir` made where
- * none was, and a link left in place of a file the session writes too. A git that only reads is given no optional lock, since `status`
- * would else write the index.
+ * none was, by a session in the checkout itself or, on macOS, in any worktree, and a link left in place of a file the session writes too.
+ * A git that only reads is given no optional lock, since `status` would else write the index.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,8 +17,8 @@ import { gitStarts, gitWrites, type Machine, type Walls } from './wall.ts';
 /**
  * What a git of the host is configured with, over every file it reads: no hook, no file monitor, no command that goes on into a
  * repository inside this one, whose configuration may name programs, and no packing of refs when it tidies up. Packing replaces
- * `packed-refs`, which on Linux drops the mount that keeps a session at work from writing it, and moves branches out of the folders
- * whose mounts hold. Git packs them in `gc`, and newer git as a task of `git maintenance`, which reads a key of its own.
+ * `packed-refs`, which on Linux drops the mount that keeps a session in the checkout itself from writing it, and moves branches out of the
+ * folders whose mounts hold. Git packs them in `gc`, and newer git as a task of `git maintenance`, which reads a key of its own.
  */
 const HOST_CONFIG = [
   ['core.hooksPath', '/dev/null'],

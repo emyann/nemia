@@ -5,11 +5,13 @@
  * together: a step on Claude Code in a frozen home, one on Codex, and a check turn, on the daemon's own engine with stand-in harnesses. The
  * folder of Nemia's own session is read off her task. And the session in the frozen home, which every run of its digest shares, changes
  * nothing of it, nor does Nemia's change what the daemon trusts in her folder.
+ * The repository's configuration names Git LFS, so the list holds the most a session is given, whatever the machine's own says.
  * The store lies in the home, and `TMPDIR` is a folder of the test's, so the temp folder each session is given on macOS goes with it.
  * Skipped where the machine cannot wall, never on CI.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -81,11 +83,14 @@ const teamAt = (root: string, repo: string) => {
 /** The temp folder the run file `file` names to its session, or none. */
 const tempOf = (file: string) => (JSON.parse(fs.readFileSync(file, 'utf8')) as { env?: Record<string, string> }).env?.TMPDIR ?? '';
 
-/** Every path the run file `file`'s command lets its session write, as bubblewrap's arguments or the Seatbelt profile say it. */
+/**
+ * Every path of this machine the run file `file`'s command lets its session write, as bubblewrap's arguments or the Seatbelt profile say
+ * it: of a bind, where the machine has it, which is not always where the session finds it.
+ */
 const writesOf = (file: string) => {
   const said = JSON.parse(fs.readFileSync(file, 'utf8')) as { cmd: string; args: string[] };
   const words = [said.cmd, ...said.args];
-  const bound = words.flatMap((word, i) => (word === '--bind' ? [words[i + 2]] : []));
+  const bound = words.flatMap((word, i) => (word === '--bind' ? [words[i + 1]] : []));
   const allowed = words.flatMap((word) => [...word.matchAll(/^\(allow file-write\* \(subpath "(.*)"\)\)$/gm)].map((m) => m[1]));
   return [...bound, ...allowed].sort();
 };
@@ -101,6 +106,7 @@ const filed = async (t: TestContext) => {
   const codexHome = path.join(home, '.codex');
   for (const dir of [repo, codexHome]) fs.mkdirSync(dir, { recursive: true });
   gitWorld.repository(repo, { 'README.md': 'x\n' });
+  execFileSync('git', ['config', 'filter.lfs.clean', 'git-lfs clean -- %f'], { cwd: repo });
   const programs = fs.realpathSync(scratch('wf-grants-programs-'));
   fs.writeFileSync(path.join(programs, 'claude'), ATTACKS, { mode: 0o755 });
   const tmp = fs.realpathSync(scratch('wf-grants-tmp-'));
@@ -170,10 +176,15 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
   const shared = path.join(at.repo, '.git');
   const cloneFor = (step: string) =>
     [
-      {
-        path: shared,
-        why: 'every worktree of the clone shares it: what git obeys in it and every branch is read-only, and the host runs no hook, refuses a commondir, writes through no ref that leads to a branch, and starts no git that writes where a link stands',
-      },
+      process.platform === 'darwin'
+        ? {
+            path: shared,
+            why: 'every worktree of the clone shares it: what git obeys in it and every branch is read-only, and the host runs no hook, refuses a commondir, writes through no ref that leads to a branch, and starts no git that writes where a link stands',
+          }
+        : {
+            path: path.join(shared, 'nemia', path.basename(at.workspaceOf(step))),
+            why: 'the folder laid for its worktree, found at .git: the host reads nothing there, follows no link in it and lays it again',
+          },
       {
         path: path.join(shared, 'objects'),
         why: 'its commits are written there; named alone, it cannot be moved from around objects/info',
@@ -183,12 +194,16 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         : [
             {
               path: path.join(shared, 'refs'),
-              why: 'the wall binds it so the folder of branches is not moved: tags, stashes and what a fetch reads are written there',
+              why: "tags, stashes and what a fetch reads are written there; every branch but its run's is read-only in it, and the host writes through no ref that leads to one",
             },
-            ...['logs', 'logs/refs'].map((name) => ({
-              path: path.join(shared, name),
-              why: "the wall binds it so the logs of branches are not moved: those of a stash and of a remote's branches are written there",
-            })),
+            {
+              path: path.join(shared, 'logs', 'refs'),
+              why: "the logs of a stash and of a remote's branches are written there; those of every branch but its run's are read-only in it",
+            },
+            {
+              path: path.join(shared, 'lfs'),
+              why: "given where git's configuration names Git LFS, as this repository's does: the large files it keeps, which are data",
+            },
           ]),
       {
         path: path.join(shared, 'refs', 'heads', 'wf', at.run),

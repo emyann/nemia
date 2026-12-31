@@ -125,6 +125,30 @@ const ROWS: Row[] = [
     config: { mounts: [{ path: '/srv/a', readOnly: false, ruled: true, backendOnly: true }] },
     reason: 'BadArgument',
   },
+  ...[
+    ['a relative path', 'rel'],
+    ['a path not resolved', '/srv/b/'],
+    ['no string', 1],
+  ].map(
+    ([name, from]) =>
+      ({
+        name: `a \`from\` that is ${name}`,
+        at: 'core',
+        config: { mounts: [{ path: '/srv/a', readOnly: true, backendOnly: true, from }] },
+        reason: 'BadArgument',
+      }) satisfies Row,
+  ),
+  {
+    name: "a mount found elsewhere on the machine that is not the backend's alone, whose harness would read what the machine has at its path",
+    at: 'core',
+    config: { mounts: [{ path: '/srv/a', readOnly: true, from: '/srv/b' }] },
+    reason: 'BadArgument',
+  },
+  {
+    name: "a mount found elsewhere on the machine, the backend's alone, is filed",
+    at: 'core',
+    config: { mounts: [{ path: '/srv/a', readOnly: true, backendOnly: true, from: '/srv/b' }] },
+  },
   ...['claude', 'codex', 'command'].flatMap((harness) =>
     [true, false].map(
       (readOnly) =>

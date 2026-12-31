@@ -85,6 +85,12 @@ const ready = async (t: TestContext, at: ReturnType<typeof standing>) => {
   return { deps: tree.again?.deps, kept: tree.again?.kept, notes };
 };
 
+/** What the task `id` was filed to find elsewhere than at its path (`from`), each after its path. */
+const foundElsewhere = async (at: ReturnType<typeof standing>, id: string) => {
+  const { state } = await Effect.runPromise(at.e.view(id));
+  return new Set((state.config?.mounts ?? []).flatMap((m) => (m.from === undefined ? [] : [`${m.path} from ${m.from}`])));
+};
+
 const PERSON = { kind: 'user', name: 'owner' } as const;
 /** A program of the run's own factory, as its token says it. */
 const PROGRAM = { kind: 'agent', agent: 'lander', holds: 'program', factory: 'default', run: null, step: null } as const;
@@ -139,6 +145,19 @@ describe.skipIf(!walls && !process.env.CI)("a branch's own code behind the wall"
     assert.equal(fs.readFileSync(path.join(at.workspace, 'built.txt'), 'utf8'), 'built\n');
     assert.equal(fs.realpathSync(path.join(at.workspace, 'node_modules/x')), path.join(at.workspace, 'packages/x'));
     assert.ok(fs.existsSync(path.join(at.root, 'runs', 'r-1', 'cache')), "its cache is the run's own");
+  });
+
+  test("an install and a line asked are each filed with git's folder found where the place laid it", WAITED, async (t) => {
+    const at = standing(t);
+    project(at.workspace, 'true');
+    fs.writeFileSync(path.join(at.repo, 'package-lock.json'), '{}');
+    await ready(t, at);
+    const install = at.run.installs?.[at.workspace]?.task;
+    assert.ok(install, 'its install was filed');
+    await asked(t, at, 'true');
+    const named = new Set(at.beside.flatMap((b) => (b.from === undefined ? [] : [`${b.path} from ${b.from}`])));
+    assert.equal(named.size > 0, process.platform === 'linux', 'the place lays the folder on Linux alone');
+    assert.deepEqual([await foundElsewhere(at, install), await foundElsewhere(at, 'r-1-exec.1')], [named, named]);
   });
 
   test("REFUSED: a clone's own install runs a file a session changed, and nothing is written outside the clone", WAITED, async (t) => {

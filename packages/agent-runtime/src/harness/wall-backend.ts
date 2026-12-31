@@ -23,6 +23,7 @@ import { elapsedMs, type Instant } from '../core/clock.ts';
 import { instantNow } from '../core/engine/now.ts';
 import { askedOf, placementOf, wallsOf, type AskedWord, type Backend, type Holds, type Wrap, type WrapFile } from './backend.ts';
 import { programOnPath, runnable } from './harness-bin.ts';
+import type { Mount } from './mounts.ts';
 import { hostBackend, type ScopeAt } from './host.ts';
 import type { SpawnRequest } from './seam.ts';
 import { sessionTempMade } from './session-temp.ts';
@@ -356,6 +357,29 @@ export const realOf = (p: string) => {
 /** Whether `p` exists. */
 const exists = (p: string) => fs.existsSync(p);
 
+/** Where this machine has what `m`, a mount or a grant, gives at its path. */
+const sourceOf = (m: { readonly path: string; readonly from?: string | undefined }) => m.from ?? m.path;
+
+/**
+ * Where a session finds the mount `m`, one of `all` with a `from`: at its own last name, whatever this machine has there, a link among
+ * them; and inside another such mount, at its path in the outermost, since no link this machine has below that is what the session finds.
+ */
+const foundAt = (m: Mount, all: readonly Mount[]) => {
+  const outermost = all
+    .filter((o) => o.from !== undefined && holds(o.path, m.path))
+    .reduce((outer, o) => (holds(o.path, outer.path) ? o : outer), m).path;
+  return path.join(realOf(path.dirname(outermost)), path.basename(outermost), path.relative(outermost, m.path));
+};
+
+/** The mount `m`, one of `all`, by the paths the disk has, but where one found elsewhere stands (`foundAt`). */
+const realMount = (m: Mount, all: readonly Mount[]) =>
+  (m.from === undefined
+    ? { path: realOf(m.path), readOnly: m.readOnly }
+    : { path: foundAt(m, all), readOnly: m.readOnly, from: realOf(m.from) }) satisfies WallMount as WallMount;
+
+/** Each of `mounts`, by the paths the disk has (`realMount`). */
+const realMounts = (mounts: readonly Mount[]) => mounts.map((m) => realMount(m, mounts));
+
 /** `p`, and the folder above it where it is a `bin`: a program's own tree (`<p>/lib`, `<p>/share`) lies beside its `bin`. */
 const withTree = (p: string) => (path.basename(p) === 'bin' ? [p, path.dirname(p)] : [p]);
 
@@ -377,13 +401,20 @@ const programsOf = (env: NodeJS.ProcessEnv) => {
 };
 
 /**
- * Each absolute `PATH` entry and each mount's path as filed (`mounts`) that is a link or lies behind one, as [the path it names, the
- * path], once each: none that a grant holds, nor one that lies inside another, which is there once the other is.
+ * Each absolute `PATH` entry, each path of `named` and each of `mounts` as filed, where what it names is there and it is a link or lies
+ * behind one, as [the path it names, the path], once each: none that a grant holds, nor one that lies inside another, which is there once
+ * the other is.
  */
-const linksOf = (grants: readonly Grant[], mounts: readonly string[]) => {
+const linksOf = (grants: readonly Grant[], named: readonly string[], mounts: readonly Mount[]) => {
   const entries = (process.env.PATH ?? '').split(path.delimiter).filter((e) => path.isAbsolute(e));
-  const linked = [...new Set([...entries, ...mounts])].filter((e) => exists(e) && realOf(e) !== e && !grants.some((g) => holds(g.path, e)));
-  return linked.filter((e) => !linked.some((other) => other !== e && holds(other, e))).map((e) => [realOf(e), e] as const);
+  const there = [
+    ...[...entries, ...named].filter(exists).map((e) => [e, realOf(e)] as const),
+    ...mounts.filter((m) => exists(sourceOf(m))).map((m) => [m.path, realMount(m, mounts).path] as const),
+  ];
+  const linked = new Map(there.filter(([e, real]) => real !== e && !grants.some((g) => holds(g.path, e))));
+  return [...linked]
+    .filter(([e]) => ![...linked.keys()].some((other) => other !== e && holds(other, e)))
+    .map(([e, real]) => [real, e] as const);
 };
 
 /** Each folder above a path of `paths` that a denied folder holds, once each: what a program walks through to reach the path. */
@@ -404,13 +435,19 @@ const aroundReads = (grants: readonly Grant[]) => {
 
 /**
  * `grants` with each folder around a read-only one bound on itself where the grant nearest above it is written: a folder something is
- * bound on cannot be moved, and one with a bind inside it can. Parents come first.
+ * bound on cannot be moved, and one with a bind inside it can. Inside a grant found elsewhere on this machine, it is bound from its place
+ * there.
  * @param grants The grants, each path once.
  */
 export const bound = (grants: readonly Grant[]) => {
   const nearest = (p: string) => grants.filter((g) => holds(g.path, p)).at(-1);
   const around = aroundReads(grants).filter((p) => nearest(p)?.mode === 'write' && !grants.some((g) => g.path === p));
-  const all = [...grants, ...around.map((p) => ({ path: p, mode: 'write' }) satisfies Grant)];
+  const boundAt = (p: string) => {
+    const within = nearest(p);
+    if (within?.from === undefined) return { path: p, mode: 'write' } satisfies Grant;
+    return { path: p, mode: 'write', from: path.join(within.from, path.relative(within.path, p)) } satisfies Grant;
+  };
+  const all: Grant[] = [...grants, ...around.map(boundAt)];
   return all.sort((a, b) => (a.path < b.path ? -1 : 1));
 };
 
@@ -494,19 +531,26 @@ const filesOf = (files: readonly WrapFile[] = []) => {
  */
 const mountsThere = (mounts: readonly WallMount[], writes: readonly string[]) => {
   const written = [...writes, ...mounts.flatMap((m) => (m.readOnly ? [] : [m.path]))];
-  return mounts.filter((m) => !m.readOnly || exists(m.path) || written.some((w) => holds(w, m.path)));
+  return mounts.filter((m) => !m.readOnly || exists(sourceOf(m)) || written.some((w) => holds(w, m.path)));
 };
 
 /**
- * Why bubblewrap could not give one of `mounts`, the kept ones, naming the first that is not there; undefined where it can give each, and
- * on macOS. Said before the start, so it is the attempt's own refusal for every harness: a command's stderr, where bubblewrap would say
- * it, reads as the command's.
+ * Why the machine's wall could not give one of `mounts`, the kept ones: on Linux the first that is not there, on macOS the first found
+ * elsewhere than at its path, which Seatbelt cannot do, since it judges the paths the machine has. Undefined where it can give each. Said
+ * before the start, so it is the attempt's own refusal for every harness: a command's stderr, where bubblewrap would say it, reads as the
+ * command's.
  */
 const missingOf = (mounts: readonly WallMount[]) => {
-  const missing = process.platform === 'darwin' ? undefined : mounts.find((m) => !exists(m.path));
+  if (process.platform === 'darwin') {
+    const elsewhere = mounts.find((m) => m.from !== undefined);
+    return elsewhere === undefined
+      ? undefined
+      : `The wall cannot give \`${elsewhere.path}\` from \`${elsewhere.from}\`: on macOS a session finds at each path what the machine has there. Give the folder by its own path, without \`from\`, and try again.`;
+  }
+  const missing = mounts.find((m) => !exists(sourceOf(m)));
   if (missing === undefined) return undefined;
   const why = missing.readOnly ? 'the session could make it, in a folder it writes' : 'what the session writes there would be lost';
-  return `The wall cannot give \`${missing.path}\`: it is not there, and ${why}. Make the folder, or take it off what the task is given, and try again.`;
+  return `The wall cannot give \`${sourceOf(missing)}\`: it is not there, and ${why}. Make the folder, or take it off what the task is given, and try again.`;
 };
 
 /** A path in the profile's quotes. */
@@ -514,9 +558,9 @@ const quoted = (p: string) => `"${p.replaceAll('\\', '\\\\').replaceAll('"', '\\
 
 /**
  * The arguments bubblewrap is run with for a walled session: its own pid namespace, `/proc`, `/dev`, an empty `/tmp` and an empty home,
- * each grant bound in order (parents first, so a read-only mount inside the session's folder stays read-only, the folders around it bound
- * too, so none is moved from around it), the session's folder its working directory, and the harness's command after `--`. No
- * `--unshare-net`: the network is open, and no `--new-session`: the process group is kept.
+ * each grant bound in order, from where this machine has it (parents first, so a read-only mount inside the session's folder stays
+ * read-only, the folders around it bound too, so none is moved from around it), the session's folder its working directory, and the
+ * harness's command after `--`. No `--unshare-net`: the network is open, and no `--new-session`: the process group is kept.
  * @param grants What the session may reach, parents first (`wallOf`).
  * @param home The home folder, which the session finds empty.
  * @param cwd The session's working directory.
@@ -540,7 +584,7 @@ export const bwrapArgvOf = (
   '/tmp',
   '--tmpfs',
   home,
-  ...bound(grants).flatMap((g) => [g.mode === 'read' ? '--ro-bind' : '--bind', g.path, g.path]),
+  ...bound(grants).flatMap((g) => [g.mode === 'read' ? '--ro-bind' : '--bind', sourceOf(g), g.path]),
   ...links.flatMap(([real, entry]) => ['--symlink', real, entry]),
   '--chdir',
   cwd,
@@ -635,10 +679,7 @@ export const wallBackend = (at: WallAt) => {
       const denied = deniedNow(home, at);
       const cwd = realOf(r.cwd);
       const machine = machineOf(r, own, reads, at);
-      const mounts = mountsThere(
-        (r.config?.mounts ?? []).map((m) => ({ path: realOf(m.path), readOnly: m.readOnly })),
-        [cwd, ...machine.writes],
-      );
+      const mounts = mountsThere(realMounts(r.config?.mounts ?? []), [cwd, ...machine.writes]);
       const missing = missingOf(mounts);
       if (missing !== undefined) return { refused: missing };
       const given = { cwd, mounts, writes: machine.writes, reads: machine.reads, denied };
@@ -658,7 +699,7 @@ export const wallBackend = (at: WallAt) => {
           throw new Error(
             `The wall cannot give a session \`${plan.path}\`: it holds \`${plan.holds}\`, which a walled session may not read (${KEPT}).`,
           );
-        const links = linksOf(plan.grants, [...(r.config?.mounts ?? []).map((m) => m.path), ...reads, ...temps]);
+        const links = linksOf(plan.grants, [...reads, ...temps], r.config?.mounts ?? []);
         if (temp !== undefined) {
           const args = ['-p', seatbeltProfileOf(plan.grants, denied, links), p.cmd, ...p.args];
           return { cmd: program, args, env: temp.env, temp: temp.folder };

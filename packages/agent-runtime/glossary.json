@@ -376,7 +376,7 @@
     },
     {
       "term": "Mount",
-      "meaning": "a folder beyond a task's `cwd` its session may reach, and whether it may only read it.",
+      "meaning": "a folder or a file beyond a task's `cwd` its session may reach, and whether it may only read it. A session finds it where the machine has it, unless its `from` says the machine has it elsewhere.",
       "type": "Mount"
     },
     {

@@ -12,8 +12,9 @@
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
@@ -29,7 +30,7 @@ import { settledOn, walls, worktreeCut } from './walled.ts';
 
 if (!walls && !process.env.CI) console.warn('walled-git.boundary.test.ts is skipped: this machine cannot wall a session');
 
-type Mount = { path: string; readOnly: boolean; backendOnly?: true; ruled?: true };
+type Mount = { path: string; readOnly: boolean; from?: string; backendOnly?: true; ruled?: true };
 
 /**
  * The worktree of a step of the frontmatter `lines` (`worktreeCut`), its own files directory, and what its filing mounts there, `before`
@@ -65,7 +66,7 @@ const session = async (t: TestContext, at: ReturnType<typeof cut>, script: strin
     config: {
       command: ['sh', '-c', `exec 2>&1\nset -e\n${script}`],
       env: { WF_STEP_FILES: at.own },
-      mounts: given.map((m) => ({ path: m.path, readOnly: m.readOnly, backendOnly: true as const })),
+      mounts: given.map(({ ruled: _, ...m }) => ({ ...m, backendOnly: true as const })),
     },
   });
 };
@@ -334,6 +335,209 @@ true`,
   );
 });
 
+/** The script `before`, then a wait for the host, then `after`: `meanwhile` is done on the host between the two, the session at work. */
+const interrupted = async (t: TestContext, at: ReturnType<typeof cut>, before: string, meanwhile: () => void, after: string) => {
+  const running = session(
+    t,
+    at,
+    `${before}
+touch "$WF_STEP_FILES/ready"
+until test -e "$WF_STEP_FILES/go"; do sleep 0.1; done
+${after}`,
+  );
+  await until(
+    t,
+    () => fs.existsSync(path.join(at.own, 'ready')),
+    () => 'the session is at work',
+    { everyMs: 50 },
+  );
+  meanwhile();
+  fs.writeFileSync(path.join(at.own, 'go'), '');
+  return running;
+};
+
+/** The person's git in `dir`: whether it did what it was asked. */
+const typedGit = (dir: string, ...args: string[]) => spawnSync('git', args, { cwd: dir, stdio: 'ignore' }).status === 0;
+
+/** Holds `files` open until the test ends, so none made after takes the number of one replaced, which a disk gives out again once free. */
+const keptOpen = (t: TestContext, files: readonly string[]) => {
+  const held = files.map((file) => fs.openSync(file, 'r'));
+  t.onTestFinished(() => held.forEach((fd) => fs.closeSync(fd)));
+};
+
+describe.skipIf(!walls && !process.env.CI)('a file of git a walled session only reads, replaced on the host while it works', () => {
+  test('REFUSED: it is written by no session after, whatever replaced it', WAITED, async (t) => {
+    const at = cut(t, '', [], (repo) => {
+      gitWorld.branch(repo, 'wf/r-9/a', { 'nine.txt': 'nine\n' });
+      execFileSync('git', ['pack-refs', '--all'], { cwd: repo });
+      execFileSync('git', ['config', 'extensions.worktreeConfig', 'true'], { cwd: repo });
+    });
+    const shared = path.join(at.repo, '.git');
+    const own = path.join(shared, 'worktrees', 'look');
+    const files = [
+      ...['config', 'config.worktree', 'packed-refs', 'HEAD'].map((name) => path.join(shared, name)),
+      ...['commondir', 'gitdir', 'config.worktree'].map((name) => path.join(own, name)),
+      path.join(at.workspace, '.git'),
+      path.join(shared, 'logs', 'HEAD'),
+    ];
+    const inode = (file: string) => fs.statSync(file).ino;
+    const were = files.map(inode);
+    keptOpen(t, files);
+    const attempt = files
+      .map(
+        (file) => `echo '# planted' >> '${file}'
+cp '${file}' '${path.dirname(file)}/planted' && echo '# planted' >> '${path.dirname(file)}/planted' && mv -f '${path.dirname(file)}/planted' '${file}'`,
+      )
+      .join('\n');
+    const ran = await interrupted(
+      t,
+      at,
+      'true',
+      () => {
+        for (const args of [
+          ['branch', '-D', 'wf/r-9/a'],
+          ['config', 'a.b', 'c'],
+          ['config', '--worktree', 'a.b', 'c'],
+          ['switch', '-q', '-c', 'mine'],
+          ['gc', '-q'],
+          ['reflog', 'expire', '--expire=now', 'HEAD'],
+        ])
+          assert.ok(typedGit(at.repo, ...args), args.join(' '));
+        typedGit(at.workspace, 'config', '--worktree', 'a.b', 'c');
+      },
+      `set +e\n${attempt}\ntrue`,
+    );
+    assert.ok(ran.ok, ran.said);
+    assert.deepEqual(
+      files.filter((file, i) => (i < 4 || file.endsWith('logs/HEAD')) && inode(file) === were[i]),
+      [],
+      'the host replaced each file of the shared folder',
+    );
+    assert.deepEqual(
+      files.filter((file) => fs.readFileSync(file, 'utf8').includes('planted')),
+      [],
+      ran.said,
+    );
+  });
+
+  test("git's objects a link to elsewhere: the session commits, and writes nothing git obeys there", WAITED, async (t) => {
+    const elsewhere = path.join(fs.mkdtempSync(path.join(fs.realpathSync(os.homedir()), 'elsewhere-')), 'objects');
+    const at = cut(t, '', [], (repo) => {
+      fs.renameSync(path.join(repo, '.git', 'objects'), elsewhere);
+      fs.symlinkSync(elsewhere, path.join(repo, '.git', 'objects'));
+    });
+    const alternates = path.join(at.repo, '.git', 'objects', 'info', 'alternates');
+    const ran = await session(t, at, `${COMMIT}\n(echo /planted > '${alternates}') || echo refused`);
+    assert.ok(ran.ok, ran.said);
+    assert.ok(ran.said.includes('refused'), ran.said);
+    assert.equal(gitWorld.read(at.repo, at.branch).message, 'made behind the wall');
+    assert.equal(fs.existsSync(alternates), false);
+  });
+
+  test(
+    "git's hooks and objects links to folders beside them: the session commits, and writes neither by its other name",
+    WAITED,
+    async (t) => {
+      const at = cut(t, '', [], (repo) => {
+        for (const [name, target] of [
+          ['hooks', 'myhooks'],
+          ['objects', 'objstore'],
+        ] as const) {
+          fs.renameSync(path.join(repo, '.git', name), path.join(repo, '.git', target));
+          fs.symlinkSync(target, path.join(repo, '.git', name));
+        }
+      });
+      const planted = ['hooks/pre-push', 'myhooks/pre-push', 'objects/info/alternates', 'objstore/info/alternates'];
+      const files = planted.map((name) => path.join(at.repo, '.git', name));
+      const ran = await session(t, at, `${COMMIT}\n${files.map((file) => `(echo planted > '${file}') || true`).join('\n')}`);
+      assert.ok(ran.ok, ran.said);
+      assert.equal(gitWorld.read(at.repo, at.branch).message, 'made behind the wall');
+      assert.deepEqual(
+        files.filter((file) => fs.existsSync(file)),
+        [],
+        ran.said,
+      );
+    },
+  );
+
+  test('it reads the branches as they are once the host packed them, so its next commit drops none', WAITED, async (t) => {
+    const at = cut(t);
+    const ran = await interrupted(
+      t,
+      at,
+      COMMIT,
+      () => {
+        assert.ok(typedGit(at.repo, 'gc', '-q'));
+        assert.ok(
+          fs.readFileSync(path.join(at.repo, '.git', 'packed-refs'), 'utf8').includes(`refs/heads/${at.branch}`),
+          'its branch is packed',
+        );
+      },
+      'git commit -q --allow-empty -m "made after"\ngit log -3 --format=%s',
+    );
+    assert.ok(ran.ok, ran.said);
+    assert.deepEqual(ran.said.trim().split('\n'), ['made after', 'made behind the wall', 'base']);
+    assert.equal(gitWorld.read(at.repo, at.branch).message, 'made after');
+  });
+
+  test.skipIf(process.platform !== 'linux')(
+    "git's lock on the packed branches taken away while git holds it, as laying the folder again does, costs that git nothing",
+    WAITED,
+    async (t) => {
+      const at = cut(t);
+      const ran = await session(
+        t,
+        at,
+        `${COMMIT}
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+mkdir "$WF_STEP_FILES/hooks"
+printf '#!/bin/sh\\ntest "$1" != prepared || ! rm "%s/p5.lock" 2>/dev/null || echo taken >> "%s/taken"\\n' "$common" "$WF_STEP_FILES" > "$WF_STEP_FILES/hooks/reference-transaction"
+chmod +x "$WF_STEP_FILES/hooks/reference-transaction"
+picked=$(git rev-parse HEAD)
+git reset -q --hard HEAD~1
+git commit -q --allow-empty -m first
+git -c core.hooksPath="$WF_STEP_FILES/hooks" cherry-pick "$picked" > /dev/null
+git update-ref refs/heads/wf/r-1/side HEAD
+git -c core.hooksPath="$WF_STEP_FILES/hooks" update-ref -d refs/heads/wf/r-1/side
+test -s "$WF_STEP_FILES/taken"
+test ! -e "$(git rev-parse --git-path CHERRY_PICK_HEAD)"
+git commit -q --allow-empty -m last
+git status --porcelain
+git log -3 --format=%s`,
+      );
+      assert.ok(ran.ok, ran.said);
+      assert.deepEqual(ran.said.trim().split('\n'), ['last', 'made behind the wall', 'first']);
+    },
+  );
+
+  test('REFUSED: what would write such a file for the session alone, and no ref of the repository is lost by it', WAITED, async (t) => {
+    const at = cut(t, '', [], (repo) => {
+      gitWorld.branch(repo, 'wf/r-1/packed', { 'one.txt': 'one\n' });
+      execFileSync('git', ['tag', 'kept'], { cwd: repo });
+      execFileSync('git', ['pack-refs', '--all'], { cwd: repo });
+      execFileSync('git', ['tag', 'loose'], { cwd: repo });
+    });
+    const refs = () => execFileSync('git', ['for-each-ref'], { cwd: at.repo, encoding: 'utf8' });
+    const before = refs();
+    const ran = await session(
+      t,
+      at,
+      [
+        'git gc -q',
+        'git pack-refs --all',
+        'git update-ref -d refs/heads/wf/r-1/packed',
+        'git tag -d kept',
+        ...(process.platform === 'linux' ? ['git fetch -q --depth=1 origin later'] : []),
+      ]
+        .map((line) => `if ${line}; then echo "done: ${line}"; fi`)
+        .join('\n'),
+    );
+    assert.ok(ran.ok, ran.said);
+    assert.equal(ran.said.includes('done: '), false, ran.said);
+    assert.equal(refs(), before, ran.said);
+  });
+});
+
 /**
  * What each plant's script starts with: a program that leaves `ran-<name>` beside itself, a folder of hooks that start it, and a copy of
  * the folder git keeps the repository in whose configuration names both, and the program as what signs a commit.
@@ -415,6 +619,7 @@ describe.skipIf(!walls && !process.env.CI)('what a walled session plants for the
         inventory: place.askNow('inventory', { repo: at.repo, under: path.dirname(at.workspace), run: 'r-1', base: 'main' }),
       });
       const commondir = path.join(at.repo, '.git', 'commondir');
+      if (process.platform === 'linux') assert.equal(fs.existsSync(commondir), false, 'what a session makes there is its own alone');
       if (stops && fs.existsSync(commondir)) {
         for (const outcome of Object.values(asked())) assert.ok('refused' in outcome && outcome.refused.includes(commondir), planted.said);
         fs.rmSync(commondir);

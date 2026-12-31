@@ -304,10 +304,10 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     payload: FactoryAdoptWrite,
     query: { dryRun: dryRunQuery },
     success: [FactoryAdopted, FactoryAdoptPlan],
-    error: objectErrors,
+    error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    'Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan and its digest, a read.',
+    "Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan, what the template installs and its digest, a read. A takeover whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
   ),
   HttpApiEndpoint.post('upgrade', '/api/factories/:factory/upgrade', {
     params: factoryOwnParams,

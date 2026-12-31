@@ -739,7 +739,8 @@ that the template or a workflow it will offer declares, --set winning: the previ
 drops. A run in flight keeps the workflow frozen on its record. The store's RULES.md is no longer read: the preview prints the
 nemia factory words --rules line that writes it into the tree. Refused: a factory made from a template
 already (upgrade it), a card filed and not started or a schedule naming a workflow the
-template does not offer, and a base or tree already there that is not the render.
+template does not offer, and a base or tree already there that is not the render. The preview lists what the
+template installs; one with a role that sets the factory's Secrets is taken over only by a person.
 
 ```
 

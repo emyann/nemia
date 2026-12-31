@@ -56,7 +56,8 @@ import readline from 'node:readline';
  * `turns` says what it does after its first result: `one`, close its stdin as a job does, and `many`, keep it open and work each
  * further user message as another turn, as a session on streaming input does. `fold` works a message that came while a turn ran into
  * that turn instead, as Claude Code does for words pushed while a tool call runs: one result, listing every message it consumed on
- * `user_message_uuids`, and no turn of its own.
+ * `user_message_uuids`, and no turn of its own. A `$S` anywhere in the plan is the value of its variable `S`, where it has one: what a
+ * session says of a secret it was given.
  */
 type Plan = {
   id?: string;
@@ -119,7 +120,7 @@ const answerAuth = async () => {
 if (process.argv[2] === 'auth') await answerAuth();
 
 const dir = process.env.STANDIN_DIR!;
-const plan = JSON.parse(process.env.STANDIN_PLAN ?? '{}') as Plan;
+const plan = JSON.parse((process.env.STANDIN_PLAN ?? '{}').replaceAll('$S', () => process.env.S ?? '$S')) as Plan;
 const argv = process.argv.slice(2);
 const resumed = argv.find((a) => a.startsWith('--resume='))?.slice('--resume='.length);
 const sessionId = resumed ?? plan.id ?? 'stand-in-session';

@@ -3,48 +3,83 @@
  * `harness/claude/transcript.ts`, for the `codex` spec (`harness/codex/codex.ts`).
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { isFolder, isOwnFile, namesIn } from '../../core/own-bytes.ts';
 import type { TranscriptEvent } from '../seam.ts';
-import { isoTime } from '../transcript.ts';
+import { isoTime, type RecordFolders } from '../transcript.ts';
+import { codexHome } from './folder.ts';
 import { Items, type RolloutItem, rolloutRecordOf } from './rollout.ts';
 
+/** What a rollout Codex has compressed ends with, after its name. */
+export const COMPRESSED = '.zst';
+
+/** The rollouts found in the host's homes, by the home and the thread. */
 const rollouts = new Map<string, string>();
+
+/** The folders in `dir` named by a part of a date, the latest first; in a home a session wrote (`own`), none that is a link. */
+const datedIn = (dir: string, own: boolean) =>
+  namesIn(dir)
+    .filter((name) => /^\d{2,4}$/.test(name))
+    .sort()
+    .reverse()
+    .map((name) => path.join(dir, name))
+    .filter((folder) => !own || isFolder(folder));
+
+/**
+ * The rollout of the thread `threadId` in the home `home`, its name ending in `end` after the id, the newest day first. An id, not a path:
+ * an id with anything but what a thread id is made of (hex digits and `-`) finds none, so nothing else goes into a file name.
+ */
+const rolloutIn = (home: string, threadId: string, end = '', own = false) => {
+  if (!/^[0-9a-f-]+$/.test(threadId)) return undefined;
+  for (const year of datedIn(path.join(home, 'sessions'), own))
+    for (const day of datedIn(year, own).flatMap((month) => datedIn(month, own))) {
+      const name = namesIn(day)
+        .sort()
+        .reverse()
+        .find((f) => f.startsWith('rollout-') && f.endsWith(`-${threadId}.jsonl${end}`));
+      if (name !== undefined && (!own || isOwnFile(path.join(day, name)))) return path.join(day, name);
+    }
+  return undefined;
+};
+
+/** The rollout of `threadId` in the host's home `home`, remembered for that home once found. */
+const hostRollout = (home: string, threadId: string) => {
+  const key = JSON.stringify([home, threadId]);
+  const known = rollouts.get(key);
+  if (known !== undefined && fs.existsSync(known)) return known;
+  const found = rolloutIn(home, threadId);
+  if (found !== undefined) rollouts.set(key, found);
+  return found;
+};
+
+/**
+ * The rollout of the thread `threadId` in the home a session ran under, which it writes and may have replaced: each folder on the way is a
+ * folder and no link, the run's own around it included, and the rollout a regular file. Undefined where it is not so.
+ * @param home The session's own home (`SpawnRequest.sessionFolder`).
+ * @param threadId The thread's id, as the session printed it.
+ */
+export const codexOwnRollout = (home: string, threadId: string) =>
+  [path.dirname(home), home, path.join(home, 'sessions')].every(isFolder) ? rolloutIn(home, threadId, '', true) : undefined;
+
+/**
+ * What the host keeps of the thread `threadId` in its home `home`: its rollout, else the one Codex has compressed.
+ * @param threadId The thread's id.
+ * @param home The host's Codex home.
+ */
+export const codexKeptRollout = (threadId: string, home: string) => hostRollout(home, threadId) ?? rolloutIn(home, threadId, COMPRESSED);
 
 /**
  * A Codex thread's rollout, where Codex keeps its own record of the conversation:
- * `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-<local time>-<thread id>.jsonl`. Found by the thread
- * id — the `thread_id` of `exec --json`'s first event, which the worker keeps as the run's `nativeId` —
- * newest day first, and remembered once found. An id, not a path: an id with anything but what a thread
- * id is made of (hex digits and `-`) finds none, so nothing else goes into a file name.
+ * `<home>/sessions/YYYY/MM/DD/rollout-<local time>-<thread id>.jsonl`. Found by the thread
+ * id — the `thread_id` of `exec --json`'s first event, which the worker keeps as the run's `nativeId` — in the session's own home while it
+ * is there, then the host's its run file names, then the host's now, where a run that names none wrote it.
  * @param threadId The thread's id, as `exec --json` gave it.
  */
-export const codexRolloutFile = (threadId: string) => {
-  if (!/^[0-9a-f-]+$/.test(threadId)) return undefined;
-  const known = rollouts.get(threadId);
-  if (known && fs.existsSync(known)) return known;
-  const sessions = path.join(process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'), 'sessions');
-  const newestFirst = (...dir: string[]) => {
-    try {
-      return fs
-        .readdirSync(path.join(sessions, ...dir))
-        .sort()
-        .reverse();
-    } catch {
-      return [];
-    }
-  };
-  for (const y of newestFirst())
-    for (const m of newestFirst(y))
-      for (const d of newestFirst(y, m)) {
-        const name = newestFirst(y, m, d).find((f) => f.startsWith('rollout-') && f.endsWith(`-${threadId}.jsonl`));
-        if (name) {
-          const file = path.join(sessions, y, m, d, name);
-          rollouts.set(threadId, file);
-          return file;
-        }
-      }
-  return undefined;
+export const codexRolloutFile = (threadId: string, { sessionFolder, harnessFolder }: RecordFolders = {}) => {
+  const own = sessionFolder === undefined ? undefined : codexOwnRollout(sessionFolder, threadId);
+  if (own !== undefined) return own;
+  const named = harnessFolder === undefined ? undefined : hostRollout(harnessFolder, threadId);
+  return named ?? hostRollout(codexHome(), threadId);
 };
 
 /** The text of a list of content blocks, as far as each has any. */

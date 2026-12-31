@@ -547,9 +547,18 @@ export type Event =
 /**
  * Words said to a running attempt's session, when the engine wrote them down, and where its transcript stood as they were handed over
  * (`after`): a fold gives every entry one, null where the journal holds none. Or, with `ahead`, words kept for an attempt that had not
- * started, which its brief holds. `by` is who said them, as the caller named them. See the `said` event.
+ * started, which its brief holds. `by` is who said them, as the caller named them, and `actor` the same as the caller's own
+ * fields, kept as given and never read here. See the `said` event.
  */
-export type Said = { at: string; attempt: number; text: string; after?: TranscriptMark | null; ahead?: true; by?: string };
+export type Said = {
+  at: string;
+  attempt: number;
+  text: string;
+  after?: TranscriptMark | null;
+  ahead?: true;
+  by?: string;
+  actor?: Readonly<Record<string, string>>;
+};
 
 /**
  * A person's answer to a task held open, and what the turn it starts gives its configuration for itself when they gave any

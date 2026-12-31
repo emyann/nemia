@@ -2301,7 +2301,10 @@ its own, and everything below reads the words back off the engine's view of the 
   box as the package or the engine words it, and words typed while a message is being said are kept. The step's detail
   carries `said`, and the page draws each as a turn of its own, once: where the session's transcript shows the words
   reaching it, the turn stands in place of that line. Words said before the session began stand just after its brief.
-  The box is open while the step waits to begin, and closed, with the reason, for a step not filed or with no session to come.
+  The box is open while the step waits to begin, filed or not, and closed, with the reason, between two tries, on a run called off
+  or pruned, and once the session is over. `said` also carries, first, the words kept before the step was filed, on its first try
+  alone (`keptBefore`), so they are shown after a reload. Each says who said it as data (`actor`): the board says `You said` of
+  the viewer's own, and draws anyone else's under their name.
 
 ### A step's lifecycle
 
@@ -5854,6 +5857,7 @@ holding a concurrency slot forever.
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
 | `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once in `frozen/<hex>/` by the digest of its content (`FrozenDoor`, `workflowFilesOf`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`), and the sweep of what no run names (`frozenSweep`) |
+| `src/engine-output/sweep.verb.ts`, `src/engine-output/compact.verb.ts` | the daemon's daily pass over the output of ended runs (`outputSweep`), ten minutes after its first pass and once a day after, and the program it starts and waits on, which asks the engine's `compact`, so that no output is read in the daemon's memory |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |
 | `src/branches/branches.store.ts` | where a run's result branches stand, read off a `BranchReader` over the place's `standing`: whether each is merged and where it stands (`standingsOf`, `branchStandings`, `resultBranches`), and a parent run as its record and the standing say it (`parentRecord`) |

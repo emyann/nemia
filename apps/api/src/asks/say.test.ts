@@ -210,7 +210,7 @@ describe("a person's words to a working session: the package's `sayRun` hands th
       assert.equal(new Date(answer.at).toISOString(), answer.at, 'the time the package recorded, an ISO time');
       assert.deepEqual(standIn().said, [{ taskId: 't-implement', text: words }], "the words handed to the engine's say, as given, once");
       const { taskId: _task, try: _try, kept: _kept, ...entry } = answer;
-      said = { ...entry, by: 'owner, on harness' };
+      said = { ...entry, by: 'owner, on harness', actor: { kind: 'user', user: 'owner', token: 'harness' } };
       assert.deepEqual(
         (await Effect.runPromise(engine().view('t-implement'))).state.said,
         [said],
@@ -327,6 +327,19 @@ test("words to a step not filed yet are kept for its first try, not delivered: t
     ['Look at the parser first.'],
     'read back composed onto the run',
   );
+  assert.deepEqual(
+    (await detailSteps()).find((s) => s.name === 'review')?.said.map(({ at: _at, by: _by, ...said }) => said),
+    [
+      {
+        attempt: 1,
+        text: 'Look at the parser first.',
+        after: null,
+        ahead: true,
+        actor: { kind: 'user', user: 'owner', token: 'harness' },
+      },
+    ],
+    'a new read of the run serves them on the step, with who said them',
+  );
 });
 
 test("words to a step filed whose session has not begun are kept on its task: the answer says `kept` with that task, and the step's detail serves them under who said them", async () => {
@@ -336,7 +349,7 @@ test("words to a step filed whose session has not begun are kept on its task: th
   assert.deepEqual([answer.kept, answer.text, answer.try, answer.taskId], [true, 'Bound the page size.', 1, 't-queued']);
   const said = (await detailSteps(Q)).find((s) => s.name === 'implement')?.said ?? [];
   assert.deepEqual(
-    said.map((one) => [one.text, one.ahead, one.by !== undefined]),
-    [['Bound the page size.', true, true]],
+    said.map((one) => [one.text, one.ahead, one.actor]),
+    [['Bound the page size.', true, { kind: 'user', user: 'owner', token: 'harness' }]],
   );
 });

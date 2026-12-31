@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { originOf, type TranscriptEvent, type TranscriptOriginKind } from '../seam.ts';
-import { ownOpened } from '../../core/own-bytes.ts';
+import { isFolder, isOwnFile, namesIn, ownOpened } from '../../core/own-bytes.ts';
 import { isoTime, type RecordFolders } from '../transcript.ts';
 import { claudeFolderOf } from './folder.ts';
 import { Attachments, Blocks, type ContentBlock, decodeLine, type Line, lineOf, ResultTexts, writtenAt } from './lines.ts';
@@ -21,26 +21,11 @@ const projectsOf = (folder: string | undefined) =>
 /** Whether a Claude Code session's id is one to name a file by: it is read off what the session printed, so no other names a path. */
 const isPlainId = (sessionId: string) => /^[A-Za-z0-9_-]+$/.test(sessionId);
 
-/** What is at `at` itself, no link followed: undefined where nothing is, and where a session took the modes off a folder on the way. */
-const itself = (at: string) => {
-  try {
-    return fs.lstatSync(at, { throwIfNoEntry: false });
-  } catch {
-    return undefined;
-  }
-};
-
-/**
- * Whether `dir` is a folder itself, a link to one being none, and so is one that cannot be asked about.
- * @param dir The path asked about.
- */
-export const isFolder = (dir: string) => itself(dir)?.isDirectory() === true;
-
 /** The projects of a session's config folder `folder`: none where it, the run's own around it or its `projects` is no real folder. */
 const ownProjects = (folder: string) => {
   const projects = path.join(folder, 'projects');
   if (![path.dirname(folder), folder, projects].every(isFolder)) return [];
-  return listed(projects)
+  return namesIn(projects)
     .map((d) => path.join(projects, d))
     .filter(isFolder);
 };
@@ -55,7 +40,7 @@ export const claudeOwnTranscript = (folder: string, sessionId: string) => {
   if (!isPlainId(sessionId)) return undefined;
   return ownProjects(folder)
     .map((project) => path.join(project, `${sessionId}.jsonl`))
-    .find((file) => itself(file)?.isFile() === true);
+    .find(isOwnFile);
 };
 
 const transcripts = new Map<string, string>();
@@ -69,7 +54,7 @@ const keptTranscript = (sessionId: string, folder: string | undefined) => {
     const key = JSON.stringify([projects, sessionId]);
     const known = transcripts.get(key);
     if (known && fs.existsSync(known)) return known;
-    for (const d of listed(projects)) {
+    for (const d of namesIn(projects)) {
       const f = path.join(projects, d, `${sessionId}.jsonl`);
       if (fs.existsSync(f)) {
         transcripts.set(key, f);
@@ -98,7 +83,7 @@ export const claudeTranscriptCarried = (folder: string | undefined, sessionId: s
   if (folder === undefined || !isPlainId(sessionId)) return;
   const [own, engines] = [path.join(claudeFolderOf(folder), 'projects'), path.join(claudeFolderOf(undefined), 'projects')];
   if (own === engines) return;
-  for (const d of listed(engines)) {
+  for (const d of namesIn(engines)) {
     for (const name of [`${sessionId}.jsonl`, sessionId]) {
       const from = path.join(engines, d, name);
       const to = path.join(own, d, name);
@@ -110,15 +95,6 @@ export const claudeTranscriptCarried = (folder: string | undefined, sessionId: s
         continue;
       }
     }
-  }
-};
-
-/** The names in `dir`, none where it cannot be listed. */
-const listed = (dir: string) => {
-  try {
-    return fs.readdirSync(dir);
-  } catch {
-    return [];
   }
 };
 
@@ -134,10 +110,10 @@ const transcriptRecords = (sessionIds: readonly string[], folders: readonly Reco
   const own = folders.flatMap(({ sessionFolder }) => (sessionFolder === undefined ? [] : ownProjects(sessionFolder)));
   const hosts = folders.flatMap(({ harnessFolder }) => (harnessFolder === undefined ? [] : [path.join(harnessFolder, 'projects')]));
   const kept = [...new Set([...hosts, ...projectsOf(undefined)])].flatMap((projects) =>
-    listed(projects).map((d) => path.join(projects, d)),
+    namesIn(projects).map((d) => path.join(projects, d)),
   );
   for (const project of new Set([...own, ...kept])) {
-    for (const name of listed(project)) {
+    for (const name of namesIn(project)) {
       const id = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
       if (asked.has(id)) found.set(id, [...(found.get(id) ?? []), path.join(project, name)]);
     }

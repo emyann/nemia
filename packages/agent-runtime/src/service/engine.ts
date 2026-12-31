@@ -95,7 +95,9 @@ import {
   declarationOf,
   handleOf,
   isRemote,
+  isSpec,
   runnersOf,
+  specIn,
   optionsRefusalOf,
   type EngineIo,
   type EngineOptions,
@@ -110,8 +112,9 @@ import { fallbackOf, verbHarnessIn } from './verb-harness.ts';
 import { wordsOf } from './written-verb.ts';
 import { takersOf, type HarnessDeclared, type VerbHarness } from '../harness/declaration.ts';
 import { McpStateRefused, mcpStateVerbOf } from './mcp-state.ts';
-import { claudeSources, heldSources, tokensKept } from './mcp-refresh.ts';
+import { claudeSources, heldSources, homeSources, tokensKept } from './mcp-refresh.ts';
 import { claudeWatch } from '../harness/claude/handed.ts';
+import { signInWatch } from '../harness/handed.ts';
 import { claudeCredentialsHome } from '../harness/claude/folder.ts';
 import { claudeKeepsFile } from '../harness/claude/store.ts';
 import { harnessSignInVerbsOf, HarnessSignInRefused, type HarnessSignInState } from './harness-sign-in.ts';
@@ -378,8 +381,8 @@ export type EngineShape = {
    * given, to the session of the attempt in flight through the task's own harness, and then journalled as a
    * `said` entry — `at`, `attempt`, `text`, `after` — which is returned, and which `view` carries as `state.said`. `after` is
    * the last event the session's transcript held, read before the words go (`transcriptEndOf`): what the session writes of
-   * them comes after it in its transcript, whatever either clock reads. `options.by` is who says them, in the caller's words: it is
-   * journalled with them, and never read by `decide`.
+   * them comes after it in its transcript, whatever either clock reads. `options.by` is who says them, in the caller's words, and
+   * `options.actor` the same as the caller's own fields: both are journalled with them, and never read by `decide`.
    *
    * A task that has started no attempt has no session to hand them to, and they are kept for its first: journalled as a `said` with
    * `ahead: true`, for attempt 1, and held by the brief that attempt is spawned with, under `## Said before you started`, with who said
@@ -604,11 +607,12 @@ export type EngineShape = {
    */
   readonly kept: () => Effect.Effect<KeptReport, KeptRefused | JournalError>;
   /**
-   * Count the captures each harness keeps of its sessions whose worker has ended, with their bytes and what they would keep of the
-   * conversation's lines: only what the harness's readers read, as a capture is once its session ends (`RunnerOps.compact`); given
-   * `{ yes: true }`, rewrite them so, one at a time, and keep what was read of each anew. Each capture reads the same after as before,
-   * or is left whole and named, as is one at work, one no run file names and one its reader refuses; no journal, no final answer and
-   * no other file is written. A harness that keeps every capture whole is not asked. Refused — `CompactRefused`, nothing written — for
+   * Count the output each harness keeps of its sessions whose worker has ended, with its bytes and what it would take reduced: of a
+   * conversation's capture, only what the harness's readers read, and all of it once, the log and the order of its streams, as output is
+   * once its session ends (`RunnerOps.compact`); given `{ yes: true }`, reduce it so, one session at a time, and keep what was read of each
+   * capture anew. `logs`, `output` and `outputPage` answer after as before; what cannot be reduced so is left whole and named, as is output
+   * at work, output kept in parts, what no run file names and a capture its reader refuses. No journal, no final answer and no other
+   * file is written. A harness that keeps no session's output on this disk is not asked. Refused — `CompactRefused`, nothing written — for
    * an argument other than nothing or `{ yes }`.
    */
   readonly compact: (options?: { yes?: boolean }) => Effect.Effect<CompactReport, CompactRefused | RunnerError>;
@@ -1017,36 +1021,58 @@ const observedSince = (before: Record<string, ObserveCount>, now: Record<string,
 const wallAsked = Effect.suspend(() => (wallLast() === undefined ? Effect.asVoid(wallNow) : Effect.void));
 
 /**
+ * The harnesses of `harnesses` whose walled sessions have a home of their own, each by its name, as the engine runs it (`specIn`).
+ * @param harnesses The engine's harnesses, by name.
+ * @param harnessBin The folder each harness's program is looked for in first; undefined for none.
+ */
+const homedOf = (harnesses: Record<string, HarnessConfig>, harnessBin: string | undefined) =>
+  Object.entries(harnesses).flatMap(([name, h]) => {
+    const home = isSpec(h) ? specIn(h, harnessBin).home : undefined;
+    return home === undefined ? [] : [{ name, home }];
+  });
+
+/**
  * The backend that chooses at each start where a session runs, and the sessions Claude Code holds attached on it: the engine's other
  * runners are handed the same backend, but for a privileged harness's, which is handed the host's (`host`, `runnersOf`). The folder
  * Claude Code keeps every sign-in in is kept from each walled session, whatever its harness, asked at each start since the file may appear
- * while the engine runs (`claudeKeepsFile`).
+ * while the engine runs (`claudeKeepsFile`), and so is the host's own home of each harness whose sessions have one of theirs
+ * (`HarnessSpec.home`), which are answered too (`homed`).
  * @param options The engine's options: where its store is, the Claude Code it runs, the slice its scopes are made in and its `wall`.
+ * @param harnesses The engine's harnesses, by name.
  */
-const heldOf = (options: EngineOptions) => {
+const heldOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>) => {
+  const homed = homedOf(harnesses, options.harnessBin);
   const host = hostBackend({ cgroupParent: options.cgroupParent });
-  const denied = () => [...(options.wall?.denied ?? []), ...(claudeKeepsFile() ? [claudeCredentialsHome()] : [])];
+  const denied = () => [
+    ...(options.wall?.denied ?? []),
+    ...(claudeKeepsFile() ? [claudeCredentialsHome()] : []),
+    ...homed.map(({ home }) => home.host()),
+  ];
   const backend = chosenBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall, denied });
   const { harnessBin, secrets } = options;
   const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin, secrets });
-  return { backend, host, attached };
+  return { backend, host, attached, homed };
 };
 
 /**
  * What a tick keeps fresh for the tasks it viewed (`tokensKept`), in the engine's scope: the tokens the runtime holds and the copies of
- * Claude Code's own sign-ins, whose file is watched from the first copy handed on (`claudeWatch`).
+ * the sign-ins of Claude Code and of each harness whose sessions have a home of their own, whose files are watched from the first copy
+ * handed on (`signInWatch`).
  * @param options The engine's options: where its store is and the Claude Code it runs.
  * @param harnesses The engine's harnesses, by name: which of a task's runs on Claude Code.
+ * @param homed Those whose sessions have a home of their own.
  * @param fallback The harness a task that names none runs on.
  */
-const keepingOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>, fallback: string) =>
+const keepingOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>, homed: ReturnType<typeof homedOf>, fallback: string) =>
   Effect.gen(function* () {
     const { root, claudeExecutable: executable, harnessBin } = options;
     const isClaude = (harness: string | undefined) => own(harnesses, harness ?? fallback) === 'claude';
     const [held, claudes] = [heldSources(root), claudeSources({ root, executable, harnessBin }, isClaude)] as const;
-    const watched = yield* claudeWatch(root);
-    const keep = tokensKept(yield* Effect.scope, (views) => [...held(views), ...claudes(views)]);
-    return (views: Parameters<typeof keep>[0]) => Effect.andThen(watched, keep(views));
+    const copies = homed.map(({ name, home }) => ({ name, copy: home.signIn(root) }));
+    const homes = copies.map(({ name, copy }) => homeSources(copy, (harness) => (harness ?? fallback) === name));
+    const watches = [yield* claudeWatch(root), ...(yield* Effect.forEach(copies, ({ copy }) => signInWatch(copy.watched)))];
+    const keep = tokensKept(yield* Effect.scope, (views) => [held, claudes, ...homes].flatMap((sources) => sources(views)));
+    return (views: Parameters<typeof keep>[0]) => Effect.andThen(Effect.all(watches, { discard: true }), keep(views));
   });
 
 /**
@@ -1091,7 +1117,7 @@ const make = (options: EngineOptions) =>
     const observed: Record<string, ObserveCount> = {};
     const counted = countedInto(observed);
     const observedNow = () => copyOf(observed);
-    const { backend, host, attached } = heldOf(options);
+    const { backend, host, attached, homed } = heldOf(options, harnesses);
     const made = runnersOf(harnesses, { ...options, root, attached, backend, host });
     const runners = Object.fromEntries(Object.entries(made).map(seamOf(harnesses, events, counted, options)));
     const byName = harnessedOf(harnesses, runners);
@@ -1114,7 +1140,7 @@ const make = (options: EngineOptions) =>
     });
 
     const pass = go(Effect.andThen(wallAsked, tick())).pipe(Effect.catchTag('TickMemoDiverged', (e) => Effect.die(e)));
-    const tickVerb = tickVerbOf(pass, observedNow, yield* keepingOf(options, harnesses, fallback));
+    const tickVerb = tickVerbOf(pass, observedNow, yield* keepingOf(options, harnesses, homed, fallback));
 
     const transcriptVerb = Effect.fn('Engine.transcript')(function* (taskId: string, after?: TranscriptCursor, asked: Asked = {}) {
       const refuse = (reason: RefusalReason, message: string) => Effect.fail(new TranscriptRefused({ reason, message }));

@@ -256,14 +256,14 @@ describe('words said to a job waiting to begin are kept, and its session reads t
     );
     const words = ['Widen the scope.', 'Keep ```the``` old route.'] as const;
     const kept = [
-      await Effect.runPromise(engine.say(id, words[0], { by: 'owner, on laptop' })),
+      await Effect.runPromise(engine.say(id, words[0], { by: 'owner, on laptop', actor: { kind: 'user', user: 'owner' } })),
       await Effect.runPromise(engine.say(id, words[1], { by: 'reviewer' })),
     ];
     assert.deepEqual(
-      kept.map((s) => [s.attempt, s.ahead, s.by]),
+      kept.map((s) => [s.attempt, s.ahead, s.by, s.actor]),
       [
-        [1, true, 'owner, on laptop'],
-        [1, true, 'reviewer'],
+        [1, true, 'owner, on laptop', { kind: 'user', user: 'owner' }],
+        [1, true, 'reviewer', undefined],
       ],
     );
     await Effect.runPromise(engine.admit([id]));

@@ -467,6 +467,27 @@ describe("the Codex runner reads a thread's conversation from its rollout: nothi
   });
 });
 
+test("a Codex run's rollout is read in its session's own home, then the host's its run file names, then the host's now", async () => {
+  const [root, thread] = [tmp('root'), randomUUID()];
+  const [sessionFolder, harnessFolder] = [path.join(tmp('own'), 'codex'), tmp('host')];
+  const inHome = (home: string) => path.join(home, path.relative(codexHome, rolloutFile(thread)));
+  const homes = [codexHome, harnessFolder, sessionFolder];
+  runFile(root, 'codex', 'ae/c9/1', { nativeId: thread, harnessFolder, sessionFolder });
+  const said = async () => (await detachedRead(detachedOps(codex, root), 'ae/c9/1')).events.map((e) => e.text);
+  const words = (text: string) => ({
+    timestamp: '2026-10-07T12:00:00.000Z',
+    type: 'event_msg',
+    payload: { type: 'item_completed', turn_id: 't', item: { type: 'AgentMessage', id: 'm', content: [{ type: 'Text', text }] } },
+  });
+  for (const [i, home] of homes.entries()) {
+    fs.mkdirSync(path.dirname(inHome(home)), { recursive: true });
+    fs.writeFileSync(inHome(home), jsonl([words(String(i))]));
+    assert.deepEqual(await said(), [String(i)]);
+  }
+  fs.rmSync(sessionFolder, { recursive: true });
+  assert.deepEqual(await said(), ['1'], 'once its own is gone, the host keeps it');
+});
+
 describe('read in two pieces, cut anywhere, a transcript gives what it gives read whole: a Claude transcript at any byte, a Codex rollout at any line', () => {
   test('read in two pieces, cut at any byte, a transcript gives what it gives read whole', async () => {
     const sessionId = randomUUID();

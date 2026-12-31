@@ -9,10 +9,16 @@ import type { Said } from '../src/lib/api/asks.ts';
 import type { TranscriptEvent } from '../src/lib/api/steps.ts';
 import { mergeSaid, sayable, type Sayable } from '../src/lib/say.ts';
 import { coded, type Word } from './run.fixture.ts';
-import { foldTranscript, heardIn, tailStart, withSaid } from '../src/lib/transcript.ts';
+import { foldTranscript, heardIn, tailStart, withSaid, type ShownSaid } from '../src/lib/transcript.ts';
 
-const step = (word: Word, taskId: string | null = 't-1') => ({ name: 'implement', taskId, ...coded(word) });
-const live = { cancelledAt: null };
+const NONE = { count: 0, latest: null };
+/** A step of the codes `word` says, its session begun where a task of it is filed, with a try of its own behind it for each of `behind`. */
+const step = (word: Word, taskId: string | null = 't-1', behind: readonly string[] = []) => {
+  const attempts = { ...NONE, count: taskId === null ? 0 : 1 };
+  const tries = [...behind.map((id) => ({ taskId: id, attempts, current: false })), { taskId, attempts, current: true }];
+  return { name: 'implement', taskId, attempts, tries, ...coded(word) };
+};
+const live = { cancelledAt: null, pruned: null };
 
 describe('sayable: the box is open while a session is in flight, and closed, saying why, every other time', () => {
   test('the box is open while the step has a session in flight — at work, quiet, starting, between attempts, or blocked by its harness — or one to begin, which reads the words as it starts: what the page cannot see coming, the api refuses', () => {
@@ -23,24 +29,30 @@ describe('sayable: the box is open while a session is in flight, and closed, say
       'between attempts',
       'needs-human',
       'running (blocked)',
-      'pending',
     ] as const) {
-      assert.deepEqual(sayable(live, step(status)), { open: true }, status);
+      assert.deepEqual(sayable(live, step(status)), { open: true, kept: false }, status);
     }
+    const filed = { ...step('pending'), attempts: NONE, tries: [{ taskId: 't-1', attempts: NONE, current: true }] };
+    assert.deepEqual(sayable(live, filed), { open: true, kept: true });
   });
-  test('REFUSED: the box is closed, saying why and where to go instead, for a run called off, a step not filed, a task the engine has no record of, and every session that has ended', () => {
-    const why = (run: { cancelledAt: string | null }, s: ReturnType<typeof step>) => {
+  test('a step not filed takes words kept for its first try, one waiting for a run slot too; not one with a try behind it, nor on a pruned run', () => {
+    const slot = { ...step('waiting', null), reason: 'Waiting', on: 'limit' } as const;
+    for (const come of [step('waiting', null), slot]) assert.deepEqual(sayable(live, come), { open: true, kept: true });
+    assert.equal(sayable(live, step('waiting', null, ['t-0'])).open, false);
+    assert.equal(sayable({ ...live, pruned: {} }, step('waiting', null)).open, false);
+  });
+  test('REFUSED: the box is closed, saying why and where to go instead, for a run called off, a task the engine has no record of, and every session that has ended', () => {
+    const why = (run: Parameters<typeof sayable>[0], s: ReturnType<typeof step>) => {
       const said: Sayable = sayable(run, s);
       if (said.open) return assert.fail(`the box is open for ${JSON.stringify(s)}${run.cancelledAt ? ' on a run called off' : ''}`);
       return said.why;
     };
     assert.equal(
-      why({ cancelledAt: '2026-09-14T06:00:00.000Z' }, step('running (working)')),
+      why({ ...live, cancelledAt: '2026-09-14T06:00:00.000Z' }, step('running (working)')),
       "The run was called off; implement's session is stopping.",
     );
-    assert.equal(why(live, step('waiting', null)), 'implement is not filed yet. Say it once it runs.');
     assert.equal(why(live, step('unknown')), "No record of implement's task.");
-    const parked = sayable(live, { name: 'theme', taskId: 't-1', phase: 'running', reason: 'Paused', on: null, via: null });
+    const parked = sayable(live, { ...step('running (working)'), reason: 'Paused' });
     if (parked.open) assert.fail('the box is open for a parked session');
     assert.match(parked.why, /paused/);
     assert.match(parked.why, /resume/i);
@@ -63,7 +75,10 @@ describe('sayable: the box is open while a session is in flight, and closed, say
   });
 });
 
-const said = (at: string, text: string, attempt = 1, after: Said['after'] = null) => ({ at, attempt, text, after }) satisfies Said;
+/** How the viewer's words said to a session at work are shown. */
+const YOURS = { who: { kind: 'you' }, stands: 'running', justSent: false } as const;
+const said = (at: string, text: string, attempt = 1, after: Said['after'] = null) =>
+  ({ at, attempt, text, after, ...YOURS }) satisfies ShownSaid;
 const at = (s: number) => new Date(Date.UTC(2026, 8, 14, 16, 0, s)).toISOString();
 
 const event = (id: string, s: number, kind: TranscriptEvent['kind'], more: Partial<TranscriptEvent> = {}) =>
@@ -90,10 +105,31 @@ describe("mergeSaid, withSaid and heardIn: what was said, shown once, laid among
   test('what the page has just said is shown beside what the api read, once each, in the order said — and once the read has it, once', () => {
     const read = [said(at(1), 'first')];
     const sent = [said(at(2), 'second')];
-    assert.deepEqual(mergeSaid(read, sent), [...read, ...sent]);
-    assert.deepEqual(mergeSaid([...read, ...sent], sent), [...read, ...sent], 'read back: shown once');
-    assert.deepEqual(mergeSaid(sent, read), [...read, ...sent], 'in the order said');
-    assert.deepEqual(mergeSaid([], []), []);
+    const shown = (a: readonly Said[], b: readonly Said[]) =>
+      mergeSaid(a, b, { me: 'owner', kept: false }).map((s) => [s.text, s.justSent]);
+    const both = [
+      ['first', false],
+      ['second', true],
+    ];
+    assert.deepEqual(shown(read, sent), both);
+    assert.deepEqual(shown([...read, ...sent], sent), both, 'read back: shown once, and still just sent');
+    assert.deepEqual(
+      shown(sent, read).map(([text]) => text),
+      ['first', 'second'],
+      'in the order said',
+    );
+    assert.deepEqual(shown([], []), []);
+  });
+  test('each is shown under whoever its actor is, never by its sentence, and said ahead of the session is kept until it begins', () => {
+    const words = { at: at(1), attempt: 1, text: 'Cut it.', by: 'owner', ahead: true } as const;
+    const shown = (one: Said, kept = true) => {
+      const [only] = mergeSaid([one], [], { me: 'owner', kept });
+      return [only?.who, only?.stands];
+    };
+    assert.deepEqual(shown({ ...words, actor: { kind: 'user', user: 'owner', token: 'board' } }), [{ kind: 'you' }, 'kept']);
+    assert.deepEqual(shown({ ...words, actor: { kind: 'user', user: 'ann' } }, false), [{ kind: 'person', name: 'ann' }, 'before']);
+    assert.deepEqual(shown({ ...words, actor: { kind: 'agent', agent: 'owner' } }), [{ kind: 'agent', name: 'owner' }, 'kept']);
+    assert.deepEqual(shown({ ...words, from: { kind: 'agent', name: 'operator' } }), [{ kind: 'agent', name: 'operator' }, 'kept']);
   });
   test("what a person said is a turn of its own among the conversation's, before the first turn after it — after a fold that began before it — and last when it came after everything; nothing said changes nothing", () => {
     const turns = foldTranscript(EVENTS);
@@ -110,8 +146,7 @@ describe("mergeSaid, withSaid and heardIn: what was said, shown once, laid among
       attempt: 2,
       text: 'Late.',
       arrived: null,
-      ahead: false,
-      by: null,
+      ...YOURS,
     });
     assert.deepEqual(
       laid.filter((t) => t.kind !== 'told'),
@@ -120,13 +155,13 @@ describe("mergeSaid, withSaid and heardIn: what was said, shown once, laid among
     );
   });
   test('words kept before the session began stand just after its brief, in the order said, and the brief stays as it was told', () => {
-    const kept = (s: number, text: string) => ({ ...said(at(s), text), ahead: true as const });
+    const kept = (s: number, text: string) => ({ ...said(at(s), text), ahead: true as const, stands: 'before' as const });
     const heard = heardIn(EVENTS, [kept(-20, 'Second.'), kept(-30, 'First.'), said(at(35), 'Mid-fold.')]);
     assert.deepEqual(heard.events, EVENTS, 'no line of the session is taken for them');
     const laid = withSaid(foldTranscript(heard.events), heard.said);
     assert.deepEqual(
-      laid.map((t) => (t.kind === 'told' ? [t.text, t.ahead, t.arrived] : t.kind)),
-      ['said', ['First.', true, at(1)], ['Second.', true, at(1)], 'said', 'tools', ['Mid-fold.', false, null], 'said'],
+      laid.map((t) => (t.kind === 'told' ? [t.text, t.stands, t.arrived] : t.kind)),
+      ['said', ['First.', 'before', at(1)], ['Second.', 'before', at(1)], 'said', 'tools', ['Mid-fold.', 'running', null], 'said'],
     );
     const later = [
       ...EVENTS,
@@ -182,8 +217,7 @@ describe("mergeSaid, withSaid and heardIn: what was said, shown once, laid among
       attempt: 1,
       text: words,
       arrived: at(45),
-      ahead: false,
-      by: null,
+      ...YOURS,
     });
   });
   test("words said to a session whose clock runs behind the api's arrive all the same: the line after their mark, stamped before they were said", () => {

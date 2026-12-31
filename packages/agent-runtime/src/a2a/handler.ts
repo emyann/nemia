@@ -239,8 +239,8 @@ export interface SessionMethods {
    */
   sessionKept(params: KeptRequest, context: ServerCallContext): Promise<Record<string, SessionKept>>;
   /**
-   * The captures of every session the harness keeps whose worker has ended, rewritten to what their readers read, or with `dry` only
-   * counted (`RunnerOps.compact`): asked of the harness and of no session.
+   * The output of every session the harness keeps whose worker has ended, reduced: each capture to what its readers read, and the whole
+   * kept once; or with `dry` only counted (`RunnerOps.compact`): asked of the harness and of no session.
    */
   compactSessions(params: { dry: boolean }, context: ServerCallContext): Promise<SessionsCompacted>;
 }
@@ -651,7 +651,9 @@ export class HarnessHandler implements A2ARequestHandler, SessionMethods {
 
   async compactSessions(params: { dry: boolean }, _context: ServerCallContext) {
     if (!this.ops.compact) {
-      throw new UnsupportedOperationError(`the \`${this.harness}\` harness keeps every capture whole: it has none to compact.`);
+      throw new UnsupportedOperationError(
+        `the \`${this.harness}\` harness keeps no session's output on this disk: it has nothing to compact.`,
+      );
     }
     if (typeof params.dry !== 'boolean') {
       throw new RequestMalformedError(

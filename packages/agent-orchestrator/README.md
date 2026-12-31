@@ -3224,9 +3224,16 @@ it files the step.
 state; `--field-selector` narrows them to one run, step or state (`spec.run=<run>,spec.step=<step>,status.state=kept`), `-n` to one factory. It
 reads the rows alone and opens no file, and nobody watches it: it is asked again. `nemia download <product>` writes one out.
 `nemia delete products/<product>` removes one's bytes for good, for whoever may delete its run, and only once the run is over and closed; its row stays,
-`removed`, for as long as the run. The removal is marked on the row before the bytes go (`products.removing`), so the sweep finishes one cut short, and the
+`removed`, for as long as the run, and goes at once where the run is gone already. The removal is marked on the row before the bytes go (`products.removing`), so the sweep finishes one cut short, and the
 file is taken only where it is still the one asked of (`productRemovalAsked` and `productRemovalDue`, `src/store-files/product-removal.ts`, proved by
 `contracts/product-removal.contract.ts`).
+
+**A file outlives its run where a delete keeps it.** `nemia delete runs/<run> --products keep` leaves each file kept where it is, with its row,
+and marks its folder's run gone (`product_folders.run_gone`): `nemia get products --field-selector status.owner=removed` lists them, and
+`nemia delete products/<product>` takes one's bytes, its row and the folders it leaves empty. No run may take a name such files are kept under.
+Where the factory went too, its files move to the default factory's list in the transaction that drops the factory's row
+(`productsRehomed`), each saying the factory it came from (`spec.factory=<factory>` selects them), so a new factory of the name neither lists
+nor has rights over them.
 
 **Each file a step leaves there has a row.** Such a file is a *product*: any regular file at any depth of the folder, named in the closeout or
 not, but what the run writes there itself (`closeout.json`, and `given/` and `checks/` at its top) and links. The daemon lists a folder
@@ -4369,6 +4376,20 @@ $ nemia delete factories/pipao
   already filed; and an rm of a name with no factory, naming those there are. A file that does not read as a factory is
   listed with why, and `nemia delete factories/<name>` removes it.
 
+### Deleting a factory
+
+`nemia delete factories/<name>` asks for the delete and the daemon carries it out, so a restart loses none of it: the ask is one row of
+`factory_deletions`, and what is left to do is read from the store at each step (`src/factory/deletion/`). It is refused while a run of the
+factory is not finished, naming each, unless `--cancel-runs` has it cancel them first (`factoryDeletionAsked`). The sweep
+`factoryDeletionSweep` then does one step at a time, in the order `factoryDeletionStep` proves
+(`contracts/factory-deletion.contract.ts`): it cancels what is asked cancelled, removes each finished run as `nemia delete runs` does, at
+most eight a pass, and, once no run is left, the factory's row, its secrets and its folder. A run it cannot remove is written in `waiting`
+with why and tried again at the next pass. Meanwhile no run starts in the factory and none of its name is made.
+
+The files its steps produced stay unless `--products delete` is said, where a run's own delete removes them unless `--products keep` is: a
+factory's delete takes many runs a person has not looked at. `GET /api/factories/<name>/deletion` says how far it is, and what it kept and left
+once it is over; the CLI and the board read it until then, and never send the delete again, which could reach a new factory of the name.
+
 ### Attaching: a factory offers only its workflows
 
 A workflow is a factory's process, attached by reference: **`nemia edit factories/<factory>`** (its `workflows`) adds its folder's name
@@ -4702,7 +4723,7 @@ it, keeping every other key, and never moves the words: the store's text stays, 
 **`nemia factory words <name> --instruction <path>`** (`--instruction -` for stdin) writes the words the store keeps, replacing a link there rather
 than writing through it, and `--clear-instruction` removes them; both are refused while the instruction is read from the factory's folder
 (`Conflict`, naming the file to edit instead), and blank words are refused (`Invalid`). **`nemia delete factories/<name>`** removes the store's folder
-for the factory after its file, its rules with it. The default factory has no file, so it keeps no instruction and no rules: the
+for the factory last, its rules with it (*Deleting a factory*). The default factory has no file, so it keeps no instruction and no rules: the
 command refuses it.
 
 The api serves both, with the rules (`GET` and `PUT` on `/api/factories/<name>/words`, a put writing one part: `rules`, `instruction` or `place`, each null to clear it), and the board
@@ -5450,12 +5471,15 @@ each named with what to do:
 
 Any of these holds the run: its record, files and branches stay, so `wf rm` finds it again and finishes
 once the worktree is dealt with.
-Then the record, and every file under `WF_ROOT` keyed by the run's id (the table below).
+Then the record, and every file under `WF_ROOT` keyed by the run's id (the table below): its closeouts, inputs, byproducts and check logs,
+and the files its steps produced, unless `--products keep` leaves those (`productsFateOf`, `packages/objects/src/delete-switches.ts`). Kept
+files are listed first, so each has its row; where they cannot be listed the run is refused, and nothing is removed.
 
 **Then the engine's tasks of it, through the runtime's `forget`.** Every task the record names — each
 step's, its earlier tries and its checks (`runTasks`) — is written down once nothing refuses, before
 anything is removed, in `forgetting/<id>.json` (the Run door's `forgetting`). Once the record is gone, the
-engine's `forget` removes each settled task's journal, its session files and its feed lines in one call,
+engine's `forget` removes each settled task's journal, its session files, its transcript where Nemia's own store holds it, and its feed
+lines in one call. A transcript in the person's own harness folder is never touched: the answer names it, with its path. That done,
 and the marker is lifted; the line says how many tasks went, and the bytes and lines with them. A task
 `wf rm` has just closed, held open for a word, has not settled yet: the line says it waits, and the
 daemon's passes forget it once it settles, from the marker (`finishForgetting`), as `wf rm <id>` again

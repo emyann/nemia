@@ -489,16 +489,20 @@ A step's closeout is `nemia step <runId> <step>`; its steps and waits, `nemia ge
 
 Remove one object of a resource the api serves, by its name.
 
-Flags: `-n` or `--namespace`, `--delete-branches`, `--force-unmerged`
+Flags: `-n` or `--namespace`, `--products`, `--cancel-runs`, `--delete-branches`, `--force-unmerged`
 
 ```text wrap
-nemia delete <resource>/<name> [<name>...] [-n <namespace>] [--delete-branches [--force-unmerged]]
+nemia delete <resource>/<name> [<name>...] [-n <namespace>] [--products keep|delete] [--cancel-runs] [--delete-branches [--force-unmerged]]
 
 Remove objects of a resource the api serves, by their names: a card dropped without starting it, a subscription taken away, a factory's
 volume, schedule, trigger, hire or MCP server taken back, a library agent, skill or workflow removed, a factory removed with its
-instruction and rules, a run forgotten whole. `nemia explain <resource>` says what a resource takes.
+runs, instruction and rules, a run forgotten whole. `nemia explain <resource>` says what a resource takes.
 
   -n, --namespace <namespace>  the namespace (a factory) the object is in; where none is typed, the one it is read in by its name
+  --products keep|delete       runs and factories: what becomes of the files the steps produced. Where it is left out, a run's go with
+                               it and a factory's are kept; kept files stay listed: nemia get products --field-selector
+                               status.owner=removed
+  --cancel-runs                factories only: cancel its runs that are not finished first; without it, one refuses the delete
   --delete-branches            runs only: delete the run's branches merged into its base too
   --force-unmerged             runs only, beside --delete-branches: delete the unmerged ones too, with their work
 ```
@@ -953,7 +957,8 @@ Read the objects of a resource the api serves, or one by its name. The resources
       --output-watch-events    with -w and -o json or yaml, print each change as {type, object}, which tells a removal from a change
   -l, --selector <selector>    a label selector (team=core), given again for another, of which one must take an object
       --field-selector <term>  runs: those in one state or outcome (status.state!=finished); products: those of one run, step
-                               or state, the terms joined by commas (spec.run=<run>,spec.step=<step>,status.state=kept)
+                               or state, of a run deleted since (status.owner=removed) or of a deleted factory
+                               (spec.factory=<factory>), the terms joined by commas (spec.run=<run>,status.state=kept)
   -o, --output <format>        json, yaml (each read back by nemia apply -f), name or wide (every column); a table where none is typed. A one-object -o name asks for its metadata alone
       --show-labels            a table with the labels of each object
   -L, --label-columns <key>    a table with a column of that label, given again for another

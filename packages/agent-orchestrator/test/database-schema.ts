@@ -55,6 +55,7 @@ export const TABLE_ABOUT: Record<string, string> = {
   applied: 'What the factory controller last observed of each factory, one row for each.',
   conversions: 'Marks that say a one-time conversion of the store is done, one row for each.',
   definitions: 'The index of the workflow and agent definitions found in the files, rebuilt by the store’s sweep.',
+  factory_deletions: 'The deletes of factories, one row for each name: whether it goes on, and what was asked, kept, left and waited on.',
   factories: 'The factories, one row for each, with the document that says their volumes, workflows and hires.',
   frozen: 'What runs froze, kept once under the digest of its content, which each run that names it points to.',
   servers: 'The MCP servers of each factory, one row for each factory.',
@@ -88,7 +89,7 @@ export const TABLE_ABOUT: Record<string, string> = {
     "The imports of the runtime's journal files into the task rows, each with its counts: the latest starts the hold of the copy.",
   files: 'The files the store keeps, one row for each, with their digest, size and document.',
   product_folders:
-    'The files folders of each run’s steps, one row for each: which try and task it was last listed at, whether that try had ended, whether Nemia removed its files, and when it was listed, empty while it was not yet.',
+    'The files folders of each run’s steps, one row for each: which try and task it was last listed at, whether that try had ended, whether Nemia removed its files, whether its run was deleted and its files kept, the factory it came from where that was deleted too, and when it was listed, empty while it was not yet.',
   products:
     'The files steps left, one row for each file of each folder, named by its step or not, with its size, when it was written and its state: kept, removed by Nemia, or lost.',
   run_folders:

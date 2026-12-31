@@ -39,6 +39,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | 28 | `product_base` |
 | 29 | `product_list` |
 | 30 | `run_folders` |
+| 31 | `deletions` |
 
 ## access
 
@@ -357,6 +358,21 @@ The factories, one row for each, with the document that says their volumes, work
 | `created_revision` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
 
+## factory_deletions
+
+The deletes of factories, one row for each name: whether it goes on, and what was asked, kept, left and waited on.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `state` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
+
 ## factory_ledger_files
 
 What each definition file of a factory held when Nemia last wrote or looked at it, one row for each file: its digest and, for text, its content.
@@ -514,7 +530,7 @@ Which pack holds the events of each packed task, one row for each, with how many
 
 ## product_folders
 
-The files folders of each run’s steps, one row for each: which try and task it was last listed at, whether that try had ended, whether Nemia removed its files, and when it was listed, empty while it was not yet.
+The files folders of each run’s steps, one row for each: which try and task it was last listed at, whether that try had ended, whether Nemia removed its files, whether its run was deleted and its files kept, the factory it came from where that was deleted too, and when it was listed, empty while it was not yet.
 
 ### Columns
 
@@ -534,12 +550,16 @@ The files folders of each run’s steps, one row for each: which try and task it
 | `removing` | INTEGER | yes |  |  |
 | `listed_at` | TEXT | yes |  |  |
 | `version` | INTEGER | no | 0 |  |
+| `run_gone` | INTEGER | no | 0 |  |
+| `former_factory` | TEXT | yes |  |  |
 
 ### Indexes
 
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `product_folders_factory_index` | `factory` | no |  |
+| `product_folders_former_index` | `former_factory` | no | `former_factory IS NOT NULL` |
+| `product_folders_gone_index` | `factory` | no | `run_gone = 1` |
 | `product_folders_step_index` | `step` | no |  |
 | `sqlite_autoindex_product_folders_1` | `run`, `run_created`, `step` | yes |  |
 

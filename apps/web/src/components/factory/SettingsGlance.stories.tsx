@@ -68,7 +68,7 @@ export const Disk: Story = {
   },
 };
 
-/** The same in a narrow column: the sums and the runs wrap, and nothing scrolls sideways. */
+/** The same in a narrow column: the sums wrap, each run keeps one line with its size, and nothing scrolls sideways. */
 export const DiskNarrow: Story = {
   args: { storage: STORAGE },
   render: (args) => (
@@ -79,5 +79,9 @@ export const DiskNarrow: Story = {
   play: async ({ canvasElement }) => {
     const box = canvasElement.querySelector<HTMLElement>('[data-glance-disk]')!;
     await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+    const runs = within(box).getAllByRole('listitem');
+    const line = Number.parseFloat(getComputedStyle(box).lineHeight);
+    for (const run of runs) await expect(run.getBoundingClientRect().height, 'one line').toBeLessThan(line * 1.5);
+    await expect(within(box).getByTitle(STORAGE.largest[0].run).closest('a')).toHaveAttribute('href', `/runs/${STORAGE.largest[0].run}`);
   },
 };

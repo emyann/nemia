@@ -102,7 +102,7 @@ test('the two ways of asking answer the same, in the environment the place was g
   assert.deepEqual(await Effect.runPromise(PLACE.ask('open', { root: dir, isolate: false })), now);
   assert.ok('answer' in now && now.answer.branch === 'main', JSON.stringify(now));
   fs.writeFileSync(path.join(dir, 'f'), 'left\n');
-  const handed = await Effect.runPromise(PLACE.ask('handoff', { workspace: dir, step: 'build', why: '' }));
+  const handed = await Effect.runPromise(PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: null }));
   assert.ok('answer' in handed, JSON.stringify(handed));
   assert.equal(git(dir, 'log', '-1', '--format=%an <%ae>'), 'place <place@example.test>', 'git ran in the environment given');
   const none = scratch('wf-git-place-none-');
@@ -135,7 +135,10 @@ test('REFUSED: a git held past its deadline, asked while the process waits, is u
     t.onTestFinished(() => {
       for (const pid of running(child)) process.kill(pid, 'SIGKILL');
     });
-    const said = saidOf(PLACE.askNow('handoff', { workspace: dir, step: 'build', why: '' }, { deadlineMs, graceMs: GRACE_MS }), 'handoff');
+    const said = saidOf(
+      PLACE.askNow('handoff', { workspace: dir, step: 'build', why: '', run: null }, { deadlineMs, graceMs: GRACE_MS }),
+      'handoff',
+    );
     assert.deepEqual(running(child), [], `try ${tries}: no child left running`);
     if (!fs.existsSync(marker)) {
       assert.ok(tries < DEAF_TRIES, `the child ignored SIGTERM before the deadline, on one of ${DEAF_TRIES} tries: ${said}`);
@@ -157,7 +160,7 @@ test('REFUSED: a git held past its deadline, asked off the loop, is unread in th
     t.onTestFinished(() => {
       for (const pid of running(child)) process.kill(pid, 'SIGKILL');
     });
-    const asked = PLACE.ask('handoff', { workspace: dir, step: 'build', why: '' }, { deadlineMs, graceMs: GRACE_MS });
+    const asked = PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: null }, { deadlineMs, graceMs: GRACE_MS });
     const said = saidOf(await Effect.runPromise(asked), 'handoff');
     assert.deepEqual(running(child), [], `try ${tries}: no child left running`);
     if (!fs.existsSync(marker)) {
@@ -182,7 +185,7 @@ test(
       for (const pid of running(child)) process.kill(pid, 'SIGKILL');
     });
     const fiber = Effect.runFork(
-      PLACE.ask('handoff', { workspace: dir, step: 'build', why: '' }, { deadlineMs: 600_000, graceMs: GRACE_MS }),
+      PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: null }, { deadlineMs: 600_000, graceMs: GRACE_MS }),
     );
     await until(t, () => fs.existsSync(marker) && fs.readFileSync(marker, 'utf8') !== '', 'the child, deaf, writes its pid', {
       everyMs: 10,
@@ -203,7 +206,7 @@ test('the loop runs other work while git runs: a handoff waits in a filter for a
   git(dir, 'config', 'filter.held.clean', `/bin/sh '${shell}'`);
   fs.writeFileSync(path.join(dir, '.gitattributes'), 'f filter=held\n');
   fs.writeFileSync(path.join(dir, 'f'), 'left by the step\n');
-  const outcome = Effect.runPromise(PLACE.ask('handoff', { workspace: dir, step: 'build', why: '' }, { deadlineMs: 60_000 }));
+  const outcome = Effect.runPromise(PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: null }, { deadlineMs: 60_000 }));
   setImmediate(() => fs.writeFileSync(go, 'written by the loop'));
   const answered = await outcome;
   assert.ok('answer' in answered && answered.answer.commit, JSON.stringify(answered));

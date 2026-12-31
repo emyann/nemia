@@ -5889,3 +5889,22 @@ the line), `src/frontmatter/frontmatter.verb.test.ts`, `test/agents.test.ts`, `t
 the api's `src/agents/try.test.ts`.
 
 What it leaves: §15 to §17.
+
+## Shipped: a session moves only its own run's branches (2026-12-30)
+
+A walled session in a workspace cut for its run could move or delete any branch of the repository, the base and another run's included,
+itself or by leaving a ref that git on the host then wrote through.
+
+- **The grant is the run's**: `beside` is asked with `run` (`cutForRun`), and gives `refs/heads`, `packed-refs` and the checkout's `HEAD` to
+  read and `refs/heads/wf/<run>` to write; a session in the checkout itself writes its branches and no run's
+  (`contracts/git-access.contract.ts`).
+- **Git on the host writes through no ref that leads elsewhere** (`contracts/git-strays.contract.ts`, `place/git/strays.ts`): `handoff`,
+  `make`, `follow` and `fetch` refuse, and so do the landing's programs before a fetch, a push and the merge of the base
+  (`packages/templates/programs/landing/strays.ts`). It packs no refs, and `remove` deletes by `git update-ref`.
+- **A hand-off its place refuses is on the run**: `StepRecord.handOffRefused` holds why, the step reads `unsigned` with it in its note,
+  its next try is told it, and neither its check nor what follows is filed until the hand-off is made.
+
+Tested in `test/walled-git.boundary.test.ts`, `test/walled-grants.boundary.test.ts`, `test/git-place-verbs.boundary.test.ts`,
+`test/lifecycle.test.ts`, and the templates' `test/refresh.boundary.test.ts`.
+
+What it leaves: on Linux, `packed-refs` replaced on the host while a session works is held from that session no longer.

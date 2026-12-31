@@ -5,8 +5,11 @@
 import os from 'node:os';
 import path from 'node:path';
 
+/** The machine user's own Codex home, `~/.codex`, whatever `CODEX_HOME` says. */
+export const codexUsersHome = () => path.join(os.homedir(), '.codex');
+
 /** The host's own Codex home: `CODEX_HOME`, else `~/.codex`, read at every call. */
-export const codexHome = () => process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex');
+export const codexHome = () => process.env.CODEX_HOME ?? codexUsersHome();
 
 /** The file Codex keeps its sign-in in, in a home and in the copy a walled session reads. */
 export const AUTH_FILE = 'auth.json';

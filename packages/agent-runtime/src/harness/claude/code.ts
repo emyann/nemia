@@ -28,11 +28,13 @@
 import { Effect, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
-import { claudeReads, claudeTempEnv } from './folder.ts';
-import { claudeHandedOn } from './handed.ts';
+import { claudeFolderOf, claudeReads, claudeTempEnv } from './folder.ts';
+import { claudeHandedOn, claudeRuntimeFolder } from './handed.ts';
+import { setsFolderVariable } from '../args.ts';
+import { resumeGoneWords } from '../records.ts';
 import { claudeFolderReady, claudeTakenBack, recordsTaken } from './taken.ts';
 import { runRecordOf, withRecordsTaken } from '../detached/own-home.ts';
-import { attachedRecordOf, everyRun, filesOf, isOpen, readRun } from './attached-file.ts';
+import { attachedRecordOf, everyRun, filesOf, foldersOfRun, isOpen, readRun } from './attached-file.ts';
 import { fileURLToPath } from 'node:url';
 import type { Sighting } from '../../core/index.ts';
 import { claudeModels } from './models.ts';
@@ -52,7 +54,7 @@ import {
 } from '../detached/detached.ts';
 import { readJobHold, type JobHold } from './job-hold.ts';
 import { sessionDrainFile, sessionDrainFolder, sessionDrainOf } from '../../core/engine/drain.ts';
-import { claudeTranscriptEvents, claudeTranscriptFile, claudeTranscriptRecords, claudeTranscriptSpent } from './transcript.ts';
+import { claudeTranscriptEvents, claudeTranscriptFile, claudeRecords, claudeTranscriptSpent } from './transcript.ts';
 import { CLAUDE_CONTEXT_TOKENS, CLAUDE_DECLARATION, bridgeAsked, claudeRefuses } from './vocabulary.ts';
 import { claudePartials, claudeStreamKept, claudeStreamOutput } from '../detached/output.ts';
 import { ownBytesOf } from '../../core/own-bytes.ts';
@@ -239,7 +241,11 @@ export const claudeJobSpec = (executable?: string, hold?: JobHoldOptions, signIn
     transcript: {
       file: claudeTranscriptFile,
       events: claudeTranscriptEvents,
-      records: claudeTranscriptRecords,
+      records: {
+        ...claudeRecords,
+        ours: claudeRuntimeFolder,
+        ...(hold ? { heldFolder: (name: string) => foldersOfRun(readRun(filesOf(hold.root, name).run)).sessionFolder } : {}),
+      },
       spent: claudeTranscriptSpent,
     },
     streams: true,
@@ -388,6 +394,21 @@ const copiedBefore = (spec: HarnessSpec, root: string, resumeFrom: string) => {
 };
 
 /**
+ * Refuses the spawn `r` where it continues a session no folder of its keeps a transcript of: removed, or never written here. Not asked of
+ * a task whose own `env` names its config folder, which this runtime does not look in.
+ */
+const refuseGone = (r: SpawnRequest) => {
+  if (r.resumeFrom === undefined || setsFolderVariable(r.config, 'CLAUDE_CONFIG_DIR')) return;
+  const harnessFolder = r.config?.harnessFolder;
+  if (claudeTranscriptFile(r.resumeFrom, { sessionFolder: r.sessionFolder, harnessFolder })) return;
+  throw new RunnerError({
+    verb: 'spawn',
+    message: resumeGoneWords('Claude Code', r.resumeFrom, claudeFolderOf(harnessFolder)),
+    refused: true,
+  });
+};
+
+/**
  * Forgetting a session of the runner `ops`: its conversation taken back first, unless `dry`, where no release had; and beside what the
  * jobs' runner removes, the session's temp folder among it, a held session's own folder, once it has ended.
  */
@@ -415,13 +436,18 @@ const verbOf = <K extends keyof RunnerOps>(ops: RunnerOps, verb: K) => {
   return given;
 };
 
-/** The refusal of a spawn whose copies of Claude Code's sign-ins could not be written under `root`: nothing was started. */
+/**
+ * The refusal of a spawn whose copies of Claude Code's sign-ins could not be written under `root`, or the refusal it was given: nothing
+ * was started.
+ */
 const unhanded = (root: string) => (cause: unknown) =>
-  new RunnerError({
-    verb: 'spawn',
-    message: `what a walled Claude Code session is started with, the copies of its sign-ins and the conversation it resumes, could not be written under ${root}: ${cause instanceof Error ? cause.message : String(cause)}. Make that path a folder the engine can write, then start it again.`,
-    ...(refusedOsError(cause) ? { refused: true } : {}),
-  });
+  cause instanceof RunnerError && cause.refused
+    ? cause
+    : new RunnerError({
+        verb: 'spawn',
+        message: `what a walled Claude Code session is started with, the copies of its sign-ins and the conversation it resumes, could not be written under ${root}: ${cause instanceof Error ? cause.message : String(cause)}. Make that path a folder the engine can write, then start it again.`,
+        ...(refusedOsError(cause) ? { refused: true } : {}),
+      });
 
 /**
  * Claude Code's runner: each task a job (`claudeJobSpec`), on its own process, held by the store's sessions' drain, whether or not this
@@ -457,7 +483,9 @@ export const claudeCodeOps = (options: ClaudeOptions, attached?: Attached) => {
   const handedOn = claudeHandedOn(options.backend, { root, executable: options.claudeExecutable, harnessBin: options.harnessBin });
   const handed = async (r: SpawnRequest) => {
     if (r.resumeFrom !== undefined) copiedBefore(spec, root, r.resumeFrom);
-    return handedOn(r);
+    const given = await handedOn(r);
+    refuseGone(given);
+    return given;
   };
   return {
     ...job,

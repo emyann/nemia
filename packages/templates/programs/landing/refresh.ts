@@ -19,10 +19,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ENTERS_NONE, Refusal, git, here, pushTo, run, sharedOf, toItsEnd, walled } from './command.ts';
+import { ENTERS_NONE, Refusal, git, here, pushTo, refuseStray, refuseStrayRemote, run, sharedOf, toItsEnd, walled } from './command.ts';
 import { inTurn } from './in-turn.ts';
 import { fetched } from './landing.ts';
 import { MENDS } from './remedies.ts';
+import { LINK, strayBranch, strayHead } from './strays.ts';
 
 /** What the program hands the refresh: the pull request at the reviewed tip of `branch`, the base, the factory's command and paths. */
 type Asked = {
@@ -218,8 +219,26 @@ async function tried(at: string, where: string, a: Asked) {
     );
 }
 
-/** The merge in `at` committed and pushed to the branch, never forced: the head pushed. Takes the commit back where the push failed. */
+/** Refuses `a`'s branch where it leads to another, or is a link: git would commit the merge there. */
+function refuseAlias(a: Asked) {
+  const { cwd } = here();
+  const shared = sharedOf(cwd) ?? cwd;
+  refuseStray(strayBranch(shared, a.branch), `\`${a.onto}\` is not merged into \`${a.branch}\``, ({ file }) =>
+    MENDS.strayBranch(file, shared, a.branch, a.tip),
+  );
+}
+
+/**
+ * The merge in `at` committed and pushed to the branch, never forced: the head pushed. Takes the commit back where the push failed. Where
+ * the merge goes is read again first, since the factory's commands ran what the branch holds, in a worktree they write.
+ */
 async function pushed(at: string, a: Asked) {
+  refuseAlias(a);
+  const own = await gitAt(at, `where git keeps ${at}`, 'rev-parse', '--absolute-git-dir');
+  refuseStray(strayHead(own, a.branch), `the merge of \`${a.onto}\` is not committed in ${at}`, ({ file, to }) =>
+    MENDS.strayHead(file, at, a.branch, to === LINK),
+  );
+  refuseStrayRemote(at, `\`${a.branch}\` is not pushed`);
   await gitAt(
     at,
     'the refreshed merge',
@@ -282,10 +301,11 @@ async function scratched(at: string, a: Asked) {
  * a path left unmerged outside the derived ones refused, then the factory's install and command run where it names them, the result
  * bounded by `tried`, then committed and pushed, whether or not
  * the command changed anything, so CI judges the tree that lands: the head pushed. Takes the merge back where `tried` refused, and
- * removes a scratch worktree. Refuses as `tried` does, and a worktree a person is working in.
+ * removes a scratch worktree. Refuses as `tried` does, a worktree a person is working in, and a branch that leads to another.
  * @param a The pull request, its branch and tip, the base, the factory's install, command and derived paths, and who is told one waits.
  */
 export async function refresh(a: Asked) {
+  refuseAlias(a);
   const held = await checkedOut(a.branch);
   const at = held ?? path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nemia-refresh-')), 'tree');
   return await inTurn({ kind: 'tree', of: at }, async () => await (held ? merged(at, held, a) : scratched(at, a)));

@@ -45,6 +45,7 @@ erDiagram
     boolean closed
     boolean stopRequested
     Outcome settled
+    string recordsLetGoAt "optional"
   }
   Attempt {
     AttemptNumber n

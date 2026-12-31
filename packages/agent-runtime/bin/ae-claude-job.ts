@@ -46,6 +46,8 @@
  * - Where the runner names a heard file (`io.heardFile`), the run's own, the newest `rate_limit_event` the session received is kept there
  *   (`keepHeard`, `src/harness/claude/heard.ts`): what the plan's windows are at. The runner's look copies it to the store's, which a
  *   token's quota reads.
+ * - Where a local MCP server names a secret, its value came in this process's environment (`mcpSecretsHanded`): it is taken out before the
+ *   options are built (`mcpSecretsTaken`), so the session's own environment, which is a copy of this one, never holds it.
  * - Where Claude Code refuses to start the session, its result says why (`startup_failure_reason`), and the job ends with that reason in
  *   words that say what to do on stderr (`startupRefusalOf`): the updated Consumer Terms unanswered, among them, which no retry clears.
  *
@@ -70,6 +72,7 @@ import { keepHeard } from '../src/harness/claude/heard.ts';
 import { startupRefusalOf } from '../src/harness/claude/startup-failure.ts';
 import { jobHoldOf, type HoldIO } from '../src/harness/claude/job-hooks.ts';
 import { replaceFile } from '../src/core/replace.ts';
+import { mcpSecretsTaken } from '../src/harness/secret-env.ts';
 import { claudeExecutableOf } from '../src/harness/mcp-sign-in.ts';
 import type { SpawnRequest } from '../src/harness/seam.ts';
 import { type Block, openingOf, pictureBlocks } from '../src/harness/claude/pictures.ts';
@@ -219,12 +222,14 @@ const endedBy = (e: unknown, failed: boolean | undefined) => {
 };
 
 /** The session run to its end; answers whether its last result was an error. Throws `Refused` in words for anything else. */
-const ran = async ({ request, io }: Requested) => {
+const ran = async ({ request: read, io }: Requested) => {
   const abort = new AbortController();
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => abort.abort());
   const executable = claudeExecutableOf(process.env.AE_CLAUDE_EXECUTABLE);
+  let request;
   let given;
   try {
+    request = mcpSecretsTaken(read, process.env);
     given = attachedOptions(request);
   } catch (e) {
     throw new Refused((e as Error).message);

@@ -198,6 +198,15 @@ the orchestrator's code holds a fact today, it is named beside it.
   with an error where a Claude Code older than 2.1.326 does not say it. The runtime sets no delivery. Not yet measured live on this
   delivery, and held by `test/live.test.ts` on a signed-in run: that a `${NAME:-default}` in a server's arguments is expanded, and that
   an HTTP server's `oauth` is echoed on `McpServerStatus.config` (both measured on the argv delivery, through 2.1.325).
+- **A local server's secrets** (`config.mcp.<name>.secretEnv`, a variable to a secret's name) are given by a harness that declares
+  `serverSecretEnv`: Claude Code, over that request. The task's config, journalled, holds the names; the engine asks for each value at
+  every spawn and every take-up of a held session (`secretsGiven`, `src/harness/secret-env.ts`), on `SpawnRequest.mcpSecretEnv`, which no
+  request file and no run file keeps. A job's worker carries each in its environment as `AE_MCP_SECRET_<n>`, one a value, and the job
+  takes them out before it builds an option, so the session's own environment, a copy of the job's, holds none. Another process of the
+  same user can still read the worker's and the job's first environment (`/proc/<pid>/environ`), and the server's own. Codex takes its
+  servers on its command line (`-c mcp_servers=…`), which other users of the machine read, so it does not declare the word, and a task
+  that asks it there is refused. Claude Code documents that it expands `${VAR}` in a server's `env`
+  (https://code.claude.com/docs/en/mcp): a value holding `${` may not arrive as given, and the engine that answers a secret keeps none.
 - **The mode a session ran in is its `init` line's `permissionMode`** (`sdk.d.ts:7434`), and the runtime reads it as the attempt's
   `ranIn` (`harness/detached/output.ts`): what was asked is the task's `permissionMode`, what ran is what Claude Code printed. The SDK
   prints one `init` per turn, so the last one is read, as `claude_code_version` is, and the capture keeps a later `init` that names

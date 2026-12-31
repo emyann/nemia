@@ -4572,7 +4572,9 @@ A factory's record holds MCP servers by name, and an agent's or a step's `mcp:` 
 servers the factory added, and nowhere else. A remote one
 is its address (`type: http` or `sse`, `url`, `headers`, `oauth`). **A local one is a package, never a command alone**: `type: stdio` and
 `package`, by the MCP registry's own words (`registryType: npm`, `identifier`, one exact `version`), with `command` where it starts another of
-the package's programs than its own, `args` and `env`. `env` is plain configuration, served as written: no secret goes there. An argument or
+the package's programs than its own, `args` and `env`. A value of `env` is plain and served as written, or names a key of one of the factory's
+Secrets (`{ valueFrom: { secretKeyRef: { name, key } } }`), which the engine gives that server's process alone (*The orchestrator's model*, `docs/model.md`, *A
+factory's Secrets*). An argument or
 an environment value may name two folders, `${WF_STEP_FILES}` and `${WF_WORKSPACE}`, each with an optional `:-default`, put in as each step is
 filed, so every harness is handed the same finished text; any other `${…}` is refused as the record is written
 (`localServerRefusal`, `src/factory/local-servers/local.ts`, proved by `contracts/local-server.contract.ts`).

@@ -5,7 +5,7 @@
  * each, and once every one has had its say the verb exits 2 naming those left, or 1 where one failed otherwise.
  */
 import { Effect } from 'effect';
-import { DEFAULT_NAMESPACE, DELETE_WORDS, deleteSwitchesOf, NotFound } from 'objects';
+import { DEFAULT_NAMESPACE, DELETE_WORDS, deleteSwitchesOf, NotFound, type SecretRemoved } from 'objects';
 import { asked } from '../objects.ts';
 import { Refused } from '../refused.ts';
 import { forgottenLine } from '../commands/runs/forgotten.ts';
@@ -13,13 +13,24 @@ import { switchArg } from '../commands/requests.ts';
 import { namespaceOf, oneNamed } from './one.ts';
 import { typedOf } from './typed.ts';
 
-/** What the api answers of a delete, said: a run forgotten has its own line, the rest the resource and name. */
+/**
+ * What the api answers of a delete, said: a run forgotten has its own line, a Secret who still waits for it, the rest the resource and
+ * name.
+ */
 const lineOf = (resource: string, name: string, answer: unknown) => {
+  if (resource === 'secrets') return [`${resource}/${name} deleted`, ...awaitedLines(answer as SecretRemoved)].join('\n');
   if (resource !== 'runs' || typeof answer !== 'object' || answer === null) return `${resource}/${name} deleted`;
   if ('missing' in answer)
     return String(answer.missing).startsWith(`${name}  `) ? String(answer.missing) : `${name}  ${String(answer.missing)}`;
   return 'id' in answer ? forgottenLine(answer as Parameters<typeof forgottenLine>[0]) : `${resource}/${name} deleted`;
 };
+
+/** The lines of what waits once a Secret is removed: each key something still names, with what names it and the command that sets it. */
+const awaitedLines = ({ name, namespace, awaited }: SecretRemoved) =>
+  awaited.map(
+    ({ key, usedBy }) =>
+      `  ${key} is awaited by ${usedBy.map((user) => `${user.name} as ${user.as}`).join(', ')}: nemia factory secret set ${namespace} ${name} ${key}`,
+  );
 
 /** The refusal of a run's branch switches given where they may not be (`deleteSwitchesOf`), by why. */
 const SWITCHES_REFUSED = {

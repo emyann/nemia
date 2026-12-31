@@ -190,6 +190,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.libraryadds.get({ params: { namespace, name } }) },
     delete: { in: (namespace, name) => (c) => c.libraryadds.delete({ params: { namespace, name } }) },
   },
+  Secret: {
+    list: { in: (namespace, s) => (c) => everyPage((page) => c.secrets.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.secrets.list({ params: { namespace }, query: watching(s) }) },
+    get: { in: (namespace, name) => (c) => c.secrets.get({ params: { namespace, name } }) },
+    delete: { in: (namespace, name) => (c) => c.secrets.delete({ params: { namespace, name } }) },
+  },
   SkillUse: {
     list: { in: (namespace, s) => (c) => everyPage((page) => c.skilluses.list({ params: { namespace }, query: query(s, page) })) },
     watch: { in: (namespace, s) => (u) => u.skilluses.list({ params: { namespace }, query: watching(s) }) },

@@ -43,6 +43,9 @@ allows is the one exception, below.
 (an agent's custom instructions, a binding), and a factory filed (`factory add`). The verb asks them as it runs: say before
 what it does, and why.
 
+**A Secret's value is the person's to set**, never yours, and never to be typed to you. `nemia get secrets -n <factory>` says which keys are set and
+which are awaited, by whom: tell the person the line that sets one, `nemia factory secret set <factory> <secret> <key>`, the value on stdin.
+
 **A factory's definitions you propose**, never write: its workflows, agents and skills, its hires, servers, attached workflows, rules,
 instruction and settings (`spec.settings`, only those to change: never a value written over `${{ settings.<key> }}`). Read each object as it is (`nemia get <kind> <name> -n <factory> -o yaml`), change it, and propose the objects with `nemia
 propose -f <file> -n <factory>`, or on the line with `--objects '<json>'` (`--title "<one line>"` says what it is, `--body` says why; `--at run-end` waits for a run to end well):

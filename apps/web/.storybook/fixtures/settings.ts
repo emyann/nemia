@@ -12,6 +12,7 @@ import {
   type Factory,
 } from '../../src/lib/api/factories';
 import { nemiaQuery } from '../../src/lib/api/nemia';
+import { secretsQuery } from '../../src/lib/api/secrets';
 import { nemiaStatus } from './agents';
 import { homeLine, rendered, volumes } from './factories';
 import { factoryView, FACTORY, seeded } from './proposals';
@@ -136,5 +137,6 @@ export const settingsSeeded = (factory: Factory, rules: string | null = RULES_WO
     [factoryRulesQuery(FACTORY).queryKey, rulesAnswer(rules, rulesError)],
     [factoryInstructionQuery(FACTORY).queryKey, instructionAnswer(NEMIA_WORDS)],
     [factoryTriggersQuery(FACTORY).queryKey, []],
+    [secretsQuery(factory.name).queryKey, []],
     [nemiaQuery.queryKey, { ...nemiaStatus(null), bindings: nemiaOn ? [{ factory: FACTORY, binding: 'nemia', role: 'edit' }] : [] }],
   ]);

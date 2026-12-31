@@ -5,8 +5,9 @@
  * its add taken off (`DELETE`), each written through the package's program (`libraryAddWritten`), which records the factory's adds whole
  * on its first write.
  */
-import { libraryAddList, libraryAddNamed, libraryAddTable, libraryAddWritten } from 'agent-orchestrator';
+import { libraryAddList, libraryAddNamed, libraryAddTable, libraryAddWritten, secretStepsJudged } from 'agent-orchestrator';
 import { listOrTable } from '../../objects/table.ts';
+import { Effect } from 'effect';
 import { Api } from 'objects';
 import { factoryNamed, queryOf } from './parts.ts';
 import { answered } from '../../objects/refused.ts';
@@ -35,7 +36,13 @@ export const libraryAddsHandlers = readsBounded(Api, 'libraryadds', (handlers) =
     .handle('put', ({ params: { namespace, name }, query, payload }) =>
       answered((s) => {
         factoryNamed(routeOf('PUT', namespace, name), namespace, 'params.namespace');
-        return s.inRequest(libraryAddWritten(namespace, 'add', name, { dryRun: query.dryRun === 'All', shown: payload?.server }));
+        const add = { kind: 'LibraryAdd', metadata: { name } } as const;
+        return s.inRequest(
+          Effect.andThen(
+            secretStepsJudged(namespace, add),
+            libraryAddWritten(namespace, 'add', name, { dryRun: query.dryRun === 'All', shown: payload?.server }),
+          ),
+        );
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>

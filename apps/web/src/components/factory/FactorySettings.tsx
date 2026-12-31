@@ -1,10 +1,10 @@
 /**
  * A factory's settings, the body of /factories/$factory/settings: its head (where it is, its name, a ⋯ with its session command, and a
  * status line of Template, Programs, Nemia and Access), a banner of what waits on the person (`SettingsWaits`), then its tabs
- * (`settingsTabs`): General (Folders, Nemia, Programs, Access), Template, Automation (its Triggers and Schedules) and Rules, the open
- * one kept in the address as `?tab=`; the Template tab is a tree of what the template brings beside an inspector of the node picked
- * (`?node=`). The default factory shows General alone, with Nemia and Access; a factory with no template has no Template tab and no
- * Programs card; a name no factory has says so. Narrow, the cards stack and the tab strip scrolls inside its own box.
+ * (`settingsTabs`): General (Folders, Nemia, Programs, Access, Secrets), Template, Automation (its Triggers and Schedules) and Rules,
+ * the open one kept in the address as `?tab=`; the Template tab is a tree of what the template brings beside an inspector of the node
+ * picked (`?node=`). The default factory shows General alone, with Nemia, Access and Secrets; a factory with no template has no Template
+ * tab and no Programs card; a name no factory has says so. Narrow, the cards stack and the tab strip scrolls inside its own box.
  */
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -23,6 +23,7 @@ import { FoldersCard } from './FoldersCard';
 import { InstructionReader } from './InstructionReader';
 import { NemiaCard } from './NemiaCard';
 import { ProgramsCard } from './ProgramsCard';
+import { SecretsCard } from './SecretsCard';
 import { RulesTab } from './RulesTab';
 import { SettingsGlance } from './SettingsGlance';
 import { SettingsWaits } from './SettingsWaits';
@@ -155,6 +156,7 @@ export function FactorySettings({
         <NemiaCard name={name} reads={!factory.default} />
         {templated && <ProgramsCard name={name} />}
         <AccessCard factory={factory} />
+        <SecretsCard factory={name} />
       </div>
     );
   const content: Record<SettingsTab, React.ReactNode> = {

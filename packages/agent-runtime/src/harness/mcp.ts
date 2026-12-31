@@ -23,6 +23,20 @@ const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 
 const isStringMap = (v: unknown) => isMap(v) && Object.values(v).every((s) => typeof s === 'string');
 
+/** Why `<at>.secretEnv` does not name a secret for each of a server's variables — or `undefined`. */
+const secretEnvRefuses = (at: string, given: unknown, env: unknown) => {
+  if (!isMap(given))
+    return `\`${at}.secretEnv\` is not a map of variables to secrets. Give an object of variable names to secret names, like { "API_TOKEN": "api-token" }.`;
+  const odd = Object.keys(given).find((variable) => !/^[A-Za-z_]\w*$/.test(variable));
+  if (odd !== undefined)
+    return `\`${at}.secretEnv.${odd}\` is not a variable's name. Name it with letters, digits and underscores, a letter or an underscore first.`;
+  const unnamed = Object.keys(given).find((variable) => typeof given[variable] !== 'string' || !given[variable]);
+  if (unnamed !== undefined) return `\`${at}.secretEnv.${unnamed}\` names no secret. Give the name the engine's \`secrets\` knows it by.`;
+  const twice = Object.keys(given).find((variable) => isMap(env) && Object.hasOwn(env, variable));
+  if (twice === undefined) return undefined;
+  return `\`${at}\` gives \`${twice}\` in \`env\` and in \`secretEnv\`: one would hide the other. Keep it in \`secretEnv\` if it is a secret, else in \`env\`.`;
+};
+
 /** Why `mcp.<name>`, a server with a `command`, is not one a harness can start — or `undefined`. */
 const localRefuses = (name: string, server: Record<string, unknown>) => {
   const at = `\`mcp.${name}\``;
@@ -35,7 +49,7 @@ const localRefuses = (name: string, server: Record<string, unknown>) => {
   }
   if (server.env !== undefined && !isStringMap(server.env))
     return `\`mcp.${name}.env\` is not a map of strings. Quote every value, like { "PORT": "3000" }.`;
-  return undefined;
+  return server.secretEnv === undefined ? undefined : secretEnvRefuses(`mcp.${name}`, server.secretEnv, server.env);
 };
 
 /**
@@ -89,7 +103,7 @@ export const mcpRefuses = (mcp: unknown) => {
       return `${at} has a \`command\` and \`oauth\`, and a server the harness starts signs in to nothing. Take \`oauth\` off it, or give it a \`url\` instead of a \`command\`.`;
     }
     const stray = Object.keys(server).find(
-      (k) => !(local ? ['type', 'command', 'args', 'env'] : ['type', 'url', 'headers', 'oauth']).includes(k),
+      (k) => !(local ? ['type', 'command', 'args', 'env', 'secretEnv'] : ['type', 'url', 'headers', 'oauth']).includes(k),
     );
     if (stray) return `${at} has \`${stray}\`, which a server with a \`${local ? 'command' : 'url'}\` does not take. ${shape}`;
     const why = local ? localRefuses(name, server) : remoteRefuses(name, server, at);
@@ -115,7 +129,8 @@ type BytesOf<S extends McpServer> = S extends LocalMcpServer ? LocalMcpServer : 
  * `oauth` sits outside the hash, which is why it may be edited without asking for a new sign-in; a header may not (measured,
  * finding 6).
  *
- * A server the harness starts is rebuilt the same way, in the order `type`, `command`, `args`, `env`; it signs in to nothing, so no
+ * A server the harness starts is rebuilt the same way, in the order `type`, `command`, `args`, `env`, `secretEnv`; it signs in to
+ * nothing, so no
  * sign-in rests on its bytes. Pure.
  * @param server The recorded server, a remote one or one the harness starts.
  */
@@ -128,6 +143,7 @@ const localOf = (server: LocalMcpServer) =>
     command: server.command,
     ...(server.args === undefined ? {} : { args: [...server.args] }),
     ...(server.env === undefined ? {} : { env: { ...server.env } }),
+    ...(server.secretEnv === undefined ? {} : { secretEnv: { ...server.secretEnv } }),
   }) satisfies LocalMcpServer;
 
 /** A server the harness connects to, in its one key order. */
@@ -154,7 +170,7 @@ const remoteOf = (server: RemoteMcpServer) => ({
  * there is none, so a re-spawn never finds servers it was not given. Owner-only: an `env` or
  * `headers` value may be a secret. For a harness handed a config file of its own (`HarnessSpec`, a `.mcp.json`'s shape); a Claude
  * Code session, a job's and a held one's alike, hands the servers over as a value (`attachedOptions`), which the SDK
- * spells onto the child's argv, so the owner-only file is no part of that path and this warning is not its cover. Returns
+ * sends on its `initialize` request, in no file and on no command line. Returns
  * the file's absolute path: a `file` given relative is relative to the engine, not to the
  * session's cwd.
  * @param file The config file's path, relative to the engine's folder where not absolute.

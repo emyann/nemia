@@ -8,6 +8,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { type Factory, fillsOf, workedOn } from '../factory/factory.ts';
 import { namesIn, stillNamedWords } from '../factory/servers/index.ts';
+import type { Agent } from '../agents/agents.ts';
 import { Conflict } from '../refusal/refusal.ts';
 import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { splitFrontmatter } from '../step/step.ts';
@@ -15,11 +16,12 @@ import { tried } from '../runtime-client.ts';
 import { stepTextsIn, workflowsFilled } from '../roster/fills.store.ts';
 
 /**
- * What the same proposal writes beside a removal or a hire: the agents, each with the servers its line names, the workflows, judged as
+ * What the same proposal writes beside a removal or a hire: the agents, each with the servers its line names and its harness, the
+ * workflows, judged as
  * they are written and so not read here, the hires, by `<workflow>/<step>`, none where one is taken back, and the workflows offered.
  */
 export type StepsBeside = {
-  readonly agents: ReadonlyMap<string, readonly string[]>;
+  readonly agents: ReadonlyMap<string, { readonly servers: readonly string[]; readonly harness?: string | undefined }>;
   readonly written: ReadonlySet<string>;
   readonly hires: ReadonlyMap<string, string | undefined>;
   readonly offered?: readonly string[] | undefined;
@@ -33,20 +35,46 @@ export type WrittenStep = {
   readonly name: string;
   readonly agent?: unknown;
   readonly mcp?: unknown;
+  readonly harness?: unknown;
   readonly file?: string;
   readonly text?: string;
 };
 
 /**
- * The agent a step as written names and the servers its own line does.
+ * The harness a `harness:` line names, or undefined where there is none.
+ * @param line The line's value, as its frontmatter reads it.
+ */
+export const harnessIn = (line: unknown) => (typeof line === 'string' && line.trim() !== '' ? line.trim() : undefined);
+
+/**
+ * What the agent `name` gives a step it fills: the servers its line names and its harness, as the same proposal writes it, else as it is
+ * found, and nothing for one that is not there or does not read.
+ * @param name The agent's name; undefined for none.
+ * @param beside The agents the same proposal writes.
+ * @param found The agents a start of the step's workflow finds, by name.
+ */
+export const agentGives = (
+  name: string | undefined,
+  beside: StepsBeside['agents'],
+  found: ReadonlyMap<string, Pick<Agent, 'mcp' | 'keys'> | Error>,
+) => {
+  const written = beside.get(name ?? '');
+  if (written !== undefined) return written;
+  const agent = found.get(name ?? '');
+  if (agent === undefined || agent instanceof Error) return { servers: [] };
+  return { servers: agent.mcp ?? [], harness: harnessIn(agent.keys.harness) };
+};
+
+/**
+ * The agent a step as written names, the servers its own line does and the harness it runs on where it says one.
  * @param step The step, its keys flat or its file's whole text.
  */
 export const stepRead = (step: WrittenStep) => {
-  const { name, agent, mcp, file, text = file } = step;
+  const { name, agent, mcp, harness, file, text = file } = step;
   const block = text === undefined ? null : splitFrontmatter(name, text).block;
-  const keys = block === null ? { agent, mcp } : (frontmatterValues(block) as { readonly agent?: unknown; readonly mcp?: unknown } | null);
+  const keys = block === null ? { agent, mcp, harness } : (frontmatterValues(block) as Omit<WrittenStep, 'name'> | null);
   const named = keys?.agent !== null && typeof keys?.agent === 'object' ? (keys.agent as { readonly name?: unknown }).name : keys?.agent;
-  return { agent: typeof named === 'string' ? named : undefined, servers: namesIn(keys?.mcp) };
+  return { agent: typeof named === 'string' ? named : undefined, servers: namesIn(keys?.mcp), harness: harnessIn(keys?.harness) };
 };
 
 /** `factory` as the writes of `beside` leave it. */
@@ -61,7 +89,8 @@ const factoryAfter = (factory: Factory, { hires, offered }: StepsBeside) => {
 };
 
 /**
- * Each server a step of a workflow `factory` offers names, on its own line or its agent's, in the order the workflows are listed.
+ * Each server a step of a workflow `factory` offers names, on its own line or its agent's, in the order the workflows are listed, with the
+ * harness the step runs on, undefined for the default one.
  * Each step is read by its own file, so a workflow that does not load, for an agent it lacks yet, is judged as any other.
  * @param factory The factory whose workflows are read.
  * @param beside What the same proposal writes, read over what the store holds.
@@ -72,20 +101,20 @@ export const stepsNamingServers = Effect.fnUntraced(function* (factory: Factory,
   const after = factoryAfter(factory, beside);
   const repo = workedOn(after)[0] ?? after.tree;
   const places = { home, ...(repo === undefined ? {} : { repo }) };
-  const named: { workflow: string; step: string; server: string }[] = [];
+  const named: { workflow: string; step: string; server: string; agent: string | undefined; harness: string | undefined }[] = [];
   for (const { dir, workflow } of workflowsFilled(repo, home, after)) {
     if (beside.written.has(workflow)) continue;
     const agents = yield* door.found({ dir, places });
     const hires = fillsOf(after.hires, workflow);
     for (const { step, text } of stepTextsIn(dir)) {
-      const { agent, servers } = yield* Effect.orElseSucceed(
+      const { agent, servers, harness } = yield* Effect.orElseSucceed(
         tried(() => stepRead({ name: step, text })),
-        () => ({ agent: undefined, servers: [] }),
+        () => ({ agent: undefined, servers: [], harness: undefined }),
       );
-      const filled = hires[step] ?? agent ?? '';
-      const found = agents.get(filled);
-      const given = beside.agents.get(filled) ?? (found === undefined || found instanceof Error ? [] : (found.mcp ?? []));
-      for (const server of new Set([...given, ...servers])) named.push({ workflow, step, server });
+      const filledBy = hires[step] ?? agent;
+      const given = agentGives(filledBy, beside.agents, agents);
+      for (const server of new Set([...given.servers, ...servers]))
+        named.push({ workflow, step, server, agent: filledBy, harness: harness ?? given.harness });
     }
   }
   return named;

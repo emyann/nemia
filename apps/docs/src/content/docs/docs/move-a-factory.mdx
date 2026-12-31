@@ -56,6 +56,8 @@ The source keeps its factory, untouched, until you delete it there. Until then, 
   cloned may stay on disk, and a second try reuses it.
 - **The move never trusts the factory.** Run `nemia factory trust <name>` in the target's context once you have reviewed what it
   trusts.
+- **Secrets don't move.** The factory arrives with their names, and what uses them waits. Set each value again on the target:
+  `nemia get secrets -n <factory>` lists the ones it awaits.
 - **MCP server sign-ins don't move.** A server's token is kept in the runtime's or the harness's own store, on the machine whose
   daemon signed in, not in the factory's folder. On the target, click _Sign in_ on the server's row again
   ([from a remote browser](/docs/server/#signing-in-from-a-remote-browser) if the daemon runs on a server).

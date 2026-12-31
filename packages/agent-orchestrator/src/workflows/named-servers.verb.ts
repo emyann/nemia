@@ -5,24 +5,35 @@
  */
 import path from 'node:path';
 import { Effect } from 'effect';
-import type { HireSpec, LibraryAddSpec, ProposedObject } from 'objects';
+import type { HireSpec, LibraryAddSpec, McpServerSpec, ProposedObject } from 'objects';
 import { AgentDoor } from '../agents/agent-door.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { factoryOrNone, FactoryDoor } from '../factory/door/factories.store.ts';
-import { type NamedServer, namesIn, unheldNamed, unheldWords } from '../factory/servers/index.ts';
+import { secretsNamed } from '../factory/local-servers/index.ts';
+import { type FactoryServer, type NamedServer, namesIn, secretHarnessWords, unheldNamed, unheldWords } from '../factory/servers/index.ts';
 import type { Fills } from '../folder/folder.ts';
 import { frontmatterValues } from '../frontmatter/frontmatter.ts';
+import { givesServersSecrets } from '../harness/harness.ts';
+import { libraryServerHeld } from '../library/library.store.ts';
 import { addedServersReadable, refOf } from '../library/library.verb.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { tried } from '../runtime-client.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import type { Places } from '../skills/read.store.ts';
-import { serverUnnamed, stepRead, stepsNamingServers, type StepsBeside, type WrittenStep } from './named-steps.verb.ts';
+import {
+  agentGives,
+  harnessIn,
+  serverUnnamed,
+  stepRead,
+  stepsNamingServers,
+  type StepsBeside,
+  type WrittenStep,
+} from './named-steps.verb.ts';
 
-/** A server named, with the step's own name for the field a refusal is at; none for an agent's own line. */
-type Named = NamedServer & { readonly at?: string };
+/** A server named, with the step's own name for the field a refusal is at, none for an agent's own line, and the step's harness. */
+type Named = NamedServer & { readonly at?: string; readonly harness?: string | undefined };
 
 /** The names an `mcp:` line gives: a list, or the line as its file writes it. */
 const lineNames = (line: unknown) =>
@@ -41,17 +52,19 @@ const serverAdded = ({ metadata, spec }: ProposedObject) => {
   return ref?.kind === 'McpServer' ? ref.name : undefined;
 };
 
+/** What an Agent's write gives a step: the servers its line names, and its harness. */
+const agentWritten = ({ spec, verb }: ProposedObject) => {
+  if (verb === 'delete') return { servers: [] };
+  const given = spec as { readonly mcp?: unknown; readonly keys?: { readonly harness?: unknown } } | undefined;
+  return { servers: lineNames(given?.mcp), harness: harnessIn(given?.keys?.harness) };
+};
+
 /** What the objects of one proposal write, as a judgement of the steps reads it (`StepsBeside`). */
 const besideOf = (objects: readonly ProposedObject[]) => {
   const of = (kind: ProposedObject['kind']) => objects.filter((object) => object.kind === kind);
   const offered = of('Factory').flatMap(({ spec }) => (spec as { readonly workflows?: readonly string[] } | undefined)?.workflows ?? []);
   return {
-    agents: new Map(
-      of('Agent').map(({ metadata, spec, verb }) => [
-        metadata.name,
-        verb === 'delete' ? [] : lineNames((spec as { readonly mcp?: unknown } | undefined)?.mcp),
-      ]),
-    ),
+    agents: new Map(of('Agent').map((agent) => [agent.metadata.name, agentWritten(agent)])),
     written: new Set(of('Workflow').map(({ metadata }) => metadata.name)),
     hires: new Map(
       of('Hire').map((hire) => [stepHired(hire), hire.verb === 'delete' ? undefined : (hire.spec as HireSpec | undefined)?.agent]),
@@ -60,26 +73,47 @@ const besideOf = (objects: readonly ProposedObject[]) => {
   } satisfies StepsBeside;
 };
 
+/** A server as its record holds it, or as a write of the same proposal sends it, read down to what names a Secret. */
+type ServerNow = FactoryServer | Pick<McpServerSpec, 'env'> | undefined;
+
 /**
- * Every server a session of `factory` can be handed: its own record's, and those of the library servers it added. Fails where the record
- * does not read, in its words.
+ * The server `object` writes, whether it is the factory's own or one it adds, its name, and the server as the write leaves it; undefined
+ * for an object that writes none.
+ */
+const serverWrittenBy = (home: string, object: ProposedObject) => {
+  if (object.kind === 'McpServer') return { own: true, name: object.metadata.name, now: object.spec as McpServerSpec | undefined };
+  const name = object.kind === 'LibraryAdd' ? serverAdded(object) : undefined;
+  if (name === undefined) return undefined;
+  return { own: false, name, now: (object.spec as LibraryAddSpec | undefined)?.server ?? libraryServerHeld(home, name) };
+};
+
+/**
+ * Each server a session of `factory` can be handed, by name: its own record's, else those of the library servers it added. Fails where the
+ * record does not read, in its words.
+ */
+const serversNow = Effect.fnUntraced(function* (factory: string, objects: readonly ProposedObject[]) {
+  const home = yield* StoreRoot;
+  const door = yield* FactoryDoor;
+  const recorded = new Map<string, ServerNow>(Object.entries(yield* door.servers.read(FactoryName.read(factory))));
+  const added = new Map<string, ServerNow>(addedServersReadable(home, factory).map(({ name, server }) => [name, server]));
+  for (const object of objects) {
+    const written = serverWrittenBy(home, object);
+    if (written === undefined) continue;
+    const held = written.own ? recorded : added;
+    if (object.verb === 'delete') held.delete(written.name);
+    else held.set(written.name, written.now);
+  }
+  return new Map([...added, ...recorded]);
+});
+
+/**
+ * The name of every server a session of `factory` can be handed: its own record's, and those of the library servers it added. Fails where
+ * the record does not read, in its words.
  * @param factory The factory's name, `default` among them.
  * @param objects What the same proposal writes: a server recorded or added counts, one taken off does not.
  */
-export const serversHeldBy = Effect.fnUntraced(function* (factory: string, objects: readonly ProposedObject[] = []) {
-  const home = yield* StoreRoot;
-  const door = yield* FactoryDoor;
-  const recorded = new Set(Object.keys(yield* door.servers.read(FactoryName.read(factory))));
-  const added = new Set(addedServersReadable(home, factory).map(({ name }) => name));
-  for (const object of objects) {
-    const held = object.kind === 'McpServer' ? recorded : added;
-    const server = object.kind === 'McpServer' ? object.metadata.name : object.kind === 'LibraryAdd' ? serverAdded(object) : undefined;
-    if (server === undefined) continue;
-    if (object.verb === 'delete') held.delete(server);
-    else held.add(server);
-  }
-  return [...recorded, ...added];
-});
+export const serversHeldBy = (factory: string, objects: readonly ProposedObject[] = []) =>
+  Effect.map(serversNow(factory, objects), (servers) => [...servers.keys()]);
 
 /**
  * What a write is judged beside: every object of its proposal, and the servers its object named `already`, which it does not bring: none
@@ -121,23 +155,81 @@ const heldOrRefused = Effect.fnUntraced(function* (
 ) {
   const brought = named.filter(({ server }) => !already.includes(server));
   if (brought.length === 0) return;
-  const missing = unheldNamed(brought, yield* serversHeldBy(factory, objects)) satisfies readonly NamedServer[] as readonly Named[];
-  if (missing.length === 0) return;
-  return yield* Effect.fail(
-    new Invalid({
-      message: `${unheldWords(factory, missing)} Nothing was written.`,
-      details: {
-        kind: of.kind,
-        name: of.metadata.name,
-        causes: missing.map(({ at }) => ({ reason: 'FieldValueNotFound', field: at === undefined ? 'mcp' : `steps[${at}].mcp` })),
-      },
-    }),
+  const servers = yield* serversNow(factory, objects);
+  const missing = unheldNamed(brought, [...servers.keys()]) satisfies readonly NamedServer[] as readonly Named[];
+  if (missing.length > 0) return yield* Effect.fail(namedRefused(of, missing, 'FieldValueNotFound', unheldWords(factory, missing)));
+  yield* secretsKept(factory, of, brought, servers);
+});
+
+/** The refusal of the write of `of` for the servers `named`, each at its line, for `reason` and in `words`. */
+const namedRefused = (
+  of: Pick<ProposedObject, 'kind' | 'metadata'>,
+  named: readonly Named[],
+  reason: 'FieldValueNotFound' | 'FieldValueNotSupported',
+  words: string,
+) =>
+  new Invalid({
+    message: `${words} Nothing was written.`,
+    details: {
+      kind: of.kind,
+      name: of.metadata.name,
+      causes: named.map(({ at }) => ({ reason, field: at === undefined ? 'mcp' : `steps[${at}].mcp` })),
+    },
+  });
+
+/**
+ * Refuse (`Invalid`) the write of `of` where a step of `named` names one of `servers` that takes a key of a Secret, on a harness that
+ * cannot give one server a value and no other process of its own (`givesServersSecrets`): learnt here, rather than as the step waits.
+ */
+const secretsKept = Effect.fnUntraced(function* (
+  factory: string,
+  of: Pick<ProposedObject, 'kind' | 'metadata'>,
+  named: readonly Named[],
+  servers: ReadonlyMap<string, ServerNow>,
+) {
+  const plain = [...servers].filter(([, server]) => server === undefined || !takesSecret(server)).map(([name]) => name);
+  const cannot = named.filter(({ harness }) => !givesServersSecrets(harness));
+  const refused = unheldNamed(cannot, plain) satisfies readonly NamedServer[] as readonly Named[];
+  if (refused.length > 0) yield* Effect.fail(namedRefused(of, refused, 'FieldValueNotSupported', secretHarnessWords(factory, refused)));
+});
+
+/** Whether `server` names a key of a Secret in its environment. */
+const takesSecret = (server: NonNullable<ServerNow>) => 'env' in server && secretsNamed(server.env).length > 0;
+
+/**
+ * Refuse (`Invalid`) the write of an agent or of a server that leaves a step of `factory` on a harness which cannot give the server it
+ * names the Secret the server takes (`secretsKept`): each step the agent fills, whichever line names the server, or each that names the
+ * server, read with all its proposal writes.
+ * @param factory The factory the object is written into.
+ * @param object The object written: an Agent, an McpServer or a LibraryAdd.
+ * @param objects Every object of its proposal, itself among them.
+ */
+export const secretStepsJudged = Effect.fnUntraced(function* (
+  factory: string,
+  object: ProposedObject,
+  objects: readonly ProposedObject[] = [object],
+) {
+  if (factory === DEFAULT_NAMESPACE) return;
+  const written = object.kind === 'McpServer' ? object.metadata.name : object.kind === 'Agent' ? undefined : serverAdded(object);
+  const servers = yield* serversNow(factory, objects);
+  const taking = [...servers].flatMap(([name, server]) =>
+    server !== undefined && takesSecret(server) && (object.kind === 'Agent' || name === written) ? [name] : [],
+  );
+  const filed = taking.length === 0 ? undefined : yield* factoryOrNone(factory);
+  if (filed === undefined) return;
+  const named = yield* stepsNamingServers(filed, besideOf(objects));
+  const steps = named.filter(({ server, agent }) => taking.includes(server) && (object.kind !== 'Agent' || agent === object.metadata.name));
+  yield* secretsKept(
+    factory,
+    object,
+    steps.map(({ workflow, step, server, harness }) => ({ step: `${workflow}/${step}`, server, at: step, harness })),
+    servers,
   );
 });
 
 /**
  * Refuse (`Invalid`, at `steps[<step>].mcp`) the write of the workflow `workflow` into `factory` where a step, or the agent that fills it,
- * names a server the factory does not hold.
+ * names a server the factory does not hold, or one that takes a Secret on a harness that cannot give it one.
  * @param factory The factory the workflow is written into.
  * @param workflow The workflow's name, its folder, its steps as the write gives them, and how a run of it reads them: where its agents
  *   are looked for, and the hires that fill it.
@@ -159,15 +251,13 @@ export const namedServersJudged = Effect.fnUntraced(function* (
   const agents = yield* (yield* AgentDoor).agents.found({ dir, places });
   const hires = new Map<string, string | undefined>(Object.entries(fills?.agents ?? {}));
   for (const [at, agent] of beside.hires) if (at.startsWith(`${name}/`)) hires.set(at.slice(name.length + 1), agent);
-  const serversOf = (agent: string | undefined) => {
-    const found = agent === undefined ? undefined : agents.get(agent);
-    return beside.agents.get(agent ?? '') ?? (found === undefined || found instanceof Error ? [] : (found.mcp ?? []));
-  };
   const named = yield* tried(() =>
     steps.flatMap((step) => {
       const read = stepRead(step);
-      const servers = new Set([...serversOf(hires.get(step.name) ?? read.agent), ...read.servers]);
-      return [...servers].map((server) => ({ step: `${name}/${step.name}`, server, at: step.name }));
+      const given = agentGives(hires.get(step.name) ?? read.agent, beside.agents, agents);
+      const servers = new Set([...given.servers, ...read.servers]);
+      const harness = read.harness ?? given.harness;
+      return [...servers].map((server) => ({ step: `${name}/${step.name}`, server, at: step.name, harness }));
     }),
   );
   yield* heldOrRefused(factory, { kind: 'Workflow', metadata: { name } }, named, judged);
@@ -182,8 +272,13 @@ export const namedServersJudged = Effect.fnUntraced(function* (
  */
 export const agentServersJudged = Effect.fnUntraced(function* (factory: string, agent: string, mcp: unknown, judged: Beside = {}) {
   const names = yield* tried(() => lineNames(mcp));
-  const named = names.map((server) => ({ step: `the agent ${agent}`, server }));
-  yield* heldOrRefused(factory, { kind: 'Agent', metadata: { name: agent } }, named, judged);
+  const { objects = [], already = [] } = judged;
+  const named = names.filter((server) => !already.includes(server)).map((server) => ({ step: `the agent ${agent}`, server }));
+  if (named.length === 0) return;
+  const missing = unheldNamed(named, yield* serversHeldBy(factory, objects)) satisfies readonly NamedServer[] as readonly Named[];
+  if (missing.length === 0) return;
+  const of = { kind: 'Agent', metadata: { name: agent } } as const;
+  yield* Effect.fail(namedRefused(of, missing, 'FieldValueNotFound', unheldWords(factory, missing)));
 });
 
 /**
@@ -201,7 +296,7 @@ const wiredJudged = Effect.fnUntraced(function* (factory: string, object: Propos
   yield* heldOrRefused(
     factory,
     object,
-    brought.map(({ workflow, step, server }) => ({ step: `${workflow}/${step}`, server, at: step })),
+    brought.map(({ workflow, step, server, harness }) => ({ step: `${workflow}/${step}`, server, at: step, harness })),
     judged,
   );
 });
@@ -214,7 +309,8 @@ const removalJudged = Effect.fnUntraced(function* (factory: string, server: stri
 
 /**
  * Refuse the write of `object` into `factory` where it leaves a step naming a server the factory does not hold: an agent, a hire or an
- * attached workflow that names one (`Invalid`), a server or a library server taken off that a step still names (`Conflict`). A Workflow
+ * attached workflow that names one (`Invalid`), a server or a library server taken off that a step still names (`Conflict`); or one that
+ * takes a Secret on a harness that cannot give it one (`Invalid`, `secretsKept`). A Workflow
  * is judged by its own reader (`namedServersJudged`).
  * @param factory The factory the object is written into.
  * @param object The object written.
@@ -232,6 +328,8 @@ export const objectServersJudged = Effect.fnUntraced(function* (
     yield* agentServersJudged(factory, object.metadata.name, (object.spec as { readonly mcp?: unknown } | undefined)?.mcp, judged);
   if ((object.kind === 'Hire' && !gone) || object.kind === 'Factory') yield* wiredJudged(factory, object, judged);
   if (object.kind === 'McpServer' && gone) yield* removalJudged(factory, object.metadata.name, objects);
+  if ((object.kind === 'Agent' || object.kind === 'McpServer' || object.kind === 'LibraryAdd') && !gone)
+    yield* secretStepsJudged(factory, object, objects);
   const added = object.kind === 'LibraryAdd' && gone ? serverAdded(object) : undefined;
   if (added !== undefined) yield* removalJudged(factory, added, objects);
 });

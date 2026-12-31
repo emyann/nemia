@@ -7,7 +7,7 @@
  *
  * A run written before the store holds its copies under its own folder, `runs/<id>/{workflow,carried,dependencies,agents}`. The tick
  * converts it (`conversionOf`): its record first, its content copied into the store where the store has none of it, its new fields set
- * and its pointers written; then, once no task of it is at work (`runAtWork`), its own copies moved aside. A record says it is converted
+ * and its pointers written; then, once no task of it is at work (`runAtWork`), its own copies removed. A record says it is converted
  * by holding `agentFiles` (none rendered is `{}`): a record that does not names no frozen key of its folders, since the keys of
  * their digests may not be live yet; its steps (`stepsFiles`) are kept before any record names them, so every record points to them.
  * The laws speak of the verdict, never of how the store is read.
@@ -138,10 +138,10 @@ export type RunAtWork = Implementation<typeof runAtWorkSpec>;
 export type RunKept = { readonly converted: boolean; readonly copiesLeft: boolean; readonly atWork: boolean };
 
 /**
- * What the conversion does with a run on this pass: converts its record (`convert`), moves its own copies aside (`aside`), waits for its
+ * What the conversion does with a run on this pass: converts its record (`convert`), removes its own copies (`remove`), waits for its
  * tasks to settle before it does (`wait`), or nothing, the run being in the store's shape already (`none`).
  */
-export type Conversion = 'convert' | 'aside' | 'wait' | 'none';
+export type Conversion = 'convert' | 'remove' | 'wait' | 'none';
 
 const conversionSpec = spec<(run: RunKept) => Conversion>({
   ensures: {
@@ -149,17 +149,17 @@ const conversionSpec = spec<(run: RunKept) => Conversion>({
       description: 'A record not yet converted is converted on the pass that finds it, at work or not: its content is copied, never moved',
       condition: ({ input: [run], output }) => (!run.converted ? output === 'convert' : true),
     },
-    neverAsideAtWork: {
+    neverRemovedAtWork: {
       description: 'A run with a task at work keeps its own copies where they are: its session was told their paths',
-      condition: ({ input: [run], output }) => (run.atWork ? output !== 'aside' : true),
+      condition: ({ input: [run], output }) => (run.atWork ? output !== 'remove' : true),
     },
-    neverAsideBeforeConverted: {
-      description: 'Copies are moved aside only once the record names their content in the store',
-      condition: ({ input: [run], output }) => (output === 'aside' ? run.converted : true),
+    neverRemovedBeforeConverted: {
+      description: 'Copies are removed only once the record names their content in the store',
+      condition: ({ input: [run], output }) => (output === 'remove' ? run.converted : true),
     },
-    convertedAndIdleAsides: {
-      description: 'A converted run with copies left and nothing at work has them moved aside',
-      condition: ({ input: [run], output }) => (run.converted && run.copiesLeft && !run.atWork ? output === 'aside' : true),
+    convertedAndIdleIsRemoved: {
+      description: 'A converted run with copies left and nothing at work has them removed',
+      condition: ({ input: [run], output }) => (run.converted && run.copiesLeft && !run.atWork ? output === 'remove' : true),
     },
     convertedAtWorkWaits: {
       description: 'A converted run with copies left and a task at work waits for it',
@@ -192,10 +192,10 @@ export type RunHome = {
 
 /**
  * What the home's conversion does with a run on this pass: keeps its own copy in the frozen store and rewrites its record to name it
- * there (`convert`), moves a copy its record no longer names aside (`aside`), leaves it where its sessions started while the run may
+ * there (`convert`), removes a copy its record no longer names (`remove`), leaves it where its sessions started while the run may
  * still file or resume one (`wait`), or nothing, the run holding no copy (`none`).
  */
-export type HomeConversion = 'convert' | 'aside' | 'wait' | 'none';
+export type HomeConversion = 'convert' | 'remove' | 'wait' | 'none';
 
 /** Whether a run may still file a session or resume one: it is not over, or a task of it is at work. */
 const going = (run: RunHome) => !run.over || run.atWork;
@@ -211,9 +211,9 @@ const homeConversionSpec = spec<(run: RunHome) => HomeConversion>({
         'A run not over, or with a task at work, keeps the folder its sessions started in: Claude Code resumes a session only from there',
       condition: ({ input: [run], output }) => (going(run) && (run.ownCopy || run.copyLeft) ? output === 'wait' : true),
     },
-    neverMovedWhileGoing: {
-      description: 'Neither a conversion nor a move aside touches a run that may still file or resume a session',
-      condition: ({ input: [run], output }) => (output === 'convert' || output === 'aside' ? !going(run) : true),
+    neverTouchedWhileGoing: {
+      description: 'Neither a conversion nor a removal touches a run that may still file or resume a session',
+      condition: ({ input: [run], output }) => (output === 'convert' || output === 'remove' ? !going(run) : true),
     },
     anOwnCopyOverIsConverted: {
       description:
@@ -224,13 +224,13 @@ const homeConversionSpec = spec<(run: RunHome) => HomeConversion>({
       description: 'A record not yet converted to the store is never given the home: it would name content it does not point to',
       condition: ({ input: [run], output }) => (!run.storeConverted && run.ownCopy ? output === 'wait' : true),
     },
-    aCopyNoLongerNamedIsMovedAside: {
-      description: 'A run over and idle whose record already names its home in the store has the copy left behind moved aside',
-      condition: ({ input: [run], output }) => (!run.ownCopy && run.copyLeft && !going(run) ? output === 'aside' : true),
+    aCopyNoLongerNamedIsRemoved: {
+      description: 'A run over and idle whose record already names its home in the store has the copy left behind removed',
+      condition: ({ input: [run], output }) => (!run.ownCopy && run.copyLeft && !going(run) ? output === 'remove' : true),
     },
-    asideOnlyWhatTheRecordNoLongerNames: {
-      description: 'A copy is moved aside only once the record names the home in the store, never while it still names the copy',
-      condition: ({ input: [run], output }) => (output === 'aside' ? !run.ownCopy && run.copyLeft : true),
+    removedOnlyWhatTheRecordNoLongerNames: {
+      description: 'A copy is removed only once the record names the home in the store, never while it still names the copy',
+      condition: ({ input: [run], output }) => (output === 'remove' ? !run.ownCopy && run.copyLeft : true),
     },
   },
 });

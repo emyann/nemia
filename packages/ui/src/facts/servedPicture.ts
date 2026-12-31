@@ -1,7 +1,7 @@
 /** Where the small pictures of a file the api serves are read: a strip's plate or a row's, and a frame's. Pure, with no import. */
 
 /**
- * The address of a file a step left (`…/files/<path>`, with `?from=folder` or not), of one its gate asks about
+ * The address of a file a step left (`…/files/<path>`), of one its gate asks about
  * (`…/gate/files/<path>?at=<commit>`), of one of the run's base (`…/base/files/<path>`), or of one a branch changed
  * (`…/changed/files/<path>?at=<commit>`).
  */

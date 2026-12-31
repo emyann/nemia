@@ -44,17 +44,37 @@ export const runRests = (tx: RowReads, id: string) =>
 
 /**
  * Whether the run's row still is at `stamp`, as `tx` reads it.
- * @param tx The transaction.
+ * @param tx Where to read, a transaction or the keyspace.
  * @param id The run's id.
  * @param stamp The stamp it was read at.
  */
-export const standsAt = (tx: KeyTxn, id: string, stamp: string) =>
+export const standsAt = (tx: RowReads, id: string, stamp: string) =>
   Effect.map(
     tx.rows.all<{ readonly n: number }>("SELECT COUNT(*) AS n FROM runs WHERE namespace = '' AND name = ? AND stamp_revision = ?", [
       id,
       Number(stamp),
     ]),
     ([row]) => (row?.n ?? 0) > 0,
+  );
+
+/** A run as the disk sweep places what it finds under it: `rests` is 1 once it is over or was never opened. */
+export type RunPlace = {
+  readonly name: string;
+  readonly factory: string;
+  readonly stamp: number;
+  readonly created: number;
+  readonly rests: number;
+};
+
+/**
+ * Every run's place: its factory, the stamp its row stands at, the revision it was made at, and whether it is at rest.
+ * @param tx Where to read, a transaction or the keyspace.
+ */
+export const runPlaces = (tx: RowReads) =>
+  tx.rows.all<RunPlace>(
+    `SELECT name, run_namespace AS factory, stamp_revision AS stamp, created_revision AS created,
+       (open = 0 OR COALESCE(state = 'finished', 0)) AS rests
+     FROM runs WHERE namespace = ''`,
   );
 
 /**
@@ -186,7 +206,8 @@ export const runToList = (tx: RowReads, id: string) =>
 /**
  * A step that filed a task, as the run's record and the rows of its try say it: 1 for signed once what it named was collected, and for
  * ended once its session did; and how many of its checks ended. A check at work reads `unfinished`, as one stopped does, so that word is
- * counted once the run is over, when none is at work; and whether one is at work, which none is once the run is over.
+ * counted once the run is over, when none is at work; and whether one is at work, which none is once the run is over. Beside them, the
+ * folder it works in, and when its try was filed, null where no row of the try is there yet.
  */
 export type StepFiled = {
   readonly step: string;
@@ -196,6 +217,8 @@ export type StepFiled = {
   readonly ended: number;
   readonly checked: number;
   readonly checking: number;
+  readonly workspace: string | null;
+  readonly filedAt: string | null;
 };
 
 /**
@@ -205,13 +228,14 @@ export type StepFiled = {
  */
 export const stepsFiled = (tx: RowReads, id: string) =>
   tx.rows.all<StepFiled>(
-    `SELECT s.step, s.task, s.try, s.signed,
+    `SELECT s.step, s.task, s.try, s.signed, s.workspace,
+       (SELECT t.filed_at FROM tries AS t WHERE t.run = ?1 AND t.step = s.step AND t.try = s.try) AS filedAt,
        COALESCE((SELECT t.ended FROM tries AS t WHERE t.run = ?1 AND t.step = s.step AND t.try = s.try), 0) AS ended,
        (SELECT COUNT(*) FROM checks AS c WHERE c.run = ?1 AND c.step = s.step AND c.try = s.try
          AND (c.verdict <> 'unfinished' OR (c.verdict = 'unfinished' AND s.over))) AS checked,
        (NOT s.over AND EXISTS (SELECT 1 FROM checks AS c WHERE c.run = ?1 AND c.step = s.step AND c.try = s.try
          AND c.verdict = 'unfinished')) AS checking
-     FROM (SELECT COALESCE(r.state = 'finished', 0) AS over, e.key AS step, e.value ->> '$.taskId' AS task, COALESCE(json_array_length(e.value, '$.tries'), 0) + 1 AS try,
+     FROM (SELECT COALESCE(r.state = 'finished', 0) AS over, e.key AS step, e.value ->> '$.taskId' AS task, e.value ->> '$.workspace' AS workspace, COALESCE(json_array_length(e.value, '$.tries'), 0) + 1 AS try,
          COALESCE(e.value ->> '$.handedOff' = e.value ->> '$.taskId', 0)
            OR COALESCE(e.value ->> '$.filesRead.taskId' = e.value ->> '$.taskId', 0) AS signed
        FROM runs AS r, json_each(CASE WHEN json_valid(r.doc) THEN r.doc ELSE '{}' END, '$.steps') AS e

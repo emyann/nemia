@@ -269,9 +269,6 @@ const checkOutputQuery = {
   ),
 };
 
-/** Where a step's file is read from: its files directory, or a folder step's own folder. */
-export const STEP_FILE_FROM = ['artifacts', 'folder'] as const;
-
 /**
  * The parts of the step read (`GET /api/runs/:runId/steps/:step?include=`): its tries, the files each closeout of them handed on
  * (`artifacts`, which asks the tries too), a page of the files its files folder holds, named or not (`files`), what it was told and its
@@ -384,19 +381,13 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
   HttpApiEndpoint.get('file', '/api/runs/:runId/steps/:step/files/:file', {
     params: fileParams,
     query: {
-      from: Schema.optionalKey(
-        Schema.Literals(STEP_FILE_FROM).annotate({
-          description:
-            "Where the file is read: artifacts, the step's files directory where not given, or folder, a folder step's own folder.",
-        }),
-      ),
       ...servedAs,
     },
     success: ServedFile,
     error: [BadRequest, NotFound, Gone],
   }).annotate(
     OpenApi.Description,
-    "Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or a small picture of it where as asks one (thumbnail or preview), kept by the browser and asked again each time, or Gone where a prune removed it from the files directory.",
+    "Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory, as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or a small picture of it where as asks one (thumbnail or preview), kept by the browser and asked again each time, or Gone where a prune removed it from the files directory.",
   ),
   HttpApiEndpoint.get('gateFile', '/api/runs/:runId/steps/:step/gate/files/:file', {
     params: {

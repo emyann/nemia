@@ -342,8 +342,10 @@ const ORDER: Readonly<Record<string, Readonly<Record<string, readonly string[]>>
     'start-parts': ['next'],
     review: ['implement'],
     land: ['review'],
+    'after-land': ['land'],
+    'file-findings': ['after-land'],
   },
-  quick: { implement: [], review: ['implement'], land: ['review'] },
+  quick: { implement: [], review: ['implement'], land: ['review'], 'after-land': ['land'], 'file-findings': ['after-land'] },
   intake: { intake: [], next: ['intake'], 'file-cards': ['next'], 'to-build': ['next'], 'to-quick': ['next'] },
   'front-door': {
     door: [],
@@ -389,19 +391,23 @@ test("a build run's graph draws each hand-off: the spec, the change implement ma
     { from: 'design', to: 'review', kind: 'consumes', thing: 'spec' },
     { from: 'implement', to: 'review', kind: 'consumes', thing: 'change' },
     { from: 'review', to: 'implement', kind: 'loop', rounds: 5, thing: 'findings' },
+    { from: 'review', to: 'after-land', kind: 'consumes', thing: 'findings' },
+    { from: 'review', to: 'file-findings', kind: 'consumes', thing: 'findings' },
     { from: 'design', to: 'start-parts', kind: 'consumes', thing: 'spec' },
   ]);
   assert.deepEqual(edgesOf('quick'), [
     { from: 'implement', to: 'review', kind: 'consumes', thing: 'change' },
     { from: 'review', to: 'implement', kind: 'loop', rounds: 2, thing: 'findings' },
+    { from: 'review', to: 'after-land', kind: 'consumes', thing: 'findings' },
+    { from: 'review', to: 'file-findings', kind: 'consumes', thing: 'findings' },
   ]);
 });
 
-test('after: is written only where nothing is handed on: the landing of build and quick', () => {
+test('after: is written only where nothing is handed on: the landing of build and quick, and what files after it', () => {
   for (const workflow of ['build', 'quick', 'intake', 'front-door', 'research']) {
     const steps = loaded('plain', workflow);
     const written = steps.filter((s) => writtenAfter(s, steps).length > 0).map((s) => s.name);
-    assert.deepEqual(written, workflow === 'build' || workflow === 'quick' ? ['land'] : [], workflow);
+    assert.deepEqual(written, workflow === 'build' || workflow === 'quick' ? ['land', 'after-land', 'file-findings'] : [], workflow);
   }
 });
 
@@ -490,7 +496,9 @@ test("each step with a session asks the memory the factory sets for it and no ot
   const asking = ['front-door', 'intake', 'build', 'quick', 'research'].flatMap((workflow) =>
     loaded('set', workflow).flatMap((step) => (step.memoryRequest === undefined ? [] : [`${workflow}/${step.name} ${step.memoryRequest}`])),
   );
-  assert.deepEqual(asking.sort(), asks.map(([workflow, step, , set]) => `${workflow}/${step} ${set}`).sort(), 'no other step names an ask');
+  const waiting = ['build/after-land 64Mi', 'quick/after-land 64Mi'];
+  const asked = [...asks.map(([workflow, step, , set]) => `${workflow}/${step} ${set}`), ...waiting];
+  assert.deepEqual(asking.sort(), asked.sort(), 'no other step names an ask');
 });
 
 /** The steps of `workflow` in the factory `name`'s tree, loaded as a start of it in the factory loads them: with the factory's hires. */
@@ -607,6 +615,38 @@ const PARTS_END = '/parts.ts" check && ';
 
 /** The factory's own check, `command`, as the implement check runs it: a clause of its own, between sdlc's scripts and the way's `if`. */
 const ownClause = (command: string) => `${PARTS_END}{ ${command}; } && ${LOCAL_OPENS.slice(0, 'if [ -f '.length)}`;
+
+test("build's and quick's review holds its sign-off to its severities by one check, tried again twice, and counts each severity", () => {
+  for (const name of ['set', 'plain'])
+    for (const workflow of ['build', 'quick']) {
+      const at = `${name}: ${workflow}/review`;
+      const review = loaded(name, workflow).find((step) => step.name === 'review');
+      assert.deepEqual(
+        review?.checks?.map((check) => [check.name, scriptsIn(check.run ?? ''), check.memoryRequest ?? review.checkMemory]),
+        [['round', ['review-round.ts'], name === 'set' ? '300Mi' : '256Mi']],
+        at,
+      );
+      assert.equal(review?.retries, 2, at);
+      assert.deepEqual(
+        review?.checkFailurePolicy,
+        { rules: [{ action: 'FailStep', onExitCodes: { operator: 'In', values: [78] } }] },
+        `${at} waits on the person where the closeout cannot be judged`,
+      );
+      assert.deepEqual(
+        review?.tally?.filter((entry) => entry.startsWith('findings.severity=')),
+        ['serious', 'minor', 'nit'].map((severity) => `findings.severity=${severity}`),
+        at,
+      );
+    }
+});
+
+test("build and quick file the card of the review's followUp by a card node", () => {
+  for (const name of ['set', 'plain'])
+    for (const workflow of ['build', 'quick']) {
+      const node = loaded(name, workflow).find((step) => step.name === 'file-findings');
+      assert.deepEqual([node?.kind, node?.forEach], ['card', 'findings.followUp'], `${name}: ${workflow}`);
+    }
+});
 
 /** How many times `part` is in `text`. */
 const count = (text: string, part: string) => text.split(part).length - 1;

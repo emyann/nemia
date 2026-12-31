@@ -667,7 +667,8 @@ Its arguments:
     a run that has filed nothing, which resolves afresh at its first filing
     anyway, of one already on the newest revision of every kind, and of one
     whose factory follows revisions (nemia edit factories/<factory>), whose every
-    filing takes them with no refresh;
+    filing takes them with no refresh. A session at work is told what changed
+    in the factory's rules;
     --base: take the base instead — a loop's work that no longer merges
     cleanly goes back to merge it, once, on the next tick, on the round it
     is on, which the merge does not spend; the step is the one that closes
@@ -803,12 +804,12 @@ Its arguments:
 ## step_file
 
 ```text
-  nemia step file <runId> <step> <name> [--from artifacts|folder]
-    one file of a step's files directory, or of a folder step's own folder
+  nemia step file <runId> <step> <name>
+    one file of a step's files directory
     the port's alone: no `nemia` verb runs it at a shell
 ```
 
-Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or a small picture of it where as asks one (thumbnail or preview), kept by the browser and asked again each time, or Gone where a prune removed it from the files directory.
+Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory, as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or a small picture of it where as asks one (thumbnail or preview), kept by the browser and asked again each time, or Gone where a prune removed it from the files directory.
 
 Calls `GET /api/runs/:runId/steps/:step/files/:file`.
 
@@ -817,7 +818,6 @@ Its arguments:
 - runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
 - step (<step> at a shell): The step's name.
 - file: The file's path under the step's folder, encoded whole as one segment of the request's path, its `/` as `%2F` (`e2e%2Fbar.png`). One that climbs out (`..`), is absolute, or passes a link is refused.
-- from (--from at a shell): Where the file is read: artifacts, the step's files directory where not given, or folder, a folder step's own folder.
 - as: What to answer of a picture: thumbnail, a WebP of at most 320 by 200 pixels cut from its top; preview, the whole picture as a WebP of at most 48 KiB, in an SVG of the original width and height; the file itself where not given, and where no such picture is made of it (a text, an SVG, a picture that does not read; for a preview, one that moves or is within 48 KiB already).
 - beside: The address of the picture a preview is shown beside, the before of an after or the after of a before, as the api gave it: the two are made at one scale and quality, so they differ only where the originals do. Read with as=preview alone; one that is not there is left out.
 
@@ -1810,7 +1810,7 @@ Its arguments:
 - labelSelector (-l, --selector at a shell): The labels the items must hold, comma-joined: team=core,tier!=gold.
 - fieldSelector (--field-selector, --phase at a shell): The fields the items must hold, in the kind's own terms: status.state!=finished for runs, status.inPlay=true or status.phase=<phase> for cards.
 - keys (--keys at a shell): Of one run by its name: the keys of it to answer alone, comma-separated, each a dotted path from its root, a list read through to each item: status.phase, status.steps.check.
-- include (--include at a shell): Of one factory by its name: a part to answer beside it, settings: each setting it declares, with its value and what reads it, in status.settings.
+- include (--include at a shell): Of one factory by its name: a part to answer beside it, settings, storage: each setting it declares, with its value and what reads it, in status.settings; or what its runs hold on the disk, in status.storage.
 - search (--search at a shell): Cards only: the words a card's title or name must hold.
 - orderBy (--sort at a shell): Cards only: the order of the list: metadata.creationTimestamp desc, metadata.creationTimestamp, metadata.name.
 

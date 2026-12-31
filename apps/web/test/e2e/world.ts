@@ -300,6 +300,15 @@ export function storeRunAt(root: string, id: string, text: string) {
 }
 
 /**
+ * What the run `id` of the store at `root` left on the disk listed into its rows, as the daemon's sweep lists it: no sweep runs here.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ */
+export function storeLeftListed(root: string, id: string) {
+  inApi('await t.leftListed(input.root, input.id);', { root, id });
+}
+
+/**
  * `text` planted as the run `id`'s marker in the store at `root`, as `storeRunAt` plants a record: what the seed writes before the api
  * serves it.
  * @param root The store's root folder.

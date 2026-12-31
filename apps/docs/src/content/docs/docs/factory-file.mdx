@@ -153,7 +153,8 @@ follows:
 
 - A step that hasn't started takes the new definition when it starts.
 - A retry or a new round takes the new definition at that moment.
-- A step that has already started keeps the definition it started with: its instructions, output, gate, and check. A step that
+- A step that has already started keeps the definition it started with: its instructions, output, gate, and check. Its session is only
+  told what changed in the factory's [rules](/docs/factories/#its-rules). A step that
   signed off stays signed off, and an approved gate stays approved, with the budgets approved there. A new required field in an
   agent's output is owed on the next start of that step, never by a step that has ended.
 - The run keeps its steps and how they connect. No step is added, a step that was removed from the files is kept, and each step keeps

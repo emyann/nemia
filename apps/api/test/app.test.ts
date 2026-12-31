@@ -643,6 +643,12 @@ describe("a store's runs read on the list and on a run's page: each summarized w
             { name: 'review', kind: 'step' },
           ],
         },
+        /** Nothing of it is on the disk here. */
+        storage: {
+          products: { count: 0, size: 0 },
+          byproducts: { count: 0, size: 0, unmeasured: 0 },
+          uploads: { count: 0, size: 0, unmeasured: 0 },
+        },
         steps: undefined,
       },
     );
@@ -717,8 +723,6 @@ describe("a store's runs read on the list and on a run's page: each summarized w
       workspace: '/code/app/.wt/r-2/implement',
       branch: 'wf/r-2/implement',
       /** A repository run's step works on a branch: it lists no files, whatever its worktree holds. */
-      files: [],
-      filesError: null,
       note: null,
       roundDue: false,
       /** Its question, off its closeout; no session the harness blocked, so no last line; nothing asked of it yet. */
@@ -810,8 +814,6 @@ describe("a store's runs read on the list and on a run's page: each summarized w
       filed: null,
       workspace: null,
       branch: null,
-      files: [],
-      filesError: null,
       note: null,
       roundDue: false,
       needs: null,

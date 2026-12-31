@@ -12,7 +12,7 @@ import { Ellipsis } from 'lucide-react';
 import { ScanLines, FrameGrid, StripTabList } from '@/components/look';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
 import { Body, IconButton, Menu, Tab, TabPanel, Tabs, Title } from 'ui/ds';
-import { factoriesQuery, factoryProgramsQuery, factoryRulesQuery, factoryTriggersQuery } from '@/lib/api/factories';
+import { factoriesQuery, factoryProgramsQuery, factoryRulesQuery, factoryStorageQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { settingsTabs, type SettingsTab } from '@/lib/factorySettings';
 import { itemsOf, outlineOf } from '@/lib/outline';
@@ -124,6 +124,7 @@ export function FactorySettings({
   const { data: rules } = useQuery({ ...factoryRulesQuery(name), enabled: factory !== undefined && !factory.default });
   const { data: triggers } = useQuery({ ...factoryTriggersQuery(name), enabled: factory !== undefined && !factory.default });
   const { data: nemia } = useQuery(nemiaQuery);
+  const { data: storage } = useQuery({ ...factoryStorageQuery(name), enabled: factory !== undefined });
   const head = (
     <header className="flex flex-col gap-3">
       <Trail levels={[...factoryLevel(name), { name: 'Settings' }]} />
@@ -177,8 +178,9 @@ export function FactorySettings({
       <Body component="p" size="medium" className="text-on-surface-variant">
         Where your workflows run, with the agents it hires.
       </Body>
-      <SettingsGlance factory={factory} programs={programs} nemiaOn={nemiaOn} />
-      <SettingsWaits factory={factory} programs={programs} rulesError={rules?.error ?? null} />
+      <SettingsGlance factory={factory} programs={programs} nemiaOn={nemiaOn} storage={storage}>
+        <SettingsWaits factory={factory} programs={programs} rulesError={rules?.error ?? null} />
+      </SettingsGlance>
       {shown.offered.length === 1 ? content.general : <TabStrip name={name} shown={shown} label={label} content={content} />}
     </Page>
   );

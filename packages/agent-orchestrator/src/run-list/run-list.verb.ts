@@ -27,11 +27,21 @@ import { teardownOf } from '../teardown/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, type Cell } from '../keyspace/keyspace.store.ts';
 import { labelsWhere } from '../keyspace/labels.store.ts';
-import { LIST_PAGE, RUN_OUTCOMES, RUN_STATES, type Run as RunObject, type RunList, type RunState, type RunUnjudged } from 'objects';
+import {
+  LIST_PAGE,
+  RUN_OUTCOMES,
+  RUN_STATES,
+  type Run as RunObject,
+  type RunList,
+  type RunState,
+  type RunUnjudged,
+  WorkLeft,
+} from 'objects';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { parseSelectors } from '../watch/selector.ts';
 import { listOf, selectorsRefused } from '../object/listed.verb.ts';
 import { badLimit, continuedAfter, continueToken, pageSizeOf } from '../object/page.ts';
+import { WORK_LEFT_OF } from '../store-files/folders.store.ts';
 import { ASKS_OF, stepsAsked } from '../runs/asks-beside.store.ts';
 import { recordIn } from '../run-status/run-status.store.ts';
 import { servedStatus } from '../run-status/index.ts';
@@ -92,6 +102,7 @@ type PageRow = {
   readonly duties: string | null;
   readonly owes: string;
   readonly asks: string | null;
+  readonly work_left: string;
 };
 
 /**
@@ -123,6 +134,21 @@ type Answered = { readonly item: RunObject } | { readonly unjudged: RunUnjudged 
 
 /** The names the `owes` column holds. */
 const namesIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)));
+
+/** What the `work_left` column holds. */
+const workLeftIn = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Array(Schema.Struct({ task: Schema.String, ...WorkLeft.fields }))),
+);
+
+/** `steps` with what the current try of each left in its work folder laid on it, off the row's `work_left`. */
+const leftLaid = (steps: RunObject['status']['steps'], column: string) => {
+  const byTask = new Map(workLeftIn(column).map(({ task, ...left }) => [task, left]));
+  if (byTask.size === 0) return steps;
+  return steps.map((step) => {
+    const left = byTask.get(step.taskId ?? '');
+    return left === undefined ? step : { ...step, workLeft: left };
+  });
+};
 
 /** Whether a run's `teardown` says Nemia's own duty of its worktrees is done: none of them is on disk. */
 const worktreesGone = (teardown: RunObject['status']['teardown']) =>
@@ -167,7 +193,7 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
       spec: record.spec,
       status: {
         ...status,
-        ...(row.asks === null ? {} : { steps: [...stepsAsked(record.status.steps, row.asks)] }),
+        steps: leftLaid(row.asks === null ? record.status.steps : [...stepsAsked(record.status.steps, row.asks)], row.work_left),
         ...(worktreesGone(teardown) ? { onDisk: { ...status.onDisk, worktrees: false } } : {}),
         teardown,
         owes: [...namesIn(row.owes)],
@@ -275,7 +301,7 @@ const pagedOf = Effect.fnUntraced(function* (
   if (names.length > 0)
     rows.push(
       ...(yield* keyspace.rows.all<PageRow>(
-        `SELECT runs.name, runs.revision, runs.run_namespace, runs.state, runs.status, runs.finished_ms, ${ENDED} AS ended, runs.teardown, ${DUTIES_OF}, ${OWES_OF}, ${ASKS_OF} FROM runs WHERE runs.namespace = '' AND runs.name IN (${names.map(() => '?').join(', ')})`,
+        `SELECT runs.name, runs.revision, runs.run_namespace, runs.state, runs.status, runs.finished_ms, ${ENDED} AS ended, runs.teardown, ${DUTIES_OF}, ${OWES_OF}, ${ASKS_OF}, ${WORK_LEFT_OF} FROM runs WHERE runs.namespace = '' AND runs.name IN (${names.map(() => '?').join(', ')})`,
         names,
       )),
     );

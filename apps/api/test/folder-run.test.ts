@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Effect } from 'effect';
-import type { Card, Status } from 'objects';
+import type { Card, Factory, Status } from 'objects';
 import { testEngine } from 'agent-runtime/testing';
 import {
   addFactory,
@@ -90,14 +90,13 @@ plantRun(
     createdAt: at,
     workflowDir: path.join(root, 'no-such-workflow'),
     stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'claude', workspace: 'folder' }]),
-    steps: { write: { taskId: 't-write', workspace: path.join(work, 'write') } },
+    steps: { write: { taskId: 't-write', workspace: path.join(work, 'write'), handedOff: 't-write' } },
   }),
 );
 
 /**
- * The folder of f-notes' step: the note it named in its closeout and the sketch it did not, a file of bytes, a directory, a link that
- * leads out of the folder, and a name the files route refuses. All but the first three are things the folder holds that no name can
- * reach: the listing carries them by their path, since they are the work too, and serves none of them.
+ * The folder of f-notes' step: a note, a sketch, a file of bytes, one in a folder of it, and a name no route takes, none of them named in
+ * its closeout; and a link that leads out of the folder, which is no file of it.
  *
  * And given/, what the run itself copies in before the step starts, which is not what the step made: the files `nemia start --input`
  * gives it and a copy of each folder it waits on (`givenPlan` in the package). Every folder run started with `--input` has one.
@@ -120,7 +119,7 @@ fs.writeFileSync(path.join(wrote, 'given', 'from', 'sketch', 'side.md'), 'what t
 /** A word about git, which a person reading a folder run must not meet: it has no repository, no branch and nothing to merge. */
 const GIT_WORD = /\b(branch|base|merge|merged|diff|commit|worktree|repository|repo|git)\b/i;
 
-describe("a folder run read on the board: listed by its kind and place, its page with no repository and its step's folder, its decision with nothing about git, its files served by their path", () => {
+describe("a folder run read on the board: listed by its kind and place, its page with no repository and its step's folder, its decision with nothing about git, what its step left there said", () => {
   const s = story(test);
   s.test('the runs list shows a folder run with no repository, and says its kind', async () => {
     const run = await listedOf(app(), 'f-notes');
@@ -210,160 +209,31 @@ describe("a folder run read on the board: listed by its kind and place, its page
       assert.doesNotMatch(said, GIT_WORD, `a sentence the board shows out of this answer names no git: ${said}`);
     }
   });
-  s.test('a folder step carries everything its folder holds: what a name reaches with its size and url, the rest by its path', async () => {
-    const write = stepOf(await objectOf(app(), 'f-notes'), 'write');
-    assert.deepEqual(
-      write.files,
-      [
-        { path: path.join(wrote, '..hidden.md'), relativePath: '..hidden.md' },
-        {
-          path: path.join(wrote, 'bundle.zip'),
-          relativePath: 'bundle.zip',
-          name: 'bundle.zip',
-          url: '/api/runs/f-notes/steps/write/files/bundle.zip?from=folder',
-          kind: 'other',
-          size: 2,
-          state: 'kept',
-        },
-        { path: path.join(wrote, 'link.md'), relativePath: 'link.md' },
-        {
-          path: path.join(wrote, 'note.md'),
-          relativePath: 'note.md',
-          name: 'note.md',
-          url: '/api/runs/f-notes/steps/write/files/note.md?from=folder',
-          kind: 'text',
-          size: 11,
-          state: 'kept',
-        },
-        { path: path.join(wrote, 'scratch'), relativePath: 'scratch' },
-        {
-          path: path.join(wrote, 'sketch.png'),
-          relativePath: 'sketch.png',
-          name: 'sketch.png',
-          url: '/api/runs/f-notes/steps/write/files/sketch.png?from=folder',
-          kind: 'image',
-          size: PNG.length,
-          state: 'kept',
-        },
-      ],
-      "in name order: a directory, a link out of the folder and a name the route refuses carry a path and nothing else, since they are the work too and a board that says an empty list is an empty folder must not say it of a folder holding only scratch/; the run's own given/ is the one thing left out: it is not the step's work, and listed it would stand in the folder of every step of every run started with --input, so no step could ever be read as having made nothing",
-    );
-  });
-  s.test('a folder the api cannot read says why, where one not there is an empty list', async () => {
-    const notAFolder = path.join(root, 'runs', 'f-gone', 'not-a-folder');
-    fs.mkdirSync(path.dirname(notAFolder), { recursive: true });
-    fs.writeFileSync(notAFolder, 'a file where a folder should be');
-    plantRun(
-      root,
-      'f-gone',
-      JSON.stringify({
-        id: 'f-gone',
-        place: { kind: 'folder' },
-        workspace: path.join(root, 'runs', 'f-gone'),
-        brief: 'Write a note.',
-        createdAt: at,
-        workflowDir: path.join(root, 'no-such-workflow'),
-        stepsFiles: keepSteps(root, [
-          { name: 'write', after: [], body: 'Write it.', harness: 'claude', workspace: 'folder' },
-          { name: 'review', after: ['write'], body: 'Read it.', harness: 'claude', workspace: 'folder' },
-        ]),
-        steps: {
-          /**
-           * A regular file where a folder should be, which `readdirSync` refuses with ENOTDIR as a folder removed under the run or one
-           * nobody may read refuses with ENOENT or EACCES.
-           */
-          write: { taskId: 't-gone-write', workspace: notAFolder },
-          /** A folder the run has not made yet. */
-          review: { taskId: 't-gone-review', workspace: path.join(root, 'runs', 'f-gone', 'review') },
-        },
-      }),
-    );
-
-    const run = await objectOf(app(), 'f-gone');
-    const write = stepOf(run, 'write');
-    assert.deepEqual(write.files, [], 'nothing to list');
-    assert.equal(
-      write.filesError,
-      'Its folder could not be read (ENOTDIR).',
-      'and why — an empty list here is the board saying the step made nothing when nobody could look',
-    );
-    const review = stepOf(run, 'review');
-    assert.deepEqual([review.files, review.filesError], [[], null], 'a folder the run has not made yet is empty, and no error');
-  });
-  s.test("a folder step's file is served by its path, in a folder of it too, and a path out of it, or not in it, is refused", async () => {
-    const base = '/api/runs/f-notes/steps/write/files';
-
-    const served = (name: string) => app().request(`${base}/${name}?from=folder`);
-
-    const note = await served('note.md');
-    assert.deepEqual(
-      [
-        note.status,
-        note.headers.get('content-type'),
-        note.headers.get('cache-control'),
-        note.headers.get('x-content-type-options'),
-        await note.text(),
-      ],
-      [200, 'text/plain; charset=utf-8', 'private, no-cache', 'nosniff', 'The tides.\n'],
-    );
-    assert.ok(
-      (note.headers.get('content-security-policy') ?? '').split(/\s*;\s*/).includes('sandbox'),
-      "an agent's text on the board's origin runs no script of its, as a step's named file does not",
-    );
-    assert.deepEqual(Buffer.from(await (await served('sketch.png')).arrayBuffer()), PNG);
-
-    assert.equal(
-      await (await served('scratch%2Fkept.md')).text(),
-      'Kept.\n',
-      "a file in a folder of the step's folder is served by its path, encoded whole",
-    );
-
-    for (const name of ['..%2Foutside.md', 'scratch%2F..%2F..%2Foutside.md', 'a%5Cb.md', '..hidden.md']) {
-      const res = await served(name);
-      assert.equal(
-        res.status,
-        400,
-        `${name} names a file on disk: only the refusal stands between it and the response (an encoded .. alone is resolved before the route, so the separator is encoded instead)`,
-      );
-      assert.equal(((await res.json()) as Status).reason, 'BadRequest', name);
-    }
-    for (const name of ['gone.md', 'scratch', 'scratch%2Fnothing.md', 'link.md']) {
-      const res = await served(name);
-      assert.equal(res.status, 404, `${name} is not a regular file in the folder: absent, a directory, or a link that leads out of it`);
-      assert.equal(((await res.json()) as Status).reason, 'NotFound', name);
-    }
-  });
   s.test(
-    "a file a step wrote called `given` is its own work, and is listed — only the run's own `given/` directory is left out",
+    'a folder step warns of what it left in its work folder, in its run and in the list, and no route serves a file of it',
     async () => {
-      const folder = path.join(root, 'runs', 'f-given', 'work', 'write');
-      fs.mkdirSync(folder, { recursive: true });
-      fs.writeFileSync(path.join(folder, 'given'), 'what I was given, in my own words');
-      fs.writeFileSync(path.join(folder, 'note.md'), 'The tides.\n');
-      signedOff('t-given-write', folder);
-      plantRun(
-        root,
-        'f-given',
-        JSON.stringify({
-          id: 'f-given',
-          place: { kind: 'folder' },
-          workspace: path.join(root, 'runs', 'f-given', 'work'),
-          brief: 'Write a note.',
-          createdAt: at,
-          workflowDir: path.join(root, 'no-such-workflow'),
-          stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'claude', workspace: 'folder' }]),
-          steps: { write: { taskId: 't-given-write', workspace: folder } },
-        }),
-      );
-
-      const write = stepOf(await objectOf(app(), 'f-given'), 'write');
-      assert.deepEqual(
-        write.files.map((f) => ('name' in f ? f.name : f.path)),
-        ['given', 'note.md'],
-        "what the run makes is a directory, so a regular file named given is the step's: hiding it would be work made invisible on the one surface a person who never opens a terminal has",
-      );
+      const run = await objectOf(app(), 'f-notes');
+      const LEFT = { files: 5, size: 'The tides.\n'.length + PNG.length + 'PK'.length + 'not reachable by name'.length + 'Kept.\n'.length };
+      assert.deepEqual(stepOf(run, 'write').workLeft, LEFT, "each file but the run's own given/ and a link, at any depth");
+      assert.deepEqual(stepOf(await listedOf(app(), 'f-notes'), 'write').workLeft, LEFT);
+      assert.equal(run.status.steps.find((step) => step.name === 'write')?.phase, 'succeeded', 'and the step succeeded');
+      assert.deepEqual(run.status.storage, {
+        products: { count: 0, size: 0 },
+        byproducts: { count: 1, size: 0, unmeasured: 1 },
+        uploads: { count: 0, size: 0, unmeasured: 0 },
+      });
+      assert.equal((await listedOf(app(), 'f-notes')).status.storage, undefined, 'the sums are one run’s own read');
+      assert.equal((await app().request('/api/runs/f-notes/steps/write/files/note.md')).status, 404);
     },
   );
+  s.test('a factory says what its runs hold only where asked', async () => {
+    const asked = async (query: string) =>
+      ((await (await app().request(`/api/factories/default${query}`)).json()) as Factory).status.storage;
+    assert.equal(await asked(''), undefined);
+    const storage = await asked('?include=storage');
+    assert.equal(storage?.byproducts.count, 1);
+    assert.deepEqual(storage?.largest, [], 'a run with no size yet is none of the largest');
+  });
 });
 
 /**

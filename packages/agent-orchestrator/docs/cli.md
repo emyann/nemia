@@ -966,6 +966,7 @@ Read the objects of a resource the api serves, or one by its name. The resources
                                with -o json: status.phase,status.steps.check
   nemia get factories <name> prints the factory a line. One factory by its name only:
       --include settings       the factory with each setting it declares and what reads it, as YAML or with -o json
+      --include storage        what its runs hold on the disk, and the largest of them, as YAML or with -o json
   nemia get products prints the files the steps of runs left, a page, newest first, and what they all come to. It has no
   watch: ask it again. nemia download <product> writes one out, nemia delete products/<product> removes one.
   nemia get cards prints the cards in play, a page, and how to start, queue or drop one. Cards, and the last two products too:
@@ -1508,7 +1509,8 @@ nemia refresh <runId> [<step>] [--base [--message <text>] [--off]]
   a run that has filed nothing, which resolves afresh at its first filing
   anyway, of one already on the newest revision of every kind, and of one
   whose factory follows revisions (nemia edit factories/<factory>), whose every
-  filing takes them with no refresh;
+  filing takes them with no refresh. A session at work is told what changed
+  in the factory's rules;
   --base: take the base instead — a loop's work that no longer merges
   cleanly goes back to merge it, once, on the next tick, on the round it
   is on, which the merge does not spend; the step is the one that closes

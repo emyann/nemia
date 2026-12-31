@@ -1,7 +1,8 @@
 /**
  * Standing tokens and actors (`src/token.ts`, `src/commands-rest-tokens.ts`): a token listed decodes with the user it signs in and the
  * roles bound to it, a mint names a user, an actor written before actors were said (none at all) is still read where it is optional, an
- * actor is a user or an agent, and `nemia token add` refuses a mint with no user and an unreadable expiry before anything is asked.
+ * actor is a user, an agent or a factory, and `nemia token add` refuses a mint with no user and an unreadable expiry before anything is
+ * asked.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -52,10 +53,12 @@ test('an actor is optional where it is recorded: an event with none decodes, and
     { kind: 'user', user: 'owner', token: 'laptop' },
     { kind: 'user', user: 'operator', token: 'ops' },
     { kind: 'agent', agent: 'review', run: 'r', step: 's' },
+    { kind: 'factory', factory: 'acme' },
   ].map((a) => actorWords(Schema.decodeUnknownSync(Actor)(a)));
   assert.equal(new Set(said).size, said.length, 'each kind of actor reads apart');
   assert.deepEqual(said.slice(0, 3), ['owner', 'owner, on laptop', 'operator, on ops']);
   assert.ok(said[3]?.includes('r/s'));
+  assert.ok(said[4]?.includes('acme'));
 });
 
 test('expiresAtOf reads a person’s choice as an ISO time, and refuses what it cannot read', () => {

@@ -526,7 +526,8 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                a run that has filed nothing, which resolves afresh at its first filing
                                anyway, of one already on the newest revision of every kind, and of one
                                whose factory follows revisions (nemia edit factories/<factory>), whose every
-                               filing takes them with no refresh;
+                               filing takes them with no refresh. A session at work is told what changed
+                               in the factory's rules;
                                --base: take the base instead — a loop's work that no longer merges
                                cleanly goes back to merge it, once, on the next tick, on the round it
                                is on, which the merge does not spend; the step is the one that closes

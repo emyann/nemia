@@ -26,6 +26,7 @@ import {
   StepTries,
   WAIT_ON,
 } from 'objects';
+import { StepArtifact } from '../src/run-step.ts';
 
 const FIXTURES = path.join(import.meta.dirname, 'fixtures');
 const read = (name: string) => fs.readFileSync(path.join(FIXTURES, name), 'utf8');
@@ -331,11 +332,10 @@ test("a step's files keep the path from their step's folder, their sentence and 
     { path: '/store/runs/r-1/artifacts/build/sub', relativePath: 'sub', before: { path: 'gone.png' } },
     { path: '/tmp/elsewhere.png' },
   ];
-  const run = structuredClone(judged) as { status: { steps: { files: unknown[] }[] } };
-  run.status.steps[0].files = files;
-  const decoded = Schema.decodeUnknownSync(Run)(run) as { status: { steps: { files: unknown[] }[] } };
-  assert.deepEqual(decoded.status.steps[0].files, files);
-  assert.deepEqual(Schema.encodeSync(Run)(Schema.decodeUnknownSync(Run)(run)), run);
+  const listed = Schema.Array(StepArtifact);
+  const decoded = Schema.decodeUnknownSync(listed)(files);
+  assert.deepEqual(decoded, files);
+  assert.deepEqual(Schema.encodeSync(listed)(decoded), files);
 });
 
 test('a node that started several runs serves `sent.runs`, and a run started for a part serves `startedBy.part`; REFUSED: a run of it with no part', () => {

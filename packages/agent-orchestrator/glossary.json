@@ -1810,6 +1810,19 @@
       "type": "ListingFacts"
     },
     {
+      "term": "Run folder",
+      "meaning": "a folder a run leaves behind, with one row of `run_folders` and none for a file in it: a step's `work` folder, a `worktree` and the `dependencies` installed in it, the run's `cache` and `home`, a session's `transcript`, its checks' logs and closeouts, and the `inputs` a person handed it. `runFolderOf` (`packages/agent-orchestrator/src/store-files/folders.ts`) says which folder is one, and a link, as a factory's volume is among them, is none. It is there or gone, and sized once its run is at rest.",
+      "type": "RunFolderKind"
+    },
+    {
+      "term": "Work left",
+      "meaning": "what a folder step left in its work folder as it signed off: how many files and their size, those the run gave it and those a files folder holds left out (`isLeftBehind`, `packages/agent-orchestrator/src/store-files/left.ts`). The step succeeds all the same, and says it as a warning."
+    },
+    {
+      "term": "Storage",
+      "meaning": "what a run or a factory holds on the disk, summed off the rows: its products, its byproducts and what was uploaded to it, each apart, with how many folders have no size yet. The runtime's own files are in none (`packages/objects/src/storage.ts`)."
+    },
+    {
       "term": "Try row",
       "meaning": "a try of a step as the `tries` table holds it: made by the write of the run's record that files the try, with the task it filed, and filled in with its figures (cost, time, the verdict of its checks, the wait at its gate, the calls refused) by the first pass that reads its task settled. The stats read these rows and open no journal. It hangs from its run and carries no revision. It was the run's stats record, which kept the same figures once for the whole run at `/registry/runstats/<id>` (`packages/agent-orchestrator/src/record/record.ts`).",
       "type": "TryRow",

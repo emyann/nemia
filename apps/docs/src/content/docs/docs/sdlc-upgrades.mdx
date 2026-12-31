@@ -12,6 +12,26 @@ nemia factory upgrade myapp --to <version> --dry-run
 
 A version that isn't listed asks nothing special.
 
+## Upgrading to 22.2.0
+
+In version 22.2.0, the review in build and quick sends work back [only for a serious finding](/docs/sdlc/#its-workflows). Minor findings no longer
+cost a round: the change lands, and the run files one follow-up card for them.
+
+Preview the upgrade, then run the command the preview prints:
+
+```bash
+nemia factory upgrade myapp --to 22.2.0 --dry-run
+```
+
+If your factory gives its reviewer an output of its own (an `output:` line in its own file for Agora), declare the two new fields there
+first. Without them, the upgrade changes nothing, and the factory's status names the missing field. Both are required:
+
+- On each finding, `severity`: `serious`, `minor`, or `nit`.
+- Beside `findings`, `followUp`: a list with `"x-shape": "changes"`.
+
+Copy both from sdlc's own `packages/templates/sdlc/agents/agora/output.schema.json`. If you changed the reviewer's instructions, the preview may ask you to settle a conflict
+there. Runs already started keep the review they began with.
+
 ## Upgrading to 22.1.0
 
 Version 22.1.0 adds a workflow, research, and an agent, Hypatia, who fills its steps. Research gathers evidence on a question and ends in

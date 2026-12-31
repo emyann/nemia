@@ -154,7 +154,7 @@ Every gate gets a short formatted section, then one question. The person decides
 - **A round (blocked):** the questions exactly as the agent wrote them, each option with what it means, and the agent's recommendation.
   A round arrives as data (`open` in the question shape): print title, body, options and the recommended one.
 - **A landing:** what landed; the proof (checks, reviewer's verdict); the trial merge; the cost; the reviewer's
-  findings in one line each, with whether they are worth a round.
+  findings in one line each, with the severity it gave them, and the follow-up card it files for the minor ones.
 - **The operator's view:** agree or disagree with the agent's recommendation, and say why in a sentence. Disagree when a rule of the
   person's is at stake (a rule the person stated, the repository's CLAUDE.md, a cost line), never for taste. Agents' cost estimates have
   run 2–4× high on mechanical moves (estimated "past $80", landed at $15–31): say so when a cut is proposed on cost.
@@ -212,7 +212,8 @@ rm "$S"/node_modules; git worktree remove "$S"
   not begun (waiting on `--after`, a hold, an earlier step or a slot) are kept, and its session reads them once in its brief, under
   *Said before you started*: say them now rather than waiting for the step to run.
 - **Send a landing back:** the gate's send-back goes to review (`nemia retry <run> review --message`). Review is read-only, so tell it to
-  sign off with `again: true` and the findings for implement, which files the next implement round. `nemia retry --round` is only for a loop out
+  sign off with `again: true` and the findings for implement, one of them `serious` (its check refuses a round without one), which files the
+  next implement round. `nemia retry --round` is only for a loop out
   of rounds. Fold small findings and owed changes into a round that must happen anyway (a merge of main), never a round for them alone.
 - A spec, round or send-back the person answered keeps their exact choice; the operator adds only what makes it buildable (the file,
   the fixture, the measure, the data the step's fence kept it from reading).

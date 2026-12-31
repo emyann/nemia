@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { SettingsGlance } from './SettingsGlance';
-import { programs, settingsFactory } from '../../../.storybook/fixtures/settings';
+import { programs, settingsFactory, STORAGE } from '../../../.storybook/fixtures/settings';
 
 /** The status line under a factory's name: Template, Programs, Nemia and Access, each a label over its value. */
 const meta: Meta<typeof SettingsGlance> = {
   title: 'Factory/SettingsGlance',
   component: SettingsGlance,
-  args: { factory: settingsFactory(), programs: programs(false), nemiaOn: true },
+  args: { factory: settingsFactory(), programs: programs(false), nemiaOn: true, storage: undefined },
   render: (args) => (
     <div className="@container/page" style={{ width: 720 }}>
       <SettingsGlance {...args} />
@@ -48,5 +48,34 @@ export const WithoutTemplate: Story = {
   args: { factory: settingsFactory({ template: null }), programs: undefined },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByRole('link', { name: /Template/ })).toBeNull();
+  },
+};
+
+/** What its runs hold on the disk: files and folders apart, two folders with no size yet, and the largest runs as links. */
+export const Disk: Story = {
+  args: { storage: STORAGE },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-disk="files"]')).toHaveTextContent('412 files · 700.0 MB');
+    await expect(canvasElement.querySelector('[data-disk="folders"]')).toHaveTextContent('96 folders · 20.00 GB · 2 not measured');
+    const runs = within(within(canvasElement).getByRole('list', { name: 'Largest runs' })).getAllByRole('link');
+    await expect(runs.map((run) => run.getAttribute('href'))).toEqual(STORAGE.largest.map(({ run }) => `/runs/${run}`));
+  },
+};
+
+/** The same in a narrow column: the sums wrap, each run keeps one line with its size, and nothing scrolls sideways. */
+export const DiskNarrow: Story = {
+  args: { storage: STORAGE },
+  render: (args) => (
+    <div className="@container/page" style={{ width: 328 }}>
+      <SettingsGlance {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-glance-disk]')!;
+    await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+    const runs = within(box).getAllByRole('listitem');
+    const line = Number.parseFloat(getComputedStyle(box).lineHeight);
+    for (const run of runs) await expect(run.getBoundingClientRect().height, 'one line').toBeLessThan(line * 1.5);
+    await expect(within(box).getByTitle(STORAGE.largest[0].run).closest('a')).toHaveAttribute('href', `/runs/${STORAGE.largest[0].run}`);
   },
 };

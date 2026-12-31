@@ -196,10 +196,10 @@ export const stepFileAtQuery = (run: string, step: string, stamp: string, path: 
   });
 
 /**
- * The path a served file's `url` ends in, encoded whole as one segment (`…/files/<path>`, its `/` as `%2F`), and whether it is read from a
- * folder step's own folder (`?from=folder`); none for another address.
+ * The path a served file's `url` ends in, encoded whole as one segment (`…/files/<path>`, its `/` as `%2F`); none for another
+ * address.
  */
-const SERVED = /^\/api\/runs\/([^/]+)\/steps\/([^/]+)\/files\/([^/?]+)(\?from=folder)?$/;
+const SERVED = /^\/api\/runs\/([^/]+)\/steps\/([^/]+)\/files\/([^/?]+)$/;
 
 /** The address of a file a step's gate asks about, at the commit it is read at (`…/gate/files/<path>?at=<commit>`); none for another. */
 const AT_GATE = /^\/api\/runs\/([^/]+)\/steps\/([^/]+)\/gate\/files\/([^/?]+)\?at=([^&]+)$/;
@@ -212,12 +212,12 @@ const fileServed = (url: string) => {
     throw new UnreadAnswer(url, `${url} is not a step file's address. ${BUILT_APART}`);
   const params = { runId: decodeURIComponent(runId), step: decodeURIComponent(step), file: decodeURIComponent(file) };
   return atGate === null
-    ? call((c) => c.steps.file({ params, query: last === undefined ? {} : { from: 'folder' } }), read(ServedFile))
+    ? call((c) => c.steps.file({ params, query: {} }), read(ServedFile))
     : call((c) => c.steps.gateFile({ params, query: { at: decodeURIComponent(last ?? '') } }), read(ServedFile));
 };
 
 /**
- * The text of a file a step's closeout named, its folder holds or its gate asks about, read by the address the api
+ * The text of a file a step left or its gate asks about, read by the address the api
  * served it under (`url`), for the frame and the viewer's sheet: its bytes as UTF-8. Read once one shows it, and again each time one does,
  * since a step that runs again writes it again.
  * @param url The address the api served the file under.

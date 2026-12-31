@@ -238,7 +238,9 @@ read off the run by a verb (`seenOf`, `src/admission/seen.verb.ts`), and admissi
 **The store's files are one layer's** (`src/store-files/`): it makes, opens, moves and removes the paths the store keeps, and what did so
 elsewhere before is a debt that only shrinks (`test/store-paths.baseline.ts`). What the store keeps is of six classes by who writes it, each
 living in one place (`FILE_CLASSES`, drawn in `packages/agent-orchestrator/docs/database.md`). A file a step leaves is a product, and has a
-row under the run: listed level-triggered by `productSweep`, its state moved by one function (`productMove`) and written by one store.
+row under the run: listed level-triggered by `productSweep`, its state moved by one function (`productMove`) and written by one store. A
+folder a run leaves behind (a work folder, a worktree, its installs, a transcript) is a byproduct and has one row, none for a file in it:
+the same look says which there are (`runFolderOf`, `folderWritten`), and `disk` hands the layer the sizes its one walk read of a run at rest.
 
 **The daemon and its lease** are the orchestrator's (`src/daemon/`, `up` in `src/daemon/up.verb.ts`): one store takes one daemon, which
 holds `daemon.json` (its pid, `by` and the `url` an api serves at) and ticks. The api's process is that daemon unless started with
@@ -667,11 +669,11 @@ The sweeps `up` forks, none of them a controller:
 | --- | --- | --- | --- | --- |
 | `teardown` | gives back the worktrees of ended runs once they are due, and is the one writer of where each run's teardown stands (`runs.looked`) | a run that ends: it reads the rows due for a look | 5 s | `src/teardown/teardown.verb.ts` |
 | `clones` | clones a factory's volume again where its folder is gone; it writes no status | the timer alone: a clone is a folder a person or another process removes | 30 s | `src/factory/clones/clones.verb.ts` |
-| `disk` | measures what the store takes on disk | the timer alone: the disk changes under files whatever process writes them | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
+| `disk` | measures what the store takes on disk, and has the size of each folder of a run at rest written on its row | the timer alone: the disk changes under files whatever process writes them | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
 | `retain` | removes the installed releases no one needs | the timer alone: releases are folders, and the processes that run them are the machine's | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |
 | `tokenSweep` | deletes the records of session tokens whose sessions have ended | each run's end (the `finished` hub), and the timer for a try, a keeper session or a program that ended mid-run, or a run deleted | `TOKEN_SWEEP_EVERY`, 1 min | `src/token/sweep.verb.ts` |
 | `frozenSweep` | removes frozen content no run names, once past its grace | `nemia delete runs` (a `run_forgetting` row, announced at `/registry/run_forgetting/`), and the timer for a delete made in another process | `FROZEN_SWEEP_EVERY`, 10 min | `src/frozen/sweep.verb.ts` |
-| `productSweep` | lists the files steps left, a row for each, 8 runs a pass, those at work first | a write of a run or of what is published of its status (`/registry/runs/`, `/registry/runstatus/`), and the timer for one made in another process | 1 min | `src/store-files/products.verb.ts` |
+| `productSweep` | keeps a row for each folder a run leaves, and lists the files steps left, a row for each, 8 runs a pass, those at work first | a write of a run or of what is published of its status (`/registry/runs/`, `/registry/runstatus/`), and the timer for one made in another process | 1 min | `src/store-files/products.verb.ts` |
 | `outputSweep` | keeps once the output of ended runs still kept twice, by the engine's `compact` in a process of its own | the timer alone: a worker keeps its own at its end, and what a killed one left writes no key | 10 min after the first pass, then 1 day | `src/engine-output/sweep.verb.ts` |
 | `journalPacking` | packs the journals of tasks settled more than three days ago | the timer alone: a journal is due by its age | `PACK_EVERY`, 1 hour | `src/task-events/pack.verb.ts` |
 | `ownTasksSweep` | forgets the tasks Nemia files for itself, of no run: an upgrade, a fix, a check turn and a server's install a week after it started, but for the three newest of each kind and one a page reads, and a program's once nothing names it | the timer alone: only time makes a job old, and a program's end writes no key it could wait for | `OWN_TASKS_EVERY`, 10 min | `src/forget/own/sweep.verb.ts` |

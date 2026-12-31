@@ -113,6 +113,7 @@ export { taskStoreOps } from './src/runtime-client.ts';
 
 /** A run's id as the Run door takes it. */
 export { RunId } from './src/record/record.model.ts';
+export { diskOnce, freshDiskMemory, leftListed } from './test/left-listed.ts';
 
 /**
  * A program over the Factory door run at once at the store `home` (`StoreRoot`), a refusal thrown as itself: how a test reads and writes
@@ -846,11 +847,9 @@ export const plantRecord = (root: string, key: string, text: string) => {
 const pointsOf = (text: string) => {
   const parsed = parsedOf(text);
   if (typeof parsed !== 'object' || parsed === null) return [];
-  const named = (field: string) => {
-    const value: unknown = (parsed as Record<string, unknown>)[field];
-    return typeof value === 'string' ? value : undefined;
-  };
-  const agents: unknown = (parsed as Record<string, unknown>).agentFiles;
+  const fields = parsed as Record<string, unknown>;
+  const named = (field: string) => (typeof fields[field] === 'string' ? fields[field] : undefined);
+  const agents = fields.agentFiles;
   const agentFiles =
     typeof agents === 'object' && agents !== null
       ? Object.fromEntries(Object.entries(agents).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
@@ -865,6 +864,7 @@ const pointsOf = (text: string) => {
       frozenHome: named('frozenHome'),
       agentFiles,
       stepFolders: (parsed as Pick<Run, 'stepFolders'>).stepFolders,
+      steps: (parsed as Partial<Pick<Run, 'steps'>>).steps ?? {},
     },
   ).points;
 };

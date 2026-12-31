@@ -9,14 +9,25 @@ import { BadRequest, Conflict, InternalError, Forbidden, Invalid, NotFound } fro
 import { CALLER_KINDS } from './words.ts';
 
 /**
+ * Who a record says acted: a caller of the api, or a factory, which calls nothing and tells its own sessions that its rules changed.
+ */
+export const ACTOR_KINDS = [...CALLER_KINDS, 'factory'] as const;
+
+/**
  * Who made a write, as the record keeps it: a user (`user`, the name its credential proves, with the token it presented as `token`;
  * absent for a program run in-process, which is the user `owner`), or an agent, under its own name, by its session (`run` and `step`,
- * absent for a session no run filed). Every key but `kind` optional, so a record written before actors were said reads with none.
+ * absent for a session no run filed); or a factory, by its name (`factory`), which says words to its sessions alone. Every key but `kind`
+ * optional, so a record written before actors were said reads with none.
  */
 export const Actor = Schema.Struct({
-  kind: Schema.Literals(CALLER_KINDS).annotate({ description: 'Who made it: a user, or an agent.' }),
+  kind: Schema.Literals(ACTOR_KINDS).annotate({
+    description: 'Who made it: a user, an agent, or, for the words that tell a session its new rules, its factory.',
+  }),
   user: Schema.optionalKey(Schema.String.annotate({ description: "The user's name, for a write a user made; absent for an agent." })),
   agent: Schema.optionalKey(Schema.String.annotate({ description: "The agent's name, for a write an agent made; absent for a user." })),
+  factory: Schema.optionalKey(
+    Schema.String.annotate({ description: "The factory's name, for words a factory told a session; absent for a user and an agent." }),
+  ),
   token: Schema.optionalKey(
     Schema.String.annotate({
       description: 'The name of the standing token a user presented. Absent where none was.',
@@ -31,20 +42,21 @@ export const Actor = Schema.Struct({
 }).annotate({
   identifier: 'Actor',
   description:
-    'Who made a write: a user, under the name of the token they presented, or an agent, by the session of the run and step it works in.',
+    'Who made a write: a user, under the name of the token they presented, or an agent, by the session of the run and step it works in; or a factory, by its name, for the words that tell its sessions its new rules.',
 });
 export type Actor = typeof Actor.Type;
 
 /**
- * An actor in the words a person reads: `owner`; `operator, on ops` (a user, on the token it presented); `reviewer, of <run>/<step>`; or
- * the agent's name alone.
- * @param actor Who did it, a user or an agent, with the token or the run and step it acted by.
+ * An actor in the words a person reads: `owner`; `operator, on ops` (a user, on the token it presented); `reviewer, of <run>/<step>`; the
+ * agent's name alone; or `the factory acme`.
+ * @param actor Who did it, a user, an agent or a factory, with the token or the run and step it acted by.
  */
 export function actorWords(actor: Actor) {
   if (actor.kind === 'user') {
     const user = actor.user ?? 'owner';
     return actor.token === undefined ? user : `${user}, on ${actor.token}`;
   }
+  if (actor.kind === 'factory') return actor.factory === undefined ? 'the factory' : `the factory ${actor.factory}`;
   const agent = actor.agent ?? 'an agent';
   if (actor.run !== undefined) return `${agent}, of ${actor.run}${actor.step === undefined ? '' : `/${actor.step}`}`;
   return agent;

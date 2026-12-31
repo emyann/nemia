@@ -1,9 +1,9 @@
 /**
  * A run read alone and the same run in a list never disagree on what they show at one revision: the same metadata, `resourceVersion`
  * included, and the same status. The list's item is the status record the run controller wrote; the run's own read judges the run, so
- * the two are read at one revision, with what each step's files come to the one thing the list leaves out, and once the files of the
- * finished run were listed, which the first read of it does. A finished run's own read carries the same frozen wall time and clock as the
- * list asked by state.
+ * the two are read at one revision, with what each step's files come to and what the run holds on the disk the two things the list leaves
+ * out, and once the files of the finished run were listed, which the first read of it does. A finished run's own read carries the same
+ * frozen wall time and clock as the list asked by state.
  *
  * On the stand-ins: the runtime's test engine, its task settled by hand, and the test place, under the record this file seeds.
  */
@@ -66,9 +66,14 @@ test('the run read alone and the run in the list carry the same metadata, resour
   const alone = await read<Run>(`/api/runs/${R}`);
   assert.ok(listed, 'the run is listed');
   assert.deepEqual(listed.metadata, alone.metadata);
-  const { wallMs: _wallMs, clock: _clock, ...aloneStatus } = alone.status;
+  const { wallMs: _wallMs, clock: _clock, storage, ...aloneStatus } = alone.status;
   const withoutProducts = { ...aloneStatus, steps: aloneStatus.steps.map(({ products: _products, ...step }) => step) };
-  assert.deepEqual(listed.status, withoutProducts, "but for what each step's files come to, which only the run's own read carries");
+  assert.deepEqual(
+    listed.status,
+    withoutProducts,
+    "but for what each step's files come to and what the run holds on the disk, which only the run's own read carries",
+  );
+  assert.deepEqual(storage?.products, { count: 1, size: 3 }, 'the one file it left, summed on its own read');
 });
 
 test("a finished run's own read carries the clock the list froze at its finish", async () => {

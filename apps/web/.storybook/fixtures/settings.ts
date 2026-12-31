@@ -2,7 +2,8 @@
  * What a factory's settings page reads, typed by the board's views of `objects`: its programs, its rules and its instruction as the api
  * reads them, the factory in each of its states (`settingsFactory`) and the cache a page story is drawn over (`settingsSeeded`).
  */
-import type { Program } from 'objects';
+import { http, HttpResponse } from 'msw';
+import type { Factory as FactoryObject, FactoryStorage, Program } from 'objects';
 import {
   factoriesQuery,
   factoryInstructionQuery,
@@ -127,6 +128,30 @@ export const settingsFactory = (over: Partial<Factory> = {}) =>
     volumes: [cloned, ...volumes],
     ...over,
   }) satisfies Factory;
+
+/** What the runs of the factory hold on the disk, two of their folders with no size yet, and the largest of them. */
+export const STORAGE: FactoryStorage = {
+  products: { count: 412, size: 734_003_200 },
+  byproducts: { count: 96, size: 21_474_836_480, unmeasured: 2 },
+  uploads: { count: 3, size: 48_128, unmeasured: 0 },
+  largest: [
+    { run: 'a-page-that-says-what-each-order-weighs-k2p4', size: 6_442_450_944 },
+    { run: 'one-shorter-m3q8', size: 3_221_225_472 },
+    { run: 'the-totals-of-a-basket-read-once-z7t1', size: 1_073_741_824 },
+  ],
+};
+
+/** The api as the page asks it for what a factory's runs hold on the disk. */
+export const storageAnswer = http.get('/api/factories/:name', ({ request, params }) => {
+  if (new URL(request.url).searchParams.get('include') !== 'storage') return undefined;
+  return HttpResponse.json({
+    apiVersion: 'nemia/v1',
+    kind: 'Factory',
+    metadata: { name: String(params.name), creationTimestamp: '2026-11-18T10:00:00.000Z', resourceVersion: '1' },
+    spec: { hires: {}, volumes: [] },
+    status: { conditions: [], untrusted: [], storage: STORAGE },
+  } satisfies FactoryObject);
+});
 
 /** The cache a page story draws over: the factory, and what its parts read. */
 export const settingsSeeded = (factory: Factory, rules: string | null = RULES_WORDS, rulesError: string | null = null, nemiaOn = true) =>

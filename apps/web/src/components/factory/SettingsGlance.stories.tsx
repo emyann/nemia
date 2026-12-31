@@ -1,19 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import type { FactoryStorage } from 'objects';
 import { SettingsGlance } from './SettingsGlance';
-import { programs, settingsFactory } from '../../../.storybook/fixtures/settings';
-
-const STORAGE: FactoryStorage = {
-  products: { count: 412, size: 734_003_200 },
-  byproducts: { count: 96, size: 21_474_836_480, unmeasured: 2 },
-  uploads: { count: 3, size: 48_128, unmeasured: 0 },
-  largest: [
-    { run: 'a-page-that-says-what-each-order-weighs-k2p4', size: 6_442_450_944 },
-    { run: 'one-shorter-m3q8', size: 3_221_225_472 },
-    { run: 'the-totals-of-a-basket-read-once-z7t1', size: 1_073_741_824 },
-  ],
-};
+import { programs, settingsFactory, STORAGE } from '../../../.storybook/fixtures/settings';
 
 /** The status line under a factory's name: Template, Programs, Nemia and Access, each a label over its value. */
 const meta: Meta<typeof SettingsGlance> = {

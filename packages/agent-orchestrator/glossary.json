@@ -1814,7 +1814,7 @@
     },
     {
       "term": "Work left",
-      "meaning": "what a folder step left in its work folder as it signed off: how many files and their size, those the run gave it (`given/`) and those a files folder holds left out (`isLeftBehind`, `packages/agent-orchestrator/src/store-files/left.ts`). The step succeeds all the same, and says it as a warning."
+      "meaning": "what a folder step left in its work folder as it signed off: how many files and their size, those the run gave it and those a files folder holds left out (`isLeftBehind`, `packages/agent-orchestrator/src/store-files/left.ts`). The step succeeds all the same, and says it as a warning."
     },
     {
       "term": "Storage",

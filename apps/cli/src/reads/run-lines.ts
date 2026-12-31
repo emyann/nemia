@@ -85,6 +85,9 @@ export const storageLine = ({ products, byproducts, uploads }: Storage) =>
     ...(uploads.count === 0 ? [] : [`${foldersWords(uploads)} handed in`]),
   ].join(', ') + `. ${STORAGE_LEAVES_OUT}`;
 
+/** Whether nothing of a run is on the disk, neither a file nor a folder: its line is then left out. */
+const holdsNothing = ({ products, byproducts, uploads }: Storage) => products.count + byproducts.count + uploads.count === 0;
+
 /** The labels asked beside the head line: the whole map with `--show-labels`, and each `-L <key>`'s value, `<none>` where unset. */
 const labelsOf = (labels: Readonly<Record<string, string>>, asked: TableAsked) => {
   const keys = Object.keys(labels).sort();
@@ -137,7 +140,7 @@ export function runLines(run: Run, asked: TableAsked) {
       const under = [...byHandLines(step), ...(signedOff ? [signedOff] : [])];
       return [line, ...under.map((words) => `${' '.repeat(SIGN_OFF_INDENT)}${words}`)];
     }),
-    ...(status.storage === undefined ? [] : [`   ${storageLine(status.storage)}`]),
+    ...(status.storage === undefined || holdsNothing(status.storage) ? [] : [`   ${storageLine(status.storage)}`]),
     ...asksLines(run),
   ];
 }

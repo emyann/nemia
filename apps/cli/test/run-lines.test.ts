@@ -111,4 +111,6 @@ test('a step that left files in its work folder says so on its line, and a run r
   for (const part of ['1 file · 4 B', '3 folders · 1.0 MB · 1 not measured']) assert.ok(line.includes(part), line);
   assert.ok(!line.includes('handed in'), 'nothing was handed to the run');
   assert.equal(runLines(runWith(left), asked).length, read.length - 1);
+  const nothing = { products: { count: 0, size: 0 }, byproducts: uploads, uploads };
+  assert.equal(runLines(runWith(left, { storage: nothing }), asked).length, read.length - 1, 'a run that holds nothing has no such line');
 });

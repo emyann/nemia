@@ -11,4 +11,5 @@ export {
   type EnvNamed,
   type SecretVariable,
 } from './reference.ts';
+export { FORMER_HEADER_MASK, headerMove, movedKeys, movedName } from './header-moved.ts';
 export { stepUses, useLine } from './step-uses.ts';

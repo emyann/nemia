@@ -40,6 +40,8 @@ import { engineOf, EngineService, trustFolder } from '../runtime-client.ts';
 import { testEngine } from 'agent-runtime/testing';
 import { putBare, removeBare } from '../wall/bare.store.ts';
 import { ALLOW_LINE } from '../wall/wall.ts';
+import { recordHeadersDropped } from '../library/headers-dropped.store.ts';
+import { writeLibraryAdds, writeLibraryServers } from '../library/library.store.ts';
 import { trustPlaces } from '../trust/trust.verb.ts';
 import { eachTest, runOver } from '../../test/placed.ts';
 import { runWith } from '../runtime-client.ts';
@@ -484,6 +486,41 @@ test('the worktrees kept for unsaved work are counted with their disk, and one k
   const said = read.pieces.find((p) => p.name === 'unsaved-worktrees');
   assert.equal(said?.state, 'met');
   assert.match(said.message, /^2 ended runs\b.*\b3(\.0)? MB\b/);
+});
+
+test("a library server's header whose value an upgrade let go is named until a factory adds the server, and no run waits on it", async () => {
+  const home = scratch('wf-readiness-dropped-');
+  writeLibraryServers(home, {
+    unused: {
+      type: 'http',
+      url: 'https://docs.example/mcp',
+      headers: { 'X-Key': { valueFrom: { secretKeyRef: { name: 'unused', key: 'X-Key' } } } },
+    },
+    'my docs': {
+      type: 'http',
+      url: 'https://docs.example/mcp',
+      headers: { 'X!Key': { valueFrom: { secretKeyRef: { name: 'my-docs', key: 'X-Key-2' } } } },
+    },
+  });
+  const said = async () => {
+    const read = await Effect.runPromise(
+      readinessOf(facts({ PATH: '/usr/bin:/bin' })).pipe(
+        Effect.provide(PlaceService.layer({ ...testPlace().place, declared: { ...declared, needs: [] } })),
+        Effect.provideService(StoreRoot, home),
+      ),
+    );
+    return read.pieces.find((p) => p.name === 'headers-dropped');
+  };
+  assert.equal(await said(), undefined);
+  recordHeadersDropped(home, [{ server: 'unused', header: 'X-Key' }]);
+  const dropped = await said();
+  assert.deepEqual([dropped?.state, dropped?.cost, dropped?.area], ['missing', 'server', 'machine']);
+  assert.match(dropped?.message ?? '', /X-Key of unused/);
+  writeLibraryAdds(home, 'default', [{ kind: 'McpServer', name: 'unused' }]);
+  assert.equal(await said(), undefined);
+  recordHeadersDropped(home, [{ server: 'my docs', header: 'X!Key' }]);
+  const [fix] = (await said())?.fixes ?? [];
+  assert.match(fix?.command ?? '', / my-docs X-Key-2$/, "the command names the Secret's name and key, which the header's name need not be");
 });
 
 test('the read finds the runs their needs may hold by their open flags: it lists no run and reads no finished one', async () => {

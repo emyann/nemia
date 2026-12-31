@@ -273,7 +273,7 @@ describe("an engine told a collector: each spawn is handed it, a job exports to 
         await Effect.runPromise(engine.tick());
       }
       assert.deepEqual(
-        spawns.map((r) => [r.secretEnv ?? r.mcpSecretEnv, r.telemetry]),
+        spawns.map((r) => [r.secretEnv ?? r.mcpSecrets, r.telemetry]),
         [
           [{ S: 'value-of-key' }, { endpoint: ENDPOINT }],
           [{ notes: { TOKEN: 'value-of-key' } }, { endpoint: ENDPOINT }],

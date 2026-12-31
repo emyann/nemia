@@ -48,7 +48,8 @@ import path from 'node:path';
 import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Context, Data, Duration, Effect, Exit, Layer, Scope, Semaphore } from 'effect';
 import { SqlClient, SqlError } from 'effect/sql';
-import { Invalid } from '../refusal/refusal.ts';
+import { Invalid, isRefusal } from '../refusal/refusal.ts';
+import { StoreOpened } from './headers-moved.store.ts';
 import { KEYSPACE_FLOOR, KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, KineNotMoved } from './schema.store.ts';
 import {
   docRecordAt,
@@ -177,6 +178,13 @@ export type Keyspace = {
    * another connection, to be tried again.
    */
   readonly shrink: Effect.Effect<boolean>;
+  /** Whether an upgrade took out of the file text that must not stay in its free pages or its log, and neither was cleared yet. */
+  readonly rebuildOwed: Effect.Effect<boolean>;
+  /**
+   * The file rebuilt and its log cut to nothing where an upgrade owes it (`rebuildOwed`): owed still, to be asked again, where SQLite
+   * refused either, a lock held by another connection.
+   */
+  readonly rebuilt: Effect.Effect<void>;
   /** The file's size and the space its free pages hold, as SQLite says them now. */
   readonly space: Effect.Effect<FileSpace>;
   /** The journal mode, the synchronous level, the write-ahead log's limit in bytes and the page cache in KiB. */
@@ -430,6 +438,34 @@ const shrunkOver = (client: Context.Context<SqlClient.SqlClient>) =>
     ),
   );
 
+/** Whether the file is owed a rebuild (`rebuild_owed`). */
+const owedNow = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return (yield* sql`SELECT 1 FROM rebuild_owed LIMIT 1`).length > 0;
+});
+
+/** How long the clearing of a file waits for another connection's lock before it leaves it to the next sweep, in milliseconds. */
+const CLEARING_WAIT_MS = 1_000;
+
+/**
+ * The file rebuilt (`VACUUM`), then its write-ahead log copied into it and cut to nothing (`wal_checkpoint(TRUNCATE)`), where the file is
+ * owed it: until both are done a page SQLite freed, or the log, still holds the bytes an upgrade took out. The row that says so goes only
+ * then, so a rebuild refused, a checkpoint another connection's read held back or a kill between leaves it owed.
+ */
+const clearedOver = (client: Context.Context<SqlClient.SqlClient>) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    if (!(yield* owedNow)) return;
+    const [was] = yield* sql<{ timeout: number }>`PRAGMA busy_timeout`;
+    yield* sql.unsafe(`PRAGMA busy_timeout = ${CLEARING_WAIT_MS}`);
+    yield* Effect.gen(function* () {
+      if (!(yield* shrunkOver(client))) return;
+      const [log] = yield* sql<{ busy: number }>`PRAGMA wal_checkpoint(TRUNCATE)`;
+      if (log?.busy === 0) yield* sql`DELETE FROM rebuild_owed`;
+      else yield* Effect.logInfo("The keyspace's log waits for a read another process holds: the next sweep clears it.");
+    }).pipe(Effect.ensuring(Effect.ignore(sql.unsafe(`PRAGMA busy_timeout = ${was?.timeout ?? 0}`))));
+  }).pipe(Effect.provide(client), Effect.orDie);
+
 /** An effect run in a transaction of `client`. */
 const inTxnOver =
   (client: Context.Context<SqlClient.SqlClient>) =>
@@ -512,10 +548,18 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
     compacted: read(compactedNow),
     copyTo: (file) => copiedTo(client, file),
     shrink: shrunkOver(client),
+    rebuildOwed: read(owedNow),
+    rebuilt: clearedOver(client),
     space: read(spaceNow),
     settings: read(settingsNow),
   } satisfies Keyspace;
 }
+
+/** The store whose own database `file` is (`keyspaceFile`), or undefined for any other keyspace. */
+const storeOf = (file: string) => {
+  const home = path.dirname(path.dirname(file));
+  return file === keyspaceFile(home) ? home : undefined;
+};
 
 /** How long a closing client waits for another process's write before it leaves the statistics as they are, in milliseconds. */
 const CLOSING_WAIT_MS = 1_000;
@@ -553,24 +597,26 @@ const opened = (file: string, scope: Scope.Scope) =>
       yield* sql`PRAGMA foreign_keys = ON`;
       yield* sql.unsafe(`PRAGMA journal_size_limit = ${LOG_LIMIT}`);
       yield* sql.unsafe(`PRAGMA cache_size = -${CACHE_KIB}`);
-      yield* SqliteMigrator.run({ loader });
+      yield* SqliteMigrator.run({ loader }).pipe(Effect.provideService(StoreOpened, storeOf(file)));
     }).pipe(Effect.provide(client));
     yield* Scope.addFinalizer(scope, Effect.provide(optimized, client));
     return client;
   }).pipe(
     Effect.catchTag('MigrationError', (err) =>
-      err.kind === 'BadState' || err.cause instanceof KineNotMoved
-        ? Effect.fail(
-            new Invalid({
-              message: `${file}: ${err.cause instanceof KineNotMoved ? err.cause.message : err.message}. Nothing was read or written.`,
-              details: {
-                causes: [
-                  { reason: 'FieldValueInvalid', field: err.cause instanceof KineNotMoved ? 'legacy_records' : 'effect_sql_migrations' },
-                ],
-              },
-            }),
-          )
-        : Effect.die(err),
+      isRefusal(err.cause)
+        ? Effect.fail(new Invalid({ message: `${file}: ${err.cause.message}`, details: err.cause.details }))
+        : err.kind === 'BadState' || err.cause instanceof KineNotMoved
+          ? Effect.fail(
+              new Invalid({
+                message: `${file}: ${err.cause instanceof KineNotMoved ? err.cause.message : err.message}. Nothing was read or written.`,
+                details: {
+                  causes: [
+                    { reason: 'FieldValueInvalid', field: err.cause instanceof KineNotMoved ? 'legacy_records' : 'effect_sql_migrations' },
+                  ],
+                },
+              }),
+            )
+          : Effect.die(err),
     ),
     Effect.catchTag('SqlError', (err) => Effect.die(err)),
   );

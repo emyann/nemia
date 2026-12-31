@@ -1,6 +1,6 @@
 /**
  * A factory's MCP servers on the board as objects (mcp-servers.ts, `/api/namespaces/<factory>/mcpservers`): the record read where the
- * store keeps it, a server recorded and removed, each header masked, and the store's library of servers (`/api/mcpservers`), the user
+ * store keeps it, a server recorded and removed, each header as recorded, and the store's library of servers (`/api/mcpservers`), the user
  * library's beside Nemia's builtins — in a scratch store whose factory is filed with the package's own verb. Every write is read back from
  * disk, and every refusal is made to refuse, with the record as it was.
  *
@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BUILTIN_SERVERS, builtinServers } from 'agent-orchestrator';
 import { addFactory, recordText } from 'agent-orchestrator/testing';
-import { type Status, HEADER_MASK, TABLE_ACCEPT, tableLines, type Table } from 'objects';
+import { type Status, TABLE_ACCEPT, tableLines, type Table } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { app } from '../../app.ts';
 
@@ -89,20 +89,24 @@ describe("A person keeps a factory's MCP servers: none recorded, one recorded an
     assert.equal(github.metadata.name, 'github');
     assert.equal(github.metadata.namespace, 'mcpmill');
     assert.equal(github.spec.url, 'https://api.githubcopilot.com/mcp/');
-    assert.deepEqual(github.spec.headers, { 'X-MCP-Toolsets': HEADER_MASK }, 'a header is served masked');
+    assert.deepEqual(github.spec.headers, { 'X-MCP-Toolsets': 'actions,repos' }, 'a plain header is served as written');
     assert.equal(github.status?.state, undefined, 'no harness here to ask, so the state is unread — which is not an absence');
     assert.ok(github.status?.error, "and the read says why in the runtime's words");
     assert.deepEqual(await answered<McpServer>(app.request(`${URL}/github`)), github, 'got as it is listed');
   });
-  s.test('a mask sent back for a header keeps the value stored, and a mask for a header the record has not is refused', async () => {
-    await answered(send('PUT', `${URL}/github`, { url: 'https://api.githubcopilot.com/mcp/', headers: { 'X-MCP-Toolsets': HEADER_MASK } }));
-    assert.deepEqual((JSON.parse(held() ?? '{}') as { servers: { github: { headers: Record<string, string> } } }).servers.github.headers, {
+  s.test('a header that names a key of a Secret is recorded and served as the key, and one that is neither is refused', async () => {
+    const headers = {
       'X-MCP-Toolsets': 'actions,repos',
-    });
-    await refused(
-      () => send('PUT', `${URL}/github`, { url: 'https://api.githubcopilot.com/mcp/', headers: { 'X-Other': HEADER_MASK } }),
-      422,
-    );
+      Authorization: { valueFrom: { secretKeyRef: { name: 'github', key: 'authorization' } } },
+    };
+    const put = await answered<McpServer>(send('PUT', `${URL}/github`, { url: 'https://api.githubcopilot.com/mcp/', headers }));
+    assert.deepEqual(put.spec.headers, headers);
+    assert.deepEqual((JSON.parse(held() ?? '{}') as { servers: { github: { headers: unknown } } }).servers.github.headers, headers);
+    const [read] = (await answered<McpServerList>(app.request(URL))).items;
+    assert.equal(read?.status?.state, undefined);
+    assert.match(read?.status?.error ?? '', /github/, 'and it says the Secret it waits for');
+    const neither = { url: 'https://api.githubcopilot.com/mcp/', headers: { Authorization: { valueFrom: {} } } };
+    await refused(() => send('PUT', `${URL}/github`, neither), 400);
   });
   s.test("REFUSED: an Authorization header, a local server, a name that is no server's and a name that is no factory's", async () => {
     await refused(
@@ -149,7 +153,7 @@ describe("A person keeps a factory's MCP servers: none recorded, one recorded an
 test("the library's servers: one recorded at the store's level, added by a factory, its removal refused naming the factory until the add is off; a builtin never removed", async () => {
   const docs = { url: 'https://docs.example/mcp', headers: { 'X-Toolsets': 'search' } };
   const put = await answered<McpServer>(send('PUT', `${BUILTIN}/docs`, docs));
-  assert.deepEqual([put.metadata.namespace, put.status?.origin, put.spec.headers?.['X-Toolsets']], [undefined, 'user', HEADER_MASK]);
+  assert.deepEqual([put.metadata.namespace, put.status?.origin, put.spec.headers?.['X-Toolsets']], [undefined, 'user', 'search']);
   const kept = JSON.parse(fs.readFileSync(path.join(root, 'workflows', 'mcpservers.json'), 'utf8')) as { servers: Record<string, unknown> };
   assert.deepEqual(Object.keys(kept.servers), ['docs'], "kept at the store's level, its header's value with it");
   const added = await app.request('/api/namespaces/mcpmill/libraryadds/McpServer.docs', { method: 'PUT', headers: json, body: '{}' });
@@ -215,12 +219,12 @@ describe('a person checks an MCP server PUT with ?dryRun=All: the refusals of th
     const dry = await refused(() => send('PUT', `${URL}/dry?dryRun=All`, body), 422);
     assert.deepEqual(dry, await refused(() => send('PUT', `${URL}/dry`, body), 422));
   });
-  test('a good PUT answers the McpServer with its headers masked and no state, and records nothing', async () => {
+  test('a good PUT answers the McpServer with its headers as sent and no state, and records nothing', async () => {
     const before = held();
     const body = { url: 'https://dry.example/mcp', headers: { 'X-Toolsets': 'secret' } };
     const dried = await answered<McpServer & { written: { file: string } }>(send('PUT', `${URL}/dry?dryRun=All`, body));
     assert.equal(held(), before, 'nothing was recorded');
-    assert.deepEqual([dried.spec.url, dried.spec.headers, dried.status?.state], [body.url, { 'X-Toolsets': HEADER_MASK }, undefined]);
+    assert.deepEqual([dried.spec.url, dried.spec.headers, dried.status?.state], [body.url, body.headers, undefined]);
     assert.equal(dried.written.file, FILE);
     const real = await answered<McpServer & { written: { file: string } }>(send('PUT', `${URL}/dry`, body));
     assert.deepEqual([dried.spec, dried.written], [real.spec, real.written]);

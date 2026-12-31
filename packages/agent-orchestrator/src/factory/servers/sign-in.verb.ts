@@ -16,7 +16,7 @@ import { factoryThere, mcpFolderOf } from './servers.verb.ts';
 import { doorAt } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
 import { addedServers } from '../../library/library.verb.ts';
-import { isLocalServer, type FactoryServers } from './servers.ts';
+import { isLocalServer, reachedServer, type FactoryServers } from './servers.ts';
 
 /**
  * The server `server` of `factory`'s record, read through the Factory door at the store `home`, else the server of that name the factory
@@ -47,7 +47,7 @@ const recorded = (factory: string, server: string, home: string, verb: string) =
             details: { kind: 'McpServer', name: server, causes: [{ reason: 'FieldValueNotSupported', field: 'spec.type' }] },
           }),
         );
-      return mcpServerOf(found);
+      return mcpServerOf(reachedServer(factory, found));
     }),
   );
 

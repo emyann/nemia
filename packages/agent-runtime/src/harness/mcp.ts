@@ -71,6 +71,20 @@ const oauthRefuses = (name: string, oauth: unknown) => {
   return undefined;
 };
 
+/** Why `<at>.secretHeaders` does not name a secret for each of a server's headers, each named once whatever its case, or `undefined`. */
+const secretHeadersRefuses = (at: string, given: unknown, headers: unknown) => {
+  if (!isMap(given))
+    return `\`${at}.secretHeaders\` is not a map of headers to secrets. Give an object of header names to secret names, like { "Authorization": "api-token" }.`;
+  if (Object.hasOwn(given, '')) return `\`${at}.secretHeaders\` has a header with no name. Name it, or take it off.`;
+  const unnamed = Object.keys(given).find((header) => typeof given[header] !== 'string' || !given[header]);
+  if (unnamed !== undefined)
+    return `\`${at}.secretHeaders.${unnamed}\` names no secret. Give the name the engine's \`secrets\` knows it by.`;
+  const names = [...Object.keys(isMap(headers) ? headers : {}), ...Object.keys(given)].map((name) => name.toLowerCase());
+  const twice = names.find((name, n) => names.indexOf(name) !== n);
+  if (twice === undefined) return undefined;
+  return `\`${at}\` gives the header \`${twice}\` twice, and a header's name has no case: one would hide the other. Keep it in \`secretHeaders\` if it is a secret, else in \`headers\`.`;
+};
+
 /** Why `mcp.<name>`, a server with a `url`, is not one a harness can reach — or `undefined`. */
 const remoteRefuses = (name: string, server: Record<string, unknown>, at: string) => {
   if (typeof server.url !== 'string' || !server.url)
@@ -80,7 +94,8 @@ const remoteRefuses = (name: string, server: Record<string, unknown>, at: string
   }
   if (server.headers !== undefined && !isStringMap(server.headers))
     return `\`mcp.${name}.headers\` is not a map of strings. Quote every value, like { "Authorization": "Bearer ..." }.`;
-  return server.oauth === undefined ? undefined : oauthRefuses(name, server.oauth);
+  const secret = server.secretHeaders === undefined ? undefined : secretHeadersRefuses(`mcp.${name}`, server.secretHeaders, server.headers);
+  return secret ?? (server.oauth === undefined ? undefined : oauthRefuses(name, server.oauth));
 };
 
 /**
@@ -103,7 +118,7 @@ export const mcpRefuses = (mcp: unknown) => {
       return `${at} has a \`command\` and \`oauth\`, and a server the harness starts signs in to nothing. Take \`oauth\` off it, or give it a \`url\` instead of a \`command\`.`;
     }
     const stray = Object.keys(server).find(
-      (k) => !(local ? ['type', 'command', 'args', 'env', 'secretEnv'] : ['type', 'url', 'headers', 'oauth']).includes(k),
+      (k) => !(local ? ['type', 'command', 'args', 'env', 'secretEnv'] : ['type', 'url', 'headers', 'secretHeaders', 'oauth']).includes(k),
     );
     if (stray) return `${at} has \`${stray}\`, which a server with a \`${local ? 'command' : 'url'}\` does not take. ${shape}`;
     const why = local ? localRefuses(name, server) : remoteRefuses(name, server, at);
@@ -117,7 +132,7 @@ type BytesOf<S extends McpServer> = S extends LocalMcpServer ? LocalMcpServer : 
 
 /**
  * One recorded server as a harness is handed it: the same facts, rebuilt in one fixed key order — `type`, `url`, `headers` sorted by
- * name, then `oauth` — and nothing else.
+ * name, `secretHeaders` the same, then `oauth` — and nothing else.
  *
  * **The one producer.** Claude Code files a sign-in under `name|sha256({type,url,headers})[:16]`, so the bytes of a server's wire
  * facts *are* its identity: a session handed a server spelled one way and a state read of it spelled another are two servers to
@@ -125,6 +140,9 @@ type BytesOf<S extends McpServer> = S extends LocalMcpServer ? LocalMcpServer : 
  * session's `Options.mcpServers` and the state read both — so the config a page judged is the config the session runs. Sorting
  * the headers makes the record's own key order no part of that identity: a person who reorders two headers in a form keeps their
  * sign-in.
+ *
+ * `secretHeaders` names secrets and is no header yet: a key is computed of a server once its values are laid in (`withServerSecrets`,
+ * `secret-env.ts`), which hands it through here again.
  *
  * `oauth` sits outside the hash, which is why it may be edited without asking for a new sign-in; a header may not (measured,
  * finding 6).
@@ -136,6 +154,16 @@ type BytesOf<S extends McpServer> = S extends LocalMcpServer ? LocalMcpServer : 
  */
 export const mcpServerOf = <S extends McpServer>(server: S) => ('command' in server ? localOf(server) : remoteOf(server)) as BytesOf<S>;
 
+/**
+ * Whether `server` is given its `Authorization` header, in plain text or by a secret: it is signed in to by that header, so no sign-in
+ * and no token of one is for it.
+ * @param server The remote server, as recorded or as handed.
+ */
+export const givesAuthorization = (server: RemoteMcpServer) =>
+  [server.headers, server.secretHeaders].some((headers) =>
+    Object.keys(headers ?? {}).some((name) => name.toLowerCase() === 'authorization'),
+  );
+
 /** A server the harness starts, in its one key order. */
 const localOf = (server: LocalMcpServer) =>
   ({
@@ -146,15 +174,16 @@ const localOf = (server: LocalMcpServer) =>
     ...(server.secretEnv === undefined ? {} : { secretEnv: { ...server.secretEnv } }),
   }) satisfies LocalMcpServer;
 
+/** `headers` sorted by name, the one order a server's bytes list them in. */
+const byName = (headers: Readonly<Record<string, string>>) =>
+  Object.fromEntries(Object.entries(headers).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+
 /** A server the harness connects to, in its one key order. */
 const remoteOf = (server: RemoteMcpServer) => ({
   type: server.type,
   url: server.url,
-  ...(server.headers === undefined
-    ? {}
-    : {
-        headers: Object.fromEntries(Object.entries(server.headers).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
-      }),
+  ...(server.headers === undefined ? {} : { headers: byName(server.headers) }),
+  ...(server.secretHeaders === undefined ? {} : { secretHeaders: byName(server.secretHeaders) }),
   ...(server.oauth === undefined
     ? {}
     : {

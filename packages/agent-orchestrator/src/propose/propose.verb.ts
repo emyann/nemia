@@ -335,7 +335,7 @@ const serverAdded = (home: string, object: ProposedObject, spec: unknown) =>
     if (add?.kind !== 'McpServer' || add.server !== undefined) return spec;
     const held = libraryServerHeld(home, String(add.name));
     if (held !== undefined && isLocalServer(held)) return undefined;
-    return { ...add, ...(held !== undefined && { server: serverFacts(held, true) }) };
+    return { ...add, ...(held !== undefined && { server: serverFacts(held) }) };
   });
 
 /**

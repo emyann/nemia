@@ -38,14 +38,14 @@ export type EnvValue = typeof EnvValue.Type;
  */
 const SECRET_USER_KINDS = ['McpServer', 'Step', 'Check'] as const;
 
-/** What names a key of a Secret, and the variable it is given as. */
+/** What names a key of a Secret, and the variable or header it is given as. */
 export const SecretUser = Schema.Struct({
   kind: Schema.Literals(SECRET_USER_KINDS).annotate({ description: 'The kind of what names the key.' }),
   name: Schema.String.annotate({
     description: "Its name: a server's, `<workflow>/<step>` for a step, `<workflow>/<step>/<check>` for a check.",
   }),
-  as: Schema.String.annotate({ description: 'The variable the value is given as.' }),
-}).annotate({ description: 'What names a key of a Secret, and the variable it is given as.' });
+  as: Schema.String.annotate({ description: "The variable the value is given as, or a remote server's header." }),
+}).annotate({ description: 'What names a key of a Secret, and the variable or header it is given as.' });
 export type SecretUser = typeof SecretUser.Type;
 
 /** The keys of Secrets something is given, each by its variable: what a page says of an `env:`, never a value. */

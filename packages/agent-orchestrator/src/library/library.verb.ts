@@ -274,7 +274,7 @@ function addStateIn(listing: readonly FactoryListing[], home: string, name: stri
   const state = libraryAddState([...own, ...(held === undefined ? [] : [held])], runsHeld(ref, server));
   const shadowedBy = state === 'shadowed' ? own[0] : undefined;
   return {
-    spec: { kind: ref.kind, name: ref.name, ...(ref.server !== undefined && { server: serverFacts(ref.server, true) }) },
+    spec: { kind: ref.kind, name: ref.name, ...(ref.server !== undefined && { server: serverFacts(ref.server) }) },
     status: {
       state,
       recorded,
@@ -362,7 +362,7 @@ export const copyOf = Effect.fn('copyOf')(function* (home: string, ref: LibraryR
   const given = shown === undefined ? undefined : yield* copyGiven(ref, shown);
   if (held === undefined) return given;
   if (given !== undefined && serverDigest(given) !== serverDigest(held)) return yield* Effect.fail(movedRefusal(ref, held));
-  const copy = serverFacts(held, false);
+  const copy = serverFacts(held);
   return isLocalServer(copy) ? copy : undefined;
 });
 
@@ -566,7 +566,7 @@ export function addedServerList(home: string, name: string) {
     const server = from === 'copy' ? add.server : from === 'library' ? held : undefined;
     if (server === undefined) return [];
     const origin = libraryServerThere(home, add.name) === 'builtin' ? 'builtin' : 'user';
-    return [{ name: add.name, server: serverFacts(server, false), origin } satisfies AddedServer];
+    return [{ name: add.name, server: serverFacts(server), origin } satisfies AddedServer];
   });
 }
 

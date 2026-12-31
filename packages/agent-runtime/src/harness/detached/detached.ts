@@ -668,7 +668,7 @@ const walledFilesOf = (io: HarnessIO, own: string) =>
     { path: own, write: true },
   ] satisfies WrapFile[];
 
-/** The secrets' values a spawn's worker is given in its environment, by variable: its session's, and its local servers'. */
+/** The secrets' values a spawn's worker is given in its environment, by variable: its session's, and its servers'. */
 const secretsHanded = (r: SpawnRequest) => ({ ...r.secretEnv, ...mcpSecretsHanded(r) });
 
 /** How a spawn's worker is started: its log, whether it starts bare where its scope is refused, and this spawn's secrets. */

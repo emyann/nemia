@@ -179,6 +179,19 @@ export const answerCleared = (home: string, run: Of, step: string, name: string)
 export const checksMade = (home: string) => fs.mkdirSync(path.join(home, 'checks'), { recursive: true });
 
 /**
+ * One of the checks' files removed, by its name, with all it holds where it is a folder: what it was, or null where nothing is there.
+ * @param home The store's root folder.
+ * @param name Its name in `checks/`.
+ */
+export const checkFileRemoved = (home: string, name: string) => {
+  const file = path.join(home, 'checks', name);
+  const found = at(file);
+  if (!found) return null;
+  fs.rmSync(file, { recursive: true, force: true });
+  return found.isDirectory() ? 'folder' : 'file';
+};
+
+/**
  * The closeout a check judges written where the check reads it (`checkCloseout`): the path.
  * @param home The store's root folder.
  * @param taskId The id of the check's task.

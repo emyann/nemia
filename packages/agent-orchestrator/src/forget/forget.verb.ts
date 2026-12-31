@@ -7,7 +7,6 @@
  * word, which runs
  * nothing and is settled as it signed: no pass reads the run again to close it.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { EngineService, over, tried, type Engine } from '../runtime-client.ts';
@@ -51,6 +50,8 @@ import { StoreRoot } from '../config/root.store.ts';
 import { execTasks } from '../exec/exec.verb.ts';
 import { ownInstallTasks } from '../workspace/index.ts';
 import { checkFiles, emptyWorktreesRemoved } from '../store-files/paths.store.ts';
+import { runWorktreesReal, worktreeNames, worktreesStand } from '../store-files/run-files.store.ts';
+import { checkFileRemoved } from '../store-files/step-files.store.ts';
 
 /** A run's answer when nothing of its worktrees or branches was touched, afresh on each call. */
 const nothing = () =>
@@ -141,7 +142,7 @@ export const forgetRun = Effect.fn('forget')(function* (id: string, how: ForgetH
     const folder: Forgot = { ...said, folder: true, kind: 'forgotten', ...nothing(), files, engine: yield* forgetTasks(id, taskIds) };
     return folder;
   }
-  const worktrees = yield* tried(() => removeWorktrees(run, steps, dir, place));
+  const worktrees = yield* tried(() => removeWorktrees(home, run, steps, place));
   if (worktrees.left.length) {
     yield* (yield* RunDoor).forgetting.lift(RunId.read(id));
     const held: Forgot = { ...said, kind: 'held', ...worktrees, branches: [], files: [] };
@@ -162,7 +163,7 @@ const forgetMissing = Effect.fn('forgetMissing')(function* (id: string, dir: str
   const home = yield* StoreRoot;
   const files = yield* removeKeyed(home, id, undefined);
   const { declared } = yield* PlaceService;
-  const left: Forgot['left'] = lstatOf(dir) ? [{ path: dir, orphaned: true, fix: declared.say.orphans }] : [];
+  const left: Forgot['left'] = worktreesStand(home, id) ? [{ path: dir, orphaned: true, fix: declared.say.orphans }] : [];
   const taskIds = yield* (yield* RunDoor).forgetting.read(RunId.read(id));
   const engine = taskIds ? { engine: yield* forgetTasks(id, taskIds) } : {};
   const forgot: Forgot = { id, kind: 'missing', ...nothing(), files, left, ...engine };
@@ -255,10 +256,11 @@ const refusalOf = Effect.fnUntraced(function* (id: string, f: Forgetting) {
 
 /**
  * Remove a repository run's worktrees through its place (`runWorktrees`, `handWorktree`), in one `remove`, which prunes git's list, and
- * answer what was removed, handed off, already gone and left — a directory in `dir` git does not know among what is left (`strays`).
+ * answer what was removed, handed off, already gone and left — among what is left, a directory of the run's (`worktreeNames`) git does
+ * not know.
  */
-function removeWorktrees(run: RepositoryRun, steps: readonly StepSpec[] | undefined, dir: string, place: RunPlaceRead) {
-  const within = resolved(dir);
+function removeWorktrees(home: string, run: RepositoryRun, steps: readonly StepSpec[] | undefined, place: RunPlaceRead) {
+  const within = runWorktreesReal(home, run.id);
   const recorded = {
     ...run,
     steps: Object.fromEntries(
@@ -269,7 +271,8 @@ function removeWorktrees(run: RepositoryRun, steps: readonly StepSpec[] | undefi
   const done: Worktrees = { removed: [], handedOff: [], gone: unlisted.filter((p) => !lstatOf(p)), left: [] };
   const removing = worktrees.filter((w) => handWorktree(run, place, w, done));
   if (worktrees.length) removeListed(run, place, removing, done);
-  for (const at of strays(within)) if (!done.left.some((l) => l.path === at)) done.left.push({ path: at, unknown: true });
+  const still = worktreeNames(home, run.id).map((name) => path.join(within, name));
+  for (const at of still) if (!done.left.some((l) => l.path === at)) done.left.push({ path: at, unknown: true });
   return done;
 }
 
@@ -314,15 +317,6 @@ function removeListed(run: RepositoryRun, place: RunPlaceRead, removing: readonl
   }
   done.removed.push(...outcome.answer.removed);
   for (const l of outcome.answer.left) done.left.push({ path: l.path, git: l.said, fix: sayFilled(place.say.inspect, { path: l.path }) });
-}
-
-/** What is still in `within`, the run's worktrees' directory, by path: none when it is gone. */
-function strays(within: string) {
-  try {
-    return fs.readdirSync(within).map((name) => path.join(within, name));
-  } catch {
-    return [];
-  }
 }
 
 /**
@@ -371,12 +365,6 @@ const removeKeyed = Effect.fnUntraced(function* (home: string, id: string, names
   if (kept) sayLeft(kept);
   const removed = yield* door.runs.forget(RunId.read(id));
   yield* (yield* UngrantedDoor).calls.forgetRun(id);
-  const remove = (at: string) => {
-    const st = lstatOf(at);
-    if (!st) return;
-    fs.rmSync(at, { recursive: true, force: true });
-    removed.push(`${path.relative(home, at)}${st.isDirectory() ? '/' : ''}`);
-  };
   const checks = path.join(home, 'checks');
   let logs: string[] = [];
   try {
@@ -386,7 +374,10 @@ const removeKeyed = Effect.fnUntraced(function* (home: string, id: string, names
   }
   const otherIds = names ? [] : yield* door.runs.ids();
   yield* tried(() => {
-    for (const file of checkLogsOf(id, names, logs, otherIds)) remove(path.join(checks, file));
+    for (const file of checkLogsOf(id, names, logs, otherIds)) {
+      const was = checkFileRemoved(home, file);
+      if (was) removed.push(`checks/${file}${was === 'folder' ? '/' : ''}`);
+    }
   });
   const worktrees = path.join(home, 'worktrees', id);
   try {

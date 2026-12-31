@@ -33,7 +33,7 @@ import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.
 import type { StepSpec } from '../step/step.ts';
 import { lstatOf } from '../record/record.store.ts';
 import { inputsDir } from '../store-files/paths.store.ts';
-import { foldersCleared, worktreesReal } from '../store-files/run-files.store.ts';
+import { foldersCleared, runWorktreesReal, worktreeIs, worktreesReal } from '../store-files/run-files.store.ts';
 import type { Place } from '../place/place.store.ts';
 import type { Followed, PlaceRequests } from '../place/place.ts';
 
@@ -462,7 +462,7 @@ function isRunWorktree(home: string, runId: string, repo: string, worktree: stri
   try {
     const real = fs.realpathSync(worktree);
     const repoReal = realOr(repo);
-    return inside(realOr(path.join(home, 'worktrees', runId)), real) !== null && real !== repoReal && inside(repoReal, real) === null;
+    return inside(runWorktreesReal(home, runId), real) !== null && real !== repoReal && inside(repoReal, real) === null;
   } catch {
     return false;
   }
@@ -535,13 +535,14 @@ function madeAt(made: string, at: string) {
 /**
  * What `place` answers when asked to cut `request` (`make`, off the event loop): the workspace it made, or why there is none, in words
  * for the run's log — its refusal, why it was not heard, or an answer that names a workspace other than `at`, or that does not say it made
- * the copy `given` asked, either read as unread: a step is never filed where nobody cut it, nor told of a copy nobody made.
+ * the copy `given` asked, either read as unread: a step is never filed where nobody cut it, nor told of a copy nobody made. `isAt` says
+ * whether a workspace is the one at `at`, by real path.
  */
-const madeBy = Effect.fn('madeBy')(function* (place: Place, request: PlaceRequests['make']) {
+const madeBy = Effect.fn('madeBy')(function* (place: Place, request: PlaceRequests['make'], isAt: (made: string) => boolean) {
   const outcome = yield* place.ask('make', request);
   if ('refused' in outcome) return uncut(`the place refused: ${outcome.refused}`, outcome.sourceGone === true);
   if ('unread' in outcome) return uncut(`the place's make was not heard: ${outcome.unread.said}; asked again by itself`);
-  if (!madeAt(outcome.answer.workspace, request.at))
+  if (!isAt(outcome.answer.workspace))
     return uncut(
       `the place's make answered ${outcome.answer.workspace}, where it was asked for ${request.at}: read as not heard, and asked again by itself`,
     );
@@ -639,16 +640,17 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
     return cut({ workspace: parent.workspace, branch: parent.branch, notes: followed });
   }
   const to = inputsGiven(run);
-  const cutAt = path.join(home, 'worktrees', run.id, cutName(frozen, routed));
-  const asked = yield* madeBy(place, {
+  const leaf = cutName(frozen, routed);
+  const request = {
     repo: run.repo,
-    at: cutAt,
+    at: path.join(home, 'worktrees', run.id, leaf),
     run: run.id,
-    leaf: cutName(frozen, routed),
+    leaf,
     from: plan.kind === 'merge' ? of(plan.from).branch : plan.from ? of(plan.from).branch : run.baseRef,
     also: plan.kind === 'merge' ? plan.also.map((other) => of(other).branch) : [],
     ...(to ? { given: { from: inputsDir(home, run), to } } : {}),
-  });
+  } satisfies PlaceRequests['make'];
+  const asked = yield* madeBy(place, request, (made) => worktreeIs(home, run.id, leaf, made));
   if (!('made' in asked)) return asked;
   const { made } = asked;
   return cut({
@@ -670,7 +672,7 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
  */
 export const workspaceAgain = Effect.fn('workspaceAgain')(function* (home: string, run: RepositoryRun, workspace: string, place: Place) {
   const to = inputsGiven(run);
-  const asked = yield* madeBy(place, {
+  const request = {
     repo: run.repo,
     at: workspace,
     run: run.id,
@@ -679,6 +681,7 @@ export const workspaceAgain = Effect.fn('workspaceAgain')(function* (home: strin
     also: [],
     again: true,
     ...(to ? { given: { from: inputsDir(home, run), to } } : {}),
-  });
+  } satisfies PlaceRequests['make'];
+  const asked = yield* madeBy(place, request, (made) => madeAt(made, workspace));
   return 'made' in asked ? { notes: asked.made.notes } : asked;
 });

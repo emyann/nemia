@@ -5,7 +5,7 @@
  * runtime through the client (`runtime-client.ts`); it never stops anything.
  */
 import { RunId } from '../../record/record.model.ts';
-import { runCacheRemoved, worktreesThere } from '../../store-files/run-files.store.ts';
+import { runCacheRemoved, runWorktreesReal, worktreesThere } from '../../store-files/run-files.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -155,7 +155,7 @@ export const judging = Effect.fn('prune.judging')(function* (
   const folder = pruneRefusal(run, { decided: undefined, held: null, owed: [], worktrees: [] });
   if (!isRepositoryRun(run)) return refused(folder ?? '');
 
-  const within = resolved(path.join(home, 'worktrees', id));
+  const within = runWorktreesReal(home, id);
   const { steps, unfrozen } = yield* frozenSteps(run);
   const place = yield* askRunPlace(run, yield* PlaceService, within);
   if (!('inventory' in place)) return refused(inventoryUnread('prune', id, run.repo, place));
@@ -270,10 +270,10 @@ type SettledBeside = { readonly beside?: Beside; readonly left: Pruning['left'] 
 const settledBeside = Effect.fnUntraced(function* (id: string, within: string) {
   const door = (yield* RunDoor).runs;
   const settled: SettledBeside = yield* Effect.gen(function* () {
-    const stands = fs.existsSync(within);
+    const home = yield* StoreRoot;
+    const stands = worktreesThere(home, id);
     const working = stands ? workingIn(within) : null;
     if (working !== null) return { left: [{ path: within, beside: working }] };
-    const home = yield* StoreRoot;
     yield* Effect.tryPromise(() => runCacheRemoved(home, id));
     if (!stands) return { left: [] };
     const beside = yield* door.keepBeside(RunId.read(id), within, new Date().toISOString());
@@ -293,7 +293,7 @@ const settledGone = Effect.fnUntraced(function* ({ run, within, stamp }: Left) {
   const now = yield* (yield* RunDoor).runs.stamp(RunId.read(run.id));
   if (now === stamp) return yield* settledBeside(run.id, within);
   const written: SettledBeside = {
-    left: fs.existsSync(within) ? [{ path: within, beside: 'the run was written while it was judged' }] : [],
+    left: worktreesThere(yield* StoreRoot, run.id) ? [{ path: within, beside: 'the run was written while it was judged' }] : [],
   };
   return written;
 });
@@ -307,7 +307,8 @@ export const forgetGone = Effect.fnUntraced(function* (left: Left) {
   const { run, place, within } = left;
   const outcome = yield* place.place.ask('remove', { repo: run.repo, workspaces: [], branches: [] });
   if ('answer' in outcome) return yield* settledGone(left);
-  const settled: SettledBeside = { left: fs.existsSync(within) ? [{ path: within, unread: unansweredWords(outcome) }] : [] };
+  const stands = worktreesThere(yield* StoreRoot, run.id);
+  const settled: SettledBeside = { left: stands ? [{ path: within, unread: unansweredWords(outcome) }] : [] };
   return settled;
 });
 

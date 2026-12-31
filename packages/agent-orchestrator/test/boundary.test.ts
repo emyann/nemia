@@ -195,7 +195,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/store-files/uploads-former.store.ts',
   ],
   'src/store-files/step-files.store.ts': ['src/store-files/paths.store.ts'],
-  'src/store-files/run-files.store.ts': ['src/store-files/paths.store.ts'],
+  'src/store-files/run-files.store.ts': ['src/real-path/real-path.store.ts', 'src/store-files/paths.store.ts'],
   'src/store-files/frozen-files.store.ts': ['src/frozen/files.store.ts', 'src/skills/listed.store.ts', 'src/store-files/paths.store.ts'],
   'src/frozen/files.store.ts': [],
   'src/skills/read.store.ts': [],

@@ -3,13 +3,12 @@
  * `harness/claude/transcript.ts`, for the `codex` spec (`harness/codex/codex.ts`).
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { isFolder, isOwnFile, namesIn } from '../../core/own-bytes.ts';
 import type { TranscriptEvent } from '../seam.ts';
 import type { RecordsLayout } from '../records.ts';
 import { isoTime, type RecordFolders } from '../transcript.ts';
-import { codexHome } from './folder.ts';
+import { codexHome, codexUsersHome } from './folder.ts';
 import { Items, type RolloutItem, rolloutRecordOf } from './rollout.ts';
 
 /** What a rollout Codex has compressed ends with, after its name. */
@@ -99,7 +98,7 @@ export const codexRecords = {
   in: (folder, ids) => foundBy(ids, (id) => codexKeptRollout(id, folder)),
   own: (sessionFolder, ids) => foundBy(ids, (id) => codexOwnRollout(sessionFolder, id)),
   home: codexHome,
-  users: () => [path.join(os.homedir(), '.codex'), codexHome()].flatMap((folder) => [folder, path.join(folder, 'sessions')]),
+  users: () => [codexUsersHome(), codexHome()].flatMap((folder) => [folder, path.join(folder, 'sessions')]),
 } satisfies RecordsLayout;
 
 /** The text of a list of content blocks, as far as each has any. */

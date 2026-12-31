@@ -727,6 +727,13 @@ export const strayTaken = (home: string, kind: WholeStray, name: string) =>
 export const workFoldersOf = (home: string, id: string) => [WORK, CACHE].map((name) => path.join(runsDir(home), id, name));
 
 /**
+ * Whether anything is at one of the folders `workFoldersOf` names, a link followed.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const workFoldersThere = (home: string, id: string) => workFoldersOf(home, id).some((folder) => fs.existsSync(folder));
+
+/**
  * Whether the run has the folder its steps worked in, no link being one.
  * @param home The store's root folder.
  * @param id The run's id.

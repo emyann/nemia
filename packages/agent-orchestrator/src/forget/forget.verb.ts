@@ -25,7 +25,6 @@ import {
   type ForgetHow,
   type Forgot,
 } from './forget.ts';
-import { lstatOf } from '../record/record.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { UnloadedFolder } from '../steps/steps.ts';
 import { PlaceService, readRunPlace, type RunPlaceRead } from '../place/place.store.ts';
@@ -314,8 +313,9 @@ function removeWorktrees(home: string, run: RepositoryRun, steps: readonly StepS
     ),
   };
   const { worktrees, unlisted } = runWorktrees(recorded, namesInOrder(run, steps ?? []), within, place.inventory.workspaces);
-  const done: Worktrees = { removed: [], handedOff: [], gone: unlisted.filter((p) => !lstatOf(p)), left: [] };
-  const removing = worktrees.filter((w) => handWorktree(run, place, w, done));
+  const stands = (at: string) => worktreesStand(home, run.id, path.relative(within, at));
+  const done: Worktrees = { removed: [], handedOff: [], gone: unlisted.filter((p) => !stands(p)), left: [] };
+  const removing = worktrees.filter((w) => handWorktree(run, place, w, done, stands));
   if (worktrees.length) removeListed(run, place, removing, done);
   const still = worktreeNames(home, run.id).map((name) => path.join(within, name));
   for (const at of still) if (!done.left.some((l) => l.path === at)) done.left.push({ path: at, unknown: true });
@@ -325,11 +325,17 @@ function removeWorktrees(home: string, run: RepositoryRun, steps: readonly StepS
 /**
  * Whether one of a repository run's worktrees is to be removed, adding to `done` what is not: one whose folder is gone is gone,
  * or pruned by the `remove`; one held (`heldWorktree`) is left with the place's command for it; one not clean is handed off first, and left
- * when its hand-off is refused, uncommitted, or does not answer.
+ * when its hand-off is refused, uncommitted, or does not answer. `stands` answers whether anything is at a worktree's path.
  */
-function handWorktree(run: RepositoryRun, place: RunPlaceRead, w: Held & { step: string }, done: Worktrees) {
+function handWorktree(
+  run: RepositoryRun,
+  place: RunPlaceRead,
+  w: Held & { step: string },
+  done: Worktrees,
+  stands: (at: string) => boolean,
+) {
   if (w.removable === 'gone') {
-    if (!lstatOf(w.path)) done.gone.push(w.path);
+    if (!stands(w.path)) done.gone.push(w.path);
     return false;
   }
   const hold = heldWorktree(w);

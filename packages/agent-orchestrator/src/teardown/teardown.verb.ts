@@ -10,7 +10,6 @@
  * dependencies cleared after an hour, ended or not (`clearIdleDeps`).
  */
 import { toGoCounted, toGoOf } from './to-go.ts';
-import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Clock, type Duration, Effect, Exit, type PubSub } from 'effect';
 import { NEVER_DAYS, type TeardownReason } from 'objects';
@@ -27,7 +26,7 @@ import { folderUnsettled, forgetGone, freedByRepo, judging, sized, type Judged, 
 import { paced, whyOf } from '../pace/paced.verb.ts';
 import { RunId } from '../record/record.model.ts';
 import type { EndedRow, TeardownFound, TeardownLooked, TranscriptsFound } from '../runs/index.ts';
-import { workFoldersOf, workStands } from '../store-files/paths.store.ts';
+import { workFoldersOf, workFoldersThere, workStands } from '../store-files/paths.store.ts';
 import { worktreesThere } from '../store-files/run-files.store.ts';
 import { foldersTold, transcriptsSwept, workFolderRemoved } from './folders.verb.ts';
 import { retentionOf, type Retention } from './retention.verb.ts';
@@ -134,8 +133,7 @@ const folderOf = (home: string, row: EndedRow, sweep: Pick<Sweep, 'works'>) =>
   sweep.works.has(row.id) ? (workFoldersOf(home, row.id)[0] ?? home) : path.join(home, 'worktrees', row.id);
 
 /** Whether the work folder of the run at `row` is there, or its removal began and left something. */
-const workLeft = (home: string, row: EndedRow) =>
-  workStands(home, row.id) || (row.work !== null && workFoldersOf(home, row.id).some((folder) => fs.existsSync(folder)));
+const workLeft = (home: string, row: EndedRow) => workStands(home, row.id) || (row.work !== null && workFoldersThere(home, row.id));
 
 /** The duties of `row` nobody was asked for yet: they are asked together, once it is owed. */
 const unasked = (row: EndedRow) => row.duties.some((duty) => duty.mark === 'idle');

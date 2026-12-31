@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 import { scratch } from 'test-kit/scratch';
-import { cardTexts, handedFolders, inputsCopied, runsReal, worktreesReal, worktreesStand } from './run-files.store.ts';
+import { cardTexts, cloneCacheMade, handedFolders, inputsCopied, runsReal, worktreesReal, worktreesStand } from './run-files.store.ts';
 
 const ROOT = scratch('wf-run-files-');
 const RUN = { id: 'r-1' };
@@ -61,4 +61,21 @@ test("a run's folder of worktrees stands as a link that leads nowhere", () => {
   fs.mkdirSync(path.join(home, 'worktrees'));
   fs.symlinkSync(path.join(home, 'nowhere'), path.join(home, 'worktrees', RUN.id));
   assert.equal(worktreesStand(home, RUN.id), true);
+});
+
+test('one worktree of a run stands as a link that leads nowhere, and not once it is gone', () => {
+  const { home } = seeded();
+  const at = path.join(home, 'worktrees', RUN.id, 'plan');
+  fs.mkdirSync(path.dirname(at), { recursive: true });
+  fs.symlinkSync(path.join(home, 'nowhere'), at);
+  assert.equal(worktreesStand(home, RUN.id, 'plan'), true);
+  fs.rmSync(at);
+  assert.equal(worktreesStand(home, RUN.id, 'plan'), false);
+});
+
+test("a clone's cache is made under the store's caches, and made again where it is there", () => {
+  const { home } = seeded();
+  assert.equal(cloneCacheMade(home, 'acme'), path.join(home, 'caches', 'acme'));
+  assert.equal(cloneCacheMade(home, 'acme'), path.join(home, 'caches', 'acme'));
+  assert.ok(fs.statSync(path.join(home, 'caches', 'acme')).isDirectory());
 });

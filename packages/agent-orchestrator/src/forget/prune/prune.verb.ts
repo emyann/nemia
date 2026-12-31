@@ -6,7 +6,7 @@
  */
 import { RunId } from '../../record/record.model.ts';
 import { runCacheRemoved, runWorktreesReal, worktreesThere } from '../../store-files/run-files.store.ts';
-import fs from 'node:fs';
+import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Cause, Effect, Exit } from 'effect';
 import { EngineService, type Engine } from '../../runtime-client.ts';
@@ -414,12 +414,14 @@ const marked = Effect.fnUntraced(function* (ready: Sized, now: string) {
  */
 const settle = Effect.fnUntraced(function* (r: Marked, removed: Pruning['worktrees'], freed: number | undefined) {
   const door = (yield* RunDoor).runs;
+  const home = yield* StoreRoot;
   const id = RunId.read(r.run.id);
   const current = yield* door.pruned(id);
   if (current === undefined) return;
   const untouched = isDeepStrictEqual(current, r.mine);
   const theirs = untouched ? r.base : current;
-  const gone = r.worktrees.length > 0 && r.worktrees.every((w) => !fs.existsSync(w.path));
+  const stands = (at: string) => worktreesThere(home, r.run.id, path.relative(r.within, at));
+  const gone = r.worktrees.length > 0 && r.worktrees.every((w) => !stands(w.path));
   const went = gone ? r.worktrees : removed;
   const at = removed.length ? r.now : (theirs?.at ?? r.now);
   if (went.length || freed !== undefined) yield* door.prune(id, markWith(theirs, went, freed, at, r.now));

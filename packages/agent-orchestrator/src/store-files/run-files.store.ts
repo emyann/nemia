@@ -3,7 +3,8 @@
  * step of a folder run works in (`runs/<id>/work/<step>`) and what is copied into it, the cache its walled commands keep, and the folder
  * its worktrees are in (`worktrees/<id>`), with `worktrees/.clearing`, where a `node_modules` waits to be removed. And where the folders
  * every run and every card are in really are, for a path told by its real one. Each function takes the store's root and the run's
- * names; a source it copies from is a person's file or a folder a step worked in, which its caller read.
+ * names; a source it copies from is a person's file or a folder a step worked in, which its caller read. Beside them, the cache a clone's
+ * installs keep, and the markdown files of the inbox, each listed, looked for, read and written by its path from the inbox.
  */
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -13,7 +14,9 @@ import type { Run } from '../record/record.ts';
 import { Conflict } from '../refusal/refusal.ts';
 import { GIVEN } from '../workspace/index.ts';
 import { resolved } from '../real-path/real-path.store.ts';
-import { artifactsDir, cardsDir, inboxDir, inputsDir, runCache, runsDir, workRoot } from './paths.store.ts';
+import { markdownIn } from '../frontmatter/markdown.store.ts';
+import { writeWhole } from '../whole-file/whole-file.store.ts';
+import { artifactsDir, cardsDir, cloneCache, inboxDir, inputsDir, runCache, runsDir, workRoot } from './paths.store.ts';
 
 /** The run whose files they are. */
 type Of = Pick<Run, 'id'>;
@@ -72,6 +75,37 @@ export const inboxReal = (home: string) => {
   } catch {
     return inboxDir(home);
   }
+};
+
+/**
+ * Every `*.md` file under the inbox, in order (`markdownIn`): none where the inbox is not a folder.
+ * @param home The store's root folder.
+ */
+export const inboxMarkdown = (home: string) => (isDirectory(inboxDir(home)) ? markdownIn(inboxDir(home)) : []);
+
+/**
+ * Whether anything is at a path from the inbox, a link followed.
+ * @param home The store's root folder.
+ * @param file The file's path from the inbox.
+ */
+export const inboxFileThere = (home: string, file: string) => fs.existsSync(path.join(inboxDir(home), file));
+
+/**
+ * The text of a file of the inbox; throws what the filesystem said where it is gone.
+ * @param home The store's root folder.
+ * @param file The file's path from the inbox.
+ */
+export const inboxFileText = (home: string, file: string) => fs.readFileSync(path.join(inboxDir(home), file), 'utf8');
+
+/**
+ * A text written whole over a file of the inbox (`writeWhole`), at the file's own mode.
+ * @param home The store's root folder.
+ * @param file The file's path from the inbox.
+ * @param text The text it is to hold.
+ */
+export const inboxFileWritten = (home: string, file: string, text: string) => {
+  const at = path.join(inboxDir(home), file);
+  writeWhole(at, text, { mode: fs.statSync(at).mode & 0o777 });
 };
 
 /** Where `at` really is, every link followed; its path as it is written where it does not resolve. */
@@ -201,6 +235,17 @@ export const runCacheMade = (home: string, id: string) => {
 };
 
 /**
+ * The cache the installs of a clone Nemia keeps fetch into, made where it is not there.
+ * @param home The store's root folder.
+ * @param name The clone's name in the caches.
+ */
+export const cloneCacheMade = (home: string, name: string) => {
+  const cache = cloneCache(home, name);
+  fs.mkdirSync(cache, { recursive: true });
+  return cache;
+};
+
+/**
  * A run's cache removed, there or not, off the thread.
  * @param home The store's root folder.
  * @param id The run's id.
@@ -232,11 +277,13 @@ export const worktreesReal = (home: string) => realAt(worktreesDir(home));
 export const runWorktreesReal = (home: string, id: string) => resolved(worktreesDir(home, id));
 
 /**
- * Whether anything is at a run's folder of worktrees, a link not followed: one that leads nowhere counts.
+ * Whether anything is at a run's folder of worktrees, or at one of them, a link not followed: one that leads nowhere counts.
  * @param home The store's root folder.
  * @param id The run's id.
+ * @param worktree The worktree's path from that folder, where one is asked of.
  */
-export const worktreesStand = (home: string, id: string) => fs.lstatSync(worktreesDir(home, id), { throwIfNoEntry: false }) !== undefined;
+export const worktreesStand = (home: string, id: string, worktree = '') =>
+  fs.lstatSync(path.join(worktreesDir(home, id), worktree), { throwIfNoEntry: false }) !== undefined;
 
 /**
  * The name of each entry of a run's folder of worktrees: none where it is gone.

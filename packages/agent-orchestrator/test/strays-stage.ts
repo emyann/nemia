@@ -22,11 +22,11 @@ export const DAY = 24 * 60 * 60 * 1000;
 /**
  * What `program` answers over the store `s` on `day`.
  * @param s The store.
- * @param engine The runtime's stand-in.
+ * @param engine The runtime, its stand-in unless a test means the real one.
  * @param day How many days after `FIRST` it is.
  * @param program What is run.
  */
-export const placedOn = <A, E, R>(s: Store, engine: TestEngine, day: number, program: Effect.Effect<A, E, R>) =>
+export const placedOn = <A, E, R>(s: Store, engine: Pick<TestEngine, 'layer'>, day: number, program: Effect.Effect<A, E, R>) =>
   Effect.runPromise(
     program.pipe(
       over(engineOf(engine.layer)),
@@ -39,11 +39,11 @@ export const placedOn = <A, E, R>(s: Store, engine: TestEngine, day: number, pro
 /**
  * A sweep of the disk, by a daemon started just before it unless it is handed what one remembers.
  * @param s The store.
- * @param engine The runtime's stand-in.
+ * @param engine The runtime, its stand-in unless a test means the real one.
  * @param day How many days after `FIRST` it is.
  * @param memory What the daemon's sweeps remember.
  */
-export const sweptOn = (s: Store, engine: TestEngine, day: number, memory = freshDiskMemory()) =>
+export const sweptOn = (s: Store, engine: Pick<TestEngine, 'layer'>, day: number, memory = freshDiskMemory()) =>
   placedOn(s, engine, day, diskOnce([], memory));
 
 /**

@@ -8,13 +8,14 @@ import { paced, whyOf } from '../pace/paced.verb.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { Clock, Effect, Metric, type Duration } from 'effect';
 import { RunDoor } from '../runs/runs.store.ts';
-import type { FolderMeasure } from '../store-files/index.ts';
+import { GIT_NAME, metIn, type FolderMeasure } from '../store-files/index.ts';
 import type { Holders, Transcript } from '../store-files/folders.store.ts';
 import { rootSpan } from '../meter/meter.verb.ts';
 import { runTasks } from '../record/record.ts';
 import { EngineService, HARNESSES, tried, type KeptReport } from '../runtime-client.ts';
-import { walk } from '../forget/prune/freed.store.ts';
+import { walk, type Tell } from '../forget/prune/freed.store.ts';
 import type { Answered } from '../forget/prune/prune.ts';
+import { straysSettled, type StoreMet, type StraysMemory } from '../store-files/strays.verb.ts';
 import { storeFree, storeRoots } from './disk.store.ts';
 import {
   entryKey,
@@ -23,6 +24,7 @@ import {
   foldersOf,
   kindsOf,
   largestOf,
+  mayStray,
   placeAt,
   placeIn,
   readingOf,
@@ -72,9 +74,10 @@ export const DISK_SPAN_KEYS = ['run', 'value'] as const;
  * What the sweeps of one daemon remember: the label sets of `disk.bytes` they said (`said`), so one that is gone is said at zero, and
  * what each root of a run at rest read when it was last walked, with the stamp of its run and the time (`tallies`, by path), which
  * a later sweep answers the root from while the stamp stands (`diskWalked`); and what was last handed of the folders of each run
- * (`handed`), so what has not changed is not handed again. Lost at a restart, every root is walked again.
+ * (`handed`), so what has not changed is not handed again; and what is remembered of the strays (`strays`). Lost at a restart, every root
+ * is walked again.
  */
-export type DiskMemory = { said: Set<string>; tallies: Map<string, DiskTally>; handed: Map<string, string> };
+export type DiskMemory = { said: Set<string>; tallies: Map<string, DiskTally>; handed: Map<string, string>; strays: StraysMemory };
 
 /**
  * What one walk read of one root, kept with the stamp of its run and when it was walked: `bytes`, `kinds`, `unread` and `read` as
@@ -95,7 +98,13 @@ type DiskTally = {
 type Folders = ReadonlyMap<string, FolderMeasure | null>;
 
 /** What a daemon's sweeps remember when it starts: nothing. */
-export const freshDiskMemory = () => ({ said: new Set(), tallies: new Map(), handed: new Map() }) satisfies DiskMemory;
+export const freshDiskMemory = () =>
+  ({
+    said: new Set(),
+    tallies: new Map(),
+    handed: new Map(),
+    strays: { askedAt: null, unlisted: false, unnamed: new Set() },
+  }) satisfies DiskMemory as DiskMemory;
 
 /** What one sweep answers: the reading, the runs it named, and what the walk cost, the names it read and the bursts it yielded. */
 type Measured = { reading: DiskReading; largest: DiskRun[]; names: number; bursts: number };
@@ -256,6 +265,52 @@ const foldersByRun = (roots: readonly DiskRoot[], read: readonly Folders[], owne
   return byRun;
 };
 
+/** What a sweep read, for what it met to be handed on. */
+type SweptStore = {
+  readonly holders: Holders;
+  readonly resting: ReadonlySet<string>;
+  readonly roots: readonly DiskRoot[];
+  readonly walking: readonly DiskRoot[];
+  readonly read: { readonly bytes: readonly number[]; readonly unread: readonly number[]; readonly read: readonly boolean[] };
+  readonly met: ReturnType<typeof metIn>;
+};
+
+/**
+ * What the sweep met, as the step that makes the files and their rows agree takes it: each run at rest whose own folder was walked now and
+ * read whole, and each that keeps files and has no folder any more; and the names no row named as the sweep began.
+ */
+const straysMet = Effect.fnUntraced(function* ({ holders, resting, roots, walking, read, met }: SweptStore) {
+  const { products } = yield* RunDoor;
+  const own = roots.flatMap((root) => (root.part === 'runs' && root.name !== undefined && holders.runs.has(root.name) ? [root.name] : []));
+  const there = new Set(own);
+  const walked = new Set(walking);
+  const whole = roots.filter(
+    (root, k) => root.part === 'runs' && walked.has(root) && read.read[k] === true && read.unread[k] === 0 && resting.has(root.name ?? ''),
+  );
+  const listed = there.size > 0 || holders.runs.size === 0;
+  const folderless = listed ? yield* products.keepers([...resting].filter((id) => !there.has(id))) : [];
+  const bytesOf = new Map(roots.map((root, k) => [root.path, read.bytes[k] ?? 0]));
+  const sizeOf = new Map(
+    roots.flatMap((root) => (root.name === undefined ? [] : [[`${root.part}/${root.name}`, bytesOf.get(root.path) ?? 0] as const])),
+  );
+  return {
+    listed,
+    bytes: read.bytes.reduce((sum, bytes) => sum + bytes, 0),
+    runs: [...whole.flatMap((root) => root.name ?? []), ...folderless].flatMap((id) => {
+      const stamp = holders.runs.get(id)?.stamp;
+      return stamp === undefined ? [] : [{ id, stamp, files: met.files.get(id) ?? new Map<string, never>() }];
+    }),
+    checkouts: met.checkouts,
+    names: met.names
+      .filter(({ kind, name }) => (kind === 'check-closeout' ? !holders.runOfTask.has(name) : !holders.runs.has(name)))
+      .map((one) =>
+        one.kind === 'check-closeout'
+          ? one
+          : { ...one, size: sizeOf.get(`${one.kind === 'run-folder' ? 'runs' : 'worktrees'}/${one.name}`) ?? null },
+      ),
+  } satisfies StoreMet;
+});
+
 /** What the walk of the store's roots reads: which root of no part said apart is asked, whose it is and whether its run is at rest. */
 const rootsAsked = (
   roots: readonly DiskRoot[],
@@ -277,6 +332,7 @@ const rootsRead = Effect.fnUntraced(function* (
   roots: readonly DiskRoot[],
   asked: ReturnType<typeof rootsAsked>,
   runOfTask: Holders['runOfTask'],
+  tell: Tell,
 ) {
   const now = yield* Clock.currentTimeMillis;
   const toWalk = new Set(diskWalked(asked, [...memory.tallies.values()], now, DISK_REST_EVERY));
@@ -284,6 +340,7 @@ const rootsRead = Effect.fnUntraced(function* (
   const walked = yield* walk(
     walking.map((root) => root.path),
     { kinds: walking.map(placeAt), kindIn: (place, name) => placeIn(place, name, runOfTask) },
+    tell,
   );
   const found = new Map(
     walking.map((root, at) => [
@@ -362,7 +419,16 @@ export const diskOnce = Effect.fn('diskOnce')(function* (answers: readonly Answe
     ...[...holders.runs].flatMap(([id, { atRest }]) => (atRest ? [id] : [])),
   ]);
   const owner = (root: DiskRoot) => (root.name === undefined ? undefined : runOf(root.name, runs.ids));
-  const { read, walking, names, bursts } = yield* rootsRead(memory, roots, rootsAsked(roots, owner, holders, resting), holders.runOfTask);
+  const met = metIn(home);
+  const { read, walking, names, bursts } = yield* rootsRead(
+    memory,
+    roots,
+    rootsAsked(roots, owner, holders, resting),
+    holders.runOfTask,
+    (at, place, is, size, writtenMs) => {
+      if (mayStray(place) || at.endsWith(`/${GIT_NAME}`)) met.tell(at, is, size, writtenMs);
+    },
+  );
   const at = new Date().toISOString();
   const taskFactories = new Map(answers.flatMap((a) => runTasks(a.run).map((taskId) => [taskId, runNamespace(a.run.factory)] as const)));
   const factoryOf = (taskId: string) => {
@@ -383,7 +449,23 @@ export const diskOnce = Effect.fn('diskOnce')(function* (answers: readonly Answe
     walked: new Set(walking.flatMap((root) => owner(root) ?? [])),
     transcripts: report === undefined ? undefined : transcriptsOf(report, holders.runOfTask),
   });
-  yield* Effect.annotateCurrentSpan({ names, bursts, roots: roots.length, walked: walking.length });
+  const strays = yield* straysMet({ holders, resting, roots, walking, read, met }).pipe(
+    Effect.flatMap((found) => straysSettled(memory.strays, found)),
+    Effect.catchCause((cause) =>
+      Effect.as(
+        Effect.logWarning(`the store's files could not be compared with their rows, and are by the next sweep: ${whyOf(cause)}`),
+        undefined,
+      ),
+    ),
+  );
+  yield* Effect.annotateCurrentSpan({
+    names,
+    bursts,
+    roots: roots.length,
+    walked: walking.length,
+    strays_found: strays?.found ?? 0,
+    strays_removed: strays?.removed ?? 0,
+  });
   return { reading, largest, names, bursts } satisfies Measured;
 });
 

@@ -248,6 +248,32 @@ export const PauseTimeoutWrite = Schema.Struct({
 }).annotate({ identifier: 'PauseTimeoutWrite' });
 export type PauseTimeoutWrite = typeof PauseTimeoutWrite.Type;
 
+/** `POST /api/strays/prune`'s body: the strays to remove, or none given to list them. */
+export const StraysPrune = Schema.Struct({
+  paths: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: 'Those to remove, each by its path as the list gives it. Left out, all are listed and nothing is removed.',
+    }),
+  ),
+}).annotate({ identifier: 'StraysPrune' });
+export type StraysPrune = typeof StraysPrune.Type;
+
+/** What `POST /api/strays/prune` answers: each stray found, or of those asked, when it goes and whether it was removed. */
+export const StraysPruned = Schema.Struct({
+  strays: Schema.Array(
+    Schema.Struct({
+      path: Schema.String.annotate({ description: "Where it is, from the store's root." }),
+      bytes: describedNumber('What it holds, in bytes; 0 where it was not read.'),
+      repository: Schema.Boolean.annotate({ description: 'Whether a git repository is in it, which Nemia never removes.' }),
+      goesAt: Schema.optionalKey(
+        Schema.String.annotate({ description: 'When Nemia removes it by itself, as an ISO 8601 time; absent where it waits on a person.' }),
+      ),
+      removed: Schema.Boolean.annotate({ description: 'Whether this call removed it.' }),
+    }),
+  ).annotate({ description: 'Each file or folder no run names that Nemia found; of those asked for, where any were.' }),
+}).annotate({ identifier: 'StraysPruned', description: 'The files and folders no run names that Nemia found.' });
+export type StraysPruned = typeof StraysPruned.Type;
+
 /** A person's word that the store's sessions may run with no wall: since when, whose, and why. */
 export const BareAllowed = Schema.Struct({
   at: Schema.String.annotate({ description: 'Since when sessions may run with no wall, as an ISO 8601 time.' }),
@@ -743,6 +769,14 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   HttpApiEndpoint.delete('resume', '/api/pause', { success: Resumed, error: [NotFound, InternalError] }).annotate(
     OpenApi.Description,
     "Lifts the store's pause: each parked session goes on as the same try, and the next pass files what waits. Answers Resumed, the pause lifted.",
+  ),
+  HttpApiEndpoint.post('pruneStrays', '/api/strays/prune', {
+    payload: StraysPrune,
+    success: StraysPruned,
+    error: [BadRequest, Forbidden, InternalError],
+  }).annotate(
+    OpenApi.Description,
+    "Lists the files and folders in the store that no run names, each with when Nemia removes it by itself or none where it waits on a person, as after a database is put back from an older copy. With paths, removes those of them that wait on a person; one that holds a git repository is left. The removal is refused to an agent's session (Forbidden, reason PersonOnly). Answers StraysPruned.",
   ),
   HttpApiEndpoint.get('wall', '/api/wall', { success: Wall, error: readErrors }).annotate(
     OpenApi.Description,

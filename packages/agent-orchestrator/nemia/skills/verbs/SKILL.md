@@ -786,7 +786,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                cancel a run: stop what it has in flight, and file nothing more
                                each tool's words: tools.md#cancel
                                on the port: cancel
-  nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]
+  nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes] | --strays [--yes]
                                free the space runs that are over hold: their worktrees, removed
                                through git, and nothing else — each run's record, branches and
                                files are kept, and it stays on nemia get runs, nemia decide and the board,
@@ -804,6 +804,11 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                --artifacts, nothing more of it can run.
                                A pruned run keeps what it froze, which goes only once the run is
                                deleted (nemia delete runs) and no other run names it.
+                               --strays, alone, lists the files in the store that no run names:
+                               each with the date Nemia removes it, or none where it waits on your
+                               word, as after its database is put back from an older copy. Those
+                               listed that wait are then removed. A folder that holds a git
+                               repository is left for you to remove.
                                each tool's words: tools.md#prune
                                on the port: prune
   nemia pause-timeout [<d>]

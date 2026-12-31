@@ -988,6 +988,8 @@ export const EVENT_REASONS = [
   'FoldersDue',
   'FoldersGone',
   'NemiaUnkept',
+  'StrayFilesFound',
+  'StrayFilesRemoved',
   'Ungranted',
   'Declined',
   'Applied',

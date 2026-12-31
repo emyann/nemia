@@ -50,7 +50,8 @@ of its kind, never from an older file that looks alike:
   the folder: a finished run's are answered from the rows, and a run's own read walks no folder of a step at work. A folder a run leaves
   behind has one row (`run_folders`, `folders.store.ts` its one writer) and no file in it any: a new kind of folder is a case of
   `runFolderOf` and its contract, found by `runFoldersThere`, and sized by the disk sweep's walk (`placeAt`, `src/disk/disk.ts`), never by a
-  walk of its own. A test that wants sizes calls `products.measured` with the stamp `products.holders()` answers.
+  walk of its own. Bytes no row names are a row of `strays` (`strays.store.ts` its one writer), found off that same walk, and what is done
+  with one is a law of `contracts/stray.contract.ts` first. A test that wants sizes calls `products.measured` with the stamp `products.holders()` answers.
 - **A test beside its file reaches the package's helpers one folder further up** (`../../test/door-walks.ts`), and the shared ones by the
   test kit's entries (`test-kit/scratch`, `test-kit/checkpoints`), never by a path.
 - **The store's root is a service, `StoreRoot` (`src/config/root.store.ts`), given where a program is composed** —

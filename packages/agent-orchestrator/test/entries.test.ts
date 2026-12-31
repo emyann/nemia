@@ -383,6 +383,7 @@ const PINNED: Record<string, string[]> = {
     'deniedOf',
     'deniedWords',
     'disallowBare',
+    'straysPruned',
     'dollars',
     'draftSteps',
     'dropFromInbox',

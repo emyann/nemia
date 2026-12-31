@@ -63,7 +63,6 @@ export const unkeptVerbs = () => ({
   sweep: unkept('sweep'),
   removeBody: unkept('removeBody'),
   compact: unkept('compact'),
-  strayRecords: unkept('strayRecords'),
 });
 
 /**

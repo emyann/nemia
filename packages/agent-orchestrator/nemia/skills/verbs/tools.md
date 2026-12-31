@@ -1266,7 +1266,7 @@ Its arguments:
 ## prune
 
 ```text
-  nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]
+  nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes] | --strays [--yes]
     free the space runs that are over hold: their worktrees, removed
     through git, and nothing else — each run's record, branches and
     files are kept, and it stays on nemia get runs, nemia decide and the board,
@@ -1284,6 +1284,11 @@ Its arguments:
     --artifacts, nothing more of it can run.
     A pruned run keeps what it froze, which goes only once the run is
     deleted (nemia delete runs) and no other run names it.
+    --strays, alone, lists the files in the store that no run names:
+    each with the date Nemia removes it, or none where it waits on your
+    word, as after its database is put back from an older copy. Those
+    listed that wait are then removed. A folder that holds a git
+    repository is left for you to remove.
 ```
 
 Lets go of what a run no longer needs: its lines, its worktrees and its files, keeping what cannot go yet with why; with preview, lists what it would free and removes nothing. Answers RunPruned.

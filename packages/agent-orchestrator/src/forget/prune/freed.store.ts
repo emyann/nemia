@@ -54,8 +54,14 @@ type Tally = {
   read: boolean;
 };
 
-/** What the walk has counted so far (`Walk`'s cost), and every inode with names still to meet. */
-type Walked = { names: number; bursts: number; readonly linked: Map<string, Linked> };
+/**
+ * What a walk tells of each name it read, as it reads it: its path, its kind, what it is, its link not followed, and its size and the time
+ * it was last written, in whole milliseconds. A name that did not read is not told.
+ */
+export type Tell = (at: string, kind: string, is: 'folder' | 'file' | 'other', size: number, writtenMs: number) => void;
+
+/** What the walk has counted so far (`Walk`'s cost), every inode with names still to meet, and whom it tells of each name. */
+type Walked = { names: number; bursts: number; readonly linked: Map<string, Linked>; readonly tell: Tell | undefined };
 
 /** A folder still to read, of the folder asked whose count is `tally`, and its kind. */
 type Inside = { readonly dir: string; readonly tally: Tally; readonly kind: string };
@@ -85,6 +91,13 @@ function counted(at: string, tally: Tally, kind: string, walked: Walked) {
   if (!stat) return undefined;
   const bytes = Number(stat.blocks * BLOCK);
   const files = filesIn(tally, kind);
+  walked.tell?.(
+    at,
+    kind,
+    stat.isDirectory() ? 'folder' : stat.isFile() ? 'file' : 'other',
+    Number(stat.size),
+    Math.max(0, Number(stat.mtimeMs)),
+  );
   if (stat.isFile()) {
     files.size += Number(stat.size);
     files.files += 1;
@@ -146,11 +159,12 @@ const burstEnded = (walked: Walked) => {
  *
  * @param dirs The folders walked together, each an absolute path.
  * @param sort How each name's kind is told.
+ * @param tell Whom the walk tells of each name it read, nobody where not given.
  * @returns What they hold, by kind too, what did not read and what the walk cost.
  */
-export const walk = Effect.fn('walk')(function* (dirs: readonly string[], sort?: Sort) {
+export const walk = Effect.fn('walk')(function* (dirs: readonly string[], sort?: Sort, tell?: Tell) {
   const tallies: Tally[] = [];
-  const walked: Walked = { names: 0, bursts: 0, linked: new Map() };
+  const walked: Walked = { names: 0, bursts: 0, linked: new Map(), tell };
   const kindIn = sort?.kindIn ?? ((kind: string) => kind);
   const inside: Inside[] = [];
   for (const [index, dir] of dirs.entries()) {

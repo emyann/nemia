@@ -1819,6 +1819,11 @@
       "type": "RunFolderKind"
     },
     {
+      "term": "Stray",
+      "meaning": "bytes in a place of the store Nemia writes that no row names: a file in a step's files folder, a check's closeout, the folder or the worktrees of a run with no row, or a transcript in a factory's harness folder that no task names. Found by the disk sweep and kept as a row of `strays`; removed 7 days after the feed said it, or on a person's word (`nemia prune --strays`) where a whole run's folder is among them or they are more than a small share of the store. A git checkout is never removed. What is done with one is `strayFate`'s (`packages/agent-orchestrator/contracts/stray.contract.ts`).",
+      "type": "StrayKind"
+    },
+    {
       "term": "Work left",
       "meaning": "what a folder step left in its work folder as it signed off: how many files and their size, those the run gave it and those a files folder holds left out (`isLeftBehind`, `packages/agent-orchestrator/src/store-files/left.ts`). The step succeeds all the same, and says it as a warning."
     },

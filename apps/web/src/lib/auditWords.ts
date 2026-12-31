@@ -4,7 +4,7 @@
  * not go through is said as tried. Beside it, who made it (`auditBy`), an edit made outside Nemia, which names nobody (`outsideSaid`), and
  * the days a list of entries falls on (`auditDays`). Pure.
  */
-import { auditAt, type AuditEntry, type AuditEvent, type OutsideEdit } from 'objects';
+import { actorWords, auditAt, type AuditEntry, type AuditEvent, type OutsideEdit } from 'objects';
 import { dayKey } from './runWords.ts';
 
 /** What was done, as it is said once done; the key is how it is said of a write that did not go through. */
@@ -301,6 +301,7 @@ export function auditBy(event: AuditEvent) {
   const { actor, user } = event;
   if (actor === undefined) return { who: user.username === 'system:anonymous' ? 'Someone unknown' : user.username, through: null };
   if (actor.kind === 'user') return { who: actor.user ?? 'owner', through: actor.token === undefined ? null : `on ${actor.token}` };
+  if (actor.kind === 'factory') return { who: actorWords(actor), through: null };
   return { who: actor.agent ?? 'An agent', through: actor.run === undefined ? null : `from ${actor.run}` };
 }
 

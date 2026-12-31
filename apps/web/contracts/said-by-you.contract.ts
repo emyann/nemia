@@ -23,6 +23,10 @@ const saidByYouSpec = spec<(actor: Actor | null, me: string | null) => boolean>(
       description: 'Words an agent said are never the viewer’s, one that bears their name included',
       condition: ({ input: [actor], output }) => actor === null || actor.kind !== 'agent' || !output,
     },
+    aFactorysAreNeverYours: {
+      description: 'Words a factory said are never the viewer’s, whoever they are and whether or not the api has named them',
+      condition: ({ input: [actor], output }) => actor === null || actor.kind !== 'factory' || !output,
+    },
     yoursWhereNobodyIsNamed: {
       description: 'A person’s words with nobody named on them, or read by a viewer the api has not named, read as the viewer’s',
       condition: ({ input: [actor, me], output }) => (actor !== null && (me !== null || actor.kind !== 'user')) || output,

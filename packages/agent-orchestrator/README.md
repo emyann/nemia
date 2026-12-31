@@ -772,7 +772,8 @@ an agent is given; what follows is where each lives in this package.
   upgrade merges it as text). `nemia factory words <name> --rules <path>` writes them (`--rules -` reads stdin), `nemia factory words
   <name>` prints them (and the instruction), and `--clear-rules` removes them; the factory's Settings on the board reads, writes and clears them through the same
   command. A frontmatter block written by hand, a link or a folder in the file's place stops a start in the factory, naming the file.
-  `nemia start` freezes them with every step of the run (`StepAgent.factoryRules`). `NEMIA.md` is another file, Nemia's: no step is
+  `nemia start` freezes them with every step of the run (`StepAgent.factoryRules`), and a session at work is told once what an edit
+  of them changed (*A session at work is told its factory's new rules*, below). `NEMIA.md` is another file, Nemia's: no step is
   told it (*A factory's instruction*, below).
 - **The step's policy** is the step's own words and keys; a step's `skills:` adds skills to its agent's, and takes none away (below).
 
@@ -2301,6 +2302,24 @@ its own, and everything below reads the words back off the engine's view of the 
   message with its time, fenced, before `## Your answer`. Words kept before that session began are left out: they were in
   its brief. A new session (`--fresh`, or a continue with nothing to
   continue) is handed none, as it is handed none of the last one's conversation: say it again with `--message`.
+- **A session at work is told its factory's new rules**, once for each change of them, by the pass over its run (`tellRules`,
+  `src/rules-told/`), through the same `say`, with the factory as its `actor`: no person and no agent says it. It reads the lines
+  that moved, as a diff, or the rules whole where the diff says no less. Which rules it is owed is proved
+  (`contracts/rules-owed.contract.ts`): the file as it stands where the factory follows revisions; where it is pinned, those the run
+  took, so an edit tells its sessions nothing until `nemia refresh <run>`. A step filed after the edit is told nothing, since its
+  prompt holds the new rules, nor is one that waits at a gate, a step on a remote agent, a command node, which runs no session, or a run called off. What a session holds is
+  its frozen step's rules until it is told others or the step is rendered again, then the record's `rulesHeld`, kept with its task. A pass
+  killed between the words and the record finds the same words last on the task's journal and only writes the record.
+  - A pass waits for no session: one just started, which the engine would look for (`SAY_LOOKS_MS`), is told by a later pass, and
+    one whose task has begun no attempt has the words kept for its brief. A pass tells four at most, over every run
+    (`TELLINGS_A_PASS`), and the ones after it the rest, a second apart. A session that could not be told counts, is marked
+    (`rulesHeld.untoldAt`) and is asked again 30 s later (`TELL_FAILED_MS`), so the sessions that can be told are reached meanwhile.
+  - A harness with no way in (`codex`) is asked once for the same rules; its next filing holds them.
+  - It is counted apart, `told new rules 1×` in `wf get runs`, is one line in `wf decide`, and is left out of the next
+    try's and round's brief, whose prompt holds the rules.
+  - The person's custom instructions and the step's policy are not told: the first are one person's words, not the factory's, and the
+    second changes with keys a running session cannot take (its fence, its checks, its closeout). Both reach the next filing.
+  - Told is not read, as for any words: a rule that must hold is a fence or a check.
 - **On the board**, the session page (`/runs/<run>/steps/<step>/session`) has a prompt box under the conversation. It posts to
   `POST /api/namespaces/:namespace/runs/:runId/steps/:step/say`, guarded as the retry route is, which calls this verb: a refusal shows under the
   box as the package or the engine words it, and words typed while a message is being said are kept. The step's detail
@@ -2309,7 +2328,7 @@ its own, and everything below reads the words back off the engine's view of the 
   The box is open while the step waits to begin, filed or not, and closed, with the reason, between two tries, on a run called off
   or pruned, and once the session is over. `said` also carries, first, the words kept before the step was filed, on its first try
   alone (`keptBefore`), so they are shown after a reload. Each says who said it as data (`actor`): the board says `You said` of
-  the viewer's own, and draws anyone else's under their name.
+  the viewer's own, draws anyone else's under their name, and heads a factory's `Factory`.
 
 ### A step's lifecycle
 
@@ -6003,6 +6022,9 @@ holding a concurrency slot forever.
 | `src/tick/tick.verb.ts` | a step over the runs it is given, or every run not finished: the engine's pass and the queued tasks it reported admitted, the runs reconciled (`tickStep`), and `tickRun`, the step over every open run |
 | `src/tick/advance.verb.ts` | a pass over one run (`advanceRun`), which writes its record, and what a pass filed and never wrote down, adopted |
 | `src/tick/file.verb.ts` | what a pass files a step with: the first steps given what the runs they waited on and read concluded (`handedOf`), and the step as it is told (`toldOf`) |
+| `src/rules-told/rules-told.ts`, `rules-told.verb.ts` | the rules of its factory a session at work is owed (`rulesOwed`), when it can be told with no wait (`tellAt`) and in what words (`rulesWords`), pure; and the pass's telling of them, a few sessions a pass (`tellRules`) |
+| `src/line-diff/patch.ts` | the unified diff between two texts (`patchOf`), cut past a bound, which the audit log and a telling of rules draw — pure |
+| `src/frozen/rules.store.ts` | the text of rules a session was told, kept in the frozen store by its digest (`rulesFilesOf`, `rulesKept`) |
 | `src/cap/cap.verb.ts` | the runs the cap on runs in flight holds between passes (`runSlots`) |
 | `src/meter/meter.verb.ts` | the engine metered, each verb counted in its phase (`meteredEngine`), and a pass's cost (`costOf`) |
 | `src/cancel/cancel.verb.ts`, `src/retry/retry.verb.ts`, `src/gate/gate.verb.ts`, `src/say/say.verb.ts`, `src/wait/wait.verb.ts`, `src/round/round.verb.ts` | what a person asks of a run: the programs `cancelRun`, `retryRun`, `approveRun`, `sayRun`, `roundRun`, `acceptRun`, `hold`, `unhold` and `release` (`src/wait/release.verb.ts`) |

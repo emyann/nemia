@@ -15,7 +15,7 @@ import { Who } from '@/components/conversation/Said';
 import { mark } from '@/lib/conversation';
 import { container } from 'ui/facts/meaning';
 import { closeoutOf, type Shown, type ToolCall } from '@/lib/transcript';
-import { Button } from 'ui/ds';
+import { Button, focusRing } from 'ui/ds';
 import type { SessionOwn as Own } from '@/lib/sessionItems';
 import { cn } from '@/lib/utils';
 import { SaidAway } from './saidAway';
@@ -49,20 +49,23 @@ function Brief({ text, marks }: { text: string; marks: string }) {
 const STANDS = { kept: 'kept until it starts', before: 'before it started', running: 'while it ran' } as const;
 
 /** The mark words are drawn under, by whose they are. */
-const WHOSE = { you: 'told', person: 'told-person', agent: 'told-peer' } as const;
+const WHOSE = { you: 'told', person: 'told-person', agent: 'told-peer', factory: 'told-factory' } as const;
 
-/** Whose words they are, as their heading says it. */
-const whoSaid = (who: Shown['who']) =>
-  who.kind === 'you' ? 'You said' : who.kind === 'person' ? `${who.name} said` : `${who.name} · agent`;
+/** Whose words they are, as their heading says it; the factory's own words name it. */
+const whoSaid = (who: Shown['who']) => {
+  if (who.kind === 'you') return 'You said';
+  if (who.kind === 'factory') return 'Factory';
+  return who.kind === 'person' ? `${who.name} said` : `${who.name} · agent`;
+};
 
 type ToldProps = { told: Extract<Own, { what: 'told' }>; marks: string };
 
 /**
  * What was said to the step, off the run's record and the engine's journal, with where it stands, when it was said and — once the
  * session's transcript shows it reaching it — that it is in its conversation. The viewer's words at the right, as the family draws a
- * person's (`You said, while it ran`); another person's or an agent's at the left in a ring, under their name, as the family draws another
- * agent's (`Peer`), never as the viewer's. Drawn once: the session's own line for them is taken out (`heardIn`). The words as given, not
- * as markdown: they are on the record as typed.
+ * person's (`You said, while it ran`); another person's, an agent's or the factory's at the left in a ring, under who it is, as the
+ * family draws another agent's (`Peer`), never as the viewer's. Drawn once: the session's own line for them is taken out (`heardIn`).
+ * The words as given, not as markdown: they are on the record as typed. Past the bubble's height they scroll in it, by the keyboard too.
  */
 function Told({ told, marks }: ToldProps) {
   const which = WHOSE[told.who.kind];
@@ -86,8 +89,13 @@ function Told({ told, marks }: ToldProps) {
       </Who>
       <div
         {...mark(marks, 'bubble', which)}
+        role="group"
+        aria-label={whoSaid(told.who)}
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls is reached by the keyboard
+        tabIndex={0}
         className={cn(
           'max-h-72 max-w-full overflow-y-auto px-3.5 py-2.5 break-words whitespace-pre-wrap text-body-medium text-on-surface ring-1 ring-inset',
+          focusRing(),
           yours ? 'ring-outline-variant' : 'ring-outline',
         )}
       >

@@ -36,12 +36,13 @@ export const frozenKey = (hex: string) => FROZEN_PREFIX + hex;
 /** The fields of a run's record that name frozen content. */
 type FrozenFields = Pick<
   Run,
-  'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'frozenHome' | 'agentFiles' | 'stepsFiles' | 'stepFolders'
+  'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'frozenHome' | 'agentFiles' | 'stepsFiles' | 'stepFolders' | 'steps'
 >;
 
 /**
  * The digests a run's record names, as `frozenKeysOf` reads them: none of its agents where it does not hold `agentFiles`, which is the
- * mark of a record kept in the frozen store. With its agents go the folders its steps hold of their own (`stepFolders`).
+ * mark of a record kept in the frozen store. With its agents go the folders its steps hold of their own (`stepFolders`) and the rules
+ * their sessions hold (`rulesHeld`).
  * @param run The run, or the fields of it that name frozen content.
  */
 const frozenNamedOf = (run: FrozenFields) =>
@@ -57,6 +58,7 @@ const frozenNamedOf = (run: FrozenFields) =>
         : [
             ...Object.values(run.agentFiles),
             ...Object.values(run.stepFolders ?? {}).flatMap((own) => [own.workflowFiles ?? [], own.carriedFiles ?? []].flat()),
+            ...Object.values(run.steps).flatMap(({ rulesHeld }) => (rulesHeld ? [rulesHeld.files, rulesHeld.refused ?? []].flat() : [])),
           ],
   }) satisfies FrozenNamed;
 

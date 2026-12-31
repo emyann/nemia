@@ -13,6 +13,9 @@ export type ServerKind = (typeof SERVER_KINDS)[number];
 /** A variable given a key of one of the factory's Secrets, as typed. */
 export type SecretDraft = { as: string; name: string; key: string };
 
+/** An environment as typed: its plain variables, a line each, and those given from a Secret. */
+export type EnvDraft = { readonly env: string; readonly secrets: readonly SecretDraft[] };
+
 /** The form's fields as typed, both kinds' at once, so a change of kind loses none. */
 export type ServerDraft = {
   kind: ServerKind;
@@ -131,7 +134,7 @@ const linesOf = (text: string) => text.split(/\r?\n/).filter((line) => line.trim
  * The environment `draft` writes, one `NAME=value` a line; null where a line is none.
  * @param draft The form's fields.
  */
-export const envOf = (draft: ServerDraft) => {
+export const envOf = (draft: Pick<EnvDraft, 'env'>) => {
   const read = linesOf(draft.env).map(pairOf);
   const whole = read.filter((one) => one !== null);
   return whole.length === read.length ? Object.fromEntries(whole.map(([name, value]) => [name, textOf(value)])) : null;
@@ -141,7 +144,7 @@ export const envOf = (draft: ServerDraft) => {
  * The variables `draft` gives from a Secret, a row left blank not counted; null while one is unfinished, or named twice.
  * @param draft The form's fields.
  */
-const secretEnvOf = (draft: ServerDraft) => {
+const secretEnvOf = (draft: EnvDraft) => {
   const rows = draft.secrets
     .map(({ as, name, key }) => ({ as: as.trim(), name: name.trim(), key: key.trim() }))
     .filter(({ as, name, key }) => as + name + key !== '');
@@ -151,6 +154,29 @@ const secretEnvOf = (draft: ServerDraft) => {
     taken.add(as);
   }
   return Object.fromEntries(rows.map(({ as, name, key }) => [as, { valueFrom: { secretKeyRef: { name, key } } }]));
+};
+
+/**
+ * An environment as typed: its plain variables a line each, and a row for each given from a Secret.
+ * @param env The environment, by name; undefined for none.
+ */
+export const envDraftOf = (env: Readonly<Record<string, EnvValue>> | undefined) =>
+  ({ env: plainLines(env).join('\n'), secrets: partsOf(env).secrets }) satisfies EnvDraft as EnvDraft;
+
+/**
+ * The environment `draft` says: whole where all of it reads; else with each row as it is typed, so what checks the save refuses the one
+ * unfinished and nothing typed is dropped in silence.
+ * @param draft The fields as typed.
+ */
+export const envTyped = (draft: EnvDraft) => {
+  const plain: Readonly<Record<string, EnvValue>> = envOf(draft) ?? {};
+  const rows = draft.secrets.filter(({ as, name, key }) => (as + name + key).trim() !== '');
+  return {
+    ...plain,
+    ...Object.fromEntries(
+      rows.map(({ as, name, key }) => [as.trim(), { valueFrom: { secretKeyRef: { name: name.trim(), key: key.trim() } } }]),
+    ),
+  } satisfies Record<string, EnvValue>;
 };
 
 /** What the fields of a remote server record; null while one it needs is missing or says no transport. */

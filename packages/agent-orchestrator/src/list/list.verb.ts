@@ -91,7 +91,7 @@ export type ListReadingHow = {
    * whether the program that holds a late duty runs; left out, a row says no more than that one is waited for.
    */
   programs?: readonly ProgramStanding[] | undefined;
-  /** Where the Secrets of the run's factory stand (`secretsStanding`), for a run that may wait on one; left out, no row says a key awaited. */
+  /** Where the Secrets of the run's factory stand (`secretsStanding`), where it may wait on one; left out, no row says a key awaited. */
   secrets?: SecretsStanding | undefined;
 };
 

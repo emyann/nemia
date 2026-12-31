@@ -18,6 +18,23 @@ export default meta;
 
 type Story = StoryObj<typeof StepOverview>;
 
+/** At a phone's width: each Secret's names wrap whole, a check's said after its key. */
+export const Narrow: Story = {
+  render: (args) => (
+    <StepGround width={328}>
+      <StepOverview {...args} />
+    </StepGround>
+  ),
+  play: async ({ canvasElement }) => {
+    const rows = [...canvasElement.querySelectorAll<HTMLElement>('[data-step-secret]')];
+    await expect(rows.map((row) => row.textContent)).toEqual([
+      'GITHUB_TOKENgithub/token',
+      'REGISTRY_TOKENregistry/publish-tokencheck push',
+    ]);
+    for (const row of rows) await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  },
+};
+
 /** The layers in order, the checks in order with the condition marked, and the file's press opens the File tab. */
 export const Told: Story = {
   play: async ({ canvasElement, args, userEvent }) => {

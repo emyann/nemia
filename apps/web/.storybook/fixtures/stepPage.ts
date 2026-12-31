@@ -97,10 +97,12 @@ export const REVIEW: StepRead = {
     { key: 'model', value: 'sonnet', from: 'step', agentValue: 'opus' },
     { key: 'effort', value: 'high', from: 'agent', agentValue: null },
   ],
+  secrets: [{ as: 'GITHUB_TOKEN', name: 'github', key: 'token' }],
   checks: {
     chain: ['probe', 'parts', 'pictures', 'push', 'local', 'ci'].map((name, i) => ({
       name,
       condition: name === 'ci' ? 'ci' : null,
+      secrets: name === 'push' ? [{ as: 'REGISTRY_TOKEN', name: 'registry', key: 'publish-token' }] : [],
       after: i === 0 ? [] : [['probe', 'parts', 'pictures', 'push', 'local'][i - 1] ?? ''],
     })),
     retries: 2,
@@ -116,6 +118,7 @@ export const NO_AGENT: StepRead = {
   layers: { ...REVIEW.layers, agent: null, instructions: null, custom: null, agentSkills: [] },
   shares: { agent: null, step: { skills: [], mcp: [], rules: [] } },
   settings: [],
+  secrets: [],
   checks: { chain: [], retries: null, failurePolicy: [] },
   recentRuns: [],
 };

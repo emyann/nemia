@@ -30,6 +30,7 @@ const INSTALLS = {
   runs: ['carried file cast.ts'],
   roles: [],
   servers: [],
+  secrets: [],
   steps: ['changes cast/pour', 'changes cast/pack'],
   reads: ['smith'],
   settings: [],

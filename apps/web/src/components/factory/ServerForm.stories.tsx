@@ -74,7 +74,7 @@ export const LocalWithSecret: Story = {
     const form = await localChosen(canvasElement);
     await userEvent.type(form.getByRole('textbox', { name: 'Package' }), '@acme/notes');
     await userEvent.type(form.getByRole('textbox', { name: 'Version' }), '1.2.3');
-    await userEvent.click(form.getByRole('button', { name: 'Use a secret' }));
+    await userEvent.click(form.getByRole('button', { name: 'Add a secret' }));
     await userEvent.type(form.getByRole('textbox', { name: 'Variable' }), 'TOKEN');
     await expect(form.getByRole('button', { name: 'Record' })).toBeDisabled();
     await userEvent.type(form.getByRole('textbox', { name: 'Secret' }), 'github');

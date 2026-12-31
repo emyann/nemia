@@ -32,7 +32,8 @@ import { cloneTarget } from '../clones/clones.ts';
 import { volumeRefusal } from '../volume/volume.ts';
 import { isDirectory, runId } from '../../record/record.store.ts';
 import { firstPiece } from '../../piece/piece.ts';
-import { FileDoor, fileText } from '../../start/files.store.ts';
+import { uploadText } from '../../store-files/upload-files.store.ts';
+import { Uploads } from '../../store-files/uploads.store.ts';
 import { leftSecretsCleared } from '../../secret/object.verb.ts';
 import { skillListsWritten } from '../../skills/skill-list.verb.ts';
 import {
@@ -135,7 +136,7 @@ const SEND_AGAIN = `save the export of the other store (its factory_export, or n
  * @param file The File's id, as its upload answered it.
  */
 export const factoryExportSent = Effect.fn('factoryExportSent')(function* (file: string) {
-  const held = yield* (yield* FileDoor).files.read(SENT_TO, file);
+  const held = yield* (yield* Uploads).uploads.read(SENT_TO, file);
   if (held === undefined)
     return yield* Effect.fail(
       new NotFound({
@@ -143,7 +144,7 @@ export const factoryExportSent = Effect.fn('factoryExportSent')(function* (file:
         details: { causes: [{ reason: 'FieldValueNotFound', field: 'payload.file' }] },
       }),
     );
-  const text = yield* tried(() => fileText(held.path));
+  const text = yield* tried(() => uploadText(held));
   const sent = Schema.decodeUnknownOption(Schema.fromJsonString(FactoryExport))(text);
   if (Option.isNone(sent))
     return yield* Effect.fail(

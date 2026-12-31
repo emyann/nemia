@@ -26,7 +26,7 @@ import { ideaFactory, type InboxCard } from './inbox.ts';
 import { addToInbox, dropFromInbox, queueInInbox, type InboxDropped, type InboxQueued } from './inbox.store.ts';
 import { howOf } from '../summary/how.verb.ts';
 import { attachToCard, type CardReplaced, detachFromCard, filesKept } from '../card-write/card-write.verb.ts';
-import { FileDoor } from '../start/files.store.ts';
+import { Uploads } from '../store-files/uploads.store.ts';
 import { resendCard, resendRun, type Resent } from './resend.verb.ts';
 
 /**
@@ -187,7 +187,7 @@ export const INBOX_RM: Handled<InboxDropped, InboxRmInput> = {
   input: InboxRmInput,
   handler: ({ name }) =>
     dropFromInbox(name).pipe(
-      Effect.tap((dropped) => (dropped.removed ? Effect.flatMap(FileDoor, (door) => door.files.pruned(Date.now())) : Effect.void)),
+      Effect.tap((dropped) => (dropped.removed ? Effect.flatMap(Uploads, (door) => door.uploads.pruned(Date.now())) : Effect.void)),
     ),
 };
 

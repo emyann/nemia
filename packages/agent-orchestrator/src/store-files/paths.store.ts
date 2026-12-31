@@ -29,6 +29,22 @@ export const runsDir = (home: string) => path.join(home, 'runs');
 export const inboxDir = (home: string) => path.join(home, 'inbox');
 
 /**
+ * The folder the uploads are kept in, or that of one namespace's: `files/<namespace>/<id>` for the bytes of one.
+ * @param home The store's root folder.
+ * @param namespace The namespace, a factory's name or `default`; the folder of them all where it is left out.
+ */
+export const uploadsDir = (home: string, namespace?: string) =>
+  namespace === undefined ? path.join(home, 'files') : path.join(home, 'files', namespace);
+
+/**
+ * Where the bytes of one upload are kept.
+ * @param home The store's root folder.
+ * @param namespace The upload's namespace.
+ * @param id The upload's id.
+ */
+export const uploadFile = (home: string, namespace: string, id: string) => path.join(uploadsDir(home, namespace), id);
+
+/**
  * The directory `nemia start --input` copies a run's files into: the run's own, beside its artifacts and outside every workspace, so a file
  * a person gave the run reaches each step without riding a branch. Named on each brief (`inputsLine`) with the names on the record.
  *
@@ -629,16 +645,4 @@ export const workFilesNow = async (home: string, id: string, folder: string, ste
     file: { ...file, given: rel.startsWith(`${GIVEN}/`) },
     copies: kept.flatMap((there) => there.get(rel) ?? []),
   }));
-};
-
-/**
- * The file a File's record of `namespace` names, as it stands: where it is, its text and its mode; undefined where it is not there.
- * @param home The store's root folder.
- * @param namespace The namespace, a factory's name or `default`.
- * @param id The File's id.
- */
-export const keptText = (home: string, namespace: string, id: string) => {
-  const file = path.join(home, 'files', namespace, id);
-  if (!fs.existsSync(file)) return undefined;
-  return { file, text: fs.readFileSync(file, 'utf8'), mode: fs.statSync(file).mode & 0o777 };
 };

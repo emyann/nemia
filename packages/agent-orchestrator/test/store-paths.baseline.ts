@@ -53,10 +53,6 @@ export const STORE_PATHS_BASELINE: Readonly<Record<string, { readonly sites: num
     why: 'the files folder and the request of a node that runs a script',
   },
   'packages/agent-orchestrator/src/setup/setup.verb.ts': { sites: 1, why: "whether a step's worktree is there" },
-  'packages/agent-orchestrator/src/start/files.store.ts': {
-    sites: 17,
-    why: 'the bytes of the Files a person uploads, and the ones of before Files had rows',
-  },
   'packages/agent-orchestrator/src/start/start.verb.ts': { sites: 4, why: 'the inputs and the cards a start copies beside its run' },
   'packages/agent-orchestrator/src/stats/stats.verb.ts': { sites: 1, why: "a frozen skill's text, weighed" },
   'packages/agent-orchestrator/src/teardown/teardown.verb.ts': { sites: 2, why: "whether a run's worktrees are there" },

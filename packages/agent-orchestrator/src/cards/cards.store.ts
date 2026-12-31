@@ -225,7 +225,7 @@ const raced = (name?: string) => (err: KeyRefused) =>
     message: `${err.key} was written by another while it was written here: run again.`,
   }) satisfies Refusal as Refusal;
 
-/** Every File id written in a card's text, as the File door's prune finds a card's. */
+/** Every File id written in a card's text, as the uploads' prune finds a card's. */
 const FILE_IDS = new RegExp(`${FILE_ID_PREFIX}[0-9a-f]{32}`, 'g');
 
 /** The live Files of `tx` whose id `text` names, by namespace and name: what the card's `card_files` rows hold. */

@@ -575,16 +575,9 @@ export {
 } from './template/object/applied-template.verb.ts';
 export { cardRepoRefusal, concludedOf, START, StartInput, startedFacts } from './start/commands.verb.ts';
 export { sentInputRefusal, sentInputsRemoved, sentInputsWritten, type SentInput } from './start/sent.store.ts';
-export {
-  FileDoor,
-  fileBytes,
-  fileKey,
-  filesDir,
-  type FileBegun,
-  type FileDoorShape,
-  type FileHeld,
-  type FilePointed,
-} from './start/files.store.ts';
+export { uploadBytes } from './store-files/upload-files.store.ts';
+export { Uploads } from './store-files/uploads.store.ts';
+export type { UploadBegun, UploadHeld } from './store-files/uploads.ts';
 export { INBOX_ADD, INBOX_ATTACH, INBOX_DETACH, INBOX_QUEUE, INBOX_RESEND, INBOX_RM, RESEND } from './inbox/commands.verb.ts';
 export { factoryInstruction, factoryRules, type FactoryInstruction, type FactoryRules } from './factory/words.verb.ts';
 export { FACTORY_WORDS, type FactoryWords } from './factory/words.verb.ts';

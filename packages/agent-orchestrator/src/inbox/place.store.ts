@@ -3,16 +3,15 @@
  * a card carries (`cardFilesAt`). Beneath the verbs: it imports no engine and no verb, so the verbs that start runs (`inbox.verb.ts`,
  * `send/send.verb.ts`) share it with no import between them.
  */
-import path from 'node:path';
 import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE, type StatusDetails } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { workflowFolder } from '../folder/folder.store.ts';
 import { unattachedRefusal, wiredRepo, type Factory } from '../factory/factory.ts';
-import { inboxDir } from '../store-files/paths.store.ts';
+import { inboxDir, uploadFile } from '../store-files/paths.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { type RefusedCall, unofferedFixes } from '../fixes/index.ts';
-import { FileDoor, filesDir } from '../start/files.store.ts';
+import { Uploads } from '../store-files/uploads.store.ts';
 import { WorkflowError } from '../step/step.ts';
 import type { InboxCard } from './inbox.ts';
 
@@ -91,8 +90,8 @@ function cardWorkflow(home: string, name: string, card: InboxCard | undefined, r
  */
 export const cardFilesAt = Effect.fnUntraced(function* (home: string, card: Pick<InboxCard, 'factory' | 'files'>) {
   const at = card.factory ?? DEFAULT_NAMESPACE;
-  const door = yield* FileDoor;
+  const door = yield* Uploads;
   return yield* Effect.forEach(card.files ?? [], (f) =>
-    Effect.map(door.files.read(at, f.file), (held) => ({ name: f.name, path: held?.path ?? path.join(filesDir(home, at), f.file) })),
+    Effect.map(door.uploads.read(at, f.file), (held) => ({ name: f.name, path: held?.path ?? uploadFile(home, at, f.file) })),
   );
 });

@@ -1,8 +1,9 @@
 /**
  * The paths the store keeps files at, and what is done on them: the layer's bottom. It makes, lists, sizes and removes the files folders of
  * runs' steps (`runs/<id>/artifacts/<step>`) and moves what was left beside a run's worktrees into them; the rows that follow are
- * `products.store.ts`'s. The layer's other stores are over it, and no file outside the layer hands `fs` a kept path
- * (`test/store-paths.test.ts`). It imports no store file, since the record's store is over it.
+ * `products.store.ts`'s. The layer's other stores are over it, and a file outside the layer that hands `fs` a kept path is refused where
+ * the guard sees it (`test/store-paths.test.ts`, whose header says what it does not follow). It imports no store file, since the record's
+ * store is over it.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -612,7 +613,8 @@ export const strayLooked = async (home: string, kind: Exclude<StrayKind, 'transc
   }
   if (kind === 'upload') {
     const found = uploadNow(home, name);
-    return { there: found !== undefined, checkout: false, size: found?.st.size ?? null, writtenMs: found?.st.mtimeMs ?? null };
+    const seen = found && seenOf(found.st);
+    return { there: seen !== undefined, checkout: false, size: seen?.size ?? null, writtenMs: seen?.writtenMs ?? null };
   }
   const place = strayAt(home, kind, name);
   const st = await orGone(fs.promises.lstat(place), undefined);

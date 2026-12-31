@@ -19,7 +19,7 @@ import { walk } from '../forget/prune/freed.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { EngineService } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { uploadFile, workRemoved } from './paths.store.ts';
+import { strayLooked, uploadFile, workRemoved } from './paths.store.ts';
 import { bytesKept, Uploads } from './uploads.store.ts';
 import { straysPruned } from './strays.verb.ts';
 
@@ -483,6 +483,14 @@ describe('the bytes of uploads no row names', () => {
       [false, false],
     );
     assert.deepEqual([await straysFound(s), await reasonsOf(s)], [[], ['StrayFilesFound', 'StrayFilesRemoved']]);
+  });
+
+  test('when bytes were last written is a whole time, as what judges them asks', async () => {
+    const s = await settled();
+    const name = `acme/${uploadId(1)}`;
+    fs.utimesSync(sentAt(s, name, 0), 1_767_225_600.1234, 1_767_225_600.1234);
+    const looked = await strayLooked(s.home, 'upload', name);
+    assert.equal('writtenMs' in looked && looked.writtenMs, 1_767_225_600_123);
   });
 
   test('bytes written an hour ago are not judged, nor is an upload days in the sending, which is then kept', async () => {

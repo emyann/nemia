@@ -2818,7 +2818,8 @@ describe("a step's files: a closeout's files with where they are served, each se
         const base = '/api/runs/r-52/steps/shoot/files';
         for (const name of ['shot.png', 'gone.png']) {
           const gone = await app.request(`${base}/${name}`);
-          assert.equal(gone.status, 404, `${name}: Nemia never listed it, so it says nothing of it`);
+          assert.equal(gone.status, 410, name);
+          assert.equal(((await gone.json()) as Status).details?.state, 'removed');
         }
         assert.equal(
           (await app.request(`${base}/..%2Foutside.png`)).status,

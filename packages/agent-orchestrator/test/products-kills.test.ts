@@ -68,7 +68,8 @@ const opened = async () => {
   return {
     program: () => void dropFiles(s.home, ID),
     recovery: async () => {
-      for (const file of ['b', 'c/d']) await run(s.door.products.opened(ID, 'more', file));
+      for (const file of ['b', 'c/d'])
+        await run(s.door.products.opened({ id: ID, step: 'more', path: file, told: () => Effect.succeed([]), listed: true }));
     },
     invariant: async () =>
       (await s.folders()).some((f) => f.products.some((p) => p.state === 'lost')) ? 'a file Nemia removed is said lost' : null,

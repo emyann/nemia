@@ -196,6 +196,18 @@ describe('one file opened', () => {
     assert.equal(await headOf(s), after);
   });
 
+  test('its step deleted it since it was listed, and signed off: the folder is listed first, so it is absent and never lost', async () => {
+    const s = await finished({ 'a.md': 'one' });
+    await s.pass();
+    fs.rmSync(path.join(s.folder('make'), 'a.md'));
+    await run(
+      s.ks.within((tx) =>
+        Effect.andThen(tx.rows.run('UPDATE product_folders SET try = 0', []), tx.rows.run('UPDATE runs SET products_seen = 0', [])),
+      ),
+    );
+    assert.equal(await opened(s, 'a.md'), 'absent');
+  });
+
   test('of a run whose files Nemia removed, it is removed; a path nothing is said of is absent', async () => {
     const s = await finished({ 'a.md': 'one' });
     await run(s.door.runs.dropFiles(ID));

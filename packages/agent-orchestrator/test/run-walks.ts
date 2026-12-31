@@ -898,7 +898,10 @@ const RUNS: Record<string, Walk[]> = {
   'products.opened': [
     {
       name: 'a file never there is absent',
-      walk: ({ door }) => settled(door.products.opened(idOf('w-products-never'), 'make', 'a')),
+      walk: ({ door }) =>
+        settled(
+          door.products.opened({ id: idOf('w-products-never'), step: 'make', path: 'a', told: () => Effect.succeed([]), listed: true }),
+        ),
       says: { said: 'absent', bytes: null, from: 'rows' },
     },
   ],

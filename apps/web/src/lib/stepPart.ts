@@ -662,13 +662,14 @@ export const notNamed = (step: Pick<StepView, 'closeout'>, files: readonly StepA
   files.filter((file) => !(step.closeout?.artifacts ?? []).some((named) => namedAs(named, file)));
 
 /**
- * What a step left that its closeout did not name: its files folder's count, less the files named that the folder has a word on, and those
- * of its own work folder.
+ * What a step left that its closeout did not name: its files folder's count, less the files named that the folder counts (one named
+ * from the workspace that never reached it among them, which it counts as gone), and those of its own work folder.
  * @param step The step, as the run's view has it.
  */
 export function unnamedOf(step: StepView) {
   const { named, unnamed } = stepFilesOf(step);
-  const known = (step.closeout?.artifacts ?? []).filter((file) => 'state' in file).map(fileKey);
+  const counted = (file: StepArtifact) => 'state' in file || (file.relativePath !== undefined && !file.path.startsWith('/'));
+  const known = (step.closeout?.artifacts ?? []).filter(counted).map(fileKey);
   const { count = 0, deeper = false, error = null } = step.products ?? {};
   const left = Math.max(0, count - named.filter((file) => known.includes(fileKey(file))).length);
   return { count: left + unnamed.length, more: deeper, error } satisfies Unnamed;

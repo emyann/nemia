@@ -1,18 +1,18 @@
 /**
  * The files a step left that its closeout did not name, read a page at a time from the api once this is drawn: what its files folder comes
  * to in one line, each file as a chip that opens the viewer, one whose bytes are gone as a row that says which it is, and Show more
- * where another page is left, whose files come in under the last ones as one group. The files of a folder step's own folder come first.
+ * where another page is left, whose files come in under the last ones as one group; a page that held only files the closeout named is read
+ * past by itself. The files of a folder step's own folder come first.
  */
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { bytesWord } from 'ui/facts/bytesWord';
 import type { StepFiles as Page } from 'objects';
 import { Body, Skeleton } from 'ui/ds';
 import { Moving, MovingGroup, Reading } from 'ui/parts';
 import { PendingButton, ReadTrouble } from '@/components/look';
-import { stepFilesQuery } from '@/lib/api/steps';
-import { filesStamp } from '@/lib/lifecyclePath';
 import type { StepView } from '@/lib/runView';
 import { notNamed, stepFilesOf } from '@/lib/stepPart';
+import { useStepFiles } from '@/lib/useStepFiles';
 import { FileChips } from './HandedOn';
 
 /** What the folder comes to: how many files, the size of those kept, and how many are gone, where some are. */
@@ -21,9 +21,13 @@ const totalsSaid = ({ count, size, gone }: Pick<Page, 'count' | 'size' | 'gone'>
 
 /** The pages of the step's files folder. */
 function FolderPages({ run, step }: { run: string; step: StepView }) {
-  const { data, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteQuery(
-    stepFilesQuery(run, step.name, filesStamp(step)),
-  );
+  const { data, error, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } = useStepFiles(run, step);
+  const last = data?.pages.at(-1);
+  const nothingElse = last !== undefined && notNamed(step, last.items).length === 0;
+  const readsOn = nothingElse && hasNextPage && !isFetching && !error;
+  useEffect(() => {
+    if (readsOn) void fetchNextPage();
+  }, [readsOn, fetchNextPage]);
   if (!data)
     return error ? (
       <ReadTrouble what="its files" error={error} />
@@ -32,12 +36,11 @@ function FolderPages({ run, step }: { run: string; step: StepView }) {
         <Skeleton shape="rectangle" className="h-8 w-full max-w-sm" />
       </Reading>
     );
-  const totals = data.pages.at(-1);
   return (
     <>
-      {totals && (
+      {last && (
         <Body size="medium" component="p" colorRole="on-surface-variant" data-files-totals className="m-0">
-          {totalsSaid(totals)}
+          {totalsSaid(last)}
         </Body>
       )}
       <MovingGroup>

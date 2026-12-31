@@ -6,16 +6,17 @@
  * around it is `ViewerSheet`.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { StepArtifact } from 'ui/facts/closeoutParts';
 import { extensionOf, languageOf, treeWordOf } from 'ui/facts/fileForms';
 import { type FileFacts, fileNamed, filesShown } from 'ui/facts/filesShown';
 import { runChangedQuery } from '@/lib/api/run';
-import { stepFileAtQuery, stepFilesQuery } from '@/lib/api/steps';
+import { stepFileAtQuery } from '@/lib/api/steps';
 import { branchPictures } from '@/lib/branchPictures';
 import { decisionStamp } from '@/lib/decide';
 import { filesStamp } from '@/lib/lifecyclePath';
+import { useStepFiles } from '@/lib/useStepFiles';
 import { gateFilesOf } from '@/lib/gateAnswered';
 import { bytesWord } from 'ui/facts/bytesWord';
 import { factsOfFile, runFileOpens, runFileRows } from '@/lib/runFiles';
@@ -47,7 +48,7 @@ const listedOf = (step: StepView, read: readonly StepArtifact[]) => {
 function useFilesOfStep(run: string, step: StepView | undefined, path: string) {
   const of = [run, step?.name ?? '', step ? filesStamp(step) : ''] as const;
   const holds = step?.products !== undefined && (step.products.count > 0 || step.products.deeper);
-  const pages = useInfiniteQuery({ ...stepFilesQuery(...of), enabled: holds });
+  const pages = useStepFiles(run, step, holds);
   const listed = step ? listedOf(step, pages.data?.pages.flatMap((page) => page.items) ?? []) : [];
   const found = listed.some((file) => fileKey(file) === path);
   const at = useQuery({ ...stepFileAtQuery(...of, path), enabled: holds && !found && (pages.isSuccess || pages.isError) });

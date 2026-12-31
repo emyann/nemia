@@ -170,7 +170,7 @@ const closeoutIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struc
  * what the run writes there. The run leaves a file it did not find out of `closeout.json`, so `told` alone says what was missing from the
  * start; a node that files no task told nothing, and a closeout that does not read names nothing.
  */
-const namedIn = async (home: string, id: string, step: string, told: readonly unknown[]) => {
+export const namedIn = async (home: string, id: string, step: string, told: readonly unknown[]) => {
   const text = await orGone(fs.promises.readFile(path.join(folderOf(home, id, step), HANDED_CLOSEOUT), 'utf8'), '');
   const said = Option.match(closeoutIn(text), { onNone: () => [], onSome: (closeout) => closeout.artifacts });
   const top = `/${path.posix.join('runs', id, 'artifacts', step)}/`;

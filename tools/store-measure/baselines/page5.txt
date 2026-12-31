@@ -10,14 +10,18 @@ folder run). The bar: a finished run's page reads no file its steps handed over 
 | 2,710 files | 58 | 0 | 210 | 78 | 154 | 7,136 | 2,410 |
 | the folder run | 40 | 0 | 80 | 41 | 25 | 1,284 | 872 |
 
-Of those rows, one is of `products` and eight of `product_folders` in each run: the totals are kept with the folder. The run list reads no
-file of a step and no row of either table, before and after. The visits' other falls are of what landed between the two measures
-(page4-vs-page3.txt).
+Rows are those a query answers. The totals are counted over the run's rows of `products` at each read of the run (COUNT and SUM), so SQLite
+goes through all 2,710 for the large run, and answers with one row for each folder: that work is in the times below, not in the rows.
+The run list reads no file of a step and no row of either table, before and after. The visits' other falls are of what landed between the two
+measures (page4-vs-page3.txt).
 
 A run not listed yet is listed by its first read, asked alone of an api just started: 171.8 ms for the run of 2,710 files (2,717 looks under
 its steps' folders), then 36 to 52 ms; 213.6 ms for the run of 8, the first run that api read, then 37 to 45 ms. The page measure reads its
 run once before its first visit, so no visit above holds a listing. A page of 100 of the 2,700 files of its implement step takes 8 to 15 ms
 and looks at none of them.
+
+Taken before a run not over with no kept row began to list the names of its step folders to say whether it keeps files (`keepsAny`), which
+adds up to two listings of that folder to a read of such a run.
 
 A step at work that holds 2,000 files, its run read 20 times, on a store of that run alone:
 

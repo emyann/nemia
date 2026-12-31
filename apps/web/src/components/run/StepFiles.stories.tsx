@@ -133,6 +133,49 @@ export const OpenedThenMore: Story = {
   },
 };
 
+/** A page that held only files the closeout named is read past with no press, to those it did not. */
+export const ReadsOn: Story = {
+  args: { step: { ...leaving(PAGED), closeout: { artifacts: FIRST } } as unknown as StepView },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(drawn(canvasElement)).toBe(REST.length));
+    await expect(within(canvasElement).queryByRole('button', { name: 'Show more' })).toBeNull();
+    atRest();
+  },
+};
+
+const AGAIN: string[] = [];
+
+/** The step's files, and a button that has the step write one more. */
+function Writing({ step, width }: Args) {
+  const [written, setWritten] = useState(0);
+  const count = TOTALS.count + written;
+  return (
+    <>
+      <button type="button" onClick={() => setWritten(written + 1)}>
+        Write a file
+      </button>
+      <Column width={width} step={{ ...step, products: { ...TOTALS, count, deeper: false, error: null } }} />
+    </>
+  );
+}
+
+/** Two pages open as the step writes a file: both are read again, and neither closes. */
+export const WrittenWhileOpen: Story = {
+  parameters: { msw: [answers(PAGED, AGAIN)] },
+  render: (args) => <Writing {...args} />,
+  play: async ({ canvasElement, userEvent }) => {
+    AGAIN.length = 0;
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(drawn(canvasElement)).toBe(TOTALS.count));
+    const before = AGAIN.length;
+    await userEvent.click(canvas.getByRole('button', { name: 'Write a file' }));
+    await waitFor(() => expect(AGAIN.slice(before)).toEqual(['', NEXT]));
+    await expect(drawn(canvasElement)).toBe(TOTALS.count);
+    atRest();
+  },
+};
+
 /** A read the api refuses: said in place of the files. */
 export const Unread: Story = {
   parameters: {

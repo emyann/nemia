@@ -91,11 +91,17 @@ export type ProductMethods = {
   readonly now: (id: RunId, step: string, told: Told) => Effect.Effect<readonly Product[], Refusal>;
   /** The files there are on the disk now at the paths of a step's folder, judged against their rows with nothing written. */
   readonly namedNow: (id: RunId, step: string, paths: readonly string[]) => Effect.Effect<readonly ProductNamed[], Refusal>;
-  /** One file opened: its bytes, or why there are none, which its row is made to say where it said kept. */
-  readonly opened: (id: RunId, step: string, path: string) => Effect.Effect<ProductOpened, Refusal>;
+  /**
+   * One file opened: its bytes, or why there are none, which its row is made to say where it said kept; one with no row whose files Nemia
+   * removed is said removed where its closeout named it.
+   */
+  readonly opened: (opening: Opening) => Effect.Effect<ProductOpened, Refusal>;
   /** How files compared to the run's base kept on their rows, each where its row still is of the file compared. */
   readonly compared: (id: RunId, step: string, files: readonly ProductNamed[]) => Effect.Effect<void, Refusal>;
 };
+
+/** A file to open, by its path in a step's folder; and whether a folder due a listing was listed first, else nothing is judged gone. */
+type Opening = { readonly id: RunId; readonly step: string; readonly path: string; readonly told: Told; readonly listed: boolean };
 
 /**
  * A folder's row: what its last listing was taken at, the try at which Nemia began to remove its files, null where it did not, and how many
@@ -518,38 +524,69 @@ const namedNowAt = (home: string, ks: RowReads, id: string, step: string, paths:
 /** What the top of a step's folder holds now. */
 const topNow = (home: string, id: string, step: string) => read(() => folderTop(home, id, step));
 
+/** What an opening answers. */
+const openedAs = (said: ReturnType<typeof fileOpened>['said'], bytes: Buffer | null, from: ProductOpened['from']) =>
+  (said === 'served'
+    ? { said, bytes: bytes ?? Buffer.alloc(0), from }
+    : { said, bytes: null, from }) satisfies ProductOpened as ProductOpened;
+
+/** Whether Nemia removed a file with no row, which the closeout of its folder's try named. */
+const removedUnlisted = (home: string, { id, step, path, told }: Opening, { facts }: Facing) =>
+  Effect.gen(function* () {
+    if (!facts.removed || facts.task === null) return false;
+    const said = yield* told(facts.task);
+    return [...(yield* read(() => namedIn(home, id, step, said)))].includes(path);
+  });
+
+/** The row of a file found gone made to say so, where the run and its folder are as they were read; false where they were overtaken. */
+const goneWritten = (
+  { inside }: Marking,
+  { id, step, path }: Opening,
+  run: RunToList,
+  folder: FolderAt,
+  write: ReturnType<typeof productWritten>,
+) =>
+  inside((tx) =>
+    Effect.gen(function* () {
+      const { same } = yield* stillAt(tx, id, run);
+      if (!same) return true;
+      if ((yield* foldersAt(tx, id, run.created)).find((one) => one.id === folder.id)?.version !== folder.version) return false;
+      if (write.kind === 'put') yield* changesWritten(tx, id, run, [{ step, path, ...write.row }]);
+      yield* tx.rows.run('UPDATE product_folders SET version = version + 1 WHERE id = ?', [folder.id]);
+      yield* runPutIfThere(tx, id, 'products');
+      return true;
+    }),
+  );
+
 /**
  * One file opened, and its row made to say what became of it where it said kept and nothing is there (`fileOpened`): written where the run
  * and its folder are as they were read, and announced under the run; overtaken, the file is looked at again.
  */
-const openedAt = (home: string, { held, inside }: Marking, id: string, step: string, path: string) =>
+const openedAt = (home: string, marking: Marking, opening: Opening) =>
   Effect.gen(function* () {
-    const ks = yield* held;
-    for (;;) {
-      const at = ks === undefined ? undefined : yield* facingOf(home, ks, id, step);
-      const row = ks === undefined || at === undefined ? undefined : (yield* rowsNamed(ks, id, step, [path])).get(path);
-      const { found, bytes } = yield* read(() => fileFound(home, id, step, path));
-      const removing = at?.folder.facts.removed === true;
-      const from = at === undefined ? ('rows' as const) : fromOf(at.folder);
-      const opened = fileOpened({ held: row?.state ?? null, found, removing, working: from === 'disk' });
-      if (opened.said === 'served') return { said: opened.said, bytes: bytes ?? Buffer.alloc(0), from } satisfies ProductOpened;
-      const answer = { said: opened.said, bytes: null, from } satisfies ProductOpened;
-      const folder = at?.folder.row;
-      if (!opened.write || at === undefined || row === undefined || folder === undefined) return answer;
-      const write = productWritten(row, { file: null, named: true, removing });
-      const wrote = yield* inside((tx) =>
-        Effect.gen(function* () {
-          const { same } = yield* stillAt(tx, id, at.run);
-          if (!same) return true;
-          if ((yield* foldersAt(tx, id, at.run.created)).find((one) => one.id === folder.id)?.version !== folder.version) return false;
-          if (write.kind === 'put') yield* changesWritten(tx, id, at.run, [{ step, path, ...write.row }]);
-          yield* tx.rows.run('UPDATE product_folders SET version = version + 1 WHERE id = ?', [folder.id]);
-          yield* runPutIfThere(tx, id, 'products');
-          return true;
-        }),
-      );
-      if (wrote) return answer;
-    }
+    const { id, step, path } = opening;
+    const ks = yield* marking.held;
+    const { found, bytes } = yield* read(() => fileFound(home, id, step, path));
+    const at = ks === undefined ? undefined : yield* facingOf(home, ks, id, step);
+    if (ks === undefined || at === undefined)
+      return openedAs(fileOpened({ held: null, found, removing: false, working: false }).said, bytes, 'rows');
+    const from = fromOf(at.folder);
+    if (found === 'nothing' && from === 'list' && !opening.listed) return openedAs('absent', null, from);
+    const row = (yield* rowsNamed(ks, id, step, [path])).get(path);
+    const removing = at.folder.facts.removed;
+    const unlisted = row === undefined && found === 'nothing' && (yield* removedUnlisted(home, opening, at.folder));
+    const opened = fileOpened({ held: row?.state ?? (unlisted ? 'removed' : null), found, removing, working: from === 'disk' });
+    if (!opened.write || row === undefined || at.folder.row === undefined) return openedAs(opened.said, bytes, from);
+    const write = productWritten(row, { file: null, named: true, removing });
+    return (yield* goneWritten(marking, opening, at.run, at.folder.row, write)) ? openedAs(opened.said, null, from) : undefined;
+  });
+
+/** `openedAt`, asked again each time another write overtook it. */
+const openedOnce = (home: string, marking: Marking, opening: Opening) =>
+  Effect.gen(function* () {
+    let answer = yield* openedAt(home, marking, opening);
+    while (answer === undefined) answer = yield* openedAt(home, marking, opening);
+    return answer;
   });
 
 /** How `files` compared to the base kept on their rows, each whose row still has the size and time of the file compared. */
@@ -589,7 +626,7 @@ export const productMethods = (home: string, marking: Marking) => {
     top: (id, step) => topNow(home, id, step),
     now: (id, step, told) => from<readonly Product[], Refusal>((ks) => nowAt(home, ks, id, step, told), []),
     namedNow: (id, step, paths) => from<readonly ProductNamed[], never>((ks) => namedNowAt(home, ks, id, step, paths), []),
-    opened: (id, step, path) => openedAt(home, marking, id, step, path),
+    opened: (opening) => openedOnce(home, marking, opening),
     compared: (id, step, files) => comparedAt(marking, id, step, files),
   };
   return methods;

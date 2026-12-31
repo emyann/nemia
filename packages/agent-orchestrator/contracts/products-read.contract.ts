@@ -1,5 +1,5 @@
 /**
- * How a step's files are read for a person (agent-orchestrator, src/store-files/products.ts; no code yet): where a read of a step's files
+ * How a step's files are read for a person (agent-orchestrator, src/store-files/products.ts): where a read of a step's files
  * folder takes them from (`filesRead`), and what is said of one file as it is opened (`fileOpened`). Both are decided from what the store's
  * rows say and what is on the disk at that moment, never from an event, so a run of before the rows, one just signed off and one whose
  * listing was cut short are answered the same way: listed first, and never shown as empty.

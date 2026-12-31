@@ -113,7 +113,8 @@ export const namedProducts = Effect.fn('namedProducts')(function* (runId: string
 
 /**
  * One file of a step's files folder opened: its bytes, or why there are none, `removed`, `lost` or `absent`, which its row is made to say
- * where it said kept (`fileOpened`). A folder due a listing is listed first where nothing is said of the file.
+ * where it said kept (`fileOpened`). A folder due a listing is listed first where the file is not there, so one
+ * its step deleted is not said lost.
  * @param runId The run's id.
  * @param step The step's name.
  * @param path The file's path from the folder.
@@ -121,8 +122,9 @@ export const namedProducts = Effect.fn('namedProducts')(function* (runId: string
 export const productOpened = Effect.fn('productOpened')(function* (runId: string, step: string, path: string) {
   const id = RunId.read(runId);
   const { products } = yield* RunDoor;
-  const opened = yield* products.opened(id, step, path);
+  const opening = { id, step, path, told: toldTo(yield* EngineService) };
+  const opened = yield* products.opened({ ...opening, listed: false });
   if (opened.said !== 'absent' || opened.from !== 'list') return opened;
   yield* standing(id, (folder) => folder.step === step);
-  return yield* products.opened(id, step, path);
+  return yield* products.opened({ ...opening, listed: true });
 });

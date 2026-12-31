@@ -168,18 +168,18 @@ const filesRead = (run: string, step: string, from: string | null, limit: number
   );
 
 /**
- * The files a step left, a page after another in the order of their paths, each with the totals of them all. Read once one opens them.
+ * The files a step left, a page after another in the order of their paths, each with the totals of them all. Read once one opens them, and
+ * every page open read again where the step moved (`useStepFiles`), so the key carries no stamp.
  * @param run The run's id.
  * @param step The step's name.
- * @param stamp The stamp of the step and its files' totals (`filesStamp`): a new one reads them again.
  */
-export const stepFilesQuery = (run: string, step: string, stamp: string) =>
+export const stepFilesQuery = (run: string, step: string) =>
   infiniteQueryOptions({
-    queryKey: ['runs', run, 'steps', step, 'files', stamp] as const,
+    queryKey: ['runs', run, 'steps', step, 'files'] as const,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => filesRead(run, step, pageParam, STEP_FILES_PAGE.byDefault),
     getNextPageParam: (last) => last.next,
-    placeholderData: keepPreviousData,
+    staleTime: 0,
   });
 
 /**

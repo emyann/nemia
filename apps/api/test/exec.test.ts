@@ -103,6 +103,26 @@ describe('a line asked in a run', () => {
     assert.equal(lines().length, 0);
   });
 
+  test("REFUSED: another run's worktree of the same repository, where the run's own is not", async () => {
+    const cutFor = (run: string) => {
+      const at = path.join(fs.realpathSync(root), 'worktrees', run, 'lane');
+      const made = stand().place.askNow('make', { repo: REPO, at, run, leaf: 'lane', from: 'main', also: [] });
+      assert.ok('answer' in made, JSON.stringify(made));
+      return at;
+    };
+    const others = await asked(PERSON, { workdir: cutFor('r-another') });
+    assert.equal(others.status, 422);
+    assert.equal(causeOf(await others.json())?.reason, 'OutsideRun');
+    const own = cutFor(R);
+    const res = await asked(PERSON, { workdir: own });
+    assert.equal(res.status, 200);
+    const line = latest();
+    assert.ok(line);
+    assert.equal(line.spec.cwd, own);
+    standIn().settle(line.spec.id, 'succeeded');
+    await res.text();
+  });
+
   test('its output and its end are streamed, and a second line is refused in a folder where one is at work', async () => {
     const res = await asked(PERSON);
     assert.equal(res.status, 200);

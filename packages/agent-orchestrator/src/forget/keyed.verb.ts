@@ -2,16 +2,15 @@
  * What is under `WF_ROOT` keyed by a run's id, removed (`removeKeyed`): by `nemia delete runs` once nothing refuses, and by the tick for a
  * delete cut short after its run's row went (`finishForgetting`). A verb: it reads and writes through the Run door and the store's folder.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import type { ProductsFate } from 'objects';
-import { lstatOf } from '../record/record.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { UngrantedDoor } from '../role/ungranted.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { tried } from '../runtime-client.ts';
 import { checkCloseout, checkFiles, emptyWorktreesRemoved } from '../store-files/paths.store.ts';
+import { checkFileRemoved } from '../store-files/step-files.store.ts';
 import { untrustRunHome } from '../trust/home.verb.ts';
 import { checkLogsOf, leftWhy } from './forget.ts';
 import { sayLeft } from './prune/prune.verb.ts';
@@ -42,11 +41,9 @@ export const removeKeyed = Effect.fnUntraced(function* (home: string, id: string
   if (kept) sayLeft(kept);
   const removed = yield* door.runs.forget(RunId.read(id), fate);
   yield* (yield* UngrantedDoor).calls.forgetRun(id);
-  const remove = (at: string) => {
-    const st = lstatOf(at);
-    if (!st) return;
-    fs.rmSync(at, { recursive: true, force: true });
-    removed.push(`${path.relative(home, at)}${st.isDirectory() ? '/' : ''}`);
+  const remove = (name: string) => {
+    const was = checkFileRemoved(home, name);
+    if (was) removed.push(`checks/${name}${was === 'folder' ? '/' : ''}`);
   };
   const checks = path.join(home, 'checks');
   let logs: string[] = [];
@@ -57,8 +54,8 @@ export const removeKeyed = Effect.fnUntraced(function* (home: string, id: string
   }
   const otherIds = names ? [] : yield* door.runs.ids();
   yield* tried(() => {
-    for (const file of checkLogsOf(id, names, logs, otherIds)) remove(path.join(checks, file));
-    for (const task of taskIds) remove(checkCloseout(home, task));
+    for (const file of checkLogsOf(id, names, logs, otherIds)) remove(file);
+    for (const task of taskIds) remove(path.basename(checkCloseout(home, task)));
   });
   const worktrees = path.join(home, 'worktrees', id);
   try {

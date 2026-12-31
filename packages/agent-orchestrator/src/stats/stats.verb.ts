@@ -30,7 +30,7 @@ import { phaseOfView } from '../views/views-words.ts';
 import { tryMemoryOf } from '../out-of-memory/index.ts';
 import { renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
 import { pluginOf, skillTurnCost } from '../agents/agents.ts';
-import { homeSkillApplies, runHomeAt } from '../frozen/frozen.store.ts';
+import { homeSkillApplies } from '../frozen/frozen.store.ts';
 import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
 import { bareSkillOf, deniedApart } from '../keys/index.ts';
 import type { SeriesMemo } from '../series/series.ts';
@@ -44,7 +44,7 @@ import { selectsLabels } from '../watch/selector.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { idleOver } from './idle.verb.ts';
 import { sessionRowsRead, statsRowsRead } from './rows.store.ts';
-import { frozenSkillAt, frozenSkillText } from '../store-files/frozen-files.store.ts';
+import { frozenSkillAt, frozenSkillText, homeSkillAt, homeSkillText } from '../store-files/frozen-files.store.ts';
 
 /**
  * What a run froze (`frozenOf`): its steps, and each skill by the version of its rendered copy (`renderedSkillVersions`), where the copy
@@ -87,18 +87,16 @@ const skillsKeptFor = (run: Run, step: StepSpec) => {
   ];
 };
 
+/** The folder `step`'s harness reads skills from, by the names on the way to it from the folder a session starts in or beside. */
+const skillsFolderOf = (step: StepSpec) => addedFolderReadsOf(step.harness ?? DEFAULT_HARNESS)?.skills ?? [];
+
 /**
- * The SKILL.md of the skill of the bare name `bare` in the folders a session of `step` starts in or beside: the run's factory home
- * (`runHomeAt`), then its repository and each folder it mounted, read now.
+ * The SKILL.md of the skill of the bare name `bare` in the folders a session of `step` works in or beside: the run's repository, then
+ * each folder it mounted, read now.
  */
-const skillBesideOf = (home: string, run: Run, step: StepSpec, bare: string) => {
-  const folders = [
-    ...[runHomeAt(home, run)].flatMap((at) => (at === undefined ? [] : [at])),
-    ...(run.repo === undefined ? [] : [run.repo]),
-    ...(run.volumes ?? []).map((m) => m.path),
-  ];
-  const own = addedFolderReadsOf(step.harness ?? DEFAULT_HARNESS)?.skills ?? [];
-  return folders.map((f) => path.join(f, ...own, bare, 'SKILL.md')).find((file) => fs.existsSync(file));
+const skillBesideOf = (run: Run, step: StepSpec, bare: string) => {
+  const folders = [...(run.repo === undefined ? [] : [run.repo]), ...(run.volumes ?? []).map((m) => m.path)];
+  return folders.map((f) => path.join(f, ...skillsFolderOf(step), bare, 'SKILL.md')).find((file) => fs.existsSync(file));
 };
 
 /**
@@ -110,12 +108,14 @@ const skillBesideOf = (home: string, run: Run, step: StepSpec, bare: string) => 
  * @param skill The skill, as the step writes it.
  */
 export const skillFolderOf = (home: string, run: Run, step: StepSpec, skill: string) =>
-  frozenSkillAt(home, skillsKeptFor(run, step), bareSkillOf(skill)) ?? skillBesideOf(home, run, step, bareSkillOf(skill));
+  frozenSkillAt(home, skillsKeptFor(run, step), bareSkillOf(skill)) ??
+  homeSkillAt(home, run, skillsFolderOf(step), bareSkillOf(skill)) ??
+  skillBesideOf(run, step, bareSkillOf(skill));
 
 /** The text of that SKILL.md (`skillFolderOf`), undefined where none holds the skill. */
 const skillTextOf = (home: string, run: Run, step: StepSpec, bare: string) => {
-  const kept = frozenSkillText(home, skillsKeptFor(run, step), bare);
-  const beside = kept === undefined ? skillBesideOf(home, run, step, bare) : undefined;
+  const kept = frozenSkillText(home, skillsKeptFor(run, step), bare) ?? homeSkillText(home, run, skillsFolderOf(step), bare);
+  const beside = kept === undefined ? skillBesideOf(run, step, bare) : undefined;
   return beside === undefined ? kept : fs.readFileSync(beside, 'utf8');
 };
 

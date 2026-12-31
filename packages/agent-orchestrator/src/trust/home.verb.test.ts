@@ -7,6 +7,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { parseWorkflow } from '../workflow.ts';
 import { formerHomeOf } from '../store-files/paths.store.ts';
@@ -54,4 +55,31 @@ test("a run's own copy of before is trusted, and every folder is cleaned when th
     false,
     "taken back from the factory's folder with the run",
   );
+});
+
+test('a store under a link has a home trusted at its real path, where its session starts, and that trust taken back', () => {
+  const base = scratch('wf-home-linked-');
+  process.env.CLAUDE_CONFIG_DIR = scratch('wf-home-engine-');
+  const home = path.join(base, 'linked');
+  fs.mkdirSync(path.join(base, 'real'));
+  fs.symlinkSync(path.join(base, 'real'), home);
+  const folder = harnessFolderOf(home, 'design', 'claude');
+  const step = parseWorkflow('look', '---\nkind: step\nplace: git\n---\nLook.\n');
+  const trusted = (dir: string) => trustedFolder('claude', dir, undefined, undefined, folder);
+  const homes = [
+    { run: { id: 'r1', frozenHome: HEX, factory: 'design' }, dir: frozenDir(home, HEX), takenBack: () => untrustFrozenHomes(home, [HEX]) },
+    {
+      run: { id: 'r2', homeFiles: 'abc', factory: 'design' },
+      dir: formerHomeOf(home, 'r2', 'abc'),
+      takenBack: () => untrustRunHome(home, 'r2'),
+    },
+  ];
+  for (const { run, dir, takenBack } of homes) {
+    fs.mkdirSync(dir, { recursive: true });
+    const real = fs.realpathSync(dir);
+    assert.equal(trustRunHome(home, run, [step]), undefined);
+    assert.deepEqual([trusted(real), trusted(dir)], [true, false]);
+    assert.equal(takenBack(), undefined);
+    assert.equal(trusted(real), false);
+  }
 });

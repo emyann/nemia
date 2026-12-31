@@ -1,12 +1,11 @@
 /**
  * The files a step hands over: each one its closeout names, copied out of its workspace into the step's files directory
  * (`collectArtifacts`), each it named that the run does not have, and why (`filesLacked`, off the disk alone, as the step signs off),
- * those that are there for the step after (`filesHanded`), and what that directory holds (`artifactFiles`), the step's closeout written
- * there for the steps after it (`handCloseout`). The writes are the store's layer's (`store-files/step-files.store.ts`).
+ * and those that are there for the step after (`filesHanded`), the step's closeout written there for the steps after it (`handCloseout`).
+ * That directory is looked at and written by the store's layer (`store-files/step-files.store.ts`); this file opens the workspace alone.
  *
- * Beneath the verbs, beside `record.store.ts` and `worktree.store.ts`: it imports neither the engine nor a verb, and
- * `runner.ts` re-exports `artifactFiles`. The closeout itself is read off the engine's record, so `closeoutOf` is
- * `views.verb.ts`'s.
+ * Beneath the verbs, beside `record.store.ts` and `worktree.store.ts`: it imports neither the engine nor a verb. The closeout itself is
+ * read off the engine's record, so `closeoutOf` is `views.verb.ts`'s.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,17 +13,21 @@ import { handedCloseout, type Closeout, type HandedFile, type NamedFile } from '
 import type { BeforeFrom } from 'objects';
 import type { StepSpec } from '../step/step.ts';
 import { inside } from '../workspace/index.ts';
-import { artifactPlace, HANDED_CLOSEOUT, type ArtifactFile } from './artifacts.ts';
+import { artifactPlace, HANDED_CLOSEOUT } from './artifacts.ts';
 import type { LackedFile, Run } from '../record/record.ts';
 import { artifactsDir } from '../store-files/paths.store.ts';
-import { closeoutHanded, fileCollected } from '../store-files/step-files.store.ts';
+import { closeoutHanded, fileCollected, stepFileThere } from '../store-files/step-files.store.ts';
+
+/** The run whose steps' files they are. */
+type Of = Pick<Run, 'id'>;
 
 /**
- * Why a declared file is one the run does not have, as far as its name and the step's files directory `dir` say: refused by its name
- * (`artifactPlace`), or `missing` from `dir`, which an absolute path in it names — undefined for one that is a file there, and
+ * Why a declared file is one the run does not have, as far as its name and the step's files directory say: refused by its name
+ * (`artifactPlace`), or `missing` from that directory, which an absolute path in it names — undefined for one that is a file there, and
  * `workspace` for a path from the workspace root, which the workspace answers.
  */
-function placedWhy(file: string, dir: string) {
+function placedWhy(home: string, run: Of, step: string, file: string) {
+  const dir = artifactsDir(home, run, step);
   const place = artifactPlace(file, dir);
   if (place !== 'files')
     return place satisfies 'outside' | 'escapes' | 'configuration' | 'reserved' | 'missing' | 'workspace' | undefined as
@@ -35,7 +38,7 @@ function placedWhy(file: string, dir: string) {
       | 'missing'
       | 'workspace'
       | undefined;
-  return (isFileIn(file, dir) ? undefined : 'missing') satisfies
+  return (stepFileThere(home, run, step, path.relative(dir, file)) ? undefined : 'missing') satisfies
     | 'outside'
     | 'escapes'
     | 'configuration'
@@ -60,20 +63,19 @@ function placedWhy(file: string, dir: string) {
  */
 export function filesLacked(home: string, run: Run, stepName: string, closeout: Closeout | undefined) {
   if (!closeout) return [];
-  const dir = artifactsDir(home, run, stepName);
-  const { workspace } = run.steps[stepName] ?? {};
   const lacked: LackedFile[] = [];
   for (const { path: file } of closeout.artifacts) {
-    const placed = placedWhy(file, dir);
-    const why = placed === 'workspace' ? workspaceLacks(workspace, path.normalize(file), dir) : placed;
+    const placed = placedWhy(home, run, stepName, file);
+    const why = placed === 'workspace' ? workspaceLacks(home, run, stepName, path.normalize(file)) : placed;
     if (why) lacked.push({ path: file, why });
   }
   return lacked;
 }
 
 /** Why a path from the workspace root is not a file the run has, off the disk alone (`filesLacked`), or undefined where it has it. */
-function workspaceLacks(workspace: string | undefined, rel: string, dir: string) {
-  if (isFileIn(path.join(dir, rel), dir) || !workspace || !fs.existsSync(workspace)) return undefined;
+function workspaceLacks(home: string, run: Run, step: string, rel: string) {
+  const workspace = run.steps[step]?.workspace;
+  if (stepFileThere(home, run, step, rel) || !workspace || !fs.existsSync(workspace)) return undefined;
   const at = inWorkspace(workspace, rel);
   if (at.kind === 'file') return undefined;
   return at.kind === 'outside' ? 'escapes' : at.kind === 'directory' ? 'directory' : 'not there';
@@ -95,9 +97,13 @@ type Paired = { readonly before?: { readonly path: string; readonly from?: Befor
  * @param paired The files it named, in its order, with their pairs laid on them (`filesPaired`).
  */
 export function handCloseout(home: string, run: Run, step: StepSpec, said: Closeout, paired: readonly Paired[]) {
-  const dir = artifactsDir(home, run, step.name);
   try {
-    closeoutHanded(home, run, step.name, `${JSON.stringify(handedCloseout(step, said, handedFiles(dir, said, paired)), null, 2)}\n`);
+    closeoutHanded(
+      home,
+      run,
+      step.name,
+      `${JSON.stringify(handedCloseout(step, said, handedFiles(home, run, step.name, said, paired)), null, 2)}\n`,
+    );
     return [];
   } catch (e) {
     return [`${step.name}: ${HANDED_CLOSEOUT} not written — ${(e as Error).message}`];
@@ -113,34 +119,34 @@ export function handCloseout(home: string, run: Run, step: StepSpec, said: Close
  * @param stepName The step's name.
  * @param closeout The step's closeout; undefined where it has none, and it handed nothing.
  */
-export function filesHanded(home: string, run: Pick<Run, 'id'>, stepName: string, closeout: Closeout | undefined) {
-  const dir = artifactsDir(home, run, stepName);
+export function filesHanded(home: string, run: Of, stepName: string, closeout: Closeout | undefined) {
   const there: string[] = [];
   let gone = 0;
   for (const file of closeout?.artifacts ?? []) {
-    const at = handedAt(dir, file);
+    const at = handedAt(home, run, stepName, file);
     if (at === undefined) gone += 1;
     else there.push(at);
   }
   return { there, gone };
 }
 
-/** Where a file a closeout named is in the step's files directory `dir`, by absolute path; undefined where it is not a file there. */
-function handedAt(dir: string, { path: file }: NamedFile) {
+/** Where a file a closeout named is in the step's files directory, by absolute path; undefined where it is not a file there. */
+function handedAt(home: string, run: Of, step: string, { path: file }: NamedFile) {
+  const dir = artifactsDir(home, run, step);
   const place = artifactPlace(file, dir);
   const at = place === 'files' ? path.resolve(file) : place === 'workspace' ? path.join(dir, path.normalize(file)) : undefined;
-  return at !== undefined && isFileIn(at, dir) ? at : undefined;
+  return at !== undefined && stepFileThere(home, run, step, path.relative(dir, at)) ? at : undefined;
 }
 
 /**
- * Each file a closeout named that is in the step's files directory `dir`, as the next step reads it: with its sentence, and the before
+ * Each file a closeout named that is in the step's files directory, as the next step reads it: with its sentence, and the before
  * `paired` lays on it, a closeout's file by its absolute path and one at the base by its path there.
  */
-const handedFiles = (dir: string, said: Closeout, paired: readonly Paired[]) =>
+const handedFiles = (home: string, run: Of, step: string, said: Closeout, paired: readonly Paired[]) =>
   said.artifacts.flatMap((file, i) => {
-    const at = handedAt(dir, file);
+    const at = handedAt(home, run, step, file);
     if (at === undefined) return [];
-    return [{ path: at, says: file.says ?? null, before: beforeHanded(dir, paired[i]?.before) }];
+    return [{ path: at, says: file.says ?? null, before: beforeHanded(artifactsDir(home, run, step), paired[i]?.before) }];
   }) satisfies HandedFile[];
 
 /** A file's before as the next step reads it: null for none, and its path alone where it could not be read. */
@@ -203,43 +209,4 @@ export function collectArtifacts(home: string, run: Run, stepName: string, close
     } catch {}
   }
   return copied.length ? [`${stepName}: collected ${copied.join(', ')} into ${dir}`] : [];
-}
-
-/** Whether `file` is a regular file inside `dir`, with every link on the way to either followed. */
-function isFileIn(file: string, dir: string) {
-  try {
-    const real = fs.realpathSync(file);
-    return artifactPlace(real, fs.realpathSync(dir)) === 'files' && fs.statSync(real).isFile();
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Every file in a step's files directory, every level down, with its size: where a near name of a file it lacked is looked for
- * (`lackLines`). Regular files only, and no link is followed, so nothing outside the directory is listed because something inside it
- * points there. Not the closeout the run wrote there (`HANDED_CLOSEOUT`), which is no file the step handed over.
- * @param home The store's root.
- * @param run The run, by its id.
- * @param stepName The step's name.
- */
-export function artifactFiles(home: string, run: Pick<Run, 'id'>, stepName: string) {
-  const found: ArtifactFile[] = [];
-  const top = artifactsDir(home, run, stepName);
-  const walk = (dir: string) => {
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const at = path.join(dir, entry.name);
-      if (dir === top && entry.name === HANDED_CLOSEOUT) continue;
-      if (entry.isDirectory()) walk(at);
-      else if (entry.isFile()) found.push({ path: at, bytes: fs.lstatSync(at).size });
-    }
-  };
-  walk(top);
-  return found.sort((a, b) => a.path.localeCompare(b.path));
 }

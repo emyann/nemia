@@ -21,7 +21,7 @@ import { scratch } from 'test-kit/scratch';
 import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory, runRecord } from '../testing.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { treeDir, writeTreeWiring } from '../src/factory/applied/applied.store.ts';
-import { runHomeAt } from '../src/frozen/frozen.store.ts';
+import { runHomeAt } from '../src/store-files/paths.store.ts';
 import { startTurn } from '../src/harness-turn/harness-turn.verb.ts';
 import { signInNeedOf } from '../src/needs/harness.ts';
 import { checkKey, harnessCheckOf, needsMemo, NeedsMemory } from '../src/needs/needs.verb.ts';

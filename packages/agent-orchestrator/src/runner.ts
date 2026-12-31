@@ -21,7 +21,8 @@
  * read and written through, `daemon.store.ts` (`tick.json` and who ticks the store), `feed.store.ts` (the feed's table),
  * `worktree.store.ts`
  * (git, a step's worktree, its `node_modules`, the hand-off commit), `branches.store.ts` (what git says of a run's result branches),
- * `artifacts.store.ts` (the files a step hands over), `folder.store.ts` and `write.store.ts` (a workflow folder read and written),
+ * `store-files/step-files.store.ts` (the files a step hands over), `folder.store.ts` and `write.store.ts` (a workflow folder read and
+ * written),
  * `agents/read.store.ts` and `skills/read.store.ts` (the agents and the skills a folder's steps may name, read), `lookup.store.ts` (the
  * workflow folders a place holds), `agents.store.ts`, `roster.store.ts`, `fills.store.ts`, `try.store.ts`, `custom.store.ts` and
  * `skills.store.ts` (an agent, the agents of both places read, the steps each fills, an agent's try folder written, a person's custom
@@ -332,7 +333,7 @@ export { followStep, followTask } from './following/following.verb.ts';
 export type { StepMoment } from './following/following.ts';
 export type { Followed } from './feed/feed.verb.ts';
 export { lockfileParts } from './workspace/worktree.store.ts';
-export { artifactFiles } from './artifacts/artifacts.store.ts';
+export { artifactFiles } from './store-files/step-files.store.ts';
 export { lackLines } from './artifacts/artifacts.ts';
 export { type BranchReader } from './branches/branches.store.ts';
 export { passStanding, standingLive, standingReader, standingSnapshot } from './standing/standing.verb.ts';

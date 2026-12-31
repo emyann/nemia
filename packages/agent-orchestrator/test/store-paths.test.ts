@@ -12,11 +12,15 @@
  * - **`named`**: a name imported from `node:fs` or `node:fs/promises` is called as `fs` is, a default, a namespace or a named import;
  * - **`reads`**: the package's counted reads (`fileReads`) are called as `fs` is;
  * - **`wrappers`**: a call of one of `record.store.ts`'s `fs` wrappers (`WRAPPERS`) hands its first argument to `fs`;
- * - **`targets`**: an `fs` call that takes two paths (`TWO_PATHS`), a copy, a move or a link, hands `fs` its second argument too.
+ * - **`targets`**: an `fs` call that takes two paths (`TWO_PATHS`), a copy, a move or a link, hands `fs` its second argument too;
+ * - **`parameters`**: a parameter of a function of the file is tainted where a call of that function by its name in the file gives it one,
+ *   or where its default is one: a function declared, held by a variable, or handed to the call a variable holds (`Effect.fn`), its
+ *   parameter destructured or a rest among them.
  *
  * A path is an `fs` call's first argument, and its second under `targets`: what is written is no path, so a text that names the inbox
- * passes. Not followed: a path that reaches `fs` through a parameter, a callback's among them, or a loop's variable, one built by a string
- * of its own rather than `path.join`, and a path kept in a record and read back from it. What still reaches a kept path so is named in
+ * passes. Not followed: a path that reaches `fs` through a callback's parameter, a loop's variable, a variable destructured, a method or a
+ * function of another file that is not one of `ROOTS`, one built by a string of its own rather than `path.join`, and a path kept in a
+ * record and read back from it. What still reaches a kept path so is named in
  * `docs/architecture.md`, *The store's files are one layer's*.
  *
  * The test reads the api's sources: `turbo.json` makes `apps/*\/src` an input of this package's tests.
@@ -40,6 +44,7 @@ import {
   isNamedImports,
   isNamespaceImport,
   isNonNullExpression,
+  isOmittedExpression,
   isObjectLiteralExpression,
   isParenthesizedExpression,
   isPropertyAccessExpression,
@@ -54,7 +59,7 @@ import {
   isVariableDeclaration,
   isVariableStatement,
 } from 'tsrs/ast';
-import type { CallExpression, Expression, Identifier, Node, SignatureDeclaration, SourceFile } from 'tsrs/ast';
+import type { BindingName, CallExpression, Expression, Identifier, Node, SignatureDeclaration, SourceFile } from 'tsrs/ast';
 import type { Checker, Symbol } from 'tsrs/sync';
 import { programOf } from 'test-kit/compiler';
 import { scratch } from 'test-kit/scratch';
@@ -71,6 +76,7 @@ const OWN = ['frozen-files', 'paths', 'run-files', 'step-files', 'upload-files',
 
 /** The functions of the layer whose call answers a path the store keeps, each held here by its own test (`pathFunctionsOf`). */
 const ROOTS = [
+  'artifactFiles',
   'artifactsDir',
   'bytesAt',
   'cardsDir',
@@ -81,16 +87,24 @@ const ROOTS = [
   'cloneCache',
   'filesAt',
   'formerHomeOf',
+  'formerHomeReal',
   'frozenDir',
+  'frozenReal',
   'frozenSkillAt',
   'handedFolders',
+  'homeSkillAt',
   'inboxDir',
+  'inboxReal',
   'inputsDir',
   'keepBeside',
   'keptBeside',
   'runCache',
   'runCacheMade',
+  'runHomeAt',
+  'runHomeReal',
+  'runWorktreesReal',
   'runsDir',
+  'runsReal',
   'stepFilesAt',
   'stepFilesMade',
   'uploadFile',
@@ -114,10 +128,10 @@ const WRAPPERS = ['lstatOf', 'isDirectory', 'fileNames', 'statUnder'];
 /** The `fs` calls whose second argument is a path too. */
 const TWO_PATHS = ['copyFile', 'cp', 'rename', 'link', 'symlink'].flatMap((name) => [name, `${name}Sync`]);
 
-type Rule = 'aliases' | 'literal' | 'propagation' | 'returns' | 'named' | 'reads' | 'wrappers' | 'targets';
+type Rule = 'aliases' | 'literal' | 'propagation' | 'returns' | 'named' | 'reads' | 'wrappers' | 'targets' | 'parameters';
 
 /** The parts of the matcher, each of which a fixture proves. */
-const RULES: readonly Rule[] = ['aliases', 'literal', 'propagation', 'returns', 'named', 'reads', 'wrappers', 'targets'];
+const RULES: readonly Rule[] = ['aliases', 'literal', 'propagation', 'returns', 'named', 'reads', 'wrappers', 'targets', 'parameters'];
 
 /** `node` without the parentheses, `as`, `satisfies` and `!` around it. */
 function unwrapped(node: Expression) {
@@ -186,6 +200,34 @@ function isKeptJoin(call: CallExpression) {
   );
 }
 
+/** The names a parameter binds: its own, or each of the pattern it is destructured by. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+function namesBound(name: BindingName): Identifier[] {
+  if (isIdentifier(name)) return [name];
+  return [...name.elements].flatMap((element) => (isOmittedExpression(element) || !element.name ? [] : namesBound(element.name)));
+}
+
+/** The function a variable's value is, or the call it holds is handed, as in `Effect.fn('name')(function* () {})`: none for another. */
+function functionOf(value: Node) {
+  const at = unwrappedNode(value);
+  if (isSignatureDeclaration(at)) return at;
+  return (isCallExpression(at) ? at.arguments.map(unwrappedNode).find(isSignatureDeclaration) : undefined) satisfies
+    | SignatureDeclaration
+    | undefined;
+}
+
+/** What each name a parameter of `fn` binds is given: its default, and the arguments of `calls`, every one from its place for a rest. */
+const givenTo = (fn: SignatureDeclaration, calls: readonly CallExpression[]) =>
+  fn.parameters.flatMap((parameter, i) =>
+    namesBound(parameter.name).map((name) => ({
+      name,
+      value: () => [
+        ...(parameter.initializer ? [parameter.initializer] : []),
+        ...calls.flatMap((call) => [...call.arguments].slice(i, parameter.dotDotDotToken ? undefined : i + 1)),
+      ],
+    })),
+  );
+
 type Site = { line: number; callee: string };
 
 /** Each call of `source` that hands `fs` a path the store keeps, by its line and its callee, under `rules`. */
@@ -211,6 +253,20 @@ function sitesIn(source: SourceFile, checker: Checker, rules: readonly Rule[]) {
     return node.forEachChild((child) => holds(child) || undefined) ?? false;
   };
   const seeds: Array<{ name: Identifier; value: () => Node[] }> = [];
+  const functions = new Map<number, SignatureDeclaration>();
+  const calls = new Map<number, CallExpression[]>();
+  const called = (node: Node) => {
+    const callee = isCallExpression(node) ? unwrapped(node.expression) : undefined;
+    const symbol = callee && isIdentifier(callee) ? symbolOf(callee) : undefined;
+    if (symbol && isCallExpression(node)) calls.set(symbol.id, [...(calls.get(symbol.id) ?? []), node]);
+    const named =
+      (isVariableDeclaration(node) || isFunctionDeclaration(node)) && node.name && isIdentifier(node.name) ? node.name : undefined;
+    const value = isVariableDeclaration(node) ? node.initializer : node;
+    const fn = named && value ? functionOf(value) : undefined;
+    const own = named && fn ? symbolOf(named) : undefined;
+    if (own && fn) functions.set(own.id, fn);
+    node.forEachChild(called);
+  };
   const collect = (node: Node) => {
     if (isVariableDeclaration(node) && isIdentifier(node.name) && node.initializer) {
       const init = node.initializer;
@@ -224,8 +280,16 @@ function sitesIn(source: SourceFile, checker: Checker, rules: readonly Rule[]) {
     node.forEachChild(collect);
   };
   collect(source);
-  for (let grew = rules.includes('propagation') || rules.includes('returns'); grew;) {
+  called(source);
+  const given = rules.includes('parameters') ? [...functions].flatMap(([id, fn]) => givenTo(fn, calls.get(id) ?? [])) : [];
+  for (let grew = true; grew;) {
     grew = false;
+    for (const { name, value } of given) {
+      const symbol = symbolOf(name);
+      if (!symbol || tainted.has(symbol.id) || !value().some(holds)) continue;
+      tainted.add(symbol.id);
+      grew = true;
+    }
     for (const seed of seeds) {
       const symbol = symbolOf(seed.name);
       if (!symbol || tainted.has(symbol.id)) continue;
@@ -449,6 +513,14 @@ const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
     `${HEAD}fs.copyFileSync(given, path.join(runsDir(), id, 'inputs', 'notes.md'), fs.constants.COPYFILE_EXCL);\n`,
     "import fsp from 'node:fs/promises';\nimport { inboxDir } from '../store-files/paths.store.ts';\nawait fsp.rename(draft, inboxDir());\n",
   ],
+  parameters: [
+    `${HEAD}function gone(dir: string) {\n  fs.rmSync(dir);\n}\nexport const forgotten = (home: string) => gone(runsDir(home));\n`,
+    `${HEAD}const seen = (dir: string) => fs.statSync(dir);\nconst asked = (at: string) => seen(at);\nexport const card = () => asked(inboxDir());\n`,
+    `${HEAD}const gone = Effect.fn('gone')(function* (id: string, dir: string) {\n  fs.rmSync(dir);\n});\nexport const all = (id: string) => gone(id, path.join(runsDir(), id));\n`,
+    `${HEAD}const gone = ({ at: dir }: { at: string }) => fs.rmSync(dir);\nexport const all = () => gone({ at: inboxDir() });\n`,
+    `${HEAD}const gone = (why: string, ...dirs: string[]) => fs.rmSync(dirs[0]);\nexport const all = () => gone('over', inboxDir());\n`,
+    `${HEAD}export const gone = (dir = inboxDir()) => fs.rmSync(dir);\n`,
+  ],
 };
 
 /** Texts that name the store's folders and hand `fs` none of them: each passes. */
@@ -461,6 +533,8 @@ const PASSING = [
   `${HEAD}import { folderPlace } from '../record/places.store.ts';\nfolderPlace(home).make(run, plan, step);\n`,
   "import fsp from 'node:fs/promises';\nimport { runsDir } from './x.ts';\nconst dir = path.join(runsDir(), id);\nawait fsp.writeFile(file, dir);\n",
   `${HEAD}fs.readdirSync(path.join('src', name, 'files'));\n`,
+  `${HEAD}const made = (said: string, dir: string) => fs.mkdirSync(dir);\nexport const all = (dir: string) => made(inboxDir(), dir);\n`,
+  `${HEAD}const told = (dir: string) => \`in \${dir}\`;\nconst made = (dir: string) => fs.mkdirSync(dir);\nexport const all = (at: string) => [told(inboxDir()), made(at)];\n`,
 ];
 
 test('a fixture of each rule is one site with every rule on, over several lines too, naming its file, line and fix', () => {

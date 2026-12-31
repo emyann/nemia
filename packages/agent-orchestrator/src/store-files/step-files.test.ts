@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { RunId } from '../record/record.model.ts';
-import { answerCleared, closeoutHanded, fileCollected, requestWritten, stepFilesMade } from './step-files.store.ts';
+import { answerCleared, artifactFiles, closeoutHanded, fileCollected, requestWritten, stepFilesMade } from './step-files.store.ts';
 
 const RUN = { id: RunId.read('r-1') };
 
@@ -61,4 +61,16 @@ test('an answer of before is taken away, and none there is no error', () => {
   requestWritten(home, RUN, 'make', 'answer.json', '{}');
   for (const _ of [1, 2]) answerCleared(home, RUN, 'make', 'answer.json');
   assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test("the files listed of a step's folder are its own at every level, never the closeout the run wrote there nor what a link leads to", () => {
+  const { home, theirs, dir } = placed();
+  closeoutHanded(home, RUN, 'make', 'done');
+  fs.mkdirSync(path.join(dir, 'deep'));
+  for (const name of ['b.md', path.join('deep', 'closeout.json')]) fs.writeFileSync(path.join(dir, name), 'four');
+  fs.symlinkSync(theirs, path.join(dir, 'linked.md'));
+  assert.deepEqual(artifactFiles(home, RUN, 'make'), [
+    { path: path.join(dir, 'b.md'), bytes: 4 },
+    { path: path.join(dir, 'deep', 'closeout.json'), bytes: 4 },
+  ]);
 });

@@ -14,6 +14,7 @@ import { emitStoreLines } from '../../feed/feed.verb.ts';
 import { leftEndedLine } from '../../feed/index.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { RunDoor } from '../../runs/runs.store.ts';
+import { runsReal, worktreesReal } from '../../store-files/run-files.store.ts';
 import type { EndedRow } from '../../runs/index.ts';
 import { heldWords, LEFT_MARKS, leftBehindOf, leftLineNote, runOfEnvironment, worksIn } from './prune.ts';
 
@@ -74,8 +75,8 @@ export const endLeftBehind = Effect.fn('endLeftBehind')(function* (
 ) {
   const home = yield* StoreRoot;
   const door = (yield* RunDoor).runs;
-  const worktrees = real(path.join(home, 'worktrees'));
-  const runs = real(path.join(home, 'runs'));
+  const worktrees = worktreesReal(home);
+  const runs = runsReal(home);
   const read = processesNow(LEFT_MARKS);
   const seen = read.map((p) => ({ p, as: { own: p.pid === process.pid, runOf: runOfEnvironment(p.env, home), cwd: cwdOf(p) } }));
   const named = [...new Set(seen.flatMap(({ as }) => (as.runOf === undefined ? [] : [as.runOf])))];

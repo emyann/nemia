@@ -32,7 +32,7 @@ import { asideOf, kindKeyspace, kindKeyspaceHeld, namesIn, othersIn, type Import
 import { dropDocRow, docRow, docRows, putDocRow, type DocRow } from '../keyspace/rows.store.ts';
 import { labelled, labelsDrop, labelsWritten, type LabelSelectors } from '../keyspace/labels.store.ts';
 import type { KeyRefused, Keyspace, KeyTxn } from '../keyspace/keyspace.store.ts';
-import { cardWrittenAt } from '../store-files/run-files.store.ts';
+import { cardWrittenAt, inboxReal } from '../store-files/run-files.store.ts';
 import { inboxDir } from '../store-files/paths.store.ts';
 import { DEFAULT_NAMESPACE, FILE_ID_PREFIX } from 'objects';
 
@@ -208,7 +208,7 @@ export function cardNameAt(home: string, given: string) {
     }
   };
   const at = path.resolve(given);
-  return inboxNameOf(path.join(real(path.dirname(at)), path.basename(at)), real(inboxDir(home)));
+  return inboxNameOf(path.join(real(path.dirname(at)), path.basename(at)), inboxReal(home));
 }
 
 /**

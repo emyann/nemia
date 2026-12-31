@@ -5931,6 +5931,28 @@ wrote the file the link names, anywhere the person can write.
 Tested in `test/git-place-verbs.boundary.test.ts`, `test/walled-git.boundary.test.ts`, `test/walled-grants.boundary.test.ts`, and the
 templates' `test/refresh.boundary.test.ts`.
 
-What it leaves: a check before git starts can be raced by a session at work. On a branch's log, 40 of 69 commits made while a loop swapped
-the link wrote through it. That log is now read-only to other runs; the logs of the remote's branches and the folders of `objects` are
-not, since a fetch and a commit write them. Only the host's git behind the wall closes that.
+What it left: a check before git starts can be raced by a session at work. On a branch's log, 40 of 69 commits made while a loop swapped
+the link wrote through it. *Git on the host writes only its repository*, below, closes that where the machine makes a wall.
+
+## Shipped: git on the host writes only its repository (2026-12-31)
+
+A git the daemon or the landing's program runs, where it may write, runs behind the machine's own wall, so a link swapped in while it runs
+leads to a write the system refuses.
+
+- **One wall around one command** (`writesOnly`, agent-runtime's `src/harness/writes-only.ts`): the disk is read, the network is open, and
+  only the paths given are written. No session runs behind it.
+- **What starts how, and what is written, is proved** (`contracts/git-wall.contract.ts`, `place/git/wall.ts`). The repository's `config`
+  and `hooks` stay read-only, so `make` cuts a branch with `--no-track`: `branch.autoSetupMerge` would write the configuration.
+- **A fetch is made in two halves**, the one that signs in bare in a repository aside (`place/git/aside.ts`). It includes the files of
+  configuration git reads in the real one, by name, so the person's `includeIf "gitdir:"` still holds.
+- **The runtime is handed to the place** as a machine (`src/place/builtin.verb.ts`), since the place imports no runtime.
+- **The landing's programs do the same by themselves** (`packages/templates/programs/landing/wall.ts`, `aside.ts`), add-ons `github` and
+  `local-landing` 4.4.0. Their push goes from the repository aside. A program finds the bubblewrap a release carries last on its PATH.
+- **What it costs**, on a clone of this repository with its origin on the same disk, the middle of nine: a hand-off 98 to 100 ms before
+  and 147 to 173 after; following a remote with nothing new 45 to 52 and 59 to 65; with one new commit 112 to 118 and 257 to 283.
+
+Tested in `test/walled-git.boundary.test.ts`, agent-runtime's `test/wall.boundary.test.ts`, and the templates'
+`test/landing-wall.boundary.test.ts` and `test/refresh.boundary.test.ts`.
+
+What it leaves: a machine with no wall keeps the look alone. What a git behind the wall cannot do, and each cure, is in
+`place/git/README.md`. macOS was not measured.

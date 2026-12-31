@@ -1068,7 +1068,8 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
 A place's code (`place/<name>/`, the git place's `place.ts`, `git.ts` and `verbs/`) is none of the five, and stands beside `src`: it
 imports node's built-ins, `effect`, its own files, and what a place is (`src/place/place.ts`, `src/place/place.store.ts`), and one file
 of `src` alone imports it, `src/place/builtin.verb.ts`, which gives it as a layer (`gitPlaceLayer`); every other file asks the place it
-is given (`PlaceService`). `placeBreaks` in the same test holds both. The CLI's `main` is handed its place as it is handed its engine,
+is given (`PlaceService`). `placeBreaks` in the same test holds both. What the machine does for a place, the wall a git that writes runs
+behind, is the runtime's (`writesOnly`), which that same file hands to it: which git takes it, and over which paths, is the place's. The CLI's `main` is handed its place as it is handed its engine,
 the git place where it is handed none, and each command gives its program that one: `test/cli-place.test.ts` refuses a file of
 `src/cli` that names the git place.
 

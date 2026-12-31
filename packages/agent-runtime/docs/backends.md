@@ -236,6 +236,16 @@ changes nothing. A mount may be a file, and one whose path is a link is given un
 configuration file linked from elsewhere is found where its program looks for it. On macOS each denied folder above a grant gives its
 metadata alone, so a program that resolves its paths folder by folder reaches the grant and reads nothing beside it.
 
+## A command that writes only what it is given
+
+`writesOnly` (`src/harness/writes-only.ts`) puts the same program, bubblewrap or Seatbelt, around one command of the host's. It is no
+backend, and no session runs behind it: it holds writes and nothing else. The whole disk is read, the home included, the network is open,
+and the sockets of the person's agents answer; only the paths given are written, and one given to read inside a written one stays
+read-only. A command that follows a link out of them is refused by the system. It takes no pid namespace, so a SIGTERM to the group
+reaches the command itself, and what it leaves running lives on. The layer above asks `wallNow` (or `wallHeld`, where it cannot wait)
+which program the machine has, and starts the command as it is where there is none. The orchestrator's git is what uses it
+(`packages/agent-orchestrator/place/git/README.md`, *What git runs on the host*).
+
 ## What a walled session cannot do
 
 - **Name a long socket on macOS.** In its temp folder a Unix socket's name has about 38 characters, 16 fewer than in the user's. The way

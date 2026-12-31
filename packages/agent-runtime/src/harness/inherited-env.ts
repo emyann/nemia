@@ -66,8 +66,8 @@ const among = (variable: string, of: VariableNames) =>
   of.names.includes(variable) || of.families.some((family) => variable.startsWith(family));
 
 /**
- * Whether a process is started with one variable of the engine's environment (`contracts/inherited-env.contract.ts`).
- * @param asked The variable's name, the lists that may name it, and whether the process runs on the host.
+ * Whether a process is started with one variable of the engine's environment, by its name, the lists that may name it and whether the
+ * process runs on the host (`contracts/inherited-env.contract.ts`).
  * @public
  */
 export const inherits: Inherits = ({ variable, basics, harness, allowed, signIns, onHost, telemetry }) => {
@@ -86,10 +86,10 @@ export type Inheriting = {
 };
 
 /**
- * `env` cut to what a process started for a task inherits of it. What the task itself gives (`config.env`, `config.secretEnv`) is laid
+ * `env` cut to what a process started for a task inherits of it: the basics, its harness's names, those let through and, on the host, where
+ * the machine's sign-ins answer (`Inheriting`). What the task itself gives (`config.env`, `config.secretEnv`) is laid
  * over this by whoever starts the process.
  * @param env The environment of the process that starts it, as `process.env` holds it.
- * @param inheriting What it inherits beside the basics: its harness's names, those let through, and whether it runs on the host.
  */
 export const inheritedEnv = (env: NodeJS.ProcessEnv, { harness = NONE, allowed = [], onHost = false }: Inheriting = {}) =>
   Object.fromEntries(

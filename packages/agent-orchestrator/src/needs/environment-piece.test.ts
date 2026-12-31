@@ -11,7 +11,7 @@ import { environmentPiece } from './environment-piece.ts';
 /** What a server's process holds that nobody has to move: the basics, a harness's sign-in, Nemia's settings and what systemd sets. */
 const SERVER = {
   PATH: '/usr/bin',
-  HOME: '/home/someone',
+  HOME: '/srv/nemia',
   CLAUDE_CODE_OAUTH_TOKEN: 'planted-sign-in',
   WF_ROOT: '/store',
   WF_MAX_CONCURRENT: '4',

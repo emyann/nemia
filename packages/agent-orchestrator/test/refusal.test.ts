@@ -296,12 +296,15 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * `reference.ts`, `step-uses.ts` and `awaited.ts`: all pure, and touching no disk; and one more in each for that face's `program-uses.ts`,
  * the keys a program names, as pure.
  *
+ * It is one more in each for the runtime's `harness/inherited-env.ts`, which `agent-runtime/vocabulary` gives `inheritedEnv` from: names and
+ * a pure filter, importing the telemetry's names alone.
+ *
  * `agent-orchestrator/run` is one more for `feed/stray-line.ts`, the feed's line of the files no run names, which the feed's face gives:
  * pure, importing the feed's own two files.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 401, effect: 15 },
-  'agent-orchestrator/workflow': { all: 310, effect: 15 },
+  'agent-orchestrator/run': { all: 402, effect: 15 },
+  'agent-orchestrator/workflow': { all: 311, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

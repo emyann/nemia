@@ -452,7 +452,7 @@ const interruptAsked = (root: string, at: Live | undefined, run: AttachedRun, re
 /**
  * The secrets' values taken out of the run files of the sessions under `root` that have ended, which nothing else writes again: those
  * written by a runtime that knew `config.secretEnv` and whose `writeRun` did not leave the values out. Each is written again as it stands
- * (`noted`). An open session's is written as it is taken up. A write that fails is said, and the next holder tries again. Once every
+ * (`noted`). An open session's is written as it is taken up. A write that fails is said, and the next holder clears it. Once every
  * store in use has been held once since, nothing is left to clear and this goes.
  */
 const endedCleared = (root: string) =>

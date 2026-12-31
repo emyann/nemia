@@ -2,19 +2,21 @@
  * A program's state is written by one process at a time and never lost, wherever the daemon is killed: the real functions run on real
  * files, killed before each write (`exploreKills`), and the recovery is the passes a daemon started again makes.
  *
- * Two worlds. The beat that replaces a program's process by its successor (`programsBeat`), over the engine's stand-in, whose filing and
+ * Four worlds. The beat that replaces a program's process by its successor (`programsBeat`), over the engine's stand-in, whose filing and
  * stop each write a marker file first, so a kill there leaves them undone: it ends with the successor alone, and never files it beside the
  * process before it. And the upgrade that renames a program (`reconcileOnce`), over a template with an add-on, both read off builtin
  * folders: it ends with the state under the new name, though the daemon started again files the renamed
  * program, which writes, before the upgrade's next pass. A planted fault in each shows it finds one: a daemon that forgets what it filed,
- * and one that forgets the renames it began.
+ * and one that forgets the renames it began. And two of a factory that leaves the program others share for one of its own, and joins it
+ * again: the controller's beats killed before each write, then the beats against the program's own reads and words in every order tried;
+ * no two processes ever work for the factory at once, which a controller that reads the program's word without its number breaks.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
-import { exploreKills, NotExplored } from '@emyann/tsverify/lifecycle';
+import { exploreKills, exploreOrders, NotExplored } from '@emyann/tsverify/lifecycle';
 import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../src/config/root.store.ts';
@@ -25,6 +27,7 @@ import { START_CALL } from '../src/fixes/fixes.ts';
 import { FactoryDoor, factoryOrNone } from '../src/factory/door/factories.store.ts';
 import type { FactoryListing } from '../src/factory/factory.ts';
 import { declaredPrograms, programsBeat, programsOnce } from '../src/program/program.verb.ts';
+import { sharedDir } from '../src/program/serving.store.ts';
 import { programStateDir, programStateMade, STATE_DIRECTORY } from '../src/program/state.store.ts';
 import { engineOf, EngineService } from '../src/runtime-client.ts';
 import { TemplateReadings, templateReadingsMemo } from '../src/template/readings.verb.ts';
@@ -128,6 +131,169 @@ test('a program is replaced by its successor alone, never beside it, wherever th
 
 test('REFUSED: a daemon that forgets what it filed leaves the process before running beside its successor', async () => {
   assert.equal(await verdictOf(replaced(true)), 'broken');
+});
+
+/** What the controller tells a shared program, and what the program says back. */
+type Told = { generation: number; factories: { name: string }[] };
+type Said = { observedGeneration: number; factories: string[] };
+
+/**
+ * The factories `press` and `mill`, on trees whose carried files are the same: `press` keeps the shared program and `mill` takes the
+ * shared one or one of its own. The process of the shared task is a stand-in in the two steps of the SDK's: it says whom it works for, off
+ * what it read, and then works for them. `trusting`, its word always reads as the answer to the last telling, which is what a controller
+ * that does not compare the numbers sees.
+ */
+const sharing = (trusting: boolean) => {
+  const root = folder();
+  const tree = (name: string) => {
+    const at = path.join(root, 'trees', name);
+    fs.mkdirSync(path.join(at, 'workflows/carried'), { recursive: true });
+    fs.writeFileSync(path.join(at, 'workflows/carried/watch.mjs'), 'watch\n');
+    return at;
+  };
+  const trees = { mill: tree('mill'), press: tree('press') };
+  const shares = { run: 'node watch.mjs', shared: true, writes: [] };
+  const listing = (name: 'mill' | 'press', shared: boolean) =>
+    ({
+      ...mill(''),
+      name,
+      tree: trees[name],
+      programs: { watch: shared ? shares : { run: 'node own.mjs', writes: [] } },
+    }) as FactoryListing;
+  const declared = (shared: boolean | 'no mill') =>
+    declaredPrograms([listing('press', true), ...(shared === 'no mill' ? [] : [listing('mill', shared)])], root);
+  const [common = assert.fail()] = declared(true).map((d) => d.id);
+  const own = declared(false).find((d) => d.factory === 'mill')?.id ?? assert.fail();
+  const stand = testEngine();
+  const e = engineOf(stand.layer);
+  const live = (id: string) => {
+    const { state } = Effect.runSync(e.view(id));
+    return Boolean(state.filedAt) && !state.settled;
+  };
+  let works: string[] = [];
+  let beside = false;
+  const seen = () => void (beside ||= works.includes('mill') && live(own));
+  const at = (file: string) => path.join(sharedDir(root, common), file);
+  const read = () => JSON.parse(fs.readFileSync(at('factories.json'), 'utf8')) as Told;
+  const says = (observedGeneration: number, factories: string[]) => {
+    fs.writeFileSync(at('serving.json'), JSON.stringify({ observedGeneration, factories } satisfies Said));
+  };
+  const stamped = () => {
+    if (!trusting || !fs.existsSync(at('serving.json'))) return;
+    says(read().generation, (JSON.parse(fs.readFileSync(at('serving.json'), 'utf8')) as Said).factories);
+  };
+  const starts = (told: Told) => {
+    const named = told.factories.map((one) => one.name);
+    says(told.generation, [...new Set([...works, ...named])]);
+    works = [...new Set([...works, ...named])];
+    seen();
+    return named;
+  };
+  const leaves = (told: Told, named: string[]) => {
+    works = named;
+    says(told.generation, named);
+  };
+  const beat = (shared: boolean | 'no mill', engine: typeof e = e) =>
+    Effect.andThen(Effect.sync(stamped), programsBeat(declared(shared))).pipe(
+      Effect.tap(() => Effect.sync(seen)),
+      Effect.provide(EngineService.layer(engine)),
+      Effect.provide(tokenDoorAt(root)),
+      Effect.provide(StoreRoot.layer(root)),
+    );
+  const stopped = () => {
+    const { state } = Effect.runSync(e.view(own));
+    if (live(own) && state.stopRequested) stand.settle(own, 'stopped');
+  };
+  return { root, e, common, own, live, read, starts, leaves, beat, stopped, beside: () => beside, works: () => works };
+};
+
+/**
+ * The world of `mill` leaving the shared program for one of its own, and joining it again; `forgetful`, the daemon started again has lost
+ * its record of the tasks it keeps.
+ */
+const leftAndBack = (forgetful: boolean) => () => {
+  const w = sharing(false);
+  const passes = (shared: boolean) => {
+    for (const _ of [1, 2, 3, 4]) {
+      Effect.runSync(w.beat(shared));
+      const told = w.read();
+      w.leaves(told, w.starts(told));
+      w.stopped();
+    }
+  };
+  passes(true);
+  return {
+    program: () => {
+      passes(false);
+      passes(true);
+    },
+    recovery: () => {
+      if (forgetful) fs.writeFileSync(path.join(w.root, 'programs.json'), '[]');
+      passes(true);
+    },
+    invariant: () => {
+      if (w.beside()) return 'two processes worked for mill at once';
+      const at = `shared ${w.live(w.common)} for ${[...w.works()].sort().join()}, own ${w.live(w.own)}`;
+      return at === 'shared true for mill,press, own false' ? null : at;
+    },
+    close: () => fs.rmSync(w.root, { recursive: true, force: true }),
+  };
+};
+
+/** The world of `mill` joining the shared program and leaving it at once, the program reading and answering at its own pace. */
+const joinedAndLeft = (trusting: boolean) =>
+  exploreOrders(({ through }) => {
+    const w = sharing(trusting);
+    Effect.runSync(w.beat('no mill'));
+    w.leaves(w.read(), w.starts(w.read()));
+    Effect.runSync(w.beat(true));
+    const process = through('program', { read: async () => w.read(), hooksEnd: async () => {} });
+    const engine = through('engine', { asked: async () => {}, moved: async () => {} });
+    const waits = <A, E, R>(call: Effect.Effect<A, E, R>) =>
+      Effect.andThen(
+        Effect.promise(() => engine.asked()),
+        call,
+      );
+    const cut = { ...w.e, file: (spec: Parameters<typeof w.e.file>[0]) => waits(w.e.file(spec)) };
+    return {
+      actors: {
+        controller: async () => {
+          for (const shared of [false, false, true]) {
+            await engine.moved();
+            await Effect.runPromise(w.beat(shared, cut));
+          }
+        },
+        program: async () => {
+          for (const _ of [1, 2]) {
+            const told = await process.read();
+            const named = w.starts(told);
+            await process.hooksEnd();
+            w.leaves(told, named);
+          }
+        },
+      },
+      invariant: (ended) => {
+        for (const actor of ['controller', 'program'] as const)
+          if (!ended(actor).ok) return `${actor} failed: ${String(ended(actor).error)}`;
+        return w.beside() ? 'two processes worked for mill at once' : null;
+      },
+    };
+  });
+
+test('one process at a time works for a factory that leaves a shared program and joins it again, wherever the daemon is killed', async () => {
+  await exploreKills(leftAndBack(false));
+});
+
+test('one process at a time works for a factory that joins a shared program and leaves it at once, in every order tried', async () => {
+  await joinedAndLeft(false);
+});
+
+test('REFUSED: a daemon that forgets the tasks it keeps leaves a factory with a process of its own beside the one it shares', async () => {
+  assert.equal(await verdictOf(leftAndBack(true)), 'broken');
+});
+
+test("REFUSED: a shared program's word read as the answer to a telling it has not read, two processes at work for one factory", async () => {
+  await assert.rejects(joinedAndLeft(true), (failed) => failed instanceof NotExplored && failed.verdict.status === 'broken');
 });
 
 /** `text` written at `at`, its folders made. */

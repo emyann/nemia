@@ -49,7 +49,7 @@ const isExpired = (err: unknown) => err instanceof NemiaError && (err.code === 4
 
 /** What hands the events to the hooks: `take` hands one over, and `room` waits while too many are unsettled. */
 const handerOf = (working: Working, place: ReturnType<typeof placeIn>) => {
-  const { said, clock, log, signal } = working;
+  const { said, clock, failed, log, signal } = working;
   const runs = new Map<string, Handing[]>();
   const hooks = said.events.map((hook) => ({ entry: entryOf(hook), hook: hook.hook }));
   let freed = () => {};
@@ -71,10 +71,13 @@ const handerOf = (working: Working, place: ReturnType<typeof placeIn>) => {
 
   const pause = (handing: Handing, ms: number) => {
     handing.standing = 'pausing';
-    void clock.sleep(ms, signal).then(() => {
-      handing.standing = 'ready';
-      look(handing.event.run);
-    });
+    void clock
+      .sleep(ms, signal)
+      .then(() => {
+        handing.standing = 'ready';
+        look(handing.event.run);
+      })
+      .catch(failed);
   };
 
   const hand = async (handing: Handing) => {
@@ -131,13 +134,12 @@ const handerOf = (working: Working, place: ReturnType<typeof placeIn>) => {
 };
 
 /**
- * Follows the events and hands them over until the program is stopped.
+ * Follows the events and hands them over until the program is stopped or leaves the factory.
  * @param working The program.
- * @param dir The program's state folder.
  */
-export const hearing = async (working: Working, dir: string) => {
-  const { said, api, clock, log, signal } = working;
-  const place = placeIn(dir);
+export const hearing = async (working: Working) => {
+  const { said, stateDirectory, api, clock, log, signal } = working;
+  const place = placeIn(stateDirectory);
   const { take, room } = handerOf(working, place);
   const selector = `lifecycle=v1,reason in (${[...new Set(said.events.map(({ event }) => event))].join(',')})`;
   const { well, ended } = outage(working, 'the events');

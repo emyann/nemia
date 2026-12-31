@@ -27,6 +27,7 @@ import {
   type World,
   HELD_WORDS,
   asked,
+  commit,
   listed,
   parents,
   pass,
@@ -37,7 +38,8 @@ import {
 } from './land.ts';
 import { SEND_BACKS as SENT_BACKS } from '../programs/landing/land-write.ts';
 import type { Nemia } from '@nemia/sdk';
-import { run as started, within } from '../programs/landing/command.ts';
+import { run as started } from '../programs/landing/command.ts';
+import { within } from '../programs/landing/here.ts';
 import { forwarded } from '../programs/landing/send-back.ts';
 
 /** What a pass did. */
@@ -146,6 +148,36 @@ test('a clean merge the command changes nothing of is pushed: CI judges the tree
   assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head, clean: true, merging: false });
 });
 
+test("a base that moves while the refresh runs is no difference of this run's: the base merged is pushed, and landed merges in the moved one", () => {
+  const w = world('clean');
+  const theirs = commit(w.repo, { 'd.ts': 'export const d = 4;\n' }, 'a landing beside this one');
+  gitIn(w.repo, 'reset', '-q', '--hard', w.moved);
+  const beside = given(`${commands(w).nothing} && git push -q origin ${theirs}:refs/heads/main && git fetch -q origin`);
+  const r = turn(w, beside);
+  assert.equal(tipIn(w.bare, 'main'), theirs, 'the base moved after it was merged');
+  assert.deepEqual(stateOf(r), ['True', 'Refreshed'], written(r).message);
+  const head = tipIn(w.bare, RESULT)!;
+  assert.deepEqual(parents(w.repo, head), [w.runs[RUN].tip, w.moved], 'the base as it was at the merge');
+
+  const passed = { status: 'True' as const };
+  const { run } = w.runs[RUN];
+  const runs = [served(RUN, { repo: w.repo, workspace: run, startedAt: '2026-11-27T10:00:00Z', land: { turn: passed, ci: passed } })];
+  const green = JSON.stringify({ statusCheckRollup: [{ name: 'ci', status: 'COMPLETED', conclusion: 'SUCCESS' }] });
+  const next = pass(
+    runs,
+    [BASE_RULE, { when: 'statusCheckRollup', out: green }, { when: 'pr list', out: JSON.stringify([listed(RUN, head)]) }],
+    beside,
+  );
+  assert.equal(next.code, 0, next.err);
+  assert.deepEqual(
+    next.written.map((it) => [it.name, it.status, it.reason]),
+    [['landed', 'Unknown', 'Refreshed']],
+  );
+  assert.ok(next.written[0].message.includes('moved'), next.written[0].message);
+  assert.deepEqual(parents(w.repo, tipIn(w.bare, RESULT)!), [head, theirs], 'the moved base merged into the head pushed');
+  assert.equal(asked(next.calls, 'pr', 'merge').length, 0, 'ci judges the new head first');
+});
+
 test('REFUSED: a conflict outside the derived paths, a command that writes outside them, and one that fails; nothing pushed', () => {
   const other = world('other');
   untouched(other, turn(other, { ...given(commands(other).cut), merges: SENT_BACKS }));
@@ -208,7 +240,7 @@ test('the checkout is asked how it stands without entering a repository inside i
   fs.appendFileSync(path.join(nested, '.git', 'config'), `${configured}${filter}`);
   fs.writeFileSync(path.join(nested, '.git', 'info', 'attributes'), '* filter=planted\n');
   fs.writeFileSync(path.join(nested, 'x'), 'y\n');
-  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f' };
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => {} };
   const said = await within(at, async () => await forwarded(w.repo, 'main'));
   assert.ok(said.includes('is fast-forwarded to'));
   assert.ok(!fs.existsSync(ran), 'nothing its configuration names ran');
@@ -305,7 +337,7 @@ test("REFUSED: a fetch while the remote's branches are a link to the repository'
   fs.symlinkSync(path.join(w.repo, '.git', 'refs', 'heads'), remote);
   const r = turn(w, given(commands(w).cut));
   assert.ok(`${r.err}${JSON.stringify(r.written)}`.includes(remote), `the link is named: ${r.err}${JSON.stringify(r.written)}`);
-  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f' };
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => undefined };
   assert.ok((await within(at, async () => await forwarded(w.repo, 'main'))).includes(remote));
   assert.deepEqual([tipIn(w.repo, 'main'), tipIn(w.bare, RESULT), fs.existsSync(w.marker)], [base, w.runs[RUN].tip, false]);
 });
@@ -313,7 +345,7 @@ test("REFUSED: a fetch while the remote's branches are a link to the repository'
 test('git started here packs no branch when it tidies up, by either way it has to, whatever the repository asks', async () => {
   const w = world('held');
   for (const key of ['gc.packRefs', 'maintenance.pack-refs.enabled']) gitIn(w.repo, 'config', key, 'true');
-  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f' };
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => undefined };
   for (const tidy of [['gc'], ['maintenance', 'run']]) {
     const ran = await within(at, async () => await started('git', [...tidy, '--quiet']));
     assert.equal(ran.status, 0, ran.err);

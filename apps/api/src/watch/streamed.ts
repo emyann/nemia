@@ -9,9 +9,11 @@
  */
 import type { Context as RequestContext } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { Cause, Data, Exit, Option, Schema } from 'effect';
-import { InternalError, Status } from 'objects';
-import type { ApiEnv } from '../layer.ts';
+import { Cause, Data, type Duration, Effect, Exit, Option, Schema } from 'effect';
+import { factoriesServed, StoreRoot } from 'agent-orchestrator';
+import { Forbidden, InternalError, Status } from 'objects';
+import { NAMESPACES_PREFIX } from '../caller/paths.ts';
+import { type ApiEnv, Beats } from '../layer.ts';
 import { refusedAs, statusOfRefused } from '../objects/refused.ts';
 import { errorFrameOf } from './frames.ts';
 
@@ -55,9 +57,50 @@ const statusOfThrown = (err: unknown) => {
   return statusOfRefused(new InternalError({ message: err instanceof Error ? err.message : String(err) }));
 };
 
+/** How often an open watch of a shared program is asked whether the program still serves its factory, where no frame asks. */
+const LEFT_BEAT: Duration.Input = '1 second';
+
+/**
+ * What says whether the program that opened the watch `c` has left the watched factory since: the refusal that ends the watch, or
+ * undefined while it serves it. No such question for any other caller, for a watch in no factory, or in one it did not serve at its open,
+ * which its roles alone let it read. Read off the programs' record at each asking, since the request's caller is as it was at the open.
+ */
+const leftOf = (c: RequestContext<ApiEnv>) => {
+  const { caller } = c.var;
+  const namespace = c.req.path.startsWith(NAMESPACES_PREFIX)
+    ? decodeURIComponent(c.req.path.slice(NAMESPACES_PREFIX.length).split('/')[0] ?? '')
+    : undefined;
+  if (caller?.kind !== 'agent' || caller.shared === undefined || namespace === undefined) return undefined;
+  const { agent, shared } = caller;
+  if (!shared.serves.includes(namespace)) return undefined;
+  return Effect.map(StoreRoot, (home) =>
+    factoriesServed(home, shared.task).includes(namespace)
+      ? undefined
+      : new WatchRefused({
+          status: statusOfRefused(
+            new Forbidden({
+              message: `the program ${agent} no longer serves the factory ${namespace}, so this watch of it ends: serve the factories RUNTIME_DIRECTORY/factories.json names now, and open a watch in those.`,
+              details: { causes: [{ reason: 'Ungranted' }] },
+            }),
+          ),
+        }),
+  );
+};
+
+/** Waits until `left` says the program left the factory, asked on each beat. */
+const untilLeft = (left: NonNullable<ReturnType<typeof leftOf>>) =>
+  Effect.gen(function* () {
+    const beats = yield* Beats;
+    while (true) {
+      const refused = yield* left;
+      if (refused !== undefined) return refused;
+      yield* Effect.sleep(beats.feed ?? LEFT_BEAT);
+    }
+  });
+
 /**
  * The server-sent stream of a watch: `work` writes its frames until it ends, and where it fails with its reader still there, one ERROR is
- * written after them.
+ * written after them. A program factories share that leaves the watched factory is sent no frame more: its watch ends with an ERROR.
  * @param c The watch's request.
  * @param work What writes the watch, given what sends a frame and the signal aborted once the reader is gone.
  */
@@ -66,10 +109,27 @@ export const watchStreamed = (c: RequestContext<ApiEnv>, work: (write: Write, go
     const gone = new AbortController();
     stream.onAbort(() => gone.abort());
     if (stream.aborted) gone.abort();
-    const write: Write = (frame) => stream.writeSSE(frame);
+    const sent: Write = (frame) => stream.writeSSE(frame);
+    const left = leftOf(c);
+    const over = new AbortController();
+    const ended = AbortSignal.any([gone.signal, over.signal]);
+    const asked = left && c.var.runtime.runPromiseExit(untilLeft(left), { signal: ended });
+    const refused = asked?.then((exit) => {
+      if (Exit.isSuccess(exit)) over.abort();
+      return Exit.isSuccess(exit) ? exit.value : undefined;
+    });
+    const write: Write = async (frame) => {
+      const now = left && (await c.var.runtime.runPromise(left));
+      if (now !== undefined) throw now;
+      await sent(frame);
+    };
     try {
-      await work(write, gone.signal);
+      await work(write, ended);
+      const last = over.signal.aborted ? await refused : undefined;
+      if (last !== undefined) throw last;
     } catch (err) {
-      if (!gone.signal.aborted) await write(errorFrameOf(statusOfThrown(err)));
+      if (!gone.signal.aborted) await sent(errorFrameOf(statusOfThrown(err)));
+    } finally {
+      over.abort();
     }
   });

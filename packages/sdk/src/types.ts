@@ -185,8 +185,12 @@ export type Call<S extends SettingTypes> = {
   readonly factory: string;
   /** The factory's settings, read for this call. */
   readonly settings: Settings<S>;
+  /** The folder this program keeps the factory's files in, which outlives a restart and an upgrade. */
+  readonly stateDirectory: string;
   readonly nemia: Nemia;
-  /** Aborted when the program is stopped. */
+  /** Prints a line of the program's log. In a program factories share, only this factory's log shows it. */
+  readonly log: (line: string) => void;
+  /** Aborted when the program is stopped, or no longer serves the factory. */
   readonly signal: AbortSignal;
 };
 

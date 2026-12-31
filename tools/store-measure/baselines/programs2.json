@@ -1,0 +1,23 @@
+[
+  {
+    "factories": 1,
+    "programs": 1,
+    "processes": 3,
+    "residentMb": 158,
+    "pssMb": 77
+  },
+  {
+    "factories": 4,
+    "programs": 4,
+    "processes": 3,
+    "residentMb": 160,
+    "pssMb": 87
+  },
+  {
+    "factories": 8,
+    "programs": 8,
+    "processes": 3,
+    "residentMb": 160,
+    "pssMb": 88
+  }
+]

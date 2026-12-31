@@ -32,6 +32,11 @@ test('the document says every kind of hook, and the settings read', () => {
   });
 });
 
+test('a program says it is shared where it was said to be, and nothing of it otherwise', () => {
+  assert.equal(specOf(program({ name: 'keeper', description: 'Keeps.', shared: true })).shared, true);
+  assert.equal('shared' in specOf(program({ name: 'keeper', description: 'Keeps.', shared: false })), false);
+});
+
 test('a program that only listens says no writes', () => {
   const p = program({ name: 'teller', description: 'Tells.' });
   p.on('RunFailed', () => undefined);

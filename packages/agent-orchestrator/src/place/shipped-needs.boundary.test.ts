@@ -14,6 +14,7 @@ import { scratch } from 'test-kit/scratch';
 import { SHIPPED_PLACE_NEEDS } from './place.ts';
 import { builtinGitPlace } from './builtin.verb.ts';
 import { checkRan, needsEnv } from '../needs/needs.verb.ts';
+import { namesPassed } from '../pass-env/pass-env.ts';
 import { needStateOf } from '../needs/needs.ts';
 import { toolsBinDir } from '../config/root.store.ts';
 
@@ -58,4 +59,15 @@ describe("the git place's mise needs: mise found in the tools folder, and the re
     assert.ok(fs.readFileSync(said, 'utf8').split('\n').includes('install'), 'the fix ran mise install');
     assert.equal(await read(need.check), 'met');
   });
+});
+
+test("each variable the place sets for its tools reaches every run, so a repository's toolchain is found there as in the daemon", () => {
+  const set = Object.keys(builtinGitPlace.declared.toolsEnv ?? {});
+  assert.ok(set.length > 0, 'the place sets one');
+  const { passed } = namesPassed([]);
+  assert.deepEqual(
+    set.filter((name) => !passed.includes(name)),
+    [],
+    'add it to ownPassed (src/pass-env/pass-env.ts)',
+  );
 });

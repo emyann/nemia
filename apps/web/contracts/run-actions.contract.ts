@@ -1,6 +1,6 @@
 /**
  * What a run's menu offers (`runActionsOf`, src/lib/runActions.ts), the one list both surfaces read: the run page's menu and the menu a
- * right-click opens where the run is listed. First what can be done to the whole run — remove a try, lift its hold or hold it, prune
+ * right-click opens where the run is listed. First what can be done to the whole run — remove it, lift its hold or hold it, prune
  * what it left on disk — then its labels, edited, each asking its own question once pressed; last the card the run came from, a link.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
@@ -14,7 +14,7 @@ export type ActionableRun = Pick<
   'try' | 'holding' | 'id' | 'cancelledAt' | 'holdUntil' | 'status' | 'pruned' | 'place' | 'moving' | 'onDisk' | 'from'
 >;
 
-/** An entry that asks its question once pressed: edit the labels, remove a try, lift the hold, hold the run, prune what it left. */
+/** An entry that asks its question once pressed: edit the labels, remove the run, lift the hold, hold the run, prune what it left. */
 export type AskedAction = 'labels' | 'remove' | 'lift' | 'hold' | 'prune';
 
 /** Every entry's key: the card's link, and the entries that ask. */
@@ -31,6 +31,9 @@ const RANK: Record<RunActionKey, number> = { remove: 0, lift: 1, hold: 1, prune:
 /** Whether `entries` holds an entry of `key`. */
 const offers = (entries: readonly RunActionEntry[], key: RunActionKey) => entries.some((entry) => entry.key === key);
 
+/** Whether the run is over: nothing of it moves, and it succeeded, failed or was called off. */
+const over = (run: ActionableRun) => !run.moving && (run.status === 'succeeded' || run.status === 'failed' || run.status === 'cancelled');
+
 const runActionsSpec = spec<(run: ActionableRun) => readonly RunActionEntry[]>({
   ensures: {
     cardWhereItCameFrom: {
@@ -45,9 +48,9 @@ const runActionsSpec = spec<(run: ActionableRun) => readonly RunActionEntry[]>({
       description: 'Every run offers its labels to edit',
       condition: ({ output }) => offers(output, 'labels'),
     },
-    removeForATry: {
-      description: 'Remove is offered exactly for a try',
-      condition: ({ input: [run], output }) => offers(output, 'remove') === (run.try !== null),
+    removeOnceOver: {
+      description: 'Remove is offered exactly for a try and for a run that is over',
+      condition: ({ input: [run], output }) => offers(output, 'remove') === (run.try !== null || over(run)),
     },
     liftWhileHeld: {
       description: 'Lift is offered exactly while someone holds the run',

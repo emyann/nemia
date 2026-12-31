@@ -45,8 +45,10 @@ test('REFUSED: a Secret whose file cannot be read is not said to hold no key, an
   secrets.set('mill', 'github', 'token', 'one', '2026-12-31T00:00:00.000Z');
   assert.throws(() => secrets.unset('mill', 'github', 'constructor'), { _tag: 'NotFound' });
   fs.mkdirSync(path.join(home, 'secrets', 'mill', 'unread'));
-  assert.throws(() => secrets.keys('mill'), { code: 'EISDIR' });
-  assert.throws(() => secrets.set('mill', 'unread', 'token', 'two', '2026-12-31T00:00:00.000Z'), { code: 'EISDIR' });
+  assert.throws(() => secrets.keys('mill'), { _tag: 'Invalid' });
+  assert.throws(() => secrets.set('mill', 'unread', 'token', 'two', '2026-12-31T00:00:00.000Z'), { _tag: 'Invalid' });
+  fs.writeFileSync(path.join(home, 'secrets', 'shop'), '');
+  assert.throws(() => secrets.keys('shop'), { _tag: 'Invalid' });
 });
 
 test('REFUSED: a name or a key that is no name of a file', () => {

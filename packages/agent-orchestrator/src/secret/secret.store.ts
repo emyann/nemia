@@ -51,6 +51,19 @@ const named = (factory: string, name: string, key?: string) => {
 /** Whether a read failed since nothing is there, the one failure that says a Secret has no value. */
 const isAbsent = (e: unknown) => e instanceof Error && 'code' in e && e.code === 'ENOENT';
 
+/**
+ * The refusal of a read of `at` that failed for `e`, by its path and the system's code, never by what it holds: a refusal and no defect,
+ * so a pass holds the step that waits on it and goes on with the others.
+ */
+const unreadRefusal = (at: string, e: unknown, factory: string, name?: string) => {
+  const code = e instanceof Error && 'code' in e ? ` (${String(e.code)})` : '';
+  const or = name === undefined ? '' : `, or remove the Secret ${name} and set its keys again`;
+  return new Invalid({
+    message: `${at} cannot be read${code}: make it readable by its owner${or}.`,
+    details: { kind: 'Secret', ...(name === undefined ? {} : { name }), remedies: secretFixes(factory, name) },
+  });
+};
+
 /** What the Secret's file holds, or undefined where there is none; a file that does not read is refused by its path, never by its text. */
 const readSecret = (home: string, factory: string, name: string) => {
   const file = secretFile(home, factory, name);
@@ -59,7 +72,7 @@ const readSecret = (home: string, factory: string, name: string) => {
     text = fs.readFileSync(file, 'utf8');
   } catch (e) {
     if (isAbsent(e)) return undefined;
-    throw e;
+    throw unreadRefusal(file, e, factory, name);
   }
   const read = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(SecretFile))(text));
   if (read !== undefined) return read;
@@ -69,20 +82,21 @@ const readSecret = (home: string, factory: string, name: string) => {
   });
 };
 
-/** The names in a folder, none where there is no such folder. */
-const namesIn = (dir: string) => {
+/** The names in the folder of a factory's Secrets, none where there is no such folder. */
+const namesIn = (home: string, factory: string) => {
+  const dir = factoryDir(home, factory);
   try {
     return fs.readdirSync(dir);
   } catch (e) {
     if (isAbsent(e)) return [];
-    throw e;
+    throw unreadRefusal(dir, e, factory);
   }
 };
 
 /** The hidden files a write of the Secret that died left beside it, removed. */
 const hiddenSwept = (home: string, factory: string, name: string) => {
   const dir = factoryDir(home, factory);
-  for (const left of namesIn(dir)) if (left.startsWith(`.${name}.`)) fs.rmSync(path.join(dir, left), { force: true });
+  for (const left of namesIn(home, factory)) if (left.startsWith(`.${name}.`)) fs.rmSync(path.join(dir, left), { force: true });
 };
 
 /** The Secret's file written whole, its owner's alone, or removed where no key is left. */
@@ -107,7 +121,7 @@ export const secretFiles = (home: string) => ({
   secrets: {
     /** Each key that has a value of the factory's Secrets, by name, then by key. */
     keys: (factory: string) =>
-      namesIn(factoryDir(home, factory))
+      namesIn(home, factory)
         .filter((name) => SECRET_NAME.test(name))
         .sort()
         .flatMap((name) => keysIn(home, factory, name)),

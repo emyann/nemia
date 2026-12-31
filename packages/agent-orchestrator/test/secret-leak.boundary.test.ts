@@ -161,6 +161,18 @@ describe("a Secret's value reaches the process of the server that names it, and 
     assert.equal(runRecord(ROOT, id).steps['see']?.taskId, null, 'no task is filed');
   });
 
+  s.test('a Secret whose file cannot be read holds the step, names the file, and the pass goes on', async () => {
+    const file = path.join(ROOT, 'secrets', DEFAULT_NAMESPACE, 'github');
+    fs.mkdirSync(file, { recursive: true });
+    const { filed, notes } = await advanced();
+    fs.rmdirSync(file);
+    assert.deepEqual(filed, []);
+    assert.ok(
+      notes.some((note) => note.startsWith('see:') && note.includes(file)),
+      notes.join('\n'),
+    );
+  });
+
   s.test('once set, the server has the value and the session does not; no file and no command line holds it while it runs', async (t) => {
     secretFiles(ROOT).secrets.set(DEFAULT_NAMESPACE, 'github', 'token', VALUE, new Date().toISOString());
     assert.deepEqual((await advanced()).filed, ['see']);

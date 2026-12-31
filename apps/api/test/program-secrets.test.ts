@@ -116,8 +116,9 @@ const programRead = async (namespace: string, name: string) =>
   Schema.decodeUnknownSync(Program)(await (await send('GET', `/api/namespaces/${namespace}/programs/${name}`, PERSON_TOKEN)).json());
 
 test('a program with a role on the keys of Secrets sets a value a second program waited for, which then holds it', async () => {
+  const OWN = { valueFrom: { secretKeyRef: { name: 'vault', key: 'login' } } };
   await factory('mill', {
-    vault: { run: 'node vault.mjs', writes: [] },
+    vault: { run: 'node vault.mjs', writes: [], env: { VAULT_LOGIN: OWN } },
     reader: { run: 'node reader.mjs', writes: [], env: { GITHUB_TOKEN: TOKEN, LEVEL: 'info' } },
   });
   setsSecrets('mill', 'vault');
@@ -126,6 +127,15 @@ test('a program with a role on the keys of Secrets sets a value a second program
   const waiting = await programRead('mill', 'reader');
   assert.equal(waiting.status?.phase, 'Waiting');
   assert.match(waiting.status?.message ?? '', /token.*github.*nemia factory secret set mill github token/);
+  const own = (await programRead('mill', 'vault')).status;
+  assert.equal(own?.phase, 'Waiting');
+  const alike = (waiting.status?.message ?? '').replaceAll('GITHUB_TOKEN', 'VAULT_LOGIN').replaceAll('github', 'vault');
+  const shared = alike.replaceAll('token', 'login');
+  assert.ok(own?.message?.startsWith(shared), own?.message);
+  assert.ok((own?.message ?? '').length > shared.length, 'it is told besides that its role sets no first value');
+  const first = { value: 'first' };
+  assert.equal((await send('PUT', '/api/namespaces/mill/secrets/vault/keys/login', PERSON_TOKEN, first)).status, 200);
+  await beat();
 
   const vault = tokenOf('vault');
   const set = await send('PUT', '/api/namespaces/mill/secrets/github/keys/token', vault, { value: MARK });

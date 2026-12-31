@@ -12,12 +12,13 @@
  * folders moved since this process last imported them (their change times, and their names while a change time is fresh: the mark),
  * so a file a person or an older process drops beside the keyspace is imported at the next open. Under `importsAskedOnce`, as a pass
  * of the tick is, the folders are asked about once for each kind, so a file dropped after that is imported by the next pass. A failed
- * import is not kept, so the next open imports again, in the same pass too.
+ * import is not kept, so the next open imports again, in the same pass too. An import is a write a GET may make: whether the folders
+ * moved is asked through the request's look, and once they did, the import reads the disk itself.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Semaphore } from 'effect';
-import { fileReads } from '../file-reads/file-reads.store.ts';
+import { FileReads, fileReads } from '../file-reads/file-reads.store.ts';
 import { fromThrow } from '../door/door.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import { importAct, type FileRead } from './import.ts';
@@ -87,6 +88,24 @@ export const namesIn = (dir: string, end: string) => {
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isFile() && d.name.endsWith(end) && !d.name.startsWith('.'))
       .map((d) => d.name.slice(0, -end.length))
+      .sort();
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * The names of the entries of `dir` that `namesIn` leaves, sorted: each that is no file ending with `end`, a link included whatever it
+ * leads to, but a hidden one; none where it cannot be listed.
+ * @param dir The folder listed.
+ * @param end The ending a file of the kind has.
+ */
+export const othersIn = (dir: string, end: string) => {
+  try {
+    return fileReads
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((d) => !d.name.startsWith('.') && !(d.isFile() && d.name.endsWith(end)))
+      .map((d) => d.name)
       .sort();
   } catch {
     return [];
@@ -273,7 +292,9 @@ export const importsAskedOnce = <A, E, R>(program: Effect.Effect<A, E, R>) =>
 /**
  * The keyspace of the store `home`, `kind`'s files imported whenever their folders moved since this process last imported them
  * (`kindImported`). The mark is read before the import, so a file planted while it runs is imported by the next open, or, under
- * `importsAskedOnce`, by the next pass.
+ * `importsAskedOnce`, by the next pass. The first question goes through the request's look, so a store at rest costs a GET no path twice;
+ * what follows it judges a write, so it reads the disk (`FileReads` given `undefined`): a look keeps the listing of before an import
+ * moved the files.
  * @param home The store's root folder.
  * @param kind The kind whose files are imported.
  */
@@ -283,15 +304,14 @@ export const kindKeyspace = (home: string, kind: ImportKind) =>
     const asked = yield* ImportsAsked;
     const at = `${kind.name}\0${home}`;
     if (asked?.has(at)) return keyspace;
-    const due = fromThrow(() => IMPORTED.get(at) !== markOf(home, kind));
-    if (yield* due)
+    if (yield* fromThrow(() => IMPORTED.get(at) !== markOf(home, kind)))
       yield* IMPORTING.withPermits(1)(
         Effect.gen(function* () {
-          if (!(yield* due)) return;
           const mark = yield* fromThrow(() => markOf(home, kind));
+          if (IMPORTED.get(at) === mark) return;
           yield* kindImported(home, kind, keyspace);
           IMPORTED.set(at, mark);
-        }),
+        }).pipe(Effect.provideService(FileReads, undefined)),
       );
     asked?.add(at);
     return keyspace;

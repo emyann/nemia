@@ -331,7 +331,8 @@ of its kind, never from an older file that looks alike:
 - **A store a GET reaches reads the disk through `fileReads`** (`src/file-reads/file-reads.store.ts`), never `node:fs` straight: one left on `fs`
   asks its paths again in each request, which `apps/api/src/request/frame-reads.test.ts` counts. A read a write judges by stays on `fs`. A
   Buffer it returns is shared: never write into it. A GET that writes
-  what it then reads judges that write with `FileReads` given `undefined`, as `renderStaged` does, or it answers what it replaced.
+  what it then reads judges that write with `FileReads` given `undefined`, as `renderStaged` and a kind's import (`kindKeyspace`) do, or it answers what it
+  replaced.
 - **A served kind's `resourceVersion` is the highest revision of the records it is made of** (`WATCHED_KINDS`, `src/list-watch/kind-watch.ts`: each
   prefix of the keyspace a kind reads, and the object a key under it names): a new input of a kind's object that is a record goes into its
   table, or the object changes without a revision and a watch from one never sends it. What the informer judges from other records (a card's

@@ -202,6 +202,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/library/headers-dropped.store.ts',
     'src/library/library.store.ts',
     'src/secret/secret.store.ts',
+    'src/store-files/paths.store.ts',
     'src/task-events/packs.store.ts',
     'src/whole-file/whole-file.store.ts',
   ],

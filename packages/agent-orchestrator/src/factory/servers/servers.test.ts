@@ -19,7 +19,7 @@ import { builtinServers } from './servers.store.ts';
 import { factoryText, plantKey, readFactoryServers, recordText, writeFactoryServers } from '../../../testing.ts';
 import { serversKey } from '../door/index.ts';
 import { Effect } from 'effect';
-import { FORMER_HEADER_MASK } from '../../former/header-mask.ts';
+import { FORMER_HEADER_MASK } from '../../secret/index.ts';
 import { FACTORY_SERVER_ADD, FACTORY_SERVER_RM } from './servers.verb.ts';
 import { handled } from '../../../test/typed.ts';
 import type { Env } from '../../config/config.store.ts';

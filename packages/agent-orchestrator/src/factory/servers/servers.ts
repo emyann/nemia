@@ -10,8 +10,7 @@
 import { SERVER_NAME } from '../../keys/index.ts';
 import { LOCAL_TRANSPORT, type EnvValue, type McpServerWrite, type McpTransport } from 'objects';
 import type { HeaderRefusal, HeaderRefusalOf, HeaderSeen } from '../../../contracts/server-header.contract.ts';
-import { FORMER_HEADER_MASK } from '../../former/header-mask.ts';
-import { secretEnvOf, secretRefOf, secretsNamed } from '../../secret/index.ts';
+import { FORMER_HEADER_MASK, secretEnvOf, secretRefOf, secretsNamed } from '../../secret/index.ts';
 import { isLocalWritten, LOCAL_REFUSED, localServerRefusal, localServerSeen, type LocalServer } from '../local-servers/local.ts';
 
 /** The header that carries a credential by its name: given from a Secret, never in plain text. */
@@ -82,11 +81,12 @@ export const serverSecrets = (server: FactoryServer) => secretsNamed(isLocalServ
  * @param factory The factory whose Secrets are named, `default` among them.
  * @param server The remote server as its record holds it.
  */
-export const reachedServer = (factory: string, { headers, ...server }: RemoteServer) => {
+export const reachedServer = (factory: string, server: RemoteServer) => {
+  const { headers, ...rest } = server;
   const named = secretEnvOf(factory, headers);
   const secret = Object.keys(named.secretEnv).length > 0;
   return {
-    ...server,
+    ...rest,
     ...(headers !== undefined && (!secret || Object.keys(named.env).length > 0) && { headers: named.env }),
     ...(secret && { secretHeaders: named.secretEnv }),
   } satisfies ReachedServer;

@@ -18,12 +18,12 @@ import { SqlClient } from 'effect/sql';
 import type { HeaderMet } from '../../contracts/header-moved.contract.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { BUILTIN_SERVERS, builtinServers } from '../factory/servers/servers.store.ts';
-import { FORMER_HEADER_MASK } from '../former/header-mask.ts';
 import { addsServer, recordHeadersDropped, type HeaderDropped } from '../library/headers-dropped.store.ts';
 import { installedPlugins, libraryServers, serverDigest, writeLibraryServers } from '../library/library.store.ts';
 import { isRefusal } from '../refusal/refusal.ts';
-import { engineSecretOf, headerMove, movedKeys, movedName } from '../secret/index.ts';
+import { engineSecretOf, FORMER_HEADER_MASK, headerMove, movedKeys, movedName } from '../secret/index.ts';
 import { valueMoved } from '../secret/secret.store.ts';
+import { keptText } from '../store-files/paths.store.ts';
 import { journalsOfPack, packBytesOf } from '../task-events/packs.store.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 
@@ -178,10 +178,9 @@ const proposalsMoved = (home: string, mover: Mover) =>
       JOIN files AS f ON f.namespace = p.namespace AND f.name IN (p.objects_file, p.result_file)
       ORDER BY p.phase IN ('waiting', 'approved', 'applying') DESC`;
     for (const { namespace, phase, id, digest, doc } of files) {
-      const file = path.join(home, 'files', namespace, id);
-      if (!fs.existsSync(file)) continue;
-      const text = fs.readFileSync(file, 'utf8');
-      if (!text.includes('"headers"')) continue;
+      const was = keptText(home, namespace, id);
+      if (!was?.text.includes('"headers"')) continue;
+      const { file, text, mode } = was;
       const objects = parsedOf(text);
       const record = parsedOf(doc);
       if (!Array.isArray(objects) || !isObject(record)) {
@@ -192,7 +191,7 @@ const proposalsMoved = (home: string, mover: Mover) =>
       const moved = objects.map((object) => objectMoved(mover, object, kept));
       const changed = moved.some((object, i) => object !== objects[i]);
       const now = changed ? JSON.stringify(moved) : text;
-      if (changed) writeWhole(file, now, { mode: fs.statSync(file).mode & 0o777 });
+      if (changed) writeWhole(file, now, { mode });
       const next = `sha256:${crypto.createHash('sha256').update(now).digest('hex')}`;
       if (next === digest) continue;
       const size = Buffer.byteLength(now);

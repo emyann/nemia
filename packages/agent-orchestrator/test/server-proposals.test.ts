@@ -14,7 +14,7 @@ import { addFactoryAt, readFactoryServers, writeFactoryServers } from '../testin
 import { approveProgram } from '../src/approval/approve.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
 import type { Env } from '../src/config/config.store.ts';
-import { FORMER_HEADER_MASK } from '../src/former/header-mask.ts';
+import { FORMER_HEADER_MASK } from '../src/secret/index.ts';
 import { writeLibraryServers } from '../src/library/library.store.ts';
 import { addedServers, libraryAddWritten } from '../src/library/library.verb.ts';
 import { currentOf } from '../src/propose/current.verb.ts';

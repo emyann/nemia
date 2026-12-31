@@ -6015,6 +6015,6 @@ variable of a local server does, and the mask is gone.
 - **Rejected**: the move in the background over many passes, which the measure did not ask for; and a mask kept beside the reference,
   which would keep the value in the record.
 
-Tested in `test/headers-moved.boundary.test.ts`, `test/headers-moved-kills.test.ts` and `test/secret-leak.boundary.test.ts`.
+Tested in `test/headers-moved.test.ts`, `test/headers-moved-kills.test.ts` and `test/secret-leak.boundary.test.ts`.
 
 What it leaves: the files of runs made before the upgrade, and `engine/imported/`, keep an old value until they are removed.

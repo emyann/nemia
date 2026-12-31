@@ -1,8 +1,9 @@
 /**
  * A store of finished runs and runs in flight to measure the daemon on: `node --max-old-space-size=8192 tools/store-measure/seed.ts --out
  * <dir> [--finished 10000] [--open 10] [--batch 500] [--headers N]`. It writes `<dir>/wf` (the workflows' store),
- * `<dir>/ae` (the runtime's), `<dir>/volume` (the one folder the factory `measure` works on, with the workflows `measure-seed` and `measure-probe`) and
- * `<dir>/seed.json` (the counts, the commit, the seconds it took, the bytes of each folder and of a finished run).
+ * `<dir>/ae` (the runtime's), `<dir>/volume` (the one folder the factory `measure` works on, with the workflows
+ * `measure-seed` and `measure-probe`) and `<dir>/seed.json` (the counts, the commit, the seconds it took, the bytes of each folder and
+ * of a finished run).
  *
  * It writes through the product's own doors, never by hand: the factory through the Factory door, each run's record through the Run door
  * (so the model's `Run` decodes every record), each task's journal as rows of the store (`taskEntriesWritten`, so the feed is

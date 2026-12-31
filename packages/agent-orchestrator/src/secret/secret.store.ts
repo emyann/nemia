@@ -190,7 +190,8 @@ export type ValueMoved = {
  * @param home The store's root folder.
  * @param moved The value, where it goes and whether it is kept.
  */
-export const valueMoved = (home: string, { factories, name, offered, value, keep, at }: ValueMoved) => {
+export const valueMoved = (home: string, moved: ValueMoved) => {
+  const { factories, name, offered, value, keep, at } = moved;
   const read = factories.map((factory) => ({ factory, keys: readSecret(home, factory, name) ?? {} }));
   const held = read.flatMap(({ keys }) => Object.entries(keys).map(([key, one]) => ({ key, value: one.value })));
   const key = movedKey(offered, held, value);

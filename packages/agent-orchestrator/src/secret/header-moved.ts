@@ -6,6 +6,12 @@
 import type { HeaderMoveOf, MovedKeyOf } from '../../contracts/header-moved.contract.ts';
 
 /**
+ * What a read served in the place of a header's value before a header could name a Secret. A definition, a proposal or an export written
+ * then may still carry it: it stands for no value, so it is refused with what to write instead, never kept.
+ */
+export const FORMER_HEADER_MASK = '********';
+
+/**
  * Whether a header's value goes to a Secret, is named by a key alone, its value kept nowhere, or is left as it is.
  * @param met The header as a record holds it, and whether a session may still be started from the record.
  */

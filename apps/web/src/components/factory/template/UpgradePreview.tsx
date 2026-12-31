@@ -46,6 +46,7 @@ const INSTALLS = [
   ['runs', 'Runs on your machine'],
   ['roles', 'Can do in Nemia'],
   ['servers', 'Connects to'],
+  ['secrets', 'Given secrets'],
   ['steps', 'Steps'],
   ['reads', 'Agents reading new text'],
   ['settings', 'New settings'],

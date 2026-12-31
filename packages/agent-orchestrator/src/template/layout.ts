@@ -339,6 +339,7 @@ export const TEMPLATE_STEP_KEYS: readonly string[] = [
   'run',
   'checkMemory',
   'memoryRequest',
+  'env',
   'loop',
   'rounds',
   'routes',

@@ -3,7 +3,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { HEADER_MASK } from 'objects';
 import type { BuiltinServer } from '../src/lib/api/factories.ts';
-import { draftOf, EMPTY_DRAFT, writeOf } from '../src/lib/serverDraft.ts';
+import { draftOf, EMPTY_DRAFT, envTyped, writeOf } from '../src/lib/serverDraft.ts';
 
 const LOCAL: BuiltinServer = {
   name: 'files',
@@ -76,4 +76,14 @@ test('nothing is sent while a field it needs is missing or an environment line i
     package: LOCAL.package,
     args: ['--one'],
   });
+});
+
+test("a step's environment typed in part keeps what reads, and sends what no check takes for the rest", () => {
+  const unread = { valueFrom: { secretKeyRef: { name: '', key: '' } } };
+  const given = (key: string) => ({ valueFrom: { secretKeyRef: { name: 'github', key } } });
+  const row = (as: string, key: string) => ({ as, name: 'github', key });
+  assert.deepEqual(envTyped({ env: 'REGION=eu\nSTAGE', secrets: [] }), { REGION: 'eu', STAGE: unread });
+  assert.deepEqual(envTyped({ env: 'REGION=eu', secrets: [row('TOKEN', 'read')] }), { REGION: 'eu', TOKEN: given('read') });
+  assert.deepEqual(envTyped({ env: '', secrets: [row('TOKEN', 'read'), row('TOKEN', 'write')] }), { TOKEN: unread });
+  assert.deepEqual(envTyped({ env: 'TOKEN=a\nREGION=eu', secrets: [row('TOKEN', 'read')] }), { TOKEN: unread, REGION: 'eu' });
 });

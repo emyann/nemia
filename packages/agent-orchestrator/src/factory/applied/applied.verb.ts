@@ -38,7 +38,7 @@ import { catalogTrust, templateRead, templateTaken, trustedMoves } from './from-
 import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { previewWords } from '../upgrade/words-given.ts';
 import { addCall, otherTemplateFixes, previewFixes, settingFixes } from '../../fixes/index.ts';
-import { installedBy, type Installed } from '../upgrade/installed.ts';
+import { installedBy, runsOrGiven, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest } from '../../adopt/adopt.store.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
 import { builtinPlace, catalogNamed, isBuiltinSource, nameOfSource } from '../../template/door/templates.ts';
@@ -933,7 +933,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   const asked = planAskedOf({ write: 'add', catalog: at.from !== undefined, trust, runs: false, otherwise: false });
   const installs = installsOfAdd(read);
   const moves = yield* trustedMoves(addOnMoves([], addOns), addOns);
-  const personOnly = movesPersonOnly(moves, addOns, installs.runs.length > 0, { from: at.from, trust });
+  const personOnly = movesPersonOnly(moves, addOns, runsOrGiven(installs), { from: at.from, trust });
   if (args.dryRun === DRY_RUN_ALL)
     return {
       kind: 'add',

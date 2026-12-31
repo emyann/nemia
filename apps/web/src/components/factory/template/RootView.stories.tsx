@@ -30,6 +30,7 @@ const INSTALLS = {
   runs: ['carried file cast.ts'],
   roles: [],
   servers: [],
+  secrets: ['print/draw: secret github/read as GITHUB_TOKEN', 'print/draw: check lint: secret package-registry/read as NODE_AUTH_TOKEN'],
   steps: ['changes cast/pour', 'changes cast/pack'],
   reads: ['smith'],
   settings: [],
@@ -57,6 +58,7 @@ export const Installs: Story = {
     await expect(sections(canvasElement)).toEqual(['installs', 'merged']);
     await expect([...canvasElement.querySelectorAll('[data-plan-installs]')].map((r) => r.getAttribute('data-plan-installs'))).toEqual([
       'runs',
+      'secrets',
       'steps',
       'reads',
     ]);

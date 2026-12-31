@@ -48,9 +48,11 @@ import { feedEnd } from '../../test/feed-sync.ts';
 import { runWith as runEngine, EngineService } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { meteredPlace } from '../place/builtin.verb.ts';
+import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
+import { secretFiles } from '../secret/secret.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { informedJudgements, Informer, informerMemo, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';
+import { informedJudgements, Informer, informerMemo, informerReadNow, passStarted, type InformerMemo } from '../rest/informer.verb.ts';
 import { judgementsOf, sameJudgement } from '../summary/judgement.verb.ts';
 import { NOTHING_READ, standingReader } from '../standing/standing.verb.ts';
 
@@ -572,6 +574,39 @@ describe("a run's judgement made off the step's own read is the one a fresh judg
 });
 
 describe('a run at work', () => {
+  test("its kept judgement answers the pass's other readers until a Secret of its factory is written, and is then made again", async () => {
+    const { e } = (await small({})).h;
+    const dir = path.join(ROOT, 'workflows', 'keyed');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: Keyed.\n---\n');
+    const env = 'env: { TOKEN: { valueFrom: { secretKeyRef: { name: github, key: read } } } }';
+    fs.writeFileSync(path.join(dir, 'look.md'), `---\nkind: step\nplace: git\nharness: codex\n${env}\n---\nLook.\n`);
+    const waiting = await runWith(e, startRun({ brief: 'x', repo: aRepo(), workflowDir: dir }));
+    const git = standingReader(NOTHING_READ);
+    const memo: InformerMemo = informerMemo();
+    passStarted(memo);
+    let judged = 0;
+    const own = (run: Run) => {
+      judged++;
+      return Effect.map(Effect.provide(judgementsOf(e, ROOT, [run], git), configGiven(ROOT)), (listed) => listed.runs.get(run.id));
+    };
+    const read = () =>
+      runWith(
+        e,
+        Effect.flatMap(informerReadNow(e, memo, false, git, sameJudgement), (r) =>
+          informedJudgements(e, ROOT, [runRecord(ROOT, waiting.id)], r, git, undefined, own),
+        ),
+      );
+    await read();
+    await read();
+    assert.equal(judged, 1, 'the second reader is answered from memory');
+    secretFiles(ROOT).secrets.set(DEFAULT_NAMESPACE, 'github', 'read', 'planted-value', new Date().toISOString());
+    await read();
+    assert.equal(judged, 2, 'the write of the Secret makes it judged again');
+    await read();
+    assert.equal(judged, 2);
+  });
+
   test('what a step holds of a run at work carries the clauses that hold it out of rest, and a run at rest carries none', async () => {
     const s = await small({ inFlight: 1, inPlace: 1 });
     const flying = s.inFlight[0];

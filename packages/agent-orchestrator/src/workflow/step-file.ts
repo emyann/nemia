@@ -77,6 +77,7 @@ import {
   type Spelled,
   type FenceBlock,
 } from '../former/former.ts';
+import { envDrafted, withVariables } from './step-env.ts';
 import type { Agent, Agents, SkillsFound } from '../agents/agents.ts';
 import { headedLayers } from './layers.ts';
 import { tallyOf } from '../tally/tally.ts';
@@ -107,10 +108,14 @@ function agentless(
 ) {
   refuseFenceBlock(name, fenced, meta.harness);
   bodiedOrSessionless(name, own, meta);
-  const step = {
-    ...stepFrom(name, codexSandboxNamed(name, meta, meta.harness), own, read, spelled, undefined, gather),
-    ...passedOf(fenced),
-  };
+  const step = withVariables(
+    {
+      ...stepFrom(name, codexSandboxNamed(name, meta, meta.harness), own, read, spelled, undefined, gather),
+      ...passedOf(fenced),
+    },
+    meta.env,
+    gather,
+  );
   if (meta.skills !== undefined)
     refuse({
       reason: 'FieldValueInvalid',
@@ -119,7 +124,7 @@ function agentless(
     });
   if (meta.mcp !== undefined) refuse({ reason: 'FieldValueInvalid', field: 'mcp', message: agentlessServers(name, meta.mcp) });
   refuseUnwritable(step, undefined);
-  return step satisfies StepSpec as StepSpec;
+  return step satisfies StepSpec;
 }
 
 /**
@@ -233,14 +238,15 @@ function readStep(
   const resolved = { ...inherited, ...meta };
   delete resolved.output;
   for (const key of ['view', 'gateView'] as const) if (meta[key] === undefined) delete resolved[key];
-  const { step, agentDenies } = withAgentDenies(name, stepFrom(name, resolved, body, read, spelled, output, gather), meta, agent, fenced);
+  const over = stepFrom(name, resolved, body, read, spelled, output, gather);
+  const { step: fencedStep, agentDenies } = withAgentDenies(name, over, meta, agent, fenced);
+  const step = withVariables(fencedStep, meta.env, gather);
   agentStepRefusal(name, agent, meta, step, skills);
   refuseUnwritable(step, agent.name);
   const added = step.skills?.filter((skill) => !agent.skills?.includes(skill));
   const sessionSkills = [...(agent.skills ?? []), ...(added ?? [])];
   oneBareName(name, agent, sessionSkills);
   const keys = NODE_KEYS.filter((key) => Object.hasOwn(meta, key));
-  const given = givenBy(name, keys, step);
   return {
     ...step,
     agent: {
@@ -248,7 +254,7 @@ function readStep(
       ...ownPassedOf(fenced),
       keys,
       body: own,
-      given,
+      given: givenBy(name, keys, step),
       ...wordsAbove(agent, factoryRules),
       ...(sessionSkills.length && { skills: sessionSkills }),
       ...(added && { addedSkills: added }),
@@ -317,7 +323,7 @@ function commandNode(
       field: 'run',
       message: `${name}: \`${fenced.harness}: { env, options }\` passes variables and flags to a session, and a command node (\`run:\`) runs none. Delete them, or make the node a step with an agent.`,
     });
-  const step = stepFrom(name, meta, own, read, spelled, undefined, gather);
+  const step = withVariables(stepFrom(name, meta, own, read, spelled, undefined, gather), meta.env, gather);
   refuseUnwritable(step, undefined);
   const keys = NODE_KEYS.filter((key) => Object.hasOwn(meta, key));
   return { ...step, agent: { name: agent, keys, body: own, given: {} } } satisfies StepSpec as StepSpec;
@@ -814,7 +820,7 @@ export function renderStep(step: StepDraft) {
 
 /**
  * The pair a key whose value is a map writes, or `undefined` for a key that is not one (`routes`, `route`, `checks`, `checkFailurePolicy`,
- * and a `gate` that names a role or files).
+ * `env`, and a `gate` that names a role or files).
  * @param step The step to write.
  * @param key The key.
  */
@@ -824,6 +830,7 @@ function mapPairOf(step: StepDraft, key: NodeKey) {
   if (key === 'route') return pair(routeDrafted(step.name, step.route), routeWritten);
   if (key === 'routes') return pair(routesDrafted(step.name, step.routes), routesWritten);
   if (key === 'checks') return step.waitsFor != null ? [] : pair(checksDrafted(step.name, step.checks), checksWritten);
+  if (key === 'env') return pair(envDrafted(step.name, step.env), (env) => env);
   if (key === 'checkFailurePolicy') return pair(policyDrafted(step.name, step.checkFailurePolicy), checkFailurePolicyWritten);
   if (key === 'gate') {
     const gate = gateDrafted(step.name, step.gate);

@@ -4,7 +4,7 @@
  */
 import { Schema } from 'effect';
 import { describedNumber } from './meta.ts';
-import { NeedAsk } from './workflow.ts';
+import { NeedAsk } from './need.ts';
 import { FIX_KINDS } from './words.ts';
 
 /**

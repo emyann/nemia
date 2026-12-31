@@ -440,6 +440,25 @@ export const unfilledFixes = (factory: string, workflow: string, steps: readonly
   );
 
 /**
+ * Keys of a factory's Secrets that have no value: each set by a person, whose value is read on stdin.
+ * @param factory The factory whose Secrets they are.
+ * @param keys The keys, each by its Secret's name and its own.
+ */
+export const awaitedKeyFixes = (factory: string, keys: readonly { readonly name: string; readonly key: string }[]) =>
+  served(
+    [
+      {
+        name: 'Set the value, on stdin',
+        acts: keys.map(({ name, key }) => ({
+          command: 'factory secret set' as const,
+          args: { factory: { value: factory }, secret: { value: name }, key: { value: key } },
+        })),
+      },
+    ],
+    factory,
+  );
+
+/**
  * A file a card carries that is no longer kept: attached again, then the card started.
  * @param card The card's name.
  * @param factory The card's factory, undefined for none.

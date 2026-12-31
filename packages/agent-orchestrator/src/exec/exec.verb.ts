@@ -4,14 +4,15 @@
  * it, and a program of the run's factory, which runs on the host with one and so must not run a branch's code itself. Its output is
  * followed as it grows, then its end; a caller that goes has it stopped, and one that bounds how long it may wait to start is told what it
  * waited for once that is out. It is admitted ahead of every session that has not started (`EXEC_PRIORITY`), by what a check asks unless it
- * names its own amount, and may start in the memory lent to the checks. A verb: it asks the run's place, and files and reads through the
- * engine.
+ * names its own amount, and may start in the memory lent to the checks. A person may give it a key of a Secret of the run's factory as a
+ * variable (`env`): the task names the key alone, and the value is asked at its start. A verb: it asks the run's place, and files and reads
+ * through the engine.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { memoryBytesOf, memoryQuantityRefusal } from 'agent-runtime/vocabulary';
 import { Clock, Effect, Option, Schema, Semaphore, Stream } from 'effect';
-import type { ExecEnded, ExecStreamName } from 'objects';
+import { SecretValueFrom, type ExecEnded, type ExecStreamName } from 'objects';
 import type { ExecRefusal } from '../../contracts/exec-refusal.contract.ts';
 import { CHECK_DEADLINE_SECONDS, CHECK_NICENESS } from '../check/index.ts';
 import { checkMounts, commandMount } from '../check/check-mounts/check-mounts.ts';
@@ -34,10 +35,17 @@ import { EXEC_PRIORITY } from '../status/status.ts';
 import { stopAsked } from '../tick/held.verb.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import { isInstallTask } from '../workspace/index.ts';
-import { cacheEnv } from '../workspace/install.verb.ts';
+import type { SecretKey, SecretUse } from '../../contracts/secret-awaited.contract.ts';
+import { awaitedUses, secretEnvOf, secretsNamed, type SecretVariable } from '../secret/index.ts';
+import { SecretDoor } from '../secret/secret.store.ts';
+import { cacheEnv, COMMAND_BESIDE, variableWhy } from '../variables/variable.ts';
 import { execEnd, execNext, execReaches, execRefusal, execTaskId, isExecTask, sameTree } from './exec.ts';
+import { awaitedKeyFixes } from '../fixes/index.ts';
 
-/** What a command takes: the run, its line, the folder it runs in, how long it may run and wait to start, what it asks, and who asks. */
+/**
+ * What a command takes: the run, its line, the folder it runs in, how long it may run and wait to start, what it asks of the machine, the
+ * keys of Secrets it is given, by variable, and who asks.
+ */
 export const ExecInput = Schema.Struct({
   runId: Schema.String,
   command: Schema.String,
@@ -45,6 +53,7 @@ export const ExecInput = Schema.Struct({
   timeoutSeconds: Schema.optionalKey(Schema.Finite),
   startTimeoutSeconds: Schema.optionalKey(Schema.Finite),
   memoryRequest: Schema.optionalKey(Schema.String),
+  env: Schema.optionalKey(Schema.Record(Schema.String, SecretValueFrom)),
   caller: CallerGiven,
 });
 export type ExecInput = typeof ExecInput.Type;
@@ -105,18 +114,29 @@ const reaches = Effect.fnUntraced(function* (home: string, run: Run, dir: string
   });
 });
 
-/** The refusal `refused` of a command asked in `dir` of the run, with what to do next. */
-const refusalOf = (refused: ExecRefusal, run: Run, dir: string) => {
+/** The refusal `refused` of a command asked in `dir` of the run, `awaited` the keys it names with no value, with what to do next. */
+const refusalOf = (refused: ExecRefusal, run: Run, dir: string, names: boolean, awaited: readonly SecretKey[]) => {
   const at = { kind: 'Run', name: run.id } as const;
   if (refused === 'NotAllowed')
     return new Forbidden({
       details: { ...at, causes: [{ reason: 'NotAllowed' }] },
-      message: `Only a person, or a program of the factory ${runNamespace(run.factory)} whose role allows it, runs a command in ${run.id}: a session runs its own in its workspace.`,
+      message: names
+        ? `Only a person gives a command a Secret, and only in their own name: ask in ${run.id} without --secret, or have a person ask it.`
+        : `Only a person, or a program of the factory ${runNamespace(run.factory)} whose role allows it, runs a command in ${run.id}: a session runs its own in its workspace.`,
     });
   if (refused === 'OutsideRun')
     return new Invalid({
       details: { ...at, causes: [{ reason: 'OutsideRun', field: 'workdir' }] },
       message: `${dir} is no folder of ${run.id}: name its repository's checkout, one of its own worktrees (nemia get runs/${run.id} lists them), or one cut elsewhere of its repository, with --workdir <folder>.`,
+    });
+  if (refused === 'SecretAwaited')
+    return new Conflict({
+      details: {
+        ...at,
+        causes: [{ reason: 'SecretAwaited', field: 'env' }],
+        remedies: awaitedKeyFixes(runNamespace(run.factory), awaited),
+      },
+      message: `No value is set for what the command names: ${awaited.map(({ name, key }) => `${name}/${key}`).join(', ')}. Set it, then ask again.`,
     });
   if (refused === 'Busy')
     return new Conflict({
@@ -139,6 +159,13 @@ export const execTasks = Effect.fnUntraced(function* (e: Engine, id: string) {
   }
 });
 
+/** Those of the keys `named` of the factory's Secrets that have no value; nothing is read where none is named. */
+const keysAwaited = Effect.fnUntraced(function* (factory: string, named: readonly SecretVariable[]) {
+  if (named.length === 0) return [];
+  const uses = named.map(({ name, key, as }) => ({ name, key, by: { kind: 'Step', name: 'exec', as } }) satisfies SecretUse);
+  return awaitedUses(yield* (yield* SecretDoor).secrets.keys(factory), uses) satisfies readonly SecretKey[];
+});
+
 /** The command filed as the run's next one, once nothing refuses it, the engine woken: its task's id, asking `memory` of the machine. */
 const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memory: string) {
   const home = yield* StoreRoot;
@@ -146,14 +173,18 @@ const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memor
   const { caller } = given;
   const dir = resolved(given.workdir ?? run.workspace);
   const { views } = yield* asked('unfinished', e.unfinished());
+  const named = secretsNamed(given.env);
+  const awaited = caller.kind === 'user' ? yield* keysAwaited(runNamespace(run.factory), named) : [];
   const refused = execRefusal({
     asker: caller.kind === 'user' ? 'person' : caller.holds === 'program' ? 'program' : 'other',
     ownFactory: caller.kind === 'agent' && caller.factory === runNamespace(run.factory),
     reached: yield* reaches(home, run, dir),
     busy: views.some((v) => (isExecTask(v.id) || isInstallTask(v.id)) && !v.state.settled && sameTree(resolved(v.state.cwd ?? ''), dir)),
     paused: pauseStands(home),
+    names: named.length > 0,
+    awaited: awaited.length > 0,
   });
-  if (refused !== null) return yield* Effect.fail(refusalOf(refused, run, dir));
+  if (refused !== null) return yield* Effect.fail(refusalOf(refused, run, dir, named.length > 0, awaited));
   const notes: string[] = [];
   const beside = yield* besideHeard({ run, notes }, { name: 'exec' }, dir);
   if (!beside)
@@ -195,6 +226,7 @@ const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memor
           WF_LABELS: JSON.stringify(run.labels ?? {}),
           ...cacheEnv(cache),
         },
+        ...(named.length > 0 && { secretEnv: secretEnvOf(runNamespace(run.factory), given.env).secretEnv }),
         niceness: CHECK_NICENESS,
         mounts,
       },
@@ -292,6 +324,10 @@ const misgiven = (given: ExecInput, limit: string | undefined) => {
   if (!isTime(given.timeoutSeconds)) return { field: 'timeoutSeconds', takes: 'takes a whole number of seconds from 1 with --timeout' };
   if (!isTime(given.startTimeoutSeconds))
     return { field: 'startTimeoutSeconds', takes: 'takes a whole number of seconds from 1 with --start-timeout' };
+  for (const [name, value] of Object.entries(given.env ?? {})) {
+    const refused = variableWhy(name, value, COMMAND_BESIDE);
+    if (refused !== undefined) return { field: `env.${name}`, takes: `is given --secret ${name}, which ${refused.replace(/\.$/, '')}` };
+  }
   if (given.memoryRequest === undefined) return undefined;
   const why = memoryQuantityRefusal(given.memoryRequest);
   if (why !== undefined)
@@ -305,7 +341,8 @@ const misgiven = (given: ExecInput, limit: string | undefined) => {
 
 /**
  * One command run in a folder of a run, walled, and followed: refused before anything is filed for a run that is not there (`NotFound`), a
- * line with no word, a time that is no whole number of seconds from 1 or a memory request that does not read or is above the daemon's limit
+ * line with no word, a variable no command is given, a time that is no whole number of seconds from 1 or a memory request that does not
+ * read or is above the daemon's limit
  * (`Invalid`), and for what `execRefusal` says; else its output and then its end, as a stream whose reader's going stops the command.
  * @param given The run, the line, where, how long it may run and wait to start, what it asks of the machine, and who asks.
  * @param everyMs How long to wait between two reads of its output, in ms, `FOLLOW_MS` when absent.

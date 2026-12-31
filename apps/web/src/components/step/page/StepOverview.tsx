@@ -89,6 +89,36 @@ function Checks({ checks }: { checks: WorkflowStepPage['checks'] }) {
   );
 }
 
+/** The keys of Secrets the step and its checks are given, a line each by variable; nothing where none is. */
+function Secrets({ page }: { page: WorkflowStepPage }) {
+  const given = [
+    ...page.secrets.map((one) => ({ ...one, check: null })),
+    ...page.checks.chain.flatMap(({ name: check, secrets }) => secrets.map((one) => ({ ...one, check }))),
+  ];
+  if (given.length === 0) return null;
+  return (
+    <Pane title="Secrets">
+      <ul className="divide-y divide-outline-variant border-y border-outline-variant" data-step-secrets>
+        {given.map(({ as, name, key, check }) => (
+          <Body
+            size="medium"
+            component="li"
+            key={`${check ?? ''}/${as}`}
+            data-step-secret={as}
+            className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 py-2"
+          >
+            <span className="min-w-0 font-mono wrap-anywhere">{as}</span>
+            <Note mono className="min-w-0 wrap-anywhere">
+              {name}/{key}
+            </Note>
+            {check !== null && <Note className="min-w-0 wrap-anywhere">check {check}</Note>}
+          </Body>
+        ))}
+      </ul>
+    </Pane>
+  );
+}
+
 /** The keys every harness takes, each with its value and where it comes from, the agent's value beside a step's override. */
 function Keys({ settings }: { settings: WorkflowStepPage['settings'] }) {
   return (
@@ -154,7 +184,8 @@ function Aside({ page, place, lines, onFile }: { page: WorkflowStepPage; place: 
 
 /**
  * A step's Overview: the five layers it is told, each with its size and a Read; its checks as a chain with retries and the exit codes
- * that fail it; the keys every harness takes, each with where its value comes from; the factory's settings it reads; and an
+ * that fail it; the keys of Secrets it and its checks are given, where any is; the keys every harness takes, each with where its value
+ * comes from; the factory's settings it reads; and an
  * aside with its agent, its file and its newest runs, beside the rest where the page is wide and under it where it is not.
  * @param props.page The step's page.
  * @param props.place The factory and repository the page is read in.
@@ -177,6 +208,7 @@ export function StepOverview({
       <div className="min-w-0 space-y-6">
         <Told page={page} />
         <Checks checks={page.checks} />
+        <Secrets page={page} />
         <Keys settings={page.settings} />
         <StepSettings factory={place.factory} step={{ workflow: page.workflow, step: page.step, agent: agentOf(page) }} />
       </div>

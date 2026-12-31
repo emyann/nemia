@@ -20,6 +20,7 @@ import { routeOf } from '../route/index.ts';
 import { checkFailurePolicyOf, checksOf } from '../check/index.ts';
 import { declarationsOf, expressionsIn, SettingError } from '../setting/setting.ts';
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
+import { envRead, envWritten, variablesBeside } from '../variables/variable.ts';
 import { selectorsRefusal } from '../watch/selector.ts';
 import { declaredSettings } from './declared.ts';
 import { programRefusals } from './programs.ts';
@@ -442,7 +443,7 @@ function stepRefusals(folder: ReadFolder, held: Held) {
       return [
         ...siblingRefusals(step.file, [], checked, names),
         ...wordRefusals(step.file, [], checked),
-        ...valueRefusals(step),
+        ...valueRefusals(step, harness),
         ...gateRoleRefusals(step, folder),
         ...blockRefusals(step, harness),
         ...besideRefusals(folder, step, workflow),
@@ -463,11 +464,12 @@ function stepRefusals(folder: ReadFolder, held: Held) {
 
 /**
  * The values of a step file's keys that hold no expression, read by the loader's own readers: a budget, a count, a gate, a route, a
- * failure policy and the checks, each refused at its key where the loader would refuse it when a run loads the workflow. A gate written
- * as a map is read whatever expressions its role, paths or changes hold (`gateDraftOf`).
+ * failure policy, the variables and the checks, each refused at its key where the loader would refuse it when a run loads the workflow. A
+ * gate written as a map is read whatever expressions its role, paths or changes hold (`gateDraftOf`).
  * @param step The step as read.
+ * @param harness The harness it runs on, its own or its agent's.
  */
-function valueRefusals(step: ReadStep) {
+function valueRefusals(step: ReadStep, harness: string) {
   const keys = step.keys;
   const held = (key: string) => {
     const value = keys[key];
@@ -481,6 +483,7 @@ function valueRefusals(step: ReadStep) {
     ['retries', (v) => countOf(step.name, 'retries', v)],
     ['deadlineSeconds', (v) => countOf(step.name, 'deadlineSeconds', v)],
     ['checks', (v) => checksOf(step.name, held('check'), v)],
+    ['env', (v) => envRead(`${step.name}:`, 'env', envWritten(v), variablesBeside({ kind: keys.kind, harness, passed: step.passed }))],
   ];
   const gate = keys.gate?.startsWith('{') ? keys.gate : held('gate');
   const read = readers.map(([key, by]) => [key, by, held(key)] as const);

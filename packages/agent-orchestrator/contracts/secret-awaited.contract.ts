@@ -12,9 +12,13 @@ export type SecretKey = { readonly name: string; readonly key: string };
 
 /**
  * A place that names a key: the kind of what names it, its name, and the variable the value is given as. `McpServer` is a server the
- * factory records or added from the library; a kind that comes to name a Secret is a word added here.
+ * factory records or added from the library, by its name; `Step` a step of a workflow it offers, its command where it runs one, by
+ * `<workflow>/<step>`; `Check` one check of such a step, by `<workflow>/<step>/<check>`. A kind that comes to name a Secret is a word
+ * added here.
  */
-export type SecretUse = SecretKey & { readonly by: { readonly kind: 'McpServer'; readonly name: string; readonly as: string } };
+export type SecretUse = SecretKey & {
+  readonly by: { readonly kind: 'McpServer' | 'Step' | 'Check'; readonly name: string; readonly as: string };
+};
 
 /** Whether `one` and `other` are one key of one Secret. */
 const sameKey = (one: SecretKey, other: SecretKey) => one.name === other.name && one.key === other.key;

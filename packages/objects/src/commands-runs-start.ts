@@ -167,6 +167,7 @@ export const START_WORDS = {
     own: {
       from: 'the shell runs the workflow its factory offers; the port may say which of two origins',
       card: RETIRED_KEY,
+      noWorktree: RETIRED_KEY,
     },
   },
   only: { side: 'cli', why: "the api serves it as the Run's `create` of `objects`' Api, calling this handler with the folder it found" },

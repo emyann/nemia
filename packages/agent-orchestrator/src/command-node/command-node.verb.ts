@@ -32,7 +32,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import { COMMAND_ANSWER_FILE, isCommandNode } from './command-node.ts';
-import { secretEnvOf } from '../secret/reference.ts';
+import { secretEnvOf } from '../secret/index.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 
 /** How much of the end of a stream is asked of the engine to find its last line. */

@@ -11,7 +11,7 @@ import { readFrontmatter, type FrontmatterValue } from '../frontmatter/frontmatt
 import { memoryQuantityRefusal } from 'agent-runtime/vocabulary';
 import { oneSettingOf } from '../setting/setting.ts';
 import { refuse, type CheckSpec } from '../step/step.ts';
-import type { EnvNamed } from '../secret/reference.ts';
+import type { EnvNamed } from '../secret/index.ts';
 import { COMMAND_BESIDE, envRead } from '../variables/variable.ts';
 
 /** What a check's name is: a word of lower-case letters, digits and dashes, opening on a letter, as a task id carries it. */

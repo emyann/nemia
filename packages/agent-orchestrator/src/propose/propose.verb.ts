@@ -55,7 +55,7 @@ import type { ProposalCaller } from '../caller/index.ts';
 import { skillFilesRefusal } from '../skills/index.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';
 import { runId } from '../record/record.store.ts';
-import { useLine } from '../secret/step-uses.ts';
+import { useLine } from '../secret/index.ts';
 import { workflowUses } from '../secret/users.verb.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import type { Access } from '../../contracts/proposal-access.contract.ts';

@@ -6,6 +6,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { parseWorkflow } from './step-file.ts';
+import { WorkflowError } from '../step/step.ts';
 import { envDrafted } from './step-env.ts';
 
 const REF = { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } };
@@ -28,19 +29,23 @@ describe('env: in a file', () => {
     );
   });
 
-  for (const [what, lines, kind] of [
-    ['a variable the harness block gives too', `place: git\nclaude: { env: { TOKEN: plain } }\n${WRITTEN}`],
-    ['a variable of Nemia', 'place: git\nenv: { WF_ROOT: /else }'],
-    ['a value that is neither a text nor a reference', 'place: git\nenv: { TOKEN: { secret: github } }'],
-    ['a remote agent, which has no process here', `place: git\nharness: a2a:reviewer\n${WRITTEN}`],
+  for (const [field, what, lines, kind] of [
+    ['env.TOKEN', 'a variable the harness block gives too', `place: git\nclaude: { env: { TOKEN: plain } }\n${WRITTEN}`],
+    ['env.WF_ROOT', 'a variable of Nemia', 'place: git\nenv: { WF_ROOT: /else }'],
+    ['env.TOKEN', 'a value that is neither a text nor a reference', 'place: git\nenv: { TOKEN: { secret: github } }'],
+    ['env', 'a remote agent, which has no process here', `place: git\nharness: a2a:reviewer\n${WRITTEN}`],
     [
+      'checks.ci.env',
       'a check that waits on a condition, which runs nothing',
       `place: git\nchecks:\n  - name: ci\n    condition: ci\n    ${WRITTEN.replaceAll('\n', '\n    ')}`,
     ],
-    ['a node that starts nothing', `after: verify\nwaitsFor: [ready]\n${WRITTEN}`, 'wait'],
+    ['env', 'a node that starts nothing', `after: verify\nwaitsFor: [ready]\n${WRITTEN}`, 'wait'],
   ] as const)
     test(`REFUSED: ${what}`, () => {
-      assert.throws(() => step(lines, kind), /env|TOKEN|WF_ROOT/);
+      assert.throws(
+        () => step(lines, kind),
+        (e: WorkflowError) => e.causes.some((cause) => cause.field === field),
+      );
     });
 });
 

@@ -2,7 +2,7 @@
  * A step's `env:` as its file gives it (`withVariables`) and as a draft writes it (`envDrafted`): the variables its session or its command
  * is given, each refused by the one judge of them (`src/variables/variable.ts`). Pure.
  */
-import type { EnvNamed } from '../secret/reference.ts';
+import type { EnvNamed } from '../secret/index.ts';
 import type { StepSpec } from '../step/step.ts';
 import { envRead, envWritten, variablesBeside } from '../variables/variable.ts';
 

@@ -34,7 +34,7 @@ const GIVEN = {
  * @param factory The factory whose Secret it is.
  * @param use The use that awaits a value.
  */
-export const awaitedWords = (factory: string, use: SecretUse) =>
+const awaitedWords = (factory: string, use: SecretUse) =>
   `waits for the key ${use.key} of the Secret ${use.name}, which ${GIVEN[use.by.kind](use.by.name)} given as ${use.by.as}: nemia factory secret set ${factory} ${use.name} ${use.key}, the value on stdin`;
 
 /**

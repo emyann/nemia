@@ -61,7 +61,7 @@ import {
   type Pin,
 } from './revisions.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { secretsKeptIn } from '../secret/workflow-kept.verb.ts';
+import { secretsKeptIn } from '../secret/workflow-kept.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { firstPiece } from '../piece/piece.ts';
 

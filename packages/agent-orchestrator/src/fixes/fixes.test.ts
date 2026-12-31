@@ -12,6 +12,7 @@ import {
   cardStartCall,
   FILE_CALL,
   gateFixes,
+  awaitedKeyFixes,
   goneFileFixes,
   goneUploadFixes,
   joinFixes,
@@ -154,6 +155,13 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
   ],
   'untrustedFixes(undefined)': [untrustedFixes(undefined), [[]]],
   "unfilledFixes('dev', 'build', ['plan', 'review'])": [unfilledFixes('dev', 'build', ['plan', 'review']), [[]]],
+  "awaitedKeyFixes('dev', two keys)": [
+    awaitedKeyFixes('dev', [
+      { name: 'github', key: 'token' },
+      { name: 'npm', key: 'read' },
+    ]),
+    [['nemia factory secret set dev github token', 'nemia factory secret set dev npm read']],
+  ],
   "goneFileFixes('fix-it', 'dev')": [goneFileFixes('fix-it', 'dev'), [["nemia inbox attach fix-it '<file>'", 'nemia start fix-it']]],
   'goneUploadFixes(START_CALL)': [goneUploadFixes(START_CALL), [["nemia start '<brief>'"]]],
   "gateFixes(START_CALL, 'desing', ['plan', 'review'])": [

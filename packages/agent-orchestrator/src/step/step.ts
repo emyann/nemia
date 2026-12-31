@@ -8,7 +8,7 @@
 import { Invalid } from '../refusal/refusal.ts';
 import type { StatusCause } from 'objects';
 import type { HarnessPrompt } from '../agents/agents.ts';
-import type { EnvNamed } from '../secret/reference.ts';
+import type { EnvNamed } from '../secret/index.ts';
 import type { GateFiles } from '../../contracts/gate-files.contract.ts';
 import type { CheckFailurePolicy } from '../../contracts/check-failure-policy.contract.ts';
 import type { CausePlaced, CausesAnswered, WordAbout } from '../../contracts/file-causes.contract.ts';

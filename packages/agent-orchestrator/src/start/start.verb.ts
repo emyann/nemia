@@ -65,7 +65,7 @@ import {
   unfilledRefused,
   workflowRefused,
 } from './refused.ts';
-import { secretsKeptIn } from '../secret/workflow-kept.verb.ts';
+import { secretsKeptIn } from '../secret/workflow-kept.store.ts';
 import { startServersHeld } from './servers-held.verb.ts';
 import { NO_ALLOWS, repoAllows, type Allows } from '../trust/allows.verb.ts';
 import {

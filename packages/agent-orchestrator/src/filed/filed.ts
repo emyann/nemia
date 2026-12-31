@@ -24,7 +24,7 @@ import type { Beside, BesideMount } from '../../contracts/beside-mounts.contract
 import { besideMounts } from './beside/beside.ts';
 import type { SkillSource } from '../../contracts/session-home.contract.ts';
 import { expandedIn } from './session-start/spelled.ts';
-import { secretEnvOf } from '../secret/reference.ts';
+import { secretEnvOf } from '../secret/index.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 
 export type { HandedRunFolders } from '../../contracts/handed-folders.contract.ts';

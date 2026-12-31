@@ -95,13 +95,13 @@ import {
   type StepTold,
   type Told,
 } from './told.verb.ts';
-import { checksReady } from './secrets-ready.verb.ts';
+import { checksReady } from './checks-ready.verb.ts';
 import { found, handedRunsFor, inboxViewed, recordNamed, stepNamed, taskToStop, tryTold, unheardFor } from './told.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { setting } from '../config/config.store.ts';
-import { secretEnvOf } from '../secret/reference.ts';
+import { secretEnvOf } from '../secret/index.ts';
 
 /** A task as the engine is asked to file it (`e.file`). */
 type Spec = Parameters<Engine['file']>[0];

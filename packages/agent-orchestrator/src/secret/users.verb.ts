@@ -19,7 +19,7 @@ import { stepTextsIn, workflowsFilled } from '../roster/fills.store.ts';
 import { splitFrontmatter } from '../step/step.ts';
 import { secretsNamed } from './reference.ts';
 import { stepUses, type StepNaming } from './step-uses.ts';
-import { mayNameSecrets } from './workflow-kept.verb.ts';
+import { mayNameSecrets } from './workflow-kept.store.ts';
 
 /**
  * Each key of a Secret the servers `servers` name, by the server's name, then the variable's.

@@ -7,12 +7,13 @@ import path from 'node:path';
 import { DEFAULT_HARNESS, HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
 import type { NamesSecrets, VariableRefusal, VariableRefused } from '../../contracts/step-variable.contract.ts';
 import { readFrontmatter } from '../frontmatter/frontmatter.ts';
-import { secretRefOf, secretRefWritten, type EnvNamed } from '../secret/reference.ts';
+import { secretRefOf, secretRefWritten, type EnvNamed } from '../secret/index.ts';
 import { refuse } from '../step/step.ts';
 
 /**
  * Why a variable is not taken where it is written, or null where it is.
  * @param asked The variable as it is written, and what else gives the process one of its name.
+ * @public
  */
 export const variableRefusal: VariableRefused = (asked) => {
   if (!asked.named) return 'NotAName';

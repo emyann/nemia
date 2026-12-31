@@ -36,11 +36,11 @@ import { stopAsked } from '../tick/held.verb.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import { isInstallTask } from '../workspace/index.ts';
 import type { SecretKey, SecretUse } from '../../contracts/secret-awaited.contract.ts';
-import { awaitedUses } from '../secret/index.ts';
-import { secretEnvOf, secretsNamed, type SecretVariable } from '../secret/reference.ts';
+import { awaitedUses, secretEnvOf, secretsNamed, type SecretVariable } from '../secret/index.ts';
 import { SecretDoor } from '../secret/secret.store.ts';
 import { cacheEnv, COMMAND_BESIDE, variableWhy } from '../variables/variable.ts';
 import { execEnd, execNext, execReaches, execRefusal, execTaskId, isExecTask, sameTree } from './exec.ts';
+import { awaitedKeyFixes } from '../fixes/index.ts';
 
 /**
  * What a command takes: the run, its line, the folder it runs in, how long it may run and wait to start, what it asks of the machine, the
@@ -117,8 +117,12 @@ const refusalOf = (refused: ExecRefusal, run: Run, dir: string, names: boolean, 
     });
   if (refused === 'SecretAwaited')
     return new Conflict({
-      details: { ...at, causes: [{ reason: 'SecretAwaited', field: 'env' }] },
-      message: `No value is set for what the command names. Set it, then ask again: ${awaited.map(({ name, key }) => `nemia factory secret set ${runNamespace(run.factory)} ${name} ${key}, the value on stdin`).join('; ')}.`,
+      details: {
+        ...at,
+        causes: [{ reason: 'SecretAwaited', field: 'env' }],
+        remedies: awaitedKeyFixes(runNamespace(run.factory), awaited),
+      },
+      message: `No value is set for what the command names: ${awaited.map(({ name, key }) => `${name}/${key}`).join(', ')}. Set it, then ask again.`,
     });
   if (refused === 'Busy')
     return new Conflict({

@@ -5,7 +5,7 @@
  * (`filledIn`). Pure; the package's install is `install.ts`'s.
  */
 import { LOCAL_TRANSPORT, PACKAGE_REGISTRIES, serverTarget, type EnvValue, type McpServerSpec } from 'objects';
-import { secretRefOf } from '../../secret/reference.ts';
+import { secretRefOf } from '../../secret/index.ts';
 import type {
   LocalServerRefusal,
   LocalServerRefusalOf,

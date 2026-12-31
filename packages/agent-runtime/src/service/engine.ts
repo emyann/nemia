@@ -84,6 +84,8 @@ import { bodyVerbsOf } from './bodies.ts';
 import type { ForgetFailure, ForgetReport } from './forget.ts';
 import { keepingVerbsOf, type KeptRefused, type KeptReport } from './kept.ts';
 import type { RecordsFailure, RecordsReport, StrayReport } from './records.ts';
+import type { Masks } from '../harness/secret-mask.ts';
+import { maskedEvents, masksNow } from './masked.ts';
 import { transcriptGone } from './transcript-gone.ts';
 import type { CompactRefused, CompactReport } from './compact.ts';
 import { watchOf } from './watch.ts';
@@ -1081,13 +1083,20 @@ const heldOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>
 };
 
 /**
- * `read`, the conversation of the task's attempt `last`, said gone where its record is and nothing may still write it (`transcriptGone`).
+ * `heard`, the conversation of the task's attempt `last`, its events masked by `masks`, said gone where its record is and nothing may still
+ * write it (`transcriptGone`).
  */
-const conversationOf = (heard: Transcript | null, nothing: Transcript, last: State['attempts'][number], state: State) => {
+const conversationOf = (heard: Transcript | null, nothing: Transcript, last: State['attempts'][number], state: State, masks: Masks) => {
   const { gone, ...read } = heard ?? nothing;
   const said = transcriptGone({ found: gone === undefined, ended: last.nativeId !== null, letGo: state.recordsLetGoAt !== undefined });
-  return { ...read, ...(said === undefined ? {} : { gone: said }) } satisfies Transcript;
+  return { ...read, events: maskedEvents(masks, read.events), ...(said === undefined ? {} : { gone: said }) } satisfies Transcript;
 };
+
+/** Why `after` is no cursor to read the conversation of a harness configured `h` from, or undefined. */
+const cursorRefusal = (h: HarnessConfig, after: TranscriptCursor | undefined) =>
+  after !== undefined && readsOwnTranscript(h) && !isTranscriptCursor(after)
+    ? `\`${after}\` is not a cursor a transcript read gave. Pass the \`cursor\` the last read returned, or none to read from the start.`
+    : undefined;
 
 /**
  * What a tick keeps fresh for the tasks it viewed (`tokensKept`), in the engine's scope: the tokens the runtime holds and the copies of
@@ -1189,17 +1198,14 @@ const make = (options: EngineOptions) =>
           'Unsupported',
           `the \`${harness}\` harness keeps no conversation this engine can read. \`logs\` gives what its session printed.`,
         );
-      if (after !== undefined && readsOwnTranscript(h) && !isTranscriptCursor(after)) {
-        return yield* refuse(
-          'BadArgument',
-          `\`${after}\` is not a cursor a transcript read gave. Pass the \`cursor\` the last read returned, or none to read from the start.`,
-        );
-      }
+      const unread = cursorRefusal(h, after);
+      if (unread !== undefined) return yield* refuse('BadArgument', unread);
       const start = noTranscript().cursor;
       const nothing: Transcript = { events: [], cursor: after ?? start };
       const last = yield* attemptAsked(state.attempts, asked.attempt);
       if (!last) return nothing;
-      return conversationOf(yield* go(transcriptOf(nameFor(taskId, last.n), after === start ? undefined : after)), nothing, last, state);
+      const heard = yield* go(transcriptOf(nameFor(taskId, last.n), after === start ? undefined : after));
+      return conversationOf(heard, nothing, last, state, masksNow(options.secrets, taskId, state));
     });
 
     const answerVerb = Effect.fn('Engine.answer')(function* (taskId: string, text: string, options: AnswerOptions = {}) {
@@ -1230,7 +1236,7 @@ const make = (options: EngineOptions) =>
       logs: (taskId) => go(logsOf(viewOf(taskId), harnessOf)),
       transcript: transcriptVerb,
       ...sessionReadsOf(read, harnessOf),
-      follow: followVerbOf(read, harnessOf),
+      follow: followVerbOf(read, harnessOf, options.secrets),
       ...writtenVerbsOf(go, read, harnessOf),
       ...askedVerbsOf(runners, harnesses, declared, fallback, root, options.claudeExecutable, options.harnessBin),
       answer: answerVerb,

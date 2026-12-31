@@ -668,12 +668,24 @@ const walledFilesOf = (io: HarnessIO, own: string) =>
     { path: own, write: true },
   ] satisfies WrapFile[];
 
+/** The secrets' values a spawn's worker is given in its environment, by variable: its session's, and its local servers'. */
+const secretsHanded = (r: SpawnRequest) => ({ ...r.secretEnv, ...mcpSecretsHanded(r) });
+
 /** How a spawn's worker is started: its log, whether it starts bare where its scope is refused, and this spawn's secrets. */
 const workerFor = (r: SpawnRequest, log: string, unlimited: boolean) => ({
   log,
   bareIfRefused: unlimited,
-  env: { ...r.secretEnv, ...mcpSecretsHanded(r) },
+  env: secretsHanded(r),
 });
+
+/**
+ * What the plan says of the secrets the worker is given: the variables that hold one, by name, and the file `answer` the harness writes its
+ * closing statement to, which may say one. Nothing where none is given.
+ */
+const maskedOf = (r: SpawnRequest, answer: string | undefined) => {
+  const masks = Object.keys(secretsHanded(r));
+  return masks.length === 0 ? {} : { masks, ...(answer === undefined ? {} : { answerFile: answer }) };
+};
 
 /** The most characters of a session's log `logs` answers, and the bytes read for them: none takes more than three for each. */
 const LOG_TAIL = { chars: 8_000, bytes: 24_000 };
@@ -968,8 +980,16 @@ const LEFT_RUNNING = (name: string, { group, scope }: Left) => {
   );
 };
 
-/** What a request's run file keeps of what it asked: its termination message, its spend cap and its folders. */
-const askedOf = (spec: HarnessSpec, r: SpawnRequest) => ({ ...terminationOf(spec, r), ...capOf(r), ...folderOf(r) });
+/**
+ * What a request's run file keeps of what it asked: its termination message, its spend cap, its folders, and what is masked of its secrets,
+ * the closing statement its harness writes itself (`io`) among the rest (`maskedOf`).
+ */
+const askedOf = (spec: HarnessSpec, r: SpawnRequest, io: HarnessIO) => ({
+  ...terminationOf(spec, r),
+  ...capOf(r),
+  ...folderOf(r),
+  ...maskedOf(r, io.closeoutFile),
+});
 
 /** The conversation a request resumes, and the cost it carries, where the harness carries one across a resume. */
 const resumedOf = <C>(spec: HarnessSpec, r: SpawnRequest, carried: (resumeFrom: string) => C) =>
@@ -1071,7 +1091,7 @@ const runnerOf = (spec: HarnessSpec, root: string, { keep, ...bounds }: RunnerBo
           };
           fs.writeFileSync(
             runFile(r.name),
-            firstRunFile({ ...plan, ...askedOf(spec, r), ...bounds, ...plannedOutput(spec, dir, r, keep), ...limit, ranIn }),
+            firstRunFile({ ...plan, ...askedOf(spec, r, io), ...bounds, ...plannedOutput(spec, dir, r, keep), ...limit, ranIn }),
           );
           const pid = startWorker(runFile(r.name), r.cwd, argv, workerFor(r, logFile(r.name), limit.memoryLimit === undefined));
           if (pid !== undefined) writeLaunched(launchedFile(r.name), pid);

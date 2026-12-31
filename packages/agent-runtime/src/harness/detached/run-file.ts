@@ -204,6 +204,16 @@ const RunFileSchema = Schema.StructWithRest(
      * its `harnessFolder`.
      */
     sessionFolder: Schema.optionalKey(Schema.String),
+    /**
+     * The variables of the worker's own environment that hold a secret's value, by name, never a value: what the worker masks in all it
+     * writes of the run (`secret-mask.ts`). Absent where the run is given no secret.
+     */
+    masks: Schema.optionalKey(Schema.Array(Schema.String)),
+    /**
+     * Where the harness writes its closing statement itself (`HarnessIO.closeoutFile`), which the worker masks at its exit. Absent where
+     * the run is given no secret, or its harness is given no such file.
+     */
+    answerFile: Schema.optionalKey(Schema.String),
     /** For a spec with `input`: what the worker writes on the harness's stdin. Absent, the run takes no words. */
     input: Schema.optionalKey(
       Schema.Struct({

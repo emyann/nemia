@@ -52,7 +52,7 @@ export const FactoryDeletion = Schema.Struct({
 }).annotate({ identifier: 'FactoryDeletion' });
 export type FactoryDeletion = typeof FactoryDeletion.Type;
 
-/** What a factory's delete is asked with, as its query says it: what becomes of the files, and whether its unfinished runs are cancelled. */
+/** The query a factory's delete is asked with: what becomes of the files, and whether its unfinished runs are cancelled. */
 export const deletionQuery = {
   products: Schema.optionalKey(
     Schema.Literals(PRODUCT_FATES).annotate({

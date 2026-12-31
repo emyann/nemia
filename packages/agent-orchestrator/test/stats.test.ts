@@ -73,7 +73,7 @@ function ran(taskId: string, how: How) {
       cwd: ROOT,
       harness: check ? 'check' : 'claude',
       ...(how.deadline === undefined ? {} : { deadlineSeconds: how.deadline }),
-      ...(how.offered === undefined ? {} : { enabledSkills: how.offered }),
+      ...(how.offered === undefined ? {} : { config: { enabledSkills: how.offered } }),
     }),
   );
   const task = b.tasks.get(taskId);

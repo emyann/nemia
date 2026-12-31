@@ -1,4 +1,5 @@
 /** The command words and parser, and the MCP port's tool words and guidance. */
+export { execSecretOf } from './commands-runs-exec.ts';
 export { PORT_PAGE, routeToolOf, toolDescriptionOf, toolLinesOf, toolWordsOf, toolsOf } from './tool-words.ts';
 export type { DescribedApi, GeneralVerb, GeneralWords, LinkWords, ToolWords } from './tool-words.ts';
 export { GUIDANCE, type Guidance, portInstructions, shellGuidance } from './guidance.ts';

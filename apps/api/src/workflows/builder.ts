@@ -195,6 +195,10 @@ const TYPES: Readonly<Record<KeyKind, { is: (value: unknown) => boolean; said: s
     dollars: number,
     tokens: number,
     flag: { is: (v: unknown) => typeof v === 'boolean', said: 'true or false' },
+    env: {
+      is: (v: unknown) => typeof v === 'object' && !Array.isArray(v),
+      said: 'a map of variables, each a text or a key of a Secret, such as { "LOG_LEVEL": "info", "GITHUB_TOKEN": { "valueFrom": { "secretKeyRef": { "name": "github", "key": "token" } } } }',
+    },
     gate: {
       is: (v: unknown) => typeof v === 'boolean' || (typeof v === 'object' && !Array.isArray(v)),
       said: 'true, or a map naming the role that answers it, the files that need a yes, or both, such as { "role": "signer", "files": { "paths": ["docs/**"], "changes": ["modified"] } }',

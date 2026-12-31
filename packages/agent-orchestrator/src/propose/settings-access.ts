@@ -11,7 +11,7 @@ import { keysOf } from '../factory/upgrade/index.ts';
 import { FORMER_KEYS, isHarnessBlock } from '../former/former.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { isMap } from '../template/index.ts';
-import { keysAccess, NO_ACCESS } from './access.ts';
+import { keysAccess, NO_ACCESS, secretsAccess } from './access.ts';
 import { fenceRead } from './workflow-spec.ts';
 
 /** What one step, agent, program, hire or role lets through and runs, before the change and after it. */
@@ -41,12 +41,12 @@ const COMMANDS = ['run', 'check', 'checks'] as const;
 const AGENT = new RegExp(`^workflows/${AGENTS_FOLDER}/([^/]+)\\.md$`);
 const ROLE = /^(?:roles|rolebindings|clusterrolebindings)\//;
 
-/** The command text of a step's key `value`: of a list of checks, each one's name and command, never its memory or its waits. */
+/** The command text of a step's key `value`: of a list of checks, each one's name, command and variables, never its memory or its waits. */
 const commandText = (value: unknown) => {
   const parts = Array.isArray(value)
     ? value.map((check: unknown) => {
-        const { name, run } = (typeof check === 'object' && check !== null ? check : {}) as { name?: unknown; run?: unknown };
-        return [name ?? null, run ?? null];
+        const { name, run, env } = isMap(check) ? check : {};
+        return [name ?? null, run ?? null, ...(env === undefined ? [] : [env])];
       })
     : (value ?? null);
   return JSON.stringify(parts);
@@ -54,8 +54,8 @@ const commandText = (value: unknown) => {
 
 /**
  * What the `keys` of a step or an agent let through: its fence, read out of its harness's block and under a key's former name, as the
- * loader reads it, and a line for the variables and one for the flags it passes its harness, written also where it passes none. What
- * either does is the harness's own, so any change of one widens.
+ * loader reads it, and a line for the variables and one for the flags its session is passed, its own `env:` among them, written also where
+ * it passes none. What either does is the process's own, so any change of one widens.
  */
 const fileAccess = (keys: Readonly<Record<string, unknown>>, at: string) => {
   const entries = Object.entries(keys).map(([key, value]) => [FORMER_KEYS[key] ?? key, value] as const);
@@ -63,13 +63,15 @@ const fileAccess = (keys: Readonly<Record<string, unknown>>, at: string) => {
   const fences = entries.map(([key, value]) => [key, isHarnessBlock(key) && isMap(value) ? { fence: value.fence } : value] as const);
   const read = keysAccess(fenceRead(Object.fromEntries(fences)), `${at}: `);
   const passes = ['env', 'options'].map(
-    (key) => `${at}: passes ${key} ${JSON.stringify(blocks.map((block) => block[key]).filter(Boolean))}`,
+    (key) =>
+      `${at}: passes ${key} ${JSON.stringify([...blocks.map((block) => block[key]), key === 'env' ? keys.env : null].filter(Boolean))}`,
   );
   return { ...read, allows: [...read.allows, ...passes] } satisfies Access;
 };
 
 /**
- * What the step `step` lets through and runs: its file's access, the folders of the factory it writes, and a line for each of its
+ * What the step `step` lets through and runs: its file's access, each key of a Secret it or a check of it is given, the folders of the
+ * factory it writes, and a line for each of its
  * commands, written also where it has none, so a check taken away reads as a command changed, which widens.
  */
 const stepAccess = (step: string, text: string) => {
@@ -79,6 +81,7 @@ const stepAccess = (step: string, text: string) => {
     ...read,
     allows: [
       ...read.allows,
+      ...secretsAccess(step, keys).allows,
       ...namesIn(keys.writable).map((folder) => `${step}: writable ${folder}`),
       ...COMMANDS.map((key) => `${step}: command ${key} ${commandText(keys[key])}`),
     ],

@@ -8,6 +8,7 @@
 import { Invalid } from '../refusal/refusal.ts';
 import type { StatusCause } from 'objects';
 import type { HarnessPrompt } from '../agents/agents.ts';
+import type { EnvNamed } from '../secret/index.ts';
 import type { GateFiles } from '../../contracts/gate-files.contract.ts';
 import type { CheckFailurePolicy } from '../../contracts/check-failure-policy.contract.ts';
 import type { CausePlaced, CausesAnswered, WordAbout } from '../../contracts/file-causes.contract.ts';
@@ -27,14 +28,15 @@ import type {
  * One of a step's named checks, as the loader resolved it: its name (`[a-z][a-z0-9-]*`), the checks it waits on, each by name, none
  * where it waits on nothing, and what it is: a shell line it runs (`run`), or a condition it waits on (`condition`, a name some program
  * or person writes through the api: a readiness gate, whose writer is never the step's own session). A condition runs nothing. A
- * command may name the memory it asks of the machine (`memoryRequest`, a Kubernetes quantity), in place of its step's `checkMemory:`.
+ * command may name the memory it asks of the machine (`memoryRequest`, a Kubernetes quantity), in place of its step's `checkMemory:`,
+ * and the variables its line is given (`env`), its own and never its step's.
  */
 export type CheckSpec = {
   readonly name: string;
   readonly after: readonly string[];
 } & (
-  | { readonly run: string; readonly memoryRequest?: string; readonly condition?: undefined }
-  | { readonly condition: string; readonly run?: undefined; readonly memoryRequest?: undefined }
+  | { readonly run: string; readonly memoryRequest?: string; readonly env?: EnvNamed; readonly condition?: undefined }
+  | { readonly condition: string; readonly run?: undefined; readonly memoryRequest?: undefined; readonly env?: undefined }
 );
 
 /**
@@ -260,6 +262,12 @@ export type StepSpec = {
    * engine's default request (`WF_MEMORY_REQUEST`), else the limit. Refused on a remote agent, whose process is not ours.
    */
   memoryRequest?: string;
+  /**
+   * The variables the step's session, or a command node's line, is given, by name: each a plain text, or a key of a Secret of the run's
+   * factory (`{ valueFrom: { secretKeyRef } }`), named here and in the frozen step, its value asked at each spawn alone. The step's own:
+   * no agent gives one, and none is given its checks (`CheckSpec.env`). Refused on a remote agent, whose environment is not ours.
+   */
+  env?: EnvNamed;
   /**
    * The most the step's tries may cost together, in dollars — `budget: 5`, `budget: 2.50`. Absent: no cap. The run reads what each
    * ended try cost off the engine, and once they have together cost it or more, files nothing more for the step on its own — no `retries:`
@@ -593,6 +601,7 @@ export const NODE_KEYS: typeof SERVED_NODE_KEYS = [
   'memory',
   'memoryRequest',
   'budget',
+  'env',
   'check',
   'checks',
   'run',
@@ -659,6 +668,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
     'reads',
     'slot',
     ...SESSION_KEYS,
+    'env',
     'check',
     'checks',
     'checkMemory',
@@ -691,6 +701,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
     'deadlineSeconds',
     'memory',
     'memoryRequest',
+    'env',
     'gate',
   ],
   wait: ['after', 'place', 'waitsFor'],
@@ -792,9 +803,10 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
   memoryRequest:
     "the memory each session of the step asks of the machine, a container's request — `1Gi`: the session is admitted by it, under its `memory:` or the daemon's default limit; unset asks the daemon's default (`WF_MEMORY_REQUEST`)",
   budget: "the most the step's tries may cost together, in dollars: past it the run files nothing more for it until a person raises it",
+  env: "the variables the step's session, or a command node's line, is given, a map by name: each a plain text, or `{ valueFrom: { secretKeyRef: { name, key } } }`, a key of a Secret of the run's factory whose value is asked each time it starts; the step waits while a key has no value, and its checks are given their own `env:`, never this",
   check: "a shell command the run executes in the step's workspace after it hands off: exit 0 makes the step verified",
   checks:
-    "the step's named checks, a YAML list of `{ name, run or condition, after, enabled, memoryRequest }`: each runs once the checks it waits on passed (the one above it where it names none, `after: []` for none), `enabled: false` turns one off, `condition: <name>` in place of `run:` waits on a condition its writer writes True for the step's try, `memoryRequest:` is the memory that check asks of the machine in place of `checkMemory:`, and the step is verified once every one exits 0 or is written True",
+    "the step's named checks, a YAML list of `{ name, run or condition, after, enabled, memoryRequest, env }`: each runs once the checks it waits on passed (the one above it where it names none, `after: []` for none), `enabled: false` turns one off, `condition: <name>` in place of `run:` waits on a condition its writer writes True for the step's try, `memoryRequest:` is the memory that check asks of the machine in place of `checkMemory:`, `env:` is the variables that check is given and no other, and the step is verified once every one exits 0 or is written True",
   run: "a command node's shell line: the node runs it with no agent session, signs off `done` on exit 0 with an answer its `output:` decodes, and `failed` on any other exit",
   checkMemory:
     "the memory the step's check asks of the machine, a container's request — `256Mi`: the check is admitted by it and keeps the daemon's default limit; unset asks the daemon's default for a check (`WF_CHECK_MEMORY_REQUEST`, 256Mi unset)",

@@ -11,6 +11,7 @@ export {
   cardStartCall,
   cardlessFixes,
   gateFixes,
+  awaitedKeyFixes,
   goneFileFixes,
   goneUploadFixes,
   joinFixes,

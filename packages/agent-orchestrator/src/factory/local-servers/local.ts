@@ -4,15 +4,8 @@
  * was written in `localServerSeen`), the line a gate shows of one (`localServerRule`), and its two folders filled in as a step is filed
  * (`filledIn`). Pure; the package's install is `install.ts`'s.
  */
-import {
-  LOCAL_TRANSPORT,
-  PACKAGE_REGISTRIES,
-  SECRET_NAME,
-  serverTarget,
-  type EnvValue,
-  type McpServerSpec,
-  type SecretKeyRef,
-} from 'objects';
+import { LOCAL_TRANSPORT, PACKAGE_REGISTRIES, serverTarget, type EnvValue, type McpServerSpec } from 'objects';
+import { secretRefOf } from '../../secret/index.ts';
 import type {
   LocalServerRefusal,
   LocalServerRefusalOf,
@@ -91,37 +84,6 @@ type Written = Readonly<Record<string, unknown>>;
  * @param server The server as given, of any shape.
  */
 export const isLocalWritten = (server: Written) => server.type === LOCAL_TRANSPORT || LOCAL_KEYS.some((key) => server[key] !== undefined);
-
-/** What `value` holds under `key`, where it is a map of that key alone. */
-const alone = (value: unknown, key: string) => (isMap(value) && Object.keys(value).length === 1 ? value[key] : undefined);
-
-/**
- * The key of a Secret a value of an environment names, or undefined for one that names none: `{ valueFrom: { secretKeyRef: { name, key }
- * } }` and nothing beside it, so no key of a write is dropped unread.
- * @param value The value of one variable, of any shape.
- */
-export const secretRefOf = (value: unknown) => {
-  const ref = alone(alone(value, 'valueFrom'), 'secretKeyRef');
-  if (!isMap(ref) || Object.keys(ref).length !== 2) return undefined;
-  const { name, key } = ref;
-  const named = typeof name === 'string' && SECRET_NAME.test(name) && typeof key === 'string' && SECRET_NAME.test(key);
-  return named ? ({ name, key } satisfies SecretKeyRef) : undefined;
-};
-
-/** A variable of an environment that is given from a Secret: its name, the Secret's and the key's. */
-type SecretVariable = SecretKeyRef & { readonly as: string };
-
-/**
- * Each variable of the environment `env` that names a key of a Secret, by the variable's name.
- * @param env A local server's environment, as its record holds it or as a write sends it; undefined for none.
- */
-export const secretsNamed = (env: unknown) =>
-  Object.entries(isMap(env) ? env : {})
-    .flatMap(([as, value]) => {
-      const ref = secretRefOf(value);
-      return ref === undefined ? [] : [{ ...ref, as } satisfies SecretVariable];
-    })
-    .sort((a, b) => (a.as < b.as ? -1 : 1));
 
 /** Every plain text of a server's arguments and environment, or undefined where they are not lists and maps of texts and references. */
 const textsOf = (args: unknown, env: unknown) => {

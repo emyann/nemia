@@ -287,8 +287,11 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** What takes a file back to before `0030_run_folders`: no row of a folder a run left. */
+const NO_FOLDERS = 'DROP TABLE run_folders;';
+
 /** What takes a file back to before `0029_product_list`: no mark of a removal asked, and no index of the list's. */
-const NO_LIST = `DROP INDEX products_removing_index;
+const NO_LIST = `${NO_FOLDERS} DROP INDEX products_removing_index;
   ALTER TABLE products DROP COLUMN removing;
   DROP INDEX product_folders_factory_index;
   DROP INDEX product_folders_step_index;`;
@@ -297,7 +300,7 @@ const NO_LIST = `DROP INDEX products_removing_index;
 const NO_BASE = `${NO_LIST} ALTER TABLE products DROP COLUMN base_ref; ALTER TABLE products DROP COLUMN at_base;`;
 
 /** What takes a file back to before `0027_products`: no row of a step's files, and no revision a run was last looked at for them. */
-const NO_PRODUCTS = `DROP INDEX runs_products_due_index;
+const NO_PRODUCTS = `${NO_FOLDERS} DROP INDEX runs_products_due_index;
   ALTER TABLE runs DROP COLUMN products_seen;
   DROP TABLE products;
   DROP TABLE product_folders;`;
@@ -401,7 +404,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 29);
+    assert.equal(KEYSPACE_SCHEMA, 30);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));

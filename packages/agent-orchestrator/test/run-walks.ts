@@ -908,6 +908,51 @@ const RUNS: Record<string, Walk[]> = {
       says: { said: 'absent', bytes: null, from: 'rows' },
     },
   ],
+  'products.measured': [
+    {
+      name: 'a run with no row is given no folder',
+      walk: ({ door }) => settled(door.products.measured(idOf('w-products-never'), { stamp: '0', sizes: new Map(), transcripts: [] })),
+      says: undefined,
+    },
+  ],
+  'products.lookAgain': [
+    {
+      name: 'a run with no row is due no look',
+      walk: ({ door }) => (
+        settled(door.products.lookAgain(idOf('w-products-never'))),
+        done(door.products.due()).includes('w-products-never')
+      ),
+      says: false,
+    },
+  ],
+  'products.holders': [
+    {
+      name: 'a run just made is one a folder can be of',
+      walk: ({ door }) => (made(door, 'w-products-holders'), done(door.products.holders()).runs.has('w-products-holders')),
+      says: true,
+    },
+  ],
+  'products.workLeft': [
+    {
+      name: 'a run with no row left nothing',
+      walk: ({ door }) => [...done(door.products.workLeft(idOf('w-products-never')))],
+      says: [],
+    },
+  ],
+  'products.storage': [
+    {
+      name: 'a run with no row holds nothing',
+      walk: ({ door }) => done(door.products.storage(idOf('w-products-never'))).products,
+      says: { count: 0, size: 0 },
+    },
+  ],
+  'products.factoryStorage': [
+    {
+      name: 'a factory with no run holds nothing',
+      walk: ({ door }) => done(door.products.factoryStorage('w-products-never', 3)).largest,
+      says: [],
+    },
+  ],
   'products.paged': [
     {
       name: 'a factory with no file has an empty page',

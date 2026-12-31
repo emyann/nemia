@@ -112,6 +112,7 @@ export const UNSET: Readonly<WorkflowStepSpec> = {
   checkMemory: null,
   retries: null,
   checkFailurePolicy: null,
+  env: null,
   gate: null,
   produces: null,
   output: null,

@@ -527,7 +527,7 @@ reads as it was written.
 
 A step's keys are a closed list — `after`, `resume`, `consumes`, `produces`, `workspace`, `slot`, `agent`, `harness`, `model`, `effort`, `context`,
 `permissionMode`, `sandbox`, `tools`, `disallowedTools`, `allowedTools`, `remote`, `deadlineSeconds`, `memory`, `budget`, `check`,
-`retries`, `checkFailurePolicy`, `gate`, `output`, `tally`, `loop`, `rounds` — and a key the parser does not know is refused by name before anything is spent, as is a value
+`retries`, `checkFailurePolicy`, `gate`, `output`, `tally`, `loop`, `rounds`, `env` — and a key the parser does not know is refused by name before anything is spent, as is a value
 it cannot use (`src/workflow/step-file.ts`). The fence keys among them (`permissionMode`, `sandbox`, `tools`, `disallowedTools`,
 `allowedTools`) are written under the block of the harness the step runs on, below. `guide` is refused with a reason of its own, and so is `maxAttempts`, retired on 2026-09-23 with
 the runtime's own: the runtime makes one attempt at a session, and trying again is the run's — `retries:` and `wf retry`
@@ -1800,7 +1800,7 @@ add` would have refused the branch on every pass after.
 
 ### One line in a run's folder: `nemia exec`
 
-`nemia exec <run> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] <line>`,
+`nemia exec <run> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] [--secret <VARIABLE>=<secret>/<key>] <line>`,
 as `kubectl exec`, has one shell line run in a folder of a run, behind the wall and with the environment of the run's checks, and the run's own cache
 (`src/exec/exec.verb.ts`). It is for a person, and for a program of the run's factory: a program runs on the host with
 the machine's sign-ins, so it never runs what a branch holds itself. The folder is the repository's checkout, a
@@ -1809,7 +1809,9 @@ work in a folder at a time (`execRefusal`, both proved by `contracts/exec-refusa
 files and only reads git's folder: **a command that stages or commits runs in a worktree**, named with
 `--workdir`, and one refused a write in the checkout is told so after its own words. The install of a clone's packages, which runs in the
 checkout too, is held the same way. The output is streamed,
-then the end; a caller that goes has the line stopped. After a restart of the daemon a line already filed runs on with
+then the end; a caller that goes has the line stopped. `--secret` gives the line a key of one of the factory's Secrets, for a person
+alone: a program and an agent are refused by the kind of their token, and a key with no value refuses the line (`SecretAwaited`). After a
+restart of the daemon a line already filed runs on with
 no reader, to its deadline, and its folder is busy until then.
 
 The line is filed on the `check` harness at `EXEC_PRIORITY` (`src/status/status.ts`): above every session and check that waits, one
@@ -2741,7 +2743,7 @@ checks:
     enabled: false
 ```
 
-- **Each entry is `{ name, run | condition, after?, enabled?, memoryRequest? }`.** `run:` is a shell line, as a GitHub Actions step's, and `condition: <name>` in its place waits on a condition a program or a person writes; a `name` is lower-case
+- **Each entry is `{ name, run | condition, after?, enabled?, memoryRequest?, env? }`.** `run:` is a shell line, as a GitHub Actions step's, and `condition: <name>` in its place waits on a condition a program or a person writes; a `name` is lower-case
   words joined by `-`. A check with no `after:` waits on the one above it, so a plain list is a chain; `after: []` waits on nothing, and
   two such run side by side; `after: [a, b]` waits on both. `enabled: false` takes a check out and hands its waits on to the checks
   that waited on it; a workflow writes it as `enabled: "${{ settings.<name> }}"` for a boolean setting its page declares (`settings:` beside `description:` and `needs:`), which the factory's value fills as `true` or `false` when the workflow loads. A step file reads a setting as `${{ settings.<name> }}`, picks text with `case(settings.<name>, 'a', 'b')`, and keeps one passage with whole-line `${{ if settings.<name> }}`, `${{ else }}` and `${{ end }}` lines; a run keeps the values it started with, and a setting read but not declared is refused at load. Load refuses a repeated name, an `after:` naming no check or itself, a cycle, an unknown key, every check turned
@@ -2749,6 +2751,12 @@ checks:
 - **A check asks its own memory**: `memoryRequest: 256Mi` on a `run:` is what it asks of the machine, a container's request, in place of the
   step's `checkMemory:`. Give it to each light check beside a heavy one: a check that waits for memory goes before every newer session. Load
   refuses one the runtime reads no quantity off, and one on a condition.
+- **`env:` gives a process variables of its own**, on a step, on a command node and on each `run:` check: `NAME: text`, or a key of one of
+  the factory's Secrets, `NAME: { valueFrom: { secretKeyRef: { name: github, key: read } } }`. No other process has them: a check does not
+  get its step's, nor a step its check's. The run holds the reference and never the value, a key with no value holds the step, the node or
+  the check until it is set, spending no try, and only a workflow of the factory, of the store or of Nemia's own may name a Secret. Load
+  refuses a variable Nemia sets (`WF_…`, `NEMIA_…`), one the harness sets or its block gives too, and one the system's loader reads
+  (`LD_…`, `DYLD_…`), which would run code before the wall stands.
 - **A condition check runs nothing**, as a wait on a CI service at a commit does: the step is judged once its writer writes it.
 
   ```yaml
@@ -3238,6 +3246,19 @@ named by a closeout or not, a page at a time (`filesFrom`, `filesLimit`). Sizes 
 - a run not listed yet is listed by the first read of it, and one whose listing fails is read on the disk;
 - a file that is gone keeps its name, size and state, and opening it answers 410 with the state (`details.state`); one whose row still
   says kept is written `lost` as it is opened, unless the run's files were removed.
+
+**Each folder a run leaves behind has a row, and no file in it any.** A run leaves folders as it works, none of them handed over: the folder a
+step works in, its worktrees and what was installed in them, its cache and home, its sessions' transcripts, and its checks' logs and
+closeouts. Each is a *byproduct* with one row of `run_folders`, made by the same look that lists the files (`folders.store.ts`), and so is the
+folder of what a person handed the run, an upload. A name that is a link has none, so a factory's volume never has. The disk sweep, which
+reads each name of the store once, writes the size of each folder of a run at rest on its row, and again only once the run changed. A
+run and a factory say what they hold, summed off the rows (`status.storage`; a factory's where `include=storage` asks): products,
+byproducts and uploads apart, with how many folders have no size yet. The runtime's own files are in none of the sums.
+
+**A folder step is warned of what it leaves behind.** A file it means to keep is left in its work folder and named in its closeout, and the run
+copies it to its files folder. As the step signs off, the files in its work folder that the run did not give it (`given/`) and that no files
+folder holds as they are now are counted (`isLeftBehind`), and the step says how many there are and their size (`workLeft`), on the board, in
+`nemia get runs <run>` and to an agent. The step has succeeded all the same.
 
 A file reaches a later step by its path, declared: an `implement` that declares `screenshots`, the absolute paths
 of its PNGs, hands them to a `review` that reads them with `consumes: implement`.
@@ -5926,7 +5947,7 @@ holding a concurrency slot forever.
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
 | `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once in `frozen/<hex>/` by the digest of its content (`FrozenDoor`, `workflowFilesOf`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`), and the sweep of what no run names (`frozenSweep`) |
-| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), one list of them all (`product-list.store.ts`, `product-list.verb.ts`, its selector `product-field.ts`), the removal of one (`product-removal.ts`), their rows (`products.store.ts`) the sweep that lists them (`products.verb.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
+| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), one list of them all (`product-list.store.ts`, `product-list.verb.ts`, its selector `product-field.ts`), the removal of one (`product-removal.ts`), their rows (`products.store.ts`), the folders a run leaves behind (`folders.ts`, their rows `folders.store.ts`) and what a step left in its own (`left.ts`), the sweep that lists them (`products.verb.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
 | `src/engine-output/sweep.verb.ts`, `src/engine-output/compact.verb.ts` | the daemon's daily pass over the output of ended runs (`outputSweep`), ten minutes after its first pass and once a day after, and the program it starts and waits on, which asks the engine's `compact`, so that no output is read in the daemon's memory |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |

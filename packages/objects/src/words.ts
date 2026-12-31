@@ -580,6 +580,7 @@ export const RUN_CAUSES = [
   'NotAllowed',
   'OutsideRun',
   'Busy',
+  'SecretAwaited',
 ] as const;
 
 /** One of `RUN_CAUSES`. */
@@ -1052,8 +1053,11 @@ export type SettingType = (typeof SETTING_TYPES)[number];
  */
 export const SETTING_READERS = ['step', 'workflow', 'agent', 'program', 'factory'] as const;
 
-/** The parts a read of one factory answers beside it, by its `include`: its settings, each with what reads it (`status.settings`). */
-export const FACTORY_INCLUDES = ['settings'] as const;
+/**
+ * The parts a read of one factory answers beside it, by its `include`: its settings, each with what reads it (`status.settings`), and what
+ * its runs hold on the disk (`status.storage`).
+ */
+export const FACTORY_INCLUDES = ['settings', 'storage'] as const;
 
 /** One of `SETTING_READERS`. */
 export type SettingReaderKind = (typeof SETTING_READERS)[number];

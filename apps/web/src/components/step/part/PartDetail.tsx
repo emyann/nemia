@@ -27,7 +27,7 @@ import { OutcomeHead } from '../Outcome';
 import { StepNote } from '../StepNote';
 import { StepPageLink } from '../StepParts';
 import { StepBody, Told } from '../Told';
-import { FolderLine } from '../../run/HandedOn';
+import { WorkLeft } from '../../run/WorkLeft';
 import { Body, Label } from 'ui/ds';
 
 /** The detail, as its part's model has it. */
@@ -125,23 +125,6 @@ const refusedRows = ({ denied }: StepView, cause: UntrustedPlace | undefined) =>
 function useDeniedCause(run: RunDetail, asked: boolean) {
   const { data } = useQuery({ ...factoriesQuery, enabled: asked });
   return asked && data ? untrustedFor(data, { repo: run.repo }) : undefined;
-}
-
-/**
- * A folder step's files in one line (`FolderLine`): what it left in its folder, which is the whole of what it made, so *its folder is
- * empty* is said of an empty folder and of nothing else. A folder the api could not read says so instead, where an empty one would say the
- * step made nothing when nobody could look.
- */
-function FolderFiles({ run, step }: { run: string; step: StepView }) {
-  return (
-    <Body size="small" component="div" colorRole="on-surface-variant" aria-label="Files" data-files>
-      {step.filesError === null ? (
-        <FolderLine files={step.files} run={run} step={step.name} />
-      ) : (
-        <span data-files-error>{step.filesError}</span>
-      )}
-    </Body>
-  );
 }
 
 /** What a step with no task says of itself: it runs no session, or it is not filed yet, and waits at its gate where it has one. */
@@ -261,7 +244,7 @@ export function PartDetail({ run, step, detail, open = false }: { run: RunDetail
         <ShownTry step={step} />
         <NowFacts step={step} />
         <StepFacts run={run} step={step} />
-        {run.place === 'folder' && step.taskId !== null && <FolderFiles run={run.id} step={step} />}
+        <WorkLeft left={step.workLeft} />
         {step.check && <Checks check={step.check} checks={step.checks} read={checkRead(run, step)} />}
         <Fold name="spec" title="Its spec" open={open}>
           {detail.spec && <Facts rows={specRows(detail.spec, step.filed)} />}

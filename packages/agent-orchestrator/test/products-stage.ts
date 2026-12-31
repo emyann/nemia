@@ -4,11 +4,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect } from 'effect';
+import { Effect, Exit, Scope } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import type { ProductState } from 'objects';
 import { scratch } from 'test-kit/scratch';
-import { memoryKeyspace, type Keyspace } from '../src/keyspace/keyspace.store.ts';
+import { keyspaceFile, keyspaceIn, memoryKeyspace, type Keyspace } from '../src/keyspace/keyspace.store.ts';
 import { RunId } from '../src/record/record.model.ts';
 import { stepTaskId, type Run, type StepRecord } from '../src/record/record.ts';
 import { runRecords } from '../src/runs/records.store.ts';
@@ -17,6 +17,8 @@ import { RunDoor, runDoorChecked } from '../src/runs/runs.store.ts';
 import { engineOf, EngineService } from '../src/runtime-client.ts';
 import { productsOnce } from '../src/store-files/products.verb.ts';
 import { aRun } from './run-walks.ts';
+
+export { keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 
 /** A files folder of a run as its rows hold it: when it was last listed, null while it was not yet, and the files in it. */
 type FolderRows = {
@@ -117,3 +119,17 @@ export type Store = ReturnType<typeof storeOf>;
 
 /** A new store over a keyspace in memory. */
 export const aStore = async () => storeOf(await run(memoryKeyspace()));
+
+/**
+ * What `use` answers over a store whose keyspace is the file under `home`, opened for it and closed after.
+ * @param home The store's root folder.
+ * @param use What is done with the store.
+ */
+export const openedAt = async <A>(home: string, use: (s: Store) => Promise<A>) => {
+  const scope = Scope.makeUnsafe();
+  try {
+    return await use(storeOf(await run(keyspaceIn(keyspaceFile(home), scope)), home));
+  } finally {
+    await run(Scope.close(scope, Exit.void));
+  }
+};

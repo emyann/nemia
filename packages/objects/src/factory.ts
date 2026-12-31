@@ -24,6 +24,7 @@ import { Schema } from 'effect';
 import { TriggerSpec } from './trigger.ts';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactorySettings } from './factory-settings.ts';
+import { FactoryStorage } from './storage.ts';
 import { PackageFrom } from './template.ts';
 import { Unwalled } from './wall.ts';
 import { FactoryWritten } from './written.ts';
@@ -183,6 +184,9 @@ const Installs = Schema.Struct({
   runs: InstallLines('What it runs on the machine that the factory did not: each carried file, program and step command new or changed.'),
   roles: InstallLines('The roles and bindings it gives, new or changed: what it can do in Nemia.'),
   servers: InstallLines('The MCP servers its sessions load that no session of the factory loaded.'),
+  secrets: InstallLines(
+    'The keys of Secrets its steps and checks newly name, each as `<workflow>/<step>: secret <name>/<key> as <VARIABLE>`, a check named after its step.',
+  ),
   steps: InstallLines('The steps it adds, changes or removes, each as `<verb> <workflow>/<step>`.'),
   reads: InstallLines('The agents that read new text: of their own, or of a step they are hired into.'),
   settings: InstallLines('The settings it adds, each `<key>=<value>` as it renders with them.'),
@@ -404,6 +408,12 @@ export const FactoryStatus = Schema.Struct({
   untrusted: Schema.Array(FactoryUntrusted).annotate({ description: 'Its places a harness does not trust now.' }),
   error: Schema.optionalKey(Schema.String.annotate({ description: 'Why its record does not read; absent on a factory that reads.' })),
   settings: Schema.optionalKey(FactorySettings),
+  storage: Schema.optionalKey(
+    FactoryStorage.annotate({
+      description:
+        "What its runs hold on the disk together, and the largest of them, answered where ?include=storage asks it. The runtime's own files, its journals and its sessions' output, are left out.",
+    }),
+  ),
 }).annotate({
   description:
     'What the controller last observed of the factory: its conditions, the template version applied, an upgrade waiting, its untrusted places, and why its record does not read.',

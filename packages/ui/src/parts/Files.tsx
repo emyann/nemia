@@ -10,7 +10,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { bytesWord } from '../facts/bytesWord.ts';
+import { bytesWords } from 'objects';
 import type { StepArtifact } from '../facts/closeoutParts.ts';
 import { fileKey } from '../facts/fileKey.ts';
 import { countsSaid, filesShown, type FileFacts, type FramedFile } from '../facts/filesShown.ts';
@@ -120,7 +120,7 @@ function Handed({ context }: { context: ViewContext }) {
         onShow={setPicked}
         others={chips.map((file) => ({
           name: file.name,
-          size: bytesWord(file.size),
+          size: bytesWords(file.size),
           link: file.kind === 'text' && does.opens ? does.opens('step', fileKey(file)) : inATab(file.url),
         }))}
         head={

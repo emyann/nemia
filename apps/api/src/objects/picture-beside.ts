@@ -1,13 +1,13 @@
 /** The other picture of a pair, found by the address the api gave it (`?beside=`), so a preview is made at one size with it. */
 import { BASE_FILE, CHANGED_FILE, GATE_FILE, isRefusal, refusedPath, STEP_FILE, typeOf } from 'agent-orchestrator';
-import { BadRequest, STEP_FILE_FROM } from 'objects';
+import { BadRequest } from 'objects';
 import type { Served } from '../layer.ts';
 
 /** A file by its media type, and its bytes. */
 export type TypedFile = { readonly mediaType: string; readonly file: Uint8Array };
 
 /**
- * The addresses a run's file is read at: at its base, at a commit a branch's change lies between, under a step's own folders, or at a
+ * The addresses a run's file is read at: at its base, at a commit a branch's change lies between, under a step's files folder, or at a
  * commit its step's gate compared.
  */
 const SERVED = /^\/api\/runs\/([^/?]+)\/(?:(base|changed)|steps\/([^/?]+)(\/gate)?)\/files\/([^/?]+)(?:\?(.*))?$/;
@@ -57,9 +57,8 @@ const readAt = async (s: Reads, place: Place) => {
     const read = await s.inRequest(atCommit(s, place));
     return 'unheard' in read ? undefined : read.file;
   }
-  const { runId, name, step, query } = place;
-  const from = STEP_FILE_FROM.find((one) => one === query.get('from'));
-  return (await s.inRequest(STEP_FILE.handler({ runId, step, name, ...(from === undefined ? {} : { from }) }))).file;
+  const { runId, name, step } = place;
+  return (await s.inRequest(STEP_FILE.handler({ runId, step, name }))).file;
 };
 
 /**

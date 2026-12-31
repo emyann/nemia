@@ -18,7 +18,7 @@ import { seamUses, sourcesUnder } from 'test-kit/debt';
 import { Effect } from 'effect';
 import { AlreadyExists, Invalid, NotFound } from '../refusal/refusal.ts';
 import { SESSION_SECRET } from '../filed/filed.ts';
-import { engineSecretOf } from '../secret/secret.store.ts';
+import { engineSecretOf } from '../secret/index.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { acted } from '../../test/door-walks.ts';
 import { sessionTokenTasks, standingTokenNames } from '../../testing.ts';

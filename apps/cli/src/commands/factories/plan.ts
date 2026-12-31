@@ -84,6 +84,7 @@ const INSTALLS = {
   runs: 'runs on the machine',
   roles: 'can do in Nemia',
   servers: 'connects to',
+  secrets: 'given secrets',
   steps: 'changes',
   reads: 'agents reading new text',
   settings: 'new settings',

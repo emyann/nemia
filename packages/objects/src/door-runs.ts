@@ -106,7 +106,6 @@ export {
   LifecycleGraph,
   LifecycleTransition,
   LifecycleVerb,
-  STEP_FILE_FROM,
   STEP_PARTS,
   StepFiles,
   StepPath,
@@ -123,6 +122,7 @@ export { PRODUCT_FILE_DIGITS, productNamed, productNameOf } from './product-name
 export { QueuedFor } from './run-room.ts';
 export { RunAssignee, RunHolding, RunWaiting } from './run.ts';
 export { StepProducts } from './run-step.ts';
+export { bytesWords, FactoryStorage, filesWords, foldersWords, Storage, STORAGE_LEAVES_OUT, WorkLeft, workLeftWords } from './storage.ts';
 export { RunJoining, RunStepJoin, joinCountWords } from './run-join.ts';
 export { ROUTE_BY, StepRoute } from './run-route.ts';
 export {

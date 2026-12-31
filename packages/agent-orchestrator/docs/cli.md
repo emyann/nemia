@@ -578,10 +578,10 @@ writes nothing. `nemia explain <resource>` says what a resource takes.
 
 Run one shell line in a folder of the run, behind the wall the run's checks run behind.
 
-Flags: `--workdir`, `--timeout`, `--start-timeout`, `--memory-request`
+Flags: `--workdir`, `--timeout`, `--start-timeout`, `--memory-request`, `--secret`
 
 ```text wrap
-nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] <command line>
+nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] [--secret <VAR>=<secret>/<key>]... <command line>
   run one shell line in a folder of the run, behind the wall the run's checks run behind: it
   writes that folder and a cache of its own, reaches the network, and has no sign-in and an
   empty home. What it prints comes as it prints it, each stream on its own. For a person, and
@@ -596,6 +596,9 @@ nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <
   goes ahead of every session that has not started, whenever it was asked
   --memory-request: the memory it asks of the machine, which it waits for (1Gi); left out, what a
   check asks (WF_CHECK_MEMORY_REQUEST)
+  --secret: a variable the line is given the value of a key of a Secret of the run's factory as
+  (GITHUB_TOKEN=github/token), as often as there are; for a person alone. The code it runs is the
+  run's branch's, and holds the value: give a token with few rights
   It exits with the line's own code, 75 when it was not started in its --start-timeout, 124 when
   it was ended past its time, and 125 when it did not run to an end otherwise: refused, the
   daemon out of reach, stopped or killed.
@@ -829,7 +832,7 @@ nemia factory secret set <factory> <secret> <key> < <file>
   a key of a factory's Secret set, or replaced, to what stdin holds, one
   trailing line break left out: printf %s "$TOKEN" | nemia factory secret
   set <factory> <secret> <key>. No command reads it back; what waited for
-  it starts. A server names it in its env as
+  it starts. A server, a step or a check names it in its env as
   { valueFrom: { secretKeyRef: { name, key } } }
 ```
 
@@ -961,6 +964,7 @@ Read the objects of a resource the api serves, or one by its name. The resources
                                with -o json: status.phase,status.steps.check
   nemia get factories <name> prints the factory a line. One factory by its name only:
       --include settings       the factory with each setting it declares and what reads it, as YAML or with -o json
+      --include storage        what its runs hold on the disk, and the largest of them, as YAML or with -o json
   nemia get products prints the files the steps of runs left, a page, newest first, and what they all come to. It has no
   watch: ask it again. nemia download <product> writes one out, nemia delete products/<product> removes one.
   nemia get cards prints the cards in play, a page, and how to start, queue or drop one. Cards, and the last two products too:

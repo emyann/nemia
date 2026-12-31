@@ -1,11 +1,14 @@
 /**
  * A task's `secretEnv`, against the REAL worker and the files store: the value the engine's `secrets` gives at each spawn reaches the
- * process, and is in no file the engine wrote (not the journal, the feed, the run file or the streams): the command prints it reversed.
- * A task naming a secret the engine does not give ends `unstartable` before anything runs, naming the variable.
+ * process, and is in no file the engine wrote (not the journal, the feed, the run file, the streams or the log), though the process prints
+ * it on both streams and leaves it as its termination message; nor where a harness says it as it fails to start, or in the closing
+ * statement it writes itself. What is recorded says `***`. A task naming a secret the engine does not give ends `unstartable` before
+ * anything runs, naming the variable.
  *
  * A held session's too, on the stand-in Claude Code: no file under the root holds the value while it runs, parked, or taken up again,
- * when it is asked for anew, the value an MCP server of its names with it, which reaches that server alone; and what becomes of a value a
- * run file was written with before `writeRun` left it out.
+ * when it is asked for anew, the value an MCP server of its names with it, which reaches that server alone; one that says the value in its
+ * answer and in a question it asks a person leaves it in no file, and hears the person's answer in its own words; and what becomes of a
+ * value a run file was written with before `writeRun` left it out.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,9 +18,10 @@ import { beforeAll, describe, test } from 'vitest';
 import { story, teardowns } from 'test-kit/checkpoints';
 import { scratch } from 'test-kit/scratch';
 import { Engine as EngineService } from '../src/index.ts';
+import type { HarnessIO, HarnessSpec } from '../src/harness/detached/detached.ts';
 import { commandHarness } from '../src/harness/command/command.ts';
 import { attachedSessions } from '../src/harness/claude/attached.ts';
-import { everyRun, filesOf, type AttachedRun } from '../src/harness/claude/attached-file.ts';
+import { everyRun, filesOf, openAsks, type AttachedRun } from '../src/harness/claude/attached-file.ts';
 import { until, WAITED } from '../src/waits/index.ts';
 import { holder, lines, NAME, plantRun, run, STAND_IN } from './attached-held.ts';
 import { builtEngine } from './engine.ts';
@@ -70,7 +74,16 @@ describe("a task's secretEnv: the value reaches its process alone, and a secret 
   const s = story(test);
   const file = (secretEnv: Record<string, string>) =>
     Effect.runPromise(
-      engine.file({ brief: 'run it', cwd, harness: 'command', config: { command: ['sh', '-c', 'printf %s "$S" | rev'], secretEnv } }),
+      engine.file({
+        brief: 'run it',
+        cwd,
+        harness: 'command',
+        config: {
+          command: ['sh', '-c', 'printf "out %s." "$S"; printf "err %s." "$S" >&2; printf "left %s." "$S" > left'],
+          terminationMessagePath: path.join(cwd, 'left'),
+          secretEnv,
+        },
+      }),
     );
   const attempt = async (id: string) => (await Effect.runPromise(engine.view(id))).state;
   s.test('both tasks end', async (sub) => {
@@ -84,10 +97,17 @@ describe("a task's secretEnv: the value reaches its process alone, and a secret 
       { everyMs: 50 },
     );
   });
-  s.test("the process sees the value the engine's secrets gave for its task", async () => {
-    assert.equal(await Effect.runPromise(engine.output(given, 'stdout')), valueOf(given).split('').reverse().join(''));
+  s.test("the process sees the value the engine's secrets gave for its task, and what it said of it is read masked", async () => {
+    assert.equal(fs.readFileSync(path.join(cwd, 'left'), 'utf8'), `left ${valueOf(given)}.`);
+    assert.equal(await Effect.runPromise(engine.output(given, 'stdout')), 'out ***.');
+    assert.equal(await Effect.runPromise(engine.output(given, 'stderr')), 'err ***.');
+    assert.equal((await attempt(given)).attempts[0]?.terminationMessage, 'left ***.');
   });
-  s.test("no file under the engine's root holds the value; the command printed it reversed", () => {
+  s.test('its output is kept once, each stream read out of the log: its bytes were counted as they were written, masked', () => {
+    const kept = filesUnder(path.join(root, 'runs', 'command')).map((f) => path.extname(f));
+    assert.ok(kept.includes('.order') && !kept.includes('.stdout') && !kept.includes('.stderr'), kept.join(' '));
+  });
+  s.test("no file under the engine's root holds the value", () => {
     const value = valueOf(given);
     assert.deepEqual(holdingAny(root, [value]), []);
     const journal = fs.readFileSync(path.join(root, 'tasks', `${given}.jsonl`), 'utf8');
@@ -103,6 +123,51 @@ describe("a task's secretEnv: the value reaches its process alone, and a secret 
     assert.equal(state.attempts[0]?.reason, 'unstartable');
     assert.ok(JSON.stringify(state.attempts[0]).includes('`T`'), 'names the variable');
   });
+});
+
+test('a value a harness says as it fails to start, or in the closing statement it writes itself, is kept masked', WAITED, async (t) => {
+  const root = scratch('ae-secret-said-');
+  const cwd = scratch('ae-secret-said-cwd-');
+  const spec = (name: string, line: (io: HarnessIO | undefined) => string) =>
+    ({
+      name,
+      can: ['env'],
+      start: { event: { type: 'init' }, id: 'id' },
+      command: (_r: unknown, io?: HarnessIO) => ({ cmd: 'sh', args: ['-c', line(io)] }),
+    }) satisfies HarnessSpec;
+  const engine = builtEngine(
+    EngineService.layer({
+      root,
+      harnesses: {
+        fails: spec('fails', () => 'echo "no such token: $S" >&2; exit 3'),
+        misstarts: spec('misstarts', () => 'printf \'{"type":"init","id":"%s"}\\n\' "$S"'),
+        answers: spec('answers', (io) => `printf '{"said":"%s"}' "$S" > '${io?.closeoutFile}'`),
+      },
+      secrets: () => 'the-value-said',
+    }),
+  );
+  const ids = await Promise.all(
+    ['fails', 'misstarts', 'answers'].map((harness) =>
+      Effect.runPromise(engine.file({ brief: 'b', cwd, harness, closeoutSchema: { type: 'object' }, config: { secretEnv: { S: 'one' } } })),
+    ),
+  );
+  const states = () => Promise.all(ids.map(async (id) => (await Effect.runPromise(engine.view(id))).state));
+  await until(
+    t,
+    async () => {
+      await Effect.runPromise(engine.tick());
+      return (await states()).every(({ settled }) => settled !== null);
+    },
+    'each settled',
+    { everyMs: 50 },
+  );
+  const [fails, , answers] = await states();
+  assert.equal(fails?.attempts[0]?.error, 'no such token: ***');
+  const runFile = (harness: string) => filesUnder(path.join(root, 'runs', harness)).find((f) => f.endsWith('_1.json')) ?? '';
+  const misstarted = JSON.parse(fs.readFileSync(runFile('misstarts'), 'utf8')) as { startRefused?: { found: string } };
+  assert.equal(misstarted.startRefused?.found, '"***"');
+  assert.deepEqual(answers?.attempts[0]?.closeout, { said: '***' });
+  assert.deepEqual(holdingAny(root, ['the-value-said']), []);
 });
 
 describe('a held session given a secret: no file keeps its value, and a session taken up again is given it anew', WAITED, () => {
@@ -190,6 +255,67 @@ describe('a held session given a secret: no file keeps its value, and a session 
     assert.deepEqual(holdingAny(root, values), []);
   });
 });
+
+test(
+  'a held session that says its secrets in questions and in its answer leaves them in no file, and is answered in its own words, but where two choices or two questions read the same',
+  WAITED,
+  async (t) => {
+    const root = scratch('ae-secret-asks-');
+    const dir = scratch('ae-secret-asks-stand-in-');
+    const asking = (question: string, labels: string[], multiSelect = false) => ({
+      question,
+      header: 'Token',
+      options: labels.map((label) => ({ label, description: '' })),
+      multiSelect,
+    });
+    const questions = [
+      asking('Use $S?', ['Yes, $S']),
+      asking('Which one?', ['Use $S', 'Use $T']),
+      asking('Which ones?', ['Use $S', 'Use $T now'], true),
+      asking('Send $S?', ['No, not $S']),
+      asking('Send $T?', ['No, not $T']),
+    ];
+    const plan = { turns: 'many', ask: 'AskUserQuestion', askInput: { questions }, output: { said: 'I used $S' } };
+    const h = await holder(root);
+    t.onTestFinished(h.close);
+    await Effect.runPromise(
+      h.attached.ops.spawn({
+        name: NAME,
+        brief: 'work',
+        cwd: dir,
+        restartPolicy: 'Always',
+        config: { mayAsk: true, env: { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify(plan) }, secretEnv: { S: 'one', T: 'two' } },
+        secretEnv: { S: 'the-value-asked', T: 'another-value-asked' },
+      }),
+    );
+    await until(t, () => openAsks(root, NAME).length === 1, 'the question asked', { everyMs: 50 });
+    const [ask] = openAsks(root, NAME);
+    assert.deepEqual(ask?.questions, [
+      asking('Use ***?', ['Yes, ***']),
+      asking('Which one?', ['Use ***', 'Use ***']),
+      asking('Which ones?', ['Use ***', 'Use *** now'], true),
+      asking('Send ***?', ['No, not ***']),
+      asking('Send ***?', ['No, not ***']),
+    ]);
+    const answers = {
+      'Use ***?': 'Yes, ***',
+      'Which one?': 'Use ***',
+      'Which ones?': 'Use *** now, Use ***',
+      'Send ***?': 'No, not ***',
+    };
+    await Effect.runPromise(h.attached.ops.answer!({ name: NAME, sessionId: NAME }, { id: ask?.id ?? '', answers }));
+    await until(t, () => run(root)?.state === 'idle', 'its turn ended', { everyMs: 50 });
+    const heard = lines(dir, 'answers.jsonl').at(-1) as { answer?: { updatedInput?: { answers?: unknown } } } | undefined;
+    assert.deepEqual(heard?.answer?.updatedInput?.answers, {
+      'Use the-value-asked?': 'Yes, the-value-asked',
+      'Which one?': 'Use ***',
+      'Which ones?': 'Use another-value-asked now, Use the-value-asked',
+      'Send ***?': 'No, not ***',
+    });
+    assert.deepEqual((await Effect.runPromise(h.attached.ops.observe)).get(NAME)?.closeout?.payload, { said: 'I used ***' });
+    assert.deepEqual(holdingAny(root, ['the-value-asked', 'another-value-asked']), []);
+  },
+);
 
 /** A session's run file at `state` as a runtime wrote it before the values were left out: `stale-value` in its request. */
 const leftBehind = (state: AttachedRun['state']) => {

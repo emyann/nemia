@@ -59,6 +59,11 @@ keychain can take its place. A value is written and never read back: a read is b
 - **A task names, never holds**: its config carries `secret/<factory>/<name>/<key>` for each variable, and the engine asks `sessionSecrets` at
   each spawn and each take-up. A Secret removed between the filing and the spawn ends that attempt as `unstartable`, and the wait holds
   the next.
+- **What is recorded says `***` for a value given** (*Secret mask*, the runtime's glossary; `agent-runtime/README.md`, *What a secret's value is
+  masked in*), and a session given a key exports no input of its tools (`undetailed`, `sessionSecrets`), its token alone keeping none back.
+  The whole path is held by `test/secret-leak.boundary.test.ts`. Not masked: a value under 8 characters, one encoded, split or reformatted,
+  a file a step writes, and a value replaced or removed since: a transcript served later says it, and a session that goes on after it can
+  repeat it, which is then recorded as it stands. It is revoked where it was issued.
 - **A session sets none, whatever its roles** (`contracts/session-barred.contract.ts`), asked first in the one judgement of a call.
 - **It goes with its factory's name**: a removal takes the Secrets after the record, and a filing clears what a killed removal left.
 

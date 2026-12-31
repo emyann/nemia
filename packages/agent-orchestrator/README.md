@@ -5183,8 +5183,8 @@ with its `run`, and one about a step with its `step` too; the runtime's journal 
 - **`OTEL_SERVICE_NAME`** — the service the export is under, `nemia` unless set. Without an endpoint it does nothing.
 - **`NEMIA_TOOL_DETAILS`** — unset, blank or `0`, a session exports no tool's input. `1`, with an endpoint, makes each session the
   daemon starts export its tools' inputs too — a command's text, a file's path, an error's words — to that collector, wherever it is:
-  set it only for a collector you would hand those to. Without an endpoint it does nothing; any other value is said on stderr and left
-  off (`sessionTelemetryOf`, `toolDetailsRefusalOf`).
+  set it only for a collector you would hand those to. A session given a Secret of its factory's exports none of them. Without an
+  endpoint it does nothing; any other value is said on stderr and left off (`sessionTelemetryOf`, `toolDetailsRefusalOf`).
 
 ```sh
 $ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 OTEL_SERVICE_NAME=factory nemia up

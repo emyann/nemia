@@ -29,7 +29,7 @@ export const FILE_CLASSES: Readonly<Record<FileClass, ClassRule>> = {
   record: {
     writer: 'Nemia, of what it did and saw',
     lives: 'A row of the database',
-    tables: ['runs', 'tries', 'checks', 'changes', 'feed', 'frozen'],
+    tables: ['runs', 'tries', 'checks', 'changes', 'feed', 'frozen', 'strays'],
   },
   product: {
     writer: 'A step of a run, for whoever reads its work',

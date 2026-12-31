@@ -118,6 +118,8 @@ export const LINE_WORDS = {
   RevisionsBehind: 'revisions behind',
   LeftEnded: 'left running, ended',
   NemiaUnkept: 'nemia not kept',
+  StrayFilesFound: 'stray files found',
+  StrayFilesRemoved: 'stray files removed',
   Ungranted: 'ungranted',
   Declined: 'declined',
   Applied: 'applied',
@@ -199,6 +201,8 @@ export const REASONS = {
   CardWaitFreed: { kinds: ['Factory'], type: 'Normal', source: 'tick' },
   LeftEnded: { kinds: ['Store'], type: 'Warning', source: 'daemon' },
   NemiaUnkept: { kinds: ['Store'], type: 'Warning', source: 'daemon' },
+  StrayFilesFound: { kinds: ['Store'], type: 'Normal', source: 'daemon', once: true },
+  StrayFilesRemoved: { kinds: ['Store'], type: 'Normal', source: 'daemon', once: true },
   Ungranted: { kinds: ['Step', 'Store'], type: 'Normal', source: 'api', once: true },
   Declined: { kinds: ['Proposal'], type: 'Normal', source: 'person', once: true },
   Applied: { kinds: ['Proposal'], type: 'Normal', once: true },
@@ -371,7 +375,8 @@ const REFUSED_WORDS: readonly Rule[] = [
  * that stands until a piece a
  * run waits on goes missing or is put back (`readinessLines`), the tick's judgement of the daemon's read; and the processes a finished
  * run left running that the daemon's teardown sweep ended (`leftEndedLine`), its deed, a line per run and sweep that ended any; and the
- * keeper's beats that began to fail (`unkeptLine`), once where it began; neither is a word the fold keeps.
+ * keeper's beats that began to fail (`unkeptLine`), once where it began; and the files no row names that the disk sweep found or removed
+ * (`strayLine`), a line a sweep for each; none of these is a word the fold keeps.
  */
 const STORE_WORDS: readonly Rule[] = [
   { is: LINE_WORDS.StorePaused, reason: 'StorePaused' },
@@ -382,6 +387,8 @@ const STORE_WORDS: readonly Rule[] = [
   { is: LINE_WORDS.NemiaCurrent, reason: 'NemiaCurrent' },
   { is: LINE_WORDS.LeftEnded, reason: 'LeftEnded' },
   { is: LINE_WORDS.NemiaUnkept, reason: 'NemiaUnkept' },
+  { is: LINE_WORDS.StrayFilesFound, reason: 'StrayFilesFound' },
+  { is: LINE_WORDS.StrayFilesRemoved, reason: 'StrayFilesRemoved' },
   { is: LINE_WORDS.Ungranted, reason: 'Ungranted' },
 ];
 

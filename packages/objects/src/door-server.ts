@@ -46,6 +46,8 @@ export {
   FEED_WAIT_ENDS,
   type FeedWaitEnd,
   Stats,
+  StraysPrune,
+  StraysPruned,
   StatsAll,
   StatsQuery,
   Subscribed,

@@ -266,6 +266,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'server.pause': at('create', 'pause', null, 'pause'),
   'server.resume': at('delete', 'pause', null, 'resume'),
   'server.wall': at('get', 'wall', null, 'bare'),
+  'server.pruneStrays': at('create', 'strays', 'prune', 'prune'),
   'server.allowBare': at('update', 'wall', 'bare', 'bare'),
   'server.disallowBare': at('delete', 'wall', 'bare', 'bare'),
   'server.wait': at('get', 'feed', 'wait', 'wait'),

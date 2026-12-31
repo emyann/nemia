@@ -18,6 +18,7 @@ export {
   LINE_WORDS,
   leftEndedLine,
   unkeptLine,
+  strayLine,
   startedLine,
   upgraded,
 } from './feed.ts';

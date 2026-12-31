@@ -330,6 +330,13 @@ const measuredOnce = (home: string, marking: Marking, id: string, { stamp, sizes
     );
   });
 
+/**
+ * The run of each task of a step or of a check.
+ * @param tx Where to read, a transaction or the keyspace.
+ */
+export const runsOfTasks = (tx: RowReads) =>
+  Effect.map(tx.rows.all<TaskAt>(TASKS), (tasks) => new Map(tasks.map((at) => [taskOf(at), at.run])));
+
 /** Every run, and the run of each task of a step or of a check. */
 const holdersOf = (ks: RowReads) =>
   Effect.gen(function* () {
@@ -339,7 +346,6 @@ const holdersOf = (ks: RowReads) =>
         "SELECT DISTINCT run || '/' || run_created AS at FROM run_folders WHERE state = 'there'",
       )).map(({ at }) => at),
     );
-    const tasks = yield* ks.rows.all<TaskAt>(TASKS);
     return {
       runs: new Map(
         runs.map(({ name, factory, stamp, created, rests }) => [
@@ -347,7 +353,7 @@ const holdersOf = (ks: RowReads) =>
           { factory, stamp: String(stamp), atRest: rests === 1, folders: holding.has(`${name}/${created}`) },
         ]),
       ),
-      runOfTask: new Map(tasks.map((at) => [taskOf(at), at.run])),
+      runOfTask: yield* runsOfTasks(ks),
     } satisfies Holders;
   });
 

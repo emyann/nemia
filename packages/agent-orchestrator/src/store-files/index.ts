@@ -7,6 +7,7 @@ export {
   listingDue,
   productWritten,
   type FilesFrom,
+  type FileSeen,
   type ListingFacts,
   type ProductRow,
   type ProductState,
@@ -22,3 +23,25 @@ export {
   type RunFolderState,
 } from './folders.ts';
 export { isLeftBehind, leftDue, type StepAt } from './left.ts';
+export {
+  foundNote,
+  removedNote,
+  stepFileName,
+  stepFileOf,
+  strayBound,
+  strayFate,
+  strayKey,
+  strayMost,
+  strayPlaceOf,
+  strayWhere,
+  STRAY_KEPT,
+  transcriptName,
+  transcriptOf,
+  waitsNote,
+  type FilesMet,
+  type StrayHeld,
+  type StrayKind,
+  type StrayName,
+  type StrayOwner,
+  type StraySized,
+} from './strays.ts';

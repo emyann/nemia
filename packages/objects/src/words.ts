@@ -988,6 +988,8 @@ export const EVENT_REASONS = [
   'CardWaitFreed',
   'LeftEnded',
   'NemiaUnkept',
+  'StrayFilesFound',
+  'StrayFilesRemoved',
   'Ungranted',
   'Declined',
   'Applied',

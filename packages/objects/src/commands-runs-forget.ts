@@ -8,8 +8,8 @@ import { NAMESPACE_FOUND, RUN_NAMED } from './commands-flags.ts';
 /** `nemia prune`: the space runs that are over hold, listed with its size and freed on `--yes`, or on y at the prompt. */
 export const PRUNE_WORDS = {
   name: 'prune',
-  served: [{ endpoint: 'runs.prune' }],
-  usage: '[<runId> ...] [--unmerged] [--artifacts] [--yes]',
+  served: [{ endpoint: 'runs.prune' }, { endpoint: 'server.pruneStrays', tool: false }],
+  usage: '[<runId> ...] [--unmerged] [--artifacts] [--yes] | --strays [--yes]',
   help: [
     'free the space runs that are over hold: their worktrees, removed',
     "through git, and nothing else — each run's record, branches and",
@@ -28,12 +28,22 @@ export const PRUNE_WORDS = {
     '--artifacts, nothing more of it can run.',
     'A pruned run keeps what it froze, which goes only once the run is',
     'deleted (nemia delete runs) and no other run names it.',
+    '--strays, alone, is for the files in the store that no run names',
+    'and that Nemia found but removes only on your word, as after its',
+    'database is put back from an older copy: listed, then removed. A',
+    'git checkout among them is left: it is yours to remove.',
   ],
   spec: {
     positionals: [{ key: 'runId', takes: 'many', kind: 'name', port: RUN_NAMED }],
     flags: [
       { flag: '--unmerged', kind: 'switch', key: 'unmerged' },
       { flag: '--artifacts', kind: 'switch', key: 'artifacts' },
+      {
+        flag: '--strays',
+        kind: 'switch',
+        key: 'strays',
+        port: { off: 'only a person lets them go, at the shell' },
+      },
       {
         flag: '--yes',
         kind: 'switch',
@@ -42,7 +52,7 @@ export const PRUNE_WORDS = {
       },
     ],
     unknown: (arg) =>
-      `nemia prune does not take ${arg}. It takes the runs to prune — none is every run — then --unmerged, --artifacts and --yes: nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes].`,
+      `nemia prune does not take ${arg}. It takes the runs to prune — none is every run — then --unmerged, --artifacts and --yes: nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]; or --strays, with --yes alone.`,
   },
   writes: true,
   class: 'ask',

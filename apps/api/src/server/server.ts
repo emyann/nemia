@@ -38,6 +38,8 @@
  *   skipped }`. The verb takes no yes: the board asks its own question, reading `GET /api/pause?include=now`. Refuses what `nemia pause`
  *   refuses of its arguments — `why` or `by` blank or over its cap, a timeout out of its form or given with `now` — with 422
  *   (`Invalid`), and a pause that stands without `now` with 409 (`Conflict`).
+ * - `POST /api/strays/prune` — the files no run names that wait on a person removed, as `nemia prune --strays` does (`straysPruned`); with
+ *   `preview`, listed.
  * - `DELETE /api/pause` — the store's pause lifted, as `nemia resume` lifts it (`RESUME`), and the sessions' drain with it; it reads no
  *   body. None standing is a 404 (`NotFound`). Its 200 is `{ pause }`, the pause lifted.
  * - `GET /api/feed/stream` — the workflow feed followed, as server-sent events (`feedOpened`, gauges/feed.ts).
@@ -57,6 +59,7 @@ import {
   allowBare,
   daemonLog,
   disallowBare,
+  straysPruned,
   eventOf,
   feedCursorText,
   latestRelease,
@@ -210,6 +213,7 @@ export const serverHandlers = readsBounded(Api, 'server', (handlers) =>
     .handle('setPauseTimeout', ({ payload }) => answeredWrite((s) => s.inRequest(PAUSE_TIMEOUT.handler(payload))))
     .handle('pause', ({ payload }) => answeredWrite((s) => s.inRequest(PAUSE.handler({ ...payload, actor: actorOf(s.caller) }))))
     .handle('resume', () => answeredWrite((s) => s.inRequest(RESUME.handler({ actor: actorOf(s.caller) }))))
+    .handle('pruneStrays', ({ payload }) => answeredWrite((s) => s.inRequest(straysPruned(s.caller, payload.preview === true))))
     .handle('wall', () => answered((s) => s.inRequest(wallNowRead())))
     .handle('allowBare', ({ payload }) => answeredWrite((s) => s.inRequest(allowBare(s.caller, payload.why))))
     .handle('disallowBare', () => answeredWrite((s) => s.inRequest(disallowBare(s.caller))))

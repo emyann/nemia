@@ -360,6 +360,26 @@ export const unkeptLine = (note: string, at: string) =>
   }) as StoreLine;
 
 /**
+ * A line the disk sweep writes of the files it found that no row names, or removed: the store's, `note` how many, their size and where,
+ * with what comes of them. Built from its own fields. Pure.
+ * @param reason Whether they were found or removed.
+ * @param note The words of what was found or removed.
+ * @param at When the sweep did so, an ISO time.
+ * @param waits Whether they wait on a person to let them go.
+ */
+export const strayLine = (reason: 'StrayFilesFound' | 'StrayFilesRemoved', note: string, at: string, waits: boolean) =>
+  upgraded({
+    at,
+    store: STORE,
+    word: LINE_WORDS[reason],
+    note,
+    involved: { kind: 'Store', name: STORE },
+    labels: {},
+    reason,
+    ...(waits ? { waits: 'person' as const } : {}),
+  }) as StoreLine;
+
+/**
  * What the feed has said last of each thing it has not said is removed (`said`, keyed by what the line is about), and how many one-shots
  * it holds of each step's try (`shots`): a one-shot is counted and never becomes a step's last word, or the next pass would say the
  * step's real word again.

@@ -3,6 +3,8 @@
  * (`strayPlaceOf`), whether the clock may take the strays of a sweep (`strayBound`), and what is done with one (`strayFate`). The rows are
  * `strays.store.ts`'s and the sweep's step `strays.verb.ts`'s.
  */
+import { bytesWords } from 'objects';
+import type { FileSeen } from './products.ts';
 import type { StrayBound, StrayFated, StrayKind, StrayPlaceOf } from '../../contracts/stray.contract.ts';
 
 export type { StrayBy, StrayFate, StrayHeld, StrayKind, StrayMet, StrayOwner } from '../../contracts/stray.contract.ts';
@@ -67,3 +69,104 @@ export const strayFate: StrayFated = (seen, held, by, now, keptFor) => {
   if (held === null || held.waits) return 'find';
   return now - held.foundMs >= keptFor ? 'remove' : 'leave';
 };
+
+/** The files a walk met in the files folders of a run's steps, by the folder's name, then by path from it. */
+export type FilesMet = Map<string, Map<string, FileSeen>>;
+
+/** A stray by what it is and its name (`strays`), never by a path. */
+export type StrayName = { readonly kind: StrayKind; readonly name: string };
+
+/** A stray and its size in bytes, null where it was not read. */
+export type StraySized = StrayName & { readonly size: number | null };
+
+/**
+ * A stray's kind and name as one key.
+ * @param stray The stray.
+ */
+export const strayKey = ({ kind, name }: StrayName) => `${kind} ${name}`;
+
+/**
+ * The name of a file in a step's files folder as a stray.
+ * @param run The run's id.
+ * @param folder The name of the step's folder.
+ * @param path The file's path from it.
+ */
+export const stepFileName = (run: string, folder: string, path: string) => `${run}/${folder}/${path}`;
+
+/**
+ * The run, the step's folder and the path a stray of a step's files is named by (`stepFileName`).
+ * @param name The stray's name.
+ */
+export const stepFileOf = (name: string) => {
+  const [run = '', folder = '', ...rest] = name.split('/');
+  return { run, folder, path: rest.join('/') };
+};
+
+/**
+ * The name of a transcript as a stray.
+ * @param harness The harness that keeps it.
+ * @param factory The name of the folder of the factory it is under.
+ * @param session The session's id.
+ */
+export const transcriptName = (harness: string, factory: string, session: string) => `${harness}/${factory}/${session}`;
+
+/**
+ * The harness, the factory's folder and the session a transcript is named by (`transcriptName`).
+ * @param name The stray's name.
+ */
+export const transcriptOf = (name: string) => {
+  const [harness = '', factory = '', ...rest] = name.split('/');
+  return { harness, factory, session: rest.join('/') };
+};
+
+/** Where a person finds a stray of each kind, from the store's root. */
+const PLACES: Readonly<Record<StrayKind, (name: string) => string>> = {
+  'run-folder': (name) => `runs/${name}`,
+  'run-worktrees': (name) => `worktrees/${name}`,
+  'check-closeout': (name) => `checks/${name}.closeout.json`,
+  'step-file': (name) => {
+    const { run, folder, path } = stepFileOf(name);
+    return `runs/${run}/artifacts/${folder}/${path}`;
+  },
+  transcript: (name) => {
+    const { harness, factory, session } = transcriptOf(name);
+    return `transcript ${session} in factories/${factory}/harness/${harness}`;
+  },
+};
+
+/**
+ * Where a person finds a stray, from the store's root.
+ * @param stray The stray.
+ */
+export const strayWhere = ({ kind, name }: StrayName) => PLACES[kind](name);
+
+/** How many strays a line of the feed names before it says how many more there are. */
+const NAMED = 5;
+
+/** How many strays there are, what they come to, and where the first few are. */
+const straysSaid = (strays: readonly StraySized[]) => {
+  const size = bytesWords(strays.reduce((sum, one) => sum + (one.size ?? 0), 0));
+  const more = strays.length > NAMED ? ` and ${strays.length - NAMED} more` : '';
+  return `${strays.length}, ${size} in all: ${strays.slice(0, NAMED).map(strayWhere).join(', ')}${more}`;
+};
+
+/**
+ * What the feed says of strays the clock will take: when they go, and how to keep them.
+ * @param strays Those found.
+ * @param goesMs When they go, in milliseconds.
+ */
+export const foundNote = (strays: readonly StraySized[], goesMs: number) =>
+  `${straysSaid(strays)}. No run names them, so they are removed from ${new Date(goesMs).toISOString().slice(0, 16).replace('T', ' ')} UTC. To keep one, move it out of the store's folder before then.`;
+
+/**
+ * What the feed says of strays that wait on a person.
+ * @param strays Those found.
+ */
+export const waitsNote = (strays: readonly StraySized[]) =>
+  `${straysSaid(strays)}. No run names them, and Nemia removes none by itself: if the database was put back from an older copy, put the newer one back. nemia prune --strays lists them, and removes them on your word, but a git checkout, which is yours to remove.`;
+
+/**
+ * What the feed says of strays removed.
+ * @param strays Those removed.
+ */
+export const removedNote = (strays: readonly StraySized[]) => straysSaid(strays);

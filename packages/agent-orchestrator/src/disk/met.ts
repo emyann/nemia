@@ -1,0 +1,37 @@
+/**
+ * What a walk of the store met that may be named by no row, gathered as it is told of each name (`metIn`), so the sweep that finds strays
+ * reads no name of its own: the files in the steps' files folders by run, the closeouts of checks, and the folders of runs and of their
+ * worktrees. Which names those are is `strayPlaceOf`'s. Pure.
+ */
+import { strayPlaceOf, type FilesMet, type StrayKind } from '../store-files/index.ts';
+import { mayStray } from './disk.ts';
+
+/** A folder or a closeout met, by what it may be a stray of and its name. */
+type NameMet = { readonly kind: Exclude<StrayKind, 'step-file' | 'transcript'>; readonly name: string; readonly size: number };
+
+/** The end of a check's closeout, after its task. */
+const CLOSEOUT_END = '.closeout.json';
+
+/**
+ * Gathers what a walk of the store tells: `tell` is handed to the walk, and the rest is what it met once it is over.
+ * @param home The store's root.
+ */
+export const metIn = (home: string) => {
+  const files = new Map<string, FilesMet>();
+  const names: NameMet[] = [];
+  const tell = (at: string, place: string, is: 'folder' | 'file' | 'other', size: number, writtenMs: number) => {
+    if (!mayStray(place)) return;
+    const [top = '', name = '', folder, step = '', first = '', ...rest] = at.slice(home.length + 1).split('/');
+    const kind = strayPlaceOf({ top, name, is, inside: folder === undefined ? null : { folder, step, first, deeper: rest.length > 0 } });
+    if (kind === null) return;
+    if (kind !== 'step-file') {
+      names.push({ kind, name: kind === 'check-closeout' ? name.slice(0, -CLOSEOUT_END.length) : name, size: is === 'file' ? size : 0 });
+      return;
+    }
+    const steps = files.get(name) ?? new Map<string, Map<string, { size: number; writtenMs: number }>>();
+    files.set(name, steps);
+    const inStep = steps.get(step) ?? new Map<string, { size: number; writtenMs: number }>();
+    steps.set(step, inStep.set([first, ...rest].join('/'), { size, writtenMs }));
+  };
+  return { files, names, tell };
+};

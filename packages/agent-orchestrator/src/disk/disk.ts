@@ -114,8 +114,8 @@ export function kindIn(kind: DiskKind, name: string) {
 /**
  * Where a name of the store is, as one word a walk carries: its kind, and after a space its spot, absent where neither it nor anything in
  * it is of a folder of a run that has a row. A spot is such a folder, `<kind>/<name>` (`RunFolder`), or one on the way to it: `trees`, the
- * run's folder of worktrees; `run`, its own; `steps`, that of its work folders; `files` and `step-files`, those of its steps' files; and
- * `closeouts`, the checks' folder. What is in a worktree is at `worktree/<name>/`, so the `node_modules` at its root alone is the folder
+ * run's folder of worktrees; `run`, its own; `steps`, that of its work folders; `files` and `step-files`, those of its steps' files, and
+ * `step-file`, what is in one of these; and `closeouts`, the checks' folder. What is in a worktree is at `worktree/<name>/`, so the `node_modules` at its root alone is the folder
  * of its dependencies, as it is the one a clearing takes, and one deeper is the worktree's. The closeouts of a run's checks stand together
  * under `check-closeouts/<run>`.
  */
@@ -142,13 +142,17 @@ const RUN_SPOTS: Readonly<Record<string, string>> = {
 /** The end of the name of a check's closeout, after its task's. */
 const CLOSEOUT_END = '.closeout.json';
 
+/** The spot of what is in a step's files folder, at any depth, but its checks' logs. */
+const STEP_FILE = 'step-file';
+
 /** The spot of a name in each spot that is on the way to a folder, or the one folder its parts are of. */
 const SPOTS: Readonly<Record<string, (name: string, runOfTask: ReadonlyMap<string, string>) => string | undefined>> = {
   trees: (name) => (name.startsWith('.') ? undefined : `worktree/${name}`),
   run: (name) => (Object.hasOwn(RUN_SPOTS, name) ? RUN_SPOTS[name] : undefined),
   steps: (name) => `work/${name}`,
   files: () => 'step-files',
-  'step-files': (name) => (name === 'checks' ? 'check-logs/' : undefined),
+  'step-files': (name) => (name === 'checks' ? 'check-logs/' : STEP_FILE),
+  [STEP_FILE]: () => STEP_FILE,
   closeouts: (name, runOfTask) => {
     const run = name.endsWith(CLOSEOUT_END) ? runOfTask.get(name.slice(0, -CLOSEOUT_END.length)) : undefined;
     return run === undefined ? undefined : `check-closeouts/${run}`;
@@ -197,6 +201,14 @@ export const kindsOf = (places: Readonly<Record<string, number>>) => {
   }
   return kinds;
 };
+
+/**
+ * Whether a name at `place` may be one no row names (`strayPlaceOf`, which judges it): a folder of a run, a file of a step or a name among
+ * the checks' closeouts. It spares the judgement to every other name of the store.
+ * @param place The name's place.
+ */
+export const mayStray = (place: string) =>
+  place.endsWith(' run') || place.endsWith(' trees') || place.endsWith(` ${STEP_FILE}`) || place.startsWith('checks');
 
 /** The folder of a run the spot `spot` is of: a worktree's for what is in it. */
 const folderAt = (spot: string) => (spot.startsWith('worktree/') && spot.endsWith('/') ? spot.slice(0, -1) : spot);

@@ -248,6 +248,25 @@ export const PauseTimeoutWrite = Schema.Struct({
 }).annotate({ identifier: 'PauseTimeoutWrite' });
 export type PauseTimeoutWrite = typeof PauseTimeoutWrite.Type;
 
+/** `POST /api/strays/prune`'s body: whether the strays that wait on a person are only listed. */
+export const StraysPrune = Schema.Struct({
+  preview: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Lists them and removes nothing, as nemia prune does before it asks.' })),
+}).annotate({ identifier: 'StraysPrune' });
+export type StraysPrune = typeof StraysPrune.Type;
+
+/** What `POST /api/strays/prune` answers: each stray that waited on a person, and whether it was removed. */
+export const StraysPruned = Schema.Struct({
+  strays: Schema.Array(
+    Schema.Struct({
+      path: Schema.String.annotate({ description: "Where it is, from the store's root." }),
+      bytes: describedNumber('What it holds, in bytes; 0 where it was not read.'),
+      checkout: Schema.Boolean.annotate({ description: 'Whether a git checkout is in it, which Nemia never removes.' }),
+      removed: Schema.Boolean.annotate({ description: 'Whether this call removed it.' }),
+    }),
+  ).annotate({ description: 'Each file or folder no run names that waited on a person.' }),
+}).annotate({ identifier: 'StraysPruned', description: 'The files and folders no run names that waited on a person to let them go.' });
+export type StraysPruned = typeof StraysPruned.Type;
+
 /** A person's word that the store's sessions may run with no wall: since when, whose, and why. */
 export const BareAllowed = Schema.Struct({
   at: Schema.String.annotate({ description: 'Since when sessions may run with no wall, as an ISO 8601 time.' }),
@@ -743,6 +762,14 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   HttpApiEndpoint.delete('resume', '/api/pause', { success: Resumed, error: [NotFound, InternalError] }).annotate(
     OpenApi.Description,
     "Lifts the store's pause: each parked session goes on as the same try, and the next pass files what waits. Answers Resumed, the pause lifted.",
+  ),
+  HttpApiEndpoint.post('pruneStrays', '/api/strays/prune', {
+    payload: StraysPrune,
+    success: StraysPruned,
+    error: [BadRequest, Forbidden, InternalError],
+  }).annotate(
+    OpenApi.Description,
+    "Removes the files and folders in the store that no run names and that wait on a person, as after a database is put back from an older copy; one that holds a git checkout is left. With preview, lists them and removes nothing. Refused to an agent's session (Forbidden, reason PersonOnly) but for a preview. Answers StraysPruned.",
   ),
   HttpApiEndpoint.get('wall', '/api/wall', { success: Wall, error: readErrors }).annotate(
     OpenApi.Description,

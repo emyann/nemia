@@ -1329,7 +1329,7 @@ async function install(at, where, a) {
 ${ran.err}`
     );
 }
-async function tried(at, where, a) {
+async function tried(at, where, a, base2) {
   const ran = a.command ? await walled(a.run, at, a.command, COMMAND_SECONDS, { held: heldBy(a, "refresh", a.command) }) : void 0;
   if (ran && ran.status !== 0)
     throw await commandRefused(
@@ -1348,7 +1348,7 @@ ${ran.err}`
       MENDS.unstaged()
     );
   const index = await gitAt(at, "the tree the refresh made", "write-tree");
-  const plain = await run("git", ["-C", at, "merge-tree", "--write-tree", a.tip, `origin/${a.onto}`]);
+  const plain = await run("git", ["-C", at, "merge-tree", "--write-tree", a.tip, base2]);
   if (plain.status !== 0 && plain.status !== 1)
     throw new Refusal(`\`git merge-tree --write-tree\` failed, so the refresh cannot be bounded: ${plain.err}`, MENDS.git(where));
   const tree = plain.out.split("\n")[0].trim();
@@ -1415,12 +1415,13 @@ var takenBack = (at, a) => toItsEnd(async () => {
 });
 async function merged(at, where, a) {
   await quiet(at, a.branch);
-  const started = await run("git", ["-C", at, "merge", "-q", "--no-ff", "--no-commit", `origin/${a.onto}`]);
+  const base2 = await gitAt(at, `the commit \`origin/${a.onto}\` names`, "rev-parse", "--verify", `origin/${a.onto}^{commit}`);
+  const started = await run("git", ["-C", at, "merge", "-q", "--no-ff", "--no-commit", base2]);
   if (!await merging(at)) throw new Refusal(`\`git merge origin/${a.onto}\` did not start in ${where}: ${started.err}`, MENDS.git(where));
   try {
     refuseUnmerged(await unmergedIn(at, a.derives), a, "before");
     await install(at, where, a);
-    await tried(at, where, a);
+    await tried(at, where, a, base2);
     return await toItsEnd(async () => await pushed(at, a));
   } catch (err) {
     const left = await takenBack(at, a);
@@ -3079,12 +3080,14 @@ function turnSaid(act, r, holder, queue, merging2) {
       reason: "Parallel",
       message: merging2 ? `the landing's turn, with no slot: \`${r.onto}\` has a merge queue, which tests #${r.pr?.number} on \`${r.onto}\` and the pull requests ahead of it, and its branch changes no path the factory derives` : `the landing's turn, with no slot: the factory lands side by side (\`landingParallel\`), #${r.pr?.number} is merged once it is mergeable and green, and its branch changes no path the factory derives`
     };
-  if (act === "wait")
+  if (act === "wait") {
+    const conflict = r.found.pull === "conflicting" ? `. #${r.pr?.number} conflicts with \`${r.onto}\`: once its turn comes, \`${r.onto}\` is merged into it, or it is sent back to the implementer to merge it` : "";
     return {
       status: "Unknown",
       reason: holder !== null ? "Behind" : "NoPullRequest",
-      message: holder !== null ? `waiting behind ${holder}, which is landing: ${queue ? "one run that changes a derived file lands at a time" : "one run lands at a time"}` : `no open pull request has a branch of \`wf/${r.id}/\` as its head: the implement step opens it`
+      message: holder !== null ? `waiting behind ${holder}, which is landing: ${queue ? "one run that changes a derived file lands at a time" : "one run lands at a time"}${conflict}` : `no open pull request has a branch of \`wf/${r.id}/\` as its head: the implement step opens it`
     };
+  }
   const merged2 = r.found.pull === "merged";
   return {
     status: "True",
@@ -3205,6 +3208,10 @@ var BACKSTOP_MS = 3e4;
 var LEAST_MS = 1e3;
 var LONGEST_THROW_MS = 3e5;
 var decided = (q) => q.status === "True" || q.status === "False" && q.kind === "condition";
+var onChecks = (reason) => {
+  if (reason === "Checking" || reason === "AwaitingCondition") return "waits";
+  return reason === "CheckFailed" ? "refused" : "neither";
+};
 var reached = (checking, ahead) => checking && ahead.every((passed2) => passed2);
 var askDue = (q) => (decided(q) ? q.revisit : q.asked) && !q.calling && q.now >= q.notBefore;
 var askAgainAfter = (ended2) => {
@@ -3221,7 +3228,6 @@ var sameWord = (a, b) => (a ?? "") === (b ?? "");
 var writeDue = (was, said, sameRemedies) => !(sameRemedies && was.status === said.status && sameWord(was.reason, said.reason) && sameWord(was.message, said.message) && sameWord(was.subject, said.subject) && sameWord(was.link, said.link));
 
 // ../../../sdk/src/questions.ts
-var CHECKED = ["Checking", "CheckFailed"];
 var NOTHING = { status: null, reason: null, message: null, subject: null, link: null };
 var ANSWERED = { pending: null, done: "True", failed: "False" };
 var conditionAsked = (run3, { name, revisit }) => run3.status.steps.flatMap((step) => {
@@ -3230,6 +3236,7 @@ var conditionAsked = (run3, { name, revisit }) => run3.status.steps.flatMap((ste
   const condition = checks[at]?.condition;
   if (condition === void 0) return [];
   const { status, message, subject, link, try: tried2 } = condition;
+  const stands2 = onChecks(step.reason);
   return [
     {
       kind: "condition",
@@ -3237,10 +3244,10 @@ var conditionAsked = (run3, { name, revisit }) => run3.status.steps.flatMap((ste
       name,
       try: tried2,
       asked: reached(
-        step.reason === "Checking",
+        stands2 === "waits",
         checks.slice(0, at).map((check) => check.verdict?.result === "passed")
       ),
-      revisit: revisit && CHECKED.includes(step.reason),
+      revisit: revisit && stands2 !== "neither",
       status,
       was: { status, reason: condition.reason, message, subject, link },
       remedies: condition.remedies ?? [],

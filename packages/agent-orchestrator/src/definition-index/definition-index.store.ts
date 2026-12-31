@@ -67,6 +67,15 @@ const BUILTIN_SCOPE = '_builtin';
  */
 export const definitionKey = (scope: string, kind: DefinitionKind, name: string) => `${scope}/${kind}/${encodeURIComponent(name)}`;
 
+/**
+ * Whether a key the store wrote is the row of what a factory's rules and instruction hold: a session of it may be owed the new ones.
+ * @param key The key written.
+ */
+export const isFactoryRow = (key: string) => {
+  const [scope, kind, name] = key.startsWith(tableKeyOf('definitions', '', '')) ? rowOfKey(key).split('/') : [];
+  return scope !== undefined && kind === ('factory' satisfies DefinitionKind) && name === encodeURIComponent(scope);
+};
+
 /** The name of a row of the index as the revisions of its table are held (`Keyspace.tableRevisions`): its empty namespace and its name. */
 const heldAs = (row: string) => `/${row}`;
 

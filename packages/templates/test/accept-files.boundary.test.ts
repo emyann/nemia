@@ -15,148 +15,34 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { Effect, Stream } from 'effect';
-import {
-  advanceRun,
-  APPROVE,
-  decisionRead,
-  type EngineService,
-  FACTORY_ADD,
-  FACTORY_UPGRADE,
-  gitPlaceLayer,
-  OWNER,
-  parseArgv,
-  reconcileOnce,
-  roleBindingPut,
-  runWith,
-  START,
-  storeConfigLayer,
-  withProposalsPass,
-} from 'agent-orchestrator';
-import { BuiltinTemplates, factoryText, runRecord } from 'agent-orchestrator/testing';
+import { Effect } from 'effect';
+import { APPROVE, decisionRead, FACTORY_ADD, FACTORY_UPGRADE, OWNER, parseArgv, reconcileOnce, roleBindingPut } from 'agent-orchestrator';
+import { BuiltinTemplates, factoryText } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
+import { board, commit, drivenRun, type Files, on } from './driven.ts';
 import { gitIn } from './origin.ts';
 import { copyOf, filesUnder, rendered, SDLC, storeEnv, TEMPLATES } from './template.ts';
 
 /** What implement and review sign off with in these runs: no path of the change is in either. */
 const SAID = { apiVersion: 'nemia/v1', outcome: 'done', summary: 's', body: null, artifacts: [], needs: null, workedOut: [] };
-const CLOSEOUTS: Record<string, object> = {
-  implement: { ...SAID, plan: 'p', title: null, description: null, replies: [] },
-  review: { ...SAID, findings: [], read: { head: 'h', first: 'h', files: [], rules: [] }, again: false, approved: [] },
-};
-
-type Task = { spec: { id: string; brief: string }; phase: string; closeout?: unknown; exitCode?: number };
-
-/** An engine that runs nothing: each task filed waits until `settle` ends it. */
-function board() {
-  const tasks = new Map<string, Task>();
-  const view = (id: string) => {
-    const t = tasks.get(id);
-    return {
-      id,
-      phase: t?.phase ?? 'pending',
-      sessionId: t ? 's' : null,
-      state: {
-        brief: t?.spec.brief ?? '',
-        settled: t?.phase === 'succeeded' ? t.phase : null,
-        stopRequested: false,
-        said: [],
-        attempts:
-          t?.phase === 'succeeded'
-            ? [{ n: 1, ended: null, nativeId: id, closeout: t.closeout, exitCode: t.exitCode ?? null, usage: null }]
-            : [],
-      },
-    };
-  };
-  const e = {
-    view: (id: string) => Effect.sync(() => view(id)),
-    file: (spec: Task['spec']) =>
-      Effect.sync(() => {
-        tasks.set(spec.id, { spec, phase: 'pending' });
-        return spec.id;
-      }),
-    stop: () => Effect.void,
-    hold: () => Effect.void,
-    wall: () => Effect.succeed({ kind: 'walls' }),
-    ended: () => Stream.empty,
-    look: () => Effect.succeed({ ended: [] }),
-    logs: () => Effect.succeed(''),
-    output: () => Effect.succeed(''),
-    feed: () => Effect.succeed({ entries: [], cursor: 0 }),
-    list: (ids?: readonly string[]) =>
-      Effect.sync(() => ({ views: (ids ?? [...tasks.keys()]).filter((id) => tasks.has(id)).map(view), unreadable: [] })),
-  } as unknown as Parameters<typeof runWith>[0];
-  const settle = (id: string, closeout?: object) =>
-    Object.assign(tasks.get(id) ?? assert.fail(id), { phase: 'succeeded', closeout, exitCode: 0 });
-  return { e, tasks, settle };
-}
-
-/** Files to write by path, or null to remove. */
-type Files = Readonly<Record<string, string | null>>;
-
-/** `files` written, or removed, in `dir` and committed. */
-const commit = (dir: string, files: Files) => {
-  for (const [name, text] of Object.entries(files)) {
-    const at = path.join(dir, name);
-    fs.mkdirSync(path.dirname(at), { recursive: true });
-    if (text === null) fs.rmSync(at);
-    else fs.writeFileSync(at, text);
-  }
-  gitIn(dir, 'add', '-A');
-  gitIn(dir, 'commit', '-qm', Object.keys(files).join(' '));
+const CLOSEOUTS: Record<string, object[]> = {
+  implement: [{ ...SAID, plan: 'p', title: null, description: null, replies: [] }],
+  review: [{ ...SAID, findings: [], read: { head: 'h', first: 'h', files: [], rules: [] }, again: false, followUp: [], approved: [] }],
 };
 
 const FIRST = { 'docs/a.md': 'a\n', 'docs/b.md': 'b\n', 'src.ts': 's\n' };
 
-/** What a test does on the store `store`: a program run over the engine `e`, with the settings of a pass. */
-const on =
-  (store: string, e: Parameters<typeof runWith>[0]) =>
-  <A, E, R>(program: Effect.Effect<A, E, R>) =>
-    runWith(
-      e,
-      withProposalsPass(program).pipe(
-        Effect.provide(gitPlaceLayer),
-        Effect.provide(storeConfigLayer({ ...storeEnv(path.dirname(store)), WF_VERIFY_REST: '1' })),
-      ) as Effect.Effect<A, E, EngineService>,
-    );
-
-/**
- * A run of quick in the factory `name` of `store`, on a branch its implement commits to, driven by hand. `settled` ends every task filed
- * well, pass after pass, until a pass files nothing more: a session's with its step's closeout.
- */
+/** A run of quick in the factory `name` of `store` (`drivenRun`), with the files its gate asks about and the answer to it. */
 async function started(store: string, name: string) {
-  const { e, tasks, settle } = board();
-  const run = on(store, e);
-  const { id } = (
-    await run(
-      START.handler({
-        brief: 'change the docs',
-        factory: name,
-        repo: path.join(store, '..', 'repos', name),
-        workflows: path.join(store, 'factories', name, 'tree', 'workflows', 'quick'),
-      }),
-    )
-  ).run;
-  const record = () => runRecord(store, id);
-  const tick = () => run(advanceRun(record()));
-  const filed = (step: string) => record().steps[step]?.taskId ?? null;
+  const driven = await drivenRun(store, name, { said: CLOSEOUTS });
+  const { id, run } = driven;
   const owed = async () => {
     const read = await run(decisionRead(id));
     const gates = 'decision' in read && 'gateFiles' in read.decision ? (read.decision.gateFiles ?? []) : [];
     return gates.flatMap((gate) => gate.files.items.map((f) => `${f.change} ${f.path}`));
   };
   const approve = (caller = OWNER) => run(APPROVE.handler({ runId: id, step: 'accept-files', caller }));
-  const settled = async () => {
-    await tick();
-    for (let filing = [...tasks]; filing.some(([, t]) => t.phase === 'pending'); filing = [...tasks]) {
-      for (const [taskId, t] of filing)
-        if (t.phase === 'pending') settle(taskId, Object.entries(CLOSEOUTS).find(([step]) => filed(step) === taskId)?.[1]);
-      await tick();
-    }
-  };
-  await tick();
-  const change = (files: Files) => commit(record().steps.implement?.workspace ?? assert.fail('implement has a workspace'), files);
-  return { id, record, tick, filed, owed, approve, change, settled, tasks };
+  return { ...driven, owed, approve };
 }
 
 /** Whether `run` has come to its landing: its `land` step waits on its conditions. */

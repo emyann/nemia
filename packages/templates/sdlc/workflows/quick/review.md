@@ -5,7 +5,17 @@ produces: findings
 place: git
 memoryRequest: ${{ settings.reviewMemoryRequest }}
 budget: 12
-tally: findings, findings.kind=placement, findings.missed, findings.by=spec-read, findings.rule=*, workedOut.topic=*
+checkMemory: ${{ settings.checkMemoryRequest }}
+checks: [ { name: round, run: 'node "${WF_CARRIED_FILES:?nemia check: review-round.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/review-round.ts"', after: [] } ]
+retries: 2
+checkFailurePolicy:
+  rules:
+    - action: FailStep
+      onExitCodes:
+        operator: In
+        values:
+          - 78
+tally: findings, findings.severity=serious, findings.severity=minor, findings.severity=nit, findings.kind=placement, findings.missed, findings.by=spec-read, findings.rule=*, workedOut.topic=*
 loop: implement
 rounds: 2
 ---
@@ -21,12 +31,16 @@ start, or `gate: review` on its card; this note was written before anyone chose.
 before anything merges. Once you sign off without asking again, and any gate on you is approved, the run files `land`, which the
 landing program makes.
 
-`again: true` is the only way back — it files implement again, on the same branch, with your findings — and you name no
-step: what comes after you is the workflow's, never yours.
+A finding whose `severity` is `serious`, and so `again: true`, is the only way back — it files implement again, on the same branch, with
+every finding — and you name no step: what comes after you is the workflow's, never yours. With none serious the work goes on, and where a
+finding is minor the run files the one card of your `followUp` once the change has landed.
+
+**When your check refuses**, the run continues this session and hands you what it printed: `again` and your severities disagree, or
+`followUp` does not hold the card they ask for. Mend the closeout and sign off again; change a severity only where you judged it wrong.
 
 **A quick build has no size bound**: quick is for a card that needs no design, whatever its size, so read every file and every line
 of it — the implement step's check measured it and its `nemia size:` line is in your brief. A test trimmed, split off or left
-unwritten is a finding. A change the card turns out to need a design for is a finding too, with `again: true` and `kind` `other`: it
+unwritten is a finding. A change the card turns out to need a design for is a serious finding, its `kind` `other`: it
 says so, and a person starts the card with `build`.
 
 **After work sent back, read only what changed since you read it.** Where your brief says `## A merge of <base>` and names the head you
@@ -42,7 +56,7 @@ from your workspace git names its tip `main-worktree/HEAD`, whatever that branch
 `git merge-base --is-ancestor main-worktree/HEAD HEAD` answers by its exit code alone, and
 `git log --oneline HEAD..main-worktree/HEAD` lists what the branch lacks. Say in your summary the base's commit,
 `git rev-parse main-worktree/HEAD`, and that the branch holds it or how many commits it lacks. A branch that lacks some costs a round,
-a finding with `again: true`, its `kind` `other`, naming the files and the reason, only where what it lacks can change your verdict,
+a serious finding, its `kind` `other`, naming the files and the reason, only where what it lacks can change your verdict,
 for one of four reasons. One: a file both changed, named by `git diff --name-only HEAD...main-worktree/HEAD` and by
 `git diff --name-only main-worktree/HEAD...HEAD`, whose hunks overlap or touch: read each side's with
 `git diff -U0 HEAD...main-worktree/HEAD -- <file>` and `git diff -U0 main-worktree/HEAD...HEAD -- <file>`, both counting the merge

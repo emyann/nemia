@@ -16,6 +16,9 @@ import { DAY, FIRST, placedOn, plantedAt, strayLinesOf, straysFound, sweptOn } f
 import { storeRoots } from '../disk/disk.store.ts';
 import { freshDiskMemory } from '../disk/disk.verb.ts';
 import { walk } from '../forget/prune/freed.store.ts';
+import { RunId } from '../record/record.model.ts';
+import { EngineService } from '../runtime-client.ts';
+import { workRemoved } from './paths.store.ts';
 import { straysPruned } from './strays.verb.ts';
 
 const run = Effect.runPromise;
@@ -39,7 +42,8 @@ const reasonsOf = async (s: Store) => (await strayLinesOf(s)).map(({ reason }) =
 /** A store with one run that is over, the one file its step left listed. */
 const settled = async () => {
   const s = await aStore();
-  await run(s.door.runs.create(runOf({ make: stepAt('make', true) })));
+  await run(s.door.runs.create(runOf({ make: { taskId: null } })));
+  await run(s.door.runs.rewrite(runOf({ make: stepAt('make', true) })));
   s.left('make', { 'a.md': 'left' });
   await s.over();
   await s.pass();
@@ -551,5 +555,87 @@ describe('transcripts no task names', () => {
     engine().strays.length = 0;
     await sweepOn(s, 1);
     assert.deepEqual([await straysFound(s), await reasonsOf(s)], [[], ['StrayFilesFound', 'StrayFilesRemoved']]);
+  });
+});
+
+/** The task of the run's step, over in the runtime, naming the session `s-1` or none, and that session's bytes in a factory's folder. */
+const transcriptKept = async (s: Store) => {
+  const task = stepAt('make', true).taskId;
+  engine().strays.length = 0;
+  left(folderOf(s, 'f'), 's-1');
+  await placedOn(
+    s,
+    engine(),
+    0,
+    Effect.flatMap(EngineService, (e) => e.file({ id: task, brief: 'x', cwd: s.home, harness: 'claude' })),
+  );
+  engine().settle(task, 'succeeded');
+  const names = (there: boolean) =>
+    engine().keeps(task, there ? { sessions: [{ name: task, sessionId: 's-1', place: 'Handed', bytes: 7 }] } : {});
+  names(true);
+  return { task, names };
+};
+const transcriptRow = async (s: Store) =>
+  (await run(s.ks.rows.all<{ state: string }>("SELECT state FROM run_folders WHERE kind = 'transcript'"))).map(({ state }) => state);
+
+/** The transcripts of the run marked let go on `day`, `early` where another hand removed them. */
+const letGoOn = async (s: Store, day: number, task: string, early: boolean) => {
+  const id = RunId.read(ID);
+  const mark = { at: new Date(FIRST + day * DAY).toISOString(), tasks: [task], bytes: 7, ...(early ? { early: true as const } : {}) };
+  assert.ok(await run(s.door.runs.letGo(id, mark, (await run(s.door.runs.stamp(id))) ?? '')));
+};
+
+/** Nothing of the run lost, found or said, its transcript's bytes as many as `bytes`. */
+const leftAlone = async (s: Store, bytes: number) =>
+  assert.deepEqual(
+    [await s.rows(), await straysFound(s), await strayLinesOf(s), engine().strays.length],
+    [{ make: { 'a.md': 'kept' } }, [], [], bytes],
+  );
+
+describe('what the clock of a finished run’s folders takes', () => {
+  test('a transcript announced to go and one let go, whatever is left of it, is the clock’s: neither found nor removed', async () => {
+    const s = await settled();
+    const { task, names } = await transcriptKept(s);
+    await run(s.ks.within((tx) => tx.rows.run('UPDATE runs SET folders_not_before = ?', [FIRST + 30 * DAY])));
+    for (const day of [0, 8]) await sweepOn(s, day);
+    assert.deepEqual(await transcriptRow(s), ['there']);
+    await leftAlone(s, 1);
+    await letGoOn(s, 30, task, false);
+    for (const day of [30, 38]) await sweepOn(s, day);
+    await leftAlone(s, 1);
+    names(false);
+    for (const day of [39, 47]) await sweepOn(s, day);
+    assert.deepEqual(await transcriptRow(s), ['gone']);
+    await leftAlone(s, 1);
+  });
+
+  test('one another hand removed before its days, there again with no task to name it, is a stray as any other', async () => {
+    const s = await settled();
+    const { task, names } = await transcriptKept(s);
+    await sweepOn(s, 0);
+    names(false);
+    await letGoOn(s, 1, task, true);
+    await sweepOn(s, 1);
+    assert.deepEqual([await transcriptRow(s), await straysFound(s)], [['gone'], ['transcript claude/f/s-1']]);
+  });
+
+  test('a work folder, announced, half removed or gone, loses nothing of its run and is no finding', async () => {
+    const s = await settled();
+    engine().strays.length = 0;
+    const [work, cache] = [plantedAt(s, `runs/${ID}/work/make/draft.md`), plantedAt(s, `runs/${ID}/cache/npm/x`)];
+    await s.pass();
+    for (const day of [0, 8]) await sweepOn(s, day);
+    assert.ok(fs.existsSync(work) && fs.existsSync(cache), 'what is announced stands');
+    const at = new Date(FIRST + 9 * DAY).toISOString();
+    await run(s.door.runs.prune(RunId.read(ID), { at, worktrees: [], work: { at, bytes: 5 } }));
+    fs.rmSync(path.join(s.home, 'runs', ID, 'work'), { recursive: true });
+    for (const day of [9, 17]) await sweepOn(s, day);
+    assert.ok(fs.existsSync(cache), 'the rest is the teardown’s to finish');
+    await leftAlone(s, 0);
+    await workRemoved(s.home, ID);
+    await run(s.door.products.removed(ID, { kinds: ['work', 'cache'] }));
+    await s.pass();
+    for (const day of [18, 26]) await sweepOn(s, day);
+    await leftAlone(s, 0);
   });
 });

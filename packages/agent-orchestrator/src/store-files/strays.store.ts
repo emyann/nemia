@@ -12,7 +12,7 @@ import { strayLine, type FeedAppended } from '../feed/index.ts';
 import type { KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import type { Marking } from '../runs/marks.store.ts';
-import { runRests, runsSaid, runToList, type RowReads } from '../runs/rows.store.ts';
+import { runRests, runsLetGo, runsSaid, runToList, type RowReads } from '../runs/rows.store.ts';
 import { runsOfTasks } from './folders.store.ts';
 import {
   foundNote,
@@ -125,6 +125,21 @@ const filesOwners = (tx: RowReads, id: string, names: readonly string[]) =>
     });
   });
 
+/**
+ * Those of `sessions` whose transcript is a run's: one its row says is there, announced to go or not, and one of a run whose transcripts
+ * were let go, which is the teardown's to finish whatever is left of it.
+ */
+const sessionsNamed = (tx: RowReads, sessions: readonly string[]) =>
+  Effect.gen(function* () {
+    const rows = yield* tx.rows.all<{ readonly name: string; readonly run: string; readonly there: number }>(
+      `SELECT n.value AS name, f.run, f.state = 'there' AS there FROM json_each(?) AS n
+       JOIN run_folders AS f ON f.kind = 'transcript' AND f.name = n.value`,
+      [JSON.stringify(sessions)],
+    );
+    const letGo = yield* runsLetGo(tx, [...new Set(rows.flatMap(({ run, there }) => (there === 1 ? [] : [run])))]);
+    return new Set(rows.flatMap(({ name, run, there }) => (there === 1 || letGo.has(run) ? [name] : [])));
+  });
+
 /** Whose each of `strays` is, as the rows say now, by `strayKey`. */
 const ownersOf = (tx: RowReads, strays: readonly StrayName[]) =>
   Effect.gen(function* () {
@@ -146,12 +161,7 @@ const ownersOf = (tx: RowReads, strays: readonly StrayName[]) =>
     }
     const transcripts = of('transcript');
     if (transcripts.length > 0) {
-      const sessions = yield* tx.rows.all<{ readonly name: string }>(
-        `SELECT n.value AS name FROM json_each(?) AS n
-         WHERE EXISTS (SELECT 1 FROM run_folders AS f WHERE f.kind = 'transcript' AND f.name = n.value AND f.state = 'there')`,
-        [JSON.stringify(transcripts.map((name) => transcriptOf(name).session))],
-      );
-      const named = new Set(sessions.map((row) => row.name));
+      const named = yield* sessionsNamed(tx, [...new Set(transcripts.map((name) => transcriptOf(name).session))]);
       told('transcript', transcripts, (name) => named.has(transcriptOf(name).session));
     }
     const byRun = new Map<string, string[]>();

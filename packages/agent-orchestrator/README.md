@@ -3293,6 +3293,10 @@ back. Bytes no row names are a *stray*, kept as a row of `strays` and said on th
   `files/`, the runtime's) is never judged. Where `runs/` lists none of the runs the rows hold, as with a disk not mounted, the sweep
   judges nothing and logs so.
 
+What the clock of a finished run's folders takes (`folderGoes`) is that clock's alone: a work folder is in a folder its run names, and a
+transcript its run's row says is there, announced or not, or whose run let its transcripts go (`letGo`), is no stray, so none is found,
+removed or read as lost for having gone.
+
 Transcripts are the runtime's to find and to remove (`strayRecords`), asked at most once an hour for the harness folders of this store's
 factories, a deleted one's among them, and never for a person's own. A finding its answer leaves out is asked for by its session, and is said
 gone only where its folder was read and no task names it.

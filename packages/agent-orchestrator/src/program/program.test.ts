@@ -7,7 +7,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { PROGRAM_HARNESS, PROGRAM_RESOURCES, programStatus, programTaskId, writerOfIn } from './program.ts';
+import { PROGRAM_HARNESS, PROGRAM_RESOURCES, programPath, programStatus, programTaskId, writerOfIn } from './program.ts';
 import { declaredPrograms } from './program.verb.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 
@@ -24,6 +24,16 @@ const filing = {
     secretEnv: { WF_SESSION_TOKEN: 'session' },
   },
 };
+
+test("a program's PATH has the daemon's own bin first and the wall its install carries last", () => {
+  for (const [bin, daemon, wall, given] of [
+    ['/nemia/bin', '/usr/bin:/bin', '/nemia/bwrap/bwrap', '/nemia/bin:/usr/bin:/bin:/nemia/bwrap'],
+    [undefined, '/usr/bin', undefined, '/usr/bin'],
+    ['/nemia/bin', undefined, undefined, '/nemia/bin'],
+    [undefined, undefined, undefined, undefined],
+  ] as const)
+    assert.equal(programPath(bin, daemon, wall), given);
+});
 
 describe('programTaskId', () => {
   test('is the same for the same filing, whatever order its fields were written in', () => {

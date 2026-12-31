@@ -7,6 +7,7 @@
  * `contracts/programs-kept.contract.ts`.
  */
 import { createHash } from 'node:crypto';
+import path from 'node:path';
 import type { ProgramsDueOf, StillLeavingOf } from '../../contracts/programs-kept.contract.ts';
 import type { Program as ProgramObject } from 'objects';
 import type { ProgramHeld, ProgramStatusOf } from '../../contracts/program-status.contract.ts';
@@ -30,6 +31,18 @@ export const PROGRAM_HARNESS = 'program';
 
 /** The id every program's task begins with, which the record of the controller and a person's `nemia get runs` tell it by. */
 export const PROGRAM_PREFIX = 'program-';
+
+/**
+ * The PATH a program is given: the daemon's own, after the folder of its own bin, so a program types the commands of the Nemia that runs
+ * it; and last the folder of the bubblewrap its install carries, so a program that walls what it runs finds one on a machine that has none.
+ * @param bin The folder of the daemon's own bin, or undefined where it has none.
+ * @param daemon The PATH the daemon has, or undefined where it has none.
+ * @param wall The bubblewrap the install carries, or undefined where it carries none.
+ */
+export const programPath = (bin: string | undefined, daemon: string | undefined, wall: string | undefined) => {
+  const folders = [bin, daemon, wall && path.dirname(wall)].filter(Boolean);
+  return folders.length > 0 ? folders.join(path.delimiter) : undefined;
+};
 
 /**
  * A value's JSON with each object's keys in order, so two filings that differ only in the order their fields were written read alike.

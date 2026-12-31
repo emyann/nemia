@@ -10,9 +10,9 @@ import type { ArtifactKind } from 'objects';
 
 /**
  * How a file opens: in the frame, as a picture or its pair; in the reader, as markdown, as source, or as a download said by its name and
- * size; or not at all, since a prune removed it (`pruned`) or the api does not serve it (`unserved`).
+ * size; or not at all, since Nemia removed it (`removed`), its bytes went missing (`lost`) or the api does not serve it (`unserved`).
  */
-export type RunFileOpens = 'frame' | 'markdown' | 'source' | 'download' | 'pruned' | 'unserved';
+export type RunFileOpens = 'frame' | 'markdown' | 'source' | 'download' | 'removed' | 'lost' | 'unserved';
 
 /** A step's file as how it opens is chosen for it. */
 export type RunFileFacts =
@@ -24,7 +24,8 @@ export type RunFileFacts =
       /** Its size, in bytes. */
       readonly size: number;
     }
-  | { readonly stands: 'pruned' }
+  | { readonly stands: 'removed' }
+  | { readonly stands: 'lost' }
   | { readonly stands: 'unserved' };
 
 /** The most bytes of a text the board reads to show it, 1 MiB, as for a card's file (`READ_MOST`, ui/facts/fileForms). */
@@ -56,9 +57,13 @@ const runFileOpensSpec = spec<(file: RunFileFacts) => RunFileOpens>({
       condition: ({ input: [file], output }) =>
         (output === 'download') === (file.stands === 'served' && file.kind !== 'image' && !isRead(file)),
     },
-    whatIsGoneSaysWhy: {
-      description: 'A file a prune removed is said to be pruned, never only unserved',
-      condition: ({ input: [file], output }) => (output === 'pruned') === (file.stands === 'pruned'),
+    aRemovedFileSaysSo: {
+      description: 'A file is said to be removed exactly where Nemia removed it, never only unserved',
+      condition: ({ input: [file], output }) => (output === 'removed') === (file.stands === 'removed'),
+    },
+    aLostFileSaysSo: {
+      description: 'A file is said to be lost exactly where its bytes went missing, never removed nor only unserved',
+      condition: ({ input: [file], output }) => (output === 'lost') === (file.stands === 'lost'),
     },
   },
 });

@@ -44,8 +44,8 @@ const started = async (workflowDir: string) => {
   fs.mkdirSync(folder, { recursive: true });
   const listed = async () => {
     await stage.runWith(stage.board().e, productsOnce());
-    const folders = await runDoorAt(ROOT, (door) => door.products.of(RunId.read(id)));
-    return Object.fromEntries(folders.flatMap((f) => f.products.map((p) => [p.path, p.state === 'kept' ? p.size : p.state])));
+    const { items } = await runDoorAt(ROOT, (door) => door.products.page(RunId.read(id), 'make', '', 100));
+    return Object.fromEntries(items.map((p) => [p.path, p.state === 'kept' ? p.size : p.state]));
   };
   return { id, tick, folder, listed, left: (name: string, text: string) => fs.writeFileSync(path.join(folder, name), text) };
 };

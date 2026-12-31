@@ -8,6 +8,7 @@ import type { RunFileFacts, RunFileOpensOf } from '../../contracts/run-file.cont
 import { extensionOf, READ_MOST, treeWordOf } from 'ui/facts/fileForms';
 import type { FileFacts } from 'ui/facts/filesShown';
 import { fileKey } from 'ui/facts/fileKey';
+import { goneWord, isGone } from 'ui/facts/goneWord';
 
 /** The last part of a path. */
 const lastOf = (key: string) => key.slice(key.lastIndexOf('/') + 1);
@@ -25,7 +26,7 @@ export const factsOfFile = (file: FileFacts) => {
       extension: extensionOf(lastOf(fileKey(file))),
       size: file.size ?? 0,
     } satisfies RunFileFacts;
-  return { stands: 'pruned' in file ? 'pruned' : 'unserved' } satisfies RunFileFacts;
+  return { stands: isGone(file) ? file.state : 'unserved' } satisfies RunFileFacts;
 };
 
 /**
@@ -41,10 +42,10 @@ export const runFileOpens: RunFileOpensOf = (file) => {
   return file.extension === 'md' || file.extension === 'markdown' ? 'markdown' : 'source';
 };
 
-/** What a file's row says after its name: its size, how one listed with none changed, or why it opens nothing. */
+/** What a file's row says after its name: its size, how one listed with none changed, or why it opens nothing, with its last size. */
 const wordOfFile = (file: FileFacts) => {
   if ('url' in file) return file.size === undefined ? ('mark' in file ? (file.mark ?? null) : null) : bytesWord(file.size);
-  return 'pruned' in file ? 'pruned' : 'not served';
+  return isGone(file) ? goneWord(file) : 'not served';
 };
 
 /** A file's row in the tree. */
@@ -63,9 +64,9 @@ const fileRow = (file: FileFacts, name: string, depth: number) => {
 /** A file and what is left of its path below the folder it is looked at in. */
 type Placed = { readonly parts: readonly string[]; readonly file: FileFacts };
 
-/** The rows of the files `placed` in the folder `at`, each folder where its first file came. */
+/** The rows of the files `placed` in the folder `at`, each folder where its first file came, counted where they are the `whole`. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-const rowsIn = (at: string, placed: readonly Placed[], depth: number): FileTreeRow[] => {
+const rowsIn = (at: string, placed: readonly Placed[], depth: number, whole: boolean): FileTreeRow[] => {
   const seen = new Set<string>();
   return placed.flatMap(({ parts, file }) => {
     const [name = fileKey(file), ...rest] = parts;
@@ -75,7 +76,10 @@ const rowsIn = (at: string, placed: readonly Placed[], depth: number): FileTreeR
     const held = placed.filter((one) => one.parts.length > 1 && one.parts[0] === name);
     const id = `${at}${name}/`;
     const inside = held.map((one) => ({ parts: one.parts.slice(1), file: one.file }));
-    return [{ id, name, glyph: 'folder', word: String(held.length), depth, opens: false }, ...rowsIn(id, inside, depth + 1)];
+    return [
+      { id, name, glyph: 'folder', word: whole ? String(held.length) : null, depth, opens: false },
+      ...rowsIn(id, inside, depth + 1, whole),
+    ];
   });
 };
 
@@ -84,8 +88,9 @@ const rowsIn = (at: string, placed: readonly Placed[], depth: number): FileTreeR
  * are under it at every depth; each file with its size, or what is said of one listed with none. A folder's id is `<path>/`, which no
  * file's is. A file outside every folder of its step is one row at the top, by its path.
  * @param files The files, in the order the tree lists them.
+ * @param whole Whether they are every file; where more are left to read, a folder is not counted.
  */
-export const runFileRows = (files: readonly FileFacts[]) =>
+export const runFileRows = (files: readonly FileFacts[], whole = true) =>
   rowsIn(
     '',
     files.map((file) => ({
@@ -93,4 +98,5 @@ export const runFileRows = (files: readonly FileFacts[]) =>
       file,
     })),
     0,
+    whole,
   );

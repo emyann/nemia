@@ -22,8 +22,10 @@ import { changesOf, type BranchChanges } from '../branches/changes.store.ts';
 import { mergesRead } from '../branches/merges.verb.ts';
 import type { Collisions } from '../collide/collide.ts';
 import { totalOf, usedOf } from '../resource/index.ts';
-import { filesNamed } from '../resource/files.store.ts';
-import { filesPaired } from '../file-before/file-before.store.ts';
+import { workFolderOf } from '../resource/files.store.ts';
+import { filesNamed } from '../step-files/step-files.ts';
+import { namedRead } from '../file-before/file-before.verb.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 import { askedQuestions, numberedQuestions } from '../question/index.ts';
 import { decidedOf, type Decided } from './decide.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -250,19 +252,19 @@ function skillsDecided(home: string, at: StepsReading, decided: Decided) {
 }
 
 /**
- * The files each step of `waiting`, the steps waiting on a person, named in its current closeout, each with its sentence and its pair as
- * the read of its step gives them (`filesPaired`). A step that named none is left out.
+ * The files each step of `waiting`, the steps waiting on a person, named in its current closeout, each with its sentence, its pair, and
+ * its state where its bytes are gone, as the read of its step gives them (`namedRead`). A step that named none is left out.
  */
 const filesWaiting = Effect.fnUntraced(function* (home: string, run: Run, decided: Decided, waiting: readonly string[]) {
-  const place = yield* PlaceService;
   const found = yield* Effect.forEach(waiting, (step) => {
     const said = decided.closeouts[step];
-    const named = said && !('error' in said) ? [filesNamed(home, run, step, said)] : [];
-    return Effect.map(filesPaired(home, place, run, step, named), ([files = []]) => ({
+    const named = said && !('error' in said) ? [filesNamed(artifactsDir(home, run, step), said, workFolderOf(run, step))] : [];
+    return Effect.map(namedRead(run, step, named), ([files = []]) => ({
       step,
-      files: files.map(({ path: file, relativePath, says, before, beforeOf }) => ({
+      files: files.map(({ path: file, relativePath, says, before, beforeOf, ...known }) => ({
         path: file,
         ...(relativePath === undefined ? {} : { relativePath }),
+        ...('state' in known && !('url' in known) ? { state: known.state } : {}),
         ...(says === undefined ? {} : { says }),
         ...(before === undefined ? {} : { before }),
         ...(beforeOf === undefined ? {} : { beforeOf }),

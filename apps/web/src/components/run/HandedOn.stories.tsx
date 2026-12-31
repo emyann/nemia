@@ -32,7 +32,7 @@ export const Chips: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: 'notes.md · 8.9 KB' })).toHaveAttribute('href', '/?bar=run%3Ar-1&view=design%2Fnotes.md');
-    await expect(canvas.getAllByRole('link')).toHaveLength(EVERY_KIND.length - 2);
+    await expect(canvas.getAllByRole('link')).toHaveLength(EVERY_KIND.filter((file) => 'url' in file).length);
     await holds(placeOf(canvasElement));
   },
 };

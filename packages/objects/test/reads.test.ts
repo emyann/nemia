@@ -93,9 +93,9 @@ test('a closeout read with no fields keeps its short output fields and names the
 });
 
 test('a closeout read with its files not asked counts them and lists none; asked, it lists each and counts none', () => {
-  const pruned = (path: string) => ({ path, relativePath: path, pruned: 'removed by a prune', prunedAt: '2026-12-22T00:00:00.000Z' });
+  const removed = (path: string) => ({ path, relativePath: path, state: 'removed', name: path, kind: 'other', size: 3 }) as const;
   const raw = { summary: 's', artifacts: ['NOTES.md', 'shot.png'] };
-  const made: StepCloseout = { ...closeoutOf(10), artifacts: [pruned('NOTES.md'), pruned('shot.png')], raw };
+  const made: StepCloseout = { ...closeoutOf(10), artifacts: [removed('NOTES.md'), removed('shot.png')], raw };
   const counted = closeoutNarrowed(made, undefined);
   assert.deepEqual([counted.artifacts, counted.artifactsLeftOut], [[], 2]);
   const listed = closeoutNarrowed(made, undefined, undefined, true);
@@ -121,7 +121,7 @@ test('a closeout says who asked for exactly the fields a read names, and for non
   assert.equal('owners' in closeoutNarrowed(closeoutOf(10), ['*']), false);
 });
 
-test('an answer from before the run page’s keys decodes: no shapes, fields or artifacts folder, and a text task part with no source', () => {
+test('an answer from before the run page’s keys decodes: no shapes and no fields, and a text task part with no source', () => {
   const decoded = Schema.decodeUnknownSync(StepTold)({
     body: null,
     told: null,

@@ -25,12 +25,14 @@ import {
   type FileDraft,
   type OwedFile,
 } from '../facts/gateOwed.ts';
+import { goneWord, isGone } from '../facts/goneWord.ts';
 import { inATab } from '../facts/opens.ts';
 import type { ViewContext } from '../facts/viewContext.ts';
 import { Body, Button, Chip, Disclosure, DisclosurePanel, TextField } from '../ds/index.ts';
+import { cn } from '../ds/utils.ts';
 import { Actor } from './Actor.tsx';
 import { Choice, ChoiceGroup } from './ChoiceGroup.tsx';
-import { FileLabel } from './FileName.tsx';
+import { FileLabel, FileName } from './FileName.tsx';
 import { FileSaid, FilesFrame, type OtherFile } from './FilesFrame.tsx';
 import { Instant } from './Instant.tsx';
 import { Markdown } from './Markdown.tsx';
@@ -78,21 +80,20 @@ function Framed({
   return FileText === null ? drawn(null) : <FileText file={shown}>{drawn}</FileText>;
 }
 
-/** The files the api does not serve, a line each: its path, and when it went for one a prune removed. Nothing for none. */
-export function Unserved({ files }: { files: readonly StepArtifact[] }) {
+/**
+ * The files with nothing to open, a row each: the name, cut in its middle where the room is short, then, of one whose bytes are gone, which
+ * it is and its size. A path the api does not serve has no word. Nothing for none.
+ * @param props.files The files.
+ */
+export function GoneFiles({ files }: { files: readonly StepArtifact[] }) {
   if (files.length === 0) return null;
   return (
     <Body size="small" component="div">
       <ul className="flex flex-col gap-1">
         {files.map((file) => (
-          <li key={fileKey(file)} data-artifact={'pruned' in file ? 'pruned' : 'path'} className="min-w-0 font-mono break-all">
-            {'pruned' in file ? <span className="text-on-surface-variant">{fileKey(file)}</span> : fileKey(file)}
-            {'pruned' in file && (
-              <span className="font-sans text-on-surface-variant">
-                {' '}
-                — pruned <Instant at={file.prunedAt} />
-              </span>
-            )}
+          <li key={fileKey(file)} data-artifact={isGone(file) ? file.state : 'path'} className="flex min-w-0 items-baseline gap-2">
+            <FileName name={fileKey(file)} className={cn('font-mono', isGone(file) && 'text-on-surface-variant')} />
+            {isGone(file) && <span className="shrink-0 whitespace-nowrap text-on-surface-variant">{goneWord(file)}</span>}
           </li>
         ))}
       </ul>
@@ -100,7 +101,10 @@ export function Unserved({ files }: { files: readonly StepArtifact[] }) {
   );
 }
 
-/** The files the step handed on: a line that counts them, the frame, a chip for each it cannot show, and a line for each not served. */
+/**
+ * The files the step handed on: a line that counts them, the frame, a chip for each it cannot show, and a row for each with nothing to
+ * open.
+ */
 function Handed({ context }: { context: ViewContext }) {
   const { data, does, lends } = context;
   const [picked, setPicked] = useState<string | null>(null);
@@ -127,7 +131,7 @@ function Handed({ context }: { context: ViewContext }) {
           )
         }
       />
-      <Unserved files={lines} />
+      <GoneFiles files={lines} />
     </div>
   );
 }

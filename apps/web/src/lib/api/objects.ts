@@ -454,7 +454,7 @@ export const runs = {
 export const stepRead = (
   runId: string,
   step: string,
-  query: Readonly<Partial<Record<'include' | 'try' | 'fields' | 'bodyFrom' | 'bodyLimit', string>>>,
+  query: Readonly<Partial<Record<'include' | 'try' | 'fields' | 'bodyFrom' | 'bodyLimit' | 'filesFrom' | 'filesLimit', string>>>,
 ) => call((c) => c.steps.step({ params: { runId, step }, query }).pipe(Effect.map(wholeOf)), read(StepRead));
 
 /**

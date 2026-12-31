@@ -87,7 +87,7 @@ describe('what is a product', () => {
         'shot.png': 'kept',
       },
     });
-    const [folder] = await run(s.door.products.of(ID));
+    const [folder] = await s.folders();
     const shot = folder?.products.find((p) => p.path === 'shot.png');
     assert.deepEqual([shot?.size, shot?.writtenMs], [3, Math.trunc(fs.lstatSync(path.join(s.folder('make'), 'shot.png')).mtimeMs)]);
   });
@@ -169,7 +169,7 @@ describe('when a folder is listed', () => {
     s.left('all', { 'parts.json': '[1]', 'more.json': '[]' });
     await s.over();
     assert.equal(await s.pass(), 1);
-    const sizes = (await run(s.door.products.of(ID))).flatMap((f) => (f.step === 'all' ? f.products.map((p) => [p.path, p.size]) : []));
+    const sizes = (await s.folders()).flatMap((f) => (f.step === 'all' ? f.products.map((p) => [p.path, p.size]) : []));
     assert.deepEqual(sizes, [
       ['more.json', 2],
       ['parts.json', 3],
@@ -340,13 +340,10 @@ describe('what Nemia does to the files', () => {
     s.closed('make', ['a', 'gone.png']);
     assert.equal(await run(s.door.runs.dropFiles(ID)), null);
     assert.equal(fs.existsSync(s.folder('make')), false);
-    assert.deepEqual(
-      await run(s.door.products.of(ID)).then((all) => all.flatMap((f) => f.products.map((p) => [p.path, p.state, p.size]))),
-      [
-        ['a', 'removed', 4],
-        ['gone.png', 'lost', null],
-      ],
-    );
+    assert.deepEqual(await s.folders().then((all) => all.flatMap((f) => f.products.map((p) => [p.path, p.state, p.size]))), [
+      ['a', 'removed', 4],
+      ['gone.png', 'lost', null],
+    ]);
     assert.equal(await s.pass(), 0);
   });
 

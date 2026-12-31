@@ -497,7 +497,7 @@ newest first by their own `continue` token. **Known limit:** a finished run's st
 that run (its record, a marker or an ask moves, or it is reconciled again), never because the world around it moved. What a person
 sees because of it: a finished run shows its old `to decide` in a list until something names it, for example after its branch is merged
 by hand or deleted outside Nemia, and a run's own page, which is judged when read, may say otherwise for that time. The board
-reads the object, each step's tries, their files with them, and told at `…/steps/:step?include=tries,artifacts` and `…/steps/:step?include=told`, keyed by the step's stamp so a step
+reads the object, each step's tries, their files with them, and told at `…/steps/:step?include=tries,artifacts` and `…/steps/:step?include=told`, and every file a step left at `…/steps/:step?include=files`, a page at a time, keyed by the step's stamp so a step
 reads again only when it moved, and the lines once at `GET /api/runs/:runId/record?include=lines`; the api's tests
 read the same. A run's and a step's read narrow by `?keys=`, dotted keys of the answer (`tries.checks`), answered as a
 `PartialAnswer` with those alone; a step's read counts the files its closeouts handed on (`artifactsLeftOut`) and lists them only where

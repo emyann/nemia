@@ -1,6 +1,6 @@
 /**
  * The files of a step, one table per function, and the artifact path rules as one table: where a named file is from
- * (`artifactPlace`), one file a step left read by its path under its folder and never through a link (`fileUnder`, `artifactFile`),
+ * (`artifactPlace`), one file a step left read by its path under its folder and never through a link (`fileUnder`),
  * and each reason a named file is not one the run has, off the disk alone (`filesLacked`). Then those that are there for the step
  * after (`filesHanded`), the tasks whose files a pass reads (`filesDue`), a near name (`nearName`), and what a step is told of its
  * files (`artifactsContract`). A closeout naming files in a run is told in
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { artifactFile, fileUnder, filesHanded, filesLacked } from './artifacts.store.ts';
+import { fileUnder, filesHanded, filesLacked } from './artifacts.store.ts';
 import { artifactPlace, artifactsContract, filesDue, nearName } from './artifacts.ts';
 
 const ROOT = scratch('wf-artifacts-root-');
@@ -81,13 +81,11 @@ describe('the artifact path rules: artifactPlace, fileUnder and filesLacked', ()
     assert.equal(artifactPlace('/etc/.claude/x', FILES), 'outside');
     assert.equal(artifactPlace(`${FILES}-old/.claude/x`, FILES), 'outside');
   });
-  test("fileUnder and artifactFile: a step's file is read by its path, at its folder's top or in a folder under it", () => {
+  test("fileUnder: a step's file is read by its path, at its folder's top or in a folder under it", () => {
     const dir = path.join(ROOT, 'runs', 'r-1', 'artifacts', 'build');
     fs.mkdirSync(path.join(dir, 'e2e', 'dark'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'shot.png'), 'png');
     fs.writeFileSync(path.join(dir, 'e2e', 'dark', 'bar.png'), 'nested');
-    assert.equal(artifactFile(ROOT, { id: 'r-1' }, 'build', 'shot.png')?.toString(), 'png');
-    assert.equal(artifactFile(ROOT, { id: 'r-1' }, 'build', 'e2e/dark/bar.png')?.toString(), 'nested');
     assert.equal(fileUnder(dir, 'shot.png')?.toString(), 'png');
     assert.equal(fileUnder(dir, 'e2e/dark/bar.png')?.toString(), 'nested');
     assert.equal(fileUnder(dir, 'gone.png'), null);

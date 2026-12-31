@@ -217,9 +217,12 @@ export function roundsRefusal(read: RoundsRead, rounds: number, written: number)
 type ServedRun = {
   status: {
     status: string;
-    steps: { name: string; current: { round: number } | null; artifactsFolder?: { files: { url: string }[] } }[];
+    steps: { name: string; current: { round: number } | null; products?: { count: number } }[];
   };
 };
+
+/** The slice of a page of a step's files the read-back looks at. */
+type ServedFiles = { files: { items: { url?: string }[]; next: string | null } };
 
 /**
  * The run as the api serves it: its state, the round each looping step is on, and each picture of the steps' files folders fetched.
@@ -230,7 +233,14 @@ type ServedRun = {
 export async function roundsRead(app: App, token: string, rounds: number) {
   const run = (await getJson(app, `/api/runs/${ROUNDS_RUN}`, token)) as ServedRun;
   const roundOf = (name: string) => run.status.steps.find((step) => step.name === name)?.current?.round ?? 0;
-  const urls = run.status.steps.flatMap((step) => step.artifactsFolder?.files.map((file) => file.url) ?? []);
+  const urls: string[] = [];
+  for (const step of run.status.steps.filter(({ products }) => products !== undefined))
+    for (let from: string | null = ''; from !== null;) {
+      const asked = `/api/runs/${ROUNDS_RUN}/steps/${step.name}?include=files&filesLimit=500${from === '' ? '' : `&filesFrom=${encodeURIComponent(from)}`}`;
+      const { files } = (await getJson(app, asked, token)) as ServedFiles;
+      urls.push(...files.items.flatMap((file) => file.url ?? []));
+      from = files.next;
+    }
   let bytes = 0;
   let served = 0;
   for (const url of urls) {

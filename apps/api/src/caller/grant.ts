@@ -20,13 +20,26 @@ const attributesOf = (endpoint: string) =>
   (REQUEST_ATTRIBUTES as Readonly<Record<string, (typeof REQUEST_ATTRIBUTES)[ApiEndpointName] | undefined>>)[endpoint];
 
 /**
- * The run the path of a request names with no factory beside it, as every read of one run and of its steps does: null for any other.
+ * The run a request on `resource` names by `name`: the name itself of a run, the one its name carries of a product, null of any other.
+ * @param resource The resource the request is on.
+ * @param name The name it gives, or null where it gives none.
+ */
+export const runNamedBy = (resource: string, name: string | null) => {
+  if (name === null || name === '') return null;
+  if (resource === 'products') return productNamed(name)?.run ?? null;
+  return resource === 'runs' ? name : null;
+};
+
+/**
+ * The run the path of a request names with no factory beside it, as every read of one run and of its steps does, and the read of one
+ * product by its name alone: null for any other.
  * @param endpoint The endpoint's name, `<group>.<endpoint>`.
  * @param params The request's path parameters.
  */
 export const runNamedAlone = (endpoint: string, params: unknown) => {
   const path = partsOf(params);
-  return attributesOf(endpoint)?.resource === 'runs' && textOf(path.namespace) === null ? (textOf(path.name) ?? textOf(path.runId)) : null;
+  if (textOf(path.namespace) !== null) return null;
+  return runNamedBy(attributesOf(endpoint)?.resource ?? '', textOf(path.name) ?? textOf(path.runId));
 };
 
 /**
@@ -48,7 +61,7 @@ export const grantRequestOf = (endpoint: string, params: unknown, query: unknown
   const path = partsOf(params);
   const asked = partsOf(query).watch;
   if (row.judgedAs !== undefined) {
-    const run = productNamed(textOf(path.name) ?? '')?.run ?? null;
+    const run = runNamedBy(row.resource, textOf(path.name));
     const judged = { ...row.judgedAs, subresource: null, name: run, factory: textOf(path.namespace), run } satisfies GrantRequest;
     return { request: judged satisfies GrantRequest as GrantRequest, command: row.command };
   }

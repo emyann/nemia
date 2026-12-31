@@ -180,8 +180,8 @@ test('REFUSED 403: a caller who may not delete the run removes none of its files
   const bob = userToken('products-bob', 'products-bob');
   const viewer = userToken('products-viewer', 'products-viewer', 'view');
   const [mine, others] = [await product('p-mine', 'a.md'), await product('p-other', 'a.md')];
-  const may = async (token: string, name: string) => {
-    const resourceAttributes = [{ verb: 'delete', resource: 'runs', name, namespace: 'default' }];
+  const may = async (token: string, { metadata: { name, namespace } }: Product) => {
+    const resourceAttributes = [{ verb: 'delete', resource: 'products', name, namespace }];
     const res = await send('POST', '/api/selfsubjectaccessreviews', token, {}, { spec: { resourceAttributes } });
     return ((await res.json()) as SelfSubjectAccessReview).status.decisions[0]?.allowed;
   };
@@ -191,7 +191,7 @@ test('REFUSED 403: a caller who may not delete the run removes none of its files
     [bob, mine, 200],
   ] as const;
   for (const [token, one, status] of asks) {
-    assert.equal(await may(token, one.spec.run), status === 200, 'as nemia auth can-i says of the run');
+    assert.equal(await may(token, one), status === 200, 'as nemia auth can-i delete products says');
     const res = await send('DELETE', addressOf(one), token);
     assert.equal(res.status, status, await res.clone().text());
     if (status === 403) assert.equal(causeOf(await res.json())?.reason, 'Ungranted');
@@ -199,4 +199,23 @@ test('REFUSED 403: a caller who may not delete the run removes none of its files
   assert.deepEqual([fs.readdirSync(folder), fs.readdirSync(other)], [[], ['a.md']]);
   const elsewhere = await send('DELETE', `/api/namespaces/${YARD}/products/${others.metadata.name}`);
   assert.equal(elsewhere.status, 404, 'a product is found in the factory of its run alone');
+});
+
+test('a caller bound in one factory reads a product of it by its name alone, and none of another', async () => {
+  await left('p-bound', { 'c.md': 'three' }, { factory: YARD });
+  await left('p-unbound', { 'a.md': 'one' });
+  Effect.runSync(
+    Effect.gen(function* () {
+      const door = yield* RoleDoor;
+      const subjects = [{ kind: 'User', name: 'products-ann' }] as const;
+      const at = { namespace: YARD, name: 'products-yard-view', since: AT };
+      yield* door.bindings.write({ ...at, spec: { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects } });
+    }).pipe(Effect.provideService(StoreRoot, root)),
+  );
+  const ann = userToken('products-ann', 'products-ann');
+  const [bound, unbound] = [await product('p-bound', 'c.md'), await product('p-unbound', 'a.md')];
+  const statuses = [];
+  for (const at of [`/api/products/${bound.metadata.name}`, `${addressOf(bound)}/content`, `/api/products/${unbound.metadata.name}`])
+    statuses.push((await send('GET', at, ann)).status);
+  assert.deepEqual(statuses, [200, 200, 403]);
 });

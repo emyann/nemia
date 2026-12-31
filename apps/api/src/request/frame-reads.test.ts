@@ -88,7 +88,7 @@ const importFolders = () => {
     .filter((dir) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory());
 };
 
-/** Brings the store to rest: what was planted imported, each import folder changed long ago, and each address asked since, so none is due. */
+/** Brings the store to rest: what was planted imported, each import folder changed long ago, and each asked since, so none is due. */
 const atRest = async () => {
   const asked = () =>
     unverified(async () => {

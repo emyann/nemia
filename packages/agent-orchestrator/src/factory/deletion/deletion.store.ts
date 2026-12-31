@@ -13,7 +13,7 @@ import { docRow, docRows, dropDocRow, putDocRow } from '../../keyspace/rows.stor
 import { deleteUnfinishedFixes, factoryGoingFixes, noDeletionFixes } from '../../fixes/index.ts';
 import { Conflict, NotFound, type Refusal } from '../../refusal/refusal.ts';
 import { factoryRunsLeft, type FactoryRunsLeft, type RowReads } from '../../runs/rows.store.ts';
-import { productsKeptOf } from '../../store-files/products.store.ts';
+import { productsKeptOf } from '../../store-files/products-gone.store.ts';
 import { factoryDeletionAsked } from './deletion.ts';
 
 /** The prefix a deletion's row is published under, which wakes the pass. */

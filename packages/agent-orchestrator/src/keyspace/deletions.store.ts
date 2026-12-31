@@ -5,7 +5,7 @@ import { SqlClient } from 'effect/sql';
 /**
  * What a delete leaves and what is left of one: a files folder whose run was deleted and its files kept (`run_gone`), and the factory its
  * run was of where that was deleted since (`former_factory`), each found by an index of its own; and the deletes of factories
- * (`factory_deletions`), a row for each name, its `state` beside its record. Written by `src/store-files/products.store.ts` and
+ * (`factory_deletions`), a row for each name, its `state` beside its record. Written by `src/store-files/products-gone.store.ts` and
  * `src/factory/deletion/deletion.store.ts`. A folder of before is of a run that is there.
  */
 export const deletions = Effect.gen(function* () {

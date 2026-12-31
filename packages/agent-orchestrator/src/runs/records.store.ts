@@ -76,7 +76,7 @@ import type { RunId } from '../record/record.model.ts';
 import { runKey, RUN_MARKERS } from './run-keys.ts';
 import { askName, askNamed, cardClaimNamed, childClaimNamed, runNamed, runPartNamed, spentAskNamed } from './run-names.ts';
 import { triesFiled, triesForgotten, triesSettled } from './tries.store.ts';
-import { productsForgotten, productsHeldOf, productsHoldName } from '../store-files/products.store.ts';
+import { productsForgotten, productsHeldOf, productsHoldName } from '../store-files/products-gone.store.ts';
 import { deletionUnderway } from '../factory/deletion/deletion.store.ts';
 import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, standsAt, type AskRow } from './rows.store.ts';
 import { runRowColumns } from '../run-status/index.ts';

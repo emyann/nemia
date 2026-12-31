@@ -74,33 +74,33 @@ describe('the sweep of strays beside a delete', () => {
   );
 });
 
+/** A run over whose work folder and cache stand, its transcripts and folders announced to go. */
+const announced = async () => {
+  const s = await aDeletionStore();
+  await s.made();
+  for (const rel of ['work/make/draft.md', 'cache/npm/x']) plantedAt(s, `runs/${ID}/${rel}`);
+  await s.pass();
+  await s.run(s.ks.within((tx) => tx.rows.run('UPDATE runs SET folders_not_before = ?', [FIRST + 7 * DAY])));
+  return s;
+};
+
+/** The run deleted, its products kept: they alone stay and are listed, and nothing is said left. */
+const keepsItsProducts = async (s: Stage) => {
+  const forgot = await s.run(forgetRun(ID, { products: 'keep' }));
+  assert.deepEqual([forgot.kind, forgot.products], ['forgotten', { fate: 'keep', files: 2, bytes: 19 }]);
+  assert.deepEqual(forgot.engine?.transcripts.left ?? [], []);
+  await s.passes();
+  assert.deepEqual([await s.there(), s.onDisk()], [false, KEPT]);
+  assert.deepEqual(
+    (await s.listed()).map((row) => [row.path, row.state]),
+    [
+      ['pictures/one.png', 'kept'],
+      ['report.md', 'kept'],
+    ],
+  );
+};
+
 describe('the days of a finished run beside its delete', () => {
-  /** A run over whose work folder and cache stand, its transcripts and folders announced to go. */
-  const announced = async () => {
-    const s = await aDeletionStore();
-    await s.made();
-    for (const rel of ['work/make/draft.md', 'cache/npm/x']) plantedAt(s, `runs/${ID}/${rel}`);
-    await s.pass();
-    await s.run(s.ks.within((tx) => tx.rows.run('UPDATE runs SET folders_not_before = ?', [FIRST + 7 * DAY])));
-    return s;
-  };
-
-  /** The run deleted, its products kept: they alone stay and are listed, and nothing is said left. */
-  const keepsItsProducts = async (s: Stage) => {
-    const forgot = await s.run(forgetRun(ID, { products: 'keep' }));
-    assert.deepEqual([forgot.kind, forgot.products], ['forgotten', { fate: 'keep', files: 2, bytes: 19 }]);
-    assert.deepEqual(forgot.engine?.transcripts.left ?? [], []);
-    await s.passes();
-    assert.deepEqual([await s.there(), s.onDisk()], [false, KEPT]);
-    assert.deepEqual(
-      (await s.listed()).map((row) => [row.path, row.state]),
-      [
-        ['pictures/one.png', 'kept'],
-        ['report.md', 'kept'],
-      ],
-    );
-  };
-
   test('announced to go, its folders go with the delete', async () => {
     await keepsItsProducts(await announced());
   });

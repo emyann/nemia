@@ -51,7 +51,7 @@ import {
   deletionServed,
   deletionsUnderway,
 } from '../deletion/deletion.store.ts';
-import { productsRehomed } from '../../store-files/products.store.ts';
+import { productsRehomed } from '../../store-files/products-gone.store.ts';
 import { serversOf, serversTextOf } from '../servers/servers.store.ts';
 import { statusOf, statusText, writeTreeWiring } from '../applied/applied.store.ts';
 import { APPLIED_PREFIX, FACTORIES_PREFIX, accessKey, appliedKey, factoryKey, retentionKey, serversKey } from './factory-keys.ts';

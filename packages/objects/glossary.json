@@ -643,7 +643,7 @@
     },
     {
       "term": "Role subject",
-      "meaning": "who a binding grants to: a user by its name (`User`, as `owner`), an agent, one step of a workflow, a program, or the group of every caller, `system:authenticated` (`RoleSubject`, `packages/objects/src/role.ts`).",
+      "meaning": "who a binding grants to: a user by its name (`User`, as `owner`), an agent, one step of a workflow, a program, or the group of every caller, `system:authenticated`; a user's hold may end, at `expiresAt` (`RoleSubject`, `packages/objects/src/role.ts`).",
       "type": "RoleSubject"
     },
     {

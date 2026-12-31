@@ -3,8 +3,8 @@
  * binding names, with its tokens and the roles bound to it, folded from the Token door and the Role door (`usersOf`). No record of a user
  * is kept. The bindings are read once for every reader of them (`userBindings`). A verb over the Token door and the Role door alone.
  */
-import { Effect } from 'effect';
-import { API_VERSION, type RoleBindingSpec, type RoleSubject, type User } from 'objects';
+import { Clock, Effect } from 'effect';
+import { API_VERSION, type RoleBindingSpec, type RoleSubject, standingSubjects, type User } from 'objects';
 import type { UserBound, UserTokenHeld } from '../../contracts/users.contract.ts';
 import { valueVersion } from '../digest/digest.ts';
 import { NotFound } from '../refusal/refusal.ts';
@@ -17,20 +17,22 @@ import { usersOf } from './user-list.ts';
 /** The epoch, which the creation time of a user that no token signs in reads as. */
 const EPOCH = new Date(0).toISOString();
 
-/** The names a binding's subjects give, of those that are users. */
-const usersNamed = (subjects: readonly RoleSubject[]) => subjects.flatMap((s) => (s.kind === 'User' ? [s.name] : []));
+/** The names a binding's subjects give, of those that are users whose hold stands at `now`. */
+const usersNamed = (subjects: readonly RoleSubject[], now: number) =>
+  standingSubjects(subjects, now).flatMap((s) => (s.kind === 'User' ? [s.name] : []));
 
 /**
  * The bindings that name a user, read through the subject index: the built-in ClusterRoleBindings (`system:owner` for `owner`), the
- * written ClusterRoleBindings and the RoleBindings of every factory, each with the role it grants and the users it names. No binding that
- * names no user, or not `user`, is read.
+ * written ClusterRoleBindings and the RoleBindings of every factory, each with the role it grants and the users it names,
+ * but those whose hold has ended. No binding that names no user, or not `user`, is read.
  * @param user The user asked for; left out, every binding that names any user.
  */
 export const userBindings = Effect.fnUntraced(function* (user?: string) {
   const door = yield* RoleDoor;
+  const now = yield* Clock.currentTimeMillis;
   const { bindings, clusterBindings } = yield* door.subjects.naming('User', user ?? null);
   const clusterBound = (b: { readonly spec: Pick<RoleBindingSpec, 'roleRef' | 'subjects'> }) =>
-    ({ role: { kind: 'ClusterRole', name: b.spec.roleRef.name }, users: usersNamed(b.spec.subjects) }) satisfies UserBound;
+    ({ role: { kind: 'ClusterRole', name: b.spec.roleRef.name }, users: usersNamed(b.spec.subjects, now) }) satisfies UserBound;
   const builtin = builtinClusterRoleBindings(EPOCH).map(clusterBound);
   return [
     ...(user === undefined ? builtin : builtin.filter((b) => b.users.includes(user))),
@@ -43,7 +45,7 @@ export const userBindings = Effect.fnUntraced(function* (user?: string) {
             name: b.spec.roleRef.name,
             ...(b.namespace === null ? {} : { namespace: b.namespace }),
           },
-          users: usersNamed(b.spec.subjects),
+          users: usersNamed(b.spec.subjects, now),
         }) satisfies UserBound,
     ),
   ];

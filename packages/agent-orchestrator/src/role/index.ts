@@ -4,6 +4,7 @@ export { grantOf, grantedSomewhere } from './grant.ts';
 export type { GrantAnswer, GrantCaller, GrantReach, GrantRequest } from './grant.ts';
 export type { AccessDocument } from './applied.ts';
 export { GATES_NAME, adminAlone, builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
+export { endsWritten } from './ends-given.ts';
 export { escalationOf } from './escalation.ts';
 export type { GrantedRules } from './escalation.ts';
 export type { CallMode, CallModes, CallVerdict } from './verdict.ts';

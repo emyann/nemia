@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { TryAgent, TryRun } from './TryAgent';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { critic, scribe } from '../../../.storybook/fixtures/agents';
@@ -16,6 +16,9 @@ const meta: Meta<typeof TryAgent> = { title: 'Store/TryAgent', component: TryAge
 export default meta;
 
 type Story = StoryObj<typeof TryAgent>;
+
+/** The bytes of the files the try left. */
+const BYTES = NAMED.reduce((sum, file) => sum + ('size' in file ? (file.size ?? 0) : 0), 0);
 
 /** The reads of a run whose one step is filed and left `count` files. */
 const triedReads = (count: number) => {
@@ -45,7 +48,7 @@ export const Files: Story = {
   parameters: {
     msw: [
       http.get('/api/runs/:run/steps/:step', () =>
-        HttpResponse.json({ files: { count: NAMED.length, size: 0, gone: 0, items: NAMED, next: null } }),
+        HttpResponse.json({ files: { count: NAMED.length, size: BYTES, gone: 0, items: NAMED, next: null } }),
       ),
     ],
   },
@@ -58,7 +61,7 @@ export const Files: Story = {
   ),
   play: async ({ canvasElement }) => {
     const files = await onceDrawn(canvasElement, () => canvasElement.querySelector<HTMLElement>('[data-try-files]'));
-    await expect(await within(files).findByRole('link', { name: 'notes.md · 8.9 KB' })).toBeVisible();
+    await waitFor(() => expect(within(files).getByRole('link', { name: 'notes.md · 8.9 KB' })).toBeVisible());
     await expect(files.querySelector('[data-opens-view="notes.md"]')).not.toBeNull();
   },
 };

@@ -102,6 +102,7 @@ const GATED_RUN: Run = {
       {
         ...STEP,
         name: GATED.step,
+        products: { count: 1, size: 4_096, gone: 0, deeper: false, error: null },
         phase: 'waiting',
         reason: 'AwaitingApproval',
         message: 'awaiting approval',

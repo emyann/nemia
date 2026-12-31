@@ -630,7 +630,6 @@ const namedAs = (named: StepArtifact, listed: StepArtifact) =>
 /**
  * The files a step's closeout named, each once, by the first entry of one named twice, which is the one that carries its pair. What its
  * files folder holds besides is read a page at a time (`stepFilesQuery`) and only counted here (`unnamedOf`).
- * @param step The step, as the run's view has it.
  */
 export const namedFilesOf = ({ closeout }: Pick<StepView, 'closeout'>) =>
   (closeout?.artifacts ?? []).filter((n, i, all) => all.findIndex((other) => fileKey(other) === fileKey(n)) === i);

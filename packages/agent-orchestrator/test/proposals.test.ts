@@ -1522,7 +1522,7 @@ test('REFUSED: an approver whose hold ends approves no binding that lasts longer
   const admin = { roleRef: { kind: 'ClusterRole' as const, name: 'admin' }, subjects: [{ kind: 'User' as const, name: 'lent-kim' }] };
   await run(clusterRoleBindingPut(OWNER, 'lent-kim', admin));
   await run(rolePut(OWNER, 'lent', 'signer', { rules: [signs] }));
-  const end = new Date(Date.now() + 3_600_000).toISOString();
+  const end = '2099-01-01T06:00:00.000Z';
   const to = (name: string, expiresAt?: string) => ({
     roleRef: { kind: 'Role' as const, name: 'signer' },
     subjects: [{ kind: 'User' as const, name, ...(expiresAt === undefined ? {} : { expiresAt }) }],

@@ -14,7 +14,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { Effect } from 'effect';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { testPlace } from 'agent-orchestrator/testing';
-import type { SelfSubjectReview, TokenList, UserList } from 'objects';
+import type { SelfSubjectAccessReview, SelfSubjectReview, TokenList, UserList } from 'objects';
 import { appOver, eachTest, engineFor } from './placed.ts';
 
 const stand = eachTest(testPlace);
@@ -251,7 +251,7 @@ test('REFUSED: an admin user takes no role a gate names: it writes, replaces and
 test('a holder until an end hands the role on until then at the latest, and the users list names the role until then alone', async () => {
   const relay = '/api/namespaces/default/rolebindings/users-relay';
   const rules = [{ resources: ['gates/answer'], resourceNames: ['relay'], verbs: ['create'] }];
-  const six = Date.now() + 6 * 3_600_000;
+  const six = Date.parse('2099-01-01T06:00:00.000Z');
   const at = (ms: number) => new Date(ms).toISOString();
   const [five, seven] = [at(six - 3_600_000), at(six + 3_600_000)];
   const user = (name: string, expiresAt?: string) => ({ kind: 'User', name, ...(expiresAt === undefined ? {} : { expiresAt }) });
@@ -292,9 +292,11 @@ test('a holder until an end hands the role on until then at the latest, and the 
     return list.tokens.find((one) => one.name === 'users-relay-kim')?.userRoles.map((role) => role.name);
   };
   const mayAnswer = async () => {
-    const asked = { resourceAttributes: { verb: 'create', resource: 'gates', subresource: 'answer', name: 'relay', namespace: 'default' } };
+    const asked = {
+      resourceAttributes: [{ verb: 'create', resource: 'gates', subresource: 'answer', name: 'relay', namespace: 'default' }],
+    };
     const res = await send('POST', '/api/selfsubjectaccessreviews', kim, { spec: asked });
-    return ((await res.json()) as { status?: { allowed?: boolean } }).status?.allowed;
+    return ((await res.json()) as SelfSubjectAccessReview).status.decisions[0]?.allowed;
   };
   assert.deepEqual([await onToken(), await mayAnswer()], [['admin', 'users-relay'], true]);
   vi.useFakeTimers({ toFake: ['Date'], now: six });

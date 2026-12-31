@@ -1,10 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
-import { binds, puts, roleHandlers, RoleLine, type RoleArgs, user } from '../../../.storybook/gateRole';
+import {
+  binds,
+  handOnPress as press,
+  namedOn as named,
+  openHandOn as open,
+  puts,
+  roleHandlers,
+  RoleLine,
+  type RoleArgs,
+  suggestionsShut,
+  user,
+} from '../../../.storybook/gateRole';
 import { holding } from 'ui/stories/held';
 import { phone } from 'ui/stories/phone';
-import { grown, settled } from 'ui/stories/play';
+import { settled } from 'ui/stories/play';
 
 /**
  * What Hand on opens at a gate that names a role: the plate grown out of the press, with who the role was handed to, each with Take back,
@@ -22,26 +33,6 @@ const meta: Meta<typeof RoleLine> = {
 export default meta;
 
 type Story = StoryObj<RoleArgs>;
-
-const press = () => screen.getByRole('button', { name: 'Hand on' });
-
-/** Closes the suggestions, which typing in the field opened, so the rest of the form is reached. */
-const suggestionsShut = async () => {
-  if (screen.queryByRole('listbox')) await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
-};
-
-/** Presses Hand on and answers the plate it grew into, once it has read who the binding names. */
-const open = async () => {
-  await userEvent.click(press());
-  const plate = await grown('Hand on signer');
-  await within(plate).findByRole('button', { name: 'Take back from kim' });
-  return plate;
-};
-
-/** The holders the line names, in order. */
-const named = (root: HTMLElement) =>
-  [...root.querySelectorAll('[data-gate-holder]:not([data-leaving])')].map((one) => one.textContent?.replace(',', ''));
 
 /**
  * Grown: whom the role was handed to, and the field for another; Hand on waits for a name. Escape folds it, and so does Cancel, which
@@ -119,66 +110,6 @@ export const HandedOn: Story = {
     await waitFor(() => expect(named(canvasElement)).toEqual(['owner', 'kim', 'sam']));
     await expect(press()).toHaveFocus();
     await settled(canvasElement);
-  },
-};
-
-/** Picks `choice` in the select `label` of the plate. */
-const picks = async (plate: HTMLElement, label: RegExp, choice: string) => {
-  await userEvent.click(within(plate).getByRole('button', { name: label }));
-  await userEvent.click(await screen.findByRole('option', { name: choice }));
-  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
-};
-
-/** Handed on for a length: what is put carries the end, eight hours from the press, and the line says it. */
-export const HandedOnUntil: Story = {
-  play: async ({ canvasElement }) => {
-    const plate = await open();
-    await userEvent.type(within(plate).getByRole('combobox', { name: 'User' }), 'sam');
-    await suggestionsShut();
-    await picks(plate, /Ends/, 'After');
-    await userEvent.click(within(plate).getByRole('button', { name: 'Hand on' }));
-    await waitFor(() => expect(plate).not.toBeInTheDocument());
-    const [put] = puts as { subjects: { name: string; expiresAt?: string }[] }[];
-    const [kim, sam] = put?.subjects ?? [];
-    await expect(kim).toEqual(user('kim'));
-    const hours = (Date.parse(sam?.expiresAt ?? '') - Date.now()) / 3_600_000;
-    await expect(hours).toBeGreaterThan(7.9);
-    await expect(hours).toBeLessThanOrEqual(8);
-    await waitFor(() => expect(named(canvasElement)[2]).toMatch(/^sam until /));
-    await settled(canvasElement);
-  },
-};
-
-/** Ends at a time, typed in the plate, which stays: Hand on waits until it is whole and ahead, and what is put carries it. */
-export const At: Story = {
-  play: async () => {
-    const plate = await open();
-    await userEvent.type(within(plate).getByRole('combobox', { name: 'User' }), 'sam');
-    await suggestionsShut();
-    await picks(plate, /Ends/, 'At');
-    const time = await within(plate).findByLabelText('Time');
-    const send = within(plate).getByRole('button', { name: 'Hand on' });
-    await expect(send).toBeDisabled();
-    await userEvent.type(time, '2026-01-02T18:00');
-    await expect(within(plate).getByRole('status')).toHaveTextContent('passed');
-    await expect(send).toBeDisabled();
-    await userEvent.clear(time);
-    await userEvent.type(time, '2030-12-31T18:00');
-    await expect(send).toBeEnabled();
-    await expect(plate).toBeInTheDocument();
-  },
-};
-
-/** The same in a phone's window: nothing in the plate is cut. */
-export const AtNarrow: Story = {
-  args: { width: 360 },
-  beforeEach: phone,
-  play: async () => {
-    const plate = await open();
-    await picks(plate, /Ends/, 'At');
-    await within(plate).findByLabelText('Time');
-    const body = plate.querySelector<HTMLElement>('[data-slot="grow-surface-body"]')!;
-    await expect(body.scrollWidth).toBe(body.clientWidth);
   },
 };
 

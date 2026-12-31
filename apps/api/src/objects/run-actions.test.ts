@@ -650,7 +650,7 @@ describe('a gate that names a role is answered by whoever holds the role as the 
     const lent = userToken('ra-gate-lent', 'ra-gate-lent', 'edit');
     waiting('ra-lent', 'signer');
     await bind();
-    const end = Date.now() + 8 * 3_600_000;
+    const end = Date.parse('2099-01-01T06:00:00.000Z');
     const expiresAt = new Date(end).toISOString();
     const subjects = ['ra-gate-lent', 'owner'].map((name) => ({ kind: 'User', name, expiresAt }));
     assert.equal((await send('PUT', binding, { roleRef: { kind: 'Role', name: 'signer' }, subjects })).status, 200);

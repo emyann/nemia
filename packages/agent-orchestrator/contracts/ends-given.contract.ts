@@ -11,16 +11,16 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /** One subject of a binding: who it is, by a key, and when its hold ends in milliseconds (null: when it is taken back). */
-export type HeldUntil = { readonly who: string; readonly end: number | null };
+export type SubjectEnd = { readonly who: string; readonly end: number | null };
 
 /** Whether the hold `was` lasts at least as long as `next`, for the same subject. */
-const covers = (was: HeldUntil, next: HeldUntil) =>
+const covers = (was: SubjectEnd, next: SubjectEnd) =>
   was.who === next.who && (was.end === null || (next.end !== null && was.end >= next.end));
 
 /** Whether `was` holds `next`'s subject for as long already. */
-const heldAlready = (was: readonly HeldUntil[], next: HeldUntil) => was.some((one) => covers(one, next));
+const heldAlready = (was: readonly SubjectEnd[], next: SubjectEnd) => was.some((one) => covers(one, next));
 
-const endsGivenOfSpec = spec<(was: readonly HeldUntil[], next: readonly HeldUntil[]) => readonly (number | null)[]>({
+const endsGivenOfSpec = spec<(was: readonly SubjectEnd[], next: readonly SubjectEnd[]) => readonly (number | null)[]>({
   requires: ({ input: [, next] }) => next.every((one) => one.end === null || !Number.isNaN(one.end)),
   ensures: {
     everyLongerHoldIsGiven: {

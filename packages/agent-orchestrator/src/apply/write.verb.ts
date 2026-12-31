@@ -39,7 +39,7 @@ import { wire } from '../factory/wiring/wire.verb.ts';
 import { withoutEntry } from '../factory/wiring/index.ts';
 import type { ProposalCaller } from '../caller/index.ts';
 import { rulesOfRoleRef } from '../role/role-ref.store.ts';
-import { endsWritten } from '../role/ends-given.ts';
+import { endsWritten } from '../role/index.ts';
 import { accessGatesJudged } from '../role/role.verb.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { rolesAmong } from '../role/tree-access.store.ts';

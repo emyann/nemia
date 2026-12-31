@@ -8,7 +8,7 @@ import { statUnder } from '../record/record.store.ts';
 import { GIVEN, HANDED_CLOSEOUT, isRepositoryRun, type Run } from '../run.ts';
 import { isFilePath } from '../artifacts/artifacts.ts';
 import { typeOf } from './file-type.ts';
-import { urlOf } from './step-files.ts';
+import { urlOf } from '../step-files/step-files.ts';
 
 /** What each file route says of the path it takes: from where it reads, and where a path it serves is found. */
 const ROUTE_WORDS = {

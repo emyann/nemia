@@ -1777,12 +1777,13 @@
     },
     {
       "term": "Product state",
-      "meaning": "what became of a product: `kept` while it is there, `removed` where Nemia removed it, `lost` where a closeout names it and it is not there. A file its own step deleted has no row. `productMove` (`packages/agent-orchestrator/src/store-files/products.ts`) says what each fact does in each state, and `productWritten`, which the store asks before it writes, what a listing makes of one row by it.",
+      "meaning": "what became of a product: `kept` while it is there, `removed` where Nemia removed it, `lost` where a closeout names it and it is not there. A file its own step deleted has no row. `productMove` (`packages/agent-orchestrator/src/store-files/products.ts`) says what each fact does in each state, and `productWritten`, which the store asks before it writes, what a listing makes of one row by it. A file opened and not there is said lost by `fileOpened`, whose row then says so.",
       "type": "ProductState",
       "lifecycle": {
         "is": "machine",
         "files": [
           "packages/agent-orchestrator/contracts/product-state.contract.ts",
+          "packages/agent-orchestrator/contracts/products-read.contract.ts",
           "packages/agent-orchestrator/src/store-files/products.ts",
           "packages/agent-orchestrator/src/store-files/products.store.ts"
         ],

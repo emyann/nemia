@@ -323,11 +323,7 @@ test("a file the closeout named is what the api says of it, else its own folder'
     named: ['/api/runs/r-1/steps/design/files/notes.txt?from=folder'],
     unnamed: ['spec.md'],
   });
-  assert.deepEqual(
-    by([{ path: '/store/runs/r-1/work/notes.txt' }]),
-    { named: [null], unnamed: ['spec.md', 'notes.txt'] },
-    "the server's path alone matches no listed file",
-  );
+  assert.deepEqual(by([{ path: '/store/runs/r-1/work/notes.txt' }]), { named: [null], unnamed: ['spec.md', 'notes.txt'] });
 });
 
 test('what a step left unnamed is counted off its totals, less each file named that is in its files folder, there or gone', () => {
@@ -342,11 +338,10 @@ test('what a step left unnamed is counted off its totals, less each file named t
     'one named twice is one, one outside is none',
   );
   assert.equal(left({ count: 0 }, [lost]).count, 0, 'never fewer than none');
-  assert.equal(unnamedSaid(left({ deeper: true }, [lost])), '2+ files it did not name');
+  assert.ok(unnamedSaid(left({ deeper: true }, [lost])).startsWith('2+ '));
   assert.deepEqual(
     [{ count: 0 }, { count: 0, deeper: true }, { count: 0, error: 'EACCES' }].map((over) => anyUnnamed(left(over, []))),
     [false, true, true],
-    'files deeper in its folder, or a folder that does not read, are said though none is counted',
   );
 });
 

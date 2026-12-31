@@ -791,6 +791,15 @@
       "meaning": "the part of a step's read that lists what its files folder holds, named by a closeout or not, a page at a time from a path (`filesFrom`, `filesLimit`), each file kept, removed or lost, with the totals of them all (`StepFiles`, `packages/objects/src/step-api.ts`). A run says the totals alone (`products`, `StepProducts`, `packages/objects/src/run-step.ts`)."
     },
     {
+      "term": "Gone state",
+      "meaning": "why a file a step left has no bytes: `removed` by Nemia, or `lost` (`GONE_STATES`, `packages/objects/src/product-state.ts`).",
+      "type": "GoneState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "the two states of a product in which its bytes are gone, as a file is served; the product's own machine moves it"
+      }
+    },
+    {
       "term": "Artifacts part",
       "meaning": "the part of a step's read that lists the files each closeout handed on, given only where `include` or a key names it; without it a closeout lists none and says how many it left out (`artifactsLeftOut`, `STEP_PARTS`, `packages/objects/src/step-api.ts`)."
     },

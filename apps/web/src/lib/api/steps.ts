@@ -17,8 +17,6 @@ import {
   type LifecycleTransition as LifecycleTransitionAnswer,
   type LifecycleVerb,
 } from 'objects';
-import { stepStamp } from '../lifecyclePath.ts';
-import type { StepView } from '../runView.ts';
 import { call, partOf, read, stepRead } from './objects.ts';
 import { BUILT_APART, UnreadAnswer } from './read.ts';
 
@@ -163,45 +161,38 @@ export const stepPathQuery = (
     refetchInterval: (query) => poll(query.state.data),
   });
 
-/**
- * What a step's files are read under: its run, its name, and what they came to as its run last said, so they are read again once that
- * moves.
- */
-type FilesOf = { readonly run: string; readonly step: Pick<StepView, 'name' | 'taskId' | 'attempts' | 'products' | 'current'> };
-
-const filesKey = ({ run, step }: FilesOf) => {
-  const { count = 0, size = 0 } = step.products ?? {};
-  return ['runs', run, 'steps', step.name, 'files', stepStamp(step), count, size] as const;
-};
-
 /** The part `files` of a step from the path `from`, at most `limit` of them. */
-const filesRead = ({ run, step }: FilesOf, from: string | null, limit: number) =>
-  stepRead(run, step.name, { include: 'files', filesLimit: String(limit), ...(from === null ? {} : { filesFrom: from }) }).then((answer) =>
+const filesRead = (run: string, step: string, from: string | null, limit: number) =>
+  stepRead(run, step, { include: 'files', filesLimit: String(limit), ...(from === null ? {} : { filesFrom: from }) }).then((answer) =>
     partOf(answer.files, 'files'),
   );
 
 /**
  * The files a step left, a page after another in the order of their paths, each with the totals of them all. Read once one opens them.
- * @param of The run's id and the step, as the run's object has it.
+ * @param run The run's id.
+ * @param step The step's name.
+ * @param stamp The stamp of the step and its files' totals (`filesStamp`): a new one reads them again.
  */
-export const stepFilesQuery = (of: FilesOf) =>
+export const stepFilesQuery = (run: string, step: string, stamp: string) =>
   infiniteQueryOptions({
-    queryKey: filesKey(of),
+    queryKey: ['runs', run, 'steps', step, 'files', stamp] as const,
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => filesRead(of, pageParam, STEP_FILES_PAGE.byDefault),
+    queryFn: ({ pageParam }) => filesRead(run, step, pageParam, STEP_FILES_PAGE.byDefault),
     getNextPageParam: (last) => last.next,
     placeholderData: keepPreviousData,
   });
 
 /**
  * One file a step left, by its path, for an address that names one in no page read yet; null where the step left none there.
- * @param of The run's id and the step, as the run's object has it.
+ * @param run The run's id.
+ * @param step The step's name.
+ * @param stamp The stamp the step's files are read under (`filesStamp`).
  * @param path The file's path from the step's folder.
  */
-export const stepFileAtQuery = (of: FilesOf, path: string) =>
+export const stepFileAtQuery = (run: string, step: string, stamp: string, path: string) =>
   queryOptions({
-    queryKey: [...filesKey(of), 'at', path],
-    queryFn: async () => (await filesRead(of, path, 1)).items.find((file) => file.relativePath === path) ?? null,
+    queryKey: ['runs', run, 'steps', step, 'files', stamp, 'at', path] as const,
+    queryFn: async () => (await filesRead(run, step, path, 1)).items.find((file) => file.relativePath === path) ?? null,
   });
 
 /**

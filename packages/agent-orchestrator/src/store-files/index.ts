@@ -3,6 +3,7 @@ export { FILE_CLASSES } from './store-files.ts';
 export {
   fileOpened,
   filesRead,
+  goneAs,
   listingDue,
   productWritten,
   type FilesFrom,

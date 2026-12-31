@@ -13,7 +13,8 @@ const WORDS = { removed: 'Removed', lost: 'Lost' } as const;
  * The word of a gone file, then its size.
  * @param file The file.
  */
-export const goneWord = ({ state, size }: Pick<GoneFile, 'state' | 'size'>) => {
+export const goneWord = (file: Pick<GoneFile, 'state' | 'size'>) => {
+  const { state, size } = file;
   const word = WORDS[state];
   return size === null ? word : `${word} · ${bytesWord(size)}`;
 };

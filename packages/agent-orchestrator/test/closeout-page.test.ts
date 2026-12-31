@@ -18,7 +18,7 @@ import { gateChanges } from '../src/gate-changes/gate-changes.ts';
 import type { Closeout } from '../src/closeout/index.ts';
 import type { CommandPrintedRead } from '../src/command-node/command-node.verb.ts';
 import { folderFiles } from '../src/resource/files.store.ts';
-import { filesHeld, filesNamed, valueOf } from '../src/resource/step-files.ts';
+import { filesHeld, filesNamed, valueOf } from '../src/step-files/step-files.ts';
 import { toldOf } from '../src/resource/told.verb.ts';
 import { approvedSection, fromSection, retrySection } from '../src/brief/brief-sections.ts';
 import { fromRunSection } from '../src/brief/handed.ts';

@@ -700,7 +700,7 @@ export type { StepFiled, TaskPart } from './resource/told.verb.ts';
 export { totalOf, typeOf, usedOf, type RunRead, type StepUsed, type Usage } from './resource/index.ts';
 export { tailOf, type LastSaid, type StepCheck, type StepLog } from './resource/checks.verb.ts';
 export { refusedPath } from './resource/files.store.ts';
-export type { StepArtifact, StepValue } from './resource/step-files.ts';
+export type { StepArtifact, StepValue } from './step-files/step-files.ts';
 export { stepProducts } from './store-files/read.verb.ts';
 export { kindsDrift, REVISION_KINDS, stepsDrift, type Drift } from './revisions/revisions.ts';
 export { driftNow } from './revisions/pin.verb.ts';

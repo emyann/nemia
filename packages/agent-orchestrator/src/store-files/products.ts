@@ -8,7 +8,7 @@
  * `productDiagram` prints the machine for the package's README, between `diagram:product` markers.
  */
 import type { ListingDue } from '../../contracts/listing-due.contract.ts';
-import type { ProductEvent, ProductMoved, ProductPlace, ProductWritten } from '../../contracts/product-state.contract.ts';
+import type { ProductEvent, ProductMoved, ProductPlace, ProductState, ProductWritten } from '../../contracts/product-state.contract.ts';
 import type { FileOpenedOf, FilesRead } from '../../contracts/products-read.contract.ts';
 
 export type { ListingFacts } from '../../contracts/listing-due.contract.ts';
@@ -73,16 +73,24 @@ export const listingDue: ListingDue = (facts, listed) => {
  * rows, the folder listed first where it is due.
  * @param folder Where the files folder stands now.
  */
-export const filesRead: FilesRead = ({ signed, ended, checking, removed, due }) => {
+export const filesRead: FilesRead = (folder) => {
+  const { signed, ended, checking, removed, due } = folder;
   if (!removed && (checking || (!signed && !ended))) return 'disk';
   return due ? 'list' : 'rows';
 };
 
 /**
+ * The state of a product whose bytes are gone; null for one that is there.
+ * @param state The state its row says.
+ */
+export const goneAs = (state: ProductState) => (state === 'kept' ? null : state);
+
+/**
  * What is said of one file as it is opened (contracts/products-read.contract.ts), and whether its row is written to say so.
  * @param file The state its row says, what was found at its path, and how its folder stands.
  */
-export const fileOpened: FileOpenedOf = ({ held, found, removing, working }) => {
+export const fileOpened: FileOpenedOf = (file) => {
+  const { held, found, removing, working } = file;
   if (found === 'read') return { said: 'served', write: false };
   if (found === 'unread' || held === null || (held === 'kept' && working)) return { said: 'absent', write: false };
   if (held !== 'kept') return { said: held, write: false };

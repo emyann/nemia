@@ -48,6 +48,16 @@ export const stepStamp = <S extends Stamped>(step: S) => {
 };
 
 /**
+ * What keys the files a step left (`stepFilesQuery`): its stamp (`stepStamp`) and what they come to, so they are read again once either
+ * moves.
+ * @param step The step's status in the run object.
+ */
+export const filesStamp = <S extends Stamped>(step: S) => {
+  const { count = 0, size = 0 } = step.products ?? {};
+  return `${stepStamp(step)}|${count}|${size}`;
+};
+
+/**
  * What keys the run's timeline (`runTimelineQuery`): every step's stamp (`stepStamp`), joined, so it is read again when a step moves.
  * @param steps The run's steps in the run object.
  */

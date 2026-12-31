@@ -16,7 +16,7 @@ import { artifactsDir, fileFound } from '../store-files/paths.store.ts';
 import type { ProductNamed } from '../store-files/products.store.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { typeOf } from '../resource/index.ts';
-import { filesHeld, type StepArtifact } from '../resource/step-files.ts';
+import { filesHeld, type StepArtifact } from '../step-files/step-files.ts';
 import { beforeBy, beforeNameOf, beforesTaken } from './file-before.ts';
 
 /** How long the place is given to say what the base holds, each time it is asked, in ms: past it a picture has no before at the base. */

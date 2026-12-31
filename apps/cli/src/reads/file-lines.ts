@@ -8,7 +8,7 @@ import type { DecisionFile, StepCloseout } from 'objects';
 type Named = DecisionFile | StepCloseout['artifacts'][number];
 
 /** What became of a file whose bytes are gone, after its path; nothing for any other. */
-const goneOf = (file: Named) => ('state' in file && file.state !== undefined && file.state !== 'kept' ? ` (${file.state})` : '');
+const goneOf = (file: Named) => ('state' in file && !('url' in file) && file.state !== undefined ? ` (${file.state})` : '');
 
 /**
  * Where a file's before is, in words after its path: nothing more for a file the closeout named too. A path alone made no pair, whether it

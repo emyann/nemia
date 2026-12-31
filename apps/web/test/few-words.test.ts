@@ -31,6 +31,8 @@ const KEPT: Readonly<Record<string, string>> = {
     "the sheet's one warning, in the owner's own words: what pressing files, and that started runs keep what they have",
   'apps/web/src/components/factory/template/UpgradePreview.tsx#A person approves this: it runs code from a catalog nobody vouched for.':
     'the one warning of a plan from a catalog, in the words design gave it and a person approved: why only a person files it',
+  'apps/web/src/components/view/ViewedFile.tsx#This file is lost: its bytes are no longer in the store.':
+    "a concept of Nemia's own: lost is not removed, and a new user is told what it means where the file would be",
   'apps/web/src/lib/words.ts#Nobody has looked at it. What it runs is filed by you alone.':
     "the warning of an unreviewed catalog, in the owner's own words: nobody vouched for it, and only a person files what it runs",
   'apps/web/src/lib/inUse.ts#Close to its limit. Past it, a program it runs is killed.':

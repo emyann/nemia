@@ -15,6 +15,7 @@ import { runChangedQuery } from '@/lib/api/run';
 import { stepFileAtQuery, stepFilesQuery } from '@/lib/api/steps';
 import { branchPictures } from '@/lib/branchPictures';
 import { decisionStamp } from '@/lib/decide';
+import { filesStamp } from '@/lib/lifecyclePath';
 import { gateFilesOf } from '@/lib/gateAnswered';
 import { bytesWord } from 'ui/facts/bytesWord';
 import { factsOfFile, runFileOpens, runFileRows } from '@/lib/runFiles';
@@ -33,9 +34,6 @@ import { FileReading } from './FileReading';
 /** Whose the files of a sheet are, but a branch's: a step's own, or its gate's. */
 type OfStep = Exclude<ViewedAt, { of: 'changed' }>;
 
-/** What a read of files is keyed by where the run has no such step, and nothing is read. */
-const NO_STEP = { name: '', taskId: null, attempts: { count: 0 } as StepView['attempts'], current: null };
-
 /** The files said of the step without a read of its files folder, then those of the pages of it that are `read`. */
 const listedOf = (step: StepView, read: readonly StepArtifact[]) => {
   const { named, unnamed } = stepFilesOf(step);
@@ -47,12 +45,12 @@ const listedOf = (step: StepView, read: readonly StepArtifact[]) => {
  * pages read, and the one at `path` where no page read holds it. Undefined until the file at `path` is found or known to be none.
  */
 function useFilesOfStep(run: string, step: StepView | undefined, path: string) {
-  const of = { run, step: step ?? NO_STEP };
+  const of = [run, step?.name ?? '', step ? filesStamp(step) : ''] as const;
   const holds = step?.products !== undefined && (step.products.count > 0 || step.products.deeper);
-  const pages = useInfiniteQuery({ ...stepFilesQuery(of), enabled: holds });
+  const pages = useInfiniteQuery({ ...stepFilesQuery(...of), enabled: holds });
   const listed = step ? listedOf(step, pages.data?.pages.flatMap((page) => page.items) ?? []) : [];
   const found = listed.some((file) => fileKey(file) === path);
-  const at = useQuery({ ...stepFileAtQuery(of, path), enabled: holds && !found && (pages.isSuccess || pages.isError) });
+  const at = useQuery({ ...stepFileAtQuery(...of, path), enabled: holds && !found && (pages.isSuccess || pages.isError) });
   const known = found || !holds || at.isSuccess;
   return {
     files: known ? [...listed, ...(!found && at.data ? [at.data] : [])] : undefined,

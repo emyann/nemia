@@ -51,7 +51,7 @@ import { commandAnswer } from '../script/script.store.ts';
 import { artifactsDir } from '../store-files/paths.store.ts';
 import { typeOf } from './file-type.ts';
 import { workFolderOf } from './files.store.ts';
-import { filesNamed, nameUnder, valueOf, type StepArtifact, type StepValue } from './step-files.ts';
+import { filesNamed, nameUnder, valueOf, type StepArtifact, type StepValue } from '../step-files/step-files.ts';
 import { checksIn, decidingCheck, severalChecks, type CheckStderr, type StepCheck } from './checks.verb.ts';
 import {
   authoredViewOf,

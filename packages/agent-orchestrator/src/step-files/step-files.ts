@@ -7,7 +7,8 @@ import type { ArtifactKind, BeforeFrom, ProductState } from 'objects';
 import { artifactPlace, isFilePath } from '../artifacts/artifacts.ts';
 import type { Closeout } from '../closeout/index.ts';
 import type { Run } from '../record/record.ts';
-import { typeOf } from './file-type.ts';
+import { goneAs } from '../store-files/index.ts';
+import { typeOf } from '../resource/index.ts';
 
 /**
  * What a closeout says of a file it named beside its path: its sentence, and its before, `from` and `url` with it only where a read paired
@@ -105,8 +106,9 @@ export const filesNamed = (dir: string, closeout: Pick<Closeout, 'artifacts'>, w
 /** What a row says of its file; nothing for one that is there at a path the route does not take. */
 const saidByRow = (run: Pick<Run, 'id'>, step: string, { path: name, state, size }: FileRow) => {
   const { kind } = typeOf(name);
-  if (state !== 'kept') return { state, name, kind, size };
-  return isFilePath(name) ? { state, name, url: urlOf(run, step, 'artifacts', name), kind, size: size ?? 0 } : {};
+  const gone = goneAs(state);
+  if (gone !== null) return { state: gone, name, kind, size };
+  return isFilePath(name) ? { state: 'kept' as const, name, url: urlOf(run, step, 'artifacts', name), kind, size: size ?? 0 } : {};
 };
 
 /**

@@ -39,7 +39,7 @@ import { runsDir } from '../store-files/paths.store.ts';
 import { collectArtifacts, filesLacked, handCloseout } from '../artifacts/artifacts.store.ts';
 import { filesPaired } from '../file-before/file-before.store.ts';
 import { workFolderOf } from '../resource/files.store.ts';
-import { filesNamed, nameUnder } from '../resource/step-files.ts';
+import { filesNamed, nameUnder } from '../step-files/step-files.ts';
 import { artifactsDir } from '../store-files/paths.store.ts';
 import { headsFor, headsNow, standingSnapshot, type PassStanding } from '../standing/standing.verb.ts';
 import { restBlockers, type RestFacts } from '../rest/index.ts';

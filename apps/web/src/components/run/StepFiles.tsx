@@ -10,6 +10,7 @@ import { Body, Skeleton } from 'ui/ds';
 import { Moving, MovingGroup, Reading } from 'ui/parts';
 import { PendingButton, ReadTrouble } from '@/components/look';
 import { stepFilesQuery } from '@/lib/api/steps';
+import { filesStamp } from '@/lib/lifecyclePath';
 import type { StepView } from '@/lib/runView';
 import { notNamed, stepFilesOf } from '@/lib/stepPart';
 import { FileChips } from './HandedOn';
@@ -20,7 +21,9 @@ const totalsSaid = ({ count, size, gone }: Pick<Page, 'count' | 'size' | 'gone'>
 
 /** The pages of the step's files folder. */
 function FolderPages({ run, step }: { run: string; step: StepView }) {
-  const { data, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteQuery(stepFilesQuery({ run, step }));
+  const { data, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useInfiniteQuery(
+    stepFilesQuery(run, step.name, filesStamp(step)),
+  );
   if (!data)
     return error ? (
       <ReadTrouble what="its files" error={error} />

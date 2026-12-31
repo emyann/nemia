@@ -23,7 +23,7 @@ import { mergesRead } from '../branches/merges.verb.ts';
 import type { Collisions } from '../collide/collide.ts';
 import { totalOf, usedOf } from '../resource/index.ts';
 import { workFolderOf } from '../resource/files.store.ts';
-import { filesNamed } from '../resource/step-files.ts';
+import { filesNamed } from '../step-files/step-files.ts';
 import { namedRead } from '../file-before/file-before.verb.ts';
 import { artifactsDir } from '../store-files/paths.store.ts';
 import { askedQuestions, numberedQuestions } from '../question/index.ts';
@@ -264,7 +264,7 @@ const filesWaiting = Effect.fnUntraced(function* (home: string, run: Run, decide
       files: files.map(({ path: file, relativePath, says, before, beforeOf, ...known }) => ({
         path: file,
         ...(relativePath === undefined ? {} : { relativePath }),
-        ...('state' in known && known.state !== 'kept' ? { state: known.state } : {}),
+        ...('state' in known && !('url' in known) ? { state: known.state } : {}),
         ...(says === undefined ? {} : { says }),
         ...(before === undefined ? {} : { before }),
         ...(beforeOf === undefined ? {} : { beforeOf }),

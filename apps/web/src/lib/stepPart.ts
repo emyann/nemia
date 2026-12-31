@@ -588,7 +588,7 @@ type GaveField = { name: string; widget: FieldWidget; given: boolean; value: unk
  * How many files a step left that its closeout did not name; `more` where only the top of its folder was counted, its step at work, and
  * why its files could not be read, null where they were.
  */
-export type Unnamed = { readonly count: number; readonly more: boolean; readonly error: string | null };
+type Unnamed = { readonly count: number; readonly more: boolean; readonly error: string | null };
 
 /**
  * What the step gave, of the try shown: the thing it produces and the run's steps that consume it, its declared fields in its schema's
@@ -678,14 +678,16 @@ export function unnamedOf(step: StepView) {
  * Whether there is anything to say of what a step left unnamed.
  * @param unnamed What it left (`unnamedOf`).
  */
-export const anyUnnamed = ({ count, more, error }: Unnamed) => count > 0 || more || error !== null;
+export const anyUnnamed = (unnamed: Unnamed) => unnamed.count > 0 || unnamed.more || unnamed.error !== null;
 
 /**
  * How many files a step did not name, in words.
  * @param unnamed What it left (`unnamedOf`).
  */
-export const unnamedSaid = ({ count, more }: Unnamed) =>
-  count === 0 ? 'Files it did not name' : `${count}${more ? '+' : ''} ${count === 1 && !more ? 'file' : 'files'} it did not name`;
+export const unnamedSaid = (unnamed: Unnamed) => {
+  const { count, more } = unnamed;
+  return count === 0 ? 'Files it did not name' : `${count}${more ? '+' : ''} ${count === 1 && !more ? 'file' : 'files'} it did not name`;
+};
 
 /**
  * What the step gave, of the try shown; none where it declares nothing and gave nothing — its loop's replies to findings counting as

@@ -16,7 +16,7 @@ import type { PlaceOutcome, PlaceRequests } from '../place/place.ts';
 import { unreadNow, type Place } from '../place/place.store.ts';
 import type { Run } from '../record/record.ts';
 import { artifactsDir } from '../store-files/paths.store.ts';
-import { filesNamed } from '../resource/step-files.ts';
+import { filesNamed } from '../step-files/step-files.ts';
 import type { ProductNamed } from '../store-files/products.store.ts';
 import { filesPaired } from './file-before.store.ts';
 

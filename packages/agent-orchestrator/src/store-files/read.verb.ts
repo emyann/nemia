@@ -10,10 +10,11 @@ import { STEP_FILES_PAGE, type StepFiles, type StepProducts } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { whyOf } from '../pace/paced.verb.ts';
 import { RunId } from '../record/record.model.ts';
-import { fileHeld } from '../resource/step-files.ts';
+import { fileHeld } from '../step-files/step-files.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { EngineService } from '../runtime-client.ts';
 import { artifactsDir } from './paths.store.ts';
+import { goneAs } from './index.ts';
 import type { FolderStands, Product, ProductNamed } from './products.store.ts';
 import { toldTo } from './products.verb.ts';
 
@@ -28,7 +29,7 @@ const standing = Effect.fnUntraced(function* (id: RunId, asks: (folder: FolderSt
 
 /** What files come to. */
 const totalsOf = (files: readonly Product[]) => {
-  const kept = files.filter((file) => file.state === 'kept');
+  const kept = files.filter((file) => goneAs(file.state) === null);
   return { count: files.length, size: kept.reduce((sum, file) => sum + (file.size ?? 0), 0), gone: files.length - kept.length };
 };
 

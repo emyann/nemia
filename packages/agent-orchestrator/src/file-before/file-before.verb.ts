@@ -9,7 +9,7 @@ import { PlaceService } from '../place/place.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import type { Run } from '../record/record.ts';
 import type { StepTry } from '../resource/tries.verb.ts';
-import { nameUnder, type StepArtifact } from '../resource/step-files.ts';
+import { nameUnder, type StepArtifact } from '../step-files/step-files.ts';
 import { RunId } from '../record/record.model.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { artifactsDir } from '../store-files/paths.store.ts';

@@ -35,9 +35,7 @@ import { problemsSaid, type Unrendered } from '../factory/applied/index.ts';
 import { builtinSettings } from '../factory/settings/declared.verb.ts';
 import { treeDir } from '../factory/applied/applied.store.ts';
 import { filedByAPerson } from '../factory/upgrade/filer.verb.ts';
-import type { Installed } from '../factory/upgrade/installed.ts';
-import { movesPersonOnly } from '../factory/upgrade/person-asked.ts';
-import { installsSaid, personSaid } from '../factory/upgrade/plan-said.verb.ts';
+import { takeoverSaid } from '../factory/upgrade/plan-said.verb.ts';
 import { sourceGiven } from '../template/door/templates.ts';
 import {
   adopted,
@@ -150,29 +148,19 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
  * What `nemia factory adopt --dry-run` previews of a hand-made factory: the plan, what the template installs, whether only a person takes
  * it over, the plan's digest, and the line that takes it over.
  */
-export type AdoptPreview = { kind: 'adopt'; plan: AdoptPlan; installs?: Installed; personOnly?: true; digest: string; line: string };
-
-/**
- * What the takeover `asked` installs, and whether it is a person's alone (`movesPersonOnly`). All the template brings counts as new, a
- * tree already there too: that is the same render, left by a takeover stopped half way.
- */
-const installsOf = ({ factory, render }: Asked) => {
-  const said = installsSaid(factory, [], render);
-  return { said, personOnly: movesPersonOnly([], [], said.installs) };
-};
+export type AdoptPreview = { kind: 'adopt'; plan: AdoptPlan; digest: string; line: string } & ReturnType<typeof takeoverSaid>;
 
 /**
  * `nemia factory adopt <name> --template <name|folder|archive> [--set …] --dry-run` on a factory made from no template: what taking it
  * over would change (`adoptPlan`) — its runs those the run list counts waiting or in flight (`kindOf`) — what the template installs, with
- * whether only a person takes it over (`installsOf`), its digest, and the adopt line; nothing written, and no `--plan` asked. Run with the
+ * whether only a person takes it over (`takeoverSaid`), its digest, and the adopt line; nothing written, and no `--plan` asked. Run with the
  * store's root given (`StoreRoot`). Refused as `takeoverAsked` refuses.
  */
 const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
   const home = yield* StoreRoot;
   const verb = 'nemia factory adopt --dry-run';
   const notDone = 'Nothing was written.';
-  const asked = yield* takeoverAsked(args, verb, notDone);
-  const { factory, source, sets, render, call } = asked;
+  const { factory, source, sets, render, call } = yield* takeoverAsked(args, verb, notDone);
   const read = yield* adoptionAt(home, factory, render, notDone, call);
   const digest = yield* tried(() => planDigest(factory, render, source));
   const summaries = yield* runsSummarized(yield* EngineService, {
@@ -182,9 +170,9 @@ const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
   });
   const open = summaries.filter((r) => runInFactory(factory.name)(r) && kindOf(r) !== 'finished').map((r) => r.id);
   const plan = adoptPlan(factory, read.adoption, open, read.rules, render.dropped);
-  const { said, personOnly } = yield* tried(() => installsOf(asked));
+  const said = yield* tried(() => takeoverSaid(factory, render));
   const line = adoptLine(factory.name, source, sets, digest);
-  return { kind: 'adopt', plan, ...said, ...personSaid(personOnly), digest, line } satisfies AdoptPreview;
+  return { kind: 'adopt', plan, ...said, digest, line } satisfies AdoptPreview;
 });
 
 /** What `nemia factory adopt` wrote: the factory, its file, the template it is now made from, and the tree it runs from. */
@@ -200,9 +188,9 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
   const home = yield* StoreRoot;
   const verb = 'nemia factory adopt';
   const notDone = 'Nothing was taken over.';
-  const asked = yield* takeoverAsked(args, verb, notDone);
-  const { factory, source, render, call } = asked;
-  yield* filedByAPerson((yield* tried(() => installsOf(asked))).personOnly, factory.name, notDone);
+  const { factory, source, render, call } = yield* takeoverAsked(args, verb, notDone);
+  const said = yield* tried(() => takeoverSaid(factory, render));
+  yield* filedByAPerson(said.personOnly === true, factory.name, notDone);
   const remedies = previewFixes({ factory: factory.name, call });
   const plan = textOf(args, 'plan');
   if (plan === undefined)

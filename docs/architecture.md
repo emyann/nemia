@@ -235,8 +235,14 @@ reads otherwise), the builtin rule in force while none is confirmed
 read off the run by a verb (`seenOf`, `src/admission/seen.verb.ts`), and admission gives unasked what the list allows in a run at
 `auto` (`nemia admit --auto <agent>`), naming no agent of its own.
 
-**The store's files are one layer's** (`src/store-files/`): it makes, opens, moves and removes the paths the store keeps, and no
-file outside it hands `fs` one of them (`test/store-paths.test.ts`, with no exception). What the store keeps is of six classes by who writes it, each
+**The store's files are one layer's** (`src/store-files/`): what makes, opens, moves or removes a path the store keeps
+is a function of it, and `test/store-paths.test.ts` refuses a call elsewhere that hands `fs` such a path, no file excepted. The test does not follow
+a path through a parameter, a callback or a loop's variable, and code outside the layer still reaches one so. What writes there: the frozen
+store, which writes, reads and removes `frozen/` (`src/frozen/`); deleting a run, which removes `runs/<id>` (`src/runs/records.store.ts`)
+and its logs under `checks/` (`src/forget/forget.verb.ts`); the import of a kind's files of before, which moves them aside
+(`src/keyspace/import.store.ts`); and a run's place and its installs, inside its worktrees. The rest only looks or reads, as the disk sweep's
+walk, teardown, `nemia prune`, `nemia exec`, the pictures a session is shown and the workflow read from `frozen/` do.
+What the store keeps is of six classes by who writes it, each
 living in one place (`FILE_CLASSES`, drawn in `packages/agent-orchestrator/docs/database.md`). A file a step leaves is a product, and has a
 row under the run: listed level-triggered by `productSweep`, its state moved by one function (`productMove`) and written by one store. A
 folder a run leaves behind (a work folder, a worktree, its installs, a transcript) is a byproduct and has one row, none for a file in it:
@@ -920,7 +926,8 @@ own transaction, so a record that points to a key not live is refused `dangling`
 refused `referenced`. Files are the kind a pointer names: `Uploads` (`src/store-files/uploads.store.ts`, its stand-in `uploadsMemory`) holds
 each as a row of `files` (`namespace`, id), its `digest` sha256 of its bytes, which stay a file under `<root>/files/<namespace>/`,
 written before the record and removed after it, and named by objects' `FilePointer` (OCI's descriptor with the File's id). Its prune lets
-go of a File through the keyspace, so one a live record points to is kept; bytes no row names, which a cut-off upload leaves, are strays the disk sweep finds. A
+go of a File through the keyspace, so one a live record points to is kept; bytes no row names, which a cut-off upload leaves, are strays:
+the disk sweep lets them be for a day after they were last written, says them on the feed, and removes them 7 days after that. A
 store's File records of before it are imported once, each hashed, and moved aside under `<root>/imported/files/`.
 
 **Frozen content** is what a run froze — its workflow folder, its carried folder, its dependencies' plugin and each step's rendered agent folder — kept

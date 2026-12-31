@@ -43,9 +43,11 @@ of its kind, never from an older file that looks alike:
 - **`src/store-files/` makes, opens, moves and removes the paths the store keeps**, and gives each file a step leaves a row. What needs a
   kept path (under `runs/`, `worktrees/`, `checks/`, `caches/`, `clones/`, `frozen/`, `files/`, `inbox/`) is a function of one of its
   stores, which is handed the store's root and names (a run, a step, a digest, an id), never a ready path: `paths.store.ts` the bottom,
-  `step-files`, `run-files`, `frozen-files` and `upload-files` over it. `test/store-paths.test.ts` refuses the call anywhere else, with no
-  exception. A listing is due while the run's `revision` is past its `products_seen` and a folder's step stands past
-  what its row was listed at (`listingDue`), so any write of the run has it looked at, and a second look writes nothing. A test that wants
+  `step-files`, `run-files`, `frozen-files` and `upload-files` over it. `test/store-paths.test.ts` refuses the call in any other file, and excepts
+  none. It does not follow a path through a parameter, a callback or a loop's variable: what still reaches a kept path so is named in
+  `docs/architecture.md` (*The store's files are one layer's*), and is no example to copy.
+  A listing is due while the run's `revision` is past its `products_seen` and a folder's step stands past what its row was listed at
+  (`listingDue`), so any write of the run has it looked at, and a second look writes nothing. A test that wants
   rows writes the files, signs the step off in the record (`handedOff` its own task) and calls `products.list(id)` of the Run door, which
   is a promise (`Effect.runPromise`): it reads the disk off the thread. A read of a step's files goes through `read.verb.ts` there, never
   the folder: a finished run's are answered from the rows, and a run's own read walks no folder of a step at work. A folder a run leaves

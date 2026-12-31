@@ -59,14 +59,15 @@ const canonicalJson = (value: unknown) =>
 /**
  * The id of the task that runs a program of `factory`: the factory's name, the program's, and a digest of everything its task is filed
  * with (`filing`: its harness, its ask, its brief, its folder, its command, its environment and the secrets it is given by name), the
- * conditions it writes, the events it listens to and the factory's generation, so a program whose declaration, factory or filing changed
- * is a new task and the old one is stopped: a daemon upgraded to file a program another way refiles every program already running under
- * the old way.
+ * conditions it writes, the events it listens to, the factory's generation and the names let through to it (`passed`), so a program whose
+ * declaration, factory, filing or environment changed is a new task and the old one is stopped: a daemon upgraded to file a program another
+ * way refiles every program already running under the old way.
  * @param factory The factory's name.
  * @param name The program's name.
  * @param filing The task as the engine is asked to file it, its id aside.
  * @param program The program as the template declares it, whose conditions and events the digest reads.
  * @param generation The factory's generation, or undefined where its file holds none.
+ * @param passed The names of the daemon's variables let through to it (`namesPassed`), in order.
  */
 export const programTaskId = (
   factory: string,
@@ -74,9 +75,10 @@ export const programTaskId = (
   filing: unknown,
   program: Pick<Program, 'writes' | 'listens'>,
   generation: number | undefined,
+  passed: readonly string[],
 ) => {
   const digest = createHash('sha256')
-    .update(canonicalJson([filing, program.writes, program.listens ?? [], generation ?? 1]))
+    .update(canonicalJson([filing, program.writes, program.listens ?? [], generation ?? 1, passed]))
     .digest('hex')
     .slice(0, 8);
   return `${PROGRAM_PREFIX}${factory}-${name}-${digest}`;
@@ -84,16 +86,17 @@ export const programTaskId = (
 
 /**
  * The id of the task that runs a shared program for every factory whose program is the same: the program's name, and a digest of what it
- * runs, its declaration, its carried files and what its process is given. No factory is in it, nor the task's own folder, so a factory
- * that joins or leaves moves nobody else.
+ * runs, its declaration, its carried files, what its process is given and the names let through to it. No factory is in it, nor the task's
+ * own folder, so a factory that joins or leaves moves nobody else.
  * @param name The program's name.
  * @param filing What the task is filed with but the paths of its own folder, which its id names.
  * @param program The program as the template declares it.
  * @param carried The digest of the carried files it runs from.
+ * @param passed The names of the daemon's variables let through to it (`namesPassed`), in order.
  */
-export const sharedTaskId = (name: string, filing: unknown, program: Program, carried: string) =>
+export const sharedTaskId = (name: string, filing: unknown, program: Program, carried: string, passed: readonly string[]) =>
   `${PROGRAM_PREFIX}${name}-${createHash('sha256')
-    .update(canonicalJson([filing, program, carried]))
+    .update(canonicalJson([filing, program, carried, passed]))
     .digest('hex')
     .slice(0, 8)}`;
 

@@ -7,10 +7,11 @@
  * rules cannot carry (`unruledIn`), the label of the choice that allows a held call from now on (`PERMISSION_ALWAYS`), and the folders it
  * reads as its own configuration inside a mounted folder (`configFolderIn`) and what it reads of a folder added beside a session's own
  * (`addedFolderReadsOf`), a memory limit read off its quantity (`memoryBytesOf`, `memoryQuantityRefusal`), and the most of a command's
- * termination message kept (`TERMINATION_MESSAGE_BYTES`), with no Effect and no I/O,
+ * termination message kept (`TERMINATION_MESSAGE_BYTES`), and what a process started for a task inherits of the engine's environment
+ * (`inheritedEnv`), with no Effect and no I/O,
  * so a caller that only judges words imports it from anywhere. It loads the harnesses' vocabulary files, `harness/declaration.ts`,
  * `harness/claude/rules.ts`, `harness/claude/permission-words.ts`, `harness/choices.ts`, `harness/reach.ts`, `harness/config-folders.ts`,
- * `core/memory.ts` and `core/own.ts` alone (`test/vocabulary-door.test.ts`).
+ * `harness/inherited-env.ts`, `core/memory.ts` and `core/own.ts` alone (`test/vocabulary-door.test.ts`).
  */
 export {
   CLAUDE_CONTEXT_TOKENS,
@@ -53,3 +54,5 @@ export type { RecordLeft, RecordPlace } from '../contracts/record-fate.contract.
 export type { TranscriptGone } from '../contracts/transcript-gone.contract.ts';
 export type { Admission, AdmissionAnswer, AdmissionCall } from './harness/admission.ts';
 export { memoryBytesOf, memoryQuantityRefusal } from './core/memory.ts';
+export { inheritedEnv, type Inheriting } from './harness/inherited-env.ts';
+export { withoutTelemetry } from './harness/telemetry.ts';

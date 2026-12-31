@@ -5278,6 +5278,22 @@ with its `run`, and one about a step with its `step` too; the runtime's journal 
 $ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 OTEL_SERVICE_NAME=factory nemia up
 ```
 
+## What a run gets of the daemon's environment
+
+A session, a check, a `nemia exec` and a program do not inherit the daemon's environment. Each gets what any program needs, what its
+harness signs in by (`packages/agent-runtime/README.md`, *What a task's process inherits*), `WF_ROOT`, `NEMIA_DAEMON_START`,
+`NEMIA_ON_INSTALLED` and `MISE_DATA_DIR` (the places' `toolsEnv`), and the names listed in one setting of the service:
+
+- **`NEMIA_PASS_ENV`** — names separated by commas, `JAVA_HOME,DOCKER_HOST`: each reaches every run of every factory, so a token never
+  goes there. Unset, none. A name that is no variable's, one of Nemia's own (`WF_`, `NEMIA_`, `AE_`) or one of its telemetry is said on
+  stderr and left out (`namesPassed`, `src/pass-env/pass-env.ts`).
+
+A token is kept in a Secret, which a step, a check or a program names in its `env:`. `nemia doctor`'s `environment` piece names, never with
+a value, what stays behind: it is missing where a name reads as a credential's, or where a listed name may not pass. A program's task is
+filed under a new id when the names let through change, so it is started again. A machine need's `check:` runs as a program on the host
+does: with those, and with `SSH_AUTH_SOCK` and `DBUS_SESSION_BUS_ADDRESS`, which no session or step's check gets unless they are listed. So
+a need whose check asks the ssh agent can read met where the step finds none.
+
 ## What a pass costs: `wf up --stats` and `wf passes`
 
 Every pass is measured as it runs, phase by phase (`src/meter/tally.store.ts` counts, `src/meter/meter.ts` composes and words it), and what it cost is

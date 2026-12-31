@@ -19,7 +19,8 @@ import { ownBytesOf } from '../../core/own-bytes.ts';
 import { replaceFile } from '../../core/replace.ts';
 import type { HarnessArgs } from '../args.ts';
 import { claudeConfigFile, claudeHome, claudeSeeded } from './trust.ts';
-import { settingsObject } from './vocabulary.ts';
+import { CLAUDE_INHERITS, settingsObject } from './vocabulary.ts';
+import { inheritedEnv } from '../inherited-env.ts';
 
 /** The needs-auth cache's file name, inside a config folder. */
 const NEEDS_AUTH_CACHE = 'mcp-needs-auth-cache.json';
@@ -30,6 +31,13 @@ const NEEDS_AUTH_CACHE = 'mcp-needs-auth-cache.json';
  * `~/.claude` included, names another item.
  */
 const credentialsPlace = () => process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR || process.env.CLAUDE_CONFIG_DIR || '';
+
+/**
+ * What a Claude Code session started from this process inherits of its environment (`inheritedEnv`): the one environment a held session, a
+ * state read and a sign-in are laid over, read at call time.
+ * @param allowed The names the engine's caller let through (`EngineOptions.inherits`); none where absent.
+ */
+export const claudeInherited = (allowed?: readonly string[]) => inheritedEnv(process.env, { harness: CLAUDE_INHERITS, allowed });
 
 /** Where the engine's own Claude Code keeps its credentials file: the store every folder shares, read at call time. */
 export const claudeCredentialsHome = () => credentialsPlace() || claudeHome();

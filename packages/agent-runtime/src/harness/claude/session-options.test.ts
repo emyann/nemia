@@ -73,7 +73,7 @@ describe('attachedOptions: a rich task is fenced on the SDK’s own options, eac
   let given!: ReturnType<typeof attachedOptions>;
   beforeAll(() => {
     const t = teardowns();
-    given = attachedOptions(RICH);
+    given = attachedOptions(RICH, process.env);
     return t.end;
   });
   const s = story(test);
@@ -120,7 +120,7 @@ describe('attachedOptions: a rich task is fenced on the SDK’s own options, eac
     assert.deepEqual(given.settingSources, ['project']);
     assert.equal(given.extraArgs?.worktree, 'tree');
     assert.equal(
-      attachedOptions({ name: 'ae/t-abc/2', brief: 'b', cwd: '/r', config: { worktree: true } }).extraArgs?.worktree,
+      attachedOptions({ name: 'ae/t-abc/2', brief: 'b', cwd: '/r', config: { worktree: true } }, process.env).extraArgs?.worktree,
       'ae-t-abc-2',
       'a worktree the task did not name is named after the session',
     );
@@ -176,11 +176,15 @@ const ROWS: { name: string; check: () => void }[] = [
   {
     name: 'a task that closes its skills is given exactly those on `Options.skills`, and one that does not is left Claude Code’s own set',
     check: () => {
-      const closed = attachedOptions({ ...RICH, config: { ...RICH.config, enabledSkills: ['plug:review', 'plug:ship'] } });
+      const closed = attachedOptions({ ...RICH, config: { ...RICH.config, enabledSkills: ['plug:review', 'plug:ship'] } }, process.env);
       assert.deepEqual(closed.skills, ['plug:review', 'plug:ship']);
-      assert.deepEqual(attachedOptions({ ...RICH, config: { ...RICH.config, enabledSkills: [] } }).skills, [], 'none at all');
+      assert.deepEqual(attachedOptions({ ...RICH, config: { ...RICH.config, enabledSkills: [] } }, process.env).skills, [], 'none at all');
       for (const open of [RICH, { ...RICH, config: { ...RICH.config, enabledSkills: 'default' as const } }]) {
-        assert.equal(Object.hasOwn(attachedOptions(open), 'skills'), false, "left out, which is Claude Code's own set, never 'all'");
+        assert.equal(
+          Object.hasOwn(attachedOptions(open, process.env), 'skills'),
+          false,
+          "left out, which is Claude Code's own set, never 'all'",
+        );
       }
     },
   },
@@ -189,16 +193,20 @@ const ROWS: { name: string; check: () => void }[] = [
     check: () => {
       const bare = scratch('ae-session-options-tools-');
       const unserved = { name: 'ae/t/1', brief: 'work', cwd: bare };
-      assert.deepEqual(attachedOptions({ ...unserved, config: { tools: ['Read'] } }).tools, ['Read'], 'no server: nothing to defer');
       assert.deepEqual(
-        attachedOptions({ ...RICH, config: { ...RICH.config, tools: ['ToolSearch', 'Read'] } }).tools,
+        attachedOptions({ ...unserved, config: { tools: ['Read'] } }, process.env).tools,
+        ['Read'],
+        'no server: nothing to defer',
+      );
+      assert.deepEqual(
+        attachedOptions({ ...RICH, config: { ...RICH.config, tools: ['ToolSearch', 'Read'] } }, process.env).tools,
         ['ToolSearch', 'Read'],
         'a list that names it already is left as it is',
       );
-      const open = attachedOptions({ ...RICH, config: { ...RICH.config, tools: undefined } });
+      const open = attachedOptions({ ...RICH, config: { ...RICH.config, tools: undefined } }, process.env);
       assert.equal(Object.hasOwn(open, 'tools'), false, "no list is Claude Code's own set, which has ToolSearch already");
       assert.deepEqual(
-        attachedOptions({ ...RICH, config: { ...RICH.config, disallowedTools: ['ToolSearch'] } }).disallowedTools,
+        attachedOptions({ ...RICH, config: { ...RICH.config, disallowedTools: ['ToolSearch'] } }, process.env).disallowedTools,
         ['ToolSearch', 'Edit(//ro/**)'],
         'a task that denies it keeps its deny, which wins over the list',
       );
@@ -207,10 +215,13 @@ const ROWS: { name: string; check: () => void }[] = [
   {
     name: 'a mount the task’s own rules rule is an added folder given neither the allow of a writable mount nor the deny of a read-only one',
     check: () => {
-      const given = attachedOptions({
-        ...RICH,
-        config: { ...RICH.config, mounts: [...(RICH.config?.mounts ?? []), { path: '/ws', readOnly: false, ruled: true }] },
-      });
+      const given = attachedOptions(
+        {
+          ...RICH,
+          config: { ...RICH.config, mounts: [...(RICH.config?.mounts ?? []), { path: '/ws', readOnly: false, ruled: true }] },
+        },
+        process.env,
+      );
       assert.deepEqual(given.additionalDirectories, ['/ro', '/rw', '/ws']);
       assert.equal(
         given.allowedTools?.some((rule) => rule.includes('//ws')),
@@ -230,10 +241,10 @@ const ROWS: { name: string; check: () => void }[] = [
         { path: '/srv/b', readOnly: true, backendOnly: true as const },
       ];
       assert.deepEqual(
-        attachedOptions({ ...RICH, config: { ...RICH.config, mounts: [...(RICH.config?.mounts ?? []), ...mounts] } }),
-        attachedOptions(RICH),
+        attachedOptions({ ...RICH, config: { ...RICH.config, mounts: [...(RICH.config?.mounts ?? []), ...mounts] } }, process.env),
+        attachedOptions(RICH, process.env),
       );
-      const alone = attachedOptions({ name: 'ae/t/1', brief: 'work', cwd: CWD, config: { mounts } });
+      const alone = attachedOptions({ name: 'ae/t/1', brief: 'work', cwd: CWD, config: { mounts } }, process.env);
       assert.equal(Object.hasOwn(alone, 'additionalDirectories'), false);
     },
   },
@@ -245,20 +256,23 @@ const ROWS: { name: string; check: () => void }[] = [
         github: { type: 'http' as const, url: 'https://api.githubcopilot.com/mcp/', headers: { 'X-MCP-Readonly': 'false' } },
         other: { type: 'http' as const, url: 'https://other.example/mcp' },
       };
-      const given = attachedOptions({
-        name: 'ae/t/1',
-        brief: 'work',
-        cwd: bare,
-        config: { mcp },
-        mcpTokenFiles: { github: '/store/github.json' },
-      });
+      const given = attachedOptions(
+        {
+          name: 'ae/t/1',
+          brief: 'work',
+          cwd: bare,
+          config: { mcp },
+          mcpTokenFiles: { github: '/store/github.json' },
+        },
+        process.env,
+      );
       assert.deepEqual(given.mcpServers, {
         github: { ...mcp.github, headersHelper: `'${process.execPath}' '${MCP_HEADERS_BIN}' '/store/github.json'` },
         other: mcp.other,
       });
       assert.equal(JSON.stringify(given.mcpServers).includes('Authorization'), false);
       assert.deepEqual(
-        attachedOptions({ name: 'ae/t/1', brief: 'work', cwd: bare, config: { mcp } }).mcpServers,
+        attachedOptions({ name: 'ae/t/1', brief: 'work', cwd: bare, config: { mcp } }, process.env).mcpServers,
         mcp,
         'no token file, no helper',
       );
@@ -268,7 +282,7 @@ const ROWS: { name: string; check: () => void }[] = [
     name: 'a task with no server of its own is given no servers at all, and no file is written for it',
     check: () => {
       const bare = scratch('ae-session-options-bare-');
-      const given = attachedOptions({ name: 'ae/t/1', brief: 'work', cwd: bare });
+      const given = attachedOptions({ name: 'ae/t/1', brief: 'work', cwd: bare }, process.env);
       assert.equal(given.mcpServers, undefined, 'absent, not an empty map: there is nothing to name');
       assert.equal(given.strictMcpConfig, true, 'still strict: no server is loaded for it either way');
       assert.deepEqual(fs.readdirSync(bare), [], 'and the options write no file: the servers are a value now');
@@ -282,11 +296,14 @@ const ROWS: { name: string; check: () => void }[] = [
       const linked = path.join(handed, 'link');
       fs.symlinkSync(claudeFolderOf(undefined), linked);
       const daysOf = (harnessFolder?: string, sessionFolder?: string) => {
-        const { settings } = attachedOptions({
-          ...RICH,
-          config: { claude, ...(harnessFolder ? { harnessFolder } : {}) },
-          ...(sessionFolder ? { sessionFolder } : {}),
-        });
+        const { settings } = attachedOptions(
+          {
+            ...RICH,
+            config: { claude, ...(harnessFolder ? { harnessFolder } : {}) },
+            ...(sessionFolder ? { sessionFolder } : {}),
+          },
+          process.env,
+        );
         assert.ok(settings && typeof settings === 'object');
         return settings.cleanupPeriodDays;
       };
@@ -298,20 +315,20 @@ const ROWS: { name: string; check: () => void }[] = [
     name: 'a task with systemPromptFile is given that file’s text in place of Claude Code’s prompt',
     check: () =>
       assert.equal(
-        attachedOptions(withClaude({ systemPromptFile: REPLACE })).systemPrompt,
+        attachedOptions(withClaude({ systemPromptFile: REPLACE }), process.env).systemPrompt,
         'you are nobody Claude Code knows',
         'the text alone replaces the preset, as `--system-prompt-file` replaced Claude Code’s prompt',
       ),
   },
   {
     name: 'a task naming no prompt file still asks for the bare preset: the SDK sends an empty system prompt when it is unasked',
-    check: () => assert.deepEqual(attachedOptions(withClaude({})).systemPrompt, { type: 'preset', preset: 'claude_code' }),
+    check: () => assert.deepEqual(attachedOptions(withClaude({}), process.env).systemPrompt, { type: 'preset', preset: 'claude_code' }),
   },
   {
     name: 'an appended prompt file named relatively is read from the session’s own cwd, as Claude Code read the flag’s path',
     check: () =>
       assert.deepEqual(
-        attachedOptions(withClaude({ appendSystemPromptFile: 'beside.md' })).systemPrompt,
+        attachedOptions(withClaude({ appendSystemPromptFile: 'beside.md' }), process.env).systemPrompt,
         { type: 'preset', preset: 'claude_code', append: 'you are the agent beside the work' },
         'the file in the task’s cwd, never one beside whatever process the engine runs in',
       ),
@@ -319,23 +336,27 @@ const ROWS: { name: string; check: () => void }[] = [
   {
     name: 'and the same for the prompt that replaces Claude Code’s own',
     check: () =>
-      assert.equal(attachedOptions(withClaude({ systemPromptFile: 'beside.md' })).systemPrompt, 'you are the agent beside the work'),
+      assert.equal(
+        attachedOptions(withClaude({ systemPromptFile: 'beside.md' }), process.env).systemPrompt,
+        'you are the agent beside the work',
+      ),
   },
   {
     name: 'REFUSED: a task giving both prompt files, naming both keys',
-    check: () => assert.throws(() => attachedOptions(withClaude({ appendSystemPromptFile: APPEND, systemPromptFile: REPLACE }))),
+    check: () =>
+      assert.throws(() => attachedOptions(withClaude({ appendSystemPromptFile: APPEND, systemPromptFile: REPLACE }), process.env)),
   },
   {
     name: 'REFUSED: a prompt file that cannot be read, naming the key and the path',
     check: () => {
       const absent = path.join(CWD, 'not-there.md');
-      assert.throws(() => attachedOptions(withClaude({ appendSystemPromptFile: absent })));
+      assert.throws(() => attachedOptions(withClaude({ appendSystemPromptFile: absent }), process.env));
     },
   },
   {
     name: 'a task whose settings are a file’s path keeps the window as a flag: the runtime rewrites no settings file',
     check: () => {
-      const given = attachedOptions(withClaude({ settings: '/a/settings.json', appendSystemPromptFile: APPEND }));
+      const given = attachedOptions(withClaude({ settings: '/a/settings.json', appendSystemPromptFile: APPEND }), process.env);
       assert.equal(given.settings, '/a/settings.json', 'the path as given, as `auto-memory.test.ts` holds for the settings themselves');
       assert.equal(given.extraArgs?.autocompact, '200000', 'and the window on the one flag left that reaches it');
     },
@@ -344,10 +365,10 @@ const ROWS: { name: string; check: () => void }[] = [
     name: "a task's settings holding autoMode reach the SDK's settings whole, in order, and one that says none gives no such key",
     check: () => {
       const autoMode = { allow: ['$defaults', 'Running the tests is routine'], environment: ['$defaults', 'A sandbox'] };
-      const given = attachedOptions(withClaude({ settings: JSON.stringify({ autoMode }), appendSystemPromptFile: APPEND }));
+      const given = attachedOptions(withClaude({ settings: JSON.stringify({ autoMode }), appendSystemPromptFile: APPEND }), process.env);
       assert.ok(given.settings && typeof given.settings === 'object');
       assert.deepEqual(given.settings.autoMode, autoMode);
-      const none = attachedOptions(withClaude({ settings: '{}', appendSystemPromptFile: APPEND }));
+      const none = attachedOptions(withClaude({ settings: '{}', appendSystemPromptFile: APPEND }), process.env);
       assert.ok(none.settings && typeof none.settings === 'object');
       assert.equal('autoMode' in none.settings, false);
     },
@@ -356,7 +377,7 @@ const ROWS: { name: string; check: () => void }[] = [
     name: "a task's settings holding attribution (a factory's harness setting) reach the SDK's settings unchanged, beside auto-memory off",
     check: () => {
       const attribution = { commit: '', pr: '' };
-      const given = attachedOptions(withClaude({ settings: JSON.stringify({ attribution }), appendSystemPromptFile: APPEND }));
+      const given = attachedOptions(withClaude({ settings: JSON.stringify({ attribution }), appendSystemPromptFile: APPEND }), process.env);
       assert.ok(given.settings && typeof given.settings === 'object');
       assert.deepEqual([given.settings.attribution, given.settings.autoMemoryEnabled], [attribution, false]);
     },
@@ -364,10 +385,13 @@ const ROWS: { name: string; check: () => void }[] = [
   {
     name: "Code Mode asked in config.claude is the settings' env, never a flag or the process environment, and a closed tools list gains REPL",
     check: () => {
-      const given = attachedOptions({
-        ...RICH,
-        config: { tools: ['Read'], claude: { codeMode: true, settings: JSON.stringify({ env: { KEPT: '1' } }) } },
-      });
+      const given = attachedOptions(
+        {
+          ...RICH,
+          config: { tools: ['Read'], claude: { codeMode: true, settings: JSON.stringify({ env: { KEPT: '1' } }) } },
+        },
+        process.env,
+      );
       assert.ok(given.settings && typeof given.settings === 'object');
       assert.deepEqual(given.settings.env, { KEPT: '1', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' });
       assert.ok(Array.isArray(given.tools) && given.tools.includes('REPL'));
@@ -378,10 +402,13 @@ const ROWS: { name: string; check: () => void }[] = [
   {
     name: "a variable of config.claude.env, one the runtime has never heard of, is the settings' env, and Code Mode's lies over it",
     check: () => {
-      const given = attachedOptions({
-        ...RICH,
-        config: { claude: { env: { SOME_HARNESS_SWITCH: '1' }, codeMode: true, settings: JSON.stringify({ env: { KEPT: '1' } }) } },
-      });
+      const given = attachedOptions(
+        {
+          ...RICH,
+          config: { claude: { env: { SOME_HARNESS_SWITCH: '1' }, codeMode: true, settings: JSON.stringify({ env: { KEPT: '1' } }) } },
+        },
+        process.env,
+      );
       assert.ok(given.settings && typeof given.settings === 'object');
       assert.deepEqual(given.settings.env, { KEPT: '1', SOME_HARNESS_SWITCH: '1', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' });
       assert.equal('env' in (given.extraArgs ?? {}), false);
@@ -391,7 +418,7 @@ const ROWS: { name: string; check: () => void }[] = [
   {
     name: 'a task that does not ask for Code Mode carries nothing of it',
     check: () => {
-      const given = attachedOptions({ ...RICH, config: { tools: ['Read'], claude: { appendSystemPromptFile: APPEND } } });
+      const given = attachedOptions({ ...RICH, config: { tools: ['Read'], claude: { appendSystemPromptFile: APPEND } } }, process.env);
       assert.ok(given.settings && typeof given.settings === 'object');
       assert.equal('env' in given.settings, false);
       assert.equal(Array.isArray(given.tools) && given.tools.includes('REPL'), false);
@@ -399,7 +426,7 @@ const ROWS: { name: string; check: () => void }[] = [
   },
   {
     name: 'REFUSED: a flag of config.claude given twice, naming the flag',
-    check: () => assert.throws(() => attachedOptions({ ...RICH, config: { claude: { mcpDebug: ['a', 'b'] } } })),
+    check: () => assert.throws(() => attachedOptions({ ...RICH, config: { claude: { mcpDebug: ['a', 'b'] } } }, process.env)),
   },
 ];
 
@@ -421,7 +448,7 @@ describe("attachedOptions: a task's harness folder is the session's config folde
     const before = process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR;
     process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR = '/engine/store';
     try {
-      const env = attachedOptions(spawn({ harnessFolder: FOLDER })).env;
+      const env = attachedOptions(spawn({ harnessFolder: FOLDER }), process.env).env;
       assert.equal(env?.CLAUDE_CONFIG_DIR, FOLDER);
       assert.equal(env?.CLAUDE_SECURESTORAGE_CONFIG_DIR, '/engine/store');
     } finally {
@@ -430,14 +457,14 @@ describe("attachedOptions: a task's harness folder is the session's config folde
     }
   });
   test("a task with none is given the engine's own environment and no variable of the runtime's", () => {
-    const given = attachedOptions(spawn(undefined)).env ?? {};
+    const given = attachedOptions(spawn(undefined), process.env).env ?? {};
     assert.equal(given.CLAUDE_CONFIG_DIR, process.env.CLAUDE_CONFIG_DIR);
     assert.equal(given.CLAUDE_SECURESTORAGE_CONFIG_DIR, process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR);
   });
 });
 
 test("a spawn's secret environment is in the session's environment, and in no settings or flag", () => {
-  const options = attachedOptions({ ...RICH, secretEnv: { SECRET_VARIABLE: 'the-secret-value' } });
+  const options = attachedOptions({ ...RICH, secretEnv: { SECRET_VARIABLE: 'the-secret-value' } }, process.env);
   assert.equal(options.env?.SECRET_VARIABLE, 'the-secret-value');
   const rest = { ...options, env: undefined };
   assert.equal(JSON.stringify(rest).includes('the-secret-value'), false);

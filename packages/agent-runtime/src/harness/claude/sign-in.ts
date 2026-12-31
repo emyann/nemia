@@ -89,16 +89,16 @@ const askedIn = (executable: string, cwd: string | undefined, env: NodeJS.Proces
 };
 
 /**
- * Asks `<executable> auth status` in the session's working root and environment — the engine's, less its telemetry, under the session's
+ * Asks `<executable> auth status` in the session's working root and environment — what it inherits, under the session's
  * config folder, freshly made where it is walled, so no file a session wrote answers (`claudeFolderEnv`), and its own `config.env`,
  * where a token given to the session is — as the user the engine runs as, bounded by `ms`.
  */
-const askClaudeSignIn = (executable: string, r: SpawnRequest, ms: number) =>
+const askClaudeSignIn = (executable: string, r: SpawnRequest, inherited: NodeJS.ProcessEnv, ms: number) =>
   askedIn(
     executable,
     r.cwd,
     {
-      ...withoutTelemetry(process.env),
+      ...inherited,
       ...claudeFolderEnv(r.sessionFolder ?? r.config?.harnessFolder, r.credentialsFolder),
       ...r.config?.env,
       ...r.secretEnv,
@@ -128,19 +128,21 @@ export const claudeSignIn = (env: NodeJS.ProcessEnv, ms: number = CLAUDE_SIGN_IN
  * that does not start or answers neither way, nothing is refused, and the spawn fails in its own words as before. An ask with no
  * answer within `ms` refuses, saying so: the sign-in is unknown, and a Claude Code that hangs would hang the session too.
  * @param r The spawn request, whose working root and `config.env` the ask runs under.
+ * @param inherited What the session inherits of the engine's environment, which the ask runs over, so it sees what the session will.
  * @param executable The engine's Claude Code; absent where it names none.
  * @param ms How long the ask is given to answer, in ms; `CLAUDE_SIGN_IN_MS` unless given.
  * @param harnessBin The folder a Claude Code is looked for in where neither `executable` nor the variable names one.
  */
 export const claudeSignedOutRefusal = (
   r: SpawnRequest,
+  inherited: NodeJS.ProcessEnv,
   executable: string | undefined,
   ms: number = CLAUDE_SIGN_IN_MS,
   harnessBin?: string,
 ) => {
   const claude = claudeExecutableOf(executable ?? process.env.AE_CLAUDE_EXECUTABLE, harnessBin);
   if (claude === undefined) return undefined;
-  const { ask, status } = askClaudeSignIn(claude, r, ms);
+  const { ask, status } = askClaudeSignIn(claude, r, inherited, ms);
   const judged = claudeSignInOf(ask);
   const signIn = `Make a token with \`${CLAUDE_SIGN_IN.maker}\` and give it to the engine as \`${CLAUDE_SIGN_IN.variable}\`, which it reads when it starts, or sign in with \`${CLAUDE_SIGN_IN.login}\`, as the user the engine runs as; then try again.`;
   if (judged === 'signed-out') {

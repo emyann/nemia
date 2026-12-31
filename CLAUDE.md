@@ -98,8 +98,9 @@ holds what every change needs.
 - A change to tests alone shows that no source file's coverage dropped: `node tools/coverage/record.ts <package-dir> --out
   before.json` before it and `after.json` after, then `node tools/coverage/compare.ts before.json after.json`, which exits 1 naming
   each file whose hit lines or branches fell; records on each side of a `--` say apart, as varying, a line they disagree on. A session's measure, never run by the suite or CI: it runs the package's whole suite with Vitest's v8 coverage (`@vitest/coverage-v8`).
-- **A run's checks inherit the daemon's environment** (`WF_MAX_CONCURRENT=50` on the owner's machine): a test that relies on a default
-  passes there and fails by hand. All of it but the telemetry, which the runtime takes out of every child that is no session, and the
+- **A run's checks inherit an allow list of the daemon's environment** (`inheritedEnv`, `packages/agent-runtime/src/harness/inherited-env.ts`),
+  with the names `NEMIA_PASS_ENV` lists: a test that needs another variable sets it itself. A daemon on a release before that hands a run
+  all of its environment but the telemetry, so until the live one runs it the test seats still drop the
   daemon's per-session variables (`WF_SESSION_TOKEN`, `WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`, `WF_CHECK_MEMORY_REQUEST`,
   `WF_MEMORY_RESERVED`, `WF_CGROUP_PARENT`) and its serving ones (`NEMIA_BIND`, `WF_EXPOSED`, `WF_SERVED_NAMES`, which a server's unit sets): the four test seats
   (`packages/agent-orchestrator/test/ambient.ts`, `apps/api/test/harness.ts`, `apps/cli/test/ambient.ts`, which each cli spawn's

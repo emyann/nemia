@@ -14,7 +14,7 @@ import { DEFAULT_HARNESSES } from './default-harnesses.ts';
 import { memoryBytesOf, memoryQuantityRefusal } from '../core/memory.ts';
 import { machineMemory, sliceFolderOf, sliceMemoryOf, type MachineReading } from './machine.ts';
 import type { TaskResources } from '../core/domain.ts';
-import { detachedOps, type HarnessSpec } from '../harness/detached/detached.ts';
+import { detachedOps, type DetachedOptions, type HarnessSpec } from '../harness/detached/detached.ts';
 import { hasHome, ownHomeOps } from '../harness/detached/own-home.ts';
 import { CAPABILITIES } from '../harness/declaration.ts';
 import { CLAUDE_DECLARATION } from '../harness/claude/vocabulary.ts';
@@ -258,6 +258,13 @@ export type EngineOptions = {
    */
   harnessBin?: string;
   /**
+   * The names of this process's environment let through to every process a task starts, whatever its harness, as an administrator lists
+   * them in systemd's `PassEnvironment=`: beside them a process inherits what any program needs and what its harness signs in by, and
+   * nothing else (`inheritedEnv`). An unset one is ignored, and the telemetry's never pass. Carried by the runners and never by a task, so
+   * none is journalled. Absent: none.
+   */
+  inherits?: readonly string[];
+  /**
    * The engines that hold the sessions this one only reads, by the harness each holds: for each, a function asked at every follow
    * of that harness's sessions, answering the card that engine served on its own port (`Served.cards`), as the JSON it answered, or
    * `undefined` for a harness no one holds now. Given a card, this engine's `follow` of that session is dialled on that port
@@ -464,6 +471,8 @@ type RunnersGiven = {
   claudeExecutable?: string;
   /** The folder each harness's program is looked for in first, at every spawn (`EngineOptions.harnessBin`). */
   harnessBin?: string;
+  /** The names of the engine's environment let through to every process a task starts (`EngineOptions.inherits`). */
+  inherits?: readonly string[];
   /** Where each session runs, chosen at each start (`chosenBackend`). Absent: the host's, in the user manager's own slice. */
   backend?: Backend;
   /** Where a privileged harness's tasks run (`Privileged`), the host's backend. Absent: the host's, in the user manager's own slice. */
@@ -483,7 +492,7 @@ export const runnersOf = (harnesses: Record<string, HarnessConfig>, given: Runne
   const backend = given.backend ?? host;
   return Object.fromEntries(
     Object.entries(harnesses).map(([name, h]) => {
-      const ops = runnerOf(name, h, given, isSpec(h) && h.privileged ? host : backend);
+      const ops = runnerOf(name, h, given, host, backend);
       const handed = secreted(tokened(ops, given.root), given.secrets);
       return [name, given.telemetry ? telemetered(handed, given.telemetry) : handed] satisfies [string, RunnerOps];
     }),
@@ -498,17 +507,21 @@ export const runnersOf = (harnesses: Record<string, HarnessConfig>, given: Runne
 export const specIn = (h: HarnessSpec, harnessBin: string | undefined) => (harnessBin && h.inHarnessBin ? h.inHarnessBin(harnessBin) : h);
 
 /** The runner of the spec `h`: one whose walled sessions have a home of their own hands them it. */
-const specOps = (h: HarnessSpec, root: string, backend: Backend) =>
-  hasHome(h) ? ownHomeOps(h, root, { backend }) : detachedOps(h, root, { backend });
+const specOps = (h: HarnessSpec, root: string, options: DetachedOptions) =>
+  hasHome(h) ? ownHomeOps(h, root, options) : detachedOps(h, root, options);
 
-/** The harness `h`, configured under `name`, as the seam's value, a spec's program looked for as `specIn` says. */
-const runnerOf = (name: string, h: HarnessConfig, given: RunnersGiven, backend: Backend) => {
-  const { root, credentials, missingCredential, harnessBin } = given;
+/**
+ * The harness `h`, configured under `name`, as the seam's value, a spec's program looked for as `specIn` says: a privileged one's tasks
+ * run on `host`, every other's on `backend`.
+ */
+const runnerOf = (name: string, h: HarnessConfig, given: RunnersGiven, host: Backend, backend: Backend) => {
+  const { root, credentials, missingCredential, harnessBin, inherits } = given;
+  const onHost = isSpec(h) && h.privileged === true;
   return (
     h === 'claude'
       ? claudeOf(given, backend)
       : isSpec(h)
-        ? specOps(specIn(h, harnessBin), root, backend)
+        ? specOps(specIn(h, harnessBin), root, { backend: onHost ? host : backend, onHost, ...(inherits ? { inherits } : {}) })
         : isRemote(h)
           ? remoteOps(name, h, root, credentials, undefined, { missingCredential })
           : h
@@ -516,12 +529,13 @@ const runnerOf = (name: string, h: HarnessConfig, given: RunnersGiven, backend: 
 };
 
 /** Claude Code's runner, built from what `runnersOf` is given. */
-const claudeOf = ({ root, attached, claudeExecutable, harnessBin }: RunnersGiven, backend: Backend) =>
+const claudeOf = ({ root, attached, claudeExecutable, harnessBin, inherits }: RunnersGiven, backend: Backend) =>
   claudeCodeOps(
     {
       root,
       ...(claudeExecutable ? { claudeExecutable } : {}),
       ...(harnessBin ? { harnessBin } : {}),
+      ...(inherits ? { inherits } : {}),
       backend,
     },
     attached,
@@ -720,7 +734,8 @@ const harnessConfigRefusalOf = (name: string, h: HarnessConfig) => {
  * word other than `'claude'`, or brought as
  * an object whose `pool` is not a name; a spec whose `can` cannot be read, or that carries a boolean `can` replaced (`specRefusalOf`);
  * a remote agent's entry `remoteConfigRefusal` refuses, its `pool` aside; a `holder` entry `holderRefusal` refuses; an
- * `unschedulable`, a `credentials` or a `missingCredential` that is not a function; and a `telemetry` that names no collector.
+ * `unschedulable`, a `credentials` or a `missingCredential` that is not a function; an `inherits` that is no list of text;
+ * and a `telemetry` that names no collector.
  * @param options The engine's options as handed in, its `root` aside.
  */
 export const optionsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
@@ -753,8 +768,14 @@ export const optionsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
   if (options.missingCredential !== undefined && typeof options.missingCredential !== 'function') {
     return '`missingCredential` is a function, `(scheme, agentUrl, harness) => words`: give one, or leave it out.';
   }
-  return telemetryRefusalOf(options.telemetry);
+  return inheritsRefusalOf(options.inherits) ?? telemetryRefusalOf(options.telemetry);
 };
+
+/** Why `inherits` is no list of names let through to a task's processes, or `undefined`: anything but an array of text. */
+const inheritsRefusalOf = (inherits: unknown) =>
+  inherits === undefined || (Array.isArray(inherits) && inherits.every((name) => typeof name === 'string'))
+    ? undefined
+    : "`inherits` is a list of the names of this process's variables to let through to every task, like `['JAVA_HOME']`: give one, or leave it out.";
 
 /**
  * The machine an engine over `options` admits against, as one pass reads it (`AdmissionRule.machine`): its `machine`'s reading, else

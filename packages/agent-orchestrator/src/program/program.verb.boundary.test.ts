@@ -6,13 +6,14 @@
  * runtime's host backend does on a host that makes no scope, the program starts bare; and it goes before the steps and checks that wait
  * for memory (`PROGRAM_PRIORITY`). And, on the runtime's own program harness, a program finds what it kept in its state folder after a
  * restart and an upgrade, and one stopped on request runs again under its own id once declared again, by a daemon started since; one
- * started again holds the value its Secret has then, its process started once the one before it has ended. A
+ * started again holds the value its Secret has then, its process started once the one before it has ended; and a program's environment
+ * holds what it declares and what is let through, and nothing else of the daemon's. A
  * boundary test: the engine's stand-in has no pass that admits, and files an id twice.
  */
 import { secretsStandIn } from '../../test/promised.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { Engine as RuntimeEngine, type Sighting } from 'agent-runtime';
@@ -96,8 +97,13 @@ const engineAt = (root: string, env: Env, h: AsyncRunner) => {
  * The runtime's own engine at `root` on its own program harness, whose programs are real processes.
  * @param root The store's root.
  * @param secrets What answers a secret a task names, a stand-in's where left out.
+ * @param inherits The names of this process's environment let through, none where left out.
  */
-const programEngine = (root: string, secrets: NonNullable<Parameters<typeof RuntimeEngine.layer>[0]>['secrets'] = secretsStandIn) => {
+const programEngine = (
+  root: string,
+  secrets: NonNullable<Parameters<typeof RuntimeEngine.layer>[0]>['secrets'] = secretsStandIn,
+  inherits: readonly string[] = [],
+) => {
   const env: Env = {
     ...process.env,
     WF_ROOT: root,
@@ -110,6 +116,7 @@ const programEngine = (root: string, secrets: NonNullable<Parameters<typeof Runt
   return engineOf(
     RuntimeEngine.layer({
       secrets,
+      inherits,
       root: path.join(root, 'engine'),
       harnesses: { program: HARNESSES.program },
       defaultHarness: 'program',
@@ -389,3 +396,41 @@ test(
     );
   },
 );
+
+test('a program gets the variables it declares and those let through, and no other of the daemon’s', WAITED, async (t) => {
+  vi.stubEnv('DAEMON_OWN', 'left');
+  vi.stubEnv('DAEMON_ALLOWED', 'let through');
+  const root = fs.realpathSync(scratch('wf-programs-inherits-'));
+  const e = programEngine(root, secretsStandIn, ['DAEMON_ALLOWED']);
+  const names = path.join(root, 'factories/mill/state/reader/names');
+  const run =
+    'env | cut -d= -f1 > "$STATE_DIRECTORY/names.part"; mv "$STATE_DIRECTORY/names.part" "$STATE_DIRECTORY/names"; exec sleep 600';
+  const programs = { reader: { run, writes: [], env: { DECLARED: 'said' } } };
+  const mill = { ...listed('mill'), tree: root, programs } as FactoryListing;
+  await beatOn(root, e, [mill]);
+  const given = await until(
+    t,
+    async () => {
+      await Effect.runPromise(e.tick());
+      return fs.existsSync(names) && fs.readFileSync(names, 'utf8').trim().split('\n');
+    },
+    () => 'the program wrote the names it was given',
+    { everyMs: 100 },
+  );
+  const asked = ['PATH', 'DECLARED', 'WF_SESSION_TOKEN', 'DAEMON_ALLOWED', 'DAEMON_OWN'];
+  assert.deepEqual(
+    asked.filter((name) => given.includes(name)),
+    asked.slice(0, -1),
+  );
+  const [task] = programsKept(root);
+  await beatOn(root, e, []);
+  await until(
+    t,
+    async () => {
+      await Effect.runPromise(e.tick());
+      return (await Effect.runPromise(e.view(task?.id ?? ''))).phase === 'stopped';
+    },
+    () => 'the program stopped',
+    { everyMs: 100 },
+  );
+});

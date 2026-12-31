@@ -20,8 +20,7 @@ import { query, type McpServerStatus, type Options } from '@anthropic-ai/claude-
 import { mcpServerOf } from './mcp.ts';
 import { withTokenHelpers } from './mcp-token.ts';
 import type { RemoteMcpServer } from './seam.ts';
-import { withoutTelemetry } from './telemetry.ts';
-import { claudeFolderEnv, claudeFolderOf, forgetHeldNeedsAuth } from './claude/folder.ts';
+import { claudeFolderEnv, claudeFolderOf, claudeInherited, forgetHeldNeedsAuth } from './claude/folder.ts';
 import { claudeConfigFile, claudeTrust } from './claude/trust.ts';
 import path from 'node:path';
 
@@ -107,6 +106,7 @@ export type McpStatusAsk = (
   executable: string | undefined,
   stop: AbortSignal,
   folder?: string,
+  inherits?: readonly string[],
 ) => Promise<readonly McpServerStatus[]>;
 
 /** `cwd` trusted in the harness folder's own file, a help and no need: where the file cannot be written the session is asked as it is. */
@@ -122,8 +122,8 @@ const trustedUnder = (cwd: string, folder: string) => {
  * The real ask: one `query()` in this process, the servers on `Options.mcpServers` and nothing else loaded
  * (`Options.strictMcpConfig`), no setting source, so neither the owner's own servers nor the checkout's `.mcp.json` join the answer
  * and what comes back is the record's servers alone. The session runs with the owner's default Claude Code configuration — which is
- * what makes a sign-in made here the sign-in a task's own session finds — and its telemetry is taken out, as every child the runtime
- * starts has it taken out.
+ * what makes a sign-in made here the sign-in a task's own session finds — and its
+ * environment is what a session's is laid over (`claudeInherited`), so a server it starts is given what a task's own is.
  *
  * Its prompt is a stream that yields nothing and is closed only after the states are read: a turn begins when a word is pushed, and
  * none ever is. The states are asked until they settle (`settledStatus`), all in this one session.
@@ -138,8 +138,9 @@ const trustedUnder = (cwd: string, folder: string) => {
  * @param executable The Claude Code to run, undefined for the Agent SDK's own.
  * @param stop Ends the ask and its session once it fires.
  * @param folder The config folder the session runs under, undefined for the engine's own.
+ * @param inherits The names of the engine's environment let through to the session, undefined for none.
  */
-export const claudeMcpStatus: McpStatusAsk = async (servers, cwd, executable, stop, folder) => {
+export const claudeMcpStatus: McpStatusAsk = async (servers, cwd, executable, stop, folder, inherits) => {
   const abort = new AbortController();
   let close = () => {};
   const held: AsyncIterable<never> = {
@@ -158,7 +159,7 @@ export const claudeMcpStatus: McpStatusAsk = async (servers, cwd, executable, st
     settingSources: [],
     strictMcpConfig: true,
     mcpServers: servers,
-    env: { ...withoutTelemetry(process.env), ...claudeFolderEnv(folder) },
+    env: { ...claudeInherited(inherits), ...claudeFolderEnv(folder) },
     ...(executable === undefined ? {} : { pathToClaudeCodeExecutable: executable }),
   };
   const end = () => {
@@ -213,9 +214,10 @@ const saidOf = (s: McpServerStatus) => ({
  * A server with a token held (`how.tokenFiles`, by name) is handed the helper that reads it, laid after `mcpServerOf` as a task's session
  * is handed it (`withTokenHelpers`), so a server signed in by a code reads `connected` where a session would.
  * @param how How it is read: `ask`, the read itself (the real one where unset), `executable`, the program it runs, `tokenFiles`, the token
- *   file of each server that has one, `harnessFolder`, the harness folder the session runs under (`claudeFolderEnv`), and `withinMs`, its
- *   bound in milliseconds (`MCP_STATE_MS` where unset). A server whose token is held has its entry taken out of that folder's
- *   needs-auth cache first (`forgetHeldNeedsAuth`): the entry was written by a read before the sign-in, and would keep it `needs-auth`.
+ *   file of each server that has one, `harnessFolder`, the harness folder the session runs under (`claudeFolderEnv`), `inherits`, the
+ *   names of the engine's environment let through to it, and `withinMs`, its bound in milliseconds (`MCP_STATE_MS` where unset). A
+ *   server whose token is held has its entry taken out of that folder's needs-auth cache first (`forgetHeldNeedsAuth`): the entry was
+ *   written by a read before the sign-in, and would keep it `needs-auth`.
  */
 export const mcpServersRead = async (
   servers: Record<string, RemoteMcpServer>,
@@ -226,9 +228,10 @@ export const mcpServersRead = async (
     withinMs?: number;
     tokenFiles?: Readonly<Record<string, string>> | undefined;
     harnessFolder?: string;
+    inherits?: readonly string[] | undefined;
   } = {},
 ) => {
-  const { ask = claudeMcpStatus, executable, withinMs = MCP_STATE_MS, tokenFiles, harnessFolder } = how;
+  const { ask = claudeMcpStatus, executable, withinMs = MCP_STATE_MS, tokenFiles, harnessFolder, inherits } = how;
   const handed = withTokenHelpers(Object.fromEntries(Object.entries(servers).map(([name, s]) => [name, mcpServerOf(s)])), tokenFiles);
   forgetHeldNeedsAuth(claudeFolderOf(harnessFolder), Object.keys(tokenFiles ?? {}));
   const stop = new AbortController();
@@ -236,7 +239,7 @@ export const mcpServersRead = async (
   let said: readonly McpServerStatus[];
   try {
     said = await Promise.race([
-      ask(handed, cwd, executable, stop.signal, harnessFolder),
+      ask(handed, cwd, executable, stop.signal, harnessFolder, inherits),
       new Promise<never>((_, reject) => {
         timer = setTimeout(
           () =>

@@ -6,12 +6,13 @@
  * holds a container's `resources.limits.memory`. Read by the detached runner's `startWorker`, whose worker sits in the scope beside its
  * harness, records the scope's folder and reads its files at the harness's exit, and by the attached holder's spawn.
  *
- * Imports nothing but node's own: `bin/ae-worker.ts` reads it, and stays dependency-free.
+ * Imports node's own and the pure `inherited-env.ts` alone: `bin/ae-worker.ts` reads it, and stays dependency-free.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import type { InUseOf, MemoryKept, ScopeMemory } from '../../contracts/scope-memory.contract.ts';
 import type { ScopeToEnd } from '../../contracts/scope-end.contract.ts';
+import { inheritedEnv } from './inherited-env.ts';
 
 /**
  * What a scope's files say of its memory: the limit it ran under, its peak where the kernel keeps one, its OOM kills, and the most it
@@ -75,7 +76,8 @@ const probed = new Map<string, string | undefined>();
 /**
  * Why a memory limit cannot be held on this host, in words that say what to set, or `undefined` where it can: `systemd-run` is run
  * once, with the properties a limited task is run under (`scopeArgv`), around `sh` reading its own cgroup's `memory.max`, which must
- * say the probe's limit. It refuses a host with no systemd user manager reachable (`XDG_RUNTIME_DIR` and the user bus unset), one
+ * say the probe's limit, in the environment a worker is started with (`inheritedEnv`), so it answers for the worker and not for the
+ * engine. It refuses a host with no systemd user manager reachable (`XDG_RUNTIME_DIR` unset), one
  * on cgroup v1, and a systemd older than 253, whose scopes take no `OOMPolicy=`. Asked once a process for each `program` and `parent`;
  * `program` is a parameter so that a test can stand another in.
  * @param parent The slice the probe's scope is put in, or undefined for the user manager's default.
@@ -86,14 +88,18 @@ export const scopeRefusal = (parent?: string, program = 'systemd-run') => {
   if (probed.has(key)) return probed.get(key);
   const read = 'cat "/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup)/memory.max"';
   const [, ...args] = scopeArgv(PROBE_BYTES, parent, program);
-  const r = spawnSync(program, [...args, 'sh', '-c', read], { encoding: 'utf8', timeout: 20_000 });
+  const r = spawnSync(program, [...args, 'sh', '-c', read], {
+    encoding: 'utf8',
+    timeout: 20_000,
+    env: inheritedEnv(process.env),
+  });
   const said = (r.stderr ?? '').trim().split('\n').slice(-1)[0] ?? '';
   const words =
     r.status === 0 && r.stdout.trim() === String(PROBE_BYTES)
       ? undefined
       : `A memory limit (\`resources.limits.memory\`) runs a task in a scope of systemd's user manager, and this host cannot make one` +
         `${r.error ? ` (\`${program}\`: ${r.error.message})` : said ? ` (\`${program}\` said: ${said})` : ''}: it needs systemd 253 or later ` +
-        `with a user manager on cgroup v2, reached through \`XDG_RUNTIME_DIR\` and \`DBUS_SESSION_BUS_ADDRESS\`` +
+        `with a user manager on cgroup v2, reached through \`XDG_RUNTIME_DIR\`` +
         `${parent === undefined ? '' : `, and a slice named \`${parent}\``}. Run the engine where those hold, or leave the limit off the task and the engine's default unset.`;
   probed.set(key, words);
   return words;

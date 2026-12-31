@@ -9,6 +9,7 @@
  */
 import type { MisplacedOf, TakersOf, VerbHarnessOf } from '../../contracts/capability.contract.ts';
 import type { PassKnobs } from '../../contracts/harness-pass.contract.ts';
+import type { VariableNames } from '../../contracts/inherited-env.contract.ts';
 import type { ClaudeRules } from './claude/rules.ts';
 import { CLAUDE_DECLARATION, CLAUDE_SIGN_IN } from './claude/vocabulary.ts';
 import { CODEX_DECLARATION } from './codex/vocabulary.ts';
@@ -152,6 +153,8 @@ export type HarnessNeeds = {
  * - `rules`: how its permission rules are matched and the tool sets measured on it (`ClaudeRules`), for a caller that shows a reach;
  * - `needs`: what it needs on a machine, installed and signed in (`HarnessNeeds`): a harness a person activates, as a command or a
  *   remote agent, which need nothing of their own, is not;
+ * - `inherits`: the variables of the engine's environment it signs in by and is found by, by name and by family, which its sessions are
+ *   given beside the basics (`inheritedEnv`) and no other harness's are;
  * - `note`: what it is, in one line a person reads, where it runs a brief;
  * - `guarded`: each word of its fence once, most guarded first and never falling in `reach`'s rank, with what it means in one line a
  *   person reads and its rank among them (`FenceWordMeaning`), where it has a fence;
@@ -175,6 +178,7 @@ export type HarnessDeclaration = {
   readonly recordsDenials?: true;
   readonly rules?: ClaudeRules;
   readonly needs?: HarnessNeeds;
+  readonly inherits?: VariableNames;
   readonly note?: string;
   readonly guarded?: readonly FenceWordMeaning[];
   readonly skillListing?: { readonly budgetFraction: number; readonly descriptionChars: number };

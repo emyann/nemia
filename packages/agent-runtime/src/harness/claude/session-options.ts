@@ -37,7 +37,6 @@ import { CLAUDE_JOB_ENV } from './job-env.ts';
 import { withTokenHelpers } from '../mcp-token.ts';
 import { serversGiven } from '../secret-env.ts';
 import { claudeFolderEnv } from './folder.ts';
-import { withoutTelemetry } from '../telemetry.ts';
 import { harnessMounts } from '../pass.ts';
 
 /** The options of `Options` this file sets: what `query()` is given, beside its prompt and the runner's own callbacks. */
@@ -228,7 +227,7 @@ const askedOf = (r: SpawnRequest) =>
  * - the model, the effort, the context window as `Settings.autoCompactWindow` in those same settings (`sdk.d.ts:11125`), how long
  *   transcripts are kept beside it (`keptTranscripts`), the closing statement's schema (`outputFormat`, handed on as it was given,
  *   unread), the session to resume, the worktree, and the spend cap;
- * - the environment: the engine's own, its telemetry taken out (`withoutTelemetry`), with the session's config folder (`claudeFolderEnv`),
+ * - the environment: what the session inherits (`inherited`), with the session's config folder (`claudeFolderEnv`),
  *   its `env`, the values of its `secretEnv` (`SpawnRequest.secretEnv`), `CLAUDE_JOB_ENV` and the
  *   session's own telemetry laid over it, as a job's; a value of `mcpSecrets` is on its server's own `env` or `headers`
  *   alone (`serversGiven`), which the SDK sends on its `initialize` request.
@@ -236,8 +235,10 @@ const askedOf = (r: SpawnRequest) =>
  * Throws, in words that say what to do, for a flag of `config.claude` given more than one value, which `extraArgs` cannot repeat, and
  * for the two prompt files given together or a prompt file that cannot be read (`promptOf`).
  * @param r The spawn request whose task's options are translated.
+ * @param inherited The environment everything the task gives is laid over: what a held session inherits of the engine's
+ *   (`claudeInherited`), or a job's own process's, whole, which its spawn has cut already and laid its temp folder on.
  */
-export const attachedOptions = (r: SpawnRequest) => {
+export const attachedOptions = (r: SpawnRequest, inherited: NodeJS.ProcessEnv) => {
   const c = r.config;
   const { extra, plugins, settings, systemPrompt } = extraOf(r.cwd, admittedFlags(c));
   const servers = withTokenHelpers(serversGiven(r), r.mcpTokenFiles);
@@ -282,7 +283,7 @@ export const attachedOptions = (r: SpawnRequest) => {
       ...(c?.worktree ? { worktree: worktreeName(r) } : {}),
     },
     env: {
-      ...withoutTelemetry(process.env),
+      ...inherited,
       ...claudeFolderEnv(r.sessionFolder ?? c?.harnessFolder, r.credentialsFolder),
       ...c?.env,
       ...r.secretEnv,

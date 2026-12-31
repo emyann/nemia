@@ -61,6 +61,8 @@ export type ClaudeHandedAt = {
   readonly executable?: string | undefined;
   /** The folder a Claude Code is looked for in where none is named. */
   readonly harnessBin?: string | undefined;
+  /** The names of the engine's environment let through to the Claude Code that refreshes a server's token, as to its sessions. */
+  readonly inherits?: readonly string[] | undefined;
   /** How long one refresh may take, in milliseconds, `RENEW_MS` where absent. */
   readonly renewMs?: number | undefined;
   /** How Claude Code is asked, `ASKS` where absent. */
@@ -80,6 +82,7 @@ const ASKS: ClaudeAsks = {
       claudeExecutableOf(at.executable, at.harnessBin),
       stop,
       folder,
+      at.inherits,
     );
   },
   login: (at, withinMs) =>

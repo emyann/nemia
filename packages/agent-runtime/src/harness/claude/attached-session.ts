@@ -21,7 +21,7 @@ import {
   type SpawnOptions,
 } from '@anthropic-ai/claude-agent-sdk';
 import { attachedOptions } from './session-options.ts';
-import { claudeReads, claudeTempEnv } from './folder.ts';
+import { claudeInherited, claudeReads, claudeTempEnv } from './folder.ts';
 import { claudeFolderReady } from './taken.ts';
 import { alive } from '../../process/alive.ts';
 import {
@@ -793,7 +793,8 @@ const firstWritten = (root: string, run: AttachedFacts, takenUp: boolean) => {
  * @param first The first words on the session's input.
  * @param options Whether a call is held and how often that is read, the Claude Code to run, the session to resume, who is pushed
  *   each message, the scope to run in, and whether its first message shows the task's `config.pictures` (`shows`: a fresh start alone,
- *   never an adopted session, which saw them), and whether it is taken up (`takenUp`) rather than started.
+ *   never an adopted session, which saw them), whether it is taken up (`takenUp`) rather than started, and the names of the engine's
+ *   environment let through to it (`inherits`).
  */
 export const startSession = (
   root: string,
@@ -810,6 +811,7 @@ export const startSession = (
     backend?: Backend;
     shows?: boolean;
     memoryBeatMs?: number | undefined;
+    inherits?: readonly string[] | undefined;
   },
 ) => {
   const abort = new AbortController();
@@ -829,7 +831,7 @@ export const startSession = (
     done: Promise.resolve(),
     ...(options.pushed ? { pushed: options.pushed } : {}),
   };
-  const given = attachedOptions(r);
+  const given = attachedOptions(r, claudeInherited(options.inherits));
   claudeFolderReady(r, options.resume ?? r.resumeFrom);
   const { scope, wrap } = placedOn(options.backend ?? hostBackend(), r);
   if (scope) live.scoped = true;

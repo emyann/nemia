@@ -42,6 +42,7 @@ import {
   servedNames,
   servedNamesOf,
   type Env,
+  passEnv,
 } from '../config/config.store.ts';
 import { isRefusal } from '../refusal/refusal.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
@@ -79,6 +80,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { toGoOf, toGoWords, type ToGo } from '../teardown/index.ts';
 import { RunId } from '../record/record.model.ts';
 import { lastInstallsOf, type LastInstall } from './fix.verb.ts';
+import { environmentPiece } from './environment-piece.ts';
 import { fixCommandOf, type FixAt } from './needs.ts';
 import { harnessOfNeed, harnessVersionWord, signInNeedOf, versionIn } from './harness.ts';
 import { trustCommandOf } from '../trust/trust.ts';
@@ -1006,7 +1008,7 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
   const unsaved = yield* (yield* RunDoor).runs.unsaved();
   const groups: readonly (() => readonly ReadinessPiece[])[] = [
     () => harnessPieces(home, memo, facts, wanted, installs),
-    () => [...servicePieces(facts), bindPiece(facts)],
+    () => [...servicePieces(facts), environmentPiece(facts.env, passEnv(facts.env)), bindPiece(facts)],
     () => machinePieces(home, facts),
     () => [
       wallPiece(wall),

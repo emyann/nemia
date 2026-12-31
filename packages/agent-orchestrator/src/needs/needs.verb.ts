@@ -11,9 +11,11 @@ import { workedOn } from '../factory/factory.ts';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { Context, Effect, Layer, type Duration } from 'effect';
-import { DEFAULT_HARNESS, DEFAULT_SIGN_IN, HARNESS_DECLARATIONS } from 'agent-runtime/vocabulary';
+import { DEFAULT_HARNESS, DEFAULT_SIGN_IN, HARNESS_DECLARATIONS, inheritedEnv } from 'agent-runtime/vocabulary';
 import type { Need, NeedState } from 'objects';
+import { passEnv } from '../config/config.store.ts';
 import { pathLedByTools, toolsDir } from '../config/root.store.ts';
+import { namesPassed } from '../pass-env/pass-env.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { workflowNeedsRead } from '../folder/folder.store.ts';
@@ -28,7 +30,7 @@ import type { StepSpec } from '../step/step.ts';
 import type { Engine } from '../runtime-client.ts';
 import { wallHeld } from '../wall/wall.ts';
 import { wallOf } from '../wall/read.verb.ts';
-import { harnessesOfRun, harnessesWithNeeds, harnessNeedsOf, signInNeedOf } from './harness.ts';
+import { harnessesOfRun, harnessesWithNeeds, harnessNeedsOf, harnessOfNeed, signInNeedOf } from './harness.ts';
 import { fixCommandOf, needsOfRun, needStateOf, type FixAt, type NeedHeld, type NeedRan } from './needs.ts';
 
 /** How long one check may run before it is stopped and read `unknown`: a check answers at once, or says nothing. */
@@ -44,8 +46,8 @@ const AT_ONCE = 4;
  * Where a check runs: its command, the folders a workflow's check is told as a step's is — its workflow's (`WF_WORKFLOW_FILES`) and
  * its carried files' (`WF_CARRIED_FILES`) — none for a place's, the factory a workflow's check is told it belongs to (`WF_FACTORY`, as
  * Kubernetes' Downward API tells a container its namespace), the folder it runs in (`cwd`: a factory's repository for a place's or a
- * workflow's need of `scope: repository`, the store's folder where left out), and whether the default harness's kept token is in its
- * environment (`token`).
+ * workflow's need of `scope: repository`, the store's folder where left out), and, for a harness's own sign-in, the harness it
+ * reads (`signIn`), whose variables it is given as a session of it is.
  */
 export type CheckAt = {
   readonly check: string;
@@ -53,7 +55,7 @@ export type CheckAt = {
   readonly carriedFiles?: string;
   readonly factory?: string;
   readonly cwd?: string;
-  readonly token?: true;
+  readonly signIn?: string;
 };
 
 /**
@@ -62,7 +64,7 @@ export type CheckAt = {
  * @param at The check and the folders it runs with and in.
  */
 export const checkKey = (at: CheckAt) =>
-  [at.carriedFiles ?? '', at.workflowFiles ?? '', at.factory ?? '', at.cwd ?? '', at.token ? 'token' : '', at.check].join('\n');
+  [at.carriedFiles ?? '', at.workflowFiles ?? '', at.factory ?? '', at.cwd ?? '', at.signIn ?? '', at.check].join('\n');
 
 /**
  * One process's memory of its needs' readings, kept to be read and never to decide: the store it reads for (`home`), each check's last
@@ -158,13 +160,17 @@ const tokenLoaded = (env: Record<string, string | undefined>, home: string) => {
 };
 
 /**
- * The environment the check `at` runs in: `needsEnv`'s over this process's, and, where `at` asks for it (`token`), the default harness's
- * token the store keeps (`loadClaudeToken`), as a session is given it; a token file that does not load gives none, and the readiness read
- * says why.
+ * The environment the check `at` runs in: `needsEnv`'s over what a run on the host inherits of this process's (`inheritedEnv`,
+ * `namesPassed`): what a program gets, the ssh agent and the login's message bus among it, which no session or step's check does, so a
+ * check that needs any other variable no run gets is unmet. A harness's sign-in (`signIn`) is read with what that harness's
+ * sessions inherit, the default one's with the token the store keeps (`loadClaudeToken`); a token file that does not load gives none, and
+ * the readiness read says why.
  */
 const checkEnv = (home: string, at: CheckAt) => {
-  const env: Record<string, string | undefined> = needsEnv(home, process.env, at);
-  if (at.token) tokenLoaded(env, home);
+  const harness = at.signIn === undefined ? undefined : HARNESS_DECLARATIONS[at.signIn]?.inherits;
+  const inherited = inheritedEnv(process.env, { harness, allowed: namesPassed(passEnv(process.env)).passed, onHost: true });
+  const env: Record<string, string | undefined> = needsEnv(home, inherited, at);
+  if (at.signIn === DEFAULT_HARNESS) tokenLoaded(env, home);
   return env;
 };
 
@@ -173,7 +179,7 @@ const checkEnv = (home: string, at: CheckAt) => {
  * environment, its output dropped. Ended with its exit (`exited`, one killed by a signal read as exit 128: missing); stopped with its whole
  * process group at `ms` (`timed-out`); or a shell that did not start (`unstartable`). Never fails.
  * @param home The store's root folder, the folder the check runs in where `at` names none.
- * @param at The check, the folders it runs with and in, and whether it is given the kept token.
+ * @param at The check, the folders it runs with and in, and the harness whose sign-in it reads.
  */
 export const checkRan = (home: string, at: CheckAt, { shell = 'sh', ms }: CheckOptions) =>
   Effect.callback<NeedRan>((resume) => {
@@ -219,11 +225,13 @@ export const isRepositoryNeed = (need: Need) => need.scope === 'repository';
 const placeChecks = (memo: NeedsMemo) => memo.placeNeeds.filter((need) => !isRepositoryNeed(need)).map((need) => ({ check: need.check }));
 
 /**
- * Where a harness's need is checked: its check, the default harness's sign-in with the kept token in its environment.
+ * Where a harness's need is checked: its check, a sign-in with the harness it is of, whose variables the check is given.
  * @param need The harness's need: its install or its sign-in.
  */
-export const harnessCheckOf = (need: Need) =>
-  (need.name === signInNeedOf(DEFAULT_HARNESS) ? { check: need.check, token: true } : { check: need.check }) satisfies CheckAt;
+export const harnessCheckOf = (need: Need) => {
+  const of = harnessOfNeed(need.name, HARNESS_DECLARATIONS);
+  return (of?.part === 'sign-in' ? { check: need.check, signIn: of.name } : { check: need.check }) satisfies CheckAt;
+};
 
 /** The checks of every declared harness's needs. */
 const harnessChecks = (memo: NeedsMemo) => memo.harnessNeeds.map(harnessCheckOf) satisfies CheckAt[];

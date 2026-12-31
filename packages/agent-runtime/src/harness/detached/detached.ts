@@ -55,6 +55,7 @@ import { outputCleared, streamIn, type KeptAt } from './kept-output.ts';
 import { outputFilesAt, type StreamName } from './kept-once.ts';
 import type { HarnessIO } from './harness-io.ts';
 import type { Capability } from '../declaration.ts';
+import { inheritedEnv, type Inheriting, type VariableNames } from '../inherited-env.ts';
 
 export { detachedStateOf, STALE_MS } from './run-file.ts';
 export { WORKER_BEAT_MS, WORKER_STOP_GRACE_MS } from './worker-bounds.ts';
@@ -83,7 +84,8 @@ export type HarnessSpec = {
   tempEnv?: (folder: string, r: SpawnRequest) => Record<string, string>;
   /**
    * The command that runs a brief to completion. Exit 0 is success; anything else is failure. `env`, when given, is laid over
-   * the worker's own environment for this process alone: the engine's, less its telemetry (`withoutTelemetry`). `ranIn`, when
+   * the worker's own environment for this process alone: what it inherits of the engine's (`inheritedEnv`: the basics, this harness's
+   * `inherits` and the names let through) and its secrets. `ranIn`, when
    * given, is the permission mode or sandbox the command runs the session in, for a harness whose output does not say it (Codex's
    * `-s`): written into the run file at the spawn, and the run's `Sighting.ranIn` where its output says none.
    */
@@ -94,9 +96,12 @@ export type HarnessSpec = {
    * the command receives. A throw refuses the spawn: nothing has run, and the attempt ends
    * `unstartable` in its words. `own` gives the path of a file by its name in the run's own folder
    * (`own-folder.ts`), made empty before this is called and the one place under the runtime's store a walled harness writes: for a
-   * harness whose process writes a file of its own there (a job's bridge, `bridgeFile`), read back by `writtenBy`.
+   * harness whose process writes a file of its own there (a job's bridge, `bridgeFile`), read back by `writtenBy`. `inherited` is what
+   * the run's worker inherits of the engine's environment, so what is asked of the machine here is asked as the harness will see it.
    */
-  prepare?: (r: SpawnRequest, own: (file: string) => string) => Partial<HarnessIO>;
+  prepare?: (r: SpawnRequest, own: (file: string) => string, inherited: NodeJS.ProcessEnv) => Partial<HarnessIO>;
+  /** The variables of the engine's environment this harness signs in by and is found by (`HarnessDeclaration.inherits`). Absent: none. */
+  inherits?: VariableNames;
   /**
    * This spec with its program looked for first in `harnessBin` (`EngineOptions.harnessBin`), at every spawn: what the engine runs in
    * its place where it is given one. Absent: the spec runs as it is, its `cmd` found as it names it.
@@ -671,11 +676,14 @@ const walledFilesOf = (io: HarnessIO, own: string) =>
 /** The secrets' values a spawn's worker is given in its environment, by variable: its session's, and its servers'. */
 const secretsHanded = (r: SpawnRequest) => ({ ...r.secretEnv, ...mcpSecretsHanded(r) });
 
-/** How a spawn's worker is started: its log, whether it starts bare where its scope is refused, and this spawn's secrets. */
-const workerFor = (r: SpawnRequest, log: string, unlimited: boolean) => ({
+/**
+ * How a spawn's worker is started: its log, whether it starts bare where its scope is refused, and its environment, what it inherits
+ * with this spawn's secrets laid over it.
+ */
+const workerFor = (r: SpawnRequest, log: string, unlimited: boolean, inherited: NodeJS.ProcessEnv) => ({
   log,
   bareIfRefused: unlimited,
-  env: secretsHanded(r),
+  env: { ...inherited, ...secretsHanded(r) },
 });
 
 /**
@@ -864,12 +872,10 @@ const runFileOps = (spec: HarnessSpec, root: string, dir: string) => ({
  *   where unset.
  */
 export const detachedOps = (spec: HarnessSpec, root: string, options: DetachedOptions = {}) =>
-  runnerOf(
-    spec,
-    root,
-    { ...workerBoundsOf(options), wake: wakeSocketOf(root) },
-    options.backend ?? hostBackend(),
-  ) satisfies RunnerOps as RunnerOps;
+  runnerOf(spec, root, { ...workerBoundsOf(options), wake: wakeSocketOf(root) }, options.backend ?? hostBackend(), {
+    allowed: options.inherits,
+    onHost: options.onHost,
+  }) satisfies RunnerOps as RunnerOps;
 
 /** SIGTERM to the worker of the run under `name`, its run file read again: one that says `working`, with a pid above 0. */
 const signalWorker = (spec: HarnessSpec, root: string, name: string) => {
@@ -1016,17 +1022,34 @@ const statementOf = (spec: HarnessSpec, root: string, name: string) => {
 /** What a runner's workers are bounded by: the options' bounds, and the socket each wakes the engine on. */
 type RunnerBounds = ReturnType<typeof workerBoundsOf> & { wake: string };
 
-/** `detachedOps`, its workers' bounds read. */
-const runnerOf = (spec: HarnessSpec, root: string, { keep, ...bounds }: RunnerBounds, backend: Backend) => {
+/** Where the files of the spawn under `name` are, by what each is for: the paths alone, none made. */
+const placesOf = (spec: HarnessSpec, root: string, name: string) => {
+  const own = path.join(root, 'runs', spec.name, safe(name));
+  return {
+    run: runPathOf(spec, root, name),
+    answer: ANSWER_FILE,
+    schema: `${own}.schema.json`,
+    mcp: `${own}.mcp.json`,
+    request: `${own}.request.json`,
+    output: outputFilesAt(own),
+    kept: saidFilesAt(own, spec.streams).kept,
+    stop: `${own}.stop`,
+    launched: besideRun(spec, root, name, LAUNCHED_END),
+  };
+};
+
+/** `detachedOps`, its workers' bounds read, `inheriting` what each inherits beside the basics and the harness's own names. */
+const runnerOf = (
+  spec: HarnessSpec,
+  root: string,
+  { keep, ...bounds }: RunnerBounds,
+  backend: Backend,
+  inheriting: Pick<Inheriting, 'allowed' | 'onHost'>,
+) => {
   const dir = path.join(root, 'runs', spec.name);
   const runFile = (name: string) => runFileOf(spec, root, name);
   const logFile = (name: string) => path.join(dir, `${safe(name)}.log`);
-  const schemaFile = (name: string) => path.join(dir, `${safe(name)}.schema.json`);
-  const mcpFile = (name: string) => path.join(dir, `${safe(name)}.mcp.json`);
-  const requestFile = (name: string) => path.join(dir, `${safe(name)}.request.json`);
   const inboxFile = (name: string) => inboxFileOf(spec, root, name);
-  const stopFile = (name: string) => path.join(dir, `${safe(name)}.stop`);
-  const launchedFile = (name: string) => besideRun(spec, root, name, LAUNCHED_END);
   const saidFiles = (name: string) => saidFilesAt(path.join(dir, safe(name)), spec.streams);
 
   const readAll = () => runsIn(dir);
@@ -1061,19 +1084,11 @@ const runnerOf = (spec: HarnessSpec, root: string, { keep, ...bounds }: RunnerBo
           const r = { ...asked, cwd: path.resolve(asked.cwd) };
           const { argv, wrap, ...limit } = startable(r, backend, spec.reads?.(r));
           fs.mkdirSync(dir, { recursive: true });
-          const output = outputFilesAt(path.join(dir, safe(r.name)));
+          const files = placesOf(spec, root, r.name);
+          const { output } = files;
           outputs.delete(r.name);
-          const io = spawnFiles(spec, r, {
-            run: runPathOf(spec, root, r.name),
-            answer: ANSWER_FILE,
-            schema: schemaFile(r.name),
-            mcp: mcpFile(r.name),
-            request: requestFile(r.name),
-            output,
-            kept: saidFiles(r.name).kept,
-            stop: stopFile(r.name),
-            launched: launchedFile(r.name),
-          });
+          const inherited = inheritedEnv(process.env, { ...inheriting, harness: spec.inherits });
+          const io = spawnFiles(spec, r, files, inherited);
           const { cmd, args, env, ranIn } = walledOf(wrap, spec, r, io, ownFolderOf(runPathOf(spec, root, r.name)));
           const input = spawnInput(spec, r, inboxFile(r.name));
           const plan = {
@@ -1084,7 +1099,7 @@ const runnerOf = (spec: HarnessSpec, root: string, { keep, ...bounds }: RunnerBo
             logFile: output.log,
             ...(env ? { env } : {}),
             ...(spec.streams ? { streams: { stdout: output.stdout, stderr: output.stderr } } : {}),
-            stopFile: stopFile(r.name),
+            stopFile: files.stop,
             ...(spec.start ? { start: spec.start } : {}),
             ...resumedOf(spec, r, (from) => carriedBy(readAll(), from, Date.now(), r.name)),
             ...(input ? { input } : {}),
@@ -1093,8 +1108,9 @@ const runnerOf = (spec: HarnessSpec, root: string, { keep, ...bounds }: RunnerBo
             runFile(r.name),
             firstRunFile({ ...plan, ...askedOf(spec, r, io), ...bounds, ...plannedOutput(spec, dir, r, keep), ...limit, ranIn }),
           );
-          const pid = startWorker(runFile(r.name), r.cwd, argv, workerFor(r, logFile(r.name), limit.memoryLimit === undefined));
-          if (pid !== undefined) writeLaunched(launchedFile(r.name), pid);
+          const worker = workerFor(r, logFile(r.name), limit.memoryLimit === undefined, inherited);
+          const pid = startWorker(runFile(r.name), r.cwd, argv ?? [], worker);
+          if (pid !== undefined) writeLaunched(files.launched, pid);
         },
         catch: (cause) => new RunnerError({ verb: 'spawn', message: `${spec.name}: ${String(cause)}`, refused: true }),
       }),

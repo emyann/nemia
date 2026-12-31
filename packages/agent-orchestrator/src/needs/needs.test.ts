@@ -7,7 +7,7 @@
  * none (`ownCheckOf`, `workflowCheckOf`). The laws of `needStateOf`, `needsHolding` and `fixRefusal` are proved by
  * `contracts/needs.contract.ts`.
  */
-import { describe, test } from 'vitest';
+import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +17,7 @@ import type { Need } from 'objects';
 import {
   checkRan,
   checkKey,
+  declaredHarnessNeeds,
   harnessCheckOf,
   needsMemo,
   needsOnce,
@@ -24,7 +25,9 @@ import {
   ownCheckOf,
   repositoryCheckOf,
   workflowCheckOf,
+  type CheckAt,
 } from './needs.verb.ts';
+import { signInNeedOf } from './harness.ts';
 import { needsHolding, needsOfRun, needStateOf } from './needs.ts';
 import { workflowBody, workflowNeeds, workflowNeedsRead } from '../folder/folder.store.ts';
 import { toolsDir } from '../config/root.store.ts';
@@ -35,6 +38,13 @@ import { trustPlaces } from '../trust/trust.verb.ts';
 import { testPlace } from '../../place/memory/place.ts';
 
 const ROOT = scratch('wf-needs-read-');
+
+/** A need of a declared harness, by its name. */
+const needNamed = (name: string) => {
+  const need = declaredHarnessNeeds().find((n) => n.name === name);
+  assert.ok(need, name);
+  return need;
+};
 
 /** What `check` reads, run in the store with the shell and the bound given. */
 const stateOf = (check: string, ms = 2_000, shell?: string) =>
@@ -52,6 +62,23 @@ describe('a check reads met on exit 0, missing on any other exit, and unknown pa
   });
   test('a check whose shell cannot start reads unknown', async () => {
     assert.equal(await stateOf('exit 1', 2_000, path.join(ROOT, 'no-such-shell')), 'unknown');
+  });
+  test('a check sees what a run would: a token of the server reads unmet, and a name let through is there', async (t) => {
+    t.onTestFinished(() => void vi.unstubAllEnvs());
+    vi.stubEnv('DEPLOY_TOKEN', 'planted');
+    vi.stubEnv('JAVA_HOME', '/java');
+    assert.equal(await stateOf('test -n "$DEPLOY_TOKEN"'), 'missing');
+    assert.equal(await stateOf('test -n "$JAVA_HOME"'), 'missing');
+    vi.stubEnv('NEMIA_PASS_ENV', 'JAVA_HOME');
+    assert.equal(await stateOf('test -n "$JAVA_HOME"'), 'met');
+  });
+  test("a harness's sign-in is read with what its sessions sign in by, which its install is not given", async (t) => {
+    t.onTestFinished(() => void vi.unstubAllEnvs());
+    vi.stubEnv('CODEX_HOME', '/codex');
+    const seen = async (at: CheckAt) => needStateOf(await Effect.runPromise(checkRan(ROOT, at, { ms: 2_000 })));
+    const check = 'test -n "$CODEX_HOME"';
+    assert.equal(await seen({ ...harnessCheckOf(needNamed(signInNeedOf('codex'))), check }), 'met');
+    assert.equal(await seen({ ...harnessCheckOf(needNamed('codex')), check }), 'missing');
   });
   test('a check runs with the tools folder first on its PATH and named as NEMIA_TOOLS', async () => {
     const env = needsEnv(ROOT, { PATH: '/usr/bin:/bin' });

@@ -23,7 +23,7 @@ export type LocalServerSeen = {
   readonly exact: boolean;
   /** Whether the program it names is the name of one alone, or it names none. */
   readonly command: boolean;
-  /** Whether its arguments are strings, and its environment strings by name. */
+  /** Whether its arguments are strings, and its environment, by name, strings or references to a key of a Secret (`valueFrom`). */
   readonly values: boolean;
   /** Whether each `${…}` of its arguments and environment names a folder every step has. */
   readonly placeholders: boolean;
@@ -96,7 +96,7 @@ export type LocalServerTexts = {
   readonly program: string;
   /** Its arguments, as JSON. */
   readonly args: string;
-  /** Its environment, as JSON, its names sorted. */
+  /** Its environment, as JSON, its names sorted: a plain value as it is, a reference to a key of a Secret as its object, never a value. */
   readonly env: string;
 };
 

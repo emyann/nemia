@@ -31,7 +31,8 @@
  */
 import { type Opened, type PushedRead, pushedWrite } from './ci-write.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { type Ran, Refusal, Unread, base, here, pushTo, run, seconds, unauthed } from '../landing/command.ts';
+import { type Ran, Refusal, Unread, base, pushTo, run, saidWhole, seconds, unauthed } from '../landing/command.ts';
+import { here } from '../landing/here.ts';
 import { type Handed, answered } from '../landing/hook.ts';
 import { short } from '../landing/landing.ts';
 import { gh, hinted, parsed } from './gh.ts';
@@ -478,7 +479,7 @@ async function judgePushed(j: Judged, rules: string) {
     return act === 'wait' ? { status: 'Unknown' as const, reason, ...about(w), message: w.waiting } : undefined;
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
-    return { status: 'Unknown' as const, reason: 'Unread' as const, message: err.message };
+    return { status: 'Unknown' as const, reason: 'Unread' as const, message: saidWhole(err) };
   }
 }
 

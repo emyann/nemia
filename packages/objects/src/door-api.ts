@@ -78,6 +78,7 @@ export {
   LIST_PAGE,
   LOG_TAIL,
   PROGRAM_LOG_PAGE,
+  STEP_FILES_PAGE,
   type PageBounds,
 } from './reads.ts';
 export { READS, type ReadBound, type ReadShape, readsUnbounded, SHORT_FIELD, TRANSCRIPT_PAGE } from './reads.ts';

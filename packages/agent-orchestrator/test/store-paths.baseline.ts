@@ -13,7 +13,7 @@ export const STORE_PATHS_BASELINE: Readonly<Record<string, { readonly sites: num
     why: "a closeout written and a named file copied into a step's files folder",
   },
   'packages/agent-orchestrator/src/cards/cards.store.ts': {
-    sites: 2,
+    sites: 1,
     why: "the inbox's card files of before cards had rows, looked at for their import",
   },
   'packages/agent-orchestrator/src/check/check.store.ts': {
@@ -42,12 +42,8 @@ export const STORE_PATHS_BASELINE: Readonly<Record<string, { readonly sites: num
   },
   'packages/agent-orchestrator/src/frozen/steps.store.ts': { sites: 1, why: 'the steps a run froze, read' },
   'packages/agent-orchestrator/src/joined/conclusions.store.ts': { sites: 4, why: 'the conclusions a join writes in its files folder' },
-  'packages/agent-orchestrator/src/object/run.verb.ts': {
-    sites: 3,
-    why: "whether a run's worktrees and files are there, said on its page",
-  },
+  'packages/agent-orchestrator/src/object/run.verb.ts': { sites: 1, why: "whether a run's worktrees are there, said on its page" },
   'packages/agent-orchestrator/src/record/places.store.ts': { sites: 1, why: 'the folder a run without a repository works in, made' },
-  'packages/agent-orchestrator/src/resource/files.store.ts': { sites: 1, why: 'a files folder looked for before a file of it is served' },
   'packages/agent-orchestrator/src/runs/records.store.ts': {
     sites: 1,
     why: 'a folder of a run with no row, so that no run is made over it',

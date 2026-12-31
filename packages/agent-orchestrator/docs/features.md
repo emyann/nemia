@@ -2826,7 +2826,7 @@ before it signs off (its skill `look-at-a-page`), and ship's, which the ship's c
 shipped check line runs the e2e only where no `WF_BASE_REF` is set, and the tick gives that check `WF_ARTIFACTS=<artifacts/ship>`). In
 the latest web run, agents card 3c, 202 of its 252 pictures differ byte for byte between the two.
 
-Who reads each: implement's are the ui reviewer's (`screenshots`, `input: implement`), the board's (a file a closeout names, `artifactOf`)
+Who reads each: implement's are the ui reviewer's (`screenshots`, `input: implement`), the board's (a file a closeout names, `filesHeld`)
 and `wf decide`'s list. Ship's are taken after the ship's gate, so no person reads them before; when the check fails, its headline names
 `<page>-<theme>-failed.png` and the pages before it show how far it got. When it passes, the run commits, and nothing shows them but
 `wf decide`'s list of names and sizes.
@@ -5889,3 +5889,48 @@ the line), `src/frontmatter/frontmatter.verb.test.ts`, `test/agents.test.ts`, `t
 the api's `src/agents/try.test.ts`.
 
 What it leaves: §15 to §17.
+
+## Shipped: a session moves only its own run's branches (2026-12-30)
+
+A walled session in a workspace cut for its run could move or delete any branch of the repository, the base and another run's included,
+itself or by leaving a ref that git on the host then wrote through.
+
+- **The grant is the run's**: `beside` is asked with `run` (`cutForRun`), and gives `refs/heads`, `packed-refs` and the checkout's `HEAD` to
+  read and `refs/heads/wf/<run>` to write; a session in the checkout itself writes its branches and no run's
+  (`contracts/git-access.contract.ts`).
+- **Git on the host writes through no ref that leads elsewhere** (`contracts/git-strays.contract.ts`, `place/git/strays.ts`): `handoff`,
+  `make`, `follow` and `fetch` refuse, and so do the landing's programs before a fetch, a push and the merge of the base
+  (`packages/templates/programs/landing/strays.ts`). It packs no refs, and `remove` deletes by `git update-ref`.
+- **A hand-off its place refuses is on the run**: `StepRecord.handOffRefused` holds why, the step reads `unsigned` with it in its note,
+  its next try is told it, and neither its check nor what follows is filed until the hand-off is made.
+
+Tested in `test/walled-git.boundary.test.ts`, `test/walled-grants.boundary.test.ts`, `test/git-place-verbs.boundary.test.ts`,
+`test/lifecycle.test.ts`, and the templates' `test/refresh.boundary.test.ts`.
+
+What it leaves: on Linux, `packed-refs` replaced on the host while a session works is held from that session no longer.
+
+## Shipped: git on the host follows no link a session made (2026-12-31)
+
+A walled session writes parts of git's folders and could leave a link there in place of a file. Git on the host, outside the wall, then
+wrote the file the link names, anywhere the person can write.
+
+- **Which files git writes through a link**, measured with git 2.43: `index` (a plain `status` too), `logs/**`, `COMMIT_EDITMSG`,
+  `FETCH_HEAD`, `gc.pid`, `packed-refs`, `shallow`, `MERGE_RR`, `rr-cache`, and what is under a linked folder of `refs` or `objects`. It
+  replaces `ORIG_HEAD`, `MERGE_HEAD` and `MERGE_MSG`. The host refuses a link at any of them, since the list is git's to change.
+- **Asked at the one place every git passes**: `hostGit` in the place (`place/git/links.ts`, `contracts/git-links.contract.ts`), `gitEnv` in
+  the landing's programs (`packages/templates/programs/landing/links.ts`). Git that only reads is never refused, and runs with
+  `GIT_OPTIONAL_LOCKS=0`. The refusal names the link and what a person types to remove it.
+- **Refused, not removed**: a link may be a person's, and what it leads to is worth reading first.
+- **Logs are not turned off**: with `core.logAllRefUpdates=false` git still appends to a log that is there.
+- **The look is scoped**: another run's branches and logs are not entered, and the remote's only before a fetch or a push. On a clone of
+  1,108 remote branches it takes about 5 ms before a commit and 15 to 28 ms before a fetch, the thread free where the ask is not a
+  held one.
+- **The logs are granted as the branches are**: a session writes its own run's, and reads those of other runs, of the base and of the
+  checkout's `HEAD` (`contracts/git-access.contract.ts`).
+
+Tested in `test/git-place-verbs.boundary.test.ts`, `test/walled-git.boundary.test.ts`, `test/walled-grants.boundary.test.ts`, and the
+templates' `test/refresh.boundary.test.ts`.
+
+What it leaves: a check before git starts can be raced by a session at work. On a branch's log, 40 of 69 commits made while a loop swapped
+the link wrote through it. That log is now read-only to other runs; the logs of the remote's branches and the folders of `objects` are
+not, since a fetch and a commit write them. Only the host's git behind the wall closes that.

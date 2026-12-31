@@ -14,6 +14,7 @@ import { HarnessSignInRefused } from './harness-sign-in.ts';
 import { EngineRefused, ListRefused, QuotaRefused, TranscriptRefused } from './engine.ts';
 import { ForgetRefused } from './forget.ts';
 import { KeptRefused } from './kept.ts';
+import { RecordsRefused } from './records.ts';
 import { CompactRefused } from './compact.ts';
 import { DrainRefused } from './drain.ts';
 import { EndedRefused } from '../harness/detached/ended-refused.ts';
@@ -45,6 +46,7 @@ const REFUSALS = new Set(
     BodyRefused,
     ForgetRefused,
     KeptRefused,
+    RecordsRefused,
     CompactRefused,
     DrainRefused,
     EndedRefused,

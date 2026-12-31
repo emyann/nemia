@@ -18,14 +18,14 @@ import { tipBranches, tipsSeen } from '../branches/index.ts';
 import { inFlight, runAdmitted, slotNeed, slotWord, takesNoSlot, type RunSlot } from '../cap/cap.ts';
 import { holdsOpen } from '../gate/gate.ts';
 import { filedWithout, omittedBefore } from '../omitted/omitted.ts';
-import { isRepositoryRun, type Hold, type Run, type TaskPhase } from '../record/record.ts';
+import { isRepositoryRun, unhandedOf, type Hold, type Run, type TaskPhase } from '../record/record.ts';
 import { waitsRead } from '../inbox/waited.verb.ts';
 import { gatesAsking } from '../step-asks/served.verb.ts';
 import { readAsks } from '../step-asks/asks-read.verb.ts';
 import { stepStatus } from '../status/status.ts';
 import { cardKey, hasStarted, heldFor, holdLifts, runReady, waitsOf, type ParentRun, type Wait } from '../wait/wait.ts';
 import { behindNow, followPass, passRevisions, pinPass, pinsWritten, type PinnedPass } from '../revisions/pin.verb.ts';
-import { handOffDue, installsWaited, ownInstallTasks } from '../workspace/index.ts';
+import { cutForRun, handOffDue, installsWaited, ownInstallTasks } from '../workspace/index.ts';
 import { filesDue } from '../artifacts/artifacts.ts';
 import { inParts } from '../brief/index.ts';
 import { assess, setupSteps, type Assessment } from './assess.ts';
@@ -38,7 +38,9 @@ import { pauseAsksVoid } from '../retry/index.ts';
 import { runsDir } from '../store-files/paths.store.ts';
 import { collectArtifacts, filesLacked, handCloseout } from '../artifacts/artifacts.store.ts';
 import { filesPaired } from '../file-before/file-before.store.ts';
-import { filesNamed } from '../resource/files.store.ts';
+import { workFolderOf } from '../resource/files.store.ts';
+import { filesNamed, nameUnder } from '../step-files/step-files.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 import { headsFor, headsNow, standingSnapshot, type PassStanding } from '../standing/standing.verb.ts';
 import { restBlockers, type RestFacts } from '../rest/index.ts';
 import { conditionDueAt } from '../condition/condition.ts';
@@ -284,7 +286,7 @@ export const advancePass = Effect.fn('advancePass')(
     const wrote =
       noteOmissions(ran, steps, assessed) ||
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
-      [tips, heldFirst, handed.marked, lacking.read, asksJudged.read, joins.wrote, gateFiles.wrote, marked.length, timed].some(Boolean) ||
+      [tips, heldFirst, handed.wrote, lacking.read, asksJudged.read, joins.wrote, gateFiles.wrote, marked.length, timed].some(Boolean) ||
       Boolean(settled.marks.settlesCounted) ||
       [ran.setup, ran.installs].some((now, i) => now !== before[i]);
     yield* pinsWritten(ran, pinned, wrote, {
@@ -463,34 +465,51 @@ const stopCancelled = Effect.fnUntraced(function* (e: Engine, run: Run, r: RunRe
 /**
  * Hand off every step owed it (`handOffOwed`) while the run is there, collect what each named, and write its closeout beside them
  * (`handCloseout`): answers with the notes collecting said,
- * and with why a hand-off was not made, and whether a hand-off was marked on the record. A repository run's step is handed off by its
- * `handoff`, asked of `place`, and marked only on its answer: one refused or not heard is asked again on the next pass.
+ * and with why a hand-off was not made, whether a hand-off was marked on the record, and whether the record was written, a refusal
+ * kept there included (`refusalKept`). A repository run's step is handed off by its `handoff`, asked of `place`, and marked only on its
+ * answer: one refused or not heard is asked again on the next pass, and one refused holds what comes after the step until it is made.
  */
 const handOffAll = Effect.fnUntraced(function* (run: Run, r: RunRead, place: Place) {
   const home = yield* StoreRoot;
   const door = yield* RunDoor;
   let marked = false;
+  let refused = false;
   const collected: string[] = [];
   for (const name of handOffOwed(r.steps, run, r.phaseOf)) {
     if (!(yield* door.runs.exists(RunId.read(run.id)))) continue;
     const record = run.steps[name];
     if (!record?.taskId || !record.workspace) continue;
-    const unhanded = isRepositoryRun(run)
-      ? yield* handedOffBy(place, record.workspace, name)
-      : folderPlace(runsDir(home)).handOff(run, name);
+    const handed = isRepositoryRun(run)
+      ? yield* handedOffBy(place, run, record.workspace, name)
+      : { unhanded: folderPlace(runsDir(home)).handOff(run, name) };
+    const { unhanded } = handed;
     if (unhanded === undefined) {
-      run.steps[name] = { ...record, handedOff: record.taskId };
+      const { handOffRefused: _, ...rest } = record;
+      run.steps[name] = { ...rest, handedOff: record.taskId };
       marked = true;
-    }
+    } else if ('refused' in handed && handed.refused !== undefined) refused = refusalKept(run, name, handed.refused) || refused;
     collected.push(...(unhanded === undefined ? [] : [`${name}: ${unhanded}`]), ...collectArtifacts(home, run, name, r.signedOff(name)));
     const step = r.steps.find((s) => s.name === name);
     const said = r.signedOff(name);
     if (!step || !said) continue;
-    const [paired = []] = yield* filesPaired(home, place, run, name, [filesNamed(home, run, name, said)]);
+    const dir = artifactsDir(home, run, name);
+    const files = filesNamed(dir, said, workFolderOf(run, name));
+    const paths = files.flatMap((file) => nameUnder(file.path, dir) ?? []);
+    const there = yield* door.products.namedNow(RunId.read(run.id), name, paths);
+    const rows = new Map(there.map((file) => [file.path, file]));
+    const [paired = []] = (yield* filesPaired(home, place, run, name, [files], rows)).paired;
     collected.push(...handCloseout(home, run, step, said, paired));
   }
-  return { collected, marked };
+  return { collected, marked, wrote: marked || refused };
 });
+
+/** Why the place refused to hand off the task `name` is on, kept on its record: whether it was not there already. */
+function refusalKept(run: Run, name: string, message: string) {
+  const record = run.steps[name];
+  if (!record?.taskId || unhandedOf(record)[0] === message) return false;
+  run.steps[name] = { ...record, handOffRefused: { taskId: record.taskId, message } };
+  return true;
+}
 
 /**
  * Read off the disk the files each step due it named in its closeout (`filesDue`), after the pass collected them (`handOffAll`) and
@@ -516,12 +535,14 @@ function readFiles(home: string, run: Run, r: RunRead) {
 
 /**
  * What `place` did with `step`'s hand-off of `workspace`, its `handoff` asked off the event loop, as a filter or a signature may take
- * minutes: undefined once it answered, else why not, in words.
+ * minutes: `unhanded` undefined once it answered, else why not, in words, with the place's own where it refused (`refused`).
  */
-const handedOffBy = Effect.fnUntraced(function* (place: Place, workspace: string, step: string) {
-  const outcome = yield* place.ask('handoff', { workspace, step, why: '' });
-  if ('answer' in outcome) return undefined;
-  return `not handed off — ${'refused' in outcome ? `the place refused: ${outcome.refused}` : `the place's handoff was not heard: ${outcome.unread.said}`}; asked again on the next pass`;
+const handedOffBy = Effect.fnUntraced(function* (place: Place, run: Run, workspace: string, step: string) {
+  const outcome = yield* place.ask('handoff', { workspace, step, why: '', run: cutForRun(run, workspace) });
+  if ('answer' in outcome) return { unhanded: undefined };
+  const words = (why: string) => `not handed off — ${why}; asked again on the next pass`;
+  if ('refused' in outcome) return { unhanded: words(`the place refused: ${outcome.refused}`), refused: outcome.refused };
+  return { unhanded: words(`the place's handoff was not heard: ${outcome.unread.said}`) };
 });
 
 /**

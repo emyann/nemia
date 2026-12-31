@@ -1,9 +1,8 @@
 /**
  * A step's closeout on a run's detail (`closeoutIn`), read in either version: a v1 closeout's body, its values, each linked only where it
  * is an http(s) address (`valueOf`), and what the run refuses of its envelope; a v0 closeout converted, its first line the summary and
- * its whole text the body. And what a step's files and values link: the run's own `closeout.json` is no file of the step's folder
- * listing (`folderFiles`), and a picture a step's browser wrote into its files directory is linked and drawn where the same picture
- * under `/tmp/playwright-mcp`, where a step's browser wrote before, is its path alone (`artifactOf`).
+ * its whole text the body. And what a step's files and values link: a named file is what its row says of it, kept, removed or lost, and its
+ * path alone where nothing is known of it (`filesHeld`).
  */
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -18,7 +17,8 @@ import { closeoutIn, commandWordsIn, gateAsksOf } from '../src/resource/tries.ve
 import { gateChanges } from '../src/gate-changes/gate-changes.ts';
 import type { Closeout } from '../src/closeout/index.ts';
 import type { CommandPrintedRead } from '../src/command-node/command-node.verb.ts';
-import { artifactOf, folderFiles, valueOf } from '../src/resource/files.store.ts';
+import { folderFiles } from '../src/resource/files.store.ts';
+import { filesHeld, filesNamed, valueOf } from '../src/step-files/step-files.ts';
 import { toldOf } from '../src/resource/told.verb.ts';
 import { approvedSection, fromSection, retrySection } from '../src/brief/brief-sections.ts';
 import { fromRunSection } from '../src/brief/handed.ts';
@@ -184,7 +184,7 @@ describe('closeoutIn: the counts a step declares', () => {
   });
 });
 
-describe("what a step's values and files link: valueOf, folderFiles, artifactOf", () => {
+describe("what a step's values and files link: valueOf, folderFiles, filesNamed, filesHeld", () => {
   test('valueOf links an http(s) address', () => {
     assert.equal(valueOf({ name: 'a', value: 'http://x.test/a' }).link, 'http://x.test/a');
   });
@@ -194,70 +194,65 @@ describe("what a step's values and files link: valueOf, folderFiles, artifactOf"
   test('valueOf links no address inside words', () => {
     assert.equal(valueOf({ name: 'a', value: 'see https://x.test' }).link, null);
   });
-  test("a step's folder listing leaves out the closeout.json the run wrote there", () => {
-    const dir = artifactsDir(STORE, RUN, 'implement');
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'closeout.json'), '{}');
-    fs.writeFileSync(path.join(dir, 'notes.md'), 'n');
-    assert.deepEqual(
-      folderFiles(RUN, 'implement', dir, 'artifacts').files.map((f) => f.path),
-      [path.join(dir, 'notes.md')],
-    );
-  });
-  const pictures = { id: 'r-pictures' };
-  test('a picture in the step files directory reads with its url and as an image', () => {
-    const dir = artifactsDir(STORE, pictures, 'design');
-    fs.mkdirSync(dir, { recursive: true });
-    const picture = path.join(dir, 'page-1.png');
-    fs.writeFileSync(picture, 'png');
-    assert.deepEqual(artifactOf(STORE, pictures, 'design', picture, null), {
-      path: picture,
-      relativePath: 'page-1.png',
-      name: 'page-1.png',
-      url: '/api/runs/r-pictures/steps/design/files/page-1.png',
-      kind: 'image',
-      size: 3,
-    });
-  });
-  test('a nested file named by its path from the workspace is served where the run collected it, and is its path once the copy is gone', () => {
-    const copy = path.join(artifactsDir(STORE, pictures, 'design'), 'apps', 'web', 'card.png');
-    fs.mkdirSync(path.dirname(copy), { recursive: true });
-    fs.writeFileSync(copy, 'png');
-    const named = 'apps/web/card.png';
-    const row = { path: named, relativePath: named };
-    assert.deepEqual(artifactOf(STORE, pictures, 'design', named, null), {
-      ...row,
-      name: named,
-      url: '/api/runs/r-pictures/steps/design/files/apps%2Fweb%2Fcard.png',
-      kind: 'image',
-      size: 3,
-    });
-    fs.rmSync(copy);
-    assert.deepEqual(artifactOf(STORE, pictures, 'design', named, null), row);
-    const pruned = {
-      ...pictures,
-      pruned: { at: 'then', worktrees: [], artifacts: { at: 'then', bytes: 3, path: '/x' } },
-    } as unknown as Run;
-    assert.deepEqual(artifactOf(STORE, pruned, 'design', named, null), row);
-  });
-  test('one under /tmp/playwright-mcp, by its path alone', () => {
-    assert.deepEqual(artifactOf(STORE, pictures, 'design', '/tmp/playwright-mcp/page-1.png', null), {
-      path: '/tmp/playwright-mcp/page-1.png',
-    });
-  });
   test("every file a step's folder lists carries its path from that folder, one that is a directory included", () => {
-    const dir = artifactsDir(STORE, { id: 'r-relative' }, 'implement');
+    const dir = path.join(STORE, 'folders', 'r-relative-implement');
     fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'shot.png'), 'png');
-    const files = folderFiles(RUN, 'implement', dir, 'artifacts').files;
+    const files = folderFiles(RUN, 'implement', dir).files;
     assert.deepEqual(
       files.map((f) => f.relativePath),
       ['shot.png', 'sub'],
     );
     for (const f of files) assert.equal(path.dirname(path.resolve(dir, f.relativePath ?? '/')), path.resolve(dir));
   });
+  test('a named file is what its row says: served where it is kept, its state and last size where it is gone, else its path alone', () => {
+    const run = { id: 'r-pictures' };
+    const dir = artifactsDir(STORE, run, 'design');
+    const absolute = path.join(dir, 'page-1.png');
+    const outside = '/tmp/playwright-mcp/page-1.png';
+    const named = filesNamed(
+      dir,
+      {
+        artifacts: [
+          { path: absolute, says: 'the page' },
+          { path: 'apps/web/card.png' },
+          { path: 'gone.md' },
+          { path: 'BRANCH.md' },
+          { path: 'never.md' },
+          { path: outside },
+        ],
+      },
+      null,
+    );
+    const rows = new Map(
+      [
+        { path: 'page-1.png', state: 'kept' as const, size: 3 },
+        { path: 'apps/web/card.png', state: 'removed' as const, size: 4 },
+        { path: 'gone.md', state: 'lost' as const, size: 5 },
+        { path: 'BRANCH.md', state: 'removed' as const, size: null },
+      ].map((row) => [row.path, row]),
+    );
+    const at = (name: string) => ({ path: name, relativePath: name });
+    assert.deepEqual(filesHeld(run, 'design', dir, named, rows), [
+      {
+        path: absolute,
+        relativePath: 'page-1.png',
+        says: 'the page',
+        state: 'kept',
+        name: 'page-1.png',
+        url: '/api/runs/r-pictures/steps/design/files/page-1.png',
+        kind: 'image',
+        size: 3,
+      },
+      { ...at('apps/web/card.png'), state: 'removed', name: 'apps/web/card.png', kind: 'image', size: 4 },
+      { ...at('gone.md'), state: 'lost', name: 'gone.md', kind: 'text', size: 5 },
+      at('BRANCH.md'),
+      at('never.md'),
+      { path: outside },
+    ]);
+  });
   describe('a named file carries its path from the step folder that holds it, and none outside every one', () => {
-    const dir = artifactsDir(STORE, pictures, 'design');
+    const dir = artifactsDir(STORE, { id: 'r-pictures' }, 'design');
     const work = path.join(STORE, 'folders', 'r-pictures-design');
     const rows: [string, string, string | null, string | undefined][] = [
       ['a picture in the artifacts folder', path.join(dir, 'page-1.png'), null, 'page-1.png'],
@@ -270,7 +265,7 @@ describe("what a step's values and files link: valueOf, folderFiles, artifactOf"
     ];
     for (const [name, file, folder, relative] of rows) {
       test(name, () => {
-        assert.equal(artifactOf(STORE, pictures, 'design', file, folder).relativePath, relative);
+        assert.equal(filesNamed(dir, { artifacts: [{ path: file }] }, folder)[0]?.relativePath, relative);
       });
     }
   });
@@ -513,8 +508,7 @@ describe("closeoutIn: a step's gate view", () => {
     for (const name of ['gate.png', 'gate.json']) fs.writeFileSync(path.join(dir, name), '{}');
     const naming = (name: string) => ({ report: 'x', risks: ['a'], artifacts: [{ path: path.join(dir, name) }] });
     const given = naming('gate.png');
-    for (const name of ['gate.json', 'gone.png'])
-      assert.deepEqual(gateOf(null, naming(name))?.gateView?.elements.root?.children, ['hands-on'], `no frame shows ${name}`);
+    assert.deepEqual(gateOf(null, naming('gate.json'))?.gateView?.elements.root?.children, ['hands-on'], 'no frame shows it');
     const served = gateOf(null, given)?.gateView;
     assert.deepEqual([served?.source, served?.elements.root?.children], ['default', ['files', 'hands-on']]);
     assert.equal(gateOf(null, given, null)?.gateView, undefined);

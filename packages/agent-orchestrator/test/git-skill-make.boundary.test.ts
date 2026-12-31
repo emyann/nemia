@@ -340,7 +340,7 @@ test('make with `given` copies the folder whole into the worktree at `to`, out o
   for (const file of filesUnder(from))
     assert.ok(fs.readFileSync(path.join(copy, file)).equals(fs.readFileSync(path.join(from, file))), file);
   assert.equal(git(at, 'status', '--porcelain', '--untracked-files=all'), '', 'git sees nothing new');
-  const handed = gitPlace({ env: ENV }).askNow('handoff', { workspace: at, step: 'a', why: '' });
+  const handed = gitPlace({ env: ENV }).askNow('handoff', { workspace: at, step: 'a', why: '', run: null });
   assert.deepEqual(handed, { answer: { commit: null } });
   const removed = gitPlace({ env: ENV }).askNow('remove', { repo, workspaces: [at], branches: [] });
   assert.ok('answer' in removed && removed.answer.removed.includes(at), JSON.stringify(removed));

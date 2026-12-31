@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { promisify } from 'node:util';
 import { ownOpened } from '../core/own-bytes.ts';
-import type { TranscriptCursor, TranscriptEvent } from './seam.ts';
+import type { Transcript, TranscriptCursor, TranscriptEvent } from './seam.ts';
 
 /**
  * The folders a run's harness keeps its record of the session in, as its run file names them, in the order they are looked in: the
@@ -48,6 +48,12 @@ export const isTranscriptCursor = (after: string) => /^(0|[1-9]\d*)\.[0-9a-f]{16
 export const noTranscript = () => ({ events: [], cursor: START });
 
 /**
+ * No file to read a conversation from: `noTranscript`, said to be missing. Whether its session may still write one is its reader's to
+ * say.
+ */
+const noFile = () => ({ ...noTranscript(), gone: 'missing' }) satisfies Transcript;
+
+/**
  * A record's own time as ISO 8601, or `undefined` when it has none that parses.
  * @param t The record's time as written, of any value: only a string that parses is a time.
  */
@@ -66,9 +72,9 @@ export const isoTime = (t: unknown) => {
  * never splits one. A cursor is taken only while the file still holds, just before its offset, the bytes it
  * was given at — so a file that shrank, or was replaced, is read again from the start, rather than from
  * the middle of something else or as nothing for ever. A line that is not JSON is passed over. No file
- * is no events and a cursor at the start. What is there and is no regular file refuses the read, never read as nothing said: a session may
- * write the folder, so no link is followed and no FIFO waited on (`ownOpened`). It is opened before anything is waited for,
- * so a file its caller has just found is the one read, though the host takes it back meanwhile. A cursor no read gave is
+ * is no events, a cursor at the start and `gone: 'missing'`. What is there and is no regular file refuses the read, never read as nothing
+ * said: a session may write the folder, so no link is followed and no FIFO waited on (`ownOpened`). It is opened before anything is
+ * waited for, so a file its caller has just found is the one read, though the host takes it back meanwhile. A cursor no read gave is
  * refused: it is somebody's bug.
  * @param file The transcript's path, or undefined (or empty) where there is none, which reads no events.
  * @param after The cursor the last read gave, or undefined to read from the start.
@@ -84,10 +90,10 @@ export const readTranscript = async (
       `\`${after}\` is not a cursor a transcript read gave. Pass the \`cursor\` the last read returned, or none to read from the start.`,
     );
   }
-  if (!file) return noTranscript();
+  if (!file) return noFile() satisfies Transcript as Transcript;
   const fd = ownOpened(file);
   if (fd === undefined) {
-    if (fs.lstatSync(file, { throwIfNoEntry: false }) === undefined) return noTranscript();
+    if (fs.lstatSync(file, { throwIfNoEntry: false }) === undefined) return noFile();
     throw new Error(`the transcript ${file} is no regular file, so it cannot be read: move aside what is there, then read again.`);
   }
   try {

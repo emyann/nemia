@@ -229,8 +229,9 @@ export type EngineOptions = {
    */
   missingCredential?: MissingCredential;
   /**
-   * The value of each secret a task names in `config.secretEnv`, asked at every spawn (`secreted`): `name` is the secret's name and
-   * `task` the id of the task. `undefined` when there is none, and a spawn that names it is refused before anything runs. The
+   * The value of each secret a task names in `config.secretEnv`, asked at every spawn (`secreted`) and each time a held session is
+   * taken up again: `name` is the secret's name and `task` the id of the task. `undefined` when there is none, and a spawn that names it is
+   * refused before anything runs, a held session ended `failed` rather than resumed. The
    * value is laid in the session's process and written nowhere: not on the task, the journal, the feed or a run file.
    */
   secrets?: Secrets;

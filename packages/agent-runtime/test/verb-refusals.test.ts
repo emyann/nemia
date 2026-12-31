@@ -155,8 +155,10 @@ const VERBS = [
   'path',
   'quota',
   'removeBody',
+  'removeRecords',
   'say',
   'stop',
+  'strayRecords',
   'sweep',
   'tallied',
   'tick',
@@ -445,6 +447,26 @@ describe('each refusal is a tagged error, and refusalWords words it behind the v
         ],
     ),
     ['forget', 'ForgetRefused', () => effect((e) => e.forget(['one'])), 'Unsupported'],
+    ['forget', 'ForgetRefused', () => effect((e) => untyped(e.forget)(['one'], { records: 'all' })), 'BadArgument'],
+    ...[['one'], [[]], [['one'], { yes: 'y' }], [['one'], { records: true }]].map(
+      (args) =>
+        ['removeRecords', 'RecordsRefused', () => effect((e) => untyped(e.removeRecords)(...args)), 'BadArgument'] satisfies [
+          string,
+          string,
+          () => Promise<unknown>,
+          RefusalReason,
+        ],
+    ),
+    ['removeRecords', 'RecordsRefused', () => effect((e) => e.removeRecords(['nowhere'])), 'UnknownTask'],
+    ...[[], [['relative/folder']], [[], { sessions: 'one' }], [[], { yes: 'y' }]].map(
+      (args) =>
+        ['strayRecords', 'RecordsRefused', () => effect((e) => untyped(e.strayRecords)(...args)), 'BadArgument'] satisfies [
+          string,
+          string,
+          () => Promise<unknown>,
+          RefusalReason,
+        ],
+    ),
     ['kept', 'KeptRefused', () => effect((e) => untyped(e.kept)({ yes: true })), 'BadArgument'],
     ...[[{ yes: 'y' }], [{ other: 1 }], [{ yes: true }, { yes: true }], ['--yes']].map(
       (args) =>

@@ -109,7 +109,7 @@ export const StepCloseout = Schema.Struct({
   summary: Schema.String.annotate({ description: 'Its one line on what it did.' }),
   body: NullString.annotate({ description: 'Its markdown account, one page of it on a narrowed read; null where it wrote none.' }),
   needs: NullString.annotate({ description: 'What a person has to settle, on a blocked closeout; null otherwise.' }),
-  artifacts: List(StepArtifact).annotate({ description: 'The files it handed on, each served, pruned, or only its path.' }),
+  artifacts: List(StepArtifact).annotate({ description: 'The files it handed on, each kept, removed, lost, or only its path.' }),
   values: List(
     Schema.Struct({
       name: Schema.String.annotate({ description: "The value's name." }),

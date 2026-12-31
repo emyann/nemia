@@ -354,9 +354,15 @@ export const scrollFrame = (page: Page, to: number | 'end') =>
 /** How far `page`'s column is scrolled from its top. */
 export const frameScrolled = (page: Page) => page.evaluate((column) => document.querySelector(column)?.scrollTop ?? 0, COLUMN);
 
-/** How many pixels `page`'s width runs past its window: the larger of the root's and the column's, which scrolls sideways in its place. */
-export const widthPast = (page: Page) =>
-  page.evaluate((column) => {
+/**
+ * How many pixels `page`'s width runs past its window: the larger of the root's and the column's, which scrolls sideways in its place.
+ * It is read two frames on (`twoFrames`): a window just resized still holds the layout of its old width, a sidebar docked in it, until
+ * the board has heard its media queries change and drawn again.
+ * @param page The page measured.
+ */
+export async function widthPast(page: Page) {
+  await twoFrames(page);
+  return page.evaluate((column) => {
     const main = document.querySelector(column);
     return Math.max(
       0,
@@ -364,6 +370,7 @@ export const widthPast = (page: Page) =>
       main ? main.scrollWidth - main.clientWidth : 0,
     );
   }, COLUMN);
+}
 
 /** The page `from` is on, opened in a window of `browser` in the same theme, `scale` times as fine, once its reads are answered. */
 export async function sameIn(browser: Browser, from: Page, width: number, height: number, scale = 1) {

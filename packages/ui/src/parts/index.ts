@@ -15,7 +15,7 @@ export { CutTag } from './CutTag.tsx';
 export { DiffBar, DiffCount, DiffItem, DiffLines } from './Diff.tsx';
 export { FieldDiff, emptyWords } from './FieldDiff.tsx';
 export { FileLabel, FileName } from './FileName.tsx';
-export { Files, Unserved } from './Files.tsx';
+export { Files, GoneFiles } from './Files.tsx';
 export { FilesFrame } from './FilesFrame.tsx';
 export { Glyph, type GlyphName } from './Glyph.tsx';
 export { HeadingUnder } from './headingUnder.ts';

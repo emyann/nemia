@@ -82,12 +82,14 @@ export const DEFAULT_REVISIONS: RevisionsPolicy = 'pinned';
 
 /**
  * A program of a factory's template (`programs/<name>/program.yaml`): the command the daemon keeps running for the factory, and the
- * conditions it writes (`nemia condition`), by name, the states it gives each, where it declares
- * them, the public events it listens to and the duties it takes in a run's setup or teardown, where it has any.
+ * conditions it writes (`nemia condition`), by name, whether one process of it serves every factory that runs the same, the states it
+ * gives each, where it declares them, the public events it listens to and the duties it takes in a run's setup or teardown, where it has
+ * any.
  */
 export type Program = {
   readonly run: string;
   readonly writes: readonly string[];
+  readonly shared?: boolean;
   readonly states?: Readonly<Record<string, readonly ConditionReason[]>>;
   readonly listens?: readonly ProgramListen[];
   readonly duties?: readonly ProgramDuty[];

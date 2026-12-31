@@ -699,7 +699,9 @@ export type { StepGate, StepReply, StepTry, StepUnreadable } from './resource/tr
 export type { StepFiled, TaskPart } from './resource/told.verb.ts';
 export { totalOf, typeOf, usedOf, type RunRead, type StepUsed, type Usage } from './resource/index.ts';
 export { tailOf, type LastSaid, type StepCheck, type StepLog } from './resource/checks.verb.ts';
-export { refusedPath, type StepArtifact, type StepValue } from './resource/files.store.ts';
+export { refusedPath } from './resource/files.store.ts';
+export type { StepArtifact, StepValue } from './step-files/step-files.ts';
+export { stepProducts } from './store-files/read.verb.ts';
 export { kindsDrift, REVISION_KINDS, stepsDrift, type Drift } from './revisions/revisions.ts';
 export { driftNow } from './revisions/pin.verb.ts';
 export type { Pin } from './revisions/revisions.ts';
@@ -774,6 +776,8 @@ export {
 } from './role/role.verb.ts';
 export { RoleDoor, type RoleDoorShape } from './role/role.store.ts';
 export { accessSet } from './role/access.verb.ts';
+export { callerActingIn } from './program/index.ts';
+export { factoriesServed } from './program/record.store.ts';
 export { callJudged, type CallJudged } from './role/judged.verb.ts';
 export { callReviewed } from './role/review.verb.ts';
 export {

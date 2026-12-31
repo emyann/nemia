@@ -6,8 +6,11 @@
  *
  * Everything is read afresh for each answer, from the api, GitHub and git: a pull request already merged, by this program before a restart
  * or by a person, reads as landed, and nothing lands twice.
+ *
+ * One process serves every factory of the same version (`shared`): what it keeps between two answers is one factory's alone, its slot,
+ * its locks (`landing/in-turn.ts`) and its seats (`landing/command.ts`).
  */
-import { type ConditionCall, program } from '@nemia/sdk';
+import { type ConditionCall, type Nemia, program } from '@nemia/sdk';
 import { unfinishedOf } from '../landing/unfinished.ts';
 import { type Slot, slotAmong } from '../landing/slot.ts';
 import { baseCiOf } from './base-ci.ts';
@@ -21,13 +24,22 @@ import { turnOf } from './turn.ts';
 const github = program({
   name: 'github',
   description: 'Pushes each change, opens its pull request, watches its CI and merges it.',
+  shared: true,
   settings: SETTINGS,
 });
 
-let slot: Slot | undefined;
+/** The one slot of each factory served, by the calls of Nemia made with its access: a factory that left and came back starts again. */
+const slots = new WeakMap<Nemia, Slot>();
 
-/** The factory's one slot, made by the first hook that needs it. */
-const slotFor = (call: Parameters<typeof unfinishedOf>[0]) => (slot ??= slotAmong(unfinishedOf(call)));
+/**
+ * The slot of a hook's factory, made by the first hook of it that needs one.
+ * @param call Which factory, and the calls of Nemia its runs are read by.
+ */
+export const slotFor = (call: Parameters<typeof unfinishedOf>[0]) => {
+  const slot = slots.get(call.nemia) ?? slotAmong(unfinishedOf(call));
+  slots.set(call.nemia, slot);
+  return slot;
+};
 
 type Asked = ConditionCall<typeof SETTINGS>;
 

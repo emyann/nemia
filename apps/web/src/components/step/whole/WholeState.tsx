@@ -3,11 +3,11 @@
  * message it is served with, what it waits on, its note, a closeout that does not read as it came, and the files it left so far. Every word
  * is the step's own; nothing of it to say, it draws nothing.
  */
-import { FileChips } from '@/components/run/HandedOn';
+import { StepFiles } from '@/components/run/StepFiles';
 import { Body } from 'ui/ds';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { newsOf, sentenceOf, standOf } from '@/lib/stepNews';
-import { stepFilesOf, type StepPartModel } from '@/lib/stepPart';
+import { anyUnnamed, unnamedOf, type StepPartModel } from '@/lib/stepPart';
 import { Note, Waits } from '../part/PartHead';
 import { PartSaid } from '../part/PartSaid';
 
@@ -36,7 +36,6 @@ export function WholeState({
   const { state, word, now } = standOf(step, head);
   const news = newsOf(step, head);
   const standing = now ? (headed ? null : sentenceOf(word)) : `Try ${step.shown}: ${word}`;
-  const { unnamed } = stepFilesOf(step);
   return (
     <div data-step-state={state} className="flex min-w-0 flex-col gap-4">
       {standing !== null && (
@@ -52,7 +51,7 @@ export function WholeState({
       {now && head.waits !== 'none' && <Waits waits={head.waits} />}
       {now && head.note !== 'none' && sentenceOf(head.note.text) !== news && <Note note={head.note} />}
       {said !== 'none' && said.kind === 'unreadable' && <PartSaid step={step} said={said} />}
-      {unnamed.length > 0 && <FileChips files={unnamed} run={run.id} step={step.name} />}
+      {anyUnnamed(unnamedOf(step)) && <StepFiles run={run.id} step={step} />}
     </div>
   );
 }

@@ -197,8 +197,15 @@ const stepOf = (extra: Partial<Step> = {}) =>
       values: [],
       refused: [],
       artifacts: [
-        { path: 'shot.png', name: 'shot.png', url: '/api/runs/r-1/steps/implement/files/shot.png', kind: 'image', size: 2048 },
-        { path: 'old.log', pruned: 'removed by wf prune --artifacts', prunedAt: '2026-09-30T06:00:00.000Z' },
+        {
+          path: 'shot.png',
+          state: 'kept',
+          name: 'shot.png',
+          url: '/api/runs/r-1/steps/implement/files/shot.png',
+          kind: 'image',
+          size: 2048,
+        },
+        { path: 'old.log', state: 'removed', name: 'old.log', kind: 'text', size: 12 },
         { path: 'RESPONSE.md' },
       ],
       output: { notes: [], noNotes: 'none' },

@@ -11,6 +11,7 @@ import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { BadRequest, Gone, Invalid, NotFound, ReadFailed, Unjudged } from './api-errors.ts';
 import { CheckOutput, StepLog } from './run.ts';
+import { filesTotals, StepArtifact } from './run-step.ts';
 import { StepTry } from './run-tries.ts';
 import { StepTold } from './run-told.ts';
 import { describedNumber, describedOne } from './meta.ts';
@@ -273,14 +274,36 @@ export const STEP_FILE_FROM = ['artifacts', 'folder'] as const;
 
 /**
  * The parts of the step read (`GET /api/runs/:runId/steps/:step?include=`): its tries, the files each closeout of them handed on
- * (`artifacts`, which asks the tries too), what it was told and its path.
+ * (`artifacts`, which asks the tries too), a page of the files its files folder holds, named or not (`files`), what it was told and its
+ * path.
  */
-export const STEP_PARTS = ['tries', 'artifacts', 'told', 'path'] as const;
+export const STEP_PARTS = ['tries', 'artifacts', 'files', 'told', 'path'] as const;
+
+/**
+ * A page of the files a step left in its files folder (`STEP_FILES_PAGE`), in path order, and the totals of them all: from the store's rows
+ * once the step is done, from the folder as it is while the step or one of its checks is at work.
+ */
+export const StepFiles = Schema.Struct({
+  ...filesTotals,
+  items: List(StepArtifact).annotate({
+    description: 'The files of the page, in the order of their paths, named by a closeout or not, each kept, removed or lost.',
+  }),
+  next: Schema.NullOr(Schema.String).annotate({
+    description: 'The path the next page starts at, to give as filesFrom; null where the page holds the last file.',
+  }),
+}).annotate({ identifier: 'StepFiles' });
+export type StepFiles = typeof StepFiles.Type;
 
 /** What `GET /api/runs/:runId/steps/:step` answers: each part asked, and none other. */
 export const StepRead = Schema.Struct({
   tries: Schema.optionalKey(
     List(StepTry).annotate({ description: "The step's tries, earliest first, the current one last; the one try asked where `try` is." }),
+  ),
+  files: Schema.optionalKey(
+    StepFiles.annotate({
+      description:
+        "A page of the files the step's files folder holds, at any depth and named by a closeout or not, with the totals of them all.",
+    }),
   ),
   told: Schema.optionalKey(
     StepTold.annotate({ description: 'What the step was told: its body, its brief by layer and its task by part.' }),
@@ -297,8 +320,8 @@ const engineReadErrors = [BadRequest, NotFound, ReadFailed];
 
 /**
  * A run's step's reads. Each answers `NotFound` for a run or a step the run does not have; a file's name that is a path is `BadRequest`;
- * a file `nemia prune --artifacts` removed is `Gone`; a read the engine could not make is `ReadFailed`, naming the command that reads the
- * same from the command line. The stream's refusals are answered before it opens: a refused cursor or a lost task is a status, not an
+ * a file whose bytes are gone, removed or lost, is `Gone`; a read the engine could not make is `ReadFailed`, naming the command that reads
+ * the same from the command line. The stream's refusals are answered before it opens: a refused cursor or a lost task is a status, not an
  * event.
  */
 export class StepsGroup extends HttpApiGroup.make('steps').add(
@@ -314,7 +337,7 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
       include: Schema.optionalKey(
         Schema.String.annotate({
           description:
-            'The parts the read answers, comma-separated: tries, artifacts (the tries, each closeout with the files it handed on), told, path; tries where none is named, each closeout saying how many files it left out.',
+            'The parts the read answers, comma-separated: tries, artifacts (the tries, each closeout with the files it handed on), files (a page of what its files folder holds), told, path; tries where none is named, each closeout saying how many files it left out.',
         }),
       ),
       keys: Schema.optionalKey(
@@ -324,12 +347,21 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
         }),
       ),
       ...closeoutQuery,
+      filesFrom: Schema.optionalKey(
+        Schema.String.annotate({
+          description:
+            "The path the page of the step's files starts at, a file's own or the next the page before answered; the first file where not given.",
+        }),
+      ),
+      filesLimit: Schema.optionalKey(
+        Schema.String.annotate({ description: "How many of the step's files to answer: 100 where not given, and never more than 500." }),
+      ),
     },
     success: [PartialAnswer, StepRead],
     error: [...subResourceErrors, BadRequest, ReadFailed],
   }).annotate(
     OpenApi.Description,
-    "Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked, its body a page at a time, and its files counted unless include names artifacts) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead, or the keys of it ?keys= names alone as a PartialAnswer.",
+    "Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked, its body a page at a time, and its files counted unless include names artifacts) or why that does not read, and a person's answer to it; the files its files folder holds, a page at a time, with how many they are, what they weigh and how many are gone; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead, or the keys of it ?keys= names alone as a PartialAnswer.",
   ),
   HttpApiEndpoint.get('checkOutput', '/api/runs/:runId/steps/:step/tries/:try/check/output', {
     params: tryParams,

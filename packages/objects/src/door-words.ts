@@ -367,3 +367,5 @@ export {
 export type { HarnessCheckName, HarnessCheckState, Milestone, MilestoneState, TurnFailure } from './words.ts';
 export { isAtWork, isPending, waitsOnAPerson } from './phase-reads.ts';
 export { EDITABLE_KINDS, type EditableKind } from './words-definition.ts';
+
+export type { GoneState, ProductState } from './product-state.ts';

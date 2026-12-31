@@ -87,7 +87,7 @@ function Children() {
 
 /**
  * Wraps content the way the board's stories are drawn: a router of its own over a history kept in memory, React Aria's router provider
- * over it, a query client that retries nothing, the look's ground with its scan lines, and the scroll marks the board's frame writes.
+ * over it, a query client that waits before no retry, the look's ground with its scan lines, and the scroll marks the board's frame writes.
  * @param children what is drawn.
  * @param at the address the router opens on; default "/".
  * @param marked marks what scrolls while it scrolls; default true.

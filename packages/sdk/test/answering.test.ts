@@ -228,3 +228,26 @@ test('an answered condition is looked at again only by a hook that revisits, whi
     'last turn',
   ]);
 });
+
+test('a condition left Unknown so long that its step awaits a person is asked still, and one decided is looked at again', async () => {
+  const api = await standIn();
+  const p = gate();
+  const asked: string[] = [];
+  p.condition('turn', ({ was }) => {
+    asked.push(`turn ${was.status}`);
+    return { status: 'True' };
+  });
+  p.condition('ci', { revisit: true }, ({ was }) => {
+    asked.push(`ci ${was.status}`);
+    return { status: 'Unknown' };
+  });
+  const overdue = (name: string, status: string) => ({ ...waits(name, { status }), reason: 'AwaitingCondition' });
+  api.state.runs.set('waiting', runOf('waiting', { steps: [overdue('turn', 'Unknown')] }));
+  api.state.runs.set('decided', runOf('decided', { steps: [overdue('ci', 'True')] }));
+  api.state.runs.set('plain', runOf('plain', { steps: [waits('turn')] }));
+  void answering(working(api, p).made);
+  await until(() => api.writes.length === 3);
+  assert.deepEqual(asked.toSorted(), ['ci True', 'turn Unknown', 'turn null']);
+  const said = Object.fromEntries(api.writes.map(({ path, body }) => [path.split('/')[5], body.status]));
+  assert.deepEqual(said, { waiting: 'True', decided: 'Unknown', plain: 'True' });
+});

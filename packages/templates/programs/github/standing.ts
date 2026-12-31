@@ -3,7 +3,8 @@
  * (`readGithub`), whether it lands alone or beside others, and the base merged into a head that lacks it (`broughtUp`).
  */
 import { blendedWith, gatesBefore } from '../landing/accepted.ts';
-import { Refusal, Unread, base, here } from '../landing/command.ts';
+import { Refusal, Unread, base } from '../landing/command.ts';
+import { here } from '../landing/here.ts';
 import type { Judging } from '../landing/hook.ts';
 import { fetched, tips } from '../landing/landing.ts';
 import { FailedOnConflict, Unmerged, refresh } from '../landing/refresh.ts';

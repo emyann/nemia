@@ -1,4 +1,4 @@
-/** What a closeout handed on that no part of a view draws: the files it did not name, as chips, its folder in a line, and its values. */
+/** What a closeout handed on that no part of a view draws: files it did not name, as chips, its folder in a line, and its values. */
 import type { StepArtifact } from 'ui/facts/closeoutParts';
 import type { StepValue } from '../../lib/api/tries.ts';
 import type { ServedFile } from 'ui/facts/filesShown';
@@ -8,15 +8,16 @@ import { useViewedRun } from '../../lib/useViewedRun';
 import { useViewer } from '../../lib/useViewer';
 import { type ViewedAt, viewOpened, viewValue } from '../../lib/viewAddress';
 import { Body, Chip as KitChip, Label } from 'ui/ds';
-import { FileLabel, Unserved } from 'ui/parts';
+import { FileLabel, GoneFiles } from 'ui/parts';
 import { TextLink } from '@/components/look';
 
 /** The step whose files are drawn, and its run. */
 type Of = { run: string; step: string };
 
 /**
- * The files of a step its closeout did not name: each a chip with its name and its size that opens the viewer's sheet at it, and a line
- * for each the api does not serve. A name longer than the room is cut in its middle, whole in its title.
+ * The files of a step its closeout did not name: each a chip with its name and its size that opens the viewer's sheet at it, and a row
+ * for each with nothing to open, which says which of its bytes are gone. A name longer than the room is cut in its middle, whole in its
+ * title.
  * @param props.files The files.
  * @param props.run The run's id.
  * @param props.step The step's name.
@@ -43,7 +44,7 @@ export function FileChips({ files, run, step }: { files: readonly StepArtifact[]
           ))}
         </ul>
       )}
-      <Unserved files={files.filter((file) => !('url' in file))} />
+      <GoneFiles files={files.filter((file) => !('url' in file))} />
     </div>
   );
 }

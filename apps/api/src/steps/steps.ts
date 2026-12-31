@@ -16,6 +16,7 @@ import {
   refusedPath,
   STEP_FILE,
   stepPathOf,
+  stepProducts,
   stepTold,
   pairedTries,
   stepTries,
@@ -42,6 +43,7 @@ import {
   ReadFailed,
   type StatusDetails,
   STEP_FILE_FROM,
+  STEP_FILES_PAGE,
   STEP_PARTS,
   type StepCloseout,
   StepRead,
@@ -517,9 +519,9 @@ const checkOutputOf = (
   });
 
 /**
- * The file at the path `name` of the step: `from` artifacts (the default), under its files directory — `Gone` once pruned, `NotFound`
- * where none, or where a link stands on the way — or `from` folder, under a folder step's own folder: `NotFound` for a branch step, or none
- * there, or a link on the way. `BadRequest` for a path `refusedPath` refuses, which climbs out, is absolute or is no path.
+ * The file at the path `name` of the step: `from` artifacts (the default), under its files directory — `Gone` once removed or lost,
+ * `NotFound` where none, or where a link stands on the way — or `from` folder, under a folder step's own folder: `NotFound` for a branch
+ * step, or none there, or a link on the way. `BadRequest` for a path `refusedPath` refuses, which climbs out, is absolute or is no path.
  * @param runId The run's id.
  * @param step The step's name.
  * @param name The file's path under the folder it is read from.
@@ -535,7 +537,7 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
         message: refused,
         details: { causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
       });
-    const { folder, file } = await s.inRequest(STEP_FILE.handler({ runId, step, name, ...(from === undefined ? {} : { from }) }));
+    const { folder, file, said } = await s.inRequest(STEP_FILE.handler({ runId, step, name, ...(from === undefined ? {} : { from }) }));
     if (from === 'folder') {
       if (!folder) {
         throw new NotFound({
@@ -551,21 +553,39 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
       }
       return servedAs(s, name, file, asked, 'private, no-cache');
     }
-    const pruned = run.pruned?.artifacts;
-    if (!file && pruned) {
+    if (said === 'removed' || said === 'lost') {
+      const pruned = run.pruned?.artifacts;
+      const removed = pruned ? filesPrunedWords(pruned) : 'Nemia removed it';
       throw new Gone({
-        message: `Step '${step}' of run '${runId}' has no file '${name}': ${filesPrunedWords(pruned)}. Its record, its closeouts and its branches are kept; \`nemia decide ${runId}\` reads them.`,
-        details: { pruned: pruned.at },
+        message: `Step '${step}' of run '${runId}' has no file '${name}' any more: ${said === 'removed' ? removed : 'its bytes are no longer in the store'}. Its record, its closeouts and its branches are kept; \`nemia decide ${runId}\` reads them.`,
+        details: { state: said },
       });
     }
     if (!file) {
       throw new NotFound({
         details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueNotFound', field: 'params.name' }] },
-        message: `Step '${step}' of run '${runId}' has no file '${name}' in its files directory. GET /api/runs/${runId} gives the \`url\` of each file a step's closeout named that the api serves.`,
+        message: `Step '${step}' of run '${runId}' has no file '${name}' in its files directory. GET /api/runs/${runId}/steps/${step}?include=files gives the \`url\` of each file it holds.`,
       });
     }
     return servedAs(s, name, file, asked, 'private, no-cache');
   });
+
+/**
+ * A page of the files the step left (`stepProducts`), from the path `from`. `NotFound` for a run or a step it lacks; `ReadFailed` where the
+ * folder does not read, never a page with none in it.
+ */
+const filesRead = async (s: Served, runId: string, step: string, from: string | undefined, limit: number) => {
+  const { run } = await stepOf(s, runId, step);
+  try {
+    return await s.inRequest(stepProducts(run.id, step, { ...(from === undefined ? {} : { from }), limit }));
+  } catch (err) {
+    if (isRefusal(err)) throw err;
+    const why = err instanceof Error ? err.message : String(err);
+    throw new ReadFailed({
+      message: `Could not read the files of step '${step}' of run '${runId}': ${why}. Mend what that names, then ask again.`,
+    });
+  }
+};
 
 /** The path of the task of the step's try `tried` (`stepPathOf`), the current one's for none, cut to that try's turn (`pathToTurn`). */
 const pathRead = async (s: Served, runId: string, step: string, tried: string | undefined) => {
@@ -643,6 +663,7 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
  * - `tries`, `try`, `closeout`, `told` — the run object's sub-resources: the entries of the same names, off the app's informer; each
  *   closeout of a try answered narrowly (`objects`' `closeoutNarrowed`): the fields `?fields=` names, the short ones where it names none,
  *   the page of its body `?bodyFrom=` and `?bodyLimit=` ask, and its files where `?include=artifacts` asks them (`closeoutsNarrowed`).
+ *   `?include=files` answers a page of what its files folder holds, from `?filesFrom=` and `?filesLimit=` of them (`filesRead`).
  *   `?keys=` answers those keys of the read alone, as a `PartialAnswer`, from the parts they are of (`partsAsked`),
  *   with what each try asked and left out beside them (`STEP_ROWS`). A name `fields` or `keys` gives that no closeout holds is `Invalid`.
  * - `log` — the end of the step's session output as text, its last `?tail=` lines (`LOG_TAIL`), read by `nemia logs`' entry (`LOGS`),
@@ -652,7 +673,7 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
  *   one segment (`e2e%2Fbar.png`; `STEP_FILE`), as its closeout's `artifacts` link it; read on each request, since a step that runs
  *   again writes its files again, and kept by the browser only to be asked again (`private, no-cache`), a 304 where it is the same.
  *   `BadRequest` (400) for a path `refusedPath` refuses (absolute, climbing out with `..`, an empty part); `Gone` (410) for a file
- *   gone because `nemia prune --artifacts` removed the run's files, leaving its record, closeouts and branches; `NotFound` for
+ *   whose bytes are gone, `details.state` saying whether Nemia removed them or they are lost, which its row then says too; `NotFound` for
  *   a file the directory does not have, or one reached through a link.
  * - `file` — one file under a folder step's own folder, by its path there encoded whole (`STEP_FILE`), as `files` on the step links it:
  *   what the step made, named in its closeout or not. `BadRequest` for a path `refusedPath` refuses; `NotFound` for a step that works on
@@ -691,6 +712,7 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
         const keys = keysIn(query.keys, StepRead);
         const parts = partsAsked(query.include, keys);
         const narrowed = closeoutsNarrowed(query, parts.includes('artifacts'), keys !== undefined);
+        const filesLimit = countOf('filesLimit', query.filesLimit, 1, STEP_FILES_PAGE);
         const asksTries = parts.includes('tries') || parts.includes('artifacts');
         if (!asksTries) fieldsUnread(query.fields);
         const triesRead = async () => {
@@ -704,6 +726,7 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
         };
         const read = {
           ...(asksTries ? { tries: await triesRead() } : {}),
+          ...(parts.includes('files') ? { files: await filesRead(s, runId, step, query.filesFrom, filesLimit) } : {}),
           ...(parts.includes('told') ? { told: await s.inRequest(stepTold(runId, step)) } : {}),
           ...(parts.includes('path') ? { path: await pathRead(s, runId, step, query.try) } : {}),
         };

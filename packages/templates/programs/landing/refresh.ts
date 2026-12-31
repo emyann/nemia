@@ -15,14 +15,20 @@
  * no command may resolve it, and one run on such a tree fails for the conflict and not for itself, which would leave to a person what the
  * work's own session resolves. A head is pushed even where the command changed nothing: a head that lacks the base is not the tree that
  * lands. One hook refreshes a worktree at a time.
+ *
+ * The base is read once: the commit `origin/<base>` names as the merge starts is the one merged and the one the result is compared with,
+ * since another landing, or a fetch, moves that name while the factory's commands run. A base moved meanwhile is no difference of this
+ * run's: the head is pushed without it, and the next pass of `landed` finds the head lacks it and merges it in.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ENTERS_NONE, Refusal, git, here, pushTo, run, sharedOf, toItsEnd, walled } from './command.ts';
+import { ENTERS_NONE, Refusal, git, pushTo, refuseStray, refuseStrayRemote, run, sharedOf, walled } from './command.ts';
+import { here, toItsEnd } from './here.ts';
 import { inTurn } from './in-turn.ts';
 import { fetched } from './landing.ts';
 import { MENDS } from './remedies.ts';
+import { LINK, strayBranch, strayHead } from './strays.ts';
 
 /** What the program hands the refresh: the pull request at the reviewed tip of `branch`, the base, the factory's command and paths. */
 type Asked = {
@@ -180,12 +186,12 @@ async function install(at: string, where: string, a: Asked) {
 }
 
 /**
- * The trial in the worktree `at`, a merge of the base in progress there and the factory's install run: the factory's command run, and the
- * index it left read against git's plain merge. Refuses where the command failed, left a path unmerged or a change out of the index, or
- * changed anything outside the derived paths. With no command named, none is run, and a path left unmerged or a difference from git's
- * plain merge still refuses. A person is sent to `where`, as `install` sends them.
+ * The trial in the worktree `at`, a merge of the commit `base` in progress there and the factory's install run: the factory's command run,
+ * and the index it left read against git's plain merge of that commit. Refuses where the command failed, left a path unmerged or a
+ * change out of the index, or changed anything outside the derived paths. With no command named, none is run, and a path left unmerged or
+ * a difference from git's plain merge still refuses. A person is sent to `where`, as `install` sends them.
  */
-async function tried(at: string, where: string, a: Asked) {
+async function tried(at: string, where: string, a: Asked, base: string) {
   const ran = a.command ? await walled(a.run, at, a.command, COMMAND_SECONDS, { held: heldBy(a, 'refresh', a.command) }) : undefined;
   if (ran && ran.status !== 0)
     throw await commandRefused(
@@ -205,7 +211,7 @@ async function tried(at: string, where: string, a: Asked) {
       MENDS.unstaged(),
     );
   const index = await gitAt(at, 'the tree the refresh made', 'write-tree');
-  const plain = await run('git', ['-C', at, 'merge-tree', '--write-tree', a.tip, `origin/${a.onto}`]);
+  const plain = await run('git', ['-C', at, 'merge-tree', '--write-tree', a.tip, base]);
   if (plain.status !== 0 && plain.status !== 1)
     throw new Refusal(`\`git merge-tree --write-tree\` failed, so the refresh cannot be bounded: ${plain.err}`, MENDS.git(where));
   const tree = plain.out.split('\n')[0].trim();
@@ -218,8 +224,26 @@ async function tried(at: string, where: string, a: Asked) {
     );
 }
 
-/** The merge in `at` committed and pushed to the branch, never forced: the head pushed. Takes the commit back where the push failed. */
+/** Refuses `a`'s branch where it leads to another, or is a link: git would commit the merge there. */
+function refuseAlias(a: Asked) {
+  const { cwd } = here();
+  const shared = sharedOf(cwd) ?? cwd;
+  refuseStray(strayBranch(shared, a.branch), `\`${a.onto}\` is not merged into \`${a.branch}\``, ({ file }) =>
+    MENDS.strayBranch(file, shared, a.branch, a.tip),
+  );
+}
+
+/**
+ * The merge in `at` committed and pushed to the branch, never forced: the head pushed. Takes the commit back where the push failed. Where
+ * the merge goes is read again first, since the factory's commands ran what the branch holds, in a worktree they write.
+ */
 async function pushed(at: string, a: Asked) {
+  refuseAlias(a);
+  const own = await gitAt(at, `where git keeps ${at}`, 'rev-parse', '--absolute-git-dir');
+  refuseStray(strayHead(own, a.branch), `the merge of \`${a.onto}\` is not committed in ${at}`, ({ file, to }) =>
+    MENDS.strayHead(file, at, a.branch, to === LINK),
+  );
+  refuseStrayRemote(at, `\`${a.branch}\` is not pushed`);
   await gitAt(
     at,
     'the refreshed merge',
@@ -242,25 +266,49 @@ async function pushed(at: string, a: Asked) {
   return head;
 }
 
+/** The refusal `work` ends in, or undefined where it does its work. */
+async function refusalOf(work: () => Promise<void> | void) {
+  try {
+    await work();
+    return undefined;
+  } catch (err) {
+    if (err instanceof Refusal) return err;
+    throw err;
+  }
+}
+
+/**
+ * The merge in `at` taken back, to its end though the program is stopped: undefined, or why git may not, as where what the factory's
+ * commands ran left a link git would write through. The branch that lands says best how it is put back, where it is what is linked.
+ */
+const takenBack = (at: string, a: Asked) =>
+  toItsEnd(async () => {
+    const left = await refusalOf(async () => {
+      if (await merging(at)) await run('git', ['-C', at, 'merge', '--abort']);
+      await run('git', ['-C', at, 'reset', '-q', '--hard']);
+    });
+    return left && ((await refusalOf(() => refuseAlias(a))) ?? left);
+  });
+
 /**
  * The base merged in the worktree `at`, then installed, refreshed, bounded and pushed: the head pushed. Takes the merge back where any of
- * it refused, to its end though the program is stopped. A person is sent to `where`.
+ * it refused (`takenBack`), and where it cannot be, says that it is left there and how a person ends it. A person is sent to `where`.
  */
 async function merged(at: string, where: string, a: Asked) {
   await quiet(at, a.branch);
-  const started = await run('git', ['-C', at, 'merge', '-q', '--no-ff', '--no-commit', `origin/${a.onto}`]);
+  const base = await gitAt(at, `the commit \`origin/${a.onto}\` names`, 'rev-parse', '--verify', `origin/${a.onto}^{commit}`);
+  const started = await run('git', ['-C', at, 'merge', '-q', '--no-ff', '--no-commit', base]);
   if (!(await merging(at))) throw new Refusal(`\`git merge origin/${a.onto}\` did not start in ${where}: ${started.err}`, MENDS.git(where));
   try {
     refuseUnmerged(await unmergedIn(at, a.derives), a, 'before');
     await install(at, where, a);
-    await tried(at, where, a);
+    await tried(at, where, a, base);
     return await toItsEnd(async () => await pushed(at, a));
   } catch (err) {
-    await toItsEnd(async () => {
-      if (await merging(at)) await run('git', ['-C', at, 'merge', '--abort']);
-      await run('git', ['-C', at, 'reset', '-q', '--hard']);
-    });
-    throw err;
+    const left = await takenBack(at, a);
+    if (left === undefined) throw err;
+    const why = err instanceof Error && err.message !== left.message ? `${err.message} ` : '';
+    throw new Refusal(`${why}${left.message} The merge is left in progress in ${at}.`, left.mend && MENDS.leftMerging(left.mend, at));
   }
 }
 
@@ -272,8 +320,11 @@ async function scratched(at: string, a: Asked) {
     await inTurn(repository, async () => await git('a scratch worktree of the branch', 'worktree', 'add', '-q', at, a.branch));
     return await merged(at, `a checkout of \`${a.branch}\``, a);
   } finally {
-    await toItsEnd(async () => await inTurn(repository, async () => await run('git', ['worktree', 'remove', '--force', at])));
-    fs.rmSync(path.dirname(at), { recursive: true, force: true });
+    try {
+      await toItsEnd(async () => await inTurn(repository, async () => await run('git', ['worktree', 'remove', '--force', at])));
+    } finally {
+      fs.rmSync(path.dirname(at), { recursive: true, force: true });
+    }
   }
 }
 
@@ -282,10 +333,11 @@ async function scratched(at: string, a: Asked) {
  * a path left unmerged outside the derived ones refused, then the factory's install and command run where it names them, the result
  * bounded by `tried`, then committed and pushed, whether or not
  * the command changed anything, so CI judges the tree that lands: the head pushed. Takes the merge back where `tried` refused, and
- * removes a scratch worktree. Refuses as `tried` does, and a worktree a person is working in.
+ * removes a scratch worktree. Refuses as `tried` does, a worktree a person is working in, and a branch that leads to another.
  * @param a The pull request, its branch and tip, the base, the factory's install, command and derived paths, and who is told one waits.
  */
 export async function refresh(a: Asked) {
+  refuseAlias(a);
   const held = await checkedOut(a.branch);
   const at = held ?? path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nemia-refresh-')), 'tree');
   return await inTurn({ kind: 'tree', of: at }, async () => await (held ? merged(at, held, a) : scratched(at, a)));

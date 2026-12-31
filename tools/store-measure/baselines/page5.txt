@@ -1,0 +1,146 @@
+# What a run's page reads once its steps' files are answered from their rows, beside page3.json
+
+The same copy and the same runs as page3.json (8 files handed over), page3-many-files.json (2,710 files) and page3-folder.json (the seed's
+folder run). The bar: a finished run's page reads no file its steps handed over (`step files: handed over`), and the rows read for the run of
+2,710 files stay near those read for the run of 8.
+
+| run | handed over, before | now | `/api/runs/:run` alone, reads before | now | rows of it, now | a visit after the first, before | now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 files | 8 | 0 | 153 | 71 | 135 | 7,072 | 2,464 |
+| 2,710 files | 58 | 0 | 210 | 78 | 154 | 7,136 | 2,410 |
+| the folder run | 40 | 0 | 80 | 41 | 25 | 1,284 | 872 |
+
+Rows are those a query answers. The totals are counted over the run's rows of `products` at each read of the run (COUNT and SUM), so SQLite
+goes through all 2,710 for the large run, and answers with one row for each folder: that work is in the times below, not in the rows.
+The run list reads no file of a step and no row of either table, before and after. The visits' other falls are of what landed between the two
+measures (page4-vs-page3.txt).
+
+A run not listed yet is listed by its first read, asked alone of an api just started: 171.8 ms for the run of 2,710 files (2,717 looks under
+its steps' folders), then 36 to 52 ms; 213.6 ms for the run of 8, the first run that api read, then 37 to 45 ms. The page measure reads its
+run once before its first visit, so no visit above holds a listing. A page of 100 of the 2,700 files of its implement step takes 8 to 15 ms
+and looks at none of them.
+
+Taken before a run not over with no kept row began to list the names of its step folders to say whether it keeps files (`keepsAny`), which
+adds up to two listings of that folder to a read of such a run.
+
+A step at work that holds 2,000 files, its run read 20 times, on a store of that run alone:
+
+| its files | read | before, p50 (max) | looks | bytes | now, p50 (max) | looks | bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 40 at the top, 1,960 in 40 folders | `/api/runs/:run` | 8.9 ms (13.2) | 102 | 14,107 | 9.4 ms (15.7) | 43 | 2,556 |
+| | `/api/runs` | 7.1 ms | 19 | 2,597 | 6.8 ms | 0 | 2,597 |
+| | the step's files, opened | | | | 28.7 ms (34.3) | 2,045 | 22,398 |
+| all 2,000 at the top | `/api/runs/:run` | 26.6 ms (39.2) | 2,062 | 416,267 | 20.2 ms (27.1) | 2,003 | 2,562 |
+| | `/api/runs` | 7.3 ms (9.1) | 19 | 2,597 | 6.3 ms (7.8) | 0 | 2,597 |
+| | the step's files, opened | | | | 24.3 ms (36.4) | 2,045 | 21,797 |
+
+The run of 2,710 files:
+
+Opening the page of run board-a-view-can-place-a-clo-cpfu of ~/store-copy-measure/store (8 steps) in Chromium 1440x900, 3 cold visits, on d6a366071.
+Machine: AMD EPYC-Genoa Processor, 8 cores, load 3.88. Times are read beside the load; requests and bytes are the figures.
+
+Beside the baseline taken on 8b02ab6a0:
+
+| figure | now | baseline | ratio |
+| --- | ---: | ---: | ---: |
+| requests, all | 145 | 134 | 1.08x |
+| requests, board | 114 | 113 | 1.01x |
+| requests, api | 29 | 19 | 1.53x |
+| requests, picture | 0 | 0 | — |
+| requests, stream | 2 | 2 | 1.00x |
+| requests, other | 0 | 0 | — |
+| bytes on the wire, all | 1205.4 KB | 1143.6 KB | 1.05x |
+| bytes, board | 1065.0 KB | 1059.9 KB | 1.00x |
+| bytes, api | 140.4 KB | 83.7 KB | 1.68x |
+| bytes, picture | 0.0 KB | 0.0 KB | — |
+| bytes, stream | 0.0 KB | 0.0 KB | — |
+| bytes, other | 0.0 KB | 0.0 KB | — |
+| first draw, p50 | 676 ms | 772 ms | 0.88x |
+| title in the page, p50 | 656 ms | 751 ms | 0.87x |
+| settled, p50 | 2396 ms | 1929 ms | 1.24x |
+
+Files and folders the server read, beside the baseline:
+
+| when | now | baseline | ratio |
+| --- | ---: | ---: | ---: |
+| visit 1 | 3650 | 12966 | 0.28x |
+| visit 2 | 2412 | 7136 | 0.34x |
+| visit 3 | 2410 | 7136 | 0.34x |
+| /api/factories?limit=500 | 512 | 887 | 0.58x |
+| /api/namespaces/default/agents?limit=500&origin=user | 502 | 2599 | 0.19x |
+| /api/readiness | 272 | 1548 | 0.18x |
+| /api/runs/:run | 78 | 210 | 0.37x |
+
+The run of 8 files:
+
+Opening the page of run library-the-library-shows-ne-e703 of ~/store-copy-measure/store (8 steps) in Chromium 1440x900, 3 cold visits, on d6a366071.
+Machine: AMD EPYC-Genoa Processor, 8 cores, load 3.75. Times are read beside the load; requests and bytes are the figures.
+
+Beside the baseline taken on 8b02ab6a0:
+
+| figure | now | baseline | ratio |
+| --- | ---: | ---: | ---: |
+| requests, all | 148 | 134 | 1.10x |
+| requests, board | 115 | 113 | 1.02x |
+| requests, api | 31 | 19 | 1.63x |
+| requests, picture | 0 | 0 | — |
+| requests, stream | 2 | 2 | 1.00x |
+| requests, other | 0 | 0 | — |
+| bytes on the wire, all | 1483.6 KB | 1143.5 KB | 1.30x |
+| bytes, board | 1329.4 KB | 1059.9 KB | 1.25x |
+| bytes, api | 154.2 KB | 83.6 KB | 1.84x |
+| bytes, picture | 0.0 KB | 0.0 KB | — |
+| bytes, stream | 0.0 KB | 0.0 KB | — |
+| bytes, other | 0.0 KB | 0.0 KB | — |
+| first draw, p50 | 856 ms | 636 ms | 1.35x |
+| title in the page, p50 | 828 ms | 613 ms | 1.35x |
+| settled, p50 | 4307 ms | 1565 ms | 2.75x |
+
+The request count varies between visits: read each visit in the JSON.
+
+Files and folders the server read, beside the baseline:
+
+| when | now | baseline | ratio |
+| --- | ---: | ---: | ---: |
+| visit 1 | 3807 | 12888 | 0.30x |
+| visit 2 | 2464 | 7072 | 0.35x |
+| visit 3 | 2464 | 7072 | 0.35x |
+| /api/factories?limit=500 | 512 | 887 | 0.58x |
+| /api/namespaces/default/agents?limit=500&origin=user | 502 | 2599 | 0.19x |
+| /api/readiness | 272 | 1548 | 0.18x |
+| /api/runs/:run | 71 | 153 | 0.46x |
+
+The folder run:
+
+Opening the page of run measure-rounds-01 (5 rounds, 17 pictures, 3192.9 KB) in Chromium 1440x900, 3 cold visits, on d6a366071.
+Machine: AMD EPYC-Genoa Processor, 8 cores, load 4.43. Times are read beside the load; requests and bytes are the figures.
+
+Beside the baseline taken on 8b02ab6a0:
+
+| figure | now | baseline | ratio |
+| --- | ---: | ---: | ---: |
+| requests, all | 135 | 134 | 1.01x |
+| requests, board | 114 | 113 | 1.01x |
+| requests, api | 19 | 19 | 1.00x |
+| requests, picture | 0 | 0 | — |
+| requests, stream | 2 | 2 | 1.00x |
+| requests, other | 0 | 0 | — |
+| bytes on the wire, all | 1079.8 KB | 1074.8 KB | 1.00x |
+| bytes, board | 1065.0 KB | 1059.9 KB | 1.00x |
+| bytes, api | 14.8 KB | 14.9 KB | 0.99x |
+| bytes, picture | 0.0 KB | 0.0 KB | — |
+| bytes, stream | 0.0 KB | 0.0 KB | — |
+| bytes, other | 0.0 KB | 0.0 KB | — |
+| first draw, p50 | 656 ms | 604 ms | 1.09x |
+| title in the page, p50 | 637 ms | 585 ms | 1.09x |
+| settled, p50 | 773 ms | 683 ms | 1.13x |
+
+Files and folders the server read, beside the baseline:
+
+| when | now | baseline | ratio |
+| --- | ---: | ---: | ---: |
+| visit 1 | 1348 | 2330 | 0.58x |
+| visit 2 | 872 | 1284 | 0.68x |
+| visit 3 | 872 | 1284 | 0.68x |
+| /api/nemia | 59 | 59 | 1.00x |
+| /api/runs/:run | 41 | 80 | 0.51x |

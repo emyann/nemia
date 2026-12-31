@@ -153,8 +153,8 @@ export type AdoptPreview = { kind: 'adopt'; plan: AdoptPlan; digest: string; lin
 /**
  * `nemia factory adopt <name> --template <name|folder|archive> [--set …] --dry-run` on a factory made from no template: what taking it
  * over would change (`adoptPlan`) — its runs those the run list counts waiting or in flight (`kindOf`) — what the template installs, with
- * whether only a person takes it over (`takeoverSaid`), its digest, and the adopt line; nothing written, and no `--plan` asked. Run with the
- * store's root given (`StoreRoot`). Refused as `takeoverAsked` refuses.
+ * whether only a person takes it over (`takeoverSaid`), its digest, and the adopt line; nothing written, and no `--plan` asked. Run with
+ * the store's root given (`StoreRoot`). Refused as `takeoverAsked` refuses.
  */
 const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
   const home = yield* StoreRoot;

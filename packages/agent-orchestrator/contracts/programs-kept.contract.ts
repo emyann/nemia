@@ -14,21 +14,30 @@
  * task lets go of its claims by ending, and a shared one of a single claim by saying it left (`stillLeaving`). Restarting a program whose
  * process ended is the runtime's (`restartPolicy: 'Always'`), never this controller's. A task that settled after a stop was asked of it is
  * filed again where its id is declared again; one the runtime settled with no stop asked is not, or it would be filed on every beat: it is
- * said down until its declaration changes.
+ * said down until its declaration changes or a person starts it again (`program-restart.contract.ts`).
+ *
+ * A program that names a key of a Secret with no value is not started: nothing is filed for it until the key has one. One that runs goes
+ * on when a key it names is removed, as a container does, and its next start is refused by the runtime, which settles its task. That task
+ * is filed again once a key it names was set after it settled, which is true of no later task, so it is not filed on every beat.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** A program of a factory as it is declared now: its claim, and the id of the task that is to serve it. */
-export type DeclaredClaim = { readonly id: string; readonly claim: string };
+/** A program of a factory as it is served: its claim, and the id of the task that serves it. */
+export type ServedClaim = { readonly id: string; readonly claim: string };
+
+/** A program of a factory as it is declared now: its claim, the task that is to serve it, and whether a key it names has no value now. */
+export type DeclaredClaim = ServedClaim & { readonly awaits: boolean };
 
 /**
- * A program's task as the engine holds it: its id, whether it settled, whether a stop was asked of it, and the claims it may still work
- * for: those it serves and those it was told to leave and has not said it left.
+ * A program's task as the engine holds it: its id, whether it settled, whether a stop was asked of it, whether a key of a Secret it
+ * names was set since it settled (false while it has not), and the claims it may still work for: those it serves and those it was told to
+ * leave and has not said it left.
  */
 export type FiledProgram = {
   readonly id: string;
   readonly settled: boolean;
   readonly stopRequested: boolean;
+  readonly valueSet: boolean;
   readonly holds: readonly string[];
 };
 
@@ -37,20 +46,24 @@ export type FiledProgram = {
  * the controller files once; and the ids it asks to stop.
  */
 export type ProgramsDue = {
-  readonly serve: readonly DeclaredClaim[];
+  readonly serve: readonly ServedClaim[];
   readonly file: readonly string[];
   readonly stop: readonly string[];
 };
 
-/** Whether the engine holds a task under `id` that keeps it from being filed: any but one that ended on request. */
-const heldAs = (filed: readonly FiledProgram[], id: string) => filed.some((f) => f.id === id && !(f.settled && f.stopRequested));
+/** Whether the engine holds a task under `id` that keeps it from being filed: any but one ended on request or given a value since. */
+const heldAs = (filed: readonly FiledProgram[], id: string) =>
+  filed.some((f) => f.id === id && !(f.settled && (f.stopRequested || f.valueSet)));
 
 /** Whether a task other than the one `d` is declared under has not ended and may still work for its claim. */
-const heldElsewhere = (filed: readonly FiledProgram[], d: DeclaredClaim) =>
+const heldElsewhere = (filed: readonly FiledProgram[], d: ServedClaim) =>
   filed.some((f) => f.id !== d.id && !f.settled && f.holds.includes(d.claim));
 
 /** Whether `serve` gives the claim of `d` to the task it is declared under. */
-const serves = (serve: readonly DeclaredClaim[], d: DeclaredClaim) => serve.some((s) => s.id === d.id && s.claim === d.claim);
+const serves = (serve: readonly ServedClaim[], d: ServedClaim) => serve.some((s) => s.id === d.id && s.claim === d.claim);
+
+/** Whether `d` waits for a value: a key it names has none, and no process that was given one before still runs under its id. */
+const waits = (filed: readonly FiledProgram[], d: DeclaredClaim) => d.awaits && !filed.some((f) => f.id === d.id && !f.settled);
 
 /** Whether the task `f` still runs, or will run again, and nobody asked it to stop. */
 const live = (f: FiledProgram) => !f.settled && !f.stopRequested;
@@ -70,11 +83,17 @@ const programsDueSpec = spec<(declared: readonly DeclaredClaim[], filed: readonl
       condition: ({ input: [, filed], output }) => output.serve.every((s) => !heldElsewhere(filed, s)),
     },
     servesEveryOther: {
-      description: 'A declared claim no other task may still work for is served on this beat, whatever the other factories of its task do',
-      condition: ({ input: [declared, filed], output }) => declared.every((d) => heldElsewhere(filed, d) || serves(output.serve, d)),
+      description:
+        'A declared claim no other task may still work for, and that waits for no value, is served on this beat, whatever the other factories of its task do',
+      condition: ({ input: [declared, filed], output }) =>
+        declared.every((d) => heldElsewhere(filed, d) || waits(filed, d) || serves(output.serve, d)),
+    },
+    neverServedWithoutItsValue: {
+      description: 'A program that names a key with no value is served only by a process that already runs, so none starts without it',
+      condition: ({ input: [declared, filed], output }) => declared.every((d) => !waits(filed, d) || !serves(output.serve, d)),
     },
     filesOnlyWhatServes: {
-      description: 'A task is filed only where it serves a claim and the engine holds none under its id but one that ended on request',
+      description: 'A task is filed only where it serves a claim and the engine holds none under its id but one over that may start again',
       condition: ({ input: [, filed], output }) => output.file.every((id) => output.serve.some((s) => s.id === id) && !heldAs(filed, id)),
     },
     filesEveryOther: {

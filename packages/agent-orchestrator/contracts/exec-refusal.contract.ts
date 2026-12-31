@@ -5,7 +5,8 @@
  *
  * What it is given is wide for whoever is walled already (a folder of the run, written, and what the folder's repository keeps beside
  * it), so no session, check or command of a run may ask for one: a person may, and a program of the run's own
- * factory. A person alone names a Secret in one, since no gate shows what it would be given.
+ * factory. No gate shows what a command is given, so a program names in one only the keys of Secrets its own definition names, which a
+ * person approved; a person names any.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -52,6 +53,12 @@ export type ExecReaches = Implementation<typeof execReachesSpec>;
 /** Who asks: a person, a program a factory declares, or anything else that holds a token (a session, its check, a command node). */
 export type ExecAsker = 'person' | 'program' | 'other';
 
+/**
+ * What keys a command names: none (`nothing`), only keys the definition of the program that asks names now (`itsOwn`), or any other, a
+ * person's included (`others`).
+ */
+export type ExecNames = 'nothing' | 'itsOwn' | 'others';
+
 /** What is known when a command is asked. */
 export type ExecAsked = {
   readonly asker: ExecAsker;
@@ -59,8 +66,8 @@ export type ExecAsked = {
   readonly ownFactory: boolean;
   /** Whether the folder is one the run reaches (`execReaches`). */
   readonly reached: boolean;
-  /** Whether the command names a key of a Secret of the run's factory, to be given as a variable. */
-  readonly names: boolean;
+  /** What keys of Secrets of the run's factory the command names, to be given each as a variable. */
+  readonly names: ExecNames;
   /** Whether a key it names has no value now (`awaitedUses`); false where it names none. */
   readonly awaited: boolean;
   /** Whether a command asked before is still at work in the folder, queued or running. */
@@ -76,25 +83,21 @@ export type ExecAsked = {
 export type ExecRefusal = 'NotAllowed' | 'OutsideRun' | 'SecretAwaited' | 'Busy' | 'Paused';
 
 /**
- * Whether who asks may ask for this command in this run at all: a command is no definition a person approved, so only a person names a
- * Secret in one.
+ * Whether who asks may ask for this command in this run at all: a command is no definition a person approved, so a program hands on only
+ * what its own, which is, names.
  */
-const mayAsk = (a: ExecAsked) => a.asker === 'person' || (a.asker === 'program' && a.ownFactory && !a.names);
+const mayAsk = (a: ExecAsked) => a.asker === 'person' || (a.asker === 'program' && a.ownFactory && a.names !== 'others');
 
 /** Whether nothing of who asks, of the folder nor of a Secret refuses the command. */
 const goes = (a: ExecAsked) => mayAsk(a) && a.reached && !a.awaited;
 
 const execRefusalSpec = spec<(asked: ExecAsked) => ExecRefusal | null>({
-  requires: ({ input: [a] }) => a.names || !a.awaited,
+  requires: ({ input: [a] }) => a.names !== 'nothing' || !a.awaited,
   ensures: {
     onlyAPersonOrTheFactorysProgram: {
       description:
-        "A command is refused as not allowed exactly to whoever is no person, nor a program of the run's own factory naming no Secret",
+        "A command is refused as not allowed exactly to whoever is no person, nor a program of the run's own factory naming no Secret but its own",
       condition: ({ input: [a], output }) => (output === 'NotAllowed') === !mayAsk(a),
-    },
-    onlyAPersonNamesASecret: {
-      description: 'A command that names a Secret is run for a person alone, so nothing else reads one no person saw named',
-      condition: ({ input: [a], output }) => !a.names || a.asker === 'person' || output === 'NotAllowed',
     },
     onlyInTheRunsFolders: {
       description: 'Of those who may ask, one that names a folder the run does not reach is told so, before anything of the store',

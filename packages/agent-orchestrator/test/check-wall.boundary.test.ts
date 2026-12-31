@@ -14,7 +14,7 @@ import { WAITED } from 'agent-runtime/testing';
 import { checkEnvOf } from '../src/check/index.ts';
 import { checkMountsOf } from '../src/check/check-mounts/check-mounts.ts';
 import { frozenDir } from '../src/record/places.store.ts';
-import { artifactsDir } from '../src/record/record.store.ts';
+import { artifactsDir } from '../src/store-files/paths.store.ts';
 import { checkCloseout, writeCheckCloseout } from '../src/check/check.store.ts';
 import { parseWorkflow } from '../src/workflow.ts';
 import { run as aRun } from './assessed.ts';

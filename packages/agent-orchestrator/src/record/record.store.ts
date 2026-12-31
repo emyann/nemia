@@ -1,6 +1,6 @@
 /**
  * The run store under `$WF_ROOT`: a run's id and its record, the files a person owns beside it — its cancellation, its pruning, each ask,
- * approval and acceptance — and the directories a step's check stderr, artifacts and inputs are kept in, outside every workspace.
+ * approval and acceptance — and the directories a step's check stderr and inputs are kept in, outside every workspace.
  *
  * Beneath the verbs, as `retry/retry-ask.ts` is beneath `retry/retry.ts`: this file imports neither the engine nor a verb,
  * `runner.ts` re-exports what the package exports of it, and no pure file imports it (`test/boundary.test.ts`). Every path here is
@@ -35,6 +35,7 @@ import { personConditions, unconditioned, withConditions } from '../condition/co
 
 import { RETRY_MODES, TRY_CAUSES, upgradeAsk, upgradeTries, type RetryAsk } from '../retry/index.ts';
 import { inputsRoot } from './places.store.ts';
+import { runsDir } from '../store-files/paths.store.ts';
 import type { AsksRead, SaidBefore } from './record.ts';
 import type { RunDuty } from '../duty/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -341,11 +342,6 @@ const cancelledByRead = (value: unknown) => {
   return read === undefined ? {} : { cancelledBy: read };
 };
 
-/**
- * The folder of every run's record and the files beside it: `runs/` under the store's root.
- * @param home The store's root folder.
- */
-export const runsDir = (home: string) => path.join(home, 'runs');
 /** An ask as the Run door hands it to a reader: its name (`retry-<step>-<n>`, …), what it holds, and where a person finds it, its key. */
 export type AskEntry = { readonly name: string; readonly text: string; readonly where: string };
 
@@ -1005,20 +1001,6 @@ export const recordValue = ({
   duties: ________,
   ...run
 }: Run) => JSON.stringify(unconditioned(unrouted(run)));
-
-/**
- * The directory the run makes for a step's files: screenshots, logs, reports — for the steps after it
- * and the person who decides.
- *
- * Beside the run's record, outside every workspace: a file written
- * into a worktree is committed by the next hand-off and rides the branch, and a gitignored one never
- * reaches the next step's worktree at all. `advance` makes it before it files the step, tells the step in
- * its brief (`artifactsContract`), and hands it to the step's check as `WF_ARTIFACTS`.
- * @param home The store's root folder.
- * @param run The run, by its id.
- * @param step The step's name.
- */
-export const artifactsDir = (home: string, run: Pick<Run, 'id'>, step: string) => path.join(runsDir(home), run.id, 'artifacts', step);
 
 /**
  * The directory `nemia start --input` copies a run's files into: the run's own, beside its artifacts and outside every workspace, so a file

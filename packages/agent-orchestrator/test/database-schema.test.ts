@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 import { KEYSPACE_MIGRATIONS } from '../src/keyspace/schema.store.ts';
+import { FILE_CLASSES } from '../src/store-files/index.ts';
 import { databaseSchema, SCHEMA_COMMAND, SCHEMA_DOC, schemaDocument, staleness, unsaid } from './database-schema.ts';
 
 /** A migration that runs `statement`. */
@@ -23,6 +24,16 @@ test('the committed document is what the migrations give', async () => {
   for (const key of Object.keys(KEYSPACE_MIGRATIONS))
     assert.ok(generated.includes(`| ${Number.parseInt(key, 10)} | \`${key.slice(key.indexOf('_') + 1)}\` |`), key);
   assert.ok(generated.includes('## effect_sql_migrations'));
+});
+
+test('each table the rule of the layout names is one the migrations leave', async () => {
+  const tables = (await Effect.runPromise(databaseSchema())).tables.map((t) => t.name);
+  for (const [name, { tables: named }] of Object.entries(FILE_CLASSES))
+    assert.deepEqual(
+      named.filter((table) => !tables.includes(table)),
+      [],
+      name,
+    );
 });
 
 test('REFUSED: a migration appended without the document written again', async () => {

@@ -1398,6 +1398,29 @@ Reads where Nemia is: her task and its session, how a person reaches her, what h
 
 Calls `GET /api/nemia`.
 
+## retention
+
+```text
+  nemia retention <factory> [--succeeded-days <n>] [--failed-days <n>] [--transcripts-days <n>] [--dry-run]
+    how long the finished runs of a factory keep their work folders,
+    worktrees and transcripts, and set it: days from 0, never to keep them,
+    or server to follow the server. With no clock it changes none and says
+    what holds, who set it and what is past it already. --dry-run says that
+    of the days given. Only you set them
+```
+
+Sets how many days the finished runs of a factory keep their work folders or worktrees, by how they ended, and their transcripts: a whole number from 0, never, or server to follow the server; a clock left out stays as it is. Answers FactoryRetention: the days that hold with who set each, and how many runs, and their bytes, are past them already. With ?dryRun=All nothing is written. Only the admin role grants it (Forbidden), since what is past its days is removed for good. A factory the store does not list is NotFound.
+
+Calls `PUT /api/factories/:name/retention`.
+
+Its arguments:
+
+- name: The factory's name.
+- dryRun (--dry-run at a shell): All previews the call: nothing is written, and the answer is the plan.
+- succeeded (--succeeded-days at a shell): Days a run that succeeded keeps its folder, never, or server for the server’s.
+- failed (--failed-days at a shell): Days a run that failed or was cancelled keeps its folder, never, or server for the server’s.
+- transcripts (--transcripts-days at a shell): Days a run’s transcripts are kept, never, or server for the server’s.
+
 ## memory
 
 ```text

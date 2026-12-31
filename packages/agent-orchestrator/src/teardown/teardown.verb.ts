@@ -299,7 +299,7 @@ const offTheRow = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep) {
         : stands.reason === 'DutyAsked'
           ? dutiesWords(row, sweep)
           : waitingWords({ id: row.id, ending: endingOf(row), left }, dueAt);
-  const said = announce && stands.reason === 'NotDue' && row.closed && !sweep.followed.has(row.id);
+  const said = announce && row.found?.announced === undefined && stands.reason === 'NotDue' && row.closed && !sweep.followed.has(row.id);
   if (!said && row.found?.announced === undefined) return wroteOf(row, sweep, dueAt, { ...stands, message });
   const bytes =
     row.found?.bytes ?? row.workBytes ?? (yield* freedBytes(workFoldersOf(yield* StoreRoot, row.id))).reduce((sum, n) => sum + n, 0);

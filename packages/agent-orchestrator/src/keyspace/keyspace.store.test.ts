@@ -287,8 +287,12 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** What undoes the days a finished run keeps its folders, as a file of the release before them has none. */
+const NO_RETENTION =
+  'DROP TABLE retention; ALTER TABLE runs DROP COLUMN let_go; ALTER TABLE runs DROP COLUMN folders_not_before;';
+
 /** What takes a file back to before `0030_run_folders`: no row of a folder a run left. */
-const NO_FOLDERS = 'DROP TABLE run_folders;';
+const NO_FOLDERS = `${NO_RETENTION} DROP TABLE run_folders;`;
 
 /** What takes a file back to before `0029_product_list`: no mark of a removal asked, and no index of the list's. */
 const NO_LIST = `${NO_FOLDERS} DROP INDEX products_removing_index;
@@ -404,7 +408,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 30);
+    assert.equal(KEYSPACE_SCHEMA, 31);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -788,6 +792,40 @@ describe('the runs that ended before a run had a teardown', () => {
       { name: 'failed', active_ms: at, teardown_due: 0, teardown: null },
       { name: 'landed', active_ms: at + 5, teardown_due: 0, teardown: null },
     ]);
+  });
+});
+
+describe('the runs that ended before their folders had days', () => {
+  test('each is given a week before any of its folders goes and is due for a look at once, and an open one is given none', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    const db = new DatabaseSync(file);
+    try {
+      for (const name of ['failed', 'landed', 'open']) planted(db, name, name === 'landed' ? 'succeeded' : 'failed', null);
+      db.exec(NO_RETENTION);
+      db.exec("UPDATE runs SET state = 'finished', phase = 'succeeded', teardown_due = NULL WHERE name = 'landed'");
+      db.exec("UPDATE runs SET state = 'waiting', phase = 'failed', teardown_due = NULL WHERE name = 'failed'");
+      db.exec("UPDATE runs SET state = 'inFlight', phase = 'running', teardown_due = NULL WHERE name = 'open'");
+      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 30');
+    } finally {
+      db.close();
+    }
+    const from = Date.now();
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    const week = 7 * 24 * 60 * 60 * 1000;
+    const given = raw(file, 'SELECT name, teardown_due AS due, folders_not_before AS until FROM runs ORDER BY name');
+    assert.deepEqual(
+      given.map(({ name, due, until }) => [name, due, until === null ? null : Number(until) >= from + week - 1000 && Number(until) <= Date.now() + week + 1000]),
+      [
+        ['failed', 0, true],
+        ['landed', 0, true],
+        ['open', null, null],
+      ],
+    );
   });
 });
 

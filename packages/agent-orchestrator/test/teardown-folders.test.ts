@@ -126,7 +126,11 @@ const finished = async (how: 'succeeded' | 'failed' = 'succeeded') => {
 const sweep = async (at: number) => {
   await tick();
   await tick();
-  const once = teardownOnce().pipe(Effect.provide(configGiven(ROOT, ENV)), Effect.provide(stage.place().layer), Effect.provide(clockAt({ now: at })));
+  const once = teardownOnce().pipe(
+    Effect.provide(configGiven(ROOT, ENV)),
+    Effect.provide(stage.place().layer),
+    Effect.provide(clockAt({ now: at })),
+  );
   for (let k = 0; k < 3; k++) await runEngine(engine(), once);
 };
 

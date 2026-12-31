@@ -6,7 +6,7 @@
  * (`resourcesOf`, proved by contracts/discovery.contract.ts), one per kind under its plural and one per `<plural>/<sub>`, their verbs in
  * Kubernetes' words. The parser is pure.
  */
-import { Schema } from 'effect';
+import { Schema, SchemaAST } from 'effect';
 import type { ApiRoute, KindPlural, ResourcesOf, RouteMethod } from '../contracts/discovery.contract.ts';
 import { API_VERSION } from './meta.ts';
 import { KINDS, RESOURCE_VERBS, type ResourceVerb } from './words.ts';
@@ -84,18 +84,31 @@ export const routeOf = (method: string, path: string) => {
   };
 };
 
-/** An endpoint of an `Api` as `kindRoutesOf` reads it: its method and path, with its own name where `routeOf` reads it as a route. */
+/**
+ * Whether the query of a list takes `watch`, so that a client can follow the list: one whose query declares none is read again instead.
+ * @param query The query's schema, as its endpoint declares it; undefined where it takes none.
+ */
+export const takesWatch = (query: { readonly ast: SchemaAST.AST } | undefined) =>
+  query !== undefined && SchemaAST.isObjects(query.ast) && query.ast.propertySignatures.some((key) => key.name === 'watch');
+
+/** An endpoint of an `Api` as `kindRoutesOf` reads it: its method, its path, its query and its own name. */
+type RoutedEndpoint = {
+  readonly method: string;
+  readonly path: string;
+  readonly identifier: string;
+  readonly query?: Parameters<typeof takesWatch>[0];
+};
+
+/** What an `Api` is read as here: its groups, each its endpoints. */
 type RoutedApi = {
   readonly groups: Readonly<
-    Record<
-      string,
-      {
-        readonly identifier: string;
-        readonly endpoints: Readonly<Record<string, { readonly method: string; readonly path: string; readonly identifier: string }>>;
-      }
-    >
+    Record<string, { readonly identifier: string; readonly endpoints: Readonly<Record<string, RoutedEndpoint>> }>
   >;
 };
+
+/** Whether `route`, whose endpoint takes `query`, lists a kind that no client can watch. */
+const isUnwatched = (route: ApiRoute, query: RoutedEndpoint['query']) =>
+  route.method === 'GET' && !route.item && route.sub === null && !takesWatch(query);
 
 /**
  * Every route of `api` that `routeOf` reads under the plural of a kind, in the `Api`'s order, each beside the endpoint it is,
@@ -110,7 +123,13 @@ export const kindRoutesOf = (api: RoutedApi, plurals: readonly string[]) =>
       const route = routeOf(endpoint.method, endpoint.path);
       return route === null || !plurals.includes(route.plural)
         ? []
-        : [{ ...route, endpoint: `${group.identifier}.${endpoint.identifier}` }];
+        : [
+            {
+              ...route,
+              ...(isUnwatched(route, endpoint.query) ? { unwatched: true as const } : {}),
+              endpoint: `${group.identifier}.${endpoint.identifier}`,
+            },
+          ];
     }),
   );
 
@@ -123,12 +142,15 @@ const verbOfMethod = (method: RouteMethod) =>
 
 /**
  * Whether `route` does `verb` of the resource it names: a sub-resource's route its method's verb alone; a kind's route of the
- * collection `list` and `watch` (every list is watched with `?watch=true`) where it is a `GET`, `create` where it is a `POST`; and of one
- * by its name its method's verb, but `create`, which is the collection's.
+ * collection `list`, and `watch` unless no client can watch it (`unwatched`), where it is a `GET`, `create` where it is a `POST`; and of
+ * one by its name its method's verb, but `create`, which is the collection's.
  */
 const routeDoes = (route: ApiRoute, verb: ResourceVerb) => {
   if (route.sub !== null) return verbOfMethod(route.method) === verb;
-  if (!route.item) return route.method === 'GET' ? verb === 'list' || verb === 'watch' : route.method === 'POST' && verb === 'create';
+  if (!route.item) {
+    if (route.method !== 'GET') return route.method === 'POST' && verb === 'create';
+    return verb === 'list' || (verb === 'watch' && route.unwatched !== true);
+  }
   return route.method !== 'POST' && verbOfMethod(route.method) === verb;
 };
 

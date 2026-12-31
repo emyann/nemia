@@ -148,6 +148,7 @@ export { SKILLS_ADD_WORDS, SKILLS_DROP_WORDS, SKILLS_UPDATE_WORDS, SKILLS_USE_WO
 export { CATALOGS_ADD_WORDS, CATALOGS_TRUST_WORDS, CATALOGS_UPDATE_WORDS } from './commands-definitions-catalogs.ts';
 export { PLUGINS_ADD_WORDS, PLUGINS_UPDATE_WORDS } from './commands-definitions-plugins.ts';
 export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from './commands-library.ts';
+export { DOWNLOAD_WORDS } from './commands-general-download.ts';
 export { READ_WORDS, RECORD_WORDS, STEP_WORDS, WATCH_WORDS } from './commands-reads.ts';
 export { CHECK_OUTPUT_WORDS } from './commands-reads.ts';
 export { INBOX_SORTS } from './inbox-sorts.ts';

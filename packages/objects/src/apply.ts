@@ -280,6 +280,7 @@ export const APPLY_RULES: { readonly [K in Kind]: ApplyRule } = {
   AddOn: UNWRITTEN,
   Place: UNWRITTEN,
   Program: UNWRITTEN,
+  Product: UNWRITTEN,
   UngrantedCall: UNWRITTEN,
   User: UNWRITTEN,
   Event: UNWRITTEN,

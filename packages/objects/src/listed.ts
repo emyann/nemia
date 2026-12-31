@@ -36,6 +36,7 @@ export const LISTED_WITHOUT: { readonly [K in Kind]: readonly string[] } = {
   AddOn: [],
   Place: [],
   Program: [],
+  Product: [],
   UngrantedCall: [],
   User: [],
   Subscription: [],

@@ -117,6 +117,9 @@ export {
   TranscriptEvent,
 } from './step-api.ts';
 export { ServedFile } from './served-file.ts';
+export { Product, ProductList, ProductSpec, ProductStatus, ProductTotals } from './product.ts';
+export { ProductsGroup } from './product-api.ts';
+export { PRODUCT_FILE_DIGITS, productNamed, productNameOf } from './product-name.ts';
 export { QueuedFor } from './run-room.ts';
 export { RunAssignee, RunHolding, RunWaiting } from './run.ts';
 export { StepProducts } from './run-step.ts';

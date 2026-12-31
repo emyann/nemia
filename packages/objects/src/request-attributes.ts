@@ -10,7 +10,7 @@
  */
 import type { ApiEndpointName } from './api.ts';
 import { RESOURCE_VERBS, type ResourceVerb } from './words.ts';
-import { routeOf } from './discovery.ts';
+import { routeOf, takesWatch } from './discovery.ts';
 
 /** A request's attributes, Kubernetes' (verb, resource, subresource), and the command word that links its endpoint. */
 export type RequestAttributes = {
@@ -18,6 +18,13 @@ export type RequestAttributes = {
   readonly resource: string;
   readonly subresource: string | null;
   readonly command: string | null;
+  /**
+   * The verb and resource the roles judge the request as, where they are not its own: a product is removed by whoever may delete the run it
+   * is of, so a rule names the run and never the product.
+   */
+  readonly judgedAs?: { readonly verb: ResourceVerb; readonly resource: string };
+  /** Said of a list no client can watch, whose endpoint's query declares no `watch`: no rule names a `watch` of it. */
+  readonly unwatched?: true;
 };
 
 const at = (verb: ResourceVerb, resource: string, subresource: string | null, command: string | null) =>
@@ -218,6 +225,12 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'subscriptions.get': at('get', 'subscriptions', null, 'get'),
   'subscriptions.put': at('update', 'subscriptions', null, 'apply'),
   'subscriptions.unsubscribe': at('delete', 'subscriptions', null, 'delete'),
+  'products.listAll': { ...at('list', 'products', null, 'get'), unwatched: true },
+  'products.list': { ...at('list', 'products', null, 'get'), unwatched: true },
+  'products.getAll': at('get', 'products', null, 'get'),
+  'products.get': at('get', 'products', null, 'get'),
+  'products.content': at('get', 'products', 'content', 'download'),
+  'products.delete': { ...at('delete', 'products', null, 'delete'), judgedAs: { verb: 'delete', resource: 'runs' } },
   'ungrantedcalls.listAll': at('list', 'ungrantedcalls', null, 'get'),
   'ungrantedcalls.list': at('list', 'ungrantedcalls', null, 'get'),
   'ungrantedcalls.getAll': at('get', 'ungrantedcalls', null, 'get'),
@@ -330,17 +343,19 @@ export const ruleResourceOf = (attributes: Pick<RequestAttributes, 'resource' | 
   attributes.subresource === null ? attributes.resource : `${attributes.resource}/${attributes.subresource}`;
 
 /**
- * Each resource a rule may name, with the verbs the table gives it: `watch` beside every `list`, as discovery says them. What a rule that
- * names a resource or a verb outside it is refused by.
+ * Each resource a rule may name, with the verbs the table gives it: `watch` beside every `list` that can be watched, as discovery says
+ * them, and none for a request judged as another (`judgedAs`), which the rules of that other grant. What a rule that names a resource or a
+ * verb outside it is refused by.
  * @param table The attributes of each endpoint, `REQUEST_ATTRIBUTES` by default.
  */
 export const ruleVocabularyOf = (table: Readonly<Record<string, RequestAttributes>> = REQUEST_ATTRIBUTES) => {
   const found = new Map<string, Set<ResourceVerb>>();
   for (const attributes of Object.values(table)) {
+    if (attributes.judgedAs !== undefined) continue;
     const key = ruleResourceOf(attributes);
     const verbs = found.get(key) ?? new Set<ResourceVerb>();
     verbs.add(attributes.verb);
-    if (attributes.verb === 'list') verbs.add('watch');
+    if (attributes.verb === 'list' && attributes.unwatched !== true) verbs.add('watch');
     found.set(key, verbs);
   }
   return [...found].map(([resource, verbs]) => ({ resource, verbs: RESOURCE_VERBS.filter((verb) => verbs.has(verb)) }));
@@ -415,13 +430,13 @@ const verbOfRoute = (route: NonNullable<ReturnType<typeof routeOf>>) => {
   return byMethod;
 };
 
-/** What an Api is read as here: its groups, each its endpoints by name, with their method and path. */
+/** An endpoint as it is read here: its method, its path and its query. */
+type TableEndpoint = { readonly method: string; readonly path: string; readonly query?: Parameters<typeof takesWatch>[0] };
+
+/** What an Api is read as here: its groups, each its endpoints by name. */
 type TableApi = {
   readonly groups: Readonly<
-    Record<
-      string,
-      { readonly identifier: string; readonly endpoints: Readonly<Record<string, { readonly method: string; readonly path: string }>> }
-    >
+    Record<string, { readonly identifier: string; readonly endpoints: Readonly<Record<string, TableEndpoint>> }>
   >;
 };
 
@@ -433,7 +448,8 @@ const endpointsOf = (api: TableApi) =>
 
 /**
  * Each break of the table against `api`, a sentence naming the endpoint and its fix: an endpoint with no entry, an entry for no endpoint,
- * and a route of a kind's plural whose entry disagrees with what its path says (the resource, the sub-resource, the verb).
+ * and a route of a kind's plural whose entry disagrees with what its path says (the resource, the sub-resource, the verb) or, for a list,
+ * with whether its query takes a `watch`.
  * @param api The Api whose endpoints are read.
  * @param table The attributes of each endpoint, `REQUEST_ATTRIBUTES` by default.
  * @param plurals The plural of each kind the api serves, whose routes are held to their paths.
@@ -456,6 +472,10 @@ export const attributesUnread = (
     const route = routeOf(e.method, e.path);
     if (entry === undefined || route === null || !plurals.includes(route.plural)) return [];
     const sub = route.sub?.startsWith('steps/') ? route.sub.slice('steps/'.length) : route.sub;
+    if (entry.verb === 'list' && (entry.unwatched === true) === takesWatch(e.query))
+      return [
+        `${e.name}'s query ${takesWatch(e.query) ? 'takes' : 'declares no'} watch, and its entry in REQUEST_ATTRIBUTES says otherwise: correct its unwatched.`,
+      ];
     return entry.resource === route.plural && entry.subresource === sub && entry.verb === verbOfRoute(route)
       ? []
       : [

@@ -58,6 +58,7 @@ import { UpgradesGroup } from './upgrade.ts';
 import { LinksGroup, PairingsGroup } from './pairing.ts';
 import { SessionGroup } from './session.ts';
 import { TokensGroup } from './token.ts';
+import { ProductsGroup } from './product-api.ts';
 import { UngrantedCallsGroup } from './ungranted.ts';
 import { UsersGroup } from './user.ts';
 import { AuditGroup } from './audit.ts';
@@ -299,6 +300,7 @@ export const RESOURCE_PLURALS = {
   AddOn: 'addons',
   Place: PlacesGroup.identifier,
   Program: ProgramsGroup.identifier,
+  Product: ProductsGroup.identifier,
   UngrantedCall: UngrantedCallsGroup.identifier,
   User: UsersGroup.identifier,
   Subscription: SubscriptionsGroup.identifier,
@@ -340,6 +342,7 @@ export const Api = HttpApi.make('nemia')
   .add(ClusterRolesGroup)
   .add(RoleBindingsGroup)
   .add(ClusterRoleBindingsGroup)
+  .add(ProductsGroup)
   .add(UngrantedCallsGroup)
   .add(UsersGroup)
   .add(CatalogsGroup)

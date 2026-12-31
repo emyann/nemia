@@ -1318,6 +1318,7 @@ export const KINDS = [
   'AddOn',
   'Place',
   'Program',
+  'Product',
   'UngrantedCall',
   'User',
   'Subscription',

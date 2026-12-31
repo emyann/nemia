@@ -75,6 +75,9 @@ const LIST: ReadBound = { shape: 'page', narrow: ['limit', 'continue', 'labelSel
 /** A list's narrowing keys, with its `fieldSelector`. */
 const LIST_BY_FIELD: ReadBound = { shape: 'page', narrow: ['limit', 'continue', 'labelSelector', 'fieldSelector'] };
 
+/** The narrowing keys of a list whose objects carry no labels. */
+const LIST_OF_FIELDS: ReadBound = { shape: 'page', narrow: ['limit', 'continue', 'fieldSelector'] };
+
 /** One object, as small as what it holds. */
 const ONE: ReadBound = { shape: 'one' };
 
@@ -203,6 +206,11 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'factoryTemplate.files': { shape: 'one', why: "one factory's template whole: its files, as many as a template holds" },
   'subscriptions.listAll': LIST,
   'subscriptions.get': ONE,
+  'products.listAll': LIST_OF_FIELDS,
+  'products.list': LIST_OF_FIELDS,
+  'products.getAll': ONE,
+  'products.get': ONE,
+  'products.content': { shape: 'bytes', why: 'a file a step wrote, served as its bytes, never as JSON' },
   'ungrantedcalls.listAll': LIST,
   'ungrantedcalls.list': LIST,
   'ungrantedcalls.getAll': ONE,

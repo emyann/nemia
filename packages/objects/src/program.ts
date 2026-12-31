@@ -59,8 +59,15 @@ export const listensWords = (listens: readonly ProgramListen[] | undefined) =>
 /** What a program's document says. */
 const ProgramSpec = Schema.Struct({
   run: Schema.String.annotate({
-    description: "The command line the daemon runs with the shell, in the factory's tree, for as long as the factory lives.",
+    description:
+      "The command line the daemon runs with the shell, for as long as the factory lives: in the factory's tree, or, for a shared program, in the copy of its carried files.",
   }),
+  shared: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        'Whether one process of the program serves every factory whose declaration of it and carried files are the same; absent where each factory runs its own.',
+    }),
+  ),
   writes: Schema.Array(Schema.String).annotate({
     description:
       'The conditions the program writes, by name, each one a check of a step may wait on (`condition:`); empty where it writes none.',
@@ -82,7 +89,7 @@ const ProgramSpec = Schema.Struct({
   }),
 }).annotate({
   description:
-    'The program as its document says it: the line it runs, the conditions it writes, the events it listens to and the duties it takes.',
+    'The program as its document says it: the line it runs, whether factories share it, the conditions it writes, the events it listens to and the duties it takes.',
 });
 
 /** Where a factory's program runs now: its phase, how many times the runtime started it again, and since when the phase has held. */

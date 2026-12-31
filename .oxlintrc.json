@@ -787,9 +787,9 @@
       }
     },
     {
-      // Kept: the sdk is bundled into a program and carries no Effect: an answer of the api, the place the program wrote itself and what the
+      // Kept: the sdk is bundled into a program and carries no Effect: an answer of the api, the place the program wrote itself, the factories Nemia names and what the
       // program's own bundle printed, each narrowed or typed where it is read.
-      "files": ["packages/sdk/src/api.ts", "packages/sdk/src/build.ts", "packages/sdk/src/place.ts"],
+      "files": ["packages/sdk/src/api.ts", "packages/sdk/src/build.ts", "packages/sdk/src/place.ts", "packages/sdk/src/serving.ts"],
       "rules": {
         "no-restricted-properties": "off"
       }

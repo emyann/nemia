@@ -98,4 +98,5 @@ export { TRIGGER_QUOTAS, Trigger, TriggerList, TriggerSpec, TriggerTarget, Trigg
 export { Hire, HireList, HireSetting, HireSettings, HireSpec, HireStatus, HireWrite } from './hire.ts';
 export { Volume, VolumeList, VolumeSpec, VolumeStatus, VolumeApply } from './volume.ts';
 export { listensWords, Program, ProgramDuty, ProgramList, ProgramListen, ProgramLog } from './program.ts';
+export { ProgramFactories, ProgramServing } from './program-factories.ts';
 export { FactoryAccess, FactoryAccessSet } from './factory-api.ts';

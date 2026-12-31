@@ -26,6 +26,7 @@ import type { FactoryListing } from '../factory/factory.ts';
 import { PROGRAM_HARNESS, PROGRAM_RESOURCES } from './program.ts';
 import { CHECK_PRIORITY, MOMENTUM } from '../status/status.ts';
 import { declaredPrograms, programsBeat } from './program.verb.ts';
+import { programsKept } from './record.store.ts';
 
 const GI = 2 ** 30;
 const MI = 2 ** 20;
@@ -174,7 +175,7 @@ test('on a host with no memory limit set, a program starts bare, where a limited
   await beatOn(root, e, [listed('mill')]);
   await Effect.runPromise(e.tick());
   await Effect.runPromise(e.tick());
-  const [id] = JSON.parse(fs.readFileSync(path.join(root, 'programs.json'), 'utf8')) as string[];
+  const [id] = programsKept(root).map((one) => one.id);
   assert.ok(id);
   const view = await Effect.runPromise(e.view(id));
   assert.deepEqual(view.state.resources, PROGRAM_RESOURCES);
@@ -272,7 +273,7 @@ test(
     const [first, second] = await startsAt(1, 2);
     const upgraded = await startsAt(2, 3);
     assert.deepEqual(upgraded.slice(0, 2), [first, second], 'the upgrade kept what the starts before it wrote');
-    const filed = JSON.parse(fs.readFileSync(path.join(root, 'programs.json'), 'utf8')) as string[];
+    const filed = programsKept(root).map((one) => one.id);
     assert.equal(filed.includes(declaredPrograms([at(1)], root)[0]?.id ?? ''), false, 'it runs under a new id');
     await beatOn(root, e, []);
     await until(

@@ -1,0 +1,37 @@
+# programs2: one process of a shared program serves every factory (run-core: A shared program runs once for the factories that use it)
+
+Measured by `node tools/store-measure/programs.ts --counts 1,4,8 --rest 30 --compare tools/store-measure/baselines/programs1.json` on
+throwaway stores, never the live daemon: so many factories on sdlc with the add-on local-landing, whose one program is `land`, after 30 s at
+rest. Each program's task is three processes: the runtime's worker, the shell of its line and the program. `pss` counts a page several
+processes map once among them; `resident` counts it in each, as `ps` does.
+
+| factories | programs | processes | resident MB | pss MB |
+|---|---|---|---|---|
+| 1 | 1 | 3 → 3 | 158 → 158 | 79 → 77 |
+| 4 | 4 | 12 → 3 | 627 → 160 | 272 → 87 |
+| 8 | 8 | 24 → 3 | 1272 → 160 | 513 → 88 |
+
+One factory holds what it held. Eight hold 1,112 MB resident less (425 MB pss), and each factory after the first adds nothing at rest that
+this reads. 
+Beside the 840 MB of 2026-12-24: that counted the programs' own node processes on the owner's server with `ps`, eight of 105 MB (four
+factories, `ci-watch` and `land` each), workers and shells left out. One program `github` for each factory since then made it four; shared by
+the four, on one version of the add-on, it is one, of about 75 MB at rest (below), so 840 MB becomes about 75 MB. The server itself was not
+measured again: it runs the released version, and the live daemon is never used to measure.
+
+## In use
+
+The built program `github` alone (no worker, no shell), on a stand-in api with no factory's runs and then with 12 runs in each factory, every
+run waiting on its push and its CI, a brief of 20 KB each and a stub `gh` that lists every run's pull request. Resident memory read every 0.5 s
+for 45 s; the median is of the last 30 s.
+
+| factories | runs in each | median MB | peak MB |
+|---|---|---|---|
+| 1 | 0 | 75 | 75 |
+| 1 | 12 | 89 | 89 |
+| 4 | 12 | 117 | 122 |
+| 8 | 12 | 143 | 143 |
+
+So it grows by about 8 MB for each factory with 12 runs at work, where a process of its own cost each about 89 MB. The most it can hold is
+bounded by factory too: each runs at most 8 commands at once, and a command's output is kept up to 64 MiB, so a repository whose `gh` or git
+answers are large costs its own share, and no more seats than before. The api and the git repositories were stand-ins, so a busy real
+factory may hold more. The program's child processes (git, `gh`) are not counted: they are as many as before, 8 at once for each factory.

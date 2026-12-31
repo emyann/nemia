@@ -3,7 +3,7 @@
  * — the command harness, long-lived, in the factory's tree, with a session token whose record is no run's —, none filed again by a second
  * beat or once the runtime settled it by itself, one that was stopped on request forgotten and filed again once declared again,
  * a stop asked for the one whose factory went, and the old id stopped, the new one filed once it ended, where what a program runs or is
- * filed with changed, and its state folder made before it is filed. The record of the ids it filed is the store's `programs.json`. A
+ * filed with changed, and its state folder made before it is filed. The record of the tasks it keeps is the store's `programs.json`. A
  * program an older daemon filed under another ask (none, or v1.55.0's fixed 1Gi limit) is stopped and filed again with its request alone
  * (`PROGRAM_RESOURCES`); how admission counts that ask and the limit it runs under are `program.verb.boundary.test.ts`.
  */
@@ -25,6 +25,7 @@ import type { FactoryListing } from '../factory/factory.ts';
 import { heldUrl, takeStore } from '../daemon/daemon.store.ts';
 import { ENGINE_MOVED, StoreWrites, storeWritesLayer } from '../pace/pace.store.ts';
 import { declaredPrograms, programsBeat, standingOf } from './program.verb.ts';
+import { programsKept } from './record.store.ts';
 
 const listed = (run: string, name = 'mill') =>
   ({
@@ -47,10 +48,16 @@ const world = () => {
     Effect.runPromise(
       programsBeat(declaredPrograms(factories, root)).pipe(Effect.provide(layers[0]), Effect.provide(layers[1]), Effect.provide(layers[2])),
     );
-  const record = () => JSON.parse(fs.readFileSync(path.join(root, 'programs.json'), 'utf8')) as string[];
+  const record = () => programsKept(root).map((one) => one.id);
   const tokenRecord = (token: string) =>
     Effect.runPromise(Effect.flatMap(TokenDoor, (door) => door.tokens.read(token)).pipe(Effect.provide(layers[1])));
-  return { root, stand, beat, record, tokenRecord };
+  const minted = (of: { readonly agent: string; readonly factory: string; readonly task: string }) =>
+    Effect.runPromise(
+      Effect.flatMap(TokenDoor, (door) =>
+        door.tokens.mint({ ...of, holds: 'program', run: null, workflow: null, step: null, attempt: 1 }),
+      ).pipe(Effect.provide(layers[1])),
+    );
+  return { root, stand, beat, record, tokenRecord, minted };
 };
 
 test('files one program-harness task for a declared program, long-lived, in the factory’s tree, under a token that is no run’s, and none again', async () => {
@@ -274,7 +281,8 @@ for (const [older, old, resources] of [
   ],
 ] as const)
   test(`a program an older daemon filed ${older} is stopped, and filed again under a new id with its request alone`, async () => {
-    const { root, stand, beat } = world();
+    const { root, stand, beat, minted } = world();
+    await minted({ agent: 'ci-writer', factory: 'mill', task: old });
     await Effect.runPromise(
       engineOf(stand.layer).file({
         id: old,
@@ -287,6 +295,7 @@ for (const [older, old, resources] of [
     fs.writeFileSync(path.join(root, 'programs.json'), JSON.stringify([old]));
     await beat(listed('node writer.ts'));
     assert.deepEqual(stand.stopped, [old]);
+    assert.equal(stand.specs.length, 1, 'its successor waits, the record of bare ids read through its token');
     stand.settle(old, 'stopped');
     await beat(listed('node writer.ts'));
     const refiled = stand.specs.at(-1);

@@ -20,7 +20,8 @@ import { removeTurnRecord, turnRecords } from '../../harness-turn/harness-turn.s
 import { fixRecords, removeFixRecord } from '../../needs/fix.store.ts';
 import { paced } from '../../pace/paced.verb.ts';
 import { isProgramTask, PROGRAM_PREFIX } from '../../program/index.ts';
-import { declaredPrograms, filedIds } from '../../program/program.verb.ts';
+import { declaredPrograms } from '../../program/program.verb.ts';
+import { programsRecorded } from '../../program/record.store.ts';
 import { removeUpgradeRecord, upgradeRecords } from '../../release/upgrade-job.store.ts';
 import { EngineService, tried } from '../../runtime-client.ts';
 import { taskIdsFrom } from '../../task-events/task-events.store.ts';
@@ -100,7 +101,8 @@ const jobsHeld = Effect.fnUntraced(function* (home: string) {
 const programsHeld = Effect.fnUntraced(function* (home: string) {
   const filed = (yield* taskIdsFrom(home, PROGRAM_PREFIX)).filter(isProgramTask);
   const listing = yield* listedAt(home);
-  const named = [...declaredPrograms(listing, home).map((d) => d.id), ...filedIds(home)];
+  const recorded = programsRecorded(home).map((one) => (typeof one === 'string' ? one : one.id));
+  const named = [...declaredPrograms(listing, home).map((d) => d.id), ...recorded];
   return programsLetGo(filed, { named, whole: !listing.some((f) => 'error' in f) });
 });
 

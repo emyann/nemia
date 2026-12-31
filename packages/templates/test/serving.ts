@@ -5,6 +5,7 @@
 import { onTestFinished } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -25,17 +26,19 @@ export type ServedRun = {
  */
 export async function api(settings: Record<string, unknown>, closeout: Record<string, string>) {
   const runs = new Map<string, ServedRun>();
-  const watching = new Set<http.ServerResponse>();
+  const factories = new Map<string, string>();
+  const watching = new Map<http.ServerResponse, string | undefined>();
   const heard = new Map<string, () => void>();
   const said = new Set<string>();
   const say = (what: string) => {
     said.add(what);
     heard.get(what)?.();
   };
-  const put = (run: ServedRun) => {
+  const put = (run: ServedRun, factory = factories.get(run.metadata.name) ?? 'mill') => {
+    factories.set(run.metadata.name, factory);
     for (const step of run.status.steps) if (step.status === 'checking') step.reason = 'Checking';
     runs.set(run.metadata.name, run);
-    for (const res of watching) res.write(`data: ${JSON.stringify({ type: 'MODIFIED', object: run })}\n\n`);
+    for (const [res, of] of watching) if (of === factory) res.write(`data: ${JSON.stringify({ type: 'MODIFIED', object: run })}\n\n`);
   };
   const wrote = (name: string, at: string, condition: string, body: { status: string }) => {
     const run = runs.get(name) ?? assert.fail(name);
@@ -62,7 +65,7 @@ export async function api(settings: Record<string, unknown>, closeout: Record<st
       }
       if (url.searchParams.get('watch') === 'true') {
         res.writeHead(200, { 'content-type': 'text/event-stream' }).flushHeaders();
-        return watching.add(res);
+        return watching.set(res, parts[1]);
       }
       if (parts[0] === 'factories') {
         const all = Object.entries(settings).map(([name, value]) => ({ name, type: typeof value, value, default: null }));
@@ -70,7 +73,10 @@ export async function api(settings: Record<string, unknown>, closeout: Record<st
       }
       if (parts[0] === 'runs') return json({ tries: [{ try: 1, closeout: { output: closeout } }] });
       if (parts.length === 4) return json(runs.get(parts[3] ?? ''));
-      return json({ items: [...runs.values()], metadata: { resourceVersion: '1' } });
+      return json({
+        items: [...runs.values()].filter((run) => factories.get(run.metadata.name) === parts[1]),
+        metadata: { resourceVersion: '1' },
+      });
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -88,8 +94,13 @@ export async function api(settings: Record<string, unknown>, closeout: Record<st
  * @param carried The folder that holds its bundle.
  * @param url The api's address.
  * @param gh The stub `gh` it finds first on its PATH.
+ * @param factories The factories it serves.
  */
-export const started = (line: string, carried: string, url: string, gh: Gh) => {
+export const started = (line: string, carried: string, url: string, gh: Gh, factories: readonly string[] = ['mill']) => {
+  const dir = scratch('wf-programs-runtime-');
+  const told = { generation: 1, factories: factories.map((name) => ({ name, stateDirectory: path.join(dir, 'state', name) })) };
+  for (const { stateDirectory } of told.factories) fs.mkdirSync(stateDirectory, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'factories.json'), JSON.stringify(told));
   const child = spawn('/bin/sh', ['-c', `exec ${line}`], {
     cwd: scratch('wf-programs-cwd-'),
     env: {
@@ -103,9 +114,8 @@ export const started = (line: string, carried: string, url: string, gh: Gh) => {
       GIT_COMMITTER_EMAIL: 't@t',
       WF_CARRIED_FILES: carried,
       NEMIA_SERVER: url,
-      WF_FACTORY: 'mill',
       WF_SESSION_TOKEN: 't',
-      STATE_DIRECTORY: scratch('wf-programs-state-'),
+      RUNTIME_DIRECTORY: dir,
       ...gh.env(),
     },
     stdio: 'ignore',

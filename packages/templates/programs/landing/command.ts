@@ -2,51 +2,16 @@
  * What the hooks of the landing's programs do to run a command, said once: the refusal they are refused by, a bounded call of `git` or
  * `gh` that holds no other hook up, a line of the branch's own code run behind the wall, the push of a run's branch, and the two reads
  * of `gh` they make the same way. Every git started here, and every git `gh` starts, runs no hook and is told which folder the
- * repository is in, since a session may have written what git would run.
- *
- * Hooks of different runs run side by side, each in a folder of its own, so the folder is never the process's: a hook does its work
- * `within` one, and every command it starts from there, however deep, runs in it and ends when the program is stopped.
+ * repository is in, since a session may have written what git would run. Where a command runs, and what ends it, is `here.ts`'s.
  */
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { type Nemia, NemiaError } from '@nemia/sdk';
+import { NemiaError } from '@nemia/sdk';
+import { here } from './here.ts';
 import { inTurn } from './in-turn.ts';
 import { type Mend, type Why, MENDS } from './remedies.ts';
 import { type Stray, strayRemote } from './strays.ts';
-
-/** Where a hook works: the folder its commands run in, what stops them, the calls of Nemia it was handed, and the factory it serves. */
-export type Here = { readonly cwd: string; readonly signal: AbortSignal; readonly nemia: Nemia; readonly factory: string };
-
-const place = new AsyncLocalStorage<Here>();
-
-/** Where the hook at work here works. */
-export const here = () => {
-  const at = place.getStore();
-  if (at === undefined) throw new Error('no hook is at work here: call this within one (`within`)');
-  return at;
-};
-
-/**
- * Does `work` in a folder: every command it starts runs there.
- * @param at The folder, what stops the commands, and the calls of Nemia the work may make.
- * @param work What is done there.
- */
-export const within = <T>(at: Here, work: () => T) => place.run(at, work);
-
-/**
- * Does `work` in the folder `cwd`, the rest as it is.
- * @param cwd The folder.
- * @param work What is done there.
- */
-export const inFolder = <T>(cwd: string, work: () => T) => within({ ...here(), cwd }, work);
-
-/**
- * Does `work` whose commands go on though the program is stopped: what puts back a folder that must not be left half changed.
- * @param work What is done.
- */
-export const toItsEnd = <T>(work: () => T) => within({ ...here(), signal: new AbortController().signal }, work);
 
 /** A reason the verb is refused, with what mends it, where who refuses knows. */
 export class Refusal extends Error {
@@ -149,13 +114,19 @@ function gitEnv(cwd: string) {
   };
 }
 
-/** How many commands of git and `gh` run at once, so many runs side by side do not start as many processes. */
+/**
+ * How many commands of git and `gh` run at once for one factory, so many runs side by side do not start as many processes, and those of
+ * a factory that hang hold up no other's.
+ */
 const SEATS = 8;
 
-const seats = { free: SEATS, waiting: [] as (() => void)[] };
+/** The seats of each factory that has a command at work. */
+const held = new Map<string, { free: number; readonly waiting: (() => void)[] }>();
 
-/** Does `work` once one of the seats is free, which it holds until it ends. */
-const seated = async <T>(work: () => Promise<T>) => {
+/** Does `work` once one of the factory's seats is free, which it holds until it ends. */
+const seated = async <T>(factory: string, work: () => Promise<T>) => {
+  const seats = held.get(factory) ?? { free: SEATS, waiting: [] };
+  held.set(factory, seats);
   if (seats.free > 0) seats.free -= 1;
   else await new Promise<void>((resolve) => seats.waiting.push(resolve));
   try {
@@ -164,6 +135,7 @@ const seated = async <T>(work: () => Promise<T>) => {
     const next = seats.waiting.shift();
     if (next === undefined) seats.free += 1;
     else next();
+    if (seats.free === SEATS) held.delete(factory);
   }
 };
 
@@ -201,8 +173,8 @@ const spawned = (cmd: string, args: readonly string[], cwd: string, timeout: num
  * @param timeout How long it may take, in milliseconds.
  */
 export const run = async (cmd: 'git' | 'gh', args: readonly string[], cwd = here().cwd, timeout = BOUND) => {
-  const { signal } = here();
-  return seated(async () => spawned(cmd, args, cwd, timeout, gitEnv(workedIn(args, cwd)), signal));
+  const { signal, factory } = here();
+  return seated(factory, async () => spawned(cmd, args, cwd, timeout, gitEnv(workedIn(args, cwd)), signal));
 };
 
 /** How long a line may wait for the machine's room before its caller is told that it waits, then once it was, in seconds. */

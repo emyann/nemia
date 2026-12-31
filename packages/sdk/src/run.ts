@@ -1,47 +1,47 @@
 /** What a program's bundle runs: `run(program)`, its last line, which the build writes. No author imports this entry. */
-import { answering } from './answering.ts';
-import { apiOf } from './api.ts';
 import { CLOCK } from './clock.ts';
 import { declarationOf } from './declaration.ts';
-import { hearing } from './hearing.ts';
 import { type Said, saidOf } from './program.ts';
-import type { Working } from './working.ts';
+import { attached, type Running, servingShared } from './serving.ts';
 
 /** How long a stopped program waits for the hooks at work. */
 const STOP_MS = 5_000;
 
-/** What Nemia gives a program's process, each with what it is for. */
-const GIVEN = {
-  NEMIA_SERVER: "the api's address",
-  WF_FACTORY: "the factory's name",
-  WF_SESSION_TOKEN: "the program's token",
-  STATE_DIRECTORY: "the program's state folder",
-} as const;
+/** What Nemia gives every program's process, each with what it is for. */
+const GIVEN = { NEMIA_SERVER: "the api's address", WF_SESSION_TOKEN: "the program's token" } as const;
+
+/** What it gives a program of one factory besides. */
+const ONE = { WF_FACTORY: "the factory's name", STATE_DIRECTORY: "the program's state folder" } as const;
 
 /** Prints one line where a program's log is read. */
 const log = (line: string) => void process.stderr.write(`${line}\n`);
 
+/** What the process was not given of `names`, in words. */
+const lacking = (names: Readonly<Record<string, string>>) =>
+  Object.entries(names)
+    .filter(([name]) => !process.env[name]?.trim())
+    .map(([name, what]) => `${name} (${what})`);
+
 /** Runs the program until it is stopped, or answers that what Nemia gives a program is not there. */
 const serve = async (said: Said) => {
-  const missing = Object.entries(GIVEN).filter(([name]) => !process.env[name]?.trim());
+  const { NEMIA_SERVER: server = '', WF_SESSION_TOKEN: token = '', RUNTIME_DIRECTORY: dir = '' } = process.env;
+  const missing = lacking(dir.trim() === '' ? { ...GIVEN, ...ONE } : GIVEN);
   if (missing.length > 0) {
-    const names = missing.map(([name, what]) => `${name} (${what})`).join(', ');
     log(
-      `${said.name}: not started: no ${names}. Nemia sets each for a program of a factory: declare the program in a template or an add-on, and start it with the factory`,
+      `${said.name}: not started: no ${missing.join(', ')}. Nemia sets each for a program of a factory: declare the program in a template or an add-on, and start it with the factory`,
     );
     return 1;
   }
-  const { NEMIA_SERVER: server = '', WF_FACTORY: factory = '', WF_SESSION_TOKEN: token = '', STATE_DIRECTORY: dir = '' } = process.env;
   const stopped = new AbortController();
   for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stopped.abort());
   const { signal } = stopped;
-  const api = apiOf({ server, factory, token, signal });
-  const working = { said, factory, api, clock: CLOCK, log, signal, atWork: new Set() } satisfies Working;
-  await Promise.all([
-    ...(said.conditions.length + said.duties.length === 0 ? [] : [answering(working)]),
-    ...(said.events.length === 0 ? [] : [hearing(working, dir)]),
-  ]);
-  await Promise.race([Promise.allSettled(working.atWork), CLOCK.sleep(STOP_MS, new AbortController().signal)]);
+  const running = { said, server, token, clock: CLOCK, log, signal } satisfies Running;
+  const { WF_FACTORY: name = '', STATE_DIRECTORY: stateDirectory = '' } = process.env;
+  const ended = dir.trim() === '' ? attached(running, { name, stateDirectory }, log).ended : servingShared(running, dir);
+  const late = new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true })).then(() =>
+    CLOCK.sleep(STOP_MS, new AbortController().signal),
+  );
+  await Promise.race([ended, late]);
   return 0;
 };
 

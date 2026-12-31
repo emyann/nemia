@@ -380,6 +380,9 @@ rm "$S"/node_modules; git worktree remove "$S"
   factory) sets `landingDerives` in the same command, since `released.ts cut` now builds the programs again too:
   `--set "landingDerives=packages/templates/released.json packages/templates/*/nemia.yaml packages/templates/add-ons/*/nemia.yaml
   packages/templates/add-ons/*/carried/*.mjs packages/templates/add-ons/*/programs/*/program.yaml"`.
+- **Upgrade the daemon before a factory goes to github 4.2.0 or local-landing 4.2.0.** From these the landing program is shared: one process
+  lands for every factory on the same version of the add-on, and `nemia programs log <factory> <program>` still reads one factory's lines. An
+  older daemon refuses the upgrade, naming `shared`. Factories upgraded one by one run apart until their files match.
 - **Upgrade the daemon before a factory goes to github-landing 3.1.0 or local-landing 3.1.0** (sdlc 21.3.0). From these the landing programs
   ask `nemia exec` with `--start-timeout` and `--memory-request`, which Nemia v1.122.0 and before does not know: its `nemia` exits 2, the
   landing reads that as the command's own failure, and hands every landing that runs one to a person (`turn` False `RefreshRefused`, or

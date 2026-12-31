@@ -62,12 +62,26 @@ export const grantRequestOf = (endpoint: string, params: unknown, query: unknown
 };
 
 /**
+ * What a program factories share needs to be granted `request` outside the factories it serves, where no RoleBinding holds it: the
+ * request's factory to declare the same program, where it names one, or a ClusterRoleBinding, which the person applies.
+ * @param program The program's name.
+ * @param request What the request asks.
+ * @param resource The resource as a role's rule names it.
+ */
+const sharedRule = (program: string, request: GrantRequest, resource: string) => {
+  const bind = `the person binds it for every factory: a ClusterRole with the rule (verbs ${request.verb}, resources ${resource}) and a ClusterRoleBinding to the Program ${program} that names no namespace, in a file sent with \`nemia apply -f <file>\``;
+  return request.factory === null
+    ? `No RoleBinding holds a program factories share where it acts in no factory. Ask in one of the factories it serves, or ${bind}.`
+    : `No RoleBinding of ${request.factory} holds a program that does not serve it. Either ${request.factory} declares the same program, from the same version of the add-on or template that brings it, so the program serves it too, or ${bind}.`;
+};
+
+/**
  * The words of a call refused because no role grants it (`Forbidden`, reason `ungranted`), where a factory is at refuse or where the person
  * keeps the call (a command asked of them first, or out of an agent's reach), or where a session writes into a factory other than its own
  * (`outside`), which no mode lets through: the route, who called and what
  * the request asked (its verb, resource and sub-resource, the name, the command word), the factory that refuses, and how to add the rule:
  * a Role and a RoleBinding for the caller, proposed with `nemia propose`, or offered on the factory's Roles page from its ungranted
- * calls.
+ * calls; for a program factories share, outside those it serves, what holds it there (`sharedRule`).
  * @param route The method and path of the request.
  * @param request What the request asks, in the words a role rule names it.
  * @param command The command word that reaches its endpoint, or null where none does.
@@ -91,7 +105,10 @@ export const ungrantedWords = (
     : factory === null
       ? `the person keeps this command, which no access mode lets through without a role`
       : `the factory ${factory} refuses what no role grants`;
-  const rule = `Add the rule: write a Role with the rule (verbs ${request.verb}, resources ${resource}) and a RoleBinding to ${who.name} in a file, and send it with \`nemia propose -f <file> -n ${at} --title "<one line>"\`, or add it from the Roles page of the factory, /factories/${at}/roles, which offers it from the ungranted calls.`;
+  const shared = who.holds === 'program' && who.factory === null;
+  const rule = shared
+    ? sharedRule(who.name, request, resource)
+    : `Add the rule: write a Role with the rule (verbs ${request.verb}, resources ${resource}) and a RoleBinding to ${who.name} in a file, and send it with \`nemia propose -f <file> -n ${at} --title "<one line>"\`, or add it from the Roles page of the factory, /factories/${at}/roles, which offers it from the ungranted calls.`;
   const record =
     factory === null || outside
       ? ''

@@ -68,6 +68,22 @@ nemia bare off
 `nemia bare` shows where the server stands, and `off` takes your word back. Only a person can change it, never an agent. The board's
 Setup page shows the same and has the switch. While sessions run without a wall, every page shows **Bare** at its foot.
 
+## Where a Secret can still show
+
+When a session, a check or a command prints a [Secret](/docs/secrets/) it was given, Nemia puts three stars in its place in the step's
+output, result and conversation. A value can still show:
+
+- **When it is shorter than 8 characters**, or not printed as you set it: encoded, split or reformatted.
+- **In files a step writes.** Nemia keeps them as they are.
+- **In what was recorded before** Nemia hid values.
+- **After you replace or remove it.** An old conversation then shows the old value. A session that continues can also repeat it, and what it
+  says is recorded as it stands. Revoke the old token where it was issued.
+- **In a job's raw output file**, in pieces, while the job writes a message.
+- **Between two Nemia processes on this machine**: one that holds a live session passes its conversation on unmasked, over a port guarded by
+  a token. The board shows it hidden.
+
+A session given a Secret also sends less telemetry: the inputs of its tools, such as commands and file paths, are left out.
+
 ## Activate a harness
 
 A session runs on a harness, Claude Code or Codex, and a release installs neither. Each harness is two pieces of the check: its

@@ -170,13 +170,19 @@ export const secretFiles = (home: string) => ({
 });
 
 /**
+ * Whether the engine's secret `secret` is a key of a factory's Secret (`engineSecretOf`).
+ * @param secret The name the engine asks by.
+ */
+export const isFactorySecret = (secret: string) => secret.startsWith(ENGINE_SECRET);
+
+/**
  * The value of the engine's secret `secret` where it names a key of a factory's Secret (`engineSecretOf`) that has one now, else none.
  * The one read of a value: the engine asks it as it starts a session, or takes one up again.
  * @param home The store's root folder.
  * @param secret The name the engine asks by.
  */
 export const secretValueAt = (home: string, secret: string) => {
-  const [factory, name, key, ...rest] = secret.startsWith(ENGINE_SECRET) ? secret.slice(ENGINE_SECRET.length).split('/') : [];
+  const [factory, name, key, ...rest] = isFactorySecret(secret) ? secret.slice(ENGINE_SECRET.length).split('/') : [];
   if (!factory || factory.startsWith('.') || name === undefined || key === undefined || rest.length > 0 || !SECRET_NAME.test(name))
     return undefined;
   try {
@@ -193,7 +199,7 @@ export const secretValueAt = (home: string, secret: string) => {
  * @param secret The name the engine asked by.
  */
 export const secretAbsent = (secret: string) => {
-  const [factory, name, key] = secret.startsWith(ENGINE_SECRET) ? secret.slice(ENGINE_SECRET.length).split('/') : [];
+  const [factory, name, key] = isFactorySecret(secret) ? secret.slice(ENGINE_SECRET.length).split('/') : [];
   if (factory === undefined || name === undefined || key === undefined) return undefined;
   return `the Secret ${name} of ${factory} has no value under ${key}: nemia factory secret set ${factory} ${name} ${key}, the value on stdin`;
 };

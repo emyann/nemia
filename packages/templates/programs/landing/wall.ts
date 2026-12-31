@@ -117,11 +117,12 @@ export async function startOf(args: readonly string[], cwd: string, worksIn: str
 /** What the system says of a write the wall refuses: bubblewrap mounts the disk read-only, and Seatbelt permits none. */
 const REFUSED_WRITE = process.platform === 'darwin' ? /Operation not permitted/ : /Read-only file system/;
 
+/** What a git the wall stopped is said to have met, after its own words. */
+export const KEPT_WORDS =
+  'git may write only this repository and its worktrees, and was stopped writing elsewhere: a link in the repository leads out of it, which a session may have left, or a program your git configuration names writes in another folder.';
+
 /**
  * What a git behind the wall said, and where that was a write refused, what led it out of the repository.
  * @param said What it printed on stderr.
  */
-export const wallSaid = (said: string) =>
-  REFUSED_WRITE.test(said)
-    ? `${said}\ngit may write only this repository and its worktrees, and was stopped writing elsewhere: a link in the repository leads out of it, which a session may have left, or a program your git configuration names writes in another folder.`
-    : said;
+export const wallSaid = (said: string) => (REFUSED_WRITE.test(said) ? `${said}\n${KEPT_WORDS}` : said);

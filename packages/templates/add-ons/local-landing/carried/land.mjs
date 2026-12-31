@@ -538,8 +538,9 @@ async function startOf(args, cwd, worksIn, kept, state) {
   return { cmd: program2, args: walled2, walled: true };
 }
 var REFUSED_WRITE = process.platform === "darwin" ? /Operation not permitted/ : /Read-only file system/;
+var KEPT_WORDS = "git may write only this repository and its worktrees, and was stopped writing elsewhere: a link in the repository leads out of it, which a session may have left, or a program your git configuration names writes in another folder.";
 var wallSaid = (said) => REFUSED_WRITE.test(said) ? `${said}
-git may write only this repository and its worktrees, and was stopped writing elsewhere: a link in the repository leads out of it, which a session may have left, or a program your git configuration names writes in another folder.` : said;
+${KEPT_WORDS}` : said;
 
 // ../landing/command.ts
 var Refusal = class extends Error {

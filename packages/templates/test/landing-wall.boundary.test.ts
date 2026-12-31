@@ -13,9 +13,10 @@ import path from 'node:path';
 import type { Nemia } from '@nemia/sdk';
 import { scratch } from 'test-kit/scratch';
 import { pathWithWall } from 'test-kit/unwalled';
-import { run } from '../programs/landing/command.ts';
+import { Refusal, run } from '../programs/landing/command.ts';
 import { type Here, within } from '../programs/landing/here.ts';
 import { fetched, pushTo } from '../programs/landing/landing.ts';
+import { KEPT_WORDS } from '../programs/landing/wall.ts';
 import { commit, resultOf, world } from './land.ts';
 import { gitIn, tip } from './origin.ts';
 
@@ -65,10 +66,10 @@ describe.skipIf(!WALLS && !process.env.CI)('the git a landing runs, behind the w
     assert.ok(fs.lstatSync(log).isSymbolicLink(), 'the link was put there');
     assert.equal(fs.readFileSync(w.outside, 'utf8'), 'mine\n');
     assert.notEqual(ran.status, 0);
-    assert.match(ran.err, /only this repository and its worktrees/);
+    assert.ok(ran.err.includes(KEPT_WORDS), ran.err);
   });
 
-  test('REFUSED: a fetch while a link is put at the log it writes: it names the link, and nothing goes through it', async (t) => {
+  test('REFUSED: a fetch while a link is put at the log it writes, for the link and not as git failed: nothing goes through it', async (t) => {
     const w = landing();
     const { bare } = w;
     commit(w.repo, { 'd.ts': 'export const d = 4;\n' }, 'moved on');
@@ -77,7 +78,7 @@ describe.skipIf(!WALLS && !process.env.CI)('the git a landing runs, behind the w
     standIn(t, '.insteadOf=', `ln -sf '${w.outside}' '${log}'`);
     await assert.rejects(
       within(w.at, async () => await fetched()),
-      (err: Error) => err.message.includes(log),
+      Refusal,
     );
     assert.equal(fs.readFileSync(w.outside, 'utf8'), 'mine\n');
     assert.deepEqual(fs.readdirSync(path.join(w.at.stateDirectory, 'git')), []);

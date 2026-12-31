@@ -20,10 +20,13 @@ import { CardName } from '../src/inbox/inbox.model.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
 import { recordIn, runStatusesWritten } from '../src/run-status/run-status.store.ts';
 import { RunId } from '../src/record/record.model.ts';
+import type { StrayKind } from '../src/store-files/index.ts';
 import { productsListed } from '../src/store-files/product-list.verb.ts';
+import { runPut } from '../src/runs/rows.store.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { plantRun } from '../testing.ts';
 import { configGiven } from './config-given.ts';
+import { storeOf } from './products-stage.ts';
 
 const home = scratch('nemia-read-plans-');
 const runtime = ManagedRuntime.make(Layer.mergeAll(configGiven(home), EngineService.layer(engineOf(testEngine().layer))));
@@ -161,6 +164,53 @@ describe('a read of the runs searches by a key', () => {
         for (const step of plan.split('; '))
           assert.match(step, /^(SEARCH \w+ USING (INDEX|COVERING INDEX|PRIMARY KEY)|SCAN n VIRTUAL TABLE|CORRELATED)/);
       }
+  });
+
+  test('whose the strays of a sweep are, by the keys of what would name them, and never a scan of the store', async () => {
+    const ks = await stored('finished');
+    const asked: Parameters<Keyspace['rows']['all']>[] = [];
+    const watched: Keyspace = {
+      ...ks,
+      within: (body) =>
+        ks.within((tx) =>
+          body({
+            ...tx,
+            rows: {
+              ...tx.rows,
+              all: (text, params) => {
+                asked.push([text, params]);
+                return tx.rows.all(text, params);
+              },
+            },
+          }),
+        ),
+    };
+    const { door } = storeOf(ks, home, watched);
+    await runtime.runPromise(ks.within((tx) => runPut(tx, 'aaaa', 'status', { state: 'finished', open: 0 })));
+    await runtime.runPromise(door.products.list(RunId.read('aaaa'), () => Effect.succeed([])));
+    asked.length = 0;
+    const look = (kind: StrayKind, name: string) => ({ kind, name, size: 1, there: true, checkout: false, unread: false });
+    await runtime.runPromise(
+      door.products.straysJudged(
+        [look('run-folder', 'zz'), look('run-worktrees', 'zz'), look('step-file', 'aaaa/make/a.md'), look('transcript', 'claude/f/one')],
+        1,
+        0,
+      ),
+    );
+    const plans: string[] = [];
+    for (const [text, params] of asked) {
+      const rows = await runtime.runPromise(ks.rows.all<{ readonly detail: string }>(`EXPLAIN QUERY PLAN ${text}`, params));
+      plans.push(...rows.map((row) => row.detail));
+    }
+    for (const named of ['run_folders_transcript_index', 'SEARCH p USING PRIMARY KEY', 'SCAN strays'])
+      assert.ok(
+        plans.some((plan) => plan.includes(named)),
+        `${named}: ${plans.join('; ')}`,
+      );
+    assert.deepEqual(
+      plans.filter((plan) => /^SCAN (?!.*VIRTUAL TABLE|strays$|sqlite_sequence$|CONSTANT)/.test(plan)),
+      [],
+    );
   });
 
   test("what a run's folders come to and what its steps left, by the run's key; a factory's, by its own index", async () => {

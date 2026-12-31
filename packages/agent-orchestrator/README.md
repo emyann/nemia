@@ -3274,6 +3274,25 @@ reads each name of the store once, writes the size of each folder of a run at re
 run and a factory say what they hold, summed off the rows (`status.storage`; a factory's where `include=storage` asks): products,
 byproducts and uploads apart, with how many folders have no size yet. The runtime's own files are in none of the sums.
 
+**The files and the rows are made to agree by the disk sweep** (`straysSettled`, `src/store-files/strays.verb.ts`), off the names its walk
+read and none of its own. For a run at rest whose files were listed, a row whose bytes are gone reads `lost`, and `kept` again once they are
+back. Bytes no row names are a *stray*, kept as a row of `strays` and said on the feed once (`StrayFilesFound`). What is done with one is
+`strayFate`'s, proved by `contracts/stray.contract.ts`, whose first law is that nothing a row names is removed:
+
+- a file in a step's files folder, a check's closeout, the worktrees of no run, and a transcript in a factory's harness folder that no task
+  names are removed 7 days after the feed said them (`STRAY_KEPT`), counted from the finding's row and never from the file's own time, and
+  the feed says what went and its size (`StrayFilesRemoved`);
+- where a sweep's strays hold a whole run's folder, or come to more than a hundredth of the store (`STRAY_SHARE`, with 1 MiB the least), the
+  rows are likelier wrong than the files, as after the database is put back from an older copy: nothing goes by the clock, the line waits on
+  a person, and `nemia prune --strays` lists them and removes them on that person's word;
+- a folder with a git checkout in it is never removed, by either;
+- a run in play or not listed yet, a link, and everything else in the store (a factory's own files, `frozen/`, `clones/`, `caches/`,
+  `files/`, the runtime's) is never judged. Where `runs/` lists none of the runs the rows hold, as with a disk not mounted, the sweep
+  judges nothing and logs so.
+
+Transcripts are the runtime's to find and to remove (`strayRecords`), asked at most once an hour for the harness folders of this store's
+factories, a deleted one's among them, and never for a person's own.
+
 **A folder step is warned of what it leaves behind.** A file it means to keep is left in its work folder and named in its closeout, and the run
 copies it to its files folder. As the step signs off, the files in its work folder that the run did not give it (`given/`) and that no files
 folder holds as they are now are counted (`isLeftBehind`), and the step says how many there are and their size (`workLeft`), on the board, in

@@ -419,7 +419,11 @@ export const stepOfFolder = (folder: string) => (folder === BESIDE ? BESIDE_STEP
 
 /** Where a stray that is no step's file and no transcript is. */
 const strayAt = (home: string, kind: WholeStray, name: string) =>
-  kind === 'run-folder' ? path.join(runsDir(home), name) : kind === 'run-worktrees' ? path.join(home, 'worktrees', name) : checkCloseout(home, name);
+  kind === 'run-folder'
+    ? path.join(runsDir(home), name)
+    : kind === 'run-worktrees'
+      ? path.join(home, 'worktrees', name)
+      : checkCloseout(home, name);
 
 /** A stray that is a folder of the store's own, or a check's closeout: one the store keeps outside the files of a step. */
 type WholeStray = Exclude<StrayKind, 'step-file' | 'transcript'>;
@@ -441,7 +445,8 @@ export const strayLooked = async (home: string, kind: Exclude<StrayKind, 'transc
   const st = await orGone(fs.promises.lstat(place), undefined);
   if (kind === 'check-closeout') return { there: st?.isFile() === true, checkout: false, size: st?.size ?? null };
   const there = st?.isDirectory() === true;
-  const trees = there && kind === 'run-worktrees' ? [place, ...(await fs.promises.readdir(place)).map((tree) => path.join(place, tree))] : [];
+  const trees =
+    there && kind === 'run-worktrees' ? [place, ...(await fs.promises.readdir(place)).map((tree) => path.join(place, tree))] : [];
   const checkout = await anyOf(
     trees,
     async (tree) => (await orGone(fs.promises.lstat(path.join(tree, '.git')).catch(notInFile), undefined)) !== undefined,

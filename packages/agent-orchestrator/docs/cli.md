@@ -1452,10 +1452,10 @@ named applied, and the removal of each it made. Prints the proposal's name, its 
 
 Free the space runs that are over hold.
 
-Flags: `--unmerged`, `--artifacts`, `--yes`
+Flags: `--unmerged`, `--artifacts`, `--strays`, `--yes`
 
 ```text wrap
-nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]
+nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes] | --strays [--yes]
   free the space runs that are over hold: their worktrees, removed
   through git, and nothing else — each run's record, branches and
   files are kept, and it stays on nemia get runs, nemia decide and the board,
@@ -1473,6 +1473,10 @@ nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]
   --artifacts, nothing more of it can run.
   A pruned run keeps what it froze, which goes only once the run is
   deleted (nemia delete runs) and no other run names it.
+  --strays, alone, is for the files in the store that no run names
+  and that Nemia found but removes only on your word, as after its
+  database is put back from an older copy: listed, then removed. A
+  git checkout among them is left: it is yours to remove.
 ```
 
 ## nemia record

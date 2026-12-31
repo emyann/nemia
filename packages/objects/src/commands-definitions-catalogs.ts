@@ -5,7 +5,7 @@
  */
 import { CLI, type Args, type CommandWords, type Flag } from './command.ts';
 import { writerSpec } from './commands-writers.ts';
-import { CATALOG_TRUSTS } from './words.ts';
+import { CATALOG_TRUSTS } from './catalog-words.ts';
 
 /** The refusal of a trust label that is none of the three, naming them, or null where it is one or none was given. */
 const trustWrong = (args: Args, command: string) =>

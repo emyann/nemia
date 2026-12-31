@@ -18,7 +18,6 @@ export {
   LINE_WORDS,
   leftEndedLine,
   unkeptLine,
-  strayLine,
   startedLine,
   upgraded,
 } from './feed.ts';
@@ -41,6 +40,7 @@ export type {
   Reason,
   RunLine,
 } from './feed.ts';
+export { strayLine } from './stray-line.ts';
 export { feedLineWords } from './said.ts';
 export type { FeedAppended } from './published.ts';
 export { feedCursorRead, feedCursorText } from './cursor.ts';

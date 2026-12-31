@@ -123,7 +123,10 @@ const strayLine = ({ path, bytes, checkout }: StraysPruned['strays'][number]) =>
 /** `nemia prune --strays [--yes]`: the files no run names that wait on a person, listed, then removed on `--yes` or a person's y. */
 async function strays(args: Args) {
   if (idsOf(args).length > 0 || switchArg(args, 'unmerged') || switchArg(args, 'artifacts'))
-    throw new Refused('nemia prune --strays takes --yes alone: it is of files no run names. Type nemia prune --strays, then prune the runs apart.', 2);
+    throw new Refused(
+      'nemia prune --strays takes --yes alone: it is of files no run names. Type nemia prune --strays, then prune the runs apart.',
+      2,
+    );
   const listed = (await asked(PRUNE_WORDS.name, (c) => c.server.pruneStrays({ payload: { preview: true } }))).strays;
   said(listed.map(strayLine));
   const goes = listed.filter((one) => !one.checkout);

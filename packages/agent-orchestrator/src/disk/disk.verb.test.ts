@@ -604,7 +604,9 @@ test(
   async (t) => {
     planted();
     const warned: string[] = [];
-    const keeper = Logger.make(({ message }) => void warned.push((Array.isArray(message) ? message : [message]).join(' ')));
+    const keeper = Logger.make(({ message, logLevel }) => {
+      if (logLevel === 'Warn') warned.push((Array.isArray(message) ? message : [message]).join(' '));
+    });
     const kept: Array<string | undefined> = [];
     const clock = steeredClock();
     const loop = Effect.runFork(

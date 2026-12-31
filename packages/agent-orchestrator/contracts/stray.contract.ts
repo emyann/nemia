@@ -117,9 +117,9 @@ const strayBoundSpec = spec<(met: StraysMet, most: number) => StrayBy>({
 export type StrayBound = Implementation<typeof strayBoundSpec>;
 
 /**
- * What the sweep does: nothing (`leave`); keeps the finding as a row and says when it goes (`find`); keeps it as one that waits on a person,
- * and says so (`wait`); takes that row away, the bytes having a row of their own or having gone by another hand (`forget`); removes the
- * bytes (`remove`); or says removed what a removal of its own took (`say`).
+ * What the sweep does: nothing (`leave`); keeps the finding as a row and says when it goes (`find`); keeps it as one that waits on a
+ * person, and says so (`wait`); takes that row away, the bytes having a row of their own or having gone by another hand (`forget`);
+ * removes the bytes (`remove`); or says removed what a removal of its own took (`say`).
  */
 export type StrayFate = 'leave' | 'find' | 'wait' | 'forget' | 'remove' | 'say';
 

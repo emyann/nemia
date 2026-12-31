@@ -70,7 +70,10 @@ const transcriptsLooked = (home: string, held: readonly StraySized[]) =>
     return [...looks, ...gone.map((one) => ({ ...one, there: false, checkout: false, unread: false }) satisfies StrayLook)];
   }).pipe(
     Effect.catchCause((cause) =>
-      Effect.as(Effect.logWarning(`the transcripts no task names could not be read, and are asked again later: ${whyOf(cause)}`), undefined),
+      Effect.as(
+        Effect.logWarning(`the transcripts no task names could not be read, and are asked again later: ${whyOf(cause)}`),
+        undefined,
+      ),
     ),
   );
 
@@ -144,11 +147,13 @@ const runsAgreed = Effect.fnUntraced(function* (runs: StoreMet['runs']) {
   const { products } = yield* RunDoor;
   const strays: StraySized[] = [];
   for (const { id, stamp, files } of runs) {
-    const found = yield* products.agreed(id, stamp, files).pipe(
-      Effect.catchCause((cause) =>
-        Effect.as(Effect.logWarning(`the files of ${id} could not be compared with their rows, and are later: ${whyOf(cause)}`), []),
-      ),
-    );
+    const found = yield* products
+      .agreed(id, stamp, files)
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.as(Effect.logWarning(`the files of ${id} could not be compared with their rows, and are later: ${whyOf(cause)}`), []),
+        ),
+      );
     strays.push(...found);
     yield* Effect.yieldNow;
   }
@@ -182,7 +187,9 @@ export const straysSettled = Effect.fn('straysSettled')(function* (memory: Stray
   if (asks) memory.askedAt = now;
   const transcripts = (asks ? yield* transcriptsLooked(home, held) : undefined) ?? [];
   const sizes = new Map(met.names.map((one) => [strayKey(one), one]));
-  const strays = new Map([...held.map((one) => sizes.get(strayKey(one)) ?? one), ...met.names, ...files].map((one) => [strayKey(one), one]));
+  const strays = new Map(
+    [...held.map((one) => sizes.get(strayKey(one)) ?? one), ...met.names, ...files].map((one) => [strayKey(one), one]),
+  );
   const looks = [...(yield* looked(home, [...strays.values()])), ...transcripts];
   const judged = yield* products.straysJudged(looks, met.bytes, now);
   yield* said(judged.said);
@@ -209,7 +216,9 @@ export const straysPruned = Effect.fn('straysPruned')(function* (caller: Proposa
   const waiting = ((yield* products.strays()) ?? []).filter((one) => one.waits || one.removing);
   const transcripts = waiting.some((one) => one.kind === 'transcript') ? ((yield* transcriptsLooked(home, waiting)) ?? []) : [];
   const waits = new Set(waiting.map(strayKey));
-  const looks = [...(yield* looked(home, waiting)), ...transcripts.filter((look) => waits.has(strayKey(look)))].filter((look) => look.there);
+  const looks = [...(yield* looked(home, waiting)), ...transcripts.filter((look) => waits.has(strayKey(look)))].filter(
+    (look) => look.there,
+  );
   const went = preview ? [] : yield* removed(home, yield* products.straysLet(looks), []);
   const gone = new Set(went.map(strayKey));
   return {
@@ -219,5 +228,5 @@ export const straysPruned = Effect.fn('straysPruned')(function* (caller: Proposa
       checkout: look.checkout,
       removed: gone.has(strayKey(look)),
     })),
-  } satisfies StraysPruned as StraysPruned;
+  } satisfies StraysPruned;
 });

@@ -3,8 +3,8 @@
  * reads no name of its own: the files in the steps' files folders by run, the closeouts of checks, and the folders of runs and of their
  * worktrees. Which names those are is `strayPlaceOf`'s. Pure.
  */
-import { strayPlaceOf, type FilesMet, type StrayKind } from '../store-files/index.ts';
-import { mayStray } from './disk.ts';
+import type { StrayKind } from '../../contracts/stray.contract.ts';
+import { strayPlaceOf, type FilesMet } from './strays.ts';
 
 /** A folder or a closeout met, by what it may be a stray of and its name. */
 type NameMet = { readonly kind: Exclude<StrayKind, 'step-file' | 'transcript'>; readonly name: string; readonly size: number };
@@ -19,8 +19,7 @@ const CLOSEOUT_END = '.closeout.json';
 export const metIn = (home: string) => {
   const files = new Map<string, FilesMet>();
   const names: NameMet[] = [];
-  const tell = (at: string, place: string, is: 'folder' | 'file' | 'other', size: number, writtenMs: number) => {
-    if (!mayStray(place)) return;
+  const tell = (at: string, is: 'folder' | 'file' | 'other', size: number, writtenMs: number) => {
     const [top = '', name = '', folder, step = '', first = '', ...rest] = at.slice(home.length + 1).split('/');
     const kind = strayPlaceOf({ top, name, is, inside: folder === undefined ? null : { folder, step, first, deeper: rest.length > 0 } });
     if (kind === null) return;

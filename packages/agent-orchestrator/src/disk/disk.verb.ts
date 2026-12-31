@@ -8,7 +8,7 @@ import { paced, whyOf } from '../pace/paced.verb.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { Clock, Effect, Metric, type Duration } from 'effect';
 import { RunDoor } from '../runs/runs.store.ts';
-import type { FolderMeasure } from '../store-files/index.ts';
+import { metIn, type FolderMeasure } from '../store-files/index.ts';
 import type { Holders, Transcript } from '../store-files/folders.store.ts';
 import { rootSpan } from '../meter/meter.verb.ts';
 import { runTasks } from '../record/record.ts';
@@ -17,7 +17,6 @@ import { walk, type Tell } from '../forget/prune/freed.store.ts';
 import type { Answered } from '../forget/prune/prune.ts';
 import { straysSettled, type StoreMet, type StraysMemory } from '../store-files/strays.verb.ts';
 import { storeFree, storeRoots } from './disk.store.ts';
-import { metIn } from './met.ts';
 import {
   entryKey,
   entryOf,
@@ -25,6 +24,7 @@ import {
   foldersOf,
   kindsOf,
   largestOf,
+  mayStray,
   placeAt,
   placeIn,
   readingOf,
@@ -424,7 +424,9 @@ export const diskOnce = Effect.fn('diskOnce')(function* (answers: readonly Answe
     roots,
     rootsAsked(roots, owner, holders, resting),
     holders.runOfTask,
-    met.tell,
+    (at, place, is, size, writtenMs) => {
+      if (mayStray(place)) met.tell(at, is, size, writtenMs);
+    },
   );
   const at = new Date().toISOString();
   const taskFactories = new Map(answers.flatMap((a) => runTasks(a.run).map((taskId) => [taskId, runNamespace(a.run.factory)] as const)));

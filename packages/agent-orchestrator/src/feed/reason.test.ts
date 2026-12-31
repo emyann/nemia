@@ -176,10 +176,11 @@ const ASSIGNEE_LINES: readonly Case[] = [
 ];
 
 /**
- * The six words the store's lines say, spelled here by hand as the owner named them: `store paused` and `store resumed`, each with the
+ * The words the store's lines say, spelled here by hand as the owner named them: `store paused` and `store resumed`, each with the
  * moment the pause was put as its note, `not ready` and `ready`,
  * the store's readiness, the first with each missing piece a run waits on and its fix as its note, and `left running, ended`, the
- * processes of a finished run the daemon's teardown sweep ended, the run and each process in its note.
+ * processes of a finished run the daemon's teardown sweep ended, the run and each process in its note, and the files no run names, found
+ * and removed.
  */
 const STORE_LINES: readonly Case[] = [
   { kind: 'Store', word: 'store paused', note: 'since 2026-10-16T04:00:00.000Z', reason: 'StorePaused' },
@@ -195,6 +196,8 @@ const STORE_LINES: readonly Case[] = [
     reason: 'LeftEnded',
   },
   { kind: 'Store', word: 'nemia not kept', note: 'file: the runtime refused the task', reason: 'NemiaUnkept' },
+  { kind: 'Store', word: 'stray files found', note: '1, 5 B in all: checks/ae_x.closeout.json', reason: 'StrayFilesFound' },
+  { kind: 'Store', word: 'stray files removed', note: '1, 5 B in all: checks/ae_x.closeout.json', reason: 'StrayFilesRemoved' },
 ];
 
 /** The word a call no role granted says, on a step it was made in and on the store where it was made in no run: the api's deed. */
@@ -326,10 +329,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      87,
-      "the table the owner named has 87 entries: the lifecycle events add ten, a proposal's lines add six (AwaitingApproval, Approved, Declined, Applied, NotApplied, ApprovalLapsed), a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), a call nobody judged one (ToolUnchecked), and a step the run goes on without one (Omitted)",
+      89,
+      "the table the owner named has 89 entries: the lifecycle events add ten, a proposal's lines add six (AwaitingApproval, Approved, Declined, Applied, NotApplied, ApprovalLapsed), a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), a call nobody judged one (ToolUnchecked), a step the run goes on without one (Omitted), and the files no run names two (StrayFilesFound, StrayFilesRemoved)",
     );
-    assert.equal(REASON_CODES.length, 71, 'of 71 distinct codes');
+    assert.equal(REASON_CODES.length, 73, 'of 73 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],
@@ -476,8 +479,10 @@ describe('typeOf, messageOf and sourceOf: how serious a line is, what a person r
         ['tick', false, 'Normal', false],
         ['daemon', false, 'Warning', false],
         ['daemon', false, 'Warning', false],
+        ['daemon', true, 'Normal', false],
+        ['daemon', true, 'Normal', false],
       ],
-      "the store's pause and resume are a person's verbs, said once each, the store's readiness the tick's word that stands until it changes, a Warning while a run waits on a missing piece, and the processes a finished run left running, and the keeper's beats that began to fail, the daemon's deeds, each a Warning; none waits on anybody",
+      "the store's pause and resume are a person's verbs, said once each, the store's readiness the tick's word that stands until it changes, a Warning while a run waits on a missing piece, and the processes a finished run left running, and the keeper's beats that began to fail, the daemon's deeds, each a Warning, as the files no run names it found and removed are, said once each; none waits on anybody",
     );
     assert.equal(sourceOf('Running'), 'tick', "a word the tick judged is the tick's, which is what a reason naming no source is");
   });

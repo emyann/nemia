@@ -102,13 +102,16 @@ export type ProductOpened =
 /** The artifacts the closeout of a task told the runtime, by the task: none where it told none, or its journal does not read. */
 export type Told = (task: string) => Effect.Effect<readonly unknown[], Refusal>;
 
+/** What the door does of the folders of its runs and of the strays, each over tables of its own. */
+type BesideProducts = FolderMethods & StrayMethods;
+
 /** The Run door's products: which runs a listing may be due of, the listing of one, what its rows say, and one file opened. */
-export type ProductMethods = FolderMethods & StrayMethods & {
+export type ProductMethods = BesideProducts & {
   /** The runs whose row moved since a listing last looked at them, those at work first. */
   readonly due: () => Effect.Effect<readonly string[], Refusal>;
   /**
-   * Follow the folders the run leaves behind, and list each files folder of it that is due, what each signed try's closeout named asked of
-   * `told`: whether anything was written.
+   * Follow the folders the run leaves behind, and list each files folder of it that is due, what each signed try's closeout named asked
+   * of `told`: whether anything was written.
    */
   readonly list: (id: RunId, told: Told) => Effect.Effect<boolean, Refusal>;
   /**
@@ -835,7 +838,14 @@ const agreeing = (home: string, id: string, differ: readonly Differs[]) =>
  * The rows of the files `differ` of the run written as the disk says, at most `ROWS_A_WRITE` a transaction, each while the run and its
  * folders are as they were read or as the one before left them. It stops where another write came between: the next walk judges afresh.
  */
-const differsWritten = (home: string, { inside }: Marking, id: string, run: RunToList, rows: readonly FiledRow[], differ: readonly Differs[]) =>
+const differsWritten = (
+  home: string,
+  { inside }: Marking,
+  id: string,
+  run: RunToList,
+  rows: readonly FiledRow[],
+  differ: readonly Differs[],
+) =>
   Effect.gen(function* () {
     const versions = new Map(rows.map((row) => [row.step, row.version]));
     let revision = run.revision;

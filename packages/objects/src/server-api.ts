@@ -250,7 +250,9 @@ export type PauseTimeoutWrite = typeof PauseTimeoutWrite.Type;
 
 /** `POST /api/strays/prune`'s body: whether the strays that wait on a person are only listed. */
 export const StraysPrune = Schema.Struct({
-  preview: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Lists them and removes nothing, as nemia prune does before it asks.' })),
+  preview: Schema.optionalKey(
+    Schema.Boolean.annotate({ description: 'Lists them and removes nothing, as nemia prune does before it asks.' }),
+  ),
 }).annotate({ identifier: 'StraysPrune' });
 export type StraysPrune = typeof StraysPrune.Type;
 

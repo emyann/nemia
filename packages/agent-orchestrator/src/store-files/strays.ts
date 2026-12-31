@@ -5,7 +5,7 @@
  */
 import { bytesWords } from 'objects';
 import type { FileSeen } from './products.ts';
-import type { StrayBound, StrayFated, StrayKind, StrayPlaceOf } from '../../contracts/stray.contract.ts';
+import type { StrayBound, StrayBy, StrayFated, StrayHeld, StrayKind, StrayPlaceOf } from '../../contracts/stray.contract.ts';
 
 export type { StrayBy, StrayFate, StrayHeld, StrayKind, StrayMet, StrayOwner } from '../../contracts/stray.contract.ts';
 
@@ -28,6 +28,13 @@ const STRAY_FLOOR = 1024 * 1024;
  */
 export const strayMost = (bytes: number) => Math.max(STRAY_FLOOR, Math.floor(bytes * STRAY_SHARE));
 
+/** What a folder at the top of one of the store's own folders may be a stray of. */
+const folderPlace = (top: string) => (top === 'runs' ? 'run-folder' : top === 'worktrees' ? 'run-worktrees' : null);
+
+/** Whether a name in a step's files folder is the run's own there: its closeout, what the step was given, its checks' logs. */
+const isOfTheRun = ({ first, deeper }: { readonly first: string; readonly deeper: boolean }) =>
+  deeper ? first === 'given' || first === 'checks' : first === 'closeout.json';
+
 /**
  * What a name a walk of the store met may be a stray of, null for one that is never judged (contracts/stray.contract.ts).
  * @param met The name, where it is and what it is.
@@ -36,13 +43,9 @@ export const strayPlaceOf: StrayPlaceOf = (met) => {
   const { top, name, is, inside } = met;
   if (top === 'checks') return inside === null && is === 'file' && name.endsWith('.closeout.json') ? 'check-closeout' : null;
   if (name.includes('.')) return null;
-  if (inside === null) {
-    if (is !== 'folder') return null;
-    return top === 'runs' ? 'run-folder' : top === 'worktrees' ? 'run-worktrees' : null;
-  }
+  if (inside === null) return is === 'folder' ? folderPlace(top) : null;
   if (top !== 'runs' || is !== 'file' || inside.folder !== 'artifacts') return null;
-  const ofTheRun = inside.deeper ? inside.first === 'given' || inside.first === 'checks' : inside.first === 'closeout.json';
-  return ofTheRun ? null : 'step-file';
+  return isOfTheRun(inside) ? null : 'step-file';
 };
 
 /**
@@ -51,6 +54,14 @@ export const strayPlaceOf: StrayPlaceOf = (met) => {
  * @param most The most bytes the clock may take (`strayMost`).
  */
 export const strayBound: StrayBound = (met, most) => (met.runFolders > 0 || met.bytes > most ? 'Person' : 'Clock');
+
+/** What is done with bytes nobody's row names, whose removal has not begun. */
+const unnamedFate = (checkout: boolean, held: StrayHeld | null, by: StrayBy, now: number, keptFor: number) => {
+  const waits = held !== null && held.waits;
+  if (checkout || by === 'Person') return waits ? 'leave' : 'wait';
+  if (held === null || waits) return 'find';
+  return now - held.foundMs >= keptFor ? 'remove' : 'leave';
+};
 
 /**
  * What is done with bytes looked at now (contracts/stray.contract.ts).
@@ -65,9 +76,7 @@ export const strayFate: StrayFated = (seen, held, by, now, keptFor) => {
   if (seen.owner === 'Unsure') return 'leave';
   if (seen.owner === 'Row') return held === null ? 'leave' : 'forget';
   if (held !== null && held.removing) return seen.checkout ? 'leave' : 'remove';
-  if (seen.checkout || by === 'Person') return held !== null && held.waits ? 'leave' : 'wait';
-  if (held === null || held.waits) return 'find';
-  return now - held.foundMs >= keptFor ? 'remove' : 'leave';
+  return unnamedFate(seen.checkout, held, by, now, keptFor);
 };
 
 /** The files a walk met in the files folders of a run's steps, by the folder's name, then by path from it. */

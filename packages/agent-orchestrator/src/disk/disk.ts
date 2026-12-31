@@ -115,9 +115,9 @@ export function kindIn(kind: DiskKind, name: string) {
  * Where a name of the store is, as one word a walk carries: its kind, and after a space its spot, absent where neither it nor anything in
  * it is of a folder of a run that has a row. A spot is such a folder, `<kind>/<name>` (`RunFolder`), or one on the way to it: `trees`, the
  * run's folder of worktrees; `run`, its own; `steps`, that of its work folders; `files` and `step-files`, those of its steps' files, and
- * `step-file`, what is in one of these; and `closeouts`, the checks' folder. What is in a worktree is at `worktree/<name>/`, so the `node_modules` at its root alone is the folder
- * of its dependencies, as it is the one a clearing takes, and one deeper is the worktree's. The closeouts of a run's checks stand together
- * under `check-closeouts/<run>`.
+ * `step-file`, what is in one of these; and `closeouts`, the checks' folder. What is in a worktree is at `worktree/<name>/`, so the
+ * `node_modules` at its root alone is the folder of its dependencies, as it is the one a clearing takes, and one deeper is the worktree's.
+ * The closeouts of a run's checks stand together under `check-closeouts/<run>`.
  */
 const placed = (kind: DiskKind, spot: string | undefined) => (spot === undefined ? kind : `${kind} ${spot}`);
 

@@ -286,6 +286,16 @@
       "type": "ProposalLine"
     },
     {
+      "term": "Stray files found",
+      "meaning": "a Normal line about the store, `StrayFilesFound`: files no run names were found, named in its note with their size and either the date they go and how to keep one, or the command that lists them. It waits on a person (`waits=person`) where only a person's word removes them. Said once for each finding.",
+      "type": "Reason"
+    },
+    {
+      "term": "Stray files removed",
+      "meaning": "a Normal line about the store, `StrayFilesRemoved`: what was removed and its size. It waits on nobody.",
+      "type": "Reason"
+    },
+    {
       "term": "Declined",
       "meaning": "a Normal line about a proposal, `Declined`: a person or an agent said no to it, named in its note, with their words where they gave some. It waits on nobody. A person's deed.",
       "type": "Reason"

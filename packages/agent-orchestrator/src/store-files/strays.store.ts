@@ -51,7 +51,7 @@ export type StrayMethods = {
    * is what the store's files take, by which the clock is bound (`strayMost`).
    */
   readonly straysJudged: (looks: readonly StrayLook[], bytes: number, now: number) => Effect.Effect<StraysJudged, Refusal>;
-  /** The findings that wait on a person, of those looked at, marked to be removed as that person says, but a git checkout: which they are. */
+  /** Those waiting on a person, among those looked at, marked to be removed on that person's word, but a git checkout: which they are. */
   readonly straysLet: (looks: readonly StrayLook[]) => Effect.Effect<readonly StraySized[], Refusal>;
   /** The bytes of a stray whose removal is marked removed where still no row names them: whether they are gone. No transcript is taken. */
   readonly strayTaken: (stray: StrayName) => Effect.Effect<boolean, Refusal>;
@@ -159,7 +159,7 @@ const straysForgotten = (tx: KeyTxn, strays: readonly StrayName[]) =>
 
 /** Whose what was looked at is: nobody can say of what did not read. */
 const ownerOf = (look: StrayLook, owners: ReadonlyMap<string, StrayOwner>) =>
-  (look.unread ? 'Unsure' : (owners.get(strayKey(look)) ?? 'Unsure')) satisfies StrayOwner as StrayOwner;
+  (look.unread ? 'Unsure' : (owners.get(strayKey(look)) ?? 'Unsure')) satisfies StrayOwner;
 
 /**
  * What the strays of a sweep come to, for the clock's bound: those that are there with no row, and each finding held that this sweep could
@@ -249,9 +249,9 @@ const letIn = (tx: KeyTxn, looks: readonly StrayLook[]) =>
   Effect.gen(function* () {
     const waiting = new Set((yield* straysAt(tx)).filter((one) => one.waits || one.removing).map(strayKey));
     const owners = yield* ownersOf(tx, looks);
-    const let_ = looks.filter((look) => waiting.has(strayKey(look)) && look.there && !look.checkout && ownerOf(look, owners) === 'Nobody');
-    if (let_.length > 0) yield* straysMarked(tx, let_);
-    return let_ satisfies readonly StraySized[];
+    const goes = looks.filter((look) => waiting.has(strayKey(look)) && look.there && !look.checkout && ownerOf(look, owners) === 'Nobody');
+    if (goes.length > 0) yield* straysMarked(tx, goes);
+    return goes satisfies readonly StraySized[];
   });
 
 /**
@@ -265,10 +265,7 @@ export const strayMethods = (home: string, marking: Marking) => {
   return {
     strays: () => from<readonly Stray[] | undefined>(straysAt, undefined),
     straysJudged: (looks, bytes, now) =>
-      from<StraysJudged>(
-        () => (looks.length === 0 ? Effect.succeed(NONE) : marking.inside((tx) => judgedIn(tx, looks, bytes, now))),
-        NONE,
-      ),
+      from<StraysJudged>(() => (looks.length === 0 ? Effect.succeed(NONE) : marking.inside((tx) => judgedIn(tx, looks, bytes, now))), NONE),
     straysLet: (looks) => from<readonly StraySized[]>(() => marking.inside((tx) => letIn(tx, looks)), []),
     strayTaken: (stray) => from(() => takenOnce(home, marking, stray), false),
     straysGone: (strays, at) => from<FeedAppended | null>(() => marking.inside((tx) => goneIn(tx, strays, at)), null),

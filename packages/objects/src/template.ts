@@ -10,7 +10,8 @@
  */
 import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
-import { CATALOG_TRUSTS, REVISIONS_POLICIES, SETTING_TYPES } from './words.ts';
+import { REVISIONS_POLICIES, SETTING_TYPES } from './words.ts';
+import { CATALOG_TRUSTS } from './catalog-words.ts';
 
 /** Text as a template writes it: the words themselves, or a file of the template (`{ path }`). */
 export const TemplateText = Schema.Union([

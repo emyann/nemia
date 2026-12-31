@@ -299,7 +299,8 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   no browser sits in `test/`.
 - The stories are where a step builds and judges a visual change: write or extend the story first, then the part; which part owes one,
   and which of them Storybook's sidebar shows, is *The ladder*. They draw under one decorator (`.storybook/preview.tsx`: the look's ground, a router of the story's own in
-  memory, `data-at` where it stands, a query client of its own that retries nothing, MSW's loader, axe as `error`, and a story the
+  memory, `data-at` where it stands, a query client of its own that retries nothing but a read whose query names its own `retry`, asked
+  again with no wait, MSW's loader, axe as `error`, and a story the
   holder caught throwing failed after it draws). Storybook's addons are the docs, the accessibility panel, the Vitest addon, the theme switch and MSW;
   the ds kit's own published Storybook is composed beside ours (`refs`), loaded from its site in a person's browser, and no check runs
   its stories. `npm run storybook`, from `apps/web` or the root, is a person's, on port 6007; its toolbar switches the theme, dark by
@@ -886,7 +887,8 @@ e2e page*.
   (`packages/ui/src/parts/CopyId.tsx`): its target reaches what stands 4 pixels over it, so a card's title is raised (`relative z-10`) to keep its box,
   and a row in flight keeps 16 pixels between its title and its id.
 - The window never scrolls: an e2e scrolls and measures `main[data-frame-page]` (`scrollFrame`, `frameScrolled`, `widthPast` of
-  `test/e2e/board.ts`), never `window.scrollY` or `documentElement.scrollWidth`; React Aria's overlays lock the root, which has no lane.
+  `test/e2e/board.ts`), never `window.scrollY` or `documentElement.scrollWidth`; `widthPast` reads two frames on,
+  since a window just resized still holds its old layout, the sidebar docked; React Aria's overlays lock the root, which has no lane.
 - The e2e's Chromium hides every scroll bar, so no bar takes room or is in a picture: a bar is asserted and pictured in a browser from
   `launch('classic')` (bars that take room) or `launch('overlay')` (bars that float), `apps/web/test/e2e/visit.ts`.
 - The theme sets `scrollbar-color` on the root, which in Chromium hides every `::-webkit-scrollbar` rule: the board's `:root` reverts it

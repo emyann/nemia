@@ -582,7 +582,7 @@ test('every piece declares what it costs while missing: linger and the bind keep
       ),
     );
   const unlingered = { 'loginctl show-user someone -p Linger': { code: 0, out: 'Linger=no\n' } };
-  const before = await readAt(facts({ PATH: '/usr/bin' }, unlingered));
+  const before = await readAt(facts({ PATH: '/usr/bin', DEPLOY_TOKEN: 'planted' }, unlingered));
   assert.ok(
     before.pieces.every((p) => p.cost !== undefined),
     'each piece declares its cost',
@@ -591,6 +591,8 @@ test('every piece declares what it costs while missing: linger and the bind keep
   assert.equal(before.pieces.find((p) => p.name === 'linger')?.state, 'missing');
   assert.equal(costOf('linger'), 'server');
   assert.equal(costOf('bind'), 'server');
+  assert.equal(before.pieces.find((p) => p.name === 'environment')?.state, 'missing', 'a token of the server’s stays behind');
+  assert.equal(costOf('environment'), 'server');
   assert.equal(costOf(DEFAULT_HARNESS), 'run');
   assert.equal(costOf(SIGN_IN), 'run');
   assert.equal(costOf('identity'), 'run');

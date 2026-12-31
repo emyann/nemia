@@ -161,7 +161,8 @@ const tokenLoaded = (env: Record<string, string | undefined>, home: string) => {
 
 /**
  * The environment the check `at` runs in: `needsEnv`'s over what a run on the host inherits of this process's (`inheritedEnv`,
- * `namesPassed`), so a check that needs a variable no run gets is unmet. A harness's sign-in (`signIn`) is read with what that harness's
+ * `namesPassed`): what a program gets, the ssh agent and the login's message bus among it, which no session or step's check does, so a
+ * check that needs any other variable no run gets is unmet. A harness's sign-in (`signIn`) is read with what that harness's
  * sessions inherit, the default one's with the token the store keeps (`loadClaudeToken`); a token file that does not load gives none, and
  * the readiness read says why.
  */

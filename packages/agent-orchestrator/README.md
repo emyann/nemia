@@ -5290,7 +5290,9 @@ harness signs in by (`packages/agent-runtime/README.md`, *What a task's process 
 
 A token is kept in a Secret, which a step, a check or a program names in its `env:`. `nemia doctor`'s `environment` piece names, never with
 a value, what stays behind: it is missing where a name reads as a credential's, or where a listed name may not pass. A program's task is
-filed under a new id when the names let through change, so it is started again. A machine need's `check:` runs in the same environment.
+filed under a new id when the names let through change, so it is started again. A machine need's `check:` runs as a program on the host
+does: with those, and with `SSH_AUTH_SOCK` and `DBUS_SESSION_BUS_ADDRESS`, which no session or step's check gets unless they are listed. So
+a need whose check asks the ssh agent can read met where the step finds none.
 
 ## What a pass costs: `wf up --stats` and `wf passes`
 

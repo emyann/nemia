@@ -1620,7 +1620,7 @@ const STRAYS: Record<string, Walk[]> = {
         made(door, 'w-stray-held');
         const looks = [straying('w-stray-judged'), straying('w-stray-held')];
         const judged = [FOUND, DUE - 1, DUE].map((now) => done(door.products.straysJudged(looks, 0, now)));
-        return [judged.map(({ said, take }) => [said !== null, take.map((one) => one.name)]), findingOf(door, 'w-stray-held')];
+        return [judged.map(({ said, take }) => [said.length > 0, take.map((one) => one.name)]), findingOf(door, 'w-stray-held')];
       },
       says: [
         [
@@ -1657,6 +1657,20 @@ const STRAYS: Record<string, Walk[]> = {
         return [early, await settled(door.products.strayTaken(stray))];
       },
       says: [false, true],
+    },
+  ],
+  'products.closeoutsTaken': [
+    {
+      name: 'the closeouts found go only once their removal is marked',
+      walk: ({ door }) => {
+        const closeout = { ...straying('w-closeout-taken'), kind: 'check-closeout' } satisfies StrayLook;
+        const took = () => done(door.products.closeoutsTaken([closeout])).map((one) => one.name);
+        done(door.products.straysJudged([closeout], 0, FOUND));
+        const early = took();
+        done(door.products.straysJudged([closeout], 0, DUE));
+        return [early, took()];
+      },
+      says: [[], ['w-closeout-taken']],
     },
   ],
   'products.straysGone': [

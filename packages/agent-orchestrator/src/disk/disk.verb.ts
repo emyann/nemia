@@ -8,7 +8,7 @@ import { paced, whyOf } from '../pace/paced.verb.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { Clock, Effect, Metric, type Duration } from 'effect';
 import { RunDoor } from '../runs/runs.store.ts';
-import { metIn, type FolderMeasure } from '../store-files/index.ts';
+import { GIT_NAME, metIn, type FolderMeasure } from '../store-files/index.ts';
 import type { Holders, Transcript } from '../store-files/folders.store.ts';
 import { rootSpan } from '../meter/meter.verb.ts';
 import { runTasks } from '../record/record.ts';
@@ -103,7 +103,7 @@ export const freshDiskMemory = () =>
     said: new Set(),
     tallies: new Map(),
     handed: new Map(),
-    strays: { askedAt: null, unlisted: false },
+    strays: { askedAt: null, unlisted: false, unnamed: new Set() },
   }) satisfies DiskMemory as DiskMemory;
 
 /** What one sweep answers: the reading, the runs it named, and what the walk cost, the names it read and the bursts it yielded. */
@@ -300,6 +300,7 @@ const straysMet = Effect.fnUntraced(function* ({ holders, resting, roots, walkin
       const stamp = holders.runs.get(id)?.stamp;
       return stamp === undefined ? [] : [{ id, stamp, files: met.files.get(id) ?? new Map<string, never>() }];
     }),
+    checkouts: met.checkouts,
     names: met.names
       .filter(({ kind, name }) => (kind === 'check-closeout' ? !holders.runOfTask.has(name) : !holders.runs.has(name)))
       .map((one) =>
@@ -425,7 +426,7 @@ export const diskOnce = Effect.fn('diskOnce')(function* (answers: readonly Answe
     rootsAsked(roots, owner, holders, resting),
     holders.runOfTask,
     (at, place, is, size, writtenMs) => {
-      if (mayStray(place)) met.tell(at, is, size, writtenMs);
+      if (mayStray(place) || at.endsWith(`/${GIT_NAME}`)) met.tell(at, is, size, writtenMs);
     },
   );
   const at = new Date().toISOString();

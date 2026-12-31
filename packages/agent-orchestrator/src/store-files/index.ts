@@ -23,7 +23,7 @@ export {
   type RunFolderState,
 } from './folders.ts';
 export { isLeftBehind, leftDue, type StepAt } from './left.ts';
-export { metIn } from './met.ts';
+export { GIT_NAME, metIn } from './met.ts';
 export {
   foundNote,
   removedNote,

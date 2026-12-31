@@ -165,14 +165,14 @@ const straysSaid = (strays: readonly StraySized[]) => {
  * @param goesMs When they go, in milliseconds.
  */
 export const foundNote = (strays: readonly StraySized[], goesMs: number) =>
-  `${straysSaid(strays)}. No run names them, so they are removed from ${new Date(goesMs).toISOString().slice(0, 16).replace('T', ' ')} UTC. To keep one, move it out of the store's folder before then.`;
+  `${straysSaid(strays)}. No run names them, so they are removed from ${new Date(goesMs).toISOString().slice(0, 16).replace('T', ' ')} UTC. To keep one, move it out of the store's folder before then. nemia prune --strays lists them all.`;
 
 /**
  * What the feed says of strays that wait on a person.
  * @param strays Those found.
  */
 export const waitsNote = (strays: readonly StraySized[]) =>
-  `${straysSaid(strays)}. No run names them, and Nemia removes none by itself: if the database was put back from an older copy, put the newer one back. nemia prune --strays lists them, and removes them on your word, but a git checkout, which is yours to remove.`;
+  `${straysSaid(strays)}. No run names them, and Nemia removes none by itself: if the database was put back from an older copy, put the newer one back. nemia prune --strays lists them all, and removes them on your word, but a git checkout, which is yours to remove.`;
 
 /**
  * What the feed says of strays removed.

@@ -95,13 +95,18 @@ export const recordsGone = (ids: readonly string[], sizes: Map<string, TestKeeps
   return tasks;
 };
 
-/** A record no task names, as a test plants it for `strayRecords`: whose, where, its size and when it was last written. */
+/**
+ * A record as a test plants it for `strayRecords`: whose, where, its size and when it was last written. `left` says why it stays, the tasks
+ * that name it where any do, which is told only of a session asked for; `unlisted` that its folder is not looked in.
+ */
 export type TestStray = {
   readonly harness: string;
   readonly folder: string;
   readonly sessionId: string;
   readonly bytes: number;
   readonly writtenAt: string;
+  readonly left?: Omit<SessionRecords['left'][number], 'path'>;
+  readonly unlisted?: boolean;
 };
 
 /**
@@ -115,9 +120,14 @@ export const strayRecordsVerbOf = (strays: TestStray[]) =>
     const refused = strayAskRefusal([...arguments]);
     if (refused) return Effect.fail(refused);
     return Effect.sync(() => {
-      const met = strays.filter((s) => folders.includes(s.folder) && (options?.sessions?.includes(s.sessionId) ?? true));
-      if (options?.yes) for (const s of met) strays.splice(strays.indexOf(s), 1);
-      const records = met.map((s) => ({ ...s, removed: [`${s.folder}/${s.sessionId}.jsonl`], left: [] }));
-      return { removed: options?.yes === true, records, left: [] } satisfies StrayReport;
+      const under = strays.filter((s) => folders.includes(s.folder));
+      const met = under.filter((s) => !s.unlisted && (options?.sessions?.includes(s.sessionId) ?? s.left?.tasks === undefined));
+      if (options?.yes) for (const s of met) if (s.left === undefined) strays.splice(strays.indexOf(s), 1);
+      const records = met.map(({ left, unlisted: _, ...s }) => {
+        const path = `${s.folder}/${s.sessionId}.jsonl`;
+        return left === undefined ? { ...s, removed: [path], left: [] } : { ...s, bytes: 0, removed: [], left: [{ ...left, path }] };
+      });
+      const unread = [...new Set(under.filter((s) => s.unlisted).map((s) => s.folder))];
+      return { removed: options?.yes === true, records, left: unread } satisfies StrayReport;
     });
   };

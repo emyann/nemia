@@ -3284,14 +3284,18 @@ back. Bytes no row names are a *stray*, kept as a row of `strays` and said on th
   the feed says what went and its size (`StrayFilesRemoved`);
 - where a sweep's strays hold a whole run's folder, or come to more than a hundredth of the store (`STRAY_SHARE`, with 1 MiB the least), the
   rows are likelier wrong than the files, as after the database is put back from an older copy: nothing goes by the clock, the line waits on
-  a person, and `nemia prune --strays` lists them and removes them on that person's word;
-- a folder with a git checkout in it is never removed, by either;
+  a person, and `nemia prune --strays` removes them on that person's word. It lists every stray, each the clock takes with its date, and
+  removes those it listed that wait, never one that came after;
+- what holds a git checkout, at any depth, or is in one, is never removed, by either: it is looked for again just before a removal;
+- a run's folder no row names is judged by the second sweep that meets it, since a start writes the folder before the row, and the first
+  judges no stray at all;
 - a run in play or not listed yet, a link, and everything else in the store (a factory's own files, `frozen/`, `clones/`, `caches/`,
   `files/`, the runtime's) is never judged. Where `runs/` lists none of the runs the rows hold, as with a disk not mounted, the sweep
   judges nothing and logs so.
 
 Transcripts are the runtime's to find and to remove (`strayRecords`), asked at most once an hour for the harness folders of this store's
-factories, a deleted one's among them, and never for a person's own.
+factories, a deleted one's among them, and never for a person's own. A finding its answer leaves out is asked for by its session, and is said
+gone only where its folder was read and no task names it.
 
 **A folder step is warned of what it leaves behind.** A file it means to keep is left in its work folder and named in its closeout, and the run
 copies it to its files folder. As the step signs off, the files in its work folder that the run did not give it (`given/`) and that no files

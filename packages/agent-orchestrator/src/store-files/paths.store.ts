@@ -11,6 +11,7 @@ import { HANDED_CLOSEOUT, isFilePath } from '../artifacts/artifacts.ts';
 import type { Beside, Run } from '../record/record.ts';
 import { GIVEN } from '../workspace/index.ts';
 import { runFolderOf, type RunFolder } from './folders.ts';
+import { GIT_NAME } from './met.ts';
 import type { FileSeen, FoundAt } from './products.ts';
 import { stepFileOf, type StrayKind } from './strays.ts';
 
@@ -425,38 +426,61 @@ const strayAt = (home: string, kind: WholeStray, name: string) =>
       ? path.join(home, 'worktrees', name)
       : checkCloseout(home, name);
 
-/** A stray that is a folder of the store's own, or a check's closeout: one the store keeps outside the files of a step. */
+/** A stray the store keeps outside the files of a step, and the runtime does not. */
 type WholeStray = Exclude<StrayKind, 'step-file' | 'transcript'>;
+
+/** Whether a git checkout is in the folder `at`, at any depth, no link followed. Rejects where a folder in it does not read. */
+const holdsCheckout = async (at: string) => {
+  const inside = [at];
+  for (let dir = inside.pop(); dir !== undefined; dir = inside.pop()) {
+    const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    if (entries.some((entry) => entry.name === GIT_NAME)) return true;
+    for (const entry of entries) if (entry.isDirectory()) inside.push(path.join(dir, entry.name));
+  }
+  return false;
+};
+
+/** Whether the file at `rel` in the files folder `folder` is in a git checkout: one of the folders above it, up to that one, is. */
+const inCheckout = (folder: string, rel: string) => {
+  const above = path.dirname(rel) === '.' ? [] : path.dirname(rel).split('/');
+  const dirs = [folder, ...above.map((_, n) => path.join(folder, ...above.slice(0, n + 1)))];
+  return anyOf(dirs, async (dir) => (await fs.promises.readdir(dir)).includes(GIT_NAME));
+};
 
 /**
  * What is there now of a stray, no link followed: whether it is still what its kind says, a folder or a file; its size where it is a file;
- * and whether a worktree in it is a git checkout. Rejects with what the filesystem said where it does not read.
+ * and whether a git checkout is in it, or it is in one. Rejects with what the filesystem said where it does not read.
  * @param home The store's root folder.
  * @param kind What it may be a stray of.
  * @param name Its name.
+ * @param walked Whether a checkout is in the folder, where a walk just read it whole; it is walked where not given.
  */
-export const strayLooked = async (home: string, kind: Exclude<StrayKind, 'transcript'>, name: string) => {
+export const strayLooked = async (home: string, kind: Exclude<StrayKind, 'transcript'>, name: string, walked?: boolean) => {
   if (kind === 'step-file') {
     const { run, folder, path: rel } = stepFileOf(name);
     const file = (await filesNow(home, run, stepOfFolder(folder), [rel])).get(rel);
-    return { there: file !== undefined, checkout: false, size: file?.size ?? null };
+    const checkout = file !== undefined && (await inCheckout(path.join(filesDir(home, run), folder), rel));
+    return { there: file !== undefined, checkout, size: file?.size ?? null };
   }
   const place = strayAt(home, kind, name);
   const st = await orGone(fs.promises.lstat(place), undefined);
   if (kind === 'check-closeout') return { there: st?.isFile() === true, checkout: false, size: st?.size ?? null };
   const there = st?.isDirectory() === true;
-  const trees =
-    there && kind === 'run-worktrees' ? [place, ...(await fs.promises.readdir(place)).map((tree) => path.join(place, tree))] : [];
-  const checkout = await anyOf(trees, async (tree) =>
-    ((await orGone(fs.promises.readdir(tree).catch(notInFile), undefined)) ?? []).includes('.git'),
-  );
-  return { there, checkout, size: null };
+  return { there, checkout: there && (walked ?? (await holdsCheckout(place))), size: null };
 };
 
-/** Nothing where a name was looked for in what is no folder; else what was thrown. */
-const notInFile = (err: unknown) => {
-  if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'ENOTDIR') return undefined;
-  throw err;
+/**
+ * The closeout of a check removed, one already gone taken as removed: whether it went.
+ * @param home The store's root folder.
+ * @param task The check's task.
+ */
+export const closeoutTaken = (home: string, task: string) => {
+  try {
+    fs.rmSync(checkCloseout(home, task), { force: true });
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 /**

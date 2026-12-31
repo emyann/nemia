@@ -18,3 +18,7 @@ was neither read nor written.
 The hourly ask of the transcripts no task names (`strayRecords`), over 2,000 of them of 20 KB in one factory's folder: 567 ms the first time,
 then 114 to 119 ms, its longest hold 33 to 42 ms. A pass of the daemon alone took 46 to 52 ms with a longest hold of 8 to 9 ms; eight passes, each
 begun with an ask, took 64 to 68 ms with a longest hold of 7 to 8 ms, less than the ask itself takes: no pass waits on it.
+
+The two sweeps of 600 closeouts beside 24,000 rows of checks, on a store that holds nothing else, three times: finding them 183 to 198 ms with
+a longest hold of 59 to 64 ms, removing them 217 to 227 ms with a longest hold of 52 to 53 ms. The tasks are read once for each 500 closeouts,
+in the transaction that removes them. The figures above were taken before the strays were written 500 at a time, and not again since.

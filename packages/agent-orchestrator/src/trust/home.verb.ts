@@ -58,6 +58,15 @@ export function trustRunHome(home: string, run: Pick<Run, 'id' | 'frozenHome' | 
   return undefined;
 }
 
+/** The harness folders a run's trust may be kept in besides the harness's own file; none where they do not read. */
+const keptFolders = (home: string, harness: string) => {
+  try {
+    return harnessFoldersAt(home, harness).map(({ folder }) => folder);
+  } catch {
+    return [];
+  }
+};
+
 /** What taking back the trust of `folder` for `harness` left, or undefined where nothing stayed; `kept` is the harness folder asked. */
 const untrustedIn = (harness: string, folder: string, kept: string | undefined) => {
   try {
@@ -77,7 +86,7 @@ function takenBack(home: string, folders: readonly string[]) {
   const left: string[] = [];
   for (const harness of HARNESSES)
     for (const folder of folders) {
-      for (const kept of [undefined, ...harnessFoldersAt(home, harness).map(({ folder: at }) => at)]) {
+      for (const kept of [undefined, ...keptFolders(home, harness)]) {
         const refused = untrustedIn(harness, folder, kept);
         if (refused !== undefined) left.push(refused);
       }

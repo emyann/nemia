@@ -31,16 +31,34 @@ import {
   type StrayOwner,
   type StraySized,
 } from './index.ts';
-import { fileTaken, stepOfFolder, strayLooked, strayTaken } from './paths.store.ts';
+import { closeoutTaken, fileTaken, stepOfFolder, strayLooked, strayTaken } from './paths.store.ts';
 
 /** A finding as its row holds it. */
 export type Stray = StraySized & StrayHeld;
 
-/** What a sweep looked at of one that may be a stray: `unread` where it could not be told what is there, or whose it is. */
-export type StrayLook = StraySized & { readonly there: boolean; readonly checkout: boolean; readonly unread: boolean };
+/**
+ * What a sweep looked at of one that may be a stray: `unread` where it could not be told what is there, or whose it is, and `named` where
+ * the runtime says a task names it.
+ */
+export type StrayLook = StraySized & {
+  readonly there: boolean;
+  readonly checkout: boolean;
+  readonly unread: boolean;
+  readonly named?: boolean;
+};
 
-/** What a judgement of strays wrote: the feed's lines, null for none, those whose bytes are to go, and those that went already. */
-type StraysJudged = { readonly said: FeedAppended | null; readonly take: readonly StraySized[]; readonly gone: readonly StraySized[] };
+/** How many strays one transaction takes at most, so the daemon answers between two. */
+export const STRAY_BATCH = 500;
+
+/** `body` over `all` a batch at a time, the thread given up between two: what each answered. */
+const batched = <T, A, E>(all: readonly T[], body: (some: readonly T[]) => Effect.Effect<A, E>) =>
+  Effect.forEach(
+    Array.from({ length: Math.ceil(all.length / STRAY_BATCH) }, (_, n) => all.slice(n * STRAY_BATCH, (n + 1) * STRAY_BATCH)),
+    (some) => Effect.tap(body(some), () => Effect.yieldNow),
+  );
+
+/** What a judgement of strays wrote: the feed's lines, by transaction, those whose bytes are to go, and those that went already. */
+type StraysJudged = { readonly said: readonly FeedAppended[]; readonly take: readonly StraySized[]; readonly gone: readonly StraySized[] };
 
 /** The Run door's strays: what is found, what is judged of it, and its removal. */
 export type StrayMethods = {
@@ -48,13 +66,19 @@ export type StrayMethods = {
   readonly strays: () => Effect.Effect<readonly Stray[] | undefined, Refusal>;
   /**
    * What was looked at judged against the rows as they are now, and written: each finding kept or let go, each removal due marked. `bytes`
-   * is what the store's files take, by which the clock is bound (`strayMost`).
+   * is what the store's files take, by which the clock is bound (`strayMost`): the bound is told of all of them first, and they are then
+   * written `STRAY_BATCH` at a time, the findings of a transaction with the line that says them.
    */
   readonly straysJudged: (looks: readonly StrayLook[], bytes: number, now: number) => Effect.Effect<StraysJudged, Refusal>;
   /** Those waiting on a person, among those looked at, marked to be removed on that person's word, but a git checkout: which they are. */
   readonly straysLet: (looks: readonly StrayLook[]) => Effect.Effect<readonly StraySized[], Refusal>;
-  /** The bytes of a stray whose removal is marked removed where still no row names them: whether they are gone. No transcript is taken. */
+  /**
+   * The bytes of a stray whose removal is marked removed where still no row names them and no git checkout is in them: whether they are
+   * gone. No transcript is taken, nor a closeout, which is `closeoutsTaken`'s.
+   */
   readonly strayTaken: (stray: StrayName) => Effect.Effect<boolean, Refusal>;
+  /** Those of the closeouts `strays` whose removal is marked and that no row names removed, as `strayTaken` does one: which went. */
+  readonly closeoutsTaken: (strays: readonly StraySized[]) => Effect.Effect<readonly StraySized[], Refusal>;
   /** The findings of those removed taken away, and said on the feed in one line; null where another sweep did so. */
   readonly straysGone: (strays: readonly StraySized[], at: string) => Effect.Effect<FeedAppended | null, Refusal>;
 };
@@ -157,13 +181,16 @@ const straysForgotten = (tx: KeyTxn, strays: readonly StrayName[]) =>
     JSON.stringify(strays.map(({ kind, name }) => [kind, name])),
   ]);
 
-/** Whose what was looked at is: nobody can say of what did not read. */
-const ownerOf = (look: StrayLook, owners: ReadonlyMap<string, StrayOwner>) =>
-  (look.unread ? 'Unsure' : (owners.get(strayKey(look)) ?? 'Unsure')) satisfies StrayOwner;
+/** Whose what was looked at is: a task's where the runtime says so, and nobody can say of what did not read. */
+const ownerOf = (look: StrayLook, owners: ReadonlyMap<string, StrayOwner>) => {
+  if (look.named === true) return 'Row' satisfies StrayOwner;
+  return (look.unread ? 'Unsure' : (owners.get(strayKey(look)) ?? 'Unsure')) satisfies StrayOwner;
+};
 
 /**
  * What the strays of a sweep come to, for the clock's bound: those that are there with no row, and each finding held that this sweep could
- * not tell of. A git checkout is not counted, since no clock takes it, nor is one whose removal has begun, which is decided.
+ * not tell of. The bytes of a git checkout are not counted, since no clock takes it, but a run's folder with one in it is a run's folder no
+ * row names all the same. One whose removal has begun is not counted, since that is decided.
  */
 const metOf = (looks: readonly StrayLook[], held: ReadonlyMap<string, Stray>, owners: ReadonlyMap<string, StrayOwner>) => {
   const looked = new Set(looks.map(strayKey));
@@ -171,22 +198,36 @@ const metOf = (looks: readonly StrayLook[], held: ReadonlyMap<string, Stray>, ow
   const counted = [
     ...looks.filter((look) => {
       const owner = ownerOf(look, owners);
-      return look.there && !look.checkout && (owner === 'Nobody' || (owner === 'Unsure' && held.has(strayKey(look))));
+      return (
+        look.there &&
+        (!look.checkout || look.kind === 'run-folder') &&
+        (owner === 'Nobody' || (owner === 'Unsure' && held.has(strayKey(look))))
+      );
     }),
     ...[...held.values()].filter((one) => !looked.has(strayKey(one))),
   ].filter((one) => !begun(one)) satisfies StraySized[];
   return {
     runFolders: counted.filter((one) => one.kind === 'run-folder').length,
-    bytes: counted.reduce((sum, one) => sum + (one.size ?? held.get(strayKey(one))?.size ?? 0), 0),
+    bytes: counted.reduce(
+      (sum, one) => sum + ('checkout' in one && one.checkout === true ? 0 : (one.size ?? held.get(strayKey(one))?.size ?? 0)),
+      0,
+    ),
   };
 };
 
-/** `looks` judged and what comes of it written, in one transaction. */
-const judgedIn = (tx: KeyTxn, looks: readonly StrayLook[], bytes: number, now: number) =>
+/** Who lets the strays of a sweep go, told of all `looks` as the rows are now. */
+const boundOf = (ks: RowReads, looks: readonly StrayLook[], bytes: number) =>
+  Effect.gen(function* () {
+    const held = new Map((yield* straysAt(ks)).map((one) => [strayKey(one), one]));
+    const owners = new Map((yield* batched(looks, (some) => ownersOf(ks, some))).flatMap((some) => [...some]));
+    return strayBound(metOf(looks, held, owners), strayMost(bytes));
+  });
+
+/** `looks` judged, `by` saying who lets them go, and what comes of it written, in one transaction. */
+const judgedIn = (tx: KeyTxn, looks: readonly StrayLook[], by: ReturnType<typeof strayBound>, now: number) =>
   Effect.gen(function* () {
     const held = new Map((yield* straysAt(tx)).map((one) => [strayKey(one), one]));
     const owners = yield* ownersOf(tx, looks);
-    const by = strayBound(metOf(looks, held, owners), strayMost(bytes));
     const fated = looks.map((look) => {
       const seen = { there: look.there, checkout: look.checkout, owner: ownerOf(look, owners) };
       const row = held.get(strayKey(look));
@@ -205,7 +246,7 @@ const judgedIn = (tx: KeyTxn, looks: readonly StrayLook[], bytes: number, now: n
       ...(found.length > 0 ? [strayLine('StrayFilesFound', foundNote(found, now + STRAY_KEPT), at, false)] : []),
       ...(waiting.length > 0 ? [strayLine('StrayFilesFound', waitsNote(waiting), at, true)] : []),
     ];
-    return { said: lines.length > 0 ? yield* feedLinesPut(tx, lines) : null, take, gone: to('say') } satisfies StraysJudged;
+    return { said: lines.length > 0 ? [yield* feedLinesPut(tx, lines)] : [], take, gone: to('say') } satisfies StraysJudged;
   });
 
 /** Whether the removal of a stray is marked and still no row names it, as `tx` reads it. */
@@ -215,10 +256,20 @@ const goesStill = (tx: RowReads, stray: StrayName) =>
     return row !== undefined && (yield* ownersOf(tx, [stray])).get(strayKey(stray)) === 'Nobody';
   });
 
-/** The bytes of one stray removed: a step's file inside the transaction that read its owner, anything else right after it. */
+/** The closeouts among `strays` still marked and named by no row removed, in the transaction that read so, their tasks read once. */
+const closeoutsIn = (home: string, tx: RowReads, strays: readonly StraySized[]) =>
+  Effect.gen(function* () {
+    const marked = new Set((yield* straysAt(tx)).filter((one) => one.removing).map(strayKey));
+    const owners = yield* ownersOf(tx, strays);
+    const goes = strays.filter((one) => marked.has(strayKey(one)) && owners.get(strayKey(one)) === 'Nobody');
+    return yield* Effect.sync(() => goes.filter((one) => one.kind === 'check-closeout' && closeoutTaken(home, one.name)));
+  });
+
+/** The bytes of one stray, no closeout, removed: a step's file inside the transaction that read its owner, anything else right after it. */
 const takenOnce = (home: string, { inside }: Marking, { kind, name }: StrayName) =>
   Effect.gen(function* () {
-    if (kind === 'transcript') return false;
+    if (kind === 'transcript' || kind === 'check-closeout') return false;
+    if ((yield* Effect.promise(() => strayLooked(home, kind, name))).checkout) return false;
     if (kind === 'step-file') {
       const { run, folder, path } = stepFileOf(name);
       return yield* inside((tx) =>
@@ -228,7 +279,6 @@ const takenOnce = (home: string, { inside }: Marking, { kind, name }: StrayName)
         }),
       );
     }
-    if ((yield* Effect.promise(() => strayLooked(home, kind, name))).checkout) return false;
     if (!(yield* inside((tx) => goesStill(tx, { kind, name })))) return false;
     yield* Effect.promise(() => strayTaken(home, kind, name));
     return true;
@@ -265,12 +315,35 @@ export const strayMethods = (home: string, marking: Marking) => {
   return {
     strays: () => from<readonly Stray[] | undefined>(straysAt, undefined),
     straysJudged: (looks, bytes, now) =>
-      from<StraysJudged>(() => (looks.length === 0 ? Effect.succeed(NONE) : marking.inside((tx) => judgedIn(tx, looks, bytes, now))), NONE),
-    straysLet: (looks) => from<readonly StraySized[]>(() => marking.inside((tx) => letIn(tx, looks)), []),
+      from<StraysJudged>(
+        (ks) =>
+          Effect.gen(function* () {
+            const by = yield* boundOf(ks, looks, bytes);
+            const judged = yield* batched(looks, (some) => marking.inside((tx) => judgedIn(tx, some, by, now)));
+            const all = <K extends keyof StraysJudged>(key: K) => judged.flatMap((one) => one[key] as readonly StraysJudged[K][number][]);
+            return { said: all('said'), take: all('take'), gone: all('gone') };
+          }),
+        { said: [], take: [], gone: [] },
+      ),
+    straysLet: (looks) =>
+      from<readonly StraySized[]>(
+        () =>
+          Effect.map(
+            batched(looks, (some) => marking.inside((tx) => letIn(tx, some))),
+            (let_) => let_.flat(),
+          ),
+        [],
+      ),
+    closeoutsTaken: (strays) =>
+      from<readonly StraySized[]>(
+        () =>
+          Effect.map(
+            batched(strays, (some) => marking.inside((tx) => closeoutsIn(home, tx, some))),
+            (went) => went.flat(),
+          ),
+        [],
+      ),
     strayTaken: (stray) => from(() => takenOnce(home, marking, stray), false),
     straysGone: (strays, at) => from<FeedAppended | null>(() => marking.inside((tx) => goneIn(tx, strays, at)), null),
   } satisfies StrayMethods as StrayMethods;
 };
-
-/** What a judgement of nothing comes to. */
-const NONE: StraysJudged = { said: null, take: [], gone: [] };

@@ -299,18 +299,22 @@ test('nemia prune --strays lists the files no run names that wait on a person, a
   write(path.join(folder, 'artifacts', 'make', 'a.md'), 'left');
   write(path.join(checkout, 'run', '.git'), 'gitdir: elsewhere');
   const db = new DatabaseSync(path.join(store.root, 'db', 'state.db'));
-  const found = db.prepare('INSERT INTO strays (kind, name, found_ms, size, waits) VALUES (?, ?, 0, 4, 1)');
-  for (const kind of ['run-folder', 'run-worktrees']) found.run(kind, 'r-newer');
+  const found = db.prepare('INSERT INTO strays (kind, name, found_ms, size, waits) VALUES (?, ?, ?, 4, ?)');
+  for (const kind of ['run-folder', 'run-worktrees']) found.run(kind, 'r-newer', 0, 1);
+  const closeout = path.join(store.root, 'checks', 'ae_dated.closeout.json');
+  write(closeout, '{}');
+  found.run('check-closeout', 'ae_dated', Date.parse('2099-01-01T00:00:00.000Z'), 0);
   db.close();
 
   const listed = await store.nemia(['prune', '--strays']);
   assert.equal(listed.code, 0, `${listed.out}${listed.err}`);
   assert.match(listed.out, /^runs\/r-newer {2}4 B$/m);
   assert.match(listed.out, /^worktrees\/r-newer .*git repository/m);
+  assert.match(listed.out, /^checks\/ae_dated\.closeout\.json .*2099-01-08 00:00 UTC$/m);
   assert.ok(fs.existsSync(folder), 'nothing goes unasked');
   const removed = await store.nemia(['prune', '--strays', '--yes']);
   assert.equal(removed.code, 0, `${removed.out}${removed.err}`);
-  assert.deepEqual([fs.existsSync(folder), fs.existsSync(checkout)], [false, true]);
+  assert.deepEqual([fs.existsSync(folder), fs.existsSync(checkout), fs.existsSync(closeout)], [false, true, true]);
 
   for (const beside of [['r-1'], ['--unmerged'], ['--artifacts']])
     assert.equal((await store.nemia(['prune', '--strays', ...beside])).code, 2);

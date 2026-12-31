@@ -1475,10 +1475,11 @@ nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes] | --strays [--yes]
   --artifacts, nothing more of it can run.
   A pruned run keeps what it froze, which goes only once the run is
   deleted (nemia delete runs) and no other run names it.
-  --strays, alone, is for the files in the store that no run names
-  and that Nemia found but removes only on your word, as after its
-  database is put back from an older copy: listed, then removed. A
-  folder that holds a git repository is left for you to remove.
+  --strays, alone, lists the files in the store that no run names:
+  each with the date Nemia removes it, or none where it waits on your
+  word, as after its database is put back from an older copy. Those
+  listed that wait are then removed. A folder that holds a git
+  repository is left for you to remove.
 ```
 
 ## nemia record

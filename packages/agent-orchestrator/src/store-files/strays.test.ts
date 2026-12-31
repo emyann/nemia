@@ -23,9 +23,16 @@ const engine = eachTest(testEngine);
 
 const sweepOn = (s: Store, day: number, memory = freshDiskMemory()) => sweptOn(s, engine(), day, memory);
 
-/** A person's `nemia prune --strays` on `day`. */
-const prunedBy = (s: Store, day: number, preview: boolean) =>
-  placedOn(s, engine(), day, straysPruned({ kind: 'user', name: 'owner' }, preview));
+/** A person's `nemia prune --strays` on `day`: what is listed, or `paths` removed. */
+const prunedBy = (s: Store, day: number, paths?: readonly string[]) =>
+  placedOn(s, engine(), day, straysPruned({ kind: 'user', name: 'owner' }, paths));
+
+/** Two sweeps of one daemon on `day`: a run's folder no row names is judged by the second. */
+const sweptTwice = async (s: Store, day: number) => {
+  const memory = freshDiskMemory();
+  for (const at of [day, day + 1 / 24]) await sweepOn(s, at, memory);
+  return memory;
+};
 
 const reasonsOf = async (s: Store) => (await strayLinesOf(s)).map(({ reason }) => reason);
 
@@ -108,20 +115,24 @@ describe('bytes no row names go 7 days after the feed said them', () => {
     const tree = plantedAt(s, 'worktrees/gone/make/a.md');
     const checkout = plantedAt(s, 'worktrees/cloned/run/a.md');
     plantedAt(s, 'worktrees/cloned/run/.git');
+    const deep = plantedAt(s, 'worktrees/deep/make/repo/.git/HEAD');
+    const within = plantedAt(s, `runs/${ID}/artifacts/make/repo/draft.md`);
+    fs.mkdirSync(path.join(path.dirname(within), '.git'));
     for (const day of [0, 1, 8, 9]) await sweepOn(s, day);
     assert.deepEqual(
-      [closeout, tree, checkout].map((at) => fs.existsSync(at)),
-      [false, false, true],
+      [closeout, tree, checkout, deep, within].map((at) => fs.existsSync(at)),
+      [false, false, true, true, true],
     );
     assert.equal(fs.existsSync(path.join(s.home, 'worktrees', 'gone')), false);
-    assert.deepEqual(await straysFound(s), ['run-worktrees cloned']);
+    assert.deepEqual(await straysFound(s), ['run-worktrees cloned', 'run-worktrees deep', `step-file ${ID}/make/repo/draft.md`]);
     assert.deepEqual((await reasonsOf(s)).sort(), ['StrayFilesFound', 'StrayFilesFound', 'StrayFilesRemoved']);
-    const { strays } = await prunedBy(s, 9, false);
+    const found = ['worktrees/cloned', 'worktrees/deep', `runs/${ID}/artifacts/make/repo/draft.md`];
+    const { strays } = await prunedBy(s, 9, found);
     assert.deepEqual(
       strays.map(({ path: at, repository, removed }) => [at, repository, removed]),
-      [['worktrees/cloned', true, false]],
+      found.map((at) => [at, true, false]),
     );
-    assert.ok(fs.existsSync(checkout));
+    assert.ok([checkout, deep, within].every((at) => fs.existsSync(at)));
   });
 
   test('a second sweep writes nothing', async () => {
@@ -141,7 +152,10 @@ describe('what the rows are too old to name waits on a person', () => {
     const s = await settled();
     const newer = ['r-7', 'r-8'].map((id) => plantedAt(s, `runs/${id}/artifacts/make/a.md`));
     const closeout = plantedAt(s, 'checks/ae_newer.closeout.json');
-    for (const day of [0, 8, 30]) await sweepOn(s, day);
+    const memory = freshDiskMemory();
+    await sweepOn(s, 0, memory);
+    assert.deepEqual(await straysFound(s), []);
+    for (const day of [0.1, 8, 30]) await sweepOn(s, day, memory);
     assert.ok([...newer, closeout].every((at) => fs.existsSync(at)));
     const lines = await strayLinesOf(s);
     assert.deepEqual(
@@ -150,7 +164,7 @@ describe('what the rows are too old to name waits on a person', () => {
     );
     assert.ok(lines[0]?.note.includes('nemia prune --strays'));
 
-    const listed = await prunedBy(s, 30, true);
+    const listed = await prunedBy(s, 30);
     assert.deepEqual(
       listed.strays.map(({ path: at, removed }) => [at, removed]),
       [
@@ -160,8 +174,15 @@ describe('what the rows are too old to name waits on a person', () => {
       ],
     );
     assert.ok([...newer, closeout].every((at) => fs.existsSync(at)));
-    const pruned = await prunedBy(s, 30, false);
-    assert.ok(pruned.strays.every((one) => one.removed));
+    const pruned = await prunedBy(
+      s,
+      30,
+      listed.strays.map((one) => one.path),
+    );
+    assert.deepEqual(
+      pruned.strays.map((one) => one.removed),
+      [true, true, true],
+    );
     assert.ok([...newer, closeout].every((at) => !fs.existsSync(at)));
     assert.deepEqual(await reasonsOf(s), ['StrayFilesFound', 'StrayFilesRemoved']);
     assert.deepEqual(await straysFound(s), []);
@@ -171,7 +192,8 @@ describe('what the rows are too old to name waits on a person', () => {
   test('the newer database put back ends the finding, and the runs stay', async () => {
     const s = await settled();
     const at = plantedAt(s, 'runs/r-7/artifacts/make/a.md');
-    await sweepOn(s, 0);
+    await sweptTwice(s, 0);
+    assert.deepEqual(await straysFound(s), ['run-folder r-7']);
     await another(s, 'r-7');
     await sweepOn(s, 1);
     assert.deepEqual(await straysFound(s), []);
@@ -207,12 +229,104 @@ describe('what the rows are too old to name waits on a person', () => {
   test('an agent’s session is refused the removal, and may list', async () => {
     const s = await settled();
     const at = plantedAt(s, 'runs/r-7/a.md');
-    await sweepOn(s, 0);
+    await sweptTwice(s, 0);
     const agent = { kind: 'session', task: 'ae_x' } as never;
-    const refused = await placedOn(s, engine(), 0, Effect.flip(straysPruned(agent, false)));
+    const refused = await placedOn(s, engine(), 0, Effect.flip(straysPruned(agent, ['runs/r-7'])));
     assert.equal(refused._tag, 'Forbidden');
     assert.ok(fs.existsSync(at));
-    assert.equal((await placedOn(s, engine(), 0, straysPruned(agent, true))).strays.length, 1);
+    assert.equal((await placedOn(s, engine(), 0, straysPruned(agent, undefined))).strays.length, 1);
+  });
+});
+
+describe('what a person lets go is what they were shown', () => {
+  test('a run’s folder with a repository its step made stays, and still holds back the clock from the rest', async () => {
+    const s = await settled();
+    const draft = plantedAt(s, 'runs/r-7/work/make/repo/draft.md');
+    fs.mkdirSync(path.join(path.dirname(draft), '.git'));
+    const closeout = plantedAt(s, 'checks/ae_newer.closeout.json');
+    await sweptTwice(s, 0);
+    await sweepOn(s, 8);
+    assert.ok(fs.existsSync(closeout));
+    const { strays } = await prunedBy(s, 8, ['runs/r-7', 'checks/ae_newer.closeout.json']);
+    assert.deepEqual(
+      strays.map(({ path: at, repository, removed }) => [at, repository, removed]),
+      [
+        ['checks/ae_newer.closeout.json', false, true],
+        ['runs/r-7', true, false],
+      ],
+    );
+    assert.deepEqual([fs.existsSync(draft), fs.existsSync(closeout)], [true, false]);
+  });
+
+  test('a repository made after the finding was let go is found just before the removal', async () => {
+    const s = await settled();
+    const draft = plantedAt(s, 'worktrees/gone/make/repo/draft.md');
+    await sweepOn(s, 0);
+    const look = { kind: 'run-worktrees', name: 'gone', size: 5, there: true, checkout: false, unread: false } as const;
+    await run(s.door.products.straysJudged([look], 0, FIRST + 8 * DAY));
+    fs.mkdirSync(path.join(path.dirname(draft), '.git'));
+    assert.equal(await run(s.door.products.strayTaken(look)), false);
+    assert.ok(fs.existsSync(draft));
+  });
+
+  test('one that came to wait after the listing stays, said by the next', async () => {
+    const s = await settled();
+    const [first, later] = ['r-7', 'r-9'].map((id) => path.dirname(plantedAt(s, `runs/${id}/a.md`))) as [string, string];
+    fs.renameSync(later, `${s.home}-later`);
+    await sweptTwice(s, 0);
+    const listed = (await prunedBy(s, 0)).strays.map((one) => one.path);
+    fs.renameSync(`${s.home}-later`, later);
+    await sweptTwice(s, 1);
+    await prunedBy(s, 1, listed);
+    assert.deepEqual([fs.existsSync(first), fs.existsSync(later)], [false, true]);
+    assert.deepEqual(
+      (await prunedBy(s, 1)).strays.map((one) => one.path),
+      ['runs/r-9'],
+    );
+  });
+
+  test('each one the clock takes is listed with its date, past those the feed names, and no word takes it before', async () => {
+    const s = await settled();
+    const all = Array.from({ length: 18 }, (_, n) => plantedAt(s, `checks/ae_${String(n).padStart(2, '0')}.closeout.json`));
+    await sweepOn(s, 0);
+    assert.ok((await strayLinesOf(s))[0]?.note.includes('nemia prune --strays'));
+    const { strays } = await prunedBy(s, 1);
+    assert.deepEqual([strays.length, [...new Set(strays.map((one) => one.goesAt))]], [18, ['2027-01-08T00:00:00.000Z']]);
+    const asked = await prunedBy(
+      s,
+      1,
+      strays.map((one) => one.path),
+    );
+    assert.ok(asked.strays.every((one) => !one.removed) && all.every((at) => fs.existsSync(at)));
+  });
+
+  test('more strays than one transaction takes are each found, and each removed', async () => {
+    const s = await settled();
+    const all = Array.from({ length: 1001 }, (_, n) => plantedAt(s, `checks/ae_${n}.closeout.json`, 1));
+    await sweepOn(s, 0);
+    assert.equal((await straysFound(s)).length, 1001);
+    await sweepOn(s, 8);
+    assert.ok(all.every((at) => !fs.existsSync(at)));
+    assert.deepEqual(await straysFound(s), []);
+    const tally = (await reasonsOf(s)).reduce<Record<string, number>>((sum, one) => ({ ...sum, [one]: (sum[one] ?? 0) + 1 }), {});
+    assert.deepEqual(tally, { StrayFilesFound: 3, StrayFilesRemoved: 3 });
+  });
+});
+
+describe('a run that is starting', () => {
+  test('its folder, there a moment before its row, is no finding, and what was found before keeps its date', async () => {
+    const s = await settled();
+    const closeout = plantedAt(s, 'checks/ae_gone.closeout.json');
+    await sweepOn(s, 0);
+    const memory = freshDiskMemory();
+    const input = plantedAt(s, 'runs/r-2/inputs/brief.md');
+    await sweepOn(s, 1, memory);
+    assert.deepEqual(await straysFound(s), ['check-closeout ae_gone']);
+    await run(s.door.runs.create(runOf({ make: stepAt('make', true, { id: 'r-2' }) }, 'r-2')));
+    await sweepOn(s, 1.1, memory);
+    assert.deepEqual([await straysFound(s), await reasonsOf(s)], [['check-closeout ae_gone'], ['StrayFilesFound']]);
+    await sweepOn(s, 7, memory);
+    assert.deepEqual([fs.existsSync(input), fs.existsSync(closeout)], [true, false]);
   });
 });
 
@@ -337,14 +451,30 @@ test('the sweep reads each name once, strays or none, and sizes the store the sa
   assert.deepEqual(found.reading.entries, again.reading.entries);
 });
 
+/** A record planted in the runtime's stand-in. */
+type Planted = ReturnType<typeof testEngine>['strays'][number];
+
 /** The harness folder of the factory `name`, made. */
 const folderOf = (s: Store, name: string) => {
   const at = path.join(s.home, 'factories', name, 'harness', 'claude');
   fs.mkdirSync(at, { recursive: true });
   return at;
 };
-const left = (folder: string, sessionId: string) =>
-  engine().strays.push({ harness: 'claude', folder, sessionId, bytes: 7, writtenAt: new Date(FIRST - 90 * DAY).toISOString() });
+const left = (folder: string, sessionId: string, more: Partial<Planted> = {}) =>
+  engine().strays.push({ harness: 'claude', folder, sessionId, bytes: 7, writtenAt: new Date(FIRST - 90 * DAY).toISOString(), ...more });
+
+/** What is planted of the transcripts changed, as the runtime then tells it. */
+const nowLeft = (more: Partial<Planted>) => engine().strays.splice(0, Infinity, ...engine().strays.map((one) => ({ ...one, ...more })));
+
+/** A store whose one transcript was found, its removal begun where `begun`. */
+const transcriptFound = async (begun: boolean) => {
+  engine().strays.length = 0;
+  const s = await settled();
+  left(folderOf(s, 'f'), 'one');
+  await sweepOn(s, 0);
+  if (begun) await run(s.ks.within((tx) => tx.rows.run('UPDATE strays SET removing = 1', [])));
+  return s;
+};
 
 describe('transcripts no task names', () => {
   test('those of a factory’s folder, a deleted one’s too, are found and go by the runtime 7 days later; a person’s own folder is never asked', async () => {
@@ -377,5 +507,49 @@ describe('transcripts no task names', () => {
     await sweepOn(s, 3 / 24, memory);
     assert.deepEqual(await straysFound(s), []);
     assert.deepEqual(await reasonsOf(s), ['StrayFilesFound']);
+  });
+
+  test('one the runtime is unsure of is neither found nor removed', async () => {
+    const s = await settled();
+    left(folderOf(s, 'f'), 'one', { left: { reason: 'Unsure' } });
+    for (const day of [0, 8, 16]) await sweepOn(s, day);
+    assert.deepEqual([engine().strays.length, await straysFound(s), await strayLinesOf(s)], [1, [], []]);
+  });
+
+  test.each([false, true])(
+    'one the runtime tells no more is not said gone while its folder is not read, its removal begun: %s',
+    async (begun) => {
+      const s = await transcriptFound(begun);
+      nowLeft({ unlisted: true });
+      await sweepOn(s, 1);
+      assert.deepEqual([await straysFound(s), await reasonsOf(s)], [['transcript claude/f/one'], ['StrayFilesFound']]);
+      nowLeft({ unlisted: false });
+      await sweepOn(s, 7);
+      assert.deepEqual([engine().strays, await reasonsOf(s)], [[], ['StrayFilesFound', 'StrayFilesRemoved']]);
+    },
+  );
+
+  test('the factories’ folder that does not read leaves every finding as it is', async (c) => {
+    if (process.getuid?.() === 0) return c.skip('root reads what a mode forbids');
+    const s = await transcriptFound(true);
+    const factories = path.join(s.home, 'factories');
+    fs.chmodSync(factories, 0o000);
+    c.onTestFinished(() => fs.chmodSync(factories, 0o755));
+    await sweepOn(s, 1);
+    assert.deepEqual([await straysFound(s), await reasonsOf(s)], [['transcript claude/f/one'], ['StrayFilesFound']]);
+  });
+
+  test('one a task names again is let be, and never said removed', async () => {
+    const s = await transcriptFound(true);
+    nowLeft({ left: { reason: 'Named', tasks: ['ae_again'] } });
+    await sweepOn(s, 8);
+    assert.deepEqual([engine().strays.length, await straysFound(s), await reasonsOf(s)], [1, [], ['StrayFilesFound']]);
+  });
+
+  test('one gone by another hand after its removal began is said removed', async () => {
+    const s = await transcriptFound(true);
+    engine().strays.length = 0;
+    await sweepOn(s, 1);
+    assert.deepEqual([await straysFound(s), await reasonsOf(s)], [[], ['StrayFilesFound', 'StrayFilesRemoved']]);
   });
 });

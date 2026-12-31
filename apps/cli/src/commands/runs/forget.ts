@@ -117,19 +117,34 @@ async function removed(ready: readonly Ready[], payload: object, tally: Tally) {
 }
 
 /** A stray as `nemia prune --strays` lists it. */
-const strayLine = ({ path, bytes, repository }: StraysPruned['strays'][number]) =>
-  `${path}  ${bytesWords(bytes)}${repository ? '  left: it holds a git repository, for you to remove' : ''}`;
+const strayLine = ({ path, bytes, repository, goesAt }: StraysPruned['strays'][number]) => {
+  const goes = goesAt === undefined ? '' : `  removed from ${goesAt.slice(0, 16).replace('T', ' ')} UTC`;
+  return `${path}  ${bytesWords(bytes)}${repository ? '  left: it holds a git repository, for you to remove' : goes}`;
+};
 
-/** `nemia prune --strays [--yes]`: the files no run names that wait on a person, listed, then removed on `--yes` or a person's y. */
+/** How many paths one call removes at most. */
+const PATHS = 500;
+
+/** The strays `listed` removed, those alone, some at a time: what became of each. */
+async function straysGone(listed: StraysPruned['strays']) {
+  const done: StraysPruned['strays'][number][] = [];
+  for (let n = 0; n < listed.length; n += PATHS) {
+    const paths = listed.slice(n, n + PATHS).map((one) => one.path);
+    done.push(...(await asked(PRUNE_WORDS.name, (c) => c.server.pruneStrays({ payload: { paths } }))).strays);
+  }
+  return done;
+}
+
+/** `nemia prune --strays [--yes]`: the files no run names, listed, then those of them that wait removed on `--yes` or a person's y. */
 async function strays(args: Args) {
   if (idsOf(args).length > 0 || switchArg(args, 'unmerged') || switchArg(args, 'artifacts'))
     throw new Refused(
       'nemia prune --strays takes --yes alone: it is of files no run names. Type nemia prune --strays, then prune the runs apart.',
       2,
     );
-  const listed = (await asked(PRUNE_WORDS.name, (c) => c.server.pruneStrays({ payload: { preview: true } }))).strays;
+  const listed = (await asked(PRUNE_WORDS.name, (c) => c.server.pruneStrays({ payload: {} }))).strays;
   said(listed.map(strayLine));
-  const goes = listed.filter((one) => !one.repository);
+  const goes = listed.filter((one) => !one.repository && one.goesAt === undefined);
   if (goes.length === 0) {
     said(['nothing to prune: no file that no run names waits on you']);
     return 0;
@@ -139,8 +154,8 @@ async function strays(args: Args) {
     said(['nothing removed: nemia prune --strays --yes removes them']);
     return 0;
   }
-  const done = (await asked(PRUNE_WORDS.name, (c) => c.server.pruneStrays({ payload: {} }))).strays;
-  const left = done.filter((one) => !one.removed && !one.repository);
+  const done = await straysGone(goes);
+  const left = done.filter((one) => !one.removed);
   said([`${done.filter((one) => one.removed).length} removed`]);
   if (left.length === 0) return 0;
   throw new Refused(

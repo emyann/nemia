@@ -8,9 +8,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
+import type { Bwrap } from '../../contracts/bwrap.contract.ts';
 import type { Grant } from '../../contracts/wall.contract.ts';
 import { bwrapArgvOf, seatbeltProfileOf, wallFound, wallMemory, wallReadOf, type WallFound } from './wall-backend.ts';
 import { wallOf } from './wall.ts';
+
+/** The machine's own bubblewrap, and a release's copy in a folder whose name the shell would split. */
+const OWN: Bwrap = { from: 'machine', path: '/usr/bin/bwrap' };
+const CARRIED: Bwrap = { from: 'release', path: '/people/me/my store/releases/v1.2.3/bwrap/bwrap' };
 
 const GRANTS: readonly Grant[] = [
   { path: '/work', mode: 'write' },
@@ -50,6 +55,25 @@ describe('bwrapArgvOf: the grants laid as bubblewrap binds', () => {
       '--bind /work/a/b',
       '--ro-bind /work/a/b/kept',
       '--ro-bind /work/a/b/kept/c/deep',
+    ]);
+  });
+  test('a mount found elsewhere on the machine is bound from there, and so is a folder around a read-only mount inside it', () => {
+    const laid = bwrapArgvOf(
+      [
+        { path: '/work', mode: 'write', from: '/srv/laid' },
+        { path: '/work/a/kept', mode: 'read', from: '/srv/kept' },
+        { path: '/work/own', mode: 'write' },
+      ],
+      '/people/me',
+      '/work',
+      ['claude'],
+    );
+    const binds = laid.flatMap((arg, i) => (arg === '--bind' || arg === '--ro-bind' ? [[arg, laid[i + 1], laid[i + 2]]] : []));
+    assert.deepEqual(binds, [
+      ['--bind', '/srv/laid', '/work'],
+      ['--bind', '/srv/laid/a', '/work/a'],
+      ['--ro-bind', '/srv/kept', '/work/a/kept'],
+      ['--bind', '/work/own', '/work/own'],
     ]);
   });
   test('a PATH entry that is a link is made inside the wall, after the binds', () => {
@@ -113,7 +137,7 @@ const commandsFor = (found: WallFound) => {
 
 describe('wallReadOf: what to install or change where the machine cannot wall', () => {
   test('a machine that ran the wall needs nothing', () => {
-    assert.equal(commandsFor({ platform: 'linux', program: { status: 0, said: '' } }), undefined);
+    assert.equal(commandsFor({ platform: 'linux', bwrap: OWN, program: { status: 0, said: '' } }), undefined);
     assert.equal(commandsFor({ platform: 'darwin', program: { status: 0, said: '' } }), undefined);
   });
   test('a missing bubblewrap names the install commands', () => {
@@ -121,15 +145,29 @@ describe('wallReadOf: what to install or change where the machine cannot wall', 
   });
   test("Ubuntu's AppArmor restriction names the profile for bubblewrap alone, then the sysctl, and its file that keeps it", () => {
     const denied = { status: 1, said: 'setting up uid map: Permission denied' };
-    const commands = commandsFor({ platform: 'linux', program: denied, apparmor: '1\n' }) ?? '';
+    const commands = commandsFor({ platform: 'linux', bwrap: OWN, program: denied, apparmor: '1\n' }) ?? '';
+    assert.doesNotMatch(commands, /install bubblewrap/, 'the package is there already');
     const [profile, everyProgram] = [commands.indexOf('/etc/apparmor.d/bwrap'), commands.indexOf('sysctl')];
     assert.ok(profile !== -1 && profile < everyProgram, commands);
     assert.match(commands, /^EOF$/m, 'the line that ends the profile stands alone');
     assert.match(commands, /sysctl -w kernel\.apparmor_restrict_unprivileged_userns=0/);
     assert.match(commands, /sysctl\.d/);
   });
+  test("a release's copy denied a user namespace names the machine's package, then the profile, which names that one, then the sysctl", () => {
+    const denied = { status: 1, said: 'setting up uid map: Permission denied' };
+    const commands = commandsFor({ platform: 'linux', bwrap: CARRIED, program: denied, apparmor: '1\n' }) ?? '';
+    const order = ['apt-get install bubblewrap', '/etc/apparmor.d/bwrap', 'sysctl -w'].map((word) => commands.indexOf(word));
+    assert.ok(!order.includes(-1), commands);
+    const [install, profile, everyProgram] = order;
+    assert.ok(install < profile && profile < everyProgram, commands);
+    assert.equal(commands.includes(CARRIED.path), false, "no profile opens user namespaces to a file the person's folder holds");
+  });
+  test("a release's copy that gives no answer is run by hand by its full path, one word for the shell", () => {
+    const command = commandsFor({ platform: 'linux', bwrap: CARRIED, program: 'silent' }) ?? '';
+    assert.ok(command.startsWith(`'${CARRIED.path}' --`), command);
+  });
   test('a bubblewrap that gives no answer, and a platform with no wall, are missing', () => {
-    assert.match(commandsFor({ platform: 'linux', program: 'silent' }) ?? '', /^bwrap /);
+    assert.match(commandsFor({ platform: 'linux', bwrap: OWN, program: 'silent' }) ?? '', /^bwrap /);
     assert.equal(commandsFor({ platform: 'win32', program: 'missing' }), '');
   });
 });
@@ -153,7 +191,7 @@ describe("the machine's wall as a process remembers it", () => {
     const ask = async () => {
       asked += 1;
       if (asked === 1) throw new Error('spawn ENOMEM');
-      return { platform: 'linux', program: { status: 0, said: '' } } satisfies WallFound;
+      return { platform: 'linux', bwrap: OWN, program: { status: 0, said: '' } } satisfies WallFound;
     };
     const memory = wallMemory(ask, () => ({ at }));
     assert.equal(memory.last(), undefined);
@@ -171,7 +209,7 @@ describe("the machine's wall as a process remembers it", () => {
     let at = 0;
     const ask = async () => {
       asked += 1;
-      return { platform: 'linux', program: answers.shift() ?? 'missing' } satisfies WallFound;
+      return { platform: 'linux', bwrap: OWN, program: answers.shift() ?? 'missing' } satisfies WallFound;
     };
     const memory = wallMemory(ask, () => ({ at }));
     assert.equal(memory.last(), undefined);
@@ -196,6 +234,11 @@ describe('wallOf: the laws tsverify leaves unknown, on rows', () => {
     assert.deepEqual(wallOf({ ...GIVEN, cwd: '/people' }), { kind: 'refused', path: '/people', holds: '/people/me' });
     assert.deepEqual(wallOf({ ...GIVEN, mounts: [{ path: '/', readOnly: true }] }), { kind: 'refused', path: '/', holds: '/people/me' });
     assert.deepEqual(wallOf({ ...GIVEN, writes: ['/srv'] }), { kind: 'refused', path: '/srv', holds: '/srv/store' });
+    for (const [from, holds] of [
+      ['/people', '/people/me'],
+      ['/srv/store', '/srv/store'],
+    ] as const)
+      assert.deepEqual(wallOf({ ...GIVEN, mounts: [{ path: '/work/a', readOnly: true, from }] }), { kind: 'refused', path: from, holds });
   });
   test('a folder inside a denied one is not refused, and a sibling that only shares a name prefix is not held', () => {
     assert.equal(wallOf({ ...GIVEN, cwd: '/srv/store/worktrees/a' }).kind, 'walled');
@@ -219,6 +262,25 @@ describe('wallOf: the laws tsverify leaves unknown, on rows', () => {
         { path: '/usr', mode: 'read' },
         { path: '/work/ro', mode: 'read' },
         { path: '/work/rw', mode: 'write' },
+      ],
+    });
+  });
+  test('each mount is found where it says this machine has it, and at its own path where it says nothing', () => {
+    const plan = wallOf({
+      ...GIVEN,
+      mounts: [
+        { path: '/work', readOnly: false, from: '/srv/laid' },
+        { path: '/work/kept', readOnly: true },
+        { path: '/work/kept/real', readOnly: true, from: '/srv/real' },
+      ],
+    });
+    assert.deepEqual(plan, {
+      kind: 'walled',
+      grants: [
+        { path: '/people/me/work', mode: 'write' },
+        { path: '/work', mode: 'write', from: '/srv/laid' },
+        { path: '/work/kept', mode: 'read' },
+        { path: '/work/kept/real', mode: 'read', from: '/srv/real' },
       ],
     });
   });

@@ -635,6 +635,33 @@ const TRANSCRIPT: readonly Walk[] = [
   },
 ];
 
+/** A removal of records' report, as far as both sides say it: whether anything went, and the tasks it names. */
+const recordsReported = (report: Awaited<ReturnType<typeof asked<{ removed: boolean; tasks: { taskId: string }[] }, unknown>>>) =>
+  (report && 'tasks' in report ? { removed: report.removed, tasks: report.tasks.map((t) => t.taskId) } : report) satisfies unknown;
+
+const REMOVE_RECORDS: readonly Walk[] = [
+  {
+    name: 'a removal of the records of a task nothing was filed under and of one at work is refused',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(task('a')));
+      await settle('a', 'working');
+      return [await asked(engine.removeRecords(['nope'], { yes: true })), await asked(engine.removeRecords(['a'], { yes: true }))];
+    },
+    says: [{ refused: 'RecordsRefused' }, { refused: 'RecordsRefused' }],
+  },
+  {
+    name: 'a removal of the records of a settled task is counted, made, and made again with no error, and the task stays as it settled',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(task('a')));
+      await settle('a', 'failed', { exitCode: 1 });
+      const said = [];
+      for (const yes of [false, true, true]) said.push(recordsReported(await asked(engine.removeRecords(['a'], { yes }))));
+      return [...said, (await Effect.runPromise(engine.view('a'))).state.settled];
+    },
+    says: [{ removed: false, tasks: ['a'] }, { removed: true, tasks: ['a'] }, { removed: true, tasks: ['a'] }, 'failed'],
+  },
+];
+
 /** A forget's report, as far as both sides say it: whether anything went, and the tasks it names. */
 const reported = (report: Awaited<ReturnType<typeof asked<{ forgotten: boolean; tasks: { taskId: string }[] }, unknown>>>) =>
   (report && 'tasks' in report ? { forgotten: report.forgotten, tasks: report.tasks.map((t) => t.taskId) } : report) satisfies unknown;
@@ -660,6 +687,15 @@ const FORGET: readonly Walk[] = [
       return [dry, kept, reported(await asked(engine.forget(['a'], { yes: true }))), await asked(engine.view('a'))];
     },
     says: [{ forgotten: false, tasks: ['a'] }, 'failed', { forgotten: true, tasks: ['a'] }, blank('a')],
+  },
+  {
+    name: 'a forget of a settled task with its records takes the task as one without them does',
+    walk: async ({ engine, settle }) => {
+      await asked(engine.file(task('a')));
+      await settle('a', 'failed', { exitCode: 1 });
+      return [reported(await asked(engine.forget(['a'], { yes: true, records: true }))), await asked(engine.view('a'))];
+    },
+    says: [{ forgotten: true, tasks: ['a'] }, blank('a')],
   },
 ];
 
@@ -1000,6 +1036,7 @@ export const WALKS = {
   answer: ANSWER_TURN,
   transcript: TRANSCRIPT,
   forget: FORGET,
+  removeRecords: REMOVE_RECORDS,
   kept: KEPT,
   hold: HOLD,
   drain: DRAIN,
@@ -1036,6 +1073,7 @@ export const UNKEPT = [
   'up',
   'sweep',
   'removeBody',
+  'strayRecords',
   'compact',
 ] as const satisfies readonly Exclude<keyof EngineShape, Kept>[];
 

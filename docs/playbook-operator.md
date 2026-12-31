@@ -126,6 +126,7 @@ its `RULES.md` and `NEMIA.md`. Your library and the repositories a factory works
 
 A step's closeout is read with `nemia step <run> <step>`: the daemon keeps its tasks as rows of the store's database
 (`~/.agent-workflows/db/state.db`), no longer as journal files, and `ae` run on `~/.agent-workflows/engine` no longer reads them.
+The entries of a task that settled more than three days ago are packed and compressed there: read them with `nemia step`, not by SQL.
 A check's output is in `~/.agent-workflows/engine/runs/check/ae_<task_underscored>_1.log`
 (read the `✖ failing tests:` block, not lines with `Error:`, which passing refusal tests print). A session's transcript, with its refused
 tool calls, is the harness's own, under `~/.claude/projects/<folder>/<session>.jsonl`.
@@ -242,9 +243,10 @@ rm "$S"/node_modules; git worktree remove "$S"
      `nemia pause` (each session parks at its next tool call), the same `nemia upgrade <tag>` (it goes on this time, and a person's pause stands
      through it; asked through the api, `nemia server upgrade <tag>`, it starts under the pause too), `nemia bare allow` (every session of the store may then read and write what your user can), `nemia resume`. Without the pause, a
      session the restart parks ends unstartable on the new release, for a person to retry.
-     **Where bubblewrap is installed and AppArmor refuses it a user namespace** (Ubuntu 23.10 and later: `nemia bare` says `setting up uid
-     map: Permission denied`), `nemia bare` prints two fixes: give the person the first alone, the profile `/etc/apparmor.d/bwrap`, which
-     opens user namespaces to bwrap and nothing else, its lines pasted whole. The second, `sudo sysctl -w
+     **Where AppArmor refuses bubblewrap a user namespace** (Ubuntu 24.04 and later: `nemia bare` says `setting up uid
+     map: Permission denied`), `nemia bare` prints two fixes, after `sudo apt-get install bubblewrap` where the release's own copy was the
+     one refused: type that install first, since the profile names `/usr/bin/bwrap` and does nothing for the release's copy. Then give the
+     person the first fix alone, the profile `/etc/apparmor.d/bwrap`, which opens user namespaces to bwrap and nothing else, its lines pasted whole. The second, `sudo sysctl -w
      kernel.apparmor_restrict_unprivileged_userns=0` and its file in `/etc/sysctl.d`, opens them to every program of the machine: only
      where the profile does not do, and never both.
   3. Jobs and their checks are not paused, nor waited for — a landing's check waiting on CI among them: they run on, on the release
@@ -378,6 +380,9 @@ rm "$S"/node_modules; git worktree remove "$S"
   factory) sets `landingDerives` in the same command, since `released.ts cut` now builds the programs again too:
   `--set "landingDerives=packages/templates/released.json packages/templates/*/nemia.yaml packages/templates/add-ons/*/nemia.yaml
   packages/templates/add-ons/*/carried/*.mjs packages/templates/add-ons/*/programs/*/program.yaml"`.
+- **Upgrade the daemon before a factory goes to github 4.2.0 or local-landing 4.2.0.** From these the landing program is shared: one process
+  lands for every factory on the same version of the add-on, and `nemia programs log <factory> <program>` still reads one factory's lines. An
+  older daemon refuses the upgrade, naming `shared`. Factories upgraded one by one run apart until their files match.
 - **Upgrade the daemon before a factory goes to github-landing 3.1.0 or local-landing 3.1.0** (sdlc 21.3.0). From these the landing programs
   ask `nemia exec` with `--start-timeout` and `--memory-request`, which Nemia v1.122.0 and before does not know: its `nemia` exits 2, the
   landing reads that as the command's own failure, and hands every landing that runs one to a person (`turn` False `RefreshRefused`, or
@@ -467,7 +472,7 @@ check is admitted before any newer session, and a task that waits for memory hol
 so a waiting check is never starved; less what the higher-priority tasks at work give back as they end, so a session still starts where the check
 fits once those have ended. The install of a run's packages, filed before its step, asks `2560Mi` (what a session asks, where that is lower) and goes as a check does; while it waits, the step's note reads `install waits for memory: …`. A factory's program goes before every check and step, since steps wait on what it writes. The floor is kept off the available memory once: what is used outside the slice (the daemon itself, other services) fills it first. Such a task's note may read `waits for memory: needs 1Gi, 0 free` while the machine shows free
 memory: the room told is the room left to that task, less what is held ahead of it. A task that asks 64Mi or less is not held back so: it starts wherever the free room takes it. A check that asks more than the room the machine has left, with nothing running to free it, waits for good, though it holds nothing back from other tasks: lower the amount the check names under that room (in a factory on sdlc, `localCheckMemoryRequest`, `roundCheckMemoryRequest` or `implementCheckMemoryRequest`; elsewhere its `memoryRequest:`, or its step's `checkMemory:`), and `WF_CHECK_MEMORY_REQUEST` only for a check nothing names an amount for. A step's sessions ask its
-`memoryRequest:` where it names one, apart from its limit, and so does a command node's task: sdlc's light steps (front-door's door and answer, and intake), which run no test, build or typecheck, name the factory's `lightMemoryRequest` setting, `1Gi` by default, so
+`memoryRequest:` where it names one, apart from its limit, and so does a command node's task: sdlc's light steps (front-door's door and answer, intake, and research's but measure), which run no test, build or typecheck, name the factory's `lightMemoryRequest` setting, `1Gi` by default, so
 a routing call is admitted while heavy sessions wait; its implement steps, which build, typecheck and run tests, name `implementMemoryRequest`, `4Gi` by default, and its design and review steps name `designMemoryRequest` and `reviewMemoryRequest`, `3Gi` each by default, so admission counts what they use. Keep each ask within the machine's idle room (its available memory, less `WF_MEMORY_RESERVED` and the room kept for a person's turn): an ask that never fits waits in the queue with no word to anyone. Any of the four set empty (`--set reviewMemoryRequest=`) asks the daemon's default again. Pick each number from
 the peaks measured, never by guess: `nemia stats` says, for each workflow step, the median, p90 and highest peak its sessions reached,
 what they asked and how many peaked above it, and a run's step page says each try's peak beside its request and limit. A peak is kept

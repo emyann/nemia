@@ -15,6 +15,7 @@ import { CODEX_DECLARATION } from './codex/vocabulary.ts';
 import { mcpRefuses } from './mcp.ts';
 import { mountsRefusalOf, type Mount } from './mounts.ts';
 import { admissionRefusalOf, type Admission } from './admission.ts';
+import { fileableRule } from './reach.ts';
 
 export type HarnessArgs = {
   model?: string;
@@ -118,7 +119,8 @@ export type HarnessArgs = {
   /**
    * Variables the session's process holds from secrets, as a Pod's container gives `env[].valueFrom.secretKeyRef`: the variable, and
    * the name of the secret its value is, `{ "API_TOKEN": "api-token" }`. Only names are journalled with the task; the engine's
-   * `secrets` gives each value at every spawn and it is written nowhere. Read and refused as `env` is, and a variable may not be in both.
+   * `secrets` gives each value at every spawn, and again each time a held session is taken up, and it is written nowhere. Read and
+   * refused as `env` is, and a variable may not be in both.
    * Refused unless an object whose keys are variable names and whose values are non-empty strings with no NUL in them.
    */
   secretEnv?: Record<string, string>;
@@ -140,8 +142,9 @@ export type HarnessArgs = {
    * whether the session may only read it (`Mount`). Each harness renders them its own way, and one that cannot hold a mount's mode
    * refuses the task before it is journalled (`HarnessSpec.mounts`): Claude Code gives each one `--add-dir` and denies an edit
    * under a read-only one; Codex reads the whole disk in its sandboxes that write only their workspace, so it holds a read-only
-   * mount and refuses a writable one. A mount that is the backend's alone (`backendOnly`) is asked of no local harness. Refused unless a
-   * list of mounts with no path given twice (`mountsRefusalOf`).
+   * mount and refuses a writable one. A mount that is the backend's alone (`backendOnly`) is asked of no local harness, and may be
+   * found elsewhere on this machine than the session finds it (`from`). Refused unless a list of mounts with no path given twice
+   * (`mountsRefusalOf`).
    */
   mounts?: Mount[];
   /**
@@ -289,13 +292,6 @@ export const turnArgsRefusalOf = (turn: unknown) => {
 };
 
 /**
- * One permission rule as Claude Code writes one: a tool's name, and what it may not run in parentheses —
- * `SendMessage`, `Bash(npm run build)`. A space or a comma outside the parentheses separates two rules on
- * the harness's side, so an entry that has one is not one rule.
- */
-const RULE = /^[A-Za-z][^\s,()]*(?:\([^()]+\))?$/;
-
-/**
  * Why a task's harness arguments cannot be filed, as a sentence that says what to write instead — or `undefined`.
  *
  * The checks every adapter shares: a value no harness could use, refused before it is journalled, since a journalled task
@@ -334,13 +330,13 @@ export const argsRefusalOf = (spec: { config?: HarnessArgs }) => {
   }
   if (
     config.disallowedTools !== undefined &&
-    !(Array.isArray(config.disallowedTools) && config.disallowedTools.every((r) => typeof r === 'string' && RULE.test(r)))
+    !(Array.isArray(config.disallowedTools) && config.disallowedTools.every((r) => typeof r === 'string' && fileableRule(r)))
   ) {
     return `\`disallowedTools: ${JSON.stringify(config.disallowedTools)}\` is not a list of permission rules. Give one rule per entry, a tool or a tool and what it may not run, like ["SendMessage", "Bash(npm run build)"].`;
   }
   if (
     config.allowedTools !== undefined &&
-    !(Array.isArray(config.allowedTools) && config.allowedTools.every((r) => typeof r === 'string' && RULE.test(r)))
+    !(Array.isArray(config.allowedTools) && config.allowedTools.every((r) => typeof r === 'string' && fileableRule(r)))
   ) {
     return `\`allowedTools: ${JSON.stringify(config.allowedTools)}\` is not a list of permission rules. Give one rule per entry, a tool or a tool and what it may do, like ["Edit(**)", "Bash(npm test)"].`;
   }
@@ -429,12 +425,16 @@ const mayAskRefusalOf = ({ mayAsk }: HarnessArgs) =>
 /** The variables a harness folder sets on a session, which a task's own `env` may not set beside it. */
 const FOLDER_VARIABLES = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'] as const;
 
+/** Those, and the variable that names Codex's home, which takes no harness folder from a task. */
+type FolderVariable = (typeof FOLDER_VARIABLES)[number] | 'CODEX_HOME';
+
 /**
- * Whether a task's own `env` or `secretEnv` sets the variable `name` of a harness folder, which then rules its sessions.
+ * Whether a task's own `env` or `secretEnv` sets the variable `name`, which says where a harness keeps its files and then rules its
+ * sessions.
  * @param config The task's configuration, or undefined for none.
  * @param name The variable asked about.
  */
-export const setsFolderVariable = (config: HarnessArgs | undefined, name: (typeof FOLDER_VARIABLES)[number]) =>
+export const setsFolderVariable = (config: HarnessArgs | undefined, name: FolderVariable) =>
   [config?.env, config?.secretEnv].some((given) => typeof given === 'object' && given !== null && Object.hasOwn(given, name));
 
 /**

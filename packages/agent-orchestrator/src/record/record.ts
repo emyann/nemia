@@ -182,10 +182,10 @@ export type Unassigned = { since: string; how: AssigneeEnd; actor?: Actor };
 /**
  * Words said to a step before it was filed (`nemia say` to a step with no task and no try behind it): when, and the words as said — an
  * agent's in the frame that names it (`framedForStep`), as the engine journals words said to a session. A person's fact, kept beside the
- * record and composed onto it as `saidBefore` (the model's), for the step's first try's brief (`saidBeforeSection`). `by` is who said them,
- * as a person reads it (`actorWords`); absent on words kept before it was.
+ * record and composed onto it as `saidBefore` (the model's), for the step's first try's brief (`saidBeforeSection`). `actor` is who said
+ * them and `by` the same as a person reads it (`actorWords`); each absent on words kept before it was.
  */
-export type SaidBefore = { at: string; text: string; by?: string };
+export type SaidBefore = { at: string; text: string; by?: string; actor?: Actor };
 
 /** The longest a hold's why is kept and shown (`nemia hold --why`): what is over it is clipped with `…` (`oneLine`). */
 export const WHY_CAP = 200;
@@ -543,6 +543,12 @@ export type StepRecord = {
    */
   handedOff?: string;
   /**
+   * Why the run's place refused to commit what a task of the step left uncommitted, in its words, which say what to do: written by the tick
+   * and asked again on each pass until the hand-off is made. A step whose current task has one reads `unsigned` (`unhandedOf`), since
+   * what comes after would start without that work. Gone with the try, as `handedOff` is.
+   */
+  handOffRefused?: { taskId: string; message: string };
+  /**
    * What the run read of the files the closeout of a task of the step named (`FilesRead`): written by the tick on the pass that first
    * read the task signed (`filesDue`), whether or not a file lacked, so the files of a task are read once. The step whose current task
    * named a file the run did not have reads `unsigned` (`lackedOf`): a closeout the run does not accept. Gone with the try, as
@@ -614,6 +620,13 @@ export const lackedOf = (record: StepRecord | undefined) =>
   record?.filesRead && record.filesRead.taskId === record.taskId
     ? Object.entries(record.filesRead.lacked).map(([path, why]) => ({ path, why }))
     : [];
+
+/**
+ * Why the place refused the hand-off of the task a step is on (`StepRecord.handOffRefused`): none of another task's.
+ * @param record The step's record; undefined where the step has none.
+ */
+export const unhandedOf = (record: StepRecord | undefined) =>
+  record?.handOffRefused && record.handOffRefused.taskId === record.taskId ? [record.handOffRefused.message] : [];
 
 /**
  * Why the store refused each wait the closeout of the task a step is on asked for, and each card it listed (`StepRecord.asksRead`): none
@@ -1031,9 +1044,15 @@ export type RunStore = {
     readonly ids: () => string[];
     /** The run's files directory, the files its steps handed on: its path while it is a directory and no link; else undefined. */
     readonly filesAt: (id: string) => string | undefined;
-    /** Remove the run's files directory: null once it is gone, there before or not; else the first line of why it would not go. */
+    /**
+     * Remove the run's files directory: null once it is gone, there before or not; else the first line of why it would not go. Its files'
+     * rows then say `removed`.
+     */
     readonly dropFiles: (id: string) => string | null;
-    /** Moves what is left in the run's folder of worktrees `within` into its files, at the time `at`, and removes the folder. */
+    /**
+     * Moves what is left in the run's folder of worktrees `within` into its files, at the time `at`, and removes the folder: the next
+     * listing gives them rows.
+     */
     readonly keepBeside: (id: string, within: string, at: string) => Beside;
     /** What was left beside the run's worktrees and is kept with its files; undefined where nothing is. */
     readonly keptBeside: (id: string) => Beside | undefined;
@@ -1117,10 +1136,10 @@ export type RunStore = {
   readonly said: {
     /**
      * Keep words said to the step `step` before it was filed, each a row of its own, so two said at once are both kept and in the order
-     * taken: the words kept, with when and who said them (`by`). Never edited, and removed with the run. Null, nothing kept, where the
+     * taken: the words kept, with when and who said them (`actor`). Never edited, and removed with the run. Null, nothing kept, where the
      * store holds the task of the step's first try (`stepTaskId`), asked in the transaction that keeps them: its brief is written.
      */
-    readonly put: (id: string, step: string, text: string, by?: string) => SaidBefore | null;
+    readonly put: (id: string, step: string, text: string, actor?: Actor) => SaidBefore | null;
   };
   readonly labels: {
     /**

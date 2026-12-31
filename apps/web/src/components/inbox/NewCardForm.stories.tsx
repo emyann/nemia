@@ -9,6 +9,7 @@ import { newCardClient } from '../../../.storybook/fixtures/newCard';
 import { FACTORY } from '../../../.storybook/fixtures/proposals';
 import { snackbarShown } from 'ui/stories/play';
 import { NewCardForm } from './NewCardForm';
+import { floating } from '../../../.storybook/floating';
 
 type Args = ComponentProps<typeof NewCardForm>;
 
@@ -23,7 +24,7 @@ const drawn = (args: Args, said = false) => (
 );
 
 /** The new card's form, which the side sheet of New card loads as it first opens. */
-const meta: Meta<typeof NewCardForm> = { title: 'Store/NewCardForm', component: NewCardForm, tags: ['network'] };
+const meta: Meta<typeof NewCardForm> = { title: 'Store/NewCardForm', component: NewCardForm, decorators: [floating], tags: ['network'] };
 export default meta;
 
 type Story = StoryObj<typeof NewCardForm>;

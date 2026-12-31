@@ -1,7 +1,7 @@
 /**
  * A task's mounts: the folders beyond its `cwd` a session may reach, as a Pod's container is given its volume mounts, and the
- * check of their shape every harness shares. A local process sees the disk as it is, so a mount's source and its place in the
- * session are one path. A mount's path is a folder, or a single file.
+ * check of their shape every harness shares. A local process sees the disk as it is, so a mount is found where the machine has it, unless
+ * its `from` says the machine has it elsewhere, which a wall alone can give. A mount's path is a folder, or a single file.
  */
 import path from 'node:path';
 
@@ -23,10 +23,16 @@ export type Mount = {
    * not. Refused beside `ruled`, which speaks of the harness's rules.
    */
   backendOnly?: true;
+  /**
+   * Where this machine has what the session finds at `path`, as a Pod's hostPath stands beside a mountPath. Absent: at `path`. Given
+   * by bubblewrap alone: on macOS the start is refused, and with no wall the session finds what the machine has at `path`. Refused without
+   * `backendOnly`, since a harness's own tools and rules name what the machine has.
+   */
+  from?: string;
 };
 
 /** The keys a mount has: a key beside them is a misspelling or a field no harness reads. */
-const MOUNT_KEYS: readonly string[] = ['path', 'readOnly', 'ruled', 'backendOnly'];
+const MOUNT_KEYS: readonly string[] = ['path', 'readOnly', 'ruled', 'backendOnly', 'from'];
 
 /** Why the mount at `at` cannot be the backend's alone as it says, or `undefined`. */
 const backendOnlyRefusalOf = (at: string, ruled: unknown, backendOnly: unknown) => {
@@ -39,6 +45,22 @@ const backendOnlyRefusalOf = (at: string, ruled: unknown, backendOnly: unknown) 
   return undefined;
 };
 
+/** Whether `p` is an absolute path as `path.resolve` gives it, with no NUL. */
+const isResolved = (p: unknown) =>
+  typeof p === 'string' && !p.includes(String.fromCharCode(0)) && path.isAbsolute(p) && path.resolve(p) === p;
+
+/** Why the mount at `at` cannot be found `from` where it says, or `undefined`. */
+const fromRefusalOf = (at: string, from: unknown, backendOnly: unknown) => {
+  if (from === undefined) return undefined;
+  if (!isResolved(from)) {
+    return `\`mounts\` holds ${at} with \`from: ${JSON.stringify(from)}\`, which is not an absolute path. Name where this machine has it as \`path.resolve\` gives it, like "/srv/repo", or leave it out where that is the mount's own path.`;
+  }
+  if (backendOnly !== true) {
+    return `\`mounts\` holds ${at} with \`from\` and without \`backendOnly: true\`: a harness's own tools read what the machine has at the path, and not what the session finds there. Give \`backendOnly: true\`, or leave \`from\` out.`;
+  }
+  return undefined;
+};
+
 /** Why one entry of `config.mounts` is not a mount, or `undefined`. */
 const mountRefusalOf = (mount: unknown) => {
   if (typeof mount !== 'object' || mount === null || Array.isArray(mount)) {
@@ -46,9 +68,9 @@ const mountRefusalOf = (mount: unknown) => {
   }
   const stray = Object.keys(mount).find((key) => !MOUNT_KEYS.includes(key));
   if (stray)
-    return `\`mounts\` holds a mount with \`${stray}\`, which a mount does not have. A mount has \`path\`, \`readOnly\`, \`ruled\` and \`backendOnly\` alone.`;
-  const { path: at, readOnly, ruled, backendOnly } = mount as Partial<Mount>;
-  if (typeof at !== 'string' || at.includes(String.fromCharCode(0)) || !path.isAbsolute(at) || path.resolve(at) !== at) {
+    return `\`mounts\` holds a mount with \`${stray}\`, which a mount does not have. A mount has \`path\`, \`readOnly\`, \`ruled\`, \`backendOnly\` and \`from\` alone.`;
+  const { path: at, readOnly, ruled, backendOnly, from } = mount as Partial<Mount>;
+  if (typeof at !== 'string' || !isResolved(at)) {
     return `\`mounts\` holds the path ${JSON.stringify(at)}, which is not an absolute path. Name the folder or file by its absolute path, as \`path.resolve\` gives it, like "/srv/repo".`;
   }
   if (typeof readOnly !== 'boolean') {
@@ -60,13 +82,14 @@ const mountRefusalOf = (mount: unknown) => {
   if (ruled === true && readOnly) {
     return `\`mounts\` holds ${at} read-only and ruled by the task's own rules: a read-only mount is held by the harness's deny. Give \`readOnly: false\` with \`ruled: true\`, or leave \`ruled\` out.`;
   }
-  return backendOnlyRefusalOf(at, ruled, backendOnly);
+  return backendOnlyRefusalOf(at, ruled, backendOnly) ?? fromRefusalOf(at, from, backendOnly);
 };
 
 /**
  * Why a task's `config.mounts` cannot be handed to a harness — or `undefined`. Refuses a value that is not a list, an entry that
  * is not an object of a mount's keys alone, a path that is not absolute and resolved or holds a NUL, a `readOnly` that is
- * not true or false, a `ruled` or a `backendOnly` that is not true or is given beside the other, and a path given twice, whose two modes
+ * not true or false, a `ruled` or a `backendOnly` that is not true or is given beside the other, a `from` that is no such path or
+ * is given without `backendOnly`, and a path given twice, whose two modes
  * no harness could hold at once.
  * @param mounts The task's `config.mounts` as filed, of any shape; undefined where it is left out, which is no refusal.
  */

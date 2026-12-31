@@ -8,6 +8,7 @@ export {
   stepSpeaker,
   upOf,
   type Ask,
+  type AskAnswer,
   type AskEvent,
   type AskOption,
   type AskPick,

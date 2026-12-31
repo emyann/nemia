@@ -167,6 +167,7 @@ const KINDS: Record<string, string> = {
   closed: 'closed',
   admitted: 'admitted',
   waits: 'waits',
+  'records-let-go': 'records let go',
 };
 
 /** Bytes as a person reads a memory size: in GiB to one place. */

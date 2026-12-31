@@ -62,6 +62,17 @@ export const nameParts = (name: string) => {
   return nameFor(parts.taskId, parts.n) === name ? parts : undefined;
 };
 
+/** The words a `said` event `e` holds, null where the journal names no event they followed. */
+const saidIn = ({ at, attempt, text, after, ahead, by, actor }: Extract<Event, { kind: 'said' }>) => ({
+  at,
+  attempt,
+  text,
+  after: after ?? null,
+  ...(ahead ? { ahead: true as const } : {}),
+  ...(by === undefined ? {} : { by }),
+  ...(actor === undefined ? {} : { actor }),
+});
+
 /** The optional parts of the attempt a `starting` event `e` opens on `s`: its monotonic start, what it is told and runs under, its turn. */
 const startedParts = (s: State, e: Extract<Event, { kind: 'starting' }>) => ({
   ...(e.mono ? { startedMono: e.mono } : {}),
@@ -180,14 +191,7 @@ export function fold(taskId: string, events: readonly Event[]) {
         s.stopRequested = true;
         break;
       case 'said':
-        s.said.push({
-          at: e.at,
-          attempt: e.attempt,
-          text: e.text,
-          after: e.after ?? null,
-          ...(e.ahead ? { ahead: true as const } : {}),
-          ...(e.by === undefined ? {} : { by: e.by }),
-        });
+        s.said.push(saidIn(e));
         break;
       case 'input':
         s.inputs.push({
@@ -206,6 +210,9 @@ export function fold(taskId: string, events: readonly Event[]) {
         if (open && open.ended === null && e.nativeId) open.nativeId = e.nativeId;
         break;
       }
+      case 'records-let-go':
+        s.recordsLetGoAt ??= e.at;
+        break;
       default:
         intoAttempt(s, e);
     }

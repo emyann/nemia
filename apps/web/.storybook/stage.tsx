@@ -1,8 +1,9 @@
 /**
  * What a story is drawn on, in Storybook (`preview.tsx`) and in the design system's cards (`tools/design-system`, which bundles this
  * file as `Nemia.NemiaRoot`): the look's ground with its scan lines, a page column as the frame's main is, a router of the story's own
- * over a history kept in memory and React Aria's router provider over it, a query client of its own that retries nothing, and the
- * scroll marks the board's frame writes. It imports nothing of Storybook, so the cards draw under the very stage the stories do.
+ * over a history kept in memory and React Aria's router provider over it, a query client of its own that waits before no retry
+ * (`clientOfAStory`), and the scroll marks the board's frame writes. It imports nothing of Storybook, so the cards draw under the very
+ * stage the stories do.
  */
 import { Component, createContext, useContext, useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider, useRouter, useRouterState } from '@tanstack/react-router';
@@ -68,8 +69,11 @@ function Stage() {
 const routerAt = (at: string) =>
   createRouter({ routeTree: createRootRoute({ component: Stage }), history: createMemoryHistory({ initialEntries: [at] }) });
 
-/** A query client of the story's own, which retries nothing, so a read the handlers refuse is said at once. */
-const clientOfAStory = () => new QueryClient({ defaultOptions: { queries: { retry: false, refetchInterval: false } } });
+/**
+ * A query client of the story's own, which retries nothing of itself, and asks a read whose query names its own `retry`, which wins over
+ * the client's, again with no wait: a read the handlers refuse is said at once, and leaves no try to send once the story is over.
+ */
+const clientOfAStory = () => new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0, refetchInterval: false } } });
 
 /** One story under a router and a query client of its own, each made once for as long as the story is drawn. */
 export function Routed({ Story, at, marked }: Drawn & { at: string }) {

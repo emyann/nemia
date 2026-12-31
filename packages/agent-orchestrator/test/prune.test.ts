@@ -28,7 +28,7 @@ import { scratch } from 'test-kit/scratch';
 import { decisionOn } from './screens.ts';
 import { prunedWords } from '../src/record/record.ts';
 import { prunedKept } from '../src/forget/prune/prune.ts';
-import { artifactOf } from '../src/resource/files.store.ts';
+import { namedRead } from '../src/file-before/file-before.verb.ts';
 import { staged, story } from './story.ts';
 import { names, refusedFor } from './assessed.ts';
 import { placeHeld, placeOver, unreadBy } from './place-over.ts';
@@ -383,13 +383,11 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
       const open = await aFinished(b, { closeout: (id) => ({ ...SIGNED, artifacts: [shotOf(id)] }) });
       const openShot = aShot(open.run.id);
       assert.equal((await runWith(b.e, prune(open.run.id, { artifacts: true, unmerged: true, yes: true }))).kind, 'pruned');
-      const openAt = runRecord(ROOT, open.run.id).pruned!.artifacts!.at;
       const read = await decisionOn(stage, open.run.id);
       assert.ok('touched' in read.decision, 'its decision reads it, a run still to decide');
-      const named = artifactOf(ROOT, read.run, 'implement', openShot, null);
-      assert.ok('pruned' in named, `a file its step named reads as pruned, not as never made: ${JSON.stringify(named)}`);
-      assert.equal(named.prunedAt, openAt);
-      names(named.pruned, 'nemia prune --artifacts');
+      const [[named] = []] = await runWith(b.e, namedRead(read.run, 'implement', [[{ path: openShot }]]));
+      assert.ok(named && 'state' in named, `a file its step named is known, not as never made: ${JSON.stringify(named)}`);
+      assert.equal(named.state, 'removed');
 
       const again = await runWith(b.e, prune(id, { artifacts: true, yes: true }));
       assert.equal(again.kind, 'nothing');

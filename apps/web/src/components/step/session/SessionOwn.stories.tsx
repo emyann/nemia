@@ -39,8 +39,9 @@ export const Told: StoryObj<typeof SessionOwn> = {
       attempt: 1,
       text: 'Leave the e2e for the round after.',
       arrived: '2026-10-15T17:41:00.000Z',
-      ahead: false,
-      by: null,
+      who: { kind: 'you' },
+      stands: 'running',
+      justSent: false,
     },
   },
   render: (args) => (
@@ -50,25 +51,32 @@ export const Told: StoryObj<typeof SessionOwn> = {
   ),
 };
 
-/** Words kept before it started: the person's at the right, and an agent's at the left under its name. */
+/** What was said to it before it started. */
+const AHEAD = [
+  { text: 'Leave the e2e for the round after.', who: { kind: 'you' }, stands: 'before' },
+  { text: 'Keep the old route.', who: { kind: 'you' }, stands: 'kept' },
+  { text: 'The header is mine, I will move it.', who: { kind: 'person', name: 'ann' }, stands: 'kept' },
+  { text: 'The fixture moved to the kit.', who: { kind: 'agent', name: 'operator' }, stands: 'kept' },
+] as const;
+
+/** Words said before it started, kept or read by it since: yours at the right, another person's and an agent's at the left, by name. */
 export const ToldAhead: StoryObj<typeof SessionOwn> = {
   render: ({ marks }) => (
     <div style={{ ...PANEL, gap: 16 }}>
-      {[
-        { text: 'Leave the e2e for the round after.', by: null },
-        { text: 'The fixture moved to the kit.', by: 'operator' },
-      ].map((words) => (
+      {AHEAD.map((words) => (
         <SessionOwn
           key={words.text}
           marks={marks}
-          own={{ what: 'told', at: '2026-10-15T17:30:00.000Z', attempt: 1, arrived: null, ahead: true, ...words }}
+          own={{ what: 'told', at: '2026-10-15T17:30:00.000Z', attempt: 1, arrived: null, justSent: false, ...words }}
         />
       ))}
     </div>
   ),
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/You said, before it started/)).toBeVisible();
-    await expect(canvas.getByText(/operator · agent, before it started/)).toBeVisible();
+    await expect(canvas.getByText(/You said, kept until it starts/)).toBeVisible();
+    await expect(canvas.getByText(/ann said, kept until it starts/)).toBeVisible();
+    await expect(canvas.getByText(/operator · agent, kept until it starts/)).toBeVisible();
   },
 };
 

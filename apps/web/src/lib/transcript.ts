@@ -48,20 +48,30 @@ type ToolTurn = { kind: 'tool'; key: string; call: ToolCall };
 export type SystemTurn = { kind: 'system'; key: string; at: string; text: string };
 type CloseoutTurn = { kind: 'closeout'; key: string; call: ToolCall };
 /**
- * Words said to the session (the CLI's `say`, or the session page's composer), off the engine's journal of the step's task, as a turn:
- * when, on which attempt, the words, when its transcript shows them reaching it (`heardIn`), whether they were said before it began, and
- * kept for its brief (`ahead`), and the agent that wrote them (`by`) where one did — its words then without the frame they were handed in
- * — null for the person's.
+ * How words said to a step are shown (`mergeSaid`): whose they are, the viewer's, another person's or an agent's, by name; where they
+ * stand, `kept` until its session begins, said `before` it began, or while it was `running`; and whether this page just sent them.
  */
-type ToldTurn = {
+export type Shown = {
+  readonly who: { readonly kind: 'you' } | { readonly kind: 'person' | 'agent'; readonly name: string };
+  readonly stands: 'kept' | 'before' | 'running';
+  readonly justSent: boolean;
+};
+
+/** Words said to a step, with how they are shown. */
+export type ShownSaid = Said & Shown;
+
+/**
+ * Words said to the session (the CLI's `say`, or the session page's composer), off the engine's journal of the step's task, as a turn:
+ * when, on which attempt, the words — an agent's without the frame they were handed in — when its transcript shows them reaching it
+ * (`heardIn`), and how they are shown (`Shown`).
+ */
+type ToldTurn = Shown & {
   kind: 'told';
   key: string;
   at: string;
   attempt: number;
   text: string;
   arrived: string | null;
-  ahead: boolean;
-  by: string | null;
 };
 /** What a fold holds, in order: its calls, and the thoughts and system lines between them. */
 export type FoldedTurn = ToolTurn | ThinkingTurn | SystemTurn;
@@ -237,7 +247,7 @@ const briefedAt = (events: readonly TranscriptEvent[], said: Said) =>
  * @param events The session's transcript events, in order.
  * @param said What was said to the session, off the engine's journal of the step's task.
  */
-export function heardIn(events: readonly TranscriptEvent[], said: readonly Said[]) {
+export function heardIn<S extends Said>(events: readonly TranscriptEvent[], said: readonly S[]) {
   const taken = new Set<number>();
   const heard = [...said]
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
@@ -254,14 +264,15 @@ export function heardIn(events: readonly TranscriptEvent[], said: readonly Said[
 
 /**
  * The turns, with what a person said to the session laid in among them (off the engine's journal of the step's task, through `heardIn`):
- * each a turn of its own, "you said" (or an agent's, under its name, `by`), placed where its words reached the session when its transcript
- * shows that, and otherwise when they were said — before the first turn that came after, and after a fold that began before, since a fold
- * is one line. Words after everything the transcript has are last. Nothing said leaves the turns as they were. Placed by time, since a turn
- * holds no mark to stand after: an arrival by the session's own clock, as its turns are, and only words not seen yet by the api's.
+ * each a turn of its own, "you said" (or another's, under their name, `who`), placed where its words reached the session when its
+ * transcript shows that, and otherwise when they were said — before the first turn that came after, and after a fold that began before,
+ * since a fold is one line. Words after everything the transcript has are last. Nothing said leaves the turns as they were. Placed by
+ * time, since a turn holds no mark to stand after: an arrival by the session's own clock, as its turns are,
+ * and only words not seen yet by the api's.
  * @param turns The conversation's turns, in order.
  * @param said What was said to the session, each with when it reached it where `heardIn` found that, null or absent where not.
  */
-export function withSaid(turns: readonly Turn[], said: ReadonlyArray<Said & { arrived?: string | null }>) {
+export function withSaid(turns: readonly Turn[], said: ReadonlyArray<ShownSaid & { arrived?: string | null }>) {
   const placed = (s: { at: string; arrived?: string | null }) => Date.parse(s.arrived ?? s.at);
   const told: ToldTurn[] = [...said]
     .sort((a, b) => placed(a) - placed(b))
@@ -270,10 +281,11 @@ export function withSaid(turns: readonly Turn[], said: ReadonlyArray<Said & { ar
       key: `told:${s.attempt}:${s.at}`,
       at: s.at,
       attempt: s.attempt,
-      text: s.from?.kind === 'agent' ? (s.words ?? s.text) : s.text,
+      text: s.words ?? s.text,
       arrived: s.arrived ?? null,
-      ahead: s.ahead === true,
-      by: s.from?.kind === 'agent' ? s.from.name : null,
+      who: s.who,
+      stands: s.stands,
+      justSent: s.justSent,
     }));
   const out: Turn[] = [];
   let next = 0;

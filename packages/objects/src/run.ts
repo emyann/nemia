@@ -20,6 +20,7 @@ import {
   Said,
   Spent,
   StepArtifact,
+  StepProducts,
   StepAttempts,
   StepBudget,
   StepCheck,
@@ -373,7 +374,7 @@ export const RunStepStatus = Schema.Struct({
   workspace: NullString.annotate({ description: 'The folder the step works in; null where it has none yet.' }),
   branch: NullString.annotate({ description: "The branch the step's work is on; null where it has none." }),
   files: List(StepArtifact).annotate({
-    description: "Every file a folder run's step folder holds, each served, pruned, or only its path; empty where there is no folder.",
+    description: "Every file a folder run's step folder holds, each served or only its path; empty where there is no folder.",
   }),
   filesError: NullString.annotate({ description: "Why the step's folder could not be read; null where it was." }),
   note: NullString.annotate({
@@ -431,7 +432,8 @@ export const RunStepStatus = Schema.Struct({
     }),
   ),
   said: List(Said).annotate({
-    description: "Words said to the step's session (nemia say), before it began or while it ran, as journalled.",
+    description:
+      "Words said to the step's current try (nemia say), in the order said: those kept before the step was filed, on its first try alone, then those kept for its session or said to it.",
   }),
   asked: Schema.NullOr(
     Schema.Struct({
@@ -477,19 +479,11 @@ export const RunStepStatus = Schema.Struct({
       description: 'How many questions its closeout asks, on a step waiting on a person whose closeout asks some; left out otherwise.',
     }),
   ),
-  /**
-   * Every file of the step's artifacts folder, named by a closeout or not (`folderFiles`, files.store.ts, linked under `…/artifacts/`),
-   * with why the folder did not read (null where it did); absent on a step not filed yet, or from an older api.
-   */
-  artifactsFolder: Schema.optionalKey(
-    Schema.Struct({
-      files: List(StepArtifact).annotate({
-        description: "Every file of the step's artifacts folder, each served, pruned, or only its path.",
-      }),
-      error: NullString.annotate({ description: 'Why the folder did not read; null where it did.' }),
-    }).annotate({
+  /** What the step's files folder holds, named by a closeout or not; its files are read by the step's `files` part. */
+  products: Schema.optionalKey(
+    StepProducts.annotate({
       description:
-        "Every file of the step's artifacts folder, named by a closeout or not, with why the folder did not read; absent on a step not filed yet.",
+        "What the step's files folder holds, named by a closeout or not, as totals; the files are read by the step's files part, a page at a time. Absent on a step with no such folder, and on a list's item.",
     }),
   ),
 })

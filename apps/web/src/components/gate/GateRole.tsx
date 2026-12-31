@@ -74,6 +74,7 @@ function HandOnForm({
   error,
   form,
   onAsk,
+  onCancel,
 }: {
   factory: string;
   role: string;
@@ -84,6 +85,7 @@ function HandOnForm({
   /** The group around the form, which takes the focus of a row about to go. */
   form: RefObject<HTMLDivElement | null>;
   onAsk: (asked: Asked) => void;
+  onCancel: () => void;
 }) {
   const [user, setUser] = useState('');
   const binding = useQuery(roleBindingQuery(factory, role));
@@ -106,17 +108,14 @@ function HandOnForm({
           onSend: handOn,
           pending: asked?.way === 'on',
           isDisabled: typed === '' || asked !== null,
+          busy: asked !== null,
+          onCancel,
           beside: (
-            <>
-              <Button variant="outlined" slot="close" isDisabled={asked !== null}>
-                Cancel
-              </Button>
-              <Body size="medium" component="span">
-                <TextLink to="/factories/$factory/roles" params={{ factory }}>
-                  Roles
-                </TextLink>
-              </Body>
-            </>
+            <Body size="medium" component="span">
+              <TextLink to="/factories/$factory/roles" params={{ factory }}>
+                Roles
+              </TextLink>
+            </Body>
           ),
         }}
       >
@@ -195,6 +194,7 @@ function HandOn({
           error={ask.error ? { of: ask.error, way: ask.variables.way } : null}
           form={form}
           onAsk={(asked) => ask.mutate(asked)}
+          onCancel={() => setOpen(false)}
         />
       </GrowSurface>
     </GrowTrigger>

@@ -20,6 +20,7 @@ import { ranOnWords } from '@/lib/ranOn';
 import { nodeClockIn, routeShownOf } from '@/lib/nodeFacts';
 import { whenWords } from '@/lib/runWords';
 import { atCurrentTry, shownTryOf, useChosenTries, type RunDetail, type StepView } from '@/lib/runView';
+import { sayable } from '@/lib/say';
 import { sessionStandIn } from '@/lib/sessionStand';
 import { sentenceOf } from '@/lib/stepNews';
 import { stepPartOf, type StepPartModel } from '@/lib/stepPart';
@@ -273,7 +274,10 @@ function TimeTile({ step, head, node, now }: { step: StepView; head: StepPartMod
   return <Tile name={head.time.label} value={head.time.value} words={head.kind === 'come'} note={head.time.note} />;
 }
 
-/** The figures and the facts of the try shown, under what it is, a session or a node, and the way to its session once one is filed. */
+/**
+ * The figures and the facts of the try shown, under what it is, a session or a node, and the way to its session once one is filed or
+ * takes words.
+ */
 function Figures({ run, step, head, now }: { run: RunDetail; step: StepView; head: StepPartModel['head']; now: Date }) {
   const tries = useChosenTries();
   const stand = sessionStandIn(run, step);
@@ -290,7 +294,7 @@ function Figures({ run, step, head, now }: { run: RunDetail; step: StepView; hea
         {!earlier(step) && <MemoryTile step={step} />}
       </div>
       <Facts step={step} head={head} session={session} node={node} now={now} />
-      {session && stand !== 'unfiled' && (
+      {session && (stand !== 'unfiled' || sayable(run, step).open) && (
         <CutButton quiet beside className="mt-1 self-start" {...sessionLink(run.factory, run.id, step.name, tries)}>
           Open the session
         </CutButton>

@@ -1,0 +1,27 @@
+# A row for every file the steps of a store left: what the first listing costs
+
+Taken 2026-12-30 by `node --max-old-space-size=4096 tools/store-measure/fill.ts` (`products1.json`), on a seed in a temp folder: 575
+finished runs of four steps, 2,300 files folders, 72,000 files, 2,710 of them in one run. The live store was neither read nor written. The
+machine was at work on other things meanwhile (a load of 4 to 6 on 8 cores), and its file cache held the names: a cold disk is slower.
+
+| | |
+|---|---|
+| the fill, nobody reading | 2.2 s of work in 72 passes of 8 runs |
+| a pass | p50 27 ms, max 58 ms |
+| the longest hold of the loop in a pass | p50 2 ms, max 9 ms |
+| the database | 26.7 MB, then 31.1 MB: 60 bytes a file |
+| revisions a second look at every run moved | 0 |
+| the fill at the daemon's pace, with a watch and a board's stream open | 75.7 s, longest hold 94 ms |
+| sent to a watch of every run | 575 events, 4.45 MB: one a run, 7.7 KB each |
+| sent to the feed stream a board follows | nothing |
+| a daemon pass after the fill | no revision, no feed line |
+
+- The daemon rests a second between two passes, so a store's fill lasts about its runs over eight, in seconds: about three minutes for 1,300.
+- A watch of every run is sent each run once, whole, as for any other write of it: 1,300 events for 1,300 runs. How large each is follows the
+  run's own object, which is larger on a real store than on this seed.
+- The board reads again on the feed's lines. A listing writes none, so an open board reads nothing again.
+- The hold of 94 ms is not the listing's alone: with the same streams open and nothing listed, 41 rests of a second held 67 ms at most, once,
+  and 9 ms otherwise. Six runs of the measure gave 9 to 19 ms for the listing alone, and 46 to 155 ms at most with the streams open.
+- A listing reads the closeout of each step that signed off from its journal, which is in these figures. On a copy of a real store of 3,225 such
+  steps, they name 9 files that are not there, which are filled as `lost`; three more were named by an earlier try alone, and are not.
+- A file's bytes in the database follow its path's length: these are 24 to 34 characters.

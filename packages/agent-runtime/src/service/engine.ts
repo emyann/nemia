@@ -83,6 +83,8 @@ import { a2aOps, holderSeamOf, servedOf, type Served, type SeamOps } from '../a2
 import { bodyVerbsOf } from './bodies.ts';
 import type { ForgetFailure, ForgetReport } from './forget.ts';
 import { keepingVerbsOf, type KeptRefused, type KeptReport } from './kept.ts';
+import type { RecordsFailure, RecordsReport, StrayReport } from './records.ts';
+import { transcriptGone } from './transcript-gone.ts';
 import type { CompactRefused, CompactReport } from './compact.ts';
 import { watchOf } from './watch.ts';
 import type { EndedRefused } from '../harness/detached/ended-refused.ts';
@@ -95,7 +97,9 @@ import {
   declarationOf,
   handleOf,
   isRemote,
+  isSpec,
   runnersOf,
+  specIn,
   optionsRefusalOf,
   type EngineIo,
   type EngineOptions,
@@ -110,8 +114,9 @@ import { fallbackOf, verbHarnessIn } from './verb-harness.ts';
 import { wordsOf } from './written-verb.ts';
 import { takersOf, type HarnessDeclared, type VerbHarness } from '../harness/declaration.ts';
 import { McpStateRefused, mcpStateVerbOf } from './mcp-state.ts';
-import { claudeSources, heldSources, tokensKept } from './mcp-refresh.ts';
+import { claudeSources, heldSources, homeSources, tokensKept } from './mcp-refresh.ts';
 import { claudeWatch } from '../harness/claude/handed.ts';
+import { signInWatch } from '../harness/handed.ts';
 import { claudeCredentialsHome } from '../harness/claude/folder.ts';
 import { claudeKeepsFile } from '../harness/claude/store.ts';
 import { harnessSignInVerbsOf, HarnessSignInRefused, type HarnessSignInState } from './harness-sign-in.ts';
@@ -196,10 +201,10 @@ export const listRefusalOf = (args: readonly unknown[]) => {
  * The engine's verbs, each an Effect with what refuses it on its error channel, a tagged error whose message says what to do
  * instead: `FileRefused`, `TickRefused`, `AdmitRefused`, `ListRefused`, `TranscriptRefused`, `OutputRefused`, `FollowRefused`,
  * `SayRefused`, `QuotaRefused`, `StopRefused` for `stop`, `InputRefused` for `answer` and `close`, `BodyRefused` for `sweep` and
- * `removeBody`, `ForgetRefused` for `forget`, `KeptRefused` for `kept`, `CompactRefused` for `compact`, and `DrainRefused` for
- * `drain`. `SayUnsent` is `say`'s failure that is not a refusal; a `JournalError` or a `RunnerError` is the store's or the harness's.
- * `refusalWords(verb)` words a refusal as `ae` says it. `watch`, `io` and `up` succeed at once: `watch` and `up` with a handle
- * that stops them.
+ * `removeBody`, `ForgetRefused` for `forget`, `KeptRefused` for `kept`, `RecordsRefused` for `removeRecords` and `strayRecords`,
+ * `CompactRefused` for `compact`, and `DrainRefused` for `drain`. `SayUnsent` is `say`'s failure that is not a refusal; a `JournalError`
+ * or a `RunnerError` is the store's or the harness's. `refusalWords(verb)` words a refusal as `ae` says it. `watch`, `io` and `up`
+ * succeed at once: `watch` and `up` with a handle that stops them.
  */
 export type EngineShape = {
   /**
@@ -378,8 +383,8 @@ export type EngineShape = {
    * given, to the session of the attempt in flight through the task's own harness, and then journalled as a
    * `said` entry — `at`, `attempt`, `text`, `after` — which is returned, and which `view` carries as `state.said`. `after` is
    * the last event the session's transcript held, read before the words go (`transcriptEndOf`): what the session writes of
-   * them comes after it in its transcript, whatever either clock reads. `options.by` is who says them, in the caller's words: it is
-   * journalled with them, and never read by `decide`.
+   * them comes after it in its transcript, whatever either clock reads. `options.by` is who says them, in the caller's words, and
+   * `options.actor` the same as the caller's own fields: both are journalled with them, and never read by `decide`.
    *
    * A task that has started no attempt has no session to hand them to, and they are kept for its first: journalled as a `said` with
    * `ahead: true`, for attempt 1, and held by the brief that attempt is spawned with, under `## Said before you started`, with who said
@@ -588,12 +593,36 @@ export type EngineShape = {
   /**
    * Forget the settled tasks `taskIds`: their journals, the files their harness keeps of each session, and their lines in the
    * feed, every cursor keeping its place. Without `{ yes: true }`, count what would go and remove nothing (`forgotten: false`). What
-   * a harness keeps of its own, a transcript or a remote party's Task, stays and is named in `left`; a body goes only by `sweep`.
+   * a harness keeps of its own, a transcript or a remote party's Task, stays and is named in `left`; given `{ records: true }`, the
+   * sessions' records go with them as `removeRecords` removes them, each said on its session's `records`. A body goes only by `sweep`.
    * Refused — `ForgetRefused`, nothing removed, every id asked first — for an argument other than a list of ids and nothing or
-   * `{ yes }`; a store with no `forget`; an id the store does not list; a journal that cannot be read; a task not settled; one
+   * `{ yes, records }`; a store with no `forget`; an id the store does not list; a journal that cannot be read; a task not settled; one
    * filed on a harness this engine does not have; and one whose harness still lists a session of it, or could not be read.
    */
-  readonly forget: (taskIds: readonly string[], options?: { yes?: boolean }) => Effect.Effect<ForgetReport, ForgetFailure>;
+  readonly forget: (
+    taskIds: readonly string[],
+    options?: { yes?: boolean; records?: boolean },
+  ) => Effect.Effect<ForgetReport, ForgetFailure>;
+  /**
+   * Remove what the harnesses recorded of the sessions the settled tasks `taskIds` ran and continued, and keep the tasks: their journals
+   * and their sessions' files stay, and each reads as it did but for its transcript, said `gone: 'removed'`. Without `{ yes: true }`,
+   * count what would go and remove nothing (`removed: false`). A record goes only from the harness folders the tasks were handed and the
+   * runtime's own: one in the machine user's own harness folder is left and named, as is one in no folder handed, one a task that has not
+   * let its records go still names, and one a journal that does not read might name. A second call finds nothing, and is no error.
+   * Refused, `RecordsRefused`, nothing removed, every id asked first: as `forget` refuses.
+   */
+  readonly removeRecords: (taskIds: readonly string[], options?: { yes?: boolean }) => Effect.Effect<RecordsReport, RecordsFailure>;
+  /**
+   * The records of sessions no task of the store names, under the harness folders `folders` and the runtime's own, and nowhere else: a
+   * folder that is the machine user's own is not looked in, and is named in `left`. With `{ yes: true }` each is removed but one that may
+   * be a session at work's, or a journal's that does not read; `sessions` narrows the ask to those ids, and one of them a task names is
+   * then said and left. A harness that keeps its records in no folder a task is handed has none to tell. Refused, `RecordsRefused`,
+   * nothing removed, for an argument it does not take.
+   */
+  readonly strayRecords: (
+    folders: readonly string[],
+    options?: { sessions?: readonly string[]; yes?: boolean },
+  ) => Effect.Effect<StrayReport, RecordsFailure>;
   /**
    * What is kept on the disk for the sessions this engine ran, in bytes, by task (`KeptReport`): each listed task's journal, the
    * bodies it is first to name, the files its harness keeps of its sessions, and the harness's own record of each session its
@@ -604,11 +633,12 @@ export type EngineShape = {
    */
   readonly kept: () => Effect.Effect<KeptReport, KeptRefused | JournalError>;
   /**
-   * Count the captures each harness keeps of its sessions whose worker has ended, with their bytes and what they would keep of the
-   * conversation's lines: only what the harness's readers read, as a capture is once its session ends (`RunnerOps.compact`); given
-   * `{ yes: true }`, rewrite them so, one at a time, and keep what was read of each anew. Each capture reads the same after as before,
-   * or is left whole and named, as is one at work, one no run file names and one its reader refuses; no journal, no final answer and
-   * no other file is written. A harness that keeps every capture whole is not asked. Refused — `CompactRefused`, nothing written — for
+   * Count the output each harness keeps of its sessions whose worker has ended, with its bytes and what it would take reduced: of a
+   * conversation's capture, only what the harness's readers read, and all of it once, the log and the order of its streams, as output is
+   * once its session ends (`RunnerOps.compact`); given `{ yes: true }`, reduce it so, one session at a time, and keep what was read of each
+   * capture anew. `logs`, `output` and `outputPage` answer after as before; what cannot be reduced so is left whole and named, as is output
+   * at work, output kept in parts, what no run file names and a capture its reader refuses. No journal, no final answer and no other
+   * file is written. A harness that keeps no session's output on this disk is not asked. Refused — `CompactRefused`, nothing written — for
    * an argument other than nothing or `{ yes }`.
    */
   readonly compact: (options?: { yes?: boolean }) => Effect.Effect<CompactReport, CompactRefused | RunnerError>;
@@ -1017,35 +1047,67 @@ const observedSince = (before: Record<string, ObserveCount>, now: Record<string,
 const wallAsked = Effect.suspend(() => (wallLast() === undefined ? Effect.asVoid(wallNow) : Effect.void));
 
 /**
+ * The harnesses of `harnesses` whose walled sessions have a home of their own, each by its name, as the engine runs it (`specIn`).
+ * @param harnesses The engine's harnesses, by name.
+ * @param harnessBin The folder each harness's program is looked for in first; undefined for none.
+ */
+const homedOf = (harnesses: Record<string, HarnessConfig>, harnessBin: string | undefined) =>
+  Object.entries(harnesses).flatMap(([name, h]) => {
+    const home = isSpec(h) ? specIn(h, harnessBin).home : undefined;
+    return home === undefined ? [] : [{ name, home }];
+  });
+
+/**
  * The backend that chooses at each start where a session runs, and the sessions Claude Code holds attached on it: the engine's other
  * runners are handed the same backend, but for a privileged harness's, which is handed the host's (`host`, `runnersOf`). The folder
  * Claude Code keeps every sign-in in is kept from each walled session, whatever its harness, asked at each start since the file may appear
- * while the engine runs (`claudeKeepsFile`).
+ * while the engine runs (`claudeKeepsFile`), and so is the host's own home of each harness whose sessions have one of theirs
+ * (`HarnessSpec.home`), which are answered too (`homed`).
  * @param options The engine's options: where its store is, the Claude Code it runs, the slice its scopes are made in and its `wall`.
+ * @param harnesses The engine's harnesses, by name.
  */
-const heldOf = (options: EngineOptions) => {
+const heldOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>) => {
+  const homed = homedOf(harnesses, options.harnessBin);
   const host = hostBackend({ cgroupParent: options.cgroupParent });
-  const denied = () => [...(options.wall?.denied ?? []), ...(claudeKeepsFile() ? [claudeCredentialsHome()] : [])];
+  const denied = () => [
+    ...(options.wall?.denied ?? []),
+    ...(claudeKeepsFile() ? [claudeCredentialsHome()] : []),
+    ...homed.map(({ home }) => home.host()),
+  ];
   const backend = chosenBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall, denied });
-  const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin: options.harnessBin });
-  return { backend, host, attached };
+  const { harnessBin, secrets } = options;
+  const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin, secrets });
+  return { backend, host, attached, homed };
+};
+
+/**
+ * `read`, the conversation of the task's attempt `last`, said gone where its record is and nothing may still write it (`transcriptGone`).
+ */
+const conversationOf = (heard: Transcript | null, nothing: Transcript, last: State['attempts'][number], state: State) => {
+  const { gone, ...read } = heard ?? nothing;
+  const said = transcriptGone({ found: gone === undefined, ended: last.nativeId !== null, letGo: state.recordsLetGoAt !== undefined });
+  return { ...read, ...(said === undefined ? {} : { gone: said }) } satisfies Transcript;
 };
 
 /**
  * What a tick keeps fresh for the tasks it viewed (`tokensKept`), in the engine's scope: the tokens the runtime holds and the copies of
- * Claude Code's own sign-ins, whose file is watched from the first copy handed on (`claudeWatch`).
+ * the sign-ins of Claude Code and of each harness whose sessions have a home of their own, whose files are watched from the first copy
+ * handed on (`signInWatch`).
  * @param options The engine's options: where its store is and the Claude Code it runs.
  * @param harnesses The engine's harnesses, by name: which of a task's runs on Claude Code.
+ * @param homed Those whose sessions have a home of their own.
  * @param fallback The harness a task that names none runs on.
  */
-const keepingOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>, fallback: string) =>
+const keepingOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>, homed: ReturnType<typeof homedOf>, fallback: string) =>
   Effect.gen(function* () {
     const { root, claudeExecutable: executable, harnessBin } = options;
     const isClaude = (harness: string | undefined) => own(harnesses, harness ?? fallback) === 'claude';
     const [held, claudes] = [heldSources(root), claudeSources({ root, executable, harnessBin }, isClaude)] as const;
-    const watched = yield* claudeWatch(root);
-    const keep = tokensKept(yield* Effect.scope, (views) => [...held(views), ...claudes(views)]);
-    return (views: Parameters<typeof keep>[0]) => Effect.andThen(watched, keep(views));
+    const copies = homed.map(({ name, home }) => ({ name, copy: home.signIn(root) }));
+    const homes = copies.map(({ name, copy }) => homeSources(copy, (harness) => (harness ?? fallback) === name));
+    const watches = [yield* claudeWatch(root), ...(yield* Effect.forEach(copies, ({ copy }) => signInWatch(copy.watched)))];
+    const keep = tokensKept(yield* Effect.scope, (views) => [held, claudes, ...homes].flatMap((sources) => sources(views)));
+    return (views: Parameters<typeof keep>[0]) => Effect.andThen(Effect.all(watches, { discard: true }), keep(views));
   });
 
 /**
@@ -1090,7 +1152,7 @@ const make = (options: EngineOptions) =>
     const observed: Record<string, ObserveCount> = {};
     const counted = countedInto(observed);
     const observedNow = () => copyOf(observed);
-    const { backend, host, attached } = heldOf(options);
+    const { backend, host, attached, homed } = heldOf(options, harnesses);
     const made = runnersOf(harnesses, { ...options, root, attached, backend, host });
     const runners = Object.fromEntries(Object.entries(made).map(seamOf(harnesses, events, counted, options)));
     const byName = harnessedOf(harnesses, runners);
@@ -1113,7 +1175,7 @@ const make = (options: EngineOptions) =>
     });
 
     const pass = go(Effect.andThen(wallAsked, tick())).pipe(Effect.catchTag('TickMemoDiverged', (e) => Effect.die(e)));
-    const tickVerb = tickVerbOf(pass, observedNow, yield* keepingOf(options, harnesses, fallback));
+    const tickVerb = tickVerbOf(pass, observedNow, yield* keepingOf(options, harnesses, homed, fallback));
 
     const transcriptVerb = Effect.fn('Engine.transcript')(function* (taskId: string, after?: TranscriptCursor, asked: Asked = {}) {
       const refuse = (reason: RefusalReason, message: string) => Effect.fail(new TranscriptRefused({ reason, message }));
@@ -1137,7 +1199,7 @@ const make = (options: EngineOptions) =>
       const nothing: Transcript = { events: [], cursor: after ?? start };
       const last = yield* attemptAsked(state.attempts, asked.attempt);
       if (!last) return nothing;
-      return (yield* go(transcriptOf(nameFor(taskId, last.n), after === start ? undefined : after))) ?? nothing;
+      return conversationOf(yield* go(transcriptOf(nameFor(taskId, last.n), after === start ? undefined : after)), nothing, last, state);
     });
 
     const answerVerb = Effect.fn('Engine.answer')(function* (taskId: string, text: string, options: AnswerOptions = {}) {

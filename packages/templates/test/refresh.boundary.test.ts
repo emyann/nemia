@@ -16,8 +16,10 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { scratch } from 'test-kit/scratch';
 import { commandsOf, gitIn, tip as tipIn } from './origin.ts';
 import {
   BASE_RULE,
@@ -26,6 +28,7 @@ import {
   type World,
   HELD_WORDS,
   asked,
+  commit,
   listed,
   parents,
   pass,
@@ -36,7 +39,9 @@ import {
 } from './land.ts';
 import { SEND_BACKS as SENT_BACKS } from '../programs/landing/land-write.ts';
 import type { Nemia } from '@nemia/sdk';
-import { within } from '../programs/landing/command.ts';
+import { run as started } from '../programs/landing/command.ts';
+import { within } from '../programs/landing/here.ts';
+import { linkedIn } from '../programs/landing/links.ts';
 import { forwarded } from '../programs/landing/send-back.ts';
 
 /** What a pass did. */
@@ -145,6 +150,36 @@ test('a clean merge the command changes nothing of is pushed: CI judges the tree
   assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head, clean: true, merging: false });
 });
 
+test("a base that moves while the refresh runs is no difference of this run's: the base merged is pushed, and landed merges in the moved one", () => {
+  const w = world('clean');
+  const theirs = commit(w.repo, { 'd.ts': 'export const d = 4;\n' }, 'a landing beside this one');
+  gitIn(w.repo, 'reset', '-q', '--hard', w.moved);
+  const beside = given(`${commands(w).nothing} && git push -q origin ${theirs}:refs/heads/main && git fetch -q origin`);
+  const r = turn(w, beside);
+  assert.equal(tipIn(w.bare, 'main'), theirs, 'the base moved after it was merged');
+  assert.deepEqual(stateOf(r), ['True', 'Refreshed'], written(r).message);
+  const head = tipIn(w.bare, RESULT)!;
+  assert.deepEqual(parents(w.repo, head), [w.runs[RUN].tip, w.moved], 'the base as it was at the merge');
+
+  const passed = { status: 'True' as const };
+  const { run } = w.runs[RUN];
+  const runs = [served(RUN, { repo: w.repo, workspace: run, startedAt: '2026-11-27T10:00:00Z', land: { turn: passed, ci: passed } })];
+  const green = JSON.stringify({ statusCheckRollup: [{ name: 'ci', status: 'COMPLETED', conclusion: 'SUCCESS' }] });
+  const next = pass(
+    runs,
+    [BASE_RULE, { when: 'statusCheckRollup', out: green }, { when: 'pr list', out: JSON.stringify([listed(RUN, head)]) }],
+    beside,
+  );
+  assert.equal(next.code, 0, next.err);
+  assert.deepEqual(
+    next.written.map((it) => [it.name, it.status, it.reason]),
+    [['landed', 'Unknown', 'Refreshed']],
+  );
+  assert.ok(next.written[0].message.includes('moved'), next.written[0].message);
+  assert.deepEqual(parents(w.repo, tipIn(w.bare, RESULT)!), [head, theirs], 'the moved base merged into the head pushed');
+  assert.equal(asked(next.calls, 'pr', 'merge').length, 0, 'ci judges the new head first');
+});
+
 test('REFUSED: a conflict outside the derived paths, a command that writes outside them, and one that fails; nothing pushed', () => {
   const other = world('other');
   untouched(other, turn(other, { ...given(commands(other).cut), merges: SENT_BACKS }));
@@ -207,7 +242,7 @@ test('the checkout is asked how it stands without entering a repository inside i
   fs.appendFileSync(path.join(nested, '.git', 'config'), `${configured}${filter}`);
   fs.writeFileSync(path.join(nested, '.git', 'info', 'attributes'), '* filter=planted\n');
   fs.writeFileSync(path.join(nested, 'x'), 'y\n');
-  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f' };
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => {} };
   const said = await within(at, async () => await forwarded(w.repo, 'main'));
   assert.ok(said.includes('is fast-forwarded to'));
   assert.ok(!fs.existsSync(ran), 'nothing its configuration names ran');
@@ -249,6 +284,124 @@ test('REFUSED: a run worktree that holds a repository of its own, named, and not
   assert.deepEqual([...stateOf(r), written(r).unblock], ['False', 'RefreshRefused', 'person']);
   assert.ok(written(r).message.includes(nested), written(r).message);
   assert.equal(tipIn(w.bare, RESULT), tip, 'nothing is pushed');
+});
+
+/** Another branch at the run's reviewed tip, which a ref of the run may be made to lead to. */
+const OTHER = 'other';
+
+/**
+ * What a run's branch, or its worktree's `HEAD`, is made to be, in the shell of its worktree. With the `HEAD` elsewhere the branch is
+ * its own still, so the next pass refreshes it in a scratch worktree.
+ */
+const LED = {
+  'the branch another name of the branch': `git symbolic-ref refs/heads/${RESULT} refs/heads/${OTHER}`,
+  'the branch a link to the branch': `shared=$(git rev-parse --path-format=absolute --git-common-dir) && ln -sfn "$shared/refs/heads/${OTHER}" "$shared/refs/heads/${RESULT}"`,
+  'the worktree on the branch': `git symbolic-ref HEAD refs/heads/${OTHER}`,
+};
+
+test("REFUSED: a refresh of a run's branch made to lead to another, before it or by what it runs: the other is unmoved, nothing pushed", () => {
+  for (const [led, line] of Object.entries(LED)) {
+    const w = world('derived');
+    const { tip } = w.runs[RUN];
+    gitIn(w.repo, 'branch', OTHER, tip);
+    const r = turn(w, given(`${commands(w).cut} && ${line}`));
+    assert.deepEqual([...stateOf(r), written(r).unblock], ['False', 'RefreshRefused', 'person'], led);
+    assert.ok(fs.existsSync(w.marker), `${led}: made by the refresh`);
+    assert.deepEqual([tipIn(w.repo, OTHER), tipIn(w.bare, RESULT)], [tip, tip], led);
+    assert.ok(commandsOf(written(r)).includes('nemia retry r-1 land --recheck'), led);
+
+    fs.rmSync(w.marker);
+    const again = turn(w, given(commands(w).cut));
+    assert.equal(tipIn(w.repo, OTHER), tip, led);
+    const aside = led === 'the worktree on the branch';
+    const next: Record<keyof typeof LED, unknown[]> = {
+      'the branch another name of the branch': ['False', 'RefreshRefused', false],
+      'the branch a link to the branch': ['Unknown', 'NotRun', false],
+      'the worktree on the branch': ['True', 'Refreshed', true],
+    };
+    assert.deepEqual([...stateOf(again), fs.existsSync(w.marker)], next[led as keyof typeof LED], led);
+
+    const mends = [...JSON.parse(JSON.stringify(written(r).remedies))[0].hint.matchAll(/run `([^`]*)`/gi)];
+    assert.ok(mends.length, JSON.stringify(written(r).remedies));
+    for (const [, mend] of mends) execFileSync('sh', ['-c', mend]);
+    assert.equal(stands(w.runs[RUN].run).branch, RESULT, `${led}: its worktree is on it again`);
+    if (!aside) assert.deepEqual(stateOf(turn(w, given(commands(w).cut))), ['True', 'Refreshed'], `${led}: typed as it says, it lands`);
+    assert.equal(tipIn(w.repo, OTHER), tip, led);
+  }
+});
+
+test("REFUSED: a fetch while the remote's branches are a link to the repository's own: the base here is unmoved, and the checkout is left", async () => {
+  const w = world('derived');
+  gitIn(w.repo, 'reset', '-q', '--hard', 'main~1');
+  const base = tipIn(w.repo, 'main');
+  assert.notEqual(base, w.moved, 'a fetch would move it');
+  const remote = path.join(w.repo, '.git', 'refs', 'remotes', 'origin');
+  fs.rmSync(remote, { recursive: true, force: true });
+  fs.symlinkSync(path.join(w.repo, '.git', 'refs', 'heads'), remote);
+  const r = turn(w, given(commands(w).cut));
+  assert.ok(`${r.err}${JSON.stringify(r.written)}`.includes(remote), `the link is named: ${r.err}${JSON.stringify(r.written)}`);
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => undefined };
+  assert.ok((await within(at, async () => await forwarded(w.repo, 'main'))).includes(remote));
+  assert.deepEqual([tipIn(w.repo, 'main'), tipIn(w.bare, RESULT), fs.existsSync(w.marker)], [base, w.runs[RUN].tip, false]);
+});
+
+test('REFUSED: a landing over a link a session left where git writes: nothing goes through it or is pushed, and typed as it says, it lands', () => {
+  for (const name of [`logs/refs/heads/${RESULT}`, 'FETCH_HEAD']) {
+    const w = world('derived');
+    const outside = path.join(fs.realpathSync(scratch('landing-outside-')), 'outside');
+    fs.writeFileSync(outside, 'mine\n');
+    const link = path.join(fs.realpathSync(w.repo), '.git', name);
+    fs.rmSync(link, { force: true });
+    fs.symlinkSync(outside, link);
+    const r = turn(w, given(commands(w).cut));
+    assert.equal(fs.readFileSync(outside, 'utf8'), 'mine\n', `written through ${name}`);
+    assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
+    const { message } = written(r);
+    assert.deepEqual([...stateOf(r), message.includes(`rm '${link}'`)], ['Unknown', 'NotRun', true], message);
+    fs.rmSync(link);
+    assert.deepEqual(stateOf(turn(w, given(commands(w).cut))), ['True', 'Refreshed'], name);
+  }
+});
+
+test('REFUSED: a landing in a worktree whose HEAD is a link: typed as it says, the worktree is on its branch and it lands', () => {
+  const w = world('derived');
+  const head = gitIn(w.runs[RUN].run, 'rev-parse', '--path-format=absolute', '--git-path', 'HEAD').trim();
+  fs.rmSync(head);
+  fs.symlinkSync(`refs/heads/${RESULT}`, head);
+  const { message } = written(turn(w, given(commands(w).cut)));
+  const line = /run `([^`]*)`/i.exec(message)?.[1];
+  assert.ok(line, message);
+  execFileSync('sh', ['-c', line.replace('<its branch>', RESULT)]);
+  assert.equal(fs.lstatSync(head).isSymbolicLink(), false);
+  assert.deepEqual(stateOf(turn(w, given(commands(w).cut))), ['True', 'Refreshed']);
+});
+
+test('REFUSED: a commit where HEAD leads to the branch through another ref, over a link at the log of either', async () => {
+  for (const linked of ['refs/remotes/origin/x', `refs/heads/${RESULT}`]) {
+    const w = world('derived');
+    const shared = path.join(fs.realpathSync(w.repo), '.git');
+    const own = gitIn(w.runs[RUN].run, 'rev-parse', '--absolute-git-dir').trim();
+    fs.writeFileSync(path.join(own, 'HEAD'), 'ref: refs/remotes/origin/x\n');
+    fs.mkdirSync(path.join(shared, 'refs/remotes/origin'), { recursive: true });
+    fs.writeFileSync(path.join(shared, 'refs/remotes/origin/x'), `ref: refs/heads/${RESULT}\n`);
+    assert.equal(await linkedIn({ shared, own }, ['commit']), undefined);
+    const log = path.join(shared, 'logs', linked);
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    fs.rmSync(log, { force: true });
+    fs.symlinkSync(path.join(shared, '..', 'outside'), log);
+    assert.deepEqual(await linkedIn({ shared, own }, ['commit']), { file: log, is: 'link' });
+  }
+});
+
+test('git started here packs no branch when it tidies up, by either way it has to, whatever the repository asks', async () => {
+  const w = world('held');
+  for (const key of ['gc.packRefs', 'maintenance.pack-refs.enabled']) gitIn(w.repo, 'config', key, 'true');
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => undefined };
+  for (const tidy of [['gc'], ['maintenance', 'run']]) {
+    const ran = await within(at, async () => await started('git', [...tidy, '--quiet']));
+    assert.equal(ran.status, 0, ran.err);
+    assert.ok(fs.existsSync(path.join(w.repo, '.git', 'refs', 'heads', 'main')), `${tidy.join(' ')} leaves the branch in its own file`);
+  }
 });
 
 test("the factory's install runs on the merged tree before the refresh, which reads what it installed", () => {

@@ -27,7 +27,8 @@ export const NoCloseout: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await expect(viewDrawn(canvasElement)).toBe('state');
     await expect(canvasElement.querySelector('[data-step-main]'), 'nothing to say takes no room').not.toBeVisible();
-    await expect(canvas.queryByRole('link', { name: 'Open the session' }), 'no session is filed yet').toBeNull();
+    const session = canvas.getByRole('link', { name: 'Open the session' });
+    await expect(session, 'words are kept for it there').toHaveAttribute('href', expect.stringMatching(/\/steps\/implement\/session$/));
     await expect(canvasElement.querySelector('[data-plate-side="out"] [data-chip]')).toBeNull();
     await userEvent.click(canvas.getByRole('radio', { name: /spec/ }));
     await waitFor(() => expect(lineOver(canvasElement)).toContain('from design'));

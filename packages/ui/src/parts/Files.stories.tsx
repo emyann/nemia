@@ -62,7 +62,7 @@ export const Read: Story = {
     await expect(canvas.getByText('1 change · 3 pictures · 2 texts')).toBeVisible();
     await expect(canvasElement.querySelector('[data-answer]')).toBeNull();
     await expect(canvas.getByRole('link', { name: 'trace.zip · 2.3 MB' })).toHaveAttribute('target', '_blank');
-    await expect(canvasElement.querySelector('[data-artifact="pruned"]')).toHaveTextContent('old/shot.png — pruned');
+    await expect(canvasElement.querySelector('[data-artifact="removed"]')).toHaveTextContent('Removed · 3.4 MB');
     await expect(canvasElement.querySelector('[data-artifact="path"]')).toHaveTextContent('RESPONSE.md');
     await fits(canvasElement);
   },

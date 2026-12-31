@@ -267,7 +267,7 @@ export const userToken = (name: string, user: string, role?: string, home: strin
 
 /** What a refusal's `Status` says beside its message (`details`), read off a JSON body of any type. */
 export const detailsOf = (body: unknown) =>
-  (body as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean; pruned?: string } } | null)
+  (body as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean; state?: string } } | null)
     ?.details;
 
 /** The first cause of a refusal's `Status`, the one a caller switches on, read off a JSON body of any type. */

@@ -61,9 +61,17 @@ export type WrapFile = { readonly path: string; readonly write?: true };
 
 /**
  * @public What a backend puts in front of the harness's own command (not the worker's): the harness's command and arguments and the
- * files the runner named for it, answered as the command and arguments to spawn instead. Throws the words of a refusal.
+ * files the runner named for it, answered as the command and arguments to spawn instead, and the variables the wall adds (`env`), which
+ * the runner lays over the command's own: a backend leaves out the one its task names itself. `temp` is the session's own temp folder
+ * where the backend made one, absent where its wall has a private `/tmp`: the runner asks the harness which variables of its own name it
+ * (`HarnessSpec.tempEnv`). Throws the words of a refusal.
  */
-export type Wrap = (p: { cmd: string; args: string[]; files?: readonly WrapFile[] }) => { cmd: string; args: string[] };
+export type Wrap = (p: { cmd: string; args: string[]; files?: readonly WrapFile[] }) => {
+  cmd: string;
+  args: string[];
+  env?: Record<string, string>;
+  temp?: string;
+};
 
 /**
  * @public What a backend places a request as: the argv of its scope (empty for none) and a memory limit's bytes, the wrap of the harness's

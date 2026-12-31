@@ -28,10 +28,13 @@
 import { Effect, Schema } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
-import { claudeReads } from './folder.ts';
-import { claudeHandedOn } from './handed.ts';
-import { claudeFolderReady, claudeTakenBack, leftRecordOf, recordsTaken } from './taken.ts';
-import { attachedRecordOf, everyRun, filesOf, isOpen, readRun } from './attached-file.ts';
+import { claudeFolderOf, claudeReads, claudeTempEnv } from './folder.ts';
+import { claudeHandedOn, claudeRuntimeFolder } from './handed.ts';
+import { setsFolderVariable } from '../args.ts';
+import { resumeGoneWords } from '../records.ts';
+import { claudeFolderReady, claudeTakenBack, recordsTaken } from './taken.ts';
+import { runRecordOf, withRecordsTaken } from '../detached/own-home.ts';
+import { attachedRecordOf, everyRun, filesOf, foldersOfRun, isOpen, readRun } from './attached-file.ts';
 import { fileURLToPath } from 'node:url';
 import type { Sighting } from '../../core/index.ts';
 import { claudeModels } from './models.ts';
@@ -51,7 +54,7 @@ import {
 } from '../detached/detached.ts';
 import { readJobHold, type JobHold } from './job-hold.ts';
 import { sessionDrainFile, sessionDrainFolder, sessionDrainOf } from '../../core/engine/drain.ts';
-import { claudeTranscriptEvents, claudeTranscriptFile, claudeTranscriptRecords, claudeTranscriptSpent } from './transcript.ts';
+import { claudeTranscriptEvents, claudeTranscriptFile, claudeRecords, claudeTranscriptSpent } from './transcript.ts';
 import { CLAUDE_CONTEXT_TOKENS, CLAUDE_DECLARATION, bridgeAsked, claudeRefuses } from './vocabulary.ts';
 import { claudePartials, claudeStreamKept, claudeStreamOutput } from '../detached/output.ts';
 import { ownBytesOf } from '../../core/own-bytes.ts';
@@ -185,6 +188,8 @@ export const CLAUDE_JOB_BIN = path.join(path.dirname(fileURLToPath(import.meta.u
  *   names a Claude Code (`claudeJobSpec`'s `executable`) or its `prepare` found one in `harnessBin` (`io.program`), and nothing
  *   else: the session's own environment — the task's `env`, `CLAUDE_JOB_ENV` and its telemetry — is laid by `attachedOptions` on
  *   `Options.env` inside the bin, and leaving it here would stamp the engine's own child with the session's telemetry.
+ * - `tempEnv`: the wall's temp folder named to Claude Code for its own temp files (`claudeTempEnv`), on the bin's environment, which
+ *   `attachedOptions` lays the session's from.
  * - `needsRequest`: the bin is handed the spawn request whole, which no argv could carry.
  * - `input.line`: a user message; the session is the job's own, so it names none.
  * - `input.closesOn`: its result, the line after which the bin reads nothing more; a producer prints its `type` far
@@ -213,6 +218,7 @@ export const claudeJobSpec = (executable?: string, hold?: JobHoldOptions, signIn
   ({
     name: 'claude',
     reads: claudeReads,
+    tempEnv: claudeTempEnv,
     command: (_r, io) => {
       const requestFile = io?.requestFile;
       if (requestFile === undefined)
@@ -235,7 +241,11 @@ export const claudeJobSpec = (executable?: string, hold?: JobHoldOptions, signIn
     transcript: {
       file: claudeTranscriptFile,
       events: claudeTranscriptEvents,
-      records: claudeTranscriptRecords,
+      records: {
+        ...claudeRecords,
+        ours: claudeRuntimeFolder,
+        ...(hold ? { heldFolder: (name: string) => foldersOfRun(readRun(filesOf(hold.root, name).run)).sessionFolder } : {}),
+      },
       spent: claudeTranscriptSpent,
     },
     streams: true,
@@ -373,38 +383,34 @@ const withHeardFiles = (job: RunnerOps, spec: HarnessSpec, root: string) =>
       ),
   }) satisfies RunnerOps as RunnerOps;
 
-/** What the ended job whose run file is `run` left for the host to take back (`leftRecordOf`). */
-const jobRecordOf = (run: ReturnType<typeof endedRun>) => run && leftRecordOf(run, run.nativeId, run.resumeFrom);
-
-/**
- * The jobs' runner `job`, its release taking the job's conversation back into the host's folder and removing the job's own
- * (`claudeTakenBack`), once the inner release has: nothing of the job runs any more then. A job still at work, which a release leaves
- * alone, is left whole.
- */
-const withRecordsTaken = (job: RunnerOps, spec: HarnessSpec, root: string) =>
-  ({
-    ...job,
-    release: (session, task) =>
-      verbOf(job, 'release')(session, task).pipe(
-        Effect.tap(() =>
-          Effect.suspend(() => claudeTakenBack('release', session.sessionId, jobRecordOf(endedRun(spec, root, session.sessionId)))),
-        ),
-      ),
-  }) satisfies RunnerOps as RunnerOps;
-
 /**
  * The conversation `resumeFrom` copied into the host's folder from each run that ended under it and was not released yet, so a session
  * that resumes it now finds all of it. The run's own folder stays for its release.
  */
 const copiedBefore = (spec: HarnessSpec, root: string, resumeFrom: string) => {
   const held = [...everyRun(root).values()].filter((run) => run.sessionId === resumeFrom && !isOpen(run.state));
-  const left = [...endedRunsOf(spec, root, resumeFrom).map(jobRecordOf), ...held.map(attachedRecordOf)];
+  const left = [...endedRunsOf(spec, root, resumeFrom).map(runRecordOf), ...held.map(attachedRecordOf)];
   for (const record of left) if (record !== undefined) recordsTaken(record, true);
 };
 
 /**
+ * Refuses the spawn `r` where it continues a session no folder of its keeps a transcript of: removed, or never written here. Not asked of
+ * a task whose own `env` names its config folder, which this runtime does not look in.
+ */
+const refuseGone = (r: SpawnRequest) => {
+  if (r.resumeFrom === undefined || setsFolderVariable(r.config, 'CLAUDE_CONFIG_DIR')) return;
+  const harnessFolder = r.config?.harnessFolder;
+  if (claudeTranscriptFile(r.resumeFrom, { sessionFolder: r.sessionFolder, harnessFolder })) return;
+  throw new RunnerError({
+    verb: 'spawn',
+    message: resumeGoneWords('Claude Code', r.resumeFrom, claudeFolderOf(harnessFolder)),
+    refused: true,
+  });
+};
+
+/**
  * Forgetting a session of the runner `ops`: its conversation taken back first, unless `dry`, where no release had; and beside what the
- * jobs' runner removes, a held session's own folder, once it has ended.
+ * jobs' runner removes, the session's temp folder among it, a held session's own folder, once it has ended.
  */
 const forgetOf = (ops: RunnerOps, spec: HarnessSpec, root: string) =>
   ((session, { dry }) =>
@@ -412,7 +418,7 @@ const forgetOf = (ops: RunnerOps, spec: HarnessSpec, root: string) =>
       const { run, own } = filesOf(root, session.name);
       const held = readRun(run);
       const ended = held !== undefined && isOpen(held.state) ? undefined : held;
-      const left = ended === undefined ? jobRecordOf(endedRun(spec, root, session.name)) : attachedRecordOf(ended);
+      const left = ended === undefined ? runRecordOf(endedRun(spec, root, session.name)) : attachedRecordOf(ended);
       if (!dry) yield* claudeTakenBack('forget', session.name, left);
       const gone = yield* verbOf(ops, 'forget')(session, { dry });
       const beside = yield* forgetFiles(spec.name, ended === undefined ? [] : [own], () => [], dry);
@@ -430,13 +436,18 @@ const verbOf = <K extends keyof RunnerOps>(ops: RunnerOps, verb: K) => {
   return given;
 };
 
-/** The refusal of a spawn whose copies of Claude Code's sign-ins could not be written under `root`: nothing was started. */
+/**
+ * The refusal of a spawn whose copies of Claude Code's sign-ins could not be written under `root`, or the refusal it was given: nothing
+ * was started.
+ */
 const unhanded = (root: string) => (cause: unknown) =>
-  new RunnerError({
-    verb: 'spawn',
-    message: `what a walled Claude Code session is started with, the copies of its sign-ins and the conversation it resumes, could not be written under ${root}: ${cause instanceof Error ? cause.message : String(cause)}. Make that path a folder the engine can write, then start it again.`,
-    ...(refusedOsError(cause) ? { refused: true } : {}),
-  });
+  cause instanceof RunnerError && cause.refused
+    ? cause
+    : new RunnerError({
+        verb: 'spawn',
+        message: `what a walled Claude Code session is started with, the copies of its sign-ins and the conversation it resumes, could not be written under ${root}: ${cause instanceof Error ? cause.message : String(cause)}. Make that path a folder the engine can write, then start it again.`,
+        ...(refusedOsError(cause) ? { refused: true } : {}),
+      });
 
 /**
  * Claude Code's runner: each task a job (`claudeJobSpec`), on its own process, held by the store's sessions' drain, whether or not this
@@ -465,14 +476,16 @@ export const claudeCodeOps = (options: ClaudeOptions, attached?: Attached) => {
     options.harnessBin,
   );
   const scoped = options.backend ? { backend: options.backend } : {};
-  const jobs = withRecordsTaken(detachedOps(spec, root, scoped), spec, root);
+  const jobs = withRecordsTaken(detachedOps(spec, root, scoped), spec, root, claudeTakenBack);
   const plain = withHeardFiles(withHoldFiles(withBridgeFiles(jobs, root), spec, root), spec, root);
   const job = attached ? withAttached(plain, attached) : plain;
   const plainFind = detachedFind(spec, root);
   const handedOn = claudeHandedOn(options.backend, { root, executable: options.claudeExecutable, harnessBin: options.harnessBin });
   const handed = async (r: SpawnRequest) => {
     if (r.resumeFrom !== undefined) copiedBefore(spec, root, r.resumeFrom);
-    return handedOn(r);
+    const given = await handedOn(r);
+    refuseGone(given);
+    return given;
   };
   return {
     ...job,

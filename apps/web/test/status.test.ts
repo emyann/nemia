@@ -467,7 +467,7 @@ describe('STEP_FACTS: one row for each state says who it waits on, where the res
       assert.equal(facts.stands === 'yours', facts.waits !== null, state);
       assert.equal(PERSON[state].tag !== null, facts.waits === 'gate' || facts.waits === 'retry', state);
       if (facts.answers !== null) assert.notEqual(facts.waits, null, state);
-      if (facts.say === 'open') assert.ok(isLive(state) || state === 'waiting' || state === 'queued', state);
+      if (facts.say === 'open') assert.ok(isLive(state) || ['waiting', 'waiting-for-slot', 'queued'].includes(state), state);
     }
   });
   test('a failed check waits on you and is drawn as work to try again; a parked session stands as paused and says so', () => {

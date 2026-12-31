@@ -10,15 +10,16 @@
  *
  * What it is given (`WallGiven`), every path absolute and resolved:
  * - `cwd`: the session's own folder, written;
- * - `mounts`: the task's mounts, each at its mode;
- * - `writes`: what the harness writes of its own (its configuration folder, the run's own folder, the temp folder where the platform has
- *   no private one), each as it is named, never widened to the folder around it;
+ * - `mounts`: the task's mounts, each at its mode, and where this machine has it (`from`) where that is not its path in the session;
+ * - `writes`: what the harness writes of its own (its configuration folder, the run's own folder, the session's own temp folder where the
+ *   platform gives it no private `/tmp`), each as it is named, never widened to the folder around it;
  * - `reads`: what it reads besides (the system's folders, the folders of `PATH` and of the program it runs, the folders of a remote MCP
  *   server's token and of the login's copy, the engine's `wall.reads`);
- * - `denied`: the folders no grant may hold whole: the home, the runtime's store, the engine's `wall.denied`, and the folder
- *   Claude Code keeps every sign-in in, which a session is handed copies out of.
+ * - `denied`: the folders no grant may hold whole: the home, the runtime's store, the engine's `wall.denied`, the folder
+ *   Claude Code keeps every sign-in in, which a session is handed copies out of, and the user's temp folder where the session's own lies
+ *   inside it.
  *
- * Two laws are proved (`wallOfSpec`). The nine others are kept as `wallOfTestedSpec`, which no function takes, and held by rows of
+ * Three laws are proved (`wallOfSpec`). The ten others are kept as `wallOfTestedSpec`, which no function takes, and held by rows of
  * `src/harness/wall.test.ts`: the solver ran out of work on the prefix test of paths at its default budget.
  *
  * A grant may lie inside a denied folder (the session's worktree inside the store): what is refused is a grant that holds one. The
@@ -27,8 +28,11 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** One mount as the wall reads it: its path and whether the session may only read it. */
-export type WallMount = { readonly path: string; readonly readOnly: boolean };
+/**
+ * One mount as the wall reads it: its path in the session, whether the session may only read it, and `from`, where this machine has it.
+ * Absent: at the same path.
+ */
+export type WallMount = { readonly path: string; readonly readOnly: boolean; readonly from?: string | undefined };
 
 /** What a wall is given to judge one session's reach of the disk. */
 export type WallGiven = {
@@ -42,8 +46,8 @@ export type WallGiven = {
 /** How one path is given back to a walled session: to read alone, or to read and write. */
 export type GrantMode = 'read' | 'write';
 
-/** One path given back to a walled session, at its mode. */
-export type Grant = { readonly path: string; readonly mode: GrantMode };
+/** One path given back to a walled session, at its mode, and where this machine has it (`from`) where that is another path. */
+export type Grant = { readonly path: string; readonly mode: GrantMode; readonly from?: string | undefined };
 
 /**
  * The wall of one session: its grants, parents first; or its refusal, naming the folder it was given (`path`: its `cwd`, a mount or a
@@ -62,8 +66,8 @@ const holds = (a: string, b: string) => a === b || b.startsWith(a === '/' ? '/' 
 /** Whether `p` holds any of the denied folders. */
 const holdsDenied = (g: WallGiven, p: string) => g.denied.some((d) => holds(p, d));
 
-/** The folders the session was handed, whose holding a denied folder refuses it: its own, each mount's and each write. */
-const handed = (g: WallGiven) => [g.cwd, ...g.mounts.map((m) => m.path), ...g.writes];
+/** The folders the session was handed, whose holding a denied folder refuses it: its own, each mount's, there and here, and each write. */
+const handed = (g: WallGiven) => [g.cwd, ...g.mounts.map((m) => m.path), ...g.mounts.map((m) => m.from ?? m.path), ...g.writes];
 
 /** Whether any folder the session was handed holds a denied one. */
 const refusedHere = (g: WallGiven) => handed(g).some((p) => holdsDenied(g, p));
@@ -80,14 +84,14 @@ const given = (g: WallGiven, p: string) => p === g.cwd || mounted(g, p) || g.wri
 /** Every path given absolute, and no path mounted twice (`mountsRefusalOf` refuses it before a task is journalled). */
 const wellGiven = (g: WallGiven) =>
   absolute(g.cwd) &&
-  g.mounts.every((m) => absolute(m.path)) &&
+  g.mounts.every((m) => absolute(m.path) && absolute(m.from ?? m.path)) &&
   g.writes.every(absolute) &&
   g.reads.every(absolute) &&
   g.denied.every(absolute) &&
   g.mounts.every((m, i) => g.mounts.findIndex((n) => n.path === m.path) === i);
 
 /**
- * The two laws the verifier proves. `open` leaves the plan's kind and its modes unpinned here, since the laws that pin them are the ones
+ * The three laws the verifier proves. `open` leaves the plan's kind and its modes unpinned here, since the laws that pin them are the ones
  * the solver runs out of work on (`wallOfTestedSpec`).
  */
 const wallOfSpec = spec<(given: WallGiven) => WallPlan>({
@@ -98,6 +102,13 @@ const wallOfSpec = spec<(given: WallGiven) => WallPlan>({
       description: 'A wall gives back no path it was not given',
       condition: ({ input: [g], output }) => (output.kind === 'walled' ? output.grants.every((x) => given(g, x.path)) : true),
     },
+    fromNowhereElse: {
+      description: 'No path of a session is given from another place of this machine, unless a mount of that path says that place',
+      condition: ({ input: [g], output }) =>
+        output.kind === 'walled'
+          ? output.grants.every((x) => (x.from === undefined ? true : g.mounts.some((m) => m.path === x.path && m.from === x.from)))
+          : true,
+    },
     eachPathOnce: {
       description: 'A path is given back once, at one mode, so no two grants of it can disagree',
       condition: ({ output }) =>
@@ -106,7 +117,7 @@ const wallOfSpec = spec<(given: WallGiven) => WallPlan>({
   },
 });
 /**
- * The nine laws of `wallOf` that tsverify leaves `unknown` (out of work on the prefix test of paths), held by rows of
+ * The ten laws of `wallOf` that tsverify leaves `unknown` (out of work on the prefix test of paths), held by rows of
  * `src/harness/wall.test.ts` and not by the verifier. No function takes an `Implementation` of them; the tests run the real function.
  */
 export const wallOfTestedSpec = spec<(given: WallGiven) => WallPlan>({
@@ -133,6 +144,11 @@ export const wallOfTestedSpec = spec<(given: WallGiven) => WallPlan>({
       description: 'Each mount is given back at its mode: a read-only mount to read alone, any other to write',
       condition: ({ input: [g], output }) =>
         output.kind === 'walled' ? g.mounts.every((m) => granted(output.grants, m.path, m.readOnly ? 'read' : 'write')) : true,
+    },
+    eachMountFromWhereItSaid: {
+      description: 'What a session finds at a mount is what the mount says lies there',
+      condition: ({ input: [g], output }) =>
+        output.kind === 'walled' ? g.mounts.every((m) => output.grants.every((x) => (x.path === m.path ? x.from === m.from : true))) : true,
     },
     theSessionsFolderWritten: {
       description: 'The session writes its own folder, unless a mount names that folder and says otherwise',

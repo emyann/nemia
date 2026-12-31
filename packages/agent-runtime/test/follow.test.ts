@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Effect, Exit, Stream } from 'effect';
 import { detachedOps } from '../src/harness/detached/detached.ts';
+import { keepOnce, outputFilesAt } from '../src/harness/detached/kept-once.ts';
 import { claudeJob } from '../src/harness/claude/code.ts';
 import type { RunnerError } from '../src/harness/error.ts';
 import { claudeTranscriptEvents } from '../src/harness/claude/transcript.ts';
@@ -46,6 +47,12 @@ const job = (name: string, out: string, state = 'working') => {
     setState,
     stdout: (s: string) => fs.appendFileSync(`${base}.stdout`, s),
     transcript: (o: object) => fs.appendFileSync(file, line(o)),
+    once: () => {
+      const files = outputFilesAt(base);
+      fs.copyFileSync(files.stdout, files.log);
+      fs.writeFileSync(files.stderr, '');
+      return keepOnce(files, { writer: 'Ended', inParts: false })?.word;
+    },
   };
 };
 
@@ -120,8 +127,24 @@ describe('a job is followed live to its end, and followed again once settled', W
       'each piece once, in order, the state not said again for a rewrite of the run file',
     );
   });
+  s.test(
+    'what it printed last is said once though its stdout goes before the follower reads it: the rest is read out of the log',
+    async () => {
+      j.stdout(line(said('a-1', 'Rivers run.')) + event({ type: 'content_block_stop', index: 0 }));
+      assert.equal(j.once(), 'Once');
+      await until(
+        outer,
+        () => got.some((m) => m.kind === 'partial' && m.last),
+        () => `the end of the text: ${JSON.stringify(got)}`,
+        { bell: rung },
+      );
+      assert.deepEqual(
+        got.filter((m) => m.kind === 'partial').map((m) => m.text),
+        ['Riv', 'ers', ' run.', ''],
+      );
+    },
+  );
   s.test('then each whole event of its transcript once, and it ends when it settles', async () => {
-    j.stdout(line(said('a-1', 'Rivers run.')) + event({ type: 'content_block_stop', index: 0 }));
     j.transcript(said('a-1', 'Rivers run.'));
     await until(
       outer,

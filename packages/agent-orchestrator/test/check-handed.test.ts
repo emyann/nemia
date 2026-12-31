@@ -122,8 +122,8 @@ test(
     const id = 'r-2-implement-check';
     await checked(t, id);
     const dir = path.join(ROOT, 'engine', 'runs', 'check');
-    const kept = fs.readdirSync(dir).filter((f) => f.includes(id.replace(/[^a-zA-Z0-9]+/g, '_')) && /\.(stdout|stderr)$/.test(f));
-    assert.equal(kept.length, 2, `the runtime keeps both streams in ${dir}: ${kept.join(', ')}`);
+    const kept = fs.readdirSync(dir).filter((f) => f.includes(id.replace(/[^a-zA-Z0-9]+/g, '_')) && /\.(stdout|stderr|order)$/.test(f));
+    assert.equal(kept.length, 1, `the runtime keeps both streams in the log, by its order in ${dir}: ${kept.join(', ')}`);
     for (const f of kept) fs.rmSync(path.join(dir, f));
     assert.equal(await Effect.runPromise(e.output(id, 'stdout')), undefined);
 

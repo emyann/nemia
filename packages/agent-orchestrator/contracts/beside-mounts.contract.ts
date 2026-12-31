@@ -8,11 +8,19 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** One path a workspace needs besides itself, a folder or a file, and what its own programs do there. */
-export type Beside = { readonly path: string; readonly access: 'read' | 'write' };
+/**
+ * One path a workspace needs besides itself, a folder or a file, and what its own programs do there. `from` is where this machine has it,
+ * where that is not `path`: the session then finds at `path` what lies at `from`. Absent: the two are one path.
+ */
+export type Beside = { readonly path: string; readonly access: 'read' | 'write'; readonly from?: string | undefined };
 
 /** A mount the backend alone is given, as the runtime's task takes it. */
-export type BesideMount = { readonly path: string; readonly readOnly: boolean; readonly backendOnly: true };
+export type BesideMount = {
+  readonly path: string;
+  readonly readOnly: boolean;
+  readonly backendOnly: true;
+  readonly from?: string | undefined;
+};
 
 /** What the filing knows when it mounts what a workspace needs besides itself. */
 export type BesideGiven = {
@@ -48,6 +56,10 @@ const besideMountsSpec = spec<(given: BesideGiven) => readonly BesideMount[]>({
     nothingElse: {
       description: 'Nothing is mounted that the place did not name, and a path mounted already keeps its own mode',
       condition: ({ input: [g], output }) => output.every((m) => g.beside.some((b) => b.path === m.path) && !g.mounted.includes(m.path)),
+    },
+    fromWhereThePlaceSaid: {
+      description: 'What the session finds at a path is what the place said lies there, and never another folder of the machine',
+      condition: ({ input: [g], output }) => output.every((m) => g.beside.some((b) => b.path === m.path && b.from === m.from)),
     },
     eachOnce: {
       description: 'A path is mounted once, since the runtime refuses a task that names one twice',

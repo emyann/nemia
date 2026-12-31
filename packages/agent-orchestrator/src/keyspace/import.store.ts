@@ -10,12 +10,15 @@
  *
  * Level-triggered: the import is due whenever the kind's
  * folders moved since this process last imported them (their change times, and their names while a change time is fresh: the mark),
- * so a file a person or an older process drops beside the keyspace is imported at the next open. A failed import is not kept, so the
- * next open imports again.
+ * so a file a person or an older process drops beside the keyspace is imported at the next open. Under `importsAskedOnce`, as a pass
+ * of the tick is, the folders are asked about once for each kind, so a file dropped after that is imported by the next pass. A failed
+ * import is not kept, so the next open imports again, in the same pass too. An import is a write a GET may make: whether the folders
+ * moved is asked through the request's look, and once they did, the import reads the disk itself.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Semaphore } from 'effect';
+import { Context, Effect, Semaphore } from 'effect';
+import { FileReads, fileReads } from '../file-reads/file-reads.store.ts';
 import { fromThrow } from '../door/door.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import { importAct, type FileRead } from './import.ts';
@@ -68,7 +71,7 @@ export type ImportKind = {
  */
 export const entriesIn = (dir: string) => {
   try {
-    return fs.readdirSync(dir).sort();
+    return fileReads.readdirSync(dir).sort();
   } catch {
     return [];
   }
@@ -81,10 +84,28 @@ export const entriesIn = (dir: string) => {
  */
 export const namesIn = (dir: string, end: string) => {
   try {
-    return fs
+    return fileReads
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isFile() && d.name.endsWith(end) && !d.name.startsWith('.'))
       .map((d) => d.name.slice(0, -end.length))
+      .sort();
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * The names of the entries of `dir` that `namesIn` leaves, sorted: each that is no file ending with `end`, a link included whatever it
+ * leads to, but a hidden one; none where it cannot be listed.
+ * @param dir The folder listed.
+ * @param end The ending a file of the kind has.
+ */
+export const othersIn = (dir: string, end: string) => {
+  try {
+    return fileReads
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((d) => !d.name.startsWith('.') && !(d.isFile() && d.name.endsWith(end)))
+      .map((d) => d.name)
       .sort();
   } catch {
     return [];
@@ -244,9 +265,9 @@ const markOf = (home: string, kind: ImportKind) => {
   return kind
     .folders(home)
     .map((dir) => {
-      const mtimeNs = fs.statSync(dir, { bigint: true, throwIfNoEntry: false })?.mtimeNs ?? 0n;
-      const fresh = now - Number(mtimeNs / 1_000_000n) < IMPORT_FRESH;
-      return `${mtimeNs}/${fresh ? entriesIn(dir).join('/') : ''}`;
+      const mtimeMs = fileReads.statSync(dir, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+      const fresh = now - mtimeMs < IMPORT_FRESH;
+      return `${mtimeMs}/${fresh ? entriesIn(dir).join('/') : ''}`;
     })
     .join(':');
 };
@@ -257,34 +278,43 @@ const IMPORTED = new Map<string, string>();
 /** One import at a time, so two fibers opening one store import it once. */
 const IMPORTING = Semaphore.makeUnsafe(1);
 
+/** The kinds and roots the program running has asked about already (`importsAskedOnce`); undefined outside one, where each open asks. */
+const ImportsAsked = Context.Reference<Set<string> | undefined>('agent-orchestrator/ImportsAsked', { defaultValue: () => undefined });
+
+/**
+ * `program` with each kind's folders of each store asked about once while it runs, however many times it opens the keyspace: nothing
+ * else is kept, and each run of it starts with nothing asked.
+ * @param program The program whose opens ask once, as a pass of the tick.
+ */
+export const importsAskedOnce = <A, E, R>(program: Effect.Effect<A, E, R>) =>
+  Effect.suspend(() => Effect.provideService(program, ImportsAsked, new Set<string>()));
+
 /**
  * The keyspace of the store `home`, `kind`'s files imported whenever their folders moved since this process last imported them
- * (`kindImported`). The mark is read before the import, so a file planted while it runs is imported by the next open.
+ * (`kindImported`). The mark is read before the import, so a file planted while it runs is imported by the next open, or, under
+ * `importsAskedOnce`, by the next pass. The first question goes through the request's look, so a store at rest costs a GET no path twice;
+ * what follows it judges a write, so it reads the disk (`FileReads` given `undefined`): a look keeps the listing of before an import
+ * moved the files.
  * @param home The store's root folder.
  * @param kind The kind whose files are imported.
  */
 export const kindKeyspace = (home: string, kind: ImportKind) =>
-  Effect.flatMap(keyspaceAt(keyspaceFile(home)), (keyspace) => {
+  Effect.gen(function* () {
+    const keyspace = yield* keyspaceAt(keyspaceFile(home));
+    const asked = yield* ImportsAsked;
     const at = `${kind.name}\0${home}`;
-    const due = () => IMPORTED.get(at) !== markOf(home, kind);
-    return Effect.flatMap(fromThrow(due), (stale) =>
-      !stale
-        ? Effect.succeed(keyspace)
-        : IMPORTING.withPermits(1)(
-            Effect.flatMap(fromThrow(due), (still) =>
-              !still
-                ? Effect.succeed(keyspace)
-                : Effect.flatMap(
-                    fromThrow(() => markOf(home, kind)),
-                    (mark) =>
-                      Effect.map(kindImported(home, kind, keyspace), () => {
-                        IMPORTED.set(at, mark);
-                        return keyspace;
-                      }),
-                  ),
-            ),
-          ),
-    );
+    if (asked?.has(at)) return keyspace;
+    if (yield* fromThrow(() => IMPORTED.get(at) !== markOf(home, kind)))
+      yield* IMPORTING.withPermits(1)(
+        Effect.gen(function* () {
+          const mark = yield* fromThrow(() => markOf(home, kind));
+          if (IMPORTED.get(at) === mark) return;
+          yield* kindImported(home, kind, keyspace);
+          IMPORTED.set(at, mark);
+        }).pipe(Effect.provideService(FileReads, undefined)),
+      );
+    asked?.add(at);
+    return keyspace;
   });
 
 /**
@@ -295,5 +325,5 @@ export const kindKeyspace = (home: string, kind: ImportKind) =>
  */
 export const kindKeyspaceHeld = (home: string, kind: ImportKind) =>
   Effect.suspend(() =>
-    !fs.existsSync(keyspaceFile(home)) && kind.files(home).length === 0 ? Effect.succeed(undefined) : kindKeyspace(home, kind),
+    !fileReads.existsSync(keyspaceFile(home)) && kind.files(home).length === 0 ? Effect.succeed(undefined) : kindKeyspace(home, kind),
   ) satisfies Effect.Effect<Keyspace | undefined, Refusal>;

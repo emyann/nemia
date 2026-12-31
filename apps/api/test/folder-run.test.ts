@@ -223,6 +223,7 @@ describe("a folder run read on the board: listed by its kind and place, its page
           url: '/api/runs/f-notes/steps/write/files/bundle.zip?from=folder',
           kind: 'other',
           size: 2,
+          state: 'kept',
         },
         { path: path.join(wrote, 'link.md'), relativePath: 'link.md' },
         {
@@ -232,6 +233,7 @@ describe("a folder run read on the board: listed by its kind and place, its page
           url: '/api/runs/f-notes/steps/write/files/note.md?from=folder',
           kind: 'text',
           size: 11,
+          state: 'kept',
         },
         { path: path.join(wrote, 'scratch'), relativePath: 'scratch' },
         {
@@ -241,6 +243,7 @@ describe("a folder run read on the board: listed by its kind and place, its page
           url: '/api/runs/f-notes/steps/write/files/sketch.png?from=folder',
           kind: 'image',
           size: PNG.length,
+          state: 'kept',
         },
       ],
       "in name order: a directory, a link out of the folder and a name the route refuses carry a path and nothing else, since they are the work too and a board that says an empty list is an empty folder must not say it of a folder holding only scratch/; the run's own given/ is the one thing left out: it is not the step's work, and listed it would stand in the folder of every step of every run started with --input, so no step could ever be read as having made nothing",

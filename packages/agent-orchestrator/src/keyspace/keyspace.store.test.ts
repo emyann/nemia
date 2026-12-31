@@ -287,14 +287,32 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
-/** `db` with no table of how long each factory was idle, as before `0025_activity_spans`. */
-const beforeSpans = (db: DatabaseSync) => db.exec('DROP TABLE activity_spans');
+/** What takes a file back to before `0028_product_base`: nothing said of how a file compared to its run's base. */
+const NO_BASE = `ALTER TABLE products DROP COLUMN base_ref; ALTER TABLE products DROP COLUMN at_base;`;
 
-/** `db` with no table of what the feed carries of the lines it dropped, as before `0024_feed_folded`. */
-const beforeFolded = (db: DatabaseSync) => {
-  beforeSpans(db);
-  db.exec('DROP TABLE feed_folded');
-};
+/** What takes a file back to before `0027_products`: no row of a step's files, and no revision a run was last looked at for them. */
+const NO_PRODUCTS = `DROP INDEX runs_products_due_index;
+  ALTER TABLE runs DROP COLUMN products_seen;
+  DROP TABLE products;
+  DROP TABLE product_folders;`;
+
+/** What takes a file back to before `0026_task_packs`: nor any pack of tasks' journals. */
+const NO_PACKS = `${NO_PRODUCTS} DROP TABLE packed_tasks; DROP TABLE task_packs;`;
+
+/** What takes a file back to before `0025_activity_spans`: nor any table of how long each factory was idle. */
+const NO_SPANS = `${NO_PACKS} DROP TABLE activity_spans;`;
+
+/** What takes a file back to before `0024_feed_folded`: nor any table of what the feed carries of the lines it dropped. */
+const NO_FOLDED = `${NO_SPANS} DROP TABLE feed_folded;`;
+
+/** `db` as before `0026_task_packs`. */
+const beforePacks = (db: DatabaseSync) => db.exec(NO_PACKS);
+
+/** `db` as before `0025_activity_spans`. */
+const beforeSpans = (db: DatabaseSync) => db.exec(NO_SPANS);
+
+/** `db` as before `0024_feed_folded`. */
+const beforeFolded = (db: DatabaseSync) => db.exec(NO_FOLDED);
 
 /** `db` with the indexes it had before `0023_read_indexes`. */
 const beforeReadIndexes = (db: DatabaseSync) => {
@@ -377,10 +395,31 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 25);
+    assert.equal(KEYSPACE_SCHEMA, 28);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
+  });
+
+  test("a file of the release before a file's row said how it compared to the base keeps its rows, none compared", async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    exec(file, NO_BASE);
+    exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id > 27');
+    exec(
+      file,
+      "INSERT INTO product_folders (id, run, run_created, step, factory, try, ended, checked, removed) VALUES (1, 'r', 1, 's', 'f', 1, 1, 0, 0)",
+    );
+    exec(file, "INSERT INTO products (folder, path, size, written_ms, state) VALUES (1, 'a.png', 3, 4, 'kept')");
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    assert.deepEqual(
+      raw(file, 'SELECT * FROM products').map((row) => ({ ...row })),
+      [{ folder: 1, path: 'a.png', size: 3, written_ms: 4, state: 'kept', base_ref: null, at_base: null }],
+    );
   });
 
   test('a file of the release before runs had duties gains their table, empty, and keeps its rows', async () => {
@@ -399,7 +438,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
     exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
     exec(file, 'DROP TABLE run_events');
-    for (const table of ['feed_folded', 'activity_spans']) exec(file, `DROP TABLE ${table}`);
+    exec(file, NO_FOLDED);
     exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 18');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();
@@ -442,7 +481,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
     exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
     exec(file, 'DROP TABLE run_events');
-    for (const table of ['feed_folded', 'activity_spans']) exec(file, `DROP TABLE ${table}`);
+    exec(file, NO_FOLDED);
     exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 19');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();
@@ -680,6 +719,36 @@ describe('the factories run before their idle time was measured', () => {
     await Effect.runPromise(Scope.close(again, Exit.void));
     assert.deepEqual(raw(file, 'SELECT name FROM runs'), [{ name: 'landed' }]);
     assert.deepEqual(raw(file, 'SELECT factory FROM activity_spans'), []);
+  });
+});
+
+describe('the tasks of a store from before their journals were packed', () => {
+  test('a file gains the packs, empty, and keeps every entry in its row', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    const db = new DatabaseSync(file);
+    try {
+      beforePacks(db);
+      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 25');
+      db.exec(
+        `INSERT INTO tasks VALUES ('a', 2, 1, 2); INSERT INTO task_events (task, seq, doc) VALUES ('a', 1, '{"kind":"filed"}'), ('a', 2, '{}')`,
+      );
+    } finally {
+      db.close();
+    }
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    assert.deepEqual(
+      raw(file, 'SELECT task, seq, doc FROM task_events ORDER BY seq').map((row) => ({ ...row })),
+      [
+        { task: 'a', seq: 1, doc: '{"kind":"filed"}' },
+        { task: 'a', seq: 2, doc: '{}' },
+      ],
+    );
+    assert.deepEqual(raw(file, 'SELECT task FROM packed_tasks'), []);
   });
 });
 

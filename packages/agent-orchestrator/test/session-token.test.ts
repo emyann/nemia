@@ -20,7 +20,7 @@ import { teamCopy } from './team.ts';
 import { staged, story } from './story.ts';
 import { advanceRun, startRun, runWith, retryRun } from '../src/runner.ts';
 import { SESSION_TOKEN } from '../src/filed/filed.ts';
-import { artifactsDir } from '../src/record/record.store.ts';
+import { artifactsDir } from '../src/store-files/paths.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { sessionCaller } from '../src/token/caller.verb.ts';
 import type { TokenNeed } from '../src/token/token.ts';

@@ -1,8 +1,8 @@
 # Third-party notices
 
 What this repository vendors, unchanged: skills under `.claude/skills/`, pinned in `skills-lock.json`, and the design system kit in the
-board. Each is its author's work, used under its licence, reproduced below. Nemia's builtin skills that the orchestrator package vendors
-(`packages/agent-orchestrator/skills/`) are credited in `packages/agent-orchestrator/THIRD_PARTY_NOTICES.md`.
+board. Each is its author's work, used under its licence, reproduced below. And what a Linux release carries besides, bubblewrap, whose
+licences lie beside it in the archive. Nemia's builtin skills that the orchestrator package vendors (`packages/agent-orchestrator/skills/`) are credited in `packages/agent-orchestrator/THIRD_PARTY_NOTICES.md`.
 
 ## shadcn — shadcn
 
@@ -70,3 +70,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## bubblewrap, in Linux releases — containers
+
+From [containers/bubblewrap](https://github.com/containers/bubblewrap), LGPL 2.1 or later. The program that walls a session where the
+machine has none of its own. It is not in this repository: `tools/release/bwrap.ts` builds it, unchanged, from the source
+`tools/release/bwrap.json` pins, and a release for Linux holds it at `bwrap/bwrap`. The same folder holds its complete source
+(`bubblewrap-<version>.tar.xz`) and its licence (`bubblewrap.COPYING`). The program is linked with two libraries:
+
+- [libcap](https://git.kernel.org/pub/scm/libs/libcap/libcap.git/), taken under its BSD 3-clause licence: `bwrap/libcap.License`.
+- [musl](https://musl.libc.org/), MIT: `bwrap/musl.copyright`.

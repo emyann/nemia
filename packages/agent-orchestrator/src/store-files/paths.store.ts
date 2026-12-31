@@ -1,0 +1,315 @@
+/**
+ * The paths the store keeps files at, and what is done on them: the layer's bottom. It makes, lists, sizes and removes the files folders of
+ * runs' steps (`runs/<id>/artifacts/<step>`) and moves what was left beside a run's worktrees into them; the rows that follow are
+ * `products.store.ts`'s. What of the store's other paths has not moved here yet is counted in `test/store-paths.baseline.ts`. It imports no
+ * store file, since the record's store is over it.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { Option, Schema } from 'effect';
+import { HANDED_CLOSEOUT, isFilePath } from '../artifacts/artifacts.ts';
+import type { Beside, Run } from '../record/record.ts';
+import { GIVEN } from '../workspace/index.ts';
+import type { FileSeen, FoundAt } from './products.ts';
+
+/**
+ * The folder of every run's record and the files beside it: `runs/` under the store's root.
+ * @param home The store's root folder.
+ */
+export const runsDir = (home: string) => path.join(home, 'runs');
+
+/** A run's files directory, `runs/<id>/artifacts`: a folder for each step, and one for what was beside its worktrees. */
+const filesDir = (home: string, id: string) => path.join(runsDir(home), id, 'artifacts');
+
+/**
+ * The directory the run makes for a step's files: screenshots, logs, reports — for the steps after it
+ * and the person who decides.
+ *
+ * Beside the run's record, outside every workspace: a file written
+ * into a worktree is committed by the next hand-off and rides the branch, and a gitignored one never
+ * reaches the next step's worktree at all. `advance` makes it before it files the step, tells the step in
+ * its brief (`artifactsContract`), and hands it to the step's check as `WF_ARTIFACTS`.
+ * @param home The store's root folder.
+ * @param run The run, by its id.
+ * @param step The step's name.
+ */
+export const artifactsDir = (home: string, run: Pick<Run, 'id'>, step: string) => path.join(filesDir(home, run.id), step);
+
+/** What is at a path, its link not followed: undefined where nothing is. */
+const at = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false });
+
+/**
+ * The run's files directory while it is a directory and no link; else undefined.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const filesAt = (home: string, id: string) => (at(filesDir(home, id))?.isDirectory() ? filesDir(home, id) : undefined);
+
+/**
+ * Remove the run's files directory: null once it is gone; else the first line of what the filesystem said.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export function dropFiles(home: string, id: string) {
+  try {
+    fs.rmSync(filesDir(home, id), { recursive: true, force: true });
+    return null;
+  } catch (err) {
+    return at(filesDir(home, id)) ? ((err as Error).message.split('\n')[0] ?? '') : null;
+  }
+}
+
+/** The folder of a run's files directory that holds what was left beside its worktrees: no step has its name, which starts with no dot. */
+const BESIDE = '.beside-worktree';
+
+/** Whether `err` says the file or folder is not there. */
+const isGone = (err: unknown) => typeof err === 'object' && err !== null && 'code' in err && err.code === 'ENOENT';
+
+/** The names in `folder`, none where it is not there. */
+const namesIn = (folder: string) => {
+  try {
+    return fs.readdirSync(folder);
+  } catch (err) {
+    if (isGone(err)) return [];
+    throw err;
+  }
+};
+
+/**
+ * Move each entry left in a run's folder of worktrees `within` into its files directory, in a folder of this move's own, and remove
+ * `within`: how many moved and where. Nothing is deleted and nothing written over; an entry a cut-short move took is not looked for again.
+ * Throws what the filesystem said where one would not move, what is still in `within` left there.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param within The run's folder of worktrees, none of which is listed any more.
+ * @param at When it is moved, an ISO time: it names the folder.
+ */
+export function keepBeside(home: string, id: string, within: string, at: string) {
+  const names = namesIn(within);
+  const kept = path.join(filesDir(home, id), BESIDE, at.replace(/[:.]/g, '-'));
+  if (names.length > 0) {
+    fs.mkdirSync(path.dirname(kept), { recursive: true });
+    fs.mkdirSync(kept);
+    for (const name of names) fs.renameSync(path.join(within, name), path.join(kept, name));
+  }
+  try {
+    fs.rmdirSync(within);
+  } catch (err) {
+    if (!isGone(err)) throw err;
+  }
+  return { entries: names.length, at: kept } satisfies Beside;
+}
+
+/**
+ * What the moves of `keepBeside` keep of a run, over every one of them; undefined where they keep nothing.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const keptBeside = (home: string, id: string) => {
+  const kept = path.join(filesDir(home, id), BESIDE);
+  const entries = namesIn(kept).reduce((sum, move) => sum + namesIn(path.join(kept, move)).length, 0);
+  return entries === 0 ? undefined : ({ entries, at: kept } satisfies Beside);
+};
+/** The folder's step, `''`, where a listing names the folder of what was beside a run's worktrees: no step has that name. */
+export const BESIDE_STEP = '';
+
+/** The folder of the checks' logs in a step's files folder, which the run writes. */
+const CHECKS = 'checks';
+
+/** What the run itself writes at the top of a step's files folder: its closeout, what it was given and its checks' logs. */
+const isRuns = (name: string, folder: boolean) => (folder ? name === GIVEN || name === CHECKS : name === HANDED_CLOSEOUT);
+
+/** The folder a listing of `step` walks. */
+const folderOf = (home: string, id: string, step: string) => path.join(filesDir(home, id), step === BESIDE_STEP ? BESIDE : step);
+
+/** How many files of a listing are looked at before the thread is given up. */
+const BURST = 64;
+
+/** What a read of the disk answers, or `gone` where the path is not there. */
+const orGone = async <A>(read: Promise<A>, gone: A) => {
+  try {
+    return await read;
+  } catch (err) {
+    if (isGone(err)) return gone;
+    throw err;
+  }
+};
+
+/** A file as its row holds it. */
+const seenOf = (st: fs.Stats) => ({ size: st.size, writtenMs: Math.max(0, Math.trunc(st.mtimeMs)) }) satisfies FileSeen;
+
+/** Each regular file under `top`, by its path from it: at any depth, no link followed, what the run writes left out where `ofStep`. */
+const walked = async (top: string, ofStep: boolean) => {
+  const seen = new Map<string, FileSeen>();
+  const folders = [''];
+  for (let folder = folders.pop(); folder !== undefined; folder = folders.pop()) {
+    const entries = await orGone(fs.promises.readdir(path.join(top, folder), { withFileTypes: true }), []);
+    const files: string[] = [];
+    for (const entry of entries) {
+      if (ofStep && folder === '' && isRuns(entry.name, entry.isDirectory())) continue;
+      const rel = path.posix.join(folder, entry.name);
+      if (entry.isDirectory()) folders.push(rel);
+      else if (!entry.isSymbolicLink()) files.push(rel);
+    }
+    for (let from = 0; from < files.length; from += BURST)
+      await Promise.all(
+        files.slice(from, from + BURST).map(async (rel) => {
+          const st = await orGone(fs.promises.lstat(path.join(top, rel)), undefined);
+          if (st?.isFile()) seen.set(rel, seenOf(st));
+        }),
+      );
+  }
+  return seen;
+};
+
+/** What a listing reads of a step's `closeout.json`: what it hands over, each a path, a file by its path, or a value. */
+const closeoutIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ artifacts: Schema.Array(Schema.Unknown) })));
+
+/**
+ * The paths under the step's folder that `told`, the artifacts its closeout told the runtime, and its `closeout.json` name as files, but
+ * what the run writes there. The run leaves a file it did not find out of `closeout.json`, so `told` alone says what was missing from the
+ * start; a node that files no task told nothing, and a closeout that does not read names nothing.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param step The step whose closeout named them.
+ * @param told What it named.
+ */
+export const namedIn = async (home: string, id: string, step: string, told: readonly unknown[]) => {
+  const text = await orGone(fs.promises.readFile(path.join(folderOf(home, id, step), HANDED_CLOSEOUT), 'utf8'), '');
+  const said = Option.match(closeoutIn(text), { onNone: () => [], onSome: (closeout) => closeout.artifacts });
+  const top = `/${path.posix.join('runs', id, 'artifacts', step)}/`;
+  return [...said, ...told].flatMap((one) => {
+    const file = typeof one === 'string' ? one : (one as { path?: unknown } | null)?.path;
+    if (typeof file !== 'string') return [];
+    const from = file.indexOf(top);
+    const rel = path.posix.normalize(path.isAbsolute(file) ? (from < 0 ? '..' : file.slice(from + top.length)) : file);
+    const [first = '', ...rest] = rel.split('/');
+    return first === '..' || first === '.' || first === '' || isRuns(first, rest.length > 0) ? [] : [rel];
+  });
+};
+
+/**
+ * What is in a files folder of a run now: each regular file at any depth, no link followed and nothing the run writes itself, and the paths
+ * its closeout names that are not there at all. Empty where the folder is not there; rejects with what the filesystem said where it does
+ * not read. The walk gives up the thread as it goes.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param step The step whose folder it is, or `BESIDE_STEP`.
+ * @param told The artifacts the closeout of the try listed told the runtime, none for a node that files no task; null where that try signed
+ * no closeout, so the one in the folder is an earlier try's and names nothing this one owes.
+ */
+export const folderListed = async (home: string, id: string, step: string, told: readonly unknown[] | null) => {
+  const top = folderOf(home, id, step);
+  const ofStep = step !== BESIDE_STEP;
+  if (!(await orGone(fs.promises.lstat(top), undefined))?.isDirectory())
+    return { files: new Map<string, FileSeen>(), missed: [] as string[] };
+  const files = await walked(top, ofStep);
+  const missed: string[] = [];
+  for (const rel of ofStep && told !== null ? await namedIn(home, id, step, told) : [])
+    if (!files.has(rel) && (await orGone(fs.promises.lstat(path.join(top, rel)), undefined)) === undefined) missed.push(rel);
+  return { files, missed };
+};
+
+/**
+ * What the top of a step's files folder holds: how many regular files, their bytes, and whether it holds a folder, which is not walked;
+ * what the run writes there is left out. Undefined where the folder is not there; rejects where it does not read.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param step The step whose folder it is.
+ */
+export const folderTop = async (home: string, id: string, step: string) => {
+  const top = folderOf(home, id, step);
+  const entries = await orGone(fs.promises.readdir(top, { withFileTypes: true }), undefined);
+  if (entries === undefined) return undefined;
+  const own = entries.filter((entry) => !isRuns(entry.name, entry.isDirectory()));
+  const files = own.filter((entry) => entry.isFile());
+  const totals = { count: 0, size: 0, deeper: own.some((entry) => entry.isDirectory()) };
+  for (let from = 0; from < files.length; from += BURST)
+    for (const st of await Promise.all(
+      files.slice(from, from + BURST).map((entry) => orGone(fs.promises.lstat(path.join(top, entry.name)), undefined)),
+    )) {
+      if (!st?.isFile()) continue;
+      totals.count += 1;
+      totals.size += st.size;
+    }
+  return totals;
+};
+
+/**
+ * What is at `rel` under a step's files folder, each folder on the way a folder of its own: its stat; `nothing` where a part of the way or
+ * the file is not there; `unread` where a link stands on the way, or a part of it is no folder.
+ */
+const placedAt = async (home: string, id: string, step: string, rel: string) => {
+  if (!isFilePath(rel)) return 'unread' as const;
+  let place = folderOf(home, id, step);
+  let st = await orGone(fs.promises.lstat(place), undefined);
+  for (const part of rel.split('/')) {
+    if (st === undefined) return 'nothing' as const;
+    if (!st.isDirectory()) return 'unread' as const;
+    place = path.join(place, part);
+    st = await orGone(fs.promises.lstat(place), undefined);
+  }
+  if (st === undefined) return 'nothing' as const;
+  return st.isFile() ? { place, st } : ('unread' as const);
+};
+
+/**
+ * The regular files there are now at `paths` of a step's files folder, by path, no link followed: a path where none is has no entry.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param step The step whose folder it is.
+ * @param paths The paths looked at, from the folder.
+ */
+export const filesNow = async (home: string, id: string, step: string, paths: readonly string[]) => {
+  const seen = new Map<string, FileSeen>();
+  for (let from = 0; from < paths.length; from += BURST)
+    await Promise.all(
+      paths.slice(from, from + BURST).map(async (rel) => {
+        const found = await placedAt(home, id, step, rel);
+        if (typeof found !== 'string') seen.set(rel, seenOf(found.st));
+      }),
+    );
+  return seen;
+};
+
+/**
+ * One file of a step's files folder opened: its bytes where they were read (`read`); `nothing` where no file is at the path; `unread` where
+ * what is there is no regular file, is reached by a link, or does not read. Read only where what was opened is the file looked at, so a
+ * folder on the way swapped for a link after the look reads nothing.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param step The step whose folder it is.
+ * @param rel The file's path from the folder.
+ */
+export const fileFound = async (home: string, id: string, step: string, rel: string) => {
+  const none = (found: Exclude<FoundAt, 'read'>) => ({ found, bytes: null });
+  try {
+    const looked = await placedAt(home, id, step, rel);
+    if (typeof looked === 'string') return none(looked);
+    const file = await fs.promises.open(looked.place, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    try {
+      const opened = await file.stat();
+      if (!opened.isFile() || opened.ino !== looked.st.ino || opened.dev !== looked.st.dev) return none('unread');
+      return { found: 'read' as const, bytes: await file.readFile() };
+    } finally {
+      await file.close();
+    }
+  } catch (err) {
+    return none(isGone(err) ? 'nothing' : 'unread');
+  }
+};
+
+/**
+ * The folders of a run's files directory that are of steps, by name, and how many moves the folder of what was beside its worktrees holds.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const foldersThere = async (home: string, id: string) => {
+  const folders = async (dir: string) =>
+    (await orGone(fs.promises.readdir(dir, { withFileTypes: true }), [])).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  const top = await folders(filesDir(home, id));
+  return {
+    steps: top.filter((name) => name !== BESIDE),
+    moves: top.includes(BESIDE) ? (await folders(path.join(filesDir(home, id), BESIDE))).length : 0,
+  };
+};

@@ -1,0 +1,698 @@
+/**
+ * The rows of the products, the files steps left in their files folders: the one writer of `product_folders` and `products`, and of the
+ * state of each (`productWritten`, asked before each write). They hang from a run's row as its tries do, reached as the Run door's
+ * `products` (`productMethods`), and carry no revision: a listing is announced once, under the run (`runPut` for the part `products`).
+ *
+ * A listing is level-triggered. A run is looked at while its row is past the revision it was last looked at (`products_seen`); what is due
+ * of it is worked out of its row, its tries' and its folders' (`listingDue`), and what is written, of the rows and the folder as it stands.
+ * The last rows of a listing are written in the transaction that marks its folders listed, so one cut short is still due, and still says
+ * that something changed.
+ */
+import { Effect } from 'effect';
+import { fromThrow } from '../door/door.store.ts';
+import type { KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
+import type { RunId } from '../record/record.model.ts';
+import type { Beside } from '../record/record.ts';
+import type { Refusal } from '../refusal/refusal.ts';
+import type { AtBase } from '../../contracts/file-before.contract.ts';
+import type { Marking } from '../runs/marks.store.ts';
+import {
+  runLookedAt,
+  runPutIfThere,
+  runRow,
+  runsToLookAt,
+  runToList,
+  stepsFiled,
+  type RowReads,
+  type RunToList,
+  type StepFiled,
+} from '../runs/rows.store.ts';
+import {
+  fileOpened,
+  filesRead,
+  listingDue,
+  productWritten,
+  type FilesFrom,
+  type ListingFacts,
+  type ProductRow,
+  type ProductState,
+} from './index.ts';
+import { BESIDE_STEP, dropFiles, fileFound, filesNow, folderListed, namedIn, foldersThere, folderTop, keepBeside } from './paths.store.ts';
+
+/** The most rows one transaction writes, so none holds the thread for long. */
+const ROWS_A_WRITE = 500;
+
+/**
+ * A file a step left, as its row says it: its path from the step's files folder, its state, and its size and time last seen.
+ * @public
+ */
+export type Product = ProductRow & { readonly path: string };
+
+/** Whether the run's base holds the same bytes at a file's path, and the commit it was compared at. */
+export type Compared = { readonly base: string; readonly at: Exclude<AtBase, 'none'> };
+
+/** A file a closeout named as its row says it, with how it compared to the run's base: null where its bytes were not compared yet. */
+export type ProductNamed = Product & { readonly compared: Compared | null };
+
+/** What the files of a folder come to: how many, the bytes of those kept, and how many are gone. */
+export type ProductTotals = { readonly count: number; readonly size: number; readonly gone: number };
+
+/** A files folder of a run as it stands for a read: where its files are taken from (`filesRead`), and what its rows come to. */
+export type FolderStands = ProductTotals & { readonly step: string; readonly from: FilesFrom };
+
+/** A page of a folder's files, in the order of their paths, and the path the next one starts at, null for none. */
+export type ProductPage = { readonly items: readonly Product[]; readonly next: string | null };
+
+/** What is said of one file opened, its bytes where it is served, and where its folder's files are taken from. */
+export type ProductOpened =
+  | { readonly said: 'served'; readonly bytes: Buffer; readonly from: FilesFrom }
+  | { readonly said: 'removed' | 'lost' | 'absent'; readonly bytes: null; readonly from: FilesFrom };
+
+/** The artifacts the closeout of a task told the runtime, by the task: none where it told none, or its journal does not read. */
+export type Told = (task: string) => Effect.Effect<readonly unknown[], Refusal>;
+
+/** The Run door's products: which runs a listing may be due of, the listing of one, what its rows say, and one file opened. */
+export type ProductMethods = {
+  /** The runs whose row moved since a listing last looked at them, those at work first. */
+  readonly due: () => Effect.Effect<readonly string[], Refusal>;
+  /** List each files folder of the run that is due, what each signed try's closeout named asked of `told`: whether one was. */
+  readonly list: (id: RunId, told: Told) => Effect.Effect<boolean, Refusal>;
+  /** Where each files folder of a step of the run stands, and what its rows come to. */
+  readonly standing: (id: RunId) => Effect.Effect<readonly FolderStands[], Refusal>;
+  /** Whether the run keeps a file, one of a folder not listed yet counted as kept. */
+  readonly keeps: (id: RunId) => Effect.Effect<boolean, Refusal>;
+  /** The rows of a step's folder from the path `from`, at most `limit` of them. */
+  readonly page: (id: RunId, step: string, from: string, limit: number) => Effect.Effect<ProductPage, Refusal>;
+  /** The rows of the paths of a step's folder: one with none, whose files Nemia removed, is said removed. */
+  readonly named: (id: RunId, step: string, paths: readonly string[]) => Effect.Effect<readonly ProductNamed[], Refusal>;
+  /** What the top of a step's folder holds now, on the disk; undefined where the folder is not there. */
+  readonly top: (id: RunId, step: string) => ReturnType<typeof topNow>;
+  /** Every file of a step's folder as it is on the disk now, judged against its rows with nothing written, in the order of their paths. */
+  readonly now: (id: RunId, step: string, told: Told) => Effect.Effect<readonly Product[], Refusal>;
+  /** The files there are on the disk now at the paths of a step's folder, judged against their rows with nothing written. */
+  readonly namedNow: (id: RunId, step: string, paths: readonly string[]) => Effect.Effect<readonly ProductNamed[], Refusal>;
+  /**
+   * One file opened: its bytes, or why there are none, which its row is made to say where it said kept; one with no row whose files Nemia
+   * removed is said removed where its closeout named it.
+   */
+  readonly opened: (opening: Opening) => Effect.Effect<ProductOpened, Refusal>;
+  /** How files compared to the run's base kept on their rows, each where its row still is of the file compared. */
+  readonly compared: (id: RunId, step: string, files: readonly ProductNamed[]) => Effect.Effect<void, Refusal>;
+};
+
+/** A file to open, by its path in a step's folder; and whether a folder due a listing was listed first, else nothing is judged gone. */
+type Opening = { readonly id: RunId; readonly step: string; readonly path: string; readonly told: Told; readonly listed: boolean };
+
+/**
+ * A folder's row: what its last listing was taken at, the try at which Nemia began to remove its files, null where it did not, and how many
+ * writes it had.
+ */
+type FolderAt = {
+  readonly id: number;
+  readonly step: string;
+  readonly try: number;
+  readonly task: string | null;
+  readonly ended: number;
+  readonly checked: number;
+  readonly removed: number;
+  readonly removing: number | null;
+  readonly listedAt: string | null;
+  readonly version: number;
+};
+
+const foldersAt = (tx: RowReads, id: string, created: number) =>
+  tx.rows.all<FolderAt>(
+    'SELECT id, step, try, task, ended, checked, removed, removing, listed_at AS listedAt, version FROM product_folders WHERE run = ? AND run_created = ? ORDER BY step',
+    [id, created],
+  );
+
+const productsAt = (tx: RowReads, folder: number) =>
+  tx.rows.all<Product>('SELECT path, state, size, written_ms AS writtenMs FROM products WHERE folder = ? ORDER BY path', [folder]);
+
+/**
+ * A files folder of a run, where its step stands, whether its closeout is of the try it is on, whether one of that try's checks is at work,
+ * and its row where it has one.
+ */
+type Facing = {
+  readonly step: string;
+  readonly facts: ListingFacts;
+  readonly named: boolean;
+  readonly checking: boolean;
+  readonly row: FolderAt | undefined;
+};
+
+/** Whether the folder is due a listing (`listingDue`). */
+const isDue = ({ facts, row }: Facing) =>
+  listingDue(
+    facts,
+    row === undefined || row.listedAt === null
+      ? null
+      : { try: row.try, task: row.task, ended: row.ended === 1, checked: row.checked, removed: row.removed === 1 },
+  );
+
+/**
+ * Every files folder of the run and where its step stands: each step that filed a task; each other folder there is, which a node that
+ * files no task wrote, done once the run is over, whose try is how many tasks the run has filed; each that has a row already; and the
+ * folder of what was beside its worktrees, whose try is how many moves it holds. `over` says the run is over whatever its row says.
+ */
+const facing = (
+  run: RunToList,
+  steps: readonly StepFiled[],
+  rows: readonly FolderAt[],
+  there: { readonly steps: readonly string[]; readonly moves: number },
+  over: boolean,
+) => {
+  const byStep = new Map(rows.map((row) => [row.step, row]));
+  const filed = new Set(steps.map((s) => s.step));
+  const facingOf = (step: string, at: Omit<ListingFacts, 'removed'>, named: boolean, checking = false) => {
+    const row = byStep.get(step);
+    const removed = run.removed === 1 || (row !== undefined && row.removing === at.try);
+    return { step, facts: { ...at, removed }, named, checking, row } satisfies Facing;
+  };
+  const others = new Set([...there.steps, ...byStep.keys()].filter((step) => step !== BESIDE_STEP && !filed.has(step)));
+  const moves = Math.max(there.moves, byStep.get(BESIDE_STEP)?.try ?? 0);
+  return [
+    ...steps.map((s) =>
+      facingOf(
+        s.step,
+        { try: s.try, task: s.task, signed: over || s.signed === 1, ended: s.ended === 1, checked: s.checked },
+        s.signed === 1,
+        s.checking === 1,
+      ),
+    ),
+    ...[...others].map((step) => facingOf(step, { try: run.filed, task: null, signed: over, ended: false, checked: 0 }, true)),
+    ...(moves > 0 ? [facingOf(BESIDE_STEP, { try: moves, task: null, signed: true, ended: true, checked: 0 }, false)] : []),
+  ] satisfies Facing[];
+};
+
+/** One row a listing writes, or takes away where it has no state. */
+type Change = {
+  readonly step: string;
+  readonly path: string;
+  readonly state: ProductState | null;
+  readonly size: number | null;
+  readonly writtenMs: number | null;
+};
+
+/** What a listing writes of the folder's rows: its files as they stand against the rows it has, each path asked of `productWritten`. */
+const changesOf = ({ step, facts }: Facing, held: readonly Product[], seen: Awaited<ReturnType<typeof folderListed>>) => {
+  const rows = new Map(held.map((row) => [row.path, row]));
+  const named = new Set(seen.missed);
+  return [...new Set([...rows.keys(), ...seen.files.keys(), ...named])].flatMap((path) => {
+    const write = productWritten(rows.get(path) ?? null, {
+      file: seen.files.get(path) ?? null,
+      named: named.has(path),
+      removing: facts.removed,
+    });
+    if (write.kind === 'none') return [];
+    return [{ step, path, ...(write.kind === 'put' ? write.row : { state: null, size: null, writtenMs: null }) } satisfies Change];
+  });
+};
+
+/** The rows of `changes` written over the folders' in `tx`, each statement one read of them all as JSON. */
+const changesWritten = (tx: KeyTxn, id: string, run: RunToList, changes: readonly Change[]) =>
+  Effect.gen(function* () {
+    const asJson = (some: readonly Change[]) => JSON.stringify(some.map((c) => [c.step, c.path, c.size, c.writtenMs, c.state]));
+    const puts = changes.filter((c) => c.state !== null);
+    const drops = changes.filter((c) => c.state === null);
+    if (puts.length > 0)
+      yield* tx.rows.run(
+        `INSERT INTO products (folder, path, size, written_ms, state)
+         SELECT f.id, c.value ->> 1, c.value ->> 2, c.value ->> 3, c.value ->> 4
+         FROM json_each(?) AS c JOIN product_folders AS f ON f.run = ? AND f.run_created = ? AND f.step = c.value ->> 0 WHERE true
+         ON CONFLICT (folder, path) DO UPDATE SET size = excluded.size, written_ms = excluded.written_ms, state = excluded.state,
+           base_ref = NULL, at_base = NULL`,
+        [asJson(puts), id, run.created],
+      );
+    if (drops.length > 0)
+      yield* tx.rows.run(
+        `DELETE FROM products WHERE (folder, path) IN (SELECT f.id, c.value ->> 1
+         FROM json_each(?) AS c JOIN product_folders AS f ON f.run = ? AND f.run_created = ? AND f.step = c.value ->> 0)`,
+        [asJson(drops), id, run.created],
+      );
+  });
+
+/** The rows of `folders` made in `tx` where they have none, not listed yet, each under its owner. */
+const foldersMade = (tx: KeyTxn, id: string, run: RunToList, folders: readonly Facing[]) =>
+  Effect.forEach(
+    folders.filter((folder) => folder.row === undefined),
+    ({ step, facts }) =>
+      tx.rows.run(
+        `INSERT INTO product_folders (run, run_created, step, factory, factory_created, try, task, ended, checked, removed)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0) ON CONFLICT (run, run_created, step) DO NOTHING`,
+        [id, run.created, step, run.factory, run.factoryCreated, facts.try, facts.task],
+      ),
+    { discard: true },
+  );
+
+/** Whether the row of the run is the one read (`run`), not another made since under its id, and has not moved from it. */
+const stillAt = (tx: KeyTxn, id: string, run: RunToList) =>
+  Effect.map(runRow(tx, id), (now) => ({ same: now?.created === run.created, unmoved: now?.revision === run.revision }));
+
+/** Whether each of the folders `due` had no write but the listing's own `writes` since its row was read. */
+const untouched = (tx: KeyTxn, id: string, run: RunToList, due: readonly Facing[], writes: number) =>
+  Effect.map(foldersAt(tx, id, run.created), (rows) => {
+    const now = new Map(rows.map((row) => [row.step, row.version]));
+    return due.every(({ step, row }) => (now.get(step) ?? 0) === (row?.version ?? 0) + writes);
+  });
+
+/**
+ * The listing of the folders `due` of the run, written: its rows in transactions of at most `ROWS_A_WRITE`, the last of which marks each
+ * folder listed at what it was judged by and puts the run's row once, where a row changed or a folder was listed for the first time. It
+ * stops where the run is gone, or another was made under its id, and answers false where another write of a folder came between: what was
+ * seen is then of before it. A folder listed as removed whose files were still there is not marked so, and is due again.
+ */
+const listingWritten = (
+  { inside }: Marking,
+  id: string,
+  run: RunToList,
+  due: readonly Facing[],
+  changes: readonly Change[],
+  still: ReadonlySet<string>,
+) =>
+  Effect.gen(function* () {
+    const early = Math.max(0, Math.ceil(changes.length / ROWS_A_WRITE) - 1) * ROWS_A_WRITE;
+    const written = (some: readonly Change[], writes: number, last: boolean) =>
+      inside((tx) =>
+        Effect.gen(function* () {
+          const { same, unmoved } = yield* stillAt(tx, id, run);
+          if (!same) return 'gone' as const;
+          if (!(yield* untouched(tx, id, run, due, writes))) return 'overtaken' as const;
+          yield* foldersMade(tx, id, run, due);
+          yield* changesWritten(tx, id, run, some);
+          for (const { step } of due)
+            yield* tx.rows.run('UPDATE product_folders SET version = version + 1 WHERE run = ? AND run_created = ? AND step = ?', [
+              id,
+              run.created,
+              step,
+            ]);
+          if (!last) return 'written' as const;
+          for (const { step, facts } of due)
+            yield* tx.rows.run(
+              `UPDATE product_folders SET try = ?, task = ?, ended = ?, checked = ?, removed = ?, listed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+               WHERE run = ? AND run_created = ? AND step = ?`,
+              [facts.try, facts.task, facts.ended ? 1 : 0, facts.checked, facts.removed && !still.has(step) ? 1 : 0, id, run.created, step],
+            );
+          if (some.length > 0 || due.some((folder) => (folder.row?.listedAt ?? null) === null)) yield* runPutIfThere(tx, id, 'products');
+          yield* runLookedAt(tx, id, unmoved ? undefined : run.revision);
+          return 'written' as const;
+        }),
+      );
+    for (let from = 0; from < early; from += ROWS_A_WRITE) {
+      const wrote = yield* written(changes.slice(from, from + ROWS_A_WRITE), from / ROWS_A_WRITE, false);
+      if (wrote !== 'written') return wrote === 'gone';
+    }
+    return (yield* written(changes.slice(early), early / ROWS_A_WRITE, true)) !== 'overtaken';
+  });
+
+/** What a read of the disk rejects with, as the defect it is: the caller says it and goes on to the next run. */
+const read = <A>(ask: () => Promise<A>) => Effect.promise(ask);
+
+/** What the closeout of the folder's try told of its artifacts, as `folderListed` takes it: null where that try signed none. */
+const toldOf = ({ facts, named }: Facing, told: Told) => {
+  if (!named) return Effect.succeed(null);
+  return facts.task === null || facts.removed ? Effect.succeed([]) : told(facts.task);
+};
+
+/**
+ * One look at the run's files folders, each that is due listed: `overtaken` where another write came between, to be looked at afresh.
+ * `over` says the run is over whatever its row says, as a removal of its files knows. A run with nothing due is said looked at, and
+ * announced to nobody.
+ */
+const lookedAt = (home: string, marking: Marking, id: string, told: Told, over: boolean) =>
+  Effect.gen(function* () {
+    const ks = yield* marking.held;
+    const run = ks === undefined ? undefined : yield* runToList(ks, id);
+    if (ks === undefined || run === undefined) return 'rests' as const;
+    const steps = yield* stepsFiled(ks, id);
+    const rows = yield* foldersAt(ks, id, run.created);
+    const due = facing(run, steps, rows, yield* read(() => foldersThere(home, id)), over || run.finished === 1).filter(isDue);
+    if (due.length === 0) {
+      if (run.revision > run.seen)
+        yield* marking.inside((tx) =>
+          Effect.flatMap(stillAt(tx, id, run), ({ same }) => (same ? runLookedAt(tx, id, run.revision) : Effect.void)),
+        );
+      return 'rests' as const;
+    }
+    const still = new Set<string>();
+    const changes: Change[] = [];
+    for (const folder of due) {
+      const said = yield* toldOf(folder, told);
+      const seen = yield* read(() => folderListed(home, id, folder.step, said));
+      if (seen.files.size > 0) still.add(folder.step);
+      changes.push(...changesOf(folder, folder.row === undefined ? [] : yield* productsAt(ks, folder.row.id), seen));
+    }
+    return (yield* listingWritten(marking, id, run, due, changes, still)) ? ('listed' as const) : ('overtaken' as const);
+  });
+
+/**
+ * List each files folder of the run that is due, whatever pass or verb asks: whether one was. A listing another write overtook is taken
+ * again, so the last word on a folder is of a walk no write came after.
+ */
+const listed = (home: string, marking: Marking, id: string, told: Told, over = false) =>
+  Effect.gen(function* () {
+    let look = yield* lookedAt(home, marking, id, told, over);
+    while (look === 'overtaken') look = yield* lookedAt(home, marking, id, told, over);
+    return look === 'listed';
+  });
+
+/**
+ * Where each files folder of the run stands now (`facing`). The folders there are looked for only while one may have no row: a run over
+ * that was looked at since it last moved has a row for each, so its read looks at no folder.
+ */
+const facingNow = (home: string, ks: RowReads, id: string, run: RunToList) =>
+  Effect.gen(function* () {
+    const seen = run.finished === 1 && run.revision <= run.seen;
+    const there = seen ? { steps: [], moves: 0 } : yield* read(() => foldersThere(home, id));
+    return facing(run, yield* stepsFiled(ks, id), yield* foldersAt(ks, id, run.created), there, run.finished === 1);
+  });
+
+/** Where the folder's files are taken from (`filesRead`). */
+const fromOf = (folder: Facing) => {
+  const { signed, ended, removed } = folder.facts;
+  return filesRead({ signed, ended, removed, checking: folder.checking, due: isDue(folder) });
+};
+
+/** Where each files folder of a step stands, and what its rows come to, one read of the rows for the whole run. */
+const standingAt = (home: string, ks: RowReads, id: string) =>
+  Effect.gen(function* () {
+    const run = yield* runToList(ks, id);
+    if (run === undefined) return [];
+    const totals = new Map(
+      (yield* ks.rows.all<ProductTotals & { readonly step: string }>(
+        `SELECT f.step, COUNT(p.path) AS count, COALESCE(SUM(p.size) FILTER (WHERE p.state = 'kept'), 0) AS size,
+           COUNT(p.path) FILTER (WHERE p.state <> 'kept') AS gone
+         FROM product_folders AS f LEFT JOIN products AS p ON p.folder = f.id
+         WHERE f.run = ? AND f.run_created = ? GROUP BY f.step`,
+        [id, run.created],
+      )).map(({ step, count, size, gone }) => [step, { count, size, gone }]),
+    );
+    return (yield* facingNow(home, ks, id, run))
+      .filter(({ step }) => step !== BESIDE_STEP)
+      .map((folder) => ({
+        step: folder.step,
+        from: fromOf(folder),
+        ...(totals.get(folder.step) ?? { count: 0, size: 0, gone: 0 }),
+      })) satisfies FolderStands[];
+  });
+
+/**
+ * Whether the run keeps a file: a kept row; or, for a run not over, a folder there is that its rows do not answer yet (a step at work, or
+ * one not listed); or, for one over whose files nobody said removed, a folder not listed yet.
+ */
+const keepsAny = (home: string, ks: RowReads, id: string) =>
+  Effect.gen(function* () {
+    const run = yield* runToList(ks, id);
+    if (run === undefined) return false;
+    const [row] = yield* ks.rows.all<{ readonly kept: number; readonly folders: number; readonly unlisted: number }>(
+      `SELECT COUNT(*) AS folders, COUNT(*) FILTER (WHERE f.listed_at IS NULL) AS unlisted,
+         COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM products AS p WHERE p.folder = f.id AND p.state = 'kept')) AS kept
+       FROM product_folders AS f WHERE f.run = ? AND f.run_created = ?`,
+      [id, run.created],
+    );
+    if (row === undefined || row.kept > 0) return row !== undefined;
+    if (run.finished === 0) {
+      const there = new Set((yield* read(() => foldersThere(home, id))).steps);
+      return (yield* facingNow(home, ks, id, run)).some((folder) => there.has(folder.step) && fromOf(folder) !== 'rows');
+    }
+    return run.removed === 0 && run.filed > 0 && (row.folders === 0 || row.unlisted > 0);
+  });
+
+/** The files of a step's folder from the path `from`, one more than `limit` read to say where the next page starts. */
+const pageAt = (ks: RowReads, id: string, step: string, from: string, limit: number) =>
+  Effect.gen(function* () {
+    const run = yield* runRow(ks, id);
+    const rows = yield* ks.rows.all<Product>(
+      `SELECT p.path, p.state, p.size, p.written_ms AS writtenMs
+       FROM product_folders AS f CROSS JOIN products AS p ON p.folder = f.id
+       WHERE f.run = ? AND f.run_created = ? AND f.step = ? AND p.path >= ? ORDER BY p.path LIMIT ?`,
+      [id, run?.created ?? null, step, from, limit + 1],
+    );
+    return { items: rows.slice(0, limit), next: rows[limit]?.path ?? null } satisfies ProductPage;
+  });
+
+/** A row of a named file, with how it compared to the base. */
+type NamedRow = Product & { readonly base: string | null; readonly atBase: Compared['at'] | null };
+
+/** The rows a step's folder has of `paths`, by path. */
+const rowsNamed = (ks: RowReads, id: string, step: string, paths: readonly string[]) =>
+  Effect.gen(function* () {
+    const run = yield* runRow(ks, id);
+    const rows = yield* ks.rows.all<NamedRow>(
+      `SELECT p.path, p.state, p.size, p.written_ms AS writtenMs, p.base_ref AS base, p.at_base AS atBase
+       FROM product_folders AS f CROSS JOIN json_each(?) AS n CROSS JOIN products AS p ON p.folder = f.id AND p.path = n.value
+       WHERE f.run = ? AND f.run_created = ? AND f.step = ?`,
+      [JSON.stringify([...new Set(paths)]), id, run?.created ?? null, step],
+    );
+    return new Map(
+      rows.map(({ base, atBase, ...row }) => [
+        row.path,
+        { ...row, compared: base === null || atBase === null ? null : { base, at: atBase } } satisfies ProductNamed,
+      ]),
+    );
+  });
+
+/** What a read says of a path: its row as `productWritten` would leave it, nothing written; null where it would have none. */
+const judgedAs = (path: string, held: ProductNamed | null, seen: Parameters<typeof productWritten>[1]) => {
+  const write = productWritten(held, seen);
+  if (write.kind === 'none') return held;
+  return write.kind === 'drop' ? null : ({ path, ...write.row, compared: null } satisfies ProductNamed);
+};
+
+/** Where the folder of `step` stands, undefined where the run has no such folder. */
+const facingOf = (home: string, ks: RowReads, id: string, step: string) =>
+  Effect.gen(function* () {
+    const run = yield* runToList(ks, id);
+    const folder = run === undefined ? undefined : (yield* facingNow(home, ks, id, run)).find((one) => one.step === step);
+    return run === undefined || folder === undefined ? undefined : { run, folder };
+  });
+
+/** The rows of `paths`, a path with none said removed where Nemia removed the folder's files, as a listing would of a named file. */
+const namedAt = (home: string, ks: RowReads, id: string, step: string, paths: readonly string[]) =>
+  Effect.gen(function* () {
+    if (paths.length === 0) return [];
+    const rows = yield* rowsNamed(ks, id, step, paths);
+    const bare = [...new Set(paths)].filter((path) => !rows.has(path));
+    const removed = bare.length > 0 && (yield* facingOf(home, ks, id, step))?.folder.facts.removed === true;
+    const said = removed ? bare.flatMap((path) => judgedAs(path, null, { file: null, named: true, removing: true }) ?? []) : [];
+    return [...rows.values(), ...said];
+  });
+
+/** Two paths in the order SQLite keeps them, by their UTF-8 bytes, so a page read off the disk goes on in the rows. */
+const byBytes = (a: Product, b: Product) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path));
+
+/** Every file of a step's folder as it is on the disk now, judged against its rows. */
+const nowAt = (home: string, ks: RowReads, id: string, step: string, told: Told) =>
+  Effect.gen(function* () {
+    const found = yield* facingOf(home, ks, id, step);
+    if (found === undefined) return [];
+    const { folder } = found;
+    const said = yield* toldOf(folder, told);
+    const seen = yield* read(() => folderListed(home, id, step, said));
+    const rows = new Map((folder.row === undefined ? [] : yield* productsAt(ks, folder.row.id)).map((row) => [row.path, row]));
+    const missed = new Set(seen.missed);
+    return [...new Set([...rows.keys(), ...seen.files.keys(), ...missed])]
+      .flatMap((path) => {
+        const held = rows.get(path);
+        const file = seen.files.get(path) ?? null;
+        const now = judgedAs(path, held === undefined ? null : { ...held, compared: null }, {
+          file,
+          named: missed.has(path),
+          removing: folder.facts.removed,
+        });
+        return now === null ? [] : [{ path, state: now.state, size: now.size, writtenMs: now.writtenMs } satisfies Product];
+      })
+      .sort(byBytes);
+  });
+
+/** The files there are on the disk now at `paths`, judged against their rows: a path with neither has no entry. */
+const namedNowAt = (home: string, ks: RowReads, id: string, step: string, paths: readonly string[]) =>
+  Effect.gen(function* () {
+    if (paths.length === 0) return [];
+    const folder = (yield* facingOf(home, ks, id, step))?.folder;
+    const rows = yield* rowsNamed(ks, id, step, paths);
+    const seen = yield* read(() => filesNow(home, id, step, paths));
+    return [...new Set(paths)].flatMap((path) => {
+      const held = rows.get(path) ?? null;
+      const file = seen.get(path) ?? null;
+      const named = folder?.named === true;
+      if (held === null && file === null && !named) return [];
+      return judgedAs(path, held, { file, named, removing: folder?.facts.removed === true }) ?? [];
+    });
+  });
+
+/** What the top of a step's folder holds now. */
+const topNow = (home: string, id: string, step: string) => read(() => folderTop(home, id, step));
+
+/** What an opening answers. */
+const openedAs = (said: ReturnType<typeof fileOpened>['said'], bytes: Buffer | null, from: ProductOpened['from']) =>
+  (said === 'served'
+    ? { said, bytes: bytes ?? Buffer.alloc(0), from }
+    : { said, bytes: null, from }) satisfies ProductOpened as ProductOpened;
+
+/** Whether Nemia removed a file with no row, which the closeout of its folder's try named. */
+const removedUnlisted = (home: string, { id, step, path, told }: Opening, { facts }: Facing) =>
+  Effect.gen(function* () {
+    if (!facts.removed || facts.task === null) return false;
+    const said = yield* told(facts.task);
+    return [...(yield* read(() => namedIn(home, id, step, said)))].includes(path);
+  });
+
+/** The row of a file found gone made to say so, where the run and its folder are as they were read; false where they were overtaken. */
+const goneWritten = (
+  { inside }: Marking,
+  { id, step, path }: Opening,
+  run: RunToList,
+  folder: FolderAt,
+  write: ReturnType<typeof productWritten>,
+) =>
+  inside((tx) =>
+    Effect.gen(function* () {
+      const { same } = yield* stillAt(tx, id, run);
+      if (!same) return true;
+      if ((yield* foldersAt(tx, id, run.created)).find((one) => one.id === folder.id)?.version !== folder.version) return false;
+      if (write.kind === 'put') yield* changesWritten(tx, id, run, [{ step, path, ...write.row }]);
+      yield* tx.rows.run('UPDATE product_folders SET version = version + 1 WHERE id = ?', [folder.id]);
+      yield* runPutIfThere(tx, id, 'products');
+      return true;
+    }),
+  );
+
+/**
+ * One file opened, and its row made to say what became of it where it said kept and nothing is there (`fileOpened`): written where the run
+ * and its folder are as they were read, and announced under the run; undefined where another write overtook it.
+ */
+const openedOnce = (home: string, marking: Marking, opening: Opening) =>
+  Effect.gen(function* () {
+    const { id, step, path } = opening;
+    const ks = yield* marking.held;
+    const { found, bytes } = yield* read(() => fileFound(home, id, step, path));
+    const at = ks === undefined ? undefined : yield* facingOf(home, ks, id, step);
+    if (ks === undefined || at === undefined)
+      return openedAs(fileOpened({ held: null, found, removing: false, working: false }).said, bytes, 'rows');
+    const from = fromOf(at.folder);
+    if (found === 'nothing' && from === 'list' && !opening.listed) return openedAs('absent', null, from);
+    const row = (yield* rowsNamed(ks, id, step, [path])).get(path);
+    const removing = at.folder.facts.removed;
+    const unlisted = row === undefined && found === 'nothing' && (yield* removedUnlisted(home, opening, at.folder));
+    const opened = fileOpened({ held: row?.state ?? (unlisted ? 'removed' : null), found, removing, working: from === 'disk' });
+    if (!opened.write || row === undefined || at.folder.row === undefined) return openedAs(opened.said, bytes, from);
+    const write = productWritten(row, { file: null, named: true, removing });
+    return (yield* goneWritten(marking, opening, at.run, at.folder.row, write)) ? openedAs(opened.said, null, from) : undefined;
+  });
+
+/** `openedOnce`, asked again each time another write overtook it. */
+const openedAt = (home: string, marking: Marking, opening: Opening) =>
+  Effect.gen(function* () {
+    let answer = yield* openedOnce(home, marking, opening);
+    while (answer === undefined) answer = yield* openedOnce(home, marking, opening);
+    return answer;
+  });
+
+/** How `files` compared to the base kept on their rows, each whose row still has the size and time of the file compared. */
+const comparedAt = ({ held, inside }: Marking, id: string, step: string, files: readonly ProductNamed[]) =>
+  Effect.gen(function* () {
+    const known = files.flatMap(({ path, size, writtenMs, compared }) =>
+      compared === null ? [] : [[path, size, writtenMs, compared.base, compared.at]],
+    );
+    if (known.length === 0 || (yield* held) === undefined) return;
+    yield* inside((tx) =>
+      tx.rows.run(
+        `UPDATE products SET base_ref = c.value ->> 3, at_base = c.value ->> 4
+         FROM json_each(?) AS c, runs AS r, product_folders AS f
+         WHERE r.namespace = '' AND r.name = ? AND f.run = r.name AND f.run_created = r.created_revision AND f.step = ?
+           AND products.folder = f.id AND products.path = c.value ->> 0 AND products.state = 'kept'
+           AND products.size = c.value ->> 1 AND products.written_ms = c.value ->> 2`,
+        [JSON.stringify(known), id, step],
+      ),
+    );
+  });
+
+/**
+ * The Run door's products, over where to write inside one transaction and where to read.
+ * @param home The store's root folder.
+ * @param marking Where a write runs inside one transaction, and where a read reads.
+ */
+export const productMethods = (home: string, marking: Marking) => {
+  const from = <A, E>(ask: (ks: Keyspace) => Effect.Effect<A, E>, none: A) =>
+    Effect.flatMap(marking.held, (ks) => (ks === undefined ? Effect.succeed(none) : ask(ks)));
+  const methods: ProductMethods = {
+    due: () => from<readonly string[], never>(runsToLookAt, []),
+    list: (id, told) => listed(home, marking, id, told),
+    standing: (id) => from<readonly FolderStands[], never>((ks) => standingAt(home, ks, id), []),
+    keeps: (id) => from((ks) => keepsAny(home, ks, id), false),
+    page: (id, step, first, limit) => from<ProductPage, never>((ks) => pageAt(ks, id, step, first, limit), { items: [], next: null }),
+    named: (id, step, paths) => from<readonly ProductNamed[], never>((ks) => namedAt(home, ks, id, step, paths), []),
+    top: (id, step) => topNow(home, id, step),
+    now: (id, step, told) => from<readonly Product[], Refusal>((ks) => nowAt(home, ks, id, step, told), []),
+    namedNow: (id, step, paths) => from<readonly ProductNamed[], never>((ks) => namedNowAt(home, ks, id, step, paths), []),
+    opened: (opening) => openedAt(home, marking, opening),
+    compared: (id, step, files) => comparedAt(marking, id, step, files),
+  };
+  return methods;
+};
+
+/** The run's row put for its files in a transaction of its own, where it has one, so that a listing looks at it. */
+const asked = (marking: Marking, id: string, more: (tx: KeyTxn) => Effect.Effect<unknown> = () => Effect.void) =>
+  Effect.flatMap(marking.held, (ks) =>
+    ks === undefined ? Effect.void : Effect.asVoid(marking.inside((tx) => Effect.andThen(more(tx), runPutIfThere(tx, id, 'products')))),
+  );
+
+/**
+ * A listing beside a removal, which it never stops: one that fails leaves the run due, and the sweep says why. It asks no journal: a file
+ * not there as Nemia removes them is not told from one removed.
+ */
+const listedBeside = (home: string, marking: Marking, id: string) =>
+  Effect.ignoreCause(listed(home, marking, id, () => Effect.succeed([]), true));
+
+/**
+ * The run's files directory removed, and its rows made to say so: what is there is listed first, so its sizes are known; that Nemia removes
+ * it is written before the bytes go, so a removal cut short is finished by the next listing; and what is gone is then `removed`. Null once
+ * the directory is gone, else the first line of why it would not go.
+ * @param home The store's root folder.
+ * @param marking Where a write runs inside one transaction, and where a read reads.
+ * @param id The run's id.
+ */
+export const filesDropped = (home: string, marking: Marking, id: string) =>
+  Effect.gen(function* () {
+    yield* listedBeside(home, marking, id);
+    yield* asked(marking, id, (tx) =>
+      Effect.flatMap(runRow(tx, id), (run) =>
+        tx.rows.run('UPDATE product_folders SET removing = try, removed = 0, version = version + 1 WHERE run = ? AND run_created = ?', [
+          id,
+          run?.created ?? null,
+        ]),
+      ),
+    );
+    const why = yield* fromThrow(() => dropFiles(home, id));
+    yield* listedBeside(home, marking, id);
+    return why;
+  });
+
+/**
+ * What is left in the run's folder of worktrees moved into its files (`keepBeside`), the run asked a listing of before the move and after
+ * it, so one cut short in between is listed too.
+ * @param home The store's root folder.
+ * @param marking Where a write runs inside one transaction, and where a read reads.
+ * @param id The run's id.
+ * @param within The run's folder of worktrees.
+ * @param at When it is moved, an ISO time.
+ */
+export const besideKept = (home: string, marking: Marking, id: string, within: string, at: string) =>
+  Effect.gen(function* () {
+    yield* asked(marking, id);
+    const beside: Beside = yield* fromThrow(() => keepBeside(home, id, within, at));
+    if (beside.entries > 0) yield* asked(marking, id);
+    return beside;
+  });
+
+/**
+ * Every row of the run's files removed, in `tx`, those of a run made before under its id too.
+ * @param tx The transaction that removes the run.
+ * @param id The run's id.
+ */
+export const productsForgotten = (tx: KeyTxn, id: string) =>
+  Effect.gen(function* () {
+    yield* tx.rows.run('DELETE FROM products WHERE folder IN (SELECT id FROM product_folders WHERE run = ?)', [id]);
+    yield* tx.rows.run('DELETE FROM product_folders WHERE run = ?', [id]);
+  });

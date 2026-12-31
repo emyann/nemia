@@ -8,7 +8,7 @@
  */
 import { Clock, Effect, type Duration } from 'effect';
 import { CHECK_NICENESS } from '../../check/index.ts';
-import { checkMounts } from '../../check/check-mounts/check-mounts.ts';
+import { checkMounts, commandMount } from '../../check/check-mounts/check-mounts.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { addedServerList } from '../../library/library.verb.ts';
 import { paced } from '../../pace/paced.verb.ts';
@@ -21,7 +21,16 @@ import { SERVERS_PREFIX } from '../door/index.ts';
 import { FactoryName } from '../factory.model.ts';
 import { DEFAULT_NAMESPACE } from '../factory.ts';
 import { isLocalServer } from '../servers/servers.ts';
-import { packageDisk, packageFolder, packageHash, packagePlaced, packageRemoved, packagesHeld, packageStaged } from './install.store.ts';
+import {
+  installId,
+  packageDisk,
+  packageFolder,
+  packageHash,
+  packagePlaced,
+  packageRemoved,
+  packagesHeld,
+  packageStaged,
+} from './install.store.ts';
 import { serverInstallMove } from './install.ts';
 import type { ServerPackage } from './local.ts';
 import { installStanding } from './phase.verb.ts';
@@ -66,7 +75,7 @@ const packagesNamed = Effect.fnUntraced(function* (home: string) {
 
 /** File the install of `pkg` into its emptied folder. */
 const installFiling = Effect.fnUntraced(function* (home: string, hash: string, pkg: ServerPackage, tries: number, now: number) {
-  const id = `server-install.${hash}.${now}`;
+  const id = installId(hash, now);
   const { folder, cache } = yield* Effect.sync(() => packageStaged(home, hash, { task: id, tries }));
   const command = ['npm', 'install', '--ignore-scripts', '--no-audit', '--no-fund', '--save-exact', `${pkg.identifier}@${pkg.version}`];
   yield* asked(
@@ -82,11 +91,7 @@ const installFiling = Effect.fnUntraced(function* (home: string, hash: string, p
         command,
         env: cacheEnv(cache),
         niceness: CHECK_NICENESS,
-        mounts: checkMounts({ workspace: folder, files: cache, reads: [], granted: [] }).map((m) => ({
-          path: m.path,
-          readOnly: m.readOnly,
-          backendOnly: true as const,
-        })),
+        mounts: checkMounts({ workspace: folder, files: cache, reads: [], granted: [] }).map(commandMount),
       },
     }),
   );

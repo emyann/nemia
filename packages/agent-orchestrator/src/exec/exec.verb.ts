@@ -14,7 +14,7 @@ import { Clock, Effect, Option, Schema, Semaphore, Stream } from 'effect';
 import type { ExecEnded, ExecStreamName } from 'objects';
 import type { ExecRefusal } from '../../contracts/exec-refusal.contract.ts';
 import { CHECK_DEADLINE_SECONDS, CHECK_NICENESS } from '../check/index.ts';
-import { checkMounts } from '../check/check-mounts/check-mounts.ts';
+import { checkMounts, commandMount } from '../check/check-mounts/check-mounts.ts';
 import { CallerGiven } from '../caller/caller.model.ts';
 import { setting } from '../config/config.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -159,7 +159,7 @@ const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memor
     files: cache,
     reads: [workflowFiles, carriedFiles].filter((p) => p !== undefined),
     granted: besideMounts({ beside, mounted: [], writes: true }),
-  }).map((m) => ({ path: m.path, readOnly: m.readOnly, backendOnly: true as const }));
+  }).map(commandMount);
   yield* asked(
     'file',
     e.file({

@@ -48,7 +48,7 @@ export function StepInspector({ run, step, now: given }: { run: RunDetail; step:
         className="-mx-1.5 flex min-w-0 flex-col gap-6 px-1.5 text-on-surface"
       >
         <div className="flex min-w-0 flex-col items-start gap-3 empty:hidden">
-          <WholeTitle step={step} title={title} said={views.report} way={way} level="h3" />
+          <WholeTitle step={step} title={title} said={views.report} fields={views.fields} way={way} level="h3" />
           {views.told && (
             <CutPress quiet onPress={() => way.show(PAGE_VIEWS.told)}>
               Instructions
@@ -66,6 +66,7 @@ export function StepInspector({ run, step, now: given }: { run: RunDetail; step:
           outs={outs}
           shown={shown}
           opens={(of, at) => void navigate(stepFieldLink(run.factory, run.id, of, tries, at))}
+          way={way}
         />
         <WholeAside run={run} step={step} part={part} asked={asked} chipOf={chipOf} way={way} now={now} />
       </section>

@@ -78,16 +78,16 @@ settings:
     group: Machine
   lightMemoryRequest:
     type: string
-    description: "The memory the steps that run no test, build or typecheck ask of the machine, a Kubernetes quantity such as 1Gi, by which the daemon admits them: front-door's door and answer, and intake's intake. Each keeps its limit, the daemon's default. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
+    description: "The memory the steps that run no test, build or typecheck ask of the machine, a Kubernetes quantity such as 1Gi, by which the daemon admits them: front-door's door and answer, intake's intake, and every step of research but measure. Each keeps its limit, the daemon's default. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
     default: 1Gi
     group: Machine
 ---
 **Takes:** a card whose intent is settled (who it is for and what becomes true) but which leaves a decision to make: a shape, a contract, a choice between ways.
 
-**Refuses:** an idea still loose (intake), a change its card settles with nothing to decide (quick), a question (the door's answer).
+**Refuses:** an idea still loose (intake), a change its card settles with nothing to decide (quick), a question (the door's answer), a decision that needs evidence nobody has (research).
 
 **Runs:** design writes a spec, or cuts the work into parts, each built by a build run of its own. A person approves at design's gate, which files or edits the follow-up cards design proposed, bar those they decline. Implement builds it. Review sends it back while a finding is worth a round, five at most. Its pass lands the change on main with no further gate, unless the run was started with `--gate review`.
 
-**Costs:** the most of the three: a spec, a person's approval and up to five review rounds.
+**Costs:** the most: a spec, a person's approval and up to five review rounds.
 
 **Hands on:** a change merged on main, or one build run per part, and the follow-up cards design proposed.

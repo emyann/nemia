@@ -7,9 +7,9 @@
  * else `<task>`, else `$TURBO_DEFAULT$`) and the folders of the workspaces its workspace depends on, followed through `dependencies`
  * and `devDependencies` as `^transit` and `^build` follow them. So turbo's cache and CI's filter are one list. Where a job runs no turbo
  * task (`check`, `e2e`, `e2e-look`, `e2e-stories`, `contracts <leg>`), its claims are written below (`LINT_SKIPS`, `LINT_CONFIGS`,
- * `LINT_READS`, `WRITTEN`, `PROVED`), each held by `test/due.test.ts` to what it is read off. `build` has both: the e2e's shards take the
- * board it makes. `check`, Vite+'s `vp check`, formats,
- * lints and type-checks the whole repository in one pass, so it claims every file it reads, tests included.
+ * `LINT_READS`, `WRITTEN`, `PROVED`, `READ`), each held by `test/due.test.ts` to what it is read off. `build` has both: the e2e's
+ * shards take the board it makes. `check`, Vite+'s `vp check`, formats, lints and type-checks the whole repository in one pass, so it
+ * claims every file it reads, tests included.
  *
  * `jobDueOf` is the decision, pure, and `dueOf` the decision of one claim. It fails closed: a path in `EVERYWHERE`, or a path no
  * job's claim names, makes every job due. `turbo.json` is one of them, but for a range that changes only workspaces' own `test` and
@@ -127,6 +127,22 @@ export const PROVED: Readonly<Record<string, readonly string[]>> = {
     '$TURBO_ROOT$/apps/docs/src/repo-paths.ts',
     '$TURBO_ROOT$/tools/guards/contracts/**',
     '$TURBO_ROOT$/tools/guards/stand.ts',
+  ],
+};
+
+/**
+ * The files of a job that claims no workspace whole, as inputs. `wall-carried` builds the bubblewrap a release carries and runs the wall's
+ * real tests on it: the recipe with its pins, the harness folder that holds the wall and what those tests start behind it, its contracts
+ * and the tests. The rest of the runtime reaches the `test` job, which walls with the machine's own.
+ */
+export const READ: Readonly<Record<string, readonly string[]>> = {
+  'wall-carried': [
+    '$TURBO_ROOT$/tools/release/bwrap.*',
+    '$TURBO_ROOT$/tools/release/pinned.ts',
+    '$TURBO_ROOT$/packages/agent-runtime/src/harness/**',
+    '$TURBO_ROOT$/packages/agent-runtime/contracts/bwrap.contract.ts',
+    '$TURBO_ROOT$/packages/agent-runtime/contracts/wall*.contract.ts',
+    '$TURBO_ROOT$/packages/agent-runtime/test/wall.boundary.test.ts',
   ],
 };
 
@@ -387,6 +403,7 @@ const writtenClaims = (root: string, workspaces: Map<string, string>) =>
         ? [[key, { inputs: [CONTRACTS_TOOL, ...(PROVED[key] ?? [])], folder: '.', folders: [] }] as [string, Claim]]
         : []),
     ]),
+    ...Object.entries(READ).map(([key, inputs]) => [key, { inputs, folder: '.', folders: [] }] satisfies [string, Claim]),
   ] satisfies [string, Claim][];
 
 const SHA = /^[0-9a-f]{7,64}$/;

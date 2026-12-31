@@ -31,8 +31,9 @@ export function SessionUnreadableBand({ why }: { why: string }) {
 }
 
 /**
- * The session that has ended, or that there is not yet one to say anything to: nothing more arrives here, and `why` is where to act
- * instead (`sayable`). It stands in the composer's place, which is not drawn at all while this band is — one sentence about the fact,
+ * The session that has ended, or a step that will hear nothing as it stands, between two tries or passed by: nothing more arrives here,
+ * and `why` is where to act instead (`sayable`). It stands in the composer's place, which is not drawn at all while this band
+ * is — one sentence about the fact,
  * not two in two voices (the owner's answer at design's gate).
  */
 export function SessionStoppedBand({ why }: { why: string }) {

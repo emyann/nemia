@@ -696,6 +696,7 @@ test('each flag that narrows a read reaches the key it names, and `nemia step` l
     await new Promise((resolve) => watching.close(resolve));
   });
   await json('step', RUN, 'build', '--body-from', '3', '--body-limit', '7');
+  await json('step', RUN, 'build', '--include', 'files', '--files-from', 'b.md', '--files-limit', '1');
   assert.equal((await nemia(['logs', RUN, 'build', '--tail', '5'])).code, 0);
   assert.equal((await nemia(['wait', '--dry-run', '--for', '1s'])).code, 0);
   const run = await nemia(['get', 'runs', RUN, '--keys', 'metadata.name', '-o', 'json']);
@@ -706,7 +707,15 @@ test('each flag that narrows a read reaches the key it names, and `nemia step` l
   assert.ok('settings' in (JSON.parse(included.out) as Factory).status);
   const settings = await nemia(['factory', 'settings', 'default', '--json']);
   assert.equal((JSON.parse(settings.out) as FactorySettings).factory, 'default', settings.err);
-  for (const key of [/bodyFrom=3/, /bodyLimit=7/, /tail=5/, /dryRun=All/, /keys=metadata\.name/]) assert.match(asked.join('\n'), key);
+  for (const key of [
+    /bodyFrom=3/,
+    /bodyLimit=7/,
+    /include=files\b.*filesFrom=b\.md&filesLimit=1/,
+    /tail=5/,
+    /dryRun=All/,
+    /keys=metadata\.name/,
+  ])
+    assert.match(asked.join('\n'), key);
 });
 
 test('REFUSED: `nemia get --keys` on a list, on a kind that is no run and beside an -o that prints no keys, `--include` but on one factory, and `nemia wait` for no duration, exit 2', async () => {
@@ -796,6 +805,21 @@ const CLOSEOUT_PRINTED: readonly {
       ['    before: /f/x-before.png', '      As it was.'],
     ],
     lines: 11,
+  },
+  {
+    what: 'a file whose bytes are gone by its path and which it is',
+    read: {
+      try: 2,
+      unreadable: null,
+      closeout: {
+        ...bare,
+        artifacts: [
+          { path: 'a.png', relativePath: 'a.png', state: 'removed', name: 'a.png', kind: 'image', size: 3 },
+          { path: 'b.md', relativePath: 'b.md', state: 'lost', name: 'b.md', kind: 'text', size: null },
+        ],
+      },
+    },
+    said: ['artifacts:', '  a.png (removed)', '  b.md (lost)'],
   },
   {
     what: 'a before another file already has as not paired, and the before of a file that is itself a before under that one',

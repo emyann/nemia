@@ -7,8 +7,8 @@
       // The tools a person or a test runs by path with `node`: none is imported.
       "entry": [
         "tools/coverage/{record,compare}.ts",
-        "tools/release/{release,archive,sdk}.ts",
-        "tools/store-measure/{report,loop,heap,snapshot,smaps,start,warm,seed,page,counting,kept,entry,watch}.ts",
+        "tools/release/{release,archive,bwrap,sdk}.ts",
+        "tools/store-measure/{report,loop,heap,snapshot,smaps,start,warm,seed,page,counting,kept,entry,watch,programs,fill}.ts",
         "tools/observe/profile/preload.ts",
         "tools/observe/render/{render,reap,hold}.ts"
       ]
@@ -18,8 +18,8 @@
       "entry": ["bin/*.ts", "test/fixtures/**/*.ts"]
     },
     "packages/agent-orchestrator": {
-      // The bins, the fixtures and the child its tests spawn by path, and the scripts of the workflow Nemia ships, which a run executes by path from its frozen copy.
-      "entry": ["bin/*.ts", "test/fixtures/**/*.ts", "test/exporting-child.ts", "workflows/**/*.ts"]
+      // The bins, the program the output sweep starts by its path, the fixtures and the child its tests spawn by path, and the scripts of the workflow Nemia ships, which a run executes by path from its frozen copy.
+      "entry": ["bin/*.ts", "src/engine-output/compact.verb.ts", "test/fixtures/**/*.ts", "test/exporting-child.ts", "workflows/**/*.ts"]
     },
     "packages/sdk": {
       // The module of an author's, which the README's programs import once a test writes them out.

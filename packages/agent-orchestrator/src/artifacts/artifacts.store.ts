@@ -3,7 +3,7 @@
  * (`collectArtifacts`), each it named that the run does not have, and why (`filesLacked`, off the disk alone, as the step signs off),
  * those that are there for the step after (`filesHanded`), and what that directory holds (`artifactFiles`), the step's closeout written
  * there for the steps after it (`handCloseout`, `holdsCloseout`); and one file of that directory or of a step's folder, read by its path
- * under it and never through a link (`artifactFile`, `fileUnder`).
+ * under it and never through a link (`fileUnder`).
  *
  * Beneath the verbs, beside `record.store.ts` and `worktree.store.ts`: it imports neither the engine nor a verb, and
  * `runner.ts` re-exports `artifactFiles`. The closeout itself is read off the engine's record, so `closeoutOf` is
@@ -17,7 +17,8 @@ import type { StepSpec } from '../step/step.ts';
 import { inside } from '../workspace/index.ts';
 import { artifactPlace, HANDED_CLOSEOUT, type ArtifactFile } from './artifacts.ts';
 import type { LackedFile, Run } from '../record/record.ts';
-import { artifactsDir, lstatOf, statUnder } from '../record/record.store.ts';
+import { lstatOf, statUnder } from '../record/record.store.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 
 /**
  * Why a declared file is one the run does not have, as far as its name and the step's files directory `dir` say: refused by its name
@@ -310,13 +311,3 @@ export function fileUnder(dir: string, rel: string) {
     fs.closeSync(fd);
   }
 }
-
-/**
- * The file at `rel` under the files directory of `step` in `run` (`artifactsDir`), read as `fileUnder` reads it.
- * @param home The store's root.
- * @param run The run, by its id.
- * @param step The step's name.
- * @param rel The file's path under its files directory.
- */
-export const artifactFile = (home: string, run: Pick<Run, 'id'>, step: string, rel: string) =>
-  fileUnder(artifactsDir(home, run, step), rel);

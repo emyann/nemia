@@ -73,7 +73,12 @@ const CheckTask = Schema.Struct({
 });
 
 /** Words said to a step before it was filed (`SaidBefore`, record.ts): when, the words as said, and who said them. */
-const SaidBefore = Schema.Struct({ at: Schema.String, text: Schema.String, by: Schema.optional(Schema.String) });
+const SaidBefore = Schema.Struct({
+  at: Schema.String,
+  text: Schema.String,
+  by: Schema.optional(Schema.String),
+  actor: Schema.optional(Actor),
+});
 
 /** Why a try was moved behind the next (`TRY_CAUSES`): a record's former `then` is read as it (`upgradeTries`) before this reads it. */
 const TryCause = Schema.Literals(TRY_CAUSES).annotate({ identifier: 'TryCause' });
@@ -217,6 +222,7 @@ export const Step = Schema.Struct({
   check: Schema.optional(CheckTask),
   tries: Schema.optional(Schema.Array(Try)),
   handedOff: Schema.optional(TaskId.OnRead),
+  handOffRefused: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, message: Schema.String })),
   filesRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, lacked: Schema.Record(Schema.String, Schema.String) })),
   asksRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, refused: Schema.Record(Schema.String, Schema.String) })),
   gateFiles: Schema.optional(

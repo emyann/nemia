@@ -179,6 +179,22 @@ test('with landingParallel, runs that change no derived path take no slot and ar
   );
 });
 
+test('a run whose pull request conflicts says so while it waits behind another, and is sent back only at its turn', () => {
+  const w = world('other', ['r-1', 'r-2']);
+  const pulls = [listed('r-1', tipOf(w, 'r-1')), listed('r-2', tipOf(w, 'r-2'), 'CONFLICTING', { number: 8 })];
+  const judging = { turn: TURNED.turn, ci: { status: 'Unknown' as const } };
+  const r = pass(
+    [run(w, 'r-1', '00', judging), run(w, 'r-2', '05')],
+    [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify(pulls) }],
+    REFRESH,
+  );
+  assert.equal(r.code, 0, r.err);
+  const waits = r.written.find((it) => it.run === 'r-2');
+  assert.deepEqual([waits?.name, waits?.status, waits?.reason], ['turn', 'Unknown', 'Behind']);
+  assert.ok(waits?.message.includes('r-1') && waits.message.includes('#8 conflicts'), waits?.message);
+  assert.ok(!r.asked.some(([verb, id]) => verb === 'refresh' && id === 'r-2'), 'no merge is asked of it yet');
+});
+
 test('with landingParallel, a run that changes a derived path still takes the one slot and is brought up to the base first', () => {
   const w = world('clean', ['r-1', 'r-2']);
   const rules = [
@@ -223,7 +239,7 @@ test('a head that lacks a base moved outside the derived paths is brought up and
   assert.equal(merges.length, 1);
   assert.equal(merges[0].argv[5], pushed, 'merged at the head ci judged, which holds the base');
   assert.ok(saysMerged(landed) && landed.message.includes('#7') && landed.message.endsWith(PULL[1]), landed.message);
-  assert.ok(r.out.includes(pushed.slice(0, 12)), `the log names the head merged:\n${r.out}`);
+  assert.ok(r.err.includes(pushed.slice(0, 12)), `the log names the head merged:\n${r.err}`);
 });
 
 /** `gh pr view`'s answers where the checks of the head say `rollup`: the title and body, then those checks. */
@@ -301,7 +317,7 @@ test('a run whose pull request a person merged by hand reads as landed, and noth
   const landed = only(r);
   assert.deepEqual(stateOf(landed), ['landed', 'True', 'Merged']);
   assert.ok(saysMerged(landed) && landed.message.endsWith(PULL[1]), landed.message);
-  assert.ok(r.out.includes(oid.slice(0, 12)), `the log names the merge commit:\n${r.out}`);
+  assert.ok(r.err.includes(oid.slice(0, 12)), `the log names the merge commit:\n${r.err}`);
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
 });
 
@@ -507,7 +523,7 @@ test('with no remote, the result is merged in the checkout once the local check 
   assert.equal(gitIn(w.repo, 'log', '-1', '--format=%s', head).trim(), 'Add the thing', 'the subject is the brief’s first line');
   assert.equal(gitIn(w.repo, 'log', '-1', '--format=%b', head).trim(), '- work of r-1', 'the body is the result’s commit subjects');
   assert.ok(saysMerged(landed), landed.message);
-  assert.ok(r.out.includes(head.slice(0, 12)), `the log names the merge commit:\n${r.out}`);
+  assert.ok(r.err.includes(head.slice(0, 12)), `the log names the merge commit:\n${r.err}`);
   assert.deepEqual(aboutOf(landed), [head.slice(0, 12), null], 'it is about the merge commit, which has no address');
   assert.equal(r.calls.length, 0, 'no gh');
   assert.deepEqual(stands(w.repo), { branch: 'main', head, clean: true, merging: false });

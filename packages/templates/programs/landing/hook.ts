@@ -5,7 +5,8 @@
  */
 import fs from 'node:fs';
 import { type Nemia, NemiaError, type Run, type Step, type Was } from '@nemia/sdk';
-import { NotRun, Refusal, Unread, within } from './command.ts';
+import { LinkLeft, NotRun, Refusal, saidWhole, Unread } from './command.ts';
+import { here, within } from './here.ts';
 import { SENT_BACK, type ServedRun, servedOf } from './served.ts';
 
 /** What a hook is handed by the SDK, as far as the landing reads it. */
@@ -13,6 +14,7 @@ export type Handed = {
   readonly factory: string;
   readonly nemia: Nemia;
   readonly signal: AbortSignal;
+  readonly log: (line: string) => void;
   readonly run: Run;
   readonly step: Step;
   readonly try: number;
@@ -45,21 +47,23 @@ const saysAs = (was: Was, said: Word) =>
   (['reason', 'message', 'subject', 'link'] as const).every((field) => (was[field] ?? '') === (said[field] ?? ''));
 
 /**
- * Says a line in the program's log.
+ * Says a line in the log of the factory the hook at work here serves.
  * @param of The run, and what of it.
  * @param what What is said.
  */
-export const logged = (of: string, what: string) => void process.stdout.write(`${of}: ${what}\n`);
+export const logged = (of: string, what: string) => here().log(`${of}: ${what}`);
 
 /**
- * What `work` answers, or where a command of the factory's was not run to its end, that it was not and why: it is asked again.
- * @param work What may run one.
+ * What `work` answers, or where a command of the factory's was not run to its end, or git was not started over a link a session may have
+ * left, that it was not and why: it is asked again.
+ * @param work What may run one, or git.
  */
 export const orNotRun = async <T>(work: () => Promise<T>) => {
   try {
     return await work();
   } catch (err) {
-    if (err instanceof NotRun) return { status: 'Unknown' as const, reason: 'NotRun' as const, message: err.message };
+    if (err instanceof NotRun || err instanceof LinkLeft)
+      return { status: 'Unknown' as const, reason: 'NotRun' as const, message: saidWhole(err) };
     throw err;
   }
 };
@@ -78,7 +82,7 @@ export const answered = async <W extends Word>(
   folder: (served: ServedRun) => string | undefined,
   judge: (judging: Judging) => Promise<W | undefined>,
 ) => {
-  const { factory, nemia, signal, step, try: tried, was } = call;
+  const { factory, nemia, signal, log, step, try: tried, was } = call;
   if (was.status === 'Unknown' && was.reason === SENT_BACK) return undefined;
   const served = servedOf(call.run);
   const id = served.metadata.name;
@@ -98,12 +102,12 @@ export const answered = async <W extends Word>(
   try {
     const cwd = folder(served);
     if (!cwd || !fs.existsSync(cwd)) throw new Unread(`the folder ${cwd ?? '(none)'} to read the repository in does not exist`);
-    const said = await within({ cwd, signal, nemia, factory }, () => judge({ served, step: step.name, tried, was, held }));
+    const said = await within({ cwd, signal, nemia, factory, log }, () => judge({ served, step: step.name, tried, was, held }));
     if (told && said !== undefined && saysAs(was, said)) await put(said);
     return said;
   } catch (err) {
     if (!(err instanceof Refusal) && !(err instanceof NemiaError)) throw err;
-    process.stderr.write(`${id} ${step.name} ${name}: ${err.message}\n`);
+    log(`${id} ${step.name} ${name}: ${err.message}`);
     return undefined;
   }
 };

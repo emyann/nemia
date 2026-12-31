@@ -4,16 +4,18 @@
  * command each session's worker starts (its run file), as `nemia start`, the pass, the git place, the filing and the runtime's wall made it
  * together: a step on Claude Code in a frozen home, one on Codex, and a check turn, on the daemon's own engine with stand-in harnesses. The
  * folder of Nemia's own session is read off her task. And the session in the frozen home, which every run of its digest shares, changes
- * nothing of it.
- * The store lies in the home and `TMPDIR` in a folder apart, or macOS would grant the store through it. Skipped where the machine cannot
- * wall, never on CI.
+ * nothing of it, nor does Nemia's change what the daemon trusts in her folder.
+ * The repository's configuration names Git LFS, so the list holds the most a session is given, whatever the machine's own says.
+ * The store lies in the home, and `TMPDIR` is a folder of the test's, so the temp folder each session is given on macOS goes with it.
+ * Skipped where the machine cannot wall, never on CI.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Effect } from 'effect';
+import { Effect, Exit, Scope } from 'effect';
 import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory, runRecord } from '../testing.ts';
@@ -24,9 +26,11 @@ import { startTurn } from '../src/harness-turn/harness-turn.verb.ts';
 import { signInNeedOf } from '../src/needs/harness.ts';
 import { checkKey, harnessCheckOf, needsMemo, NeedsMemory } from '../src/needs/needs.verb.ts';
 import { nemiaSpec } from '../src/nemia/keep.verb.ts';
+import { allowsFile, memoryDir, nemiaDir, promptFile, sessionFile } from '../src/nemia/nemia.store.ts';
 import { builtinGitPlace, gitPlaceLayer } from '../src/place/builtin.store.ts';
 import { advanceRun, runWith as runEngine } from '../src/runner.ts';
 import { engine } from '../src/runtime-client.ts';
+import { toolsBinDir } from '../src/config/root.store.ts';
 import type { Started } from '../src/start/commands.verb.ts';
 import { gitWorld } from './git-world.ts';
 import { runOver } from './placed.ts';
@@ -76,11 +80,17 @@ const teamAt = (root: string, repo: string) => {
   return two;
 };
 
-/** Every path the run file `file`'s command lets its session write, as bubblewrap's arguments or the Seatbelt profile say it. */
+/** The temp folder the run file `file` names to its session, or none. */
+const tempOf = (file: string) => (JSON.parse(fs.readFileSync(file, 'utf8')) as { env?: Record<string, string> }).env?.TMPDIR ?? '';
+
+/**
+ * Every path of this machine the run file `file`'s command lets its session write, as bubblewrap's arguments or the Seatbelt profile say
+ * it: of a bind, where the machine has it, which is not always where the session finds it.
+ */
 const writesOf = (file: string) => {
   const said = JSON.parse(fs.readFileSync(file, 'utf8')) as { cmd: string; args: string[] };
   const words = [said.cmd, ...said.args];
-  const bound = words.flatMap((word, i) => (word === '--bind' ? [words[i + 2]] : []));
+  const bound = words.flatMap((word, i) => (word === '--bind' ? [words[i + 1]] : []));
   const allowed = words.flatMap((word) => [...word.matchAll(/^\(allow file-write\* \(subpath "(.*)"\)\)$/gm)].map((m) => m[1]));
   return [...bound, ...allowed].sort();
 };
@@ -96,6 +106,7 @@ const filed = async (t: TestContext) => {
   const codexHome = path.join(home, '.codex');
   for (const dir of [repo, codexHome]) fs.mkdirSync(dir, { recursive: true });
   gitWorld.repository(repo, { 'README.md': 'x\n' });
+  execFileSync('git', ['config', 'filter.lfs.clean', 'git-lfs clean -- %f'], { cwd: repo });
   const programs = fs.realpathSync(scratch('wf-grants-programs-'));
   fs.writeFileSync(path.join(programs, 'claude'), ATTACKS, { mode: 0o755 });
   const tmp = fs.realpathSync(scratch('wf-grants-tmp-'));
@@ -131,16 +142,33 @@ const filed = async (t: TestContext) => {
   );
   const workspaceOf = (step: string) => run.steps[step].workspace ?? run.workspace;
   const artifacts = path.join(root, 'runs', id, 'artifacts');
-  return { root, repo, codexHome, tmp, artifacts, workspaceOf, turn: turn.id, homed, placed, turned, frozen: runHomeAt(root, run) ?? '' };
+  return {
+    run: id,
+    root,
+    repo,
+    tmp,
+    artifacts,
+    workspaceOf,
+    turn: turn.id,
+    homed,
+    placed,
+    turned,
+    frozen: runHomeAt(root, run) ?? '',
+  };
 };
 
 /** A path a session may write: why it is safe, or, where it is not yet, what is wrong with it and the part or card that owes closing it. */
 type Row = { path: string; why: string; owed?: string };
 
-/** The rows of a session on macOS besides its own: the wall gives it the user's temp folder. */
-const onMac = (tmp: string) =>
+/** The row of a session on macOS besides those on Linux, where its `/tmp` is an empty one of its own. */
+const onMac = (runFile: string) =>
   (process.platform === 'darwin'
-    ? [{ path: tmp, why: 'every program of the user writes it', owed: 'card: A walled session on macOS has its own temp folder' }]
+    ? [
+        {
+          path: tempOf(runFile),
+          why: "the session's own temp folder, made anew for it inside the user's, which it neither reads nor writes",
+        },
+      ]
     : []) satisfies Row[];
 
 /** What each session of `filed` may write. The list: a new row is a new way out of a session's own files, and says why it is none. */
@@ -148,14 +176,42 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
   const shared = path.join(at.repo, '.git');
   const cloneFor = (step: string) =>
     [
-      {
-        path: shared,
-        why: 'every worktree of the clone shares it: what git obeys in it is read-only, and the host runs no hook and refuses a commondir',
-        owed: "card: A session moves only its own run's branches",
-      },
+      process.platform === 'darwin'
+        ? {
+            path: shared,
+            why: 'every worktree of the clone shares it: what git obeys in it and every branch is read-only, and the host runs no hook, refuses a commondir, writes through no ref that leads to a branch, and starts no git that writes where a link stands',
+          }
+        : {
+            path: path.join(shared, 'nemia', path.basename(at.workspaceOf(step))),
+            why: 'the folder laid for its worktree, found at .git: the host reads nothing there, follows no link in it and lays it again',
+          },
       {
         path: path.join(shared, 'objects'),
         why: 'its commits are written there; named alone, it cannot be moved from around objects/info',
+      },
+      ...(process.platform === 'darwin'
+        ? []
+        : [
+            {
+              path: path.join(shared, 'refs'),
+              why: "tags, stashes and what a fetch reads are written there; every branch but its run's is read-only in it, and the host writes through no ref that leads to one",
+            },
+            {
+              path: path.join(shared, 'logs', 'refs'),
+              why: "the logs of a stash and of a remote's branches are written there; those of every branch but its run's are read-only in it",
+            },
+            {
+              path: path.join(shared, 'lfs'),
+              why: "given where git's configuration names Git LFS, as this repository's does: the large files it keeps, which are data",
+            },
+          ]),
+      {
+        path: path.join(shared, 'refs', 'heads', 'wf', at.run),
+        why: "its own run's branches, in a folder of their own: every other branch lies outside it",
+      },
+      {
+        path: path.join(shared, 'logs', 'refs', 'heads', 'wf', at.run),
+        why: "the logs of its own run's branches, in a folder of their own: git appends to one at each commit there",
       },
       {
         path: path.join(shared, 'worktrees', path.basename(at.workspaceOf(step))),
@@ -170,7 +226,7 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         { path: path.join(at.artifacts, 'homed'), why: "the step's own files folder, which later steps read as data" },
         { path: `${at.homed}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
         ...cloneFor('homed'),
-        ...onMac(at.tmp),
+        ...onMac(`${at.homed}.json`),
       ],
     },
     'a step on Codex, in its worktree': {
@@ -180,12 +236,7 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         { path: path.join(at.artifacts, 'placed'), why: "the step's own files folder, which later steps read as data" },
         { path: `${at.placed}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
         ...cloneFor('placed'),
-        {
-          path: at.codexHome,
-          why: 'every session on Codex shares its settings and sign-in',
-          owed: 'card: A Codex session has its own home',
-        },
-        ...onMac(at.tmp),
+        ...onMac(`${at.placed}.json`),
       ],
     },
     'a check turn': {
@@ -193,7 +244,7 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
       rows: [
         { path: path.join(at.root, 'turns', at.turn), why: "the turn's own folder, which holds no record" },
         { path: `${at.turned}.own`, why: "the run's own folder, which the host reads as a session's: no link followed, decoded by schema" },
-        ...onMac(at.tmp),
+        ...onMac(`${at.turned}.json`),
       ],
     },
   } satisfies Record<string, { runFile: string; rows: Row[] }>;
@@ -206,6 +257,16 @@ describe.skipIf(!walls && !process.env.CI)('what a filed, walled session may wri
       assert.deepEqual(writesOf(runFile), rows.map((r) => r.path).sort(), `${session}: a path not in the list needs a row that says why`);
   });
 
+  test.skipIf(process.platform !== 'darwin')("the temp folder of each is inside the user's, and no other's", WAITED, async (t) => {
+    const at = await filed(t);
+    const folders = [at.homed, at.placed, at.turned].map((run) => tempOf(`${run}.json`));
+    assert.deepEqual(
+      folders.map((folder) => path.dirname(folder)),
+      [at.tmp, at.tmp, at.tmp],
+    );
+    assert.equal(new Set(folders).size, folders.length, folders.join(' '));
+  });
+
   test('REFUSED: a session changes nothing of the frozen home it starts in, and writes its own files folder', WAITED, async (t) => {
     const at = await filed(t);
     assert.equal(fs.readFileSync(path.join(at.artifacts, 'homed', 'tried'), 'utf8'), 'tried\n', 'the session tried');
@@ -216,16 +277,84 @@ describe.skipIf(!walls && !process.env.CI)('what a filed, walled session may wri
   });
 });
 
-test("Nemia's session writes her folder, which her card still owes, and no other by a mount", () => {
+/**
+ * A stand-in Claude Code as Nemia's session: signed in, and started it tries to change, remove and add files of the folder it is in, and
+ * to put another folder in her memory's place, then writes a fact there.
+ */
+const HER_ATTACKS = `#!/bin/sh
+case "$1" in auth) echo '{"loggedIn":true,"authMethod":"oauth_token"}'; exit 0;; esac
+for file in session.json prompt.md allows.json chat/answers.jsonl .claude/settings.local.json; do
+  echo changed > "$file"
+  rm -f "$file"
+done
+echo new > new.md
+mkdir other && mv memory aside && mv other memory
+echo tried > memory/tried
+`;
+
+/** Every file under `dir` but her memory's, by its path from it, with its text. */
+const besideMemory = (dir: string) =>
+  Object.fromEntries(
+    fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      .filter((file) => !file.startsWith(`${path.join(dir, 'memory')}${path.sep}`))
+      .map((file) => [path.relative(dir, file), fs.readFileSync(file, 'utf8')]),
+  );
+
+describe.skipIf(!walls && !process.env.CI)("Nemia's session, behind the wall", () => {
+  test('REFUSED: it changes, removes and adds nothing in her folder, and writes her memory', WAITED, async (t) => {
+    const root = fs.mkdtempSync(path.join(fs.realpathSync(os.homedir()), 'store-'));
+    fs.mkdirSync(toolsBinDir(root), { recursive: true });
+    fs.writeFileSync(path.join(toolsBinDir(root), 'claude'), HER_ATTACKS, { mode: 0o755 });
+    vi.stubEnv('PATH', `${toolsBinDir(root)}${path.delimiter}${process.env.PATH}`);
+    vi.stubEnv('TMPDIR', fs.realpathSync(scratch('wf-grants-tmp-')));
+    t.onTestFinished(() => void vi.unstubAllEnvs());
+    const { config, ...spec } = nemiaSpec('nemia-1', undefined, root, []);
+    const planted = [
+      sessionFile(root),
+      allowsFile(root),
+      path.join(nemiaDir(root), 'chat', 'answers.jsonl'),
+      path.join(nemiaDir(root), '.claude', 'settings.local.json'),
+    ];
+    for (const file of planted) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, `${path.basename(file)} as the daemon left it\n`);
+    }
+    const before = besideMemory(nemiaDir(root));
+    assert.deepEqual(Object.keys(before).length, planted.length + 2, `with ${promptFile(root)} and the record of her words`);
+    const e = engine({ ...process.env, WF_ROOT: root, WF_MAX_CONCURRENT: '4', WF_MAX_RUNS: undefined });
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(Scope.provide(e.hold(), scope));
+    t.onTestFinished(() => Effect.runPromise(Scope.close(scope, Exit.void)));
+    const { secretEnv: _minted, ...unminted } = config;
+    await Effect.runPromise(e.file({ ...spec, config: unminted }));
+    let seen = '';
+    await until(
+      t,
+      async () => {
+        await Effect.runPromise(e.tick());
+        seen = JSON.stringify((await Effect.runPromise(e.view(spec.id))).state);
+        return fs.existsSync(path.join(memoryDir(root), 'tried'));
+      },
+      () => `her session wrote her memory: ${seen}`,
+      { everyMs: 150 },
+    );
+    await Effect.runPromise(e.stop(spec.id));
+    assert.deepEqual(besideMemory(nemiaDir(root)), before);
+    assert.deepEqual(fs.readdirSync(memoryDir(root)), ['tried'], 'her memory is where it was, and hers');
+  });
+});
+
+test("Nemia's session writes her memory, and nothing else of her folder nor any other", () => {
   const root = scratch('wf-grants-nemia-');
   const spec = nemiaSpec('nemia-1', undefined, root, []);
-  const written = [spec.cwd, ...spec.config.mounts.flatMap((m) => (m.readOnly ? [] : [m.path]))];
+  const mounts: readonly { path: string; readOnly: boolean }[] = spec.config.mounts;
+  const readOnly = mounts.flatMap((m) => (m.readOnly ? [m.path] : []));
+  const written = [spec.cwd, ...mounts.flatMap((m) => (m.readOnly ? [] : [m.path]))].filter((at) => !readOnly.includes(at));
   const rows: Row[] = [
-    {
-      path: path.join(root, 'nemia'),
-      why: 'it holds files the daemon trusts beside her memory',
-      owed: 'card: Her session writes only her memory',
-    },
+    { path: path.join(root, 'nemia', 'memory'), why: 'the facts she alone writes, which the daemon lists and prints and never obeys' },
   ];
   assert.deepEqual(
     written,

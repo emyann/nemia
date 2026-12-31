@@ -19,6 +19,11 @@
  * the indexes no statement reads by.
  * `0024_feed_folded` adds what the feed carries of the lines it dropped, with no row until it first drops some.
  * `0025_activity_spans` adds the table of how long each factory was at work or idle, and why, which the stats read; it starts empty.
+ * `0026_task_packs` adds the packs the journals of settled tasks are moved to, and which pack holds each; it moves no row, the daemon's
+ * sweep does.
+ * `0027_products` adds the files folders of runs' steps and a row for each file in them, with no row until the daemon lists one.
+ * `0028_product_base` keeps on a file's row whether the run's base holds the same bytes at its path, and at which commit; none is known
+ * yet.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -795,6 +800,83 @@ const activitySpans = Effect.gen(function* () {
   yield* sql`CREATE INDEX activity_spans_ended_index ON activity_spans (to_ms)`;
 });
 
+/**
+ * The packed journals of settled tasks (`src/task-events/packs.store.ts`): `task_packs`, one row a pack, its entries compressed together
+ * and the feed's cursor of the last of them; and `packed_tasks`, one row for each task packed, with how many entries it had, the cursor of
+ * its first, their bytes, and what the runtime said its journal says. Both start empty: every entry stays in its row until the sweep.
+ */
+const taskPacks = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE task_packs
+(
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	last_cursor INTEGER NOT NULL,
+	doc BLOB NOT NULL
+)`;
+  yield* sql`CREATE INDEX task_packs_cursor_index ON task_packs (last_cursor)`;
+  yield* sql`CREATE TABLE packed_tasks
+(
+	task TEXT PRIMARY KEY NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+	pack INTEGER NOT NULL REFERENCES task_packs (id),
+	events INTEGER NOT NULL,
+	first_cursor INTEGER NOT NULL,
+	bytes INTEGER NOT NULL,
+	summary TEXT NOT NULL
+)`;
+  yield* sql`CREATE INDEX packed_tasks_pack_index ON packed_tasks (pack)`;
+});
+
+/**
+ * The files folders of runs' steps (`product_folders`), each with who owns it, what its last listing was taken at and the try Nemia
+ * began to remove its files at (`removing`), and how many writes it had (`version`), which tells a listing that another came between;
+ * and a row for each file in one (`products`), written by
+ * `src/store-files/products.store.ts`. An owner is held by what a name used again does not move: the revision its row was made at. A
+ * run's row gains the revision the sweep last looked at it (`products_seen`), so each run of before is due for a look.
+ * No key points at `runs`: the rows can outlive their run.
+ */
+const productRows = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE product_folders
+(
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	run TEXT NOT NULL,
+	run_created INTEGER NOT NULL,
+	step TEXT NOT NULL,
+	factory TEXT NOT NULL,
+	factory_created INTEGER,
+	try INTEGER NOT NULL,
+	task TEXT,
+	ended INTEGER NOT NULL,
+	checked INTEGER NOT NULL,
+	removed INTEGER NOT NULL,
+	removing INTEGER,
+	listed_at TEXT,
+	version INTEGER NOT NULL DEFAULT 0,
+	UNIQUE (run, run_created, step)
+)`;
+  yield* sql`CREATE TABLE products
+(
+	folder INTEGER NOT NULL REFERENCES product_folders (id) ON DELETE CASCADE,
+	path TEXT NOT NULL,
+	size INTEGER,
+	written_ms INTEGER,
+	state TEXT NOT NULL,
+	PRIMARY KEY (folder, path)
+) WITHOUT ROWID`;
+  yield* sql`ALTER TABLE runs ADD COLUMN products_seen INTEGER NOT NULL DEFAULT 0`;
+  yield* sql`CREATE INDEX runs_products_due_index ON runs (open DESC, name) WHERE revision > products_seen`;
+});
+
+/**
+ * Whether a picture is the one the run's base holds at its path (`at_base`: `same` or `differs`), and the commit it was compared at
+ * (`base_ref`), which a merge moves: both null until its bytes were compared, and again once the file is written.
+ */
+const productBase = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE products ADD COLUMN base_ref TEXT`;
+  yield* sql`ALTER TABLE products ADD COLUMN at_base TEXT`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -810,6 +892,9 @@ export const KEYSPACE_MIGRATIONS = {
   '0023_read_indexes': readIndexes,
   '0024_feed_folded': feedFolded,
   '0025_activity_spans': activitySpans,
+  '0026_task_packs': taskPacks,
+  '0027_products': productRows,
+  '0028_product_base': productBase,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

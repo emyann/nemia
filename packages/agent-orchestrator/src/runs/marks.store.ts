@@ -6,12 +6,13 @@
  * it reads first. The Run door (`records.store.ts`) composes them onto each run.
  */
 import { Effect, Option, Schema } from 'effect';
-import type { Actor } from 'objects';
+import { actorWords, type Actor } from 'objects';
 import { KeyRefused, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { pauseStands } from '../pause/pause.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import type { Labels } from '../labels/labels.ts';
-import { dropFiles, filesAt, keepBeside, keptBeside } from '../record/files.store.ts';
+import { filesAt, keptBeside } from '../store-files/paths.store.ts';
+import { besideKept, filesDropped, productMethods, type ProductMethods } from '../store-files/products.store.ts';
 import { approvalHoldLifts } from '../step-asks/step-asks.ts';
 import { assigneeIn, cancelledIn, holdIn, labelsIn, liftedIn, prunedIn, saidIn } from '../record/record.store.ts';
 import {
@@ -38,9 +39,10 @@ import type { RunPart } from '../run-status/index.ts';
 
 /**
  * The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`; and `said.handed`, which runs an
- * Effect of its caller's, so is no method of the store's plain interface.
+ * Effect of its caller's, and `products`, whose listing reads the disk a while, so neither is of the store's plain interface.
  */
 export type Shape = DoorOf<RunStore, RunId> & {
+  readonly products: ProductMethods;
   readonly said: {
     /**
      * File the first try of the step `step` by `file`, handed the words kept for it: what `file` answers. No transaction is open while
@@ -407,7 +409,7 @@ const wordsMoved = (id: string, step: string) =>
 const smallMethods = ({ inside, held }: Marking) =>
   ({
     said: {
-      put: (id, step, text, by) =>
+      put: (id, step, text, actor) =>
         inside((tx) =>
           Effect.gen(function* () {
             const filed = yield* tx.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM tasks WHERE id = ?', [
@@ -415,7 +417,11 @@ const smallMethods = ({ inside, held }: Marking) =>
             ]);
             if (filed.length > 0) return null;
             const [last] = yield* tx.rows.all<{ readonly n: number | null }>('SELECT MAX(n) AS n FROM run_said WHERE run = ?', [id]);
-            const kept = { at: new Date().toISOString(), text, ...(by === undefined ? {} : { by }) } satisfies SaidBefore;
+            const kept = {
+              at: new Date().toISOString(),
+              text,
+              ...(actor === undefined ? {} : { by: actorWords(actor), actor }),
+            } satisfies SaidBefore;
             yield* tx.rows.run('INSERT INTO run_said (run, n, text) VALUES (?, ?, ?)', [
               id,
               (last?.n ?? 0) + 1,
@@ -557,8 +563,8 @@ export function markerMethods(home: string, open: Opened, held: Held) {
     ...calledMethods(home, marking),
     ...teardownMethods(marking),
     filesAt: (id: string) => fromThrow(() => filesAt(home, id)),
-    dropFiles: (id: string) => fromThrow(() => dropFiles(home, id)),
-    keepBeside: (id: string, within: string, at: string) => fromThrow(() => keepBeside(home, id, within, at)),
+    dropFiles: (id: string) => filesDropped(home, marking, id),
+    keepBeside: (id: string, within: string, at: string) => besideKept(home, marking, id, within, at),
     keptBeside: (id: string) => fromThrow(() => keptBeside(home, id)),
     holds: holdMethods(marking),
     released: releasedMethods(marking),
@@ -569,5 +575,6 @@ export function markerMethods(home: string, open: Opened, held: Held) {
     forgetting: forgettingMethods(marking),
     duties: dutyMethods(marking),
     events: eventMethods(marking),
+    products: productMethods(home, marking),
   };
 }

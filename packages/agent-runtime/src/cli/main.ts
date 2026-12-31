@@ -322,8 +322,9 @@ const HELP = `ae — an engine for agent sessions
                                the feed, their sessions' files; --yes removes them
   ae sweep [--yes]             count the bodies no journal names, put over a day ago: a long
                                text is kept once, named by its sha256; --yes removes them
-  ae compact [--yes]           count the captures of ended sessions and what they would keep:
-                               what their readers read; --yes rewrites them so, once
+  ae compact [--yes]           count the output of ended sessions and what it would take reduced:
+                               each capture to what its readers read, and all of it kept once;
+                               --yes reduces it so
   ae watch [cursor]            the same, followed
 
   a brief is markdown with optional frontmatter:
@@ -539,7 +540,7 @@ const listTasks = async (engine: EngineShape) => {
 /** The engine's verb `verb`, `effect`, as a Promise: a refusal rejected in the runtime's words (`refusalWords`), else as it failed. */
 const run = <A, E>(verb: string, effect: Effect.Effect<A, E>) => Effect.runPromise(effect.pipe(Effect.mapError(refusalWords(verb))));
 
-/** `ae compact [--yes]`: the captures of ended sessions, counted, and rewritten to what their readers read given `--yes`. */
+/** `ae compact [--yes]`: the output of ended sessions, counted, and reduced given `--yes`. */
 const compactCaptures = async (engine: EngineShape, rest: readonly string[]) => {
   const { yes } = compactAsked(rest);
   for (const line of compactLines(await run('compact', engine.compact({ yes })))) console.log(line);

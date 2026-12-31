@@ -10,6 +10,7 @@ import { Blocker, remediesSaid } from './remedy.ts';
 import { RoleSubject } from './role.ts';
 import { GateAnswers } from './run-approve.ts';
 import { ChatSpeaker } from './nemia.ts';
+import { GONE_STATES } from './product-state.ts';
 import {
   ACCESS_CHANGES,
   CHANGE_ACTIONS,
@@ -549,29 +550,45 @@ export const saidOfFile = {
   ),
 };
 
-/** A file a closeout named, or a step's folder holds (`StepArtifact`, files.store.ts): served, pruned, or only its path. */
+/** A file's path under its step's folder, as the api serves it. */
+const fileName = Schema.String.annotate({
+  description:
+    "The file's path under its step's folder, its parts split at `/`: its name for a file at the folder's top, `e2e/bar.png` for one in a folder beneath it.",
+});
+
+/** What the board does with a file, by its name. */
+const fileKind = Schema.Literals(ARTIFACT_KINDS).annotate({
+  description: 'What the board does with it: shows it as an image, as text, or links it.',
+});
+
+/**
+ * A file a closeout named, or a step's folder holds (`StepArtifact`, step-files.ts): one that is there and served (`kept`), one whose bytes
+ * are gone (`removed` or `lost`), or only the path the closeout gave, of which nothing more is known.
+ */
 export const StepArtifact = Schema.Union([
   Schema.Struct({
     path: Schema.String.annotate({ description: 'The path of the file.' }),
     relativePath,
-    name: Schema.String.annotate({
-      description:
-        "The file's path under its step's folder, its parts split at `/`: its name for a file at the folder's top, `e2e/bar.png` for one in a folder beneath it.",
-    }),
+    state: Schema.Literal('kept').annotate({ description: 'The file is there, and the api serves it.' }),
+    name: fileName,
     url: Schema.String.annotate({
       description: "Where the api serves the file: its step's file route, its path under the folder encoded whole as the last segment.",
     }),
-    kind: Schema.Literals(ARTIFACT_KINDS).annotate({
-      description: 'What the board does with it: shows it as an image, as text, or links it.',
-    }),
+    kind: fileKind,
     size: Schema.Finite.annotate({ description: "The file's size in bytes." }),
     ...saidOfFile,
   }),
   Schema.Struct({
     path: Schema.String.annotate({ description: 'The path of the file.' }),
     relativePath,
-    pruned: Schema.String.annotate({ description: 'What a prune of the run said of it, in words.' }),
-    prunedAt: Schema.String.annotate({ description: 'When it was pruned, an ISO 8601 time.' }),
+    state: Schema.Literals(GONE_STATES).annotate({
+      description: 'Why its bytes are gone: removed, Nemia removed them; lost, they went missing and Nemia did not remove them.',
+    }),
+    name: fileName,
+    kind: fileKind,
+    size: Schema.NullOr(Schema.Finite).annotate({
+      description: "The file's size in bytes when it was last seen; null where it was never seen there.",
+    }),
     ...saidOfFile,
   }),
   Schema.Struct({
@@ -580,6 +597,29 @@ export const StepArtifact = Schema.Union([
     ...saidOfFile,
   }),
 ]);
+
+/** What the files of a step's files folder come to: how many, what they hold, and how many of them are gone. */
+export const filesTotals = {
+  count: Schema.Finite.annotate({
+    description: 'How many files the step left in its files folder, those whose bytes are gone among them.',
+  }),
+  size: Schema.Finite.annotate({ description: 'The bytes of those that are kept, summed.' }),
+  gone: Schema.Finite.annotate({ description: 'How many of them were removed or lost.' }),
+};
+
+/**
+ * The files of a step's files folder as its run says them: their totals, whether more may lie deeper, and why they did not read. Each file
+ * is read a page at a time (`StepFiles`, step-api.ts), so a run's answer stays small however many there are.
+ */
+export const StepProducts = Schema.Struct({
+  ...filesTotals,
+  deeper: Schema.Boolean.annotate({
+    description:
+      "Whether the folder of a step at work holds folders whose files are not counted here: its run counts the top alone until it is done, and the step's files part counts them all.",
+  }),
+  error: Schema.NullOr(Schema.String).annotate({ description: 'Why the folder did not read, its totals then 0; null where it did.' }),
+}).annotate({ identifier: 'StepProducts' });
+export type StepProducts = typeof StepProducts.Type;
 
 /**
  * The budgets a gated step proposes for the steps after it, or the caps its approval set (`GateBudgets`, tries.verb.ts): per step, the
@@ -802,14 +842,16 @@ export const StepGate = Schema.Struct({
 });
 
 /**
- * Words said to a session (`Said`, say.ts), as the engine journalled them (`text`): while it ran, or before it began (`ahead`), which are
- * in its brief; where an agent wrote them, which (`from`) and its words without the frame they were said in (`words`). None is the
- * person's.
+ * Words said to a step (`Said`, say.ts), as they were kept or journalled (`text`): while its session ran, or before it began
+ * (`ahead`), which are in its brief; who said them, as data (`actor`) and in words (`by`); where an agent wrote them, which (`from`)
+ * and its words without the frame they were said in (`words`). None is the person's.
  */
 export const Said = Schema.Struct({
   at: Schema.String.annotate({ description: 'When the words were said, an ISO 8601 time.' }),
-  attempt: Schema.Finite.annotate({ description: 'The attempt of the session they were said to.' }),
-  text: Schema.String.annotate({ description: 'The words, as the engine journalled them.' }),
+  attempt: Schema.Finite.annotate({
+    description: 'The attempt of the session they were said to; its first, for words kept before it began.',
+  }),
+  text: Schema.String.annotate({ description: "The words as the record holds them, an agent's in its frame." }),
   after: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -824,6 +866,7 @@ export const Said = Schema.Struct({
     }),
   ),
   by: Schema.optionalKey(Schema.String.annotate({ description: 'Who said the words, in words; absent where not recorded.' })),
+  actor: Schema.optionalKey(Actor),
   from: Schema.optionalKey(ChatSpeaker.annotate({ description: 'Which agent wrote the words, where an agent did.' })),
   words: Schema.optionalKey(
     Schema.String.annotate({ description: 'The words without the frame they were said in, where an agent wrote them.' }),

@@ -27,12 +27,15 @@ export type Place = {
 /** What of the request `placeFor` reads: its query's `factory` and `repo`, each undefined where it is not given. */
 export type PlaceQuery = { factory: string | undefined; repo: string | undefined };
 
+/** How a request's program is run (`Served.inRequest`): over the request's services, its look at the store's files among them. */
+export type RunIn = <A, E>(program: Effect.Effect<A, E>) => Promise<A>;
+
 /**
  * Every repository a request in the default factory may name, each as `path.resolve` spells it, named once: those of each factory in the
  * store at `home` whose file reads, in the order the Factory door lists them (`listedAt`).
  */
-async function knownRepos(home: string) {
-  return [...new Set((await Effect.runPromise(listedAt(home))).flatMap((listing) => ('error' in listing ? [] : workedOn(listing))))];
+async function knownRepos(home: string, run: RunIn) {
+  return [...new Set((await run(listedAt(home))).flatMap((listing) => ('error' in listing ? [] : workedOn(listing))))];
 }
 
 /**
@@ -82,21 +85,22 @@ const outsideRepo = (factory: Factory, repo: string) => {
  * there is none. Throws each refusal as the package's kind, so `app.onError` answers it by that kind.
  * @param query The request's query, read for its factory and repository.
  * @param home The store's root folder, whose factories are read.
+ * @param run Runs a program of the request's, so the factories are read in its look.
  */
-export async function placeFor(query: PlaceQuery, home: string) {
-  return { ...(await placeOf(query, home)), repoNamed: query.repo !== undefined };
+export async function placeFor(query: PlaceQuery, home: string, run: RunIn) {
+  return { ...(await placeOf(query, home, run)), repoNamed: query.repo !== undefined };
 }
 
 /** `placeFor`'s place, but whether it named `?repo=`. */
-async function placeOf(query: PlaceQuery, home: string) {
+async function placeOf(query: PlaceQuery, home: string, run: RunIn) {
   const named = query.repo === undefined ? undefined : path.resolve(query.repo);
   const factory =
     query.factory === undefined || query.factory === DEFAULT_NAMESPACE
       ? undefined
-      : await Effect.runPromise(Effect.provideService(factoryOrNone(query.factory), StoreRoot, home));
+      : await run(Effect.provideService(factoryOrNone(query.factory), StoreRoot, home));
   if (factory === undefined) {
     if (named === undefined) return { repo: undefined, factory: undefined, named: query.factory !== undefined };
-    const known = await knownRepos(home);
+    const known = await knownRepos(home, run);
     const holding = holdingOf(named, known);
     if (holding === undefined) throw unknownRepo(named, known);
     return { repo: holding, factory: undefined, named: true };

@@ -2,7 +2,9 @@
  * A Secret's value on the real path, on real processes: a factory's local server names a key, a step that names the server is held until
  * the key is set, and its session is then started by the real engine, worker and job on a stand-in for Claude Code that starts the server
  * as Claude Code does. The server has the value. The session's own environment, every command line of the machine and every file under the
- * store, the engine's and the database included, do not, while it runs and once it has ended, but for the Secret's own file.
+ * store, the engine's and the database included, do not, while it runs and once it has ended, but for the Secret's own file: not even once
+ * the session has printed the value, said it in its closeout and been denied a call that holds it, nor once a check, a program and a
+ * `nemia exec` given one have printed it, whole and split over two writes. What is kept says `***` in its place.
  *
  * What a program saw it says by digest, since what it writes is under the store that is searched.
  */
@@ -19,10 +21,13 @@ import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
 import { packageFolder, packageHash } from '../src/factory/local-servers/install.store.ts';
+import { execTaskId } from '../src/exec/exec.ts';
 import { gitPlaceLayer } from '../src/place/builtin.store.ts';
 import { advanceRun, engine, runWith, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
-import { secretFiles } from '../src/secret/secret.store.ts';
+import { PROGRAM_HARNESS } from '../src/program/program.ts';
+import { engineSecretOf, secretFiles } from '../src/secret/secret.store.ts';
+import { CHECK_PRIORITY, EXEC_PRIORITY, PROGRAM_PRIORITY } from '../src/status/status.ts';
 import { RETRY } from '../src/retry/commands.verb.ts';
 import { runOver } from './placed.ts';
 import { staged, story } from './story.ts';
@@ -50,7 +55,10 @@ process.stdin.resume();
 process.stdin.on('end', () => process.exit(0));
 `;
 
-/** Claude Code as the SDK runs it, as far as a server goes: it starts each it is handed, says its own environment, and waits for `go`. */
+/**
+ * Claude Code as the SDK runs it, as far as a server goes: it starts each it is handed, says its own environment, and waits for `go`. Then
+ * it leaks the value of its server: in a message whose line comes in two writes, on stderr, in a call it was denied, and in its closeout.
+ */
 const CLAUDE = `#!/usr/bin/env node
 const fs = require('node:fs');
 const path = require('node:path');
@@ -61,8 +69,20 @@ let out;
 let servers = [];
 const worked = () => {
   if (!fs.existsSync(path.join(out, 'go')) || !fs.existsSync(path.join(out, 'server.json'))) return void setTimeout(worked, 25);
-  line({ type: 'result', subtype: 'success', is_error: false, session_id: '5ec2e7000000000000000001', num_turns: 1, result: 'done', total_cost_usd: 0,
-    structured_output: { apiVersion: 'nemia/v1', outcome: 'done', summary: 'looked', body: null, artifacts: [], needs: null, ...(fs.existsSync(path.join(out, 'again')) ? { again: true } : {}) } });
+  const token = servers[0].env.TOKEN;
+  const message = { id: 'msg_1', type: 'message', role: 'assistant', model: 'stand-in', content: [{ type: 'text', text: 'it is ' + token }], usage: { input_tokens: 1, output_tokens: 1 } };
+  const [head, tail] = JSON.stringify({ type: 'assistant', uuid: 'a-1', session_id: '5ec2e7000000000000000001', parent_tool_use_id: null, message }).split(token);
+  process.stdout.write(head + token.slice(0, 9));
+  process.stderr.write('the token is ' + token + '\\n');
+  setTimeout(() => {
+    process.stdout.write(token.slice(9) + tail + '\\n');
+    ended(token);
+  }, 50);
+};
+const ended = (token) => {
+  line({ type: 'result', subtype: 'success', is_error: false, session_id: '5ec2e7000000000000000001', num_turns: 1, result: 'done with ' + token, total_cost_usd: 0,
+    permission_denials: [{ tool_name: 'Bash', tool_use_id: 't-1', tool_input: { command: 'curl ' + token } }],
+    structured_output: { apiVersion: 'nemia/v1', outcome: 'done', summary: 'looked with ' + token, body: null, artifacts: [], needs: null, ...(fs.existsSync(path.join(out, 'again')) ? { again: true } : {}) } });
 };
 const taken = (said) => {
   if (said.type === 'control_request') {
@@ -208,6 +228,57 @@ describe("a Secret's value reaches the process of the server that names it, and 
     const view = await over(e, e.view(`${id}-see`));
     assert.equal(view.state.settled, 'succeeded', JSON.stringify(view.state.attempts));
     assert.notDeepEqual(holding(`secret/${DEFAULT_NAMESPACE}/github/token`), [], 'the search covers the files of the task that names it');
+    assert.deepEqual(holding(), []);
+    assert.equal(said('closeout.json').summary, 'looked with ***', 'the closeout is kept, masked');
+    assert.notDeepEqual(holding('curl ***'), [], 'the call it was denied is kept, masked');
+  });
+
+  s.test('a check, a program and a command of `nemia exec` that print the value leave it in no file, whole or in two writes', async (t) => {
+    const secretEnv = { TOKEN: engineSecretOf(DEFAULT_NAMESPACE, { name: 'github', key: 'token' }) };
+    const leak = 'all=$TOKEN; head=${all%????}; printf "%s" "a $head"; sleep 0.1; printf "%s b\\n" "${all#"$head"}"; echo "$all" >&2';
+    const given = (id: string, command: string) => ({
+      id,
+      brief: 'leak',
+      cwd: HERE,
+      config: { command: ['sh', '-c', command], secretEnv },
+    });
+    const program = 'leaks-program';
+    const command = execTaskId(id, 1);
+    await over(e, e.file({ ...given('leaks-check', `${leak}; exit 1`), harness: 'check', priority: CHECK_PRIORITY }));
+    await over(e, e.file({ ...given(command, leak), harness: 'check', priority: EXEC_PRIORITY }));
+    await over(
+      e,
+      e.file({
+        ...given(program, `${leak}; exec sleep 600`),
+        harness: PROGRAM_HARNESS,
+        priority: PROGRAM_PRIORITY,
+        restartPolicy: 'Always',
+      }),
+    );
+    const printed = async (task: string) =>
+      [(await over(e, e.output(task, 'stdout'))) ?? '', (await over(e, e.output(task, 'stderr'))) ?? ''] as const;
+    const settled = async (task: string) => (await over(e, e.view(task))).state.settled !== null;
+    await until(
+      t,
+      async () => {
+        await over(e, e.tick());
+        return (await settled('leaks-check')) && (await settled(command)) && (await printed(program)).every((text) => text.endsWith('\n'));
+      },
+      'each has printed it',
+      { everyMs: 50 },
+    );
+    assert.deepEqual(holding(), [], 'while the program runs');
+    await over(e, e.stop(program));
+    await until(
+      t,
+      async () => {
+        await over(e, e.tick());
+        return settled(program);
+      },
+      'the program stopped',
+      { everyMs: 50 },
+    );
+    for (const task of ['leaks-check', command, program]) assert.deepEqual(await printed(task), ['a *** b\n', '***\n'], task);
     assert.deepEqual(holding(), []);
   });
 

@@ -18,6 +18,7 @@ import { seamUses, sourcesUnder } from 'test-kit/debt';
 import { Effect } from 'effect';
 import { AlreadyExists, Invalid, NotFound } from '../refusal/refusal.ts';
 import { SESSION_SECRET } from '../filed/filed.ts';
+import { engineSecretOf } from '../secret/secret.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { acted } from '../../test/door-walks.ts';
 import { sessionTokenTasks, standingTokenNames } from '../../testing.ts';
@@ -369,6 +370,12 @@ test('the secrets of a store answer for the session token alone, and two stores 
   const home = aStore();
   assert.equal(sessionSecrets(home)('another-secret', 't-1'), undefined);
   assert.notEqual(sessionSecrets(home)(SESSION_SECRET, 't-1'), sessionSecrets(aStore())(SESSION_SECRET, 't-1'));
+});
+
+test("a session given a key of a factory's Secret exports no input of its tools, and one given its token alone does", () => {
+  const { undetailed } = sessionSecrets(aStore());
+  assert.equal(undetailed(engineSecretOf('acme', { name: 'github', key: 'token' })), true);
+  assert.equal(undetailed(SESSION_SECRET), false);
 });
 
 /** A session token's record minted for `task`. */

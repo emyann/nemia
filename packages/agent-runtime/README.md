@@ -1832,14 +1832,15 @@ runtime records and serves of that session:
 |---|---|
 | the log and the streams of a detached run, and all that is read from them: closeout, denials, journal, feed | by its worker, as written |
 | a detached run's closing statement where its harness writes the file itself, its termination message, why its start failed | by its worker, before it writes the run's end |
-| a held session's capture and its asks | by its holder, as written; an answer reaches the session in its own words |
+| a held session's capture and its asks | by its holder, as written; an answer reaches the session in its own words, or as the person gave it where two choices or two questions read the same once masked |
 | `transcript` and `follow` | as served, by the values the task's secrets have then: the harness's file is its own |
 
 A value is found as it was given and as JSON writes it in a string, also where it comes in two writes. Not masked:
 
 - a value shorter than 8 characters, and one encoded, split or reformatted;
 - a file the session writes itself, and what was recorded before the mask;
-- in a transcript, a value replaced or removed since: revoke it where it was issued;
+- a value replaced or removed since: a transcript served later says it, and so does what is recorded of a session that goes on (its next
+  try or turn, or its take-up) and repeats it, since only the values given at that spawn or take-up are masked. Revoke it where it was issued;
 - a job's raw stream file while it writes a message, which holds the text in pieces, a value across two of them; the live view joins them, and
   the pieces go once the run has ended;
 - what an engine that holds sessions serves another engine of the store on its own token-guarded port: the engine that reads it masks.

@@ -75,6 +75,20 @@ const resolved = (p: string) => {
   }
 };
 
+/** What a system says of a write to a folder mounted to read. */
+const READ_ONLY = /read-only file system/i;
+
+/** Whether `dir` is the checkout of the run's repository, or a folder of it. */
+const inCheckout = (run: Run, dir: string) => {
+  if (!isRepositoryRun(run)) return false;
+  const repo = resolved(run.repo);
+  return dir === repo || dir.startsWith(`${repo}${path.sep}`);
+};
+
+/** What a line in the checkout is told after its own words, where a write was refused it: its repository's history is only read there. */
+const HISTORY_IS_READ =
+  "\nnemia exec: in the repository's own checkout a command writes the files and only reads the repository's history. One that commits runs in a worktree: name it with --workdir <folder>.\n";
+
 /** Whether the run reaches `dir` (`execReaches`), its repository asked of the run's place. */
 const reaches = Effect.fnUntraced(function* (home: string, run: Run, dir: string) {
   if (!isRepositoryRun(run) || !fs.existsSync(dir)) return false;
@@ -219,9 +233,10 @@ const stopped = Effect.fnUntraced(function* (e: Engine, id: string) {
 
 /**
  * The command `id`, filed at `filedAt`, followed from its first byte to its end (`execNext`): taken back where it has not started in
- * `startWithinMs`, null for no bound, and stopped where its reader goes before its end.
+ * `startWithinMs`, null for no bound, and stopped where its reader goes before its end. One in the repository's own `checkout` that failed
+ * on a write refused it is told where a command that commits runs (`HISTORY_IS_READ`).
  */
-const followed = (id: string, everyMs: number, filedAt: number, startWithinMs: number | null) =>
+const followed = (id: string, everyMs: number, filedAt: number, startWithinMs: number | null, checkout: boolean) =>
   Stream.paginate({ stdout: 0, stderr: 0, at: 0, first: true, givenUp: false, wait: undefined }, (sent: Sent) =>
     Effect.gen(function* () {
       if (!sent.first) yield* Effect.sleep(everyMs);
@@ -248,7 +263,9 @@ const followed = (id: string, everyMs: number, filedAt: number, startWithinMs: n
       ).filter((piece) => piece.text !== '');
       if (next === 'ended' || next === 'notAdmitted') {
         const end = next === 'ended' ? execEnd(state.attempts.at(-1)) : notAdmitted(wait);
-        return [[...pieces, { kind: 'ended', end }], Option.none<Sent>()] as const;
+        const told: readonly ExecFollowed[] =
+          checkout && end.exitCode !== 0 && READ_ONLY.test(stderr) ? [{ kind: 'output', stream: 'stderr', text: HISTORY_IS_READ }] : [];
+        return [[...pieces, ...told, { kind: 'ended', end }], Option.none<Sent>()] as const;
       }
       const quiet = pieces.length === 0 && now - sent.at >= QUIET_MS;
       const said: readonly ExecFollowed[] = quiet ? [{ kind: 'output', stream: 'stdout', text: '' }] : pieces;
@@ -314,5 +331,6 @@ export const execIn = Effect.fn('execIn')(function* (given: ExecInput, everyMs: 
   const memory = given.memoryRequest ?? (yield* setting('checkMemoryRequest'));
   const id = yield* FILING.withPermits(1)(execFiled(given, run, memory));
   const within = given.startTimeoutSeconds;
-  return followed(id, everyMs, yield* Clock.currentTimeMillis, within === undefined ? null : within * 1000);
+  const checkout = inCheckout(run, resolved(given.workdir ?? run.workspace));
+  return followed(id, everyMs, yield* Clock.currentTimeMillis, within === undefined ? null : within * 1000, checkout);
 });

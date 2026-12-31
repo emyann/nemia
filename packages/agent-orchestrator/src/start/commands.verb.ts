@@ -165,7 +165,6 @@ const cardStart = Effect.fnUntraced(function* (card: string, given: StartInput) 
     ...(brief !== undefined ? { brief } : {}),
     ...(workflow !== undefined ? { workflow } : {}),
     callerRepo: given.at ?? '.',
-    isolate: given.noWorktree !== true,
     after: [...(given.after ?? [])],
     context: [...(given.context ?? [])],
     inputs: [...(given.inputs ?? [])],
@@ -196,7 +195,7 @@ const Texts = Schema.optional(Schema.Array(Schema.String));
 /**
  * What `nemia start`'s handler is handed (`START`): a brief's start — `brief`, `workflows` (the folder), `repo` and `repoNamed`, the
  * runs it waits on (`after`) and is handed as context (`context`), `inputs`, the inbox cards it is handed (`cards`), `gates`, its
- * `label` edits, `noWorktree` and `factory` — or an inbox card's under `card`, with `instead`, `at` and `fix`. What a caller found,
+ * `label` edits and `factory` — or an inbox card's under `card`, with `instead`, `at` and `fix`. What a caller found,
  * never a body: the api finds the folder from the Run's `RunStart` (`objects`), the CLI from where it is typed.
  */
 export const StartInput = Schema.Struct({
@@ -211,7 +210,6 @@ export const StartInput = Schema.Struct({
   gates: Texts,
   models: Texts,
   label: Texts,
-  noWorktree: Schema.optional(Schema.Boolean),
   factory: Text,
   card: Text,
   instead: Text,
@@ -307,7 +305,6 @@ const startOf = Effect.fnUntraced(function* (given: StartInput) {
     repo: given.repo ?? '.',
     repoNamed: given.repoNamed === true,
     workflowDir: given.workflows ?? '',
-    isolate: given.noWorktree !== true,
     after: [...(given.after ?? [])],
     context: [...(given.context ?? [])],
     inputs: [...(given.inputs ?? [])],

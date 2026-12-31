@@ -345,15 +345,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
     '`nemia start` on a folder still on the former names starts under the new, naming each line to rename; renamed, it says nothing',
     async () => {
       const dir = path.join(ROOT, 'workflows', 'renamed');
-      const said = (await stage.main([
-        'start',
-        'write it',
-        '--workflows',
-        dir,
-        '--repo',
-        path.join(ROOT, 'repo'),
-        '--no-worktree',
-      ])) as StartedAnswer;
+      const said = (await stage.main(['start', 'write it', '--workflows', dir, '--repo', path.join(ROOT, 'repo')])) as StartedAnswer;
       const write = stepsOfRecord(ROOT, said.id).find((step) => step.name === 'write')!;
       assert.deepEqual([write.disallowedTools, write.allowedTools], [['SendMessage'], ['Edit(**)']], 'the run started, its lists read');
       const text = (said.hints ?? []).join('\n');
@@ -368,15 +360,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
       fs.mkdirSync(sandboxed);
       fs.writeFileSync(path.join(sandboxed, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(sandboxed, 'work.md'), '---\nkind: step\nplace: git\nharness: codex\nsandbox: read-only\n---\nWork it.\n');
-      const codex = (await stage.main([
-        'start',
-        'work it',
-        '--workflows',
-        sandboxed,
-        '--repo',
-        path.join(ROOT, 'repo'),
-        '--no-worktree',
-      ])) as StartedAnswer;
+      const codex = (await stage.main(['start', 'work it', '--workflows', sandboxed, '--repo', path.join(ROOT, 'repo')])) as StartedAnswer;
       const codexId = codex.id;
       const sandbox = () => [stepsOfRecord(ROOT, codexId)[0]?.sandbox, holdsAny(stepsOfRecord(ROOT, codexId)[0] ?? {}, 'permissionMode')];
       assert.deepEqual(sandbox(), ['read-only', false], "a codex step's sandbox is written under `sandbox` alone");
@@ -386,15 +370,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
       fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(dir, 'write.md'), '---\nkind: step\nplace: git\nagent: writer\ndisallowedTools: SendMessage\n---\n');
       fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'writer.md'), '---\nallowedTools: Edit(**)\n---\nWrite it.\n');
-      const again = (await stage.main([
-        'start',
-        'write it',
-        '--workflows',
-        dir,
-        '--repo',
-        path.join(ROOT, 'repo'),
-        '--no-worktree',
-      ])) as StartedAnswer;
+      const again = (await stage.main(['start', 'write it', '--workflows', dir, '--repo', path.join(ROOT, 'repo')])) as StartedAnswer;
       assert.doesNotMatch((again.hints ?? []).join('\n'), /former name|is read as `/, 'renamed, the start answers no line to rename');
     },
   );

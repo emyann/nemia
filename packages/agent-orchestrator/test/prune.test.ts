@@ -10,6 +10,7 @@
  * reads its own runs, though a prune of every run reads the store's.
  */
 import { askText, listRuns, markerText, plantAsk, runRecord, runsNow, runText } from '../testing.ts';
+import { leftInCheckout } from './in-place.ts';
 import { takeBackAsk } from '../src/take-back/take-back.verb.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -239,13 +240,13 @@ const aFolderRun = async (b: Board) => {
   return run;
 };
 
-/** A run that worked in its repository itself, signed off and handed off. */
+/** A run stored as one that worked in its repository itself, signed off and handed off. */
 const inPlaceRun = async (b: Board) => {
-  const inPlace = await runPlaced(startRun({ brief: 'in place', repo: aRepo(), workflowDir: oneStep(), isolate: false }));
+  const inPlace = await runPlaced(startRun({ brief: 'in place', repo: aRepo(), workflowDir: oneStep() }));
   await runWith(b.e, advanceRun(runRecord(ROOT, inPlace.id)));
   b.settle(`${inPlace.id}-implement`, 'succeeded', SIGNED);
   await runWith(b.e, advanceRun(runRecord(ROOT, inPlace.id)));
-  return inPlace;
+  return leftInCheckout(ROOT, inPlace.id, runPlaced);
 };
 
 describe('`nemia prune` of a run that landed: listed with its size until --yes, then its worktree removed and its files with --artifacts, its record, branch, asks and inputs kept, and a second prune with nothing to do', () => {

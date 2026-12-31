@@ -483,12 +483,13 @@ export function inventoryUnread(
 /**
  * The run's worktrees, and the paths its record names that its place's inventory does not list. Pure.
  *
- * Only what is inside `dir`, the run's own directory (`worktrees/<id>`): never the repository itself, where a `--no-worktree` run worked,
- * and never another run's, whose id may start with this one's. Git's list decides, so a worktree a pass cut and died before filing is found
- * too. Each carries the step a hand-off commits what it holds under: the last step, in the order they run, that the record puts in it —
- * every step after the first in a line of work inherits its directory — or, where the record puts none, its directory's name: the step a
- * fork or a merge was cut for, and `run` for the run's own line of work, which is named for the run and not for whichever step cut it
- * (`cutName`). A worktree a pass cut and died before filing is the case the fallback is for, and the commit is made either way.
+ * Only what is inside `dir`, the run's own directory (`worktrees/<id>`): never the repository itself, where a run stored with `isolate`
+ * false worked, and never another run's, whose id may start with this one's. Git's list decides, so a worktree a pass cut and died before
+ * filing is found too. Each carries the step a hand-off commits what it holds under: the last step, in the order they run, that the
+ * record puts in it — every step after the first in a line of work inherits its directory — or, where the record puts none, its
+ * directory's name: the step a fork or a merge was cut for, and `run` for the run's own line of work, which is named for the run and not
+ * for whichever step cut it (`cutName`). A worktree a pass cut and died before filing is the case the fallback is for, and the commit is
+ * made either way.
  * @param run The run's record, whose steps name their workspaces.
  * @param names The names of the run's steps, in the order they run.
  * @param dir The run's own directory of worktrees.
@@ -543,8 +544,8 @@ export type BranchFate = {
 
 /**
  * What becomes of each branch the place lists for the run (its `inventory`, which lists that run's alone). Pure. Never the run's base
- * branch, which a `--no-worktree` run worked on. Kept unless `deleteBranches`; deleted when merged into the run's base branch (`merged`),
- * or with `forceUnmerged`; otherwise kept.
+ * branch, which a run stored with `isolate` false worked on. Kept unless `deleteBranches`; deleted when merged into the run's base branch
+ * (`merged`), or with `forceUnmerged`; otherwise kept.
  * @param run The run's base branch.
  * @param listed The branches the place lists for the run.
  * @param merged Whether a branch is merged into the run's base branch.

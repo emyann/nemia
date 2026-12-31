@@ -429,12 +429,12 @@ describe('a failed step, then a cancelled run', () => {
   const s = story(test);
   let failed = '';
   let workspace = '';
-  s.test('implement fails, leaving work in its checkout', async () => {
+  s.test('implement fails, leaving work in its worktree', async () => {
     const dir = folderOf({ implement: [], review: ['after: implement'] });
-    const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir, isolate: false }));
+    const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir }));
     failed = run.id;
-    workspace = run.workspace;
     await tick(failed);
+    workspace = runRecord(ROOT, failed).steps.implement.workspace!;
     fs.writeFileSync(path.join(workspace, 'half-done.txt'), 'work\n');
     stage.board().settle(`${failed}-implement`, 'failed');
   });

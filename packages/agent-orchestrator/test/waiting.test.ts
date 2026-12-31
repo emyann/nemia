@@ -23,6 +23,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import type { RepositoryRun, Run } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
+import { leftInCheckout } from './in-place.ts';
 import { staged, story, type Board } from './story.ts';
 import { decisionOn } from './screens.ts';
 import { argvOf, linesOf, namesFor, refusedFor } from './assessed.ts';
@@ -662,14 +663,10 @@ describe('`nemia start --after` reads no branch: a parent whose branch is droppe
     assert.equal(world().head(wt), tip, 'cut at the base branch’s tip');
     assert.equal(fs.existsSync(path.join(wt, 'unmerged.txt')), false, 'without the parent’s commits');
   });
-  test('a parent started with no worktree, so with no result branch, succeeds and frees its child all the same', async () => {
-    const p = await started({ brief: 'the parent on the base itself', repo, workflowDir: oneStep(), isolate: false });
+  test('a parent stored as working in the checkout, so with no result branch, succeeds and frees its child all the same', async () => {
+    const p = await started({ brief: 'the parent on the base itself', repo, workflowDir: oneStep() });
     await tick(p.id);
-    assert.equal(
-      runRecord(ROOT, p.id).steps.implement.branch,
-      repositoryRunOf(runRecord(ROOT, p.id)).branch,
-      'it works on the base itself: no branch of its own',
-    );
+    await leftInCheckout(ROOT, p.id, stage.runPlaced);
     const child = await started({ brief: 'the child of a parent with no branch', repo, workflowDir: twoSteps(), after: [p.id] });
     assert.deepEqual((await tick(child.id)).filed, [], 'the parent has not succeeded');
     board().settle(`${p.id}-implement`, 'succeeded', SIGNED);

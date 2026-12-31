@@ -5,9 +5,8 @@
  * is left in it, and that of their logs. Answers `{ removed, left, deleted, kept }`: what went, and what git would not remove or delete,
  * each with why. Refuses a repository that is no directory.
  *
- * A branch is deleted by `git update-ref`: `git branch -D` rewrites git's configuration and `packed-refs` each time, and on Linux a session
- * at work in the checkout itself, given either to read, could then write the new one. A branch packed before is still taken out of
- * `packed-refs`, which rewrites it.
+ * A branch is deleted by `git update-ref`: `git branch -D` rewrites git's configuration each time, which is the person's file. A
+ * branch packed before is still taken out of `packed-refs`, which rewrites it.
  */
 import fs from 'node:fs';
 import path from 'node:path';

@@ -106,24 +106,14 @@ describe("a step's model named at start, from `nemia start --model` to the step 
   const s = story(test);
   let id = '';
   s.test('`nemia start --model implement=fable` freezes it on the record and on implement alone, and says so', async () => {
-    const started = await startedBy([
-      'start',
-      'plan the flag',
-      '--workflows',
-      dir,
-      '--repo',
-      repo,
-      '--no-worktree',
-      '--model',
-      'implement=fable',
-    ]);
+    const started = await startedBy(['start', 'plan the flag', '--workflows', dir, '--repo', repo, '--model', 'implement=fable']);
     id = started.id;
     assert.deepEqual(runRecord(ROOT, id).models, { implement: 'fable' });
     assert.deepEqual(frozenModels(id), { plan: 'opus', implement: 'fable', review: 'opus' });
     assert.deepEqual(started.facts.models, { implement: 'fable' }, 'the start says the model it named, for implement alone');
   });
   s.test('another run of the same folder keeps its agents’ models, and its record has no `models`', async () => {
-    const other = await runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: dir, isolate: false }));
+    const other = await runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: dir }));
     assert.deepEqual(frozenModels(other.id), { plan: 'opus', implement: 'opus', review: 'opus' });
     assert.equal(Object.hasOwn(runRecord(ROOT, other.id), 'models'), false);
   });
@@ -155,9 +145,7 @@ describe("a card's `model:` runs its run's step on it, and a start's `--model` f
     dir = planned();
   });
   test("the card's alone", async () => {
-    const { run } = await runPlaced(
-      startFromInbox({ name: card('plan-the-flag-m1a1', dir, 'review=fable', repo), callerRepo: repo, isolate: false }),
-    );
+    const { run } = await runPlaced(startFromInbox({ name: card('plan-the-flag-m1a1', dir, 'review=fable', repo), callerRepo: repo }));
     assert.deepEqual(runRecord(ROOT, run.id).models, { review: 'fable' });
     assert.deepEqual(frozenModels(run.id), { plan: 'opus', implement: 'opus', review: 'fable' });
   });
@@ -166,7 +154,6 @@ describe("a card's `model:` runs its run's step on it, and a start's `--model` f
       startFromInbox({
         name: card('plan-the-flag-m2b2', dir, 'review=fable', repo),
         callerRepo: repo,
-        isolate: false,
         models: { review: 'sonnet', plan: 'fable' },
       }),
     );
@@ -182,10 +169,9 @@ describe('a step’s model at start, REFUSED before a run is written', () => {
     repo = aRepo();
     dir = planned();
   });
-  const typed = (...flags: string[]) =>
-    stage.main(['start', 'plan the flag', '--workflows', dir, '--repo', repo, '--no-worktree', ...flags]);
+  const typed = (...flags: string[]) => stage.main(['start', 'plan the flag', '--workflows', dir, '--repo', repo, ...flags]);
   const starting = (models: Record<string, string>, workflowDir = dir) =>
-    runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir, isolate: false, models }));
+    runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir, models }));
   for (const [row, refusing, [reason, field]] of [
     ['a step the workflow does not have, naming its steps', () => starting({ desing: 'fable' }), ['FieldValueInvalid', 'payload.models']],
     ["`inherit`, a subagent's word", () => starting({ plan: 'inherit' }), ['FieldValueInvalid', 'payload.models']],

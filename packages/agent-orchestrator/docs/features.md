@@ -5956,3 +5956,26 @@ templates' `test/refresh.boundary.test.ts`.
 What it leaves: a check before git starts can be raced by a session at work. On a branch's log, 40 of 69 commits made while a loop swapped
 the link wrote through it. That log is now read-only to other runs; the logs of the remote's branches and the folders of `objects` are
 not, since a fetch and a commit write them. Only the host's git behind the wall closes that.
+
+## Shipped: a run in a repository always works in worktrees (2026-12-31)
+
+`nemia start --no-worktree` let a run work in the person's own checkout, where a session must write `HEAD` and `index` of git's real folder,
+so no mount could hold what git obeys there. The option is gone from the CLI, the api and a new record.
+
+- **Nobody used it**: of the 1,346 runs in the owner's store, none unfinished worked in the checkout.
+- **A stored one is still read**: listed, shown, decided, pruned and deleted, with the checkout and the base branch never touched. Nothing
+  more is filed for one unfinished, and nothing of it is committed: each step due says to start the run again.
+- **An older client is told**: a `noWorktree` sent to the api is refused by name, since starting in a worktree what was asked for the checkout
+  would be silent.
+- **A command in the checkout only reads git's folder.** An install of a clone's packages and a line of `nemia exec` still run there and write
+  its files. Measured on Linux with the wall on: before, such a command wrote `config` once a program on the host had replaced the file
+  under its mount; now it writes neither that nor a `commondir`, and it can neither stage nor commit. A command that commits runs in a
+  worktree, and `nemia exec` says so to one refused a write in the checkout.
+- **A checkout whose `.git` is a link is refused such a command**, since the command could replace the link.
+- **Rejected**: keeping the option for a store with a stored run, which keeps every path it needs; and a grant that writes the branches in the
+  checkout, which leaves `HEAD` and `index` on mounts of files.
+
+Tested in `test/walled-git.boundary.test.ts`, `test/git-place-verbs.boundary.test.ts`, `test/store.test.ts` and `apps/api`'s
+`src/runs/start-extras.test.ts` and `test/exec.test.ts`.
+
+What it leaves: `isolate` on every record, `true` on each new one, until no stored run holds `false`.

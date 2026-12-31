@@ -71,7 +71,7 @@ async function approvedAtRunEnd(factoryName: string) {
   fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nplan it\n');
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
-  const started = await stage.runPlaced(startRun({ brief: 'the proposing run', repo, workflowDir: dir, isolate: false }));
+  const started = await stage.runPlaced(startRun({ brief: 'the proposing run', repo, workflowDir: dir }));
   await tick();
   const now = await run(currentOf(PLACE, factoryName, 'Workflow', 'dev'));
   const spec = now.spec as { nodes: { name: string; body: string }[] };
@@ -117,7 +117,7 @@ test('a run-end proposal applies on the tick after its run is judged succeeded, 
   fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nplan it\n');
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
-  const started = await stage.runPlaced(startRun({ brief: 'the proposing run', repo, workflowDir: dir, isolate: false }));
+  const started = await stage.runPlaced(startRun({ brief: 'the proposing run', repo, workflowDir: dir }));
   await tick();
 
   const now = await run(currentOf(PLACE, 'ticked', 'Workflow', 'dev'));

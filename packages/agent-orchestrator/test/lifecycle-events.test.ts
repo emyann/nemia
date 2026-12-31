@@ -84,7 +84,6 @@ const started = async (workflowDir: string, owned = false) => {
       brief: 'add a flag',
       repo,
       workflowDir,
-      isolate: false,
       ...(owned ? { factory: 'myapp', labels: { edits: ['team=core'] } } : {}),
     }),
   );

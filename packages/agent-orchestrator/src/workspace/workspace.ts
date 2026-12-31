@@ -31,7 +31,7 @@
 import path from 'node:path';
 import { isJoin } from '../joined/index.ts';
 import { conditionOf, routesTo, type StepSpec } from '../step/step.ts';
-import { isRepositoryRun, placeOf, type Run, type TaskPhase } from '../record/record.ts';
+import { placeOf, type Run, type TaskPhase } from '../record/record.ts';
 import type { CheckoutInstallOf } from '../../contracts/checkout-install.contract.ts';
 import type { WorktreeDepsOf } from '../../contracts/worktree-deps.contract.ts';
 import type { InputsGiven } from '../../contracts/inputs-given.contract.ts';
@@ -325,8 +325,8 @@ export function depsLines(deps: Provisioned | undefined) {
  * leaves behind — coverage, a cache, a temp file — is the suite's, and committing it on a later pass
  * would put it on the branch under the step's name.
  *
- * Nor once a step that waits on it has been filed in the same workspace — a follower that inherits it,
- * or every later step of a `--no-worktree` run. The directory is that step's now: its work in progress,
+ * Nor once a step that waits on it has been filed in the same workspace — a follower that inherits
+ * it. The directory is that step's now: its work in progress,
  * and later its own check's litter, are in it. Handing the step off before its follower is filed is
  * enough, and `advance` does that in the same pass that files the follower.
  *
@@ -400,26 +400,12 @@ export type WorkspacePlan =
 export const GIVEN = 'given';
 
 /**
- * The run a workspace was cut for, as a place is asked with it (`beside`, `handoff`): null for the repository's own checkout, where a run
- * that cuts no worktree works, and for a run in folders. Never read off the workspace, which its session writes. Pure.
- * @param run The run.
- * @param workspace The workspace of a step of it, absolute.
- */
-export const cutForRun = (run: Run, workspace: string) => (isRepositoryRun(run) && run.isolate && workspace !== run.repo ? run.id : null);
-
-/**
  * Where a step finds the run's inputs copied into its own workspace, by the path from it, or null where none is copied: `given/inputs`
- * for a step of a folder run, and for one of a repository run that cuts worktrees, when the run was handed files or cards and the step
- * Never in a checkout a person works in: every step of a repository run without isolation.
- * Read by the cut, which asks the copy (`folderPlace.make`, the place's `make` with `given`), and by the brief, which names it, so the
- * brief never names a copy nobody made. Proved by `contracts/inputs-given.contract.ts`.
- * @param run The run: its place, whether it cuts worktrees, and the files and cards it was handed.
+ * when the run was handed files or cards. Read by the cut, which asks the copy (`folderPlace.make`, the place's `make` with `given`), and
+ * by the brief, which names it, so the brief never names a copy nobody made. Proved by `contracts/inputs-given.contract.ts`.
+ * @param run The run: the files and cards it was handed.
  */
-export const inputsGiven: InputsGiven = (run) => {
-  if (!run.inputs?.length && !run.cards?.length) return null;
-  if (run.place?.kind !== 'folder' && run.isolate !== true) return null;
-  return 'given/inputs';
-};
+export const inputsGiven: InputsGiven = (run) => (run.inputs?.length || run.cards?.length ? 'given/inputs' : null);
 
 /**
  * One thing the run copied into a folder step's folder: the step whose folder it was, where it now sits (from the folder), and where it
@@ -447,7 +433,7 @@ export type Given = { inputs: string | null; from: readonly GivenFrom[] };
  * @param run The run: its place, its inputs and cards, and its steps.
  * @param plan The step's workspace plan (`workspacePlan`).
  */
-export function givenPlan(run: Pick<Run, 'place' | 'isolate' | 'inputs' | 'cards' | 'steps'>, plan: WorkspacePlan) {
+export function givenPlan(run: Pick<Run, 'place' | 'inputs' | 'cards' | 'steps'>, plan: WorkspacePlan) {
   if (placeOf(run) !== 'folder') return { inputs: null, from: [] };
   const inputs = inputsGiven(run);
   if (plan.kind === 'inherit') return { inputs, from: [] };

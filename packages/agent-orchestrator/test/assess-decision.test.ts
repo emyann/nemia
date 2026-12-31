@@ -85,7 +85,7 @@ describe("decision: landed is asked of git and never stored, and a finished run 
     assert.equal(
       failed.kind,
       'awaiting',
-      'with --no-worktree every step works on main, and git merge-base --is-ancestor main main is true: asked, git would call a failed run landed',
+      'with `isolate` false every step worked on main, and git merge-base --is-ancestor main main is true: asked, git would call a failed run landed',
     );
     assert.equal(failed.kind === 'awaiting' && failed.outcome, 'failed', 'classified as for any run');
     assert.equal(failed.kind === 'awaiting' && failed.direct, true);

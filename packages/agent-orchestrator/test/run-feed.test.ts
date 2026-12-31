@@ -137,9 +137,8 @@ const UNGATED = folderOf({ plan: [], implement: ['after: plan'] });
 /** `implement → ship`, whose ending holds at its gate once it has signed off. */
 const ENDING = folderOf({ implement: [], ship: ['after: implement', 'gate: true'] });
 
-/** A run started on `workflowDir` in a repository of its own, its steps sharing its checkout unless `isolate`. */
-const started = (brief: string, workflowDir = GATED, isolate = false) =>
-  stage.runPlaced(startRun({ brief, repo: aRepo(), workflowDir, isolate }));
+/** A run started on `workflowDir` in a repository of its own. */
+const started = (brief: string, workflowDir = GATED) => stage.runPlaced(startRun({ brief, repo: aRepo(), workflowDir }));
 
 /** The feed's lines about a run that are written for a person: a program's, the lifecycle events, are `lifecycle-events.test.ts`'s. */
 const lines = () =>
@@ -370,10 +369,10 @@ describe("a person's acts and the runtime's faults on a run, each said once off 
     return t.end;
   });
   const s = story(test);
-  const inRepo = (brief: string, isolate: boolean) => stage.runPlaced(startRun({ brief, repo, workflowDir: GATED, isolate }));
+  const inRepo = (brief: string) => stage.runPlaced(startRun({ brief, repo, workflowDir: GATED }));
   s.test('each attempt the runtime ended unstarted or lost is one line, in the workflow layer’s own word, of the runtime', async () => {
-    other = await inRepo('the run it waits on', true);
-    run = await inRepo('the acts', false);
+    other = await inRepo('the run it waits on');
+    run = await inRepo('the acts');
     await tick();
     ended(task(run, 'plan'), ['unstartable', 'lost', 'lost']);
     await ticks(3);
@@ -451,7 +450,7 @@ describe("a person's acts and the runtime's faults on a run, each said once off 
   s.test(
     'a run whose step signed off blocked, called off, asks nobody anything after: its step is stopped, its question kept',
     async () => {
-      const asked = await inRepo('the question called off', true);
+      const asked = await inRepo('the question called off');
       await tick();
       const needs = 'Which colour, red or blue?';
       settle(task(asked, 'plan'), 'succeeded', { outcome: 'blocked', summary: 'stopped', artifacts: [], needs });
@@ -585,7 +584,7 @@ describe('a pinned run whose files moved past its pins says `revisions behind` o
     addFactoryAt(ROOT, { name: factory, volumes: [repo].map((r) => `${r}:rw`) });
     attachWorkflowAt(ROOT, { factory, workflow: name });
     followed(ROOT, factory, 'follow');
-    const follows = await stage.runPlaced(startRun({ brief: 'follows', repo, workflowDir: dir, isolate: false, factory }));
+    const follows = await stage.runPlaced(startRun({ brief: 'follows', repo, workflowDir: dir, factory }));
     await tick();
     fs.writeFileSync(step, `${first}An edit it follows.\n`);
     await ticks(3);
@@ -804,7 +803,7 @@ describe("a step's denials, each a one-shot of the runtime counted by its step a
   });
   s.test('REFUSED: finished runs write no state line for a denial read late — the one-shot alone, once, judged at rest', async () => {
     emptyStore();
-    const runs = await Promise.all(['one', 'two', 'three'].map((brief) => started(brief, UNGATED, true)));
+    const runs = await Promise.all(['one', 'two', 'three'].map((brief) => started(brief, UNGATED)));
     await tick();
     for (const r of runs) settle(task(r, 'plan'), 'succeeded', SIGNED);
     await ticks(3);

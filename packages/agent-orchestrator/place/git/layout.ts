@@ -199,9 +199,9 @@ const readIn = (root: string, tops: readonly Top[], reads: readonly string[]) =>
  * @param named What `beside` names where nothing is laid, `shared` and `own` among it.
  * @param shared The folder git keeps the repository in.
  * @param own The worktree's own folder inside it.
- * @param ours The folder of the run's branches, or null where the workspace was cut for none.
+ * @param ours The folder of the run's branches.
  */
-export function laid(named: readonly Beside[], shared: string, own: string, ours: string | null) {
+export function laid(named: readonly Beside[], shared: string, own: string, ours: string) {
   const dir = path.join(shared, LAID, path.basename(own));
   const top = topOf(shared);
   lay(dir, standsFor(top));

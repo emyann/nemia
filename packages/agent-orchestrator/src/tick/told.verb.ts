@@ -75,6 +75,8 @@ import { placedVolumes } from '../factory/volume/index.ts';
 import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { isLocalServer, type FactoryServer, type FactoryServers, type HandedServer } from '../factory/servers/index.ts';
+import { secretsNamed } from '../factory/local-servers/index.ts';
+import { engineSecretOf } from '../secret/secret.store.ts';
 import { serverProgram } from '../factory/local-servers/install.store.ts';
 import { addedServers } from '../library/library.verb.ts';
 import { cardsViewed } from '../cards/cards.store.ts';
@@ -407,7 +409,9 @@ export const sessionCwd = (
 export const recordedServers = (factory: string | undefined, home: string, own: FactoryServers) => {
   try {
     const record = { ...addedServers(home, factory ?? DEFAULT_NAMESPACE), ...own };
-    return Object.fromEntries(Object.entries(record).map(([name, server]) => [name, handedServer(home, server)]));
+    return Object.fromEntries(
+      Object.entries(record).map(([name, server]) => [name, handedServer(home, factory ?? DEFAULT_NAMESPACE, server)]),
+    );
   } catch {
     return {};
   }
@@ -416,15 +420,24 @@ export const recordedServers = (factory: string | undefined, home: string, own: 
 /**
  * One recorded server as a filing is handed it: a local one by the program its installed package starts, with the folder it is kept in. One
  * not installed is handed the folder itself, which starts nothing: a pass
- * holds the step before it comes to that (`servers-ready.verb.ts`).
+ * holds the step before it comes to that (`servers-ready.verb.ts`). A variable that names a key of a Secret of `factory` is handed as the
+ * name the engine asks its value by, never the value, since what is filed is journalled.
  */
-const handedServer = (home: string, server: FactoryServer) => {
+const handedServer = (home: string, factory: string, server: FactoryServer) => {
   if (!isLocalServer(server)) return { server: mcpServerOf(server) } satisfies HandedServer;
   const found = serverProgram(home, server);
   const command = found.program ?? found.folder;
   const { type, args, env } = server;
+  const plain = Object.entries(env ?? {}).flatMap(([as, value]) => (typeof value === 'string' ? [[as, value] as const] : []));
+  const secrets = secretsNamed(env).map((named) => [named.as, engineSecretOf(factory, named)] as const);
   return {
-    server: mcpServerOf({ type, command, ...(args && { args: [...args] }), ...(env && { env: { ...env } }) }),
+    server: mcpServerOf({
+      type,
+      command,
+      ...(args && { args: [...args] }),
+      ...(env && { env: Object.fromEntries(plain) }),
+      ...(secrets.length > 0 && { secretEnv: Object.fromEntries(secrets) }),
+    }),
     folder: found.folder,
   } satisfies HandedServer;
 };

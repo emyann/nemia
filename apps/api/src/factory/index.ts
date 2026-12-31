@@ -7,6 +7,7 @@
 export { factoriesHandlers } from './factories.ts';
 export {
   libraryAddsHandlers,
+  secretsHandlers,
   skillUsesHandlers,
   hiresHandlers,
   mcpServersHandlers,

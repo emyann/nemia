@@ -95,6 +95,7 @@ import {
 import type { ProposalPhase } from 'objects';
 import { ProposalDoor } from '../../proposal/proposal.store.ts';
 import { addTemplateBuiltins } from '../../library/library.verb.ts';
+import { leftSecretsCleared } from '../../secret/object.verb.ts';
 import { skillListsWritten } from '../../skills/skill-list.verb.ts';
 import { accessKept, accessSwept } from '../../role/applied.store.ts';
 import { movesPersonOnly } from '../upgrade/person-asked.ts';
@@ -959,6 +960,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
     ...(Object.keys(read.params).length ? { settings: read.params } : {}),
     tree,
   };
+  yield* leftSecretsCleared(name);
   const file = yield* (yield* FactoryDoor).factories.create(factory);
   yield* skillListsWritten(home, name);
   const place = builtinPlace(source, yield* BuiltinTemplates);

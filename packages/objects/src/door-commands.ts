@@ -103,6 +103,7 @@ export {
   FACTORY_WORDS,
 } from './commands-factories.ts';
 export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
+export { FACTORY_SECRET_SET_WORDS, FACTORY_SECRET_UNSET_WORDS } from './commands-factories-secrets.ts';
 export { FACTORY_ADOPT_WORDS, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS } from './commands-factories-templated.ts';
 export { APPLY_WORDS } from './commands-apply.ts';
 export { COPY_WORDS, DECIDE_WORDS, DELETE_WORDS, EXPLAIN_WORDS, LABEL_WORDS, PROPOSE_WORDS } from './commands-general.ts';

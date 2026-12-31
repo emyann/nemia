@@ -106,11 +106,15 @@ const holdsVariable = (config: Readonly<Record<string, unknown>>) =>
 /** An MCP bundle's file, a program packed in one file. */
 const BUNDLE = /\.(?:mcpb|dxt)$/;
 
-/** Why a local server's parts are refused before its package is read, or null: a remote part beside them, or values that are not texts. */
+/**
+ * Why a local server's parts are refused before its package is read, or null: a remote part beside them, or values that are not texts,
+ * which are all a plugin's file holds.
+ */
 const partsRefused = (config: Readonly<Record<string, unknown>>) => {
   const seen = localServerSeen(config);
   if (seen.remote) return LOCAL_REFUSED.RemotePart;
-  return seen.values ? null : LOCAL_REFUSED.BadValues;
+  const plain = !isRecord(config.env) || Object.values(config.env).every((value) => typeof value === 'string');
+  return seen.values && plain ? null : LOCAL_REFUSED.BadValues;
 };
 
 /** Why the program `config` starts is no npm package Nemia takes, or null: its call read as `ran`, unless what it runs is not known. */

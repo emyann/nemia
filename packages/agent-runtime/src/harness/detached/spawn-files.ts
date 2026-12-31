@@ -37,8 +37,9 @@ type SpawnAt = {
  * who its worker was, and the stop asked of it, which its worker would otherwise read as asked of this one and start nothing. A spec with
  * `needsRequest` is handed its servers in the request and names no config file, though its own config under the name is written or cleared
  * all the same, so a re-spawn leaves no servers behind. The request is written owner-only: it carries the task's `config`, whose `mcp` may
- * hold an `env` or a header that is a secret. The secrets the engine gave at this spawn (`secretEnv`) are left out: the worker holds them
- * in its environment.
+ * hold an `env` or a header that is a secret. The secrets the engine gave at this spawn (`secretEnv`, `mcpSecretEnv`) are left out: the
+ * worker
+ * holds them in its environment.
  * @param spec The harness the run is spawned on.
  * @param r The spawn asked for: the schema of its final answer, its servers, its `cwd` and `config`.
  * @param at Where each of the run's files goes.
@@ -55,7 +56,7 @@ export const spawnFiles = (spec: HarnessSpec, r: SpawnRequest, at: SpawnAt) => {
   if (mcpConfigFile) io = { ...io, mcpConfigFile };
   io = { ...io, ...spec.prepare?.(r, (file) => path.join(own, file)) };
   if (!spec.needsRequest) return io;
-  const { secretEnv: _handedToTheWorker, ...request } = r;
+  const { secretEnv: _handedToTheWorker, mcpSecretEnv: _handedBesideIt, ...request } = r;
   fs.writeFileSync(at.request, JSON.stringify({ request, io }), { mode: 0o600 });
   return { ...io, requestFile: at.request };
 };

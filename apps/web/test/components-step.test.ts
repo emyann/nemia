@@ -818,7 +818,7 @@ test("a step's detail says what a step used and what it cost beside its sessions
   assert.match(gated, /<p [^>]*data-unfiled="true"[^>]*>not filed yet: it waits at its gate<\/p>/, 'at its gate, it says so');
 });
 
-const { specRows, unreadRows, when } = facts;
+const { specRows, unreadRows } = facts;
 
 test("REFUSED: a step's session alone unread draws an `unread` fact, the runtime's words whole, and a step read draws none", () => {
   const words = '`ae/t-1/1`\'s transcript cannot be read: line 2 does not decode: Expected string, got "yesterday" at ["timestamp"]';

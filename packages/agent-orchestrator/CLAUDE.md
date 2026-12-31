@@ -46,7 +46,8 @@ of its kind, never from an older file that looks alike:
   `test/store-paths.baseline.ts`. A listing is due while the run's `revision` is past its `products_seen` and a folder's step stands past
   what its row was listed at (`listingDue`), so any write of the run has it looked at, and a second look writes nothing. A test that wants
   rows writes the files, signs the step off in the record (`handedOff` its own task) and calls `products.list(id)` of the Run door, which
-  is a promise (`Effect.runPromise`): it reads the disk off the thread.
+  is a promise (`Effect.runPromise`): it reads the disk off the thread. A read of a step's files goes through `read.verb.ts` there, never
+  the folder: a finished run's are answered from the rows, and a run's own read walks no folder of a step at work.
 - **A test beside its file reaches the package's helpers one folder further up** (`../../test/door-walks.ts`), and the shared ones by the
   test kit's entries (`test-kit/scratch`, `test-kit/checkpoints`), never by a path.
 - **The store's root is a service, `StoreRoot` (`src/config/root.store.ts`), given where a program is composed** —

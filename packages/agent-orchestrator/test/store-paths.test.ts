@@ -1,7 +1,7 @@
 /**
  * One layer makes, opens, moves and removes the paths the store keeps, `src/store-files/`: over the orchestrator's `src` and the api's,
  * tests left out (`sourcesOf`), a call that hands `fs` a path the store keeps is refused outside that layer's stores (`OWN`), read off
- * each file's syntax tree, so a call oxfmt splits over lines is the same call. There is no exception. Each of `RULES` is a part of the
+ * each file's syntax tree, so a call oxfmt splits over lines is the same call. No file is excepted. Each of `RULES` is a part of the
  * matcher, and each is proven by a fixture that only it refuses:
  *
  * - **`aliases`**: a call of a function that names a kept path (`ROOTS`) is a root, and so is a call of a name an import binds one to;
@@ -15,8 +15,9 @@
  * - **`targets`**: an `fs` call that takes two paths (`TWO_PATHS`), a copy, a move or a link, hands `fs` its second argument too.
  *
  * A path is an `fs` call's first argument, and its second under `targets`: what is written is no path, so a text that names the inbox
- * passes. Not followed: a path handed to a local function whose parameter reaches `fs`, one built by a string of its own rather than
- * `path.join`, and a path kept in a record and read back from it.
+ * passes. Not followed: a path that reaches `fs` through a parameter, a callback's among them, or a loop's variable, one built by a string
+ * of its own rather than `path.join`, and a path kept in a record and read back from it. What still reaches a kept path so is named in
+ * `docs/architecture.md`, *The store's files are one layer's*.
  *
  * The test reads the api's sources: `turbo.json` makes `apps/*\/src` an input of this package's tests.
  */
@@ -63,8 +64,8 @@ const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 /** The sources the guard reads, from the repository's root. */
 const SOURCES = ['packages/agent-orchestrator/src', 'apps/api/src'];
 
-/** The stores of the one layer that keeps the store's files. */
-const OWN = ['frozen-files', 'paths', 'products', 'run-files', 'step-files', 'upload-files', 'uploads-former'].map(
+/** The stores of the one layer that keeps the store's files which touch them: a store of rows alone is held as any other file is. */
+const OWN = ['frozen-files', 'paths', 'run-files', 'step-files', 'upload-files', 'uploads-former'].map(
   (name) => `packages/agent-orchestrator/src/store-files/${name}.store.ts`,
 );
 
@@ -82,6 +83,7 @@ const ROOTS = [
   'formerHomeOf',
   'frozenDir',
   'frozenSkillAt',
+  'handedFolders',
   'inboxDir',
   'inputsDir',
   'keepBeside',
@@ -328,12 +330,14 @@ function pathFunctionsOf(texts: ReadonlyMap<string, string>) {
       const at = unwrappedNode(node);
       if (seen.includes(at)) return false;
       const of = (next: Node) => answers(next, [...seen, at]);
-      if (isIdentifier(at))
+      if (isIdentifier(at) || isShorthandPropertyAssignment(at)) {
+        const symbol = isIdentifier(at) ? checker.getSymbolAtLocation(at) : checker.getShorthandAssignmentValueSymbol(at);
         return (
           values
-            .get(checker.getSymbolAtLocation(at)?.id ?? -1)?.()
+            .get(symbol?.id ?? -1)?.()
             .some(of) ?? false
         );
+      }
       if (isSignatureDeclaration(at)) return returnsOf(at).some(of);
       if (isConditionalExpression(at)) return of(at.whenTrue) || of(at.whenFalse);
       if (isCallExpression(at)) {
@@ -483,8 +487,8 @@ test('ROOTS names each function of the layer that answers a kept path', () => {
     [],
   );
   const planted =
-    "import path from 'node:path';\nconst dir = (h: string) => path.join(h, 'runs');\nexport const newDir = (h: string) => path.join(dir(h), 'x');\nexport const there = (h: string) => fs.existsSync(dir(h));\n";
-  assert.deepEqual(pathFunctionsOf(one(planted)), ['newDir']);
+    "import path from 'node:path';\nconst dir = (h: string) => path.join(h, 'runs');\nexport const newDir = (h: string) => path.join(dir(h), 'x');\nexport const there = (h: string) => fs.existsSync(dir(h));\nexport const held = (h: string) => {\n  const at = dir(h);\n  return { at };\n};\n";
+  assert.deepEqual(pathFunctionsOf(one(planted)), ['held', 'newDir']);
 });
 
 test("the layer's own stores hand fs what the store keeps, and no file beside them does", () => {

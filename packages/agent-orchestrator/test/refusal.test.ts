@@ -296,8 +296,8 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * `reference.ts`, `step-uses.ts` and `awaited.ts`: all pure, and touching no disk; and one more in each for that face's `program-uses.ts`,
  * the keys a program names, as pure.
  *
- * It is one more in each for the runtime's `harness/inherited-env.ts`, which `agent-runtime/vocabulary` gives `inheritedEnv` from: names and
- * a pure filter, importing the telemetry's names alone.
+ * It is one more in each for the runtime's `harness/inherited-env.ts`, which `agent-runtime/vocabulary` gives `inheritedEnv` from: names
+ * and a pure filter, importing the telemetry's names alone.
  *
  * `agent-orchestrator/run` is one more for `feed/stray-line.ts`, the feed's line of the files no run names, which the feed's face gives:
  * pure, importing the feed's own two files.

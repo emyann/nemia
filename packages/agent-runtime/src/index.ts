@@ -240,6 +240,8 @@ export { CLAUDE_RULES, type ClaudeRules, type Dated } from './harness/claude/rul
 export { CODEX_EFFORTS, CODEX_PIN, CODEX_SANDBOXES } from './harness/codex/vocabulary.ts';
 export { HARNESS_CHOICES, HARNESS_KNOBS } from './harness/choices.ts';
 export { passRefusal } from './harness/pass.ts';
+/** The telemetry's variables taken off an environment, for a caller that starts a process of its own. */
+export { withoutTelemetry } from './harness/telemetry.ts';
 /** What a process started for a task inherits of the environment of the one that starts it: for a caller that starts one of its own. */
 export { inheritedEnv, type Inheriting } from './harness/inherited-env.ts';
 export { TERMINATION_MESSAGE_BYTES } from './harness/command/vocabulary.ts';

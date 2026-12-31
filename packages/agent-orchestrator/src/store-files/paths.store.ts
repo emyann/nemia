@@ -299,6 +299,48 @@ export const fileFound = async (home: string, id: string, step: string, rel: str
   }
 };
 
+/** What is at `rel` under a step's files folder, as `placedAt` looks, in one go: undefined where no regular file of the folder is there. */
+const placedNow = (home: string, id: string, step: string, rel: string) => {
+  if (!isFilePath(rel)) return undefined;
+  let place = folderOf(home, id, step);
+  let st = at(place);
+  for (const part of rel.split('/')) {
+    if (!st?.isDirectory()) return undefined;
+    place = path.join(place, part);
+    st = at(place);
+  }
+  return st?.isFile() ? { place, st } : undefined;
+};
+
+/**
+ * One file of a step's files folder taken away where `due` says so of it, no link followed: the look and the removal in one go, so nothing
+ * of this process comes between them. What `due` said, the file it was asked of, null for none, and the first line of what the filesystem
+ * said where it would not go.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param step The step whose folder it is.
+ * @param rel The file's path from the folder.
+ * @param due What is done of the file as it is now.
+ */
+export const fileTaken = <Due extends string>(
+  home: string,
+  id: string,
+  step: string,
+  rel: string,
+  due: (file: FileSeen | null) => Due | 'unlink',
+) => {
+  const found = placedNow(home, id, step, rel);
+  const file = found === undefined ? null : seenOf(found.st);
+  const said = due(file);
+  if (found === undefined || said !== 'unlink') return { said, file, why: null };
+  try {
+    fs.unlinkSync(found.place);
+  } catch (err) {
+    if (!isGone(err)) return { said, file, why: (err as Error).message.split('\n')[0] ?? '' };
+  }
+  return { said, file, why: null };
+};
+
 /**
  * The folders of a run's files directory that are of steps, by name, and how many moves the folder of what was beside its worktrees holds.
  * @param home The store's root folder.

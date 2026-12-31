@@ -877,6 +877,19 @@ const productBase = Effect.gen(function* () {
   yield* sql`ALTER TABLE products ADD COLUMN at_base TEXT`;
 });
 
+/**
+ * The products read as one list, and one of them removed: a product a person asked to remove is marked (`removing`) until its bytes are
+ * gone and its row says so, so a removal cut short is finished by the sweep, which finds it by its own index; and the folders of a factory
+ * and of a step are found by an index each, in the order of their ids. A run's are found by the key they had.
+ */
+const productList = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE products ADD COLUMN removing INTEGER NOT NULL DEFAULT 0`;
+  yield* sql`CREATE INDEX products_removing_index ON products (folder) WHERE removing = 1`;
+  yield* sql`CREATE INDEX product_folders_factory_index ON product_folders (factory)`;
+  yield* sql`CREATE INDEX product_folders_step_index ON product_folders (step)`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -895,6 +908,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0026_task_packs': taskPacks,
   '0027_products': productRows,
   '0028_product_base': productBase,
+  '0029_product_list': productList,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

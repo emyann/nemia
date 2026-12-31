@@ -595,9 +595,10 @@ test('aborting a watch lets its feed reader go', async (t) => {
  * the discovery document (`/api`), a list of resources rather than of objects, nor the record of writes (`/api/auditevents`), which is
  * append-only and read by a page, from a cursor, never followed.
  */
-const collections = ENDPOINTS.filter(
-  (e) => e.method === 'GET' && e.path !== '/api' && e.path !== '/api/auditevents' && e.kinds.some((k) => k.endsWith('List')),
-).map((e) => ({ url: e.path.replace(':namespace', 'default').replace(':name', 'sdlc'), table: e.kinds.includes('Table') }));
+const collections = ENDPOINTS.filter((e) => e.method === 'GET' && e.watched && e.kinds.some((k) => k.endsWith('List'))).map((e) => ({
+  url: e.path.replace(':namespace', 'default').replace(':name', 'sdlc'),
+  table: e.kinds.includes('Table'),
+}));
 
 test('every list the Api serves answers ?watch=true with its objects ADDED, then a BOOKMARK of its kind', async (t) => {
   assert.ok(collections.length >= 15, `${collections.length} lists found`);

@@ -287,8 +287,14 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** What takes a file back to before `0029_product_list`: no mark of a removal asked, and no index of the list's. */
+const NO_LIST = `DROP INDEX products_removing_index;
+  ALTER TABLE products DROP COLUMN removing;
+  DROP INDEX product_folders_factory_index;
+  DROP INDEX product_folders_step_index;`;
+
 /** What takes a file back to before `0028_product_base`: nothing said of how a file compared to its run's base. */
-const NO_BASE = `ALTER TABLE products DROP COLUMN base_ref; ALTER TABLE products DROP COLUMN at_base;`;
+const NO_BASE = `${NO_LIST} ALTER TABLE products DROP COLUMN base_ref; ALTER TABLE products DROP COLUMN at_base;`;
 
 /** What takes a file back to before `0027_products`: no row of a step's files, and no revision a run was last looked at for them. */
 const NO_PRODUCTS = `DROP INDEX runs_products_due_index;
@@ -395,7 +401,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 28);
+    assert.equal(KEYSPACE_SCHEMA, 29);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -418,7 +424,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     await Effect.runPromise(Scope.close(again, Exit.void));
     assert.deepEqual(
       raw(file, 'SELECT * FROM products').map((row) => ({ ...row })),
-      [{ folder: 1, path: 'a.png', size: 3, written_ms: 4, state: 'kept', base_ref: null, at_base: null }],
+      [{ folder: 1, path: 'a.png', size: 3, written_ms: 4, state: 'kept', base_ref: null, at_base: null, removing: 0 }],
     );
   });
 

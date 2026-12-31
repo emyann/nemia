@@ -64,7 +64,7 @@ function argsOf(words: CommandWords, argv: readonly string[]) {
 test('the group lists each read once, in the order the help lists them', () => {
   assert.deepEqual(
     READ_WORDS.map((w) => w.name),
-    ['record', 'step', 'check-output', 'watch'],
+    ['record', 'step', 'check-output', 'download', 'watch'],
   );
 });
 

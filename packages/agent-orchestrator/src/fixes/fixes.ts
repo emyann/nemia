@@ -251,6 +251,20 @@ export const unknownRunFixes = (command: keyof typeof RUN_NAMED) =>
   served([{ name: 'Name another run', ...again({ command, args: {} }, RUN_NAMED[command]) }]);
 
 /**
+ * A file of a run still in play, asked away: it waits for the run, or the run is ended first.
+ * @param run The run's id.
+ */
+export const runInPlayFixes = (run: string) =>
+  served([
+    { name: 'Wait for the run', hint: 'Remove the file again once the run has finished and is closed, a few seconds after.' },
+    { name: 'End the run first', acts: [{ command: 'cancel', args: { runId: { value: run } } }] },
+  ]);
+
+/** No product of the name given: words, since a list is read to find another. */
+export const noProductFixes = () =>
+  served([{ name: 'Name another file', hint: 'List the products again, of its run or its factory, and take the name the list gives.' }]);
+
+/**
  * No card of the name given: another named in the call made again, or the idea filed.
  * @param command The command refused; undefined where a card was written and only filing one is left.
  */

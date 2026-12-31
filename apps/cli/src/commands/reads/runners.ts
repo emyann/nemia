@@ -5,6 +5,7 @@
  */
 import type { ReadCommand } from 'objects';
 import type { Runner } from '../runner.ts';
+import { download } from './download.ts';
 import { checkOutput } from '../../reads/check-output.ts';
 import { record } from '../../reads/record.ts';
 import { step } from '../../reads/step.ts';
@@ -15,5 +16,6 @@ export const READ_RUNNERS: Readonly<Record<ReadCommand, Runner>> = {
   record,
   step,
   'check-output': checkOutput,
+  download,
   watch,
 };

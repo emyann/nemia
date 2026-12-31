@@ -6,5 +6,8 @@ export const GONE_STATES = ['removed', 'lost'] as const;
 /** One of `GONE_STATES`. */
 export type GoneState = (typeof GONE_STATES)[number];
 
-/** Where a file a step left is: its bytes are there (`kept`), or they are gone. */
-export type ProductState = 'kept' | GoneState;
+/** Where a file a step left can be: its bytes are there (`kept`), or they are gone. */
+export const PRODUCT_STATES = ['kept', ...GONE_STATES] as const;
+
+/** One of `PRODUCT_STATES`. */
+export type ProductState = (typeof PRODUCT_STATES)[number];

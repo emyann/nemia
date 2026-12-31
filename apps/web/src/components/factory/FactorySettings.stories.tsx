@@ -147,12 +147,14 @@ export const Waiting: Story = {
   },
 };
 
-/** The same waits at 360 pixels: the rows wrap, nothing scrolls sideways. */
+/** The same waits at 360 pixels: they stand above the disk, the rows wrap, nothing scrolls sideways. */
 export const WaitingNarrow: Story = {
   render: () => shaped(waiting(), 360),
   play: async ({ canvasElement }) => {
     await diskDrawn(canvasElement);
-    await within(canvasElement).findByRole('region', { name: 'Waits on you' });
+    const waits = await within(canvasElement).findByRole('region', { name: 'Waits on you' });
+    const disk = canvasElement.querySelector('[data-glance-disk]')!;
+    await expect(waits.getBoundingClientRect().bottom, 'above the disk').toBeLessThan(disk.getBoundingClientRect().top);
     await noSideways();
   },
 };

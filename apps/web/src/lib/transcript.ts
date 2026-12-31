@@ -52,7 +52,7 @@ type CloseoutTurn = { kind: 'closeout'; key: string; call: ToolCall };
  * stand, `kept` until its session begins, said `before` it began, or while it was `running`; and whether this page just sent them.
  */
 export type Shown = {
-  readonly who: { readonly kind: 'you' } | { readonly kind: 'person' | 'agent'; readonly name: string };
+  readonly who: { readonly kind: 'you' } | { readonly kind: 'factory' } | { readonly kind: 'person' | 'agent'; readonly name: string };
   readonly stands: 'kept' | 'before' | 'running';
   readonly justSent: boolean;
 };

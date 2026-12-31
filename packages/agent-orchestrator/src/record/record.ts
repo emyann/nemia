@@ -566,6 +566,14 @@ export type StepRecord = {
    */
   asksRead?: { taskId: string; refused: Readonly<Record<string, string>> };
   /**
+   * The rules of its factory the session of the task `taskId` holds, once they are others than the step's frozen agent says: the digest's
+   * hex of their folder in the frozen store (`files`, `rulesFilesOf`), and of those its harness had no way to be told (`refused`).
+   * `untoldAt` is when others last could not be said to it, to be said again later.
+   * Written by the pass that tells the session (`tellRules`) and by the one that moves the frozen steps under it (`renderAgain`). Absent
+   * where the session holds the frozen ones. Gone with the task.
+   */
+  rulesHeld?: { taskId: string; files: string; refused?: string; untoldAt?: string };
+  /**
    * The files the step's gate still asks a yes for, as a pass last read them off the run's branch (`readGateFiles`): the task and the
    * commit they were read for, and what the gate asked then (`asked`). Read again once any of the three is another. Gone with the try.
    */

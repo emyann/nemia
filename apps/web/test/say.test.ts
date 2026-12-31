@@ -129,6 +129,7 @@ describe("mergeSaid, withSaid and heardIn: what was said, shown once, laid among
     assert.deepEqual(shown({ ...words, actor: { kind: 'user', user: 'owner', token: 'board' } }), [{ kind: 'you' }, 'kept']);
     assert.deepEqual(shown({ ...words, actor: { kind: 'user', user: 'ann' } }, false), [{ kind: 'person', name: 'ann' }, 'before']);
     assert.deepEqual(shown({ ...words, actor: { kind: 'agent', agent: 'owner' } }), [{ kind: 'agent', name: 'owner' }, 'kept']);
+    assert.deepEqual(shown({ ...words, actor: { kind: 'factory', factory: 'owner' } }), [{ kind: 'factory' }, 'kept']);
     assert.deepEqual(shown({ ...words, from: { kind: 'agent', name: 'operator' } }), [{ kind: 'agent', name: 'operator' }, 'kept']);
   });
   test("what a person said is a turn of its own among the conversation's, before the first turn after it — after a fold that began before it — and last when it came after everything; nothing said changes nothing", () => {

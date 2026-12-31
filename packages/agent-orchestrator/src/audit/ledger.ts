@@ -8,7 +8,7 @@ import type { AuditObjectRef, OutsideEdit, OutsideEditFile } from 'objects';
 import type { FileChangeOf, LedgerTurnOf } from '../../contracts/outside-edit.contract.ts';
 import { AGENTS_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
 import { firstPiece } from '../piece/piece.ts';
-import { patchOf } from './patch.ts';
+import { patchOf } from '../line-diff/index.ts';
 
 /** What a file of a factory's definitions holds: its path in the factory's folder, with `/`, the digest of its bytes, and its text. */
 export type LedgerFile = { readonly path: string; readonly digest: string; readonly text: string | null };

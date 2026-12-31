@@ -154,11 +154,15 @@ test('`saidLines`: each thing said to a step, in order, with its time and try �
       '```',
     ],
   );
+  const actor = { kind: 'factory', factory: 'acme' };
+  const rules = saidLines([{ try: 1, at: '2026-09-14T16:06:19.851Z', attempt: 1, text: '-old\n+new', actor }]);
+  assert.equal(rules.length, 1, "a factory's telling of its rules is one line");
+  assert.ok(!rules.join().includes('+new'), 'without the words');
 });
 
 test("`nemia get runs` notes a step whose current try's session a person told something — `said to 2×` — after the try it is on, and nothing for a step nobody told", () => {
   const word = (m: Record<string, ListedPhase>) => (id: string) => (m[id] ?? ('unknown' as const)) satisfies ListedPhase;
-  const rows = (r: Run, words: Record<string, ListedPhase>, told: Record<string, number>) =>
+  const rows = (r: Run, words: Record<string, ListedPhase>, told: Record<string, number>, rules: Record<string, number> = {}) =>
     listing(
       listingInput({
         steps: STEPS,
@@ -171,7 +175,7 @@ test("`nemia get runs` notes a step whose current try's session a person told so
         roundAsks: [],
         answers: [],
         waits: [],
-        saidTo: (name) => ({ heard: told[name] ?? 0, ahead: 0 }),
+        saidTo: (name) => ({ heard: told[name] ?? 0, ahead: 0, rules: rules[name] ?? 0 }),
       }),
     ).steps;
   const live = run({ implement: 't1', review: null });
@@ -183,6 +187,8 @@ test("`nemia get runs` notes a step whose current try's session a person told so
     branch: null,
     note: 'said to 2×',
   });
+  const toldRules = rows(live, { t1: 'working' }, {}, { implement: 1 })[0]?.note ?? '';
+  assert.ok(toldRules.includes('1×') && !toldRules.includes('said to'), "its factory's telling is counted apart from a person's words");
   assert.deepEqual(
     rows(live, { t1: 'working' }, {})[0],
     { name: 'implement', message: 'working', reason: 'Running', phase: 'running', branch: null },

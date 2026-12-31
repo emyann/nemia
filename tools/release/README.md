@@ -4,7 +4,8 @@ The repository's own tool, never shipped. `release.ts` imports nothing installed
 each call bounded at two minutes, in the repository at its working directory. Three workflows drive it: `.github/workflows/release.yml`
 (push to main, and `gh workflow run release.yml`), `.github/workflows/release-ci.yml` (the end of `ci` on a push to main) and
 `.github/workflows/release-label.yml` (the `release-label` check). Its code and
-`tools/guards/test/release*.test.ts` hold it. Beside it, `archive.ts` builds a release's archive for one platform and `install.sh`
+`tools/guards/test/release*.test.ts` hold it. Beside it, `archive.ts` builds a release's archive for one platform, with the bubblewrap
+`bwrap.ts` builds on Linux, and `install.sh`
 installs one on a machine (*The assets*), held by `tools/guards/test/install.test.ts`.
 
 ```sh
@@ -113,7 +114,8 @@ node tools/release/archive.ts --platform linux-x64 --tag v1.3.0 --source https:/
 
 It runs `npm ci` and the board's build in the checkout, copies the tracked tree (`git archive`) with the built `apps/web/dist`, installs
 production dependencies alone in the copy (`npm ci --omit=dev`), fetches the Node pinned in
-`node.json` and refuses it unless its sha256 is the one pinned there (copied from Node's own `SHASUMS256.txt` for that version), and
+`node.json` and refuses it unless its sha256 is the one pinned there (copied from Node's own `SHASUMS256.txt` for that version), builds
+bubblewrap on Linux (*The bubblewrap a Linux release carries*), and
 packs: the SDK's platform packages taken out of the tree (`node_modules/@anthropic-ai/claude-agent-sdk-<platform>-<arch>`, any
 platform, wherever npm put one; the SDK itself stays), `node/`, `bin/nemia` (sh: it follows its own symlinks to the release folder and runs `node/bin/node apps/cli/bin/nemia.ts`),
 `release.json` (`tag`, `commit`, `source`, `builtAt`, `from: "archive"`, `platform`), the tar.gz and its `SHA256SUMS` line. A machine
@@ -128,6 +130,25 @@ the end leaves the release a draft, so the next run builds, attaches and publish
 published lacks its archive — one published by hand, or before this order — is told to wait for it and upgrade again, not that no
 release exists.
 To move Node, set `version` in `node.json` and the four sums from `https://nodejs.org/dist/v<version>/SHASUMS256.txt`.
+
+**The bubblewrap a Linux release carries.** `bwrap.ts` builds it on each Linux leg, for the machines that have none of their own (which one
+runs is the runtime's to say: `packages/agent-runtime/docs/backends.md`). It fetches the sources pinned in `bwrap.json`, bubblewrap and
+libcap, refuses either unless its sha256 is the one pinned, naming the sum expected and the one received, and compiles them with `musl-gcc`
+(`musl-tools`, which the workflow installs) into one static binary with no SELinux. It refuses a binary that says another version or needs a
+library of the machine. The archive holds, under `bwrap/`:
+
+| file                              | what it is                                                      |
+| --------------------------------- | --------------------------------------------------------------- |
+| `bwrap`                           | the program                                                     |
+| `bubblewrap-<version>.tar.xz`     | its complete source, as fetched, which its licence asks for     |
+| `bubblewrap.COPYING`              | its licence, LGPL 2.1 or later                                  |
+| `libcap.License`, `musl.copyright` | the licences of the two libraries linked into it                |
+
+`node tools/release/bwrap.ts --root .` lays the same folder in a checkout, whose sessions then find it as a release's do. CI's
+`wall-carried` does so on x64 and arm64 and runs the wall's real tests on it, whenever the recipe, its pins or the wall changes.
+To move a pin, set `version`, `source` and `sha256` in `bwrap.json`: bubblewrap's sum is in the notes of its GitHub release
+(`https://github.com/containers/bubblewrap/releases`), libcap's in `sha256sums.asc` beside its tarball on `cdn.kernel.org`. Nothing says a
+pin is old: move bubblewrap's when it publishes a security fix.
 
 **What `install.sh` does.** It reads the platform from `uname`, refuses a Mac below macOS 13.5 (the oldest the release's Node 26 runs on), refuses where `git`, `tar`, `curl` or `wget`, or `sha256sum` or `shasum`
 is missing, and on Linux warns where `systemd --user` or cgroup v2 is (each a service's need, not the install's). It downloads the archive

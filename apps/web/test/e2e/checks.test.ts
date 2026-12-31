@@ -36,7 +36,7 @@ import {
   WAIT_MS,
   watch,
 } from './checks.ts';
-import { openFold } from './board.ts';
+import { openFold, widthPast } from './board.ts';
 import { watched } from './caught.ts';
 import { until, WAITED } from '../waits.ts';
 
@@ -811,4 +811,28 @@ test('text in a frame, an inset and an inset again is refused, naming it — a f
   });
   await expectTwoDeep(page, 'two boxes deep', 'main[data-frame-page]', 300);
   await assert.rejects(expectTwoDeep(page, 'two boxes deep', 'main#gone', 300), (err: Error) => err instanceof Refused);
+});
+
+test("a width read after a resize is the resized layout's, a sidebar on its way out counted for nothing — and a page truly too wide is still read so", async () => {
+  const { page } = await pageWith(`<body style="margin:0;display:flex">
+      <aside style="flex:0 0 272px">Sidebar</aside>
+      <main data-frame-page style="flex:1;min-width:0;overflow:auto"><div style="width:200px">Block</div></main>
+      <script>
+        const aside = document.querySelector('aside');
+        const laidOut = () => { aside.style.display = innerWidth < 768 ? 'none' : ''; };
+        addEventListener('resize', () => requestAnimationFrame(() => requestAnimationFrame(laidOut)));
+      </script>
+    </body>`);
+  const narrowed = async () => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator('aside').waitFor({ state: 'visible' });
+    await page.setViewportSize({ width: 360, height: 800 });
+    return widthPast(page);
+  };
+  const read: number[] = [];
+  for (let time = 0; time < 10; time += 1) read.push(await narrowed());
+  assert.deepEqual(read, Array<number>(10).fill(0));
+
+  await page.evaluate(() => document.querySelector('main > div')?.setAttribute('style', 'width:400px'));
+  assert.equal(await narrowed(), 40);
 });

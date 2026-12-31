@@ -16,8 +16,14 @@ const LINK = cn('underline decoration-outline underline-offset-2 hover:decoratio
 /** Where a link to a file of the workflow's folder leads: the workflow, and the place it is read in. */
 export type Folder = { from: string; workflow: string; place: PagePlace };
 
-/** A link that opens `file` in the workflow's Files tab, in the folder of `agent` where it is an agent's. */
-function FileLink({
+/**
+ * A link that opens a file in the workflow's Files tab.
+ * @param props.folder The workflow and the place it is read in.
+ * @param props.file The file, by its name in its folder.
+ * @param props.agent The agent whose folder holds it; none for a file of the workflow's own folder.
+ * @param props.children The link's words.
+ */
+export function FileLink({
   folder,
   file,
   agent,
@@ -41,8 +47,11 @@ function FileLink({
   );
 }
 
-/** A declarer's schema file, as the Files tab opens it: an agent's in its own folder. */
-const declaredIn = (by: OutputDeclarer) => ({ file: by.file, agent: by.by === 'agent' ? by.name : undefined });
+/**
+ * A declarer's schema file, as the Files tab opens it: an agent's in its own folder.
+ * @param by The declarer.
+ */
+export const declaredIn = (by: OutputDeclarer) => ({ file: by.file, agent: by.by === 'agent' ? by.name : undefined });
 
 /**
  * What a step signs off with, in one table: the output merged from its agent's and its own, a row for each field — its type, whether it

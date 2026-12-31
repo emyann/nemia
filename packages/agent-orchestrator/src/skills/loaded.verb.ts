@@ -9,7 +9,7 @@ import type { OriginRoot } from '../../contracts/skills-loaded.contract.ts';
 import { agentFilesAt } from '../agents/agents.store.ts';
 import { runHomeAt } from '../frozen/frozen.store.ts';
 import { frozenDir } from '../record/places.store.ts';
-import { runsDir } from '../record/record.store.ts';
+import { runsDir } from '../store-files/paths.store.ts';
 import { skillFolderOf } from '../stats/stats.verb.ts';
 import type { Run } from '../record/record.ts';
 import { GIVEN_FOLDER, type StepSpec } from '../step/step.ts';

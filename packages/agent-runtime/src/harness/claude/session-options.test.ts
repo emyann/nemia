@@ -20,6 +20,7 @@ import { teardowns } from 'test-kit/checkpoints';
 import { attachedOptions } from './session-options.ts';
 import { MCP_HEADERS_BIN } from '../mcp-token.ts';
 import { CLAUDE_JOB_ENV } from './job-env.ts';
+import { claudeFolderOf } from './folder.ts';
 import type { SpawnRequest } from '../seam.ts';
 import type { ClaudeFlags } from './vocabulary.ts';
 import { scratch } from 'test-kit/scratch';
@@ -271,6 +272,26 @@ const ROWS: { name: string; check: () => void }[] = [
       assert.equal(given.mcpServers, undefined, 'absent, not an empty map: there is nothing to name');
       assert.equal(given.strictMcpConfig, true, 'still strict: no server is loaded for it either way');
       assert.deepEqual(fs.readdirSync(bare), [], 'and the options write no file: the servers are a value now');
+    },
+  },
+  {
+    name: 'a session in a folder handed to it is told to keep its transcripts past any use, over the task’s own word, and one in the user’s own folder is told nothing',
+    check: () => {
+      const claude = { settings: JSON.stringify({ cleanupPeriodDays: 3 }) };
+      const handed = scratch('ae-session-options-handed-');
+      const linked = path.join(handed, 'link');
+      fs.symlinkSync(claudeFolderOf(undefined), linked);
+      const daysOf = (harnessFolder?: string, sessionFolder?: string) => {
+        const { settings } = attachedOptions({
+          ...RICH,
+          config: { claude, ...(harnessFolder ? { harnessFolder } : {}) },
+          ...(sessionFolder ? { sessionFolder } : {}),
+        });
+        assert.ok(settings && typeof settings === 'object');
+        return settings.cleanupPeriodDays;
+      };
+      assert.deepEqual([daysOf(handed), daysOf(undefined, handed)], [36_500, 36_500]);
+      assert.deepEqual([daysOf(), daysOf(claudeFolderOf(undefined)), daysOf(linked)], [3, 3, 3], 'by its real path too');
     },
   },
   {

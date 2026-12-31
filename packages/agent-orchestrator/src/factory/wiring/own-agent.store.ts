@@ -5,8 +5,8 @@
  *
  * A store file, beneath the factories' (`factory.store.ts`) and the verb that hires (`factory.verb.ts`).
  */
-import fs from 'node:fs';
 import path from 'node:path';
+import { fileReads } from '../../file-reads/file-reads.store.ts';
 import { frontmatterKey } from '../../former/former.ts';
 import { Conflict } from '../../refusal/refusal.ts';
 import { hireNamed } from '../hire/hire.ts';
@@ -19,7 +19,7 @@ import { hireRefusalOf, type Factory, workedOn } from '../factory.ts';
 function rootsOf(home: string, factory: Factory, workflow: string) {
   if (factory.tree === undefined) return [...workedOn(factory), home];
   const holder = [factory.tree, ...workedOn(factory), home].find((root) =>
-    fs.existsSync(path.join(path.resolve(root), 'workflows', workflow)),
+    fileReads.existsSync(path.join(path.resolve(root), 'workflows', workflow)),
   );
   return holder === undefined ? [] : [holder];
 }
@@ -36,7 +36,7 @@ function ownAgentOf(roots: readonly string[], workflow: string, step: string) {
     const file = path.join(path.resolve(root), 'workflows', workflow, `${step}.md`);
     let named: string | undefined;
     try {
-      named = frontmatterKey(fs.readFileSync(file, 'utf8'), 'agent');
+      named = frontmatterKey(fileReads.readFileSync(file, 'utf8'), 'agent');
     } catch {
       continue;
     }

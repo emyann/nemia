@@ -18,7 +18,7 @@ import { routeWords, type StepSpec } from '../step/step.ts';
 import { MOMENTUM, stepStatus, type SpendOf } from '../status/status.ts';
 import { answeredRoute, routeSettled } from '../route/routed/index.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { artifactsDir } from '../record/record.store.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 import { stepFilesAt } from '../record/places.store.ts';
 import { WORKFLOW_FILES } from '../filed/filed.ts';
 import { failingWith } from '../script-gone/script-gone.ts';

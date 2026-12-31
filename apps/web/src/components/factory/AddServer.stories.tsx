@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import type { BuiltinServer } from '@/lib/api/factories';
 import { AddServerForm, UpdateServerForm } from './AddServer';
+import { floating } from '../../../.storybook/floating';
 
 /** The servers of the library the box offers, the last one that runs on this machine. */
 const SERVERS: readonly BuiltinServer[] = [
@@ -26,6 +27,7 @@ const meta: Meta<typeof AddServerForm> = {
   component: AddServerForm,
   args: { servers: SERVERS, onAdd: fn(), onCancel: fn() },
   decorators: [
+    floating,
     (Story) => (
       <div className="max-w-[640px] p-4">
         <Story />

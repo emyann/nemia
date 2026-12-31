@@ -10,6 +10,7 @@ import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { isRemoteHarness, type StepSpec } from '../workflow.ts';
+import { cutForRun } from './workspace.ts';
 
 /** What is asked about: a step by its name, and the harness its session runs on where it is a session's filing. */
 type Placed = Pick<StepSpec, 'name' | 'harness'>;
@@ -26,7 +27,7 @@ type Placed = Pick<StepSpec, 'name' | 'harness'>;
 const besideOf = Effect.fn('besideOf')(function* (run: Run, step: Placed, workspace: string, place: Place) {
   const none: readonly Beside[] = [];
   if (!isRepositoryRun(run) || isRemoteHarness(step.harness) || !fs.existsSync(workspace)) return { beside: none };
-  const outcome = yield* place.ask('beside', { workspace });
+  const outcome = yield* place.ask('beside', { workspace, run: cutForRun(run, workspace) });
   if ('answer' in outcome) return { beside: outcome.answer.beside };
   const said = 'refused' in outcome ? `the place refused: ${outcome.refused}` : `the place's beside was not heard: ${outcome.unread.said}`;
   return {

@@ -18,6 +18,7 @@ import {
   isRepositoryRun,
   lackedOf,
   refusedAsksOf,
+  unhandedOf,
   type CloseoutAsked,
   type Run,
   type SaidBefore,
@@ -64,7 +65,8 @@ import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import type { Place } from '../place/place.store.ts';
 import type { PlaceSay } from '../place/place.ts';
 import { composeBrief, remoteBrief } from '../brief/index.ts';
-import { artifactsDir, filesUnder, foldersIn, inputsDir, isDirectory } from '../record/record.store.ts';
+import { filesUnder, foldersIn, inputsDir, isDirectory } from '../record/record.store.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 import { startFoundAt } from '../frozen/frozen.store.ts';
 import { stepFilesAt } from '../record/places.store.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
@@ -599,7 +601,7 @@ export const tryTold = (
     : {}),
   ...(stepMeaningOf(t.status).closeoutRefused ? lacksTold(home, f.run, r.step, record) : {}),
   ...(stepMeaningOf(t.status).closeoutRefused
-    ? refusedTold(stepNamed(f, r.step), f.reads.signedOff(r.step), f.reads.steps, refusedAsksOf(f.run.steps[r.step]))
+    ? refusedTold(stepNamed(f, r.step), f.reads.signedOff(r.step), f.reads.steps, [...refusedAsksOf(record), ...unhandedOf(record)])
     : {}),
 });
 

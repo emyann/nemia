@@ -21,7 +21,7 @@ import {
   type SpawnOptions,
 } from '@anthropic-ai/claude-agent-sdk';
 import { attachedOptions } from './session-options.ts';
-import { claudeReads } from './folder.ts';
+import { claudeReads, claudeTempEnv } from './folder.ts';
 import { claudeFolderReady } from './taken.ts';
 import { alive } from '../../process/alive.ts';
 import {
@@ -673,14 +673,19 @@ export const killGroup = (pid: number | undefined) => {
 
 /**
  * How the session `live` has its Claude Code started (`spawnClaudeCodeProcess`): in a process group of its own, behind its `scope`'s
- * argv where it has one, its pid and start written on its run file, its group killed when the SDK aborts it. A scope with no limit
+ * argv where it has one, the wall's variables and the one that names its temp folder to Claude Code (`claudeTempEnv`, by what the request
+ * `r` names itself) laid over the SDK's, its pid and start written on its run file, its group
+ * killed when the SDK aborts it. A scope with no limit
  * falls back to a bare start where it cannot be made (`scopedOrBare`), and the run file says why (`unscoped`); a limited one does not,
  * and its session fails as a session whose Claude Code would not start.
  */
 const spawnerOf =
-  (root: string, live: Live, scope: { memoryLimit?: number; argv: string[] } | undefined, wrap?: Wrap) => (given: SpawnOptions) => {
+  (root: string, live: Live, r: SpawnRequest, scope: { memoryLimit?: number; argv: string[] } | undefined, wrap?: Wrap) =>
+  (given: SpawnOptions) => {
     const walled = wrap?.({ cmd: given.command, args: given.args });
-    const o: SpawnOptions = walled ? { ...given, command: walled.cmd, args: walled.args } : given;
+    const o: SpawnOptions = walled
+      ? { ...given, command: walled.cmd, args: walled.args, env: { ...given.env, ...walled.env, ...claudeTempEnv(walled.temp, r) } }
+      : given;
     if (scope !== undefined && scope.memoryLimit === undefined) {
       let pid: number | undefined;
       o.signal.addEventListener('abort', () => killGroup(pid), { once: true });
@@ -806,7 +811,7 @@ export const startSession = (
       canUseTool: decidedHere(root, live, mayAsk),
       hooks: hooksOf(root, live, options.held, mayAsk, options.holdPollMs ?? HELD_POLL_MS),
       ...(options.executable ? { pathToClaudeCodeExecutable: options.executable } : {}),
-      spawnClaudeCodeProcess: spawnerOf(root, live, scope, wrap),
+      spawnClaudeCodeProcess: spawnerOf(root, live, r, scope, wrap),
     },
   });
   live.q = q as Live['q'];

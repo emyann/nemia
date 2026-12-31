@@ -30,6 +30,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Option, Schema, Semaphore } from 'effect';
 import { FILE_ID_PREFIX, FILE_KEPT_FOR, FileObject, type FilePointer } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { FACTORY_NAME } from '../factory/factory.ts';
 import { fileLetGo } from '../inbox/index.ts';
@@ -166,7 +167,7 @@ const readIn = (held: Held, home: string, namespace: string, id: string) =>
     const file = rows[0] === undefined ? undefined : Option.getOrUndefined(fileIn(rows[0].doc));
     if (file === undefined) return undefined;
     const bytes = path.join(filesDir(home, namespace), id);
-    return fs.statSync(bytes, { throwIfNoEntry: false })?.isFile() ? ({ file, path: bytes } satisfies FileHeld) : undefined;
+    return fileReads.statSync(bytes, { throwIfNoEntry: false })?.isFile() ? ({ file, path: bytes } satisfies FileHeld) : undefined;
   });
 
 /**
@@ -532,7 +533,7 @@ export const filesKeyspace = (home: string) =>
  */
 const filesKeyspaceHeld = (home: string) =>
   Effect.suspend(() =>
-    !fs.existsSync(keyspaceFile(home)) && formerFilesOf(home).length === 0 ? Effect.succeed(undefined) : filesKeyspace(home),
+    !fileReads.existsSync(keyspaceFile(home)) && formerFilesOf(home).length === 0 ? Effect.succeed(undefined) : filesKeyspace(home),
   );
 
 /** The File door, as the service a program yields: rooted, refused `Invalid` where the program was given no store root. */

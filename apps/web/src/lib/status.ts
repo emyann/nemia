@@ -35,6 +35,7 @@ export interface StepCodes {
   readonly pendingAsk?: RunStepStatus['pendingAsk'];
 }
 import type { Stands } from '../../contracts/run-result.contract.ts';
+import type { StepSay } from '../../contracts/say-stand.contract.ts';
 import { container, dotted, filled, hairline, meaningOf, paint, ringed, type Hue } from 'ui/facts/meaning';
 
 export type StepState =
@@ -72,12 +73,6 @@ export type StepState =
  * harness (`continue`). Null where nothing is asked of a person.
  */
 type StepAnswer = 'answer' | 'approve' | 'fix' | 'continue';
-
-/**
- * Whether the composer may say something to a step's session: `open` where the session is in flight or has yet to begin, `paused` where the
- * store's pause parked it, `unknown` where the engine has no record of its task, `ended` for the rest.
- */
-type StepSay = 'open' | 'paused' | 'unknown' | 'ended';
 
 /** What the board knows of a step in a state, from one row: who it waits on, where the box stands, what is offered, what may be said. */
 interface StepFacts {
@@ -120,7 +115,7 @@ export const STEP_FACTS: Record<StepState, StepFacts> = {
   failed: row(null, 'failed', null, 'ended'),
   unreadable: row(null, 'failed', null, 'ended'),
   waiting: row(null, 'toCome', null, 'open'),
-  'waiting-for-slot': row(null, 'toCome', null, 'ended'),
+  'waiting-for-slot': row(null, 'toCome', null, 'open'),
   queued: row(null, 'queued', null, 'open'),
   'answer-sent': row(null, 'queued', null, 'ended'),
   held: row(null, 'toCome', null, 'ended'),

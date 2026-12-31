@@ -9,6 +9,7 @@ import path from 'node:path';
 import type { SpawnRequest } from '../seam.ts';
 import { writeMcpConfig } from '../mcp.ts';
 import type { HarnessIO, HarnessSpec } from './detached.ts';
+import type { OutputFiles } from './kept-once.ts';
 import { ownFolderMade } from './own-folder.ts';
 
 /** Where each of a run's files goes, by what it holds: the names `detachedOps` keeps for the run. */
@@ -20,18 +21,20 @@ type SpawnAt = {
   schema: string;
   mcp: string;
   request: string;
-  log: string;
+  /**
+   * Its log, its streams' files and their order in the log: the order of the run before is cleared, so this run's log is never read by it.
+   */
+  output: OutputFiles;
   kept: string;
   stop: string;
   /** Who the previous attempt's worker was (`launched.ts`): cleared, so this run is never taken for it. */
   launched: string;
-  streams: Record<string, string>;
 };
 
 /**
- * The files for the run `r` of `spec`, written, and the `io` they give its command. What the previous attempt under the name left
- * goes first — its own folder whole, its answer in it, its output and its streams, what was read of that output, its own request, who its
- * worker was, and the stop asked of it, which its worker would otherwise read as asked of this one and start nothing. A spec with
+ * The files for the run `r` of `spec`, written, and the `io` they give its command. What the previous attempt under the name left goes
+ * first — its own folder whole, its answer in it, its output, its streams and their order, what was read of that output, its own request,
+ * who its worker was, and the stop asked of it, which its worker would otherwise read as asked of this one and start nothing. A spec with
  * `needsRequest` is handed its servers in the request and names no config file, though its own config under the name is written or cleared
  * all the same, so a re-spawn leaves no servers behind. The request is written owner-only: it carries the task's `config`, whose `mcp` may
  * hold an `env` or a header that is a secret. The secrets the engine gave at this spawn (`secretEnv`) are left out: the worker holds them
@@ -41,7 +44,7 @@ type SpawnAt = {
  * @param at Where each of the run's files goes.
  */
 export const spawnFiles = (spec: HarnessSpec, r: SpawnRequest, at: SpawnAt) => {
-  for (const f of [at.log, at.kept, at.stop, at.launched, at.request, ...Object.values(at.streams)]) fs.rmSync(f, { force: true });
+  for (const f of [...Object.values(at.output), at.kept, at.stop, at.launched, at.request]) fs.rmSync(f, { force: true });
   const own = ownFolderMade(at.run);
   let io: HarnessIO = {};
   if (r.closeoutSchema) {

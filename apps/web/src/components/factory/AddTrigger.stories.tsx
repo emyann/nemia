@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw';
 import type { Trigger } from 'objects';
 import { AddTrigger, AddTriggerForm } from './AddTrigger';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
+import { floating } from '../../../.storybook/floating';
 
 const TRIGGER = '/api/namespaces/:namespace/triggers/:name';
 const WORKFLOWS = ['build', 'quick'];
@@ -29,6 +30,7 @@ const meta: Meta<typeof AddTriggerForm> = {
   component: AddTriggerForm,
   args: { workflows: WORKFLOWS, held: [{ labels: 'area=cli', workflow: 'quick' }], onAdd: fn(), onCancel: fn() },
   decorators: [
+    floating,
     (Story) => (
       <div className="max-w-[560px] p-4">
         <Story />

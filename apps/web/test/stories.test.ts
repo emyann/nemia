@@ -64,7 +64,7 @@ const TEAM = 'packages/templates/sdlc/';
 const TEAM_BESIDE = ['land', 'janitor'];
 
 /** The steps called by a plain English word, which a story may be named by with no thought of the team. */
-const PLAIN_WORDS = ['answer', 'next', 'backlog'];
+const PLAIN_WORDS = ['answer', 'next', 'backlog', 'measure'];
 
 /** Our team's names, read off `all`: each agent's folder, each workflow's, and each of its steps' files, less the plain words. */
 const teamNames = (all: readonly string[]) => {

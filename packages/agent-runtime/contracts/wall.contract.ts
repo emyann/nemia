@@ -11,12 +11,13 @@
  * What it is given (`WallGiven`), every path absolute and resolved:
  * - `cwd`: the session's own folder, written;
  * - `mounts`: the task's mounts, each at its mode, and where this machine has it (`from`) where that is not its path in the session;
- * - `writes`: what the harness writes of its own (its configuration folder, the run's own folder, the temp folder where the platform has
- *   no private one), each as it is named, never widened to the folder around it;
+ * - `writes`: what the harness writes of its own (its configuration folder, the run's own folder, the session's own temp folder where the
+ *   platform gives it no private `/tmp`), each as it is named, never widened to the folder around it;
  * - `reads`: what it reads besides (the system's folders, the folders of `PATH` and of the program it runs, the folders of a remote MCP
  *   server's token and of the login's copy, the engine's `wall.reads`);
- * - `denied`: the folders no grant may hold whole: the home, the runtime's store, the engine's `wall.denied`, and the folder
- *   Claude Code keeps every sign-in in, which a session is handed copies out of.
+ * - `denied`: the folders no grant may hold whole: the home, the runtime's store, the engine's `wall.denied`, the folder
+ *   Claude Code keeps every sign-in in, which a session is handed copies out of, and the user's temp folder where the session's own lies
+ *   inside it.
  *
  * Three laws are proved (`wallOfSpec`). The ten others are kept as `wallOfTestedSpec`, which no function takes, and held by rows of
  * `src/harness/wall.test.ts`: the solver ran out of work on the prefix test of paths at its default budget.

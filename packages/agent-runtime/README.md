@@ -345,10 +345,11 @@ tasks are still open: a store may keep their journals in memory and should keep 
 it is asked to keep one (the task's id and its attempt count), and a fresh engine's first pass reads `marked` and skips those tasks without opening their
 journals. A store answers a mark only while nothing was appended to the task since it was written (the files store compares the journal's size), and drops a forgotten
 task's mark in `forget`; a store that omits both has every task folded on a first pass. `readOnce(taskId)`, optional, is `read` keeping nothing in memory: what `kept`
-and the bodies' sweep, which walk every task, read each through.
+and the bodies' sweep, which walk every task, read each through. `summaries`, optional, gives what `journalSummaryOf` said of each journal the store put away, such as in
+a compressed form, so that a new process's first `kept` does not read it.
 
-Nemia's orchestrator brings its own store: the daemon's tasks are rows of the store's database (`tasks` and `task_events`, its
-`<store>/db/state.db`), handed to the engine as a `BodiedJournalOps` through the `journal` option, and each body stays a file, kept by
+Nemia's orchestrator brings its own store: the daemon's tasks are rows of the store's database (`tasks` and `task_events`, and
+`task_packs` and `packed_tasks` for the old ones, compressed, in its `<store>/db/state.db`), handed to the engine as a `BodiedJournalOps` through the `journal` option, and each body stays a file, kept by
 the runtime's own `filesBodies`. No SQL enters this package. `ae` run alone keeps the files store over its own `AE_ROOT`, and it does not
 read the daemon's tasks: those are read through `nemia` (for a step's closeout, `nemia step <run> <step>`).
 
@@ -418,7 +419,9 @@ Three are wired:
 the attempt ends `unstartable` in words quoting Codex's last line and naming `codex login --device-auth`, typed as the user the
 daemon runs as, after which the step is tried again; an answer past `CODEX_SIGN_IN_MS` (15s), or a `codex` that does not start,
 refuses nothing. Measured at codex-cli 0.154.0 (2026-11-11): signed in, it prints `Logged in using ChatGPT` on stderr and exits 0;
-under a `CODEX_HOME` with no sign-in, `Not logged in` on stderr, exit 1.
+under a `CODEX_HOME` with no sign-in, `Not logged in` on stderr, exit 1. A walled session is asked under the home of its own it runs in,
+which reads the sign-in from the host's `auth.json` and never from the system's keychain: signed in to the keychain alone, it is refused in
+words naming `codex login --device-auth -c 'cli_auth_credentials_store="file"'`, which signs in to the file.
 
 **Where a harness's program is found.** A layer above names a folder, `EngineOptions.harnessBin` (the orchestrator's tools folder's
 `bin/`, where a person activates a harness), and the runtime looks there first, at every spawn and every ask, so a harness put there
@@ -518,7 +521,7 @@ A check — `npm test`, a build — is a process, not an agent, and runs on the 
 |---|---|
 | `command` | the program and its arguments, a list of strings, the program first, no shell between: `["sh", "-c", "npm test"]` |
 | `env` | variables laid over the worker's own environment, names to strings: `{ "CI": "1" }`. Journalled with the task, so it carries no secret |
-| `secretEnv` | variables whose values are secrets, by the secret's name: `{ "API_TOKEN": "api-token" }`. Only names are journalled; the engine's `secrets` (`(name, task) => value or undefined`) gives each value at every spawn, and it reaches the process alone, never a journal, the feed or a run file. A name it gives no value for refuses the spawn |
+| `secretEnv` | variables whose values are secrets, by the secret's name: `{ "API_TOKEN": "api-token" }`. Only names are journalled; the engine's `secrets` (`(name, task) => value or undefined`) gives each value at every spawn and each time a held session is taken up, and it reaches the process alone, never a journal, the feed or a run file. A name it gives no value for refuses the spawn, and ends a held session `failed` rather than resume it |
 | `niceness` | 0 to 19: above 0 the process runs under `nice -n`, and in the idle IO class (`ionice -c3`) where the machine runs that — asked once a process, as the command would run it |
 | `terminationMessagePath` | an absolute path the process may write its last words to, read once when it exits (below) |
 
@@ -527,9 +530,10 @@ would run its own session without it; the command harness refuses a task without
 argument (`model`, `permissionMode`, …), a `closeoutSchema` and a `resumeFrom`. The brief is not read: the command is the work.
 
 Its exit code is its verdict, on the attempt: 0 succeeded, anything else failed. A command a stop ended has none, whatever it
-exited with. Its stdout and its stderr each go whole to a file of their own beside the run's log (a spec that says
-`streams: true`; a long-lived command's in parts, below), cleared when the name is spawned again, and are read by `output`, never off
-the run directory:
+exited with. While it runs, its stdout and its stderr each go whole to a file of their own beside the run's log (a spec that says
+`streams: true`; a long-lived command's in parts, below), cleared when the name is spawned again. Once it has ended, what it printed is
+kept once: the log, which holds both, and `<run>.order`, the bytes each stream wrote there in turn, out of which each is read as it was
+(`src/harness/detached/kept-once.ts`). They are read by `output`, never off the run directory:
 
 ```ts
 const id = yield* engine.file({ brief: 'test', cwd, harness: 'command', config: { command: ['npm', 'test'], niceness: 10 } });
@@ -1031,8 +1035,8 @@ argument. `file()` refuses a value that is neither `'default'` nor a list of nam
 
 Every Claude Code session — a job, or a session held attached — is spawned reading the project's setting sources alone
 (`settingSources: ['project']`). It reads the
-`.claude/settings.json` of its `cwd`, and neither that folder's `.claude/settings.local.json`, where Claude Code's "don't ask again" writes a
-person's allow rules, so a job in a person's checkout is fenced as it would be in a worktree, nor the operator's `~/.claude/settings.json`: not their
+`.claude/settings.json` of its `cwd`, and neither that folder's `.claude/settings.local.json`, where a Claude Code used by hand writes a
+person's "don't ask again", so a job in a person's checkout is fenced as it would be in a worktree, nor the operator's `~/.claude/settings.json`: not their
 default mode, allow and deny rules, `additionalDirectories`, enabled plugins, `~/.claude/skills`, hooks, `statusLine`, `outputStyle`, `model`,
 `effortLevel`, `env`, `attribution` or `autoMode` profile. So a job does the same whoever runs the engine, and an agent's own skills do
 not share Claude Code's 8,000-character skill listing with a person's (the owner's decision of 2026-09-25). What the runtime gives on the
@@ -1610,7 +1614,7 @@ the attempt began — decides what to show.
 | harness | read from | what it cannot give |
 |---|---|---|
 | `claude` | the session's transcript — a job's while it runs, found by the id its stream names first: the raw JSONL the closeout is read from, not `getSessionMessages`, whose messages carry no time | the text of thinking Claude Code wrote empty — three blocks in four, in the transcripts measured — which is a thinking event with no `text` |
-| `codex` | the thread's rollout, `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-…-<thread id>.jsonl`, found by the thread id the worker reads off `exec --json` | below |
+| `codex` | the thread's rollout, `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-…-<thread id>.jsonl`, in a walled session's own home while it is there, then the host's, found by the thread id the worker reads off `exec --json` | below |
 | a `RunnerOps` brought as its own | its own `transcript`, when it has one | — |
 
 Claude Code's lines are read as it writes them, measured on the 150 transcripts last written on this
@@ -1691,8 +1695,9 @@ record whose whole use is to be believed.
 **Words said before the session begins are kept.** A task that has started no attempt — queued for a slot, say — has no session to
 hand them to, so `say` journals them as a `said` with `ahead: true`, for attempt 1, and answers with that entry. The attempt is spawned
 with the filed brief and, after it, `## Said before you started`: each word in a fence, under who said it and when (`briefWithSaid`,
-`src/core/said-ahead.ts`). Who said it is `by`, which the caller gives (`engine.say(id, text, { by: 'owner, on laptop' })`); it is
-journalled on every `said`. The journal's order keeps them exactly once: the store refuses an `ahead` entry once the attempt's
+`src/core/said-ahead.ts`). Who said it is `by`, which the caller gives (`engine.say(id, text, { by: 'owner, on laptop' })`),
+and `actor`, the caller's own fields for the same, which the runtime keeps as given and never reads; both are journalled on every
+`said`. The journal's order keeps them exactly once: the store refuses an `ahead` entry once the attempt's
 `starting` entry is there (`AttemptOutOfOrder`, judged inside its own lock or transaction), and `say` then hands the words to the
 session. Between that entry and the harness listing the session, `say` looks again every 100 ms, for at most 15 s from the start: 104 ms
 at the median and 184 ms at the most, in 40 starts of the stand-in Claude Code. A task stopped before it started has the words on its
@@ -1996,7 +2001,8 @@ its first word; a skill; a file tool's path). Every other line goes: text and th
 (`stream_event`), other `system` lines, rate limits. The capture and its stdout kept whole (`.stdout`) are rewritten so at the read that
 keeps what was read (`.said`), once the run file says its worker wrote its end, a lease gone not counting, through a file renamed over
 each, its times kept, and only when the reader reads the kept text as it read the whole (`keepCapture`, `harness/detached/said.ts`);
-`.stderr` is left. So a kept capture says what its whole stream said, field for field, and `SAID_VERSION` (`said.ts`) stays the
+stderr is kept whole. Then the run is kept once, as a command's output is: `.stdout` and `.stderr` go, read from there on out of the log
+by its order, and a log with an order is never rewritten (`replaceCapture`). So a kept capture says what its whole stream said, field for field, and `SAID_VERSION` (`said.ts`) stays the
 readers': the digest of the readers over the corpus kept so is `SAID_DIGEST` (`test/said.test.ts`).
 
 What the runtime can no longer re-read of a capture kept so, and accepts: an assistant's text and thinking, a tool's result or output,
@@ -2005,11 +2011,12 @@ edit's strings, a search's pattern), the partial messages (so `follow` of an end
 calls, denials, result and stderr, not the assistant's words), a response's own usage, a result's text, an `init` line's session id,
 tools and commands, an `init` line that says nothing an earlier one did not, and every `system` line but `init` and
 `permission_denied`. A reader that starts reading one of these reads it from Claude Code's transcript, or only from captures written
-after `claudeStreamKept` keeps it. The captures written before are rewritten once by `ae compact [--yes]` (`Engine.compact`,
-`compactSessions` across the A2A seam, `compactRuns` in `harness/detached/compact.ts`): it counts, and with `--yes` rewrites, each
-capture of a run whose worker has ended (its run file says so, or says `working` with a pid no longer there), one at a time, keeping
-what was read anew under the kept key; it leaves whole and names a capture at work, one no run file names, one its reader refuses
-and one read otherwise once kept. Measured 2026-10-15 on the owner's store, a count with nothing written: 4,247 captures (3,388
+after `claudeStreamKept` keeps it. What was written before, and what a worker killed before its end left, is reduced once by
+`ae compact [--yes]` (`Engine.compact`, `compactSessions` across the A2A seam, `compactRuns` in `harness/detached/compact.ts`): of every
+harness that keeps its sessions' streams, it counts, and with `--yes` reduces, the output of each run whose worker has ended (its run
+file says so, or says `working` with a pid no longer there), one at a time: a capture cut where the harness keeps less of one, what was
+read kept anew under the kept key, then the whole kept once. It leaves and names output at work, in parts, or that no run file names, a
+capture its reader refuses or reads otherwise once kept, and a log that is not its two streams; it opens nothing of a run already kept once. Measured 2026-10-15 on the owner's store, a count with nothing written: 4,247 captures (3,388
 `.log`, 3.71 GB; 859 `.stdout`, 1.77 GB), 5,475,575,931 bytes before and 143,325,314 after (97.4% less), two left at work, none
 refused; 42 s, 844 MiB at most.
 
@@ -2348,15 +2355,16 @@ of pure code sits beside it.
 | `src/core/engine/feed.ts` | the files store's feed: read from a cursor that keeps its place (`readFeed`), rotated by size (`FEED_FILE_BYTES`) and so a forgotten task's lines go (`rotateFeed`: a head with its first cursor, `feed.jsonl`, and the lines before it kept in `feed.sealed.jsonl`), and every append and rotation one at a time under `feed.lock` (`withFeedLock`, `FEED_LOCK_WAIT_MS`) |
 | `src/core/engine/bodies.ts` | a journal's long texts kept once, as bodies named by the sha256 of their text (`BodyOps`, `<root>/bodies/<ref>`): an entry cut into its stored shape (`split`), read back whole and checked against its name (`resolver`), and the references an entry holds (`refsOf`); the texts it reads back are kept in one cache of `BODY_CACHE_BYTES`, least-recently-used, by content, never by task |
 | `src/core/engine/sweep.ts` | removing a body nothing names, the one way a body goes (`sweep`, `removeBody`): every journal and the feed read for its references, a day's grace for a put whose line is on its way |
-| `src/core/engine/kept.ts` | what the store keeps of each task, measured (`journalsKept`): its journal and the bodies it is first to name, in bytes on disk (`diskBytesOf`), and the sessions its journal names, read off the stored entries so no body is read |
+| `src/core/engine/kept.ts` | what the store keeps of each task, measured (`journalsKept`): its journal and the bodies it is first to name, in bytes on disk (`diskBytesOf`), and the sessions its journal names, run or continued, read off the stored entries so no body is read |
 | `src/core/engine/memo.ts` | the settled tasks an engine's passes may skip until the feed names them, and the cursor into the feed: a cache of `fold`, started by a fresh engine from the store's settled marks, folding every task it holds none of |
 | `src/core/engine/settled-mark.ts` | the settled marks: what a store keeps of a settled task so a fresh engine's first pass skips it (`markOf`, `markDivergence`, the files store's `settled.jsonl`; `forget` rewrites it without the forgotten tasks) |
 | `src/core/engine/now.ts` | now on both clocks (`instantNow`): `Date.now()`, and `process.hrtime` under the boot's id read from `/proc/sys/kernel/random/boot_id`, with no monotonic reading where there is none |
 | `src/core/engine/tally.ts` | what the runtime's own reads and spawns have cost the process, as running totals (`Engine.io()`): a thin wrapper around its readers and `sh`, not a syscall tracer |
 | `src/core/engine/index.ts` | the face of `core/engine/`: the engine's verbs, journal, memo and tally, as the face takes them |
-| `src/harness/seam.ts` | the compute seam — `spawn`/`observe`/`stop`/`logs`, and the optional `find`, `release`, `transcript`, `say`, `forget` and `kept` — the `Runner` service, the free harness `testOps`, and `composite`: dispatch by harness, merge what they all see |
+| `src/harness/seam.ts` | the compute seam — `spawn`/`observe`/`stop`/`logs`, and the optional `find`, `release`, `transcript`, `say`, `forget`, `kept`, `recordsIn` and `removeRecords` — the `Runner` service, the free harness `testOps`, and `composite`: dispatch by harness, merge what they all see |
 | `src/harness/origin-kinds.ts` | where a transcript event came from, a list and its word (`ORIGIN_KINDS`, `TranscriptOriginKind`), read by the seam and its contract |
 | `src/harness/forget.ts` | what every harness's `forget` and `kept` share (`forgetFiles`, `keptOf`): the files it keeps of a session, removed whole whatever modes the session left (`removeWhole`) or, dry, listed, what it leaves that is not its own, and the same files named for a measure |
+| `src/harness/records.ts` | whose folder a harness's record of a session is in, by its real path (`recordPlace`, proved by `contracts/record-fate.contract.ts`), and where a harness says it keeps them (`RecordsLayout`) |
 | `src/harness/error.ts` | `RunnerError`, the one error a harness fails with, beneath the seam and every runner, whichever verb it was asked |
 | `src/harness/args.ts` | a task's harness arguments, `HarnessArgs`: the adapter's configuration, carried as one `config`, and the checks every harness shares of it (`argsRefusalOf`), asked through every `Runner` |
 | `src/harness/reach.ts` | what a harness's fence words reach, `fenceReach`: each word's rank, the one a task naming none runs in, the held and unasking modes, the word of the mode a model may drop, the words that refuse what no allow rule reaches and the tools that need none; and `unruledIn`, the first character of a path its permission rules cannot carry |
@@ -2368,7 +2376,7 @@ of pure code sits beside it.
 | `src/harness/settings.ts` | a harness's own project configuration in a directory, as a session started there gets it: `projectAllows`, the allow rules it grants, `[]` where the file is absent or names none and `undefined` for a harness that reads none |
 | `src/harness/user-agents.ts` | where each harness keeps its user's own agent files (`userAgentFolders`): Claude Code's `agents` in its config folder, which the store lists to copy into its library |
 | `src/harness/trust.ts` | a harness's trust of a folder, off the harness's own file: whether it is given (`trustedFolder`), what it is in a person's words (`folderTrust`), the act of giving it (`trustFolder`) and of taking it back from a folder Nemia made and every folder inside it (`untrustFolder`, refused for the home directory or a folder holding it), each `undefined` for a harness that keeps no trust |
-| `src/harness/secret-env.ts` | the secrets a task names in `config.secretEnv`: what the engine's `secrets` answered for each (`secretEnvOf`, proved by `contracts/secret-env.contract.ts`) and the runner that asks at every spawn and hands the values to the process alone (`secreted`) |
+| `src/harness/secret-env.ts` | the secrets a task names in `config.secretEnv`: what the engine's `secrets` answered for each (`secretEnvOf`, proved by `contracts/secret-env.contract.ts`) the asking that lays the values on a request (`secretsGiven`), at a take-up of a held session too, and the runner that asks at every spawn (`secreted`) |
 | `src/harness/telemetry.ts` | where an engine's sessions export (`Telemetry`), the runner that tells each spawn (`telemetered`), the trace context of the span that filed a task (`traceparentOf`), and the variables no child inherits from the engine's process (`withoutTelemetry`) |
 | `src/harness/mcp.ts` | a task's MCP servers: what is refused, the configs written, and Claude Code's flags for them; for Codex, the server names its config already has and a task's servers as its `mcp_servers` table |
 | `src/harness/mcp-transports.ts` | the transports of an MCP server, a list and its word (`MCP_TRANSPORTS`, `McpTransport`), read by `mcp.ts` and its contract |
@@ -2379,12 +2387,14 @@ of pure code sits beside it.
 | `src/harness/mcp-device.ts` | a remote server signed in to by a code (RFC 8628): its provider's metadata read to choose the road (`routeOf`), the code asked (`deviceCodeOf`), the poll (`pollOnce`) and the refresh (`refreshOnce`), each with the client id alone; its three decisions are proved by `contracts/mcp-device.contract.ts` |
 | `src/harness/mcp-token.ts` | the tokens of the servers signed in to by a code, one 0600 record each under the engine's root, which no session is given: the host's refresh of one, under a lock when due (`heldToken`), the `token.json` derived from it for the sessions, and the runner wrapper `tokened` that refreshes what is due before a spawn and hands it those files' paths on `SpawnRequest.mcpTokenFiles`, laid as each server's `headersHelper` (`withTokenHelpers`); the lock's decision is proved by `contracts/mcp-token.contract.ts` |
 | `src/harness/mcp-handed.ts` | what a session is handed of a held token, `token.json` alone in a folder of its own (`handedFileOf`), and its reading by the helper, which writes nothing, asks no provider and waits while the host refreshes (`tokenHanded`); what it does with what it read, `tokenHandOf`, is proved by `contracts/mcp-token.contract.ts` |
+| `src/harness/handed.ts` | the copy of a harness's sign-in a walled session reads, kept fresh whatever the harness: brought up to date (`settled`, `synced`), one refresh at a time, and the watch of the harness's own file (`signInWatch`); what a copy needs, `handedStepOf`, is proved by `contracts/handed.contract.ts` |
+| `src/harness/taken.ts` | the conversation of a session that ran under a folder of its own, taken back into the host's (`recordsTakenBy`, `takenBackBy`); what becomes of the record, `recordTaken`, is proved by `contracts/record-taken.contract.ts` |
 | `src/harness/transcript.ts` | the one transcript reader behind every harness's `transcript`, and its cursor |
 | `src/harness/sdk.ts` | the same four verbs on the Agent SDK, with the tradeoff written down |
 | `src/harness/index.ts` | the face of the seam, as the A2A seam and the face take it; `core/` imports `seam.ts` and `args.ts` by their own path |
-| `src/harness/claude/folder.ts` | a task's harness folder as Claude Code reads it (`claudeFolderEnv`: `CLAUDE_CONFIG_DIR` the folder, `CLAUDE_SECURESTORAGE_CONFIG_DIR` the engine's own store, or a walled session's copy of the login; the session's own folder where it is walled, the task's else), made ready before an unwalled session (`claudeFolderPrepared`: its `.claude.json` seeded, the sign-in cache entries of servers whose token is held taken out): what keeps one factory's servers' sign-in memory apart from another's |
+| `src/harness/claude/folder.ts` | a task's harness folder as Claude Code reads it (`claudeFolderEnv`: `CLAUDE_CONFIG_DIR` the folder, `CLAUDE_SECURESTORAGE_CONFIG_DIR` the engine's own store, or a walled session's copy of the login; the session's own folder where it is walled, the task's else), made ready before an unwalled session (`claudeFolderPrepared`: its `.claude.json` seeded, the sign-in cache entries of servers whose token is held taken out), and the variable that names a walled session's temp folder to it on macOS (`claudeTempEnv`: `CLAUDE_CODE_TMPDIR`): what keeps one factory's servers' sign-in memory apart from another's |
 | `src/harness/claude/trust.ts` | Claude Code's trust of a folder in its `.claude.json` (`claudeConfigFile`, in `CLAUDE_CONFIG_DIR` when set): read by `claudeTrusts`, one key set by `claudeTrust`, and the keys at or under a folder removed by `claudeUntrust` (which keys go: `claudeKeyUnder`, proved by `contracts/trust-taken-back.contract.ts`), each keeping every other key and a write that lands meanwhile; the runtime's own folder made to trust what the engine's file does and no more by `claudeTrustFollowed`, and a walled session's own given the accepted trust alone by `claudeTrustGiven` |
-| `src/harness/claude/taken.ts` | a walled session's own config folder: made ready on the host with the trust and the conversation it resumes (`claudeFolderReady`), and its conversation taken back once nothing of it runs, the folder then removed (`recordsTaken`, `claudeTakenBack`); what becomes of the record, `recordTaken`, is proved by `contracts/record-taken.contract.ts` |
+| `src/harness/claude/taken.ts` | a walled session's own config folder: made ready on the host with the trust and the conversation it resumes (`claudeFolderReady`), and its conversation taken back once nothing of it runs, the folder then removed (`recordsTaken`, `claudeTakenBack`, by `harness/taken.ts`) |
 | `src/harness/claude/code.ts` | Claude Code as the engine runs it by default: every session on the Agent SDK: a task as a job on its own process (`claudeJobSpec`, the bin), holder or not, and a long-lived one attached (`withAttached`), refused `unstartable` with no holder (`LONG_LIVED_UNHELD`); a job's bridge file and hold file read into its sighting (`heldSighting`) |
 | `src/harness/claude/job-hold.ts` | what a held session and a held job share: the hook's hold, a sub-agent's call, the calls in flight, and the job's own hold file (`readJobHold`, `writeJobHold`), beside the store's sessions' drain (`src/core/engine/drain.ts`) |
 | `src/harness/claude/job-hooks.ts` | a job's hold at its hooks (`jobHoldOf`): its `PreToolUse` hook holding a new main-thread call while the drain stands and cutting one that comes once it has parked, its `PostToolUse` hooks, and the look `bin/ae-claude-job.ts` runs every poll |
@@ -2395,16 +2405,16 @@ of pure code sits beside it.
 | `src/harness/claude/startup-failure.ts` | why Claude Code refused a session its start, from its result's `startup_failure_reason` (`startupRefusalOf`): the updated Consumer Terms in words that say what to do, any other reason in Claude Code's word and text; a job ends with it on stderr |
 | `src/harness/claude/code-mode.ts` | Code Mode's start check over a session's messages: the refusal Claude Code says before `init` (`code-mode-opt-in`), or its notice that a continued session goes on without Code Mode, judged for a task that asked (`codeModeStartOf`), handed to the job and the held session |
 | `src/harness/claude/attached-session.ts` | one attached session over `query()`: its input, its hooks for the call in flight and the drain, `canUseTool`, its capture |
-| `src/harness/claude/permission.ts` | a call Claude Code would prompt for, held as an ask (`permissionAskOf`) and the person's answer turned into `canUseTool`'s result (`permissionAnswered`), proved by `contracts/permission.contract.ts` |
+| `src/harness/claude/permission.ts` | a call Claude Code would prompt for, held as an ask (`permissionAskOf`) and the person's answer turned into `canUseTool`'s result (`permissionAnswered`), with the rules an always allow keeps (`rulesSaved`), proved by `contracts/permission.contract.ts` |
 | `src/harness/claude/permission-words.ts` | the words a permission ask is shown in and answered by, and the command a shell call was typed with (`commandOf`), read by `permission.ts` and its contract |
 | `src/harness/claude/attached-follow.ts` | an attached session followed live (`pushesOf`): the fan-out its message loop feeds, what each follower is said — its state, its text as it is written, its transcript's events with their cursor — and when a follow ends |
-| `src/harness/claude/attached-file.ts` | the store of an attached session's run file (its one writer, `writeRun`), its stop, the drain, and the two notes a resumed session is told |
+| `src/harness/claude/attached-file.ts` | the store of an attached session's run file (its one writer, `writeRun`, which leaves the secrets' values out), its stop, the drain, and the two notes a resumed session is told |
 | `src/harness/claude/attached-machine.ts` | the run file's machine: its words, `attachedMove`, the tables over the words, and its diagram |
 | `src/harness/claude/session-options.ts` | a task as the SDK's `Options` (`attachedOptions`): the job's fence, folders, servers, model, budget and schema |
 | `src/harness/claude/sign-in.ts` | whether this machine's Claude Code is signed in, asked before a job's spawn: `claude auth status` run bounded by `CLAUDE_SIGN_IN_MS` (`claudeSignedOutRefusal`), its answer judged by `claudeSignInOf` |
 | `src/harness/claude/models.ts` | Claude Code's models (`claudeModels`): the Agent SDK's `supportedModels()` put with no prompt, its rows read by `listedOf` into models by canonical id, each with its aliases, whether it keeps `auto` and its effort levels |
 | `src/harness/claude/store.ts` | Claude Code's own credentials file, read and never written: the login and each server's browser sign-in by its key (`claudeStored`, `mcpKeyOf`), of a refresh token only whether there is one |
-| `src/harness/claude/handed.ts` | what a walled Claude Code session is handed of those sign-ins (`withClaudeHanded`): copies with no refresh token, alone in folders it may only read, refreshed by Claude Code outside the wall and synced as its file changes (`claudeSynced`, `claudeWatch`); and the config folder of its own it runs under; what a copy needs, `handedStepOf`, is proved by `contracts/claude-handed.contract.ts` |
+| `src/harness/claude/handed.ts` | what a walled Claude Code session is handed of those sign-ins (`withClaudeHanded`): copies with no refresh token, alone in folders it may only read, refreshed by Claude Code outside the wall and synced as its file changes (`claudeSynced`, `claudeWatch`); and the config folder of its own it runs under; the rest by `harness/handed.ts` |
 | `src/harness/claude/quota.ts` | Claude Code's quota (`claudeQuota`): the Agent SDK's usage question put to the Claude Code the sessions run (`quotaExecutable`) with no prompt, and its answer read (`quotaOfUsage`) or its refusal (`quotaOfRefusal`) |
 | `src/harness/claude/heard.ts` | the plan's utilization as the sessions heard it: the newest `rate_limit_event` any session of the store received, decoded (`heardOf`), kept in one file of the store (`claudeHeardFile`, `keepHeard`) by a held session, copied there from each job's own by the runner's look (`heardCopied`), the newest alone (`heardTaken`, proved by `contracts/heard-taken.contract.ts`), and read (`readHeard`) onto a token's quota |
 | `src/harness/claude/lines.ts` | the transcript lines the runtime reads (`LINES`), each decoded where it is read, and why a line is refused |
@@ -2412,6 +2422,7 @@ of pure code sits beside it.
 | `src/harness/claude/transcript.ts` | a Claude Code session's transcript: where it is (the session's own folder, then the host's, then the engine's), its closeout, its lines as events, and its usage and cost |
 | `src/harness/claude/admission.ts` | admission as Claude Code runs it: a `PreToolUse` hook merged into `--settings` (`admittedFlags`), and the adapter `ae admission` runs (`admitCall`, `admissionHook`), which `bin/ae.ts` loads alone, before any engine |
 | `src/harness/claude/memory.ts` | auto-memory off in every session the runtime starts: the setting (`AUTO_MEMORY_OFF`) merged into the settings a task gives, for the SDK (`memorylessSettings`) |
+| `src/harness/claude/retention.ts` | how long a session in a folder handed to it is told to keep its transcripts (`keptTranscripts`), so `removeRecords` is the one that removes them; nothing in the user's own folder |
 | `src/harness/claude/telemetry.ts` | a session's telemetry as Claude Code reads it: its variables, its tools' details only when asked, in every session's environment on the Agent SDK (`claudeTelemetryEnv`) |
 | `src/harness/claude/pictures.ts` | the pictures a session is shown in its first message (`config.pictures`): each read into an image block beside the brief (`pictureBlocks`, `openingOf`), none on a resumed session, and one that does not read a refusal before the attempt starts (`PictureUnread`) |
 | `src/harness/claude/vocabulary.ts` | Claude Code's modes, their ranks, efforts and context windows, the models it drops `auto` on, and what it refuses to be asked for |
@@ -2419,18 +2430,24 @@ of pure code sits beside it.
 | `src/harness/claude/rules.ts` | Claude Code's permission matching (`toolOf`, `bashCovers`, `denyingRule`, deny before ask before allow) and the tool sets measured on it, as `CLAUDE_RULES`, `CLAUDE_DECLARATION.rules` |
 | `src/harness/cgroup.ts` | a session's scope held by the host: the scope of systemd's user manager its process tree runs in, under a memory limit where it has one (`scopeArgv`), the probe that says why a host cannot make one (`scopeRefusal`), the cgroup a process sits in (`cgroupNow`), what a cgroup's files say of its memory (`cgroupMemoryOf`), which recorded scope may be ended (`scopeToEnd`), what it still holds (`scopeLeftIn`, `scopeLeft`) and its end (`endScopeIn`) |
 | `src/harness/host.ts` | the host backend (`hostBackend`): the scope a spawn asks for, every session's where the host makes one, its limit's bytes where it has one, and the argv before its command, or the words that say what to set |
-| `src/harness/wall-backend.ts` | the wall backend (`wallBackend`): the harness process inside bubblewrap (Linux, WSL2) or Seatbelt (macOS), what it renders (`bwrapArgvOf`, `seatbeltProfileOf`) and the probe that says what to install (`wallNow`, in a child of its own); it grants a session its login's copy to read, and keeps from it the folders `denied` names at each start; `src/harness/wall.ts` is its decision (`wallOf`), and `src/harness/wall-holds.ts` the path test both share |
+| `src/harness/wall-backend.ts` | the wall backend (`wallBackend`): the harness process inside bubblewrap (Linux, WSL2: the machine's own, else the release's copy, `bwrapOf`) or Seatbelt (macOS), what it renders (`bwrapArgvOf`, `seatbeltProfileOf`) and the probe that says what to install (`wallNow`, in a child of its own); it grants a session its login's copy to read and a temp folder of its own, and keeps from it the folders `denied` names at each start; `src/harness/wall.ts` is its decision (`wallOf`), and `src/harness/wall-holds.ts` the path test both share |
+| `src/harness/session-temp.ts` | a walled session's own temp folder on macOS, inside the user's: its path, worked out from the store and the session's name (`sessionTempOf`), its making anew as the session starts (`sessionTempMade`) and its removal (`sessionTempGone`) |
 | `src/harness/chosen-backend.ts` | the backend every start asks (`chosenBackend`): the wall where the machine can wall, else the host where the layer above lets the session run bare (`EngineOptions.wall.bare`), else a refusal with the commands (`startsOn`, proved) |
 | `src/harness/backend.ts` | where a session runs, the seam (`Backend`, `placementOf`, `wallsOf`): what a start asks of it, and what it enforces or refuses (`docs/backends.md`) |
 | `src/harness/claude/scope-fallback.ts` | a held session's Claude Code started behind an unlimited scope's argv, or bare where the scope is refused after the probe passed (`scopedOrBare`) |
 | `src/harness/command/command.ts` | a process as a harness: the program a task's `config.command` names, its `env` and `niceness`, its streams kept whole, and what it refuses |
 | `src/harness/codex/codex.ts` | Codex through `codex exec`: the trust it is extended, and its spec |
+| `src/harness/codex/folder.ts` | the host's Codex home, its sign-in file's name, and the setting that has Codex read that file alone |
+| `src/harness/codex/program.ts` | what a walled session reads of the host's Codex home where its program lies there: the program's release alone (`codexProgramReads`) |
+| `src/harness/codex/handed.ts` | the copy of Codex's sign-in a walled session reads, with no refresh token (`codexSignInCopy`; what it carries, `codexCopyOf`, is proved by `contracts/codex-copied.contract.ts`), and its renewal by the host's Codex |
+| `src/harness/codex/home.ts` | the home of a walled Codex session's own: made ready on the host (`codexHomeReady`), and its rollout taken back once nothing of it runs (`codexRecordsTaken`) |
 | `src/harness/codex/vocabulary.ts` | Codex's sandboxes, narrowest first, its efforts and its default sandbox, with no I/O |
 | `src/harness/codex/stream.ts` | what a Codex session prints under `exec --json`: each event the runtime reads decoded by `CodexEventSchema`, a stream that does not decode refused, its usage, and what a follow reads of it (`codexPartials`: no pieces of text, its lines decoded) |
 | `src/harness/codex/rollout.ts` | the Codex rollout records the runtime reads, each decoded by its schema in `ROLLOUT`, a record that does not decode refused |
 | `src/harness/codex/transcript.ts` | a Codex thread's rollout: where it is, and its records as events |
 | `src/harness/detached/start-worker.ts` | how a detached run's worker is started: what its request must hold before a run file is written (`startable`: a folder, a limit the host can hold) and the worker launched, in its scope where the host makes one, an unlimited run handed the scope's argv to fall back bare where it is refused (`startWorker`) |
 | `src/harness/detached/detached.ts` | a runner for any harness that runs a prompt and exits: `HarnessSpec`, the detached worker's run files, the lease, the four verbs over them and `release`, `stopRunOf` the stop both take, and `output`, a stream kept whole |
+| `src/harness/detached/records.ts` | a detached runner's `forget`, `kept`, `recordsIn` and `removeRecords` (`recordOps`): a session's files beside its run file, and the harness's records of it, found and judged anew at each removal |
 | `src/harness/detached/detached-options.ts` | how a detached runner's workers run, beside its spec (`DetachedOptions`): their stop grace and heartbeat, each defaulted to the shipped bound, and a beat the lease would read as dead refused (`workerBoundsOf`) |
 | `src/harness/detached/worker-bounds.ts` | the detached worker's two shipped bounds, named once (`WORKER_STOP_GRACE_MS`, `WORKER_BEAT_MS`), importing nothing, as the worker it is read by imports nothing else |
 | `src/harness/detached/looked.ts` | what a detached look at the names it was told found: each sighting, the names left unread and why each was (`unreadWhy`), and every warning to log |
@@ -2439,21 +2456,23 @@ of pure code sits beside it.
 | `src/harness/detached/output.ts` | what a detached session's output says: a Claude Code job's result and stream, decoded by `stream.ts` or refused, read for closeout, usage (every model's, `modelUsage`, else the main thread's), cost, a spent budget and denials, and the stream for the skills loaded and the files touched |
 | `src/harness/detached/harness-io.ts` | what a detached harness's command is told of the files its runner named for it (`HarnessIO`): the closeout's schema and answer, the MCP config, the spawn request, a Claude Code job's bridge file, and its hold file, the sessions' drain and the hold's bounds |
 | `src/harness/detached/spawn-files.ts` | the files a spawn clears and writes beside a run before the worker is launched, and what they say to the harness (`spawnFiles`, `HarnessIO`): the closeout's schema, the MCP config, what the spec prepares, and the spawn request a spec that reads one is given (`needsRequest`); and the stdin the worker writes (`spawnInput`) |
+| `src/harness/detached/own-home.ts` | the runner of a detached harness whose walled sessions each have a home of their own (`ownHomeOps`, `HarnessSpec.home`): its request handed the home and the copy of the sign-in at its spawn, its conversation taken back at its release and its forget |
 | `src/harness/detached/own-folder.ts` | a run's own folder, `<run>.own/`, the one place under `runs/` its walled session writes: its name, its making anew at a spawn (`ownFolderMade`), and where a file of it is read (`writtenFile`) |
 | `src/harness/detached/run-file.ts` | a detached run's file as the worker and the spawn write it: its schema (`RunFileSchema`), its read (`runFileIn`), the first one a spawn writes, and its state as a sighting says it, its heartbeat's lease (`STALE_MS`, `leaseWord`, proved by `contracts/lease.contract.ts`) included |
 | `src/harness/detached/launched.ts` | who a detached run's worker is: the process the spawn launched, by its pid, start and boot (`writeLaunched`, `.launched`), and whether a look finds it running, gone or cannot tell (`workerSeen`) |
 | `src/harness/detached/left.ts` | what an ended detached run left in its harness's process group (`groupLeft`), the first time a stop was asked of it (`firstAsked`, `.stop`), and the signal it is sent (`leftSignal`, proved by `contracts/left.contract.ts`) |
-| `src/harness/detached/kept-output.ts` | the files a detached run's output is kept in: a long-lived run's written in parts (`keptWriter`), read across them (`keptRead`, `streamIn`), and removed for the attempts too old to keep theirs (`outputCleared`) |
+| `src/harness/detached/kept-output.ts` | the files a detached run's output is kept in: a long-lived run's written in parts (`keptWriter`), read across them, or out of the log of a run kept once (`keptRead`, `streamIn`), and removed for the attempts too old to keep theirs (`outputCleared`) |
+| `src/harness/detached/kept-once.ts` | an ended run's output kept once (`keepOnce`, and `keepCounted` for its own worker): the order of its streams in its log, counted as it is written (`turnsCounted`) or worked out from the three files (`orderIn`), written before the streams' files go, where `keptOnce` says they may (proved by `contracts/kept-once.contract.ts`) |
 | `src/harness/detached/output-page.ts` | a page of a file that keeps growing, read by its window alone (`filePage`, exported for a caller with such a file of its own), and of a stream a detached runner keeps in one (`outputPageOf`) |
-| `src/harness/detached/said.ts` | what was read of a finished run's output, kept beside its log keyed by the log's size and mtime and the readers' version — or a former one they only added fields to (`SAID_EXTENDED`) — so each process reads a log once per change of it; and an ended run's capture rewritten there to what its spec keeps (`keepOutput`, `keepCapture`), only when it reads the same |
+| `src/harness/detached/said.ts` | what was read of a finished run's output, kept beside its log keyed by the log's size and mtime and the readers' version — or a former one they only added fields to (`SAID_EXTENDED`) — so each process reads a log once per change of it; and an ended run's capture rewritten there to what its spec keeps (`keepOutput`, `keepCapture`), only when it reads the same, and then kept once |
 | `src/harness/detached/sighted.ts` | the facts a detached sighting takes from what its output said — a limit, denials, skills, files, the model, the mode and the harness version — each only when said, an empty list kept (`sightedOf`) |
-| `src/harness/detached/compact.ts` | the captures already on disk rewritten once to what their readers read (`compactRuns`), a detached runner's `compact`: a run whose worker ended, one capture at a time, each left whole and named where it is at work, has no run file, or does not read the same |
+| `src/harness/detached/compact.ts` | the output already on disk reduced (`compactRuns`), a detached runner's `compact`: of each run whose worker ended, one at a time, each capture rewritten to what its readers read and the whole kept once, or left and named with why |
 | `src/harness/pass.ts` | whether a harness refuses a variable or a flag an author passes through its block, and why (`passRefusal`, proved by `contracts/harness-pass.contract.ts`) |
 | `src/harness/declaration.ts` | what a harness declares it can do (`Capability`, `HarnessDeclaration`, `HARNESS_DECLARATIONS`, `DEFAULT_HARNESS`), and the checks that read it: `misplacedOf`, `takersOf`, `verbHarnessOf` (laws in `contracts/capability.contract.ts`), `ownArgsOf` |
 | `src/harness/command/vocabulary.ts` | the command harness's declaration, `COMMAND_DECLARATION`, pure |
 | `src/a2a/map.ts` | the runtime's words in A2A's and back, pure: a session is a Task named for it, a spawn a user Message marked with the runtime's extension and `config` in its metadata, words said to a session a follow-up on its Task, a sighting or a journalled attempt a Task, its context the harness's id for the conversation and its closeout its one Artifact |
 | `src/a2a/follow.ts` | a session followed through A2A's `SubscribeToTask`: the handler's answer over a driver's `follow` (`subscription`), each moment a status or an artifact update, and the client's read of it back (`followThrough`) |
-| `src/a2a/handler.ts` | one harness as an A2A agent: the SDK's `A2ARequestHandler` over its driver, and the runtime extension's methods (`SESSION_METHODS`), `forgetSession` and `sessionKept` among them, holding nothing — every answer read afresh off the harness and the journal |
+| `src/a2a/handler.ts` | one harness as an A2A agent: the SDK's `A2ARequestHandler` over its driver, and the runtime extension's methods (`SESSION_METHODS`), `forgetSession`, `sessionKept`, `sessionRecordsIn` and `removeSessionRecords` among them, holding nothing — every answer read afresh off the harness and the journal |
 | `src/a2a/served.ts` | what a holder serves on its own port: the card it declares — one JSONRPC interface at that port, and the bearer scheme a client reads the requirement off — and the reading surface over `HarnessHandler`, which serves the card, `GetTask` and `SubscribeToTask` and refuses every other method of the SDK's handler (`REFUSED`) |
 | `src/a2a/listener.ts` | the port itself: a `node:http` server bound ephemerally on `127.0.0.1`, the bearer token checked before anything and refused in HTTP 401, the JSON-RPC road and the card's path per harness, the event stream framed by hand, and the server, its sockets and the token let go with the scope (`servedOf`, `Served`) |
 | `src/a2a/holder-token.ts` | the holder's bearer token: minted at the hold, kept 0600 in a 0700 folder under `<root>/a2a/`, compared in constant time, and forgotten as the hold ends |
@@ -2471,8 +2490,13 @@ of pure code sits beside it.
 | `src/service/drain.ts` | the two drains' refusals (`DrainRefused`): the holder's (`drainRefusalOf`) and the jobs' (`drainSessionsRefusalOf`), and what each pass reads of the engine's options and store: its admission and whether the sessions' drain stands (`passReadsOf`) |
 | `src/service/engine.ts` | the engine as an Effect service, `Engine`: `Engine.layer(options)` assembles each harness behind its A2A agent, the store and the memo, and its verbs are Effects that fail with tagged errors (`ListRefused`, `TranscriptRefused`, `say.ts`'s `SayRefused` and `SayUnsent`, and the core's) |
 | `src/service/test-engine.ts` | the engine's stand-in, `testEngine()`: the `Engine` service kept by hand in a layer, with what it was asked to read back and `settle` to move a task; it keeps `file`, `view`, `list`, `unfinished`, `stop`, `logs`, `feed`, `output`, `outputPage`, `inUse`, `say`, `answer`, `forget` and `kept`, held to the real engine by `test/engine-walks.ts`; an answer is the task's input, and the next `settle` begins its turn |
-| `src/service/forget.ts` | the engine's `forget` verb, `forgetVerbOf`, and `ForgetRefused`: every guard asked of every id first, then each session's files through its harness, the feed's lines and the journal; without `yes`, a count (`ForgetReport`) |
+| `src/service/forget.ts` | the engine's `forget` verb, `forgetVerbOf`, and `ForgetRefused`: every guard asked of every id first, then each session's files through its harness, the feed's lines and the journal; without `yes`, a count (`ForgetReport`); with `records`, the sessions' records too |
 | `src/service/kept.ts` | the engine's `kept` verb, `keptVerbOf`, and `KeptRefused`: what the store and the harnesses keep on the disk by task (`KeptReport`), each harness asked once with every session, a path counted once, nothing removed |
+| `src/service/records.ts` | the engine's `removeRecords` and `strayRecords`, `recordVerbsOf`, and `RecordsRefused`: what the harnesses recorded of settled tasks' sessions, and what no task names, removed or counted |
+| `src/service/record-fate.ts` | whether a record goes when asked, or why it stays (`recordFate`, proved by `contracts/record-fate.contract.ts`) |
+| `src/service/transcript-gone.ts` | whether a conversation with no record reads as removed or missing (`transcriptGone`, proved by `contracts/transcript-gone.contract.ts`) |
+| `src/service/settled.ts` | the guards `forget` and `removeRecords` share: each task settled, its journal read, its harness holding no session of it (`settledTasksOf`) |
+| `src/service/journal-sessions.ts` | the sessions a task's journal says it ran and continued, as a harness is asked about them (`sessionsOfJournal`) |
 | `src/service/compact.ts` | the engine's `compact` verb, `compactVerbOf`, and `CompactRefused`: each harness with a `compact` asked to count, or with `{ yes: true }` rewrite, its ended sessions' captures (`CompactReport`) |
 | `src/service/bodies.ts` | the engine's verbs over the store's bodies, `sweep` and `removeBody`, behind a refusal of an argument they do not take (`BodyRefused`) |
 | `src/service/machine.ts` | the machine's memory as `/proc/meminfo` says it, its total and what is available now (`machineMemory`, `meminfoOf`), and the slice its scopes are made in (`sliceFolderOf`, `sliceMemoryOf`): what a pass's admission reads once while the engine keeps a `reserved` floor |
@@ -2481,7 +2505,7 @@ of pure code sits beside it.
 | `src/service/mcp-refresh.ts` | the refresh of the MCP tokens the sessions at work use, and of the walled ones' copies of Claude Code's sign-ins, on each tick (`tokensKept`, each a `RefreshSource`): started in the background where due, never waited for, asked again after `REFRESH_RETRY_MS` where the provider was not reached, the next one lowering `TickReport.dueInMs`; when is `refreshTurnOf`, proved by `contracts/mcp-token.contract.ts` |
 | `src/service/harness-sign-in.ts` | the engine's `harnessSignIn`, `harnessSignInState`, `harnessSignInCode` and `harnessSignInCancel`, `harnessSignInVerbsOf` and `HarnessSignInRefused`: a harness's account sign-in held in memory by the harness's name, its word moving by `signInMove`; the pasted code read by `claudeLoginCodeOf` and kept nowhere; nothing journalled |
 | `src/service/sign-in-machine.ts` | a sign-in's machine, pure: `signInMove` (proved by `contracts/mcp-sign-in.contract.ts`), what a sign-out ends in each word (`SIGN_OUT_ENDS`) and its diagram (`signInDiagram`) |
-| `src/service/test-kept.ts` | the stand-in's `kept`, which answers the sizes a test planted with `keeps` |
+| `src/service/test-kept.ts` | the stand-in's `kept` and `removeRecords`, which answer by what a test planted with `keeps` |
 | `src/service/test-mcp-state.ts` | the stand-in's `mcpState`, which answers the state a test planted with `plantMcpState`, or a look that failed (`failMcpState`) |
 | `src/service/test-sign-in.ts` | the stand-in's three sign-in verbs, which spawn nothing: a sign-in answers an address from the client id and waits until a test settles it (`settleSignIn`) |
 | `src/service/watch.ts` | the engine's `watch`, on its `feed`: each entry in order, at least once, drained on the store's push and on a timer |
@@ -2527,9 +2551,11 @@ of pure code sits beside it.
 | `test/verb-refusals.test.ts` | the `Engine` service's verbs, pinned (`VERBS`): each verb's answer, the same from an engine built once and one provided per call, and each refusal a tagged error with its `reason` that `refusalWords` words as `verb: …` with exit code 2 and the same `reason` |
 | `test/forget.test.ts` | forgetting settled tasks on the files store: the count and the removal, each guard made to refuse with nothing removed, a forget cut short finished, an append to a forgotten task refused, another engine's pass, `sweep` after it, a detached run's files, and `ae forget` and `ae feed` |
 | `test/kept.boundary.test.ts` | `kept` on the files store and a real harness folder: a task's harness, and its journal, bodies, output, files and records in bytes on disk, a detached session's streams apart, a person's own transcript in the same folder never counted, a body counted once, no body read, the parts no more than a walk of the root, a harness with no `kept`, one that fails, and what a forgotten task leaves |
+| `test/records.boundary.test.ts` | removing records on the real files: a transcript gone and its journal still read, a shared session kept to its last task, a transcript in the user's own folder every call leaves and names, linked folders, strays |
+| `test/records-kills.test.ts` | a removal of records killed before each of its writes, and two that share a session in each order tried, with a planted fault each search finds |
 | `test/feed-rotation.test.ts` | the feed rotated under its lock: readers parked before it read on, the forgotten counted; a feed with no header; a rotation stopped between its renames, and two racing; a stopped holder failing an append after `FEED_LOCK_WAIT_MS`, a dead one broken; a stopped writer keeping a rotation out; and what an append counts |
 | `test/admit.test.ts` | queued and admitted: the wait, the word, the pass after it, the pre-4c reading, `admit`'s refusals at shipped defaults, and a count proving the word asks no harness |
-| `test/secret-env.test.ts` | a task's `secretEnv` through the real worker: the process sees the value, no file the engine wrote holds it, and a secret the engine does not give refuses the spawn |
+| `test/secret-env.test.ts` | a task's `secretEnv` through the real worker: the process sees the value, no file the engine wrote holds it, and a secret the engine does not give refuses the spawn; and a held session's: no file holds the value from its start to its take-up, which asks for it anew, and an ended run file left with one is cleared |
 | `test/telemetry.test.ts` | what a session is handed to export: the collector, the labels with the task's id and the filing's trace through the engine, Claude Code's variables in a job's environment, no child inheriting the engine's own, and each refusal — the real worker, a scratch collector and a stub `claude` on `PATH` |
 | `src/core/engine/counted.test.ts` | a long-lived attempt's counts journalled once a reading, none for a job, and how `fold` and the view read them |
 | `src/core/engine/journal.test.ts` | the store and the feed's cursor, and a journal written before the harness's arguments were one `config`, read in today's shape |
@@ -2586,7 +2612,7 @@ node bin/ae.ts admit <id>        # let a task filed queued start, on the next pa
 node bin/ae.ts stop <id>
 node bin/ae.ts sweep            # count the bodies no journal names; --yes removes them
 node bin/ae.ts forget <id>       # count what a settled task keeps; --yes removes it
-node bin/ae.ts compact          # count what ended sessions' captures would keep; --yes rewrites them
+node bin/ae.ts compact          # count what ended sessions' output would take reduced; --yes reduces it
 ```
 
 ```bash
@@ -2685,7 +2711,7 @@ is no refusal: the pass lets a finished session go first. A store with no `forge
 `Engine.kept()` (`src/service/kept.ts`) answers, for every task the store lists, what is kept on the disk for it, in bytes as
 the file system counts them (`lstat().blocks * 512`), and removes nothing: `harness`, the harness its journal says it was filed
 on; `journal`, its journal's file; `bodies`, the bodies it is the first task in the store's order to name, each body counted
-once; `output`, its sessions' streams the runtime keeps (a detached session's `.log`, `.stdout` and `.stderr`, their parts included,
+once; `output`, its sessions' streams the runtime keeps (a detached session's `.log`, `.stdout`, `.stderr` and `.order`, their parts included,
 `SessionKept.output`); `files`, the rest its harness keeps of its sessions (a run file, what was read of it, a registry entry),
 both of which `forget` would remove; and `records`, the harness's own record of each session, which `forget` leaves. A harness says which paths are a session's through `RunnerOps.kept` (`sessionKept` across the A2A seam),
 asked once an ask with every session of its tasks, from the list its `forget` uses. A journal is read as the store holds it:
@@ -2698,9 +2724,39 @@ record was not found, answers no `records` key, never a zero. A journal names a 
 task's settling for an attempt left open: the record of an attempt still at work, a long-lived session's for as long as it runs, is
 in no `records` byte until then. What could not be measured of a task is said on its `unread`.
 
-What a forgotten task leaves: `forget` removes the journal and the harness's `files`, and leaves the harness's record. With
+What a forgotten task leaves: `forget` removes the journal and the harness's `files`, and leaves the harness's record unless it is asked
+for with `records` (*Removing a finished task's records*, below). With
 its journal gone nothing names that record, so it is counted for no task from then on, though it is still on the disk:
 `records` falls at a forget and the disk does not (`test/kept.boundary.test.ts`). No `ae` command prints `kept`.
+
+`sessions`, on each task with `records`, says that total by session and by place: the session's id, the attempt it is said on, its bytes,
+and whose folder its record is in (`RecordPlace`). One an earlier task also names is counted there, and said here at 0 with `countedIn`.
+
+### Removing a finished task's records: `removeRecords`
+
+`Engine.removeRecords(ids, { yes: true })` (`src/service/records.ts`) removes what the harnesses recorded of the sessions settled tasks ran
+and continued, a Claude Code transcript and the folder beside it, and keeps the tasks: the journal and the sessions' files stay. Without
+`yes` it counts. `Engine.forget(ids, { yes: true, records: true })` takes the records with the rest. Both refuse as `forget` refuses, every
+id asked first. No `ae` command does either.
+
+A record goes only from a harness folder a caller handed the task (`config.harnessFolder`), a walled session's own folder, or the folder
+the runtime makes (`claude-folder` under its store), judged by its real path, links followed. Everything else stays, and the answer names
+it with why (`RecordLeft`): `UsersOwn`, in the machine user's own folder (`~/.claude`, or the one the engine's `CLAUDE_CONFIG_DIR` names;
+the host's Codex home holds every rollout once its session has ended); `Outside`, in no folder handed, as in a home only the run file names; `Named`, a kept task that has not let its records go names the session,
+as one that continues it does; `Unsure`, a journal did not read, so it may name it.
+
+Before anything is removed each task's journal takes one `records-let-go` entry. So a removal cut short is finished by asking again, the last
+of two tasks that share a session takes its record, and `transcript` answers such a task with no events and `gone: 'removed'` (`'missing'`
+where the journal says nothing of it). One Codex has compressed is there, so it reads empty and is not said gone. A harness with no
+`removeRecords` has its records left and named, never said to go. A session whose record is gone cannot be continued: a task whose `resumeFrom` names one is refused
+at its spawn, saying to file it again without.
+
+`Engine.strayRecords(folders, { sessions, yes })` reports the records under `folders` and the runtime's own that no kept task names, and with
+`yes` removes them. It looks in no other folder: one that is the machine user's own is named on `left`. A record written since an attempt in
+flight started stays, `Unsure`: a journal names a session's id only once its attempt has ended.
+
+The runtime is the one that removes them: a session in a folder handed to it is told to keep its transcripts for a hundred years
+(`cleanupPeriodDays`, `src/harness/claude/retention.ts`), and one in the user's own folder is told nothing.
 
 ### `tick` and `up`, and why both
 

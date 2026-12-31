@@ -954,6 +954,10 @@ var BACKSTOP_MS = 3e4;
 var LEAST_MS = 1e3;
 var LONGEST_THROW_MS = 3e5;
 var decided = (q) => q.status === "True" || q.status === "False" && q.kind === "condition";
+var onChecks = (reason) => {
+  if (reason === "Checking" || reason === "AwaitingCondition") return "waits";
+  return reason === "CheckFailed" ? "refused" : "neither";
+};
 var reached = (checking, ahead) => checking && ahead.every((passed2) => passed2);
 var askDue = (q) => (decided(q) ? q.revisit : q.asked) && !q.calling && q.now >= q.notBefore;
 var askAgainAfter = (ended) => {
@@ -970,7 +974,6 @@ var sameWord = (a, b) => (a ?? "") === (b ?? "");
 var writeDue = (was, said, sameRemedies) => !(sameRemedies && was.status === said.status && sameWord(was.reason, said.reason) && sameWord(was.message, said.message) && sameWord(was.subject, said.subject) && sameWord(was.link, said.link));
 
 // ../../../sdk/src/questions.ts
-var CHECKED = ["Checking", "CheckFailed"];
 var NOTHING = { status: null, reason: null, message: null, subject: null, link: null };
 var ANSWERED = { pending: null, done: "True", failed: "False" };
 var conditionAsked = (run3, { name, revisit }) => run3.status.steps.flatMap((step) => {
@@ -979,6 +982,7 @@ var conditionAsked = (run3, { name, revisit }) => run3.status.steps.flatMap((ste
   const condition = checks[at]?.condition;
   if (condition === void 0) return [];
   const { status, message, subject, link, try: tried } = condition;
+  const stands = onChecks(step.reason);
   return [
     {
       kind: "condition",
@@ -986,10 +990,10 @@ var conditionAsked = (run3, { name, revisit }) => run3.status.steps.flatMap((ste
       name,
       try: tried,
       asked: reached(
-        step.reason === "Checking",
+        stands === "waits",
         checks.slice(0, at).map((check) => check.verdict?.result === "passed")
       ),
-      revisit: revisit && CHECKED.includes(step.reason),
+      revisit: revisit && stands !== "neither",
       status,
       was: { status, reason: condition.reason, message, subject, link },
       remedies: condition.remedies ?? [],

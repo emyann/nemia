@@ -61,15 +61,20 @@ function turnSaid(act: 'pass' | 'parallel' | 'wait', r: Standing, holder: string
         ? `the landing's turn, with no slot: \`${r.onto}\` has a merge queue, which tests #${r.pr?.number} on \`${r.onto}\` and the pull requests ahead of it, and its branch changes no path the factory derives`
         : `the landing's turn, with no slot: the factory lands side by side (\`landingParallel\`), #${r.pr?.number} is merged once it is mergeable and green, and its branch changes no path the factory derives`,
     };
-  if (act === 'wait')
+  if (act === 'wait') {
+    const conflict =
+      r.found.pull === 'conflicting'
+        ? `. #${r.pr?.number} conflicts with \`${r.onto}\`: once its turn comes, \`${r.onto}\` is merged into it, or it is sent back to the implementer to merge it`
+        : '';
     return {
       status: 'Unknown' as const,
       reason: holder !== null ? ('Behind' as const) : ('NoPullRequest' as const),
       message:
         holder !== null
-          ? `waiting behind ${holder}, which is landing: ${queue ? 'one run that changes a derived file lands at a time' : 'one run lands at a time'}`
+          ? `waiting behind ${holder}, which is landing: ${queue ? 'one run that changes a derived file lands at a time' : 'one run lands at a time'}${conflict}`
           : `no open pull request has a branch of \`wf/${r.id}/\` as its head: the implement step opens it`,
     };
+  }
   const merged = r.found.pull === 'merged';
   return {
     status: 'True' as const,

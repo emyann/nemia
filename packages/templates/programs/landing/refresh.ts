@@ -15,6 +15,10 @@
  * no command may resolve it, and one run on such a tree fails for the conflict and not for itself, which would leave to a person what the
  * work's own session resolves. A head is pushed even where the command changed nothing: a head that lacks the base is not the tree that
  * lands. One hook refreshes a worktree at a time.
+ *
+ * The base is read once: the commit `origin/<base>` names as the merge starts is the one merged and the one the result is compared with,
+ * since another landing, or a fetch, moves that name while the factory's commands run. A base moved meanwhile is no difference of this
+ * run's: the head is pushed without it, and the next pass of `landed` finds the head lacks it and merges it in.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -182,12 +186,12 @@ async function install(at: string, where: string, a: Asked) {
 }
 
 /**
- * The trial in the worktree `at`, a merge of the base in progress there and the factory's install run: the factory's command run, and the
- * index it left read against git's plain merge. Refuses where the command failed, left a path unmerged or a change out of the index, or
- * changed anything outside the derived paths. With no command named, none is run, and a path left unmerged or a difference from git's
- * plain merge still refuses. A person is sent to `where`, as `install` sends them.
+ * The trial in the worktree `at`, a merge of the commit `base` in progress there and the factory's install run: the factory's command run,
+ * and the index it left read against git's plain merge of that commit. Refuses where the command failed, left a path unmerged or a
+ * change out of the index, or changed anything outside the derived paths. With no command named, none is run, and a path left unmerged or
+ * a difference from git's plain merge still refuses. A person is sent to `where`, as `install` sends them.
  */
-async function tried(at: string, where: string, a: Asked) {
+async function tried(at: string, where: string, a: Asked, base: string) {
   const ran = a.command ? await walled(a.run, at, a.command, COMMAND_SECONDS, { held: heldBy(a, 'refresh', a.command) }) : undefined;
   if (ran && ran.status !== 0)
     throw await commandRefused(
@@ -207,7 +211,7 @@ async function tried(at: string, where: string, a: Asked) {
       MENDS.unstaged(),
     );
   const index = await gitAt(at, 'the tree the refresh made', 'write-tree');
-  const plain = await run('git', ['-C', at, 'merge-tree', '--write-tree', a.tip, `origin/${a.onto}`]);
+  const plain = await run('git', ['-C', at, 'merge-tree', '--write-tree', a.tip, base]);
   if (plain.status !== 0 && plain.status !== 1)
     throw new Refusal(`\`git merge-tree --write-tree\` failed, so the refresh cannot be bounded: ${plain.err}`, MENDS.git(where));
   const tree = plain.out.split('\n')[0].trim();
@@ -268,12 +272,13 @@ async function pushed(at: string, a: Asked) {
  */
 async function merged(at: string, where: string, a: Asked) {
   await quiet(at, a.branch);
-  const started = await run('git', ['-C', at, 'merge', '-q', '--no-ff', '--no-commit', `origin/${a.onto}`]);
+  const base = await gitAt(at, `the commit \`origin/${a.onto}\` names`, 'rev-parse', '--verify', `origin/${a.onto}^{commit}`);
+  const started = await run('git', ['-C', at, 'merge', '-q', '--no-ff', '--no-commit', base]);
   if (!(await merging(at))) throw new Refusal(`\`git merge origin/${a.onto}\` did not start in ${where}: ${started.err}`, MENDS.git(where));
   try {
     refuseUnmerged(await unmergedIn(at, a.derives), a, 'before');
     await install(at, where, a);
-    await tried(at, where, a);
+    await tried(at, where, a, base);
     return await toItsEnd(async () => await pushed(at, a));
   } catch (err) {
     await toItsEnd(async () => {

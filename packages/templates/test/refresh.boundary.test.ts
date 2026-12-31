@@ -27,6 +27,7 @@ import {
   type World,
   HELD_WORDS,
   asked,
+  commit,
   listed,
   parents,
   pass,
@@ -145,6 +146,36 @@ test('a clean merge the command changes nothing of is pushed: CI judges the tree
   const head = tipIn(w.bare, RESULT);
   assert.deepEqual(parents(w.repo, head!), [w.runs[RUN].tip, w.moved], 'a merge of the base into the reviewed tip');
   assert.deepEqual(stands(w.runs[RUN].run), { branch: RESULT, head, clean: true, merging: false });
+});
+
+test("a base that moves while the refresh runs is no difference of this run's: the base merged is pushed, and landed merges in the moved one", () => {
+  const w = world('clean');
+  const theirs = commit(w.repo, { 'd.ts': 'export const d = 4;\n' }, 'a landing beside this one');
+  gitIn(w.repo, 'reset', '-q', '--hard', w.moved);
+  const beside = given(`${commands(w).nothing} && git push -q origin ${theirs}:refs/heads/main && git fetch -q origin`);
+  const r = turn(w, beside);
+  assert.equal(tipIn(w.bare, 'main'), theirs, 'the base moved after it was merged');
+  assert.deepEqual(stateOf(r), ['True', 'Refreshed'], written(r).message);
+  const head = tipIn(w.bare, RESULT)!;
+  assert.deepEqual(parents(w.repo, head), [w.runs[RUN].tip, w.moved], 'the base as it was at the merge');
+
+  const passed = { status: 'True' as const };
+  const { run } = w.runs[RUN];
+  const runs = [served(RUN, { repo: w.repo, workspace: run, startedAt: '2026-11-27T10:00:00Z', land: { turn: passed, ci: passed } })];
+  const green = JSON.stringify({ statusCheckRollup: [{ name: 'ci', status: 'COMPLETED', conclusion: 'SUCCESS' }] });
+  const next = pass(
+    runs,
+    [BASE_RULE, { when: 'statusCheckRollup', out: green }, { when: 'pr list', out: JSON.stringify([listed(RUN, head)]) }],
+    beside,
+  );
+  assert.equal(next.code, 0, next.err);
+  assert.deepEqual(
+    next.written.map((it) => [it.name, it.status, it.reason]),
+    [['landed', 'Unknown', 'Refreshed']],
+  );
+  assert.ok(next.written[0].message.includes('moved'), next.written[0].message);
+  assert.deepEqual(parents(w.repo, tipIn(w.bare, RESULT)!), [head, theirs], 'the moved base merged into the head pushed');
+  assert.equal(asked(next.calls, 'pr', 'merge').length, 0, 'ci judges the new head first');
 });
 
 test('REFUSED: a conflict outside the derived paths, a command that writes outside them, and one that fails; nothing pushed', () => {

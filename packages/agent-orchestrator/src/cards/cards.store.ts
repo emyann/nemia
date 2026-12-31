@@ -15,7 +15,7 @@
  * A store's card files (`<root>/inbox/<name>.md`, filed at the file's change time) and the tick's tries (`<root>/queue/<name>.json`) are
  * imported by the kind's import (`CARD_FILES`, `src/keyspace/import.store.ts`), level-triggered, so a card a person drops into `inbox/`
  * by hand is filed at the next read, and moved aside under `<root>/imported/`; any other entry of the inbox is left where it is. A card
- * is named in a message by the command that shows it (`where`).
+ * is listed from its row, whether its file is there or not, and named in a message by the command that shows it (`where`).
  *
  * The door's default is rooted (`rootedDoor`): the keyspace at the store's root the program is given (`StoreRoot`), refused where it
  * was given none (`test/root-given.test.ts`). One run per card is the Run door's to hold, at its create (`cardStartedTwice`,
@@ -28,7 +28,7 @@ import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { AlreadyExists, Conflict, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { cardLabels, inboxNameOf, parseInboxCard, type MissedStart } from '../inbox/index.ts';
 import { CardName, MissedStart as MissedStartModel } from '../inbox/inbox.model.ts';
-import { asideOf, entriesIn, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../keyspace/import.store.ts';
+import { asideOf, kindKeyspace, kindKeyspaceHeld, namesIn, othersIn, type ImportKind } from '../keyspace/import.store.ts';
 import { dropDocRow, docRow, docRows, putDocRow, type DocRow } from '../keyspace/rows.store.ts';
 import { labelled, labelsDrop, labelsWritten, type LabelSelectors } from '../keyspace/labels.store.ts';
 import type { KeyRefused, Keyspace, KeyTxn } from '../keyspace/keyspace.store.ts';
@@ -497,7 +497,7 @@ export function cardRecords(
  * The card files of a store from before the keyspace — and a card a person drops into the inbox by hand — `inbox/<name>.md`, filed at
  * the file's change time, and the tick's tries, `queue/<name>.json`: what the kind's import takes up. A card's text is taken as it is,
  * and checked as a card when it is read; a try that is not JSON stays where it is. An entry of the inbox that is no card — a folder, a
- * file that is no `.md` — stays where it is, said in the log (`strays`); a hidden file is not.
+ * link, a file that is no `.md` — stays where it is, said in the log (`strays`); a hidden file is not.
  */
 export const CARD_FILES: ImportKind = {
   name: 'cards',
@@ -534,13 +534,10 @@ export const CARD_FILES: ImportKind = {
       }),
   ],
   strays: (home) =>
-    entriesIn(inboxAt(home))
-      .filter((entry) => !entry.startsWith('.'))
-      .filter((entry) => !(entry.endsWith('.md') && fs.statSync(path.join(inboxAt(home), entry)).isFile()))
-      .map((entry) => ({
-        entry: path.join(inboxAt(home), entry),
-        why: 'a card is a file <name>.md, and this is none: file the idea with nemia inbox add',
-      })),
+    othersIn(inboxAt(home), '.md').map((entry) => ({
+      entry: path.join(inboxAt(home), entry),
+      why: 'a card is a file <name>.md, and this is none: file the idea with nemia inbox add',
+    })),
 };
 
 /** The Card door over the keyspace at the store `root`. */

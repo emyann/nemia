@@ -4,3 +4,4 @@
  * forks from there; how long each is kept, `retention.verb.ts`'s.
  */
 export { leftGoing, teardownOf } from './teardown.ts';
+export { toGoOf, type ToGo } from './to-go.ts';

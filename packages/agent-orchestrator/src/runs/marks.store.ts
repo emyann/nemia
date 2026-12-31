@@ -114,12 +114,13 @@ const COLUMNS = {
   hold: 'hold',
   unheld: 'unheld',
   lifted: 'lifted',
+  letGo: 'letGo',
   assignee: 'assignee',
   unassigned: 'unassigned',
   labels: 'labels',
   refresh: 'refresh',
   released: 'released',
-} as const satisfies Record<Exclude<RunMarker, never>, string>;
+} as const satisfies Record<RunMarker, string>;
 
 /** The marks a run carries now, by which of its three columns hold one, in a transaction `tx`. */
 const marksIn = (tx: KeyTxn, id: string) =>
@@ -217,7 +218,7 @@ export const holdPutIn = (tx: KeyTxn, id: string, put: Omit<Hold, 'at'>, unprune
 export const letGoIn = (tx: KeyTxn, id: string, task: string) =>
   Effect.map(
     tx.rows.all(
-      "SELECT 1 FROM runs, json_each(CASE WHEN json_valid(let_go) THEN let_go ELSE '{}' END, '$.tasks') AS t WHERE runs.namespace = '' AND runs.name = ? AND t.value = ?",
+      "SELECT 1 FROM runs, json_each(CASE WHEN json_valid(letGo) THEN letGo ELSE '{}' END, '$.tasks') AS t WHERE runs.namespace = '' AND runs.name = ? AND t.value = ?",
       [id, task],
     ),
     (rows) => rows.length > 0,
@@ -537,7 +538,7 @@ const calledMethods = (home: string, { inside, held }: Marking) =>
       inside((tx) =>
         Effect.gen(function* () {
           if (!(yield* standsAt(tx, id, stamp))) return false;
-          return yield* runPutIfThere(tx, id, 'letGo', { let_go: JSON.stringify(letGo) });
+          return yield* runPutIfThere(tx, id, 'letGo', { letGo: JSON.stringify(letGo) });
         }),
       ),
     pruned: (id) =>

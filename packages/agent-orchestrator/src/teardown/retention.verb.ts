@@ -3,7 +3,7 @@
  * (`retentionSet`), with a dry run that counts what is past those days already. The server's days are its environment's, a factory's own a
  * row of the Factory door; `daysKept` says which holds.
  */
-import { Clock, Effect } from 'effect';
+import { Clock, Effect, Schema } from 'effect';
 import {
   type FactoryRetention,
   type FactoryRetentionSet,
@@ -15,7 +15,6 @@ import {
   type RetentionClock,
 } from 'objects';
 import type { DaysKept } from '../../contracts/folder-retention.contract.ts';
-import type { Args } from '../command/command.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { setting } from '../config/config.store.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
@@ -117,9 +116,21 @@ export const retentionSet = Effect.fn('retentionSet')(function* (factory: string
   return { factory, dryRun, retention: retentionServed(held), past } satisfies FactoryRetention;
 });
 
+const ClockWord = Schema.optionalKey(Schema.String);
+
+/** What `nemia retention` takes: a factory, the words of the clocks it sets, and whether to preview alone. */
+const RetentionInput = Schema.Struct({
+  factory: Schema.String,
+  succeeded: ClockWord,
+  failed: ClockWord,
+  transcripts: ClockWord,
+  dryRun: Schema.optionalKey(Schema.Boolean),
+});
+type RetentionInput = typeof RetentionInput.Type;
+
 /** The clocks the command's flags set, each by its own. */
-const setBy = (args: Args) => {
-  const of = (word: Args[string]) => (word === 'server' || word === 'never' ? word : daysOfWord(String(word)));
+const setBy = (args: RetentionInput) => {
+  const of = (word: string | undefined) => (word === 'server' || word === 'never' ? word : daysOfWord(String(word)));
   return Object.fromEntries(
     RETENTION_CLOCKS.flatMap((clock) => (args[clock] === undefined ? [] : [[clock, of(args[clock])]])),
   ) as FactoryRetentionSet;
@@ -129,7 +140,8 @@ const setBy = (args: Args) => {
  * `nemia retention <factory> [--succeeded-days …] [--failed-days …] [--transcripts-days …] [--dry-run]`, an entry of the command table: how
  * long a factory's finished runs keep what they leave, set or previewed. Served by the api's `factories.setRetention`.
  */
-export const RETENTION: Served<FactoryRetention> = {
+export const RETENTION: Served<FactoryRetention, RetentionInput> = {
   ...RETENTION_WORDS,
-  handler: (args: Args) => retentionSet(String(args.factory ?? ''), setBy(args), args.dryRun !== undefined),
+  input: RetentionInput,
+  handler: (typed) => retentionSet(typed.factory, setBy(typed), typed.dryRun === true),
 };

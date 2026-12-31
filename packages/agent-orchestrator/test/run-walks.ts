@@ -839,6 +839,78 @@ const RUNS: Record<string, Walk[]> = {
       says: undefined,
     },
   ],
+  'runs.followed': [
+    {
+      name: 'a run another in flight was started after is followed, and that one is not',
+      walk: ({ door }) => {
+        made(door, 'w-led');
+        act(door.runs.create({ ...aRun('w-following'), after: ['w-led'] }));
+        const followed = act(door.runs.followed()) as readonly string[];
+        return [followed.includes('w-led'), followed.includes('w-following')];
+      },
+      says: [true, false],
+    },
+  ],
+  'runs.pastDays': [
+    {
+      name: 'a factory whose runs have not ended has none past its days',
+      walk: ({ door }) => {
+        const all = Number.MAX_SAFE_INTEGER;
+        return act(door.runs.pastDays({ factory: 'w-none', succeededBefore: all, failedBefore: all, transcriptsBefore: all }));
+      },
+      says: { runs: 0, bytes: 0 },
+    },
+  ],
+  'runs.announced': [
+    {
+      name: 'a run whose folder was announced to go is counted, by what it takes and when it goes',
+      walk: ({ door }) => {
+        const count = () => act(door.runs.announced()) as { runs: number; bytes: number; first: string | null };
+        const before = count();
+        made(door, 'w-announced');
+        const stamp = act(door.runs.stamp(idOf('w-announced'))) as string;
+        const found = { state: 'waiting', reason: 'NotDue', at, message: null, bytes: 7, announced: at, dueAt: at } as const;
+        act(door.runs.looked([{ id: 'w-announced', stamp, found, again: 1 }]));
+        const after = count();
+        return [after.runs - before.runs, after.bytes - before.bytes, after.first];
+      },
+      says: [1, 7, at],
+    },
+  ],
+  'runs.letGo': [
+    {
+      name: 'marked at the stamp it was judged at, and not at one it has moved from',
+      walk: ({ door }) => {
+        made(door, 'w-let-go');
+        const id = idOf('w-let-go');
+        const stamp = act(door.runs.stamp(id)) as string;
+        act(door.runs.prune(id, { at, worktrees: [] }));
+        const moved = act(door.runs.letGo(id, { at, tasks: ['w-let-go-implement'], bytes: 1 }, stamp));
+        return [moved, act(door.runs.letGo(id, { at, tasks: ['w-let-go-implement'], bytes: 1 }, act(door.runs.stamp(id)) as string))];
+      },
+      says: [false, true],
+    },
+  ],
+  'runs.foldersDue': [
+    {
+      name: 'a run not ended is made due for no look',
+      walk: ({ door }) => {
+        made(door, 'w-folders-due');
+        act(door.runs.foldersDue({ factory: 'default' }));
+        return (act(door.runs.teardownDue(Number.MAX_SAFE_INTEGER, 1000)) as readonly { id: string }[]).some(
+          ({ id }) => id === 'w-folders-due',
+        );
+      },
+      says: false,
+    },
+  ],
+  'products.removed': [
+    {
+      name: 'a run with no folder has none to say gone',
+      walk: ({ door }) => act(door.products.removed(idOf('w-products-never'), { kinds: ['work'] })),
+      says: undefined,
+    },
+  ],
   'products.due': [
     {
       name: 'a run just made is due a look at its files',

@@ -28,7 +28,7 @@ import { blockedRecheck, blockedRecheckRead, type TipOf } from './blocked-rechec
 import { remoteRetryRefusal } from '../harness/harness.ts';
 import { listedFor, modelFault, modelWords, stepModelJudged, type ModelLists } from '../workflow/index.ts';
 import { answersOr } from '../question/index.ts';
-import { filesGoneRefusal, heldRefusal } from '../forget/prune/prune.ts';
+import { heldRefusal, nothingLeftRefusal } from '../forget/prune/prune.ts';
 import { foldersGone, transcriptGone } from './retry-folders.ts';
 import { filedWithout } from '../omitted/omitted.ts';
 
@@ -236,7 +236,7 @@ function askedStep(asked: Asked) {
     workGone: run.pruned?.work !== undefined,
     transcriptGone: transcriptGone(run, run.steps[name]?.taskId),
   });
-  const pruned = filesGoneRefusal(run, 'a retry');
+  const pruned = nothingLeftRefusal(run, 'a retry');
   if (pruned) return { cause: 'RunPruned', message: pruned } satisfies RetryRefused;
   if (gone === 'TranscriptGone')
     return {

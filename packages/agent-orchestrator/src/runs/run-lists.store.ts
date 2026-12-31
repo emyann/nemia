@@ -86,7 +86,7 @@ const RESTLESS = 60_000;
 /** The columns an ended run is read by. */
 const ENDED_COLUMNS = `name, stamp_revision AS stamp, outcome, open, hold IS NOT NULL AS held, cancelled IS NOT NULL AS cancelled,
   pruned IS NOT NULL AS pruned, COALESCE(active_ms, 0) AS active, teardown, run_namespace AS factory, ${DUTIES_OF},
-  CASE WHEN json_valid(pruned) THEN pruned ->> '$.work' END IS NOT NULL AS working, pruned AS pruning, let_go, folders_not_before,
+  CASE WHEN json_valid(pruned) THEN pruned ->> '$.work' END IS NOT NULL AS working, pruned AS pruning, letGo, folders_not_before,
   (SELECT CASE WHEN COUNT(*) = COUNT(w.size) THEN COALESCE(SUM(w.size), 0) END FROM run_folders AS w
     WHERE w.run = runs.name AND w.run_created = runs.created_revision AND w.kind IN ('work', 'cache') AND w.state = 'there') AS work_bytes,
   (SELECT json_group_array(json_object('session', t.name, 'task', t.task, 'size', t.size, 'there', t.state = 'there')) FROM run_folders AS t
@@ -107,7 +107,7 @@ type EndedRead = {
   readonly duties: string | null;
   readonly working: number;
   readonly pruning: string | null;
-  readonly let_go: string | null;
+  readonly letGo: string | null;
   readonly folders_not_before: number | null;
   readonly work_bytes: number | null;
   readonly transcripts: string;
@@ -130,7 +130,7 @@ const endedOf = (row: EndedRead) =>
     work: row.working === 1 && row.pruning !== null ? (prunedIn(row.pruning).work ?? null) : null,
     workBytes: row.work_bytes,
     transcripts: Option.getOrElse(transcriptsIn(row.transcripts), () => []).map((t) => ({ ...t, there: t.there === 1 })),
-    letGo: row.let_go === null ? null : letGoIn(row.let_go),
+    letGo: row.letGo === null ? null : letGoIn(row.letGo),
     notBefore: row.folders_not_before,
   }) satisfies EndedRow;
 

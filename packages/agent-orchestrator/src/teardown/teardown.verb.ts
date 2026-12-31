@@ -9,6 +9,7 @@
  * same loop and for a reason of their own: the processes a run left are ended when the run is over (`endLeftBehind`), and a resting run's
  * dependencies cleared after an hour, ended or not (`clearIdleDeps`).
  */
+import { toGoCounted, toGoOf } from './to-go.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Clock, type Duration, Effect, Exit, type PubSub } from 'effect';
@@ -72,6 +73,8 @@ type Sweep = {
   readonly retentionIn: (factory: string) => Retention;
   /** The folder runs whose work folder is on disk, or was being removed. */
   readonly works: ReadonlySet<string>;
+  /** The folder runs a program's duty is asked of whose work folder this server keeps: theirs is looked at again. */
+  readonly answers: ReadonlySet<string>;
   /** The runs a run that is not over was started after. */
   readonly followed: ReadonlySet<string>;
   /** What this sweep found of the transcripts of each run that has any. */
@@ -171,7 +174,7 @@ const wroteOf = (row: EndedRow, sweep: Sweep, dueAt: number | null, found: Omit<
         againMs: TEARDOWN_AGAIN,
         retryMs: teardownRetry(found.failures ?? 0),
       }),
-      transcripts?.again ?? null,
+      transcripts?.again ?? (sweep.answers.has(row.id) ? sweep.now + TEARDOWN_AGAIN : null),
     ),
   } satisfies TeardownLooked;
 };
@@ -456,7 +459,9 @@ export const teardownOnce = Effect.fn('teardownOnce')(function* (grace: Duration
   const open = due.some((row) => row.duties.some((duty) => duty.mark !== 'done'));
   const holdersIn = open ? yield* dutyHoldersAt(home) : () => null;
   const { rows, found: transcripts } = yield* transcriptsSwept(yield* heldRows(due, holdersIn), { now, keeps, retentionIn, followed });
-  const works = new Set(rows.filter((row) => workLeft(home, row)).map((row) => row.id));
+  const left = rows.filter((row) => workLeft(home, row));
+  const answers = new Set(left.filter((row) => keeps && row.work === null && row.duties.length > 0).map((row) => row.id));
+  const works = new Set(left.filter((row) => !answers.has(row.id)).map((row) => row.id));
   const [standing, bare] = [true, false].map((there) =>
     rows.filter((row) => (works.has(row.id) || fs.existsSync(path.join(home, 'worktrees', row.id))) === there),
   );
@@ -472,6 +477,7 @@ export const teardownOnce = Effect.fn('teardownOnce')(function* (grace: Duration
     keeps,
     retentionIn,
     works,
+    answers,
     followed,
     transcripts,
     mostMs,
@@ -511,6 +517,7 @@ export const teardownOnce = Effect.fn('teardownOnce')(function* (grace: Duration
     ],
     sweep,
   );
+  if (due.length > 0 || toGoOf(home) === undefined) toGoCounted(home, yield* door.announced());
   const freed = [...did.values()].filter((p) => p.worktrees.length > 0);
   for (const p of freed) yield* Effect.logInfo(freedLine(p)).pipe(Effect.annotateLogs({ run: p.id }));
   yield* Effect.annotateCurrentSpan({

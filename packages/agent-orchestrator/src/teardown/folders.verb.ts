@@ -1,6 +1,6 @@
 /**
  * The teardown sweep's part for the transcripts of ended runs and the work folders of folder runs: what is removed, and how a removal cut
- * short is finished. Each is marked on the run's row before the first file goes (`let_go`; `pruned.work`), only while the row is at the
+ * short is finished. Each is marked on the run's row before the first file goes (`letGo`; `pruned.work`), only while the row is at the
  * stamp it was judged at, so no try is taken that needs what is going, and a later sweep that finds the mark and the files finishes at
  * once. A transcript goes through the runtime (`Engine.removeRecords`), which leaves one in the machine user's own folder; a work folder
  * by the store's own paths.
@@ -161,7 +161,7 @@ export const transcriptsSwept = Effect.fn('teardown.transcripts')(function* (row
     if (one.going !== undefined) going.push(one.going);
   }
   if (going.length > 0) for (const [id, one] of yield* letGo(going, sweep.now)) found.set(id, one);
-  yield* Effect.annotateCurrentSpan({ looked: rows.length, let_go: going.length });
+  yield* Effect.annotateCurrentSpan({ looked: rows.length, letGo: going.length });
   return { rows: after, found };
 });
 

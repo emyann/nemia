@@ -768,7 +768,7 @@ const runFields = {
    * worktree again. One whose files went too takes no ask (`filesGoneRefusal`). Absent on a run nobody pruned.
    */
   pruned: Schema.optional(Pruned),
-  /** The transcripts of its sessions Nemia let go, kept as a column of the run's row (`let_go`) and never written into the record. */
+  /** The transcripts of its sessions Nemia let go, kept as a column of the run's row (`letGo`) and never written into the record. */
   letGo: Schema.optional(LetGo),
   /**
    * That a person holds the run until other runs land (`nemia hold <run> --until <run>…`), and since when — kept as a column of

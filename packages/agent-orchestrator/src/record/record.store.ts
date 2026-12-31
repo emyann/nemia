@@ -391,7 +391,7 @@ export function prunedIn(text: string) {
 
 /**
  * The transcripts let go as their column's text reads. A text that does not read as one still says some went, of no task named.
- * @param text What the `let_go` column holds.
+ * @param text What the `letGo` column holds.
  */
 export function letGoIn(text: string) {
   const json = jsonOr(text);

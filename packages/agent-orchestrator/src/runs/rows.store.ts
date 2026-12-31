@@ -151,6 +151,17 @@ export const runPutIfThere = (tx: KeyTxn, id: string, part: RunPart, columns: Re
   });
 
 /**
+ * The run's row due a look of the teardown sweep now, where none was found of its transcripts yet.
+ * @param tx The transaction.
+ * @param id The run's id.
+ */
+export const transcriptsToLook = (tx: KeyTxn, id: string) =>
+  tx.rows.run(
+    "UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND name = ? AND (teardown_due IS NULL OR teardown -> '$.transcripts' IS NULL)",
+    [id],
+  );
+
+/**
  * The run's row and every row that hangs from it removed, in `tx`: its asks, its words, its duties, what was told of its events, the
  * claims it holds as a parent and the one its parent holds on it, its labels and the frozen records it names. The rows that hang from an id
  * with no row of its own go too (the asks and words a run left behind); false where there was no row of the run itself.

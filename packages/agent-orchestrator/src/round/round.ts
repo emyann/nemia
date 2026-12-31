@@ -41,7 +41,7 @@ import { budgetWord, dollars } from '../money/money.ts';
 import { loopSpan } from '../workflow/index.ts';
 import { filedWithout } from '../omitted/omitted.ts';
 import type { EarlierTry, TryCause } from '../retry/index.ts';
-import { filesGoneRefusal, filesGoneWords, heldRefusal } from '../forget/prune/prune.ts';
+import { filesGoneRefusal, filesGoneWords, heldRefusal, nothingLeftRefusal } from '../forget/prune/prune.ts';
 import { heldOn, holdWord } from '../wait/wait.ts';
 import { followersOf, mergeDue, mergeDueNote, mergeNote, mergeSpent, mergeWaits, stepWorking } from '../merge/merge.ts';
 import type { Verdict } from '../check/index.ts';
@@ -372,7 +372,7 @@ export function roundAsk(
       `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a round would never be honoured. Start a new run for the work with nemia start.`,
       'RunCancelled',
     );
-  const pruned = filesGoneRefusal(run, 'a round');
+  const pruned = nothingLeftRefusal(run, 'a round');
   if (pruned) return no(pruned, 'RunPruned');
   const holding = heldRefusal(run, 'a round');
   if (holding) return no(holding, 'RunHeld');

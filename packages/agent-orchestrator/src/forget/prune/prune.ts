@@ -55,12 +55,30 @@ export const filesGoneWords = (run: Pick<Run, 'pruned'>) =>
  * @param what The verb, as the refusal names it.
  */
 export function filesGoneRefusal(run: Run, what: string) {
-  const { work, artifacts: files } = run.pruned ?? {};
-  if (work)
-    return `${run.id} was torn down at ${work.at}: its work folder was removed, as a finished run's is once its days are over, and ${what} would work in a folder that is gone and on no branch. Its files, its record and its answers are kept. For more work on it, start a new run.`;
+  const files = run.pruned?.artifacts;
   if (!files) return null;
   return `${run.id} was pruned at ${files.at}: its files were removed (nemia prune --artifacts), and ${what} would file work on a run whose files the steps after it read are gone. Its branches are kept, with the work on them — nemia decide ${run.id} names them. For more work on it, start a new run with nemia start.`;
 }
+
+/**
+ * Why a verb that would file work of a folder run is refused since the teardown removed the folder its steps worked in, which is on no
+ * branch, or null for every other run. An approval and an acceptance file none of their own, and are refused nothing for it. Pure.
+ * @param run The run the verb would file work of.
+ * @param what The verb, as the refusal names it.
+ */
+function workGoneRefusal(run: Run, what: string) {
+  const work = run.pruned?.work;
+  if (!work) return null;
+  return `${run.id} was torn down at ${work.at}: its work folder was removed, as a finished run's is once its days are over, and ${what} would work in a folder that is gone and on no branch. Its files, its record and its answers are kept. For more work on it, start a new run.`;
+}
+
+/**
+ * Why a verb that would file a try of a run is refused since what the try needs was removed for good: the run's files, or the folder its
+ * steps worked in. Null for every other run. Pure.
+ * @param run The run the verb would file a try of.
+ * @param what The verb, as the refusal names it.
+ */
+export const nothingLeftRefusal = (run: Run, what: string) => filesGoneRefusal(run, what) ?? workGoneRefusal(run, what);
 
 /**
  * Why a verb that would release work on a held run is refused — or null, for a run nobody holds. Pure. The hold is a person's word that

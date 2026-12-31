@@ -45,13 +45,14 @@ export const RETENTION_WORDS = {
     'of the days given. Only you set them',
   ],
   spec: {
-    positionals: [{ key: 'factory', takes: 'required', kind: 'name' }],
+    positionals: [{ key: 'factory', takes: 'required', kind: 'name', port: { keys: ['name'] } }],
     flags: [clock('--succeeded-days', 'succeeded'), clock('--failed-days', 'failed'), clock('--transcripts-days', 'transcripts'), DRY_RUN],
     unknown: (arg) => `nemia retention takes a factory and its clocks, not ${arg}: ${SHAPE}.`,
     missing: `nemia retention takes a factory: ${SHAPE}.`,
   },
   check: wordsRefusal,
   writes: true,
+  asksAlways: true,
   class: { bare: 'ask', readsUnder: '--dry-run' },
   served: [{ endpoint: 'factories.setRetention' }],
 } as const satisfies CommandWords;

@@ -288,7 +288,7 @@ describe('a pointer never dangles', () => {
 const BASELINE = 13;
 
 /** What undoes the days a finished run keeps its folders, as a file of the release before them has none. */
-const NO_RETENTION = 'DROP TABLE retention; ALTER TABLE runs DROP COLUMN let_go; ALTER TABLE runs DROP COLUMN folders_not_before;';
+const NO_RETENTION = 'DROP TABLE retention; ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before;';
 
 /** What takes a file back to before `0030_run_folders`: no row of a folder a run left. */
 const NO_FOLDERS = `${NO_RETENTION} DROP TABLE run_folders;`;
@@ -821,7 +821,7 @@ describe('the runs that ended before their folders had days', () => {
       given.map(({ name, due, until }) => [
         name,
         due,
-        until === null ? null : Number(until) >= from + week - 1000 && Number(until) <= Date.now() + week + 1000,
+        until === null ? null : Number(until) - week >= from - 1000 && Number(until) - week - 1000 <= Date.now(),
       ]),
       [
         ['failed', 0, true],

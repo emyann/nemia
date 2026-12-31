@@ -298,20 +298,20 @@ type RunRead = {
   readonly released: string | null;
   readonly labels: string | null;
   readonly duties: string | null;
-  readonly let_go: string | null;
+  readonly letGo: string | null;
 };
 
 /** The columns a read of runs selects. */
-const RUN_COLUMNS = `name, stamp_revision, doc, cancelled, pruned, hold, unheld, lifted, assignee, unassigned, released, labels, let_go, ${DUTIES_OF}`;
+const RUN_COLUMNS = `name, stamp_revision, doc, cancelled, pruned, hold, unheld, lifted, assignee, unassigned, released, labels, letGo, ${DUTIES_OF}`;
 
 /** A run's markers as its row holds them, with the words said to its steps. */
 const marksOfRow = (row: RunRead, said: readonly string[]) => {
-  const marks: { -readonly [K in Exclude<keyof RunMarksOf, 'said' | 'duties' | 'letGo'>]?: string } = {};
-  for (const key of ['cancelled', 'pruned', 'hold', 'unheld', 'lifted', 'assignee', 'unassigned', 'released', 'labels'] as const) {
+  const marks: { -readonly [K in Exclude<keyof RunMarksOf, 'said' | 'duties'>]?: string } = {};
+  for (const key of ['cancelled', 'pruned', 'hold', 'unheld', 'lifted', 'assignee', 'unassigned', 'released', 'labels', 'letGo'] as const) {
     const text = row[key];
     if (text !== null) marks[key] = text;
   }
-  return { ...marks, ...(row.let_go === null ? {} : { letGo: row.let_go }), said, duties: dutiesFrom(row.duties) } satisfies RunMarksOf;
+  return { ...marks, said, duties: dutiesFrom(row.duties) } satisfies RunMarksOf;
 };
 
 /** The marks a run is composed with. */

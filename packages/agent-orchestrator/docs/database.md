@@ -889,7 +889,7 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 | `teardown` | TEXT | yes |  |  |
 | `lifted` | TEXT | yes |  |  |
 | `products_seen` | INTEGER | no | 0 |  |
-| `let_go` | TEXT | yes |  |  |
+| `letGo` | TEXT | yes |  |  |
 | `folders_not_before` | INTEGER | yes |  |  |
 
 ### Indexes

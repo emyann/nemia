@@ -75,6 +75,7 @@ import {
 } from '../service/index.ts';
 import { claudeTokenStatus, tokenAgeWords, tokenWarningLine, TOKEN_MAKER, TOKEN_NAME } from '../sign-in/sign-in.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { toGoOf, type ToGo } from '../teardown/index.ts';
 import { RunId } from '../record/record.model.ts';
 import { lastInstallsOf, type LastInstall } from './fix.verb.ts';
 import { fixCommandOf, type FixAt } from './needs.ts';
@@ -189,14 +190,17 @@ const unsavedPiece = ({ runs, bytes }: { readonly runs: number; readonly bytes: 
 const FOLDERS: Of = { name: 'folders-to-go', area: 'machine', cost: 'server' };
 
 /** How many ended runs have folders or transcripts announced to go, what those take, and when the first goes, with how to keep them. */
-const foldersPiece = ({ runs, bytes, first }: { readonly runs: number; readonly bytes: number; readonly first: string | null }) =>
-  piece(
+const foldersPiece = (toGo: ToGo | undefined) => {
+  if (toGo === undefined) return piece(FOLDERS, 'met', 'not counted yet: the daemon counts them a few seconds after it starts');
+  const { runs, bytes, first } = toGo;
+  return piece(
     FOLDERS,
     'met',
     runs === 0
       ? 'no folder of an ended run waits to go'
       : `the folders and transcripts of ${runs} ended ${runs === 1 ? 'run' : 'runs'}, ${sizeOf(bytes)}, go once their notice is over${first === null ? '' : `, the first at ${first}`}: to keep a factory's, type nemia retention <factory> --succeeded-days never --failed-days never --transcripts-days never`,
   );
+};
 
 /** The machine's wall, with its commands to type; met with none where a person allowed bare, saying who and since when. */
 const wallPiece = (wall: Wall) => {
@@ -985,12 +989,11 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
   const wall = Option.isNone(engine) ? wallServed(yield* wallNow, readBare(home)) : yield* wallOf(engine.value, home);
   const wanted = harnessesWanted(memo, yield* harnessesNamed(home, factories));
   const unsaved = yield* (yield* RunDoor).runs.unsaved();
-  const announced = yield* (yield* RunDoor).runs.announced();
   const groups: readonly (() => readonly ReadinessPiece[])[] = [
     () => harnessPieces(home, memo, facts, wanted, installs),
     () => [...servicePieces(facts), bindPiece(facts)],
     () => machinePieces(home, facts),
-    () => [wallPiece(wall), unsavedPiece(unsaved), foldersPiece(announced), ...needPieces(memo, workflows, untrusted)],
+    () => [wallPiece(wall), unsavedPiece(unsaved), foldersPiece(toGoOf(home)), ...needPieces(memo, workflows, untrusted)],
     () => [...repositoryPieces(memo, factories, untrusted), factoryPiece(factories), releasePiece(home, facts)],
   ];
   const pieces: ReadinessPiece[] = [];

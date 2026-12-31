@@ -21,6 +21,7 @@ import {
   runRow,
   runToList,
   standsAt,
+  transcriptsToLook,
   type RowReads,
   type RunToList,
   type StepFiled,
@@ -211,11 +212,7 @@ const foldersPut = (marking: Marking, id: string, run: RunToList, puts: readonly
                 row.measure?.files ?? null,
               ],
             );
-          if (puts.some(({ kind, row }) => kind === 'transcript' && row.state === 'there'))
-            yield* tx.rows.run(
-              "UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND name = ? AND (teardown_due IS NULL OR teardown -> '$.transcripts' IS NULL)",
-              [id],
-            );
+          if (puts.some(({ kind, row }) => kind === 'transcript' && row.state === 'there')) yield* transcriptsToLook(tx, id);
           return true;
         }),
       );
@@ -344,11 +341,13 @@ const measuredOnce = (home: string, marking: Marking, id: string, { stamp, sizes
 const removedOf = ({ inside }: Marking, id: string, kinds: readonly RunFolderKind[], sessions: readonly string[] | undefined) =>
   inside((tx) =>
     Effect.gen(function* () {
+      const row = yield* runRow(tx, id);
+      if (row === undefined) return;
       yield* tx.rows.run(
         `UPDATE run_folders SET state = 'gone', gone_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE run = ?1 AND run_created = (SELECT created_revision FROM runs WHERE namespace = '' AND name = ?1) AND state = 'there'
+         WHERE run = ?1 AND run_created = ?4 AND state = 'there'
            AND kind IN (SELECT value FROM json_each(?2)) AND (?3 IS NULL OR name IN (SELECT value FROM json_each(?3)))`,
-        [id, JSON.stringify(kinds), sessions === undefined ? null : JSON.stringify(sessions)],
+        [id, JSON.stringify(kinds), sessions === undefined ? null : JSON.stringify(sessions), row.created],
       );
       yield* runPutIfThere(tx, id, 'products');
     }),

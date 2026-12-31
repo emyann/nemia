@@ -34,12 +34,12 @@ const SHARED = scratch('wf-test-place-');
 function seeded({ place, world }: TestPlace) {
   world.repository(SHARED, { 'a.txt': 'one\n' });
   world.branch(SHARED, 'work', { 'b.txt': 'two\n' });
-  assert.ok('answer' in place.askNow('open', { root: SHARED, isolate: false }));
+  assert.ok('answer' in place.askNow('open', { root: SHARED }));
 }
 
 /** The second test's part: the shared root is no repository of its place, which holds no branch of the first. */
 function unseen({ place }: TestPlace) {
-  const opened = place.askNow('open', { root: SHARED, isolate: false });
+  const opened = place.askNow('open', { root: SHARED });
   assert.ok('refused' in opened, `a place that never made a repository there knows none: ${JSON.stringify(opened)}`);
   assert.ok('refused' in place.askNow('standing', { repo: SHARED, base: 'main', branches: [] }));
 }
@@ -57,7 +57,7 @@ test('REFUSED: a place shared by two tests — the second sees the repository an
   const root = scratch('wf-test-place-shared-');
   const shared = testPlace();
   shared.world.repository(root, { 'a.txt': 'one\n' });
-  const second = (place: TestPlace) => assert.ok('refused' in place.place.askNow('open', { root, isolate: false }));
+  const second = (place: TestPlace) => assert.ok('refused' in place.place.askNow('open', { root }));
   assert.throws(() => second(shared), assert.AssertionError);
   second(testPlace());
 });
@@ -77,7 +77,7 @@ describe("a test's subtests share its place, and the program it runs is given th
     assert.equal(stand(), mine);
     const asked = Effect.gen(function* () {
       const place = yield* PlaceService;
-      return yield* place.ask('open', { root, isolate: false });
+      return yield* place.ask('open', { root });
     });
     const opened = await runPlaced(asked);
     assert.ok('answer' in opened && opened.answer.branch === 'main', JSON.stringify(opened));
@@ -128,8 +128,8 @@ test('both ways of asking answer the same, and a verb that throws is unread in o
   const { place, world } = stand();
   const root = scratch('wf-test-place-ask-');
   world.repository(root, { 'a.txt': 'one\n' });
-  const now = place.askNow('open', { root, isolate: false });
-  assert.deepEqual(await Effect.runPromise(place.ask('open', { root, isolate: false })), now);
+  const now = place.askNow('open', { root });
+  assert.deepEqual(await Effect.runPromise(place.ask('open', { root })), now);
   const none = scratch('wf-test-place-none-');
   const request = { repo: none, under: none, run: 'x', base: 'main' };
   const unread = place.askNow('inventory', request);

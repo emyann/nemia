@@ -325,10 +325,6 @@ test('nemia start refuses a .worktreeinclude line outside the repository, by nam
   await assert.rejects(() => isolated(repo), refusedFor('Invalid', 'FieldValueInvalid', { field: 'place' }));
   assert.equal(runIds(ROOT).length, runs);
   assert.ok(
-    await runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: folder(), isolate: false })),
-    '--no-worktree cuts nothing and copies nothing, so it has nothing to refuse',
-  );
-  assert.ok(
     isolated(aNodeRepo('# for claude --worktree\n/.env.local\n/config/local/\n')),
     'a file written for Claude Code, anchored lines and all, starts a run',
   );

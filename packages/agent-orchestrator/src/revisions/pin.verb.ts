@@ -184,7 +184,7 @@ function once<A extends unknown[], T>(f: (...args: A) => T, key: (...args: A) =>
  * only read (`looked`), which writes nothing. Ten runs waiting on one folder read and digest that folder once a pass between them, not
  * ten times, and the reads are charged to the `revisions` phase.
  *
- * It shares a read of the world, never a judgement: what stays per run is judged per run — `stepSetRefusal` on the run's own `isolate`,
+ * It shares a read of the world, never a judgement: what stays per run is judged per run —
  * `refreshedNow`'s intersection with the step set the run already names, the `rules` kind named by the run's own factory, and the steps
  * each run is handed, which are its own copy. A read that fails is kept as the failure it was (a `Cache` keeps the `Exit`), so a folder
  * that has stopped reading costs one read a pass and every run on it still says `unread` for itself.
@@ -346,20 +346,20 @@ const folderNow = (run: FolderRun & Pick<Run, 'models'>, read: PassRevisions) =>
  *
  * Undefined where the folder does not load. `kept`, with the reason's first line, where the folder loads but its steps are no set a run
  * may take (`stepSetRefusal`): `nemia start` refuses that folder, and a run taking it afresh keeps the set it froze rather than file a
- * step whose task id another step's check is read under. Judged on the run's own `isolate`, as `nemia start` judged it. `kept` too where
+ * step whose task id another step's check is read under. `kept` too where
  * a step's `tools:` names a tool nothing its session would be allowed (`unallowedRefusal`), which `nemia start` refuses as well, judged
  * against the allow rules of the run's own repository, read once a pass for every run on it: a session that could never call what it is
  * given is not filed by an edit made while the run waited.
  */
 export const resolvedNow = Effect.fn('resolvedNow')(function* (
-  run: Pick<Run, 'workflowDir' | 'repo' | 'factory' | 'isolate' | 'models'>,
+  run: Pick<Run, 'workflowDir' | 'repo' | 'factory' | 'models'>,
   given?: PassRevisions,
 ) {
   const read = yield* readOr(given);
   const steps = yield* folderNow(run, read);
   if (!steps) return undefined;
   const allows = read.allows(run);
-  const refused = stepSetRefusal(steps, run.isolate ?? true) ?? unallowedRefusal(steps, allows.rules, () => untrustedSaid(allows));
+  const refused = stepSetRefusal(steps) ?? unallowedRefusal(steps, allows.rules, () => untrustedSaid(allows));
   return refused
     ? ({ kept: firstLine(refused) } satisfies Kept)
     : ({ steps, taken: steps.map((step) => step.name), pins: yield* pinsOf(run, steps, read) } satisfies Resolved);

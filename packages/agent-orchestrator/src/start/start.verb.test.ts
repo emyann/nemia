@@ -37,7 +37,7 @@ const folder = () => {
 
 /** A repository of the test place's, and a run started in it now with `labels` put on it: its id. */
 const parent = async (repo: string, labels: Record<string, string>) => {
-  const run = await runPlaced(startRun({ brief: 'a parent', repo, workflowDir: folder(), isolate: true }));
+  const run = await runPlaced(startRun({ brief: 'a parent', repo, workflowDir: folder() }));
   files.labels.put(run.id, labels);
   return run.id;
 };

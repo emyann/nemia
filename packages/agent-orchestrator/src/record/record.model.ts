@@ -459,7 +459,7 @@ const runFields = {
    * The digest of the steps as they were when the run started, kept once in the frozen store as `frozen/<hex>/steps.json` and read by
    * `stepsOf`; the record holds no step and no agent's text.
    *
-   * A fence, not a cache. The folder is a path anybody can edit — with `--no-worktree` a step works
+   * A fence, not a cache. The folder is a path anybody can edit — in a run stored as working in the checkout a step works
    * in the very checkout it lives in — and a `check:` is the command that judges a step: one the step
    * could rewrite would be a step marking its own homework. Every pass reads these. Absent, a run that has filed nothing reads the
    * folder.
@@ -834,7 +834,7 @@ export const RepositoryRun = Schema.Struct({
   baseRef: Schema.String,
   /** The repository's branch when the run started. */
   branch: Schema.String,
-  /** Whether each step gets a worktree of its own. False only for `--no-worktree`. */
+  /** Whether its steps work in worktrees of their own: true on every start, false on a run stored while one could work in the checkout. */
   isolate: Schema.Boolean,
   /**
    * What records written while a run named its place's skill hold, by name and digest. Read and kept, never written: a run asks the place

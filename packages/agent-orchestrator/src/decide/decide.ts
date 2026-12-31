@@ -78,7 +78,7 @@ export type Decision =
       denied: string[];
       /** Gated steps that signed off and wait for a person's `nemia approve` (`stepStatus`): nothing after them is filed. */
       awaitingApproval: string[];
-      /** The steps worked on the base branch itself (`--no-worktree`): there is nothing to merge. */
+      /** The steps worked on the base branch itself (`isolate` false): there is nothing to merge. */
       direct: boolean;
     };
 

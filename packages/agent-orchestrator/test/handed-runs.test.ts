@@ -111,7 +111,6 @@ describe('a run started --from an earlier run reads its artifacts and inputs on 
       folderOf({ implement: '', review: 'after: implement\n' }),
       '--repo',
       repo,
-      '--no-worktree',
       '--from',
       earlier,
     ]);
@@ -134,17 +133,7 @@ describe('a run started --from an earlier run reads its artifacts and inputs on 
     }
   });
   s.test('a run handed one whose folders are gone since is filed with no mount of them, and told so', async () => {
-    const after = await startedBy([
-      'start',
-      'check it',
-      '--workflows',
-      folderOf({ check: '' }),
-      '--repo',
-      repo,
-      '--no-worktree',
-      '--from',
-      id,
-    ]);
+    const after = await startedBy(['start', 'check it', '--workflows', folderOf({ check: '' }), '--repo', repo, '--from', id]);
     fs.rmSync(path.join(ROOT, 'runs', id), { recursive: true, force: true });
     assert.deepEqual((await pass(after)).filed, ['check']);
     const { config, brief } = filedStep(after, 'check');
@@ -157,17 +146,7 @@ describe('a run started --from an earlier run reads its artifacts and inputs on 
   });
   s.test("a run handed one whose artifacts were pruned still reads its inputs, and its steps' folders are named to nobody", async () => {
     fs.rmSync(artifacts, { recursive: true, force: true });
-    const pruned = await startedBy([
-      'start',
-      'again',
-      '--workflows',
-      folderOf({ check: '' }),
-      '--repo',
-      repo,
-      '--no-worktree',
-      '--from',
-      earlier,
-    ]);
+    const pruned = await startedBy(['start', 'again', '--workflows', folderOf({ check: '' }), '--repo', repo, '--from', earlier]);
     assert.deepEqual((await pass(pruned)).filed, ['check']);
     const { config, brief } = filedStep(pruned, 'check');
     assert.ok(readsAt(config, path.join(inputs, 'rows-C.md')), 'the input is read');

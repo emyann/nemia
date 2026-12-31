@@ -29,15 +29,15 @@ const RUNS: readonly string[] = ['packed-refs', EVERY_RUN, 'logs/refs/heads/wf']
 const BASE: readonly string[] = ['HEAD', 'refs/heads', 'logs/HEAD', 'logs/refs/heads'];
 
 /**
- * Whether a session writes `entry` of git's folders or only reads it.
+ * Whether a session writes `entry` of git's folders or only reads it. The folder of its own run's branches is written, and so are their
+ * logs, as every entry named in none of the lists above is.
  * @param entry The entry, by the folder it is in and its path from there.
- * @param ours The folder of its run's branches, or null for a session in the checkout itself.
+ * @param _ours The folder of its run's branches, which the contract's laws name and no list above holds.
  */
-export const gitAccess: GitAccessOf = (entry, ours) => {
+export const gitAccess: GitAccessOf = (entry, _ours) => {
   if (ANYWHERE.includes(entry.name)) return 'read';
   if (entry.folder !== 'shared') return 'write';
-  if (SHARED.includes(entry.name) || RUNS.includes(entry.name)) return 'read';
-  return ours !== null && BASE.includes(entry.name) ? 'read' : 'write';
+  return [SHARED, RUNS, BASE].some((names) => names.includes(entry.name)) ? 'read' : 'write';
 };
 
 /**
@@ -46,16 +46,15 @@ export const gitAccess: GitAccessOf = (entry, ours) => {
  * there, and an entry that is not there cannot be mounted (`host.ts` refuses a `commondir` that appeared). Branches are held by their
  * folder, since a mount of a file is lost once the host's git replaces the file, and one of a folder is not: for a worktree on Linux, the
  * files at the top of the shared folder are therefore given as links in a laid folder, and not by their names here (`layout.ts`).
- * @param ours The folder of the run's branches, or null for a session in the checkout itself.
+ * @param ours The folder of the run's branches.
  */
-export const namedFor = (ours: string | null) =>
+export const namedFor = (ours: string) =>
   [
     ...['objects', 'objects/info', 'config', 'config.worktree', 'hooks', 'info', 'modules', 'remotes', 'branches', 'worktrees'].map(
       (name) => ({ folder: 'shared', name }) as const,
     ),
-    ...[
-      'packed-refs',
-      ...(ours === null ? [EVERY_RUN, logsOf(EVERY_RUN)] : ['HEAD', 'refs/heads', ours, 'logs/HEAD', logsOf('refs/heads'), logsOf(ours)]),
-    ].map((name) => ({ folder: 'shared', name }) as const),
+    ...['packed-refs', 'HEAD', 'refs/heads', ours, 'logs/HEAD', logsOf('refs/heads'), logsOf(ours)].map(
+      (name) => ({ folder: 'shared', name }) as const,
+    ),
     ...['commondir', 'gitdir', 'config', 'config.worktree'].map((name) => ({ folder: 'own', name }) as const),
   ] satisfies readonly GitEntry[];

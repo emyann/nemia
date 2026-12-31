@@ -9,7 +9,7 @@ import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fansOut, parseWorkflow, WorkflowError } from '../src/workflow.ts';
+import { parseWorkflow, WorkflowError } from '../src/workflow.ts';
 import { workflowBody, workflowDescription, workflowFolder, workflowPageRefused } from '../src/folder/folder.store.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import {
@@ -288,7 +288,7 @@ describe('REFUSED: a command node or a named check the run could not file as wri
         'implement-check-probe.md': '---\nkind: step\nafter: implement\nplace: git\n---\nProbe it.\n',
       }),
     );
-    names(stepSetRefusal(steps, true) ?? '', 'implement-check-probe:');
+    names(stepSetRefusal(steps) ?? '', 'implement-check-probe:');
   });
 });
 
@@ -313,8 +313,6 @@ test('the shipped examples are valid workflows too', () => {
     assert.ok(loadWorkflows(path.join(examples, d.name)).length, `${d.name} has steps`);
   }
 
-  assert.equal(fansOut(loadWorkflows(path.join(examples, 'fanout'))), true, 'two roots meeting at integrate');
-
   const split = loadWorkflows(path.join(examples, 'split'));
   assert.deepEqual(
     split.map((s) => s.name),
@@ -322,7 +320,6 @@ test('the shipped examples are valid workflows too', () => {
     'the splitter proposes parts and files none: one step on its own; the runs a person starts after reading PLAN.md are concurrent',
   );
   assert.deepEqual(split[0].after, [], 'nothing precedes it — splitting is the first thing');
-  assert.equal(fansOut(split), false);
 });
 
 /** `lines` with `place: git` before them, unless they say a place already, as every step file must. */

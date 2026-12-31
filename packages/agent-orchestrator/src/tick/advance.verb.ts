@@ -25,7 +25,7 @@ import { readAsks } from '../step-asks/asks-read.verb.ts';
 import { stepStatus } from '../status/status.ts';
 import { cardKey, hasStarted, heldFor, holdLifts, runReady, waitsOf, type ParentRun, type Wait } from '../wait/wait.ts';
 import { behindNow, followPass, passRevisions, pinPass, pinsWritten, type PinnedPass } from '../revisions/pin.verb.ts';
-import { cutForRun, handOffDue, installsWaited, ownInstallTasks } from '../workspace/index.ts';
+import { handOffDue, installsWaited, ownInstallTasks } from '../workspace/index.ts';
 import { filesDue } from '../artifacts/artifacts.ts';
 import { inParts } from '../brief/index.ts';
 import { assess, setupSteps, type Assessment } from './assess.ts';
@@ -150,10 +150,9 @@ const dueOf = (
  * - hands off every finished step, failed and stopped too (`handOffOwed`): commits what it left uncommitted and collects what it named
  *   from its workspace root (`collectArtifacts`), before its check is filed and before a later step merges it or works in its workspace.
  *   A merge carries commits, not working trees, so the run commits what a step leaves, as every step is told (`closeoutContract`).
- * Nothing is handed off for a run `nemia delete runs` forgot after this pass read it: a `--no-worktree` run's workspace is a
- * person's checkout. A
- *   hand-off is marked once for the try, unless git refused the commit, which the next pass tries again; a mark made is always written,
- *   or the next pass would commit a person's edits as the step's.
+ *   Nothing is handed off for a run `nemia delete runs` forgot after this pass read it, nor for one stored as working in the
+ *   repository's checkout, whose edits are a person's. A hand-off is marked once for the try, unless git refused the commit, which the
+ *   next pass tries again; a mark made is always written, or the next pass would commit a person's edits as the step's.
  * - lifts a person's hold on the pass that reads every run and card it names succeeded or released (`holdLifts`), and goes on on that
  *   pass. A lift sticks, as a start after `--after` does; only the hold this pass read is lifted, so one put again since stays; and one
  *   that names no run is never lifted here (`holdMessage`).
@@ -539,7 +538,7 @@ function readFiles(home: string, run: Run, r: RunRead) {
  * minutes: `unhanded` undefined once it answered, else why not, in words, with the place's own where it refused (`refused`).
  */
 const handedOffBy = Effect.fnUntraced(function* (place: Place, run: Run, workspace: string, step: string) {
-  const outcome = yield* place.ask('handoff', { workspace, step, why: '', run: cutForRun(run, workspace) });
+  const outcome = yield* place.ask('handoff', { workspace, step, why: '', run: run.id });
   if ('answer' in outcome) return { unhanded: undefined };
   const words = (why: string) => `not handed off — ${why}; asked again on the next pass`;
   if ('refused' in outcome) return { unhanded: words(`the place refused: ${outcome.refused}`), refused: outcome.refused };
@@ -777,7 +776,8 @@ function answerOf(
 
 /**
  * The steps a pass hands off now (`handOffDue`), where there is somewhere to hand one off from: none of a pruned run, which owed none when
- * its worktrees went (`pruneRefusal`), and no step whose workspace is not on disk — removed by hand, or with no record of the removal —
+ * its worktrees went (`pruneRefusal`), none of a run stored as working in the repository's own checkout (`isolate` false), where a
+ * commit would take a person's edits, and no step whose workspace is not on disk — removed by hand, or with no record of the removal —
  * since what the step left went with it; a hand-off tried there would fail on every pass, keep the run out of the tick's memo of runs at
  * rest, and have `nemia prune` refuse the run as still owed one. What the pass hands off, what its memo judges, and what `nemia prune`
  * waits for, read off this one function.
@@ -786,7 +786,7 @@ function answerOf(
  * @param phaseOf The phase of a task, by its id, as the engine views it.
  */
 export const handOffOwed = (steps: readonly StepSpec[], run: Run, phaseOf: (taskId: string) => TaskPhase) =>
-  run.pruned
+  run.pruned || (isRepositoryRun(run) && !run.isolate)
     ? []
     : handOffDue(steps, run, phaseOf).filter((name) => {
         const workspace = run.steps[name]?.workspace;

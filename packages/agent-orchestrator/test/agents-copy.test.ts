@@ -185,7 +185,7 @@ describe('copy an agent into the library: hired and run under its new name, copi
     attachWorkflowAt(ROOT, { factory: 'acme', workflow: 'build' });
     hireAgentAt(ROOT, { factory: 'acme', agent: 'implementer', step: 'build/implement' });
     hireAgentAt(ROOT, { factory: 'acme', agent: 'critic', step: 'build/review' });
-    const run = await stage.runPlaced(startRun({ brief: 'build it', repo, workflowDir: build, isolate: false, factory: 'acme' }));
+    const run = await stage.runPlaced(startRun({ brief: 'build it', repo, workflowDir: build, factory: 'acme' }));
     assert.equal(stepsOfRecord(ROOT, run.id).find((step) => step.name === 'review')?.agent?.name, 'critic');
   });
   s.test('a second copy of the same agent reuses every part, and writes nothing', async () => {

@@ -48,7 +48,7 @@ const nodeFiled = async (lines = '') => {
   );
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
-  const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: dir, isolate: false }));
+  const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: dir }));
   await tick(run.id);
   stage.board().end(`${run.id}-implement`, 'succeeded', {
     closeout: SIGNED,

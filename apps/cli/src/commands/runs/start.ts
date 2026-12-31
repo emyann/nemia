@@ -15,7 +15,7 @@ import { ByteSize } from 'effect';
 import { type Args, type CardStart, DEFAULT_NAMESPACE, FILE_LIMIT, type RunStart, START_WORDS, uploadBoundMs } from 'objects';
 import { asked } from '../../objects.ts';
 import { Refused } from '../../refused.ts';
-import { listArg, repoQueryOf, said, switchArg, textArg } from '../requests.ts';
+import { listArg, repoQueryOf, said, textArg } from '../requests.ts';
 import { startedLines } from './started.ts';
 
 /** The command, as its refusals name it. */
@@ -159,7 +159,6 @@ async function extrasOf(args: Args, namespace: string) {
     ...(gates.length ? { gates: [...gates] } : {}),
     ...(models !== undefined ? { models } : {}),
     ...(inputs.length ? { inputs } : {}),
-    ...(switchArg(args, 'noWorktree') ? { noWorktree: true } : {}),
   };
 }
 

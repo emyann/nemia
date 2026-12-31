@@ -44,6 +44,7 @@ import type { Run } from '../src/run.ts';
 import type { ForgetHow } from '../src/forget/forget.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
+import { leftInCheckout } from './in-place.ts';
 import { names, refusedFor } from './assessed.ts';
 import { UnloadedFolder } from '../src/steps/steps.ts';
 import { UnreadableRecord } from '../src/record/record.store.ts';
@@ -321,7 +322,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
     names(again.printed.join('\n'), `${id}  no such run — nothing to forget`);
   });
   s.test(
-    "`nemia delete runs` deletes a branch merged into its run's base and keeps one that is not; `--force-unmerged` deletes that too; a `--no-worktree` run's base is never touched",
+    "`nemia delete runs` deletes a branch merged into its run's base and keeps one that is not; `--force-unmerged` deletes that too; the base and the checkout of a run stored as working there are never touched",
     async () => {
       const at = aRepo();
       const merged = await aParent(at, { work: 'merged.txt' });
@@ -346,9 +347,10 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
       );
       assert.equal(hasBranch(at, forced.branch), false);
 
-      const direct = await stage.runPlaced(startRun({ brief: 'on the base itself', repo: at, workflowDir: oneStep(), isolate: false }));
+      const direct = await stage.runPlaced(startRun({ brief: 'on the base itself', repo: at, workflowDir: oneStep() }));
       await pass(direct.id);
       board().settle(`${direct.id}-implement`, 'succeeded', SIGNED);
+      await leftInCheckout(ROOT, direct.id, stage.runPlaced);
       const three = await typed('rm', direct.id, '--delete-branches', '--force-unmerged');
       assert.deepEqual(
         [three.printed, three.forgot.map((f) => [f.id, f.kind, f.removed, f.isolate, f.repo, f.branches])],

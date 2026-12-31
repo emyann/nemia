@@ -185,9 +185,9 @@ const steady = async () => {
   return measured();
 };
 
-const started = async (n: number, workflowDir = ONE, repo = REPO, isolate = true) => {
+const started = async (n: number, workflowDir = ONE, repo = REPO) => {
   const runs: Run[] = [];
-  for (let k = 0; k < n; k++) runs.push(await runPlaced(startRun({ brief: `run ${k}`, repo, workflowDir, isolate })));
+  for (let k = 0; k < n; k++) runs.push(await runPlaced(startRun({ brief: `run ${k}`, repo, workflowDir })));
   return runs;
 };
 
@@ -202,8 +202,8 @@ test("a pass starts as many git processes on 10 and on 20 finished runs as on no
   inFlight.push(...(await started(3)));
   sizes.push({ finished: 0, cost: await steady() });
 
-  await started(3, TWO, ISOLATED_REPOS[0], true);
-  await started(3, TWO, ISOLATED_REPOS[1], true);
+  await started(3, TWO, ISOLATED_REPOS[0]);
+  await started(3, TWO, ISOLATED_REPOS[1]);
   await started(4);
   sizes.push({ finished: 10, cost: await steady() });
   await started(10);
@@ -244,7 +244,7 @@ test('two factories on two repositories ask one place, the instance the pass is 
     ['left', left],
     ['right', right],
   ] as const)
-    touched.add((await runPlaced(startRun({ brief: `in ${factory}`, repo, workflowDir: dir, isolate: true, factory }))).id);
+    touched.add((await runPlaced(startRun({ brief: `in ${factory}`, repo, workflowDir: dir, factory }))).id);
   const asked: Array<{ verb: string; repo?: string }> = [];
   const noted = (verb: string, request: object) => {
     asked.push({ verb, ...('repo' in request && typeof request.repo === 'string' ? { repo: path.resolve(request.repo) } : {}) });

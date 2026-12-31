@@ -18,7 +18,9 @@ import { freshDiskMemory } from '../disk/disk.verb.ts';
 import { walk } from '../forget/prune/freed.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { EngineService } from '../runtime-client.ts';
-import { workRemoved } from './paths.store.ts';
+import { StoreRoot } from '../config/root.store.ts';
+import { uploadFile, workRemoved } from './paths.store.ts';
+import { bytesKept, Uploads } from './uploads.store.ts';
 import { straysPruned } from './strays.verb.ts';
 
 const run = Effect.runPromise;
@@ -439,6 +441,167 @@ describe('what is never judged', () => {
     for (const day of [0, 8]) await sweepOn(shut, day);
     assert.ok(fs.existsSync(at));
     assert.deepEqual(await straysFound(s), []);
+  });
+});
+
+/** The id of an upload whose digits are all `digit`. */
+const uploadId = (digit: number) => `file_${String(digit).repeat(32)}`;
+
+/** Bytes among the uploads, `rel` from their folder, last written `day` days after the first. */
+const sentAt = (s: Store, rel: string, day: number, size?: number) => {
+  const at = plantedAt(s, `files/${rel}`, size);
+  fs.utimesSync(at, new Date(FIRST + day * DAY), new Date(FIRST + day * DAY));
+  return at;
+};
+
+/** An upload of `namespace` with its row, as a proposal's content is kept, its bytes last written long ago. */
+const rowedUpload = async (s: Store, namespace: string) => {
+  const file = await run(
+    s.ks.within((tx) => bytesKept(tx, s.home, namespace, 'a.json', 'application/json', Buffer.from('[]'), '2026-01-01T00:00:00.000Z')),
+  );
+  const at = uploadFile(s.home, namespace, file.id);
+  fs.utimesSync(at, new Date(FIRST - 90 * DAY), new Date(FIRST - 90 * DAY));
+  return at;
+};
+
+describe('the bytes of uploads no row names', () => {
+  test('bytes and a part a send left are there on day 6 and gone on day 8, said by where they are', async () => {
+    const s = await settled();
+    const names = [`acme/${uploadId(1)}`, `default/${uploadId(2)}.part`];
+    const leftOver = names.map((name) => sentAt(s, name, -2));
+    for (const day of [0, 6]) await sweepOn(s, day);
+    assert.deepEqual(
+      leftOver.map((at) => fs.existsSync(at)),
+      [true, true],
+    );
+    const [found, ...more] = await strayLinesOf(s);
+    assert.deepEqual([found?.reason, found?.waits, more], ['StrayFilesFound', undefined, []]);
+    for (const name of names) assert.ok(found?.note.includes(`files/${name}`), name);
+    await sweepOn(s, 8);
+    assert.deepEqual(
+      leftOver.map((at) => fs.existsSync(at)),
+      [false, false],
+    );
+    assert.deepEqual([await straysFound(s), await reasonsOf(s)], [[], ['StrayFilesFound', 'StrayFilesRemoved']]);
+  });
+
+  test('bytes written an hour ago are not judged, nor is an upload days in the sending, which is then kept', async () => {
+    const s = await settled();
+    sentAt(s, `acme/${uploadId(1)}`, -1 / 24);
+    await sweepOn(s, 0);
+    const { uploads } = await run(Uploads);
+    const rooted = <A, E>(ask: Effect.Effect<A, E>) => run(Effect.provideService(ask, StoreRoot, s.home));
+    const begun = await rooted(uploads.begin('acme', FIRST));
+    assert.ok(begun);
+    const part = `${uploadFile(s.home, 'acme', begun.id)}.part`;
+    for (const day of [2, 4, 6, 8, 10, 12]) {
+      begun.write(Buffer.from('more'));
+      fs.utimesSync(part, new Date(FIRST + day * DAY), new Date(FIRST + day * DAY));
+      await sweepOn(s, day + 0.9);
+      assert.ok(!(await straysFound(s)).some((one) => one.includes(begun.id)), `day ${day}`);
+    }
+    begun.close();
+    const file = {
+      id: begun.id,
+      name: 'a.txt',
+      mediaType: 'text/plain',
+      size: 24,
+      digest: begun.digest(),
+      createdAt: new Date(FIRST).toISOString(),
+    };
+    await rooted(uploads.keep('acme', file));
+    for (const day of [20, 40]) await sweepOn(s, day);
+    assert.ok(fs.existsSync(uploadFile(s.home, 'acme', begun.id)));
+    assert.ok(!(await strayLinesOf(s)).some(({ note }) => note.includes(begun.id)));
+  });
+
+  test('one with a row that nothing names, and one of a factory that is gone, are never found', async () => {
+    const s = await settled();
+    const kept = [await rowedUpload(s, 'default'), await rowedUpload(s, 'deleted-factory')];
+    for (const day of [0, 8, 30]) await sweepOn(s, day);
+    assert.ok(kept.every((at) => fs.existsSync(at)));
+    assert.deepEqual([await straysFound(s), await strayLinesOf(s)], [[], []]);
+  });
+
+  test('a row made after the bytes were found keeps them', async () => {
+    const s = await settled();
+    const at = await rowedUpload(s, 'acme');
+    const name = `acme/${path.basename(at)}`;
+    const rows = await run(s.ks.rows.all<Record<string, string | number>>('SELECT * FROM files', []));
+    await run(s.ks.within((tx) => tx.rows.run('DELETE FROM files', [])));
+    await sweepOn(s, 0);
+    assert.deepEqual(await straysFound(s), [`upload ${name}`]);
+    const [row = {}] = rows;
+    const columns = Object.keys(row);
+    await run(
+      s.ks.within((tx) =>
+        tx.rows.run(`INSERT INTO files (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, Object.values(row)),
+      ),
+    );
+    await sweepOn(s, 8);
+    assert.deepEqual([fs.existsSync(at), await straysFound(s)], [true, []]);
+  });
+
+  test('a large part a send left goes by the clock; as many bytes under a whole id wait on a person', async () => {
+    const large = 2 * 1024 * 1024;
+    const [parts, whole] = [await settled(), await settled()];
+    const part = sentAt(parts, `acme/${uploadId(1)}.part`, -2, large);
+    const bytes = sentAt(whole, `acme/${uploadId(1)}`, -2, large);
+    for (const day of [0, 8]) for (const s of [parts, whole]) await sweepOn(s, day);
+    assert.deepEqual([fs.existsSync(part), fs.existsSync(bytes)], [false, true]);
+    assert.deepEqual(
+      (await strayLinesOf(whole)).map(({ waits }) => waits),
+      ['person'],
+    );
+    await prunedBy(whole, 9, [`files/acme/${uploadId(1)}`]);
+    assert.equal(fs.existsSync(bytes), false);
+  });
+
+  test('one whose record is of before the database is given its row by the sweep, and is no finding', async () => {
+    const s = await settled();
+    const at = sentAt(s, `acme/${uploadId(1)}`, -90);
+    const record = {
+      id: uploadId(1),
+      name: 'a.txt',
+      mediaType: 'text/plain',
+      size: 5,
+      createdAt: new Date(FIRST - 90 * DAY).toISOString(),
+    };
+    const former = `${at}.json`;
+    fs.writeFileSync(former, JSON.stringify(record));
+    for (const day of [0, 8]) await sweepOn(s, day);
+    assert.deepEqual([fs.existsSync(at), fs.existsSync(former)], [true, false]);
+    assert.deepEqual([await straysFound(s), await strayLinesOf(s)], [[], []]);
+  });
+
+  test('a link in the place of bytes, or of a namespace, is never followed nor removed', async () => {
+    const s = await settled();
+    const theirs = fs.mkdtempSync(path.join(path.dirname(s.home), 'theirs-'));
+    const old = path.join(theirs, uploadId(1));
+    fs.writeFileSync(old, 'theirs');
+    fs.utimesSync(old, new Date(FIRST - 9 * DAY), new Date(FIRST - 9 * DAY));
+    fs.mkdirSync(path.join(s.home, 'files', 'acme'), { recursive: true });
+    fs.symlinkSync(old, path.join(s.home, 'files', 'acme', uploadId(1)));
+    fs.symlinkSync(theirs, path.join(s.home, 'files', 'linked'));
+    for (const day of [0, 8]) await sweepOn(s, day);
+    assert.deepEqual([await straysFound(s), fs.readFileSync(old, 'utf8')], [[], 'theirs']);
+    assert.ok(fs.lstatSync(path.join(s.home, 'files', 'acme', uploadId(1))).isSymbolicLink());
+  });
+
+  test('are met by the walk that reads each name once, and are sized as other than any part', async () => {
+    const s = await settled();
+    sentAt(s, `acme/${uploadId(1)}`, -2);
+    sentAt(s, `acme/${uploadId(2)}.part`, -2);
+    const roots = storeRoots(s.home);
+    const { names, bytes } = await run(walk(roots.flatMap((root) => (root.own === undefined ? [root.path] : []))));
+    const walked = roots.filter((root) => root.own === undefined);
+    const others = roots.reduce((sum, root) => sum + (root.part === 'other' ? (root.own ?? bytes[walked.indexOf(root)] ?? 0) : 0), 0);
+    const swept = await sweepOn(s, 0);
+    assert.equal(swept.names, names);
+    assert.deepEqual(
+      swept.reading.entries.filter(({ part }) => part === 'other'),
+      [{ part: 'other', kind: 'other', bytes: others, unread: 0 }],
+    );
   });
 });
 

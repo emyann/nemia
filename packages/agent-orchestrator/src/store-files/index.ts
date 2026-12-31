@@ -26,6 +26,7 @@ export { isLeftBehind, leftDue, type StepAt } from './left.ts';
 export { GIT_NAME, metIn } from './met.ts';
 export {
   foundNote,
+  isPart,
   removedNote,
   stepFileName,
   stepFileOf,
@@ -37,6 +38,9 @@ export {
   STRAY_KEPT,
   transcriptName,
   transcriptOf,
+  uploadName,
+  uploadOf,
+  uploadOwner,
   waitsNote,
   type FilesMet,
   type StrayHeld,

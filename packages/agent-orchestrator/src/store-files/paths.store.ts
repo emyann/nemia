@@ -13,7 +13,7 @@ import { GIVEN } from '../workspace/index.ts';
 import { runFolderOf, type RunFolder } from './folders.ts';
 import { GIT_NAME } from './met.ts';
 import type { FileSeen, FoundAt } from './products.ts';
-import { stepFileOf, type StrayKind } from './strays.ts';
+import { stepFileOf, uploadOf, type StrayKind } from './strays.ts';
 
 /**
  * The folder of every run's record and the files beside it: `runs/` under the store's root.
@@ -520,7 +520,7 @@ export const runFoldersThere = async (home: string, id: string, tasks: readonly 
  */
 export const stepOfFolder = (folder: string) => (folder === BESIDE ? BESIDE_STEP : folder);
 
-/** Where a stray that is no step's file and no transcript is. */
+/** Where a stray that is no step's file, no upload and no transcript is. */
 const strayAt = (home: string, kind: WholeStray, name: string) =>
   kind === 'run-folder'
     ? path.join(runsDir(home), name)
@@ -528,8 +528,8 @@ const strayAt = (home: string, kind: WholeStray, name: string) =>
       ? path.join(home, 'worktrees', name)
       : checkCloseout(home, name);
 
-/** A stray the store keeps outside the files of a step, and the runtime does not. */
-type WholeStray = Exclude<StrayKind, 'step-file' | 'transcript'>;
+/** A stray the store keeps outside the files of a step and the uploads, and the runtime does not. */
+type WholeStray = Exclude<StrayKind, 'step-file' | 'upload' | 'transcript'>;
 
 /** Whether a git checkout is in the folder `at`, at any depth, no link followed. Rejects where a folder in it does not read. */
 const holdsCheckout = async (at: string) => {
@@ -550,8 +550,31 @@ const inCheckout = (folder: string, rel: string) => {
 };
 
 /**
- * What is there now of a stray, no link followed: whether it is still what its kind says, a folder or a file; its size where it is a file;
- * and whether a git checkout is in it, or it is in one. Rejects with what the filesystem said where it does not read.
+ * The bytes or the part of an upload by its name as a stray, no link followed on the way to it: undefined where no regular file is there.
+ */
+const uploadNow = (home: string, name: string) => {
+  const { namespace, file } = uploadOf(name);
+  if (![uploadsDir(home), uploadsDir(home, namespace)].every((dir) => at(dir)?.isDirectory())) return undefined;
+  const place = uploadFile(home, namespace, file);
+  const st = at(place);
+  return st?.isFile() ? { place, st } : undefined;
+};
+
+/**
+ * The bytes or the part of an upload no row names removed, one already gone taken as removed. Throws what the filesystem said where it
+ * would not go.
+ * @param home The store's root folder.
+ * @param name Its name as a stray.
+ */
+export const uploadTaken = (home: string, name: string) => {
+  const found = uploadNow(home, name);
+  if (found !== undefined) fs.unlinkSync(found.place);
+};
+
+/**
+ * What is there now of a stray, no link followed: whether it is still what its kind says, a folder or a file; its size where it is a file,
+ * and when it was last written where it is an upload's; and whether a git checkout is in it, or it is in one. Rejects with what the
+ * filesystem said where it does not read.
  * @param home The store's root folder.
  * @param kind What it may be a stray of.
  * @param name Its name.
@@ -563,6 +586,10 @@ export const strayLooked = async (home: string, kind: Exclude<StrayKind, 'transc
     const file = (await filesNow(home, run, stepOfFolder(folder), [rel])).get(rel);
     const checkout = file !== undefined && (await inCheckout(path.join(filesDir(home, run), folder), rel));
     return { there: file !== undefined, checkout, size: file?.size ?? null };
+  }
+  if (kind === 'upload') {
+    const found = uploadNow(home, name);
+    return { there: found !== undefined, checkout: false, size: found?.st.size ?? null, writtenMs: found?.st.mtimeMs ?? null };
   }
   const place = strayAt(home, kind, name);
   const st = await orGone(fs.promises.lstat(place), undefined);
@@ -586,8 +613,8 @@ export const closeoutTaken = (home: string, task: string) => {
 };
 
 /**
- * A stray that is no step's file and no transcript removed, a folder off the thread with no link in it followed. Rejects with what the
- * filesystem said where it would not go.
+ * A stray that is no step's file, no upload and no transcript removed, a folder off the thread with no link in it followed. Rejects with
+ * what the filesystem said where it would not go.
  * @param home The store's root folder.
  * @param kind What it is a stray of.
  * @param name Its name.

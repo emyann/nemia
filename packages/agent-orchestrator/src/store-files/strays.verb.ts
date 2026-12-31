@@ -20,6 +20,7 @@ import { EngineService, type StrayReport } from '../runtime-client.ts';
 import { STRAY_KEPT, strayKey, strayWhere, transcriptName, transcriptOf, type FilesMet, type StrayName, type StraySized } from './index.ts';
 import { strayLooked } from './paths.store.ts';
 import { STRAY_BATCH, type Stray, type StrayLook } from './strays.store.ts';
+import { Uploads } from './uploads.store.ts';
 
 /** How long the runtime's last answer of the transcripts no task names stands before it is asked again, in milliseconds. */
 const ASKED_EVERY = 60 * 60 * 1000;
@@ -41,7 +42,7 @@ export type StoreMet = {
   readonly bytes: number;
   /** What was met in the files folders of each run at rest walked whole, at the stamp it was read at. */
   readonly runs: readonly { readonly id: string; readonly stamp: string; readonly files: FilesMet }[];
-  /** The folders and closeouts met that no row named as the sweep began. */
+  /** The folders and closeouts met that no row named as the sweep began, and the uploads met, each to be asked of its rows. */
   readonly names: readonly StraySized[];
   /** The folders of runs and of their worktrees with a git checkout in them, as `runs/<run>` and `worktrees/<run>`. */
   readonly checkouts: ReadonlySet<string>;
@@ -216,6 +217,16 @@ const runsAgreed = Effect.fnUntraced(function* (runs: StoreMet['runs']) {
 });
 
 /**
+ * What was met but the uploads with a row. The uploads are asked for their names before any of their bytes is judged, which gives a
+ * record of before the database its row first; a store with none met asks nothing.
+ */
+const unnamedOf = Effect.fnUntraced(function* (names: StoreMet['names']) {
+  if (!names.some((one) => one.kind === 'upload')) return names;
+  const named = yield* (yield* Uploads).uploads.names();
+  return names.filter((one) => one.kind !== 'upload' || !named.has(one.name));
+});
+
+/**
  * Whether a run's folder no row names was met for the first time, those met remembered: a start writes the folder a moment before the run's
  * row, so what the store lacks is told by the next sweep, which finds the row or the folder still without one.
  */
@@ -255,7 +266,7 @@ export const straysSettled = Effect.fn('straysSettled')(function* (memory: Stray
   const transcripts = asks ? yield* transcriptsLooked(home, held) : [];
   const sizes = new Map(met.names.map((one) => [strayKey(one), one]));
   const strays = new Map(
-    [...held.map((one) => sizes.get(strayKey(one)) ?? one), ...met.names, ...files].map((one) => [strayKey(one), one]),
+    [...held.map((one) => sizes.get(strayKey(one)) ?? one), ...(yield* unnamedOf(met.names)), ...files].map((one) => [strayKey(one), one]),
   );
   const holds = (stray: StrayName) => (sizes.has(strayKey(stray)) ? met.checkouts.has(strayWhere(stray)) : undefined);
   const looks = [...(yield* looked(home, [...strays.values()], holds)), ...transcripts];

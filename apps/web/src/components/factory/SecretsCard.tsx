@@ -129,7 +129,7 @@ function RemoveSecret({ factory, asked, isOpen, onClose }: { factory: string; as
   return (
     <SecretBox title={`Remove ${key === undefined ? name : `${name}/${key}`}?`} isOpen={isOpen} onClose={close}>
       <Body size="medium" data-secret-users className="min-w-0 wrap-anywhere">
-        {users.length === 0 ? 'Nothing uses it.' : `Used by ${users.join(', ')}. What starts next waits until it is set again.`}
+        {users.length === 0 ? 'Nothing uses it.' : `Used by ${users.join(', ')}. What starts next waits for it.`}
       </Body>
       {change.error && <Refusal error={change.error} not="Not removed" />}
       <div className="flex flex-wrap items-center justify-end gap-3">

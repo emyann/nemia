@@ -6,10 +6,10 @@ import { Effect, Queue, Stream } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SessionState } from '../../core/index.ts';
-import { countRead } from '../../core/engine/tally.ts';
 import { RunnerError } from '../error.ts';
 import type { Followed, TranscriptCursor, TranscriptEvent } from '../seam.ts';
 import { readTranscript, type RecordFolders } from '../transcript.ts';
+import { keptRead, type KeptAt } from './kept-output.ts';
 
 /**
  * What a harness's stdout says of the text it is writing: a message begun, by its id (`begun`); a piece of the text block at
@@ -19,13 +19,13 @@ export type PartialMark = { begun: string } | { index: number; text: string } | 
 
 /**
  * Where a detached session is found, for `followOf`: its run read now (its state, its harness's id and the folders its record is in;
- * `undefined` when there is no run of it; `unread` while its file cannot be read), the file its stdout is kept in, the folder both are in
+ * `undefined` when there is no run of it; `unread` while its file cannot be read), where its stdout is kept, the folder both are in
  * and the prefix of their names there, how its stdout's lines read (`partials`), and where its transcript is and how its lines read.
  */
 type FollowSource = {
   harness: string;
   run: () => { state: SessionState; nativeId?: string; folders?: RecordFolders } | { unread: string } | undefined;
-  stdout: string;
+  stdout: KeptAt;
   dir: string;
   prefix: string;
   partials: (output: string, before: number) => { marks: PartialMark[] } | { wrong: string };
@@ -50,25 +50,16 @@ type At = PartialAt & {
   lines: number;
 };
 
-/** The whole lines of `file` past `from` bytes, and how many bytes they are: none when there is no file or no whole line yet. */
-const wholeLinesOf = (file: string, from: number) => {
-  let fd: number;
-  try {
-    fd = fs.openSync(file, 'r');
-  } catch {
-    return { text: '', bytes: 0 };
-  }
-  try {
-    const size = fs.fstatSync(fd).size;
-    const buf = Buffer.alloc(Math.max(0, size - from));
-    const n = fs.readSync(fd, buf, 0, buf.length, from);
-    countRead(n);
-    const end = buf.subarray(0, n).lastIndexOf(0x0a) + 1;
-    return { text: buf.subarray(0, end).toString('utf8'), bytes: end };
-  } finally {
-    fs.closeSync(fd);
-  }
-};
+/**
+ * The whole lines of the stream at `kept` past `from` bytes, and how many bytes they are: none when it is not there, or has no whole line
+ * yet.
+ */
+const wholeLinesOf = (kept: KeptAt, from: number) =>
+  keptRead(kept, ({ size }, bytes) => {
+    const read = bytes(from, Math.max(0, size - from));
+    const end = read.lastIndexOf(0x0a) + 1;
+    return { text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(read.subarray(0, end)), bytes: end };
+  }) ?? { text: '', bytes: 0 };
 
 /**
  * `marks` taken from `at`: where it is after them, and the pieces said, each a `partial` moment. A piece is said under the key of
@@ -140,7 +131,7 @@ const pass = (source: FollowSource, name: string, at: At) =>
  *
  * Fails, as a `RunnerError` of the verb `follow`, where there is no run of `name`, and where its stdout says a line that does not
  * decode or its transcript cannot be read.
- * @param source Where the session is found: its run, its stdout's file and folder, and how its stdout and its transcript read.
+ * @param source Where the session is found: its run, where its stdout is kept and its folder, and how its stdout and its transcript read.
  * @param name The session's run name.
  */
 export const followOf = (source: FollowSource, name: string) =>

@@ -1127,6 +1127,7 @@ const walkedStore = (journal: 'whole' | 'packed' = 'whole') => {
     'factories/acme/harness/claude/projects/-frozen-ab/s-1.jsonl',
     'factories/acme/harness/claude/projects/-live-runs-new-1-home-ab/s-2.jsonl',
     'engine/runs/claude/ae_old_1_plan_1.stdout',
+    'engine/runs/claude/ae_old_1_plan_1.order',
     'engine/runs/program/ae_program_acme_land_0a1b2c3d_1.stdout',
     'engine/runs/machine/ae_upgrade_m1_1.stdout',
     'files/gone/a.png',

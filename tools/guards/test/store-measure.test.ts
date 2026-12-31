@@ -313,6 +313,7 @@ test('on an empty store the report counts no run and holds every measure, the ma
     'tickPassInformed',
     'runList',
     'runListHundred',
+    'productList',
     'runSummaries',
     'stats',
     'runListAfterPass',

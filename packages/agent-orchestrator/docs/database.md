@@ -37,6 +37,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | 26 | `task_packs` |
 | 27 | `products` |
 | 28 | `product_base` |
+| 29 | `product_list` |
 
 ## access
 
@@ -537,6 +538,8 @@ The files folders of each run’s steps, one row for each: which try and task it
 
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
+| `product_folders_factory_index` | `factory` | no |  |
+| `product_folders_step_index` | `step` | no |  |
 | `sqlite_autoindex_product_folders_1` | `run`, `run_created`, `step` | yes |  |
 
 ## products
@@ -554,12 +557,19 @@ The files steps left, one row for each file of each folder, named by its step or
 | `state` | TEXT | no |  |  |
 | `base_ref` | TEXT | yes |  |  |
 | `at_base` | TEXT | yes |  |  |
+| `removing` | INTEGER | no | 0 |  |
 
 ### Foreign keys
 
 | Columns | References | On delete |
 | --- | --- | --- |
 | `folder` | `product_folders` (`id`) | cascade |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `products_removing_index` | `folder` | no | `removing = 1` |
 
 ## proposal_objects
 

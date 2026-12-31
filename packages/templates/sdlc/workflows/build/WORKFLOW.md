@@ -63,7 +63,7 @@ settings:
     group: Machine
   checkMemoryRequest:
     type: string
-    description: "The memory each check of build's and quick's implement steps asks of the machine where it names no amount of its own, a Kubernetes quantity such as 256Mi, by which the daemon admits it: sdlc's own scripts, and any check an add-on or this factory adds. A check that builds, typechecks or runs tests needs far more: name its own amount (localCheckMemoryRequest, implementCheckMemoryRequest, or memoryRequest: on a check you add). A check may use more than it asks, up to the daemon's limit. Empty asks the daemon's default for a check, 256Mi unless the machine sets another."
+    description: "The memory each check of build's and quick's implement and review steps asks of the machine where it names no amount of its own, a Kubernetes quantity such as 256Mi, by which the daemon admits it: sdlc's own scripts, and any check an add-on or this factory adds. A check that builds, typechecks or runs tests needs far more: name its own amount (localCheckMemoryRequest, implementCheckMemoryRequest, or memoryRequest: on a check you add). A check may use more than it asks, up to the daemon's limit. Empty asks the daemon's default for a check, 256Mi unless the machine sets another."
     default: 256Mi
     group: Machine
   localCheckMemoryRequest:
@@ -86,8 +86,8 @@ settings:
 
 **Refuses:** an idea still loose (intake), a change its card settles with nothing to decide (quick), a question (the door's answer), a decision that needs evidence nobody has (research).
 
-**Runs:** design writes a spec, or cuts the work into parts, each built by a build run of its own. A person approves at design's gate, which files or edits the follow-up cards design proposed, bar those they decline. Implement builds it. Review sends it back while a finding is worth a round, five at most. Its pass lands the change on main with no further gate, unless the run was started with `--gate review`.
+**Runs:** design writes a spec, or cuts the work into parts, each built by a build run of its own. A person approves at design's gate, which files or edits the follow-up cards design proposed, bar those they decline. Implement builds it. Review sends it back only for a serious finding, with every finding, five rounds at most. Its minor findings become one follow-up card, filed once the change has landed. Its pass lands the change on main with no further gate, unless the run was started with `--gate review`.
 
 **Costs:** the most: a spec, a person's approval and up to five review rounds.
 
-**Hands on:** a change merged on main, or one build run per part, and the follow-up cards design proposed.
+**Hands on:** a change merged on main, or one build run per part, the follow-up cards design proposed, and one for the minor findings of the review.

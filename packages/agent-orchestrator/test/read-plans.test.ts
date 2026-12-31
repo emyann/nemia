@@ -151,8 +151,8 @@ describe('a read of the runs searches by a key', () => {
     const reads: readonly [string, (door: Effect.Success<typeof RunDoor>) => Effect.Effect<unknown, unknown>][] = [
       ['product_folders AS f', (door) => door.products.standing(id)],
       ['product_folders AS f', (door) => door.products.keeps(id)],
-      ['runs AS r CROSS JOIN product_folders', (door) => door.products.page(id, 'x', 'a', 10)],
-      ['runs AS r CROSS JOIN product_folders', (door) => door.products.named(id, 'x', ['a', 'b/c'])],
+      ['product_folders AS f', (door) => door.products.page(id, 'x', 'a', 10)],
+      ['product_folders AS f', (door) => door.products.named(id, 'x', ['a', 'b/c'])],
     ];
     for (const [table, read] of reads)
       for (const plan of await plansOf(ks, table, () => runtime.runPromise(Effect.flatMap(RunDoor, read)))) {

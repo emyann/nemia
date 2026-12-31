@@ -605,7 +605,7 @@ describe("a store's runs read on the list and on a run's page: each summarized w
         startedAt: at,
         cancelledAt: null,
         pruned: null,
-        onDisk: { worktrees: false, files: true },
+        onDisk: { worktrees: false, files: false },
         setup: run.status.setup,
         teardown: null,
         owes: [],

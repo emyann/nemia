@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 import { scratch } from 'test-kit/scratch';
-import { cardTexts, handedFolders, inputsCopied } from './run-files.store.ts';
+import { cardTexts, handedFolders, inputsCopied, runsReal, worktreesReal, worktreesStand } from './run-files.store.ts';
 
 const ROOT = scratch('wf-run-files-');
 const RUN = { id: 'r-1' };
@@ -44,4 +44,21 @@ test('a run handed to another names the folders of its files that are there, wit
   fs.writeFileSync(at('artifacts/note.md'), '');
   const { artifacts, stepFolders } = handedFolders(home, RUN.id);
   assert.deepEqual({ artifacts, stepFolders }, { artifacts: at('artifacts'), stepFolders: ['build', 'plan'] });
+});
+
+test('a store under a link has its runs and its worktrees at their real paths, and at the path written where they are not there', () => {
+  const real = fs.realpathSync(fs.mkdtempSync(path.join(ROOT, 'real-')));
+  const home = path.join(ROOT, 'linked');
+  fs.symlinkSync(real, home);
+  assert.deepEqual([runsReal(home), worktreesReal(home)], [path.join(home, 'runs'), path.join(home, 'worktrees')]);
+  for (const name of ['runs', 'worktrees']) fs.mkdirSync(path.join(real, name));
+  assert.deepEqual([runsReal(home), worktreesReal(home)], [path.join(real, 'runs'), path.join(real, 'worktrees')]);
+});
+
+test("a run's folder of worktrees stands as a link that leads nowhere", () => {
+  const { home } = seeded();
+  assert.equal(worktreesStand(home, RUN.id), false);
+  fs.mkdirSync(path.join(home, 'worktrees'));
+  fs.symlinkSync(path.join(home, 'nowhere'), path.join(home, 'worktrees', RUN.id));
+  assert.equal(worktreesStand(home, RUN.id), true);
 });

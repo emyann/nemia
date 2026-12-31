@@ -207,7 +207,7 @@ function namesBound(name: BindingName): Identifier[] {
   return [...name.elements].flatMap((element) => (isOmittedExpression(element) || !element.name ? [] : namesBound(element.name)));
 }
 
-/** The function a variable's value is, or that the call it holds is handed, as `Effect.fn('name')(function* () {})` is: none for another. */
+/** The function a variable's value is, or the call it holds is handed, as in `Effect.fn('name')(function* () {})`: none for another. */
 function functionOf(value: Node) {
   const at = unwrappedNode(value);
   if (isSignatureDeclaration(at)) return at;

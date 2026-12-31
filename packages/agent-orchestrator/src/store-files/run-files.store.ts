@@ -2,7 +2,8 @@
  * What the store keeps of a run beside its steps' files: the inputs and the cards a start copies in (`runs/<id>/inputs`), the folder a
  * step of a folder run works in (`runs/<id>/work/<step>`) and what is copied into it, the cache its walled commands keep, and the folder
  * its worktrees are in (`worktrees/<id>`), with `worktrees/.clearing`, where a `node_modules` waits to be removed. And where the folders
- * every run and every card are in really are, for a path told by its real one. Each function takes the store's root and the run's names; a source it copies from is a person's file or a folder a step worked in, which its caller read.
+ * every run and every card are in really are, for a path told by its real one. Each function takes the store's root and the run's
+ * names; a source it copies from is a person's file or a folder a step worked in, which its caller read.
  */
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -235,8 +236,7 @@ export const runWorktreesReal = (home: string, id: string) => resolved(worktrees
  * @param home The store's root folder.
  * @param id The run's id.
  */
-export const worktreesStand = (home: string, id: string) =>
-  fs.lstatSync(worktreesDir(home, id), { throwIfNoEntry: false }) !== undefined;
+export const worktreesStand = (home: string, id: string) => fs.lstatSync(worktreesDir(home, id), { throwIfNoEntry: false }) !== undefined;
 
 /**
  * The name of each entry of a run's folder of worktrees: none where it is gone.

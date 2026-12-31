@@ -1,9 +1,10 @@
 /**
  * The content runs froze (`frozen/<hex>`), written, read, moved aside and removed by its digest: `frozen.store.ts` keeps its records and
  * decides what goes, and no other caller writes here. A run's factory's home (`runHomeAt`) is read here too: its skills and where it
- * really is. And the layout of a run's frozen folders before the frozen store, which the conversions (`converted.verb.ts`, `home-converted.verb.ts`) read and move aside and nothing else does: a
- * run held its own copy of its factory's home under `runs/<id>/home/<hex>`, and its own copies under `runs/<id>/workflow/<hex>`,
- * `carried/<hex>`, `dependencies` and `agents/<step>`. A folder of a run holding one of them is due; its content is read as files to keep,
+ * really is. And the layout of a run's frozen folders before the frozen store, which the conversions (`converted.verb.ts`,
+ * `home-converted.verb.ts`) read and move aside and nothing else does: a run held its own copy of its factory's home under
+ * `runs/<id>/home/<hex>`, and its own copies under `runs/<id>/workflow/<hex>`, `carried/<hex>`, `dependencies` and
+ * `agents/<step>`. A folder of a run holding one of them is due; its content is read as files to keep,
  * and once its record names the content in the store its folders are moved under `imported/frozen/<id>/`, which the operator removes.
  */
 import { randomBytes } from 'node:crypto';

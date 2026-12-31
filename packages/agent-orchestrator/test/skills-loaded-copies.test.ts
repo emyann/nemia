@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { loadedSkillsOf } from '../src/skills/loaded.verb.ts';
+import { skillFolderOf } from '../src/stats/stats.verb.ts';
 import { runsDir, frozenDir } from '../src/store-files/paths.store.ts';
 import type { Run } from '../src/record/record.ts';
 import type { StepSpec } from '../src/step/step.ts';
@@ -38,4 +39,13 @@ test("a read of the skill in the current render, in an earlier render, and in a 
     loadedSkillsOf(ROOT, run, step, [rows])[0]?.map((r) => r.origin),
     ['repository', 'repository', 'repository'],
   );
+});
+
+test("a skill the run's home and its repository both hold is found in the home, and in the repository for a run with no home", () => {
+  const frozenHome = 'c'.repeat(64);
+  const own = path.join(frozenDir(ROOT, frozenHome), '.claude', 'skills', 'look', 'SKILL.md');
+  fs.mkdirSync(path.dirname(own), { recursive: true });
+  fs.writeFileSync(own, '---\nname: look\n---\n');
+  assert.equal(skillFolderOf(ROOT, { ...run, frozenHome }, step, 'look'), own);
+  assert.equal(skillFolderOf(ROOT, run, step, 'look'), path.join(repo, '.claude', 'skills', 'look', 'SKILL.md'));
 });

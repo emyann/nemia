@@ -28,6 +28,7 @@ import { eachTest, runOver } from './placed.ts';
 import { runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { teardownOnce } from '../src/teardown/teardown.verb.ts';
+import { endLeftBehind } from '../src/forget/prune/left-behind.verb.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
@@ -186,4 +187,19 @@ test("a finished run's left process is ended; a stranger in a finished worktree 
   assert.equal(readFeed(ROOT).lines.filter((l) => l.reason === 'LeftEnded').length, 1, 'nothing more is ended, nor written');
   assert.ok(fs.existsSync(path.join(ROOT, 'worktrees', held)), 'still held');
   assert.equal(ended(stranger.pid), false);
+});
+
+test("a process working in a candidate's work folder holds it", async (t) => {
+  const id = runId('work');
+  const work = path.join(ROOT, 'runs', id, 'work', 'write');
+  fs.mkdirSync(work, { recursive: true });
+  const stranger = await leftChild(t, work, {});
+  const { holds } = await runWith(
+    engineOf(engine().layer),
+    endLeftBehind([id], () => false),
+  );
+  assert.deepEqual(
+    holds.get(id)?.map((p) => p.pid),
+    [stranger.pid],
+  );
 });

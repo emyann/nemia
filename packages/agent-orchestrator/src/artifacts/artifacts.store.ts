@@ -98,7 +98,12 @@ type Paired = { readonly before?: { readonly path: string; readonly from?: Befor
  */
 export function handCloseout(home: string, run: Run, step: StepSpec, said: Closeout, paired: readonly Paired[]) {
   try {
-    closeoutHanded(home, run, step.name, `${JSON.stringify(handedCloseout(step, said, handedFiles(home, run, step.name, said, paired)), null, 2)}\n`);
+    closeoutHanded(
+      home,
+      run,
+      step.name,
+      `${JSON.stringify(handedCloseout(step, said, handedFiles(home, run, step.name, said, paired)), null, 2)}\n`,
+    );
     return [];
   } catch (e) {
     return [`${step.name}: ${HANDED_CLOSEOUT} not written — ${(e as Error).message}`];

@@ -7,7 +7,6 @@
 import { RunId } from '../../record/record.model.ts';
 import { runCacheRemoved, runWorktreesReal, worktreesThere } from '../../store-files/run-files.store.ts';
 import fs from 'node:fs';
-import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Cause, Effect, Exit } from 'effect';
 import { EngineService, type Engine } from '../../runtime-client.ts';

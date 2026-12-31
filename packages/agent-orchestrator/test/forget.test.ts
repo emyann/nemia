@@ -497,9 +497,35 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
     assert.ok(under('checks', `${torn}-review-check.stderr`), 'nor a run whose record does not read');
     board().settle(`${id}-implement`, 'succeeded', SIGNED);
     await pass(id);
-    assert.equal((await stage.runWith(e(), forgetRun(id))).kind, 'forgotten');
+    const forgot = await stage.runWith(e(), forgetRun(id));
+    assert.equal(forgot.kind, 'forgotten');
+    assert.ok(forgot.files.includes(`checks/${id}-implement-check.stderr`), forgot.files.join(', '));
+    assert.ok(!under('checks', `${id}-implement-check.stderr`), 'its own check log goes with it');
+    assert.ok(under('checks', `${torn}-review-check.stderr`), "and no other run's");
     dropRun(ROOT, torn);
   });
+  s.test(
+    "a run with no record names each of its checks' files it removes, a folder by its slash, and a dangling link of worktrees",
+    async () => {
+      const id = 'gone-run-5e6f';
+      fs.mkdirSync(path.join(ROOT, 'checks', `${id}-review-check.stdout`), { recursive: true });
+      fs.writeFileSync(path.join(ROOT, 'checks', `${id}-implement-check.stderr`), 'left');
+      const link = path.join(ROOT, 'worktrees', id);
+      fs.mkdirSync(path.dirname(link), { recursive: true });
+      fs.symlinkSync(path.join(ROOT, 'nowhere'), link);
+      const forgot = await stage.runWith(e(), forgetRun(id));
+      assert.deepEqual([...forgot.files].sort(), [`checks/${id}-implement-check.stderr`, `checks/${id}-review-check.stdout/`]);
+      assert.deepEqual(
+        forgot.left.map((l) => [l.path, 'orphaned' in l]),
+        [[link, true]],
+      );
+      assert.deepEqual(
+        fs.readdirSync(path.join(ROOT, 'checks')).filter((name) => name.startsWith(id)),
+        [],
+      );
+      fs.unlinkSync(link);
+    },
+  );
 });
 
 describe('`nemia delete runs` refused, then allowed: each run that holds it named on its line with its fix, nothing of it removed, exit 2, a run beside them forgotten; and once what held each is gone, forgotten', () => {

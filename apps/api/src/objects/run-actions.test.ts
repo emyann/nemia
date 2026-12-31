@@ -18,7 +18,7 @@
  * user for holding `admin`.
  */
 import { causeOf, root, userToken } from '../../test/harness.ts';
-import { beforeAll, describe, test } from 'vitest';
+import { afterEach, beforeAll, describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -640,6 +640,32 @@ describe('a gate that names a role is answered by whoever holds the role as the 
     assert.equal((await send('DELETE', binding)).status, 200);
     const again = await answer('ra-handed', { message: 'Go.' }, signer);
     assert.equal(again.status, 403, 'unbound, they reach the gate no more');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('a user bound with an end is taken before it and refused from it on as who never held the role, with no write between; the owner is not', async () => {
+    const lent = userToken('ra-gate-lent', 'ra-gate-lent', 'edit');
+    waiting('ra-lent', 'signer');
+    await bind();
+    const end = Date.now() + 8 * 3_600_000;
+    const expiresAt = new Date(end).toISOString();
+    const subjects = ['ra-gate-lent', 'owner'].map((name) => ({ kind: 'User', name, expiresAt }));
+    assert.equal((await send('PUT', binding, { roleRef: { kind: 'Role', name: 'signer' }, subjects })).status, 200);
+    const holders = async () => (await gateOf('ra-lent'))?.role?.holders;
+    vi.useFakeTimers({ toFake: ['Date'], now: end - 1000 });
+    assert.deepEqual(await holders(), [
+      { kind: 'User', name: 'ra-gate-lent', expiresAt },
+      { kind: 'User', name: 'owner' },
+    ]);
+    assert.equal((await answer('ra-lent', { message: 'Go.' }, lent)).status, 202);
+    assert.equal((await answer('ra-lent', { off: true }, lent)).status, 202);
+    vi.setSystemTime(end);
+    await refused(await answer('ra-lent', { message: 'Go.' }, lent));
+    assert.deepEqual(await holders(), [{ kind: 'User', name: 'owner' }]);
+    assert.equal((await answer('ra-lent', { message: 'Go.' })).status, 202, 'the owner’s built-in hold never ends');
   });
 
   const handed = (users: readonly string[], token?: string) =>

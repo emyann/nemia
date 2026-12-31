@@ -5,8 +5,12 @@
 import assert from 'node:assert';
 import { test } from 'vitest';
 import { Effect, Layer } from 'effect';
-import { OWNER_USER, REQUEST_ATTRIBUTES, type RoleRule } from 'objects';
-import { boundGrantsFor, builtinGrants, grantAnswered } from './grant.verb.ts';
+import { TestClock } from 'effect/testing';
+import { OWNER_USER, REQUEST_ATTRIBUTES, type RoleRule, type RoleSubject } from 'objects';
+import type { BoundGrant } from '../../contracts/role-grant.contract.ts';
+import { factoryDoorMemory } from '../factory/door/memory.store.ts';
+import { gateHoldersOf } from './gate-role.ts';
+import { boundGrantsEverywhere, boundGrantsFor, builtinGrants, grantAnswered } from './grant.verb.ts';
 import { RoleDoor } from './role.store.ts';
 import { roleDoorMemory } from './memory.store.ts';
 
@@ -38,6 +42,48 @@ test('a RoleBinding that names a ClusterRole carries the ClusterRole’s rules',
       );
     }),
   ));
+
+const user = (name: string, expiresAt?: string) => ({ kind: 'User' as const, name, ...(expiresAt === undefined ? {} : { expiresAt }) });
+
+test('a hold that has ended leaves the grants from the instant of its end, and the others of its binding stay', () =>
+  on(
+    Effect.gen(function* () {
+      const door = yield* RoleDoor;
+      const end = Date.parse('2026-12-31T18:00:00.000Z');
+      const subjects = [user('kim', '2026-12-31T18:00:00.000Z'), user('sam'), user('lee', '2026-12-31T20:00:00+01:00')];
+      yield* door.bindings.write({
+        namespace: 'acme',
+        name: 'readers',
+        since: SINCE,
+        spec: { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects },
+      });
+      const everywhere = Effect.map(boundGrantsEverywhere, (all) => all.filter((grant) => grant.binding.name === 'readers'));
+      const namesOf = (all: readonly BoundGrant[]) => all.flatMap((grant) => grant.subjects.map((subject) => subject.name));
+      yield* TestClock.setTime(end - 1);
+      assert.deepEqual(namesOf(yield* writtenGrantsFor('acme')), ['kim', 'sam', 'lee']);
+      yield* TestClock.setTime(end);
+      assert.deepEqual(namesOf(yield* writtenGrantsFor('acme')), ['sam', 'lee']);
+      assert.deepEqual(namesOf(yield* everywhere), ['sam', 'lee']);
+    }).pipe(Effect.provide(Layer.merge(TestClock.layer(), factoryDoorMemory()))),
+  ));
+
+test('a holder two bindings name is said once, by the hold that lasts longest', () => {
+  const rules: RoleRule[] = [{ resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] }];
+  const grant = (name: string, subjects: RoleSubject[]) =>
+    ({
+      binding: { kind: 'RoleBinding', name, namespace: 'acme' },
+      role: { kind: 'Role', name: 'signer' },
+      rules,
+      subjects,
+    }) satisfies BoundGrant;
+  const [noon, six] = ['2026-12-31T12:00:00Z', '2026-12-31T18:00:00Z'];
+  const bound = [
+    grant('a', [user('kim', noon), user('sam', six)]),
+    grant('b', [user('kim', six), user('sam')]),
+    grant('c', [user('sam', noon)]),
+  ];
+  assert.deepEqual(gateHoldersOf('signer', 'acme', bound), [user('kim', six), user('sam')]);
+});
 
 test('a binding whose role is gone carries no rules', () =>
   on(

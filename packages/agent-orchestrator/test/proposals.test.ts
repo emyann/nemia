@@ -1514,6 +1514,38 @@ test('REFUSED: an admin user approves no proposal that hands a gate its role, no
   assert.ok(!names.includes('kim-plain') && !names.includes('signers'), names.join(', '));
 });
 
+test('REFUSED: an approver whose hold ends approves no binding that lasts longer, as proposed or as the hold it changes; one until then they do', async () => {
+  factory('lent');
+  await plantRun('r-lent', 'lent');
+  const signs = { resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] } as const;
+  const kim: Caller = { kind: 'user', name: 'lent-kim' };
+  const admin = { roleRef: { kind: 'ClusterRole' as const, name: 'admin' }, subjects: [{ kind: 'User' as const, name: 'lent-kim' }] };
+  await run(clusterRoleBindingPut(OWNER, 'lent-kim', admin));
+  await run(rolePut(OWNER, 'lent', 'signer', { rules: [signs] }));
+  const end = new Date(Date.now() + 3_600_000).toISOString();
+  const to = (name: string, expiresAt?: string) => ({
+    roleRef: { kind: 'Role' as const, name: 'signer' },
+    subjects: [{ kind: 'User' as const, name, ...(expiresAt === undefined ? {} : { expiresAt }) }],
+  });
+  await run(roleBindingPut(OWNER, 'lent', 'kim-signs', to('lent-kim', end)));
+  const { resourceVersion } = (await run(roleBindingGet('lent', 'kim-signs'))).metadata;
+  const made = (metadata: ProposedObject['metadata'], spec: ReturnType<typeof to>) =>
+    run(
+      proposeProgram(
+        agentOf('implementer', 'lent', 'r-lent'),
+        'lent',
+        { title: 'Access', objects: [{ kind: 'RoleBinding', metadata, spec }], applyAt: 'run-end' },
+        PLACE,
+      ),
+    );
+  const endless = await made({ name: 'kim-signs', resourceVersion }, to('lent-kim'));
+  assert.equal(endless.status.widens, true, 'an end taken off reads as widening');
+  for (const { metadata } of [endless, await made({ name: 'sam-signs' }, to('lent-sam'))])
+    assert.equal((await refusalOf(approveProgram(kim, 'lent', metadata.name, PLACE))).reason, 'Escalates');
+  const short = await made({ name: 'lee-signs' }, to('lent-lee', end));
+  assert.equal((await run(approveProgram(kim, 'lent', short.metadata.name, PLACE))).status.phase, 'approved');
+});
+
 test('REFUSED: a write of access that touches a gate’s role with nobody known to have approved it, and a gate that names no role there is', async () => {
   factory('known');
   const signs = { resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] } as const;

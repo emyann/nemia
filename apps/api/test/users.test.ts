@@ -8,18 +8,22 @@
  * On the stand-ins: the runtime's test engine and the test place.
  */
 import { PERSON_TOKEN, root, userToken } from './harness.ts';
-import { test } from 'vitest';
+import { afterEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { testEngine } from 'agent-runtime/testing';
 import { Effect } from 'effect';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { testPlace } from 'agent-orchestrator/testing';
-import type { SelfSubjectReview, UserList } from 'objects';
+import type { SelfSubjectReview, TokenList, UserList } from 'objects';
 import { appOver, eachTest, engineFor } from './placed.ts';
 
 const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
 const app = eachTest(() => appOver(standIn(), stand()));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const BOARD = {
   'content-type': 'application/json',
@@ -242,4 +246,57 @@ test('REFUSED: an admin user takes no role a gate names: it writes, replaces and
   const holder = userToken('users-holder-token', 'users-holder', 'admin');
   assert.equal((await send('PUT', `${bindings}/users-next`, holder, to('users-heir'))).status, 200, 'a holder hands it on');
   assert.equal((await send('DELETE', `${bindings}/users-signers`, PERSON_TOKEN)).status, 200, 'and the owner takes it back');
+});
+
+test('a holder until an end hands the role on until then at the latest, and the users list names the role until then alone', async () => {
+  const relay = '/api/namespaces/default/rolebindings/users-relay';
+  const rules = [{ resources: ['gates/answer'], resourceNames: ['relay'], verbs: ['create'] }];
+  const six = Date.now() + 6 * 3_600_000;
+  const at = (ms: number) => new Date(ms).toISOString();
+  const [five, seven] = [at(six - 3_600_000), at(six + 3_600_000)];
+  const user = (name: string, expiresAt?: string) => ({ kind: 'User', name, ...(expiresAt === undefined ? {} : { expiresAt }) });
+  const naming = (...subjects: object[]) => ({ roleRef: { kind: 'Role', name: 'users-relay' }, subjects });
+  const kim = userToken('users-relay-kim', 'users-relay-kim', 'admin');
+  const [owner, held] = [user('owner'), user('users-relay-kim', at(six))];
+  assert.equal((await send('PUT', '/api/namespaces/default/roles/users-relay', PERSON_TOKEN, { rules })).status, 200);
+  assert.equal((await send('PUT', relay, PERSON_TOKEN, naming(owner, held))).status, 200);
+  const always = '/api/namespaces/default/rolebindings/users-relay-always';
+  assert.equal((await send('PUT', always, PERSON_TOKEN, naming(user('users-relay-lee')))).status, 200);
+  const token = { name: 'users-relay-lee', user: 'users-relay-lee' };
+  for (const [method, url, body] of [
+    ['PUT', relay, naming(owner, held, user('users-relay-sam'))],
+    ['PUT', relay, naming(owner, held, user('users-relay-sam', seven))],
+    ['PUT', relay, naming(owner, user('users-relay-kim'))],
+    ['PUT', '/api/namespaces/default/roles/users-relay-other', { rules }],
+    ['POST', '/api/tokens', token],
+    ['POST', '/api/tokens', { ...token, expiresAt: seven }],
+  ] as const) {
+    const res = await send(method, url, kim, body);
+    assert.equal(res.status, 403, JSON.stringify(body));
+    assert.equal(await reasonOf(res), 'Escalates', JSON.stringify(body));
+  }
+  for (const body of [
+    naming(owner, held, user('users-relay-sam', five)),
+    naming(owner, held, user('users-relay-sam', at(six))),
+    naming(owner, held),
+  ])
+    assert.equal((await send('PUT', relay, kim, body)).status, 200, JSON.stringify(body));
+  assert.equal((await send('POST', '/api/tokens', kim, { ...token, expiresAt: at(six) })).status, 201);
+  const roles = async () => {
+    const list = (await (await send('GET', '/api/users', PERSON_TOKEN)).json()) as UserList;
+    return list.items.find((item) => item.metadata.name === 'users-relay-kim')?.status.roles.map((role) => role.name);
+  };
+  assert.deepEqual(await roles(), ['admin', 'users-relay']);
+  const onToken = async () => {
+    const list = (await (await send('GET', '/api/tokens', PERSON_TOKEN)).json()) as TokenList;
+    return list.tokens.find((one) => one.name === 'users-relay-kim')?.userRoles.map((role) => role.name);
+  };
+  const mayAnswer = async () => {
+    const asked = { resourceAttributes: { verb: 'create', resource: 'gates', subresource: 'answer', name: 'relay', namespace: 'default' } };
+    const res = await send('POST', '/api/selfsubjectaccessreviews', kim, { spec: asked });
+    return ((await res.json()) as { status?: { allowed?: boolean } }).status?.allowed;
+  };
+  assert.deepEqual([await onToken(), await mayAnswer()], [['admin', 'users-relay'], true]);
+  vi.useFakeTimers({ toFake: ['Date'], now: six });
+  assert.deepEqual([await roles(), await onToken(), await mayAnswer()], [['admin'], ['admin'], false]);
 });

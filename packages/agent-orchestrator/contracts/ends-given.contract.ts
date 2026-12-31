@@ -25,13 +25,11 @@ const endsGivenOfSpec = spec<(was: readonly HeldUntil[], next: readonly HeldUnti
   ensures: {
     everyLongerHoldIsGiven: {
       description: 'The end of each hold the binding did not give for as long already is among the ends given',
-      condition: ({ input: [was, next], output }) =>
-        next.every((one) => heldAlready(was, one) || output.some((end) => end === one.end)),
+      condition: ({ input: [was, next], output }) => next.every((one) => heldAlready(was, one) || output.some((end) => end === one.end)),
     },
     nothingElseIsGiven: {
       description: 'Each end given is that of a hold the binding did not give for as long already',
-      condition: ({ input: [was, next], output }) =>
-        output.every((end) => next.some((one) => one.end === end && !heldAlready(was, one))),
+      condition: ({ input: [was, next], output }) => output.every((end) => next.some((one) => one.end === end && !heldAlready(was, one))),
     },
   },
 });

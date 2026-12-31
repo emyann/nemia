@@ -1,13 +1,14 @@
 /**
- * The removal of one product a person asks for (agent-orchestrator, src/store-files/product-removal.ts; no code yet): what the ask does
+ * The removal of one product a person asks for (agent-orchestrator, src/store-files/product-removal.ts): what the ask does
  * (`productRemovalAsked`), and what is done of a removal already asked, by the call that asked it or by a later look at the folder
  * (`productRemovalDue`). A removal is written on the product's row first, then its file goes, then the row says `removed`
  * (`productWritten`): a call cut short is finished by the next look, which reads the row and the folder afresh.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import type { ProductState } from 'objects';
 
 /** What the ask reads: whether the product's run is at rest (finished, and no write has reopened it), and the state its row says. */
-export type RemovalAskedOf = { readonly atRest: boolean; readonly state: 'kept' | 'removed' | 'lost' };
+export type RemovalAskedOf = { readonly atRest: boolean; readonly state: ProductState };
 
 /**
  * What an ask to remove a product does: remove it (`remove`); nothing, its file being gone already (`already`), so a call sent again

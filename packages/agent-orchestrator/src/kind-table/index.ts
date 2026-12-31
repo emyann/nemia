@@ -23,5 +23,6 @@ export {
 export { partialOf } from './table-of.ts';
 export { roleBindingTable, roleTable, ungrantedCallTable } from './role-table.ts';
 export { userTable } from './user-table.ts';
+export { productTable } from './product-table.ts';
 export { catalogTable } from './catalog-table.ts';
 export { addOnTable, placeTable, programTable, templateTable, workflowTable } from './definition-table.ts';

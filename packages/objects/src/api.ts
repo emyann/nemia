@@ -71,6 +71,7 @@ import {
   McpServersGroup,
   ProgramsGroup,
   SchedulesGroup,
+  SecretsGroup,
   SkillUsesGroup,
   TriggersGroup,
   VolumesGroup,
@@ -292,6 +293,7 @@ export const RESOURCE_PLURALS = {
   LibraryAdd: LibraryAddsGroup.identifier,
   SkillUse: SkillUsesGroup.identifier,
   Volume: VolumesGroup.identifier,
+  Secret: SecretsGroup.identifier,
   Workflow: WorkflowsGroup.identifier,
   Agent: AgentsGroup.identifier,
   Skill: SkillsGroup.identifier,
@@ -324,6 +326,7 @@ export const Api = HttpApi.make('nemia')
   .add(HiresGroup)
   .add(LibraryAddsGroup)
   .add(SkillUsesGroup)
+  .add(SecretsGroup)
   .add(VolumesGroup)
   .add(WorkflowsGroup)
   .add(AgentsGroup)

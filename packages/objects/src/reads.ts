@@ -143,6 +143,8 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'libraryadds.get': ONE,
   'skilluses.list': LIST,
   'skilluses.get': ONE,
+  'secrets.list': LIST,
+  'secrets.get': ONE,
   'volumes.list': LIST,
   'volumes.get': ONE,
   'volumes.files': { shape: 'cursor', narrow: ['path', 'match', 'limit', 'continue'] },

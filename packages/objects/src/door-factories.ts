@@ -81,6 +81,18 @@ export {
   SignInState,
   SignedOut,
 } from './mcp-server.ts';
+export {
+  EnvValue,
+  SECRET_NAME,
+  Secret,
+  SecretKeyRef,
+  SecretKeyStatus,
+  SecretKeyWrite,
+  SecretList,
+  SecretRemoved,
+  SecretUser,
+  SecretValueFrom,
+} from './secret.ts';
 export { Schedule, ScheduleFired, ScheduleList, ScheduleSpec, ScheduleStatus, ScheduleWrite } from './schedule.ts';
 export { TRIGGER_QUOTAS, Trigger, TriggerList, TriggerSpec, TriggerTarget, TriggerWrite } from './trigger.ts';
 export { Hire, HireList, HireSetting, HireSettings, HireSpec, HireStatus, HireWrite } from './hire.ts';

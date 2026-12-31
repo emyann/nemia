@@ -36,7 +36,8 @@ const SECRET_COLUMNS: readonly TableColumnDefinition[] = [
   column('Name', "The Secret's name.", 0),
   column('Set', 'The keys that have a value, which nothing serves.', 0),
   column('Awaited', 'The keys that are named and have no value: what names them waits.', 0),
-  column('Used by', 'The MCP servers that name a key of it.', 0),
+  column('Used by', 'The servers, steps, checks and programs that name a key of it.', 0),
+  column('Set by', 'Who set its keys last.', 1),
 ];
 
 /** The cells of `secret`'s row, in `SECRET_COLUMNS`' order. */
@@ -45,6 +46,7 @@ const secretCells = ({ metadata, status: { keys } }: Secret) => [
   keys.flatMap(({ key, setAt }) => (setAt === null ? [] : [key])).join(', '),
   keys.flatMap(({ key, setAt }) => (setAt === null ? [key] : [])).join(', '),
   [...new Set(keys.flatMap(({ usedBy }) => usedBy.map(({ name }) => name)))].sort().join(', '),
+  [...new Set(keys.flatMap(({ setBy }) => setBy ?? []))].sort().join(', '),
 ];
 
 /**

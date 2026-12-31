@@ -1,7 +1,7 @@
 /**
- * The variables a step, a command node, a check or a command asked in a run's folder is given (`env:`): a map by name, each a plain text or
- * a key of a Secret, read here and refused where one is not taken (`variableRefusal`); and which workflow folders may name a Secret at all
- * (`namesSecrets`). Both are proved by `contracts/step-variable.contract.ts`. Pure.
+ * The variables a step, a command node, a check, a command asked in a run's folder or a program is given (`env:`): a map by name, each a
+ * plain text or a key of a Secret, read here and refused where one is not taken (`variableRefusal`); and which workflow folders may name a
+ * Secret at all (`namesSecrets`). Both are proved by `contracts/step-variable.contract.ts`. Pure.
  */
 import path from 'node:path';
 import { DEFAULT_HARNESS, HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
@@ -43,11 +43,11 @@ export const cacheEnv = (cache: string) => ({ npm_config_cache: path.join(cache,
 const COMMAND_VARIABLES: readonly string[] = Object.keys(cacheEnv('/'));
 
 /**
- * Why a variable the system's loader reads is never taken: it loads code into whatever starts the process, the program that builds its
- * wall first of all, before the wall stands. Undefined for any other.
+ * Why a variable the system's loader reads is never taken: it loads code into whatever starts the process, the program that builds a
+ * step's wall first of all, before the wall stands. Undefined for any other.
  */
 const loaderOwned = (name: string) =>
-  /^(LD|DYLD)_/.test(name) ? "The system's loader reads it before the step's wall stands. Delete the line" : undefined;
+  /^(LD|DYLD)_/.test(name) ? "The system's loader reads it as the process starts, before any wall stands. Delete the line" : undefined;
 
 /** What else gives the process of an `env:` a variable. */
 export type VariablesBeside = {
@@ -62,6 +62,18 @@ export const COMMAND_BESIDE: VariablesBeside = {
   owned: (name) =>
     COMMAND_VARIABLES.includes(name)
       ? 'Nemia sets it on every command, to the cache the command may write. Delete the line'
+      : loaderOwned(name),
+  beside: [],
+};
+
+/** The variables Nemia sets itself on a program's process, besides its own `WF_…` and `NEMIA_…`. */
+const PROGRAM_VARIABLES: readonly string[] = ['PATH', 'STATE_DIRECTORY', 'RUNTIME_DIRECTORY'];
+
+/** What gives a variable to the process of a factory's program: Nemia alone. */
+export const PROGRAM_BESIDE: VariablesBeside = {
+  owned: (name) =>
+    PROGRAM_VARIABLES.includes(name)
+      ? 'Nemia sets it on every program: its commands, and the folders it keeps its files in. Delete the line'
       : loaderOwned(name),
   beside: [],
 };

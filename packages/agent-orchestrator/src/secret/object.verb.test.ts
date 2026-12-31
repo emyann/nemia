@@ -49,19 +49,19 @@ test('a Secret is listed once a server names it, the library added among them, a
     ['github', 'mail'],
   );
   assert.deepEqual(await keysOf('mail'), [{ key: 'password', set: false, usedBy: [{ kind: 'McpServer', name: 'mail', as: 'PASS' }] }]);
-  await run(setSecretKey({ factory: 'shop', name: 'github', key: 'token', value: 'one' }, true));
+  await run(setSecretKey({ factory: 'shop', name: 'github', key: 'token', value: 'one' }, true, 'owner'));
   assert.deepEqual(await keysOf('github'), [{ key: 'token', set: false, usedBy: [NOTES] }], 'a dry run sets nothing');
-  await run(setSecretKey({ factory: 'shop', name: 'github', key: 'token', value: 'one' }, false));
+  await run(setSecretKey({ factory: 'shop', name: 'github', key: 'token', value: 'one' }, false, 'owner'));
   assert.deepEqual(await keysOf('github'), [{ key: 'token', set: true, usedBy: [NOTES] }]);
 });
 
 test('a Secret removed while named answers who awaits it, and is awaited again; one that nothing names is gone', async () => {
-  await run(setSecretKey({ factory: 'shop', name: 'github', key: 'token', value: 'one' }, false));
-  await run(setSecretKey({ factory: 'shop', name: 'github', key: 'spare', value: 'two' }, false));
+  await run(setSecretKey({ factory: 'shop', name: 'github', key: 'token', value: 'one' }, false, 'owner'));
+  await run(setSecretKey({ factory: 'shop', name: 'github', key: 'spare', value: 'two' }, false, 'owner'));
   const { awaited } = await run(removeSecret('shop', 'github'));
-  assert.deepEqual(awaited, [{ key: 'token', setAt: null, usedBy: [NOTES] }]);
+  assert.deepEqual(awaited, [{ key: 'token', setAt: null, setBy: null, usedBy: [NOTES] }]);
   assert.deepEqual(await keysOf('github'), [{ key: 'token', set: false, usedBy: [NOTES] }]);
-  await run(setSecretKey({ factory: 'shop', name: 'alone', key: 'token', value: 'one' }, false));
+  await run(setSecretKey({ factory: 'shop', name: 'alone', key: 'token', value: 'one' }, false, 'owner'));
   assert.deepEqual((await run(unsetSecretKey('shop', 'alone', 'token'))).status.keys, []);
   for (const gone of [secretObject('shop', 'alone'), removeSecret('shop', 'alone'), unsetSecretKey('shop', 'github', 'token')])
     assert.equal(((await run(Effect.flip(gone as Effect.Effect<unknown, unknown, any>))) as { _tag: string })._tag, 'NotFound');
@@ -81,11 +81,30 @@ test('a step and a check of a workflow the factory offers use a key as a server 
     { kind: 'Step', name: 'ship/send', as: 'STEP' },
     { kind: 'Check', name: 'ship/send/live', as: 'CHECK' },
   ];
-  await run(setSecretKey({ factory: 'default', name: 'hosting', key: 'deploy', value: 'one' }, false));
+  await run(setSecretKey({ factory: 'default', name: 'hosting', key: 'deploy', value: 'one' }, false, 'owner'));
   const read = await run(secretObject('default', 'hosting'));
   assert.deepEqual(
     read.status.keys.map((k) => k.usedBy),
     [usedBy],
   );
-  assert.deepEqual((await run(removeSecret('default', 'hosting'))).awaited, [{ key: 'deploy', setAt: null, usedBy }]);
+  assert.deepEqual((await run(removeSecret('default', 'hosting'))).awaited, [{ key: 'deploy', setAt: null, setBy: null, usedBy }]);
+});
+
+test('a program is a user of the key it names: listed, awaited and named when the Secret is removed; the last who set a key is said', async () => {
+  const tree = path.join(ROOT, 'factories', 'mill', 'tree');
+  fs.mkdirSync(tree, { recursive: true });
+  const programs = { vault: { run: 'node vault.mjs', writes: [], env: { VAULT_TOKEN: from('vault', 'token'), LEVEL: 'info' } } };
+  fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: [], hires: {}, programs }));
+  plantFactory(ROOT, 'mill', JSON.stringify({ volumes: [], template: { source: ROOT, version: '1.0.0', params: {} } }));
+  const usedBy = [{ kind: 'Program', name: 'vault', as: 'VAULT_TOKEN' }];
+  const read = async () => (await run(secretObject('mill', 'vault'))).status.keys;
+  assert.deepEqual(await read(), [{ key: 'token', setAt: null, setBy: null, usedBy }]);
+  for (const by of ['owner', 'system:program:mill:vault']) {
+    await run(setSecretKey({ factory: 'mill', name: 'vault', key: 'token', value: by }, false, by));
+    assert.deepEqual(
+      (await read()).map((one) => one.setBy),
+      [by],
+    );
+  }
+  assert.deepEqual((await run(removeSecret('mill', 'vault'))).awaited, [{ key: 'token', setAt: null, setBy: null, usedBy }]);
 });

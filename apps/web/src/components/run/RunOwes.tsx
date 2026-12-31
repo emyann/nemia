@@ -13,7 +13,7 @@ import { MeaningTag, PendingButton } from '@/components/look';
 import { Moving, MovingGroup, useEmptied } from 'ui/parts';
 import { Body, Button, Label } from 'ui/ds';
 import { focusRing } from 'ui/ds/utils';
-import { factoryProgramsQuery } from '@/lib/api/factories';
+import { factoryProgramsQuery } from '@/lib/api/programs';
 import { skipDuty } from '@/lib/api/runs';
 import { namespaceOf } from '@/lib/factories';
 import { instantWhole } from 'ui/facts/instant';

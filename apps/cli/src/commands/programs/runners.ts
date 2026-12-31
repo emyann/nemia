@@ -1,11 +1,12 @@
 /**
- * The runners of `nemia programs`: what a factory's program printed, asked of the api through the objects' client. Standard output holds
+ * The runners of `nemia programs`: what a factory's program printed, and one started again, asked of the api through the objects' client.
+ * Of a log, standard output holds
  * the lines alone, so they can be piped; standard error says which start printed them, whether it still runs, the commands that read
  * the lines before and after them, and where those before are no longer kept.
  */
 import type { Args, ProgramCommand, ProgramLog } from 'objects';
 import { asked } from '../../objects.ts';
-import { textArg } from '../requests.ts';
+import { said, textArg } from '../requests.ts';
 import type { Runner } from '../runner.ts';
 
 /** The command that reads the same program's lines at the `place` a flag names, or its last ones, as many as were asked. */
@@ -51,5 +52,14 @@ const log: Runner = async (args) => {
   return 0;
 };
 
+/** `nemia programs restart`: the program started again, and where it stands now. */
+const restart: Runner = async (args) => {
+  const params = { namespace: textArg(args, 'factory') ?? '', name: textArg(args, 'program') ?? '' };
+  const { status } = await asked('programs restart', (client) => client.programs.restart({ params }));
+  const words = status?.message === undefined ? '' : `: ${status.message}`;
+  said([`${params.name} of ${params.namespace} is ${status?.phase ?? 'Pending'}${words}`]);
+  return 0;
+};
+
 /** Each command of the group by its name. */
-export const PROGRAM_RUNNERS: Readonly<Record<ProgramCommand, Runner>> = { 'programs log': log };
+export const PROGRAM_RUNNERS: Readonly<Record<ProgramCommand, Runner>> = { 'programs log': log, 'programs restart': restart };

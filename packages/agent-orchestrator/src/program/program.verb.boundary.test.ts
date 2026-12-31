@@ -5,7 +5,8 @@
  * under the store's default limit (`WF_MEMORY_LIMIT`); and on a host with no limit set, whose harness refuses a limited start as the
  * runtime's host backend does on a host that makes no scope, the program starts bare; and it goes before the steps and checks that wait
  * for memory (`PROGRAM_PRIORITY`). And, on the runtime's own program harness, a program finds what it kept in its state folder after a
- * restart and an upgrade, and one stopped on request runs again under its own id once declared again, by a daemon started since. A
+ * restart and an upgrade, and one stopped on request runs again under its own id once declared again, by a daemon started since; one
+ * started again holds the value its Secret has then, its process started once the one before it has ended. A
  * boundary test: the engine's stand-in has no pass that admits, and files an id twice.
  */
 import { secretsStandIn } from '../../test/promised.ts';
@@ -20,12 +21,16 @@ import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../config/root.store.ts';
 import { settingsOf, type Env } from '../config/config.store.ts';
 import { engineOf, EngineService, HARNESSES, storeAdmission, storeLimits } from '../runtime-client.ts';
-import { tokenDoorAt } from '../token/token.store.ts';
+import { sessionSecrets, tokenDoorAt } from '../token/token.store.ts';
+import { secretFiles } from '../secret/secret.store.ts';
+import { plantFactory } from '../../testing.ts';
+import { testPlace } from '../../place/memory/index.ts';
 import { asyncOps, type AsyncRunner } from '../../test/promised.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { PROGRAM_HARNESS, PROGRAM_RESOURCES } from './program.ts';
 import { CHECK_PRIORITY, MOMENTUM } from '../status/status.ts';
-import { declaredPrograms, programsBeat } from './program.verb.ts';
+import { declaredPrograms, programsBeat, programsOnce } from './program.verb.ts';
+import { programRestarted } from './restart.verb.ts';
 import { programsKept } from './record.store.ts';
 
 const GI = 2 ** 30;
@@ -90,8 +95,9 @@ const engineAt = (root: string, env: Env, h: AsyncRunner) => {
 /**
  * The runtime's own engine at `root` on its own program harness, whose programs are real processes.
  * @param root The store's root.
+ * @param secrets What answers a secret a task names, a stand-in's where left out.
  */
-const programEngine = (root: string) => {
+const programEngine = (root: string, secrets: NonNullable<Parameters<typeof RuntimeEngine.layer>[0]>['secrets'] = secretsStandIn) => {
   const env: Env = {
     ...process.env,
     WF_ROOT: root,
@@ -103,7 +109,7 @@ const programEngine = (root: string) => {
   };
   return engineOf(
     RuntimeEngine.layer({
-      secrets: secretsStandIn,
+      secrets,
       root: path.join(root, 'engine'),
       harnesses: { program: HARNESSES.program },
       defaultHarness: 'program',
@@ -320,3 +326,66 @@ test('a program stopped on request, then declared again to a daemon started sinc
   await beatOn(root, after, []);
   await phased(after, 'stopped');
 });
+
+test(
+  'a program started again holds the value its Secret has then, and starts only once the process before it has ended',
+  WAITED,
+  async (t) => {
+    const root = fs.realpathSync(scratch('wf-programs-restart-'));
+    const e = programEngine(root, sessionSecrets(root));
+    const kept = path.join(root, 'factories/mill/state/reader/kept');
+    const run = [
+      "trap '' TERM",
+      'before="$(cat "$STATE_DIRECTORY/pid" 2>/dev/null)"',
+      'if [ -n "$before" ] && kill -0 "$before" 2>/dev/null; then beside=beside; else beside=alone; fi',
+      'echo $$ > "$STATE_DIRECTORY/pid"',
+      'echo "$TOKEN $beside" >> "$STATE_DIRECTORY/kept"',
+      'while :; do sleep 0.1; done',
+    ].join('\n');
+    const env = { TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } };
+    const tree = path.join(root, 'factories/mill/tree');
+    fs.mkdirSync(tree, { recursive: true });
+    const programs = { reader: { run, writes: [], env } };
+    fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: [], hires: {}, programs }));
+    plantFactory(root, 'mill', JSON.stringify({ volumes: [], template: { source: root, version: '1.0.0', params: {} } }));
+    const { secrets } = secretFiles(root);
+    const over = <A, E>(program: Effect.Effect<A, E, any>) =>
+      Effect.runPromise(
+        program.pipe(
+          Effect.provide(EngineService.layer(e)),
+          Effect.provide(tokenDoorAt(root)),
+          Effect.provide(StoreRoot.layer(root)),
+          Effect.provide(testPlace().layer),
+        ) as Effect.Effect<A, E>,
+      );
+    const says = (count: number) =>
+      until(
+        t,
+        async () => {
+          await over(programsOnce());
+          await over(e.tick());
+          const lines = fs.existsSync(kept) ? fs.readFileSync(kept, 'utf8').trim().split('\n') : [];
+          return lines.length === count && lines;
+        },
+        () => `${count} lines kept`,
+        { everyMs: 100 },
+      );
+    secrets.set('mill', 'github', 'token', 'first', new Date().toISOString());
+    await says(1);
+    secrets.set('mill', 'github', 'token', 'second', new Date().toISOString());
+    const asked = await over(programRestarted(e, root, 'mill', 'reader', { kind: 'user', name: 'owner' }));
+    assert.equal(asked.status?.phase, 'Waiting');
+    assert.deepEqual(await says(2), ['first alone', 'second alone']);
+    const [task] = programsKept(root);
+    await over(e.stop(task?.id ?? ''));
+    await until(
+      t,
+      async () => {
+        await over(e.tick());
+        return (await over(e.view(task?.id ?? ''))).state.settled !== null;
+      },
+      () => 'the program stopped',
+      { everyMs: 100 },
+    );
+  },
+);

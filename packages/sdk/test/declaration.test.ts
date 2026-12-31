@@ -37,6 +37,12 @@ test('a program says it is shared where it was said to be, and nothing of it oth
   assert.equal('shared' in specOf(program({ name: 'keeper', description: 'Keeps.', shared: false })), false);
 });
 
+test('a program says the variables it is given, a text or a key of a Secret, and none where it names none', () => {
+  const env = { LEVEL: 'info', TOKEN: { valueFrom: { secretKeyRef: { name: 'tracker', key: 'token' } } } };
+  assert.deepEqual(specOf(program({ name: 'keeper', description: 'Keeps.', env })).env, env);
+  assert.equal('env' in specOf(program({ name: 'keeper', description: 'Keeps.', env: {} })), false);
+});
+
 test('a program that only listens says no writes', () => {
   const p = program({ name: 'teller', description: 'Tells.' });
   p.on('RunFailed', () => undefined);

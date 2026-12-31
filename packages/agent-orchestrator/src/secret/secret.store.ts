@@ -1,7 +1,7 @@
 /**
  * The files of a factory's Secrets, and the one module that knows them: a file a Secret, `<home>/secrets/<factory>/<name>`, its owner's
- * alone (0600, in folders 0700) and written whole, each key with its value and when it was set. A value is never in the keyspace, its log
- * or its watch, and it is not encrypted here: this door is the seam a keychain or a cipher takes the place of.
+ * alone (0600, in folders 0700) and written whole, each key with its value, when it was set and by whom. A value is never in the keyspace,
+ * its log or its watch, and it is not encrypted here: this door is the seam a keychain or a cipher takes the place of.
  *
  * An Effect service, `SecretDoor`, rooted as the other doors are. Every method answers names and times alone. One key's
  * value is read by `secretValueAt`, which answers the engine as it starts a session (`sessionSecrets`) and which nothing else calls.
@@ -23,11 +23,14 @@ import { movedKey } from './header-moved.ts';
 import { ENGINE_SECRET } from './reference.ts';
 import { secretValueRefusal, VALUE_REFUSED } from './value.ts';
 
-/** A key that has a value, and when it was set: what the store says of one. */
-export type SecretKeySet = { readonly name: string; readonly key: string; readonly setAt: string };
+/** A key that has a value, when it was set and by whom, null where the file does not say: what the store says of one. */
+export type SecretKeySet = { readonly name: string; readonly key: string; readonly setAt: string; readonly setBy: string | null };
 
-/** What a Secret's file holds: each key's value and when it was set. */
-const SecretFile = Schema.Record(Schema.String, Schema.Struct({ value: Schema.String, setAt: Schema.String }));
+/** What a Secret's file holds: each key's value, when it was set and by whom, which a file written before that was kept leaves out. */
+const SecretFile = Schema.Record(
+  Schema.String,
+  Schema.Struct({ value: Schema.String, setAt: Schema.String, setBy: Schema.optionalKey(Schema.String) }),
+);
 type SecretFile = typeof SecretFile.Type;
 
 /** The prefix of the names a write of a factory's Secrets is published under, for the loops that wait on one. */
@@ -112,7 +115,7 @@ const written = (home: string, factory: string, name: string, keys: SecretFile) 
 /** Each key set of one Secret, by its name. */
 const keysIn = (home: string, factory: string, name: string) =>
   Object.entries(readSecret(home, factory, name) ?? {})
-    .map(([key, { setAt }]) => ({ name, key, setAt }) satisfies SecretKeySet)
+    .map(([key, { setAt, setBy }]) => ({ name, key, setAt, setBy: setBy ?? null }) satisfies SecretKeySet)
     .sort((a, b) => (a.key < b.key ? -1 : 1));
 
 /**
@@ -141,10 +144,11 @@ export const secretFiles = (home: string) => ({
         },
       });
     },
-    /** One key's value set, or replaced, at `at`. */
-    set: (factory: string, name: string, key: string, value: string, at: string) => {
+    /** One key's value set, or replaced, at `at`, by `by` as an audit entry names them, none said where left out. */
+    set: (factory: string, name: string, key: string, value: string, at: string, by?: string) => {
       secretFiles(home).secrets.judged(factory, name, key, value);
-      written(home, factory, name, { ...readSecret(home, factory, name), [key]: { value, setAt: at } });
+      const kept = { value, setAt: at, ...(by === undefined ? {} : { setBy: by }) };
+      written(home, factory, name, { ...readSecret(home, factory, name), [key]: kept });
     },
     /** One key and its value removed: `NotFound` where it has none. */
     unset: (factory: string, name: string, key: string) => {
@@ -251,7 +255,7 @@ const secretsAt = (home: string) => {
   return {
     secrets: {
       ...door,
-      set: (factory, name, key, value, at) => said(factory, door.set(factory, name, key, value, at)),
+      set: (factory, name, key, value, at, by) => said(factory, door.set(factory, name, key, value, at, by)),
       unset: (factory, name, key) => said(factory, door.unset(factory, name, key)),
       remove: (factory, name) => said(factory, door.remove(factory, name)),
       removeAll: (factory) => said(factory, door.removeAll(factory)),

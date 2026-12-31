@@ -182,10 +182,12 @@ const InstallLines = (description: string) => Schema.Array(Schema.String).annota
  */
 const Installs = Schema.Struct({
   runs: InstallLines('What it runs on the machine that the factory did not: each carried file, program and step command new or changed.'),
-  roles: InstallLines('The roles and bindings it gives, new or changed: what it can do in Nemia.'),
+  roles: InstallLines(
+    "The roles and bindings it gives, new or changed: what it can do in Nemia. One that sets the factory's Secrets says so.",
+  ),
   servers: InstallLines('The MCP servers its sessions load that no session of the factory loaded.'),
   secrets: InstallLines(
-    'The keys of Secrets its steps and checks newly name, each as `<workflow>/<step>: secret <name>/<key> as <VARIABLE>`, a check named after its step.',
+    'The keys of Secrets its steps, checks and programs newly name, each as `<workflow>/<step>: secret <name>/<key> as <VARIABLE>`, a check named after its step, and a program as `program <name>`.',
   ),
   steps: InstallLines('The steps it adds, changes or removes, each as `<verb> <workflow>/<step>`.'),
   reads: InstallLines('The agents that read new text: of their own, or of a step they are hired into.'),
@@ -672,7 +674,8 @@ export const FactoryCreate = Schema.Struct({
   noTrust: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether to leave its places untrusted.' })),
   plan: Schema.optionalKey(
     Schema.String.annotate({
-      description: 'The digest the preview of a template a catalog lists printed: that template is made only by the plan previewed.',
+      description:
+        "The digest its preview printed: a template a catalog lists, or one that brings a role that sets the factory's Secrets, is made only by the plan previewed.",
     }),
   ),
 });
@@ -697,7 +700,7 @@ export const FactoryAddPlan = Schema.Struct({
   personOnly: Schema.optionalKey(
     Schema.Literal(true).annotate({
       description:
-        'True where only a person makes the factory, since the template runs code from a catalog nobody vouched for; absent otherwise.',
+        "True where only a person makes the factory, since the template runs code from a catalog nobody vouched for, or brings a role that sets the factory's Secrets; absent otherwise.",
     }),
   ),
   digest: Schema.String.annotate({ description: "The plan's digest." }),
@@ -818,7 +821,7 @@ export const FactoryUpgradePlan = Schema.Struct({
   personOnly: Schema.optionalKey(
     Schema.Literal(true).annotate({
       description:
-        'True where only a person files the upgrade, since it takes code to run from a catalog nobody vouched for; absent otherwise.',
+        "True where only a person files the upgrade, since it takes code to run from a catalog nobody vouched for, or brings a role that sets the factory's Secrets; absent otherwise.",
     }),
   ),
   unwalled: Unwalled,
@@ -840,8 +843,8 @@ export type FactoryUpgradePlan = typeof FactoryUpgradePlan.Type;
 /**
  * The preview of a hand-made factory's takeover by a template: what it keeps, the workflows added, dropped and kept, each hire changed,
  * the revisions policy before and after, the store's rules no longer read (their file, null where they hold no words), its runs waiting
- * or in flight and the policy they follow after, each card and schedule it would strand, and the settings it drops; with the plan's
- * digest and the adopt line.
+ * or in flight and the policy they follow after, each card and schedule it would strand, and the settings it drops; with what the
+ * template installs, whether only a person takes the factory over, the plan's digest and the adopt line.
  */
 export const FactoryAdoptPlan = Schema.Struct({
   kind: Schema.Literal('adopt').annotate({ description: 'Which preview this is: the takeover of a hand-made factory.' }),
@@ -898,6 +901,13 @@ export const FactoryAdoptPlan = Schema.Struct({
         'The settings the factory holds that the takeover drops: neither the template nor a workflow it will offer declares them.',
     }),
   }).annotate({ description: 'What the takeover changes of the factory.' }),
+  installs: Schema.optionalKey(Installs),
+  personOnly: Schema.optionalKey(
+    Schema.Literal(true).annotate({
+      description:
+        "True where only a person takes the factory over, since the template brings a role that sets the factory's Secrets; absent otherwise.",
+    }),
+  ),
   digest: Schema.String.annotate({ description: "The plan's digest." }),
   line: Schema.String.annotate({ description: "The line that adopts the factory, with the plan's digest." }),
 });

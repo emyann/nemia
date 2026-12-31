@@ -1,10 +1,11 @@
 /**
  * The secrets group's handlers (`objects`' `Api`): a factory's Secrets as objects in its namespace — a page of them, one — with which keys
- * are set, when, and which are awaited and by whom; a key's value set, or removed; and a Secret removed, answered with who still names it.
- * None answers a value, and no refusal repeats one. An agent's or a step's session is refused every write before it comes here
- * (`callJudged`). The reads and the writes are the package's (`src/secret/object.verb.ts`).
+ * are set, when and by whom, and which are awaited and by what; a key's value set, under the name an audit entry gives its caller, or
+ * removed; and a Secret removed, answered with who still names it. None answers a value, and no refusal repeats one. An agent's or a step's
+ * session is refused every write before it comes here (`callJudged`). The reads and the writes are the package's
+ * (`src/secret/object.verb.ts`).
  */
-import { removeSecret, secretObject, secretObjects, secretTable, setSecretKey, unsetSecretKey } from 'agent-orchestrator';
+import { removeSecret, reviewOf, secretObject, secretObjects, secretTable, setSecretKey, unsetSecretKey } from 'agent-orchestrator';
 import { Api, DRY_RUN_ALL } from 'objects';
 import { listed } from '../../definitions/served.ts';
 import { readsBounded } from '../../objects/answer-bound.ts';
@@ -42,7 +43,9 @@ export const secretsHandlers = readsBounded(Api, 'secrets', (handlers) =>
     .handle('setKey', ({ params: { namespace, name, key }, payload: { value }, query }) =>
       answeredWrite((s) => {
         factoryNamed(routeOf('PUT', namespace, name, key), namespace, 'params.namespace');
-        return s.inRequest(setSecretKey({ factory: namespace, name, key, value }, query.dryRun === DRY_RUN_ALL));
+        return s.inRequest(
+          setSecretKey({ factory: namespace, name, key, value }, query.dryRun === DRY_RUN_ALL, reviewOf(s.caller).status.userInfo.username),
+        );
       }),
     )
     .handle('unsetKey', ({ params: { namespace, name, key } }) =>

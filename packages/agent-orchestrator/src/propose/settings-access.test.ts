@@ -24,6 +24,7 @@ const render = (files: Record<string, string>, programs: Record<string, string> 
 
 const AGENT = 'workflows/agents/writer.md';
 const ROLE = 'roles/writer/role.yaml';
+const keyOf = (key: string) => ({ valueFrom: { secretKeyRef: { name: 'vault', key } } });
 
 describe('what filled files let through and run, before against after', () => {
   for (const [what, before, after, access, said] of [
@@ -156,6 +157,13 @@ describe('what filled files let through and run, before against after', () => {
       ['program land: its run command changes'],
     ],
     ["a role's file changed", render({ [ROLE]: 'rules: []' }), render({ [ROLE]: 'rules: [x]' }), 'widens', [`role file ${ROLE} changes`]],
+    [
+      'a program that newly names a key of a Secret, a line of its own',
+      render({}, { land: JSON.stringify({ run: 'node a.ts', env: { OLD: keyOf('old') } }) }),
+      render({}, { land: JSON.stringify({ run: 'node a.ts', env: { OLD: keyOf('old'), NEW: keyOf('new') } }) }),
+      'widens',
+      ['program land: its run command changes', 'program land: secret vault/new as NEW'],
+    ],
     [
       'a template that did not render and does now, all it brings said',
       { steps: new Map() },

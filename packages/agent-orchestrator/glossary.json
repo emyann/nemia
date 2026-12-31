@@ -1210,16 +1210,20 @@
     },
     {
       "term": "Program",
-      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, or once for several (a shared program), as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) that runs on the host, outside the wall, and is restarted by the runtime when it ends; it writes the conditions its `writes:` names, in the states its `states:` gives for each, where it declares any, and says in its `listens:` which lifecycle events it listens to, which delivers and grants nothing (`packages/agent-orchestrator/src/template/listens.ts`). It keeps its own files in its state folder, `STATE_DIRECTORY`, which outlives a restart and an upgrade (`packages/agent-orchestrator/src/program/state.store.ts`). Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`); what it printed is read by `nemia programs log`, a page at a time."
+      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, or once for several (a shared program), as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) that runs on the host, outside the wall, and is restarted by the runtime when it ends; it writes the conditions its `writes:` names, in the states its `states:` gives for each, where it declares any, and says in its `listens:` which lifecycle events it listens to, which delivers and grants nothing (`packages/agent-orchestrator/src/template/listens.ts`). It keeps its own files in its state folder, `STATE_DIRECTORY`, which outlives a restart and an upgrade (`packages/agent-orchestrator/src/program/state.store.ts`). Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`); what it printed is read by `nemia programs log`, a page at a time. Its `env` gives its process variables, plain or keys of the factory's Secrets, whose values that process alone holds; it is not filed while one has no value."
     },
     {
       "term": "Program phase",
-      "meaning": "where a factory's program runs: not filed yet (`Pending`), filed and its turn not come (`Waiting`), `Running`, or settled by the runtime (`Down`) (`programStatus`, `packages/agent-orchestrator/src/program/program.ts`). A run that waits on a condition is judged on it, so the informer reads it again before it serves one.",
+      "meaning": "where a factory's program runs: not filed yet (`Pending`), waiting for its turn, for a Secret's value or to start again (`Waiting`), `Running`, or settled by the runtime (`Down`) (`programStatus`, `packages/agent-orchestrator/src/program/program.ts`). A run that waits on a condition is judged on it, so the informer reads it again before it serves one.",
       "type": "ProgramPhase",
       "lifecycle": {
         "is": "not-a-lifecycle",
         "why": "read off the engine's task at each look, never written down"
       }
+    },
+    {
+      "term": "Program restart",
+      "meaning": "a program started again on a person's ask (`nemia programs restart`, `POST /api/namespaces/<namespace>/programs/<name>/restart`): its task is stopped, or forgotten where it is down (`programRestart`, `packages/agent-orchestrator/src/program/program.ts`), and the programs' controller files it again once its process has ended, with the values its Secrets hold then. One that would not start again is refused, not stopped, and one that factories share takes a role over every factory (`packages/agent-orchestrator/src/program/restart.verb.ts`)."
     },
     {
       "term": "Program listen",

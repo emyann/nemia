@@ -550,6 +550,7 @@ export { StepBringer } from './script-gone/script-gone.store.ts';
 export { volumeList, volumeObject } from './factory/object/volume.verb.ts';
 export { programList, programObject } from './factory/object/program.verb.ts';
 export { programLog } from './factory/object/program-log.verb.ts';
+export { programRestarted } from './program/restart.verb.ts';
 export { daemonLog, DaemonLogHost } from './daemon/log.verb.ts';
 export { eventKept, eventList, eventObject } from './event-object/event.verb.ts';
 export { eventOf } from './event-object/event.ts';

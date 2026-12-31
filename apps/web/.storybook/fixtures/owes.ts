@@ -4,7 +4,7 @@
  * teardown, late or held by no program.
  */
 import type { Program, RunTeardown, SetupDuty, TeardownDuty } from 'objects';
-import { factoryProgramsQuery } from '../../src/lib/api/factories';
+import { factoryProgramsQuery } from '../../src/lib/api/programs';
 import type { RunDetail } from '../../src/lib/runView';
 import { FACTORY, seeded } from './proposals';
 import { FAILED, IN_FLIGHT, MERGED } from './runPage';

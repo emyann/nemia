@@ -38,7 +38,7 @@ import { catalogTrust, templateRead, templateTaken, trustedMoves } from './from-
 import { planAskedOf } from '../upgrade/plan-asked.ts';
 import { previewWords } from '../upgrade/words-given.ts';
 import { addCall, otherTemplateFixes, previewFixes, settingFixes } from '../../fixes/index.ts';
-import { installedBy, runsOrGiven, type Installed } from '../upgrade/installed.ts';
+import { givesSecretsWrite, installedBy, type Installed } from '../upgrade/installed.ts';
 import { addPlanDigest } from '../../adopt/adopt.store.ts';
 import { BuiltinTemplates } from '../../template/door/templates.store.ts';
 import { builtinPlace, catalogNamed, isBuiltinSource, nameOfSource } from '../../template/door/templates.ts';
@@ -883,19 +883,19 @@ const addLine = (name: string, given: string, args: Args, last: readonly string[
     .join(' ')}`;
 
 /**
- * The refusal of an add of `name` from the catalog's template `given` with no plan, or the plan `plan` of another: its way out is the
- * preview.
+ * The refusal of an add of `name` from the template `given` with no plan, or the plan `plan` of another: its way out is the preview.
+ * `setsSecrets` says that the template brings a role that sets the factory's Secrets.
  */
-const addRefused = (name: string, given: string, plan: string | undefined) => {
+const addRefused = (name: string, given: string, plan: string | undefined, setsSecrets: boolean) => {
   const remedies = previewFixes({ factory: name, call: addCall(name, given) });
   const details = { kind: 'Factory', name, remedies } as const;
   return plan === undefined
     ? new Invalid({
-        message: `${given} comes from a catalog's repository and brings code the factory's steps run, so it is made only by a plan a person previewed. Nothing was filed.`,
+        message: `${given} ${setsSecrets ? `brings a role that sets ${name}'s Secrets` : "comes from a catalog's repository and brings code the factory's steps run"}, so it is made only by a plan a person previewed. Nothing was filed.`,
         details,
       })
     : new Conflicted({
-        message: `--plan ${plan} is not the plan of ${name} now: the catalog's commit, the template or its settings changed since it was previewed. Nothing was filed.`,
+        message: `--plan ${plan} is not the plan of ${name} now: the template or its settings changed since it was previewed. Nothing was filed.`,
         details,
       });
 };
@@ -905,9 +905,9 @@ const addRefused = (name: string, given: string, plan: string | undefined) => {
  * (`startedFor`), attached as an upgrade's `--add-on` attaches them, and with `--set`'s settings, after those the starting add-ons give
  * and those its first writable volume sets (`originSetsAt`), so a person's own win. Refused, before anything is written: the volumes
  * (`volumesGiven`); a template that does not pass its check, a setting not declared, of the wrong type or required and not given,
- * and what the render refuses (`Invalid`, every one at once); a template a catalog lists with no `--plan` (`Invalid`) or the plan of
- * another (`Conflict`), each with the preview as its way out; then as `addFactory` refuses. Under `--dry-run` it writes nothing and
- * answers the preview (`AddPlanned`).
+ * and what the render refuses (`Invalid`, every one at once); a template a catalog lists, or one that brings a role that sets the
+ * factory's Secrets, with no `--plan` (`Invalid`) or the plan of another (`Conflict`), each with the preview as its way out; then as
+ * `addFactory` refuses. Under `--dry-run` it writes nothing and answers the preview (`AddPlanned`).
  */
 const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   const name = textOf(args, 'name') ?? '';
@@ -930,10 +930,11 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   } satisfies FactoryTemplate;
   const trust = at.from === undefined ? null : yield* catalogTrust(at.from);
   const digest = addPlanDigest(name, read, template);
-  const asked = planAskedOf({ write: 'add', catalog: at.from !== undefined, trust, runs: false, otherwise: false });
   const installs = installsOfAdd(read);
+  const setsSecrets = givesSecretsWrite(installs);
+  const asked = planAskedOf({ write: 'add', catalog: at.from !== undefined, trust, runs: false, setsSecrets, otherwise: false });
   const moves = yield* trustedMoves(addOnMoves([], addOns), addOns);
-  const personOnly = movesPersonOnly(moves, addOns, runsOrGiven(installs), { from: at.from, trust });
+  const personOnly = movesPersonOnly(moves, addOns, installs, { from: at.from, trust });
   if (args.dryRun === DRY_RUN_ALL)
     return {
       kind: 'add',
@@ -946,7 +947,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
       line: addLine(name, given, args, asked ? ['--plan', digest] : []),
     } satisfies AddPlanned;
   yield* filedByAPerson(personOnly, name, 'Nothing was filed.');
-  if (asked && textOf(args, 'plan') !== digest) return yield* Effect.fail(addRefused(name, given, textOf(args, 'plan')));
+  if (asked && textOf(args, 'plan') !== digest) return yield* Effect.fail(addRefused(name, given, textOf(args, 'plan'), setsSecrets));
   const tree = treeDir(home, name);
   yield* cloned(clonesOf(volumes), name);
   yield* writableRooted(volumes, 'Nothing was filed.');

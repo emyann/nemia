@@ -380,15 +380,15 @@ export const programsOnce = Effect.fn('programsOnce')(function* () {
 
 /**
  * The task a reader finds a declared program under, off the controller's record: the one that serves it, or else the one that ran it before
- * and has not ended its work for the factory (`ahead`), or else its own id, under which no task is filed yet, or a shared one that does
- * not serve the factory (`without`). The record's id is not the reader's own where the controller filed it from another environment (an api
- * started with `--no-tick` beside the daemon).
+ * and has not ended its work for the factory (`ahead`), or else its own id: that of its own task, not filed yet, or of a shared one that
+ * does not serve the factory, filed or not (`without`). The record's id is not the reader's own where the controller
+ * filed it from another environment (an api started with `--no-tick` beside the daemon).
  */
 const taskOf = (kept: readonly KeptProgram[], d: Declared) => {
   const of = (named: 'factories' | 'leaving') => kept.find((one) => one.program === d.name && one[named].includes(d.factory));
   const serving = of('factories');
   const found = serving ?? of('leaving');
-  const without = serving === undefined && (found === undefined || found.id === d.id) && kept.some((one) => one.id === d.id && one.shared);
+  const without = serving === undefined && d.carried !== undefined && (found === undefined || found.id === d.id);
   return {
     id: found?.id ?? d.id,
     shared: found?.shared ?? d.carried !== undefined,

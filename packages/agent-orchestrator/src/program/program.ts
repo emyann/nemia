@@ -224,7 +224,8 @@ export const programWaitsOn = (id: string) =>
   }) satisfies ProgramStatus;
 
 /**
- * Where a program stands while the shared task that is to run it does not serve its factory: Waiting, saying where the reason is read.
+ * Where a program stands while the shared task that is to run it does not serve its factory, whether or not it is filed: Waiting,
+ * saying where the reason is read.
  * @param id The shared task.
  */
 export const programServedLater = (id: string) =>

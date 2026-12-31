@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Schema } from 'effect';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 
 /**
@@ -34,7 +35,7 @@ const recordFile = (home: string) => path.join(home, 'programs.json');
  */
 export const programsRecorded = (home: string) => {
   try {
-    return Schema.decodeUnknownSync(RecordSchema)(fs.readFileSync(recordFile(home), 'utf8'));
+    return Schema.decodeUnknownSync(RecordSchema)(fileReads.readFileSync(recordFile(home), 'utf8'));
   } catch {
     return [];
   }

@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import type { ProgramServing } from 'objects';
@@ -18,6 +18,7 @@ import { engineOf, EngineService } from '../runtime-client.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 import { declaredPrograms, programsBeat, standingOf } from './program.verb.ts';
+import { fileReadsMemo, lookOpened, readingIn } from '../file-reads/file-reads.store.ts';
 import { programsKept } from './record.store.ts';
 import { sharedCarried, sharedDir } from './serving.store.ts';
 import { programStateDir } from './state.store.ts';
@@ -137,6 +138,7 @@ test('a factory whose state folder cannot be made is left out alone, at the firs
   const healPress = broken('press');
   assert.deepEqual((await beat(listed('press'))).file, [], 'a task no factory is ready for is not filed');
   assert.equal(stand.specs.length, 0);
+  assert.deepEqual(await phases(listed('press')), [['press', 'Waiting']], 'one that no task was filed for says to read why');
   await beat(listed('mill'), listed('press'));
   const id = lastFiled(stand);
   assert.deepEqual([names(id), servedBy('mill'), servedBy('press')], [['mill'], id, undefined]);
@@ -158,6 +160,18 @@ test('a factory whose state folder cannot be made is left out alone, at the firs
   healYard();
   await beat(listed('press'), listed('yard'));
   assert.deepEqual([names(id), stand.specs.length, stand.stopped], [['press', 'yard'], 1, []]);
+});
+
+test('one request reads the record of the programs once, however many programs it answers', async () => {
+  const { root, listed, beat } = world();
+  await beat(listed('mill'), listed('press'));
+  const read = vi.spyOn(fs, 'readFileSync');
+  readingIn(lookOpened({ memo: fileReadsMemo(), look: undefined }), () => {
+    for (const _ of [1, 2, 3]) assert.equal(programsKept(root).length, 1);
+  });
+  const reads = read.mock.calls.filter(([file]) => file === path.join(root, 'programs.json')).length;
+  read.mockRestore();
+  assert.equal(reads, 1);
 });
 
 test('a factory whose carried files changed is served by a task of its own once the shared one says it left, and joins it again after', async () => {

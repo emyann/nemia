@@ -22,6 +22,6 @@ spec:
       disallowedTools:
         - { path: fences/every-agent.deny.yaml }
         # gh whole, which writes a pull request, an issue or a repository as the machine's account: GitHub is read through its server. It
-        # stays while a token in the daemon's environment reaches a session, which the wall passes on.
+        # stays while a sign-in of the machine's or a token let through by name can reach a session.
         - Bash(gh)
         - Bash(gh:*)

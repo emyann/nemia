@@ -272,7 +272,7 @@ read in place; going back is refused past the oldest release that reads it, whic
 to its own release's floor as it takes the store, never lowering it (`src/release/floor.ts`). An archive install's daemon asks for the
 newest release every six hours unless `NEMIA_RELEASE_CHECK=off` (`src/release/check.verb.ts`), which `nemia version` and the board say.
 The daemon, however started, loads the person's own sign-in token from its 0600 file (`nemia claude-token set`, `loadClaudeToken`,
-`src/sign-in/`) into the environment its sessions inherit where none is set; it never sends, logs or serves it, and warns once of one
+`src/sign-in/`) into its environment, which that harness's sessions inherit it from, where none is set; it never sends, logs or serves it, and warns once of one
 near or past its year, read off the file's write time alone. A factory's
 repository named by its git URL is cloned under the store's `clones/<host>/<path>` by the place's `clone`, at `nemia factory add` and `apply`, typed on the
 daemon's machine or sent to its api (`factories.create`), and made again by a daemon sweep when its folder is gone (`src/factory/clones/`), with the machine's own git credentials: Nemia holds none.
@@ -317,6 +317,14 @@ collector: the orchestrator hands the runtime the endpoint (`engine(env)`), with
 `task`, and the filing's trace context, and a command none (`agent-runtime/src/harness/telemetry.ts`, `test/telemetry.test.ts`). A test's seat drops the address
 (`agent-orchestrator/test/ambient.ts`, the api's `test/harness.ts`, the e2e's `apiEnvOf`), and a step's own probe is pointed at a
 throwaway collector by name (`tools/observe/README.md`, *Point the daemon at it*).
+
+**What a run gets of the daemon's environment** is an allow list, and the runtime owns it: a process started for a task gets the basics any
+program needs, what its harness signs in by (`HarnessDeclaration.inherits`) and the names the engine was told to let through
+(`EngineOptions.inherits`), never the rest (`inheritedEnv`, `agent-runtime/src/harness/inherited-env.ts`, proved by
+`contracts/inherited-env.contract.ts`). The orchestrator names more: Nemia's own three and those the machine's owner lists in
+`NEMIA_PASS_ENV` (`namesPassed`, `src/pass-env/pass-env.ts`, proved by `contracts/pass-env.contract.ts`). It gives a need's check the same
+environment, and the doctor's `environment` piece says, by name, what stays behind. A factory names none: a value of its own is written in a
+step's, a check's or a program's `env:`, and a token in a Secret.
 
 **The feed** is the orchestrator's, each line written once, by the daemon but for a proposal's: `emitFeed` (`src/feed/feed.verb.ts`) appends a run's line to
 the `feed` table of the keyspace — and the store's, its pause put or lifted (`{at, store: 'store', word: 'store paused' | 'store resumed', note}`, a put with `by` and `why` where the pause's file says them, offered

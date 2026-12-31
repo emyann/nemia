@@ -220,6 +220,21 @@ and git pushes over SSH. The GitHub CLI opens the pull request, so you still nee
 [A repository by its URL](/docs/machine/#a-repository-by-its-url) explains how the daemon clones and maintains a repository given by its
 URL.
 
+### What a run gets of the server's environment
+
+A session, a check, a command and a program don't inherit the server's environment. Each gets what any program needs, such as `PATH`,
+`HOME`, the locale and the proxy, and its harness's own sign-in. A proxy address that contains a password is passed on as it is.
+
+Put a token in a [Secret](/docs/secrets/), and name it where it's used. For any other variable, such as `JAVA_HOME`, set it in the
+service's environment and allow its name:
+
+```bash
+nemia service install --env JAVA_HOME=/opt/java --env NEMIA_PASS_ENV=JAVA_HOME
+```
+
+Each command writes the service's environment again, so include its other settings. Separate several names with commas. A name you
+allow reaches every run of every factory on the server, so never allow a token. `nemia doctor` lists the variables that no run gets.
+
 ## 6. The laptop
 
 Install Nemia on your laptop as a client of the server. The laptop must be on the same tailnet:

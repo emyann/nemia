@@ -18,8 +18,8 @@ claude:
       - CronCreate
       - CronDelete
       - RemoteTrigger
-      # A push. The wall leaves the network open and lets a credential through: a session is given the daemon's environment and the person's
-      # git configuration, either of which may hold a token, and on macOS the keychain and the ssh agent answer it.
+      # A push. The wall leaves the network open and lets a credential through: a session reads the person's git
+      # configuration, which may hold a token, and is given each Secret its step names and each variable `NEMIA_PASS_ENV` lists.
       - Bash(git push)
       - Bash(git push:*)
       # A kill by name. On Linux and WSL2 the wall gives a session a process namespace of its own; on macOS it gives none, so a kill reaches

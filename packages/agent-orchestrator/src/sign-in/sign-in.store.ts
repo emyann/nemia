@@ -25,7 +25,7 @@ const capitalHarness = `${DEFAULT_HARNESS.charAt(0).toUpperCase()}${DEFAULT_HARN
 /** The command that prints the token to keep, as a person types it: the default harness's, as the runtime names it. */
 export const TOKEN_MAKER = DEFAULT_SIGN_IN.maker;
 
-/** The variable the default harness signs in with, which the daemon's sessions inherit, as the runtime names it. */
+/** The variable the default harness signs in with, which its sessions, and no check or program, inherit, as the runtime names it. */
 export const TOKEN_VARIABLE = DEFAULT_SIGN_IN.variable;
 
 /**
@@ -168,7 +168,7 @@ export type ClaudeTokenLoad = 'loaded' | 'given' | 'none';
 
 /**
  * Sets the harness's variable (`TOKEN_VARIABLE`) in `env` from the token file of `env`'s store (`WF_ROOT`) where it is unset or empty, as
- * the daemon does at its start: the process's own environment, which every session it starts inherits. Refused (`Invalid`, exit 2) where
+ * the daemon does at its start: the process's own environment, which its sessions inherit the variable from. Refused (`Invalid`, exit 2) where
  * the file's mode lets its group or others read or write it, naming `chmod 600 <file>`, and where it holds no token.
  * @param env The environment to set the variable in, whose `WF_ROOT` names the store.
  * @param root The store's root; the one `env` names where not given.

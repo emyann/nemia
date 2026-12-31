@@ -424,6 +424,23 @@ rm "$S"/node_modules; git worktree remove "$S"
   install, where the machine cannot make a wall; they refuse nothing, so the order is still yours to hold.
 - **Never touch the main checkout** (npm, git, a file) while a landing is checking in it.
 
+### An upgrade that closes the server's environment to runs
+
+From this release a run no longer inherits the daemon's environment (`packages/agent-orchestrator/README.md`, *What a run gets of the
+daemon's environment*). **Before the upgrade**, since the release before cannot say it:
+
+1. List the names the daemon holds, never their values: `tr '\0' '\n' < /proc/<pid>/environ | cut -d= -f1 | sort`, the pid as
+   `nemia service status` says it.
+2. Each token a step, a check or a program uses (`GITHUB_TOKEN`, `GH_TOKEN`, `NPM_TOKEN`): `nemia factory secret set <factory> <secret>
+   <key>`, and name it in the `env:` of what uses it.
+3. Each other variable a run needs (`JAVA_HOME`, a moved toolchain folder): add its name to `NEMIA_PASS_ENV`, by `nemia service install
+   --env NEMIA_PASS_ENV=<names>` with the unit's other `--env`. The release before ignores it.
+4. An install that needs a token has `NEMIA_PASS_ENV` alone for now, which gives it to every run.
+
+A sign-in kept in a file under the user's home (`gh auth login`, Codex's) is read as before, and `CLAUDE_CODE_OAUTH_TOKEN` still reaches
+Claude Code's sessions, but no check or program. **After it**, `nemia upgrade` prints the doctor's `environment` piece where a token stays
+behind: move it, then take it out of the unit. A job at work keeps the environment it started with, and each program is started again once.
+
 ### A harness update
 
 The Claude Code the sessions run on is the Agent SDK's, pinned exactly in `packages/agent-runtime/package.json`

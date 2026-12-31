@@ -68,7 +68,7 @@ const folderRoot = (dir: string, heldIn: SkillHeldIn) => ({ path: dir, heldIn, a
  * @param home The store's root.
  * @param run The run.
  */
-export function originRootsOf(home: string, run: Run) {
+function originRootsOf(home: string, run: Run) {
   const library = libraryRootOf({ home });
   const roots: SkillPlace[] = [
     ...homeRootsOf(home, run),

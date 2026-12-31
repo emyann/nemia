@@ -8,6 +8,9 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { inspect } from 'node:util';
 import { exploreOrders } from '@emyann/tsverify/lifecycle';
+import type { Nemia } from '@nemia/sdk';
+import { slotFor } from '../programs/github/github.ts';
+import { type Here, within } from '../programs/landing/here.ts';
 import { inTurn } from '../programs/landing/in-turn.ts';
 import type { ServedRun } from '../programs/landing/served.ts';
 import { slotAmong } from '../programs/landing/slot.ts';
@@ -16,6 +19,10 @@ import { served } from './land.ts';
 /** A run whose land step waits, started at the minute `at`. */
 const waiting = (id: string, at: string) =>
   served(id, { repo: '/r', workspace: null, startedAt: `2026-01-01T00:${at}:00Z` }) as unknown as ServedRun;
+
+/** Where a hook of `factory` works, that runs no command. */
+const hookOf = (factory: string) =>
+  ({ cwd: '/r', signal: new AbortController().signal, nemia: {} as Nemia, factory, log: () => {} }) satisfies Here;
 
 /** What a world's invariants found broken, by the thing it holds, so a planted bug is told by what broke. */
 type Broken = ('slot' | 'base' | 'checkout')[];
@@ -71,7 +78,7 @@ const merges = (bug: Bug, broken: Broken = []) =>
         if (base !== judged) moved.push(run);
         await github.merge();
       };
-      return await (bug === 'no lock' ? work() : inTurn({ kind: 'base', of: 'main' }, work));
+      return await (bug === 'no lock' ? work() : within(hookOf('mill'), () => inTurn({ kind: 'base', of: 'main' }, work)));
     };
     return {
       actors: { first: () => land('r-1'), second: () => land('r-2') },
@@ -98,7 +105,7 @@ const checkouts = (bug: Bug, broken: Broken = []) =>
         await git.commit();
         writing -= 1;
       };
-      return await (bug === 'no lock' ? work() : inTurn({ kind: 'checkout', of: '/r' }, work, order));
+      return await (bug === 'no lock' ? work() : within(hookOf('mill'), () => inTurn({ kind: 'checkout', of: '/r' }, work, order)));
     };
     return {
       actors: { second: () => land('2'), first: () => land('1') },
@@ -134,4 +141,25 @@ test('in every order tried one run holds the slot, no run merges on a base moved
   await slots('none');
   await merges('none');
   await checkouts('none');
+});
+
+test('each factory of one process has a slot and locks of its own: what one holds, another takes', async () => {
+  const of = (factory: string, run: ServedRun) => ({
+    factory,
+    nemia: { request: () => Promise.resolve({ items: [run], metadata: {} }) } as unknown as Nemia,
+  });
+  const [older, younger] = [waiting('r-1', '01'), waiting('r-2', '02')];
+  const [mill, loom] = [of('mill', older), of('loom', younger)];
+  assert.equal(await slotFor(mill).take(older), null);
+  assert.equal(await slotFor(loom).take(younger), null);
+  assert.equal(slotFor(mill), slotFor(mill), 'the runs of one factory ask for one slot');
+
+  const order: string[] = [];
+  let ends = () => {};
+  const held = within(hookOf('mill'), () => inTurn({ kind: 'base', of: 'main' }, () => new Promise<void>((resolve) => (ends = resolve))));
+  const next = within(hookOf('mill'), () => inTurn({ kind: 'base', of: 'main' }, async () => void order.push('mill')));
+  await within(hookOf('loom'), () => inTurn({ kind: 'base', of: 'main' }, async () => void order.push('loom')));
+  ends();
+  await Promise.all([held, next]);
+  assert.deepEqual(order, ['loom', 'mill']);
 });

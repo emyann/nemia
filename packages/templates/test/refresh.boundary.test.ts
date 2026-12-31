@@ -38,7 +38,8 @@ import {
 } from './land.ts';
 import { SEND_BACKS as SENT_BACKS } from '../programs/landing/land-write.ts';
 import type { Nemia } from '@nemia/sdk';
-import { run as started, within } from '../programs/landing/command.ts';
+import { run as started } from '../programs/landing/command.ts';
+import { within } from '../programs/landing/here.ts';
 import { forwarded } from '../programs/landing/send-back.ts';
 
 /** What a pass did. */
@@ -239,7 +240,7 @@ test('the checkout is asked how it stands without entering a repository inside i
   fs.appendFileSync(path.join(nested, '.git', 'config'), `${configured}${filter}`);
   fs.writeFileSync(path.join(nested, '.git', 'info', 'attributes'), '* filter=planted\n');
   fs.writeFileSync(path.join(nested, 'x'), 'y\n');
-  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f' };
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => {} };
   const said = await within(at, async () => await forwarded(w.repo, 'main'));
   assert.ok(said.includes('is fast-forwarded to'));
   assert.ok(!fs.existsSync(ran), 'nothing its configuration names ran');
@@ -336,7 +337,7 @@ test("REFUSED: a fetch while the remote's branches are a link to the repository'
   fs.symlinkSync(path.join(w.repo, '.git', 'refs', 'heads'), remote);
   const r = turn(w, given(commands(w).cut));
   assert.ok(`${r.err}${JSON.stringify(r.written)}`.includes(remote), `the link is named: ${r.err}${JSON.stringify(r.written)}`);
-  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f' };
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => undefined };
   assert.ok((await within(at, async () => await forwarded(w.repo, 'main'))).includes(remote));
   assert.deepEqual([tipIn(w.repo, 'main'), tipIn(w.bare, RESULT), fs.existsSync(w.marker)], [base, w.runs[RUN].tip, false]);
 });
@@ -344,7 +345,7 @@ test("REFUSED: a fetch while the remote's branches are a link to the repository'
 test('git started here packs no branch when it tidies up, by either way it has to, whatever the repository asks', async () => {
   const w = world('held');
   for (const key of ['gc.packRefs', 'maintenance.pack-refs.enabled']) gitIn(w.repo, 'config', key, 'true');
-  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f' };
+  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => undefined };
   for (const tidy of [['gc'], ['maintenance', 'run']]) {
     const ran = await within(at, async () => await started('git', [...tidy, '--quiet']));
     assert.equal(ran.status, 0, ran.err);

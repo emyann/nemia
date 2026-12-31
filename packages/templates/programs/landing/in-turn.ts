@@ -7,9 +7,11 @@
  * - `checkout`: the repository's own checkout, which a landing brings up or merges in.
  * - `base`: the base branch, from the moment a landing reads it to its merge.
  *
- * They are taken in that order from the bottom up: whoever holds one of the first three may take `repository`, whoever holds `base` may
- * take `checkout` or `repository`, and `base` is taken holding none, so no two wait on each other.
+ * Each is held among the hooks of one factory: two factories on one repository meet as two programs do, in git's own locks, so one that
+ * hangs holds up no other. They are taken in that order from the bottom up: whoever holds one of the first three may take `repository`,
+ * whoever holds `base` may take `checkout` or `repository`, and `base` is taken holding none, so no two wait on each other.
  */
+import { here } from './here.ts';
 
 /** What is waited for, and by whom: the least `order` goes first, then who came first. */
 type Waiting = { readonly order: string; readonly go: () => void };
@@ -26,7 +28,7 @@ export type Lock = { readonly kind: 'repository' | 'tree' | 'checkout' | 'base';
  * @param order Where the caller stands among those who wait, the least first; those who say nothing go in the order they came.
  */
 export const inTurn = async <T>({ kind, of }: Lock, work: () => Promise<T>, order = '') => {
-  const key = `${kind} ${of}`;
+  const key = `${here().factory} ${kind} ${of}`;
   const waiting = held.get(key);
   if (waiting === undefined) held.set(key, []);
   else

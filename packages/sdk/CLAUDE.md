@@ -8,6 +8,8 @@ program's own token, and no package of ours imports it but the api's tests, whic
 - `src/index.ts` is what a program imports (`program`, `NemiaError` and the types); `src/run.ts` is what a built program starts by, which the build links in.
 - `src/asks.ts` and `src/events.ts` decide, each proved by its contract (`contracts/`): which waiting question is asked next and what its
   settled call writes, and where the place in the events may move.
+- `src/serving.ts` starts the two loops below for each factory the program serves, one or, for a shared program,
+  those its folder names (`RUNTIME_DIRECTORY`); which it starts and which it leaves is proved (`contracts/serving.contract.ts`).
 - `src/answering.ts` and `src/hearing.ts` are the two loops around them, `src/place.ts` the one writer of the state folder's
   `events.json`, `src/api.ts` the one file that calls `fetch`.
 - `src/build.ts` (`nemia-sdk build`) writes a program's bundle and its `program.yaml`, so the document says what the hooks do.
@@ -30,8 +32,11 @@ program's own token, and no package of ours imports it but the api's tests, whic
 - **A settled answer is not asked again for the same try, unless the condition says `revisit`.** The hook is then asked again while the
   step stands `Checking`, `AwaitingCondition` or `CheckFailed` on that try, and an `Unknown` it answers replaces the settled answer, so the step's check is
   made again. A hook that revisits reads `was` first: it is called with a `True` in place too.
-- **A setting that changes starts the factory's programs again**, whether they read it or not: the change is a new generation of the
-  factory, which each program's task id holds (`programTaskId`, in the orchestrator). A hook must bear being stopped and called again.
+- **A setting that changes starts the factory's own programs again**, whether they read it or not: the change is a new generation of the
+  factory, which each program's task id holds (`programTaskId`, in the orchestrator). A hook must bear being stopped and called again. A
+  shared program goes on: its next call reads the new value.
+- **Nothing here may keep one factory's state where another reads it**: what a loop knows is on its `Working`, made anew for each factory,
+  and no module of `src/` holds a variable. A line about a factory goes through its `log`, which opens it with the factory's name.
 - **A hook that throws is called again, more slowly each time, and writes nothing.** The run says only that it waits; the reason is in
   the program's log (`nemia programs log <factory> <program>`).
 - **The README's programs are compiled and built by the tests** (`test/readme.ts`): change an example there and run `build.boundary` and

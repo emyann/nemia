@@ -19,7 +19,10 @@ import { EngineService, type Engine } from '../src/runtime-client.ts';
 /** A controller on a steered clock of its own, over a store that records one program filed, and how many beats asked the engine of it. */
 function controlled(t: TestContext) {
   const root = scratch('wf-program-controller-');
-  fs.writeFileSync(path.join(root, 'programs.json'), JSON.stringify(['p-1']));
+  fs.writeFileSync(
+    path.join(root, 'programs.json'),
+    JSON.stringify([{ id: 'p-1', program: 'p', shared: false, generation: 1, factories: ['mill'], leaving: [] }]),
+  );
   let beats = 0;
   const engine = {
     view: (id: string) => {

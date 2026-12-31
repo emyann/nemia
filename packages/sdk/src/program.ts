@@ -44,6 +44,7 @@ export type DutyHook = {
 export type Said = {
   readonly name: string;
   readonly description: string;
+  readonly shared: boolean;
   readonly settings: SettingTypes;
   readonly events: readonly EventHook[];
   readonly conditions: readonly ConditionHook[];
@@ -66,11 +67,17 @@ const named = (what: string, name: string) => {
 
 /**
  * A new program. Add its hooks, then export it as the file's default.
- * @param says What it is called, what it does in a sentence, and the settings of the factory it reads, each with its type.
+ * @param says What it is called, what it does in a sentence, whether factories share it, and the settings of the factory it reads, each
+ * with its type.
  */
 export function program<const S extends SettingTypes = Readonly<Record<never, never>>>(says: {
   readonly name: string;
   readonly description: string;
+  /**
+   * Whether one process serves every factory whose program is the same, each call with its own settings, state folder and log. A hook keeps
+   * nothing of one factory where another's reads it. Each factory runs its own where left out.
+   */
+  readonly shared?: boolean;
   readonly settings?: S;
 }) {
   named('program', says.name);
@@ -96,7 +103,15 @@ export function program<const S extends SettingTypes = Readonly<Record<never, ne
       answers(name);
       duties.push({ name, phase: asked.phase, optional: asked.optional ?? false, states: asked.states, hook });
     },
-    [SAID]: { name: says.name, description: says.description, settings: says.settings ?? {}, events, conditions, duties } satisfies Said,
+    [SAID]: {
+      name: says.name,
+      description: says.description,
+      shared: says.shared ?? false,
+      settings: says.settings ?? {},
+      events,
+      conditions,
+      duties,
+    } satisfies Said,
   };
   return made as unknown as Program<S>;
 }

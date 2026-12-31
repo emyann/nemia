@@ -33,12 +33,15 @@ const namespaceOf = (subject: Exclude<RoleSubject, { readonly kind: 'Group' | 'U
 /**
  * Whether a session in no factory (`caller.factory` null: a store-wide session, Nemia's) is held where `subject` names its factory: by a
  * ClusterRoleBinding's subject that names none, and by a RoleBinding's subject that names none or the binding's own, so a RoleBinding in
- * one factory binds a store-wide agent there, its grant kept to that factory by the binding's scope (`inScope`).
+ * one factory binds a store-wide agent there, its grant kept to that factory by the binding's scope (`inScope`). A program in no factory is
+ * a shared one that acts where it does not serve: no RoleBinding holds it, since the factory that wrote one means its own program.
  * @param subject A subject of the binding that names an agent, a step or a program.
  * @param binding The binding.
  */
 const storeWideHeld = (subject: Exclude<RoleSubject, { readonly kind: 'Group' | 'User' }>, binding: GrantBinding) =>
-  subject.namespace === undefined || (binding.namespace !== null && subject.namespace === binding.namespace);
+  subject.kind === 'Program'
+    ? subject.namespace === undefined && binding.namespace === null
+    : subject.namespace === undefined || (binding.namespace !== null && subject.namespace === binding.namespace);
 
 /**
  * Whether `subject`, a subject of `binding`, is `caller`: the group of every caller is; else its kind is what the caller's token was

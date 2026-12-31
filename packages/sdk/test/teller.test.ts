@@ -34,7 +34,7 @@ test('the example tells the channel of a failed build, and of nothing else', asy
   const api = await standIn();
   const { told, url } = await channel();
   api.state.settings = [{ name: 'webhook', type: 'string', value: url, default: null }];
-  void hearing(working(api, teller).made, scratch('sdk-teller-'));
+  void hearing({ ...working(api, teller).made, stateDirectory: scratch('sdk-teller-') });
   await until(() => api.watching('events'));
   api.emit(eventAt(1, 'fine', 'RunFinished'));
   api.emit(eventAt(2, 'chore', 'RunFailed', { workflow: 'quick' }));
@@ -48,7 +48,7 @@ test('a build the channel refuses is told again', async () => {
   const { told, url } = await channel(1);
   api.state.settings = [{ name: 'webhook', type: 'string', value: url, default: null }];
   const { made, pass } = working(api, teller);
-  void hearing(made, scratch('sdk-teller-'));
+  void hearing({ ...made, stateDirectory: scratch('sdk-teller-') });
   await until(() => api.watching('events'));
   api.emit(eventAt(1, 'broken'));
   await until(() => told.length === 1);

@@ -125,6 +125,7 @@ export const Factory = Schema.Struct({
       Schema.Struct({
         run: Schema.String,
         writes: Schema.Array(Schema.String),
+        shared: Schema.optionalKey(Schema.Boolean),
         states: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.toType(ConditionReason)))),
         listens: Schema.optionalKey(Schema.Array(ProgramListen)),
         duties: Schema.optionalKey(Schema.Array(ProgramDuty)),

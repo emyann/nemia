@@ -94,6 +94,15 @@ test("an old upgrade is gone with its files and its record, a recent one is kept
   assert.equal(fs.existsSync(leftBy(s.root, 'command', 'program-mill-land-11111111')), false, 'whatever harness it ran on');
 });
 
+test('a task factories share stays while the controller keeps it, and goes once it does not', async () => {
+  const s = aStore();
+  for (const id of ['program-land-77777777', 'program-land-66666666']) s.task(id, 1, { harness: 'program', always: true });
+  const kept = { id: 'program-land-77777777', program: 'land', shared: true, generation: 2, factories: ['mill'], leaving: ['press'] };
+  fs.writeFileSync(path.join(s.root, 'programs.json'), JSON.stringify([kept]));
+  assert.deepEqual((await s.swept()).programs, ['program-land-66666666']);
+  assert.deepEqual(s.tasks(), ['program-land-77777777']);
+});
+
 test('of old upgrades found in any order, the three newest stay', async () => {
   const s = aStore();
   for (const [id, days] of [

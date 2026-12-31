@@ -136,7 +136,7 @@ const repositoryRunOf = (run: Run) => {
 };
 /** `nemia start` over a fresh repository, the steps working in its checkout. */
 const started = async (dir: string, repo = aRepo()) =>
-  repositoryRunOf(await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: dir, isolate: false })));
+  repositoryRunOf(await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: dir })));
 /** A run's frozen step by its name, as a plain object. */
 const frozenStep = (id: string, step = 'implement') => {
   const found: Record<string, unknown> | undefined = stepsOfRecord(ROOT, id).find((s) => s.name === step);

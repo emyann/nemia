@@ -57,11 +57,10 @@ export type Asked = {
   label: string[] | undefined;
 };
 
-/** What a start of a brief and of a card both take beside: each step's model, as `<step>=<model>`, the gates, and no worktree. */
-const extrasOf = (body: Pick<RunStart, 'models' | 'gates' | 'noWorktree'>) => ({
+/** What a start of a brief and of a card both take beside: each step's model, as `<step>=<model>`, and the gates. */
+const extrasOf = (body: Pick<RunStart, 'models' | 'gates'>) => ({
   ...(body.models !== undefined ? { models: Object.entries(body.models).map(([step, model]) => `${step}=${model}`) } : {}),
   ...(body.gates !== undefined ? { gates: [...body.gates] } : {}),
-  ...(body.noWorktree === true ? { noWorktree: true } : {}),
 });
 
 /**
@@ -182,7 +181,7 @@ function startOf(body: RunStart, repo: string | undefined, home: string, tree?: 
  * reads no repository to start it on. `instead` is the brief given in place of the card's body, which may be left out, for the body as it
  * is; a blank one is the package's to refuse, as `nemia start <card> --brief ""` is. Answered with the run's id, what `nemia start`
  * prints of it, and the card's name — the card kept in the inbox, listed as started — and the card's `repo:` the run did not look at, as
- * `ignoredRepo`, as `nemia start` prints it. Its models, gates, no worktree and the files handed to its steps are the body's.
+ * `ignoredRepo`, as `nemia start` prints it. Its models, gates and the files handed to its steps are the body's.
  * @param s The request's services, its caller and the place it is answered in.
  * @param card The card's name.
  * @param body The start's body, as the endpoint decodes it: its workflow, brief, inputs and the rest.
@@ -271,7 +270,7 @@ async function repoOfStart(s: Served, wiredNow: Promise<string | null | undefine
  * A run started in the request's namespace off its decoded body, as `nemia start <brief> --workflows <folder> --repo <repo> --after
  * <runId> --from <runId>` starts one: what the Run's `create` runs (objects/runs.ts), the request placed in the namespace's factory and on
  * its `?repo=` (`placedIn`). Through the entry's handler (`START`); refused as `startOf` says, by its status (`START_REFUSALS`). Its
- * answer is the run's id, and what `nemia start` prints of it (`startedOf`). Its models, gates, no worktree and the files handed to its
+ * answer is the run's id, and what `nemia start` prints of it (`startedOf`). Its models, gates and the files handed to its
  * steps are the body's (`extrasOf`, `withInputs`).
  *
  * A refusal of the package's is thrown, and answered by its kind, word for word: `nemia start`'s refusal is an `Invalid`, 422 — a folder

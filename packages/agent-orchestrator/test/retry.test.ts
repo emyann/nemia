@@ -111,7 +111,7 @@ const implementOnly = (lines: string[] = []) => {
 
 /** A run of `workflowDir` started and ticked once on the stage's engine: its first step filed. */
 const startedOn = async (workflowDir: string, brief: string) => {
-  const run = await stage.runPlaced(startRun({ brief, repo: aRepo(), workflowDir, isolate: false }));
+  const run = await stage.runPlaced(startRun({ brief, repo: aRepo(), workflowDir }));
   await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, run.id)));
   return run.id;
 };
@@ -318,7 +318,7 @@ describe('a planner blocked on two questions is answered at the terminal', () =>
   s.test('`nemia get runs` counts the questions in the note of the step waiting on you', async () => {
     const plan = await planOf(id);
     assert.equal(plan.asks, 2, JSON.stringify(plan));
-    assert.deepEqual(wordsOf(plan), ['succeeded · BLOCKED', undefined, 'main', 'asks 2 questions']);
+    assert.deepEqual(wordsOf(plan), ['succeeded · BLOCKED', undefined, `wf/${id}/run`, 'asks 2 questions']);
   });
   s.test("`nemia retry --answer` files a try whose message is the board's words for the answers, given at the terminal", async () => {
     const asked = (await stage.main(['retry', id, 'plan', '--answer', '1=b', '--answer', '2=A,b: both'])) as { try?: number };
@@ -386,7 +386,7 @@ describe('what the decision and `nemia get runs` say of a step asking no questio
     const bare = await asking({ open: [] });
     const plan = await planOf(bare);
     assert.equal(plan.asks, undefined, JSON.stringify(plan));
-    assert.deepEqual(wordsOf(plan), ['succeeded · BLOCKED', undefined, 'main', undefined]);
+    assert.deepEqual(wordsOf(plan), ['succeeded · BLOCKED', undefined, `wf/${bare}/run`, undefined]);
   });
   test('a gate whose step asks none is approved with `--message`', async () => {
     const bare = await asking({ gate: true, open: [] });
@@ -460,7 +460,7 @@ const implementThenReview = (lines: string[] = []) => {
 /** `nemia start` of `workflowDir` over a fresh repository, the steps in its checkout: a repository run, unticked. */
 const startedRun = async (workflowDir: string, labels?: readonly string[]) => {
   const run = await stage.runPlaced(
-    startRun({ brief: 'add a flag', repo: aRepo(), workflowDir, isolate: false, ...(labels ? { labels: { edits: labels } } : {}) }),
+    startRun({ brief: 'add a flag', repo: aRepo(), workflowDir, ...(labels ? { labels: { edits: labels } } : {}) }),
   );
   assert.ok(isRepositoryRun(run), `${run.id} works on a repository`);
   return run;
@@ -580,8 +580,8 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
         filedAs(runRecord(ROOT, id()).steps.implement),
         {
           taskId: `${id()}-implement`,
-          workspace: run.repo,
-          branch: run.branch,
+          workspace: path.join(ROOT, 'worktrees', run.id, 'run'),
+          branch: `wf/${run.id}/run`,
           check: { taskId: check1(), tip: filedOn(run) },
           handedOff: `${id()}-implement`,
         },
@@ -590,7 +590,7 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
       const spec = b.tasks.get(check1())!.spec;
       assert.deepEqual(
         { harness: spec.harness, cwd: spec.cwd, deadlineSeconds: spec.deadlineSeconds, closeoutSchema: spec.closeoutSchema },
-        { harness: 'check', cwd: run.repo, deadlineSeconds: 3300, closeoutSchema: undefined },
+        { harness: 'check', cwd: path.join(ROOT, 'worktrees', run.id, 'run'), deadlineSeconds: 3300, closeoutSchema: undefined },
         "a step's check that does not land the run keeps a round's bound on a hang (`CHECK_DEADLINE_SECONDS`), not a landing's",
       );
       assert.equal(
@@ -612,7 +612,7 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
           WF_STEP: 'implement',
           WF_CHECK: 'check',
           WF_BASE_REF: run.baseRef,
-          WF_WORKSPACE: run.repo,
+          WF_WORKSPACE: path.join(ROOT, 'worktrees', run.id, 'run'),
           WF_ARTIFACTS: path.join(ROOT, 'runs', id(), 'artifacts', 'implement'),
           WF_CLOSEOUT: path.join(ROOT, 'checks', `${check1()}.closeout.json`),
           WF_WORKFLOW_FILES: frozenDir(ROOT, String(runRecord(ROOT, id()).workflowFiles)),
@@ -624,6 +624,7 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
           { path: path.join(ROOT, 'runs', id(), 'artifacts', 'implement'), readOnly: false, backendOnly: true },
           { path: path.join(ROOT, 'checks', `${check1()}.closeout.json`), readOnly: true, backendOnly: true },
           { path: frozenDir(ROOT, String(runRecord(ROOT, id()).workflowFiles)), readOnly: true, backendOnly: true },
+          { path: run.repo, readOnly: false, backendOnly: true },
         ],
       });
       assert.equal(readToken(ROOT, token)?.task, check1(), "the check acts as its step's agent, under a token minted for its own task");
@@ -662,12 +663,12 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
       assert.equal(spec.priority, MOMENTUM, "the run's own try goes at its momentum, below a person's turn");
       assert.deepEqual(
         { cwd: spec.cwd, resumeFrom: spec.resumeFrom, harness: spec.harness },
-        { cwd: run.repo, resumeFrom: `native-${id()}-implement`, harness: undefined },
+        { cwd: path.join(ROOT, 'worktrees', run.id, 'run'), resumeFrom: `native-${id()}-implement`, harness: undefined },
       );
       assert.deepEqual(filedAs(runRecord(ROOT, id()).steps.implement), {
         taskId: try2(),
-        workspace: run.repo,
-        branch: run.branch,
+        workspace: path.join(ROOT, 'worktrees', run.id, 'run'),
+        branch: `wf/${run.id}/run`,
         tries: [{ taskId: `${id()}-implement`, check: { taskId: check1(), tip: filedOn(run) }, cause: 'retries' }],
       });
       assert.match(spec.brief, /^## Try 2\n/);
@@ -905,8 +906,8 @@ describe('a check that ended stopped spends no retry, and `nemia retry --recheck
     ];
     assert.deepEqual(filedAs(runRecord(ROOT, run.id).steps.implement), {
       taskId: `${run.id}-implement`,
-      workspace: run.repo,
-      branch: run.branch,
+      workspace: path.join(ROOT, 'worktrees', run.id, 'run'),
+      branch: `wf/${run.id}/run`,
       check: { taskId: check2(), tip: filedOn(run) },
       tries: rechecked,
     });
@@ -965,8 +966,8 @@ describe('a session cut off at its budget before its check ran: `nemia retry --r
     assert.equal(b.tasks.get(check2())!.spec.harness, 'check');
     assert.deepEqual(filedAs(runRecord(ROOT, run.id).steps.implement), {
       taskId: session(),
-      workspace: run.repo,
-      branch: run.branch,
+      workspace: path.join(ROOT, 'worktrees', run.id, 'run'),
+      branch: `wf/${run.id}/run`,
       check: { taskId: check2(), tip: filedOn(run) },
       tries: [{ taskId: session(), cause: 'recheck', recheckedAt: recheckedAt(run.id) }],
     });
@@ -1414,7 +1415,7 @@ describe('a step blocked after its check failed, nothing committed since: `nemia
     assert.equal(answer?.said, null);
   });
   s.test('its branch moves: the answer carries the refusal of the recheck its needs names, and nemia retry refuses it', async () => {
-    const moved = stage.place().world.branch(run.repo, run.branch, { 'moved.txt': 'by hand' });
+    const moved = stage.place().world.branch(run.repo, `wf/${run.id}/run`, { 'moved.txt': 'by hand' });
     await standingPass();
     const decided = await stage.runWith(b.e, decideRun(run.id));
     names(decided.commands.find((c) => c.label === 'answer')?.said, 'refused', moved);
@@ -1509,7 +1510,7 @@ describe('`nemia retry` on a step whose session its harness blocked: the tick st
       reason: 'AwaitingAnswer',
       via: 'session',
       phase: 'waiting',
-      branch: run.branch,
+      branch: `wf/${run.id}/run`,
     });
     assert.equal(note, 'try 2 asked (--continue) — stopping its blocked session, then the tick files it');
   });
@@ -1567,7 +1568,7 @@ describe('`nemia retry` on a blocked session that works again before any tick: s
     assert.deepEqual(retryAsks(run.id), ['retry-implement-2']);
     ended(taskId(), 'working');
     const { note, ...row } = (await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)))).steps[0];
-    assert.deepEqual(row, { name: 'implement', message: 'working', reason: 'Running', phase: 'running', branch: run.branch });
+    assert.deepEqual(row, { name: 'implement', message: 'working', reason: 'Running', phase: 'running', branch: `wf/${run.id}/run` });
     assert.equal(note, 'try 2 asked (--continue) — stopping its session, then the tick files it');
   });
   s.test('the next pass asks the engine to stop it and files nothing; passes after it stop nothing more', async () => {
@@ -1681,7 +1682,7 @@ describe('telling a running step something with `nemia say`, and the try that co
       message: 'working',
       reason: 'Running',
       phase: 'running',
-      branch: run.branch,
+      branch: `wf/${run.id}/run`,
       note: 'said to 1×',
     });
     const told = await stage.runWith(b.e, sayRun(run.id, 'implement', 'Keep:\n```\n--flag\n```', { caller: OWNER }));

@@ -8,8 +8,8 @@
  * every other is written.
  *
  * A branch is a file of `refs/heads`, or a line of `packed-refs` once git packed it, and a file wins over its line. A run's branches are
- * those of one folder, `refs/heads/wf/<run>`, which a session in a workspace cut for its run is told as `ours`; a session in the
- * checkout itself is told none (null), and writes the checkout's branches and no run's.
+ * those of one folder, `refs/heads/wf/<run>`, which a session is told as `ours`. A repository's own checkout is not judged
+ * here: no session works there, and what is run there reads git's folder whole.
  *
  * Git appends a line to a branch's log each time the branch moves, a file at the branch's own path under `logs`, and follows a link there.
  * So the logs are kept as the branches are: a session could otherwise have the host's git write, for another run, a file it chose.
@@ -64,9 +64,9 @@ const holdsBaseLog = (e: GitEntry) => e.folder === 'shared' && (e.name === 'logs
 /** Whether git obeys the entry, whoever the session works for. */
 const obeyed = (e: GitEntry) => configures(e) || leadsElsewhere(e) || applies(e) || holdsOthers(e);
 
-const gitAccessSpec = spec<(entry: GitEntry, ours: string | null) => GitAccess>({
+const gitAccessSpec = spec<(entry: GitEntry, ours: string) => GitAccess>({
   /** The folder of a run's branches is one of those of every run, and never that folder itself. */
-  requires: ({ input: [, ours] }) => ours === null || (ours.startsWith('refs/heads/wf/') && ours.length > 'refs/heads/wf/'.length),
+  requires: ({ input: [, ours] }) => ours.startsWith('refs/heads/wf/') && ours.length > 'refs/heads/wf/'.length,
   ensures: {
     configurationIsRead: {
       description: "Git's configuration is read-only in either folder, whether the worktree's own is switched on yet or not",
@@ -89,8 +89,8 @@ const gitAccessSpec = spec<(entry: GitEntry, ours: string | null) => GitAccess>(
       condition: ({ input: [e], output }) => (holdsRuns(e) || packsBranches(e) ? output === 'read' : true),
     },
     baseIsRead: {
-      description: "A session in a workspace of its run's own only reads the base branch, and which branch is the base",
-      condition: ({ input: [e, ours], output }) => (ours !== null && holdsBase(e) ? output === 'read' : true),
+      description: 'A session only reads the base branch, and which branch is the base',
+      condition: ({ input: [e], output }) => (holdsBase(e) ? output === 'read' : true),
     },
     ownBranchesAreWritten: {
       description: "A session writes the folder of its own run's branches, so it commits, and makes and deletes a branch there",
@@ -101,20 +101,17 @@ const gitAccessSpec = spec<(entry: GitEntry, ours: string | null) => GitAccess>(
       condition: ({ input: [e], output }) => (holdsRunLogs(e) ? output === 'read' : true),
     },
     baseLogIsRead: {
-      description: "A session in a workspace of its run's own only reads the log of the base branch, and of the checkout's HEAD",
-      condition: ({ input: [e, ours], output }) => (ours !== null && holdsBaseLog(e) ? output === 'read' : true),
+      description: "A session only reads the log of the base branch, and of the checkout's HEAD",
+      condition: ({ input: [e], output }) => (holdsBaseLog(e) ? output === 'read' : true),
     },
     ownLogsAreWritten: {
       description: "A session writes the logs of its own run's branches, which a commit there appends to",
-      condition: ({ input: [e, ours], output }) =>
-        ours !== null && e.folder === 'shared' && e.name === 'logs/' + ours ? output === 'write' : true,
+      condition: ({ input: [e, ours], output }) => (e.folder === 'shared' && e.name === 'logs/' + ours ? output === 'write' : true),
     },
     ordinaryWorkIsWritten: {
-      description: 'Everything else is written, so a session fetches, stashes, merges and rebases, and one in the checkout commits there',
-      condition: ({ input: [e, ours], output }) =>
-        obeyed(e) || holdsRuns(e) || holdsRunLogs(e) || packsBranches(e) || (ours !== null && (holdsBase(e) || holdsBaseLog(e)))
-          ? true
-          : output === 'write',
+      description: 'Everything else is written, so a session fetches, stashes, merges and rebases',
+      condition: ({ input: [e], output }) =>
+        obeyed(e) || holdsRuns(e) || holdsRunLogs(e) || packsBranches(e) || holdsBase(e) || holdsBaseLog(e) ? true : output === 'write',
     },
   },
 });

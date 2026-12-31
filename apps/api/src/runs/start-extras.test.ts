@@ -1,9 +1,9 @@
 /**
  * What a start takes beyond a workflow and a brief, on the Run's `create` and the Card's `start` alike (`objects`' `startExtras`): each
- * step's model for this run alone, the steps gated, a run with no worktree, and the files handed to its steps, sent by their names and
- * their bytes; and what a start answers beside its id, the facts `nemia start` prints of it. Then the run's removal whole
- * (`DELETE …/runs/:name?whole=true`), with its branches deleted where asked (`deleteBranches`, `forceUnmerged`), and of a run with no
- * record, what was left under its id forgotten all the same.
+ * step's model for this run alone, the steps gated, and the files handed to its steps, sent by their names and their bytes; the key
+ * `noWorktree` an older client sends, refused; and what a start answers beside its id, the facts `nemia start` prints of it. Then the
+ * run's removal whole (`DELETE …/runs/:name?whole=true`), with its branches deleted where asked (`deleteBranches`, `forceUnmerged`), and
+ * of a run with no record, what was left under its id forgotten all the same.
  *
  * In a factory of the store (`acme`, the orchestrator's test team's `dev`), on a scratch repository: each run is written and nothing is
  * filed.
@@ -92,11 +92,18 @@ test('POST /api/namespaces/acme/cards/:name/start with models starts a run whose
   assert.equal(started.run?.from, 'cache-card', 'what nemia start prints of it: the card it came from');
 });
 
-test('`noWorktree` reaches the start: the run is filed to work where it is, in no worktree', async () => {
-  const res = await post('runs', { workflow: 'dev', brief: 'Add a cache.', noWorktree: true });
-  assert.equal(res.status, 201, await res.clone().text());
-  const started = (await res.json()) as { id: string };
-  assert.equal(runsNow(root).runs.read(started.id).isolate, false);
+test('REFUSED: `noWorktree`, which an older client sends, is a 400 naming the key on a run and on a card, and nothing is started', async () => {
+  write(path.join(root, 'inbox', 'in-place.md'), '---\nworkflow: dev\nfactory: acme\n---\nAdd a cache, in place\n');
+  const before = runIds(root).length;
+  for (const [url, body] of [
+    ['runs', { workflow: 'dev', brief: 'Add a cache.' }],
+    ['cards/in-place/start', {}],
+  ] as const) {
+    const res = await post(url, { ...body, noWorktree: true });
+    assert.equal(res.status, 400, await res.clone().text());
+    assert.equal(((await res.json()) as { details?: { causes?: { field?: string }[] } }).details?.causes?.[0]?.field, 'payload.noWorktree');
+  }
+  assert.equal(runIds(root).length, before);
 });
 
 test('REFUSED: an input whose name holds a folder, and one sent both as text and as bytes, are refused, nothing started', async () => {

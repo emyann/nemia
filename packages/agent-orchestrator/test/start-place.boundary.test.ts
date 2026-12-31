@@ -73,7 +73,7 @@ const written = () => {
  * refusal it failed with.
  */
 async function started(workflowDir: string, repo: string, layer = gitPlaceLayer) {
-  const program = startRun({ brief: 'add a flag', repo, workflowDir, isolate: true });
+  const program = startRun({ brief: 'add a flag', repo, workflowDir });
   const exit = await Effect.runPromiseExit(program.pipe(Effect.provide(layer), Effect.provideService(StoreRoot, ROOT)));
   if (exit._tag === 'Success') return exit.value;
   throw Effect.runSync(Effect.flip(Effect.failCause(exit.cause)));

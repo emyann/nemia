@@ -210,13 +210,12 @@ const folderOf = (steps: Record<string, string>) => {
  * `nemia start`, for real, of a one-step run over a repository of its own unless given one — created at `createdAt`, written over the
  * record as the test's to say.
  */
-const started = async (brief: string, createdAt: string, opts: { isolate?: boolean; after?: string[]; repo?: string } = {}) => {
+const started = async (brief: string, createdAt: string, opts: { after?: string[]; repo?: string } = {}) => {
   const run = await runPlaced(
     startRun({
       brief,
       repo: opts.repo ?? aRepo(),
       workflowDir: oneStep,
-      isolate: opts.isolate ?? false,
       ...(opts.after ? { after: opts.after } : {}),
     }),
   );
@@ -329,7 +328,7 @@ describe('a cap of two runs: the rest wait for a slot, as `nemia tick`, `nemia g
       one = await started('first', at(1));
       two = await started('second', at(2));
       younger = await started('b the younger', at(4));
-      older = await started('c the older', at(3), { isolate: true });
+      older = await started('c the older', at(3));
       assert.ok(younger.id < older.id, 'by id the younger comes first; by when it was created, the older');
 
       const ticked = await printedBy(c, ['tick']);
@@ -487,7 +486,7 @@ describe('a cap of two runs: the rest wait for a slot, as `nemia tick`, `nemia g
   s.test(
     'a run waiting on `--after` counts only once filed: with one run in flight, a run started after it is filed — and the one after that is held at 2 of 2',
     async () => {
-      const child = await started('child', at(5), { after: [older.id], isolate: true, repo: older.repo });
+      const child = await started('child', at(5), { after: [older.id], repo: older.repo });
       const plain = await started('plain', at(6));
       const { runs: pass } = await runWith(b.e, tickRun());
       assert.deepEqual(b.filings.slice(-1), [task(plain)]);
@@ -599,7 +598,7 @@ describe('a run keeps its momentum: its first steps are filed with none, and eve
         '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n---\nreview it\n',
       );
       fs.writeFileSync(path.join(dir, 'review.schema.json'), JSON.stringify(LOOPING, null, 2));
-      const run = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir, isolate: false }));
+      const run = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir }));
       const onRound = (step: string, n: number) => (n === 1 ? `${run.id}-${step}` : `${run.id}-${step}-try${n}`);
       const toReview = async (n: number, again: boolean) => {
         b.settle(
@@ -634,7 +633,6 @@ describe('a run keeps its momentum: its first steps are filed with none, and eve
           brief: 'add a flag',
           repo: aRepo(),
           workflowDir: folderOf({ implement: 'check: npm test\nretries: 1', review: 'after: implement' }),
-          isolate: false,
         }),
       );
       await advanced(run.id);

@@ -1,6 +1,6 @@
 /**
  * The steps of a folder checked together: `validate` refuses what no one step file shows — a step that waits on one not there, steps that
- * wait on each other, a workspace, a mode or a loop the team cannot run — and `orderSteps`, `upstreamOf`, `fansOut` and `terminalSteps`
+ * wait on each other, a workspace, a mode or a loop the team cannot run — and `orderSteps`, `upstreamOf` and `terminalSteps`
  * read the graph the `after` edges draw.
  */
 import type { WaitRefused } from '../../contracts/upgrade-apply.contract.ts';
@@ -769,20 +769,6 @@ const JUDGE_FENCE: JudgeFence = { writesNothing, fencedItself };
 const validateRoutes = (steps: readonly StepSpec[]) => refuseRouting(routeRefusal(steps, JUDGE_FENCE) ?? loopRouteRefusal(steps));
 
 /**
- * Could two steps of this workflow ever run at the same time?
- *
- * True when there is more than one starting point, or when any step is followed by more than one.
- * `nemia start` refuses `--no-worktree` on a workflow that fans out: without isolation those steps would
- * share a directory, which is the arrangement the whole worktree design exists to prevent.
- * @param steps The workflow's steps.
- */
-export function fansOut(steps: readonly StepSpec[]) {
-  const roots = steps.filter((s) => s.after.length === 0);
-  if (roots.length > 1) return true;
-  return steps.some((s) => steps.filter((x) => x.after.includes(s.name)).length > 1);
-}
-
-/**
  * The steps nothing waits on — where a run's work ends up.
  *
  * A run that succeeded is useless if nobody can find what it produced, so this is what `nemia get runs`
@@ -799,8 +785,7 @@ export function terminalSteps(steps: readonly StepSpec[]) {
  * Structural, and about the set alone, so it is pure and can be asked of a folder nobody is starting: a step named `run` (`LINE_NAME`),
  * the name a run's own line of work is cut under, whose cut and the run's would claim one branch; a step named for another step's
  * check (`<name>-check`) or try (`<name>-try<N>`, `<name>-try<N>-check`), whose tasks a run files under those names and would read one as
- * the other; and, where the run's steps work in place (`isolate: false`), a team that says `place: folder`, which has no base branch to
- * work on, one that can run two steps at once (`fansOut`), which would share a directory. And a judge whose fence writes
+ * the other. And a judge whose fence writes
  * (`judgeRefusal`), with its hire or with none: load left a
  * judge with no agent and no fence of its own to a hire, and a set that has none runs it on its harness's default, which writes.
  *
@@ -809,19 +794,8 @@ export function terminalSteps(steps: readonly StepSpec[]) {
  * more than the set — the place a skill resolves to, the engine's remote agents, the store's path, a harness's config — and refuses the
  * filing itself where a pass takes it.
  * @param steps The workflow's steps.
- * @param isolate Whether each step works in a worktree of its own; false where the run works in place (`--no-worktree`).
  */
-export function stepSetRefusal(steps: readonly StepSpec[], isolate: boolean) {
-  if (!isolate && isFolderTeam(steps))
-    return (
-      `--no-worktree: this workflow's steps say \`place: folder\`, so each works in a folder the run makes, with no git repository — there is no base branch for them to work on in place.\n` +
-      `Start it without --no-worktree.`
-    );
-  if (!isolate && fansOut(steps))
-    return (
-      'this workflow can run two steps at once, and --no-worktree would put them in the same directory.\n' +
-      'Either drop --no-worktree, or make the steps a chain.'
-    );
+export function stepSetRefusal(steps: readonly StepSpec[]) {
   const line = steps.find((s) => s.name === LINE_NAME);
   if (line)
     return (

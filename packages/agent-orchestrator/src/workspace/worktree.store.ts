@@ -616,9 +616,7 @@ export const workspaceAt = (home: string, run: Run, frozen: readonly StepSpec[],
 /**
  * The workspace a step runs in, made real: `{ cut }`, or `{ uncut }` with why, for the run's log, when the place made none.
  *
- * A folder run's steps work in folders the run makes, and nothing here is git's (`places.store.ts`). Without
- * isolation every step works in the repository itself, which is safe only as `validate` refuses a
- * workflow that could run two steps at once in that mode.
+ * A folder run's steps work in folders the run makes, and nothing here is git's (`places.store.ts`).
  *
  * `inherit` costs nothing — the step continues where the last one left off. `fork` and `merge` are cut by the run's place, its `make` asked
  * off the event loop of `place`, for a workspace of their own at `<home>/worktrees/<run>/<leaf>` on the branch its place names for the run
@@ -630,9 +628,9 @@ export const workspaceAt = (home: string, run: Run, frozen: readonly StepSpec[],
  * conflicts is left conflicted, its paths answered (`conflicts`) for the step's brief: resolving it is the job. Its dependencies are the
  * caller's to give, on the merged tree and its lockfile (`treeFor`).
  *
- * Before any of it, a run that cuts worktrees has its place bring the repository's checkout up to its remote (`follow`): the base a step
+ * Before any of it, a repository run has its place bring the repository's checkout up to its remote (`follow`): the base a step
  * merges (`main-worktree/HEAD` in git's words) is then the remote's, whoever merged into it, and a checkout that cannot be moved is left
- * as it is and said in the notes, what to do with it. A run without isolation works in the checkout itself, and is never moved under it.
+ * as it is and said in the notes, what to do with it.
  *
  * A step is cut from the parents that ran (`ranShape`): a condition cuts no worktree, so a step after one is cut as if it followed the
  * condition's first parent, and a parent never filed — skipped, off the route taken — is left out, so a fan-in merges only what ran and
@@ -654,7 +652,6 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
     if (!s?.workspace || !s.branch) throw new Error(`${step.name}: ${name} has no workspace yet`);
     return s as { workspace: string; branch: string };
   };
-  if (!run.isolate) return cut({ workspace: run.repo, branch: run.branch, notes: [] });
   const followed = yield* followedBy(place, run.repo);
   if (plan.kind === 'inherit') {
     const parent = of(plan.from);

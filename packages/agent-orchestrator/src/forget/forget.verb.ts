@@ -48,7 +48,7 @@ import { UngrantedDoor } from '../role/ungranted.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { execTasks } from '../exec/exec.verb.ts';
-import { cutForRun, ownInstallTasks } from '../workspace/index.ts';
+import { ownInstallTasks } from '../workspace/index.ts';
 
 /** A run's answer when nothing of its worktrees or branches was touched, afresh on each call. */
 const nothing = () =>
@@ -293,7 +293,7 @@ function handWorktree(run: RepositoryRun, place: RunPlaceRead, w: Held & { step:
     workspace: w.path,
     step: w.step,
     why: ', before its run was forgotten',
-    run: cutForRun(run, w.path),
+    run: run.id,
   });
   if ('refused' in handed)
     done.left.push({ path: w.path, step: w.step, uncommitted: handed.refused, fix: sayFilled(place.say.commit, { path: w.path }) });

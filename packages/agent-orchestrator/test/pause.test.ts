@@ -159,7 +159,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
   const s = story(test);
   const pass = () => stage.runWith(b.e, tickRun());
   const begun = (workflowDir: string, more: Partial<Parameters<typeof startRun>[0]> = {}) =>
-    stage.runPlaced(startRun({ brief: 'paused', repo, workflowDir, isolate: false, ...more }));
+    stage.runPlaced(startRun({ brief: 'paused', repo, workflowDir, ...more }));
   const runs: Record<'session' | 'checking' | 'asked' | 'ended' | 'called', Run> = {} as never;
   const task = (name: keyof typeof runs, step = 'work') => runRecord(ROOT, runs[name].id).steps[step].taskId!;
   const checkOf = (name: keyof typeof runs) => runRecord(ROOT, runs[name].id).steps.work.check!.taskId;
@@ -177,7 +177,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
       const team = fs.mkdtempSync(path.join(ROOT, 'wf-'));
       fs.writeFileSync(path.join(team, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(team, 'work.md'), '---\nkind: step\nplace: folder\n---\nwork it\n');
-      const loose = await begun(team, { isolate: true });
+      const loose = await begun(team);
       assert.equal(loose.place?.kind, 'folder');
       filings = [...b.filings];
       await pass();
@@ -264,7 +264,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
       assert.match(standing ?? '', /^Paus/, 'the pause as the pass reads it, which `nemia watch` opens with (apps/cli/test)');
       const free = fs.mkdtempSync(path.join(ROOT, 'free-'));
       world().repository(free, {});
-      const started = (await stage.main(['start', 'a paused start', '--workflows', ONE, '--repo', free, '--no-worktree'])) as Started;
+      const started = (await stage.main(['start', 'a paused start', '--workflows', ONE, '--repo', free])) as Started;
       assert.ok(started.paused !== undefined, 'the start answers the pause that stands, which the client says nothing is filed until');
       assert.equal(pausedWords(started.paused), standing, 'the pause as the pass reads it');
     },
@@ -384,7 +384,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
       assert.equal(words.startsWith('Paus'), false, words);
       const free = fs.mkdtempSync(path.join(ROOT, 'free-'));
       world().repository(free, {});
-      const started = (await stage.main(['start', 'a free start', '--workflows', ONE, '--repo', free, '--no-worktree'])) as Started;
+      const started = (await stage.main(['start', 'a free start', '--workflows', ONE, '--repo', free])) as Started;
       assert.equal(started.paused, undefined, 'resumed, the start answers no pause');
     },
   );

@@ -4,8 +4,8 @@
  * `{ commit }`, or `{ commit: null }` when nothing is uncommitted, so it may run on every pass. The repository's signing is
  * honoured and its hooks are not run, since the session may have written them: refuses, in git's words, when git will not commit — a
  * signature that failed, no repository there. A repository the step made or left inside its workspace is entered by none of it, and what
- * it holds uncommitted stays there; the commit it is at is recorded, as git records it. With `run`, the run the workspace was cut for,
- * refuses to commit where the session left `HEAD` on a branch that is not the run's (`strayHead`), naming the command that switches back.
+ * it holds uncommitted stays there; the commit it is at is recorded, as git records it. Refuses to commit where the session left `HEAD`
+ * on a branch that is not `run`'s, the run the workspace was cut for (`strayHead`), naming the command that switches back.
  */
 import path from 'node:path';
 import { sharedOf } from '../host.ts';
@@ -30,8 +30,8 @@ export function* handoff({ workspace, step, why, run }: PlaceRequests['handoff']
   if (!isDirectory(workspace)) return refused(`${workspace} is not a directory, so nothing of ${step} is there to hand off`);
   try {
     if (!(yield* git(workspace, ['status', '--porcelain', ENTERS_NONE]))) return { commit: null };
-    const shared = run === null ? undefined : sharedOf(workspace);
-    if (run !== null && shared !== undefined) {
+    const shared = sharedOf(workspace);
+    if (shared !== undefined) {
       const own = path.resolve(workspace, yield* git(workspace, ['rev-parse', '--absolute-git-dir']));
       const strayed = strayHead(shared, own, runRefs(run), workspace);
       if (strayed) return refused(strayed);

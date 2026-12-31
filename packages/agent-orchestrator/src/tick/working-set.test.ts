@@ -194,9 +194,9 @@ const storeOf = () => {
     }
     assert.fail('the store did not come to rest in twelve passes');
   };
-  const started = async (n: number, workflowDir = ONE, repo = REPO, isolate = false) => {
+  const started = async (n: number, workflowDir = ONE, repo = REPO) => {
     const runs: Run[] = [];
-    for (let k = 0; k < n; k++) runs.push(await runPlaced(startRun({ brief: `run ${k}`, repo, workflowDir, isolate })));
+    for (let k = 0; k < n; k++) runs.push(await runPlaced(startRun({ brief: `run ${k}`, repo, workflowDir })));
     return runs;
   };
   const answered = async (id: string) => (await pass()).runs.find((a) => a.run.id === id)!;
@@ -210,8 +210,8 @@ const storeOf = () => {
 const small = async (given: { inFlight?: number; inPlace?: number; isolated?: number } = {}) => {
   const s = storeOf();
   s.inFlight.push(...(await s.started(given.inFlight ?? 0)));
-  await s.started(given.inPlace ?? 2, ONE, aRepo(), true);
-  if (given.isolated) await s.started(given.isolated, ONE, aRepo(), true);
+  await s.started(given.inPlace ?? 2, ONE, aRepo());
+  if (given.isolated) await s.started(given.isolated, ONE, aRepo());
   await s.finish(s.resting().map((r) => r.id));
   return s;
 };
@@ -294,7 +294,7 @@ describe('a step over some runs reads and judges those runs, and no other', () =
 
   test('an approval at a gate, a record in the asks, and the step it lets go filed', async () => {
     const s = await small();
-    const gated = await runPlaced(startRun({ brief: 'gated', repo: REPO, workflowDir: TWO, isolate: false, gates: ['plan'] }));
+    const gated = await runPlaced(startRun({ brief: 'gated', repo: REPO, workflowDir: TWO, gates: ['plan'] }));
     for (let k = 0; k < 8 && s.ws.advanced.get(gated.id)?.feed.atRest !== true; k++) {
       await s.pass();
       await s.h.signAll();
@@ -332,10 +332,7 @@ describe('a step over some runs reads and judges those runs, and no other', () =
 
   test('a run whose result branch moved is read afresh, its tip written; one deleted and the base branch moved change no tip', async () => {
     const s = await small({ isolated: 2 });
-    const run = s
-      .resting()
-      .filter(isRepositoryRun)
-      .find((r) => r.isolate);
+    const run = s.resting().filter(isRepositoryRun).at(-1);
     assert.ok(run);
     const [branch, tip] = Object.entries(runRecord(ROOT, run.id).tips ?? {})[0] ?? [];
     assert.ok(branch && tip, 'the run has a tip on its record');
@@ -349,10 +346,7 @@ describe('a step over some runs reads and judges those runs, and no other', () =
 
   test('a repository whose standing is unread keeps the tips its runs hold', async () => {
     const s = await small({ isolated: 2 });
-    const run = s
-      .resting()
-      .filter(isRepositoryRun)
-      .find((r) => r.isolate);
+    const run = s.resting().filter(isRepositoryRun).at(-1);
     assert.ok(run);
     const [branch, tip] = Object.entries(runRecord(ROOT, run.id).tips ?? {})[0] ?? [];
     assert.ok(branch && tip, 'the run has a tip on its record');
@@ -376,7 +370,7 @@ describe('a run that has ended leaves the working set while its worktree stands,
     { ending: 'failed', state: 'failed' },
   ] as const)('one that $ending', async ({ state }) => {
     const s = storeOf();
-    const [run] = await s.started(1, ONE, aRepo(), true);
+    const [run] = await s.started(1, ONE, aRepo());
     assert.ok(run);
     const opened = () =>
       runWith(

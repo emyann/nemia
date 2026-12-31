@@ -36,8 +36,11 @@ type Mount = { path: string; readOnly: boolean; from?: string; backendOnly?: tru
  * The worktree of a step of the frontmatter `lines` (`worktreeCut`), its own files directory, and what its filing mounts there, `before`
  * the steps it may come after, `cloned` done to the repository before the worktree is cut.
  */
-const cut = (t: TestContext, lines = '', before: readonly StepSpec[] = [], cloned?: (repo: string) => void) => {
-  const at = worktreeCut(t, 'look', cloned);
+const cut = (t: TestContext, lines = '', before: readonly StepSpec[] = [], cloned?: (repo: string) => void) =>
+  mounted(worktreeCut(t, 'look', cloned), lines, before);
+
+/** `at` with its step's own files directory, and what a filing of that step in its workspace mounts there. */
+const mounted = (at: ReturnType<typeof worktreeCut>, lines = '', before: readonly StepSpec[] = []) => {
   const { root, workspace, beside } = at;
   const step = parseWorkflow('look', `---\nkind: step\nplace: git\n${lines}---\nLook.\n`);
   const runArtifacts = path.join(root, 'runs', 'r-1', 'artifacts');
@@ -364,6 +367,63 @@ const keptOpen = (t: TestContext, files: readonly string[]) => {
   const held = files.map((file) => fs.openSync(file, 'r'));
   t.onTestFinished(() => held.forEach((fd) => fs.closeSync(fd)));
 };
+
+/** The repository's own checkout as a walled command is given it, where an install and `nemia exec` work. */
+const checkout = (t: TestContext, cloned?: (repo: string) => void) => {
+  const at = worktreeCut(t, 'look', cloned);
+  const heard = gitPlace().askNow('beside', { workspace: at.repo, run: 'r-1' });
+  assert.ok('answer' in heard, JSON.stringify(heard));
+  return mounted({ ...at, workspace: at.repo, beside: heard.answer.beside });
+};
+
+describe.skipIf(!walls && !process.env.CI)("a walled command in the repository's checkout", () => {
+  test(
+    "it writes the tree and reads the repository, and writes nothing in git's folder, whatever the host replaced there",
+    WAITED,
+    async (t) => {
+      const at = checkout(t, (repo) => {
+        gitWorld.branch(repo, 'wf/r-9/a', { 'nine.txt': 'nine\n' });
+        execFileSync('git', ['pack-refs', '--all'], { cwd: repo });
+      });
+      const git = path.join(at.repo, '.git');
+      const config = path.join(git, 'config');
+      const was = fs.statSync(config).ino;
+      keptOpen(t, [config]);
+      const ran = await interrupted(
+        t,
+        at,
+        'true',
+        () => {
+          assert.ok(typedGit(at.repo, 'config', 'a.b', 'c'));
+          assert.ok(typedGit(at.repo, 'branch', '-D', 'wf/r-9/a'));
+        },
+        `echo more >> README.md
+git status --porcelain
+git diff --stat | wc -l | tr -d ' '
+git log -1 --format=%s
+set +e
+echo '# planted' >> '${config}'
+echo '# planted' > '${git}/planted' && mv -f '${git}/planted' '${config}'
+echo "$WF_STEP_FILES" > '${git}/commondir'
+mv '${git}' '${git}.was' && echo moved
+git add README.md && echo staged
+true`,
+      );
+      assert.ok(ran.ok, ran.said);
+      assert.notEqual(fs.statSync(config).ino, was, 'the host replaced the file');
+      assert.equal(fs.readFileSync(config, 'utf8').includes('planted'), false, ran.said);
+      assert.equal(fs.existsSync(path.join(git, 'commondir')), false, ran.said);
+      assert.deepEqual(
+        ran.said
+          .split('\n')
+          .filter((line) => line === ' M README.md' || line === '2' || line === 'base' || line === 'moved' || line === 'staged'),
+        [' M README.md', '2', 'base'],
+        ran.said,
+      );
+      assert.equal(fs.readFileSync(path.join(at.repo, 'README.md'), 'utf8'), 'x\nmore\n');
+    },
+  );
+});
 
 describe.skipIf(!walls && !process.env.CI)('a file of git a walled session only reads, replaced on the host while it works', () => {
   test('REFUSED: it is written by no session after, whatever replaced it', WAITED, async (t) => {

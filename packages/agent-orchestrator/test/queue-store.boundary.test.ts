@@ -165,13 +165,12 @@ const oneStep = (() => {
  * `nemia start`, for real, of a one-step run over a repository of its own unless given one — created at `createdAt`, written over the
  * record as the test's to say.
  */
-const started = async (brief: string, createdAt: string, opts: { isolate?: boolean; after?: string[]; repo?: string } = {}) => {
+const started = async (brief: string, createdAt: string, opts: { after?: string[]; repo?: string } = {}) => {
   const run = await runPlaced(
     startRun({
       brief,
       repo: opts.repo ?? aRepo(),
       workflowDir: oneStep,
-      isolate: opts.isolate ?? false,
       ...(opts.after ? { after: opts.after } : {}),
     }),
   );

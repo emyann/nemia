@@ -83,7 +83,7 @@ const written = (id: string) => runsWritten().includes(id);
 /** `startRun` of `workflowDir` in `repo` (one of its own by default): the run's id, or the refusal it failed with, thrown. */
 async function started(
   workflowDir: string,
-  opts: { repo?: string; gates?: string[]; inputs?: string[]; refused?: ConfigRefused; isolate?: boolean; factory?: string } = {},
+  opts: { repo?: string; gates?: string[]; inputs?: string[]; refused?: ConfigRefused; factory?: string } = {},
 ) {
   const program = startRun({
     brief: 'add a flag',
@@ -92,7 +92,6 @@ async function started(
     gates: opts.gates,
     ...(opts.factory ? { factory: opts.factory } : {}),
     ...(opts.inputs ? { inputs: opts.inputs } : {}),
-    ...(opts.isolate === undefined ? {} : { isolate: opts.isolate }),
   });
   const placed = program.pipe(Effect.provide(stage.place().layer), Effect.provideService(StoreRoot, ROOT));
   const exit = await Effect.runPromiseExit(opts.refused ? placed.pipe(Effect.provideService(StartRefusal, opts.refused)) : placed);
@@ -210,14 +209,7 @@ describe("configRefused: the runtime asked of each local step's first filing, re
     const asked: (readonly string[])[] = [];
     Effect.runSync(
       Effect.provideService(
-        stepsToStart(
-          lone('let-through', 'effort: high'),
-          true,
-          PLACES,
-          undefined,
-          ['implement'],
-          (_h, _s, _p, gates) => void asked.push(gates),
-        ),
+        stepsToStart(lone('let-through', 'effort: high'), PLACES, undefined, ['implement'], (_h, _s, _p, gates) => void asked.push(gates)),
         StoreRoot,
         ROOT,
       ),
@@ -307,10 +299,10 @@ const lines = (steps: Record<string, string>) =>
 describe("REFUSED at nemia start: a store whose path holds a `(`, which no permission rule carries, in the store's words before anything is written", () => {
   test('REFUSED: a later step, handed the artifacts folders of the steps before it', async () => {
     const dir = folder('handed', lines({ implement: 'harness: claude', review: 'after: implement' }));
-    await storeRefused(dir, 'review', 'the artifacts folders of the steps before it', { isolate: false });
+    await storeRefused(dir, 'review', 'the artifacts folders of the steps before it');
   });
   test('REFUSED: a step whose `reads:` names the inbox', async () => {
-    await storeRefused(folder('reads', lines({ triage: 'reads: inbox' })), 'triage', 'the inbox', { isolate: false });
+    await storeRefused(folder('reads', lines({ triage: 'reads: inbox' })), 'triage', 'the inbox');
   });
   test("REFUSED at nemia start --input: a lone step, filed its run's inputs folder read-only", async () => {
     const given = path.join(ROOT, 'notes.md');
@@ -318,7 +310,7 @@ describe("REFUSED at nemia start: a store whose path holds a `(`, which no permi
     await storeRefused(folder('plain', lines({ implement: '' })), 'implement', "the run's inputs folder", { inputs: [given] });
   });
   test('a workflow of one step, handed nothing and reading no store folder, starts in the same store', async () => {
-    assert.ok(written(await started(folder('one', lines({ implement: 'harness: claude' })), { isolate: false })));
+    assert.ok(written(await started(folder('one', lines({ implement: 'harness: claude' })))));
   });
   test('a start reads its agent through the Agent door it is given: rendered and pinned from memory, the agent on no disk', async () => {
     const dir = folder('remembered', { implement: '---\nkind: step\nplace: git\nagent: scribe\n---\nBuild it.\n' });

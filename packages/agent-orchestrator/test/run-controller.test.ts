@@ -59,8 +59,8 @@ const REFUSED = { taskId: 'task-1', reason: 'refused' };
 const plantedRuns = async () => {
   emptyRuns(ROOT);
   stage.place().world.repository(REPO, {});
-  const first = await stage.runPlaced(startRun({ brief: 'at rest', repo: REPO, workflowDir: FOLDER, isolate: false }));
-  const second = await stage.runPlaced(startRun({ brief: 'waits', repo: REPO, workflowDir: FOLDER, isolate: false, after: [first.id] }));
+  const first = await stage.runPlaced(startRun({ brief: 'at rest', repo: REPO, workflowDir: FOLDER }));
+  const second = await stage.runPlaced(startRun({ brief: 'waits', repo: REPO, workflowDir: FOLDER, after: [first.id] }));
   await stage.runWith(
     Object.assign(stage.board().e, { tick: () => Effect.succeed(QUIET) as never, tallied: undefined }),
     tickRun({ repo: ROOT }),
@@ -255,8 +255,8 @@ test('a record changed with no write announced is read at the backstop and not b
 test('a run whose record does not read is tried again alone, and the runs batched with it are reconciled', WAITED, async (t) => {
   emptyRuns(ROOT);
   stage.place().world.repository(REPO, {});
-  const broken = (await stage.runPlaced(startRun({ brief: 'unreadable', repo: REPO, workflowDir: FOLDER, isolate: false }))).id;
-  await stage.runPlaced(startRun({ brief: 'readable', repo: REPO, workflowDir: FOLDER, isolate: false }));
+  const broken = (await stage.runPlaced(startRun({ brief: 'unreadable', repo: REPO, workflowDir: FOLDER }))).id;
+  await stage.runPlaced(startRun({ brief: 'readable', repo: REPO, workflowDir: FOLDER }));
   unreadable = broken;
   try {
     await controlled(t, [{}], async ({ clock, passes, handed }) => {

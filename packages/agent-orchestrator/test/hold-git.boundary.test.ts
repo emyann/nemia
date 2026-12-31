@@ -1,9 +1,9 @@
 /**
  * `nemia hold --until` where git alone could say something: a run on another base branch, checked out by hand, and one whose result
- * branch a person removed with `git worktree remove` and `git branch -D`, a folder run and one run --no-worktree, which hold all the
- * same since the wait reads no git, beside a pruned run, which a hold is refused on. One fixture sets them up together. Over a store and
- * repositories of its own, with git for real. The rest of `nemia hold` is told on the stage, in
- * `hold.test.ts`, and its pure refusals in `src/wait/wait.test.ts`.
+ * branch a person removed with `git worktree remove` and `git branch -D`, a folder run and one stored as working in the checkout, which
+ * hold all the same since the wait reads no git, beside a pruned run, which a hold is refused on. One fixture sets them up together. Over
+ * a store and repositories of its own, with git for real. The rest of `nemia hold` is told on the stage, in `hold.test.ts`, and its pure
+ * refusals in `src/wait/wait.test.ts`.
  */
 import { markerText, runRecord } from '../testing.ts';
 import { test, type TestContext } from 'vitest';
@@ -16,6 +16,7 @@ import type { TaskPhase } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
 import { promised } from './promised.ts';
 import { runGiven, runOver } from './placed.ts';
+import { leftInCheckout } from './in-place.ts';
 import { refusedFor } from './assessed.ts';
 import { advanceRun, prune, startRun, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
 import { builtinGitPlace } from '../src/place/builtin.verb.ts';
@@ -143,7 +144,7 @@ const folderTeam = () => {
   return dir;
 };
 
-test('a hold on a pruned run is refused, and a hold on or until a folder run, a run started --no-worktree, one on another base branch, or one whose result branch is gone is held: git is not read', async (t) => {
+test('a hold on a pruned run is refused, and a hold on or until a folder run, one stored as working in the checkout, one on another base branch, or one whose result branch is gone is held: git is not read', async (t) => {
   const b = board();
   const repo = aRepo();
   const run = await aRunning(b, repo);
@@ -159,7 +160,8 @@ test('a hold on a pruned run is refused, and a hold on or until a folder run, a 
     undefined,
     'a folder run is held until a run, as any other',
   );
-  const inPlace = await runPlaced(startRun({ brief: 'on main itself', repo, workflowDir: oneStep(), isolate: false }));
+  const inPlace = await runPlaced(startRun({ brief: 'on main itself', repo, workflowDir: oneStep() }));
+  await leftInCheckout(ROOT, inPlace.id, runPlaced);
   git(repo, 'checkout', '-q', '-b', 'release');
   const onRelease = await runPlaced(startRun({ brief: 'onto release', repo, workflowDir: oneStep() }));
   git(repo, 'checkout', '-q', 'main');

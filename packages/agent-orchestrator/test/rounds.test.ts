@@ -129,7 +129,7 @@ const looped = (reviewKeys = '', implementKeys = '', after: Record<string, strin
 };
 /** A looped run started on a fresh repository, the steps working in its checkout, and its first pass ticked: implement filed. */
 const startedLoop = async (dir: string) => {
-  const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir, isolate: false }));
+  const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir }));
   await tick(run.id);
   return run.id;
 };
@@ -203,7 +203,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     const run = runRecord(ROOT, id);
     assert.deepEqual(
       { resumeFrom: spec.resumeFrom, cwd: spec.cwd },
-      { resumeFrom: `native-${id}-implement`, cwd: run.workspace },
+      { resumeFrom: `native-${id}-implement`, cwd: run.steps.implement.workspace },
       "implement's own session, continued",
     );
     assert.match(spec.brief, /^## Round 2 of 3\n/);
@@ -227,8 +227,8 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     const implemented = [{ taskId: `${id}-implement`, check: { taskId: `${id}-implement-check`, tip }, cause: 'round' }];
     const reviewed = [{ taskId: `${id}-review`, cause: 'round' }];
     assert.deepEqual(Object.fromEntries(Object.entries(run.steps).map(([name, record]) => [name, filedAs(record)])), {
-      implement: { taskId: try2, workspace: run.workspace, branch, tries: implemented },
-      review: { taskId: null, workspace: run.workspace, branch, tries: reviewed },
+      implement: { taskId: try2, workspace: run.steps.implement.workspace, branch, tries: implemented },
+      review: { taskId: null, workspace: run.steps.implement.workspace, branch, tries: reviewed },
       ship: { taskId: null },
     });
     assert.deepEqual(
@@ -447,7 +447,7 @@ describe('REFUSED: a session is not filed while the place has not said what its 
   const s = story(test);
   let id = '';
   s.test('a ready step', async () => {
-    id = (await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: looped(), isolate: false }))).id;
+    id = (await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: looped() }))).id;
     await unfiled(id, 'implement');
     assert.deepEqual((await tick(id)).filed, ['implement']);
   });

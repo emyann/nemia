@@ -7,9 +7,9 @@ The place a run in a git repository works through (`place.ts`, `verbs/`, and `de
 The run asks this place itself, in code beside this file (`place.ts`, `verbs/`): each question is a call that runs git, with no script
 and no process between. What each takes and answers:
 
-- `open` — the repository a run starts in: `{ "root", "isolate" }` answers `{ "repo", "baseRef", "branch" }`. With `isolate`, it refuses a
+- `open` — the repository a run starts in: `{ "root" }` answers `{ "repo", "baseRef", "branch" }`. It refuses a
   `.worktreeinclude` that is no file or has a line outside the repository, the repository itself or `.git`.
-- `follow` — the checkout brought up to its remote before a step of a run that cuts worktrees works from it: `{ "repo" }` answers
+- `follow` — the checkout brought up to its remote before a step works from it: `{ "repo" }` answers
   `{ "state" }`. The truth is the upstream git names for the branch checked out (`git branch --set-upstream-to <remote>/<branch>`, as
   `git clone` sets it), fetched alone with the machine's own credentials and no prompt for one; a branch with no upstream, or a
   repository with no remote, follows nothing (`no-upstream`). A checkout clean and only behind is fast-forwarded (`fast-forwarded`,
@@ -33,16 +33,19 @@ and no process between. What each takes and answers:
   with nothing of its own and refuses one with commits, which it would lose; a cut that died half way is cleared first. It refuses while
   a branch of the run leads to one that is not, since the new branch would be made there.
 - `beside` — what a workspace's own programs need outside it, asked as a step's session is filed, so that a machine that walls its
-  sessions gives it to them: `{ "workspace", "run" }`, `run` the run the workspace was cut for or null for the checkout itself, answers `{ "beside": [{ "path", "access", "from" }] }`, `from` where this machine has what the session finds at `path`, left out where that is `path`. The folder git keeps the
+  sessions gives it to them: `{ "workspace", "run" }`, `run` the run it is asked for, answers `{ "beside": [{ "path", "access", "from" }] }`, `from` where this machine has what the session finds at `path`, left out where that is `path`. The folder git keeps the
   repository in (`write`: a commit writes there), whatever the layout, a bare repository, a submodule or a checkout that holds it
   included, and a worktree's own folder in it; inside them, each entry git obeys (`read`, as `access.ts` says: the configuration, the hooks,
   `info`, other worktrees, submodules, the old files of a remote's address, and what says where the repository is), with the
   worktree's `.git` file; the branches (`refs/heads`, `packed-refs` and the checkout's `HEAD`, `read`) but the run's own
-  (`refs/heads/wf/<run>`, `write`), and with `run` null every branch (`write`) but the runs' (`refs/heads/wf`, `read`); the branches' logs
+  (`refs/heads/wf/<run>`, `write`); the branches' logs
   as the branches (`logs/refs/heads` and the checkout's `logs/HEAD`, `read`, but `logs/refs/heads/wf/<run>`, `write`); and each file git read its configuration from there, with the files those include, and the person's ignore
-  file (`read`). An entry git would obey if it appeared is made first, empty, since what is not there cannot be mounted, and a checkout's `worktrees` holds a locked entry, `nemia-held`,
-  so git does not take the folder away with the last worktree; the run's folders of branches and of their logs each hold `nemia-held.lock` for the same reason, which git
-  passes over. Nothing it makes is made through a link: one a session left in its place is refused, naming it. A repository that keeps its refs in no files (`reftable`) is refused, since one branch could not be told from another. A file an include names in a folder the session writes is named (`read`)
+  file (`read`). An entry git would obey if it appeared is made first, empty, since what is not there cannot be mounted; the run's folders of branches and of their logs each hold
+  `nemia-held.lock`, so git does not take the folder away with its last file, which git
+  passes over. **In the repository's own checkout**, which a command of `nemia exec` and an install of a clone's packages may work in, git's
+  folder is answered once, whole, to `read`, and nothing is made in it: such a command writes the checkout's files and no part of git's
+  folder, so one that stages or commits is refused by the system, and runs in a worktree instead. A `.git` that is a link there is refused,
+  naming it, since the command could replace it. Nothing it makes is made through a link: one a session left in its place is refused, naming it. A repository that keeps its refs in no files (`reftable`) is refused, since one branch could not be told from another. A file an include names in a folder the session writes is named (`read`)
   whether its condition holds or not, and refused where it is not there; so is a configuration file reached through a link there, since
   the link could be replaced. So a session commits, fetches, merges, rebases, cherry-picks and stashes,
   makes a branch under `wf/<run>/` and deletes it with `git update-ref -d refs/heads/wf/<run>/<name>`; another branch moved, made or
@@ -53,7 +56,7 @@ and no process between. What each takes and answers:
   key nor a credential helper's store is named. A folder in no repository answers none, and a path that is no directory is refused.
   For a worktree on Linux the shared folder is answered as a folder laid for it (*What a worktree's session finds at `.git` on Linux*, below).
 - `handoff` — commit what a step left uncommitted: `{ "workspace", "step", "why", "run" }` answers `{ "commit" }`, null when the tree is clean.
-  With `run`, it refuses to commit where the worktree is on a branch that is not the run's, or on one of the run's that leads to another,
+  It refuses to commit where the worktree is on a branch that is not the run's, or on one of the run's that leads to another,
   naming the command that puts it back; the step reads `unsigned` with those words, and nothing after it starts, until the hand-off is made.
   It is signed where the person's configuration says so, and runs no hook. A repository inside the workspace is recorded at its commit, and
   what it holds uncommitted stays there.
@@ -151,9 +154,7 @@ A session cannot fetch part of a history (`git fetch --depth`), nor deepen a sha
 configuration names Git LFS, its folder `lfs` is made first, so that what a session stores is in the repository: **Git LFS itself was not
 measured in a laid folder**.
 
-**None of this reaches a session in the checkout itself** (`nemia start --no-worktree`), which must write `HEAD` and `index` in the real
-folder: there, on Linux, a `git config` or a `git branch -d` the person types while it works lets it write `config` or `packed-refs` until it
-ends. On macOS nothing is laid: the wall judges a path by its name, whatever file is there.
+A command in the repository's own checkout is laid nothing, since it writes no part of git's folder. On macOS nothing is laid: the wall judges a path by its name, whatever file is there.
 
 ## What git runs on the host
 
@@ -178,8 +179,7 @@ is run or read as configuration (`host.ts`):
 - **Nothing is written through a ref a session led elsewhere.** A session writes its worktree's `HEAD`, its run's branches and a remote's
   refs, and could make one a symbolic ref to a branch it may not write. `handoff`, `make`, `follow` and `fetch` look first and
   refuse, naming the file and the command that puts it right (`strays.ts`).
-- **Tidying up packs no refs** (`gc.packRefs`, and `maintenance.pack-refs.enabled`, which newer git reads in its place). Git packs by replacing `packed-refs`, and on Linux a file replaced under a session in
-  the checkout itself is no longer held from it.
+- **Tidying up packs no refs** (`gc.packRefs`, and `maintenance.pack-refs.enabled`, which newer git reads in its place).
 
 The look can be raced: a session at work can put a link in place between it and git's write. So git writes behind a wall as well.
 
@@ -208,10 +208,9 @@ Git behind the wall writes nothing in the home. Each of these stops there, and h
 | A filter that writes in the home, such as one with a cache there | a commit, a merge and a checkout run it behind the wall | point its cache inside the repository's `.git`, or at `$TMPDIR` |
 | A download over ssh by a filter or a partial clone (git LFS, `--filter=blob:none`), on Linux, where `/etc/ssh` includes a file | behind the wall root's files belong to no one the ssh client trusts | download first, outside: `git lfs fetch`, or `git fetch --refetch --no-filter` |
 
-Three things are left to the person. A command their own configuration names is run as written, so it must be no file a session writes, such as
-a filter that is a script of the worktree. And a session in a clone or a checkout, or on macOS in a worktree, can make that `commondir`: the
-place refuses it, and **a git the person types there does not**. And on Linux, whatever replaces `config` or `packed-refs` while a session
-works in the checkout itself lets that session write the new file until it ends.
+Two things are left to the person. A command their own configuration names is run as written, so it must be no file a session writes, such as
+a filter that is a script of the worktree. And a session in a clone, or on macOS in a worktree, can make that `commondir`: the
+place refuses it, and **a git the person types there does not**.
 
 A verb that will not act answers `{ "refused": "<why>" }`; one git did not answer within its deadline, or that failed before it
 answered, is not heard, and the run asks again on its next pass.

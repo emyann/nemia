@@ -41,7 +41,7 @@ describe('a workflow node whose workflow the factory does not offer refuses the 
     return t.end;
   });
   const s = story(test);
-  const start = () => stage.runPlaced(startRun({ brief: 'hand it on', repo, workflowDir: courier, isolate: false, factory: 'acme' }));
+  const start = () => stage.runPlaced(startRun({ brief: 'hand it on', repo, workflowDir: courier, factory: 'acme' }));
   s.test('REFUSED: the node names a workflow the factory has not attached, the node and the attach named, no run written', async () => {
     const before = runsWritten();
     await assert.rejects(start, refusedFor('Invalid', 'Unoffered', { kind: 'Workflow', name: 'courier', field: 'steps[hand-on]' }));

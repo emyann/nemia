@@ -114,6 +114,17 @@ describe('a line asked in a run', () => {
     assert.match(said, /event: ended\ndata: {"reason":"Exited","exitCode":3}/);
   });
 
+  test('a line refused a write in the checkout is told, after its own words, that one that commits runs in a worktree; any other is not', async () => {
+    const refused = "fatal: Unable to create 'index.lock': Read-only file system";
+    const saidOf = async (printed: string) => {
+      const res = await asked(PERSON);
+      standIn().settle(latest()!.spec.id, 'failed', { exitCode: 128, printed: { stderr: printed } });
+      return await res.text();
+    };
+    assert.match(await saidOf(refused), /Read-only file system[\s\S]*--workdir[\s\S]*event: ended/);
+    assert.doesNotMatch(await saidOf('no good'), /--workdir/);
+  });
+
   test('a caller that closes its connection leaves no line at work', async (t) => {
     const res = await asked(PERSON);
     const line = latest();

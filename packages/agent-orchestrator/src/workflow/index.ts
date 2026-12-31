@@ -31,7 +31,6 @@ export {
   afterRefusal,
   cycleRefusal,
   cycleSteps,
-  fansOut,
   isFolderTeam,
   loopSpan,
   orderSteps,

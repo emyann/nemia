@@ -1,15 +1,15 @@
 /**
  * `open`: the repository a run starts in, read at `nemia start` (`openPlace` in `src/place/place.store.ts`) — the commit HEAD is at and the
- * branch it is on. Takes `{ root, isolate }`; answers `{ repo, baseRef, branch }`, `repo` as given. Refuses a `root` that is no
+ * branch it is on. Takes `{ root }`; answers `{ repo, baseRef, branch }`, `repo` as given. Refuses a `root` that is no
  * directory, no git repository, or a
- * repository with no commit yet; and, for a run that cuts worktrees (`isolate`), a `.worktreeinclude` that is no file or has a line `make`
+ * repository with no commit yet; and a `.worktreeinclude` that is no file or has a line `make`
  * would refuse as written (`worktreeInclude`), each line named, before anything of the run is written.
  */
 import path from 'node:path';
 import { git, gitSays, isDirectory, readInclude, refusalLines, refused } from '../git.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
 
-/** Why `root`'s `.worktreeinclude` cannot serve a run that cuts worktrees, in words that name the fix; undefined when it can. */
+/** Why `root`'s `.worktreeinclude` cannot serve a run, in words that name the fix; undefined when it can. */
 function includeRefusal(root: string) {
   const include = readInclude(root);
   if (typeof include === 'string') return `${include}: write it as a file, one gitignored path per line, or remove it`;
@@ -19,13 +19,13 @@ function includeRefusal(root: string) {
 }
 
 /** The verb's body. */
-export function* open({ root, isolate }: PlaceRequests['open']) {
+export function* open({ root }: PlaceRequests['open']) {
   if (!isDirectory(root)) return refused(`${root} is not a directory: name a git repository with --repo`);
   if ((yield* gitSays(root, ['rev-parse', '--git-dir'])) === undefined)
     return refused(`${root} is not a git repository: run git init there and commit once, or name a repository with --repo`);
   const baseRef = yield* gitSays(root, ['rev-parse', '--verify', '--quiet', 'HEAD']);
   if (!baseRef) return refused(`${root} has no commit yet, so a run has nothing to start from: commit once there, then start again`);
-  const include = isolate ? includeRefusal(root) : undefined;
+  const include = includeRefusal(root);
   if (include) return refused(include);
   return { repo: root, baseRef, branch: yield* git(root, ['rev-parse', '--abbrev-ref', 'HEAD']) };
 }

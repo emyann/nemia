@@ -282,18 +282,37 @@ const questionsOf = (input: unknown) => {
 };
 
 /**
+ * Every pick of `labels`, each once and in any order, that a person shown them masked answers as `said`, in the labels' own words: none
+ * where they wrote words of their own, and several where two choices read the same once masked.
+ */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+const picksSaid = (masks: Masks, labels: readonly string[], said: string): string[] =>
+  labels.flatMap((label, i) => {
+    const shown = maskedText(masks, label);
+    if (said === shown) return [label];
+    if (!said.startsWith(`${shown}, `)) return [];
+    const others = labels.filter((_, at) => at !== i);
+    return picksSaid(masks, others, said.slice(shown.length + 2)).map((rest) => `${label}, ${rest}`);
+  });
+
+/**
  * The answers `given` to the ask `line`, by its own questions and in its own choices' words: what a person was shown, and answered by, is
- * the ask masked, where a question or a choice says a secret's value.
+ * the ask masked, where a question or a choice says a secret's value. Where two questions or two picks read the same masked, nothing says
+ * which the person meant: the answer is left as they gave it.
  */
 const answersTo = (masks: Masks, line: AskLine, given: Record<string, string>) =>
   Object.fromEntries(
     Object.entries(given).map(([shown, answer]) => {
-      const asked = line.questions?.find((q) => maskedText(masks, q.question) === shown);
-      const words = (asked?.options ?? []).reduce((said, { label }) => {
-        const masked = maskedText(masks, label);
-        return masked === label ? said : said.split(masked).join(label);
-      }, answer);
-      return [asked?.question ?? shown, words];
+      const [asked, another] = (line.questions ?? []).filter((q) => maskedText(masks, q.question) === shown);
+      if (asked === undefined || another !== undefined) return [shown, answer];
+      const picks = new Set(
+        picksSaid(
+          masks,
+          asked.options.map((o) => o.label),
+          answer,
+        ),
+      );
+      return [asked.question, picks.size === 1 ? [...picks].join('') : answer];
     }),
   );
 

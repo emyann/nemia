@@ -257,13 +257,25 @@ describe('a held session given a secret: no file keeps its value, and a session 
 });
 
 test(
-  'a held session that says its secret in a question and in its answer leaves it in no file, and is answered in its own words',
+  'a held session that says its secrets in questions and in its answer leaves them in no file, and is answered in its own words, but where two choices or two questions read the same',
   WAITED,
   async (t) => {
     const root = scratch('ae-secret-asks-');
     const dir = scratch('ae-secret-asks-stand-in-');
-    const question = { question: 'Use $S?', header: 'Token', options: [{ label: 'Yes, $S', description: '' }], multiSelect: false };
-    const plan = { turns: 'many', ask: 'AskUserQuestion', askInput: { questions: [question] }, output: { said: 'I used $S' } };
+    const asking = (question: string, labels: string[], multiSelect = false) => ({
+      question,
+      header: 'Token',
+      options: labels.map((label) => ({ label, description: '' })),
+      multiSelect,
+    });
+    const questions = [
+      asking('Use $S?', ['Yes, $S']),
+      asking('Which one?', ['Use $S', 'Use $T']),
+      asking('Which ones?', ['Use $S', 'Use $T now'], true),
+      asking('Send $S?', ['No, not $S']),
+      asking('Send $T?', ['No, not $T']),
+    ];
+    const plan = { turns: 'many', ask: 'AskUserQuestion', askInput: { questions }, output: { said: 'I used $S' } };
     const h = await holder(root);
     t.onTestFinished(h.close);
     await Effect.runPromise(
@@ -272,21 +284,36 @@ test(
         brief: 'work',
         cwd: dir,
         restartPolicy: 'Always',
-        config: { mayAsk: true, env: { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify(plan) }, secretEnv: { S: 'one' } },
-        secretEnv: { S: 'the-value-asked' },
+        config: { mayAsk: true, env: { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify(plan) }, secretEnv: { S: 'one', T: 'two' } },
+        secretEnv: { S: 'the-value-asked', T: 'another-value-asked' },
       }),
     );
     await until(t, () => openAsks(root, NAME).length === 1, 'the question asked', { everyMs: 50 });
     const [ask] = openAsks(root, NAME);
-    assert.deepEqual(ask?.questions, [{ ...question, question: 'Use ***?', options: [{ label: 'Yes, ***', description: '' }] }]);
-    await Effect.runPromise(
-      h.attached.ops.answer!({ name: NAME, sessionId: NAME }, { id: ask?.id ?? '', answers: { 'Use ***?': 'Yes, ***' } }),
-    );
+    assert.deepEqual(ask?.questions, [
+      asking('Use ***?', ['Yes, ***']),
+      asking('Which one?', ['Use ***', 'Use ***']),
+      asking('Which ones?', ['Use ***', 'Use *** now'], true),
+      asking('Send ***?', ['No, not ***']),
+      asking('Send ***?', ['No, not ***']),
+    ]);
+    const answers = {
+      'Use ***?': 'Yes, ***',
+      'Which one?': 'Use ***',
+      'Which ones?': 'Use *** now, Use ***',
+      'Send ***?': 'No, not ***',
+    };
+    await Effect.runPromise(h.attached.ops.answer!({ name: NAME, sessionId: NAME }, { id: ask?.id ?? '', answers }));
     await until(t, () => run(root)?.state === 'idle', 'its turn ended', { everyMs: 50 });
     const heard = lines(dir, 'answers.jsonl').at(-1) as { answer?: { updatedInput?: { answers?: unknown } } } | undefined;
-    assert.deepEqual(heard?.answer?.updatedInput?.answers, { 'Use the-value-asked?': 'Yes, the-value-asked' });
+    assert.deepEqual(heard?.answer?.updatedInput?.answers, {
+      'Use the-value-asked?': 'Yes, the-value-asked',
+      'Which one?': 'Use ***',
+      'Which ones?': 'Use another-value-asked now, Use the-value-asked',
+      'Send ***?': 'No, not ***',
+    });
     assert.deepEqual((await Effect.runPromise(h.attached.ops.observe)).get(NAME)?.closeout?.payload, { said: 'I used ***' });
-    assert.deepEqual(holdingAny(root, ['the-value-asked']), []);
+    assert.deepEqual(holdingAny(root, ['the-value-asked', 'another-value-asked']), []);
   },
 );
 

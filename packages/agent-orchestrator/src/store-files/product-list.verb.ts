@@ -35,8 +35,13 @@ const objectOf = (row: ProductListed) =>
       creationTimestamp: madeAt(row),
       resourceVersion: String(row.version),
     },
-    spec: { run: row.run, ...(row.step === BESIDE_STEP ? {} : { step: row.step }), path: row.path },
-    status: { state: row.state, size: row.size },
+    spec: {
+      run: row.run,
+      ...(row.step === BESIDE_STEP ? {} : { step: row.step }),
+      path: row.path,
+      ...(row.formerFactory === null ? {} : { factory: row.formerFactory }),
+    },
+    status: { state: row.state, size: row.size, owner: row.runGone === 1 ? 'removed' : 'present' },
   }) satisfies Product as Product;
 
 /** The place of the list the `continue` token `token` was made of, or its refusal. */
@@ -112,7 +117,7 @@ export const productBytes = Effect.fn('productBytes')(function* (namespace: stri
 
 /**
  * The bytes of the product named `name` removed for good: the product as it is after. `Conflict` while its run is in play, or where its
- * file changed meanwhile; one already gone is answered as it is.
+ * file changed meanwhile; one already gone is answered as it is, and where its run is gone too it leaves the list.
  * @param namespace The factory of its run.
  * @param name The name the list gave it.
  */

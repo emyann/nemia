@@ -112,7 +112,7 @@ describe('one product', () => {
     const s = await twoFactories();
     const { metadata } = await named(s, 'a.md');
     const after = await on(s, productRemoved('yard', metadata.name));
-    assert.deepEqual(after.status, { state: 'removed', size: 3 });
+    assert.deepEqual(after.status, { state: 'removed', size: 3, owner: 'present' });
     assert.ok(!fs.existsSync(path.join(s.folder('make'), 'a.md')));
     assert.ok(fs.existsSync(path.join(s.folder('make'), 'b/c.md')));
     await s.pass();
@@ -150,7 +150,7 @@ describe('one product', () => {
     s.left('make', { 'a.md': 'another' });
     assert.ok((await refusalOf(s, productRemoved('yard', metadata.name))) instanceof Conflict);
     assert.equal(fs.readFileSync(path.join(s.folder('make'), 'a.md'), 'utf8'), 'another');
-    assert.deepEqual((await on(s, productGet('yard', metadata.name))).status, { state: 'kept', size: 7 });
+    assert.deepEqual((await on(s, productGet('yard', metadata.name))).status, { state: 'kept', size: 7, owner: 'present' });
     assert.equal((await on(s, productRemoved('yard', metadata.name))).status.state, 'removed');
   });
 

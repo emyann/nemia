@@ -13,6 +13,7 @@ export { skillDoorMemory } from './src/skills/skill-memory.store.ts';
 export { BuiltinTemplates } from './src/template/door/templates.store.ts';
 export { appendFeed, dropFeed, emptyFeed, feedEnd, readFeed } from './test/feed-sync.ts';
 export { freshMemo } from './src/feed/feed.ts';
+export { factoryDeletionsOnce } from './src/factory/deletion/deletion.verb.ts';
 
 import { knownIn } from './src/folder/known.store.ts';
 import { DEFAULT_NAMESPACE } from 'objects';

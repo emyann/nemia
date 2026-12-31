@@ -15,7 +15,6 @@ import { isRepositoryRun, namesInOrder, runTasks, type RepositoryRun, type Run }
 import {
   branchFates,
   askOffLine,
-  checkLogsOf,
   forgetRefusal,
   heldWorktree,
   idRefusal,
@@ -25,33 +24,32 @@ import {
   type BranchFate,
   type ForgetHow,
   type Forgot,
-  leftWhy,
 } from './forget.ts';
 import { lstatOf } from '../record/record.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { UnloadedFolder } from '../steps/steps.ts';
 import { PlaceService, readRunPlace, type RunPlaceRead } from '../place/place.store.ts';
 import { sayFilled, unansweredWords, type Held } from '../place/place.ts';
-import { sayLeft } from './prune/prune.verb.ts';
 import { resolved } from '../real-path/real-path.store.ts';
-import { untrustRunHome } from '../trust/home.verb.ts';
 import { taskPhasesRead } from '../views/views.verb.ts';
 import { thawed } from '../runs/kept-runs.store.ts';
 import { readAndAdopt } from '../tick/run-adopt.verb.ts';
 import { readersOf } from '../tick/told.verb.ts';
 import { closeWaitingTasks } from '../tick/held.verb.ts';
-import { Invalid } from '../refusal/refusal.ts';
+import { whyOf } from '../pace/paced.verb.ts';
+import { filesUnreadFixes } from '../fixes/index.ts';
+import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { engineForgetting, forgetTasks } from './forgetting/forgetting.verb.ts';
 import { forgettingOf, uncountedWords, type EngineForgetting } from './forgetting/forgetting.ts';
 import { RunDoor, runsKept } from '../runs/runs.store.ts';
-import { UngrantedDoor } from '../role/ungranted.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { productsFateOf, type ProductsFate } from 'objects';
+import { toldTo } from '../store-files/products.verb.ts';
+import { removeKeyed } from './keyed.verb.ts';
 import { execTasks } from '../exec/exec.verb.ts';
 import { ownInstallTasks } from '../workspace/index.ts';
-import { checkFiles, emptyWorktreesRemoved } from '../store-files/paths.store.ts';
 import { runWorktreesReal, worktreeNames, worktreesStand } from '../store-files/run-files.store.ts';
-import { checkFileRemoved } from '../store-files/step-files.store.ts';
 
 /** A run's answer when nothing of its worktrees or branches was touched, afresh on each call. */
 const nothing = () =>
@@ -59,6 +57,13 @@ const nothing = () =>
     Forgot,
     'id' | 'kind'
   >;
+
+/** A delete that keeps the run's files refused, since they could not all be listed: one kept with no row would be of nobody. */
+const unlistedRefusal = (id: string, why: string) =>
+  new Conflict({
+    message: `the files of ${id} could not be listed, so none can be kept: ${why}. Make them readable and delete it again, or delete it with its files. Nothing was removed.`,
+    details: { kind: 'Run', name: id, causes: [{ reason: 'Unreadable' }], remedies: filesUnreadFixes(id) },
+  });
 
 /** What `nemia delete runs` is left with once a run's record is read and what a pass filed and never wrote down is adopted onto it. */
 type Forgetting = Effect.Success<ReturnType<typeof readForgetting>>;
@@ -75,6 +80,9 @@ type Worktrees = Pick<Forgot, 'removed' | 'handedOff' | 'gone' | 'left'>;
  * flight too — on a cancelled run as well, which a pass that read it before the cancel may be filing now. A record with no frozen workflow
  * reads its folder, which may be gone: the run is then judged without its steps (`forgetRefusal`). Where the result stands against the
  * base branch is read only for a result not yet on the base: one git already has holds nothing.
+ *
+ * Asked to wait for its sessions (`onceSettled`), as a factory's delete does, a run with a task not settled is refused once its tasks held
+ * open are closed: the transcripts a session leaves are known only when it has ended, and nobody reads them of a run already gone.
  *
  * Once nothing refuses, a task held open that waits for a word is closed, as no pass reads the run again to close it; one the engine
  * refuses to close, answered, settled or stopped since it was read, waits for nothing. A folder run's folders are under its own directory,
@@ -96,7 +104,8 @@ type Worktrees = Pick<Forgot, 'removed' | 'handedOff' | 'gone' | 'left'>;
  *    it by once a person has dealt with them.
  * 2. **Its branches**, as asked (`branchFates`): kept by default; deleted merged into the run's base branch, as the inventory read it —
  *    never one a hand-off just committed onto — or forced; through the place's `remove`.
- * 3. **Its record, its claim, its asks and its markers, then every file under `WF_ROOT` keyed by its id** (`removeKeyed`): the keys in one
+ * 3. **Its record, its claim, its asks and its markers, then every file under `WF_ROOT` keyed by its id** (`removeKeyed`), but the files
+ *    its steps produced where the delete keeps them (`products`), listed first so that each has its row: the keys in one
  *    transaction, so the run is never read without the cancellation it had, then the run's own directory. A pass halfway through the run
  *    writes nothing back (`rewriteRun`).
  * 4. **Its tasks, through the engine** (`forgetTasks`): every task its record names (`runTasks`, the adopted ones among them) was written
@@ -112,13 +121,14 @@ type Worktrees = Pick<Forgot, 'removed' | 'handedOff' | 'gone' | 'left'>;
 export const forgetRun = Effect.fn('forget')(function* (id: string, how: ForgetHow = {}) {
   const home = yield* StoreRoot;
   const e = yield* EngineService;
+  const fate = productsFateOf('Run', how.products ?? null);
   const refusedId = idRefusal(id);
   if (refusedId)
     return yield* Effect.fail(
       new Invalid({ message: refusedId, details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'name' }] } }),
     );
   const dir = path.join(home, 'worktrees', id);
-  if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id)))) return yield* forgetMissing(id, dir);
+  if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id)))) return yield* forgetMissing(id, dir, fate);
   const f = yield* readForgetting(e, id);
   const { run, steps, unfrozen } = f;
   const said = { id, repo: run.repo, base: run.branch, isolate: run.isolate, ...(unfrozen ? { unfrozen } : {}) };
@@ -135,11 +145,27 @@ export const forgetRun = Effect.fn('forget')(function* (id: string, how: ForgetH
   }
   const place = read && 'inventory' in read ? read : undefined;
   const taskIds = yield* forgottenIds(e, run);
+  if (how.onceSettled === true) {
+    const ending = yield* sessionsEnding(e, f, taskIds);
+    if (ending) return { ...said, kind: 'refused', refusal: ending, ...nothing() } satisfies Forgot;
+  }
+  yield* (yield* RunDoor).products
+    .listWhole(RunId.read(id), toldTo(e))
+    .pipe(Effect.catchCause((cause) => (fate === 'keep' ? Effect.fail(unlistedRefusal(id, whyOf(cause))) : Effect.void)));
+  const products = { fate, ...(yield* (yield* RunDoor).products.counted(RunId.read(id))) };
   yield* (yield* RunDoor).forgetting.write(RunId.read(id), taskIds);
   yield* closeWaitingTasks(e, run, f.views);
   if (!isRepositoryRun(run) || !place) {
-    const files = yield* removeKeyed(home, id, Object.keys(run.steps));
-    const folder: Forgot = { ...said, folder: true, kind: 'forgotten', ...nothing(), files, engine: yield* forgetTasks(id, taskIds) };
+    const files = yield* removeKeyed(home, id, { names: Object.keys(run.steps), taskIds, fate });
+    const folder: Forgot = {
+      ...said,
+      folder: true,
+      kind: 'forgotten',
+      ...nothing(),
+      files,
+      products,
+      engine: yield* forgetTasks(id, taskIds),
+    };
     return folder;
   }
   const worktrees = yield* tried(() => removeWorktrees(home, run, steps, place));
@@ -149,8 +175,16 @@ export const forgetRun = Effect.fn('forget')(function* (id: string, how: ForgetH
     return held;
   }
   const branches = yield* tried(() => deleteBranches(run, how, place, worktrees.handedOff));
-  const files = yield* removeKeyed(home, id, Object.keys(run.steps));
-  const forgotten: Forgot = { ...said, kind: 'forgotten', ...worktrees, branches, files, engine: yield* forgetTasks(id, taskIds) };
+  const files = yield* removeKeyed(home, id, { names: Object.keys(run.steps), taskIds, fate });
+  const forgotten: Forgot = {
+    ...said,
+    kind: 'forgotten',
+    ...worktrees,
+    branches,
+    files,
+    products,
+    engine: yield* forgetTasks(id, taskIds),
+  };
   return forgotten;
 });
 
@@ -159,12 +193,12 @@ export const forgetRun = Effect.fn('forget')(function* (id: string, how: ForgetH
  * to do in the place's words (`orphans`), and the
  * engine's tasks a `nemia delete runs` cut short or left waiting wrote down (the Run door's `forgetting`) forgotten now (`forgetTasks`).
  */
-const forgetMissing = Effect.fn('forgetMissing')(function* (id: string, dir: string) {
+const forgetMissing = Effect.fn('forgetMissing')(function* (id: string, dir: string, fate: ProductsFate) {
   const home = yield* StoreRoot;
-  const files = yield* removeKeyed(home, id, undefined);
+  const taskIds = yield* (yield* RunDoor).forgetting.read(RunId.read(id));
+  const files = yield* removeKeyed(home, id, { taskIds: taskIds ?? [], fate });
   const { declared } = yield* PlaceService;
   const left: Forgot['left'] = worktreesStand(home, id) ? [{ path: dir, orphaned: true, fix: declared.say.orphans }] : [];
-  const taskIds = yield* (yield* RunDoor).forgetting.read(RunId.read(id));
   const engine = taskIds ? { engine: yield* forgetTasks(id, taskIds) } : {};
   const forgot: Forgot = { id, kind: 'missing', ...nothing(), files, left, ...engine };
   return forgot;
@@ -204,6 +238,18 @@ const readForgetting = Effect.fn('readForgetting')(function* (e: Engine, id: str
  */
 const forgottenIds = Effect.fnUntraced(function* (e: Engine, run: Run) {
   return [...new Set([...runTasks(run), ...ownInstallTasks(run), ...(yield* execTasks(e, run.id))])];
+});
+
+/**
+ * Why a run deleted only once its sessions have ended (`onceSettled`) waits, or undefined where each has: its tasks held open are closed
+ * first, since a run that is over is read by no pass that would close them.
+ */
+const sessionsEnding = Effect.fnUntraced(function* (e: Engine, { run, views }: Forgetting, taskIds: readonly string[]) {
+  yield* closeWaitingTasks(e, run, views);
+  const { waiting } = yield* engineForgetting(taskIds, { yes: false });
+  return waiting.length === 0
+    ? undefined
+    : `its sessions are still ending, and it goes once they have: ${waiting.map(({ why }) => why).join('; ')}`;
 });
 
 /**
@@ -347,44 +393,3 @@ function deleteBranches(run: RepositoryRun, how: ForgetHow, place: RunPlaceRead,
     return b.deleted && why ? { branch: b.branch, deleted: false, why } : b;
   });
 }
-
-/**
- * Remove what is under `WF_ROOT` keyed by a run's id, and answer with each path removed, from `WF_ROOT`: first every record a harness
- * keeps of its own copy of its home, where it still holds one (`untrustRunHome`: a run not yet converted by `homeConverted`; a home
- * kept in the store is the sweep's, and goes with its content), said where one stays and the removal going on, so a `nemia delete
- * runs` typed again
- * takes them again;
- * then what the run store keeps under it (the Run door's `runs.forget`: its record, cancellation, pruning, hold, asks and own directory
- * of inputs and artifacts), its check logs (`checkLogsOf`, by the steps `names`, or without them any under its id that is no other
- * stored run's), and `worktrees/<id>` once it is empty. Nothing else, and never the engine's, which `forgetTasks` asks the engine to
- * forget.
- */
-const removeKeyed = Effect.fnUntraced(function* (home: string, id: string, names: readonly string[] | undefined) {
-  const door = yield* RunDoor;
-  const kept = yield* tried(() => untrustRunHome(home, id));
-  if (kept) sayLeft(kept);
-  const removed = yield* door.runs.forget(RunId.read(id));
-  yield* (yield* UngrantedDoor).calls.forgetRun(id);
-  const checks = path.join(home, 'checks');
-  let logs: string[] = [];
-  try {
-    logs = checkFiles(home);
-  } catch (err) {
-    sayLeft(leftWhy(checks, err, ['ENOENT']));
-  }
-  const otherIds = names ? [] : yield* door.runs.ids();
-  yield* tried(() => {
-    for (const file of checkLogsOf(id, names, logs, otherIds)) {
-      const was = checkFileRemoved(home, file);
-      if (was) removed.push(`checks/${file}${was === 'folder' ? '/' : ''}`);
-    }
-  });
-  const worktrees = path.join(home, 'worktrees', id);
-  try {
-    emptyWorktreesRemoved(home, id);
-    removed.push(`worktrees/${id}/`);
-  } catch (err) {
-    sayLeft(leftWhy(worktrees, err, ['ENOENT', 'ENOTEMPTY', 'EEXIST']));
-  }
-  return removed;
-});

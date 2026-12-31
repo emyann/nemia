@@ -30,9 +30,11 @@
  * none of its folders goes (`folder-retention.store.ts`).
  * `0033_strays` adds the table of the files no row names, with none in it yet
  * (`strays-table.store.ts`).
+ * `0034_deletions` marks a folder of kept files whose run was deleted, and adds the table of the deletes of factories.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
+import { deletions } from './deletions.store.ts';
 import { folderRetention } from './folder-retention.store.ts';
 import { strays } from './strays-table.store.ts';
 import { headersMoved } from './headers-moved.store.ts';
@@ -956,6 +958,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0031_headers_moved': headersMoved,
   '0032_folder_retention': folderRetention,
   '0033_strays': strays,
+  '0034_deletions': deletions,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

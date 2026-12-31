@@ -5,6 +5,7 @@
  * handlers (`apps/api/src/objects/runs.ts`).
  */
 import { Schema } from 'effect';
+import { PRODUCT_FATES } from './words-deletion.ts';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { BadRequest, Conflict, Forbidden, Invalid, listQuery, NotFound, ReadFailed, Unjudged, WriteFailed } from './api-errors.ts';
 import { PartialAnswer } from './partial.ts';
@@ -100,7 +101,7 @@ const runActionErrors = [BadRequest, NotFound, Conflict, Invalid, WriteFailed];
  * The query of a run's removal, each asked where it is `true`, as a decision's `diffs` is: `whole`, a run of a workflow removed as `nemia
  * rm` removes it — its worktrees removed through git, what one held uncommitted committed first, its branches kept — where left out a try
  * alone is removed (a run started from an agent's page, any other refused); `deleteBranches`, its branches merged into its base deleted
- * too; `forceUnmerged` beside it, the others too, with their work.
+ * too; `forceUnmerged` beside it, the others too, with their work; and `products`, what becomes of the files its steps produced.
  */
 const removeQuery = {
   whole: Schema.optionalKey(
@@ -112,6 +113,12 @@ const removeQuery = {
   deleteBranches: Schema.optionalKey(Schema.String.annotate({ description: 'true to delete its branches merged into its base too.' })),
   forceUnmerged: Schema.optionalKey(
     Schema.String.annotate({ description: 'true, beside deleteBranches, to delete the unmerged ones too, with their work.' }),
+  ),
+  products: Schema.optionalKey(
+    Schema.Literals(PRODUCT_FATES).annotate({
+      description:
+        'What becomes of the files its steps produced: delete, they go with the run; keep, they stay where they are, listed as files whose run is gone. delete where left out.',
+    }),
   ),
 };
 
@@ -193,7 +200,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     error: runActionErrors,
   }).annotate(
     OpenApi.Description,
-    "Removes a try, a run started from an agent's page; with whole=true, any run as a whole: its worktrees removed through git, its branches kept unless deleteBranches asks. Answers RunRemoved: what the engine forgot of it and what became of its worktrees, branches and files.",
+    "Removes a try, a run started from an agent's page; with whole=true, any run as a whole: its worktrees removed through git, its branches kept unless deleteBranches asks. The files its steps produced, its inputs, check logs and transcripts go with it, the produced files kept where products=keep asks; a transcript in a person's own harness folder is never touched. Answers RunRemoved: what the engine forgot of it, what became of its worktrees, branches and files, and each transcript left and where.",
   ),
   HttpApiEndpoint.post('refresh', '/api/namespaces/:namespace/runs/:name/refresh', {
     params: runParams,

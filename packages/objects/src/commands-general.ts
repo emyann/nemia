@@ -6,31 +6,47 @@
 import type { Args, CommandWords, Spec } from './command.ts';
 import { DRY_RUN } from './commands-flags.ts';
 import { generalUnknown, namespaceFlags, objectRefusal, objectTyped, oneObjectRefusal, RESOURCE_WORD } from './commands-general-flags.ts';
+import { PRODUCT_FATES } from './words-deletion.ts';
 
 /** Why a verb on one object asks no `allNamespaces` at a shell. */
 const ALL_NAMESPACES_OWN = 'the shell asks outside a namespace first where -n is left out, as the port does';
 
 /** `nemia delete --help`. */
-const DELETE_MANUAL = `nemia delete <resource>/<name> [<name>...] [-n <namespace>] [--delete-branches [--force-unmerged]]
+const DELETE_MANUAL = `nemia delete <resource>/<name> [<name>...] [-n <namespace>] [--products keep|delete] [--cancel-runs] [--delete-branches [--force-unmerged]]
 
 Remove objects of a resource the api serves, by their names: a card dropped without starting it, a subscription taken away, a factory's
 volume, schedule, trigger, hire or MCP server taken back, a library agent, skill or workflow removed, a factory removed with its
-instruction and rules, a run forgotten whole. \`nemia explain <resource>\` says what a resource takes.
+runs, instruction and rules, a run forgotten whole. \`nemia explain <resource>\` says what a resource takes.
 
   -n, --namespace <namespace>  the namespace (a factory) the object is in; where none is typed, the one it is read in by its name
+  --products keep|delete       runs and factories: what becomes of the files the steps produced. Where it is left out, a run's go with
+                               it and a factory's are kept; the products' list says a kept file's owner is removed
+                               (status.owner=removed)
+  --cancel-runs                factories only: cancel its runs that are not finished first; without it, one refuses the delete
   --delete-branches            runs only: delete the run's branches merged into its base too
   --force-unmerged             runs only, beside --delete-branches: delete the unmerged ones too, with their work`;
 
-/** `nemia delete`'s spec: the resource and the objects' names, `-n`, and a run's branch switches. */
+/**
+ * `nemia delete`'s spec: the resource and the objects' names, `-n`, what becomes of the files produced, a factory's `--cancel-runs`, and a
+ * run's branch switches.
+ */
 const DELETE_SPEC: Spec = {
   positionals: [RESOURCE_WORD, { key: 'names', takes: 'many', kind: 'name', port: { keys: ['name'] } }],
   flags: [
     ...namespaceFlags('delete'),
+    { flag: '--products', kind: 'text', key: 'products', takes: 'keep or delete' },
+    { flag: '--cancel-runs', kind: 'switch', key: 'cancelRuns' },
     { flag: '--delete-branches', kind: 'switch', key: 'deleteBranches' },
     { flag: '--force-unmerged', kind: 'switch', key: 'forceUnmerged' },
   ],
   ...generalUnknown('delete'),
 };
+
+/** The refusal of a `nemia delete` whose `--products` says neither word. */
+const productsRefusal = ({ products }: Args) =>
+  products === undefined || PRODUCT_FATES.some((fate) => fate === products)
+    ? null
+    : 'nemia delete --products takes keep or delete: `nemia delete runs/<id> --products keep` keeps the files its steps produced';
 
 /** `nemia delete`: objects of a resource the api serves removed, each by its name. */
 export const DELETE_WORDS = {
@@ -42,7 +58,7 @@ export const DELETE_WORDS = {
   ],
   manual: DELETE_MANUAL,
   spec: DELETE_SPEC,
-  check: (args) => objectRefusal('delete', DELETE_SPEC, args),
+  check: (args) => objectRefusal('delete', DELETE_SPEC, args) ?? productsRefusal(args),
   writes: true,
   class: 'ask',
   general: 'delete',

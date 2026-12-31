@@ -117,3 +117,16 @@ test('`nemia delete products/<name>` removes one once its run is over, and it is
   assert.notEqual(gone.code, 0, gone.err);
   assert.match(gone.err, /was removed/);
 });
+
+test('`nemia delete runs/<name> --products keep` keeps its files, which are listed as those of a run that is gone and deleted from there', async () => {
+  const deleted = await store.nemia(['delete', `runs/${R}`, '--products', 'keep']);
+  assert.equal(deleted.code, 0, deleted.err);
+  assert.match(deleted.out, /kept 1 file /);
+  const gone = ['get', 'products', '-o', 'name', '--field-selector', 'status.owner=removed'];
+  const [name, ...more] = (await store.nemia(gone)).out.trim().split('\n');
+  assert.deepEqual(more, []);
+  const removed = await store.nemia(['delete', name ?? '']);
+  assert.equal(removed.code, 0, removed.err);
+  assert.equal((await store.nemia(gone)).out, '');
+  assert.ok(!fs.existsSync(path.join(store.root, 'runs', R)));
+});

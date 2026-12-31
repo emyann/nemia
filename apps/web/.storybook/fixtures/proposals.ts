@@ -74,6 +74,7 @@ export const declined = (name: string, message?: string) => {
 export const factoryView = (name: string, isDefault = false) => ({
   name,
   default: isDefault,
+  deleting: false,
   worksOn: ['/work/nemia'],
   workflows: ['build'],
   hires: {},

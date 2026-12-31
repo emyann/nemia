@@ -287,6 +287,10 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** What takes a file back to before `0034_deletions`: no file kept of a run that is gone, and no factory's delete. */
+const NO_DELETIONS = `DROP TABLE factory_deletions; DROP INDEX product_folders_gone_index; DROP INDEX product_folders_former_index;
+  ALTER TABLE product_folders DROP COLUMN run_gone; ALTER TABLE product_folders DROP COLUMN former_factory;`;
+
 /** What takes a file back to before `0033_strays`: no row of a file no run names. */
 const NO_STRAYS = 'DROP TABLE strays; DROP INDEX run_folders_transcript_index;';
 
@@ -294,7 +298,7 @@ const NO_STRAYS = 'DROP TABLE strays; DROP INDEX run_folders_transcript_index;';
 const NO_RETENTION = `${NO_STRAYS} DROP TABLE retention; ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before;`;
 
 /** What takes a file back to before `0031_headers_moved`: nothing says it is owed a rebuild. */
-const NO_OWED = `${NO_RETENTION} DROP TABLE rebuild_owed;`;
+const NO_OWED = `${NO_DELETIONS} ${NO_RETENTION} DROP TABLE rebuild_owed;`;
 
 /** What takes a file back to before `0030_run_folders`: no row of a folder a run left. */
 const NO_FOLDERS = `${NO_OWED} DROP TABLE run_folders;`;
@@ -413,7 +417,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 33);
+    assert.equal(KEYSPACE_SCHEMA, 34);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -437,6 +441,11 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     assert.deepEqual(
       raw(file, 'SELECT * FROM products').map((row) => ({ ...row })),
       [{ folder: 1, path: 'a.png', size: 3, written_ms: 4, state: 'kept', base_ref: null, at_base: null, removing: 0 }],
+    );
+    assert.deepEqual(
+      raw(file, 'SELECT run, factory, run_gone, former_factory FROM product_folders').map((row) => ({ ...row })),
+      [{ run: 'r', factory: 'f', run_gone: 0, former_factory: null }],
+      'its run is there still',
     );
   });
 
@@ -809,7 +818,7 @@ describe('the runs that ended before their folders had days', () => {
     const db = new DatabaseSync(file);
     try {
       for (const name of ['failed', 'landed', 'open']) planted(db, name, name === 'landed' ? 'succeeded' : 'failed', null);
-      db.exec(NO_RETENTION);
+      db.exec(`${NO_DELETIONS} ${NO_RETENTION}`);
       db.exec("UPDATE runs SET state = 'finished', phase = 'succeeded', teardown_due = NULL WHERE name = 'landed'");
       db.exec("UPDATE runs SET state = 'waiting', phase = 'failed', teardown_due = NULL WHERE name = 'failed'");
       db.exec("UPDATE runs SET state = 'inFlight', phase = 'running', teardown_due = NULL WHERE name = 'open'");

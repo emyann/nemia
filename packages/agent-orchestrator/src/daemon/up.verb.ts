@@ -53,6 +53,7 @@ import { disk } from '../disk/disk.verb.ts';
 import type { DiskReading } from '../disk/disk.ts';
 import { leaseRelease } from '../release/index.ts';
 import { runningRelease } from '../release/version.verb.ts';
+import { factoryDeletionSweep } from '../factory/deletion/deletion.verb.ts';
 import { frozenSweep } from '../frozen/sweep.verb.ts';
 import { productSweep } from '../store-files/products.verb.ts';
 import { outputSweep } from '../engine-output/sweep.verb.ts';
@@ -496,6 +497,7 @@ const sweepsOf = (finished: PubSub.PubSub<string>) => [
   journalPacking(),
   tokenSweep(finished),
   ownTasksSweep(),
+  factoryDeletionSweep(),
 ];
 
 /** The daemon `up` runs with its event loop watched: its doc says what it does. */

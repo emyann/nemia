@@ -51,6 +51,12 @@ export const ObjectMeta = Schema.Struct({
     }),
   ),
   creationTimestamp: Schema.String.annotate({ description: 'When it was made, as an ISO 8601 time.' }),
+  deletionTimestamp: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'When its delete was asked, as an ISO 8601 time, while that is under way; absent otherwise, and on a kind deleted at once.',
+    }),
+  ),
   resourceVersion: Schema.String.annotate({
     description:
       'A word that changes on every write of it, which a writer hands back, unmodified, to say which change it read: of an object of a kind the store watches, the revision of its last change, in decimal digits.',

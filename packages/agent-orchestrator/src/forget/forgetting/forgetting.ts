@@ -4,10 +4,17 @@
  * and the tick say of
  * it (`engineWords`). Pure.
  */
+import type { TranscriptLeft } from 'objects';
 import { sizeOf } from '../../artifacts/artifacts.ts';
 
-/** A task the engine forgot, or would: its journal's bytes, its lines in the feed, and what its harness keeps that the runtime leaves. */
-type TaskForgotten = { taskId: string; journalBytes: number; feedLines: number; left: string[] };
+/** What became of the transcripts of some sessions: how many went and their bytes, and each left, why, and the tasks that name it. */
+type Transcripts = { removed: number; bytes: number; left: { path: string; reason: TranscriptLeft; tasks?: string[] }[] };
+
+/**
+ * A task the engine forgot, or would: its journal's bytes, its lines in the feed, what its harness keeps that the runtime leaves, and what
+ * became of its sessions' transcripts.
+ */
+type TaskForgotten = { taskId: string; journalBytes: number; feedLines: number; left: string[]; transcripts: Transcripts };
 
 /** A task the engine has not forgotten, and why, in the runtime's words. */
 export type TaskKept = { taskId: string; why: string };
@@ -21,8 +28,9 @@ export type EngineAnswer = { tasks: TaskForgotten[]; waiting: TaskKept[]; refuse
 /**
  * What the engine forgot of one run's tasks, or would (`forgettingOf`): the tasks forgotten; those that wait, not settled, with the
  * runtime's words for why (`why`, each once); those the engine refused by name, with its words (`refusedWhy`, each once); what their
- * harness keeps that the runtime leaves (`left`); the engine's refusal of the whole call; the journals' bytes and feed lines of the tasks
- * forgotten; and, while something is left, where the run's marker keeps their ids (`marker`, the Run door's `forgetting`).
+ * harness keeps that the runtime leaves (`left`); what became of their sessions' transcripts (`transcripts`); the engine's refusal of the
+ * whole call; the journals' bytes and feed lines of the tasks forgotten; and, while something is left, where the run's marker keeps their
+ * ids (`marker`, the Run door's `forgetting`).
  */
 export type EngineForgetting = {
   forgotten: string[];
@@ -31,10 +39,21 @@ export type EngineForgetting = {
   refused: string[];
   refusedWhy: string[];
   left: string[];
+  transcripts: Transcripts;
   refusal?: string;
   journalBytes: number;
   feedLines: number;
   marker?: string;
+};
+
+/**
+ * What a removal answers of the engine's tasks: what became of their transcripts is answered beside it, once, with the run's.
+ * @param f What the engine forgot; undefined where nothing was removed.
+ */
+export const engineAnswered = (f: EngineForgetting | undefined) => {
+  if (f === undefined) return null;
+  const { transcripts: _transcripts, ...answered } = f;
+  return answered;
 };
 
 /**
@@ -54,6 +73,11 @@ export function forgettingOf(answer: EngineAnswer, ids: readonly string[]) {
     refused: refused.map((r) => r.taskId),
     refusedWhy: [...new Set(refused.map((r) => r.why))],
     left: tasks.flatMap((t) => t.left),
+    transcripts: {
+      removed: tasks.reduce((n, t) => n + t.transcripts.removed, 0),
+      bytes: tasks.reduce((n, t) => n + t.transcripts.bytes, 0),
+      left: tasks.flatMap((t) => t.transcripts.left),
+    },
     ...(answer.refusal ? { refusal: answer.refusal } : {}),
     journalBytes: tasks.reduce((n, t) => n + t.journalBytes, 0),
     feedLines: tasks.reduce((n, t) => n + t.feedLines, 0),
@@ -124,7 +148,8 @@ const refusalWords = (f: EngineForgetting, marker: string, dry: boolean) => {
  */
 export function engineWords(f: EngineForgetting, { id, dry = false }: { id: string; dry?: boolean }) {
   const marker = f.marker ?? `the marker of ${id}`;
-  const left = f.left.length ? `${dry ? 'it would leave' : 'it left'} ${f.left.join('; ')}` : '';
+  const kept = [...f.left, ...f.transcripts.left.map((one) => `the transcript ${one.path}`)];
+  const left = kept.length ? `${dry ? 'it would leave' : 'it left'} ${kept.join('; ')}` : '';
   return [forgotWords(f, id, dry), left, waitWords(f, marker, dry), refusalWords(f, marker, dry)].filter(Boolean).join('; ');
 }
 

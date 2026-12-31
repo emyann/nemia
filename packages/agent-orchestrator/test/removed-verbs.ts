@@ -14,7 +14,6 @@ import {
   FACTORY_FIRE,
   FACTORY_HIRE,
   FACTORY_PUT,
-  FACTORY_RM,
   FACTORY_SCHEDULE,
   FACTORY_TRIGGER,
   FACTORY_UNSCHEDULE,
@@ -26,6 +25,7 @@ import {
   SUBSCRIBE,
   factoryObject,
 } from '../src/runner.ts';
+import { factoryDeleted, factoryDeletionsOnce } from '../src/factory/deletion/deletion.verb.ts';
 import { wire } from '../src/factory/wiring/wire.verb.ts';
 
 /** The words after a command's own, read as positionals and `--flag value` or `--flag=value` pairs. */
@@ -101,7 +101,7 @@ export function removedVerb(argv: readonly string[]) {
   if (first !== 'factory') return undefined;
   const verb = second === 'volume' || second === 'setting' || second === 'cost-line' || second === 'server' ? `${second} ${third}` : second;
   const rest = argv.slice(second === 'volume' || second === 'setting' || second === 'cost-line' || second === 'server' ? 3 : 2);
-  const { positionals: p, flags } = wordsOf(rest);
+  const { positionals: p, flags, given } = wordsOf(rest, ['cancel-runs']);
   const [factory = '', a = '', b = ''] = p;
   switch (verb) {
     case 'attach':
@@ -153,7 +153,12 @@ export function removedVerb(argv: readonly string[]) {
     case 'volume rm':
       return { handler: () => FACTORY_VOLUME_RM.handler({ factory, path: a }) };
     case 'rm':
-      return { handler: () => FACTORY_RM.handler({ factory }) };
+      return {
+        handler: () =>
+          Effect.tap(factoryDeleted(factory, { cancelRuns: given.includes('cancel-runs') }), () =>
+            Effect.repeat(factoryDeletionsOnce(), { while: (more) => more }),
+          ),
+      };
     case 'revisions':
       return { handler: () => rewritten(factory, (spec) => ({ ...spec, revisions: a })) };
     case 'cost-line set':

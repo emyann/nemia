@@ -41,6 +41,17 @@ import { accessOf, accessText } from './access.store.ts';
 import { ownDaysOf, ownDaysText } from './retention.store.ts';
 import { foldersDueIn } from '../../runs/rows.store.ts';
 import type { AccessMode } from 'objects';
+import {
+  deletionAsked,
+  deletionCleared,
+  deletionKept,
+  deletionLearned,
+  deletionLeft,
+  deletionOver,
+  deletionServed,
+  deletionsUnderway,
+} from '../deletion/deletion.store.ts';
+import { productsRehomed } from '../../store-files/products-gone.store.ts';
 import { serversOf, serversTextOf } from '../servers/servers.store.ts';
 import { statusOf, statusText, writeTreeWiring } from '../applied/applied.store.ts';
 import { APPLIED_PREFIX, FACTORIES_PREFIX, accessKey, appliedKey, factoryKey, retentionKey, serversKey } from './factory-keys.ts';
@@ -108,6 +119,7 @@ const dropIn = (tx: KeyTxn, key: string) =>
 type Context = {
   home: string;
   open: Open;
+  held: Held;
   snapshot: Effect.Effect<FactoryHeld, Refusal>;
   recordOf: (key: string) => Effect.Effect<string | undefined, Refusal>;
   read: (name: string, notDone: string) => Effect.Effect<Factory, Refusal>;
@@ -124,6 +136,50 @@ const previewed = (snapshot: Context['snapshot'], factory: Factory) =>
     return { file, factory: next };
   });
 
+/** The deletes of the door's factories as records: asked, read, those under way, and what a pass reads and learns of one (`deletion/`). */
+const deletionRecords = ({ home, open, held }: Context) => {
+  const writing = <A>(name: string, use: (tx: KeyTxn) => Effect.Effect<A, Refusal | KeyRefused>) =>
+    Effect.flatMap(open, (keyspace) => keyspace.within(use).pipe(racedOn(name)));
+  return {
+    ask: (name, ask) =>
+      writing(name, (tx) =>
+        deletionAsked(
+          tx,
+          name,
+          ask,
+          Effect.flatMap(snapshotOf(home, tx.docList), (snap) => fromThrow(() => removedFactory(snap, name))),
+        ),
+      ),
+    read: (name) => Effect.flatMap(open, (keyspace) => deletionServed(keyspace, name)),
+    underway: () => Effect.flatMap(held, (keyspace) => (keyspace === undefined ? Effect.succeed([]) : deletionsUnderway(keyspace))),
+    left: (name, most) => Effect.flatMap(open, (keyspace) => deletionLeft(keyspace, name, most)),
+    learned: (name, learned) => writing(name, (tx) => deletionLearned(tx, name, learned)),
+    over: (name) => writing(name, (tx) => deletionOver(tx, name)),
+  } satisfies FactoryLayer['deletions'];
+};
+
+/**
+ * The records of the factory `name` removed in one transaction, the files kept of its runs moved out from under its name and counted on
+ * its deletion.
+ */
+const recordsRemoved = (home: string, open: Open, name: string) =>
+  Effect.gen(function* () {
+    const keyspace = yield* open;
+    return yield* keyspace
+      .within((tx) =>
+        Effect.gen(function* () {
+          const snap = yield* snapshotOf(home, tx.docList);
+          const file = yield* fromThrow(() => removedFactory(snap, name));
+          yield* dropIn(tx, factoryKey(name));
+          for (const { key } of FOLDER_RECORDS) yield* dropIn(tx, key(name));
+          for (const key of [accessKey(name), retentionKey(name)]) yield* dropIn(tx, key);
+          yield* deletionKept(tx, name, yield* productsRehomed(tx, name));
+          return file;
+        }),
+      )
+      .pipe(racedOn(name));
+  });
+
 /** The factories of the door as records: listed, read, created, rewritten and removed, and the volumes moved, each in one write. */
 const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
   ({
@@ -135,8 +191,15 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
         const text = yield* fromThrow(() => createdFactory(home, factory));
         const keyspace = yield* open;
         yield* keyspace
-          .docWrite(factoryKey(factory.name), { verb: 'create', expected: null, value: text })
-          .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? factoryTaken(factory.name) : raced(err, factory.name))));
+          .within((tx) =>
+            Effect.gen(function* () {
+              yield* deletionCleared(tx, factory.name);
+              yield* tx
+                .docWrite(factoryKey(factory.name), { verb: 'create', expected: null, value: text })
+                .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? factoryTaken(factory.name) : err)));
+            }),
+          )
+          .pipe(racedOn(factory.name));
         return factoryKey(factory.name);
       }),
     rewrite: (factory) =>
@@ -160,22 +223,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
           .pipe(racedOn(factory.name));
       }),
     preview: (factory) => previewed(snapshot, factory),
-    remove: (name) =>
-      Effect.gen(function* () {
-        const keyspace = yield* open;
-        return yield* keyspace
-          .within((tx) =>
-            Effect.gen(function* () {
-              const snap = yield* snapshotOf(home, tx.docList);
-              const file = yield* fromThrow(() => removedFactory(snap, name));
-              yield* dropIn(tx, factoryKey(name));
-              for (const { key } of FOLDER_RECORDS) yield* dropIn(tx, key(name));
-              for (const key of [accessKey(name), retentionKey(name)]) yield* dropIn(tx, key);
-              return file;
-            }),
-          )
-          .pipe(racedOn(name));
-      }),
+    remove: (name) => recordsRemoved(home, open, name),
     moveVolumes: () =>
       Effect.gen(function* () {
         const keyspace = yield* open;
@@ -337,7 +385,7 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
       return keyspace === undefined ? undefined : (yield* keyspace.docGet(key))?.value;
     });
   const read = (name: string, notDone: string) => Effect.flatMap(snapshot, (snap) => fromThrow(() => readFactoryAt(snap, name, notDone)));
-  const context = { home, open, snapshot, recordOf, read };
+  const context = { home, open, held, snapshot, recordOf, read };
   const dropped = (name: string) =>
     Effect.gen(function* () {
       const keyspace = yield* held;
@@ -383,6 +431,7 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
     });
   return {
     factories: factoryRecordsOf(context),
+    deletions: deletionRecords(context),
     access: accessRecords(context),
     retention: retentionRecords(context),
     servers: serversRecords(context),

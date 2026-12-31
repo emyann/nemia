@@ -611,7 +611,7 @@ export type { Command, Handled, Ran, Served } from './command/entry.verb.ts';
  */
 export { FACTORY_FIRE, FACTORY_HIRE } from './factory/factory.verb.ts';
 /** A factory's delete: asked, and read until it is over; the daemon's sweep carries it out. */
-export { factoryDeleted, factoryDeletion } from './factory/deletion/index.ts';
+export { factoryDeleted, factoryDeletion } from './factory/deletion/deletion.verb.ts';
 export { FACTORY_PUT } from './factory/put.verb.ts';
 export { FACTORY_TRUST } from './trust/trust.verb.ts';
 export { REFRESH } from './revisions/commands.verb.ts';

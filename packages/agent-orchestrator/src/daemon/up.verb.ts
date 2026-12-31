@@ -53,7 +53,7 @@ import { disk } from '../disk/disk.verb.ts';
 import type { DiskReading } from '../disk/disk.ts';
 import { leaseRelease } from '../release/index.ts';
 import { runningRelease } from '../release/version.verb.ts';
-import { factoryDeletionSweep } from '../factory/deletion/index.ts';
+import { factoryDeletionSweep } from '../factory/deletion/deletion.verb.ts';
 import { frozenSweep } from '../frozen/sweep.verb.ts';
 import { productSweep } from '../store-files/products.verb.ts';
 import { outputSweep } from '../engine-output/sweep.verb.ts';

@@ -104,7 +104,7 @@ describe('a factory with a run that is not finished', () => {
   test('with the option it is cancelled, waited for, and then removed with the factory', async () => {
     const s = await milled();
     await s.made('r-4', { factory: MILL, open: true });
-    await s.run(asked({ cancelRuns: true, by: { kind: 'user', user: 'ada' } }));
+    await s.run(asked({ cancelRuns: true, by: { kind: 'user', user: 'sam' } }));
     await s.passes();
     const waits = await s.run(factoryDeletion(MILL));
     assert.deepEqual([waits.state, waits.runs, waits.waiting.map((one) => one.run)], ['removing', { removed: 2, left: 1 }, ['r-4']]);

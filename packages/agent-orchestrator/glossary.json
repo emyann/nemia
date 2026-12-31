@@ -1781,7 +1781,7 @@
     },
     {
       "term": "Product",
-      "meaning": "a file a step left in its files folder, named in its closeout or not, at any depth: a row of `products` under its folder's row of `product_folders`, with its size, when it was written and its state. What the run writes there itself (the closeout, what the step was given, its checks' logs) and a link are none (`packages/agent-orchestrator/src/store-files/products.store.ts`).",
+      "meaning": "a file a step left in its files folder, named in its closeout or not, at any depth: a row of `products` under its folder's row of `product_folders`, with its size, when it was written and its state. What the run writes there itself (the closeout, what the step was given, its checks' logs) and a link are none (`packages/agent-orchestrator/src/store-files/products.store.ts`). Served one by one and as one list as the `Product` of `objects` (`packages/agent-orchestrator/src/store-files/product-list.verb.ts`).",
       "type": "Product"
     },
     {
@@ -1793,7 +1793,9 @@
         "files": [
           "packages/agent-orchestrator/contracts/product-state.contract.ts",
           "packages/agent-orchestrator/contracts/products-read.contract.ts",
+          "packages/agent-orchestrator/contracts/product-removal.contract.ts",
           "packages/agent-orchestrator/src/store-files/products.ts",
+          "packages/agent-orchestrator/src/store-files/product-removal.ts",
           "packages/agent-orchestrator/src/store-files/products.store.ts"
         ],
         "move": "productWritten",

@@ -545,6 +545,19 @@ nemia doctor fix <need> [--factory <factory> [--workflow <workflow>]] [--index <
   returns
 ```
 
+## nemia download
+
+Write out a file a step of a run left, by the name nemia get products gives it.
+
+Flags: `--out`
+
+```text wrap
+nemia download <product> [--out <path>]
+  write out a file a step of a run left, by the name nemia get products
+  gives it: to --out, or to a file of its own name where the command is typed;
+  a file that is there already is never written over
+```
+
 ## nemia edit
 
 Open one object in your editor, and apply what you leave in it.
@@ -912,7 +925,8 @@ Read the objects of a resource the api serves, or one by its name. The resources
                                ends (exit 3, a code of its own, where kubectl exits 0) or a signal stops it (128 and its number)
       --output-watch-events    with -w and -o json or yaml, print each change as {type, object}, which tells a removal from a change
   -l, --selector <selector>    a label selector (team=core), given again for another, of which one must take an object
-      --field-selector <term>  runs only: the runs in one state or outcome (status.state!=finished)
+      --field-selector <term>  runs: those in one state or outcome (status.state!=finished); products: those of one run, step
+                               or state, the terms joined by commas (spec.run=<run>,spec.step=<step>,status.state=kept)
   -o, --output <format>        json, yaml (each read back by nemia apply -f), name or wide (every column); a table where none is typed. A one-object -o name asks for its metadata alone
       --show-labels            a table with the labels of each object
   -L, --label-columns <key>    a table with a column of that label, given again for another
@@ -923,7 +937,9 @@ Read the objects of a resource the api serves, or one by its name. The resources
                                with -o json: status.phase,status.steps.check
   nemia get factories <name> prints the factory a line. One factory by its name only:
       --include settings       the factory with each setting it declares and what reads it, as YAML or with -o json
-  nemia get cards prints the cards in play, a page, and how to start, queue or drop one. Cards only:
+  nemia get products prints the files the steps of runs left, a page, newest first, and what they all come to. It has no
+  watch: ask it again. nemia download <product> writes one out, nemia delete products/<product> removes one.
+  nemia get cards prints the cards in play, a page, and how to start, queue or drop one. Cards, and the last two products too:
       --all                    every card, those whose run ended too
       --search <words>         the cards whose idea holds the words
       --phase <phase>          the cards in one phase

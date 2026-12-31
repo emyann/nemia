@@ -327,7 +327,7 @@ throwaway collector by name (`tools/observe/README.md`, *Point the daemon at it*
 **What a run gets of the daemon's environment** is an allow list, and the runtime owns it: a process started for a task gets the basics any
 program needs, what its harness signs in by (`HarnessDeclaration.inherits`) and the names the engine was told to let through
 (`EngineOptions.inherits`), never the rest (`inheritedEnv`, `agent-runtime/src/harness/inherited-env.ts`, proved by
-`contracts/inherited-env.contract.ts`). The orchestrator names more: Nemia's own three and those the machine's owner lists in
+`contracts/inherited-env.contract.ts`). The orchestrator names more: Nemia's own few and those the machine's owner lists in
 `NEMIA_PASS_ENV` (`namesPassed`, `src/pass-env/pass-env.ts`, proved by `contracts/pass-env.contract.ts`). It gives a need's check the same
 environment, and the doctor's `environment` piece says, by name, what stays behind. A factory names none: a value of its own is written in a
 step's, a check's or a program's `env:`, and a token in a Secret.

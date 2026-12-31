@@ -329,7 +329,7 @@ export const modelsHarnesses = () => Object.keys(HARNESSES).filter((name) => dec
  * Each harness's program is looked for first in the store's tools folder's `bin/` (`harnessBin`, `toolsBinDir`), where `nemia doctor
  * fix` activates one, read by the runtime at every spawn.
  *
- * A process it starts inherits of `env` what the runtime gives any, and the names let through here (`namesPassed`): Nemia's own three and
+ * A process it starts inherits of `env` what the runtime gives any, and the names let through here (`namesPassed`): Nemia's own and
  * those of `NEMIA_PASS_ENV`. A name of that list which may not pass is said on stderr and left out.
  *
  * When the process exports its own telemetry (`otlpOf`), the engine is handed the same collector, and each session it starts exports

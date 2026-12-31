@@ -1550,7 +1550,7 @@
     },
     {
       "term": "Passed variable",
-      "meaning": "a variable of the daemon's own environment that every run of every factory is let have beside what it needs: Nemia's own three, and each name the machine's owner lists in `NEMIA_PASS_ENV` that may pass, as systemd's `PassEnvironment=` lists them (`namesPassed`, `packages/agent-orchestrator/src/pass-env/pass-env.ts`). A name that is no variable's, one of Nemia's own or one of its telemetry is left out, and said (`PassRefusal`). What stays behind is named by the doctor's `environment` piece, never with a value.",
+      "meaning": "a variable of the daemon's own environment that every run of every factory is let have beside what it needs: Nemia's own few, and each name the machine's owner lists in `NEMIA_PASS_ENV` that may pass, as systemd's `PassEnvironment=` lists them (`namesPassed`, `packages/agent-orchestrator/src/pass-env/pass-env.ts`). A name that is no variable's, one of Nemia's own or one of its telemetry is left out, and said (`PassRefusal`). What stays behind is named by the doctor's `environment` piece, never with a value.",
       "type": "PassRefusal"
     },
     {

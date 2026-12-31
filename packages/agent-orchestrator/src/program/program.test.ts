@@ -50,7 +50,7 @@ describe('programTaskId', () => {
       harness: PROGRAM_HARNESS,
     };
     assert.equal(programTaskId('mill', 'ci-writer', reordered, CI, 1, PASSED), base);
-    assert.equal(base, 'program-mill-ci-writer-c3ab03d3', 'the id every daemon gives it');
+    assert.equal(base, 'program-mill-ci-writer-25041ca0', 'the id every daemon gives it');
   });
 
   test('is another task for each thing it is filed with, declared with or named by', () => {

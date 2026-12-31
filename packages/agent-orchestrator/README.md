@@ -5256,8 +5256,8 @@ $ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 OTEL_SERVICE_NAME=factory ne
 ## What a run gets of the daemon's environment
 
 A session, a check, a `nemia exec` and a program do not inherit the daemon's environment. Each gets what any program needs, what its
-harness signs in by (`packages/agent-runtime/README.md`, *What a task's process inherits*), `WF_ROOT`, `NEMIA_DAEMON_START` and
-`NEMIA_ON_INSTALLED`, and the names listed in one setting of the service:
+harness signs in by (`packages/agent-runtime/README.md`, *What a task's process inherits*), `WF_ROOT`, `NEMIA_DAEMON_START`,
+`NEMIA_ON_INSTALLED` and `MISE_DATA_DIR` (the places' `toolsEnv`), and the names listed in one setting of the service:
 
 - **`NEMIA_PASS_ENV`** — names separated by commas, `JAVA_HOME,DOCKER_HOST`: each reaches every run of every factory, so a token never
   goes there. Unset, none. A name that is no variable's, one of Nemia's own (`WF_`, `NEMIA_`, `AE_`) or one of its telemetry is said on

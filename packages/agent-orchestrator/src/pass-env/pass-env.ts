@@ -1,6 +1,6 @@
 /**
  * What a run is let have of the daemon's own environment, and what is said of the rest — pure, and by names alone: no value is read, so
- * none can be in an answer. Beside what the runtime gives any process (`inheritedEnv`), a run gets three names of Nemia's and those a
+ * none can be in an answer. Beside what the runtime gives any process (`inheritedEnv`), a run gets a few names of Nemia's and those a
  * person lists in `NEMIA_PASS_ENV` (`namesPassed`); the doctor says which of the daemon's variables stay with it (`leftBehind`). The two
  * decisions are proved by `contracts/pass-env.contract.ts`.
  */
@@ -11,6 +11,13 @@ import { ON_INSTALLED } from '../release/index.ts';
 
 /** The setting a person lists the names in. */
 export const PASS_ENV = 'NEMIA_PASS_ENV';
+
+/**
+ * Nemia's own variables a run is given: the store, whether a command starts the daemon, whether a checkout may act on an installed store,
+ * and where the tools a builtin place installs keep themselves, which the daemon sets as it starts (`toolsEnv`, `toolsOnPath`): without it
+ * a repository's own `node` is not found.
+ */
+const ownPassed = () => ['WF_ROOT', DEMAND_OFF, ON_INSTALLED, 'MISE_DATA_DIR'];
 
 /** The prefixes of Nemia's own variables. */
 const OWN_PREFIXES: readonly string[] = ['WF_', 'NEMIA_', 'AE_'];
@@ -102,7 +109,7 @@ const REFUSED_WORDS = {
 } as const satisfies Record<PassRefusal, (name: string, place: number) => string>;
 
 /**
- * The names of the daemon's environment every run is let have beside what the runtime gives any process: Nemia's own three, and those a
+ * The names of the daemon's environment every run is let have beside what the runtime gives any process: Nemia's own, and those a
  * person listed that may pass, each once and in order; and, for each listed one left out, a sentence saying why and what to do.
  * @param listed The names a person listed (`Settings.passEnv`), as written.
  */
@@ -119,7 +126,7 @@ export const namesPassed = (listed: readonly string[]) => {
   const person = judged.flatMap(({ variable, said }) => (said === undefined ? [variable] : []));
   return {
     person: [...new Set(person)].sort(),
-    passed: [...new Set(['WF_ROOT', DEMAND_OFF, ON_INSTALLED, ...person])].sort(),
+    passed: [...new Set([...ownPassed(), ...person])].sort(),
     refused: judged.flatMap(({ said }) => (said === undefined ? [] : [said])),
   };
 };

@@ -41,9 +41,9 @@ export const deletedFactoryLine = (deletion: FactoryDeletion) =>
  * What holds a delete that is under way: each run it waits on with why, then why the last pass stopped.
  * @param deletion The delete as the api answers it.
  */
-export const heldLines = ({ waiting, message }: FactoryDeletion) => [
-  ...waiting.map(({ run, why }) => `waiting on ${run}: ${why}\n`),
-  ...(message === undefined ? [] : [`stopped, and tried again: ${message}\n`]),
+export const heldLines = (deletion: FactoryDeletion) => [
+  ...deletion.waiting.map(({ run, why }) => `waiting on ${run}: ${why}\n`),
+  ...(deletion.message === undefined ? [] : [`stopped, and tried again: ${deletion.message}\n`]),
 ];
 
 /**

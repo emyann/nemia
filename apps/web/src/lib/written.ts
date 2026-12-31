@@ -34,7 +34,8 @@ export function sayWritten(written: Written, name: string, open?: () => void, no
  * @param id The run's id.
  * @param transcripts What became of its transcripts, as the api answers it.
  */
-export function sayRemoved(id: string, { left, waiting = 0 }: RunTranscripts) {
+export function sayRemoved(id: string, transcripts: RunTranscripts) {
+  const { left, waiting = 0 } = transcripts;
   if (left.length === 0 && waiting === 0) return sayWritten('removed', id);
   if (left.length === 0) return snackbar('Run removed. A session still ending may leave its transcript.', { close: true });
   const own = left.every((one) => one.reason === 'UsersOwn') ? ' in your own folder' : '';

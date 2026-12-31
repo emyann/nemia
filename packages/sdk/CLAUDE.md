@@ -25,8 +25,10 @@ program's own token, and no package of ours imports it but the api's tests, whic
   the states it is checked against. `test/types.test.ts` holds what is refused.
 - **An event may be watched again after it was settled** when the watch reopens at an older cursor: `src/place.ts` remembers the last
   cursors it passed, and a change to the reopening reads `test/hearing.test.ts` first.
+- **A condition is asked for as long as the step waits on it**: while the step stands `Checking`, or `AwaitingCondition`, which the api
+  serves once a condition was left `Unknown` for an hour. `onChecks` (`src/asks.ts`) says which reason is a wait: never compare one by hand.
 - **A settled answer is not asked again for the same try, unless the condition says `revisit`.** The hook is then asked again while the
-  step stands `Checking` or `CheckFailed` on that try, and an `Unknown` it answers replaces the settled answer, so the step's check is
+  step stands `Checking`, `AwaitingCondition` or `CheckFailed` on that try, and an `Unknown` it answers replaces the settled answer, so the step's check is
   made again. A hook that revisits reads `was` first: it is called with a `True` in place too.
 - **A setting that changes starts the factory's programs again**, whether they read it or not: the change is a new generation of the
   factory, which each program's task id holds (`programTaskId`, in the orchestrator). A hook must bear being stopped and called again.

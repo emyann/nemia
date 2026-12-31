@@ -31,9 +31,10 @@ import {
 } from 'objects';
 import { stringify } from 'yaml';
 import { isObject } from 'effect/Predicate';
-import { asked, discovered, resourceFor } from '../objects.ts';
+import { asked, discovered, type PageAsked, resourceFor } from '../objects.ts';
 import { Refused, refusedAs } from '../refused.ts';
 import { AS_METADATA, AS_TABLE, tableOf as askedTable } from '../reads/table.ts';
+import { pageAfter } from '../commands/paged.ts';
 import { listArg, switchArg, textArg } from '../commands/requests.ts';
 import { typedOf } from './typed.ts';
 import { cardsPrinted } from './get-cards.ts';
@@ -257,18 +258,28 @@ const refuseFlags = (resource: APIResource, typed: GetAsked) => {
   refuseKeys(resource, typed);
   const flag = Object.entries(typed.cardsOnly).find(([, value]) => value !== undefined)?.[0];
   if (flag === undefined) return;
-  if (typed.watch)
+  if (typed.watch && KIND_CALLS[resource.kind].watch.all !== undefined)
     throw new Refused(
       `nemia get: --${flag} pages the cards and a watch has no pages: type \`nemia get cards -w\` alone, and -l to narrow it`,
     );
+  if (isPaged(resource) && (flag === 'limit' || flag === 'continue')) return;
   if (resource.kind !== 'Card') throw new Refused(`nemia get: --${flag} is read of cards only: \`nemia get cards --${flag}\``);
   if (typed.output !== 'table') throw new Refused(`nemia get: --${flag} narrows the cards' table: leave \`-o ${typed.output}\` out`);
 };
 
-/** Refuses a `--field-selector` on a resource that is not runs, naming the one that takes it. */
+/** Whether a list of `resource` is printed a page at a time: a store keeps too many files to read them all for one print. */
+const isPaged = (resource: APIResource) => resource.kind === 'Product';
+
+/** Refuses a `--field-selector` on a resource that takes none, naming those that do, and `-l` on one whose objects carry no label. */
 const refuseFieldSelector = (resource: APIResource, typed: GetAsked) => {
-  if (typed.fieldSelector !== undefined && resource.kind !== 'Run')
-    throw new Refused(`nemia get: --field-selector is read of runs only: \`nemia get runs --field-selector status.state!=finished\``);
+  if (typed.fieldSelector !== undefined && resource.kind !== 'Run' && resource.kind !== 'Product')
+    throw new Refused(
+      `nemia get: --field-selector is read of runs and products only: \`nemia get runs --field-selector status.state!=finished\``,
+    );
+  if (typed.selector.length > 0 && resource.kind === 'Product')
+    throw new Refused(
+      `nemia get: ${resource.name} carry no label for -l to read: narrow them with --field-selector spec.run=<run>, spec.step=<step> or status.state=<state>`,
+    );
 };
 
 /** The cards, printed as `nemia get cards` prints them (`cardsPrinted`), in the namespace `-n` names or across all. */
@@ -302,6 +313,7 @@ async function listPrinted(
     const lines = tableLines(table, askedOf(typed));
     if (lines.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore, inLibrary)}\n`);
     for (const line of lines) process.stdout.write(`${line}\n`);
+    for (const line of pageStands(typed, table)) process.stderr.write(`${line}\n`);
     return 0;
   }
   const page = pageAnswered(await asked('get', call));
@@ -314,9 +326,25 @@ async function listPrinted(
 /** `word` as a shell reads it back whole: in single quotes where it holds a character the shell reads. */
 const quoted = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
 
+/** What is said under a page's table: what the whole list comes to, and the command that reads the next page, where the api says each. */
+const pageStands = ({ argv }: GetAsked, { metadata: { summary, continue: next } }: Table) => {
+  const at = argv.indexOf('--continue');
+  const kept = argv.filter((word, i) => !word.startsWith('--continue=') && (at === -1 || (i !== at && i !== at + 1)));
+  const command = (more: readonly string[]) => `nemia get ${[...kept, ...more].map(quoted).join(' ')}`;
+  return [...(summary === undefined ? [] : [summary]), ...pageAfter(next, command)];
+};
+
+/** The page `typed` asks of a list read a page at a time. */
+const pageOf = ({ cardsOnly: { limit, continue: next } }: GetAsked) => {
+  if (limit !== undefined && !/^[1-9]\d*$/.test(limit)) throw new Refused(`nemia get: --limit takes a whole number from 1, not ${limit}`);
+  return { ...(limit === undefined ? {} : { limit }), ...(next === undefined ? {} : { continue: next }) } satisfies Partial<PageAsked>;
+};
+
 /** The list of `resource` followed (`nemia get -w`), by the same scope `list` is read in. */
 function watchList(resource: APIResource, typed: GetAsked, wholeStore: boolean, inLibrary: boolean) {
   const calls = KIND_CALLS[resource.kind];
+  if (Object.keys(calls.watch).length === 0)
+    throw new Refused(`nemia get: ${resource.name} cannot be followed: list them again, \`nemia get ${resource.name}\``);
   const namespace = typed.namespace ?? DEFAULT_NAMESPACE;
   const url = inLibrary
     ? calls.watch.library?.(typed.selector)
@@ -346,11 +374,12 @@ async function getList(resource: APIResource, typed: GetAsked) {
   const wholeStore = typed.all || (typed.namespace === undefined && calls.list.all !== undefined);
   if (typed.watch) return watchList(resource, typed, wholeStore, inLibrary);
   if (resource.kind === 'Card' && typed.output === 'table') return cardsList(typed, wholeStore);
+  const page = pageOf(typed);
   const call = inLibrary
     ? calls.list.library?.(typed.selector)
     : !resource.namespaced || wholeStore
-      ? calls.list.all?.(typed.selector, typed.fieldSelector)
-      : calls.list.in?.(typed.namespace ?? DEFAULT_NAMESPACE, typed.selector, typed.fieldSelector);
+      ? calls.list.all?.(typed.selector, typed.fieldSelector, page)
+      : calls.list.in?.(typed.namespace ?? DEFAULT_NAMESPACE, typed.selector, typed.fieldSelector, page);
   if (call === undefined)
     throw new Refused(
       `nemia get: the api lists ${resource.name} in one namespace at a time: \`nemia get ${resource.name} -n <namespace>\``,

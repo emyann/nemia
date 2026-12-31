@@ -205,4 +205,10 @@ export const CHECK_OUTPUT_WORDS = {
 export { WATCH_WORDS };
 
 /** The group's words, in the order the help lists them. */
-export const READ_WORDS = [RECORD_WORDS, STEP_WORDS, CHECK_OUTPUT_WORDS, DOWNLOAD_WORDS, WATCH_WORDS] as const satisfies readonly CommandWords[];
+export const READ_WORDS = [
+  RECORD_WORDS,
+  STEP_WORDS,
+  CHECK_OUTPUT_WORDS,
+  DOWNLOAD_WORDS,
+  WATCH_WORDS,
+] as const satisfies readonly CommandWords[];

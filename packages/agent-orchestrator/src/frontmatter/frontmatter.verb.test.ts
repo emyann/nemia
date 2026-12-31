@@ -101,7 +101,7 @@ test('a step in the inbox takes the harness of the agent beside it, and a store 
 test('an inbox that is a link to itself is passed over, and the rest of the store is rewritten', async () => {
   const home = scratch('wf-frontmatter-loop-');
   fs.symlinkSync(path.join(home, 'inbox'), path.join(home, 'inbox'));
-  const file = put(path.join(home, 'workflows', 'build', 'land.md'), FORMER);
+  const file = put(path.join(home, 'workflows', 'step.md'), FORMER);
   assert.deepEqual((await rewrite(home, {})).found?.rewritten, [file]);
 });
 

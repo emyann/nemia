@@ -213,6 +213,7 @@ export const factoryPlan = (over: Partial<FactoryAddPlan> = {}) =>
       runs: ['carried file furnace-temperature-and-floor-check.ts', 'a command of grind/pour'],
       roles: [],
       servers: ['github'],
+      secrets: [],
       steps: ['adds grind/pack', 'adds grind/pour'],
       reads: ['miller'],
       settings: ['heat=3'],

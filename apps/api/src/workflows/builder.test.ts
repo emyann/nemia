@@ -255,6 +255,7 @@ const spec = (fields: Partial<WorkflowStepSpec> = {}) =>
     forEach: null,
     relabel: null,
     waitsFor: null,
+    env: null,
     ...fields,
   }) satisfies WorkflowStepSpec;
 
@@ -1605,6 +1606,26 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     const [, read] = (await listedSteps('policed')) as [ListedStep, ListedStep];
     assert.equal(read.spec.checkFailurePolicy, line);
   });
+  test('the variables of a step and of its check, and the keys of Secrets they are given, are read back as they were saved, and its page names the key', async () => {
+    planned('given');
+    const [plan, build] = (await listedSteps('given')) as [ListedStep, ListedStep];
+    const env = { LEVEL: 'info', TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } };
+    const checks = [
+      { after: [], name: 'lint', run: 'npm test', env: { LINT: { valueFrom: { secretKeyRef: { name: 'npm', key: 'read' } } } } },
+    ];
+    const res = await put('given', {
+      steps: [plan, { ...build, spec: { ...build.spec, check: null, env, checks: JSON.stringify(checks) } }],
+    });
+    assert.equal(res.status, 200, await res.clone().text());
+    const [, read] = (await listedSteps('given')) as [ListedStep, ListedStep];
+    assert.deepEqual(read.spec.env, env);
+    assert.deepEqual(JSON.parse(read.spec.checks ?? 'null'), checks);
+    const page = (await (await app.request('/api/namespaces/default/workflows/given/steps/build?origin=user')).json()) as {
+      secrets: unknown;
+    };
+    assert.deepEqual(page.secrets, [{ as: 'TOKEN', name: 'github', key: 'token' }]);
+  });
+
   test("a gate that names a role and files by settings is served as its file writes it, and today's in the step resolved; what is served, sent back, writes it again", async () => {
     const dir = planned('signed');
     const gate = {

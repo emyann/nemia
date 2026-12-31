@@ -1,19 +1,34 @@
 /** The words of `nemia exec`: one shell line run in a folder of a run, behind the wall its checks run behind. Pure. */
 import type { Args, CommandWords } from './command.ts';
+import { SECRET_NAME } from './secret.ts';
 
 /** What the command takes after its name. */
 const EXEC_USAGE =
-  '<runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] <command line>';
+  '<runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] [--secret <VAR>=<secret>/<key>]... <command line>';
 
 /** The command's form, which each refusal ends on. */
 const EXEC_SHAPE = `nemia exec ${EXEC_USAGE}`;
 
+/** What a `--secret` is written as: a variable, a Secret and a key of it. */
+const SECRET_GIVEN = /^([A-Za-z_][A-Za-z0-9_]*)=([^/]+)\/([^/]+)$/;
+
+/**
+ * The variable, the Secret and the key a `--secret` names, or undefined where it does not read as `<VAR>=<secret>/<key>`.
+ * @param given The flag's value as typed.
+ */
+export const execSecretOf = (given: string) => {
+  const [, as, name, key] = SECRET_GIVEN.exec(given) ?? [];
+  if (as === undefined || name === undefined || key === undefined) return undefined;
+  return SECRET_NAME.test(name) && SECRET_NAME.test(key) ? { as, name, key } : undefined;
+};
+
 /**
  * The refusal of `nemia exec` given no line to run, a folder that is not absolute, or a time, to run or to start in, that is no whole
- * number of seconds from 1; null where none is. A memory request is the server's to read.
+ * number of seconds from 1, or a Secret that is not written `<VAR>=<secret>/<key>` or gives a variable twice; null where none is. A
+ * memory request is the server's to read.
  * @param args The command line's arguments, by key.
  */
-function execRefusal({ command, workdir, timeout, startTimeout }: Args) {
+function execRefusal({ command, workdir, timeout, startTimeout, secrets }: Args) {
   for (const [flag, given] of [
     ['--timeout', timeout],
     ['--start-timeout', startTimeout],
@@ -22,6 +37,12 @@ function execRefusal({ command, workdir, timeout, startTimeout }: Args) {
       return `${flag} takes a whole number of seconds from 1, and here it is ${given}: ${EXEC_SHAPE}.`;
   if (typeof workdir === 'string' && !workdir.startsWith('/'))
     return `--workdir takes an absolute path on the server, and here it is ${workdir}: ${EXEC_SHAPE}.`;
+  const named = Array.isArray(secrets) ? secrets.map(String) : [];
+  const unread = named.find((given) => execSecretOf(given) === undefined);
+  if (unread !== undefined) return `--secret takes <VAR>=<secret>/<key>, and here it is ${unread}: ${EXEC_SHAPE}.`;
+  const variables = named.map((given) => execSecretOf(given)?.as);
+  const twice = variables.find((as, i) => variables.indexOf(as) !== i);
+  if (twice !== undefined) return `--secret gives ${twice} twice, and a variable holds one value: ${EXEC_SHAPE}.`;
   if (typeof command !== 'string' || !command.trim()) return `nemia exec takes the line to run, quoted, after its flags: ${EXEC_SHAPE}.`;
   return null;
 }
@@ -46,6 +67,9 @@ export const EXEC_WORDS = {
     'goes ahead of every session that has not started, whenever it was asked',
     '--memory-request: the memory it asks of the machine, which it waits for (1Gi); left out, what a',
     'check asks (WF_CHECK_MEMORY_REQUEST)',
+    "--secret: a variable the line is given the value of a key of a Secret of the run's factory as",
+    '(GITHUB_TOKEN=github/token), as often as there are; for a person alone. The code it runs is the',
+    "run's branch's, and holds the value: give a token with few rights",
     "It exits with the line's own code, 75 when it was not started in its --start-timeout, 124 when",
     'it was ended past its time, and 125 when it did not run to an end otherwise: refused, the',
     'daemon out of reach, stopped or killed.',
@@ -84,6 +108,13 @@ export const EXEC_WORDS = {
         key: 'memoryRequest',
         takes: `--memory-request takes a Kubernetes quantity, such as 1Gi: ${EXEC_SHAPE}.`,
         twice: `nemia exec takes --memory-request once: ${EXEC_SHAPE}.`,
+      },
+      {
+        flag: '--secret',
+        kind: 'name',
+        key: 'secrets',
+        many: true,
+        takes: `--secret takes <VAR>=<secret>/<key>: ${EXEC_SHAPE}.`,
       },
     ],
     unknown: (arg) => `nemia exec does not take ${arg} before the line it runs: ${EXEC_SHAPE}.`,

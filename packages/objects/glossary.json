@@ -1212,7 +1212,7 @@
     },
     {
       "term": "Awaited key",
-      "meaning": "a key of a Secret that something names and that has no value: `setAt` is null, and a step that needs it is not filed until it is set (`SecretKeyStatus`, `packages/objects/src/secret.ts`).",
+      "meaning": "a key of a Secret that something names and that has no value: `setAt` is null, and a step, a command or a check that needs it is not filed until it is set (`SecretKeyStatus`, `packages/objects/src/secret.ts`).",
       "type": "SecretKeyStatus"
     },
     {

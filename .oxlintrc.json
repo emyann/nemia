@@ -831,9 +831,8 @@
     {
       "files": ["apps/web/src/components/step/StepForm.tsx"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 135, "skipBlankLines": true, "skipComments": true }],
-        "complexity": ["error", { "max": 39 }],
-        "sonarjs/cognitive-complexity": ["error", 17]
+        "max-lines-per-function": ["error", { "max": 127, "skipBlankLines": true, "skipComments": true }],
+        "complexity": ["error", { "max": 38 }]
       }
     },
     {

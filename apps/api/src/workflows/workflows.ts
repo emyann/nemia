@@ -505,6 +505,7 @@ const checkingOf = (step: StepSpec) => ({
   run: step.run ?? null,
   checkMemory: step.checkMemory ?? null,
   retries: step.retries ?? null,
+  env: step.env ?? null,
   checkFailurePolicy: step.checkFailurePolicy ? checkFailurePolicyLine(step.checkFailurePolicy) : null,
 });
 
@@ -521,7 +522,7 @@ const routingOf = (step: StepSpec) => ({
 
 /**
  * A step's `checks:` as its line writes it, in YAML flow (JSON, which YAML reads): each check's name, its line or condition, its
- * waits and the memory it asks where it names any.
+ * waits, and the memory it asks and the variables it is given where it names any.
  */
 const checksLine = (checks: NonNullable<StepSpec['checks']>) =>
   JSON.stringify(
@@ -530,6 +531,7 @@ const checksLine = (checks: NonNullable<StepSpec['checks']>) =>
       ...(c.condition === undefined
         ? { run: c.run, ...(c.memoryRequest === undefined ? {} : { memoryRequest: c.memoryRequest }) }
         : { condition: c.condition }),
+      ...(c.env === undefined ? {} : { env: c.env }),
       after: [...c.after],
     })),
   );
@@ -547,11 +549,12 @@ const gateLine = (step: StepSpec) => {
 };
 
 /**
- * A key whose value is an object, as its line writes it in YAML flow: `routes:`, `route:`, `checkFailurePolicy:`, `checks:` and
+ * A key whose value is an object, as its line writes it in YAML flow: `routes:`, `route:`, `checkFailurePolicy:`, `checks:`, `env:` and
  * a `gate:` that names a role or files; null for any other.
  */
 const objectLine = (step: StepSpec, key: NodeKey) => {
   if (key === 'checks' && step.checks) return checksLine(step.checks);
+  if (key === 'env' && step.env) return JSON.stringify(step.env);
   if (key === 'routes' && step.routes) return routesLine(step.routes);
   if (key === 'route' && step.route) return routeLine(step.route);
   if (key === 'checkFailurePolicy' && step.checkFailurePolicy) return checkFailurePolicyLine(step.checkFailurePolicy);

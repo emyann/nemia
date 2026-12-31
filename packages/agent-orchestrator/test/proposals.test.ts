@@ -642,7 +642,7 @@ describe("a Skill of the factory's home is read, proposed, approved and undone w
 });
 
 /** The Factory `name` read now, proposed with its parts `spec` names over it, at the version it was read. */
-async function factoryChanged(name: string, spec: { rules?: string; instruction?: string }) {
+async function factoryChanged(name: string, spec: { rules?: string; instruction?: string; workflows?: string[] }) {
   const now = await run(currentOf(PLACE, name, 'Factory', name));
   return { kind: 'Factory', metadata: { name, resourceVersion: now.version ?? undefined }, spec } satisfies ProposedObject;
 }
@@ -760,6 +760,23 @@ const survey = (keys: Record<string, unknown> = {}) =>
       nodes: [{ name: 'look', keys: { kind: 'step', place: 'folder', agent: 'surveyor', ...keys }, body: 'Look.\n' }],
     },
   }) satisfies ProposedObject;
+
+test('attaching a workflow of the store whose step and check name a Secret says each key as a line', async () => {
+  factory('attaching');
+  const dir = path.join(ROOT, 'workflows', 'print');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: Prints.\n---\n');
+  const env = (as: string) => `env: { ${as}: { valueFrom: { secretKeyRef: { name: github, key: read } } } }`;
+  const checks = `checks:\n  - name: lint\n    run: npm test\n    ${env('LINT')}`;
+  fs.writeFileSync(path.join(dir, 'draw.md'), `---\nkind: step\nplace: folder\n${env('READ')}\n${checks}\n---\nDraw.\n`);
+  const object = await factoryChanged('attaching', { workflows: ['dev', 'print'] });
+  const { status } = await run(proposeProgram(OWNER, 'attaching', { title: 'Attach print', objects: [object] }, PLACE));
+  fs.rmSync(dir, { recursive: true });
+  assert.deepEqual(
+    status.changes[0]?.widenedBy?.filter((line) => line.includes('secret')),
+    ['print/draw: secret github/read as READ', 'print/draw: check lint: secret github/read as LINT'],
+  );
+});
 
 /** The proposal of `objects` in the factory `name`, by the person; judged alone where `dryRun`. */
 const proposing = (name: string, objects: readonly ProposedObject[], dryRun = false) =>

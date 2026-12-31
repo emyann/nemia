@@ -207,13 +207,13 @@ nemia propose -f files.yaml -n shop --title "Add the files server"
 - **`args` and `env` can name two folders**: `${WF_STEP_FILES}`, where the step leaves its files, and `${WF_WORKSPACE}`, where it works.
 - **It can come from your library instead.** A plugin's local servers land there, and a factory
   [adds one as its own copy](/docs/skill-sources/#install-a-plugin).
-- **To give a secret, name one.** A plain value in `env` is shown to anyone who can read the factory. A
+- **To give a secret, name one.** A plain value in `env`, or in a remote server's `headers`, is shown to anyone who can read the factory. A
   [Secret](/docs/secrets/) is not.
 - **You see all of it before you approve**: the package, the command, each argument, and each value.
 
 ## Its secrets
 
-A Secret holds values such as tokens. A step, a check, a command, or a local server names one, and Nemia gives it the value. Set it on
+A Secret holds values such as tokens. A step, a check, a command, or a server names one, and Nemia gives it the value. Set it on
 the factory's Settings page, on a server's row of the MCP page, or from stdin:
 
 ```bash

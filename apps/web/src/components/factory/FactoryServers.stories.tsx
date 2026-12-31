@@ -78,6 +78,35 @@ export const Rows: StoryObj = {
   ),
 };
 
+/** Two headers, a long plain one and one that names a key of a Secret with no value yet, in a box `width` wide. */
+const headed = (width: number) => (
+  <ul style={{ maxWidth: width }}>
+    <ServerRow
+      server={server('docs', 'pending', {
+        url: 'https://docs.example/mcp',
+        headers: {
+          'X-Toolsets': 'actions,code_security,dependabot,discussions,issues,notifications,pull_requests,repos,secret_protection',
+          Authorization: { valueFrom: { secretKeyRef: { name: 'docs', key: 'token' } } },
+        },
+      })}
+      pending={false}
+      onRemove={() => {}}
+      awaits={[{ name: 'docs', key: 'token' }]}
+    />
+  </ul>
+);
+
+/** Each header on a line of its own: a plain one's value, and the key another is read from. */
+export const Headers: StoryObj = { render: () => headed(720) };
+
+/** The same in a narrow column (360 px): the long value wraps, and nothing scrolls sideways. */
+export const HeadersNarrow: StoryObj = {
+  render: () => headed(328),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
 /** The form as a person meets it: the builtin list to press, Remote chosen, and the fields a remote server needs. */
 export const Form: StoryObj = {
   render: () => (

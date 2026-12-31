@@ -244,7 +244,7 @@ export const mcpServerObject = (status?: McpServer['status']) =>
     spec: {
       type: 'http',
       url: 'https://api.githubcopilot.com/mcp/',
-      headers: { 'X-MCP-Toolsets': '********' },
+      headers: { 'X-MCP-Toolsets': 'actions,repos' },
       oauth: { clientId: 'Iv23li', callbackPort: 8791 },
     },
     ...(status === undefined ? {} : { status }),

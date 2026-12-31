@@ -466,7 +466,9 @@ export const mcpSignInVerbsOf = (
     const given = yield* valued(name, recorded);
     signIns.move(key, 'sign-out');
     if (dropToken(root, name, given)) return { ended: ends } satisfies McpSignedOut;
-    const why = yield* Effect.promise(() => clearedFromClaude(cliFor(seams, executable, harnessBin), name, { recorded, given }, cwd, folder));
+    const why = yield* Effect.promise(() =>
+      clearedFromClaude(cliFor(seams, executable, harnessBin), name, { recorded, given }, cwd, folder),
+    );
     if (why) return yield* refuse(why);
     return { ended: ends } satisfies McpSignedOut;
   });

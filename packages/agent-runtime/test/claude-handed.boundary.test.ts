@@ -141,37 +141,48 @@ describe('the copies of Claude Code’s own sign-ins, on the real Claude Code', 
     assert.equal(own.mcpOAuth[key]?.refreshToken, 'refresh-2', 'Claude Code’s file holds the new refresh token, under the same key');
   });
 
-  test('a sign-out clears the sign-in of a server whose header a secret gives, and its value is in no file of Claude Code', WAITED, async (t) => {
-    const { url } = await provider(t);
-    const { root, file } = engineOf(t, {});
-    const folder = path.join(root, 'folder');
-    fs.mkdirSync(folder);
-    const secrets = () => 'a-planted-value';
-    const github: RemoteMcpServer = {
-      type: 'http',
-      url,
-      secretHeaders: { 'x-team': 'a-secret' },
-      oauth: { clientId: 'cid', callbackPort: await freePort() },
-    };
-    const verbs = mcpSignInVerbsOf({ claude: 'claude' }, root, undefined, { route: async () => ({ route: 'browser' }) }, undefined, secrets);
-    const started = await Effect.runPromise(verbs.mcpSignIn('github', github, folder));
-    const asked = new URL(started.route === 'browser' ? started.authUrl : '').searchParams;
-    await fetch(`${asked.get('redirect_uri')}?code=c&state=${encodeURIComponent(asked.get('state') ?? '')}`);
-    await until(
-      t,
-      async () => (await Effect.runPromise(verbs.mcpSignInState('github', folder))).state === 'connected',
-      () => 'the sign-in never read connected',
-      { everyMs: 100 },
-    );
-    const keys = () => Object.keys((JSON.parse(fs.readFileSync(file, 'utf8')) as { mcpOAuth?: object }).mcpOAuth ?? {});
-    assert.deepEqual(keys(), [mcpKeyOf('github', { type: 'http', url, headers: { 'x-team': 'a-planted-value' } })]);
-    await Effect.runPromise(verbs.mcpSignOut('github', github, folder));
-    assert.deepEqual(keys(), []);
-    const held = fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
-    assert.ok(held.length > 0);
-    for (const { parentPath, name } of held)
-      assert.ok(!fs.readFileSync(path.join(parentPath, name), 'utf8').includes('a-planted-value'), name);
-  });
+  test(
+    'a sign-out clears the sign-in of a server whose header a secret gives, and its value is in no file of Claude Code',
+    WAITED,
+    async (t) => {
+      const { url } = await provider(t);
+      const { root, file } = engineOf(t, {});
+      const folder = path.join(root, 'folder');
+      fs.mkdirSync(folder);
+      const secrets = () => 'a-planted-value';
+      const github: RemoteMcpServer = {
+        type: 'http',
+        url,
+        secretHeaders: { 'x-team': 'a-secret' },
+        oauth: { clientId: 'cid', callbackPort: await freePort() },
+      };
+      const verbs = mcpSignInVerbsOf(
+        { claude: 'claude' },
+        root,
+        undefined,
+        { route: async () => ({ route: 'browser' }) },
+        undefined,
+        secrets,
+      );
+      const started = await Effect.runPromise(verbs.mcpSignIn('github', github, folder));
+      const asked = new URL(started.route === 'browser' ? started.authUrl : '').searchParams;
+      await fetch(`${asked.get('redirect_uri')}?code=c&state=${encodeURIComponent(asked.get('state') ?? '')}`);
+      await until(
+        t,
+        async () => (await Effect.runPromise(verbs.mcpSignInState('github', folder))).state === 'connected',
+        () => 'the sign-in never read connected',
+        { everyMs: 100 },
+      );
+      const keys = () => Object.keys((JSON.parse(fs.readFileSync(file, 'utf8')) as { mcpOAuth?: object }).mcpOAuth ?? {});
+      assert.deepEqual(keys(), [mcpKeyOf('github', { type: 'http', url, headers: { 'x-team': 'a-planted-value' } })]);
+      await Effect.runPromise(verbs.mcpSignOut('github', github, folder));
+      assert.deepEqual(keys(), []);
+      const held = fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+      assert.ok(held.length > 0);
+      for (const { parentPath, name } of held)
+        assert.ok(!fs.readFileSync(path.join(parentPath, name), 'utf8').includes('a-planted-value'), name);
+    },
+  );
 
   test('a login is found in a copy that holds no refresh token', async (t) => {
     const { root } = engineOf(t, { claudeAiOauth: LOGIN });

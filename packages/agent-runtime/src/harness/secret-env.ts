@@ -147,7 +147,10 @@ export const serversNow = (secrets: Secrets | undefined, mcp: Readonly<Record<st
  */
 export const unansweredWords = (secrets: Secrets | undefined, unanswered: readonly ServerUnanswered[]) =>
   `${unanswered
-    .map((one) => secrets?.absent?.(one.secret) ?? `\`${one.variable}\` of \`${one.server}\` names the secret ${one.secret}, which has no value`)
+    .map(
+      (one) =>
+        secrets?.absent?.(one.secret) ?? `\`${one.variable}\` of \`${one.server}\` names the secret ${one.secret}, which has no value`,
+    )
     .join('; ')}.`;
 
 /**

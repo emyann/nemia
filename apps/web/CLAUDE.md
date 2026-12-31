@@ -692,7 +692,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   Inbox asks one page of its own namespace's cards (`inboxPageQuery` with its factory, paged and counted by the api), and the reads that take every page are the Inbox's chains (`chainsQuery`), the sidebar's cards in play (`factoryInboxQuery`) and a label's cards in play
   (`inboxSelectedQuery`), each over cards still in play alone.
   A hire is written to its `Hire`, named
-  `<workflow>.<step>`; a server's header is served as the mask (`HEADER_MASK`), and a form sends it back unchanged to keep the value.
+  `<workflow>.<step>`; a server's header is plain, or names a key of a Secret, drawn and typed as a variable of a local server is (`EnvFields`, `lib/serverDraft.ts`).
   A definition is seen as the board's view of its kind in one place each — `workflowViewOf` (`lib/api/workflows.ts`), `agentViewOf`
   (`agents.ts`), `skillRowOf` and `skillDetailOf` (`skills.ts`) — read in `default` where the board has no factory, else in the factory's
   namespace; the Agents and Skills pages read each origin whole (`?origin=`), shadowed or not, and a page's `$from` is the origin, `factory`

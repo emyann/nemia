@@ -2,12 +2,10 @@
  * The form that records an MCP server for a factory: remote, by its address, or local, by its package at an exact version. A press on
  * the other kind slides its fields in along the choice, and keeps what was typed of both.
  *
- * The api refuses an `Authorization` header in its own words: nothing a person types enters the record, and a server's own sign-in is the
- * road for a credential. **A header's value is never shown**: a recorded server loaded back carries the mask (`HEADER_MASK`), which sent
- * back unchanged keeps the value the record holds.
+ * The api refuses an `Authorization` header in plain text, in its own words: a credential is a key of a Secret the header names
+ * (`EnvFields`), or the server's own sign-in.
  */
 import { useState } from 'react';
-import { HEADER_MASK } from 'objects';
 import { Body, Button } from 'ui/ds';
 import { Choice, ChoiceGroup, Refusal } from 'ui/parts';
 import { Form, FormField, FormFields, SlideAlong } from '@/components/look';
@@ -27,12 +25,13 @@ import { EnvFields, Note, Typed } from './EnvFields';
 /** How the form writes one field of its draft: the same handler for each, by the field's key. */
 type Fills = {
   draft: ServerDraft;
-  set: (key: Exclude<keyof ServerDraft, 'kind' | keyof EnvDraft>) => (value: string) => void;
+  set: (key: Exclude<keyof ServerDraft, 'kind' | 'headers' | keyof EnvDraft>) => (value: string) => void;
   setEnv: (env: EnvDraft) => void;
+  setHeaders: (headers: EnvDraft) => void;
 };
 
-/** A remote server's fields: its address and transport, its headers, and the OAuth client it signs in as. No secret. */
-function RemoteFields({ draft, set }: Fills) {
+/** A remote server's fields: its address and transport, its headers, and the OAuth client it signs in as. */
+function RemoteFields({ draft, set, setHeaders }: Fills) {
   return (
     <>
       <FormField label="Address" name="url" value={draft.url} onChange={set('url')} placeholder="https://api.githubcopilot.com/mcp/" />
@@ -44,18 +43,7 @@ function RemoteFields({ draft, set }: Fills) {
         placeholder="http"
         hint={<Note known={transportOf(draft) !== null}>http or sse.</Note>}
       />
-      <FormField
-        label="Headers"
-        name="header"
-        value={draft.header}
-        onChange={set('header')}
-        placeholder="X-MCP-Toolsets=actions,repos"
-        hint={
-          <span data-server-header-note>
-            <Typed>name=value</Typed>, separated by commas. <Typed>{HEADER_MASK}</Typed> keeps the recorded value.
-          </span>
-        }
-      />
+      <EnvFields given="header" draft={draft.headers} onDraft={setHeaders} />
       <FormField
         label="OAuth client id"
         name="clientId"
@@ -168,6 +156,7 @@ export function ServerForm({
   const [draft, setDraft] = useState<ServerDraft>(EMPTY_DRAFT);
   const set: Fills['set'] = (key) => (value) => setDraft((was) => ({ ...was, [key]: value }));
   const setEnv: Fills['setEnv'] = ({ env, secrets }) => setDraft((was) => ({ ...was, env, secrets }));
+  const setHeaders: Fills['setHeaders'] = (headers) => setDraft((was) => ({ ...was, headers }));
   const body = writeOf(draft);
   const name = draft.name.trim();
   const held = pending || body === null || name === '';
@@ -198,7 +187,7 @@ export function ServerForm({
         />
         <SlideAlong at={draft.kind} strip={SERVER_KINDS}>
           <FormFields>
-            <Fields draft={draft} set={set} setEnv={setEnv} />
+            <Fields draft={draft} set={set} setEnv={setEnv} setHeaders={setHeaders} />
           </FormFields>
         </SlideAlong>
       </FormFields>

@@ -23,7 +23,7 @@ const OWN = JSON.stringify({ outputStyle: 'nemia-x:no-coding', env: { CI: '1' } 
 
 describe('auto-memory: every Claude Code session is given it off in the one settings it carries, the task keys kept', () => {
   test("a task's own settings keep every key they hold, and auto-memory is off beside them", () => {
-    assert.deepEqual(attachedOptions(taskOf('/r', { settings: OWN })).settings, {
+    assert.deepEqual(attachedOptions(taskOf('/r', { settings: OWN }), process.env).settings, {
       outputStyle: 'nemia-x:no-coding',
       env: { CI: '1' },
       autoMemoryEnabled: false,
@@ -54,13 +54,13 @@ describe('auto-memory: every Claude Code session is given it off in the one sett
   ];
   for (const row of ATTACHED)
     test(row.name, () => {
-      assert.deepEqual(attachedOptions(row.task).settings, row.settings);
+      assert.deepEqual(attachedOptions(row.task, process.env).settings, row.settings);
     });
   test('REFUSED: excludes that are no list of globs, which Claude Code takes nothing else for', () => {
-    assert.throws(() => attachedOptions(taskOf('/r', { settings: JSON.stringify({ claudeMdExcludes: '/x/CLAUDE.md' }) })));
+    assert.throws(() => attachedOptions(taskOf('/r', { settings: JSON.stringify({ claudeMdExcludes: '/x/CLAUDE.md' }) }), process.env));
   });
   test('settings given as a file are handed over as they are: the runtime rewrites no file', () => {
     assert.equal(memorylessSettings('/a/settings.json'), undefined);
-    assert.equal(attachedOptions(taskOf('/r', { settings: '/a/settings.json' })).settings, '/a/settings.json');
+    assert.equal(attachedOptions(taskOf('/r', { settings: '/a/settings.json' }), process.env).settings, '/a/settings.json');
   });
 });

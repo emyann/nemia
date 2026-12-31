@@ -88,12 +88,13 @@ for (const limited of [false, true])
       const ops = detachedOps(commandHarness, root, QUICK);
       const engine = builtEngine(EngineService.layer({ root, harnesses: { command: ops } }));
       const left = path.join(cwd, 'left');
+      const bus = path.join(cwd, 'bus');
       const id = await Effect.runPromise(
         engine.file({
           brief: 'leave a child',
           cwd,
           harness: 'command',
-          config: { command: leaving(left) },
+          config: { command: ['sh', '-c', `echo "\${DBUS_SESSION_BUS_ADDRESS-unset}" > '${bus}'; ${leaving(left)[2]}`] },
           ...(limited ? { resources: { limits: { memory: '256Mi' } } } : {}),
         }),
       );
@@ -108,6 +109,7 @@ for (const limited of [false, true])
         { everyMs: 50 },
       );
       assert.equal((await state()).settled, 'succeeded');
+      assert.equal(fs.readFileSync(bus, 'utf8'), 'unset\n', 'its scope was made with no address of the message bus');
       const child = await pidIn(t, left, 'the child wrote its pid');
       bounded(t, child);
       const sighting = (await Effect.runPromise(ops.observe)).get(`ae/${id}/1`);

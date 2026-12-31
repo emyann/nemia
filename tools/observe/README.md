@@ -40,7 +40,7 @@ dashboards' `Service` variable picks it. The packages' README says what the daem
 Only the live daemon is pointed here: a probe (a scratch daemon, a post by hand, a measurement) goes to a throwaway stack held with `node tools/observe/render/render.ts --hold`, at the collector address it prints as `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
 Nothing a step or a check starts for itself inherits the address. The runtime hands each session it starts the collector, for the
-session's own events, and takes the telemetry out of every other child's environment, a check's command among them (`withoutTelemetry`;
+session's own events, and no process it starts for a task inherits the telemetry, a check's command among them (`inheritedEnv`;
 `agent-orchestrator/test/check-export.boundary.test.ts`); Claude Code passes none of it to a session's Bash; a daemon a command starts
 is given the store and the login's basics (`daemonEnv`); and the suite's seats drop it (`test/ambient.ts`, the api's `test/harness.ts`,
 the e2e's `apiEnvOf`), so a test exports only to a collector it made. What reached this stack from a step was sent by name, and the
@@ -78,8 +78,7 @@ PYROSCOPE_SERVER_ADDRESS=http://localhost:4040 OTEL_EXPORTER_OTLP_ENDPOINT=http:
 It sends a profile every 15 seconds, filed under the service its traces use (`OTEL_SERVICE_NAME`, else `nemia`): wall time with the CPU
 time beside it, and the heap in use. Without `PYROSCOPE_SERVER_ADDRESS`, or with it blank, the preload loads nothing and opens nothing. It
 takes the endpoint out of the daemon's environment once read, so no check or session the daemon starts inherits it, and a `--import` on
-the command line reaches the daemon alone: never give it through `NODE_OPTIONS`, which every node child of the daemon would load (the
-checks' `npm test`, a harness). A profiler that is not installed is said once on stderr, and the daemon runs unprofiled.
+the command line reaches the daemon alone: never give it through `NODE_OPTIONS`, which every node child of the daemon's own would load. A profiler that is not installed is said once on stderr, and the daemon runs unprofiled.
 
 The login service (`nemia service install`) writes between the node and the entry only the heap snapshot's flags (`nodeFlags`), so it
 cannot be profiled yet. Doing so is a follow-up: an option of `nemia service install` that adds node's own arguments to those, in the

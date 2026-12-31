@@ -185,8 +185,8 @@ describe(
 test('a niceness puts `nice -n` before the command, and `ionice -c3` after it only where prepare found the idle class runs', () => {
   const beside = (end: string) => `/runs/n.${end}`;
   const asked = (niceness: number) => ({ name: 'ae/n/1', brief: 'b', cwd: '/', config: { command: ['npm', 'test'], niceness } });
-  assert.deepEqual(commandHarness.prepare!(asked(10), beside), idleRuns() ? { idleIo: true } : {});
-  assert.deepEqual(commandHarness.prepare!(asked(0), beside), {}, "a command at the worker's own priority keeps its IO class");
+  assert.deepEqual(commandHarness.prepare!(asked(10), beside, process.env), idleRuns() ? { idleIo: true } : {});
+  assert.deepEqual(commandHarness.prepare!(asked(0), beside, process.env), {}, "a command at the worker's own priority keeps its IO class");
   assert.deepEqual(commandHarness.command(asked(10), { idleIo: true }), {
     cmd: 'nice',
     args: ['-n', '10', 'ionice', '-c3', 'npm', 'test'],

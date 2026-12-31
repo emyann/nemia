@@ -37,12 +37,12 @@ test('REFUSED: a walled session of a machine signed in to the keychain, until it
   t.onTestFinished(() => void vi.unstubAllEnvs());
   const { prepare } = codexHarness({ harnessBin: PATH.split(':')[0] });
   const request = { name: 'ae/t/1', brief: 'x', cwd: host };
-  assert.doesNotThrow(() => prepare!(request, () => ''), 'an unwalled one runs on the keychain');
+  assert.doesNotThrow(() => prepare!(request, () => '', process.env), 'an unwalled one runs on the keychain');
   const [sessionFolder, credentialsFolder] = [path.join(own, 'codex'), path.join(own, 'login')];
   const walled = { ...request, sessionFolder, credentialsFolder };
-  assert.throws(() => prepare!(walled, () => ''));
+  assert.throws(() => prepare!(walled, () => '', process.env));
   fs.rmSync(sessionFolder, { recursive: true });
   fs.mkdirSync(credentialsFolder);
   fs.writeFileSync(path.join(credentialsFolder, 'auth.json'), '{}');
-  assert.doesNotThrow(() => prepare!(walled, () => ''));
+  assert.doesNotThrow(() => prepare!(walled, () => '', process.env));
 });

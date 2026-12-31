@@ -41,7 +41,7 @@ describe("fenceReach: each harness's ranks, the word a task naming none runs in,
     const task = { name: 'ae/t/1', brief: 'b', cwd: '/r' };
     for (const harness of CLAUDES) {
       assert.equal(fenceReach(harness)!.by, 'mode');
-      assert.equal(attachedOptions(task).permissionMode, fenceReach(harness)!.given, `${harness}, a job on the SDK`);
+      assert.equal(attachedOptions(task, process.env).permissionMode, fenceReach(harness)!.given, `${harness}, a job on the SDK`);
     }
     assert.equal(after(codex.command(task).args, '-s'), fenceReach('codex')!.given);
   });

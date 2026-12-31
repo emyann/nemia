@@ -10,9 +10,10 @@
 - CronCreate
 - CronDelete
 - RemoteTrigger
-# A push, which the run's scripts make. The wall lets a credential through: a session is given the daemon's environment and the person's
-# git configuration, either of which may hold a token, and on macOS the keychain and the ssh agent answer it. It goes, with each agent's
-# own deny of `gh`, once no credential of the repository's host reaches a session.
+# A push, which the run's scripts make. The wall lets a credential through: a session reads the person's git configuration,
+# which may hold a token, and is given each Secret its step names and each variable `NEMIA_PASS_ENV` lists; on macOS the
+# keychain answers it too, through git's credential helper, whatever a session inherits, and so does the ssh agent where `SSH_AUTH_SOCK` is
+# let through. It goes, with each agent's own deny of `gh`, once no credential of the repository's host reaches a session.
 - Bash(git push)
 - Bash(git push:*)
 # A kill by name, in each spelling a session types. On Linux and WSL2 the wall gives a session a process namespace of its own; on macOS it

@@ -860,7 +860,7 @@ test.skipIf(skip)(
         'utf8',
       ),
     );
-    assert.equal(attachedOptions(request).maxBudgetUsd, 0.3, "under the answer's cap");
+    assert.equal(attachedOptions(request, process.env).maxBudgetUsd, 0.3, "under the answer's cap");
 
     await Effect.runPromise(engine.close(id));
     await Effect.runPromise(engine.tick());
@@ -1321,7 +1321,7 @@ const interruptedWithWordsQueued = async (t: TestContext, cwd: string, config: S
     },
   };
   const executable = claudeExecutableOf(process.env.AE_CLAUDE_EXECUTABLE);
-  const options = attachedOptions({ name: 'ae/live-queued/1', brief: QUEUED_BRIEF, cwd, config });
+  const options = attachedOptions({ name: 'ae/live-queued/1', brief: QUEUED_BRIEF, cwd, config }, process.env);
   const q = query({ prompt: input, options: { ...options, ...(executable ? { pathToClaudeCodeExecutable: executable } : {}) } });
   const seen: SDKMessage[] = [];
   const reading = (async () => {

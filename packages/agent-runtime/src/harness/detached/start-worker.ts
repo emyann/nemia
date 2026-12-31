@@ -7,7 +7,6 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { withoutTelemetry } from '../telemetry.ts';
 import { countSpawn } from '../../core/engine/tally.ts';
 import type { Backend, Wrap } from '../backend.ts';
 import type { SpawnRequest } from '../seam.ts';
@@ -47,7 +46,8 @@ type Started = { memoryLimit?: number; argv?: string[]; scoped?: true; wrap?: Wr
 
 /**
  * Starts the detached worker on the run file `file`, in `cwd`, and lets it go: in its own process group, its streams closed, in the
- * engine's environment less its telemetry (`withoutTelemetry`), which a runner hands a session itself. With `scope`, the argv that
+ * environment `env` and nothing else: what a process of its harness inherits (`inheritedEnv`) with what the engine gave this spawn laid
+ * over it (`SpawnRequest.secretEnv`), which the run file never holds. With `scope`, the argv that
  * makes a scope (`scopeArgv`), the worker is run in it: `systemd-run --scope` runs it itself, as its parent, so the pid, the group and
  * the stop path are the worker's, and the worker sits beside its harness in the cgroup, outliving it there to read what the cgroup saw.
  * Its stderr then goes to `log`, the run's, appended, where `systemd-run` says why it made no scope.
@@ -58,23 +58,20 @@ type Started = { memoryLimit?: number; argv?: string[]; scoped?: true; wrap?: Wr
  * `systemd-run` exit before it runs anything: a session with no limit never needed a scope to run, so it starts as it did before
  * scopes, never refused for it.
  *
- * An `env` given is laid over that environment: what the engine gave this spawn (`SpawnRequest.secretEnv`), which the run file never holds.
- *
  * Answers the pid of the process launched (the spawn records it, `.launched`, so a look tells a slow worker from a gone one), or
  * `undefined` where the launch failed at once.
  * @param file The run file the worker reads its plan from.
  * @param cwd The folder the worker is started in.
- * @param scope The argv that makes a scope (`scopeArgv`), or none for a worker started bare.
+ * @param scope The argv that makes a scope (`scopeArgv`), empty for a worker started bare.
  */
 export const startWorker = (
   file: string,
   cwd: string,
-  scope: readonly string[] = [],
-  { log, bareIfRefused = false, env: given }: { log?: string; bareIfRefused?: boolean; env?: Readonly<Record<string, string>> } = {},
+  scope: readonly string[],
+  { log, bareIfRefused = false, env }: { log?: string; bareIfRefused?: boolean; env: NodeJS.ProcessEnv },
 ) => {
   const handed = bareIfRefused && scope.length > 0;
   const [program, ...prefix] = handed ? [process.execPath] : [...scope, process.execPath];
-  const env = { ...withoutTelemetry(process.env), ...given };
   const err = scope.length > 0 && log !== undefined ? fs.openSync(log, 'a') : 'ignore';
   try {
     const child = spawn(program ?? process.execPath, [...prefix, WORKER, file, ...(handed ? ['--scope-by', ...scope] : [])], {

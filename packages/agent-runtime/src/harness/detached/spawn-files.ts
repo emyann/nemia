@@ -43,8 +43,9 @@ type SpawnAt = {
  * @param spec The harness the run is spawned on.
  * @param r The spawn asked for: the schema of its final answer, its servers, its `cwd` and `config`.
  * @param at Where each of the run's files goes.
+ * @param inherited What the run's worker inherits of the engine's environment, which the spec's `prepare` asks the machine in.
  */
-export const spawnFiles = (spec: HarnessSpec, r: SpawnRequest, at: SpawnAt) => {
+export const spawnFiles = (spec: HarnessSpec, r: SpawnRequest, at: SpawnAt, inherited: NodeJS.ProcessEnv) => {
   for (const f of [...Object.values(at.output), at.kept, at.stop, at.launched, at.request]) fs.rmSync(f, { force: true });
   const own = ownFolderMade(at.run);
   let io: HarnessIO = {};
@@ -54,7 +55,7 @@ export const spawnFiles = (spec: HarnessSpec, r: SpawnRequest, at: SpawnAt) => {
   }
   const mcpConfigFile = writeMcpConfig(at.mcp, spec.needsRequest ? undefined : r.config?.mcp);
   if (mcpConfigFile) io = { ...io, mcpConfigFile };
-  io = { ...io, ...spec.prepare?.(r, (file) => path.join(own, file)) };
+  io = { ...io, ...spec.prepare?.(r, (file) => path.join(own, file), inherited) };
   if (!spec.needsRequest) return io;
   const { secretEnv: _handedToTheWorker, mcpSecrets: _handedBesideIt, ...request } = r;
   fs.writeFileSync(at.request, JSON.stringify({ request, io }), { mode: 0o600 });

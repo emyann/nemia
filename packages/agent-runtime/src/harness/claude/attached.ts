@@ -467,7 +467,10 @@ const endedCleared = (root: string) =>
     ),
   );
 
-/** The bounds a test shortens, the harness's bin and the engine's secrets, on top of the backend (`attachedSessions`'s `options`). */
+/**
+ * The bounds a test shortens, the harness's bin, the names let through and the engine's secrets, on top of the backend
+ * (`attachedSessions`'s `options`).
+ */
 type HolderBounds = {
   letGoMs?: number;
   callsShare?: number;
@@ -475,6 +478,7 @@ type HolderBounds = {
   gonePollMs?: number;
   memoryBeatMs?: number;
   harnessBin?: string;
+  inherits?: readonly string[] | undefined;
   secrets?: Secrets | undefined;
 };
 
@@ -491,7 +495,8 @@ type HolderBounds = {
  * @param root The engine's store root, under which each session's files are kept.
  * @param executable The Claude Code every session runs, a test's stand-in; absent, each session's start finds its own.
  * @param options The let-go's bound and share, the polls, the harness's bin and the backend, each its default
- *   where absent, and `secrets`, what a session taken up is given its task's secrets by.
+ *   where absent, `inherits`, the names of the engine's environment let through to every session, and `secrets`, what a session
+ *   taken up is given its task's secrets by.
  */
 export const attachedSessions = (root: string, executable?: string, options: HolderBounds & { backend?: Backend } = {}) => {
   const live = new Map<string, Live>();
@@ -502,7 +507,7 @@ export const attachedSessions = (root: string, executable?: string, options: Hol
   const sessionsDrain = () => sessionDrainOf(sessionDrainFile(root));
   const held: Held = (l) => (draining || drainsThis(root) || sessionsDrain() !== null) && l.calls.size === 0;
   const pushes = pushesOf({ root, holds: (name) => live.has(name) });
-  const given = { held, holdPollMs, backend: options.backend, memoryBeatMs: options.memoryBeatMs };
+  const given = { held, holdPollMs, backend: options.backend, memoryBeatMs: options.memoryBeatMs, inherits: options.inherits };
   const start = (r: SpawnRequest, run: AttachedFacts, first: string, resume?: string, shows = false, takenUp = false) => {
     const found = claudeExecutableOf(executable, options.harnessBin);
     const how = { ...given, ...(found ? { executable: found } : {}), ...(resume ? { resume } : {}), shows, takenUp };
@@ -511,7 +516,7 @@ export const attachedSessions = (root: string, executable?: string, options: Hol
 
   const stopped = (run: AttachedRun) => fs.existsSync(filesOf(root, run.name).stop);
 
-  const handed = claudeHandedOn(options.backend, { root, executable, harnessBin: options.harnessBin });
+  const handed = claudeHandedOn(options.backend, { root, executable, harnessBin: options.harnessBin, inherits: options.inherits });
   const adopt = adoptIn(root, handed, start, stopped, gonePollMs, () => holding && !draining, options.secrets);
 
   const paused = (at: Live) => {

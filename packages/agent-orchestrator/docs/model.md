@@ -58,6 +58,8 @@ keychain can take its place. A value is written and never read back: a read is b
   `contracts/step-variable.contract.ts`). A step is not given its checks' variables, nor a check its step's.
 - **Only a workflow of the factory's tree, of the store or of Nemia's own may name one** (`namesSecrets`): a repository's branch could write
   any other, and hand itself a value nobody agreed to. A start of one is refused, saying how to move it, and `secretUsers` leaves it out.
+- **A Secret, or an `env:`, is the only road of a factory's value into a run**: no process a run starts inherits the daemon's environment but
+  an allow list of it (`inheritedEnv`, the runtime's) and the names the machine's owner lets through (`NEMIA_PASS_ENV`, `namesPassed`).
 - **What names a key with no value is not filed** (`src/tick/servers-ready.verb.ts`, `src/tick/secrets-ready.verb.ts`): no try is spent, and
   its note and its row say the key and the command. A write publishes `/secrets/<factory>`, which wakes the open runs; the controller's backstop meets a write of another
   process. A program waits the same way (`src/program/awaits.verb.ts`, `contracts/programs-kept.contract.ts`): it is not filed, and is `Waiting`

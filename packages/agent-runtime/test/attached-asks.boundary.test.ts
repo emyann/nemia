@@ -314,9 +314,6 @@ test(
   WAITED,
   async (t) => {
     const { root, dir, request } = place({ call: 'AskUserQuestion', callInput: { questions: [ONE] } }, { mayAsk: true });
-    const own = { ...process.env };
-    Object.assign(process.env, request.config!.env);
-    t.onTestFinished(() => void Object.assign(process.env, { STANDIN_DIR: own.STANDIN_DIR, STANDIN_PLAN: own.STANDIN_PLAN }));
     const engine = builtEngine(Engine.layer({ root, harnesses: { claude: 'claude' }, claudeExecutable: STAND_IN }));
     const scope = Scope.makeUnsafe();
     await Effect.runPromise(Scope.provide(engine.hold(), scope));
@@ -330,7 +327,7 @@ test(
         cwd: dir,
         harness: 'claude',
         restartPolicy: 'Always',
-        config: { mayAsk: true },
+        config: { mayAsk: true, env: request.config!.env },
       }),
     );
     const ask = await until(

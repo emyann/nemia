@@ -48,8 +48,8 @@ const OTHER_ID = '5e551011-0000-4000-8000-00000000000b';
 
 /**
  * The stand-in Claude Code (`STAND_IN`) a job's road runs, its plan and folder set on this process's environment, which reaches it
- * because a job's own process lays the engine's environment under `Options.env` (`attachedOptions`). `JOB_ID` is the session id it
- * answers under, which `CLAUDE_INIT_START` reads off its first line.
+ * because the runner is told to let those two names through (`opsIn`). `JOB_ID` is the session id it answers under, which
+ * `CLAUDE_INIT_START` reads off its first line.
  */
 const fake = (plan: object = {}) => {
   const dir = tmp('bin');
@@ -85,7 +85,7 @@ const fake = (plan: object = {}) => {
 };
 
 /** The Claude Code runner over a store at `root`, its jobs run on the stand-in. */
-const opsIn = (root: string) => claudeCodeOps({ claudeExecutable: STAND_IN, root });
+const opsIn = (root: string) => claudeCodeOps({ claudeExecutable: STAND_IN, root, inherits: ['STANDIN_DIR', 'STANDIN_PLAN'] });
 
 /** What `read` answers, in test `t`, once it answers anything: read again every 100ms. */
 const looked = <T>(t: Waiter, read: () => Promise<T | undefined>, what: string) => until(t, read, what, { everyMs: 100 });
@@ -373,13 +373,17 @@ describe("Claude Code's road, pinned: a job's command and options — its own fl
       { type: 'user', message: { role: 'user', content: 'the prompt' } },
       'the brief is a user message on its stdin, as M6 wrote one',
     );
-    const given = attachedOptions(request);
+    const given = attachedOptions(request, process.env);
     assert.deepEqual(given.tools, ['Read', 'Bash']);
     assert.equal(given.permissionMode, 'dontAsk');
     assert.equal(given.maxBudgetUsd, 0.5, 'a job keeps its cap');
     assert.equal(given.resume, OTHER_ID);
     assert.equal(given.includePartialMessages, true, 'and is followed live, as `--include-partial-messages` made it');
-    assert.equal(attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r' }).permissionMode, 'auto', 'the default mode, as before');
+    assert.equal(
+      attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r' }, process.env).permissionMode,
+      'auto',
+      'the default mode, as before',
+    );
     assert.equal(
       claudeJobSpec('/opt/claude/cli.js').command(request, { requestFile: at }).env?.AE_CLAUDE_EXECUTABLE,
       '/opt/claude/cli.js',
@@ -389,7 +393,7 @@ describe("Claude Code's road, pinned: a job's command and options — its own fl
   });
   test("Claude Code's own flags (`config.claude`) reach a job as the SDK takes them: plugins and settings on their own options, the rest on `extraArgs`", () => {
     const claude = { pluginDir: ['/a/nemia-x', '/a/nemia-y'], settings: '{"outputStyle":"nemia-x:no-coding"}', bare: true as const };
-    const flagged = attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config: { tools: ['Read', 'Skill'], claude } });
+    const flagged = attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config: { tools: ['Read', 'Skill'], claude } }, process.env);
     assert.deepEqual(
       flagged.plugins?.map((p) => p.path),
       [path.resolve('/r', '/a/nemia-x'), path.resolve('/r', '/a/nemia-y')],
@@ -399,12 +403,15 @@ describe("Claude Code's road, pinned: a job's command and options — its own fl
       autoMemoryEnabled: false,
     });
     assert.equal(flagged.extraArgs?.bare, null, 'what the SDK has no option for is on `extraArgs`, the rest on its own option');
-    const none = attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r' });
-    const empty = attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config: { claude: {} } });
+    const none = attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r' }, process.env);
+    const empty = attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config: { claude: {} } }, process.env);
     assert.deepEqual({ ...empty, env: undefined }, { ...none, env: undefined }, 'none given, none handed over');
   });
   test('a mount is an added folder, a read-only one an edit denied under it, in the one deny list, and a writable one an edit allowed under it, in the one allow list', () => {
-    const given = attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config: { ...MOUNTED, allowedTools: ['Edit(**)'] } });
+    const given = attachedOptions(
+      { name: 'ae/t/1', brief: 'b', cwd: '/r', config: { ...MOUNTED, allowedTools: ['Edit(**)'] } },
+      process.env,
+    );
     assert.deepEqual(given.additionalDirectories, ['/srv/notes', '/srv/scratch']);
     assert.deepEqual(
       given.allowedTools,
@@ -412,18 +419,24 @@ describe("Claude Code's road, pinned: a job's command and options — its own fl
       'the writable mount is allowed, and the read-only one is not',
     );
     assert.deepEqual(given.disallowedTools, ['SendMessage', 'Edit(//srv/notes/**)'], 'the writable mount is not denied');
-    const alone = attachedOptions({
-      name: 'ae/t/1',
-      brief: 'b',
-      cwd: '/r',
-      config: { mounts: [{ path: '/srv/scratch', readOnly: false }] },
-    });
+    const alone = attachedOptions(
+      {
+        name: 'ae/t/1',
+        brief: 'b',
+        cwd: '/r',
+        config: { mounts: [{ path: '/srv/scratch', readOnly: false }] },
+      },
+      process.env,
+    );
     assert.deepEqual(
       alone.allowedTools,
       ['Edit(//srv/scratch/**)'],
       'a writable mount alone is an allow list of its own: `dontAsk` refuses a write under an added folder that no allow names',
     );
-    const ro = attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config: { mounts: [{ path: '/srv/notes', readOnly: true }] } });
+    const ro = attachedOptions(
+      { name: 'ae/t/1', brief: 'b', cwd: '/r', config: { mounts: [{ path: '/srv/notes', readOnly: true }] } },
+      process.env,
+    );
     assert.deepEqual(ro.disallowedTools, ['Edit(//srv/notes/**)'], 'a read-only mount alone is a deny list of its own');
   });
   test('a task with no mounts is given what it was given before mounts existed', () => {
@@ -434,13 +447,13 @@ describe("Claude Code's road, pinned: a job's command and options — its own fl
       permissionMode: 'dontAsk',
       model: 'opus',
     };
-    const { env, ...given } = attachedOptions({ name: 'ae/t/1', brief: 'the brief', cwd: '/r', config });
+    const { env, ...given } = attachedOptions({ name: 'ae/t/1', brief: 'the brief', cwd: '/r', config }, process.env);
     assert.ok(env, "a job's environment is its own, and is read where it is laid (`session-options.test.ts`)");
     assert.deepEqual(given, PINNED_JOB_OPTIONS);
   });
   test("a job reads its checkout's shared settings and neither the operator's nor a `settings.local.json`", () => {
     assert.deepEqual(
-      attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config: { claude: { settings: '{}' } } }).settingSources,
+      attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config: { claude: { settings: '{}' } } }, process.env).settingSources,
       ['project'],
       "on the SDK's own option, beside the caller's own settings",
     );
@@ -450,7 +463,7 @@ describe("Claude Code's road, pinned: a job's command and options — its own fl
     for (const key of JOB_ENV_KEYS) delete process.env[key];
     let job: Record<string, string | undefined> | undefined;
     try {
-      job = attachedOptions({ name: 'ae/j/1', brief: 'go', cwd: '/r' }).env;
+      job = attachedOptions({ name: 'ae/j/1', brief: 'go', cwd: '/r' }, process.env).env;
     } finally {
       for (const [key, value] of saved) if (value !== undefined) process.env[key] = value;
     }
@@ -461,7 +474,10 @@ describe("Claude Code's road, pinned: a job's command and options — its own fl
     );
   });
   test("a bridge asked in `config.claude` is no flag: it is opened on the SDK's control request, and left off the command line", () => {
-    const given = attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config: { claude: { remoteControl: true, bare: true } } });
+    const given = attachedOptions(
+      { name: 'ae/t/1', brief: 'b', cwd: '/r', config: { claude: { remoteControl: true, bare: true } } },
+      process.env,
+    );
     assert.equal('remote-control' in (given.extraArgs ?? {}), false);
     assert.equal(given.extraArgs?.bare, null, 'the rest of the bag is handed over');
   });
@@ -565,7 +581,7 @@ describe("REFUSED at the door: Claude Code's flags on the wrong harness, a flag 
       [],
       'a job gives Claude Code no flag at all: its argv is the bin and the spawn request it reads',
     );
-    const stray = Object.keys(attachedOptions(request).extraArgs ?? {}).filter(
+    const stray = Object.keys(attachedOptions(request, process.env).extraArgs ?? {}).filter(
       (flag) => !CLAUDE_OWNED_FLAGS.includes(flag.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())),
     );
     assert.deepEqual(stray, [], 'every flag a job hands Claude Code on `extraArgs` is on the list');

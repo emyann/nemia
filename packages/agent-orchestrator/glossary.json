@@ -1549,6 +1549,11 @@
       "meaning": "the daemon's serving variables, declared once (`SERVING_VARIABLES`, `packages/agent-orchestrator/src/config/config.store.ts`): `NEMIA_BIND`, the address its api listens on, `WF_EXPOSED`, the store marked exposed, and `WF_SERVED_NAMES`, the names an exposed store is reached at besides the loopback and its bind (`servedNames`, `servedNamesOf`), at which its api takes a write with no token, a pairing or a first-visit link's claim, which a server's unit sets and a test's seat drops."
     },
     {
+      "term": "Passed variable",
+      "meaning": "a variable of the daemon's own environment that every run of every factory is let have beside what it needs: Nemia's own few, and each name the machine's owner lists in `NEMIA_PASS_ENV` that may pass, as systemd's `PassEnvironment=` lists them (`namesPassed`, `packages/agent-orchestrator/src/pass-env/pass-env.ts`). A name that is no variable's, one of Nemia's own or one of its telemetry is left out, and said (`PassRefusal`). What stays behind is named by the doctor's `environment` piece, never with a value.",
+      "type": "PassRefusal"
+    },
+    {
       "term": "Store floor",
       "meaning": "the oldest release that can read the store, recorded in `<WF_ROOT>/store.json` (`readableFrom`, `packages/agent-orchestrator/src/release/archive.store.ts`). Each release says the oldest that reads what it writes (`STORE_READABLE_FROM`, `packages/agent-orchestrator/src/release/floor.ts`); the daemon raises the record to it as it takes the store and never lowers it (`floorAfter`), and `nemia upgrade <tag>` refuses a tag below it, naming the floor (`goingBackRefused`).",
       "type": "Version"
@@ -1574,7 +1579,7 @@
     },
     {
       "term": "Claude token file",
-      "meaning": "the person's own Claude subscription token, the one `claude setup-token` prints, kept in `<WF_ROOT>/claude-token` at mode 0600 by `nemia claude-token set` and never printed, logged or served (`packages/agent-orchestrator/src/sign-in/`). The daemon loads it at its start into `CLAUDE_CODE_OAUTH_TOKEN` where that is unset (`loadClaudeToken`), and refuses a file another user can read, naming `chmod 600`. A Claude account sign-in from the board takes it away once it connects (`dropKeptToken`).",
+      "meaning": "the person's own Claude subscription token, the one `claude setup-token` prints, kept in `<WF_ROOT>/claude-token` at mode 0600 by `nemia claude-token set` and never printed, logged or served (`packages/agent-orchestrator/src/sign-in/`). The daemon loads it at its start into `CLAUDE_CODE_OAUTH_TOKEN` where that is unset (`loadClaudeToken`), which Claude Code's sessions inherit and no check or program does, and refuses a file another user can read, naming `chmod 600`. A Claude account sign-in from the board takes it away once it connects (`dropKeptToken`).",
       "type": "ClaudeTokenState",
       "lifecycle": {
         "is": "not-a-lifecycle",

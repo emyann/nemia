@@ -230,7 +230,7 @@ const ran = async ({ request: read, io }: Requested) => {
   let given;
   try {
     request = mcpSecretsTaken(read, process.env);
-    given = attachedOptions(request);
+    given = attachedOptions(request, process.env);
   } catch (e) {
     throw new Refused((e as Error).message);
   }

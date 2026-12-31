@@ -230,10 +230,10 @@ the orchestrator's code holds a fact today, it is named beside it.
   SDK 0.3.314, from their changelogs, not measured here): a session runs `settingSources: ['project']`, so an `auto` step no longer
   inherits a user-level consent; the first sign of what that changes is the runs' denials after the daemon restarts.
 - **Auto mode with telemetry or feature flags off asks about or denies what its server cannot check, with no fallback to the built-in
-  classifier** (Claude Code 2.1.319, from its changelog, not measured here; `CLAUDE_CODE_AUTO_MODE_SERVER=0` keeps the classifier). The
-  runtime takes only the variables of a process's own telemetry export out of a child (`TELEMETRY_VARIABLES` and `TELEMETRY_PREFIXES`, `harness/telemetry.ts`), and nothing
-  here sets `DISABLE_TELEMETRY` or `CLAUDE_CODE_DISABLE_FEATURE_FLAGS`; a daemon whose own environment sets one would see every `auto`
-  step's calls asked about, so denied, after it restarts.
+  classifier** (Claude Code 2.1.319, from its changelog, not measured here; `CLAUDE_CODE_AUTO_MODE_SERVER=0` keeps the classifier). Nothing
+  here sets `DISABLE_TELEMETRY` or `CLAUDE_CODE_DISABLE_FEATURE_FLAGS`, and a session inherits neither of an engine's environment
+  (`inheritedEnv`); an engine told to let one through (`EngineOptions.inherits`) would see every `auto` step's calls asked about, so
+  denied.
 - **The `fable` alias is `claude-fable-5-2`** (Claude Code 2.1.321 from its changelog, measured on 2.1.322 on the `init` line of
   `sdk-0.3.322-auto-fable.json`, 2026-11-11, on 2.1.323, 2026-11-13, and on 2.1.325, 2026-11-14), where it was Fable 5.1 before; it keeps `auto`.
 - **While a hook holds a call, Claude Code prints a `tool_progress` heartbeat** (SDK 0.3.323, Claude Code 2.1.323, from its changelog,

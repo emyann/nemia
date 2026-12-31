@@ -16,7 +16,7 @@ export const CURRENT = 'current';
 export const RELEASE_FILE = 'release.json';
 
 /** The setting that lets a checkout's `nemia`, or its api, act on a store that runs an install. */
-const ON_INSTALLED = 'NEMIA_ON_INSTALLED';
+export const ON_INSTALLED = 'NEMIA_ON_INSTALLED';
 
 /** The script of a tag's root `package.json` that an upgrade runs as the release's checks, after `npm ci` and `npm run build`. */
 export const RELEASE_CHECK = 'release:check';

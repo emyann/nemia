@@ -2,10 +2,11 @@
  * The runtime's command harness on the daemon's own engine (`engine(env)`, built from `HARNESSES`), never the stand-in, which takes any
  * harness: a need's fix (`startFix`, on `machine`) and a script condition (`fileScripts`, through a run's pass, on `command`) are each
  * filed and run to their end — the fix's output read back as it succeeded, the condition's answer taken as its route. An engine whose
- * harnesses lacked either name would refuse it at its filing.
+ * harnesses lacked either name would refuse it at its filing. A fix sees the variables `NEMIA_PASS_ENV` lets through and none other of the
+ * daemon's.
  */
 import { runRecord } from '../testing.ts';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -76,6 +77,28 @@ test("LIVE: a need's fix is filed on the daemon's engine, runs on its command ha
   assert.equal(ended.exitCode, 0);
   assert.equal(ended.output, 'installed\n');
 });
+
+test(
+  "LIVE: a task is let have Nemia's own names and those NEMIA_PASS_ENV lists that may pass, and one that may not is said",
+  WAITED,
+  async (t) => {
+    t.onTestFinished(() => void vi.unstubAllEnvs());
+    vi.stubEnv('JAVA_HOME', '/java');
+    vi.stubEnv('DEPLOY_TOKEN', 'planted');
+    const said = vi.spyOn(console, 'error');
+    const e = engine({ ...ENV, NEMIA_PASS_ENV: 'JAVA_HOME,WF_ROOT' });
+    assert.equal(said.mock.calls.filter(([line]) => String(line).includes('NEMIA_PASS_ENV')).length, 1, 'why WF_ROOT is left out');
+    const names: Need = { ...TOOL, fixes: [{ command: 'env | cut -d= -f1', message: 'print the names' }] };
+    const run = runOver(runWith, () => PlaceService.layer({ ...stand().place, declared: { ...declared, needs: [names] } }), ENV);
+    const fix = await run(e, startFix({ need: 'tool' }));
+    await settled(t, e, fix.id);
+    const seen = ((await run(e, fixOf(fix.id))).output ?? '').split('\n');
+    assert.deepEqual(
+      ['JAVA_HOME', 'WF_ROOT', 'NEMIA_DAEMON_START', 'DEPLOY_TOKEN'].map((name) => seen.includes(name)),
+      [true, true, true, false],
+    );
+  },
+);
 
 test(
   "LIVE: a script condition is filed on the daemon's engine, runs on its command harness, and its answer is taken as its route",

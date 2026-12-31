@@ -22,8 +22,7 @@ import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
 import { mcpServerOf } from './mcp.ts';
 import type { RemoteMcpServer } from './seam.ts';
 import { programIn, programOnPath } from './harness-bin.ts';
-import { withoutTelemetry } from './telemetry.ts';
-import { claudeFolderEnv } from './claude/folder.ts';
+import { claudeFolderEnv, claudeInherited } from './claude/folder.ts';
 
 /** How long a sign-in waits for the person to approve in their browser before its session is ended and the sign-in is `expired`. */
 export const SIGN_IN_MS = 300_000;
@@ -147,6 +146,7 @@ export const mcpAddArgs = (name: string, server: RemoteMcpServer) => {
  * @param cwd The folder the sign-in added it in, whose local scope it is cleared from.
  * @param folder The harness folder the sign-in ran under, whose own `.claude.json` holds the local scope; undefined for the engine's own.
  * @param values The value of each header the server is given from a secret, by the header's name; none by default.
+ * @param inherits The names of the engine's environment let through to the CLI, undefined for none.
  */
 export const clearSignIn = async (
   cli: McpCli,
@@ -155,8 +155,9 @@ export const clearSignIn = async (
   cwd: string,
   folder?: string,
   values: Readonly<Record<string, string>> = {},
+  inherits?: readonly string[],
 ) => {
-  const env = { ...withoutTelemetry(process.env), ...claudeFolderEnv(folder), ...headersEnv(server, values) };
+  const env = { ...claudeInherited(inherits), ...claudeFolderEnv(folder), ...headersEnv(server, values) };
   await cli(mcpAddArgs(name, server), { cwd, env });
   const removed = await cli(['mcp', 'remove', '--scope', 'local', name], { cwd, env });
   if (removed.code === 0) return undefined;
@@ -188,7 +189,13 @@ export type McpSignInSession = {
 export type McpSignInAsk = (
   name: string,
   server: RemoteMcpServer,
-  how: { readonly cwd: string; readonly executable: string | undefined; readonly redirectUri: string; readonly folder?: string },
+  how: {
+    readonly cwd: string;
+    readonly executable: string | undefined;
+    readonly redirectUri: string;
+    readonly folder?: string;
+    readonly inherits?: readonly string[] | undefined;
+  },
 ) => Promise<McpSignInSession>;
 
 /**
@@ -210,7 +217,7 @@ type Authenticating = {
  * @param name The name the server is handed under.
  * @param server The remote server to sign in to.
  */
-export const claudeMcpSignIn: McpSignInAsk = async (name, server, { cwd, executable, redirectUri, folder }) => {
+export const claudeMcpSignIn: McpSignInAsk = async (name, server, { cwd, executable, redirectUri, folder, inherits }) => {
   const abort = new AbortController();
   let close = () => {};
   const held: AsyncIterable<never> = {
@@ -229,7 +236,7 @@ export const claudeMcpSignIn: McpSignInAsk = async (name, server, { cwd, executa
     settingSources: [],
     strictMcpConfig: true,
     mcpServers: { [name]: mcpServerOf(server) },
-    env: { ...withoutTelemetry(process.env), ...claudeFolderEnv(folder) },
+    env: { ...claudeInherited(inherits), ...claudeFolderEnv(folder) },
     ...(executable === undefined ? {} : { pathToClaudeCodeExecutable: executable }),
   };
   const end = () => {

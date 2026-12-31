@@ -53,6 +53,7 @@ export const noMcpHarness = (declared: readonly HarnessDeclared[]) =>
  * @param ask The harness seam the state is read through, or undefined for the real one.
  * @param harnessBin The folder the harness's program is looked for in first, or undefined for none.
  * @param secrets What the engine gives for a secret a header names, or undefined for none.
+ * @param inherits The names of the engine's environment let through to the probe, or undefined for none.
  *
  * The verb it answers takes the servers and `harnessFolder`, the harness folder of the caller they are recorded for, which the read's
  * session runs under (`claudeFolderEnv`), or undefined for the engine's own.
@@ -64,6 +65,7 @@ export const mcpStateVerbOf = (
   ask?: McpStatusAsk,
   harnessBin?: string,
   secrets?: Secrets,
+  inherits?: readonly string[],
 ) =>
   Effect.fnUntraced(function* (recorded: Record<string, RemoteMcpServer>, harnessFolder?: string) {
     const refuse = (message: string, reason: RefusalReason = 'BadArgument') => Effect.fail(new McpStateRefused({ reason, message }));
@@ -80,6 +82,7 @@ export const mcpStateVerbOf = (
         Effect.promise(() =>
           mcpServersRead(servers, cwd, {
             tokenFiles,
+            inherits,
             ...(harnessFolder === undefined ? {} : { harnessFolder }),
             ...(found === undefined ? {} : { executable: found }),
             ...(ask === undefined ? {} : { ask }),

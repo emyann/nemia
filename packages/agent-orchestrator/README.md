@@ -3193,6 +3193,14 @@ it files the step.
 - **A file named by its path from the workspace is served as one in the directory is**, at `…/steps/:step/files/:file`, its path from the
   directory encoded whole, once the run holds its copy; never collected, it is read as its path alone.
 
+**Every run's files are one list.** `nemia get products` prints them a page at a time, the newest folder first, with what all of them come to by
+state; `--field-selector` narrows them to one run, step or state (`spec.run=<run>,spec.step=<step>,status.state=kept`), `-n` to one factory. It
+reads the rows alone and opens no file, and nobody watches it: it is asked again. `nemia download <product>` writes one out.
+`nemia delete products/<product>` removes one's bytes for good, for whoever may delete its run, and only once the run is over and closed; its row stays,
+`removed`, for as long as the run. The removal is marked on the row before the bytes go (`products.removing`), so the sweep finishes one cut short, and the
+file is taken only where it is still the one asked of (`productRemovalAsked` and `productRemovalDue`, `src/store-files/product-removal.ts`, proved by
+`contracts/product-removal.contract.ts`).
+
 **Each file a step leaves there has a row.** Such a file is a *product*: any regular file at any depth of the folder, named in the closeout or
 not, but what the run writes there itself (`closeout.json`, and `given/` and `checks/` at its top) and links. The daemon lists a folder
 (`productSweep`, `src/store-files/products.verb.ts`) once its step has signed off, again as its session and each of its checks ends, and after
@@ -5918,7 +5926,7 @@ holding a concurrency slot forever.
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
 | `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once in `frozen/<hex>/` by the digest of its content (`FrozenDoor`, `workflowFilesOf`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`), and the sweep of what no run names (`frozenSweep`) |
-| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), their rows (`products.store.ts`) the sweep that lists them (`products.verb.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
+| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), one list of them all (`product-list.store.ts`, `product-list.verb.ts`, its selector `product-field.ts`), the removal of one (`product-removal.ts`), their rows (`products.store.ts`) the sweep that lists them (`products.verb.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
 | `src/engine-output/sweep.verb.ts`, `src/engine-output/compact.verb.ts` | the daemon's daily pass over the output of ended runs (`outputSweep`), ten minutes after its first pass and once a day after, and the program it starts and waits on, which asks the engine's `compact`, so that no output is read in the daemon's memory |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |

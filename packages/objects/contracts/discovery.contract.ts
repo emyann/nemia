@@ -3,8 +3,9 @@
  * its path (`routeOf`, whose rows a test holds), and the kinds it serves with their plurals (`KINDS`, `RESOURCE_PLURALS`), one resource
  * per kind, named by its plural, and one per sub-resource of a kind, named `<plural>/<sub>`, as Kubernetes' discovery names `pods/log`.
  * A resource is namespaced exactly when a route of it is under `/api/namespaces/:namespace/`, and its verbs are exactly what its routes
- * do, in Kubernetes' words: a `GET` of the collection is `list`, and `watch` beside it, since every list is watched with `?watch=true`; a
- * `GET` of one is `get`, a `POST` to the collection `create`, a `PUT` of one `update`, a `PATCH` `patch` and a `DELETE` `delete`; a
+ * do, in Kubernetes' words: a `GET` of the collection is `list`, and `watch` beside it unless the list is one no client can watch
+ * (`unwatched`: its query declares no `watch`); a `GET` of one is `get`, a `POST` to the collection `create`, a `PUT` of one `update`, a
+ * `PATCH` `patch` and a `DELETE` `delete`; a
  * sub-resource's verb is its method's alone. A route of a plural no kind is served by (`/api/builtin/mcpservers`) is said by none. The
  * order of the resources and of their verbs is the function's.
  *
@@ -19,7 +20,8 @@ export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
  * A route as its path reads: the plural after `/api/` or `/api/namespaces/:namespace/`, whether it is under a namespace, whether a name
- * follows the plural (`item`), and the words after it with the names left out (`sub`, `steps/retry`), null where none follow.
+ * follows the plural (`item`), and the words after it with the names left out (`sub`, `steps/retry`), null where none follow. `unwatched`
+ * is said of a list that cannot be watched, whose query declares no `watch`, and is absent from every other route.
  */
 export type ApiRoute = {
   readonly method: RouteMethod;
@@ -27,6 +29,7 @@ export type ApiRoute = {
   readonly namespaced: boolean;
   readonly item: boolean;
   readonly sub: string | null;
+  readonly unwatched?: true;
 };
 
 /** A kind the api serves, and the plural its paths name it by. */
@@ -69,6 +72,18 @@ const resourcesOfSpec = spec<(routes: readonly ApiRoute[], kinds: readonly KindP
     eachVerbOnce: {
       description: 'A resource names each of its verbs once',
       condition: ({ output }) => output.every((r) => r.verbs.every((v, i) => !r.verbs.slice(0, i).includes(v))),
+    },
+    watchedOnlyWhereAListIs: {
+      description: 'A resource says watch only where a list of its kind can be watched',
+      condition: ({ input: [routes, kinds], output }) =>
+        output.every((r) =>
+          kinds.every(
+            (k) =>
+              k.kind !== r.kind ||
+              !r.verbs.includes('watch') ||
+              routes.some((t) => t.plural === k.plural && t.method === 'GET' && !t.item && t.sub === null && t.unwatched !== true),
+          ),
+        ),
     },
     namespacedExactlyUnderANamespace: {
       description: 'A resource is namespaced exactly when a route of its kind is served under a namespace',

@@ -118,7 +118,7 @@ test('the owner is granted every request by the built-in system:owner binding, t
         }),
       );
       for (const [key, attributes] of Object.entries(REQUEST_ATTRIBUTES)) {
-        const request = { ...attributes, factory: 'acme' } as never;
+        const request = { ...attributes, ...attributes.judgedAs, factory: 'acme' } as never;
         const answered = yield* Effect.provide(grantAnswered(request, { kind: 'user', name: OWNER_USER }), failing);
         assert.equal(answered.decision, 'granted', key);
       }

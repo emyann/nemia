@@ -22,6 +22,8 @@ export type Endpoint = {
   readonly path: string;
   readonly pattern: RegExp;
   readonly kinds: readonly string[];
+  /** Whether its query takes `watch`: a list whose does not is read again, never followed. */
+  readonly watched: boolean;
   /** Whether it previews itself under `?dryRun=All`. */
   readonly previewQuery: boolean;
   /** The key of its body that, true, makes the request a preview; none where its body has no such key. */
@@ -62,6 +64,7 @@ export const ENDPOINTS: readonly Endpoint[] = Object.values(Api.groups)
     path: endpoint.path,
     pattern: patternOf(endpoint.path),
     kinds: [...endpoint.success].flatMap((schema) => kindsOf(schema.ast)),
+    watched: keysOf(endpoint.query).includes('watch'),
     previewQuery: keysOf(endpoint.query).includes('dryRun'),
     previewKey: [...endpoint.payload.values()].flatMap(({ schemas }) => schemas.flatMap(keysOf)).find((key) => PREVIEW_KEYS.includes(key)),
   }))

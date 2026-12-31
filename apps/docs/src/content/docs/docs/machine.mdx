@@ -137,6 +137,9 @@ codex login --device-auth
 codex login status
 ```
 
+A walled session reads the sign-in from Codex's file, so keep it there and not in the system's keychain: `codex login --device-auth -c
+'cli_auth_credentials_store="file"'` signs in to the file.
+
 ## A repository by its URL
 
 A factory's volume can be a repository's git URL instead of a folder on the machine:

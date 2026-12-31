@@ -15,6 +15,7 @@ import { memoryBytesOf, memoryQuantityRefusal } from '../core/memory.ts';
 import { machineMemory, sliceFolderOf, sliceMemoryOf, type MachineReading } from './machine.ts';
 import type { TaskResources } from '../core/domain.ts';
 import { detachedOps, type HarnessSpec } from '../harness/detached/detached.ts';
+import { hasHome, ownHomeOps } from '../harness/detached/own-home.ts';
 import { CAPABILITIES } from '../harness/declaration.ts';
 import { CLAUDE_DECLARATION } from '../harness/claude/vocabulary.ts';
 import { REMOTE_DECLARATION } from '../a2a/vocabulary.ts';
@@ -486,16 +487,24 @@ export const runnersOf = (harnesses: Record<string, HarnessConfig>, given: Runne
 };
 
 /**
- * The harness `h`, configured under `name`, as the seam's value: a spec that looks for its program (`inHarnessBin`) looks in the
- * engine's `harnessBin` first.
+ * The spec `h` as the engine runs it: one that looks for its program (`inHarnessBin`) looks in the engine's `harnessBin` first.
+ * @param h The spec as it is configured.
+ * @param harnessBin The folder each harness's program is looked for in first; undefined for none.
  */
+export const specIn = (h: HarnessSpec, harnessBin: string | undefined) => (harnessBin && h.inHarnessBin ? h.inHarnessBin(harnessBin) : h);
+
+/** The runner of the spec `h`: one whose walled sessions have a home of their own hands them it. */
+const specOps = (h: HarnessSpec, root: string, backend: Backend) =>
+  hasHome(h) ? ownHomeOps(h, root, { backend }) : detachedOps(h, root, { backend });
+
+/** The harness `h`, configured under `name`, as the seam's value, a spec's program looked for as `specIn` says. */
 const runnerOf = (name: string, h: HarnessConfig, given: RunnersGiven, backend: Backend) => {
   const { root, credentials, missingCredential, harnessBin } = given;
   return (
     h === 'claude'
       ? claudeOf(given, backend)
       : isSpec(h)
-        ? detachedOps(harnessBin && h.inHarnessBin ? h.inHarnessBin(harnessBin) : h, root, { backend })
+        ? specOps(specIn(h, harnessBin), root, backend)
         : isRemote(h)
           ? remoteOps(name, h, root, credentials, undefined, { missingCredential })
           : h

@@ -21,7 +21,7 @@ import type { SpawnRequest } from '../seam.ts';
 import type { RecordFolders } from '../transcript.ts';
 import { IMAGE } from '../image.ts';
 import { alive, processStart } from '../../process/alive.ts';
-import { leftRecordOf } from './taken.ts';
+import { leftRecordOf } from '../taken.ts';
 import { ATTACHED_STATES, attachedMove, OPEN, SIGHTED_AS, type AttachedEvent } from './attached-machine.ts';
 import { DRAIN_FILE, drainFolder, holderDrainOf, putHolderDrain, writeWhole, type HolderDrain } from '../../core/engine/drain.ts';
 

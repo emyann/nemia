@@ -10,7 +10,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { claudeFolderReady, leftRecordOf, recordsTaken } from './taken.ts';
+import { leftRecordOf } from '../taken.ts';
+import { claudeFolderReady, recordsTaken } from './taken.ts';
 import { claudeTranscriptFile, claudeTranscriptRecords } from './transcript.ts';
 
 afterEach(() => void vi.unstubAllEnvs());

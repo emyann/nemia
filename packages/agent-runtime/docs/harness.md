@@ -815,6 +815,27 @@ key, the refresh on connect and the login's copy on the bundled binary.
   refresh token, its expiry 8 hours on, in 2.2 s, and a turn ran on the copy, which holds no refresh token.
 - **macOS** keeps these in the Keychain: nothing there is read, copied or measured.
 
+## Codex's home, per walled session (2026-12-30)
+
+Measured on Codex **0.154.0**, the pin, on Linux, with scratch homes and a stand-in server on this machine. No real account was used. What it
+does with the mode `chatgptAuthTokens` in `auth.json` is read from its source and documented nowhere, so `test/codex-pin.test.ts` refuses a
+new pin until this section is measured again on it.
+
+| Question | Answer |
+| --- | --- |
+| What does a session write in its home? | `sessions/<y>/<m>/<d>/rollout-*.jsonl`, five or so SQLite files, `skills/.system`, `shell_snapshots`, lock folders and `installation_id`, about 1 MB |
+| What does a later session of the same home obey? | A planted `config.toml` started its server and its `notify` program; `AGENTS.md` and a skill reached the model; a planted `rules/default.rules` let a `workspace-write` session write a file outside its sandbox. A planted `hooks.json` did not run, as it was written |
+| Does it run on a token it cannot renew? | Yes: with `auth_mode: "chatgptAuthTokens"` and an empty refresh token it asks for no renewal and does not touch the file |
+| Does it see a token the host replaces? | Yes: on a 401 it reads `auth.json` again and goes on, also behind bubblewrap with `auth.json` a link into a folder it may only read. Where the host replaces nothing, the turn fails with `401 Unauthorized` after its retries |
+| And in the mode `chatgpt` with an empty refresh token? | It runs, but near the expiry it asks the provider with an empty token and logs an error at every request, so the copy is never in that mode |
+| Can the host renew with no session? | Yes: `codex app-server`, asked `account/read` with `refreshToken: true`, renews and writes the file in about 0.5 s |
+| What does a resume need? | The rollout alone, in a new home: the thread's id stays, and the file begins with the carried bytes |
+
+So a walled session's home is a new folder in its run's own (`sessionFolder`, `src/harness/codex/home.ts`), and the host's home is the host's
+alone. `--worktree` puts the worktree inside the home, which goes with the session, so a walled task that asks for one is refused. A rollout is
+looked for in the session's home, then the host's its run file names, then the host's now; a run started before this has no `sessionFolder` in
+its run file and is read in the host's home to its end.
+
 ## Installing a harness
 
 What a harness's declared install puts on a machine (`HarnessNeeds.install`, `src/harness/claude/vocabulary.ts` and

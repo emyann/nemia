@@ -21,6 +21,10 @@ export type ProductListed = {
   readonly run: string;
   readonly step: string;
   readonly factory: string;
+  /** The deleted factory the file came from, null while its own is there. */
+  readonly formerFactory: string | null;
+  /** 1 where its run was deleted and the file kept. */
+  readonly runGone: number;
   readonly listedAt: string | null;
   readonly version: number;
   readonly path: string;
@@ -37,18 +41,20 @@ export type ProductsAsked = { readonly factory: string | null; readonly selected
 export type ProductPlace = Pick<ProductListed, 'folder' | 'path'>;
 
 /** The columns of a product listed, of its folder `f` and its own row `p`. */
-const LISTED = `f.id AS folder, f.run, f.step, f.factory, f.listed_at AS listedAt, f.version, p.path, p.state, p.size,
+const LISTED = `f.id AS folder, f.run, f.step, f.factory, f.former_factory AS formerFactory, f.run_gone AS runGone, f.listed_at AS listedAt, f.version, p.path, p.state, p.size,
   p.written_ms AS writtenMs, p.removing`;
 
 /** The clauses that keep the folders asked, with what each is given. */
-const foldersKept = ({ factory, selected: { run, step } }: ProductsAsked) => {
+const foldersKept = ({ factory, selected: { run, step, factory: former, owner } }: ProductsAsked) => {
   const given = [
     ['f.factory = ?', factory],
     ['f.run = ?', run],
     ['f.step = ?', step],
+    ['f.former_factory = ?', former],
   ] as const;
   const asked = given.flatMap(([clause, value]) => (value === null || value === undefined ? [] : [{ clause, value }]));
-  return { clauses: asked.map((one) => one.clause), values: asked.map((one) => one.value) };
+  const owned = owner === undefined ? [] : [owner === 'removed' ? 'f.run_gone = 1' : 'f.run_gone = 0'];
+  return { clauses: [...asked.map((one) => one.clause), ...owned], values: asked.map((one) => one.value) };
 };
 
 /** `clauses` as a `WHERE`, all of which a row must keep. */

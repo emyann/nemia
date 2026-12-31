@@ -57,6 +57,42 @@ export const standsAt = (tx: RowReads, id: string, stamp: string) =>
     ([row]) => (row?.n ?? 0) > 0,
   );
 
+/** What is left of a factory's runs: how many, those not finished, each with whether it is called off, and the first finished ones. */
+export type FactoryRunsLeft = {
+  readonly count: number;
+  readonly unfinished: readonly { readonly run: string; readonly cancelled: boolean }[];
+  readonly finished: readonly string[];
+};
+
+/**
+ * The runs of a factory that are still there: counted, those not finished, one a pass has not judged yet among them, and the newest of
+ * the finished, so a run that waits on another goes before the one it waits on.
+ * @param tx Where to read, a transaction or the keyspace.
+ * @param factory The factory's name.
+ * @param most How many finished runs are named at most.
+ */
+export const factoryRunsLeft = (tx: RowReads, factory: string, most: number) =>
+  Effect.gen(function* () {
+    const of = "FROM runs WHERE namespace = '' AND run_namespace = ?";
+    const [counted] = yield* tx.rows.all<{ readonly n: number }>(`SELECT COUNT(*) AS n ${of}`, [factory]);
+    const unfinished = yield* tx.rows.all<{ readonly name: string; readonly cancelled: string | null }>(
+      `SELECT name, cancelled ${of} AND state IS NOT 'finished' ORDER BY name`,
+      [factory],
+    );
+    const finished =
+      most === 0
+        ? []
+        : yield* tx.rows.all<{ readonly name: string }>(`SELECT name ${of} AND state = 'finished' ORDER BY created_revision DESC LIMIT ?`, [
+            factory,
+            most,
+          ]);
+    return {
+      count: counted?.n ?? 0,
+      unfinished: unfinished.map(({ name, cancelled }) => ({ run: name, cancelled: cancelled !== null })),
+      finished: finished.map(({ name }) => name),
+    } satisfies FactoryRunsLeft;
+  });
+
 /** A run as the disk sweep places what it finds under it: `rests` is 1 once it is over or was never opened. */
 export type RunPlace = {
   readonly name: string;

@@ -287,8 +287,12 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** What takes a file back to before `0031_deletions`: no file kept of a run that is gone, and no factory's delete. */
+const NO_DELETIONS = `DROP TABLE factory_deletions; DROP INDEX product_folders_gone_index; DROP INDEX product_folders_former_index;
+  ALTER TABLE product_folders DROP COLUMN run_gone; ALTER TABLE product_folders DROP COLUMN former_factory;`;
+
 /** What takes a file back to before `0030_run_folders`: no row of a folder a run left. */
-const NO_FOLDERS = 'DROP TABLE run_folders;';
+const NO_FOLDERS = `${NO_DELETIONS} DROP TABLE run_folders;`;
 
 /** What takes a file back to before `0029_product_list`: no mark of a removal asked, and no index of the list's. */
 const NO_LIST = `${NO_FOLDERS} DROP INDEX products_removing_index;
@@ -404,7 +408,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 30);
+    assert.equal(KEYSPACE_SCHEMA, 31);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -428,6 +432,11 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     assert.deepEqual(
       raw(file, 'SELECT * FROM products').map((row) => ({ ...row })),
       [{ folder: 1, path: 'a.png', size: 3, written_ms: 4, state: 'kept', base_ref: null, at_base: null, removing: 0 }],
+    );
+    assert.deepEqual(
+      raw(file, 'SELECT run, factory, run_gone, former_factory FROM product_folders').map((row) => ({ ...row })),
+      [{ run: 'r', factory: 'f', run_gone: 0, former_factory: null }],
+      'its run is there still',
     );
   });
 

@@ -48,10 +48,14 @@ import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery 
 /** Two texts in the order `<` compares them. */
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** What a factory's object is made of: the store's factories, and the places not trusted of those whose status is built. */
+/**
+ * What a factory's object is made of: the store's factories, the places not trusted of those whose status is built, and when the delete of
+ * each one being deleted was asked, by its name.
+ */
 export type FactoryListed = {
   readonly factories: readonly FactoryListing[];
   readonly untrusted: readonly Untrusted[];
+  readonly deleting: ReadonlyMap<string, string>;
 };
 
 /** A factory as its parts read it: its name and when it was filed, and its spec, with no status. */
@@ -118,7 +122,10 @@ const factoryObjectOf = Effect.fn('factoryObjectOf')(function* (
   home: string,
   at: AtRevisions,
 ) {
-  const { metadata, spec } = yield* filedOf(listing, home);
+  const filed = yield* filedOf(listing, home);
+  const deletedAt = listed.deleting.get(listing.name);
+  const { spec } = filed;
+  const metadata = { ...filed.metadata, ...(deletedAt === undefined ? {} : { deletionTimestamp: deletedAt }) };
   if ('error' in listing)
     return objectOf(at, metadata, spec, {
       conditions: [],
@@ -234,7 +241,12 @@ const factoriesListed = Effect.fn('factoriesListed')(function* (
   placesOf: (listing: FactoryListing) => boolean = () => false,
 ) {
   const factories = yield* doorAt(home, (door) => door.factories.listed());
-  const listed: FactoryListed = { factories, untrusted: yield* untrustedPlaces(factories.filter(placesOf), home) };
+  const underway = yield* doorAt(home, (door) => door.deletions.underway());
+  const listed: FactoryListed = {
+    factories,
+    untrusted: yield* untrustedPlaces(factories.filter(placesOf), home),
+    deleting: new Map(underway.map((one) => [one.factory, one.askedAt])),
+  };
   return listed;
 });
 

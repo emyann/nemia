@@ -119,6 +119,19 @@ export const keptBeside = (home: string, id: string) => {
   const entries = namesIn(kept).reduce((sum, move) => sum + namesIn(path.join(kept, move)).length, 0);
   return entries === 0 ? undefined : ({ entries, at: kept } satisfies Beside);
 };
+/**
+ * The names of the files in the store's folder of checks; throws as the folder's read does.
+ * @param home The store's root folder.
+ */
+export const checkFiles = (home: string) => fs.readdirSync(path.join(home, 'checks'));
+
+/**
+ * Remove a run's folder of worktrees where it is empty; throws where it is not, or is not there.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const emptyWorktreesRemoved = (home: string, id: string) => fs.rmdirSync(path.join(home, 'worktrees', id));
+
 /** The folder's step, `''`, where a listing names the folder of what was beside a run's worktrees: no step has that name. */
 export const BESIDE_STEP = '';
 
@@ -363,6 +376,64 @@ export const foldersThere = async (home: string, id: string) => {
     steps: top.filter((name) => name !== BESIDE),
     moves: top.includes(BESIDE) ? (await folders(path.join(filesDir(home, id), BESIDE))).length : 0,
   };
+};
+
+/** What is under `dir` removed but `kept` and the folders on the way to them, no link followed: the paths that went. */
+const removedBut = (dir: string, kept: ReadonlySet<string>, ways: ReadonlySet<string>) => {
+  const removed: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const place = path.join(dir, entry.name);
+    if (entry.isDirectory() && ways.has(place)) removed.push(...removedBut(place, kept, ways));
+    else if (entry.isDirectory() || !kept.has(place)) {
+      fs.rmSync(place, { recursive: true, force: true });
+      removed.push(`${place}${entry.isDirectory() ? '/' : ''}`);
+    }
+  }
+  return removed satisfies string[];
+};
+
+/**
+ * The run's own folder removed, all of it but the files `kept`, each where it is, no link followed: the paths that went, the folder alone
+ * where nothing is kept, and the folder of words said that an import left empty beside it. One cut short is finished by the next call.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param kept The files that stay, each by its step (`BESIDE_STEP`) and its path from that step's files folder.
+ */
+export const runFolderRemoved = (home: string, id: string, kept: readonly { readonly step: string; readonly path: string }[]) => {
+  const own = path.join(runsDir(home), id);
+  fs.rmSync(`${own}.said`, { recursive: true, force: true });
+  const there = at(own);
+  if (there === undefined) return [];
+  if (kept.length === 0 || !there.isDirectory()) {
+    fs.rmSync(own, { recursive: true, force: true });
+    return [`${own}/`];
+  }
+  const files = new Set<string>();
+  const ways = new Set<string>();
+  for (const one of kept) {
+    const place = path.join(folderOf(home, id, one.step), one.path);
+    files.add(place);
+    for (let way = path.dirname(place); way !== own && !ways.has(way); way = path.dirname(way)) ways.add(way);
+  }
+  return removedBut(own, files, ways);
+};
+
+/**
+ * The folders left empty on the way up from a file taken away of a run that is gone, removed, the run's own among them, up to the first
+ * that holds something.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param step The step whose folder the file was in.
+ * @param rel The file's path from the folder.
+ */
+export const emptyWaysRemoved = (home: string, id: string, step: string, rel: string) => {
+  const top = runsDir(home);
+  for (let way = path.dirname(path.join(folderOf(home, id, step), rel)); way !== top; way = path.dirname(way))
+    try {
+      fs.rmdirSync(way);
+    } catch (err) {
+      if (!isGone(err)) return;
+    }
 };
 
 /** The names in `dir`, none where it is not there or is no folder of its own, a link among them. */

@@ -52,6 +52,14 @@ export const readFiled = (door: Door, name: string) => {
 /** `name` filed on `door`. */
 const filed = (door: Door, name: string, more: Partial<Factory> = {}) => done(door.factories.create(aFactory(name, more)));
 
+/** A delete that keeps the files and cancels nothing. */
+const ASK = { products: 'keep', cancelRuns: false } as const;
+
+/** The delete of `acme` asked on `door`. */
+const asked = (door: Door, products: 'keep' | 'delete' = 'keep') => done(door.deletions.ask(nameOf('acme'), { ...ASK, products }));
+
+const stateOf = ({ state }: { readonly state: string }) => state;
+
 const since = '2026-11-01T00:00:00.000Z';
 
 /** What the controller observed of a factory made from a template at `version`: rendered, applied. */
@@ -274,6 +282,72 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       name: 'REFUSED: the default factory is a Conflict, and still read',
       walk: ({ door }) => ({ removed: act(door.factories.remove(nameOf('default'))), read: done(door.factories.read(nameOf('default'))) }),
       says: { removed: { refused: 'Conflict' }, read: { kind: 'default', name: 'default' } },
+    },
+  ],
+  'deletions.ask': [
+    {
+      name: 'asked, it is under way, and a second ask answers it as it stands',
+      walk: ({ door }) => (filed(door, 'acme'), [stateOf(asked(door)), asked(door, 'delete').products]),
+      says: ['removing', 'keep'],
+    },
+    {
+      name: 'REFUSED: a name with no factory is NotFound, and the default factory a Conflict',
+      walk: ({ door }) => [act(door.deletions.ask(nameOf('ghost'), ASK)), act(door.deletions.ask(nameOf('default'), ASK))],
+      says: [{ refused: 'NotFound' }, { refused: 'Conflict' }],
+    },
+  ],
+  'deletions.read': [
+    {
+      name: 'REFUSED: a factory whose delete nobody asked is NotFound',
+      walk: ({ door }) => (filed(door, 'acme'), act(door.deletions.read(nameOf('acme')))),
+      says: { refused: 'NotFound' },
+    },
+  ],
+  'deletions.underway': [
+    {
+      name: 'the factories being deleted, by name',
+      walk: ({ door }) => (filed(door, 'acme'), asked(door), done(door.deletions.underway()).map((one) => one.factory)),
+      says: ['acme'],
+    },
+  ],
+  'deletions.left': [
+    {
+      name: 'the factory itself is left, and nothing once no delete is under way',
+      walk: ({ door }) => {
+        filed(door, 'acme');
+        const before = done(door.deletions.left(nameOf('acme'), 1));
+        asked(door);
+        return [before, done(door.deletions.left(nameOf('acme'), 1))?.factoryThere];
+      },
+      says: [undefined, true],
+    },
+  ],
+  'deletions.learned': [
+    {
+      name: 'the transcripts left add up, each folder said once',
+      walk: ({ door }) => {
+        filed(door, 'acme');
+        asked(door);
+        for (const left of [1, 2]) done(door.deletions.learned(nameOf('acme'), { transcripts: { left, folders: ['/p'] } }));
+        return done(door.deletions.read(nameOf('acme'))).transcripts;
+      },
+      says: { left: 3, folders: ['/p'] },
+    },
+  ],
+  'deletions.over': [
+    {
+      name: 'said removed, a factory of the name may be made again, with no delete of its own',
+      walk: ({ door }) => {
+        filed(door, 'acme');
+        asked(door);
+        done(door.factories.remove(nameOf('acme')));
+        const early = act(door.factories.create(aFactory('acme')));
+        done(door.deletions.over(nameOf('acme')));
+        const over = stateOf(done(door.deletions.read(nameOf('acme'))));
+        filed(door, 'acme');
+        return [early, over, act(door.deletions.read(nameOf('acme')))];
+      },
+      says: [{ refused: 'Conflict' }, 'removed', { refused: 'NotFound' }],
     },
   ],
   'factories.moveVolumes': [

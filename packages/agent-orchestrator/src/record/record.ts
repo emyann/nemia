@@ -5,6 +5,7 @@
  * judgement shares (`andList`, `fenced`, `oneLine`, `prunedWords`, …); and the store's interface a run is read and written through
  * (`RunStore`). Pure: `record.store.ts` reads and writes the record.
  */
+import type { ProductsFate } from 'objects';
 import type { JoinedPart } from '../../contracts/parts-joined.contract.ts';
 import type { Answer } from '../../contracts/answer.contract.ts';
 import type { FileAt, GateFilesRead } from '../../contracts/gate-files.contract.ts';
@@ -1045,9 +1046,11 @@ export type RunStore = {
      * Remove what the store keeps under the run's id, whether or not its record is there — the record, its claim while it names the run
      * and its asks, in one transaction; then the cancellation, the prune marker, the hold, the refresh ask, the labels, what was said
      * before a step was filed and the run's own directory, in that order — and answer with each row removed by its name (`runs/<id>`,
-     * `runs/<id>/asks/<name>`, `cards/<card>/claim`, …) and each path, from `WF_ROOT`, a directory's with a trailing `/`. Writes nothing.
+     * `runs/<id>/asks/<name>`, `cards/<card>/claim`, …) and each path, from `WF_ROOT`, a directory's with a trailing `/`. The files its
+     * steps produced stay where they are with their rows where `fate` is `keep`, and go where it is not said; those an earlier delete kept
+     * under the id stay whatever it says.
      */
-    readonly forget: (id: string) => string[];
+    readonly forget: (id: string, fate?: ProductsFate) => string[];
     /**
      * The id of every run whose record file is in the store, read or not, sorted: what `nemia delete runs` keeps another run's
      * check logs by,

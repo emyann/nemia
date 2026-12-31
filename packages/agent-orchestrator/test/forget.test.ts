@@ -121,13 +121,21 @@ const board = () => {
       tick: () => Effect.succeed(QUIET),
       tallied: undefined,
       close: (id: string) => Effect.sync(() => void closed.push(id)),
-      forget: (taskIds: readonly string[], options?: { yes?: boolean }) => {
+      forget: (taskIds: readonly string[], options?: { yes?: boolean; records?: boolean }) => {
         if (refusing.whole !== undefined) {
-          b.forgets.push({ taskIds: [...taskIds], yes: options?.yes === true });
+          b.forgets.push({
+            taskIds: [...taskIds],
+            yes: options?.yes === true,
+            ...(options?.records === undefined ? {} : { records: options.records }),
+          });
           return Effect.fail(new ForgetRefused({ reason: 'BadArgument', message: refusing.whole }));
         }
         if (refusing.task && taskIds.includes(refusing.task.taskId)) {
-          b.forgets.push({ taskIds: [...taskIds], yes: options?.yes === true });
+          b.forgets.push({
+            taskIds: [...taskIds],
+            yes: options?.yes === true,
+            ...(options?.records === undefined ? {} : { records: options.records }),
+          });
           return Effect.fail(new ForgetRefused({ reason: 'WrongState', ...refusing.task }));
         }
         return forget(taskIds, options);
@@ -300,7 +308,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
       assert.ok(forgot.files.includes(runNamed(id)), forgot.files.join(', '));
       assert.deepEqual(forgot.branches, [{ branch, deleted: false, why: 'default' }], 'its branch kept, as no flag asked otherwise');
       assert.equal(forgot.engine?.forgotten.length, 3, 'the engine forgot its 3 tasks');
-      assert.deepEqual(board().forgets.slice(before), [{ taskIds: tasks, yes: true }], 'one call, over its tasks');
+      assert.deepEqual(board().forgets.slice(before), [{ taskIds: tasks, yes: true, records: true }], 'one call, over its tasks');
       const left = await listed();
       assert.deepEqual(
         tasks.filter((task) => left.includes(task)),
@@ -894,8 +902,8 @@ describe('the engine refuses to forget: a task left unsettled waits with its mar
         assert.deepEqual(
           board().forgets.slice(before),
           [
-            { taskIds: tasks, yes: true },
-            { taskIds: rest, yes: true },
+            { taskIds: tasks, yes: true, records: true },
+            { taskIds: rest, yes: true, records: true },
           ],
           'all of them, then the rest',
         );

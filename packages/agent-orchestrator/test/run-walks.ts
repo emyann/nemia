@@ -853,6 +853,20 @@ const RUNS: Record<string, Walk[]> = {
       says: false,
     },
   ],
+  'products.listWhole': [
+    {
+      name: 'a run with no row has nothing to list whole',
+      walk: ({ door }) => act(door.products.listWhole(idOf('w-products-never'), () => Effect.succeed([]))),
+      says: undefined,
+    },
+  ],
+  'products.counted': [
+    {
+      name: 'a run with no row has no file to count',
+      walk: ({ door }) => done(door.products.counted(idOf('w-products-never'))),
+      says: { files: 0, bytes: 0 },
+    },
+  ],
   'products.standing': [
     {
       name: 'a run with no row has no folder',

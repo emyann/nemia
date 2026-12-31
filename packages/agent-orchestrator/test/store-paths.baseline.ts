@@ -26,7 +26,6 @@ export const STORE_PATHS_BASELINE: Readonly<Record<string, { readonly sites: num
   },
   'packages/agent-orchestrator/src/decide/decision.verb.ts': { sites: 3, why: 'the cards beside a run, read for a decision' },
   'packages/agent-orchestrator/src/exec/exec.verb.ts': { sites: 1, why: "a run's cache, made for a command run in it" },
-  'packages/agent-orchestrator/src/forget/forget.verb.ts': { sites: 2, why: "the checks' logs of a run forgotten" },
   'packages/agent-orchestrator/src/forget/prune/deps.verb.ts': {
     sites: 5,
     why: 'the dependencies in worktrees and the caches, sized and removed',

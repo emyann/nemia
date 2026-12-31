@@ -11,8 +11,10 @@ import { Effect } from 'effect';
 import { exploreKills, NotExplored } from '@emyann/tsverify/lifecycle';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../src/config/root.store.ts';
-import { factoryDoorAt } from '../src/factory/door/factories.store.ts';
-import { FACTORY_ADD, FACTORY_RM } from '../src/factory/factory.verb.ts';
+import { doorAt, factoryDoorAt } from '../src/factory/door/factories.store.ts';
+import { FactoryName } from '../src/factory/factory.model.ts';
+import { factoryCleared, factoryDeleted, factoryDeletionsOnce } from '../src/factory/deletion/deletion.verb.ts';
+import { FACTORY_ADD } from '../src/factory/factory.verb.ts';
 import { engineSecretOf } from '../src/secret/index.ts';
 import { secretDoorAt, secretFiles, secretValueAt } from '../src/secret/secret.store.ts';
 import { createFactoryAt, factoryText } from '../testing.ts';
@@ -69,8 +71,11 @@ test('REFUSED: a file written in place loses the value', async () => {
 
 const mill = { name: 'mill', volumes: [], workflows: [], hires: {}, schedules: {} };
 
-/** A factory removed with its Secrets, then another filed under its name; `kept` files it without clearing what was left, as the fault. */
-const refiled = (kept: boolean) => () => {
+/**
+ * A factory deleted, killed as its Secrets go, then another filed under its name; `early` files it before the delete is finished, as the
+ * fault.
+ */
+const refiled = (early: boolean) => async () => {
   const root = folder();
   const worked = folder();
   const provided = <A, E>(program: Effect.Effect<A, E, any>) =>
@@ -80,16 +85,15 @@ const refiled = (kept: boolean) => () => {
       Effect.provide(testPlace().layer),
       Effect.provideService(StoreRoot, root),
     ) as Effect.Effect<A, E>;
-  const run = <A, E>(program: Effect.Effect<A, E, any>) => Effect.runSync(provided(program));
   createFactoryAt(root, mill);
   secretFiles(root).secrets.set('mill', 'github', 'token', 'old', AT);
-  const removed = () => void run(Effect.exit(FACTORY_RM.handler({ factory: 'mill' })));
+  await Effect.runPromise(provided(factoryDeleted('mill', { cancelRuns: false })));
+  await Effect.runPromise(doorAt(root, (door) => door.factories.remove(FactoryName.read('mill'))));
   return {
-    program: removed,
+    program: () => Effect.runSync(provided(factoryCleared('mill'))),
     recovery: async () => {
-      if (factoryText(root, 'mill') !== undefined) removed();
-      if (kept) return void createFactoryAt(root, mill);
-      await Effect.runPromise(provided(FACTORY_ADD.handler({ name: 'mill', volumes: [`${worked}:ro`], noTrust: true })));
+      if (!early) await Effect.runPromise(provided(factoryDeletionsOnce()));
+      await Effect.runPromiseExit(provided(FACTORY_ADD.handler({ name: 'mill', volumes: [`${worked}:ro`], noTrust: true })));
     },
     invariant: () => {
       if (factoryText(root, 'mill') === undefined) return 'no factory was filed again';
@@ -103,6 +107,6 @@ test('a factory filed under the name of one whose removal was killed has none of
   await exploreKills(refiled(false));
 });
 
-test('REFUSED: a factory filed without the clearing is handed what the removal left', async () => {
+test('REFUSED: a factory filed before the delete of its name is finished', async () => {
   assert.equal(await verdictOf(refiled(true)), 'broken');
 });

@@ -112,6 +112,18 @@ export const secretFixes = (factory: string, name?: string) =>
  */
 export const editFactory = (factory: string) => ({ command: 'edit', args: { resource: { value: `factories/${factory}` } } }) satisfies Act;
 
+/**
+ * A factory's delete refused for its runs that are not finished: the same delete, which cancels them first.
+ * @param factory The factory's name.
+ */
+export const deleteUnfinishedFixes = (factory: string) =>
+  served([
+    {
+      name: 'Cancel the runs and delete it',
+      acts: [{ command: 'delete', args: { resource: { value: `factories/${factory}` }, cancelRuns: { value: true } } }],
+    },
+  ]);
+
 /** Files an idea as a card. */
 const fileACard: RefusalFix = { name: 'File the idea as a card', acts: [{ command: 'inbox add', args: { idea: { open: 'idea' } } }] };
 

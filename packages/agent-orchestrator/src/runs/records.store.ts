@@ -13,7 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Actor } from 'objects';
+import { Actor, type ProductsFate } from 'objects';
 import { Effect, Option, Schema } from 'effect';
 import { fileReads } from '../file-reads/file-reads.store.ts';
 import { StoreConfig } from '../config/config.store.ts';
@@ -22,7 +22,7 @@ import { fromThrow } from '../door/door.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
 import { readPause } from '../pause/pause.store.ts';
-import { AlreadyExists, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
 import { spentAsks, type RetryAsk } from '../retry/index.ts';
 import { spentRoundAsks } from '../round/round.ts';
 import { routeAsk } from '../route/index.ts';
@@ -59,13 +59,12 @@ import {
   readAs,
   recordIn,
   recordValue,
-  lstatOf,
   sayOnce,
   UnreadableRecord,
   When,
   type AskEntry,
 } from '../record/record.store.ts';
-import { runsDir } from '../store-files/paths.store.ts';
+import { runFolderRemoved, runsDir } from '../store-files/paths.store.ts';
 import { processTexts } from '../shared-text/shared-text.ts';
 import type { AskKey, AskWritten, PersonRequest, Run } from '../record/record.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
@@ -75,7 +74,8 @@ import type { RunId } from '../record/record.model.ts';
 import { runKey, RUN_MARKERS } from './run-keys.ts';
 import { askName, askNamed, cardClaimNamed, childClaimNamed, runNamed, runPartNamed, spentAskNamed } from './run-names.ts';
 import { triesFiled, triesForgotten, triesSettled } from './tries.store.ts';
-import { productsForgotten } from '../store-files/products.store.ts';
+import { productsForgotten, productsHeldOf, productsHoldName } from '../store-files/products.store.ts';
+import { deletionUnderway } from '../factory/deletion/deletion.store.ts';
 import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, standsAt, type AskRow } from './rows.store.ts';
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
@@ -97,6 +97,26 @@ export const runTaken = (id: string) =>
   new AlreadyExists({
     details: { kind: 'Run', name: id },
     message: `run ${id} already exists: start it under a new id, or forget the one there with nemia delete runs/${id}`,
+  });
+
+/**
+ * A new run's id that files kept of a deleted run hold, as a refusal: the new run would take them over.
+ * @param id The id of the new run.
+ */
+export const nameKept = (id: string) =>
+  new AlreadyExists({
+    details: { kind: 'Run', name: id },
+    message: `run ${id} was deleted and files it left are kept under its name: start it under a new id, or remove them first (nemia get products -A --field-selector spec.run=${id},status.owner=removed lists them)`,
+  });
+
+/**
+ * A run started in a factory whose delete is under way, as a refusal.
+ * @param factory The factory's name.
+ */
+export const factoryGoing = (factory: string) =>
+  new Conflict({
+    details: { kind: 'Factory', name: factory, causes: [{ reason: 'Removing' }] },
+    message: `the factory ${factory} is being deleted, and starts no run: start it in another factory (nemia get factories lists them).`,
   });
 
 /**
@@ -499,7 +519,7 @@ function runReads(home: string, held: Held) {
               OR EXISTS (SELECT 1 FROM run_forgetting WHERE namespace = '' AND name = ?)`,
             [id, id, id, id, id],
           );
-          if (there !== undefined) return true;
+          if (there !== undefined || (yield* productsHoldName(ks, id))) return true;
         }
         return yield* fromThrow(() => ownKey(id) && fs.existsSync(path.join(runsDir(home), id)));
       }),
@@ -510,7 +530,8 @@ function runReads(home: string, held: Held) {
 /**
  * A new run's row, the duties it froze, what is told of its events and its card's claim written in one transaction, each taken already said
  * as its refusal: a card's claim that a run holds refuses (`cardStartedTwice`), and one a card node released is taken over
- * (`claimOnStart`); a node that started a run already refuses another (`childStartedTwice`), the claim it holds a row of `run_children`.
+ * (`claimOnStart`); an id files of a deleted run are kept under, and a factory being deleted, refuse; a node that started a run already
+ * refuses another (`childStartedTwice`), the claim it holds a row of `run_children`.
  */
 function createdRun(open: Opened) {
   const method: Shape['runs']['create'] = (run) =>
@@ -522,6 +543,9 @@ function createdRun(open: Opened) {
         .within((tx) =>
           Effect.gen(function* () {
             if ((yield* runRow(tx, run.id)) !== undefined) return yield* Effect.fail(runTaken(run.id));
+            if (yield* productsHoldName(tx, run.id)) return yield* Effect.fail(nameKept(run.id));
+            if (run.factory !== undefined && (yield* deletionUnderway(tx, run.factory)))
+              return yield* Effect.fail(factoryGoing(run.factory));
             const place = by === undefined ? undefined : { parent: by.run, node: by.node, part: by.part ?? '' };
             if (place !== undefined) {
               const [held] = yield* tx.rows.all<{ readonly child: string }>(
@@ -571,7 +595,7 @@ const namesOfParts = (id: string, asks: readonly AskRow[], marks: readonly strin
 ];
 
 /** The run's row removed with its claim, its asks and its markers in one transaction of `ks`, answering the name of each row removed. */
-const forgottenRows = (ks: Keyspace, id: string) =>
+const forgottenRows = (ks: Keyspace, id: string, fate: ProductsFate) =>
   racedOn(
     ks.within((tx) =>
       Effect.gen(function* () {
@@ -609,7 +633,7 @@ const forgottenRows = (ks: Keyspace, id: string) =>
           yield* tx.put('card_claims', { verb: 'delete', namespace: '', name: card, expected: null, columns: {}, files: [] });
         yield* runRemoved(tx, id);
         yield* triesForgotten(tx, id);
-        yield* productsForgotten(tx, id);
+        yield* productsForgotten(tx, id, fate);
         if (place !== undefined) yield* runPutIfThere(tx, place.parent, 'child');
         return removed;
       }),
@@ -623,17 +647,9 @@ const bareValue = (run: Run, cancelled: boolean) => {
   return recordValue(bare);
 };
 
-/** Remove a run's own directory, and a folder of words said that an import left empty: answers each path removed from the store's root. */
-const removeRunFiles = (home: string, id: string) => {
-  const removed: string[] = [];
-  for (const at of [path.join(runsDir(home), `${id}.said`), path.join(runsDir(home), id)]) {
-    const st = lstatOf(at);
-    if (!st) continue;
-    fs.rmSync(at, { recursive: true, force: true });
-    if (at.endsWith(id)) removed.push(`${path.relative(home, at)}/`);
-  }
-  return removed;
-};
+/** Remove a run's own directory but the files `kept` of it: answers each path removed from the store's root. */
+const removeRunFiles = (home: string, id: string, kept: Effect.Success<ReturnType<typeof productsHeldOf>>) =>
+  runFolderRemoved(home, id, kept).map((at) => `${path.relative(home, at)}${at.endsWith('/') ? '/' : ''}`);
 
 /** The Run door's writes of a run's record in `open`, and its removal from `held` with its markers, and its own directory in `home`. */
 function runWrites(home: string, open: Opened, held: Held) {
@@ -698,11 +714,12 @@ function runWrites(home: string, open: Opened, held: Held) {
           ),
         ),
       ),
-    forget: (id) =>
+    forget: (id, fate = 'delete') =>
       Effect.gen(function* () {
         const ks = yield* held;
-        const keys = ks === undefined ? [] : yield* forgottenRows(ks, id);
-        return [...keys, ...(yield* fromThrow(() => removeRunFiles(home, id)))];
+        const keys = ks === undefined ? [] : yield* forgottenRows(ks, id, fate);
+        const kept = ks === undefined ? [] : yield* productsHeldOf(ks, id);
+        return [...keys, ...(yield* fromThrow(() => removeRunFiles(home, id, kept)))];
       }),
   };
   return writes;

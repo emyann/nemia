@@ -10,6 +10,7 @@ export {
   cardRunFixes,
   cardStartCall,
   cardlessFixes,
+  deleteUnfinishedFixes,
   gateFixes,
   awaitedKeyFixes,
   goneFileFixes,

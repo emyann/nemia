@@ -10,19 +10,35 @@
 import { Cause, Effect, Result } from 'effect';
 import { EngineService, ForgetRefused, type ForgetReport } from '../../runtime-client.ts';
 import { engineWords, forgettingDone, forgettingOf, forgettingRefused, type EngineAnswer, type TaskKept } from './forgetting.ts';
+import { StoreRoot } from '../../config/root.store.ts';
+import { removeKeyed } from '../keyed.verb.ts';
 import { RunDoor } from '../../runs/runs.store.ts';
 import { RunId } from '../../record/record.model.ts';
 
-/** A task of the engine's report as `EngineAnswer` keeps it: what its harness leaves, every session's together. */
-const forgottenOf = (t: ForgetReport['tasks'][number]) => ({
-  taskId: t.taskId,
-  journalBytes: t.journalBytes,
-  feedLines: t.feedLines,
-  left: t.sessions.flatMap((s) => s.left),
-});
+/**
+ * A task of the engine's report as `EngineAnswer` keeps it: what its harness leaves and what became of its transcripts, every session's
+ * together, a transcript left said once, among the transcripts.
+ */
+const forgottenOf = (t: ForgetReport['tasks'][number]) => {
+  const records = t.sessions.flatMap((s) => s.records ?? []);
+  const left = records.flatMap((r) => r.left);
+  const said = new Set(left.map((one) => one.path));
+  return {
+    taskId: t.taskId,
+    journalBytes: t.journalBytes,
+    feedLines: t.feedLines,
+    left: t.sessions.flatMap((s) => s.left).filter((one) => !said.has(one)),
+    transcripts: {
+      removed: records.reduce((n, r) => n + r.removed.length, 0),
+      bytes: records.reduce((n, r) => n + r.bytes, 0),
+      left,
+    },
+  };
+};
 
 /**
- * The tasks `ids` forgotten by the engine, or, without `yes`, counted: each viewed first, one the engine has no record of — forgotten
+ * The tasks `ids` forgotten by the engine, their transcripts with them where they are in no folder of the person's own, or, without `yes`,
+ * counted: each viewed first, one the engine has no record of — forgotten
  * already, or never filed — left out, and one not settled set waiting. The settled ones are asked of `forget` together, which refuses
  * the whole call for one task it cannot forget: that task is set refused with the runtime's words, and the rest asked again, so it costs
  * one call, and one more for each task refused on its own. A refusal that names no task, or any other failure of the engine's, is the
@@ -40,7 +56,7 @@ export const engineForgetting = Effect.fn('engineForgetting')(function* (ids: re
     else settled.push(taskId);
   }
   while (settled.length) {
-    const asked = yield* Effect.result(e.forget(settled, { yes }));
+    const asked = yield* Effect.result(e.forget(settled, yes ? { yes, records: true } : { yes }));
     if (Result.isSuccess(asked)) return { tasks: asked.success.tasks.map(forgottenOf), waiting, refused } satisfies EngineAnswer;
     const err = asked.failure;
     const taskId = err instanceof ForgetRefused ? err.taskId : undefined;
@@ -68,7 +84,8 @@ export const forgetTasks = Effect.fn('forgetTasks')(function* (id: string, taskI
 export type ForgettingLine = { text: string; warn?: true };
 
 /**
- * Once a pass: for each run `nemia delete runs` left a marker of whose record is gone, its tasks forgotten that have settled
+ * Once a pass: for each run `nemia delete runs` left a marker of whose record is gone, what is still under its id removed (`removeKeyed`,
+ * which spares the files that delete kept), its tasks forgotten that have settled
  * since, and the marker
  * lifted when none is left (`forgetTasks`). A marker beside a record is a `nemia delete runs` not finished, and is not
  * touched: the run is still
@@ -82,6 +99,7 @@ export const finishForgetting = () =>
       if (yield* (yield* RunDoor).runs.exists(RunId.read(id))) continue;
       const taskIds = yield* (yield* RunDoor).forgetting.read(RunId.read(id));
       if (!taskIds) continue;
+      yield* removeKeyed(yield* StoreRoot, id, { taskIds, fate: 'delete' });
       const forgetting = yield* forgetTasks(id, taskIds);
       const refused = forgettingRefused(forgetting);
       if (forgetting.forgotten.length || refused)

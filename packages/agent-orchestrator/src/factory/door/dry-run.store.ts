@@ -48,6 +48,7 @@ export function dryRunDoor(door: FactoryDoorShape) {
       remove: dies('factories.remove'),
       moveVolumes: dies('factories.moveVolumes'),
     },
+    deletions: { ...door.deletions, ask: dies('deletions.ask'), learned: dies('deletions.learned'), over: dies('deletions.over') },
     access: { ...door.access, write: dies('access.write') },
     rules: { ...door.rules, write: dies('rules.write'), clear: dies('rules.clear') },
     instruction: { ...door.instruction, write: dies('instruction.write'), clear: dies('instruction.clear') },

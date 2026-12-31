@@ -28,9 +28,10 @@ export type TableName = 'files' | 'proposals' | DocTable | RunTable | RowTable |
 
 /**
  * The cluster-scoped tables whose rows are a record's `doc` beside the columns its door reads, each written by its door's rows
- * (`rows.store.ts`): the inbox's cards, the tick's tries of them, subscriptions and their deliveries, and catalogs.
+ * (`rows.store.ts`): the inbox's cards, the tick's tries of them, subscriptions and their deliveries, catalogs, and the deletes of
+ * factories.
  */
-export const ROW_TABLES = ['cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs'] as const;
+export const ROW_TABLES = ['cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs', 'factory_deletions'] as const;
 
 /** A table of `ROW_TABLES`. */
 export type RowTable = (typeof ROW_TABLES)[number];

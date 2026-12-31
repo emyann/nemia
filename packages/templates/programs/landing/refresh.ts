@@ -23,7 +23,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ENTERS_NONE, Refusal, git, here, pushTo, refuseStray, refuseStrayRemote, run, sharedOf, toItsEnd, walled } from './command.ts';
+import { ENTERS_NONE, Refusal, git, pushTo, refuseStray, refuseStrayRemote, run, sharedOf, walled } from './command.ts';
+import { here, toItsEnd } from './here.ts';
 import { inTurn } from './in-turn.ts';
 import { fetched } from './landing.ts';
 import { MENDS } from './remedies.ts';

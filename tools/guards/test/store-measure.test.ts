@@ -1627,7 +1627,10 @@ test("a program at work on the store is neither signalled nor held by the measur
   const command = ['sh', '-c', `echo $$ >> '${starts}'; exec sleep 600`];
   const live = engine(env);
   await Effect.runPromise(live.file({ id, brief: id, cwd: out, harness: 'program', restartPolicy: 'Always', config: { command } }));
-  fs.writeFileSync(path.join(wf, 'programs.json'), JSON.stringify([id]));
+  fs.writeFileSync(
+    path.join(wf, 'programs.json'),
+    JSON.stringify([{ id: id, program: 'p', shared: false, generation: 1, factories: ['mill'], leaving: [] }]),
+  );
   await Effect.runPromise(live.tick());
   await Effect.runPromise(live.tick());
   const pids = () => (fs.existsSync(starts) ? fs.readFileSync(starts, 'utf8').trim().split('\n').map(Number) : []);

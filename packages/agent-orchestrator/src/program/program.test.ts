@@ -1,12 +1,13 @@
 /**
  * The programs of a factory's template as the controller reads them: a task's id says what it is filed with, so each change of the
  * declaration, the factory's generation or the filing (its environment, its secrets, its command, its folder) is a new task
- * (`programTaskId`), and each factory's programs are the ones its tree's wiring declares (`declaredPrograms`). What a beat files and
- * stops is the laws of `contracts/programs-due.contract.ts`.
+ * (`programTaskId`), its id the one the daemons before gave it, so an upgrade restarts no program for nothing, and each factory's
+ * programs are the ones its tree's wiring declares (`declaredPrograms`). What a beat files and stops is the laws of
+ * `contracts/programs-kept.contract.ts`.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { PROGRAM_HARNESS, PROGRAM_RESOURCES, isProgramTaskOf, programStatus, programTaskId, writerOfIn } from './program.ts';
+import { PROGRAM_HARNESS, PROGRAM_RESOURCES, programStatus, programTaskId, writerOfIn } from './program.ts';
 import { declaredPrograms } from './program.verb.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 
@@ -35,6 +36,7 @@ describe('programTaskId', () => {
       harness: PROGRAM_HARNESS,
     };
     assert.equal(programTaskId('mill', 'ci-writer', reordered, CI, 1), base);
+    assert.equal(base, 'program-mill-ci-writer-b6fdf1ba', 'the id a daemon before this one gave it');
   });
 
   test('is another task for each thing it is filed with, declared with or named by', () => {
@@ -55,19 +57,6 @@ describe('programTaskId', () => {
       programTaskId('mill', 'other', filing, CI, 1),
     ])
       assert.notEqual(other, base);
-  });
-
-  test('a task of a program is told by its factory, its name and a digest, whatever it was filed with', () => {
-    const id = programTaskId('mill', 'ci-writer', filing, CI, 1);
-    assert.equal(isProgramTaskOf('mill', 'ci-writer', id), true);
-    assert.equal(isProgramTaskOf('mill', 'ci-writer', programTaskId('mill', 'ci-writer', { ...filing, cwd: '/x' }, CI, 2)), true);
-    for (const [factory, name] of [
-      ['mill', 'other'],
-      ['forge', 'ci-writer'],
-      ['mill', 'ci'],
-    ])
-      assert.equal(isProgramTaskOf(factory, name, id), false);
-    assert.equal(isProgramTaskOf('mill', 'ci-writer', `${id}-check`), false);
   });
 
   test('a factory with no generation is at its first', () => {

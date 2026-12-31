@@ -118,7 +118,7 @@ const ask = async (working: Working, name: string, run: ServedRun, asking: Askin
  * that left a selection.
  */
 const askerOf = (working: Working, sources: readonly Source[]) => {
-  const { clock, signal } = working;
+  const { clock, failed, signal } = working;
   const kept = new Map<string, Map<string, Kept>>();
   const calling = new Set<string>();
   const wakes = new Map<string, { readonly at: number; readonly off: AbortController }>();
@@ -150,11 +150,14 @@ const askerOf = (working: Working, sources: readonly Source[]) => {
     set?.off.abort();
     const off = new AbortController();
     wakes.set(name, { at, off });
-    void clock.sleep(Math.max(0, at - clock.now()), AbortSignal.any([signal, off.signal])).then(() => {
-      if (off.signal.aborted || signal.aborted) return;
-      wakes.delete(name);
-      look(name);
-    });
+    void clock
+      .sleep(Math.max(0, at - clock.now()), AbortSignal.any([signal, off.signal]))
+      .then(() => {
+        if (off.signal.aborted || signal.aborted) return;
+        wakes.delete(name);
+        look(name);
+      })
+      .catch(failed);
   };
 
   const look = (name: string) => {
@@ -193,7 +196,7 @@ const askerOf = (working: Working, sources: readonly Source[]) => {
 /** What asks the questions of the runs. */
 type Asker = ReturnType<typeof askerOf>;
 
-/** Keeps the runs of one selection as they stand until the program is stopped, looking at each as it moves. */
+/** Keeps the runs of one selection as they stand until the program is stopped or leaves the factory, looking at each as it moves. */
 const follow = async (working: Working, source: Source, { look, gone }: Asker) => {
   const { api, clock, signal } = working;
   const { runs, selector } = source;
@@ -245,7 +248,7 @@ const follow = async (working: Working, source: Source, { look, gone }: Asker) =
 };
 
 /**
- * Follows the runs and answers them until the program is stopped.
+ * Follows the runs and answers them until the program is stopped or leaves the factory.
  * @param working The program.
  */
 export const answering = async (working: Working) => {

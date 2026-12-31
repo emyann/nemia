@@ -16,21 +16,25 @@ import { addFactoryAt, programsBeatAt } from '../../../testing.ts';
 import { factoriesDirAt } from '../factory.store.ts';
 import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { testPlace } from '../../../place/memory/index.ts';
+import { PROGRAM_LOG_BYTES } from '../../program/index.ts';
 import { programLog, type ProgramLogQuery } from './program-log.verb.ts';
 
-/** A store whose factory `mill` declares the program `writer`, its engine's stand-in, a beat of the controller, and a read of a log. */
+/**
+ * A store whose factory `mill` declares the program `writer`, another where it is told so, its engine's stand-in, a beat of the
+ * controller, and a read of a log.
+ */
 const world = async () => {
   const root = scratch('wf-program-log-');
   const stand = testEngine();
   const place = testPlace();
   const e = engineOf(stand.layer);
-  addFactoryAt(root, { name: 'mill', volumes: [], template: { source: 'press', version: '1.0.0' } });
-  const declare = (run: string) => {
-    const tree = path.join(factoriesDirAt(root), 'mill', 'tree');
-    fs.mkdirSync(tree, { recursive: true });
+  const declare = (run: string, factory = 'mill', shared = false) => {
+    const tree = path.join(factoriesDirAt(root), factory, 'tree');
+    if (!fs.existsSync(tree)) addFactoryAt(root, { name: factory, volumes: [], template: { source: 'press', version: '1.0.0' } });
+    fs.mkdirSync(path.join(tree, 'workflows/carried'), { recursive: true });
     fs.writeFileSync(
       path.join(tree, 'factory.json'),
-      JSON.stringify({ workflows: [], hires: {}, programs: { writer: { run, writes: ['ci'] } } }),
+      JSON.stringify({ workflows: [], hires: {}, programs: { writer: { run, writes: ['ci'], ...(shared ? { shared } : {}) } } }),
     );
   };
   declare('node writer.ts');
@@ -38,9 +42,9 @@ const world = async () => {
     await programsBeatAt(root, e);
     return stand.specs.at(-1)?.id ?? assert.fail('the beat filed its task');
   };
-  const asking = (name: string, query: ProgramLogQuery) =>
-    programLog(e, root, 'mill', name, query).pipe(Effect.provideService(StoreRoot, root), Effect.provide(place.layer));
-  const read = (query: ProgramLogQuery = {}) => Effect.runPromise(asking('writer', query));
+  const asking = (name: string, query: ProgramLogQuery, factory = 'mill') =>
+    programLog(e, root, factory, name, query).pipe(Effect.provideService(StoreRoot, root), Effect.provide(place.layer));
+  const read = (query: ProgramLogQuery = {}, factory = 'mill') => Effect.runPromise(asking('writer', query, factory));
   const refused = (query: ProgramLogQuery, name = 'writer') => Effect.runPromise(Effect.flip(asking(name, query)));
   return { stand, declare, beat, read, refused };
 };
@@ -100,6 +104,19 @@ test('a start too old to be kept answers no line, says so, and gives no position
   stand.settle(id, 'working', { printed: { stdout: 'first start\n' } });
   for (let started = 1; started <= 5; started++) stand.restart(id);
   assert.deepEqual(await read({ attempt: '1' }), { attempt: 1, running: false, lines: [], gone: true });
+});
+
+test('of a program factories share, each reads its own lines and those about none, and a line cut by its page is nobody else’s to read', async () => {
+  const { stand, declare, beat, read } = await world();
+  for (const factory of ['mill', 'press']) declare('node writer.ts', factory, true);
+  const id = await beat();
+  assert.equal(stand.specs.length, 1, 'one task serves both');
+  const long = `[factory/press] ${'x'.repeat(PROGRAM_LOG_BYTES)}`;
+  stand.settle(id, 'working', { printed: { stdout: `${long}\n[factory/mill] landed\nstarting\n[factory/press] waits\n` } });
+  const mine = await read();
+  assert.deepEqual(mine.lines, ['[factory/mill] landed', 'starting']);
+  assert.deepEqual((await read({ before: mine.before })).lines, []);
+  assert.deepEqual((await read({}, 'press')).lines, ['starting', '[factory/press] waits']);
 });
 
 describe('REFUSED', () => {

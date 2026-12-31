@@ -4,10 +4,11 @@
  *   `system:<what its token was minted for>:<its factory, or store>:<its name>`, and every caller is in `system:authenticated`. It writes
  *   nothing, so no write record keeps it; `system:discovery` grants it to every caller.
  * - `POST /api/selfsubjectaccessreviews` — for each call asked about, the judgement the call itself would get (`callReviewed`) and the
- *   roles that would allow it. It writes nothing either: no call asked about is among the ungranted ones.
+ * roles that would allow it, a program factories share asked about as the program of the call's factory where it serves it. It writes
+ * nothing either: no call asked about is among the ungranted ones.
  */
 import { Effect } from 'effect';
-import { callReviewed, Invalid, reviewOf } from 'agent-orchestrator';
+import { callerActingIn, callReviewed, Invalid, reviewOf } from 'agent-orchestrator';
 import { Api, REVIEWED_MOST, type ResourceAttributes, type SelfSubjectAccessReview } from 'objects';
 import { grantCallerOf, reviewedCallOf, runFactoryOf, unnamedIn } from '../caller/index.ts';
 import type { Served } from '../layer.ts';
@@ -55,10 +56,13 @@ export const authHandlers = readsBounded(Api, 'auth', (handlers) =>
     .handle('whoami', () => answered(async (s) => reviewOf(s.caller)))
     .handle('canI', ({ payload: { spec } }) =>
       answered(async (s) => {
-        const who = grantCallerOf(s.caller);
         const calls = await callsOf(spec.resourceAttributes, s);
         const decisions = await s.inRequest(
-          Effect.forEach(calls, ({ request, held, everywhere }) => callReviewed(request, who, held, everywhere)),
+          Effect.forEach(calls, ({ request, held, everywhere }) => {
+            const caller = callerActingIn(s.caller, request.factory);
+            const serves = caller.kind === 'user' ? undefined : caller.shared?.serves;
+            return callReviewed(request, grantCallerOf(caller), held, everywhere, serves);
+          }),
         );
         const { userInfo } = reviewOf(s.caller).status;
         return {

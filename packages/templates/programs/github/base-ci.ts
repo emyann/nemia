@@ -2,7 +2,8 @@
  * The condition `base-ci`: the CI context the factory names at the run's merge commit on the base branch, so a landing that turns the base
  * red fails its land step after the merge; True at once where the merge has the tree of the head `ci` judged, or the factory waits on none.
  */
-import { Refusal, Unread, here } from '../landing/command.ts';
+import { Refusal, Unread } from '../landing/command.ts';
+import { here } from '../landing/here.ts';
 import { type Handed, answered } from '../landing/hook.ts';
 import { short } from '../landing/landing.ts';
 import { MENDS, mended } from '../landing/remedies.ts';

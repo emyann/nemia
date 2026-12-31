@@ -9,7 +9,10 @@ import { pace } from '../../lib/feed.ts';
 import { latestTryOf, TRY_FENCE, TRY_TERMS, tryHeld } from '../../lib/agents';
 import { costText } from '../../lib/cost';
 import { AgentRefused } from './AgentParts';
-import { FileChips } from '../run/HandedOn';
+import { StepFiles } from '../run/StepFiles';
+import { WorkLeft } from '../run/WorkLeft';
+import { anyUnnamed, unnamedOf } from '@/lib/stepPart';
+import type { StepView } from '@/lib/runView';
 import { runsMoved } from '@/lib/runWrites';
 import { openRows } from '@/lib/factory';
 import { Reading, ReadingLines } from 'ui/parts';
@@ -86,9 +89,21 @@ function TryForm({ agent }: { agent: AgentListing }) {
   );
 }
 
+/** The files a try handed on, and what it left in its work folder. */
+function TriedFiles({ run, step }: { run: string; step: StepView }) {
+  const some = anyUnnamed(unnamedOf(step));
+  return (
+    <div data-try-files className="space-y-1 text-body-small text-on-surface-variant">
+      <p>{some ? 'Files it wrote:' : 'It handed on no file.'}</p>
+      {some && <StepFiles run={run} step={step} />}
+      <WorkLeft left={step.workLeft} />
+    </div>
+  );
+}
+
 /**
  * One try, as its run reads: the state, in the run's own word — what it waits on where a person stops it, `failed` where a step broke —
- * what it spent of its budget, the files its folder holds, and its run's page.
+ * what it spent of its budget, the files it handed on, and its run's page.
  */
 export function TryRun({ id }: { id: string }) {
   const { view: run, error } = useRunRead(id);
@@ -127,18 +142,7 @@ export function TryRun({ id }: { id: string }) {
         )}
       </p>
       {step && step.taskId !== null ? (
-        <div data-try-files className="text-body-small text-on-surface-variant">
-          {step.filesError !== null ? (
-            <span data-files-error>{step.filesError}</span>
-          ) : step.files.length === 0 ? (
-            'Its folder is empty.'
-          ) : (
-            <div className="space-y-1">
-              <p>Files it wrote:</p>
-              <FileChips files={step.files} run={id} step={step.name} />
-            </div>
-          )}
-        </div>
+        <TriedFiles run={id} step={step} />
       ) : (
         <p className="text-body-small text-on-surface-variant">Not filed yet.</p>
       )}

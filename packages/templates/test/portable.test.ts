@@ -114,6 +114,8 @@ const STEP_HOLDS: Record<string, string> = {
   answer: 'change nothing',
   backlog: 'naming no workflow',
   'file-cards': 'No agent runs here',
+  'file-findings': 'No agent runs here',
+  'after-land': 'consumes: findings',
   'to-research': 'workflow: research',
   'frame-question': 'leadingOption',
   'own-code': 'a file and its line',

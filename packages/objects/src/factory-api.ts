@@ -129,7 +129,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
       include: Schema.optionalKey(
         Schema.Literals(FACTORY_INCLUDES).annotate({
           description:
-            'A part the read answers beside the factory: settings, each setting it declares and what reads it, in status.settings.',
+            'A part the read answers beside the factory: settings, each setting it declares and what reads it, in status.settings; or storage, what its runs hold on the disk, in status.storage.',
         }),
       ),
     },
@@ -137,7 +137,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Reads one factory by its name: its repositories, workflows, places, settings and status. With ?include=settings its status.settings holds each setting it declares with its type, its default, the value it holds and what of the factory reads it, and the files whose settings could not be read; a change is a proposal of the Factory naming that setting alone, at the version answered. Answers the Factory.',
+    'Reads one factory by its name: its repositories, workflows, places, settings and status. With ?include=settings its status.settings holds each setting it declares with its type, its default, the value it holds and what of the factory reads it, and the files whose settings could not be read; a change is a proposal of the Factory naming that setting alone, at the version answered. With ?include=storage its status.storage holds what its runs hold on the disk, summed, and the largest of them. Answers the Factory.',
   ),
   HttpApiEndpoint.put('put', '/api/factories/:name', {
     params: factoryParams,

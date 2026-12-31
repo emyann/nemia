@@ -61,6 +61,41 @@ const wrongWith = async (s: Store) => {
   return folders.length > 0 && folders.every((f) => f.listedAt !== null) ? null : 'a folder is not marked listed';
 };
 
+/** A run whose step signed off in a work folder with a file left in it, a worktree beside, and what a sweep read of both. */
+const folderStore = async () => {
+  const s = await aStore();
+  const workspace = path.join(s.home, 'runs', ID, 'work', 'make');
+  await run(s.door.runs.create(runOf({ make: { ...stepAt('make', true), workspace } })));
+  for (const at of [workspace, path.join(s.home, 'worktrees', ID, 'more')]) {
+    fs.mkdirSync(at, { recursive: true });
+    fs.writeFileSync(path.join(at, 'left.md'), 'left');
+  }
+  return s;
+};
+
+/** The sizes a sweep read of `s`' folders, written. */
+const sized = (s: Store) =>
+  Effect.gen(function* () {
+    const stamp = (yield* s.door.products.holders()).runs.get(ID)?.stamp ?? '';
+    const measure = { size: 4, files: 1 };
+    yield* s.door.products.measured(ID, {
+      stamp,
+      sizes: new Map([
+        ['work/make', measure],
+        ['worktree/more', measure],
+      ]),
+      transcripts: [],
+    });
+  });
+
+/** What the rows of the run's folders say, and what a reader is told of what was left. */
+const foldersSaid = async (s: Store) => [
+  JSON.stringify(
+    await run(s.ks.rows.all('SELECT kind, name, state, size, left_task AS task, left_files AS files FROM run_folders ORDER BY kind, name')),
+  ),
+  [...(await run(s.door.products.workLeft(ID)))],
+];
+
 /** The files of a run being removed, its rows saying so, while a person opens each of them. */
 const opened = async () => {
   const s = await worldStore();
@@ -155,6 +190,29 @@ describe('killed at any of its writes, and finished by the next pass', () => {
       if (cut) cuts++;
     }
     assert.ok(cuts >= least, `${cuts} cuts`);
+  });
+
+  test('a look at the folders and the sizes of a sweep, cut after each transaction, leave what an uncut pass and sweep do', async () => {
+    const whole = await folderStore();
+    await whole.pass();
+    await run(sized(whole));
+    const uncut = await foldersSaid(whole);
+    for (const [least, act] of [
+      [2, (s: Store) => s.door.products.list(ID, () => Effect.succeed([]))],
+      [1, sized],
+    ] as const) {
+      let cuts = 0;
+      for (let n = 1, cut = true; cut; n++) {
+        const s = await folderStore();
+        if (act === sized) await s.pass();
+        cut = await stoppedAfter(s, n, act);
+        await s.pass();
+        await run(sized(s));
+        assert.deepEqual(await foldersSaid(s), uncut, `cut after its transaction ${n}`);
+        if (cut) cuts++;
+      }
+      assert.ok(cuts >= least, `${cuts} cuts`);
+    }
   });
 
   test('a prune of the files, cut at each file it removes', async () => {

@@ -17,7 +17,6 @@ import { closeoutIn, commandWordsIn, gateAsksOf } from '../src/resource/tries.ve
 import { gateChanges } from '../src/gate-changes/gate-changes.ts';
 import type { Closeout } from '../src/closeout/index.ts';
 import type { CommandPrintedRead } from '../src/command-node/command-node.verb.ts';
-import { folderFiles } from '../src/resource/files.store.ts';
 import { filesHeld, filesNamed, valueOf } from '../src/step-files/step-files.ts';
 import { toldOf } from '../src/resource/told.verb.ts';
 import { approvedSection, fromSection, retrySection } from '../src/brief/brief-sections.ts';
@@ -184,7 +183,7 @@ describe('closeoutIn: the counts a step declares', () => {
   });
 });
 
-describe("what a step's values and files link: valueOf, folderFiles, filesNamed, filesHeld", () => {
+describe("what a step's values and files link: valueOf, filesNamed, filesHeld", () => {
   test('valueOf links an http(s) address', () => {
     assert.equal(valueOf({ name: 'a', value: 'http://x.test/a' }).link, 'http://x.test/a');
   });
@@ -193,17 +192,6 @@ describe("what a step's values and files link: valueOf, folderFiles, filesNamed,
   });
   test('valueOf links no address inside words', () => {
     assert.equal(valueOf({ name: 'a', value: 'see https://x.test' }).link, null);
-  });
-  test("every file a step's folder lists carries its path from that folder, one that is a directory included", () => {
-    const dir = path.join(STORE, 'folders', 'r-relative-implement');
-    fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'shot.png'), 'png');
-    const files = folderFiles(RUN, 'implement', dir).files;
-    assert.deepEqual(
-      files.map((f) => f.relativePath),
-      ['shot.png', 'sub'],
-    );
-    for (const f of files) assert.equal(path.dirname(path.resolve(dir, f.relativePath ?? '/')), path.resolve(dir));
   });
   test('a named file is what its row says: served where it is kept, its state and last size where it is gone, else its path alone', () => {
     const run = { id: 'r-pictures' };

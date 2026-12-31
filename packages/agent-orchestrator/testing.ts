@@ -113,6 +113,7 @@ export { taskStoreOps } from './src/runtime-client.ts';
 
 /** A run's id as the Run door takes it. */
 export { RunId } from './src/record/record.model.ts';
+export { diskOnce, freshDiskMemory, leftListed } from './test/left-listed.ts';
 
 /**
  * A program over the Factory door run at once at the store `home` (`StoreRoot`), a refusal thrown as itself: how a test reads and writes

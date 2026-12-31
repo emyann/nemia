@@ -705,7 +705,7 @@ export { totalOf, typeOf, usedOf, type RunRead, type StepUsed, type Usage } from
 export { tailOf, type LastSaid, type StepCheck, type StepLog } from './resource/checks.verb.ts';
 export { refusedPath } from './resource/files.store.ts';
 export type { StepArtifact, StepValue } from './step-files/step-files.ts';
-export { stepProducts } from './store-files/read.verb.ts';
+export { factoryStorage, stepProducts } from './store-files/read.verb.ts';
 export { productBytes, productGet, productRemoved, productsListed } from './store-files/product-list.verb.ts';
 export { kindsDrift, REVISION_KINDS, stepsDrift, type Drift } from './revisions/revisions.ts';
 export { driftNow } from './revisions/pin.verb.ts';

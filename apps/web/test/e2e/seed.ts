@@ -40,6 +40,7 @@ import {
   storeAskAt,
   storeMarkerAt,
   storeAsk,
+  storeLeftListed,
   storeRunAt,
   storeFactory,
   storeRecord,
@@ -633,7 +634,7 @@ export const FOLDER = {
   steps: ['write', 'review'],
   /** The file `write` wrote and named in its closeout, which the run collected into the step's files beside the record. */
   note: 'note.md',
-  /** And one it left in the folder and never named: what the folder holds is not what a closeout said. */
+  /** And one it left in the folder and never named, which the last step to sign off there warns of. */
   outline: 'outline.txt',
   /** A line of the note itself, to read back off what the api serves. */
   line: 'Two bulges, one turn: two tides.',
@@ -647,7 +648,8 @@ export const FOLDER = {
 
 /**
  * Write FOLDER into the store at `root`: its workflow folder, its record with `place` and none of a repository run's fields, a journal per
- * step, and the files the steps left — in `write`'s folder, and the note collected beside the record as the run collects a named file.
+ * step, and the files the steps left — in `write`'s folder, and the note collected beside the record as the run collects a named file —
+ * listed into their rows (`storeLeftListed`).
  * Times are minutes before `now`.
  *
  * Every step works under the run's own directory in the store, and `review` continues `write`'s folder, as a chain does. The brief says no
@@ -710,7 +712,10 @@ export function seedFolder(root: string, now = Date.now()) {
         ]),
         factory: FOLDER.factory,
         createdAt: ago(20),
-        steps: { write: { taskId: `${id}-write`, workspace: wrote }, review: { taskId: `${id}-review`, workspace: wrote } },
+        steps: {
+          write: { taskId: `${id}-write`, workspace: wrote, handedOff: `${id}-write` },
+          review: { taskId: `${id}-review`, workspace: wrote, handedOff: `${id}-review` },
+        },
       },
       null,
       2,
@@ -733,7 +738,7 @@ export function seedFolder(root: string, now = Date.now()) {
     outcome: 'done',
     summary: 'Wrote the note, in the folder this step was given.',
     needs: null,
-    artifacts: [path.join(wrote, FOLDER.note)],
+    artifacts: [FOLDER.note],
   });
   signedOff('review', 'Read the note, and say whether it holds up.', 18, 17, {
     outcome: 'done',
@@ -741,6 +746,7 @@ export function seedFolder(root: string, now = Date.now()) {
     needs: null,
     artifacts: [],
   });
+  storeLeftListed(root, id);
 }
 
 /**

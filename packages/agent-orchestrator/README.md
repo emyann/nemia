@@ -3266,6 +3266,19 @@ named by a closeout or not, a page at a time (`filesFrom`, `filesLimit`). Sizes 
 - a file that is gone keeps its name, size and state, and opening it answers 410 with the state (`details.state`); one whose row still
   says kept is written `lost` as it is opened, unless the run's files were removed.
 
+**Each folder a run leaves behind has a row, and no file in it any.** A run leaves folders as it works, none of them handed over: the folder a
+step works in, its worktrees and what was installed in them, its cache and home, its sessions' transcripts, and its checks' logs and
+closeouts. Each is a *byproduct* with one row of `run_folders`, made by the same look that lists the files (`folders.store.ts`), and so is the
+folder of what a person handed the run, an upload. A name that is a link has none, so a factory's volume never has. The disk sweep, which
+reads each name of the store once, writes the size of each folder of a run at rest on its row, and again only once the run changed. A
+run and a factory say what they hold, summed off the rows (`status.storage`; a factory's where `include=storage` asks): products,
+byproducts and uploads apart, with how many folders have no size yet. The runtime's own files are in none of the sums.
+
+**A folder step is warned of what it leaves behind.** A file it means to keep is left in its work folder and named in its closeout, and the run
+copies it to its files folder. As the step signs off, the files in its work folder that the run did not give it (`given/`) and that no files
+folder holds as they are now are counted (`isLeftBehind`), and the step says how many there are and their size (`workLeft`), on the board, in
+`nemia get runs <run>` and to an agent. The step has succeeded all the same.
+
 A file reaches a later step by its path, declared: an `implement` that declares `screenshots`, the absolute paths
 of its PNGs, hands them to a `review` that reads them with `consumes: implement`.
 
@@ -5953,7 +5966,7 @@ holding a concurrency slot forever.
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
 | `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once in `frozen/<hex>/` by the digest of its content (`FrozenDoor`, `workflowFilesOf`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`), and the sweep of what no run names (`frozenSweep`) |
-| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), one list of them all (`product-list.store.ts`, `product-list.verb.ts`, its selector `product-field.ts`), the removal of one (`product-removal.ts`), their rows (`products.store.ts`) the sweep that lists them (`products.verb.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
+| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), one list of them all (`product-list.store.ts`, `product-list.verb.ts`, its selector `product-field.ts`), the removal of one (`product-removal.ts`), their rows (`products.store.ts`), the folders a run leaves behind (`folders.ts`, their rows `folders.store.ts`) and what a step left in its own (`left.ts`), the sweep that lists them (`products.verb.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
 | `src/engine-output/sweep.verb.ts`, `src/engine-output/compact.verb.ts` | the daemon's daily pass over the output of ended runs (`outputSweep`), ten minutes after its first pass and once a day after, and the program it starts and waits on, which asks the engine's `compact`, so that no output is read in the daemon's memory |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |

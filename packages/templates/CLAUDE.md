@@ -8,9 +8,12 @@ A workflow of a template is the folder a factory holds: `WORKFLOW.md` (its descr
 
 - `sdlc/` — the team that builds Nemia, with this repository's words taken out: six agents and five workflows, the role skills they
   name, and the scripts their checks run, kept once in `carried/` (`local-check.ts`, the default `localCheck`, `needs.ts`, what build's and quick's needs check and
-  fix, `parts.ts` and `probe.ts`), read by a check as `$WF_CARRIED_FILES/<script>.ts`;
+  fix, `parts.ts`, `probe.ts` and `review-round.ts`, what build's and quick's review check runs on its own closeout: the round and the follow-up card its findings' severities ask for,
+  decided by `reviewRound`, proved by `contracts/review-round.contract.ts`, and nowhere else), read by a check as `$WF_CARRIED_FILES/<script>.ts`;
   `change.ts` in `quick/`, read as `$WF_WORKFLOW_FILES/<script>.ts`. sdlc lands nothing itself: the land steps of build and quick, wait nodes (`waitsFor:` in the step file's frontmatter, with no body: no session, no agent, no workspace), come from the landing add-on a factory has, and so do its programs. What the repository a factory is applied to decides is a setting, declared by the page of the workflow that reads it, or by `nemia.yaml` where a file outside the workflows reads it, and written in text as `${{ settings.<name> }}`; a carried
-  script is never rendered, so a script takes what it needs as a flag (`--check <name>`).
+  script is never rendered, so a script takes what it needs as a flag (`--check <name>`). Build's and quick's `file-findings` files the
+  review's follow-up card once the change has landed; `after-land`, a command that runs nothing, holds it there, since an add-on's insert after
+  review moves a node by its `consumes:` and `after:`, and not by a card node's `forEach:`.
 - `blank/` — the empty template: what a factory made from none is put on when it takes its first add-on (the orchestrator names it, `BLANK`),
   and what a person starts from to add workflows one at a time. It holds nothing but its manifest.
 - `add-ons/<name>/` — the add-ons Nemia ships, each a package that extends a template (`packages/agent-orchestrator/README.md`, *An add-on*),

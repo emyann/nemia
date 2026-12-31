@@ -9,7 +9,7 @@ Generated from the command table and the Api, never edited by hand: from the rep
 ## start
 
 ```text
-  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
+  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
     start a run of a workflow from a brief, a text, or a card of the inbox
     --workflows <name>: the workflow, by its name, as its factory offers
     it (nemia workflows lists them); a card's own workflow: where it names
@@ -69,7 +69,7 @@ Its arguments:
 - repo (--repo at a shell): The folder whose repository holds the factory that places the run, for a start in default.
 - models (--model at a shell): Each step's model for this run alone, step to model, as `--model <step>=<model>` gives it.
 - gates (--gate at a shell): The steps gated in this run (--gate): each one's closeout waits for an approval before anything after it is filed.
-- noWorktree (--no-worktree at a shell): Whether the run works with no worktree of its own (--no-worktree).
+- noWorktree: Refused: a run in a repository always works in worktrees of its own.
 - inputs (--input at a shell): The files handed to its steps (`--input <file>`), each by its name.
 - workflow (--workflows at a shell): The workflow to run, by name.
 - from: Where the workflow is read from when both the repository and the user library have it: repo or user.
@@ -83,7 +83,7 @@ Its arguments:
 ## inbox_start
 
 ```text
-  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
+  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
     start a run of a workflow from a brief, a text, or a card of the inbox
     --workflows <name>: the workflow, by its name, as its factory offers
     it (nemia workflows lists them); a card's own workflow: where it names
@@ -150,7 +150,7 @@ Its arguments:
 - cards (--card at a shell): The inbox cards it is handed, by name.
 - models (--model at a shell): Each step's model for this run alone, step to model, as `--model <step>=<model>` gives it.
 - gates (--gate at a shell): The steps gated in this run (--gate): each one's closeout waits for an approval before anything after it is filed.
-- noWorktree (--no-worktree at a shell): Whether the run works with no worktree of its own (--no-worktree).
+- noWorktree: Refused: a run in a repository always works in worktrees of its own.
 - inputs (--input at a shell): The files handed to its steps (`--input <file>`), each by its name.
 
 ## inbox_add

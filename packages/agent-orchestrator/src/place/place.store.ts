@@ -194,15 +194,13 @@ export const askRunPlace = (run: Pick<RepositoryRun, 'id' | 'repo' | 'branch'>, 
     .pipe(Effect.map((read) => ('answer' in read ? { place, say: place.declared.say, inventory: read.answer } : read)));
 
 /**
- * A repository run's place, opened at `nemia start` on `root`: `place` asked its `open` verb, told whether the run cuts worktrees
- * (`isolate`). Refuses (`Invalid`) an `open` that refuses, in its own words. An `open` that is not heard is no refusal: it throws a plain
- * `Error`, with why, so a queued card is tried again.
+ * A repository run's place, opened at `nemia start` on `root`: `place` asked its `open` verb. Refuses (`Invalid`) an `open` that refuses,
+ * in its own words. An `open` that is not heard is no refusal: it throws a plain `Error`, with why, so a queued card is tried again.
  * @param place The run's place, asked its `open` verb.
  * @param root The repository the run is started on.
- * @param isolate Whether the run cuts worktrees.
  */
-export function openPlace(place: Place, root: string, isolate: boolean) {
-  const outcome = place.askNow('open', { root, isolate });
+export function openPlace(place: Place, root: string) {
+  const outcome = place.askNow('open', { root });
   if ('refused' in outcome)
     throw new Invalid({ message: outcome.refused, details: { causes: [{ reason: 'FieldValueInvalid', field: 'place' }] } });
   if ('unread' in outcome) throw new Error(`the place's open was not heard: ${outcome.unread.said}. Nothing was started: start it again`);

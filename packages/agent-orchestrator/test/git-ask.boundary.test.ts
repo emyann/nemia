@@ -59,6 +59,7 @@ function saidOf(outcome: PlaceOutcome<PlaceVerb>, verb: PlaceVerb) {
  */
 function heldByDeaf() {
   const dir = repository();
+  git(dir, 'checkout', '-q', '-b', 'wf/r-1/build');
   const held = scratch('wf-git-place-held-');
   const marker = path.join(held, 'deaf');
   const child = path.join(held, 'child.mjs');
@@ -98,17 +99,18 @@ const killedWords = (deadlineMs: number) =>
 
 test('the two ways of asking answer the same, in the environment the place was given, and a refusal is a refusal either way', async () => {
   const dir = repository();
-  const now = PLACE.askNow('open', { root: dir, isolate: false });
-  assert.deepEqual(await Effect.runPromise(PLACE.ask('open', { root: dir, isolate: false })), now);
+  const now = PLACE.askNow('open', { root: dir });
+  assert.deepEqual(await Effect.runPromise(PLACE.ask('open', { root: dir })), now);
   assert.ok('answer' in now && now.answer.branch === 'main', JSON.stringify(now));
+  git(dir, 'checkout', '-q', '-b', 'wf/r-1/build');
   fs.writeFileSync(path.join(dir, 'f'), 'left\n');
-  const handed = await Effect.runPromise(PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: null }));
+  const handed = await Effect.runPromise(PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: 'r-1' }));
   assert.ok('answer' in handed, JSON.stringify(handed));
   assert.equal(git(dir, 'log', '-1', '--format=%an <%ae>'), 'place <place@example.test>', 'git ran in the environment given');
   const none = scratch('wf-git-place-none-');
-  const refused = PLACE.askNow('open', { root: none, isolate: false });
+  const refused = PLACE.askNow('open', { root: none });
   assert.ok('refused' in refused, JSON.stringify(refused));
-  assert.deepEqual(await Effect.runPromise(PLACE.ask('open', { root: none, isolate: false })), refused);
+  assert.deepEqual(await Effect.runPromise(PLACE.ask('open', { root: none })), refused);
 });
 
 test('REFUSED: a verb that throws is unread in one sentence naming the verb and what was thrown, either way of asking', async () => {
@@ -136,7 +138,7 @@ test('REFUSED: a git held past its deadline, asked while the process waits, is u
       for (const pid of running(child)) process.kill(pid, 'SIGKILL');
     });
     const said = saidOf(
-      PLACE.askNow('handoff', { workspace: dir, step: 'build', why: '', run: null }, { deadlineMs, graceMs: GRACE_MS }),
+      PLACE.askNow('handoff', { workspace: dir, step: 'build', why: '', run: 'r-1' }, { deadlineMs, graceMs: GRACE_MS }),
       'handoff',
     );
     assert.deepEqual(running(child), [], `try ${tries}: no child left running`);
@@ -147,7 +149,7 @@ test('REFUSED: a git held past its deadline, asked while the process waits, is u
     const pid = Number(fs.readFileSync(marker, 'utf8'));
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }, `the child ${pid} is gone, not even a zombie`);
     assert.ok(said.startsWith(killedWords(deadlineMs)), said);
-    const next = PLACE.askNow('open', { root: dir, isolate: true });
+    const next = PLACE.askNow('open', { root: dir });
     assert.ok('answer' in next, `the next question is answered: ${JSON.stringify(next)}`);
     return;
   }
@@ -160,7 +162,7 @@ test('REFUSED: a git held past its deadline, asked off the loop, is unread in th
     t.onTestFinished(() => {
       for (const pid of running(child)) process.kill(pid, 'SIGKILL');
     });
-    const asked = PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: null }, { deadlineMs, graceMs: GRACE_MS });
+    const asked = PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: 'r-1' }, { deadlineMs, graceMs: GRACE_MS });
     const said = saidOf(await Effect.runPromise(asked), 'handoff');
     assert.deepEqual(running(child), [], `try ${tries}: no child left running`);
     if (!fs.existsSync(marker)) {
@@ -170,7 +172,7 @@ test('REFUSED: a git held past its deadline, asked off the loop, is unread in th
     const pid = Number(fs.readFileSync(marker, 'utf8'));
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }, `the child ${pid} is gone`);
     assert.ok(said.startsWith(killedWords(deadlineMs)), said);
-    const next = await Effect.runPromise(PLACE.ask('open', { root: dir, isolate: true }));
+    const next = await Effect.runPromise(PLACE.ask('open', { root: dir }));
     assert.ok('answer' in next, `the next question is answered: ${JSON.stringify(next)}`);
     return;
   }
@@ -185,7 +187,7 @@ test(
       for (const pid of running(child)) process.kill(pid, 'SIGKILL');
     });
     const fiber = Effect.runFork(
-      PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: null }, { deadlineMs: 600_000, graceMs: GRACE_MS }),
+      PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: 'r-1' }, { deadlineMs: 600_000, graceMs: GRACE_MS }),
     );
     await until(t, () => fs.existsSync(marker) && fs.readFileSync(marker, 'utf8') !== '', 'the child, deaf, writes its pid', {
       everyMs: 10,
@@ -200,13 +202,14 @@ test(
 
 test('the loop runs other work while git runs: a handoff waits in a filter for a file only a callback of this process writes', async () => {
   const dir = repository();
+  git(dir, 'checkout', '-q', '-b', 'wf/r-1/build');
   const go = path.join(scratch('wf-git-place-go-'), 'go');
   const shell = `${go}.sh`;
   fs.writeFileSync(shell, `while [ ! -f '${go}' ]; do sleep 0.01; done\ncat\n`);
   git(dir, 'config', 'filter.held.clean', `/bin/sh '${shell}'`);
   fs.writeFileSync(path.join(dir, '.gitattributes'), 'f filter=held\n');
   fs.writeFileSync(path.join(dir, 'f'), 'left by the step\n');
-  const outcome = Effect.runPromise(PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: null }, { deadlineMs: 60_000 }));
+  const outcome = Effect.runPromise(PLACE.ask('handoff', { workspace: dir, step: 'build', why: '', run: 'r-1' }, { deadlineMs: 60_000 }));
   setImmediate(() => fs.writeFileSync(go, 'written by the loop'));
   const answered = await outcome;
   assert.ok('answer' in answered && answered.answer.commit, JSON.stringify(answered));
@@ -217,7 +220,7 @@ test("the shipped place counts each question in the pass's place phase, and each
   const dir = repository();
   const asked = Effect.gen(function* () {
     const first = yield* builtinGitPlace.ask('seal', { tree: path.join(dir, 'no-such-tree') });
-    const second = builtinGitPlace.askNow('open', { root: path.join(dir, 'no-such-checkout'), isolate: false });
+    const second = builtinGitPlace.askNow('open', { root: path.join(dir, 'no-such-checkout') });
     return [first, second];
   });
   const none = await Effect.runPromise(meteredPass(asked));
@@ -226,8 +229,8 @@ test("the shipped place counts each question in the pass's place phase, and each
   assert.equal(none.tallies.kinds.place.spawned, 0, 'and a question git is not asked for starts no process at all');
 
   const two = Effect.gen(function* () {
-    yield* builtinGitPlace.ask('open', { root: dir, isolate: false });
-    return builtinGitPlace.askNow('open', { root: dir, isolate: false });
+    yield* builtinGitPlace.ask('open', { root: dir });
+    return builtinGitPlace.askNow('open', { root: dir });
   });
   const counted: string[] = [];
   const bin = scratch('wf-git-place-bin-');

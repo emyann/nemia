@@ -163,6 +163,6 @@ test("a judge's brief describes a workflow it routes to by that workflow's descr
 test('a judge load left to a hire is refused at start while nothing hired it, and taken once a read-only agent is', () => {
   const unhired = JUDGED.map((s) => (s.name === 'triage' ? { ...s, agent: undefined, permissionMode: undefined } : s));
   validate(WRITTEN.map((s) => (s.name === 'triage' ? { ...s, agent: undefined, permissionMode: undefined } : s)));
-  assert.notEqual(stepSetRefusal(unhired, true), undefined);
-  assert.equal(stepSetRefusal(JUDGED, true), undefined);
+  assert.notEqual(stepSetRefusal(unhired), undefined);
+  assert.equal(stepSetRefusal(JUDGED), undefined);
 });

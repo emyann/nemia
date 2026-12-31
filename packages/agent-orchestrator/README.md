@@ -1805,7 +1805,10 @@ as `kubectl exec`, has one shell line run in a folder of a run, behind the wall 
 (`src/exec/exec.verb.ts`). It is for a person, and for a program of the run's factory: a program runs on the host with
 the machine's sign-ins, so it never runs what a branch holds itself. The folder is the repository's checkout, a
 worktree of the run, or one cut elsewhere of its repository, never another run's (`execReaches`), and one line is at
-work in a folder at a time (`execRefusal`, both proved by `contracts/exec-refusal.contract.ts`). The output is streamed,
+work in a folder at a time (`execRefusal`, both proved by `contracts/exec-refusal.contract.ts`). In the checkout a line writes the
+files and only reads git's folder: **a command that stages or commits runs in a worktree**, named with
+`--workdir`, and one refused a write in the checkout is told so after its own words. The install of a clone's packages, which runs in the
+checkout too, is held the same way. The output is streamed,
 then the end; a caller that goes has the line stopped. After a restart of the daemon a line already filed runs on with
 no reader, to its deadline, and its folder is busy until then.
 
@@ -3130,12 +3133,11 @@ wf start ./ui.md --repo ~/code/myapp --input ./mock.png --input ./notes/api.md
   On a folder run the directory is outside the step's fence, so the run copies the files into each folder it makes and
   the line names the copy: ``… They are copied into `given/inputs` in this folder.``
 
-  A run that cuts worktrees copies them into each worktree too, at the same `given/inputs`, through its place's `make`
+  A repository run copies them into each worktree too, at the same `given/inputs`, through its place's `make`
   (asked with `given`, written anew at every cut, kept out of git by a `.gitignore` of `*` at its top), and the line names
   the copy after the folder: ``… The run copied the same files into `given/inputs` in your workspace, which git ignores
   …``. A step then puts a file in place whole with a copy inside its workspace (`cp given/inputs/DESIGN.md packages/ui/`),
-  which no harness refuses as it refuses one that reads from outside it; its fence is unchanged. A step on the base, and
-  every step of a run without isolation, work in a checkout a person works in, and are given no copy (`inputsGiven`,
+  which no harness refuses as it refuses one that reads from outside it; its fence is unchanged (`inputsGiven`,
   `contracts/inputs-given.contract.ts`).
 - **`wf decide` names them under the run's line**: `inputs  mock.png, api.md  —  in <dir>`.
 - **Refused before anything is written**, by name and with the fix: a file that is not there, a directory, anything else
@@ -3332,8 +3334,8 @@ place (`trial`, for the merges it offers); where each result branch stands, and 
 against the base branch, as git says it now — `is on main`, `is ahead of main by 3 commits`, `is gone` — and
 then with what is left to decide: a last step waiting at its gate, with the `wf approve` that answers it, or, where it has none, the exact `git merge --no-ff` and `git branch -D` a person types.
 
-A run started with `--no-worktree` worked on the base branch itself, where git's answer to "has it
-merged" is always yes. `wf decide` never asks it for such a run: it says the run worked directly on its
+A run always works in worktrees of its own. One stored while a run could still work on the base branch itself
+(`isolate` false on its record) is read as it was: there git's answer to "has it merged" is always yes. `wf decide` never asks it for such a run: it says the run worked directly on its
 branch, classifies its steps like any other, and prints the diff against the base instead of a merge.
 
 ### What the screen puts in front of you
@@ -3450,7 +3452,7 @@ merged — so a workflow that wants one makes it a step of its own, in a worktre
   merge shows on each after the next pass, and before any pass a branch reads unread.
 - **A run is merged when every result branch is on the base branch** (`mergedRun`): `wf stats` counts it so, off the same file, and a run
   whose branches were not read, or hold no work past the base, is counted as none of them.
-- **`--no-worktree` runs work on the base branch itself**, so they have no result branch to decide.
+- **A run stored as working on the base branch itself** (`isolate` false, which no start writes any more) has no result branch to decide.
 
 ```text
 $ wf get runs add-sub-8imz
@@ -3484,8 +3486,7 @@ agent: note-writer
   or `isolate`; a record without `place` is a repository run, as every record before it was. Its workspace is
   `runs/<id>/work`, in the store, and nothing reads the directory `wf start` was typed in.
 - **Refused at start**, exit 2, before anything is written: `--repo` named on the command line, on a brief or an inbox card
-  (an old card's retired `repo:` is not read, as the directory typed in is not), `--no-worktree` (there is
-  no branch to work on in place), and and `--after` a run that is not there. A folder run can wait on any run, and be waited on by any run.
+  (an old card's retired `repo:` is not read, as the directory typed in is not), and `--after` a run that is not there. A folder run can wait on any run, and be waited on by any run.
 - **Each step works in a folder of its own**, `runs/<id>/work/<step>`, made as it is filed — except a step that
   continues another's session (a chain, `inherit`), which works in that step's folder, since a harness session belongs to
   its directory. A fork and a fan-in start with nothing of their own: nothing is merged, and what came before reaches them
@@ -3817,7 +3818,7 @@ without that `--after`. `wf decide` on a waiting run says the same and offers no
 - a run the store does not have
 - a cancelled run, which never succeeds
 
-A run on another repository or base branch, one started `--no-worktree`, a folder run, and a run whose result branch is gone are
+A run on another repository or base branch, one stored as working on the base branch itself, a folder run, and a run whose result branch is gone are
 accepted: the wait reads no git, and a waiter starts from its own base branch as it is.
 
 It reads `--after=<runId>` as `--after <runId>`, and refuses any argument it does not take: a misspelt
@@ -4123,8 +4124,8 @@ run 'wf tick' (or 'wf up') to start them
   - a card whose workflow does not load, with the workflow's own refusal behind the card: `b.md: \`workflow: deb\` —
     no workflow folder at …/plans/flag/deb, nor a workflow named deb in ~/code/myapp/workflows. The repository's
     workflows are: dev, ui — …`.
-- **`--repo` and `--factory` are its flags.** `--after`, `--from`, `--workflows`, `--input`, `--gate`, `--brief` and
-  `--no-worktree` are refused by name, since the folder says each, and anything else is refused as `wf start` refuses it.
+- **`--repo` and `--factory` are its flags.** `--after`, `--from`, `--workflows`, `--input`, `--gate` and
+  `--brief` are refused by name, since the folder says each, and anything else is refused as `wf start` refuses it.
   `wf plan <folder>`, its former spelling, still runs, with a hint naming `wf start <folder>`.
 - **A `wf start` that refuses part-way stops the plan.** Every card was checked first, so this is something that
   changed underneath, or git. The runs it started stand, and it names them. Then it prints a `wf start --after` for
@@ -4256,7 +4257,7 @@ run 'wf tick' (or 'wf up') to start it
   - the repository is the one the factory's wiring names for the workflow, else its only one (`wiredRepo`), chosen before the
     workflow is found in it; one of several repositories, none named, is refused, naming `nemia edit factories/<factory>`
     (its `workflowRepos`). `--repo` is refused on a card. In the default factory, the repository the card is started from;
-  - `--after`, `--from`, `--input` and `--no-worktree` are `wf start`'s, as for any brief; `--from` adds to the card's `from:`, and
+  - `--after`, `--from` and `--input` are `wf start`'s, as for any brief; `--from` adds to the card's `from:`, and
     a `--model` for a step the card's `model:` names too is taken over the card's.
 - **The card is kept: it has a life of its own.** The record carries `from: { inbox: <name> }`, and `wf decide` prints
   `from inbox card <name>` under the run's line. The card stays in the inbox, and `wf get cards` lists it as `started as <runId>`.
@@ -5406,7 +5407,7 @@ on its own and gets one line saying what happened. A run not forgotten makes the
 run has had its line.
 
 **What it removes, through git first.** Each worktree git lists inside `worktrees/<id>/`, and nothing
-outside it: never the repository a `--no-worktree` run worked in, never another run's directory. What a
+outside it: never the repository a run stored with `isolate` false worked in, never another run's directory. What a
 worktree holds uncommitted is committed first under its step's name, as the hand-off does, since a failed
 or stopped step's work lives only there. What git ignores (`node_modules`, `.e2e/`) is not work. Then
 `git worktree remove`, never with `--force`, and `git worktree prune`. Some worktrees are left as they are,
@@ -5477,7 +5478,8 @@ and reading it is skipped, where it used to fail the pass for every run on the m
 when the cancel lands. `wf rm` then sees a cancelled run with nothing in
 flight. So the pass reads the record and the cancellation again before it cuts a worktree and before each
 filing, and files nothing once either says the run is called off or gone. Nor does it hand a step off or
-collect its files once the record is gone: a `--no-worktree` run's workspace is a person's checkout. A step a pass filed and died
+collect its files once the record is gone: the workspace of a run stored with `isolate` false
+is a person's checkout, so nothing of it is ever handed off, and nothing more is filed for it: the run says to start it again. A step a pass filed and died
 before writing down is looked for on the engine, as a check, try or round is: `wf rm` counts it in flight,
 and a cancelled run's pass stops it.
 
@@ -5860,7 +5862,7 @@ holding a concurrency slot forever.
 | `src/former/former.ts` | a key under the name it had before — pure: `FORMER_KEYS`, and an agent's own `FORMER_OWN_KEYS` with its words (`harnessPromptNamed`), read in a file (`readKeys`) and on a frozen record (`asNamed`), written back in the form the file has (`formerKeyWritten`), and the fence a step asks for under either key (`modeOf`) |
 | `src/frontmatter/frontmatter.ts`, `frontmatter.verb.ts` | a frontmatter block as YAML 1.2 — pure: the one reader of every step, agent, skill and card (`readFrontmatter`, `frontmatterOrNull`), the former line form refused at its line, the YAML to write named (`inFormerForm`), a list key's value as its one string (`flatValue`), the one writer (`renderFrontmatter`), a key set or taken out (`withKey`), a former file rewritten (`rewriteFormer`); and `nemia frontmatter rewrite` (`FRONTMATTER_REWRITE`) |
 | `src/workflow/step-file.ts` | one step file — pure: read into a `Workflow` through each key's reader, an unknown key refused (`parseWorkflow`), and written back, the parser run backwards (`renderStep`) |
-| `src/workflow/validate.ts` | a folder's steps checked together — pure: a cycle, a dangling `after`, a covered `after`, two producers of one handoff, a handoff nothing produces, a workspace, a mode or a loop the team cannot run (`validate`), and the graph the `after` edges draw (`orderSteps`, `upstreamOf`, `fansOut`, `terminalSteps`) |
+| `src/workflow/validate.ts` | a folder's steps checked together — pure: a cycle, a dangling `after`, a covered `after`, two producers of one handoff, a handoff nothing produces, a workspace, a mode or a loop the team cannot run (`validate`), and the graph the `after` edges draw (`orderSteps`, `upstreamOf`, `terminalSteps`) |
 | `src/folder/folder.ts` | a folder of markdown from its text — pure: its step files (`stepFiles`), the names a step and the folders beside it may take, and every step read and checked together (`parseFolder`) |
 | `src/agents/agents.ts` | an agent — pure: its keys (`AGENT_KEYS`), read and written back (`parseAgent`, `renderAgent`), the skills it names and what they cost a turn (`skillTurnCost`), and its card (`agentCard`); and the agent rendered for Claude Code, kept in the frozen store (`frozen/<hex>/`, `agentFilesAt`): its prompt (`renderedPrompt`), its plugin (`pluginOf`), its flags (`renderedFlags`) and the brief it leaves (`briefBody`) |
 | `src/skills/skills.ts` | a skill on an agent — pure: the entry its card lists (`skillEntryOf`), a SKILL.md written back from a draft (`renderSkill`, `skillDraftOf`), and its `preload:` line (`withPreload`) |

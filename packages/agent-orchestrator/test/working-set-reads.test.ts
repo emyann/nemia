@@ -113,7 +113,6 @@ const planted = async (cards = false) => {
             brief: `closed run ${n}`,
             repo: REPO,
             workflowDir: FOLDER,
-            isolate: false,
             ...(cards ? { from: { inbox: card } } : {}),
           }),
         )
@@ -121,7 +120,7 @@ const planted = async (cards = false) => {
     );
   }
   if (cards) plantCard(ROOT, 'waits-a1b2', '---\nworkflow: work\nafter: [card-0]\n---\nA card that waits.\n');
-  const open = (await stage.runPlaced(startRun({ brief: 'open run', repo: REPO, workflowDir: FOLDER, isolate: false }))).id;
+  const open = (await stage.runPlaced(startRun({ brief: 'open run', repo: REPO, workflowDir: FOLDER }))).id;
   if (cards)
     await stage.runWith(
       stage.board().e,

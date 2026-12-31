@@ -187,7 +187,7 @@ test('a pass over a step answered again and again reads what it is working on, n
   assert.equal(later.length, early.length, 'a pass costs the same at six answers as at one: it does not grow with them');
 
   const capped = await runPlaced(
-    startRun({ brief: 'do the work', repo, workflowDir: folderOf({ implement: 'harness: claude\nbudget: 1' }), isolate: false }),
+    startRun({ brief: 'do the work', repo, workflowDir: folderOf({ implement: 'harness: claude\nbudget: 1' }) }),
   );
   await runWith(e, advanceRun(runRecord(ROOT, capped.id)));
   settle(`${capped.id}-implement`, 'failed', undefined, undefined, 0.6);

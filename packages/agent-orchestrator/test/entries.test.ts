@@ -1271,7 +1271,6 @@ const PINNED: Record<string, string[]> = {
     'directoryFence',
     'disallowedBy',
     'dollarsOf',
-    'fansOut',
     'flatValue',
     'formerKeyLine',
     'formerKeysIn',

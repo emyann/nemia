@@ -71,10 +71,10 @@ const folder = (steps: Record<string, string | null>) => {
  * A run started in a repository of its own and advanced one pass, so its roots are filed; `isolate` for one whose steps run side by
  * side.
  */
-const started = async (steps: Record<string, string | null>, gates: string[] = [], isolate = false) => {
+const started = async (steps: Record<string, string | null>, gates: string[] = []) => {
   const repo = scratch('wf-runlist-repo-');
   stand().world.repository(repo, {});
-  const run = await runPlaced(startRun({ brief: 'list me', repo, workflowDir: folder(steps), isolate, gates }));
+  const run = await runPlaced(startRun({ brief: 'list me', repo, workflowDir: folder(steps), gates }));
   await runWith(e(), advanceRun(runRecord(ROOT, run.id)));
   return run.id;
 };
@@ -95,7 +95,7 @@ const aFinished = async () => {
  * `undecided`) once a pass has read where its branch stands (`passStanding`), as the tick's does.
  */
 const anUndecided = async () => {
-  const id = await started({ work: null }, [], true);
+  const id = await started({ work: null });
   const record = JSON.parse(runText(ROOT, id) ?? '') as { steps: { work: { workspace: string } } };
   const { workspace } = record.steps.work;
   fs.writeFileSync(path.join(workspace, 'result.txt'), 'the work\n');
@@ -443,7 +443,7 @@ test('a run held until a person lifts the hold waits on nobody: it is not among 
 
 test('a run that waits on a run which never lands, held until one that will, waits on a person since no instant: its hold is nobody’s to lift', async (t) => {
   seeded(t);
-  const parent = await started({ work: null }, [], true);
+  const parent = await started({ work: null });
   const lands = await anInFlight();
   const { repo } = runRecord(ROOT, parent) as { repo: string };
   const child = await runPlaced(startRun({ brief: 'after it', repo, workflowDir: folder({ work: null }), after: [parent] }));

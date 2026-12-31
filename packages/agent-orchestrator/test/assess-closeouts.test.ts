@@ -558,7 +558,7 @@ describe('inputRefusal: what `nemia start --input` refuses, by name', () => {
   });
 });
 
-/** Where a step of a repository run that cuts worktrees finds the run's inputs copied (`inputsGiven`). */
+/** Where a step of a repository run finds the run's inputs copied (`inputsGiven`). */
 const COPIED = { at: 'given/inputs', inFolder: false } as const;
 
 describe("inputsLine, inputsNote and composeBrief of a run's inputs", () => {

@@ -36,7 +36,7 @@ const planted = () =>
       workspace: store!,
       baseRef: '19c9365',
       branch: 'main',
-      isolate: false,
+      isolate: true,
       brief: 'Label the change',
       workflowDir: '/code/hkb-v2/workflows/label',
       stepsFiles: keptStepsAt(store!, [

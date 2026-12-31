@@ -156,8 +156,7 @@ const oneStep = (() => {
 
 const started = async (n: number) => {
   const runs: Run[] = [];
-  for (let k = 0; k < n; k++)
-    runs.push(await runPlaced(startRun({ brief: `run ${k}`, repo: aRepo(), workflowDir: oneStep, isolate: false })));
+  for (let k = 0; k < n; k++) runs.push(await runPlaced(startRun({ brief: `run ${k}`, repo: aRepo(), workflowDir: oneStep })));
   return runs;
 };
 

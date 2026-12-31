@@ -200,9 +200,9 @@ const repositoryRunOf = (run: Run) => {
   return run;
 };
 
-/** `nemia start`, for real, over a fresh repository whose base holds `files`, the steps working in the checkout itself. */
+/** `nemia start`, for real, over a fresh repository whose base holds `files`, each step in the run's worktree. */
 const started = async (dir: string, files?: Record<string, string>) =>
-  repositoryRunOf(await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(files), workflowDir: dir, isolate: false })));
+  repositoryRunOf(await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(files), workflowDir: dir })));
 
 /** A closeout that declares `artifacts`, and nothing else of note. */
 const declaring = (artifacts: string[]) => ({ outcome: 'done' as const, summary: 'did it', artifacts });
@@ -219,11 +219,12 @@ test("a file `artifacts` names from the workspace root is collected into the ste
   const run = await started(folder('check: npm test'));
   const b = board();
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+  const tree = runRecord(ROOT, run.id).steps.implement.workspace!;
   const files = artifactsDir(ROOT, run, 'implement');
-  fs.writeFileSync(path.join(run.repo, '.gitignore'), '.e2e/\n');
-  fs.mkdirSync(path.join(run.repo, '.e2e'));
-  fs.writeFileSync(path.join(run.repo, '.e2e', 'shot.png'), 'png');
-  fs.writeFileSync(path.join(run.repo, 'RESPONSE.md'), '# response\n');
+  fs.writeFileSync(path.join(tree, '.gitignore'), '.e2e/\n');
+  fs.mkdirSync(path.join(tree, '.e2e'));
+  fs.writeFileSync(path.join(tree, '.e2e', 'shot.png'), 'png');
+  fs.writeFileSync(path.join(tree, 'RESPONSE.md'), '# response\n');
   fs.writeFileSync(path.join(files, 'trace.zip'), 'zip');
   const named = ['RESPONSE.md', './.e2e/shot.png', path.join(files, 'trace.zip')];
   b.settle(`${run.id}-implement`, 'succeeded', declaring(named));
@@ -241,7 +242,7 @@ test("a file `artifacts` names from the workspace root is collected into the ste
   );
   assert.equal(fs.readFileSync(path.join(files, '.e2e', 'shot.png'), 'utf8'), 'png', 'a file git ignores, which never reaches the branch');
 
-  fs.writeFileSync(path.join(run.repo, 'RESPONSE.md'), '# response, amended\n');
+  fs.writeFileSync(path.join(tree, 'RESPONSE.md'), '# response, amended\n');
   const pass = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
   assert.deepEqual(
     [pass.checked, pass.notes],
@@ -257,7 +258,7 @@ test("a file `artifacts` names from the workspace root is collected into the ste
     ['.e2e/shot.png', 'RESPONSE.md', 'trace.zip'],
   );
 
-  fs.writeFileSync(path.join(run.repo, 'RESPONSE.md'), '# rewritten while the check ran\n');
+  fs.writeFileSync(path.join(tree, 'RESPONSE.md'), '# rewritten while the check ran\n');
   assert.deepEqual(
     (await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).notes,
     [],
@@ -270,7 +271,8 @@ test('a picture the step changed is handed on with its own path at the base as i
   const run = await started(folder('check: npm test'), { 'card.png': 'was' });
   const b = board();
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
-  for (const file of ['card.png', 'added.png']) fs.writeFileSync(path.join(run.repo, file), 'now');
+  const tree = runRecord(ROOT, run.id).steps.implement.workspace!;
+  for (const file of ['card.png', 'added.png']) fs.writeFileSync(path.join(tree, file), 'now');
   b.settle(`${run.id}-implement`, 'succeeded', declaring(['card.png', 'added.png']));
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
   const files = artifactsDir(ROOT, run, 'implement');
@@ -284,11 +286,12 @@ test('REFUSED, never silently: a path that climbs out of the workspace is never 
   const run = await started(folder());
   const b = board();
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
-  const secret = path.join(path.dirname(run.repo), `secret-${run.id}.txt`);
+  const tree = runRecord(ROOT, run.id).steps.implement.workspace!;
+  const secret = path.join(path.dirname(tree), `secret-${run.id}.txt`);
   fs.writeFileSync(secret, "not a step's to name\n");
-  fs.mkdirSync(path.join(run.repo, 'shots'));
-  fs.writeFileSync(path.join(run.repo, 'shots', 'a.png'), 'png');
-  fs.symlinkSync(secret, path.join(run.repo, 'leak.txt'));
+  fs.mkdirSync(path.join(tree, 'shots'));
+  fs.writeFileSync(path.join(tree, 'shots', 'a.png'), 'png');
+  fs.symlinkSync(secret, path.join(tree, 'leak.txt'));
   const climbs = `../${path.basename(secret)}`;
   b.settle(`${run.id}-implement`, 'succeeded', declaring([climbs, 'never-written.md', 'shots', 'leak.txt']));
 
@@ -344,15 +347,16 @@ test('REFUSED at shipped defaults: a copy is never written through a link a step
   const run = await started(folder('check: npm test'));
   const b = board();
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
+  const tree = runRecord(ROOT, run.id).steps.implement.workspace!;
   const files = artifactsDir(ROOT, run, 'implement');
   const elsewhere = fs.mkdtempSync(path.join(ROOT, 'elsewhere-'));
   fs.writeFileSync(path.join(elsewhere, 'shot.png'), 'what was there');
   fs.writeFileSync(path.join(elsewhere, 'report.md'), 'what was there');
   fs.symlinkSync(elsewhere, path.join(files, 'shots'));
   fs.symlinkSync(path.join(elsewhere, 'report.md'), path.join(files, 'report.md'));
-  fs.mkdirSync(path.join(run.repo, 'shots'));
-  fs.writeFileSync(path.join(run.repo, 'shots', 'shot.png'), 'png');
-  fs.writeFileSync(path.join(run.repo, 'report.md'), '# report\n');
+  fs.mkdirSync(path.join(tree, 'shots'));
+  fs.writeFileSync(path.join(tree, 'shots', 'shot.png'), 'png');
+  fs.writeFileSync(path.join(tree, 'report.md'), '# report\n');
   const named = ['shots/shot.png', 'report.md'];
   b.settle(`${run.id}-implement`, 'succeeded', declaring(named));
 
@@ -367,7 +371,7 @@ test('REFUSED at shipped defaults: a copy is never written through a link a step
     'the links the step made in its files directory are never written through',
   );
   assert.equal(
-    execFileSync('git', ['cat-file', '-t', `${run.branch}:report.md`], { cwd: run.repo, encoding: 'utf8' }).trim(),
+    execFileSync('git', ['cat-file', '-t', `wf/${run.id}/run:report.md`], { cwd: tree, encoding: 'utf8' }).trim(),
     'blob',
     'handed off, the files are on the branch',
   );

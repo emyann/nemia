@@ -87,7 +87,7 @@ const labelsOf = (name: string) => parseInboxCard(`${name}.md`, cardText(ROOT, n
 /** A run started from the card `name`, its plan signed off, before the pass that reaches the node. */
 const planned = async (name: string) => {
   const repo = aRepo();
-  const { run } = await stage.runPlaced(startFromInbox({ name: filed(name), callerRepo: repo, isolate: false }));
+  const { run } = await stage.runPlaced(startFromInbox({ name: filed(name), callerRepo: repo }));
   assert.deepEqual((await pass(run.id)).filed, ['plan']);
   stage.board().settle(`${run.id}-plan`, 'succeeded', { outcome: 'done', summary: 'planned', artifacts: [], needs: null });
   return { id: run.id, repo };
@@ -125,7 +125,7 @@ describe('a card node sends the run’s own card back, keeping its name and text
     assert.equal(cardText(ROOT, card), before);
   });
   s.test('the card may be started again, and the new run takes the claim over', async () => {
-    const { run } = await stage.runPlaced(startFromInbox({ name: card, callerRepo: aRepo(), isolate: false }));
+    const { run } = await stage.runPlaced(startFromInbox({ name: card, callerRepo: aRepo() }));
     assert.deepEqual(files.runs.claims().get(card), { run: run.id, released: false });
     const read = await listed(card);
     assert.deepEqual([read?.startedAs, read?.sentBackBy], [[run.id], [id]]);

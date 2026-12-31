@@ -282,7 +282,7 @@ test('REFUSED at `nemia start`, before a run is written: --after an unknown run,
     }>;
 
   await assert.rejects(typed('--after'), refusedFor('Invalid', 'FieldValueInvalid'));
-  await assert.rejects(typed('--after', '--no-worktree'), refusedFor('Invalid', 'FieldValueInvalid'));
+  await assert.rejects(typed('--after'), refusedFor('Invalid', 'FieldValueInvalid'));
   await assert.rejects(typed('--after', p.run.id, '--after', p.run.id), refusedFor('Invalid', 'FieldValueDuplicate'));
   await assert.rejects(typed('--after='), refusedFor('Invalid', undefined));
   await assert.rejects(typed('--afer', p.run.id), refusedFor('Invalid', 'FieldValueNotSupported'));

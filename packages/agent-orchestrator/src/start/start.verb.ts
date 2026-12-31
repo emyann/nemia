@@ -171,7 +171,7 @@ export const startedSteps = Effect.fn('startedSteps')(function* (
  * - a folder that is not a workflow (the Workflow door's `read`), and, in a factory, a workflow it has not attached, or a step its hires
  *   leave unfilled or fill twice (`stepsIn`);
  * - a step set no run may take (`stepSetRefusal`, pure, asked of a folder a waiting run takes again too): a step named for another step's
- *   check or try, and, with `isolate: false` (`--no-worktree`), a `place: folder` team and one that fans out;
+ *   check or try;
  * - a remote agent not declared (`undeclaredRefusal`): the engine refuses it only when the step is filed, with the run on the record;
  * - a store (`WF_ROOT`) whose path a permission rule a step would be filed cannot carry (`storeRootRefusal`), in the store's words, asked
  *   before the runtime's, which would speak of a rule or a folder the person never wrote; the run's inputs folder among them when
@@ -187,7 +187,6 @@ export const startedSteps = Effect.fn('startedSteps')(function* (
  */
 export const stepsToStart = Effect.fn('stepsToStart')(function* (
   workflowDir: string,
-  isolate: boolean,
   places: Places,
   factory?: Factory,
   gates: readonly string[] = [],
@@ -208,7 +207,7 @@ export const stepsToStart = Effect.fn('stepsToStart')(function* (
     );
   const steps = withModels(read, models);
   const asked = { refused, given, allows, harnessSettings, call };
-  return yield* tried(() => startable(home, steps, workflowDir, isolate, places, gates, asked));
+  return yield* tried(() => startable(home, steps, workflowDir, places, gates, asked));
 });
 
 /** `stepsToStart`'s judgement of the steps read, past the folder's load: each refusal it names thrown as `Invalid`. */
@@ -216,7 +215,6 @@ function startable(
   home: string,
   steps: StepSpec[],
   workflowDir: string,
-  isolate: boolean,
   places: Places,
   gates: readonly string[],
   {
@@ -228,7 +226,7 @@ function startable(
   }: { refused: ConfigRefused; given: boolean; allows: Allows; harnessSettings?: HarnessSettings; call?: RefusedCall },
 ) {
   const shape = { kind: 'Workflow', name: path.basename(path.resolve(workflowDir)), causes: [{ reason: 'FieldValueInvalid' }] } as const;
-  const set = stepSetRefusal(steps, isolate);
+  const set = stepSetRefusal(steps);
   if (set) throw new Invalid({ message: set, details: shape });
   const unallowed = unallowedRefusal(steps, allows.rules, () => allows.untrusted()?.note);
   if (unallowed) throw new Invalid({ message: unallowed, details: { ...shape, ...trustRemedies(allows.untrusted(), call) } });
@@ -355,7 +353,6 @@ export type StartOptions = {
   repo?: string | undefined;
   repoNamed?: boolean;
   workflowDir: string;
-  isolate?: boolean;
   after?: readonly string[];
   context?: readonly string[];
   inputs?: readonly string[];
@@ -631,18 +628,13 @@ const folderRun = Effect.fn('folderRun')(function* (id: string, told: Told, step
 const START_FOLLOW_MS = 30_000;
 
 /**
- * The skills of a run on `repo` (`skillsOfRun`), and before them, for a run that cuts worktrees (`isolate`), the checkout brought up to its
+ * The skills of a run on `repo` (`skillsOfRun`), and before them the checkout brought up to its
  * remote (the place's `follow`): the run then starts from the newest commit, not the one the last step left the checkout at. A follow that
  * is refused, not heard or left undone keeps no run from starting: each step's cut asks it again, and says why in the run's log
  * (`workspaceFor`).
  */
-const skillsFollowed = Effect.fn('skillsFollowed')(function* (
-  home: string,
-  factory: Factory | undefined,
-  repo: string | undefined,
-  isolate: boolean,
-) {
-  if (repo !== undefined && isolate) yield* (yield* PlaceService).ask('follow', { repo }, { deadlineMs: START_FOLLOW_MS });
+const skillsFollowed = Effect.fn('skillsFollowed')(function* (home: string, factory: Factory | undefined, repo: string | undefined) {
+  if (repo !== undefined) yield* (yield* PlaceService).ask('follow', { repo }, { deadlineMs: START_FOLLOW_MS });
   return yield* tried(() => skillsOfRun(home, factory, repo));
 });
 
@@ -651,9 +643,9 @@ const skillsFollowed = Effect.fn('skillsFollowed')(function* (
  * branch checked out there. Fails with the place's refusal, or an `--after`'s (`afterRefusal`), where the runs it waits on
  * read now.
  */
-const repositoryRun = Effect.fn('repositoryRun')(function* (id: string, told: Told, steps: Run['steps'], repo: string, isolate: boolean) {
+const repositoryRun = Effect.fn('repositoryRun')(function* (id: string, told: Told, steps: Run['steps'], repo: string) {
   const place = yield* PlaceService;
-  const { baseRef, branch } = yield* tried(() => openPlace(place, repo, isolate));
+  const { baseRef, branch } = yield* tried(() => openPlace(place, repo));
   const parents = yield* parentsOf(told.after ?? []);
   const refusedAfter = yield* tried(() => afterRefusal(told.after ?? [], (id) => parents.get(id) ?? {}));
   if (refusedAfter) return yield* Effect.fail(afterRefused(refusedAfter, startCallOf(told)));
@@ -662,7 +654,7 @@ const repositoryRun = Effect.fn('repositoryRun')(function* (id: string, told: To
     repo,
     workspace: repo,
     baseRef,
-    isolate,
+    isolate: true,
     ...told,
     branch,
     steps,
@@ -914,7 +906,7 @@ export const wiredRepoFor = Effect.fnUntraced(function* (name: string, workflow:
  * there are any.
  *
  * Fails with the refusal it met, every one before anything is written (`stepsToStart`, the place's `open` — a `.worktreeinclude` it
- * refuses among them, for a run that cuts worktrees — and those above); dies of anything else, an `open` not heard and the copy's and the
+ * refuses among them — and those above); dies of anything else, an `open` not heard and the copy's and the
  * render's `Error` included (`tried`).
  */
 /**
@@ -968,7 +960,6 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const home = yield* StoreRoot;
   const call = startCallOf(opts);
   const edits = yield* labelEditsOf(opts);
-  const isolate = opts.isolate ?? true;
   const factory = yield* factoryOrNone(opts.factory);
   const places = startPlaces(home, opts, factory);
   const harnessSettings = yield* settingsAt(factory);
@@ -976,7 +967,6 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const found = yield* (yield* SkillDoor).skills.found({ dir: opts.workflowDir, places });
   const steps = yield* stepsToStart(
     opts.workflowDir,
-    isolate,
     places,
     factory,
     opts.gates,
@@ -1025,13 +1015,13 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
         details: { causes: [{ reason: unmounted.reason, ...(unmounted.field === undefined ? {} : { field: unmounted.field }) }] },
       }),
     );
-  const skills = yield* skillsFollowed(home, factory, folder ? undefined : repo, isolate);
+  const skills = yield* skillsFollowed(home, factory, folder ? undefined : repo);
   const told = {
     ...toldOf(opts, inputs, factory, mounts, volumes, harnessSettings, skills),
     ...handedSaved(handedThrough),
   };
   const stepRecords = Object.fromEntries(steps.map((s) => [s.name, { taskId: null }]));
-  const run = yield* folder || repo === undefined ? folderRun(id, told, stepRecords) : repositoryRun(id, told, stepRecords, repo, isolate);
+  const run = yield* folder || repo === undefined ? folderRun(id, told, stepRecords) : repositoryRun(id, told, stepRecords, repo);
   const forgotten = <A>(effect: Effect.Effect<A, Refusal>) =>
     Effect.onError(effect, () => Effect.ignore(door.runs.forget(RunId.read(run.id))));
   yield* forgotten(tried(() => copyInputs(home, run, inputs, cards)));

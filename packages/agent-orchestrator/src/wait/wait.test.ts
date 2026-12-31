@@ -239,7 +239,7 @@ describe("a pass records the tips of a finished run's result branches — `tipBr
     for (const status of ['succeeded', 'failed', 'awaiting approval', 'waiting'] as const)
       assert.deepEqual(tipBranches(branched(), fan, status), ['wf/r-1/c'], status);
   });
-  test('none of a run running or cancelled, --no-worktree, or that worked on its base branch', () => {
+  test('none of a run running or cancelled, stored with `isolate` false, or that worked on its base branch', () => {
     assert.deepEqual([tipBranches(branched(), fan, 'running'), tipBranches(branched(), fan, 'cancelled')], [[], []]);
     assert.deepEqual(tipBranches(branched({ isolate: false }), fan, 'succeeded'), []);
     const branches = branched();

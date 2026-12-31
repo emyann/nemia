@@ -7,7 +7,7 @@ import { root } from '../../test/harness.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { addFactory, attachWorkflow } from 'agent-orchestrator/testing';
+import { addFactory, attachWorkflow, plantCard } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { describe, test, vi } from 'vitest';
 import { plantAppliedFactory } from '../../test/applied-factory.ts';
@@ -123,6 +123,18 @@ describe('the next request answers what the store holds', () => {
     fs.mkdirSync(path.join(root, 'inbox'), { recursive: true });
     fs.writeFileSync(path.join(root, 'inbox', 'dropped-by-hand.md'), 'an idea\n');
     assert.match(await got(cards), /dropped-by-hand/);
+  });
+
+  test('a card whose row is there and whose file in inbox/ is a link to nothing', async () => {
+    const link = path.join(root, 'inbox', 'row-alone.md');
+    plantCard(root, 'row-alone', 'an idea with no file\n');
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.symlinkSync(path.join(root, 'nowhere.md'), link);
+    try {
+      assert.match(await got('/api/cards'), /row-alone/);
+    } finally {
+      fs.rmSync(link);
+    }
   });
 
   test('what a write wrote', async () => {

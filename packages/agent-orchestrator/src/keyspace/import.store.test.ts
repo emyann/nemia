@@ -3,7 +3,7 @@
  * is moved aside under `imported/`, a file at a held key is moved aside unwritten, a file over the ceiling stops the import whole naming
  * it, a file that does not read stays where it is, a file planted after the first open is imported by the next, and a read of a store
  * with nothing to import makes no file. In a program run under `importsAskedOnce` the folders are asked about once, so a file planted
- * after waits for the next run of it, and a refused import is asked again. Which act each file gets is `importAct`'s, proved by
+ * after waits for the next run of it, and a refused import is asked again. An import due inside a GET's look reads the disk. Which act each file gets is `importAct`'s, proved by
  * `contracts/kind-import.contract.ts`.
  */
 import { test, vi } from 'vitest';
@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { scratch } from 'test-kit/scratch';
+import { FileReads, fileReadsMemo, lookOpened } from '../file-reads/file-reads.store.ts';
 import { asideOf, IMPORT_FRESH, importsAskedOnce, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from './import.store.ts';
 import { keyspaceFile, RECORD_CEILING } from './keyspace.store.ts';
 
@@ -98,6 +99,25 @@ test('a file planted after the first open is imported by the next', async () => 
   assert.equal(await valueAt(root, '/registry/conversions/a'), '{"a":1}');
   planted(root, 'b', '{"b":1}');
   assert.equal(await valueAt(root, '/registry/conversions/b'), '{"b":1}');
+});
+
+test('an import due again inside one look reads the disk, and takes up a file planted since the look listed the folder', async () => {
+  const root = scratch('wf-import-');
+  const look = lookOpened({ memo: fileReadsMemo(), look: undefined });
+  const open = () => Effect.runPromise(Effect.provideService(Effect.asVoid(kindKeyspace(root, TOYS)), FileReads, look));
+  const first = planted(root, 'a', '{"a":1}');
+  await open();
+  assert.equal(fs.existsSync(first), false);
+  const since = planted(root, 'b', '{"b":1}');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(Date.now() + IMPORT_FRESH * 2);
+    await open();
+  } finally {
+    vi.useRealTimers();
+  }
+  assert.equal(fs.existsSync(since), false);
+  assert.equal(fs.readFileSync(path.join(root, 'imported', 'toys', 'b.json'), 'utf8'), '{"b":1}');
 });
 
 test('a read of a store with no keyspace and nothing to import makes no file', async () => {

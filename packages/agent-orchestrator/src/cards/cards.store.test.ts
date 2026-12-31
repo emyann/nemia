@@ -3,7 +3,7 @@
  * can be asked — a card file dropped into the inbox imported and moved aside, an entry that is no card left, a write back's time, a try
  * file that does not read, the card a path names, the default door's root.
  */
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +14,8 @@ import { aCard, CARD_WALKS } from '../../test/card-walks.ts';
 import { CardDoor, cardDoorAt, cardNameAt } from './cards.store.ts';
 import { CardName } from '../inbox/inbox.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { FileReads, fileReadsMemo, lookOpened } from '../file-reads/file-reads.store.ts';
+import { IMPORT_FRESH } from '../keyspace/import.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { FILE_ID_PREFIX } from 'objects';
 import { dropClaim, plantClaim } from '../../testing.ts';
@@ -52,10 +54,11 @@ test("a card file dropped into the inbox is filed at its file's time and moved a
   assert.ok(fs.existsSync(path.join(root, 'imported', 'inbox', 'an-idea.md.2')), 'and is moved aside beside the first');
 });
 
-test('an entry of the inbox that is no card is said in the log as the import passes over it; a hidden file is not', () => {
+test('an entry of the inbox that is no card, a link to nothing included, is said in the log as the import passes over it; a hidden file is not', () => {
   const { root, door, inbox } = store();
   fs.mkdirSync(path.join(inbox, 'a-folder'), { recursive: true });
   fs.writeFileSync(path.join(inbox, 'notes.txt'), 'not a card');
+  fs.symlinkSync(path.join(root, 'nowhere.md'), path.join(inbox, 'gone.md'));
   fs.writeFileSync(path.join(inbox, '.idea.md.swp'), 'x');
   fs.writeFileSync(path.join(inbox, 'an-idea.md'), 'an idea\n');
   const warned: string[] = [];
@@ -65,15 +68,36 @@ test('an entry of the inbox that is no card is said in the log as the import pas
     entries.map((e) => e.file),
     ['an-idea.md'],
   );
-  const named = ['a-folder', 'notes.txt'].map((entry) => path.join(inbox, entry));
+  const named = ['a-folder', 'gone.md', 'notes.txt'].map((entry) => path.join(inbox, entry));
   assert.deepEqual(
     named.map((entry) => warned.some((line) => line.startsWith(`${entry} was not imported`))),
-    [true, true],
+    [true, true, true],
     warned.join('\n'),
   );
-  assert.equal(warned.length, 2, warned.join('\n'));
-  assert.deepEqual(fs.readdirSync(inbox).sort(), ['.idea.md.swp', 'a-folder', 'notes.txt']);
+  assert.equal(warned.length, 3, warned.join('\n'));
+  assert.deepEqual(fs.readdirSync(inbox).sort(), ['.idea.md.swp', 'a-folder', 'gone.md', 'notes.txt']);
   assert.ok(fs.existsSync(path.join(root, 'imported', 'inbox', 'an-idea.md')));
+});
+
+test('a card imported in a look is listed from its row when the same look lists the inbox again past the fresh window', () => {
+  const { door, inbox } = store();
+  fs.mkdirSync(inbox, { recursive: true });
+  fs.writeFileSync(path.join(inbox, 'an-idea.md'), 'an idea\n');
+  const look = lookOpened({ memo: fileReadsMemo(), look: undefined });
+  const list = () => done(Effect.provideService(door.cards.entries(), FileReads, look));
+  const first = list();
+  assert.deepEqual(
+    first.map(({ file, text }) => ({ file, text })),
+    [{ file: 'an-idea.md', text: 'an idea\n' }],
+  );
+  assert.equal(fs.existsSync(path.join(inbox, 'an-idea.md')), false);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(Date.now() + IMPORT_FRESH * 2);
+    assert.deepEqual(list(), first);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('a card written back keeps its filing time, and no card file is made', () => {

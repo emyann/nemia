@@ -4,7 +4,7 @@
  * A task naming a secret the engine does not give ends `unstartable` before anything runs, naming the variable.
  *
  * A held session's too, on the stand-in Claude Code: no file under the root holds the value while it runs, parked, or taken up again,
- * when it is asked for anew; and what becomes of a value a run file was written with before `writeRun` left it out.
+ * when it is asked for anew, the value an MCP server of its names with it, which reaches that server alone; and what becomes of a value a run file was written with before `writeRun` left it out.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -111,10 +111,14 @@ describe('a held session given a secret: no file keeps its value, and a session 
   let engine!: import('../src/index.ts').EngineShape;
   let scope!: Scope.Closeable;
   let asks = 0;
-  const values = ['held-value-1', 'held-value-2'];
+  const values = ['held-value-1', 'held-value-2', 'server-value-1', 'server-value-2'];
+  const serverSeen = () => {
+    const asked = lines(dir, 'initialize.jsonl').at(-1) as { mcpServers?: Record<string, unknown> } | undefined;
+    return asked?.mcpServers?.['notes'];
+  };
   const built = () =>
     builtEngine(
-      EngineService.layer({ root, harnesses: { claude: 'claude' }, claudeExecutable: STAND_IN, secrets: () => `held-value-${++asks}` }),
+      EngineService.layer({ root, harnesses: { claude: 'claude' }, claudeExecutable: STAND_IN, secrets: (name) => (name === 'one' ? `held-value-${++asks}` : `server-value-${asks}`) }),
     );
   const held = async () => {
     engine = built();
@@ -134,7 +138,11 @@ describe('a held session given a secret: no file keeps its value, and a session 
         cwd: dir,
         harness: 'claude',
         restartPolicy: 'Always',
-        config: { env: { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify({ turns: 'many' }) }, secretEnv: { S: 'one' } },
+        config: {
+          env: { STANDIN_DIR: dir, STANDIN_PLAN: JSON.stringify({ turns: 'many' }) },
+          secretEnv: { S: 'one' },
+          mcp: { notes: { command: 'true', env: { LEVEL: 'info' }, secretEnv: { TOKEN: 'two' } } },
+        },
       }),
     );
     return t.end;
@@ -156,6 +164,11 @@ describe('a held session given a secret: no file keeps its value, and a session 
     const [file] = filesUnder(path.join(root, 'runs', 'attached')).filter((f) => f.endsWith('_1.json'));
     assert.ok(file !== undefined && fs.readFileSync(file, 'utf8').includes('"secretEnv":{"S":"one"}'), 'the scan covers its run file');
   });
+  s.test("a value its MCP server names is on that server alone, not in the session's own environment", () => {
+    assert.deepEqual(serverSeen(), { command: 'true', env: { LEVEL: 'info', TOKEN: 'server-value-1' } });
+    assert.ok(!fs.readFileSync(path.join(dir, 'env.json'), 'utf8').includes('server-value-1'));
+    assert.ok(!fs.readFileSync(path.join(dir, 'argv.jsonl'), 'utf8').includes('server-value-1'));
+  });
   s.test('let go, it is parked with no value in any file', async () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
     assert.equal(runNow()?.state, 'parked');
@@ -166,6 +179,7 @@ describe('a held session given a secret: no file keeps its value, and a session 
     await held();
     await idleOn(sub, 'held-value-2');
     assert.equal(runNow()?.sessionId, before);
+    assert.deepEqual(serverSeen(), { command: 'true', env: { LEVEL: 'info', TOKEN: 'server-value-2' } }, 'its server too');
     assert.equal((await Effect.runPromise(engine.view(id))).state.attempts.length, 1, 'the same attempt');
     assert.deepEqual(holdingAny(root, values), []);
   });

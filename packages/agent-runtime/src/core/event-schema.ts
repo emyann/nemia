@@ -27,6 +27,8 @@ const McpServerSchema = Schema.Union([
     command: Schema.String,
     args: Schema.optionalKey(Strings),
     env: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+    /** Each variable's secret, by its name, never a value (`LocalMcpServer.secretEnv`). */
+    secretEnv: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   }),
   Schema.Struct({
     type: Schema.Literals(['http', 'sse']),

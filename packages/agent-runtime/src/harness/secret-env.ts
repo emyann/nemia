@@ -1,14 +1,16 @@
 /**
  * The variables a spawn hands its session from the engine's secrets: what the engine's `secrets` answered for each secret a task
  * names in `config.secretEnv` (`secretEnvOf`), the asking that lays the values on a request (`secretsGiven`), and the runner that asks at
- * every spawn (`secreted`). A holder asks the same way each time it takes a session up (`claude/attached.ts`). The values are never on
+ * every spawn (`secreted`). The secrets its local MCP servers name (`config.mcp.<name>.secretEnv`) are asked with them, and reach that
+ * server alone: carried to a job in its environment, one variable a value (`mcpSecretsHanded`), taken out of it before anything of the
+ * session is built (`mcpSecretsTaken`), and laid in the server's own `env` (`withServerSecrets`). A holder asks the same way each time it takes a session up (`claude/attached.ts`). The values are never on
  * `config`, which is journalled.
  */
 import { Effect } from 'effect';
 import type { SecretAsked, SecretEnvOf } from '../../contracts/secret-env.contract.ts';
 import { TASK_LABEL } from '../core/labels.ts';
 import { RunnerError } from './error.ts';
-import type { RunnerOps, SpawnRequest } from './seam.ts';
+import type { McpServer, RunnerOps, SpawnRequest } from './seam.ts';
 
 /**
  * What the engine gives a session's secret: the value of the secret `name` for the task `task`, or `undefined` where it has none.
@@ -26,18 +28,84 @@ export const secretEnvOf: SecretEnvOf = (asked) => {
   return { kind: 'given', env: asked.map((a) => ({ variable: a.variable, value: a.value ?? '' })) };
 };
 
+/** Each variable a local server of `mcp` is given from a secret, in the order the servers and their variables are written. */
+const serverSecretsOf = (mcp: Readonly<Record<string, McpServer>> | undefined) =>
+  Object.entries(mcp ?? {}).flatMap(([server, given]) =>
+    'command' in given ? Object.entries(given.secretEnv ?? {}).map(([variable, secret]) => ({ server, variable, secret })) : [],
+  );
+
+/** The values `valued` as a request holds them: by server, then by variable. */
+const byServer = (valued: readonly { readonly server: string; readonly variable: string; readonly value: string }[]) => {
+  const servers: Record<string, Record<string, string>> = {};
+  for (const { server, variable, value } of valued) servers[server] = { ...servers[server], [variable]: value };
+  return servers;
+};
+
+/** The variable a job is handed the `n`th value of its servers in: one a value, since the system bounds each variable's length. */
+const handedAs = (n: number) => `AE_MCP_SECRET_${n}`;
+
+/**
+ * The values of the request's local servers as a job's worker is given them in its environment, one variable each, in the order the
+ * request names them; none where no server names a secret.
+ * @param r The request about to be spawned.
+ */
+export const mcpSecretsHanded = (r: SpawnRequest) =>
+  Object.fromEntries(
+    serverSecretsOf(r.config?.mcp).flatMap(({ server, variable }, n) => {
+      const value = r.mcpSecretEnv?.[server]?.[variable];
+      return value === undefined ? [] : [[handedAs(n), value]];
+    }),
+  );
+
+/**
+ * The request with the values its local servers name taken back out of `env`, by the order `mcpSecretsHanded` gave them in: each is
+ * removed from `env`, so nothing started from it later is handed one. Throws, naming the variable and its secret, where one is not there.
+ * @param r The request a job read, which holds the names and no value.
+ * @param env The job's own environment, changed in place.
+ */
+export const mcpSecretsTaken = (r: SpawnRequest, env: Record<string, string | undefined>) => {
+  const taken = serverSecretsOf(r.config?.mcp).map((named, n) => {
+    const value = env[handedAs(n)];
+    delete env[handedAs(n)];
+    return { ...named, value };
+  });
+  if (taken.length === 0) return r;
+  const valued = taken.map(({ value, ...named }) => {
+    if (value === undefined) throw new Error(`the MCP server ${named.server} was given no value for \`${named.variable}\`, the secret ${named.secret}.`);
+    return { ...named, value };
+  });
+  return { ...r, mcpSecretEnv: byServer(valued) } satisfies SpawnRequest;
+};
+
+/**
+ * The servers with each local one's secrets laid in its own `env`, and the names it was written with left out: what a harness starts.
+ * @param servers The session's servers by name.
+ * @param values The values given at this spawn, by server and variable; undefined where none names a secret.
+ */
+export const withServerSecrets = (servers: Readonly<Record<string, McpServer>>, values: SpawnRequest['mcpSecretEnv']) =>
+  Object.fromEntries(
+    Object.entries(servers).map(([name, server]) => {
+      if (!('command' in server) || server.secretEnv === undefined) return [name, server];
+      const { secretEnv: _, ...started } = server;
+      return [name, { ...started, env: { ...started.env, ...values?.[name] } }];
+    }),
+  ) satisfies Record<string, McpServer> as Record<string, McpServer>;
+
 /** `r` with the values its task's secrets have now, or the words it is refused in, naming what was not given. */
 type SecretsGiven = { kind: 'given'; request: SpawnRequest } | { kind: 'refused'; message: string };
 
 /**
- * `r` handed the values of the secrets its task names (`SpawnRequest.secretEnv`), asked of `secrets` now: a value `r` already carried is
- * dropped, never handed on. Refused where `secrets` does not give one.
+ * `r` handed the values of the secrets its task names (`SpawnRequest.secretEnv`) and its local servers name (`mcpSecretEnv`), asked of
+ * `secrets` now: a value `r` already carried is dropped, never handed on. Refused where `secrets` does not give one, naming each variable
+ * and its secret.
  * @param secrets What the engine gives, or none.
  * @param r The request of a session about to start or to be taken up.
  */
 export const secretsGiven = (secrets: Secrets | undefined, r: SpawnRequest) => {
-  const { secretEnv: _, ...request } = r;
-  const named = Object.entries(r.config?.secretEnv ?? {});
+  const { secretEnv: _, mcpSecretEnv: __, ...request } = r;
+  const own = Object.entries(r.config?.secretEnv ?? {}).map(([variable, secret]) => ({ variable, secret }));
+  const servers = serverSecretsOf(r.config?.mcp);
+  const named = [...own, ...servers];
   if (named.length === 0) return { kind: 'given', request } satisfies SecretsGiven;
   const task = r.resource?.[TASK_LABEL];
   if (task === undefined) {
@@ -46,16 +114,21 @@ export const secretsGiven = (secrets: Secrets | undefined, r: SpawnRequest) => {
       message: `${r.name} carries no task id to ask \`secrets\` for: spawn it through the engine.`,
     } satisfies SecretsGiven;
   }
-  const asked: SecretAsked[] = named.map(([variable, secret]) => ({ variable, secret, value: secrets?.(secret, task) }));
+  const asked: SecretAsked[] = named.map(({ variable, secret }) => ({ variable, secret, value: secrets?.(secret, task) }));
   const decided = secretEnvOf(asked);
   if (decided.kind === 'refused') {
+    const missing = asked.filter((a) => a.value === undefined).map((a) => `\`${a.variable}\` names the secret ${a.secret}`);
     return {
       kind: 'refused',
-      message: `${decided.unanswered.map((v) => `\`${v}\``).join(', ')} names a secret the engine gave no value for. Give \`Engine.layer\` a \`secrets\` that answers for it, or take \`secretEnv\` off the task.`,
+      message: `${missing.join(', ')}, which the engine gave no value for. Give \`Engine.layer\` a \`secrets\` that answers for it, or take \`secretEnv\` off the task.`,
     } satisfies SecretsGiven;
   }
-  const secretEnv = Object.fromEntries(decided.env.map((g) => [g.variable, g.value]));
-  return { kind: 'given', request: { ...request, secretEnv } } satisfies SecretsGiven;
+  const secretEnv = Object.fromEntries(decided.env.slice(0, own.length).map((g) => [g.variable, g.value]));
+  const valued = servers.map((one, n) => ({ ...one, value: decided.env[own.length + n]?.value ?? '' }));
+  return {
+    kind: 'given',
+    request: { ...request, ...(own.length > 0 && { secretEnv }), ...(servers.length > 0 && { mcpSecretEnv: byServer(valued) }) },
+  } satisfies SecretsGiven;
 };
 
 /**

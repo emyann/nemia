@@ -3,9 +3,7 @@
  */
 export { awaitedUses, awaitsSaid, stepAwaits, type SecretsStanding } from './awaited.ts';
 export {
-  ENGINE_SECRET,
   engineSecretOf,
-  REFERENCE_NAME,
   secretEnvOf,
   secretRefOf,
   secretRefWritten,
@@ -13,4 +11,4 @@ export {
   type EnvNamed,
   type SecretVariable,
 } from './reference.ts';
-export { stepUses, useLine, type StepNaming } from './step-uses.ts';
+export { stepUses, useLine } from './step-uses.ts';

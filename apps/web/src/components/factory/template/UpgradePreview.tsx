@@ -125,7 +125,7 @@ export function InstallsPart({ installs }: { installs: FactoryAddPlan['installs'
 export function PersonOnly() {
   return (
     <Body size="medium" component="p" data-person-only>
-      A person approves this: it runs code from a catalog nobody vouched for.
+      A person approves this: it runs code from a catalog nobody vouched for, or gives a role that sets Secrets.
     </Body>
   );
 }

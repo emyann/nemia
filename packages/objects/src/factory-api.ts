@@ -222,7 +222,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read, and made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
+    "Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read. It, and any template that brings a role that sets the factory's Secrets, is made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
   ),
   HttpApiEndpoint.get('export', '/api/factories/:name/export', {
     params: factoryParams,
@@ -304,10 +304,10 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     payload: FactoryAdoptWrite,
     query: { dryRun: dryRunQuery },
     success: [FactoryAdopted, FactoryAdoptPlan],
-    error: objectErrors,
+    error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    'Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan and its digest, a read.',
+    "Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan, what the template installs and its digest, a read. A takeover whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
   ),
   HttpApiEndpoint.post('upgrade', '/api/factories/:factory/upgrade', {
     params: factoryOwnParams,
@@ -845,5 +845,13 @@ export class ProgramsGroup extends HttpApiGroup.make('programs').add(
   }).annotate(
     OpenApi.Description,
     "Reads what one of a factory's programs printed, its standard output and error as one, a page at a time: the last lines of its latest start where no place is named, those before or after a position a page gave, or the last lines of an earlier start. A read takes at most 256 KiB, so a page of long lines holds fewer than it asked. The latest output is kept, a few MiB of each of the last five starts, and older output is deleted: a read of a place whose lines are gone answers the first ones kept, and gone says so. Answers ProgramLog. Invalid for a position given before the program's declaration or its factory changed, since what it printed until then is not kept.",
+  ),
+  HttpApiEndpoint.post('restart', '/api/namespaces/:namespace/programs/:name/restart', {
+    params: cardParams,
+    success: Program,
+    error: [...objectErrors, Forbidden],
+  }).annotate(
+    OpenApi.Description,
+    "Starts one of a factory's programs again: its process is asked to stop, and the daemon starts another within seconds of its end, with the values its Secrets hold then; one that is down is started too. What the earlier starts printed is no longer kept. A program that is to start already, or that waits, is left as it is. Answers the Program, whose status says where it stands. Conflict (reason SecretAwaited) where the program runs and a key of a Secret it names has no value, since it would stop and not start: it goes on running, and the remedy sets the key. Forbidden (reason Ungranted) for a program factories share, where the caller has no role over every factory: one process serves them all.",
   ),
 ) {}

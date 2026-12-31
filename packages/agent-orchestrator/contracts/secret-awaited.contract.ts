@@ -13,11 +13,11 @@ export type SecretKey = { readonly name: string; readonly key: string };
 /**
  * A place that names a key: the kind of what names it, its name, and the variable, or the header, the value is given as. `McpServer` is a
  * server the factory records or added from the library, by its name; `Step` a step of a workflow it offers, its command where it runs one,
- * by `<workflow>/<step>`; `Check` one check of such a step, by `<workflow>/<step>/<check>`. A kind that comes to name a Secret is a word
- * added here.
+ * by `<workflow>/<step>`; `Check` one check of such a step, by `<workflow>/<step>/<check>`; `Program` a program its template declares, by
+ * its name. A kind that comes to name a Secret is a word added here.
  */
 export type SecretUse = SecretKey & {
-  readonly by: { readonly kind: 'McpServer' | 'Step' | 'Check'; readonly name: string; readonly as: string };
+  readonly by: { readonly kind: 'McpServer' | 'Step' | 'Check' | 'Program'; readonly name: string; readonly as: string };
 };
 
 /** Whether `one` and `other` are one key of one Secret. */

@@ -5,8 +5,17 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { Event, Hire, LibraryAdd, Schedule, Subscription, Table, Trigger, Volume } from 'objects';
-import { eventTable, hireTable, libraryAddTable, scheduleTable, subscriptionTable, triggerTable, volumeTable } from './wiring-table.ts';
+import type { Event, Hire, LibraryAdd, Schedule, Secret, Subscription, Table, Trigger, Volume } from 'objects';
+import {
+  eventTable,
+  hireTable,
+  libraryAddTable,
+  scheduleTable,
+  secretTable,
+  subscriptionTable,
+  triggerTable,
+  volumeTable,
+} from './wiring-table.ts';
 
 const meta = (name: string) => ({ name, namespace: 'mill', creationTimestamp: '2026-11-01T00:00:00Z', resourceVersion: '1' });
 
@@ -57,6 +66,24 @@ test('a schedule prints its cron, next fire and last run, its brief cut at its f
   assert.equal(cell(table, 'Cron'), '0 9 * * 1');
   assert.equal(cell(table, 'Last run'), 'r-1 at 2026-11-01T09:00:00Z');
   assert.equal(cell(table, 'Brief'), 'Build it.');
+});
+
+test('a Secret prints its keys set and awaited, the programs among what names them, and who set them, never a value', () => {
+  const usedBy = [{ kind: 'Program', name: 'reader', as: 'TOKEN' }] as const;
+  const secret = {
+    apiVersion: 'nemia/v1',
+    kind: 'Secret',
+    metadata: meta('github'),
+    status: {
+      keys: [
+        { key: 'token', setAt: '2026-11-01T00:00:00Z', setBy: 'Program:mill/copier', usedBy },
+        { key: 'other', setAt: null, setBy: null, usedBy },
+      ],
+    },
+  } satisfies Secret;
+  const table = secretTable(page('SecretList', [secret]));
+  wellFormed(table, ['github']);
+  assert.deepEqual(table.rows[0]?.cells, ['github', 'token', 'other', 'reader', 'Program:mill/copier']);
 });
 
 test('a trigger prints when it fires and what it does now: a cards one its queue, a time one its next fire', () => {

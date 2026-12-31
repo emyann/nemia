@@ -156,7 +156,7 @@ export { CHECK_OUTPUT_WORDS } from './commands-reads.ts';
 export { INBOX_SORTS } from './inbox-sorts.ts';
 export { REPO_FILES_WORDS, REPO_LOG_WORDS, REPO_LINES_WORDS, REPO_SEARCH_WORDS, REPO_WORDS } from './commands-repo.ts';
 export { DAEMON_LOG_WORDS, DAEMON_WORDS } from './commands-daemon.ts';
-export { PROGRAM_WORDS, PROGRAMS_LOG_WORDS } from './commands-programs.ts';
+export { PROGRAM_WORDS, PROGRAMS_LOG_WORDS, PROGRAMS_RESTART_WORDS } from './commands-programs.ts';
 export { REST_WORDS } from './commands-rest.ts';
 export { LAST_TAKES, LOGS_WORDS, MEMORY_WORDS, RANGE_TAKES, SERIES_WORDS } from './commands-rest-reads.ts';
 export { SERVER_READ_WORDS, SERVER_WORDS } from './commands-rest-server.ts';

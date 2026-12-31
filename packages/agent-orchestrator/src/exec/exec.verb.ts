@@ -5,20 +5,21 @@
  * followed as it grows, then its end; a caller that goes has it stopped, and one that bounds how long it may wait to start is told what it
  * waited for once that is out. It is admitted ahead of every session that has not started (`EXEC_PRIORITY`), by what a check asks unless it
  * names its own amount, and may start in the memory lent to the checks. A person may give it a key of a Secret of the run's factory as a
- * variable (`env`): the task names the key alone, and the value is asked at its start. A verb: it asks the run's place, and files and reads
- * through the engine.
+ * variable (`env`), and a program one its own definition names now, which a person approved it to hold: the task names the key alone, and
+ * the value is asked at its start. A verb: it asks the run's place, and files and reads through the engine.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { memoryBytesOf, memoryQuantityRefusal } from 'agent-runtime/vocabulary';
 import { Clock, Effect, Option, Schema, Semaphore, Stream } from 'effect';
 import { SecretValueFrom, type ExecEnded, type ExecStreamName } from 'objects';
-import type { ExecRefusal } from '../../contracts/exec-refusal.contract.ts';
+import type { ExecNames, ExecRefusal } from '../../contracts/exec-refusal.contract.ts';
 import { CHECK_DEADLINE_SECONDS, CHECK_NICENESS } from '../check/index.ts';
 import { checkMounts, commandMount } from '../check/check-mounts/check-mounts.ts';
 import { CallerGiven } from '../caller/caller.model.ts';
 import { setting } from '../config/config.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { besideMounts } from '../filed/beside/beside.ts';
 import { admissionWords, type HeldBack } from '../list/list.ts';
 import { ENGINE_MOVED, writesPublished } from '../pace/pace.store.ts';
@@ -115,14 +116,15 @@ const reaches = Effect.fnUntraced(function* (home: string, run: Run, dir: string
 });
 
 /** The refusal `refused` of a command asked in `dir` of the run, `awaited` the keys it names with no value, with what to do next. */
-const refusalOf = (refused: ExecRefusal, run: Run, dir: string, names: boolean, awaited: readonly SecretKey[]) => {
+const refusalOf = (refused: ExecRefusal, run: Run, dir: string, names: ExecNames, awaited: readonly SecretKey[]) => {
   const at = { kind: 'Run', name: run.id } as const;
   if (refused === 'NotAllowed')
     return new Forbidden({
       details: { ...at, causes: [{ reason: 'NotAllowed' }] },
-      message: names
-        ? `Only a person gives a command a Secret, and only in their own name: ask in ${run.id} without --secret, or have a person ask it.`
-        : `Only a person, or a program of the factory ${runNamespace(run.factory)} whose role allows it, runs a command in ${run.id}: a session runs its own in its workspace.`,
+      message:
+        names === 'others'
+          ? `A command is given a Secret by a person, or by a program of the factory ${runNamespace(run.factory)} whose own definition names that key: name the key in the program's env:, in programs/<name>/program.yaml, ask in ${run.id} without --secret, or have a person ask it.`
+          : `Only a person, or a program of the factory ${runNamespace(run.factory)} whose role allows it, runs a command in ${run.id}: a session runs its own in its workspace.`,
     });
   if (refused === 'OutsideRun')
     return new Invalid({
@@ -166,6 +168,19 @@ const keysAwaited = Effect.fnUntraced(function* (factory: string, named: readonl
   return awaitedUses(yield* (yield* SecretDoor).secrets.keys(factory), uses) satisfies readonly SecretKey[];
 });
 
+/**
+ * Whose the keys `named` are: none is named, the program that asks names each in its definition as its factory holds it now, or some
+ * other. A program that acts for no factory of its own, or that its factory no longer declares, names none.
+ */
+const namesOf = Effect.fnUntraced(function* (caller: ExecInput['caller'], named: readonly SecretVariable[]) {
+  if (named.length === 0) return 'nothing' satisfies ExecNames;
+  if (caller.kind === 'user' || caller.holds !== 'program' || caller.factory === null) return 'others' satisfies ExecNames;
+  const programs = (yield* factoryOrNone(caller.factory))?.programs ?? {};
+  const own = Object.hasOwn(programs, caller.agent) ? secretsNamed(programs[caller.agent]?.env) : [];
+  const all = named.every((one) => own.some((held) => held.name === one.name && held.key === one.key));
+  return (all ? 'itsOwn' : 'others') satisfies ExecNames;
+});
+
 /** The command filed as the run's next one, once nothing refuses it, the engine woken: its task's id, asking `memory` of the machine. */
 const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memory: string) {
   const home = yield* StoreRoot;
@@ -174,17 +189,18 @@ const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memor
   const dir = resolved(given.workdir ?? run.workspace);
   const { views } = yield* asked('unfinished', e.unfinished());
   const named = secretsNamed(given.env);
-  const awaited = caller.kind === 'user' ? yield* keysAwaited(runNamespace(run.factory), named) : [];
+  const names = yield* namesOf(caller, named);
+  const awaited = caller.kind === 'user' || names === 'itsOwn' ? yield* keysAwaited(runNamespace(run.factory), named) : [];
   const refused = execRefusal({
     asker: caller.kind === 'user' ? 'person' : caller.holds === 'program' ? 'program' : 'other',
     ownFactory: caller.kind === 'agent' && caller.factory === runNamespace(run.factory),
     reached: yield* reaches(home, run, dir),
     busy: views.some((v) => (isExecTask(v.id) || isInstallTask(v.id)) && !v.state.settled && sameTree(resolved(v.state.cwd ?? ''), dir)),
     paused: pauseStands(home),
-    names: named.length > 0,
+    names,
     awaited: awaited.length > 0,
   });
-  if (refused !== null) return yield* Effect.fail(refusalOf(refused, run, dir, named.length > 0, awaited));
+  if (refused !== null) return yield* Effect.fail(refusalOf(refused, run, dir, names, awaited));
   const notes: string[] = [];
   const beside = yield* besideHeard({ run, notes }, { name: 'exec' }, dir);
   if (!beside)

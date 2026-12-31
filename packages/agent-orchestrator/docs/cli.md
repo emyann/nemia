@@ -599,8 +599,9 @@ nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <
   --memory-request: the memory it asks of the machine, which it waits for (1Gi); left out, what a
   check asks (WF_CHECK_MEMORY_REQUEST)
   --secret: a variable the line is given the value of a key of a Secret of the run's factory as
-  (GITHUB_TOKEN=github/token), as often as there are; for a person alone. The code it runs is the
-  run's branch's, and holds the value: give a token with few rights
+  (GITHUB_TOKEN=github/token), as often as there are. A person names any key, a program only those
+  its own env names. The code it runs is the run's branch's, and holds the value: give a token
+  with few rights
   It exits with the line's own code, 75 when it was not started in its --start-timeout, 124 when
   it was ended past its time, and 125 when it did not run to an end otherwise: refused, the
   daemon out of reach, stopped or killed.
@@ -738,7 +739,8 @@ that the template or a workflow it will offer declares, --set winning: the previ
 drops. A run in flight keeps the workflow frozen on its record. The store's RULES.md is no longer read: the preview prints the
 nemia factory words --rules line that writes it into the tree. Refused: a factory made from a template
 already (upgrade it), a card filed and not started or a schedule naming a workflow the
-template does not offer, and a base or tree already there that is not the render.
+template does not offer, and a base or tree already there that is not the render. The preview lists what the
+template installs; one with a role that sets the factory's Secrets is taken over only by a person.
 
 ```
 
@@ -834,7 +836,8 @@ nemia factory secret set <factory> <secret> <key> < <file>
   a key of a factory's Secret set, or replaced, to what stdin holds, one
   trailing line break left out: printf %s "$TOKEN" | nemia factory secret
   set <factory> <secret> <key>. No command reads it back; what waited for
-  it starts. A server, a step or a check names it in its env as
+  it starts, and a program that runs takes it at nemia programs restart. A
+  server, a step, a check or a program names it in its env as
   { valueFrom: { secretKeyRef: { name, key } } }
 ```
 
@@ -1388,6 +1391,18 @@ nemia programs log <factory> <program> [--attempt <n> | --before <position> | --
   what a factory's program printed, its last lines by default; --before or --from
   <position>: the lines before or after a page, as that page says it;
   --attempt <n>: the last lines of an earlier start; --limit <n>: that many
+```
+
+## nemia programs restart
+
+Start a factory's program again.
+
+```text wrap
+nemia programs restart <factory> <program>
+  start a factory's program again: the one that runs is stopped, and a new one
+  starts within seconds of its end, with the values its Secrets hold then. One that
+  is down starts too. What it printed before goes: read nemia programs log first.
+  One factories share starts again for all of them, so it takes a role over every one
 ```
 
 ## nemia proposals approve

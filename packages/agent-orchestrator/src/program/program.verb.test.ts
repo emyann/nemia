@@ -26,6 +26,7 @@ import { heldUrl, takeStore } from '../daemon/daemon.store.ts';
 import { ENGINE_MOVED, StoreWrites, storeWritesLayer } from '../pace/pace.store.ts';
 import { declaredPrograms, programsBeat, standingOf } from './program.verb.ts';
 import { programsKept } from './record.store.ts';
+import { secretFiles } from '../secret/secret.store.ts';
 
 const listed = (run: string, name = 'mill') =>
   ({
@@ -71,6 +72,7 @@ test('files one program-harness task for a declared program, long-lived, in the 
   assert.equal(SESSION_TOKEN in config.env, false, 'the token is named as a secret, never put in the environment the task journals');
   const token = sessionSecrets(root)(config.secretEnv[SESSION_TOKEN] ?? '', spec.id ?? '');
   assert.ok(token, 'the program is given its session token');
+  assert.deepEqual(Object.keys(config.secretEnv), [SESSION_TOKEN], 'one that names no Secret is filed with what it always was');
   const kept = await tokenRecord(token);
   assert.deepEqual([kept?.run, kept?.step, kept?.factory], [null, null, 'mill']);
   await beat(listed('node writer.ts'));
@@ -209,6 +211,67 @@ test('does not file again a program whose task the runtime settled, and forgets 
   assert.deepEqual(record(), [id]);
   await beat();
   assert.deepEqual(record(), [], 'the record forgets a settled task no factory declares');
+});
+
+/** The factory `mill` whose one program names the key `token` of the Secret `github`. */
+const naming = {
+  ...listed(''),
+  programs: {
+    reader: {
+      run: 'node reader.ts',
+      writes: [],
+      env: { GITHUB_TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } }, LEVEL: 'info' },
+    },
+  },
+} as FactoryListing;
+
+test('a program whose key has no value is not filed, and says what to type; it is filed with the key’s name once the value is set', async () => {
+  const { root, stand, beat } = world();
+  const standing = async () =>
+    (
+      await Effect.runPromise(
+        standingOf(engineOf(stand.layer), root, declaredPrograms([naming], root)).pipe(Effect.provide(StoreRoot.layer(root))),
+      )
+    ).get('mill')?.[0];
+  await beat(naming);
+  assert.equal(stand.specs.length, 0);
+  const waits = await standing();
+  assert.equal(waits?.phase, 'Waiting');
+  assert.match(waits?.message ?? '', /nemia factory secret set mill github token/);
+  secretFiles(root).secrets.set('mill', 'github', 'token', 'planted-value', new Date().toISOString());
+  await beat(naming);
+  assert.equal(stand.specs.length, 1);
+  const { env, secretEnv } = (stand.specs[0] ?? assert.fail()).config as Record<'env' | 'secretEnv', Record<string, string>>;
+  assert.deepEqual([env.LEVEL, secretEnv.GITHUB_TOKEN], ['info', 'secret/mill/github/token']);
+  assert.equal(JSON.stringify(stand.specs).includes('planted-value'), false);
+});
+
+test('a program settled since its key was removed is filed again once the key is set, and never after that by itself', async () => {
+  const { root, stand, beat } = world();
+  const { secrets } = secretFiles(root);
+  secrets.set('mill', 'github', 'token', 'first', '2026-12-31T00:00:00.000Z');
+  await beat(naming);
+  const id = stand.specs[0]?.id ?? '';
+  secrets.unset('mill', 'github', 'token');
+  await beat(naming);
+  assert.deepEqual([stand.specs.length, stand.stopped], [1, []], 'one that runs goes on');
+  stand.settle(id, 'failed');
+  await beat(naming);
+  await beat(naming);
+  assert.equal(stand.specs.length, 1, 'and is not started while the key has no value');
+  const { state } = await Effect.runPromise(engineOf(stand.layer).view(id));
+  const settled = state.attempts.at(-1)?.endedAt ?? state.attempts.at(-1)?.startedAt ?? state.filedAt ?? '';
+  secrets.set('mill', 'github', 'token', 'second', new Date(Date.parse(settled) + 1).toISOString());
+  await beat(naming);
+  assert.deepEqual(
+    stand.specs.map((spec) => spec.id),
+    [id, id],
+  );
+  await beat(naming);
+  assert.equal(stand.specs.length, 2, 'the beat after it files nothing');
+  stand.settle(id, 'failed');
+  await beat(naming);
+  assert.equal(stand.specs.length, 2, 'one that then ended by itself, its value older than its end, is not filed again');
 });
 
 test('files again, once, under its own id, a program that was stopped on request and is declared again, by a daemon that kept no record of it', async () => {

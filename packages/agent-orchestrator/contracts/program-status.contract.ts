@@ -1,9 +1,11 @@
 /**
  * Where a factory's program stands, as `nemia get programs` and the board read it (agent-orchestrator, src/program/program.ts,
  * `programStatus`), off the program's task as the engine holds it: Pending before it is filed, Waiting while the runtime has not
- * admitted its first turn (its view's `admission`, with why: a slot, memory, or the store paused), Running once its turn is admitted and
- * for as long as the runtime keeps it (its restarts and back-off included), and Down once the runtime settled it. As a Pod's phase is
- * Pending with its PodScheduled condition saying Unschedulable and why, never Running, until the scheduler places it.
+ * admitted its first turn (its view's `admission`, with why: a slot, memory, or the store paused) or once a stop was asked of it, since the
+ * controller files it again when it ends (a restart), Running once its turn is admitted and for as long as the runtime keeps it (its
+ * restarts and back-off included), and Down once the runtime settled it with no stop asked. A program the engine holds no live task of
+ * and that names a key with no value is said Waiting by the caller, which reads the Secrets, over what is answered here. As a Pod's phase
+ * is Pending with its PodScheduled condition saying Unschedulable and why, never Running, until the scheduler places it.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { Program } from 'objects';
@@ -32,6 +34,9 @@ const filed = (held: ProgramHeld | undefined) => held !== undefined && held.file
 /** Whether the runtime settled the program's task. */
 const settled = (held: ProgramHeld | undefined) => held !== undefined && held.settled !== null;
 
+/** Whether a stop was asked of the program's task, which the controller answers by filing it again once it ended. */
+const startsAgain = (held: ProgramHeld | undefined) => held !== undefined && held.stopRequested === true;
+
 /** Whether the runtime has not yet started the program's turn it holds queued: waiting for its word, or given it and not started. */
 const notAdmitted = (held: ProgramHeld | undefined) => held !== undefined && held.admission !== undefined;
 
@@ -45,21 +50,29 @@ const programStatusSpec = spec<(held: ProgramHeld | undefined, id: string) => Pr
         (output.phase !== 'Pending' || (output.restarts === 0 && output.since === undefined && output.message === undefined)),
     },
     downExactlyWhereSettled: {
-      description: 'A filed program is Down exactly where the runtime settled its task, and says how it runs again',
+      description: 'A filed program is Down exactly where the runtime settled its task with no stop asked, and says how it runs again',
       condition: ({ input: [held], output }) =>
-        (output.phase === 'Down') === (filed(held) && settled(held)) && (output.phase !== 'Down' || output.message !== undefined),
+        (output.phase === 'Down') === (filed(held) && settled(held) && !startsAgain(held)) &&
+        (output.phase !== 'Down' || output.message !== undefined),
     },
-    waitingExactlyWhereNotAdmitted: {
+    waitingExactlyWhereItIsToStart: {
       description:
-        'A filed program the runtime has not settled is Waiting exactly where its turn is not admitted and started yet, since it was filed, and says why',
+        'A filed program is Waiting exactly where a stop was asked of it, so it starts again, or where its turn is not admitted and started yet, and says why',
       condition: ({ input: [held], output }) =>
-        (output.phase === 'Waiting') === (filed(held) && !settled(held) && notAdmitted(held)) &&
-        (output.phase !== 'Waiting' || (output.message !== undefined && output.since === held?.filedAt)),
+        (output.phase === 'Waiting') === (filed(held) && (startsAgain(held) || (!settled(held) && notAdmitted(held)))) &&
+        (output.phase !== 'Waiting' || output.message !== undefined),
+    },
+    waitingSinceItWasFiled: {
+      description: 'One that waits to be admitted waits since it was filed; one that starts again says no time, since nothing kept it',
+      condition: ({ input: [held], output }) =>
+        output.phase !== 'Waiting' || output.since === (startsAgain(held) ? undefined : held?.filedAt),
     },
     runningNeverWhileNotAdmitted: {
-      description: 'A program is never Running while its task waits to be admitted, and a Running one says nothing to do',
+      description:
+        'A program is never Running while its task waits to be admitted or was asked to stop, and a Running one says nothing to do',
       condition: ({ input: [held], output }) =>
-        output.phase !== 'Running' || (!notAdmitted(held) && filed(held) && !settled(held) && output.message === undefined),
+        output.phase !== 'Running' ||
+        (!notAdmitted(held) && !startsAgain(held) && filed(held) && !settled(held) && output.message === undefined),
     },
     restartsAreTheAttemptsAfterTheFirst: {
       description: "A filed program's restarts are its task's attempts after the first",

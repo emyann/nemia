@@ -866,7 +866,7 @@ export const RunExec = Schema.Struct({
   env: Schema.optionalKey(
     Schema.Record(Schema.String, SecretValueFrom).annotate({
       description:
-        "The variables it is given from the Secrets of the run's factory, by name: the code it runs, which is the run's branch's, holds each value. A person alone names one. None where not given.",
+        "The variables it is given from the Secrets of the run's factory, by name: the code it runs, which is the run's branch's, holds each value. A person names any, and a program only the keys its own definition names. None where not given.",
     }),
   ),
 }).annotate({ identifier: 'RunExec' });

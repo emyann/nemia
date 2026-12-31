@@ -28,7 +28,7 @@ export const withUpgradeCaller =
 /**
  * Refuses the filing of what is a person's alone where an agent's session files it, `Forbidden`, `PersonOnly`; a token refused is refused
  * `Conflict`. Reads no caller where `personOnly` is false.
- * @param personOnly Whether what is filed is a person's alone (`personAskedOf`).
+ * @param personOnly Whether what is filed is a person's alone (`movesPersonOnly`).
  * @param factory The factory, named in a refusal.
  * @param notDone What a refusal says was not done.
  */
@@ -47,7 +47,7 @@ export const filedByAPerson = Effect.fn('filedByAPerson')(function* (personOnly:
   if (verdict.kind === 'refused')
     return yield* Effect.fail(
       new Forbidden({
-        message: `this takes code to run from a catalog nobody vouched for, so only a person files it, not an agent's session. ${notDone}`,
+        message: `this takes code to run from a catalog nobody vouched for, or a role that sets the factory's Secrets, so only a person files it, not an agent's session. ${notDone}`,
         details: { kind: 'Factory', name: factory, causes: [{ reason: 'PersonOnly' }], remedies: personFixes() },
       }),
     );

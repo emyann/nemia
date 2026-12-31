@@ -96,6 +96,7 @@ describe("under this machine's context a person makes a factory from a template'
     const plan = await out(['factory', 'adopt', 'plain', '--template', './press', '--dry-run']);
     assert.match(plan, /^plain: taken over by the template, in place/m);
     assert.match(plan, /^settings dropped: budgte$/m);
+    assert.match(plan, /^changes: .*press\/draft/m);
     const digest = /^plan: (sha256:\S+)$/m.exec(plan)?.[1] ?? assert.fail(plan);
     const adopted = await out(['factory', 'adopt', 'plain', '--template', './press', '--plan', digest]);
     assert.match(adopted, /^plain: taken over by .* at 0\.1\.0$/m);

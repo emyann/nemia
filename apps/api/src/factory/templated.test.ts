@@ -570,6 +570,35 @@ describe("an agent's session is refused what only a person files, whatever its r
     await answered(send('POST', '/api/factories', { ...made, plan: plan.digest }));
     assert.notEqual(fileOf('wildadd'), null);
   });
+
+  test('a hand-made factory taken over by a template that sets its Secrets: the plan lists what does, the agent is refused, the person takes it over', async () => {
+    const at = template(scratch('nemia-api-templated-setting-'), 'press');
+    const resource = (kind: string, name: string, spec: unknown) =>
+      JSON.stringify({ apiVersion: 'nemia.dev/v1alpha1', kind, metadata: { name }, spec });
+    write(path.join(at, 'programs', 'sync', 'program.yaml'), resource('Program', 'sync', { run: 'node sync.mjs' }));
+    const rules = [{ resources: ['secrets/keys'], resourceNames: ['github'], verbs: ['update'] }];
+    write(path.join(at, 'roles', 'sync', 'role.yaml'), resource('Role', 'sync', { rules }));
+    const bound = { roleRef: { kind: 'Role', name: 'sync' }, subjects: [{ kind: 'Program', name: 'sync' }] };
+    write(path.join(at, 'rolebindings', 'sync', 'rolebinding.yaml'), resource('RoleBinding', 'sync', bound));
+    await answered(send('POST', '/api/factories', { name: 'byhand', volumes: [`${repo}:rw`], noTrust: true }));
+    const taken = { template: await given(at) };
+    const plan = await answered<FactoryPreview>(send('POST', '/api/factories/byhand/adopt?dryRun=All', taken));
+    if (plan.kind !== 'adopt') return assert.fail(plan.kind);
+    assert.equal(plan.personOnly, true);
+    assert.deepEqual(plan.installs?.roles, ['rolebinding sync: sets Secrets', 'role sync: sets Secrets']);
+    assert.deepEqual(plan.installs?.runs, ['the program sync']);
+    const asked = () =>
+      app().request('/api/factories/byhand/adopt', {
+        method: 'POST',
+        headers: { ...json, authorization: `Bearer ${session('t-person-only-adopt')}` },
+        body: JSON.stringify({ ...taken, plan: plan.digest }),
+      });
+    await refused('byhand', asked, 403);
+    const body = (await (await asked()).json()) as { details?: { causes?: { reason?: string }[] } };
+    assert.equal(body.details?.causes?.[0]?.reason, 'PersonOnly');
+    await answered<FactoryAdopted>(send('POST', '/api/factories/byhand/adopt', { ...taken, plan: plan.digest }));
+    assert.equal(JSON.parse(fileOf('byhand') ?? '{}').template.version, '0.1.0');
+  });
 });
 
 test("a catalog's template and its documents are read by its name and catalog, at its catalog's revision, and the list holds none", async () => {

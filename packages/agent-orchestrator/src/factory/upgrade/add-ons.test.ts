@@ -935,6 +935,69 @@ const asAgent = (args: Args) =>
     { e: engineOf(stood().layer), place: stand().place, env: ENV },
   );
 
+/** The package in `dir` with a program that sets the one Secret its role names. */
+const settingSecrets = (dir: string) => {
+  const put = (kind: string, at: string, name: string, spec: unknown) => {
+    fs.mkdirSync(path.join(dir, path.dirname(at)), { recursive: true });
+    fs.writeFileSync(path.join(dir, at), stringify({ apiVersion: 'nemia.dev/v1alpha1', kind, metadata: { name }, spec }));
+  };
+  put('Program', 'programs/sync/program.yaml', 'sync', { run: 'node sync.mjs' });
+  put('Role', 'roles/sync/role.yaml', 'sync', { rules: [{ resources: ['secrets/keys'], resourceNames: ['github'], verbs: ['update'] }] });
+  put('RoleBinding', 'rolebindings/sync/rolebinding.yaml', 'sync', {
+    roleRef: { kind: 'Role', name: 'sync' },
+    subjects: [{ kind: 'Program', name: 'sync' }],
+  });
+  return dir;
+};
+
+describe("a role that sets the factory's Secrets", () => {
+  test("REFUSED: a template's upgrade that brings one, and no plan: a person sees what sets them, then files it", async () => {
+    const dir = await made('grown');
+    released(settingSecrets(dir), { version: '2.0.0' });
+    await assert.rejects(
+      factory('upgrade', 'grown', '--to', '2.0.0'),
+      refusedFor('Invalid', undefined, { kind: 'Factory', name: 'grown' }),
+    );
+    assert.equal(templated('grown').template.version, '0.1.0');
+    const plan = (await factory('upgrade', 'grown', '--to', '2.0.0', '--dry-run')) as Plan & {
+      next: { line: string };
+      installs?: { roles: string[] };
+    };
+    assert.deepEqual(plan.installs?.roles, ['rolebinding sync: sets Secrets', 'role sync: sets Secrets']);
+    assert.ok(plan.next.line.includes(plan.next.digest), 'the line that files it carries its plan');
+    await factory('upgrade', 'grown', '--to', '2.0.0', '--plan', plan.next.digest);
+    assert.equal(templated('grown').template.version, '2.0.0');
+  });
+  test("REFUSED: a factory made from a template of the person's own that brings one, and no plan", async () => {
+    const dir = settingSecrets(await made('first'));
+    const repo = scratch('wf-add-ons-repo-');
+    stand().world.repository(repo, {});
+    stand().world.commit(repo, 'base');
+    const add = ['add', 'second', '--template', dir, '--volume', `${repo}:rw`];
+    await assert.rejects(factory(...add), refusedFor('Invalid', undefined, { kind: 'Factory', name: 'second' }));
+    assert.equal(factoryText(ROOT, 'second'), undefined);
+    const plan = (await factory(...add, '--dry-run')) as { digest: string; line: string; installs: { roles: string[] } };
+    assert.deepEqual(plan.installs.roles, ['rolebinding sync: sets Secrets', 'role sync: sets Secrets']);
+    assert.ok(plan.line.includes(plan.digest), 'the line that makes it carries its plan');
+    await factory(...add, '--plan', plan.digest);
+    assert.equal(templated('second').template.version, '0.1.0');
+  });
+  test("is a person's to attach with an add-on, wherever it comes from: the plan says what sets them, and an agent's session is refused", async () => {
+    await made('syncing');
+    const dir = settingSecrets(audit());
+    const plan = (await factory('upgrade', 'syncing', '--add-on', dir, '--dry-run')) as Plan & {
+      personOnly?: true;
+      installs?: { roles: string[] };
+    };
+    assert.equal(plan.personOnly, true);
+    assert.deepEqual(plan.installs?.roles, ['rolebinding sync: sets Secrets', 'role sync: sets Secrets']);
+    await assert.rejects(asAgent({ factory: 'syncing', addOns: [dir], plan: plan.next.digest }), personOnly);
+    assert.equal(templated('syncing').template.addOns, undefined, 'an agent attaches nothing');
+    await factory('upgrade', 'syncing', '--add-on', dir, '--plan', plan.next.digest);
+    assert.equal(templated('syncing').template.addOns?.length, 1);
+  });
+});
+
 describe('an add-on that runs code from a catalog nobody vouched for', () => {
   test("is a person's to attach: the plan says so, and an agent's session is refused", async () => {
     await made('vaulted');

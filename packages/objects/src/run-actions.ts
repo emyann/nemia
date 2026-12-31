@@ -79,7 +79,7 @@ export type RunInput = typeof RunInput.Type;
 /**
  * What a start takes beside its workflow and brief, a brief's and a card's alike: each step's model for this run alone (`models`, step
  * to model, as `--model <step>=<model>` gives it), the steps gated (`gates`), and the
- * files handed to its steps (`inputs`). A `noWorktree` sent here is refused: a run it would start in the repository's own checkout would
+ * files handed to its steps (`inputs`). A `noWorktree` sent here is refused: a run it would start in the repository itself would
  * be given worktrees with no word said.
  */
 export const startExtras = {

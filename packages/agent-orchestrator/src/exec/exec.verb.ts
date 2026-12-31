@@ -75,7 +75,7 @@ const resolved = (p: string) => {
   }
 };
 
-/** What a system says of a write its wall refused, in the words C gives `EROFS`. */
+/** What a system says of a write to a folder mounted to read. */
 const READ_ONLY = /read-only file system/i;
 
 /** Whether `dir` is the checkout of the run's repository, or a folder of it. */

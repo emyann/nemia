@@ -80,6 +80,56 @@ export const ToldAhead: StoryObj<typeof SessionOwn> = {
   },
 };
 
+/** The change of its factory's rules, as the session is told it. */
+const RULES_CHANGED = [
+  'The rules of the factory bakery changed while you work. A line marked `-` no longer holds, a line marked `+` holds from now on, and the rest stand as you were given them. Go on with your work under them: this asks for no answer.',
+  '',
+  '```diff',
+  '@@ -4,3 +4,3 @@',
+  ' - Weigh the flour before the water.',
+  '-- Leave the oven at 220 degrees.',
+  '+- Leave the oven at 240 degrees until the crust turns, then bring it down to 200 for the rest of the bake.',
+  ' - Label each tray with its hour.',
+  '```',
+].join('\n');
+
+/** What its factory told it, at the left under the factory's word, as wide as the talk gives. */
+export const ToldByFactory: StoryObj<typeof SessionOwn> = {
+  args: {
+    own: {
+      what: 'told',
+      at: '2026-10-15T17:40:00.000Z',
+      attempt: 1,
+      text: RULES_CHANGED,
+      arrived: null,
+      who: { kind: 'factory' },
+      stands: 'running',
+      justSent: false,
+    },
+  },
+  render: (args) => (
+    <div style={{ ...PANEL, width: 900 }}>
+      <SessionOwn {...args} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByText(/Factory, while it ran/)).toBeVisible();
+    await expect(canvas.queryByText(/You said/)).toBeNull();
+    const panel = canvasElement.querySelector('[data-session-message="told-factory"]')!.parentElement!;
+    await expect(panel.scrollWidth).toBe(panel.clientWidth);
+  },
+};
+
+/** The same in a narrow column: its lines wrap, and nothing is wider than the talk. */
+export const ToldByFactoryNarrow: StoryObj<typeof SessionOwn> = {
+  ...ToldByFactory,
+  render: (args) => (
+    <div style={{ ...PANEL, width: 360 }}>
+      <SessionOwn {...args} />
+    </div>
+  ),
+};
+
 /** Where the step's page is, at what it said. */
 const SAID_AT = '/runs/r-1/steps/implement?chip=report';
 

@@ -1,6 +1,7 @@
 /**
- * What the store keeps that no row names (agent-orchestrator, src/store-files/strays.ts; no code yet): which names of the store may be
- * one (`strayPlaceOf`), and what the sweep does with one, from what was found and when (`strayFate`). The first finding is a row
+ * What the store keeps that no row names (agent-orchestrator, src/store-files/strays.ts): which names of the store may be one
+ * (`strayPlaceOf`), whether the clock may take those of a sweep or a person alone (`strayBound`), and what the sweep does with one, from
+ * what was found and when (`strayFate`). The first finding is a row
  * (`src/store-files/strays.store.ts`), so a restart starts no clock again, and each sweep reads the rows and the disk afresh: a removal
  * cut short is finished by the next, and bytes that get their row meanwhile are let be. The laws speak of the answer, never of how the
  * store is read.
@@ -72,6 +73,9 @@ const strayPlaceOfSpec = spec<(met: StrayMet) => Walked | null>({
 });
 export type StrayPlaceOf = Implementation<typeof strayPlaceOfSpec>;
 
+/** Whether `n` is a whole number well inside what a double holds exactly, as a time in milliseconds or a count of bytes is. */
+const aTime = (n: number) => Number.isInteger(n) && n >= 0 && n <= 2 ** 50;
+
 /**
  * Whose the bytes are, as the rows say when asked: a row names them (`Row`); none does (`Nobody`); or it cannot be said yet (`Unsure`), as
  * while their run is in play or its files were not listed, or while the rows or a journal did not read.
@@ -81,23 +85,52 @@ export type StrayOwner = 'Row' | 'Nobody' | 'Unsure';
 /** What is known of the bytes now: if they are there, whose they are, and if they hold a git checkout, whose work may be unsaved. */
 export type StraySeen = { readonly there: boolean; readonly owner: StrayOwner; readonly checkout: boolean };
 
-/** The row of a finding: when a sweep first found the bytes with no row, in milliseconds, and whether their removal has begun. */
-export type StrayHeld = { readonly foundMs: number; readonly removing: boolean };
+/**
+ * The row of a finding: when a sweep found the bytes with no row and said on the feed when they go, in milliseconds; whether they wait on a
+ * person instead, as the feed then said; and whether their removal has begun, by the clock or on a person's word.
+ */
+export type StrayHeld = { readonly foundMs: number; readonly waits: boolean; readonly removing: boolean };
+
+/** Who lets the strays of a sweep go: the clock, or a person alone where they are more than a clock may take (`strayBound`). */
+export type StrayBy = 'Clock' | 'Person';
+
+/** What the strays of one sweep come to: how many are whole run folders, and the bytes of all of them that could go. */
+export type StraysMet = { readonly runFolders: number; readonly bytes: number };
+
+const strayBoundSpec = spec<(met: StraysMet, most: number) => StrayBy>({
+  requires: ({ input: [met, most] }) => aTime(met.runFolders) && aTime(met.bytes) && aTime(most),
+  ensures: {
+    aWholeRunFolderWaitsOnAPerson: {
+      description: 'Where a whole run folder is among the strays, none goes by the clock: the database may be older than the files',
+      condition: ({ input: [met], output }) => met.runFolders === 0 || output === 'Person',
+    },
+    moreThanTheMostWaitsOnAPerson: {
+      description: 'Strays that hold more than the most a clock may take wait on a person',
+      condition: ({ input: [met, most], output }) => met.bytes <= most || output === 'Person',
+    },
+    anyOthersGoByTheClock: {
+      description: 'Strays with no whole run folder, that hold no more than that, go by the clock',
+      condition: ({ input: [met, most], output }) => !(met.runFolders === 0 && met.bytes <= most) || output === 'Clock',
+    },
+  },
+});
+export type StrayBound = Implementation<typeof strayBoundSpec>;
 
 /**
- * What the sweep does: nothing (`leave`); keeps the first finding as a row (`find`); takes that row away, the bytes having a row of their
- * own or having gone by another hand (`forget`); removes the bytes (`remove`); or says removed what a removal of its own took (`say`).
+ * What the sweep does: nothing (`leave`); keeps the finding as a row and says when it goes (`find`); keeps it as one that waits on a person,
+ * and says so (`wait`); takes that row away, the bytes having a row of their own or having gone by another hand (`forget`); removes the
+ * bytes (`remove`); or says removed what a removal of its own took (`say`).
  */
-export type StrayFate = 'leave' | 'find' | 'forget' | 'remove' | 'say';
+export type StrayFate = 'leave' | 'find' | 'wait' | 'forget' | 'remove' | 'say';
 
-/** Whether `n` is a whole number of milliseconds well inside what a double holds exactly. */
-const aTime = (n: number) => Number.isInteger(n) && n >= 0 && n <= 2 ** 50;
+/** Whether bytes that are there and no row names are a person's to let go: a git checkout, or strays past the clock's bound. */
+const isAPersons = (seen: StraySeen, by: StrayBy) => seen.checkout || by === 'Person';
 
-/** Whether the time of a finding is up: `keptFor` has passed since it, or its removal began and was cut short. */
-const isDue = (held: StrayHeld, now: number, keptFor: number) => held.removing || now - held.foundMs >= keptFor;
+/** Whether bytes are there that no row names. */
+const isStray = (seen: StraySeen) => seen.there && seen.owner === 'Nobody';
 
-const strayFateSpec = spec<(seen: StraySeen, held: StrayHeld | null, now: number, keptFor: number) => StrayFate>({
-  requires: ({ input: [, held, now, keptFor] }) =>
+const strayFateSpec = spec<(seen: StraySeen, held: StrayHeld | null, by: StrayBy, now: number, keptFor: number) => StrayFate>({
+  requires: ({ input: [, held, , now, keptFor] }) =>
     (held === null || aTime(held.foundMs)) && aTime(now) && Number.isInteger(keptFor) && keptFor > 0 && keptFor <= 2 ** 40,
   ensures: {
     nothingWithARowIsRemoved: {
@@ -112,20 +145,40 @@ const strayFateSpec = spec<(seen: StraySeen, held: StrayHeld | null, now: number
       description: 'What holds a git checkout is never removed: nothing says whose unsaved work is in it',
       condition: ({ input: [seen], output }) => !seen.checkout || output !== 'remove',
     },
+    noClockTakesWhatIsAPersons: {
+      description: 'Where the strays wait on a person, no time that passes removes one: only a removal already begun is finished',
+      condition: ({ input: [, held, by], output }) => by !== 'Person' || output !== 'remove' || (held !== null && held.removing),
+    },
+    nothingIsRemovedUnsaid: {
+      description: 'What the clock removes was said on the feed, with when it goes, at least the whole time before',
+      condition: ({ input: [, held, , now, keptFor], output }) =>
+        output !== 'remove' || (held !== null && (held.removing || (!held.waits && now - held.foundMs >= keptFor))),
+    },
     aFirstFindingIsKept: {
-      description: 'Bytes no row names, found for the first time, are kept as a finding and stay',
-      condition: ({ input: [seen, held], output }) => !(seen.there && seen.owner === 'Nobody' && held === null) || output === 'find',
+      description: 'Bytes no row names, found for the first time, are kept as a finding and stay, for the clock or for a person',
+      condition: ({ input: [seen, held, by], output }) =>
+        !(isStray(seen) && held === null) || output === (isAPersons(seen, by) ? 'wait' : 'find'),
     },
-    aFindingWaitsItsTime: {
-      description: 'Bytes no row names stay until their time is up, counted from the first finding',
-      condition: ({ input: [seen, held, now, keptFor], output }) =>
-        !(seen.there && seen.owner === 'Nobody' && held !== null && !isDue(held, now, keptFor)) || output === 'leave',
+    whatIsAPersonsWaits: {
+      description: 'A finding that becomes a person’s to let go is said so once, and then left',
+      condition: ({ input: [seen, held, by], output }) =>
+        !(isStray(seen) && held !== null && !held.removing && isAPersons(seen, by)) || output === (held.waits ? 'leave' : 'wait'),
     },
-    pastItsTimeItGoes: {
-      description: 'Bytes no row names whose time is up are removed, but a checkout, which is left',
-      condition: ({ input: [seen, held, now, keptFor], output }) =>
-        !(seen.there && seen.owner === 'Nobody' && held !== null && isDue(held, now, keptFor)) ||
-        output === (seen.checkout ? 'leave' : 'remove'),
+    aWaitThatEndsStartsTheTimeAgain: {
+      description: 'A finding that waited on a person and no longer has to is found again, its whole time before it',
+      condition: ({ input: [seen, held, by], output }) =>
+        !(isStray(seen) && held !== null && !held.removing && held.waits && !isAPersons(seen, by)) || output === 'find',
+    },
+    aFindingWaitsItsTimeThenGoes: {
+      description: 'Bytes the clock may take stay until their time is up, counted from the finding, and are then removed',
+      condition: ({ input: [seen, held, by, now, keptFor], output }) =>
+        !(isStray(seen) && held !== null && !held.removing && !held.waits && !isAPersons(seen, by)) ||
+        output === (now - held.foundMs >= keptFor ? 'remove' : 'leave'),
+    },
+    aRemovalBegunIsFinished: {
+      description: 'A removal begun, by the clock or on a person’s word, is finished, but of a checkout, which is left',
+      condition: ({ input: [seen, held], output }) =>
+        !(isStray(seen) && held !== null && held.removing) || output === (seen.checkout ? 'leave' : 'remove'),
     },
     aRowEndsTheFinding: {
       description: 'Bytes that have a row now lose their finding, and bytes that always had one are left',

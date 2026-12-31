@@ -18,7 +18,7 @@ import { engineOf, trustedFolder } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import { frozenKey, HOME_CONVERTED_KEY } from '../src/frozen/frozen-keys.ts';
-import { formerHomeOf } from '../src/frozen/former.store.ts';
+import { formerHomeOf } from '../src/store-files/paths.store.ts';
 import { runHomeAt } from '../src/frozen/frozen.store.ts';
 import { workflowFilesDigest, workflowFilesOf } from '../src/frozen/files.store.ts';
 import { harnessFolderOf } from '../src/factory/harness-folder/harness-folder.ts';

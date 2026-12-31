@@ -4,16 +4,15 @@
  * workflow share one decoded array. The memo holds at most `FROZEN_STEPS_BYTES`: a cap on what its entries hold of their own, the long
  * texts the process shares left to their table, and a higher one on their texts whole; the least recently read is let go and read again.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Schema } from 'effect';
 import { FrozenStepSchema } from '../folder/frozen-step.model.ts';
 import { asNamed, nodesAsNamed, orderSteps } from '../workflow.ts';
-import { frozenDir } from '../store-files/paths.store.ts';
 import { processTexts, SHARED_TEXT_MIN } from '../shared-text/shared-text.ts';
 import { heldBytes, ownBytes } from './bounded.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { WorkflowFile } from './files.store.ts';
+import { frozenText } from '../store-files/frozen-files.store.ts';
 
 /** The one file of a frozen folder of steps. */
 export const STEPS_FILE = 'steps.json';
@@ -60,7 +59,7 @@ export const frozenStepsMemo = (caps: FrozenStepsCaps) => {
       remembered.set(key, known);
       return known.steps;
     }
-    const text = fs.readFileSync(path.join(frozenDir(home, hex), STEPS_FILE), 'utf8');
+    const text = frozenText(home, hex, STEPS_FILE);
     let shared = 0;
     const frozen = decode(
       JSON.parse(text, (name, value: unknown) => {

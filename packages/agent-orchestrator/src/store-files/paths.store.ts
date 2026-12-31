@@ -224,6 +224,16 @@ export const keptBeside = (home: string, id: string) => {
   return entries === 0 ? undefined : ({ entries, at: kept } satisfies Beside);
 };
 /**
+ * The run's own copy of its factory's home under `runs/<id>/home`, and with `hex` the one copy under that digest (`Run.homeFiles`): the
+ * folder each local session of a run started before the home was kept in the store starts in.
+ * @param home The store's root.
+ * @param id The run's id.
+ * @param hex The digest of one copy, or undefined for the folder of every copy.
+ */
+export const formerHomeOf = (home: string, id: string, hex?: string) =>
+  path.join(runsDir(home), id, 'home', ...(hex === undefined ? [] : [hex]));
+
+/**
  * The names of the files in the store's folder of checks; throws as the folder's read does.
  * @param home The store's root folder.
  */

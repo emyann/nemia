@@ -53,6 +53,7 @@ type How = {
   deadline?: number;
   endedAt?: string;
   attempts?: TestEnd[];
+  offered?: string[];
 };
 
 /**
@@ -72,6 +73,7 @@ function ran(taskId: string, how: How) {
       cwd: ROOT,
       harness: check ? 'check' : 'claude',
       ...(how.deadline === undefined ? {} : { deadlineSeconds: how.deadline }),
+      ...(how.offered === undefined ? {} : { enabledSkills: how.offered }),
     }),
   );
   const task = b.tasks.get(taskId);
@@ -306,6 +308,36 @@ describe('`nemia stats` over a store: the numbers it answers and the words it pr
       'both tries touched apps/web and one loaded change-the-board; shadcn declares no path; a skill named with its folder, frozen and loaded as `y`, is counted as its line writes it',
     );
   });
+});
+
+test('a skill offered is weighed off its frozen copy, else off the copy the repository holds, and has no weight where neither does', async (t) => {
+  plantedFor(t);
+  const day = '2026-09-15';
+  const repo = fs.mkdtempSync(path.join(ROOT, 'offered-'));
+  planted.push(repo);
+  const beside = path.join(repo, '.claude', 'skills', 'beside');
+  fs.mkdirSync(beside, { recursive: true });
+  fs.writeFileSync(path.join(beside, 'SKILL.md'), '---\nname: beside\ndescription: A skill the repository holds.\n---\nDo it.\n');
+  ran('offered-build', {
+    from: 1,
+    to: 1,
+    day,
+    offered: ['kept', 'beside', 'nowhere'],
+    attempts: [{ skills: ['kept', 'beside', 'nowhere'] }],
+  });
+  writeRun(
+    'offered',
+    [{ name: 'build', kind: 'step' as const, after: [], body: 'Build it.', agent: { ...agent('planner'), skills: ['kept'] } }],
+    { build: { taskId: 'offered-build' } },
+    { factory: 'offered', repo, workspace: repo, createdAt: `${day}T00:00:00.000Z` },
+  );
+  rendered('offered', 'build', 'planner', 'kept');
+  const step = (await answered(['--factory', 'offered', '--from', day, '--to', day])).all.steps.find((r) => r.step === 'build');
+  assert.deepEqual(step?.skills.map((s) => [s.skill, s.listed !== null]).sort(), [
+    ['beside', true],
+    ['kept', true],
+    ['nowhere', false],
+  ]);
 });
 
 const DENIED_DAY = '2026-09-26';

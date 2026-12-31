@@ -10,7 +10,6 @@
  * alone. Once a scan leaves nothing waiting the row `home` of the `conversions` table is written, and every process after reads that
  * one row and nothing more.
  */
-import fs from 'node:fs';
 import { Effect } from 'effect';
 import type { TaskView } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -22,9 +21,8 @@ import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { runOver } from '../run-ending/run-ending.ts';
 import { untrustRunHome } from '../trust/home.verb.ts';
 import { homeConversionOf, HOME_CONVERTED_KEY, runAtWork } from './frozen-keys.ts';
-import { formerHomeMovedAside, formerHomeOf, formerHomeRunsOf } from './former.store.ts';
+import { formerHomeFilesOf, formerHomeMovedAside, formerHomeRunsOf, formerHomeThere } from '../store-files/frozen-files.store.ts';
 import { FrozenDoor } from './frozen.store.ts';
-import { workflowFilesOf } from './files.store.ts';
 import type { Run } from '../record/record.ts';
 
 /** What this process knows of a store's conversion, by root: done, or the runs still waiting to be converted. */
@@ -43,8 +41,7 @@ type HomeConversion = { readonly converted: number; readonly aside: number; read
 const convertedRun = Effect.fnUntraced(function* (home: string, run: Run) {
   const door = yield* FrozenDoor;
   const hex = run.homeFiles ?? '';
-  const present = yield* fromThrow(() => fs.statSync(formerHomeOf(home, run.id, hex), { throwIfNoEntry: false })?.isDirectory() === true);
-  const files = present ? yield* fromThrow(() => workflowFilesOf(formerHomeOf(home, run.id, hex))) : undefined;
+  const files = yield* fromThrow(() => formerHomeFilesOf(home, run.id, hex));
   const frozenHome = files === undefined ? undefined : yield* door.frozen.keep(files);
   if (files === undefined)
     yield* Effect.logWarning(
@@ -75,7 +72,7 @@ const converting = Effect.fnUntraced(function* (home: string, id: string, views:
   if (run === undefined) return { did: 'none' as const, newly: false };
   const status = (yield* runStatusesHeld([id])).get(id)?.record.status.status;
   const tasks = views.map((v) => ({ id: v.id, settled: SETTLED.has(v.phase) }));
-  const copyLeft = yield* fromThrow(() => fs.statSync(formerHomeOf(home, id), { throwIfNoEntry: false })?.isDirectory() === true);
+  const copyLeft = yield* fromThrow(() => formerHomeThere(home, id));
   const done = homeConversionOf({
     ownCopy: run.homeFiles !== undefined,
     copyLeft,

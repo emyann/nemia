@@ -8,7 +8,6 @@
  * remembered by the process and the later passes look at those alone. Once a scan leaves nothing waiting the row
  * `frozen` of the `conversions` table is written, and every process after reads that one key and nothing more.
  */
-import fs from 'node:fs';
 import { Effect } from 'effect';
 import type { TaskView } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -18,10 +17,15 @@ import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { fromThrow } from '../door/door.store.ts';
 import type { Run } from '../record/record.ts';
 import { conversionOf, FROZEN_CONVERTED_KEY, runAtWork } from './frozen-keys.ts';
-import { formerAgentsOf, formerFilesOf, formerFoldersOf, formerMovedAside, formerRunsOf } from './former.store.ts';
+import {
+  formerAgentsOf,
+  formerFilesOf,
+  formerFoldersOf,
+  formerMovedAside,
+  formerRunsOf,
+  frozenFilesOf,
+} from '../store-files/frozen-files.store.ts';
 import { FrozenDoor } from './frozen.store.ts';
-import { workflowFilesOf } from './files.store.ts';
-import { frozenDir } from '../store-files/paths.store.ts';
 
 /** What this process knows of a store's conversion, by root: done, or the runs still waiting to be moved aside. */
 const KNOWN = new Map<string, { readonly done: true } | { readonly waiting: Set<string> }>();
@@ -45,10 +49,8 @@ const convertedRun = Effect.fnUntraced(function* (home: string, run: Run) {
     if (hex === undefined) return undefined;
     const files = yield* fromThrow(() => formerFilesOf(home, run.id, kind, hex));
     if (files !== undefined) return yield* door.frozen.keep(files);
-    if (yield* fromThrow(() => fs.statSync(frozenDir(home, hex), { throwIfNoEntry: false })?.isDirectory() === true)) {
-      const kept = yield* fromThrow(() => workflowFilesOf(frozenDir(home, hex)));
-      return yield* door.frozen.keep(kept);
-    }
+    const kept = yield* fromThrow(() => frozenFilesOf(home, hex));
+    if (kept !== undefined) return yield* door.frozen.keep(kept);
     yield* Effect.logWarning(
       `run ${run.id}: its ${kind} folder ${hex} is neither under its own folder nor in the frozen store, so its record no longer names it: start the run again to give it one`,
     );

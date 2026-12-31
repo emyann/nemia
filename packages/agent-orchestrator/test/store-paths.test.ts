@@ -58,7 +58,7 @@ const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 const SOURCES = ['packages/agent-orchestrator/src', 'apps/api/src'];
 
 /** The stores of the one layer that keeps the store's files. */
-const OWN = ['paths', 'products', 'run-files', 'step-files', 'upload-files', 'uploads-former'].map(
+const OWN = ['frozen-files', 'paths', 'products', 'run-files', 'step-files', 'upload-files', 'uploads-former'].map(
   (name) => `packages/agent-orchestrator/src/store-files/${name}.store.ts`,
 );
 

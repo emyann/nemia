@@ -27,7 +27,7 @@ import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { raced } from '../runs/marks.store.ts';
 import { keyspaceAt, keyspaceFile, type DocRecord, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { frozenDir } from '../store-files/paths.store.ts';
-import { formerHomeOf } from './former.store.ts';
+import { formerHomeOf } from '../store-files/paths.store.ts';
 import { workflowFilesDigest, workflowFilesOf, type WorkflowFile } from './files.store.ts';
 import { FROZEN_KEPT_FOR, frozenKey, frozenLetGo } from './frozen-keys.ts';
 import { Conflict, type Refusal } from '../refusal/refusal.ts';

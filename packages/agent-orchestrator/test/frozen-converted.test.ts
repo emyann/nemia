@@ -148,6 +148,14 @@ describe('the conversion of a run written before the frozen store', () => {
     await old.pass();
     assert.equal(fs.statSync(frozenDir(old.root, old.hexes.workflow)).mtimeMs, was);
   });
+  test('a folder the run no longer holds is named by its content in the store', async () => {
+    const old = await oldRun(true);
+    fs.rmSync(path.join(old.own, 'workflow'), { recursive: true, force: true });
+    await old.pass();
+    const record = runRecord(old.root, old.id);
+    assert.equal(record.workflowFiles, old.hexes.workflow);
+    assert.equal(await deleting(old.keyspace, frozenKey(old.hexes.workflow)), 'referenced', 'the record points to it');
+  });
   test('once the store is marked a later process reads that one key and lists no run folder', async () => {
     const old = await oldRun();
     await old.pass();

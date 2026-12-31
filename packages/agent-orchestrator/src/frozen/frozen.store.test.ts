@@ -12,7 +12,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Effect } from 'effect';
 import { FrozenDoor, homeFilesOf, homeSkillApplies, runHomeAt, startFoundAt } from './frozen.store.ts';
-import { formerHomeOf } from './former.store.ts';
+import { formerHomeOf } from '../store-files/paths.store.ts';
 import { workflowFilesOf, type WorkflowFile } from './files.store.ts';
 import { frozenDir } from '../store-files/paths.store.ts';
 import { StoreRoot } from '../config/root.store.ts';

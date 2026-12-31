@@ -48,8 +48,6 @@ const step = (
   taskId: i === null ? null : `t-${i}`,
   workspace: null,
   branch: null,
-  files: [],
-  filesError: null,
   note: null,
   roundDue: false,
   needs: null,

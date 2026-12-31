@@ -402,10 +402,14 @@ export const turnTryOf = (run: Run, step: string) => {
  * @param n The try, from 1; the try the step is on where absent.
  * @param name The check's name: `check`, the one check of `check: <line>`, keeps the id above; any other is `…-check-<name>`.
  */
-export const checkTaskId = (run: Run, step: string, n = tryOf(run, step), name = 'check') => {
-  const base = n <= 1 ? `${run.id}-${step}-check` : `${run.id}-${step}-try${n}-check`;
-  return name === 'check' ? base : `${base}-${name}`;
-};
+export const checkTaskId = (run: Run, step: string, n = tryOf(run, step), name = 'check') => checkTaskOf(stepTaskId(run, step, n), name);
+
+/**
+ * The id of the task of a check of the try whose own task is `task`: `checkTaskId`, off that id.
+ * @param task The id of the try's own task.
+ * @param name The check's name.
+ */
+export const checkTaskOf = (task: string, name: string) => (name === 'check' ? `${task}-check` : `${task}-check-${name}`);
 
 /**
  * Each check task a record of a step's check names, by the check's name, in the step's order: its `tasks`, or its one task under the name

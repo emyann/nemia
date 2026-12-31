@@ -15,7 +15,7 @@ import { askOnMount } from './mounted.ts';
 import {
   type AccessMode,
   DEFAULT_NAMESPACE,
-  type Factory as FactoryObject,
+  Factory as FactoryObject,
   FactoryAddPlan,
   type FactoryCommands,
   type FactoryCreate,
@@ -29,7 +29,7 @@ import {
   type McpServerInstall,
   type McpServerWrite,
 } from 'objects';
-import { call, factories, write, library, hireName, hires, mcpServers, programs, triggers, volumes } from './objects.ts';
+import { call, factories, partOf, read, write, library, hireName, hires, mcpServers, programs, triggers, volumes } from './objects.ts';
 
 export type {
   FactoryCondition,
@@ -396,6 +396,19 @@ export const factoryNamesQuery = queryOptions({
   queryKey: ['factories', 'names'],
   queryFn: async () => (await factories.listAll()).items.map((f) => f.metadata.name).filter((name) => name !== DEFAULT_NAMESPACE),
 });
+
+/**
+ * What the runs of the factory `name` hold on the disk, summed, and those that hold the most.
+ * @param name The factory's name.
+ */
+export const factoryStorageQuery = (name: string) =>
+  queryOptions({
+    queryKey: ['factory-storage', name],
+    queryFn: () =>
+      call((c) => c.factories.get({ params: { name }, query: { include: 'storage' } }), read(FactoryObject)).then(({ status }) =>
+        partOf(status.storage, 'storage'),
+      ),
+  });
 
 /**
  * The rules of the factory `name`, read from its file on each request (with its instruction, one read of its words).

@@ -63,13 +63,16 @@ const goto = async (page: Page, to: string) => {
 /**
  * Writes into the e2e's store, which nothing ticks, the try `id` as a tick and the harness leave one that ran: its step filed in the folder
  * the run made for it, the session signed off at a cost the harness priced — flat, as a harness writes it, with the `notes` `scribe`'s
- * schema asks for, without which it reads unsigned — and a file written there.
+ * schema asks for, without which it reads unsigned — and a file written there, which the run copied into the step's files.
  */
 function ranTo(id: string) {
   const run = storedRecord(id) as { workspace: string; steps: Record<string, unknown> };
   const cwd = path.join(run.workspace, 'try');
   fs.mkdirSync(cwd, { recursive: true });
   fs.writeFileSync(path.join(cwd, TRY.file), TRY.text);
+  const kept = path.join(store!, 'runs', id, 'artifacts', 'try');
+  fs.mkdirSync(kept, { recursive: true });
+  fs.writeFileSync(path.join(kept, TRY.file), TRY.text);
   const at = new Date().toISOString();
   const task = `${id}-try`;
   const usage = {
@@ -105,7 +108,7 @@ function ranTo(id: string) {
         observed: 'done',
         reason: 'harness',
         usage,
-        closeout: { outcome: 'done', summary: 'Wrote the notes.', needs: null, artifacts: [path.join(cwd, TRY.file)], notes: TRY.text },
+        closeout: { outcome: 'done', summary: 'Wrote the notes.', needs: null, artifacts: [TRY.file], notes: TRY.text },
       },
       { kind: 'settled', at, outcome: 'succeeded' },
     ]

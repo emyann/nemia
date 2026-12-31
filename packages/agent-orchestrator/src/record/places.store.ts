@@ -15,10 +15,10 @@ import { Conflict } from '../refusal/refusal.ts';
 
 /**
  * What a folder run's steps are told of their workspace, under `## Your workspace` in each brief: the folder is the run's, and what a
- * step leaves there and names is what the steps after it and the person who decides receive.
+ * step leaves there and names is what the steps after it and the person who decides receive. A file it does not name is left behind.
  */
 export const FOLDER_CONTRACT =
-  'This step works in a folder the run made for it: what you leave there, and name in `artifacts`, is what the steps after you and the person who decides receive.';
+  'This step works in a folder the run made for it. A file you leave there and name in `artifacts` is copied to your files folder, which is what the steps after you and the person who decides receive; a file you do not name stays in this folder, and goes with it.';
 
 /** What a kind of workspace does for a run: make a step's directory, and hand a finished step's work on. */
 export type Place = {
@@ -89,7 +89,7 @@ export const stepFilesAt = (home: string, run: Pick<Run, 'workflowFiles' | 'carr
  * Replaces `to` with a copy of the directory `from`, taken now, or with nothing when `from` is not there. The copy leaves out:
  * - every symlink, unfollowed: a link in a step's folder pointing out of it undoes the fence, as `writeWorkflow` refuses by name;
  * - the source's own `given/` directory, which the run made for that step: what a step waits on is what that step made. A regular file
- *   a step wrote and called `given` is its work, as the board's listing reads it (`folderFiles`), and is copied.
+ *   a step wrote and called `given` is its work, and is copied.
  *
  * `to` is emptied first, never merged over: a step is filed again after a person sends work back to it (`sentBack`), and its copy then
  * holds no file the parent has since deleted or renamed.

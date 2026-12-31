@@ -42,7 +42,6 @@ import {
   NotFound,
   ReadFailed,
   type StatusDetails,
-  STEP_FILE_FROM,
   STEP_FILES_PAGE,
   STEP_PARTS,
   type StepCloseout,
@@ -519,16 +518,14 @@ const checkOutputOf = (
   });
 
 /**
- * The file at the path `name` of the step: `from` artifacts (the default), under its files directory — `Gone` once removed or lost,
- * `NotFound` where none, or where a link stands on the way — or `from` folder, under a folder step's own folder: `NotFound` for a branch
- * step, or none there, or a link on the way. `BadRequest` for a path `refusedPath` refuses, which climbs out, is absolute or is no path.
+ * The file at the path `name` of the step, under its files directory: `Gone` once removed or lost, `NotFound` where none, or where a link
+ * stands on the way. `BadRequest` for a path `refusedPath` refuses, which climbs out, is absolute or is no path.
  * @param runId The run's id.
  * @param step The step's name.
- * @param name The file's path under the folder it is read from.
- * @param from Where it is read from: artifacts where none is said.
+ * @param name The file's path under the step's files directory.
  * @param asked What to answer of it: a small picture, or none for the file.
  */
-const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FILE_FROM)[number] | undefined, asked: PictureAsked) =>
+const fileOf = (runId: string, step: string, name: string, asked: PictureAsked) =>
   answered(async (s) => {
     const { run } = await stepOf(s, runId, step);
     const refused = refusedPath(name, 'step');
@@ -537,22 +534,7 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
         message: refused,
         details: { causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
       });
-    const { folder, file, said } = await s.inRequest(STEP_FILE.handler({ runId, step, name, ...(from === undefined ? {} : { from }) }));
-    if (from === 'folder') {
-      if (!folder) {
-        throw new NotFound({
-          details: { kind: 'Run', name: runId },
-          message: `Step '${step}' of run '${runId}' works on a branch, not in a folder: it has no files to read here. GET /api/runs/${runId} gives the \`url\` of each file its closeout named, under \`artifacts\`.`,
-        });
-      }
-      if (!file) {
-        throw new NotFound({
-          details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueNotFound', field: 'params.name' }] },
-          message: `Step '${step}' of run '${runId}' has no file '${name}' in its folder. GET /api/runs/${runId} gives the \`url\` of every file the step's folder holds, under \`files\`.`,
-        });
-      }
-      return servedAs(s, name, file, asked, 'private, no-cache');
-    }
+    const { file, said } = await s.inRequest(STEP_FILE.handler({ runId, step, name }));
     if (said === 'removed' || said === 'lost') {
       const pruned = run.pruned?.artifacts;
       const removed = pruned ? filesPrunedWords(pruned) : 'Nemia removed it';
@@ -735,7 +717,7 @@ export const stepsHandlers = readsBounded(Api, 'steps', (handlers) =>
     })
     .handle('checkOutput', ({ params: { runId, step, try: tryNo }, query }) => checkOutputOf(runId, step, tryNo, query))
     .handle('log', ({ params: { runId, step }, query }) => logOf(runId, step, query.tail))
-    .handle('file', ({ params: { runId, step, file }, query: { from, ...asked } }) => fileOf(runId, step, file, from, asked))
+    .handle('file', ({ params: { runId, step, file }, query }) => fileOf(runId, step, file, query))
     .handle('gateFile', ({ params: { runId, step, file }, query: { at, ...asked } }) => gateFileOf(runId, step, file, at, asked))
     .handle('transcript', ({ params: { runId, step }, query: { after, limit, last, kinds } }) =>
       transcriptAt(runId, step, after || undefined, { limit, last, kinds }),

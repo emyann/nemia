@@ -103,8 +103,6 @@ export function runWith(note: string | null) {
         taskParts: null,
         taskId: 't-1',
         workspace: null,
-        files: [],
-        filesError: null,
         branch: 'wf/r-1/implement',
         ...coded('rounds exhausted'),
         note,

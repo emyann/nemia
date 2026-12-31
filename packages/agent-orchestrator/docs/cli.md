@@ -964,6 +964,7 @@ Read the objects of a resource the api serves, or one by its name. The resources
                                with -o json: status.phase,status.steps.check
   nemia get factories <name> prints the factory a line. One factory by its name only:
       --include settings       the factory with each setting it declares and what reads it, as YAML or with -o json
+      --include storage        what its runs hold on the disk, and the largest of them, as YAML or with -o json
   nemia get products prints the files the steps of runs left, a page, newest first, and what they all come to. It has no
   watch: ask it again. nemia download <product> writes one out, nemia delete products/<product> removes one.
   nemia get cards prints the cards in play, a page, and how to start, queue or drop one. Cards, and the last two products too:

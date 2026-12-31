@@ -41,7 +41,6 @@ import type { RunDuty } from '../duty/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { Pins } from '../revisions/revisions.model.ts';
 import { countRead, countRecord, within, withinEffect } from '../meter/tally.store.ts';
-import { isFilePath } from '../artifacts/artifacts.ts';
 
 const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
 
@@ -1027,26 +1026,6 @@ export const cardsDir = (home: string, run: Pick<Run, 'id'>) => path.join(inputs
  * @param p The path.
  */
 export const lstatOf = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false });
-
-/**
- * The regular file at `rel` under `dir`, looked at without following a link (`lstat`), each folder on the way a folder of its own and
- * no link: a link, to a file or a folder, may lead out of `dir`, and what it leads to is not under it. Undefined for a path
- * `isFilePath` refuses, a file not there, a folder, or a link anywhere on the way.
- * @param dir The folder.
- * @param rel The file's path under it.
- */
-export function statUnder(dir: string, rel: string) {
-  if (!isFilePath(rel)) return undefined;
-  const parts = rel.split('/');
-  let at = dir;
-  for (const [i, part] of parts.entries()) {
-    at = path.join(at, part);
-    const stat = fs.lstatSync(at, { throwIfNoEntry: false });
-    if (i === parts.length - 1) return stat?.isFile() ? stat : undefined;
-    if (!stat?.isDirectory()) return undefined;
-  }
-  return undefined;
-}
 
 /**
  * Whether a path is a directory, a link to one followed: false where nothing is there.

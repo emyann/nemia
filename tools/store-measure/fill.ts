@@ -306,7 +306,9 @@ export async function main(args: readonly string[]) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'store-measure-fill-'));
   const [first, second] = [path.join(root, 'alone'), path.join(root, 'watched')];
   try {
-    await seeded({ out: first, finished: asked.runs, open: 0, batch: asked.runs, rounds: 0 }, (line) => process.stderr.write(`${line}\n`));
+    await seeded({ out: first, finished: asked.runs, open: 0, batch: asked.runs, rounds: 0, headers: 0 }, (line) =>
+      process.stderr.write(`${line}\n`),
+    );
     filesLeft(path.join(first, 'wf'), asked);
     for (const folder of ['wf', 'ae', 'volume']) copyStore(path.join(first, folder), path.join(second, folder), []);
     const fence = installFence([root]);

@@ -1,6 +1,6 @@
 /**
  * A store of finished runs and runs in flight to measure the daemon on: `node --max-old-space-size=8192 tools/store-measure/seed.ts --out
- * <dir> [--finished 10000] [--open 10] [--batch 500]`. It writes `<dir>/wf` (the workflows' store), `<dir>/ae` (the runtime's),
+ * <dir> [--finished 10000] [--open 10] [--batch 500] [--headers N]`. It writes `<dir>/wf` (the workflows' store), `<dir>/ae` (the runtime's),
  * `<dir>/volume` (the one folder the factory `measure` works on, with the workflows `measure-seed` and `measure-probe`) and
  * `<dir>/seed.json` (the counts, the commit, the seconds it took, the bytes of each folder and of a finished run).
  *
@@ -13,7 +13,9 @@
  * so every read and start measured after it finds the rows a daemon leaves. A finished run is a build run's shape: four
  * session steps in a chain (`plan`, `make`, `check`, `finish`), `make` tried twice, about 4 KB of closeout a step, a folder place. A run
  * in flight has one command node, `sleep 3600`, written after the last pass, so only a daemon files and starts it. `--finished 0`
- * gives the same runs in flight and none finished: the store bar 3 of `bars.ts` compares against.
+ * gives the same runs in flight and none finished: the store bar 3 of `bars.ts` compares against. `--headers N` files each session step
+ * with N remote servers, each with a header in plain text, as a release before headers named Secrets filed them, and packs the older half
+ * of the settled journals (from 300 finished runs: the sweep waits for a journal four days old): the store the upgrade that moves the headers is timed on (`baselines/headers-moved1.txt`).
  *
  * It refuses, exit 2, an `--out` inside either live store, inside the checkout, or already holding files, before it writes anything;
  * exit 1 where a pass fails (naming the batch it reached) or the fence refused anything.
@@ -28,14 +30,17 @@ import { buildSteps, ROUNDS_RUN, roundsJournaled, roundsRead, roundsRecord, roun
 import { passOf, recordingOf, serving } from './served.ts';
 
 /** What the seed was asked. */
-export type SeedAsked = { out: string; finished: number; open: number; batch: number; rounds: number };
+export type SeedAsked = { out: string; finished: number; open: number; batch: number; rounds: number; headers: number };
 
-const USAGE = 'usage: node tools/store-measure/seed.ts --out <dir> [--finished N] [--open N] [--batch N] [--rounds N]';
+const USAGE = 'usage: node tools/store-measure/seed.ts --out <dir> [--finished N] [--open N] [--batch N] [--rounds N] [--headers N]';
 
-const FLAGS = ['--out', '--finished', '--open', '--batch', '--rounds'];
+const FLAGS = ['--out', '--finished', '--open', '--batch', '--rounds', '--headers'];
 
 /** The checkout this file is in. */
 const CHECKOUT = path.resolve(import.meta.dirname, '..', '..');
+
+/** How long after a task settled the daemon's sweep takes its journal into a pack, in ms (`JOURNAL_HOLD`). */
+const PACKED_AFTER = 3 * 86_400_000;
 
 /** The factory the seed makes, and the two workflows of its volume. */
 export const SEEDED_FACTORY = 'measure';
@@ -76,6 +81,7 @@ export function seedArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
     ['--open', '10', 0],
     ['--batch', '500', 1],
     ['--rounds', '0', 0],
+    ['--headers', '0', 0],
   ] as const) {
     const text = given[flag] ?? fallback;
     if (!/^\d+$/.test(text) || Number(text) < least)
@@ -99,6 +105,7 @@ export function seedArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
     open: counts['--open'],
     batch: counts['--batch'],
     rounds: counts['--rounds'],
+    headers: counts['--headers'],
   } satisfies SeedAsked;
 }
 
@@ -253,7 +260,7 @@ export type SeedRecord = {
   commit: string;
   date: string;
   machine: ReturnType<typeof machineNow>;
-  counts: { finished: number; open: number; batch: number; rounds: number };
+  counts: { finished: number; open: number; batch: number; rounds: number; headers: number };
   rounds: Awaited<ReturnType<typeof roundsRead>> | null;
   finished: { first: string; last: string } | null;
   open: string[];
@@ -303,13 +310,27 @@ async function closed(orch: typeof import('agent-orchestrator'), rootLayer: Retu
  * @param id The run.
  * @param at When the run began, in ms.
  */
-function tasksJournaled(written: (task: string, events: readonly unknown[]) => void, wf: string, id: string, at: number) {
+function tasksJournaled(written: (task: string, events: readonly object[]) => void, wf: string, id: string, at: number) {
   for (const [i, step] of STEPS.entries()) {
     const cwd = path.join(wf, 'runs', id, 'work', step);
     const tries =
       step === 'make' ? [[`${id}-make`, true] as const, [`${id}-make-try2`, false] as const] : [[`${id}-${step}`, false] as const];
     for (const [j, [task, failed]] of tries.entries()) written(task, taskEvents(id, task, step, at + (i * 2 + j) * 2000, failed, cwd));
   }
+}
+
+/**
+ * The events of a task, its filing given `headers` remote servers, each with a header in plain text of about a token's length.
+ * @param events The task's events, the filing first.
+ * @param headers How many servers the filing is given; none leaves the events as they are.
+ */
+function headered(events: readonly object[], headers: number) {
+  if (headers === 0) return events;
+  const servers = Array.from({ length: headers }, (_, n) => [
+    `remote-${n + 1}`,
+    { type: 'http', url: `https://remote-${n + 1}.example/mcp`, headers: { Authorization: `Bearer ${'seeded'.repeat(10)}${n + 1}` } },
+  ]);
+  return events.map((event, i) => (i === 0 ? { ...event, config: { mcp: Object.fromEntries(servers) } } : event));
 }
 
 /** What the runs are written with: the seed's own handles, as `seeded` holds them. */
@@ -336,7 +357,8 @@ type Writing = {
  */
 async function finishedWritten(c: Writing, progress: (line: string) => void) {
   const { asked, wf } = c;
-  const tasks = (id: string, at: number) => tasksJournaled((task, events) => c.taskEntriesWritten(wf, task, events), wf, id, at);
+  const tasks = (id: string, at: number) =>
+    tasksJournaled((task, events) => c.taskEntriesWritten(wf, task, headered(events, asked.headers)), wf, id, at);
   for (let from = 1; from <= asked.finished; from += asked.batch) {
     const to = Math.min(asked.finished, from + asked.batch - 1);
     for (let n = from; n <= to; n++) {
@@ -403,7 +425,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
     const served = await serving(root, fence);
     try {
       const rootLayer = orch.storeRootLayer(env);
-      const { keepSteps, taskEntriesWritten, taskStoreOps } = await import('./test/store.ts');
+      const { journalsPackedAt, keepSteps, taskEntriesWritten, taskStoreOps } = await import('./test/store.ts');
       const finishedFiles = keepSteps(wf, FINISHED_STEPS);
       const openFiles = keepSteps(wf, OPEN_STEPS);
       const ae = path.join(wf, 'engine');
@@ -436,6 +458,10 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
       await finishedWritten(writing, progress);
       const read = asked.rounds > 0 ? await roundsSeeded(writing, progress) : null;
       if (asked.finished > 0 || asked.rounds > 0) await marked(runtime, wf, taskStoreOps, progress);
+      if (asked.headers > 0) {
+        const { journals, packs } = await journalsPackedAt(wf, now - asked.finished * 300_000 + PACKED_AFTER);
+        progress(`packed ${journals} journals into ${packs} packs`);
+      }
       const open: string[] = [];
       for (let n = 1; n <= asked.open; n++) {
         open.push(openId(n));
@@ -448,7 +474,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         commit: commitHere(),
         date: new Date().toISOString(),
         machine: machineNow(),
-        counts: { finished: asked.finished, open: asked.open, batch: asked.batch, rounds: asked.rounds },
+        counts: { finished: asked.finished, open: asked.open, batch: asked.batch, rounds: asked.rounds, headers: asked.headers },
         rounds: read,
         finished: asked.finished === 0 ? null : { first: finishedId(1), last: finishedId(asked.finished) },
         open,

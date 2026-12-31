@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { Effect, Exit, Scope } from 'effect';
+import { Cause, Effect, Exit, Logger, Scope } from 'effect';
 import { engineSecretOf } from '../src/secret/index.ts';
 import { secretValueAt } from '../src/secret/secret.store.ts';
 import { keyspaceFile, keyspaceIn, keyspacesClosed, type Keyspace } from '../src/keyspace/keyspace.store.ts';
@@ -106,6 +106,25 @@ describe('a store of the release before, its headers in plain text, is upgraded'
     const kept = filesUnder(path.join(home, 'secrets')).flatMap((file) => plantedIn(fs.readFileSync(file)));
     assert.deepEqual(kept.sort(), ['library', 'own', 'proposed', 'running']);
     assert.deepEqual(headersDropped(home), [{ server: 'unused', header: 'X-Key' }]);
+  });
+
+  test('the upgrade says each Secret it made, each value it let go and each record it cannot read, and never a value', async () => {
+    const home = await storeBefore();
+    const broken = new DatabaseSync(keyspaceFile(home));
+    broken.prepare('UPDATE servers SET doc = ? WHERE name = ?').run(`{"servers":{"docs":{"headers":{"X-Key":"${PLANTED.own}"`, FACTORY);
+    broken.close();
+    const said: string[] = [];
+    const keeper = Logger.make(
+      ({ logLevel, message, cause }) => void said.push(`${logLevel} ${JSON.stringify(message)} ${Cause.pretty(cause)}`),
+    );
+    const scope = Scope.makeUnsafe();
+    scopes.push(scope);
+    await Effect.runPromise(keyspaceIn(keyspaceFile(home), scope).pipe(Effect.provide(Logger.layer([keeper]))));
+    const line = (...words: string[]) => said.some((text) => words.every((word) => text.includes(word)));
+    assert.ok(line('Info', 'shared', FACTORY), 'the Secret made for a library server is named');
+    assert.ok(line('Warn', 'unused', 'X-Key'), 'the value let go is named by its server and header');
+    assert.ok(line('Warn', 'servers', FACTORY), 'the record that does not read is named by its place');
+    assert.deepEqual(plantedIn(said.join('\n')), []);
   });
 
   test("a header Nemia publishes is left in plain text, and so is a plain header's order and every other key of a record", async () => {

@@ -6,6 +6,7 @@
 import { Schema } from 'effect';
 import { API_VERSION, describedNumber, ListMeta, ObjectMeta } from './meta.ts';
 import { PRODUCT_STATES } from './product-state.ts';
+import { PRODUCT_OWNERS } from './words-deletion.ts';
 
 /** Where a product came from: its run, its step and its path there. */
 export const ProductSpec = Schema.Struct({
@@ -19,6 +20,11 @@ export const ProductSpec = Schema.Struct({
     description:
       "Its path from the step's files folder, its folders joined by /. Its bytes are read by nemia download, or over MCP as the resource nemia:///api/namespaces/<factory>/products/<name>/content.",
   }),
+  factory: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'The factory its run was of, where that factory was deleted since and the file kept; absent otherwise.',
+    }),
+  ),
 }).annotate({ description: 'Where the file came from.' });
 export type ProductSpec = typeof ProductSpec.Type;
 
@@ -30,10 +36,13 @@ export const ProductStatus = Schema.Struct({
   size: Schema.NullOr(Schema.Finite).annotate({
     description: 'Its size in bytes, as last seen, which one removed or lost keeps; null where it was never seen.',
   }),
-}).annotate({ description: 'What became of the file, and its size.' });
+  owner: Schema.Literals(PRODUCT_OWNERS).annotate({
+    description: 'Whether its run is there: present; or removed, the run deleted and the file kept. No new run takes the file over.',
+  }),
+}).annotate({ description: 'What became of the file, its size, and whether its run is there.' });
 export type ProductStatus = typeof ProductStatus.Type;
 
-/** A file a step of a run left, as an object, in the namespace of its run's factory. */
+/** A file a step of a run left, as an object, in the namespace of its run's factory, or in `default` once that was deleted. */
 export const Product = Schema.Struct({
   apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
   kind: Schema.Literal('Product').annotate({ description: 'What the object is: a Product, a file a step of a run left.' }),

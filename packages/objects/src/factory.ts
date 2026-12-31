@@ -8,9 +8,9 @@
  *
  * Beside it, its sub-resources: its rules (`FactoryRules`), its instruction (`FactoryInstruction`) and the lines a person types for it
  * (`FactoryCommands`), with the bodies their writes are sent; and what its other writes are sent and answer: the factory written whole
- * (`FactoryWrite`), its places trusted again (`FactoryTrusted`) and its removal (`FactoryRemoved`). The rules and the instruction share
- * the Factory's `resourceVersion`, as a Kubernetes subresource shares its object's: a write of either moves it, as a change of its spec
- * or its status does.
+ * (`FactoryWrite`), its places trusted again (`FactoryTrusted`) and its delete (`FactoryDeletion`, `factory-deletion.ts`). The rules and
+ * the instruction share the Factory's `resourceVersion`, as a Kubernetes subresource shares its object's: a write of either moves it, as a
+ * change of its spec or its status does.
  *
  * And the writes that name a template or a folder, with what each answers: a factory filed (`FactoryCreate`,
  * `FactoryCreated`, from a template where it names one), a hand-made one taken over by one (`FactoryAdoptWrite`, `FactoryAdopted`, or its
@@ -503,19 +503,6 @@ export const FactoryTrusted = Schema.Struct({
   }),
 });
 export type FactoryTrusted = typeof FactoryTrusted.Type;
-
-/**
- * A factory removed (`DELETE /api/factories/<name>`): the factory, its record removed, and the folder of the instruction and the rules the
- * store kept for it, removed whole (null where it kept none). A trust given to its places is left.
- */
-export const FactoryRemoved = Schema.Struct({
-  name: Schema.String.annotate({ description: 'The factory removed.' }),
-  file: Schema.String.annotate({ description: "The key of the factory's record that was removed." }),
-  instruction: Schema.NullOr(Schema.String).annotate({
-    description: 'The folder of the instruction and rules the store kept for it, removed whole; null where it kept none.',
-  }),
-});
-export type FactoryRemoved = typeof FactoryRemoved.Type;
 
 /**
  * A factory's instruction: the factory, the path its file names (null for none), whether the store keeps it, the file it is read from,

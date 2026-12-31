@@ -17,6 +17,7 @@ import { type AskedAgainTask, CLI, type CommandWords, type FollowedTask, type Li
 import { type EndpointShape, keysOfEndpoint, streamsOf } from './endpoint-keys.ts';
 import { INBOX_SORTS } from './inbox-sorts.ts';
 import { FACTORY_INCLUDES } from './words.ts';
+import { PRODUCT_FATES } from './words-deletion.ts';
 import type { KindVerb } from './kind-route.ts';
 import { READS } from './reads.ts';
 import { Table } from './table.ts';
@@ -484,6 +485,16 @@ const GENERAL_INPUTS = {
     type: 'object',
     properties: {
       ...WHERE_KEYS,
+      products: {
+        type: 'string',
+        enum: [...PRODUCT_FATES],
+        description:
+          "Runs and factories only: what becomes of the files the steps produced, keep or delete. Left out, a run's go with it and a factory's are kept.",
+      },
+      cancelRuns: {
+        type: 'boolean',
+        description: 'Factories only: cancel its runs that are not finished first; without it, one refuses the delete.',
+      },
       deleteBranches: { type: 'boolean', description: "Runs only: delete the run's branches merged into its base too." },
       forceUnmerged: {
         type: 'boolean',
@@ -535,7 +546,7 @@ const GENERAL_SAID: Readonly<Record<GeneralVerb, string>> = {
     'The last line of the answer says what was done, <plural>/<name> created, configured or unchanged, ending (dry run) where nothing was written.',
   ].join(' '),
   delete:
-    "Removes one object of a kind, by its name: the kind's own delete, found through discovery. A run is forgotten whole, whatever started it. To remove a single try, a run started from an agent's page, name that run: it is a run of its own, and no other goes with it. One try of a step is not removed alone.",
+    "Removes one object of a kind, by its name: the kind's own delete, found through discovery. A run is forgotten whole, whatever started it. A factory is deleted with its runs, over time: the call answers removing, and the read of its deletion says when it is over. To remove a single try, a run started from an agent's page, name that run: it is a run of its own, and no other goes with it. One try of a step is not removed alone.",
   label: "Edits the labels of a run or a card, in kubectl's words: the kind's own labels route, found through discovery.",
   copy: "Copies a library item of a kind, by its name: the kind's own copy route, found through discovery.",
 };

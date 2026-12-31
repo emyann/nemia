@@ -115,6 +115,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'factories.listAll': LIST,
   'factories.get': ONE,
   'factories.words': ONE,
+  'factories.deletion': ONE,
   'factories.commands': ONE,
   'factories.commandsAll': {
     shape: 'one',

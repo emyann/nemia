@@ -300,15 +300,7 @@ export {
   SKILL_SOURCE_TYPES,
   type SkillSourceType,
 } from './words.ts';
-export {
-  CATALOG_ITEM_KINDS,
-  CATALOG_SHAPES,
-  CATALOG_SHAPE_WORDS,
-  CATALOG_TRUSTS,
-  type CatalogItemKind,
-  type CatalogShape,
-  type CatalogTrust,
-} from './words.ts';
+export { CATALOG_SHAPES, CATALOG_SHAPE_WORDS, CATALOG_TRUSTS, type CatalogShape, type CatalogTrust } from './words.ts';
 export {
   NEED_STATES,
   type NeedState,
@@ -368,4 +360,14 @@ export { EDITABLE_KINDS, type EditableKind } from './words-definition.ts';
 
 export { PRODUCT_STATES } from './product-state.ts';
 export type { GoneState, ProductState } from './product-state.ts';
+export { CATALOG_ITEM_KINDS, type CatalogItemKind } from './words-catalog.ts';
 export { SKILL_UPDATE_KINDS, type SkillUpdateKind } from './words-skill-update.ts';
+export {
+  FACTORY_DELETION_STATES,
+  type FactoryDeletionState,
+  PRODUCT_FATES,
+  PRODUCT_OWNERS,
+  type ProductOwner,
+  TRANSCRIPT_LEFT,
+  type TranscriptLeft,
+} from './words-deletion.ts';

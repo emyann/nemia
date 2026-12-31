@@ -23,7 +23,6 @@ import {
   FactoryUpgraded,
   FactoryUpgradeWrite,
   FactoryList,
-  FactoryRemoved,
   FactoryWords,
   FactoryWordsWrite,
   FactoryTrusted,
@@ -62,6 +61,8 @@ import { dryRunQuery, Forbidden, InternalError, listQuery, objectErrors, ReadFai
 import { RepositoryCommits, RepositoryFile, RepositoryFiles, RepositoryLines, RepositoryMatches } from './repository.ts';
 import { UngrantedRow } from './ungranted.ts';
 import { ACCESS_MODES, FACTORY_INCLUDES } from './words.ts';
+import { PRODUCT_FATES } from './words-deletion.ts';
+import { FactoryDeletion } from './factory-deletion.ts';
 
 /** The body of `PUT /api/factories/:name/access`: the mode the factory is to be at. */
 export const FactoryAccessSet = Schema.Struct({
@@ -94,7 +95,6 @@ const FactoryListObject = FactoryList.annotate({ identifier: 'FactoryList' });
 const AllFactoryCommandsObject = AllFactoryCommands.annotate({ identifier: 'AllFactoryCommands' });
 const FactoryCommandsObject = FactoryCommands.annotate({ identifier: 'FactoryCommands' });
 const FactoryTrustedObject = FactoryTrusted.annotate({ identifier: 'FactoryTrusted' });
-const FactoryRemovedObject = FactoryRemoved.annotate({ identifier: 'FactoryRemoved' });
 const McpServerObject = McpServer.annotate({ identifier: 'McpServer' });
 const McpServerListObject = McpServerList.annotate({ identifier: 'McpServerList' });
 const PartialObjectMetadataObject = PartialObjectMetadata.annotate({ identifier: 'PartialObjectMetadata' });
@@ -110,6 +110,9 @@ const SkillUseObject = SkillUse.annotate({ identifier: 'SkillUse' });
 const SkillUseListObject = SkillUseList.annotate({ identifier: 'SkillUseList' });
 const VolumeObject = Volume.annotate({ identifier: 'Volume' });
 const VolumeListObject = VolumeList.annotate({ identifier: 'VolumeList' });
+/** An answer to a delete that goes on after it: a 202. */
+const takenLater = <S extends Schema.Top>(answer: S) => answer.pipe(Schema.annotate({ httpApiStatus: 202 }));
+
 /** The factories and a factory's MCP servers, each a page or the same page as a `Table` where the request asks for one, as the cards. */
 const FactoryListOrTable = [FactoryListObject, Table] as const;
 const McpServerListOrTable = [McpServerListObject, Table] as const;
@@ -190,11 +193,32 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   ),
   HttpApiEndpoint.delete('delete', '/api/factories/:name', {
     params: factoryParams,
-    success: FactoryRemovedObject,
+    query: {
+      products: Schema.optionalKey(
+        Schema.Literals(PRODUCT_FATES).annotate({
+          description:
+            "What becomes of the files its runs' steps produced: keep, they stay on the disk and are listed under the default factory; delete, they go too. keep where left out.",
+        }),
+      ),
+      cancelRuns: Schema.optionalKey(
+        Schema.String.annotate({
+          description: 'true to cancel its runs that are not finished and wait for them; left out, one such run refuses the delete.',
+        }),
+      ),
+    },
+    success: takenLater(FactoryDeletion),
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Removes a factory: its file, and the folder of the instruction and rules the store kept for it; a trust given to its places is left. Answers FactoryRemoved.',
+    'Deletes a factory with its runs, their transcripts and what else they left, then its secrets, instruction and rules; the files its steps produced are kept unless products=delete asks. The daemon goes on with it, after a restart too, and no run starts in the factory meanwhile. Answers FactoryDeletion with a 202, read on at /api/factories/:name/deletion; asked again it answers the delete under way. Conflict while a run is not finished, naming each and cancelRuns, unless cancelRuns=true; nothing is deleted then. A trust given to its places is left.',
+  ),
+  HttpApiEndpoint.get('deletion', '/api/factories/:name/deletion', {
+    params: factoryParams,
+    success: FactoryDeletion,
+    error: objectErrors,
+  }).annotate(
+    OpenApi.Description,
+    'Reads how far the delete of a factory is: the runs removed and left, the files kept, the transcripts left and where, and each run it waits on with why. Answers FactoryDeletion, its state removed once nothing of the factory is left, until a factory of the name is made again. NotFound where no delete of the name was asked.',
   ),
   HttpApiEndpoint.post('trust', '/api/factories/:name/trust', {
     params: factoryParams,

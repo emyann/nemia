@@ -8,10 +8,10 @@
  * a pass the landing then found red, are judged again (`rejudged`).
  */
 import { FailedOnConflict, Unmerged, lacksBase, refresh } from '../landing/refresh.ts';
-import { LinkLeft, Refusal, Unread, pushTo, run, seconds } from '../landing/command.ts';
+import { LinkLeft, Refusal, Unread, run, seconds } from '../landing/command.ts';
 import { here, inFolder } from '../landing/here.ts';
 import { type Handed, type Judging, answered, orNotRun } from '../landing/hook.ts';
-import { short } from '../landing/landing.ts';
+import { pushTo, short } from '../landing/landing.ts';
 import { MENDS, type Remedies, askAgain, mended, sendBack } from '../landing/remedies.ts';
 import { forwarded, retriedBack, sentBack } from '../landing/send-back.ts';
 import { SENT_BACK, type ServedCheck, type ServedRun, type ServedStep, branchOf, decidedIn, folderOf, waitOn } from '../landing/served.ts';

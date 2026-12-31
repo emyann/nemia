@@ -1,19 +1,20 @@
 /**
- * What the hooks of the landing's programs do to run a command, said once: the refusal they are refused by, a bounded call of `git` or
- * `gh` that holds no other hook up, a line of the branch's own code run behind the wall, the push of a run's branch, and the two reads
- * of `gh` they make the same way. Every git started here, and every git `gh` starts, runs no hook and is told which folder the
- * repository is in, since a session may have written what git would run. And no git that writes is started here where a link stands in the
- * folders it writes (`links.ts`), since a session may have left it. Where a command runs, and what ends it, is `here.ts`'s.
+ * What the hooks of the landing's programs do to run a command, said once: the refusal they are refused by, a bounded call of `git` or `gh`
+ * that holds no other hook up, a line of the branch's own code run behind the wall, and the two reads of `gh` they make the same way. Every
+ * git started here, and every git `gh` starts, runs no hook and is told which folder the repository is in, since a session may have written
+ * what git would run. And no git that writes is started here where a link stands in the folders it writes (`links.ts`), since a session may
+ * have left it; it writes behind the machine's wall (`wall.ts`), since one may still. Where a command runs, and what ends it, is
+ * `here.ts`'s.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { NemiaError } from '@nemia/sdk';
-import { here } from './here.ts';
-import { inTurn } from './in-turn.ts';
+import { here, stateFolder } from './here.ts';
 import { type GitFolders, linkedIn } from './links.ts';
 import { type Mend, type Why, MENDS } from './remedies.ts';
 import { type Stray, strayRemote } from './strays.ts';
+import { startOf, type Topped, wallSaid } from './wall.ts';
 
 /** A reason the verb is refused, with what mends it, where who refuses knows. */
 export class Refusal extends Error {
@@ -75,13 +76,14 @@ const asOne = (dir: string) => ({ shared: dir, own: dir }) satisfies GitFolders;
 function keptAt(dir: string) {
   const at = path.join(dir, '.git');
   const found = fs.statSync(at, { throwIfNoEntry: false });
-  if (found?.isDirectory() && keepsRepository(at)) return asOne(at);
-  if (!found?.isFile()) return keepsRepository(dir) ? asOne(dir) : undefined;
+  if (found?.isDirectory() && keepsRepository(at)) return { ...asOne(at), top: dir };
+  if (!found?.isFile()) return keepsRepository(dir) ? { ...asOne(dir), top: null } : undefined;
   const named = /^gitdir: (.+)$/m.exec(fs.readFileSync(at, 'utf8'))?.[1];
   if (named === undefined) return undefined;
   const own = path.resolve(dir, named);
   const shared = path.dirname(path.dirname(own));
-  return path.basename(path.dirname(own)) === 'worktrees' && keepsRepository(shared) ? ({ shared, own } satisfies GitFolders) : asOne(own);
+  const linked = path.basename(path.dirname(own)) === 'worktrees' && keepsRepository(shared);
+  return { ...(linked ? { shared, own } : asOne(own)), top: dir };
 }
 
 /** The folders git keeps the repository of `cwd` in, found as git finds them; undefined where there is none. */
@@ -98,6 +100,15 @@ function keptFor(cwd: string) {
  */
 export const sharedOf = (cwd: string) => keptFor(cwd)?.shared;
 
+/**
+ * The folder git works from in `cwd`: the top of the worktree, or a bare repository.
+ * @param cwd A folder of the repository, or of a worktree of it.
+ */
+export const topOf = (cwd: string) => {
+  const kept = keptFor(cwd);
+  return kept?.top ?? kept?.shared ?? cwd;
+};
+
 /** The folder `args` have git work in from `cwd`: each `-C` they open with, in turn. */
 function workedIn(args: readonly string[], cwd: string) {
   let at = cwd;
@@ -106,13 +117,12 @@ function workedIn(args: readonly string[], cwd: string) {
 }
 
 /**
- * The environment of `cmd` given `args`, a git, or a `gh` that starts one, working in `cwd`: this process's, what it already configures git
- * with kept and `GIT_CONFIG` after it, and no optional lock, since `status` would else write the index. Refuses, naming the file, where the
- * repository's shared folder was given a `commondir`, which git makes in none: git would read its configuration in the folder it names.
- * Refuses a git that writes where a link stands in the folders it writes; a `gh` only has git read.
+ * The environment of `cmd` given `args`, a git, or a `gh` that starts one, working over the repository `kept` from `cwd`: this process's,
+ * what it already configures git with kept and `GIT_CONFIG` after it, and no optional lock, since `status` would else write the index.
+ * Refuses, naming the file, where the repository's shared folder was given a `commondir`, which git makes in none: git would read its
+ * configuration in the folder it names. Refuses a git that writes where a link stands in the folders it writes; a `gh` only has git read.
  */
-async function gitEnv(cmd: 'git' | 'gh', args: readonly string[], cwd: string) {
-  const kept = keptFor(cwd);
+async function gitEnv(cmd: 'git' | 'gh', args: readonly string[], cwd: string, kept: Topped | undefined) {
   const shared = kept?.shared;
   const planted = shared && path.join(shared, 'commondir');
   if (planted && fs.lstatSync(planted, { throwIfNoEntry: false }))
@@ -120,7 +130,7 @@ async function gitEnv(cmd: 'git' | 'gh', args: readonly string[], cwd: string) {
       `${planted} is there, which sends git to another folder for its configuration, and git makes no such file: a session may have left ` +
         'it. No git is run there: read what it names, remove it, and the landing goes on.',
     );
-  if (cmd === 'git' && kept) await refuseLinked(kept, args);
+  if (cmd === 'git' && kept) await refuseLinkedIn(kept, args);
   const from = Number(process.env.GIT_CONFIG_COUNT) || 0;
   const pairs = GIT_CONFIG.flatMap(([key, value], i) => [
     [`GIT_CONFIG_KEY_${from + i}`, key],
@@ -136,7 +146,7 @@ async function gitEnv(cmd: 'git' | 'gh', args: readonly string[], cwd: string) {
 }
 
 /** Refuses the git given `args` over `kept` where a link, or a folder that could not be listed, stops it, naming it and what mends it. */
-async function refuseLinked(kept: GitFolders, args: readonly string[]) {
+async function refuseLinkedIn(kept: GitFolders, args: readonly string[]) {
   const linked = await linkedIn(kept, args);
   if (linked === undefined) return;
   const { file, is } = linked;
@@ -149,6 +159,17 @@ async function refuseLinked(kept: GitFolders, args: readonly string[]) {
     `${file} is a link to ${JSON.stringify(fs.readlinkSync(file))}, and git would write there in its place. A session may have left it. Nothing is written there.`,
     is === 'head' ? MENDS.linkedHead(file) : MENDS.linked(file),
   );
+}
+
+/**
+ * Refuses the git given `args` over the repository of `cwd` where a link stops it, as each git that writes is before it starts: asked once
+ * more after one failed, since a session may have put the link there while it ran.
+ * @param cwd A folder of the repository, or of a worktree of it.
+ * @param args Its arguments.
+ */
+export async function refuseLinked(cwd: string, args: readonly string[]) {
+  const kept = keptFor(cwd);
+  if (kept) await refuseLinkedIn(kept, args);
 }
 
 /**
@@ -203,16 +224,38 @@ const spawned = (cmd: string, args: readonly string[], cwd: string, timeout: num
 
 /**
  * Runs git or `gh` with `args`, bounded in time and in what it prints, reading nothing from stdin, in the environment `gitEnv` gives,
- * which may refuse. It waits for a seat, and holds no other hook up while it runs.
+ * which may refuse; a git that writes behind the wall (`startOf`). It waits for a seat, and holds no other hook up while it runs.
  * @param cmd Which of the two.
  * @param args Its arguments.
  * @param cwd The folder it runs in, where it is not the hook's.
- * @param timeout How long it may take, in milliseconds.
+ * @param aside The repository aside a git works in, where it works in one, by its folder.
  */
-export const run = async (cmd: 'git' | 'gh', args: readonly string[], cwd = here().cwd, timeout = BOUND) => {
+export const run = async (cmd: 'git' | 'gh', args: readonly string[], cwd = here().cwd, aside?: string) => {
   const { signal, factory } = here();
-  return seated(factory, async () => spawned(cmd, args, cwd, timeout, await gitEnv(cmd, args, workedIn(args, cwd)), signal));
+  return seated(factory, async () => {
+    const worksIn = workedIn(args, cwd);
+    const kept = aside === undefined ? keptFor(worksIn) : undefined;
+    const env = await gitEnv(cmd, args, worksIn, kept);
+    if (aside !== undefined) return await spawned(cmd, args, cwd, BOUND, { ...env, GIT_DIR: aside }, signal);
+    if (cmd === 'gh') return await spawned(cmd, args, cwd, BOUND, env, signal);
+    const state = stateFolder();
+    const start = await startOf(args, cwd, worksIn, kept, state);
+    if (!start.walled) return await spawned(cmd, args, cwd, BOUND, env, signal);
+    const ran = await spawned(start.cmd, start.args, cwd, BOUND, { ...env, TMPDIR: state }, signal);
+    return ran.status === 0 ? ran : { ...ran, err: wallSaid(ran.err) };
+  });
 };
+
+/**
+ * Has gpg's key agent started, outside the wall, where the person has a commit in `cwd` signed with gpg or gpgsm: before each command that
+ * commits, since gpg behind the wall cannot start one. Where it does not start, git is asked all the same, and says why it cannot sign.
+ * @param cwd The folder the commit is made in.
+ */
+export async function agentStarted(cwd: string) {
+  const config = async (...args: string[]) => (await run('git', ['config', ...args], cwd)).out.trim();
+  if ((await config('--type=bool', '--get', 'commit.gpgSign')) !== 'true' || (await config('--get', 'gpg.format')) === 'ssh') return;
+  await spawned('gpgconf', ['--launch', 'gpg-agent'], cwd, BOUND, process.env, here().signal);
+}
 
 /** How long a line may wait for the machine's room before its caller is told that it waits, then once it was, in seconds. */
 const START_SECONDS = 10;
@@ -303,20 +346,6 @@ export const refuseStrayRemote = (cwd: string, act: string) => {
   const shared = sharedOf(cwd);
   if (shared !== undefined) refuseStray(strayRemote(shared), act, ({ file }) => MENDS.stray(file));
 };
-
-/**
- * The commit `commit` pushed to `branch` of `origin`, never forced: that branch alone, no tag and no submodule with it whatever the
- * repository's settings ask. It runs no git hook, as no git here does (`run`). Refuses where git's record of the remote leads to a branch
- * here, which the push would move.
- * @param cwd The folder of the repository, or of a worktree of it.
- * @param commit The commit to push, by its hash.
- * @param branch The run's branch, the one ref written.
- */
-export const pushTo = (cwd: string, commit: string, branch: string) =>
-  inTurn({ kind: 'repository', of: sharedOf(cwd) ?? cwd }, async () => {
-    refuseStrayRemote(cwd, `\`${branch}\` is not pushed`);
-    return await run('git', ['push', '--no-follow-tags', '--no-recurse-submodules', 'origin', `${commit}:refs/heads/${branch}`], cwd);
-  });
 
 /**
  * The number of seconds `name` holds, or `fallback` where it holds no number.

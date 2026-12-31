@@ -20,6 +20,8 @@ import { RunId } from '../src/record/record.model.ts';
 import type { PersonRequest, Run } from '../src/record/record.ts';
 import { LIFECYCLE_EVENTS, type Actor } from 'objects';
 import { upgraded, type RunLine } from '../src/feed/index.ts';
+import { STRAY_KEPT } from '../src/store-files/index.ts';
+import type { StrayLook } from '../src/store-files/strays.store.ts';
 import { runEventsDue, untold } from '../src/run-events/run-events.ts';
 
 type Walk = DoorWalk<RunDoorShape>;
@@ -1581,6 +1583,110 @@ const ASSIGNEES: Record<string, Walk[]> = {
   ],
 };
 
+/** What a sweep looked at under `name`: the worktrees of a run nobody holds, `size` bytes of them. */
+const straying = (name: string, size = 5) =>
+  ({ kind: 'run-worktrees', name, size, there: true, checkout: false, unread: false }) satisfies StrayLook;
+
+/** The day a stray of a walk is found, and the one its 7 days are over. */
+const FOUND = Date.parse(at);
+const DUE = FOUND + STRAY_KEPT;
+
+/** A stray found and, its days over, marked to be removed. */
+const marked = (door: Door, name: string) => {
+  done(door.products.straysJudged([straying(name)], 0, FOUND));
+  done(door.products.straysJudged([straying(name)], 0, DUE));
+};
+
+/** The finding of `name` as the door reads it, undefined where there is none. */
+const findingOf = (door: Door, name: string) => done(door.products.strays())?.find((one) => one.name === name);
+
+/** The door's strays, and what a sweep makes agree. */
+const STRAYS: Record<string, Walk[]> = {
+  'products.strays': [
+    {
+      name: 'a finding is read back as it was found',
+      walk: ({ door }) => {
+        const before = findingOf(door, 'w-stray-read');
+        done(door.products.straysJudged([straying('w-stray-read')], 0, FOUND));
+        return [before, { ...findingOf(door, 'w-stray-read') }];
+      },
+      says: [undefined, { kind: 'run-worktrees', name: 'w-stray-read', size: 5, foundMs: FOUND, waits: false, removing: false }],
+    },
+  ],
+  'products.straysJudged': [
+    {
+      name: 'a stray is said once, stays its days, and is then to be taken; one a run names is no finding',
+      walk: ({ door }) => {
+        made(door, 'w-stray-held');
+        const looks = [straying('w-stray-judged'), straying('w-stray-held')];
+        const judged = [FOUND, DUE - 1, DUE].map((now) => done(door.products.straysJudged(looks, 0, now)));
+        return [judged.map(({ said, take }) => [said !== null, take.map((one) => one.name)]), findingOf(door, 'w-stray-held')];
+      },
+      says: [
+        [
+          [true, []],
+          [false, []],
+          [false, ['w-stray-judged']],
+        ],
+        undefined,
+      ],
+    },
+  ],
+  'products.straysLet': [
+    {
+      name: "one past the clock's bound waits, and goes on a person's word; one the clock takes is not theirs to let go",
+      walk: ({ door }) => {
+        const [large, small] = [straying('w-stray-large', 2 * 1024 * 1024), straying('w-stray-small')];
+        done(door.products.straysJudged([small], 0, FOUND));
+        done(door.products.straysJudged([large], 0, FOUND));
+        const waits = findingOf(door, large.name)?.waits;
+        const let_ = done(door.products.straysLet([large, small])).map((one) => one.name);
+        return [waits, let_, findingOf(door, large.name)?.removing, findingOf(door, small.name)?.removing];
+      },
+      says: [true, ['w-stray-large'], true, false],
+    },
+  ],
+  'products.strayTaken': [
+    {
+      name: 'the bytes of one found go only once its removal is marked',
+      walk: async ({ door }) => {
+        const stray = straying('w-stray-taken');
+        done(door.products.straysJudged([stray], 0, FOUND));
+        const early = await settled(door.products.strayTaken(stray));
+        done(door.products.straysJudged([stray], 0, DUE));
+        return [early, await settled(door.products.strayTaken(stray))];
+      },
+      says: [false, true],
+    },
+  ],
+  'products.straysGone': [
+    {
+      name: 'a finding removed is said once and its row goes; one not marked stays',
+      walk: ({ door }) => {
+        marked(door, 'w-stray-gone');
+        done(door.products.straysJudged([straying('w-stray-stays')], 0, FOUND));
+        const gone = () => done(door.products.straysGone([straying('w-stray-gone'), straying('w-stray-stays')], at)) !== null;
+        return [gone(), gone(), findingOf(door, 'w-stray-gone'), findingOf(door, 'w-stray-stays')?.removing];
+      },
+      says: [true, false, undefined, false],
+    },
+  ],
+  'products.agreed': [
+    {
+      name: 'nothing is judged of the files of a run with no row',
+      walk: ({ door }) => settled(door.products.agreed('w-products-never', '0', new Map([['make', new Map()]]))),
+      says: [],
+    },
+  ],
+  'products.keepers': [
+    {
+      name: 'a run with no file, and one with no row, keep none',
+      walk: ({ door }) => (made(door, 'w-keepers'), done(door.products.keepers(['w-keepers', 'w-products-never']))),
+      says: [],
+    },
+  ],
+};
+
 export const RUN_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   ...RUNS,
   ...ASK_WALKS,
@@ -1589,4 +1695,5 @@ export const RUN_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   ...SAID,
   ...LABELS,
   ...FORGETTING,
+  ...STRAYS,
 };

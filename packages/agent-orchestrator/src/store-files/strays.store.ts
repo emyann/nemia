@@ -12,7 +12,7 @@ import { strayLine, type FeedAppended } from '../feed/index.ts';
 import type { KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import type { Marking } from '../runs/marks.store.ts';
-import { runRests, runToList, type RowReads } from '../runs/rows.store.ts';
+import { runRests, runsSaid, runToList, type RowReads } from '../runs/rows.store.ts';
 import { runsOfTasks } from './folders.store.ts';
 import {
   foundNote,
@@ -68,16 +68,16 @@ const straysAt = (tx: RowReads) =>
     (rows) => rows.map((row) => ({ ...row, waits: row.waits === 1, removing: row.removing === 1 }) satisfies Stray),
   );
 
-/** Those of the runs `ids` a row names, one of a run whose own row is gone too. */
+/** Those of the runs `ids` a row names: one of the run itself, or one of the folders and files it left. */
 const runsNamed = (tx: RowReads, ids: readonly string[]) =>
-  tx.rows.all<{ readonly name: string }>(
-    `SELECT n.value AS name FROM json_each(?) AS n WHERE EXISTS (SELECT 1 FROM runs AS r WHERE r.namespace = '' AND r.name = n.value)
-       OR EXISTS (SELECT 1 FROM run_forgetting AS r WHERE r.namespace = '' AND r.name = n.value)
-       OR EXISTS (SELECT 1 FROM run_asks AS r WHERE r.run = n.value) OR EXISTS (SELECT 1 FROM run_said AS r WHERE r.run = n.value)
-       OR EXISTS (SELECT 1 FROM run_children AS r WHERE r.parent = n.value) OR EXISTS (SELECT 1 FROM run_children AS r WHERE r.child = n.value)
-       OR EXISTS (SELECT 1 FROM product_folders AS r WHERE r.run = n.value) OR EXISTS (SELECT 1 FROM run_folders AS r WHERE r.run = n.value)`,
-    [JSON.stringify(ids)],
-  );
+  Effect.gen(function* () {
+    const left = yield* tx.rows.all<{ readonly name: string }>(
+      `SELECT n.value AS name FROM json_each(?) AS n WHERE EXISTS (SELECT 1 FROM product_folders AS f WHERE f.run = n.value)
+         OR EXISTS (SELECT 1 FROM run_folders AS f WHERE f.run = n.value)`,
+      [JSON.stringify(ids)],
+    );
+    return new Set([...(yield* runsSaid(tx, ids)), ...left.map((row) => row.name)]);
+  });
 
 /** Whose the files `names` of the steps of the run `id` are: nobody can say while it is in play, or before its files were listed. */
 const filesOwners = (tx: RowReads, id: string, names: readonly string[]) =>
@@ -111,7 +111,7 @@ const ownersOf = (tx: RowReads, strays: readonly StrayName[]) =>
     };
     const [folders, trees] = [of('run-folder'), of('run-worktrees')];
     if (folders.length + trees.length > 0) {
-      const named = new Set((yield* runsNamed(tx, [...new Set([...folders, ...trees])])).map((row) => row.name));
+      const named = yield* runsNamed(tx, [...new Set([...folders, ...trees])]);
       told('run-folder', folders, (name) => named.has(name));
       told('run-worktrees', trees, (name) => named.has(name));
     }

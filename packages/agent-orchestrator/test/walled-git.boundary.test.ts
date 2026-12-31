@@ -6,19 +6,25 @@
  * machine's own wall back on PATH, which the suite's seat hides (`pathWithWall`).
  * The repository and the identity its commits are signed with lie in the home, which the wall keeps from a session, and the worktree in the
  * store, which it keeps too; so each mount taken away fails the commit. And a session after a step that left no
- * artifacts folder starts. Skipped where the machine cannot wall, never on CI.
+ * artifacts folder starts. And the git of the host itself, which writes behind a wall of its own: a link put in its way once it was looked
+ * for, by a stand-in for git first on PATH, leads it to no write outside the repository; and what the person's sign-in and keys need still
+ * works. Skipped where the machine cannot wall, never on CI.
  */
-import { describe, test, type TestContext } from 'vitest';
+import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Effect } from 'effect';
+import { scratch } from 'test-kit/scratch';
 import { until, WAITED } from 'agent-runtime/testing';
+import { KEPT_WORDS } from '../place/git/git.ts';
+import type { PlaceRequests } from '../src/place/place.ts';
 import { filedConfig } from '../src/filed/filed.ts';
 import { parseWorkflow, type StepSpec } from '../src/workflow.ts';
 import { GIT_IDENTITY } from './ambient.ts';
 import { gitWorld } from './git-world.ts';
-import { gitPlace } from '../place/git/place.ts';
+import { builtinGitPlace } from '../src/place/builtin.verb.ts';
 import { settledOn, walls, worktreeCut } from './walled.ts';
 
 if (!walls && !process.env.CI) console.warn('walled-git.boundary.test.ts is skipped: this machine cannot wall a session');
@@ -256,7 +262,7 @@ true`,
       assert.deepEqual(stand(), before, ran.said);
       const own = path.join(logs, 'refs/heads', at.branch);
       assert.ok(fs.lstatSync(own).isSymbolicLink(), `it links its own: ${ran.said}`);
-      const handed = gitPlace().askNow('handoff', { workspace: at.workspace, step: 'look', why: '', run: 'r-1' });
+      const handed = builtinGitPlace.askNow('handoff', { workspace: at.workspace, step: 'look', why: '', run: 'r-1' });
       assert.equal(fs.readFileSync(outside, 'utf8'), 'mine\n');
       assert.ok('refused' in handed && handed.refused.includes(own), JSON.stringify(handed));
     },
@@ -299,7 +305,7 @@ true`,
         () => 'the session is at work',
         { everyMs: 50 },
       );
-      const place = gitPlace();
+      const place = builtinGitPlace;
       const packs = () => fs.readdirSync(path.join(at.repo, '.git', 'objects', 'pack')).sort();
       const packed = packs();
       const refs = () => {
@@ -307,6 +313,7 @@ true`,
         return [fs.statSync(file).ino, fs.readFileSync(file, 'utf8')];
       };
       const refsPacked = refs();
+      execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'moved on'], { cwd: at.origin });
       const removed = place.askNow('remove', { repo: at.repo, workspaces: [], branches: ['wf/r-9/run'] });
       assert.ok('answer' in removed && removed.answer.deleted.length === 1, JSON.stringify(removed));
       const followed = place.askNow('follow', { repo: at.repo });
@@ -400,7 +407,7 @@ describe.skipIf(!walls && !process.env.CI)('what a walled session plants for the
       const ran = () => fs.readdirSync(at.own).filter((file) => file.startsWith('ran-'));
       for (const file of ran()) fs.rmSync(path.join(at.own, file));
 
-      const place = gitPlace();
+      const place = builtinGitPlace;
       const next = path.join(path.dirname(at.workspace), 'next');
       const asked = () => ({
         make: place.askNow('make', { repo: at.repo, at: next, run: 'r-1', leaf: 'next', from: 'main', also: [at.branch] }),
@@ -434,5 +441,185 @@ true`,
     assert.ok(ran.ok, ran.said);
     assert.equal(fs.existsSync(path.join(at.repo, '.git', 'objects', 'info', 'alternates')), false, ran.said);
     assert.deepEqual(fs.readdirSync(others), ['look']);
+  });
+});
+
+/** A folder of a test's own first on PATH, whose `git` runs `script` where it is given the command `on`, the real one as `$real`. */
+const gitFirst = (t: TestContext, on: string, script: string) => {
+  const bin = fs.realpathSync(scratch('wf-host-git-bin-'));
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const typed = `#!/bin/sh\nreal='${real}'\ncase " $* " in *" ${on} "*) ${script};; esac\nexec "$real" "$@"\n`;
+  fs.writeFileSync(path.join(bin, 'git'), typed, { mode: 0o755 });
+  vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH ?? ''}`);
+  t.onTestFinished(() => void vi.unstubAllEnvs());
+  return { real, off: () => fs.rmSync(path.join(bin, 'git')) };
+};
+
+/** A line of the person's in a file outside every repository. */
+const outsideOf = (root: string) => {
+  const outside = path.join(root, 'outside');
+  fs.writeFileSync(outside, 'mine\n');
+  return outside;
+};
+
+/** What puts a link to `outside` in place of the file `at`. */
+const links = (at: string, outside: string) => `mkdir -p '${path.dirname(at)}'; ln -sfn '${outside}' '${at}'`;
+
+/** The origin of `at` one commit further on. */
+const movedOn = (at: { readonly origin: string }) => {
+  execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'moved on'], { cwd: at.origin });
+  return gitWorld.head(at.origin);
+};
+
+/** What Nemia's folder of git's holds of a fetch: nothing, once it has ended. */
+const asides = () => {
+  const folder = path.join(process.env.WF_ROOT ?? '', 'git');
+  return fs.existsSync(folder) ? fs.readdirSync(folder) : [];
+};
+
+describe.skipIf(!walls && !process.env.CI)('the git of the host, behind a wall of its own', () => {
+  test('REFUSED: a hand-off whose log was made a link after the look writes nothing there, in the words of git and why', WAITED, (t) => {
+    const at = cut(t);
+    const outside = outsideOf(at.root);
+    const log = path.join(at.repo, '.git', 'logs', 'refs/heads', at.branch);
+    fs.writeFileSync(path.join(at.workspace, 'left.txt'), 'left\n');
+    const stand = gitFirst(t, 'commit', links(log, outside));
+    const ask = () => builtinGitPlace.askNow('handoff', { workspace: at.workspace, step: 'look', why: '', run: 'r-1' });
+    const raced = ask();
+    assert.ok(fs.lstatSync(log).isSymbolicLink(), 'the link was put there');
+    assert.equal(fs.readFileSync(outside, 'utf8'), 'mine\n');
+    assert.ok('refused' in raced && raced.refused.includes(at.branch) && raced.refused.includes(KEPT_WORDS), JSON.stringify(raced));
+    stand.off();
+    fs.rmSync(log);
+    const handed = ask();
+    assert.ok('answer' in handed && handed.answer.commit !== null, JSON.stringify(handed));
+  });
+
+  for (const stays of [true, false])
+    test(
+      `REFUSED: a fetch whose log was made a link after the look says so, ${stays ? 'naming it' : 'though it is gone again'}`,
+      WAITED,
+      async (t) => {
+        const at = cut(t);
+        const outside = outsideOf(at.root);
+        const to = movedOn(at);
+        const log = path.join(at.repo, '.git', 'logs', 'refs/remotes/origin/main');
+        const gone = `; "$real" "$@"; ended=$?; rm -f '${log}'; exit $ended`;
+        const stand = gitFirst(t, '--no-write-fetch-head origin refs/heads/main', `${links(log, outside)}${stays ? '' : gone}`);
+        const raced = await Effect.runPromise(builtinGitPlace.ask('follow', { repo: at.repo }));
+        assert.equal(fs.readFileSync(outside, 'utf8'), 'mine\n');
+        assert.ok('answer' in raced && raced.answer.state === 'unfetched', JSON.stringify(raced));
+        assert.ok(raced.answer.message.includes(stays ? log : KEPT_WORDS), raced.answer.message);
+        assert.equal(raced.answer.message.includes('aside-'), false, raced.answer.message);
+        stand.off();
+        fs.rmSync(log, { force: true });
+        const followed = builtinGitPlace.askNow('follow', { repo: at.repo });
+        assert.ok('answer' in followed && followed.answer.state === 'fast-forwarded', JSON.stringify(followed));
+        assert.equal(gitWorld.head(at.repo), to);
+        assert.deepEqual(asides(), []);
+      },
+    );
+
+  test(
+    'a workspace is made, handed off, merged and removed, and the checkout follows its remote, whatever a new branch follows',
+    WAITED,
+    async (t) => {
+      const at = cut(t, '', [], (repo) => execFileSync('git', ['config', 'branch.autoSetupMerge', 'always'], { cwd: repo }));
+      fs.writeFileSync(path.join(at.workspace, 'left.txt'), 'left\n');
+      const heard = async <V extends 'make' | 'handoff' | 'follow' | 'remove'>(verb: V, request: PlaceRequests[V]) => {
+        const outcome = await Effect.runPromise(builtinGitPlace.ask(verb, request));
+        assert.ok('answer' in outcome, JSON.stringify(outcome));
+        return outcome.answer;
+      };
+      await heard('handoff', { workspace: at.workspace, step: 'look', why: '', run: 'r-1' });
+      const to = movedOn(at);
+      assert.equal((await heard('follow', { repo: at.repo })).state, 'fast-forwarded');
+      assert.equal(gitWorld.head(at.repo), to);
+      const next = path.join(at.root, 'worktrees', 'r-2', 'next');
+      const made = await heard('make', { repo: at.repo, at: next, run: 'r-2', leaf: 'next', from: 'main', also: [at.branch] });
+      assert.deepEqual([made.conflicts, made.notes], [[], []]);
+      assert.equal(fs.readFileSync(path.join(next, 'left.txt'), 'utf8'), 'left\n', 'what was handed off is merged');
+      const gone = await heard('remove', { repo: at.repo, workspaces: [next, at.workspace], branches: [made.branch, at.branch] });
+      assert.deepEqual([gone.left, gone.kept], [[], []]);
+      assert.equal(fs.existsSync(next), false);
+    },
+  );
+
+  test('a hand-off signed by gpg is signed with no agent running, and its agent is outside the wall', WAITED, (t) => {
+    const at = cut(t);
+    const keys = fs.mkdtempSync('/tmp/wf-gpg-');
+    fs.chmodSync(keys, 0o700);
+    vi.stubEnv('GNUPGHOME', keys);
+    const gpgconf = (...args: string[]) => execFileSync('gpgconf', args, { encoding: 'utf8' });
+    t.onTestFinished(() => {
+      gpgconf('--homedir', keys, '--kill', 'all');
+      fs.rmSync(keys, { recursive: true, force: true });
+      vi.unstubAllEnvs();
+    });
+    execFileSync('gpg', ['--batch', '--quiet', '--passphrase', '', '--quick-gen-key', GIT_IDENTITY.email, 'ed25519', 'sign'], {
+      stdio: 'pipe',
+    });
+    gpgconf('--kill', 'all');
+    for (const [key, value] of [
+      ['commit.gpgSign', 'true'],
+      ['user.signingKey', GIT_IDENTITY.email],
+    ] as const)
+      execFileSync('git', ['config', key, value], { cwd: at.repo });
+    fs.writeFileSync(path.join(at.workspace, 'left.txt'), 'left\n');
+    const handed = builtinGitPlace.askNow('handoff', { workspace: at.workspace, step: 'look', why: '', run: 'r-1' });
+    assert.ok('answer' in handed && handed.answer.commit !== null, JSON.stringify(handed));
+    const signed = execFileSync('git', ['log', '-1', '--format=%G?', handed.answer.commit], { cwd: at.repo, encoding: 'utf8' });
+    assert.match(signed, /^[GU]/);
+    execFileSync('gpg-connect-agent', ['--no-autostart', '/bye']);
+  });
+
+  test("the half of a fetch that signs in runs outside the wall: the person's ssh command writes in the home", WAITED, (t) => {
+    const at = cut(t);
+    const to = movedOn(at);
+    const wrote = path.join(path.dirname(at.repo), 'wrote');
+    const ssh = path.join(path.dirname(at.repo), 'ssh.sh');
+    fs.writeFileSync(ssh, `#!/bin/sh\necho in >> '${wrote}' || exit 9\nwhile [ $# -gt 1 ]; do shift; done\nexec sh -c "$1"\n`, {
+      mode: 0o755,
+    });
+    const folders = `[includeIf "gitdir:${path.dirname(at.repo)}/"]\n\tpath = ${path.dirname(at.repo)}/mine\n`;
+    fs.writeFileSync(path.join(path.dirname(at.repo), 'mine'), `[core]\n\tsshCommand = ${ssh}\n`);
+    const global = path.join(at.root, 'global');
+    fs.writeFileSync(global, folders);
+    vi.stubEnv('GIT_CONFIG_GLOBAL', global);
+    execFileSync('git', ['remote', 'set-url', 'origin', `ssh://host.invalid${at.origin}`], { cwd: at.repo });
+    const followed = builtinGitPlace.askNow('follow', { repo: at.repo });
+    assert.ok('answer' in followed && followed.answer.state === 'fast-forwarded', JSON.stringify(followed));
+    assert.equal(gitWorld.head(at.repo), to);
+    assert.ok(fs.existsSync(wrote), 'and the command, which ends where it cannot write, wrote there');
+    assert.deepEqual(asides(), []);
+  });
+
+  test('a verb stopped at its deadline while git runs behind the wall leaves no lock', WAITED, (t) => {
+    const at = cut(t);
+    const reached = path.join(at.workspace, 'reached');
+    execFileSync('git', ['config', 'filter.held.clean', `touch '${reached}'; sleep 600`], { cwd: at.repo });
+    fs.writeFileSync(path.join(at.workspace, '.gitattributes'), 'left.txt filter=held\n');
+    fs.writeFileSync(path.join(at.workspace, 'left.txt'), 'left\n');
+    const given = { deadlineMs: 4_000, graceMs: 2_000 };
+    const held = builtinGitPlace.askNow('handoff', { workspace: at.workspace, step: 'look', why: '', run: 'r-1' }, given);
+    assert.ok('unread' in held, JSON.stringify(held));
+    assert.ok(fs.existsSync(reached), 'git was at its filter, its index locked');
+    assert.deepEqual(
+      fs.readdirSync(path.join(at.repo, '.git', 'worktrees', 'look')).filter((name) => name.endsWith('.lock')),
+      [],
+    );
+  });
+
+  test('the first git of a process that cannot wait is behind the wall too', WAITED, (t) => {
+    const at = cut(t);
+    const outside = outsideOf(at.root);
+    fs.writeFileSync(path.join(at.workspace, 'left.txt'), 'left\n');
+    gitFirst(t, 'add', links(path.join(at.repo, '.git', 'planted'), outside) + `; echo x >> '${at.repo}/.git/planted'`);
+    const script = `
+      const { builtinGitPlace } = await import(${JSON.stringify(path.join(import.meta.dirname, '../src/place/builtin.verb.ts'))});
+      builtinGitPlace.askNow('handoff', ${JSON.stringify({ workspace: at.workspace, step: 'look', why: '', run: 'r-1' })});`;
+    execFileSync(process.execPath, ['--input-type=module', '-e', script], { stdio: 'pipe' });
+    assert.ok(fs.lstatSync(path.join(at.repo, '.git', 'planted')).isSymbolicLink(), 'the stand-in ran');
+    assert.equal(fs.readFileSync(outside, 'utf8'), 'mine\n');
   });
 });

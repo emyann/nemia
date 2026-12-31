@@ -352,7 +352,7 @@ export {
   writeSkill,
 } from './skills/skills.store.ts';
 export { PlaceService, type Place } from './place/place.store.ts';
-export { builtin, builtinGitPlace, gitPlaceLayer } from './place/builtin.store.ts';
+export { builtin, builtinGitPlace, gitPlaceLayer } from './place/builtin.verb.ts';
 export { briefNow } from './tick/told.verb.ts';
 export type {
   Changes,

@@ -1,5 +1,5 @@
 /**
- * Where a git of the host is started (place/git/wall.ts, no code yet): behind a wall that lets it write the repository and its worktrees
+ * Where a git of the host is started (`place/git/wall.ts`): behind a wall that lets it write the repository and its worktrees
  * alone (`gitStarts`), and what is written there (`gitWrites`). `hostGit` asks both of each git before it starts it.
  *
  * Git follows a link where it writes, and a session at work can put one there at any moment, after any look. So what a git may write is
@@ -18,14 +18,25 @@ export type GitStart = {
   readonly wall: 'walls' | 'missing';
 };
 
+/** Whether the command reads what files and objects hold, and no more. */
+const readsContent = (command: string) =>
+  command === 'diff' ||
+  command === 'diff-tree' ||
+  command === 'grep' ||
+  command === 'cat-file' ||
+  command === 'hash-object' ||
+  command === 'ls-tree' ||
+  command === 'ls-files' ||
+  command === 'archive';
+
 /**
  * Whether the command writes nothing in git's folders or in a worktree as the host types it, its optional locks off
  * (`GIT_OPTIONAL_LOCKS=0`). One that is not here is taken to write: `merge-tree` is not, since it writes objects. The words are those
  * of `git-links.contract.ts`, and the code keeps one list for both.
  */
 const onlyReads = (command: string) =>
+  readsContent(command) ||
   command === 'status' ||
-  command === 'diff' ||
   command === 'config' ||
   command === 'remote' ||
   command === 'ls-remote' ||
@@ -37,13 +48,7 @@ const onlyReads = (command: string) =>
   command === 'merge-base' ||
   command === 'cherry' ||
   command === 'log' ||
-  command === 'grep' ||
-  command === 'cat-file' ||
-  command === 'hash-object' ||
-  command === 'ls-tree' ||
-  command === 'ls-files' ||
-  command === 'check-ignore' ||
-  command === 'archive';
+  command === 'check-ignore';
 
 const gitStartsSpec = spec<(git: GitStart) => 'walled' | 'bare'>({
   ensures: {
@@ -89,7 +94,11 @@ export type GitWrite = { readonly path: string; readonly mode: 'read' | 'write' 
 
 /** Whether `p` is one of the folders git was given to work over. */
 const isGiven = (f: GitFolders, p: string) =>
-  p === f.shared || p === f.passing || (f.top !== null && p === f.top) || (f.trees !== null && p === f.trees) || (f.objects !== null && p === f.objects);
+  p === f.shared ||
+  p === f.passing ||
+  (f.top !== null && p === f.top) ||
+  (f.trees !== null && p === f.trees) ||
+  (f.objects !== null && p === f.objects);
 
 /** Whether `p` is what the person's own git runs or is configured by. */
 const isObeyed = (f: GitFolders, p: string) => p === f.shared + '/config' || p === f.shared + '/hooks';

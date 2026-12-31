@@ -31,7 +31,7 @@ import { filesAnsweredServed } from '../src/gate-files/gate-files.ts';
 import { GATE_FILE } from '../src/gate-files/gate-file.verb.ts';
 import { stepTries } from '../src/object/run.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
-import { builtinGitPlace } from '../src/place/builtin.store.ts';
+import { builtinGitPlace } from '../src/place/builtin.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { placeOver, unreadBy } from './place-over.ts';
 

@@ -15,7 +15,7 @@ import { until, WAITED } from 'agent-runtime/testing';
 import { plantRun } from '../testing.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { execIn, type ExecFollowed, type ExecInput } from '../src/exec/exec.verb.ts';
-import { gitPlaceLayer } from '../src/place/builtin.store.ts';
+import { gitPlaceLayer } from '../src/place/builtin.verb.ts';
 import type { Run } from '../src/record/record.ts';
 import { engine, runWith } from '../src/runner.ts';
 import { treeFor, type Tree } from '../src/workspace/install.verb.ts';

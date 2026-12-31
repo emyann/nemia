@@ -25,7 +25,7 @@ import { signInNeedOf } from '../src/needs/harness.ts';
 import { checkKey, harnessCheckOf, needsMemo, NeedsMemory } from '../src/needs/needs.verb.ts';
 import { nemiaSpec } from '../src/nemia/keep.verb.ts';
 import { allowsFile, memoryDir, nemiaDir, promptFile, sessionFile } from '../src/nemia/nemia.store.ts';
-import { builtinGitPlace, gitPlaceLayer } from '../src/place/builtin.store.ts';
+import { builtinGitPlace, gitPlaceLayer } from '../src/place/builtin.verb.ts';
 import { advanceRun, runWith as runEngine } from '../src/runner.ts';
 import { engine } from '../src/runtime-client.ts';
 import { toolsBinDir } from '../src/config/root.store.ts';

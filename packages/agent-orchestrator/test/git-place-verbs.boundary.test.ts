@@ -13,6 +13,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { linkLook, lookedNow } from '../place/git/links.ts';
 import { gitPlace } from '../place/git/place.ts';
+import { type Machine, NO_WALL } from '../place/git/wall.ts';
 import type { PlaceOutcome, PlaceVerb } from '../src/runner.ts';
 import { unknownHoles } from '../src/place/place.ts';
 import { STOP_GRACE_MS } from '../src/place/place.store.ts';
@@ -60,7 +61,11 @@ function branched(dir: string, name: string, file: string, text: string) {
 }
 
 /** `verb` of the git place, in `ENV`, its request as given: one the contract's type refuses is how a malformed request is sent. */
-const run = <V extends PlaceVerb>(verb: V, request: object) => gitPlace({ env: ENV }).askNow(verb, request as never);
+const run = <V extends PlaceVerb>(verb: V, request: object) => gitPlace({ env: ENV, machine: MACHINE }).askNow(verb, request as never);
+
+/** The folder this file's repositories aside are made in, and a machine that makes no wall and gives it. */
+const ASIDES = scratch('wf-git-asides-');
+const MACHINE: Machine = { ...NO_WALL, folder: () => ASIDES };
 
 /** The answer of an outcome, or a failure naming what it was instead. */
 function answerOf<V extends PlaceVerb>(outcome: PlaceOutcome<V>) {
@@ -596,6 +601,79 @@ test('follow of a checkout clean and only behind moves it by a fast-forward to i
   assert.deepEqual(answerOf(run('follow', { repo: clone })), { state: 'fast-forwarded', upstream: 'hub/main', from, to });
   assert.equal(git(clone, 'rev-parse', 'HEAD'), to);
   assert.equal(git(clone, 'rev-list', '--count', 'HEAD'), '2', 'no merge commit was made');
+});
+
+/** Each clone a fetch in two halves is made into: how it is cloned, what is done to it, and what it tracks once it followed. */
+const FETCHED: readonly {
+  readonly name: string;
+  readonly clone?: readonly string[];
+  readonly done?: (clone: string, origin: string) => void;
+}[] = [
+  { name: 'a shallow clone', clone: ['--depth', '1'] },
+  { name: 'a partial clone', clone: ['--filter=blob:none'] },
+  {
+    name: 'a remote named by a relative address',
+    done: (clone, origin) => void git(clone, 'remote', 'set-url', 'origin', path.relative(clone, origin)),
+  },
+  {
+    name: 'a remote of several refspecs, one negative',
+    done: (clone) => {
+      git(clone, 'config', '--add', 'remote.origin.fetch', '+refs/heads/main:refs/remotes/mirror/main');
+      git(clone, 'config', '--add', 'remote.origin.fetch', '^refs/heads/side');
+    },
+  },
+  {
+    name: 'a branch that follows an address and no remote',
+    done: (clone, origin) => void git(clone, 'config', 'branch.main.remote', origin),
+  },
+];
+
+describe('follow and fetch bring in what the remote has, and leave no repository aside behind', () => {
+  for (const { name, clone: how = [], done } of FETCHED)
+    test(name, () => {
+      const origin = repository();
+      git(origin, 'config', 'uploadpack.allowFilter', 'true');
+      const clone = path.join(scratch('wf-git-fetched-'), 'clone');
+      git(path.dirname(clone), 'clone', '-q', ...how, `file://${origin}`, clone);
+      done?.(clone, origin);
+      fs.writeFileSync(path.join(origin, 'f'), 'moved\n');
+      git(origin, 'commit', '-q', '-am', 'moved');
+      const to = git(origin, 'rev-parse', 'HEAD');
+      const config = fs.readFileSync(path.join(clone, '.git', 'config'), 'utf8');
+      const fetched = answerOf(run('fetch', { repo: clone }));
+      if (name.includes('address and no remote'))
+        return assert.deepEqual([fetched.state, gitOk(clone, 'cat-file', '-e', to)], ['fetched', true]);
+      assert.deepEqual(fetched, { state: 'fetched' });
+      assert.equal(git(clone, 'rev-parse', 'origin/main'), to);
+      if (name.includes('refspecs')) assert.equal(git(clone, 'rev-parse', 'refs/remotes/mirror/main'), to);
+      assert.equal(answerOf(run('follow', { repo: clone })).state, 'fast-forwarded');
+      assert.equal(fs.readFileSync(path.join(clone, 'f'), 'utf8'), 'moved\n');
+      assert.equal(git(clone, 'fsck').includes('missing'), false);
+      assert.equal(fs.readFileSync(path.join(clone, '.git', 'config'), 'utf8'), config);
+      assert.deepEqual(fs.readdirSync(ASIDES), []);
+    });
+
+  test('one a stopped fetch left a day ago goes at the next, a younger one stays', () => {
+    const [old, young] = ['aside-old', 'aside-young'].map((name) => path.join(ASIDES, name));
+    for (const dir of [old, young]) fs.mkdirSync(dir, { recursive: true });
+    const before = Date.now() / 1_000 - 25 * 60 * 60;
+    fs.utimesSync(old, before, before);
+    assert.equal(answerOf(run('follow', { repo: behindOrigin().clone })).state, 'fast-forwarded');
+    assert.deepEqual(
+      [old, young].map((dir) => fs.existsSync(dir)),
+      [false, true],
+    );
+    fs.rmdirSync(young);
+  });
+
+  test('a checkout that stands where its remote does fetches nothing, and makes no repository aside', () => {
+    const { clone } = behindOrigin();
+    assert.equal(answerOf(run('follow', { repo: clone })).state, 'fast-forwarded');
+    const trace = path.join(scratch('wf-git-trace-'), 'trace');
+    const place = gitPlace({ env: { ...ENV, GIT_TRACE: trace } });
+    assert.equal(answerOf(place.askNow('follow', { repo: clone })).state, 'up-to-date');
+    assert.doesNotMatch(fs.readFileSync(trace, 'utf8'), /built-in: git (?:fetch|init)/);
+  });
 });
 
 test('snapshot of a repository with no ref answers its default branch and commit, writes the tree with no .git, and keeps a script executable', () => {

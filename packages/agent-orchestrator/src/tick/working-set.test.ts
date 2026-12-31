@@ -47,7 +47,7 @@ import { freshWorkingSet } from './working-set.verb.ts';
 import { feedEnd } from '../../test/feed-sync.ts';
 import { runWith as runEngine, EngineService } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
-import { meteredPlace } from '../place/builtin.store.ts';
+import { meteredPlace } from '../place/builtin.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { informedJudgements, Informer, informerMemo, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';

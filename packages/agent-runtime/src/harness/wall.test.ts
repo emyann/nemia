@@ -207,6 +207,27 @@ describe("the machine's wall as a process remembers it", () => {
   });
 });
 
+describe('wallMemory, asked by a caller that cannot wait', () => {
+  test('it asks with the thread held once, and a slower ask that failed takes no wall away', async () => {
+    let asked = 0;
+    let answer: (found: WallFound) => void = () => undefined;
+    const memory = wallMemory(
+      () => new Promise((resolve) => (answer = resolve)),
+      () => ({ at: 0 }),
+      () => {
+        asked += 1;
+        return { platform: 'linux', bwrap: OWN, program: { status: 0, said: '' } } satisfies WallFound;
+      },
+    );
+    const waited = memory.now();
+    assert.equal(memory.held().kind, 'walls');
+    answer({ platform: 'linux', program: 'missing' });
+    assert.equal((await waited).kind, 'walls');
+    assert.equal(memory.held().kind, 'walls');
+    assert.equal(asked, 1);
+  });
+});
+
 const GIVEN = { cwd: '/people/me/work', mounts: [], writes: [], reads: [], denied: ['/people/me', '/srv/store'] };
 
 describe('wallOf: the laws tsverify leaves unknown, on rows', () => {

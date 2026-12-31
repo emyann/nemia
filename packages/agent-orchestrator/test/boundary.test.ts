@@ -808,7 +808,7 @@ const PLACE_REACHES = ['src/place/place.ts', 'src/place/place.store.ts', 'src/pl
 const isContract = (m: string) => /^contracts\/[^/]+\.contract\.ts$/.test(m);
 
 /** The one file of `src` that imports a place's code, and gives it to whoever composes a program. */
-const PLACE_DOOR = 'src/place/builtin.store.ts';
+const PLACE_DOOR = 'src/place/builtin.verb.ts';
 
 /** The one place the door gives: the shipped program is handed no other, and no test place. */
 const DOOR_GIVES = 'place/git/';

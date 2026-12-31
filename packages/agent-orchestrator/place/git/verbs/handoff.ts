@@ -10,6 +10,7 @@
 import path from 'node:path';
 import { sharedOf } from '../host.ts';
 import { ENTERS_NONE, failedWords, git, isDirectory, nestedIn, refused, runRefs } from '../git.ts';
+import { agentStarted } from '../signing.ts';
 import { strayHead } from '../strays.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
 
@@ -36,6 +37,7 @@ export function* handoff({ workspace, step, why, run }: PlaceRequests['handoff']
       if (strayed) return refused(strayed);
     }
     yield* staged(workspace);
+    yield* agentStarted(workspace);
     yield* git(workspace, [
       '-c',
       'user.email=wf@local',

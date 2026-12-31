@@ -58,7 +58,7 @@ settings:
     group: Machine
   checkMemoryRequest:
     type: string
-    description: "The memory each check of build's and quick's implement steps asks of the machine where it names no amount of its own, a Kubernetes quantity such as 256Mi, by which the daemon admits it: sdlc's own scripts, and any check an add-on or this factory adds. A check that builds, typechecks or runs tests needs far more: name its own amount (localCheckMemoryRequest, implementCheckMemoryRequest, or memoryRequest: on a check you add). A check may use more than it asks, up to the daemon's limit. Empty asks the daemon's default for a check, 256Mi unless the machine sets another."
+    description: "The memory each check of build's and quick's implement and review steps asks of the machine where it names no amount of its own, a Kubernetes quantity such as 256Mi, by which the daemon admits it: sdlc's own scripts, and any check an add-on or this factory adds. A check that builds, typechecks or runs tests needs far more: name its own amount (localCheckMemoryRequest, implementCheckMemoryRequest, or memoryRequest: on a check you add). A check may use more than it asks, up to the daemon's limit. Empty asks the daemon's default for a check, 256Mi unless the machine sets another."
     default: 256Mi
     group: Machine
   localCheckMemoryRequest:
@@ -81,8 +81,8 @@ settings:
 
 **Refuses:** a change with a decision open (build), an idea still loose (intake). Implement signs off blocked on a decision the card does not give.
 
-**Runs:** one engineer builds it in one session, a reviewer reads every line, and the landing lands it once the review passes. Nobody approves the landing unless the run was started with `--gate review`.
+**Runs:** one engineer builds it in one session, a reviewer reads every line and sends it back only for a serious finding, and the landing lands it once the review passes. Its minor findings become one follow-up card, filed once the change has landed. Nobody approves the landing unless the run was started with `--gate review`.
 
 **Costs:** no design and no gate, so less than build.
 
-**Hands on:** a change merged on main.
+**Hands on:** a change merged on main, and one follow-up card for the minor findings of the review.

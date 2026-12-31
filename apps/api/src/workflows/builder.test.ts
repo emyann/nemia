@@ -255,6 +255,7 @@ const spec = (fields: Partial<WorkflowStepSpec> = {}) =>
     forEach: null,
     relabel: null,
     waitsFor: null,
+    env: null,
     ...fields,
   }) satisfies WorkflowStepSpec;
 

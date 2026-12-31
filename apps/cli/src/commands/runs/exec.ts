@@ -4,13 +4,13 @@
  * that did not run to an end exits 125, whatever kept it from one, with why on stderr, so a program never takes that for the line's word;
  * its process ending closes the connection, which stops it.
  */
-import { DEFAULT_NAMESPACE, ExecEnded, ExecOutput, EXEC_WORDS, type Args } from 'objects';
+import { DEFAULT_NAMESPACE, ExecEnded, ExecOutput, EXEC_WORDS, execSecretOf, type Args, type SecretValueFrom } from 'objects';
 import { Schema } from 'effect';
 import { sessionHeaders, urlOf } from '../../client.ts';
 import { served } from '../../daemon.ts';
 import { Refused } from '../../refused.ts';
 import { blocksOf } from '../../watch/watch.ts';
-import { namespaceOfRun, textArg } from '../requests.ts';
+import { listArg, namespaceOfRun, textArg } from '../requests.ts';
 import { runOf } from './act.ts';
 
 /** The exit code of a line that did not run to an end: apart from every code of its own a line is likely to give. */
@@ -58,6 +58,15 @@ async function printed(body: ReadableStream<Uint8Array>) {
  */
 const NOT_ADMITTED = 75;
 
+/** The variables `--secret` gives the line, each a key of a Secret, by name; undefined where none is given. */
+const secretsGiven = (args: Args) => {
+  const given = listArg(args, 'secrets').flatMap((one) => execSecretOf(one) ?? []);
+  if (given.length === 0) return undefined;
+  return Object.fromEntries(
+    given.map(({ as, name, key }) => [as, { valueFrom: { secretKeyRef: { name, key } } } satisfies SecretValueFrom]),
+  );
+};
+
 /** The line asked of the api and followed: how it ended, or throws why it was not run. */
 async function followed(args: Args) {
   const name = runOf(args);
@@ -67,6 +76,7 @@ async function followed(args: Args) {
   const timeout = textArg(args, 'timeout');
   const startTimeout = textArg(args, 'startTimeout');
   const memoryRequest = textArg(args, 'memoryRequest');
+  const env = secretsGiven(args);
   const response = await fetch(urlOf(base, `/api/namespaces/${encodeURIComponent(namespace)}/runs/${encodeURIComponent(name)}/exec`), {
     method: 'POST',
     headers: { accept: 'text/event-stream', 'content-type': 'application/json', ...sessionHeaders(process.env) },
@@ -76,6 +86,7 @@ async function followed(args: Args) {
       ...(timeout === undefined ? {} : { timeoutSeconds: Number(timeout) }),
       ...(startTimeout === undefined ? {} : { startTimeoutSeconds: Number(startTimeout) }),
       ...(memoryRequest === undefined ? {} : { memoryRequest }),
+      ...(env === undefined ? {} : { env }),
     }),
   });
   if (!response.ok || response.body === null) throw new Refused(await refusedIn(response));

@@ -132,6 +132,13 @@ export function installedBy(
 }
 
 /**
+ * Whether `installed` hands a stranger's code something: it runs a command on the machine, or gives a step or a check a key of a Secret.
+ * @param installed What an install, an upgrade or an add-on brings; undefined for nothing.
+ */
+export const runsOrGiven = (installed: Installed | undefined) =>
+  installed !== undefined && installed.runs.length + installed.secrets.length > 0;
+
+/**
  * Whether `installed` says nothing: an upgrade that installs nothing new.
  * @param installed What an upgrade installs.
  */

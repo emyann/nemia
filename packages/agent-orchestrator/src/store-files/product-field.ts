@@ -24,7 +24,8 @@ const withTerm = (selected: ProductSelected, text: string) => {
   if (field === 'spec.run' && selected.run === undefined) return { ...selected, run: value } satisfies ProductSelected;
   if (field === 'spec.step' && selected.step === undefined) return { ...selected, step: value } satisfies ProductSelected;
   const state = PRODUCT_STATES.find((one) => one === value);
-  if (field === 'status.state' && selected.state === undefined && state !== undefined) return { ...selected, state } satisfies ProductSelected;
+  if (field === 'status.state' && selected.state === undefined && state !== undefined)
+    return { ...selected, state } satisfies ProductSelected;
   return null;
 };
 

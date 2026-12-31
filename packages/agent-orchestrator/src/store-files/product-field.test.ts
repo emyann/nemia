@@ -14,11 +14,19 @@ describe('productSelected', () => {
   ] as const;
   for (const [text, selected] of taken) test(`takes ${text}`, () => assert.deepEqual(productSelected(text), selected));
 
-  const refused = ['spec.path=a', 'spec.run!=r-1', 'spec.run=', 'spec.run', 'status.state=gone', 'spec.run=a,spec.run=b', 'metadata.namespace=x'];
+  const refused = [
+    'spec.path=a',
+    'spec.run!=r-1',
+    'spec.run=',
+    'spec.run',
+    'status.state=gone',
+    'spec.run=a,spec.run=b',
+    'metadata.namespace=x',
+  ];
   for (const text of refused)
-    test(`refuses ${text}, naming the terms there are`, () => {
+    test(`refuses ${text}, on the query's own field`, () => {
       const said = productSelected(text);
       assert.ok(said instanceof Invalid);
-      for (const term of ['spec.run', 'spec.step', 'status.state', 'removed']) assert.ok(said.message.includes(term));
+      assert.deepEqual(said.details?.causes, [{ reason: 'FieldValueInvalid', field: 'query.fieldSelector' }]);
     });
 });

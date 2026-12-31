@@ -101,9 +101,7 @@ type RoutedEndpoint = {
 
 /** What an `Api` is read as here: its groups, each its endpoints. */
 type RoutedApi = {
-  readonly groups: Readonly<
-    Record<string, { readonly identifier: string; readonly endpoints: Readonly<Record<string, RoutedEndpoint>> }>
-  >;
+  readonly groups: Readonly<Record<string, { readonly identifier: string; readonly endpoints: Readonly<Record<string, RoutedEndpoint>> }>>;
 };
 
 /** Whether `route`, whose endpoint takes `query`, lists a kind that no client can watch. */

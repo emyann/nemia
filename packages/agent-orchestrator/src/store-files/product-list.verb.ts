@@ -5,6 +5,7 @@
  */
 import { Effect } from 'effect';
 import { API_VERSION, LIST_PAGE, type Product, type ProductList } from 'objects';
+import { noProductFixes } from '../fixes/index.ts';
 import { badLimit, badToken, continueToken, continuedAfter, pageSizeOf } from '../object/page.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -75,14 +76,14 @@ export const productsListed = Effect.fn('productsListed')(function* (namespace: 
       totals,
     },
     items: page.map(objectOf),
-  } satisfies ProductList as ProductList;
+  } satisfies ProductList;
 });
 
 /** No product of the factory has the name. */
 const noProduct = (namespace: string | null, name: string) =>
   new NotFound({
-    details: { kind: 'Product', name },
-    message: `no file a step left is named ${name}${namespace === null ? '' : ` in ${namespace}`}: list them with nemia get products ${namespace === null ? '-A' : `-n ${namespace}`}.`,
+    details: { kind: 'Product', name, remedies: noProductFixes() },
+    message: `no file a step left is named ${name}${namespace === null ? '' : ` in ${namespace}`}.`,
   });
 
 /** The row of the product named `name` of a run of `namespace`, any for null; `NotFound` where there is none. */
@@ -110,8 +111,8 @@ export const productBytes = Effect.fn('productBytes')(function* (namespace: stri
 });
 
 /**
- * The bytes of the product named `name` removed for good: the product as it is after. `Conflict` while its run is in play, or where its file
- * changed meanwhile; one already gone is answered as it is.
+ * The bytes of the product named `name` removed for good: the product as it is after. `Conflict` while its run is in play, or where its
+ * file changed meanwhile; one already gone is answered as it is.
  * @param namespace The factory of its run.
  * @param name The name the list gave it.
  */

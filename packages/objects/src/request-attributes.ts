@@ -435,9 +435,7 @@ type TableEndpoint = { readonly method: string; readonly path: string; readonly 
 
 /** What an Api is read as here: its groups, each its endpoints by name. */
 type TableApi = {
-  readonly groups: Readonly<
-    Record<string, { readonly identifier: string; readonly endpoints: Readonly<Record<string, TableEndpoint>> }>
-  >;
+  readonly groups: Readonly<Record<string, { readonly identifier: string; readonly endpoints: Readonly<Record<string, TableEndpoint>> }>>;
 };
 
 /** Every endpoint of `api` as `<group>.<endpoint>`, beside its method and path. */

@@ -1,7 +1,7 @@
 /**
  * A product as an object (`ProductsGroup`, `GET /api/products`): a file a step of a run left in its files folder, with where it came from
- * and whether its bytes are still there. Nemia never removes one by its age, so a person reads them as one list, with what they come to, and
- * removes one. No File (`file.ts`), which is what a person uploads for a start. Plain Schemas of JSON. Pure.
+ * and whether its bytes are still there. Nemia never removes one by its age, so a person reads them as one list, with what they come to,
+ * and removes one. No File (`file.ts`), which is what a person uploads for a start. Plain Schemas of JSON. Pure.
  */
 import { Schema } from 'effect';
 import { API_VERSION, describedNumber, ListMeta, ObjectMeta } from './meta.ts';
@@ -15,7 +15,10 @@ export const ProductSpec = Schema.Struct({
       description: "The step that left it; absent for what was found beside the run's worktrees as they were removed, which is of no step.",
     }),
   ),
-  path: Schema.String.annotate({ description: "Its path from the step's files folder, its folders joined by /." }),
+  path: Schema.String.annotate({
+    description:
+      "Its path from the step's files folder, its folders joined by /. Its bytes are read by nemia download, or over MCP as the resource nemia:///api/namespaces/<factory>/products/<name>/content.",
+  }),
 }).annotate({ description: 'Where the file came from.' });
 export type ProductSpec = typeof ProductSpec.Type;
 

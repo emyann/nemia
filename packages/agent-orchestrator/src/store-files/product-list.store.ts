@@ -131,8 +131,8 @@ const digitsOf = (path: string) => crypto.createHash('sha256').update(path).dige
  * The name of the product at `path` of a files folder.
  * @param product The run it is of, its folder's id and its path.
  */
-export const productName = ({ run, folder, path }: Pick<ProductListed, 'run' | 'folder' | 'path'>) =>
-  productNameOf({ run, folder, file: digitsOf(path) });
+export const productName = (product: Pick<ProductListed, 'run' | 'folder' | 'path'>) =>
+  productNameOf({ run: product.run, folder: product.folder, file: digitsOf(product.path) });
 
 /**
  * The product named `name`, undefined where no row is of it.

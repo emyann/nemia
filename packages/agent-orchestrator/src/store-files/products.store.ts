@@ -9,8 +9,8 @@
  * that something changed.
  */
 import { Effect } from 'effect';
-import { productNamed } from 'objects';
 import { fromThrow } from '../door/door.store.ts';
+import { noProductFixes, runInPlayFixes } from '../fixes/index.ts';
 import type { KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
 import type { RunId } from '../record/record.model.ts';
 import type { Beside } from '../record/record.ts';
@@ -48,7 +48,18 @@ import {
   type ProductsAsked,
 } from './product-list.store.ts';
 import { productRemovalAsked, productRemovalDue } from './product-removal.ts';
-import { BESIDE_STEP, dropFiles, fileFound, filesNow, fileTaken, folderListed, namedIn, foldersThere, folderTop, keepBeside } from './paths.store.ts';
+import {
+  BESIDE_STEP,
+  dropFiles,
+  fileFound,
+  filesNow,
+  fileTaken,
+  folderListed,
+  namedIn,
+  foldersThere,
+  folderTop,
+  keepBeside,
+} from './paths.store.ts';
 
 /** The most rows one transaction writes, so none holds the thread for long. */
 const ROWS_A_WRITE = 500;
@@ -375,8 +386,8 @@ const removalFinished = (home: string, { inside }: Marking, { run: id, step, pat
 /** Why a product of a run in play is not removed, and when it can be. */
 const stillInPlay = (id: string) =>
   new Conflict({
-    details: { kind: 'Run', name: id },
-    message: `${id} is still in play, and its steps may read this file: remove it once the run has finished and is closed, a few seconds after, or end the run first with nemia cancel ${id}.`,
+    details: { kind: 'Run', name: id, remedies: runInPlayFixes(id) },
+    message: `${id} is still in play, and its steps may read this file: it can be removed once the run has finished and is closed.`,
   });
 
 /** Why the file of a product stayed, as the refusal of its removal. */
@@ -384,8 +395,14 @@ const stayed = (name: string, id: string, why: NonNullable<Effect.Success<Return
   if (why.is === 'inPlay') return stillInPlay(id);
   const details = { kind: 'Product', name } as const;
   return why.is === 'changed'
-    ? new Conflict({ details, message: `${name} was written again since it was listed, and is kept: read it again, then remove it if you still want to.` })
-    : new Conflict({ details, message: `${name} could not be removed, and is kept (${why.why}): give Nemia's user the right to write in its folder, then remove it again.` });
+    ? new Conflict({
+        details,
+        message: `${name} was written again since it was listed, and is kept: read it again, then remove it if you still want to.`,
+      })
+    : new Conflict({
+        details,
+        message: `${name} could not be removed, and is kept (${why.why}): give Nemia's user the right to write in its folder, then remove it again.`,
+      });
 };
 
 /**
@@ -395,8 +412,8 @@ const stayed = (name: string, id: string, why: NonNullable<Effect.Success<Return
 const removedAs = (home: string, marking: Marking, name: string) =>
   Effect.gen(function* () {
     const none = new NotFound({
-      details: { kind: 'Product', name },
-      message: `no file is named ${name}: list them with nemia get products${runTerm(name)}.`,
+      details: { kind: 'Product', name, remedies: noProductFixes() },
+      message: `no file a step left is named ${name}.`,
     });
     if ((yield* marking.held) === undefined) return yield* none;
     const asked = yield* marking.inside((tx) =>
@@ -416,12 +433,6 @@ const removedAs = (home: string, marking: Marking, name: string) =>
     const now = yield* Effect.flatMap(marking.held, (ks) => (ks === undefined ? Effect.succeed(undefined) : productCalled(ks, name)));
     return now === undefined ? yield* none : now;
   });
-
-/** The selector of the run a product's name carries, as the list's command takes it; nothing where the name is of none. */
-const runTerm = (name: string) => {
-  const run = productNamed(name)?.run;
-  return run === undefined ? '' : ` --field-selector spec.run=${run}`;
-};
 
 /**
  * One look at the run's files folders, each that is due listed: `overtaken` where another write came between, to be looked at afresh.

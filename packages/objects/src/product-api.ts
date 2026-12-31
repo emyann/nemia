@@ -1,6 +1,6 @@
 /**
- * The products over HTTP (`ProductsGroup`): listed across every factory or in one, read by name, opened, and removed. The list is a page at a
- * time and cannot be watched: its query declares no `watch`, since a watch reads its whole list again at each change, and this one holds
+ * The products over HTTP (`ProductsGroup`): listed across every factory or in one, read by name, opened, and removed. The list is a page at
+ * a time and cannot be watched: its query declares no `watch`, since a watch reads its whole list again at each change, and this one holds
  * every file every run left.
  */
 import { Schema } from 'effect';
@@ -27,7 +27,7 @@ const productListQuery = {
   fieldSelector: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        'A field selector, its terms joined by commas, all of which a file must match: spec.run=<run>, spec.step=<step> and status.state=kept, removed or lost, each with = or ==, each given once.',
+        'What the list is narrowed to, its terms joined by commas, all of which a file must match: spec.run=<run>, spec.step=<step> and status.state=kept, removed or lost, each with = or ==, each given once.',
     }),
   ),
 };
@@ -88,6 +88,6 @@ export class ProductsGroup extends HttpApiGroup.make('products').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Removes the bytes of one file a step left, for good; the file stays listed as removed for as long as its run is kept. Allowed to whoever may delete the run. Answers the Product as it is after; one already removed or lost is answered as it is. Conflict while the run is still in play, or where the file changed as it was being removed: nothing is removed then.",
+    'Removes the bytes of one file a step left, for good; the file stays listed as removed for as long as its run is kept. Allowed to whoever may delete the run. Answers the Product as it is after; one already removed or lost is answered as it is. Conflict while the run is still in play, or where the file changed as it was being removed: nothing is removed then.',
   ),
 ) {}

@@ -9,25 +9,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { aStore, ID, runOf, stepAt, type Store } from '../../test/products-stage.ts';
+import { runInPlayFixes } from '../fixes/index.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { runPut } from '../runs/rows.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import type { EngineService } from '../runtime-client.ts';
 import { productBytes, productGet, productRemoved, productsListed } from './product-list.verb.ts';
 
 const OTHER = 'r-2';
 
 /** `program` over the store's own door and engine. */
-const on = <A, E>(s: Store, program: Effect.Effect<A, E, typeof RunDoor.Identifier | typeof EngineService.Identifier>) =>
+const on = <A, E>(s: Store, program: Effect.Effect<A, E, Effect.Services<ReturnType<typeof productBytes>>>) =>
   Effect.runPromise(program.pipe(Effect.provideService(RunDoor, s.door), Effect.provide(s.engine)));
 
 /** Two runs over, one of the factory `yard` and one of `mill`, each with its files listed. */
 const twoFactories = async () => {
   const s = await aStore();
   await Effect.runPromise(s.door.runs.create({ ...runOf({ make: stepAt('make', true), check: stepAt('check', true) }), factory: 'yard' }));
-  await Effect.runPromise(
-    s.door.runs.create({ ...runOf({ make: stepAt('make', true, { id: OTHER }) }, OTHER), factory: 'mill' }),
-  );
+  await Effect.runPromise(s.door.runs.create({ ...runOf({ make: stepAt('make', true, { id: OTHER }) }, OTHER), factory: 'mill' }));
   s.left('make', { 'a.md': 'one', 'b/c.md': 'three' });
   s.left('check', { 'log.txt': '1234567' });
   s.left('make', { 'z.md': 'ok' }, OTHER);
@@ -63,7 +61,11 @@ describe('the list, over two factories', () => {
       ['nowhere', undefined, []],
     ] as const;
     for (const [factory, fieldSelector, kept] of lists)
-      assert.deepEqual(pathsOf(await on(s, productsListed(factory, { fieldSelector }))).sort(), [...kept].sort(), `${factory} ${fieldSelector}`);
+      assert.deepEqual(
+        pathsOf(await on(s, productsListed(factory, { fieldSelector }))).sort(),
+        [...kept].sort(),
+        `${factory} ${fieldSelector}`,
+      );
     const yard = await on(s, productsListed('yard', {}));
     assert.deepEqual(yard.metadata.totals, {
       kept: { files: 3, bytes: 15 },
@@ -136,7 +138,8 @@ describe('one product', () => {
     await Effect.runPromise(s.ks.within((tx) => runPut(tx, ID, 'status', { open: 1 })));
     const refused = await refusalOf(s, productRemoved('yard', metadata.name));
     assert.ok(refused instanceof Conflict);
-    assert.ok(refused.message.includes(`nemia cancel ${ID}`));
+    assert.deepEqual([refused.details?.kind, refused.details?.name], ['Run', ID]);
+    assert.deepEqual(refused.details?.remedies, runInPlayFixes(ID));
     assert.ok(fs.existsSync(path.join(s.folder('make'), 'a.md')));
     assert.equal((await on(s, productGet('yard', metadata.name))).status.state, 'kept');
   });

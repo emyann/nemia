@@ -31,4 +31,4 @@ export const productNamed = (name: string) => {
  * The name of the product `parts` says, which `productNamed` reads back.
  * @param parts The run it is of, the number of its files folder, and the digits of its path's sha256.
  */
-export const productNameOf = ({ run, folder, file }: ProductNameParts) => `${run}.${folder}.${file}`;
+export const productNameOf = (parts: ProductNameParts) => `${parts.run}.${parts.folder}.${parts.file}`;

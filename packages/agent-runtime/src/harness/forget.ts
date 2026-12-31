@@ -64,7 +64,7 @@ export const keptOf = <S extends { name: string }>(harness: string, sessions: re
         const isThere = (file: string) => fs.existsSync(file);
         const there: SessionKept = {
           files: files.filter(isThere),
-          records: records.filter(isThere),
+          records: records.filter((record) => isThere(record.path)),
           ...(output === undefined ? {} : { output: output.filter(isThere) }),
         };
         if (there.files.length || there.records.length || there.output?.length) kept[session.name] = there;

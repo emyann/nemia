@@ -83,6 +83,8 @@ import { a2aOps, holderSeamOf, servedOf, type Served, type SeamOps } from '../a2
 import { bodyVerbsOf } from './bodies.ts';
 import type { ForgetFailure, ForgetReport } from './forget.ts';
 import { keepingVerbsOf, type KeptRefused, type KeptReport } from './kept.ts';
+import type { RecordsFailure, RecordsReport, StrayReport } from './records.ts';
+import { transcriptGone } from './transcript-gone.ts';
 import type { CompactRefused, CompactReport } from './compact.ts';
 import { watchOf } from './watch.ts';
 import type { EndedRefused } from '../harness/detached/ended-refused.ts';
@@ -199,10 +201,10 @@ export const listRefusalOf = (args: readonly unknown[]) => {
  * The engine's verbs, each an Effect with what refuses it on its error channel, a tagged error whose message says what to do
  * instead: `FileRefused`, `TickRefused`, `AdmitRefused`, `ListRefused`, `TranscriptRefused`, `OutputRefused`, `FollowRefused`,
  * `SayRefused`, `QuotaRefused`, `StopRefused` for `stop`, `InputRefused` for `answer` and `close`, `BodyRefused` for `sweep` and
- * `removeBody`, `ForgetRefused` for `forget`, `KeptRefused` for `kept`, `CompactRefused` for `compact`, and `DrainRefused` for
- * `drain`. `SayUnsent` is `say`'s failure that is not a refusal; a `JournalError` or a `RunnerError` is the store's or the harness's.
- * `refusalWords(verb)` words a refusal as `ae` says it. `watch`, `io` and `up` succeed at once: `watch` and `up` with a handle
- * that stops them.
+ * `removeBody`, `ForgetRefused` for `forget`, `KeptRefused` for `kept`, `RecordsRefused` for `removeRecords` and `strayRecords`,
+ * `CompactRefused` for `compact`, and `DrainRefused` for `drain`. `SayUnsent` is `say`'s failure that is not a refusal; a `JournalError`
+ * or a `RunnerError` is the store's or the harness's. `refusalWords(verb)` words a refusal as `ae` says it. `watch`, `io` and `up`
+ * succeed at once: `watch` and `up` with a handle that stops them.
  */
 export type EngineShape = {
   /**
@@ -591,12 +593,36 @@ export type EngineShape = {
   /**
    * Forget the settled tasks `taskIds`: their journals, the files their harness keeps of each session, and their lines in the
    * feed, every cursor keeping its place. Without `{ yes: true }`, count what would go and remove nothing (`forgotten: false`). What
-   * a harness keeps of its own, a transcript or a remote party's Task, stays and is named in `left`; a body goes only by `sweep`.
+   * a harness keeps of its own, a transcript or a remote party's Task, stays and is named in `left`; given `{ records: true }`, the
+   * sessions' records go with them as `removeRecords` removes them, each said on its session's `records`. A body goes only by `sweep`.
    * Refused — `ForgetRefused`, nothing removed, every id asked first — for an argument other than a list of ids and nothing or
-   * `{ yes }`; a store with no `forget`; an id the store does not list; a journal that cannot be read; a task not settled; one
+   * `{ yes, records }`; a store with no `forget`; an id the store does not list; a journal that cannot be read; a task not settled; one
    * filed on a harness this engine does not have; and one whose harness still lists a session of it, or could not be read.
    */
-  readonly forget: (taskIds: readonly string[], options?: { yes?: boolean }) => Effect.Effect<ForgetReport, ForgetFailure>;
+  readonly forget: (
+    taskIds: readonly string[],
+    options?: { yes?: boolean; records?: boolean },
+  ) => Effect.Effect<ForgetReport, ForgetFailure>;
+  /**
+   * Remove what the harnesses recorded of the sessions the settled tasks `taskIds` ran and continued, and keep the tasks: their journals
+   * and their sessions' files stay, and each reads as it did but for its transcript, said `gone: 'removed'`. Without `{ yes: true }`,
+   * count what would go and remove nothing (`removed: false`). A record goes only from the harness folders the tasks were handed and the
+   * runtime's own: one in the machine user's own harness folder is left and named, as is one in no folder handed, one a task that has not
+   * let its records go still names, and one a journal that does not read might name. A second call finds nothing, and is no error.
+   * Refused, `RecordsRefused`, nothing removed, every id asked first: as `forget` refuses.
+   */
+  readonly removeRecords: (taskIds: readonly string[], options?: { yes?: boolean }) => Effect.Effect<RecordsReport, RecordsFailure>;
+  /**
+   * The records of sessions no task of the store names, under the harness folders `folders` and the runtime's own, and nowhere else: a
+   * folder that is the machine user's own is not looked in, and is named in `left`. With `{ yes: true }` each is removed but one that may
+   * be a session at work's, or a journal's that does not read; `sessions` narrows the ask to those ids, and one of them a task names is
+   * then said and left. A harness that keeps its records in no folder a task is handed has none to tell. Refused, `RecordsRefused`,
+   * nothing removed, for an argument it does not take.
+   */
+  readonly strayRecords: (
+    folders: readonly string[],
+    options?: { sessions?: readonly string[]; yes?: boolean },
+  ) => Effect.Effect<StrayReport, RecordsFailure>;
   /**
    * What is kept on the disk for the sessions this engine ran, in bytes, by task (`KeptReport`): each listed task's journal, the
    * bodies it is first to name, the files its harness keeps of its sessions, and the harness's own record of each session its
@@ -1054,6 +1080,15 @@ const heldOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>
 };
 
 /**
+ * `read`, the conversation of the task's attempt `last`, said gone where its record is and nothing may still write it (`transcriptGone`).
+ */
+const conversationOf = (heard: Transcript | null, nothing: Transcript, last: State['attempts'][number], state: State) => {
+  const { gone, ...read } = heard ?? nothing;
+  const said = transcriptGone({ found: gone === undefined, ended: last.nativeId !== null, letGo: state.recordsLetGoAt !== undefined });
+  return { ...read, ...(said === undefined ? {} : { gone: said }) } satisfies Transcript;
+};
+
+/**
  * What a tick keeps fresh for the tasks it viewed (`tokensKept`), in the engine's scope: the tokens the runtime holds and the copies of
  * the sign-ins of Claude Code and of each harness whose sessions have a home of their own, whose files are watched from the first copy
  * handed on (`signInWatch`).
@@ -1163,7 +1198,7 @@ const make = (options: EngineOptions) =>
       const nothing: Transcript = { events: [], cursor: after ?? start };
       const last = yield* attemptAsked(state.attempts, asked.attempt);
       if (!last) return nothing;
-      return (yield* go(transcriptOf(nameFor(taskId, last.n), after === start ? undefined : after))) ?? nothing;
+      return conversationOf(yield* go(transcriptOf(nameFor(taskId, last.n), after === start ? undefined : after)), nothing, last, state);
     });
 
     const answerVerb = Effect.fn('Engine.answer')(function* (taskId: string, text: string, options: AnswerOptions = {}) {

@@ -56,10 +56,22 @@
       "meaning": "why the Task door refused an append, on `JournalError.reason`: `MalformedId`, `FiledTwice`, `NotFiled` or `AttemptOutOfOrder`.",
       "type": "AppendRefusalReason",
       "retired": [
-        { "spelling": "malformed-id", "card": "errors: Runtime refusals keep their code up to the api" },
-        { "spelling": "filed-twice", "card": "errors: Runtime refusals keep their code up to the api" },
-        { "spelling": "not-filed", "card": "errors: Runtime refusals keep their code up to the api" },
-        { "spelling": "attempt-out-of-order", "card": "errors: Runtime refusals keep their code up to the api" }
+        {
+          "spelling": "malformed-id",
+          "card": "errors: Runtime refusals keep their code up to the api"
+        },
+        {
+          "spelling": "filed-twice",
+          "card": "errors: Runtime refusals keep their code up to the api"
+        },
+        {
+          "spelling": "not-filed",
+          "card": "errors: Runtime refusals keep their code up to the api"
+        },
+        {
+          "spelling": "attempt-out-of-order",
+          "card": "errors: Runtime refusals keep their code up to the api"
+        }
       ]
     },
     {
@@ -67,11 +79,26 @@
       "meaning": "why a verb of the runtime refuses, a closed PascalCase word of the runtime's own on each `*Refused` (`reason`): `UnknownTask`, `UnknownBody`, `NoAccountSignIn`, `WrongState`, `Held`, `NoneWaiting`, `FiledTwice`, `Unsupported`, `BadArgument`, `MalformedId`, `NoSocket`, `NotStarted`, a pasted sign-in code's `Empty`, `Credential` or `Spaced`, and a pasted callback's `Unreadable`, `Elsewhere`, `Denied`, `NoCode` or `NoState`. `refusalWords` keeps it on a `WordedRefusal` and `ae` prints it beside the sentence (`packages/agent-runtime/src/core/refusal-reasons.ts`, `packages/agent-runtime/src/service/refusal.ts`).",
       "type": "RefusalReason",
       "retired": [
-        { "spelling": "none-waiting", "card": "errors: Runtime refusals keep their code up to the api" },
-        { "spelling": "no-account-sign-in", "card": "errors: Runtime refusals keep their code up to the api" },
-        { "spelling": "not-started", "card": "errors: Runtime refusals keep their code up to the api" },
-        { "spelling": "no-code", "card": "errors: Runtime refusals keep their code up to the api" },
-        { "spelling": "no-state", "card": "errors: Runtime refusals keep their code up to the api" }
+        {
+          "spelling": "none-waiting",
+          "card": "errors: Runtime refusals keep their code up to the api"
+        },
+        {
+          "spelling": "no-account-sign-in",
+          "card": "errors: Runtime refusals keep their code up to the api"
+        },
+        {
+          "spelling": "not-started",
+          "card": "errors: Runtime refusals keep their code up to the api"
+        },
+        {
+          "spelling": "no-code",
+          "card": "errors: Runtime refusals keep their code up to the api"
+        },
+        {
+          "spelling": "no-state",
+          "card": "errors: Runtime refusals keep their code up to the api"
+        }
       ]
     },
     {
@@ -180,7 +207,10 @@
       "meaning": "where a session runs, chosen by the runtime alone at each start and never named by a task: what a session's start asks of it (argv, mounts, resources, secrets, credentials, network), each held walled or unwalled, or refused so no session starts. Two are built: the host's, a bare spawn under a cgroup scope, and the wall's, the harness process inside bubblewrap or Seatbelt (`packages/agent-runtime/docs/backends.md`). One engine may use both: the chosen one for its sessions, the host for its privileged harnesses.",
       "type": "BackendDeclaration",
       "retired": [
-        { "spelling": "ExecutionPlace", "card": "runtime: Where a session runs becomes a seam with a contract" }
+        {
+          "spelling": "ExecutionPlace",
+          "card": "runtime: Where a session runs becomes a seam with a contract"
+        }
       ]
     },
     {
@@ -456,6 +486,34 @@
       "term": "Session id",
       "meaning": "the harness's own id for a session, the one `--resume` takes: the runtime reads it and never checks it.",
       "type": "SessionId"
+    },
+    {
+      "term": "Record left",
+      "meaning": "why a removal left a harness's record: in the machine user's own folder, outside every folder handed, named by a kept task, or a doubt whether one names it (`recordFate`, `packages/agent-runtime/src/service/record-fate.ts`).",
+      "type": "RecordLeft"
+    },
+    {
+      "term": "Record place",
+      "meaning": "whose folder a harness's record of a session is in, by its real path: a folder a caller handed or the runtime's own, the machine user's own harness folder, whose records no verb removes, or neither (`recordPlace`, `packages/agent-runtime/src/harness/records.ts`).",
+      "type": "RecordPlace"
+    },
+    {
+      "term": "Records let go",
+      "meaning": "the entry a settled task's journal takes, once, before what the harnesses recorded of its sessions is removed: from then on the task names no session whose record must stay."
+    },
+    {
+      "term": "Session record",
+      "meaning": "what a harness writes of a session's conversation for itself, a file or a folder found by the session's id: a Claude Code transcript and the folder beside it, a Codex rollout. It is removed by `removeRecords`, or by `forget` when asked (`packages/agent-runtime/src/service/records.ts`).",
+      "type": "SessionRecord"
+    },
+    {
+      "term": "Stray record",
+      "meaning": "a session record under a folder a caller hands, or the runtime's own, that no kept task of the store names (`strayRecords`)."
+    },
+    {
+      "term": "Transcript gone",
+      "meaning": "why an ended session's conversation has no record to read: its task let its records go, or it is missing for a reason the journal does not say (`transcriptGone`, `packages/agent-runtime/src/service/transcript-gone.ts`).",
+      "type": "TranscriptGone"
     },
     {
       "term": "Session scope",

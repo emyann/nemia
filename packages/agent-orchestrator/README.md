@@ -2301,7 +2301,10 @@ its own, and everything below reads the words back off the engine's view of the 
   box as the package or the engine words it, and words typed while a message is being said are kept. The step's detail
   carries `said`, and the page draws each as a turn of its own, once: where the session's transcript shows the words
   reaching it, the turn stands in place of that line. Words said before the session began stand just after its brief.
-  The box is open while the step waits to begin, and closed, with the reason, for a step not filed or with no session to come.
+  The box is open while the step waits to begin, filed or not, and closed, with the reason, between two tries, on a run called off
+  or pruned, and once the session is over. `said` also carries, first, the words kept before the step was filed, on its first try
+  alone (`keptBefore`), so they are shown after a reload. Each says who said it as data (`actor`): the board says `You said` of
+  the viewer's own, and draws anyone else's under their name.
 
 ### A step's lifecycle
 

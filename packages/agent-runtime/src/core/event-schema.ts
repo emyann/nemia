@@ -316,6 +316,7 @@ export const StoredEventSchema = Schema.Union([
     ),
     ahead: Schema.optionalKey(Schema.Literal(true)),
     by: Schema.optionalKey(Schema.String),
+    actor: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   }),
   Input,
   event('closed', {}),

@@ -13,8 +13,8 @@ import type { InputsWatchedBy } from '../rest/index.ts';
 import { valueVersion } from '../digest/digest.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect } from 'effect';
-import type { CardAct, PartStandingWord, ProposalAct } from 'objects';
+import { Effect, Option, Schema } from 'effect';
+import { Actor, type CardAct, type PartStandingWord, type ProposalAct } from 'objects';
 import type { StepCost } from '../costs/index.ts';
 import { budgetsAwait } from '../gate-budgets/gate-budgets.ts';
 import { costsRead } from '../stats/rows.store.ts';
@@ -65,7 +65,7 @@ import { prunedKept } from '../forget/prune/prune.ts';
 import { commandWordsIn } from '../resource/tries.verb.ts';
 import { partStops, stepStop } from '../step-stop/step-stop.verb.ts';
 import { currentOf, raiseReads, runReading, type RunReading, stepReading, triesIn, triesReading } from './read.verb.ts';
-import { saidOf } from '../say/say.ts';
+import { keptBefore, saidOf, type Said } from '../say/say.ts';
 
 /**
  * What `runObject` is handed beside its services: what a caller's reads keep between requests (`said`, where each blocked session's
@@ -377,6 +377,24 @@ const stepAsksIn = Effect.fnUntraced(function* (
   return stepAsks.length ? { stepAsks } : {};
 });
 
+/** Who said words, as `objects`' `Actor` reads what was kept with them. */
+const actorKept = Schema.decodeUnknownOption(Actor);
+
+/** Words as `saidOf` shows them, with who said them (`actor`) where the record holds one that reads. */
+const saidBySomeone = <S extends { text: string; actor?: unknown }>({ actor, ...said }: S) => {
+  const who = Option.getOrUndefined(actorKept(actor));
+  return { ...saidOf(said), ...(who === undefined ? {} : { actor: who }) };
+};
+
+/**
+ * What was said to the step's current try, in the order said: the words kept before anything of it was filed (`keptBefore`), then those
+ * its task's journal holds (`journalled`), kept for its session or said to it. Each as `saidBySomeone` shows it.
+ */
+const saidTo = (run: Run, name: string, journalled: readonly Said[] = []) => [
+  ...keptBefore(run, name).map((kept) => saidBySomeone({ ...kept, attempt: 1, after: null, ahead: true as const })),
+  ...journalled.map(saidBySomeone),
+];
+
 /**
  * One step's status (`RunStepStatus`), off what `runObject` read once for the run (`StepAt`), its current try's short read off its tries.
  * One more observation for a blocked session's last line (`lastLineOf`).
@@ -427,7 +445,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
     ...stopIn(at, name),
     ...nowIn(at, judgedStep),
     ...checkingIn(at, judgedStep),
-    said: taskId ? (views.get(taskId)?.state.said ?? []).map(saidOf) : [],
+    said: saidTo(run, name, taskId ? views.get(taskId)?.state.said : undefined),
     asked: askedOf(judged.asked.get(name)),
     check: current.check,
     ...(current.checks === undefined ? {} : { checks: current.checks }),

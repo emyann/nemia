@@ -802,14 +802,16 @@ export const StepGate = Schema.Struct({
 });
 
 /**
- * Words said to a session (`Said`, say.ts), as the engine journalled them (`text`): while it ran, or before it began (`ahead`), which are
- * in its brief; where an agent wrote them, which (`from`) and its words without the frame they were said in (`words`). None is the
- * person's.
+ * Words said to a step (`Said`, say.ts), as they were kept or journalled (`text`): while its session ran, or before it began
+ * (`ahead`), which are in its brief; who said them, as data (`actor`) and in words (`by`); where an agent wrote them, which (`from`)
+ * and its words without the frame they were said in (`words`). None is the person's.
  */
 export const Said = Schema.Struct({
   at: Schema.String.annotate({ description: 'When the words were said, an ISO 8601 time.' }),
-  attempt: Schema.Finite.annotate({ description: 'The attempt of the session they were said to.' }),
-  text: Schema.String.annotate({ description: 'The words, as the engine journalled them.' }),
+  attempt: Schema.Finite.annotate({
+    description: 'The attempt of the session they were said to; its first, for words kept before it began.',
+  }),
+  text: Schema.String.annotate({ description: "The words as the record holds them, an agent's in its frame." }),
   after: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -824,6 +826,7 @@ export const Said = Schema.Struct({
     }),
   ),
   by: Schema.optionalKey(Schema.String.annotate({ description: 'Who said the words, in words; absent where not recorded.' })),
+  actor: Schema.optionalKey(Actor),
   from: Schema.optionalKey(ChatSpeaker.annotate({ description: 'Which agent wrote the words, where an agent did.' })),
   words: Schema.optionalKey(
     Schema.String.annotate({ description: 'The words without the frame they were said in, where an agent wrote them.' }),

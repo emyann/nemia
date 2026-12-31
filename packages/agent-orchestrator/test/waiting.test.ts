@@ -50,6 +50,7 @@ import { passStanding } from '../src/standing/standing.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { listedRow, stepRow, told } from './typed.ts';
+import { runObject } from '../src/object/run.verb.ts';
 import { shownNote, shownStatus, type Listing, type RunsListed } from '../src/list/list.ts';
 
 const ROOT = scratch('wf-waiting-');
@@ -768,6 +769,17 @@ describe('words said to a step of a run waiting on another are kept, and its fir
   const person = 'We should use cursor pagination as much as we can.';
   const agent = 'Keep the old offset reads for a release.';
   const kept: string[] = [];
+  const served = async () => {
+    const object = await stage.runWith(board().e, runObject(runRecord(ROOT, child.id), { memo: { said: new Map() } }));
+    if ('unjudged' in object) return assert.fail(object.unjudged);
+    const step = object.status.steps.find((one) => one.name === 'implement');
+    return step?.said.map((one) => [one.words ?? one.text, one.ahead, one.actor?.user ?? one.actor?.agent, one.from?.kind]);
+  };
+  const before = [
+    [person, true, 'owner', undefined],
+    ['Mind the cursor format.', true, 'owner', undefined],
+    [agent, true, 'operator', 'agent'],
+  ];
   s.test('the run waits on its parent: nothing of it is filed', async () => {
     const r = await tick(child.id);
     assert.deepEqual([r.filed, r.waiting], [[], [{ run: parent.run.id }]]);
@@ -795,6 +807,7 @@ describe('words said to a step of a run waiting on another are kept, and its fir
   s.test('`nemia get runs` notes the step said to before it ran', async () => {
     const listed = await stage.runWith(board().e, list(board().e, runRecord(ROOT, child.id)));
     assert.match(listed.steps[0].note ?? '', /said to 3× before it ran/);
+    assert.deepEqual(await served(), before, 'and its object serves them, once each, with who said them');
   });
   s.test(
     "once the parent succeeds the step is filed, and its first try's brief holds the words beside what was asked for, each with its time and who said it",
@@ -835,6 +848,11 @@ describe('words said to a step of a run waiting on another are kept, and its fir
       const listed = await stage.runWith(board().e, list(board().e, runRecord(ROOT, child.id)));
       assert.match(listed.steps[0].note ?? '', /said to 5× before it ran/);
       assert.doesNotMatch(listed.steps[0].note ?? '', /said to 2×/);
+      assert.deepEqual(await served(), [
+        ...before,
+        ['Bound the page size.', true, 'owner', undefined],
+        ['And its cursor.', true, 'operator', 'agent'],
+      ]);
     },
   );
   s.test('a later try that starts a new session is not handed them again', async () => {
@@ -846,6 +864,7 @@ describe('words said to a step of a run waiting on another are kept, and its fir
     assert.doesNotMatch(again, /Said before you started|cursor pagination|cursor format|offset reads|page size/);
     const listed = await stage.runWith(board().e, list(board().e, runRecord(ROOT, child.id)));
     assert.doesNotMatch(listed.steps[0].note ?? '', /before it ran/);
+    assert.deepEqual(await served(), [], 'they were the first try’s');
   });
 });
 

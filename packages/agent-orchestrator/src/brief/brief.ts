@@ -34,6 +34,7 @@ import { ownNote } from '../ending/ending.ts';
 import { FENCE_KEYS, headedLayers, ownDenies, type ComposedLayer } from '../workflow/index.ts';
 import { handedFilesLines, INPUTS_HEADING, inputsLine, mountsLine, namedInText } from '../start/index.ts';
 import { costsSection, type WorkflowCosts } from '../costs/index.ts';
+import { keptBefore } from '../say/say.ts';
 import { sayFilled, type PlaceSay } from '../place/place.ts';
 import { judgeSection, type JudgeTargets } from '../route/index.ts';
 import type { RetryAsk } from '../retry/index.ts';
@@ -116,12 +117,11 @@ const contractsOf = (
 const opened = (step: StepSpec) => [PRECEDENCE, briefBody(step)].filter(Boolean).join('\n\n');
 
 /**
- * What was said to the step before it was filed, for its first try (`saidBeforeSection`): none for a try or a round past it, which is told
- * what no session read by its own section (`RetryBriefing.unheard`), nor for
- * a filing with a try behind it on the record.
+ * What was said to the step before it was filed, for its first try (`keptBefore`, `saidBeforeSection`): none for a try or a round past it,
+ * which is told what no session read by its own section (`RetryBriefing.unheard`), nor for a filing with a try behind it on the record.
  */
 const saidBeforeOf = (step: StepSpec, run: Run, retry?: RetryBriefing, round?: RoundBriefing) =>
-  !retry && !round && !run.steps[step.name]?.tries?.length ? saidBeforeSection(run.saidBefore?.[step.name]) : [];
+  !retry && !round ? saidBeforeSection(keptBefore(run, step.name)) : [];
 
 /**
  * The head of a brief for a step that continues another's session (`resume`), on its first filing: what it is handed (`handed`, what was

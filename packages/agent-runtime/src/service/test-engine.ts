@@ -508,7 +508,7 @@ const sayAskedOf =
     sayRefusals: { left: number },
     settledIn: (id: string) => string | null,
   ) =>
-  (taskId: string, text: string, { by }: SayOptions = {}) =>
+  (taskId: string, text: string, { by, actor }: SayOptions = {}) =>
     Effect.gen(function* () {
       const refuse = (reason: RefusalReason, message: string) => Effect.fail(new SayRefused({ reason, message }));
       if (typeof text !== 'string' || !text.trim())
@@ -533,6 +533,7 @@ const sayAskedOf =
         after: last === undefined ? null : { kind: last.kind, id: last.id },
         ...(t.attempt ? {} : { ahead: true as const }),
         ...(by === undefined ? {} : { by }),
+        ...(actor === undefined ? {} : { actor }),
       };
       t.said.push(heard);
       said.push({ taskId, text });

@@ -21,7 +21,11 @@ type Story = StoryObj<typeof meta>;
 const TOKEN: SecretKeyStatus = {
   key: 'token',
   setAt: '2026-12-31T10:00:00.000Z',
-  usedBy: [{ kind: 'McpServer', name: 'notes', as: 'GITHUB_TOKEN' }],
+  setBy: 'system:program:shop:vault-copy',
+  usedBy: [
+    { kind: 'McpServer', name: 'notes', as: 'GITHUB_TOKEN' },
+    { kind: 'Program', name: 'issue-tracker', as: 'TOKEN' },
+  ],
 };
 const secret = (name: string, keys: readonly SecretKeyStatus[]) =>
   ({
@@ -59,8 +63,8 @@ const served = (...first: readonly Secret[]) => {
   };
 };
 const BOTH = [
-  secret('github', [{ ...TOKEN, key: 'app', usedBy: [] }, TOKEN]),
-  secret('mail', [{ ...TOKEN, key: 'password', setAt: null }]),
+  secret('github', [{ ...TOKEN, key: 'app', setBy: 'owner', usedBy: [] }, TOKEN]),
+  secret('mail', [{ ...TOKEN, key: 'password', setAt: null, setBy: null }]),
 ];
 
 /** No Secret set, none named. */

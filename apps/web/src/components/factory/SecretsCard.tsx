@@ -1,7 +1,7 @@
 /**
- * A factory's Secrets, a card of its settings: each Secret with its keys, each key with when it was set or `Awaited`, what names it, and
- * the presses that set, replace or remove it. No value is read, so none is drawn. A removal asks first, naming what will wait. Narrow, a
- * key's parts stack; from the card's own `@xl` they stand on one line.
+ * A factory's Secrets, a card of its settings: each Secret with its keys, each key with when it was set and by whom, or `Awaited`, what
+ * names it, and the presses that set, replace or remove it. No value is read, so none is drawn. A removal asks first, naming what will
+ * wait. Narrow, a key's parts stack; from the card's own `@xl` they stand on one line.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -20,6 +20,9 @@ type Removal = { readonly name: string; readonly key?: string; readonly users: r
 
 /** What names a key, as a person reads it. */
 const usersOf = ({ usedBy }: SecretKeyStatus) => usedBy.map(({ name, as }) => `${name} as ${as}`);
+
+/** Who set a key, as a person reads it: a program by its name alone, since it is of this factory. */
+const setterOf = (setBy: string) => setBy.replace(/^system:program:[^:]+:/, '');
 
 /** The tag of a key that something names and that has no value. */
 export function AwaitedTag() {
@@ -48,6 +51,7 @@ function KeyRow({ status, onSet, onRemove }: { status: SecretKeyStatus; onSet: (
         ) : (
           <Body size="small" component="span" colorRole="on-surface-variant">
             <time dateTime={status.setAt}>{instantWords(new Date(status.setAt), now)}</time>
+            {status.setBy !== null && ` by ${setterOf(status.setBy)}`}
           </Body>
         )}
       </span>
@@ -125,7 +129,7 @@ function RemoveSecret({ factory, asked, isOpen, onClose }: { factory: string; as
   return (
     <SecretBox title={`Remove ${key === undefined ? name : `${name}/${key}`}?`} isOpen={isOpen} onClose={close}>
       <Body size="medium" data-secret-users className="min-w-0 wrap-anywhere">
-        {users.length === 0 ? 'Nothing uses it.' : `Used by ${users.join(', ')}. Steps wait until it is set again.`}
+        {users.length === 0 ? 'Nothing uses it.' : `Used by ${users.join(', ')}. What starts next waits until it is set again.`}
       </Body>
       {change.error && <Refusal error={change.error} not="Not removed" />}
       <div className="flex flex-wrap items-center justify-end gap-3">

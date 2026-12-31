@@ -4,27 +4,22 @@
  */
 import { http, HttpResponse } from 'msw';
 import type { Factory as FactoryObject, FactoryStorage, Program } from 'objects';
-import {
-  factoriesQuery,
-  factoryInstructionQuery,
-  factoryProgramsQuery,
-  factoryRulesQuery,
-  factoryTriggersQuery,
-  type Factory,
-} from '../../src/lib/api/factories';
+import { factoriesQuery, factoryInstructionQuery, factoryRulesQuery, factoryTriggersQuery, type Factory } from '../../src/lib/api/factories';
+import { factoryProgramsQuery, restartAsked } from '../../src/lib/api/programs';
+import { mayKey, mayQuery } from '../../src/lib/api/roles';
 import { nemiaQuery } from '../../src/lib/api/nemia';
 import { secretsQuery } from '../../src/lib/api/secrets';
 import { nemiaStatus } from './agents';
 import { homeLine, rendered, volumes } from './factories';
 import { factoryView, FACTORY, seeded } from './proposals';
 
-/** A program of the factory, writing `writes`, its status as given, listening to `listens` where given. */
-const program = (name: string, writes: string[], status: Program['status'], listens?: Program['spec']['listens']) =>
+/** A program of the factory, writing `writes`, its status as given, with what else its file says where given. */
+const program = (name: string, writes: string[], status: Program['status'], more: Partial<Program['spec']> = {}) =>
   ({
     apiVersion: 'nemia/v1',
     kind: 'Program',
     metadata: { name, namespace: FACTORY, creationTimestamp: '2026-11-19T00:00:00.000Z', resourceVersion: 'v1' },
-    spec: { run: 'node $WF_CARRIED_FILES/writer.ts', writes, duties: [], ...(listens === undefined ? {} : { listens }) },
+    spec: { run: 'node $WF_CARRIED_FILES/writer.ts', writes, duties: [], ...more },
     status,
   }) satisfies Program;
 
@@ -37,12 +32,55 @@ export const programs = (down: boolean) => [
 
 /** Two programs that listen: one that writes a condition too, running, and one that writes none and has not run yet. */
 export const listening = [
-  program('counter', ['counted'], { phase: 'Running', restarts: 0, since: '2026-12-10T08:00:00.000Z' }, [
-    { event: 'StepSignedOff', workflow: 'publish', step: 'proofread', labels: { shelf: 'novels' } },
-    { event: 'RunFailed' },
-  ]),
-  program('teller', [], { phase: 'Pending', restarts: 0 }, [{ event: 'RunStarted' }, { event: 'RunFailed' }]),
+  program('counter', ['counted'], { phase: 'Running', restarts: 0, since: '2026-12-10T08:00:00.000Z' }, {
+    listens: [
+      { event: 'StepSignedOff', workflow: 'publish', step: 'proofread', labels: { shelf: 'novels' } },
+      { event: 'RunFailed' },
+    ],
+  }),
+  program('teller', [], { phase: 'Pending', restarts: 0 }, { listens: [{ event: 'RunStarted' }, { event: 'RunFailed' }] }),
 ];
+
+/** The variable `as` given the key `key` of the Secret `name`. */
+const from = (as: string, name: string, key: string) => ({ [as]: { valueFrom: { secretKeyRef: { name, key } } } });
+
+/** Three programs: one that waits for a value, one down that is given two Secrets, and one that factories share. */
+export const given = [
+  program(
+    'issue-tracker',
+    [],
+    {
+      phase: 'Waiting',
+      restarts: 0,
+      message:
+        'it waits for a value of the key token of the Secret tracker, given as TRACKER_TOKEN: nemia factory secret set mill tracker token',
+    },
+    { env: from('TRACKER_TOKEN', 'tracker', 'token') },
+  ),
+  program(
+    'vault-copy',
+    ['copied'],
+    {
+      phase: 'Down',
+      restarts: 3,
+      since: '2026-12-10T09:00:00.000Z',
+      message: 'it ended 3 times in a row: read nemia programs log mill vault-copy, then nemia programs restart mill vault-copy',
+    },
+    { env: { ...from('VAULT_TOKEN', 'vault', 'token'), ...from('VAULT_ADDRESS_OF_THE_TEAM', 'vault', 'address-of-the-team') } },
+  ),
+  program('land', ['landed'], { phase: 'Running', restarts: 0, since: '2026-12-10T08:00:00.000Z' }, { shared: true }),
+];
+
+/**
+ * What the roles answer of a restart of each of `asked`, as the cache holds it: yes for each, but those `no` names.
+ * @param asked The programs drawn.
+ * @param no The names of the programs the person may not restart.
+ */
+export const mayRestart = (asked: readonly Program[], no: readonly string[] = []) => {
+  const calls = asked.map(restartAsked);
+  const answered = calls.map((one) => [mayKey(one), { may: no.includes(one.name) ? 'no' : 'yes', roles: [] }]);
+  return [mayQuery(calls).queryKey, Object.fromEntries(answered)] as const;
+};
 
 /** Its rules file, as it reads. */
 export const RULES_WORDS = [
@@ -159,6 +197,8 @@ export const settingsSeeded = (factory: Factory, rules: string | null = RULES_WO
   seeded([
     [factoriesQuery.queryKey, [factory]],
     [factoryProgramsQuery(FACTORY).queryKey, programs(factory.untrusted.length > 0)],
+    mayRestart(programs(factory.untrusted.length > 0)),
+    mayRestart(programs(true).filter(({ status }) => status?.phase === 'Down')),
     [factoryRulesQuery(FACTORY).queryKey, rulesAnswer(rules, rulesError)],
     [factoryInstructionQuery(FACTORY).queryKey, instructionAnswer(NEMIA_WORDS)],
     [factoryTriggersQuery(FACTORY).queryKey, []],

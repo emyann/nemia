@@ -235,6 +235,20 @@ export const formerHomeOf = (home: string, id: string, hex?: string) =>
   path.join(runsDir(home), id, 'home', ...(hex === undefined ? [] : [hex]));
 
 /**
+ * The folder a run's local sessions start in (`sessionStart`), its factory's home: the one kept in the store (`frozen/<hex>`,
+ * `Run.frozenHome`), shared and read-only; else the run's own copy of a run started before the store kept it (`Run.homeFiles`), until the
+ * home conversion (`homeConverted`) keeps that in the store; undefined where the run froze no home.
+ * @param home The store's root.
+ * @param run The run: its id and the digest of its home.
+ */
+export const runHomeAt = (home: string, run: Pick<Run, 'id' | 'frozenHome' | 'homeFiles'>) =>
+  run.frozenHome !== undefined
+    ? frozenDir(home, run.frozenHome)
+    : run.homeFiles === undefined
+      ? undefined
+      : formerHomeOf(home, run.id, run.homeFiles);
+
+/**
  * The names of the files in the store's folder of checks; throws as the folder's read does.
  * @param home The store's root folder.
  */

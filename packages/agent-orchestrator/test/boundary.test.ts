@@ -155,7 +155,7 @@ const MIGRATION = 'src/keyspace/headers-moved.store.ts';
  * migration that takes the headers out of a store of before (`headers-moved.store.ts`), on the stores of each record that held one, none of
  * which opens the keyspace, and the headers it let go of (`headers-dropped.store.ts`, on the library's files). No other
  * store file is imported by another but the layer's reader of what runs froze, now and in the layout of before
- * (`store-files/frozen-files.store.ts`, on the frozen folders' files and the kept paths), so the tree has no cycle; outside
+ * (`store-files/frozen-files.store.ts`, on the frozen folders' files, the skills a folder lists and the kept paths), so the tree has no cycle; outside
  * the store, the client and the verbs beneath the CLI alone import them.
  */
 const STORE_SHARED: Record<string, readonly string[]> = {
@@ -196,7 +196,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
   ],
   'src/store-files/step-files.store.ts': ['src/store-files/paths.store.ts'],
   'src/store-files/run-files.store.ts': ['src/store-files/paths.store.ts'],
-  'src/store-files/frozen-files.store.ts': ['src/frozen/files.store.ts', 'src/store-files/paths.store.ts'],
+  'src/store-files/frozen-files.store.ts': ['src/frozen/files.store.ts', 'src/skills/listed.store.ts', 'src/store-files/paths.store.ts'],
   'src/frozen/files.store.ts': [],
   'src/skills/read.store.ts': [],
   'src/skills/listed.store.ts': [],

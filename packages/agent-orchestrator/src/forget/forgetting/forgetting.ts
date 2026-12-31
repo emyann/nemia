@@ -8,7 +8,7 @@ import type { TranscriptLeft } from 'objects';
 import { sizeOf } from '../../artifacts/artifacts.ts';
 
 /** What became of the transcripts of some sessions: how many went and their bytes, and each left, why, and the tasks that name it. */
-export type Transcripts = { removed: number; bytes: number; left: { path: string; reason: TranscriptLeft; tasks?: string[] }[] };
+type Transcripts = { removed: number; bytes: number; left: { path: string; reason: TranscriptLeft; tasks?: string[] }[] };
 
 /**
  * A task the engine forgot, or would: its journal's bytes, its lines in the feed, what its harness keeps that the runtime leaves, and what

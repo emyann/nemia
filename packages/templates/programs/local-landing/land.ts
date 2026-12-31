@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import { type ConditionCall, program } from '@nemia/sdk';
 import { type Gate, acceptedHere, awaitingFiles, blendedWith, filesSaid, gatesBefore } from '../landing/accepted.ts';
-import { ENTERS_NONE, Unread, git, run, seconds, walled } from '../landing/command.ts';
+import { ENTERS_NONE, Unread, agentStarted, git, run, seconds, walled } from '../landing/command.ts';
 import { here, toItsEnd } from '../landing/here.ts';
 import { type Handed, type Judging, answered, logged, orNotRun } from '../landing/hook.ts';
 import { inTurn } from '../landing/in-turn.ts';
@@ -159,6 +159,7 @@ async function mergedHere(served: ServedRun, repo: string, onto: string, named: 
     }
     await run('git', ['checkout', '-q', '--', '.'], repo);
   }
+  await agentStarted(repo);
   const made = await run('git', ['commit', '-q', '--no-verify', '-m', subject, ...(body ? ['-m', body] : [])], repo);
   if (made.status !== 0) {
     await taken(repo);

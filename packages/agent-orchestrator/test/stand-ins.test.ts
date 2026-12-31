@@ -57,7 +57,7 @@ const PLANTS: Readonly<Record<string, readonly string[]>> = {
   ],
   'real-place': [
     "const { gitPlaceLayer } = await import('../src/runner.ts');\n",
-    "const {\n  runWith,\n  gitPlaceLayer: real,\n} = await import(\n  '../src/place/builtin.store.ts'\n);\n",
+    "const {\n  runWith,\n  gitPlaceLayer: real,\n} = await import(\n  '../src/place/builtin.verb.ts'\n);\n",
     "import { builtin } from 'agent-orchestrator';\n",
     "const runner = await import('../src/runner.ts');\nrun(runner.builtinGitPlace);\n",
     "import * as o from 'agent-orchestrator';\no.builtin(program);\n",

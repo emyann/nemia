@@ -172,7 +172,7 @@ gives that server's process alone. Whether a harness can is its `serverSecretEnv
 default: the daemon, a CLI command, the api's layer and each test give one by name, and a program given none does not compile
 (`src/place/place.store.test.ts`). Git is one place, in code outside `src` (`packages/agent-orchestrator/place/git`), one object for
 every factory and repository of its process, a question a call that runs git and no process between
-(`test/git-ask.boundary.test.ts`); it is given as `gitPlaceLayer` by `src/place/builtin.store.ts`, the one file of `src` that imports it (`placeBreaks` in `test/boundary.test.ts`),
+(`test/git-ask.boundary.test.ts`); it is given as `gitPlaceLayer` by `src/place/builtin.verb.ts`, the one file of `src` that imports it (`placeBreaks` in `test/boundary.test.ts`),
 so no `src` names git (`test/git-calls.test.ts`). A place declares its own name and what it is for (`PlaceDeclared`), and is served read only as the kind `Place`
 (`src/place/object/place.verb.ts`), with the factories that use it (`contracts/place-users.contract.ts`). What commits hold at paths is its verb `read`: for each commit and path asked at once,
 whether a file is there, an id its content alone gives, so two versions are compared with no bytes read, its size, and its bytes up to
@@ -1072,8 +1072,12 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
 
 A place's code (`place/<name>/`, the git place's `place.ts`, `git.ts` and `verbs/`) is none of the five, and stands beside `src`: it
 imports node's built-ins, `effect`, its own files, and what a place is (`src/place/place.ts`, `src/place/place.store.ts`), and one file
-of `src` alone imports it, `src/place/builtin.store.ts`, which gives it as a layer (`gitPlaceLayer`); every other file asks the place it
-is given (`PlaceService`). `placeBreaks` in the same test holds both. The CLI's `main` is handed its place as it is handed its engine,
+of `src` alone imports it, `src/place/builtin.verb.ts`, which gives it as a layer (`gitPlaceLayer`); every other file asks the place it
+is given (`PlaceService`). `placeBreaks` in the same test holds both. What the machine does for a place, the wall a git that writes runs
+behind, is the runtime's (`writesOnly`), which that same file hands to it: which git takes it, and over which paths, is the place's. A
+git that needs the person's sign-in runs bare, in a repository aside that no session reaches (`place/git/aside.ts`). A program's git is
+held the same way by a second copy, since a program may import neither the place nor the runtime:
+`packages/templates/programs/landing/wall.ts` and `aside.ts`. A change to one copy is a change to both. The CLI's `main` is handed its place as it is handed its engine,
 the git place where it is handed none, and each command gives its program that one: `test/cli-place.test.ts` refuses a file of
 `src/cli` that names the git place.
 

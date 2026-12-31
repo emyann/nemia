@@ -15,7 +15,7 @@ import type { Closeout } from '../src/closeout/closeout.ts';
 import type { BriefPlace } from '../src/brief/brief.ts';
 import type { PlaceSay } from '../src/place/place.ts';
 import type { Place } from '../src/place/place.store.ts';
-import { builtinGitPlace } from '../src/place/builtin.store.ts';
+import { builtinGitPlace } from '../src/place/builtin.verb.ts';
 import { FOLDER_CONTRACT } from '../src/record/places.store.ts';
 import { briefNow, placeTold } from '../src/tick/told.verb.ts';
 import { TEAM_DEV } from './team.ts';

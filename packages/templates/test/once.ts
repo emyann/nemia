@@ -120,7 +120,18 @@ for (const run of items)
       if (!was || !due(step, checks, at)) continue;
       const log = (line: string) => void process.stderr.write(`${line}\n`);
       const { signal } = new AbortController();
-      const call = { factory: 'f', settings: given.settings, nemia, log, run, step, try: was.try, was, signal };
+      const call = {
+        factory: 'f',
+        stateDirectory: process.env.ONCE_STATE ?? '',
+        settings: given.settings,
+        nemia,
+        log,
+        run,
+        step,
+        try: was.try,
+        was,
+        signal,
+      };
       try {
         const answer = await hook(call);
         if (!answer) continue;

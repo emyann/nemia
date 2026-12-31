@@ -19,7 +19,7 @@ import { runGiven, runOver } from './placed.ts';
 import { leftInCheckout } from './in-place.ts';
 import { refusedFor } from './assessed.ts';
 import { advanceRun, prune, startRun, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
-import { builtinGitPlace } from '../src/place/builtin.store.ts';
+import { builtinGitPlace } from '../src/place/builtin.verb.ts';
 import { LINE_NAME } from '../src/run.ts';
 import { typed as onHandler } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';

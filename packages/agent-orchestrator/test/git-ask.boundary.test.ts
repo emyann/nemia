@@ -15,7 +15,7 @@ import { gitPlace } from '../place/git/place.ts';
 import { clone } from '../place/git/verbs/clone.ts';
 import { PLACE_DEADLINE_MS, PLACE_VERBS, type PlaceOutcome, type PlaceVerb } from '../src/place/place.ts';
 import { STOP_GRACE_MS } from '../src/place/place.store.ts';
-import { builtinGitPlace } from '../src/place/builtin.store.ts';
+import { builtinGitPlace } from '../src/place/builtin.verb.ts';
 import { meteredPass } from '../src/meter/tally.store.ts';
 import { running } from './running.ts';
 import { scratch } from 'test-kit/scratch';

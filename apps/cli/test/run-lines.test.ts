@@ -99,3 +99,16 @@ test('a step sent back says nothing of it on its line: its now is no wait', () =
   const line = stepLine(runWith({ message: 'working', reason: 'Running', now: 'sent back: fix the cut' }));
   assert.ok(!line.includes('sent back'), line);
 });
+
+test('a step that left files in its work folder says so on its line, and a run read alone what it holds on the disk, one read in the list not', () => {
+  const asked = { showLabels: false, columns: [] } as never;
+  const left = { message: 'done', workLeft: { files: 2, size: 2048 } };
+  assert.ok(stepLine(runWith(left)).includes('2 files left in its work folder · 2.0 KB'), stepLine(runWith(left)));
+  const uploads = { count: 0, size: 0, unmeasured: 0 };
+  const storage = { products: { count: 1, size: 4 }, byproducts: { count: 3, size: 1024 ** 2, unmeasured: 1 }, uploads };
+  const read = runLines(runWith(left, { storage }), asked);
+  const line = read.find((one) => one.includes('on disk')) ?? '';
+  for (const part of ['1 file · 4 B', '3 folders · 1.0 MB · 1 not measured']) assert.ok(line.includes(part), line);
+  assert.ok(!line.includes('handed in'), 'nothing was handed to the run');
+  assert.equal(runLines(runWith(left), asked).length, read.length - 1);
+});

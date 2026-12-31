@@ -8,9 +8,10 @@
  * list. It says
  *
  * - how long the fill and each sweep took, the names the sweep read, and the longest each held the thread;
- * - the rows of each kind of folder, their files and the bytes they take, beside the files and the bytes of the same kind by the walk of
- *   `kept.ts`. The rows' bytes are the blocks a folder takes and the walk's are the files' own, so on a reduced copy, whose hollow files
- *   take no block, the files are what agree;
+ * - the rows of each kind of folder, the files and the bytes of those measured, beside the same by the walk of `kept.ts` for the runs that
+ *   finished: a folder is measured once its run is at rest. What a worktree with no `node_modules` of its own holds of them deeper is the
+ *   worktree's in its row and installed dependencies to the walk, so the two are read together. A session's transcript is found by the
+ *   runtime at the path its journal names, which is the store copied and not the copy, so a copy has no row of one;
  * - how many revisions the second sweep moved the store by: none, where nothing moved;
  * - how many reads the run list made under a work folder: none.
  *
@@ -172,15 +173,16 @@ async function measured(root: string, fence: Fence) {
   }
 }
 
-/** The rows of each kind beside what the walk of `kept.ts` finds of it. */
+/** The rows of each kind beside what the walk of `kept.ts` finds of it in the finished runs. */
 function kindsOf(wf: string) {
   const rows = rowsOf(wf);
   const { left } = keptIn({ from: wf, at: Date.now(), json: undefined });
   const none: Rows = { rows: 0, there: 0, runs: 0, files: 0, bytes: 0, unmeasured: 0 };
   return Object.fromEntries(
     Object.entries(WALKED).map(([kind, group]) => {
-      const { runs, files, bytes } = left[group];
-      return [kind, { rows: rows.get(kind) ?? none, walked: { runs, files, bytes } }];
+      const { runs, files, bytes, unfinished } = left[group];
+      const walked = { runs: runs - unfinished.runs, files: files - unfinished.files, bytes: bytes - unfinished.bytes };
+      return [kind, { rows: rows.get(kind) ?? none, walked }];
     }),
   );
 }
@@ -200,7 +202,7 @@ export function foldersRendered({ runs, fill, sweeps, kinds, list }: FoldersMeas
     `the second sweep: ${sweep(sweeps.second)}, ${sweeps.revisions} revisions`,
     `the run list: ${list.ms.toFixed(0)} ms, ${list.underWork} reads under a work folder`,
     '',
-    '| kind | rows | there | runs | files | MB taken | not measured | runs walked | files walked | MB of files |',
+    '| kind | rows | there | runs | files | MB | not measured | finished runs walked | files walked | MB walked |',
     '|---|---|---|---|---|---|---|---|---|---|',
     ...Object.entries(kinds).map(
       ([kind, { rows, walked }]) =>

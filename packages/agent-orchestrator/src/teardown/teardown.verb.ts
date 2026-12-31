@@ -28,6 +28,7 @@ import { paced, whyOf } from '../pace/paced.verb.ts';
 import { RunId } from '../record/record.model.ts';
 import type { EndedRow, TeardownFound, TeardownLooked, TranscriptsFound } from '../runs/index.ts';
 import { workFoldersOf, workStands } from '../store-files/paths.store.ts';
+import { worktreesThere } from '../store-files/run-files.store.ts';
 import { foldersTold, transcriptsSwept, workFolderRemoved } from './folders.verb.ts';
 import { retentionOf, type Retention } from './retention.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -392,7 +393,7 @@ const triedOf = Effect.fnUntraced(function* (before: EndedRow, did: Pick<Pruning
   const door = (yield* RunDoor).runs;
   const [row] = yield* door.ended([before.id]);
   if (row === undefined || row.activeAt !== before.activeAt) return null;
-  const gone = did.left.length === 0 && !fs.existsSync(path.join(home, 'worktrees', row.id)) && !workLeft(home, row);
+  const gone = did.left.length === 0 && !worktreesThere(home, row.id) && !workLeft(home, row);
   if (gone && row.duties.some((duty) => duty.mark !== 'done'))
     return at(row, { state: 'owed', reason: 'DutyOwed', message: dutiesWords(row, sweep) });
   if (gone)
@@ -463,7 +464,7 @@ export const teardownOnce = Effect.fn('teardownOnce')(function* (grace: Duration
   const answers = new Set(left.filter((row) => keeps && row.work === null && row.duties.length > 0).map((row) => row.id));
   const works = new Set(left.filter((row) => !answers.has(row.id)).map((row) => row.id));
   const [standing, bare] = [true, false].map((there) =>
-    rows.filter((row) => (works.has(row.id) || fs.existsSync(path.join(home, 'worktrees', row.id))) === there),
+    rows.filter((row) => (works.has(row.id) || worktreesThere(home, row.id)) === there),
   );
   const { ended, holds } = yield* endLeftBehind(
     (standing ?? []).map((row) => row.id),

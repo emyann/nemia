@@ -10,7 +10,7 @@ import { OUT, store, storeFactory, storedFactory, storedRecord, storedRuns, take
 
 /**
  * The File rows the page's uploads made in the store's keyspace (`<store>/db/state.db`, its `files` table), taken back: each row of
- * `names` deleted at the store's next revision with a row of the change log, as the store deletes one. What the File door keeps of an
+ * `names` deleted at the store's next revision with a row of the change log, as the store deletes one. What the store keeps of an
  * upload beside its bytes, which the page removes itself.
  * @param factory The factory the files were uploaded to.
  * @param names The names the uploads left in the factory's files folder, a File's id among them.

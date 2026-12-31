@@ -31,8 +31,8 @@ import { parseInboxCard } from '../../inbox/inbox.ts';
 import { packArchive, unpackArchive } from '../../archive/archive.ts';
 import { withTemplateTaken } from '../../template/given.store.ts';
 import type { Factory } from '../factory.ts';
-import { FileDoor } from '../../start/files.store.ts';
-import { fileDoorMemory } from '../../start/memory.store.ts';
+import { Uploads } from '../../store-files/uploads.store.ts';
+import { uploadsMemory } from '../../store-files/uploads-memory.store.ts';
 import { secretObjects } from '../../secret/object.verb.ts';
 import { secretDoorAt, secretFiles } from '../../secret/secret.store.ts';
 import { factoryExported, factoryExportSent, factoryImported } from './move.verb.ts';
@@ -461,10 +461,10 @@ test('the export an import files is read back from the File it was sent as; REFU
   planted(src);
   const exp = await exported(src);
   const dst = side('wf-move-dst-');
-  const files = fileDoorMemory(dst.root);
-  const door = doorFrom(FileDoor, files);
+  const files = uploadsMemory(dst.root);
+  const door = doorFrom(Uploads, files);
   const kept = async (text: string) => {
-    const begun = await Effect.runPromise(door.files.begin('default', Date.parse(SINCE)));
+    const begun = await Effect.runPromise(door.uploads.begin('default', Date.parse(SINCE)));
     assert.ok(begun);
     const bytes = Buffer.from(text);
     begun.write(bytes);
@@ -477,7 +477,7 @@ test('the export an import files is read back from the File it was sent as; REFU
       digest: begun.digest(),
       createdAt: SINCE,
     };
-    await Effect.runPromise(door.files.keep('default', file));
+    await Effect.runPromise(door.uploads.keep('default', file));
     return begun.id;
   };
   const sent = (id: string) => on(dst, factoryExportSent(id).pipe(Effect.provide(files)));

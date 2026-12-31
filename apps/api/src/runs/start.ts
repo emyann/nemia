@@ -22,7 +22,7 @@ import {
   sentInputRefusal,
   sentInputsRemoved,
   sentInputsWritten,
-  FileDoor,
+  Uploads,
   startedFacts,
   startFactory,
   wiredRepoFor,
@@ -65,14 +65,14 @@ const extrasOf = (body: Pick<RunStart, 'models' | 'gates'>) => ({
 
 /**
  * The inputs a start's body sends, as the package hands them: each named by its file's own name, a file uploaded first (`file`, its id)
- * found in the factory's files of `namespace` (the File door's `read`) and handed by its path, its name the one it was uploaded with
+ * found in the factory's files of `namespace` (the uploads' `read`) and handed by its path, its name the one it was uploaded with
  * where the body gives none. Refused (422), before anything is written, for each id no file of `namespace` is kept under: one
  * `FieldValueNotFound` cause for each, at `payload.inputs.<i>.file`, which the board reads to upload each again.
  */
 async function sentOf(s: Served, namespace: string, inputs: NonNullable<RunStart['inputs']>, card: string | undefined) {
   const held = await s.inRequest(
-    Effect.flatMap(FileDoor, (door) =>
-      Effect.forEach(inputs, ({ file }) => (file === undefined ? Effect.succeed(undefined) : door.files.read(namespace, file))),
+    Effect.flatMap(Uploads, (door) =>
+      Effect.forEach(inputs, ({ file }) => (file === undefined ? Effect.succeed(undefined) : door.uploads.read(namespace, file))),
     ),
   );
   const lost = inputs.flatMap(({ name, file }, i) =>

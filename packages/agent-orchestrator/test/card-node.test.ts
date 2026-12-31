@@ -22,7 +22,7 @@ import { staged, story } from './story.ts';
 import { decisionOn } from './screens.ts';
 import { advanceRun, approveRun, inboxDir, runWith, startFromInbox, startRun } from '../src/runner.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
-import { FileDoor } from '../src/start/files.store.ts';
+import { Uploads } from '../src/store-files/uploads.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { CardDoor } from '../src/cards/cards.store.ts';
@@ -82,17 +82,17 @@ const item = (
   ...over,
 });
 
-/** The id of a File of the default namespace kept with `text`, as an upload keeps one, through the File door at the store's root. */
+/** The id of a File of the default namespace kept with `text`, as an upload keeps one, through the uploads at the store's root. */
 const kept = (text: string) =>
   Effect.runPromise(
     Effect.gen(function* () {
       const now = Date.now();
-      const door = yield* FileDoor;
-      const begun = yield* door.files.begin('default', now);
+      const door = yield* Uploads;
+      const begun = yield* door.uploads.begin('default', now);
       assert.ok(begun);
       begun.write(Buffer.from(text));
       begun.close();
-      const file = yield* door.files.keep('default', {
+      const file = yield* door.uploads.keep('default', {
         id: begun.id,
         name: 'upload.txt',
         mediaType: 'text/plain',

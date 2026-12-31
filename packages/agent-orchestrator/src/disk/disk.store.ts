@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { FACTORIES_FOLDER } from '../factory/harness-folder/harness-folder.ts';
-import { kindAt, partOf, PER_RUN, type DiskPart, type DiskRoot } from './disk.ts';
+import { uploadsDir } from '../store-files/paths.store.ts';
+import { kindAt, partOf, PER_RUN, UPLOADS_SPOT, type DiskPart, type DiskRoot } from './disk.ts';
 
 /** The bytes a block of `lstat` counts, whatever the file system's own block is. */
 const BLOCK = 512;
@@ -75,6 +76,7 @@ export function storeRoots(home: string) {
       const part = partOf(name);
       const at = path.join(home, name);
       if (name === FACTORIES_FOLDER) return factoriesRoots(at);
+      if (at === uploadsDir(home)) return [{ part, kind: kindAt(part), spot: UPLOADS_SPOT, path: at } satisfies DiskRoot];
       return (PER_RUN.includes(part) ? runRoots(part, at) : [{ part, kind: kindAt(part), path: at }]) satisfies DiskRoot[];
     }),
   ] satisfies DiskRoot[] as DiskRoot[];

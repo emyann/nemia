@@ -16,7 +16,6 @@
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
 import { clearFactories, plantRun, runFolderNames, runIds, runText } from '../testing.ts';
-import { frozenDir } from '../src/record/places.store.ts';
 import { runRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -40,8 +39,7 @@ import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { advanceRun, retryRun, startRun, runWith } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt, hireAgentAt, plantFactory } from '../testing.ts';
 import { engineOf } from '../src/runtime-client.ts';
-import { inputsDir } from '../src/record/record.store.ts';
-import { artifactsDir } from '../src/store-files/paths.store.ts';
+import { artifactsDir, frozenDir, inputsDir } from '../src/store-files/paths.store.ts';
 import { inboxViewOf } from '../src/tick/told.verb.ts';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';

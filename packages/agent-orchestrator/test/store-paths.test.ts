@@ -1,9 +1,8 @@
 /**
  * One layer makes, opens, moves and removes the paths the store keeps, `src/store-files/`: over the orchestrator's `src` and the api's,
  * tests left out (`sourcesOf`), a call that hands `fs` a path the store keeps is refused outside that layer's stores (`OWN`), read off
- * each file's syntax tree, so a call oxfmt splits over lines is the same call. What did so before the layer held it is a debt counted by
- * file in `store-paths.baseline.ts`, which only shrinks. Each of `RULES` is a part of the matcher, and each is proven by a fixture that
- * only it refuses:
+ * each file's syntax tree, so a call oxfmt splits over lines is the same call. No file is excepted. Each of `RULES` is a part of the
+ * matcher, and each is proven by a fixture that only it refuses:
  *
  * - **`aliases`**: a call of a function that names a kept path (`ROOTS`) is a root, and so is a call of a name an import binds one to;
  * - **`literal`**: a `path.join` whose first name after the folder it starts from is a kept folder's (`KEPT`) is a root;
@@ -11,12 +10,14 @@
  *   `run` declared in one function is not the `run` of another;
  * - **`returns`**: a function whose `return` holds one is tainted too, an arrow's body and a function declaration's alike;
  * - **`named`**: a name imported from `node:fs` or `node:fs/promises` is called as `fs` is, a default, a namespace or a named import;
+ * - **`reads`**: the package's counted reads (`fileReads`) are called as `fs` is;
  * - **`wrappers`**: a call of one of `record.store.ts`'s `fs` wrappers (`WRAPPERS`) hands its first argument to `fs`;
  * - **`targets`**: an `fs` call that takes two paths (`TWO_PATHS`), a copy, a move or a link, hands `fs` its second argument too.
  *
  * A path is an `fs` call's first argument, and its second under `targets`: what is written is no path, so a text that names the inbox
- * passes. Not followed: a path handed to a local function whose parameter reaches `fs`, one built by a string of its own rather than
- * `path.join`, and a path kept in a record and read back from it.
+ * passes. Not followed: a path that reaches `fs` through a parameter, a callback's among them, or a loop's variable, one built by a string
+ * of its own rather than `path.join`, and a path kept in a record and read back from it. What still reaches a kept path so is named in
+ * `docs/architecture.md`, *The store's files are one layer's*.
  *
  * The test reads the api's sources: `turbo.json` makes `apps/*\/src` an input of this package's tests.
  */
@@ -26,10 +27,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   SyntaxKind,
+  isArrayLiteralExpression,
   isAsExpression,
   isBinaryExpression,
   isBlock,
   isCallExpression,
+  isConditionalExpression,
   isExpression,
   isFunctionDeclaration,
   isIdentifier,
@@ -37,45 +40,66 @@ import {
   isNamedImports,
   isNamespaceImport,
   isNonNullExpression,
+  isObjectLiteralExpression,
   isParenthesizedExpression,
   isPropertyAccessExpression,
+  isPropertyAssignment,
   isReturnStatement,
   isSatisfiesExpression,
   isShorthandPropertyAssignment,
   isSignatureDeclaration,
+  isSpreadAssignment,
+  isSpreadElement,
   isStringLiteral,
   isVariableDeclaration,
+  isVariableStatement,
 } from 'tsrs/ast';
 import type { CallExpression, Expression, Identifier, Node, SignatureDeclaration, SourceFile } from 'tsrs/ast';
 import type { Checker, Symbol } from 'tsrs/sync';
 import { programOf } from 'test-kit/compiler';
 import { scratch } from 'test-kit/scratch';
-import { STORE_PATHS_BASELINE } from './store-paths.baseline.ts';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
 /** The sources the guard reads, from the repository's root. */
 const SOURCES = ['packages/agent-orchestrator/src', 'apps/api/src'];
 
-/** The stores of the one layer that keeps the store's files. */
-const OWN = ['packages/agent-orchestrator/src/store-files/paths.store.ts', 'packages/agent-orchestrator/src/store-files/products.store.ts'];
+/** The stores of the one layer that keeps the store's files which touch them: a store of rows alone is held as any other file is. */
+const OWN = ['frozen-files', 'paths', 'run-files', 'step-files', 'upload-files', 'uploads-former'].map(
+  (name) => `packages/agent-orchestrator/src/store-files/${name}.store.ts`,
+);
 
-/** The functions whose call names a path the store keeps. */
+/** The functions of the layer whose call answers a path the store keeps, each held here by its own test (`pathFunctionsOf`). */
 const ROOTS = [
-  'runsDir',
   'artifactsDir',
+  'bytesAt',
+  'cardsDir',
+  'checkCloseout',
+  'checkCloseoutWritten',
+  'checkOutputFile',
+  'checkOutputWritten',
+  'cloneCache',
+  'filesAt',
+  'formerHomeOf',
+  'frozenDir',
+  'frozenSkillAt',
+  'handedFolders',
   'inboxDir',
   'inputsDir',
-  'inputsRoot',
-  'cardsDir',
-  'workRoot',
+  'keepBeside',
+  'keptBeside',
   'runCache',
-  'cloneCache',
-  'frozenDir',
+  'runCacheMade',
+  'runsDir',
   'stepFilesAt',
-  'filesDir',
-  'checkCloseout',
-  'checkOutputFile',
+  'stepFilesMade',
+  'uploadFile',
+  'uploadsDir',
+  'workFolderMade',
+  'workFoldersOf',
+  'workRoot',
+  'worktreesInstalled',
+  'worktreesReal',
 ];
 
 /** The folders under the store's root that hold what it keeps. */
@@ -85,15 +109,15 @@ const KEPT = ['runs', 'worktrees', 'checks', 'caches', 'clones', 'frozen', 'file
 const FS_MODULES = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'];
 
 /** `record.store.ts`'s wrappers of `fs`: each hands its first argument to `fs`. */
-const WRAPPERS = ['lstatOf', 'isDirectory', 'fileNames', 'filesUnder', 'foldersIn', 'statUnder'];
+const WRAPPERS = ['lstatOf', 'isDirectory', 'fileNames', 'statUnder'];
 
 /** The `fs` calls whose second argument is a path too. */
 const TWO_PATHS = ['copyFile', 'cp', 'rename', 'link', 'symlink'].flatMap((name) => [name, `${name}Sync`]);
 
-type Rule = 'aliases' | 'literal' | 'propagation' | 'returns' | 'named' | 'wrappers' | 'targets';
+type Rule = 'aliases' | 'literal' | 'propagation' | 'returns' | 'named' | 'reads' | 'wrappers' | 'targets';
 
 /** The parts of the matcher, each of which a fixture proves. */
-const RULES: readonly Rule[] = ['aliases', 'literal', 'propagation', 'returns', 'named', 'wrappers', 'targets'];
+const RULES: readonly Rule[] = ['aliases', 'literal', 'propagation', 'returns', 'named', 'reads', 'wrappers', 'targets'];
 
 /** `node` without the parentheses, `as`, `satisfies` and `!` around it. */
 function unwrapped(node: Expression) {
@@ -127,6 +151,7 @@ function bindingsOf(source: SourceFile, rules: readonly Rule[]) {
     for (const element of bindings.elements) {
       const imported = (element.propertyName ?? element.name).text;
       if (fromFs && rules.includes('named')) fsNames.set(element.name.text, imported);
+      if (imported === 'fileReads' && rules.includes('reads')) fsNames.set(element.name.text, undefined);
       if (ROOTS.includes(imported) && rules.includes('aliases')) roots.add(element.name.text);
     }
   }
@@ -267,8 +292,7 @@ function programFrom(texts: ReadonlyMap<string, string>) {
   return { sources, checker, program } satisfies { sources: Map<string, SourceFile>; checker: Checker; program: unknown };
 }
 
-const FIX =
-  'add what it needs to a store of src/store-files/ (paths.store.ts) and call that: a count of test/store-paths.baseline.ts never grows';
+const FIX = 'add what it needs to a store of src/store-files/ and call that';
 
 /** Each file of `texts` outside the layer that hands `fs` a path the store keeps, and where, under `rules`. */
 function sitesOf(texts: ReadonlyMap<string, string>, rules: readonly Rule[] = RULES) {
@@ -285,22 +309,75 @@ function sitesOf(texts: ReadonlyMap<string, string>, rules: readonly Rule[] = RU
   }
 }
 
-/** What `texts` break of the rule, counted against `baseline`, each a sentence naming the file, where and the fix. */
-function breaks(
-  texts: ReadonlyMap<string, string>,
-  baseline: Readonly<Record<string, { readonly sites: number }>> = {},
-  rules: readonly Rule[] = RULES,
-) {
-  const found = sitesOf(texts, rules);
-  return [...new Set([...found.keys(), ...Object.keys(baseline)])].sort().flatMap((file) => {
-    const sites = found.get(file) ?? [];
-    const owed = baseline[file]?.sites ?? 0;
-    if (sites.length > owed)
-      return [
-        `${file} hands fs a path the store keeps at ${sites.map((s) => `${s.line} (${s.callee})`).join(', ')}, and may ${owed} times: ${FIX}`,
-      ];
-    return sites.length < owed ? [`${file} is down to ${sites.length} from ${owed}: lower its count in test/store-paths.baseline.ts`] : [];
-  }) satisfies string[];
+/** What `texts` break of the rule, each a sentence naming the file, where and the fix. */
+const breaks = (texts: ReadonlyMap<string, string>, rules: readonly Rule[] = RULES) =>
+  [...sitesOf(texts, rules)].map(
+    ([file, sites]) => `${file} hands fs a path the store keeps at ${sites.map((s) => `${s.line} (${s.callee})`).join(', ')}: ${FIX}`,
+  );
+
+/** The calls of a list whose answer is what the list holds, or what their callback answers. */
+const OVER_A_LIST = ['map', 'flatMap', 'filter', 'find'];
+
+/** Each exported function of `texts` that answers a path the store keeps, or a list or an object of them: what `ROOTS` names. */
+function pathFunctionsOf(texts: ReadonlyMap<string, string>) {
+  const { sources, checker, program } = programFrom(texts);
+  const found = new Set<string>();
+  const known = new Set(ROOTS);
+  const readIn = (source: SourceFile) => {
+    const values = new Map<number, () => Node[]>();
+    // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+    const answers = (node: Node, seen: readonly Node[] = []): boolean => {
+      const at = unwrappedNode(node);
+      if (seen.includes(at)) return false;
+      const of = (next: Node) => answers(next, [...seen, at]);
+      if (isIdentifier(at) || isShorthandPropertyAssignment(at)) {
+        const symbol = isIdentifier(at) ? checker.getSymbolAtLocation(at) : checker.getShorthandAssignmentValueSymbol(at);
+        return (
+          values
+            .get(symbol?.id ?? -1)?.()
+            .some(of) ?? false
+        );
+      }
+      if (isSignatureDeclaration(at)) return returnsOf(at).some(of);
+      if (isConditionalExpression(at)) return of(at.whenTrue) || of(at.whenFalse);
+      if (isCallExpression(at)) {
+        const callee = unwrapped(at.expression);
+        if (isKeptJoin(at)) return true;
+        if (isIdentifier(callee)) return known.has(callee.text) || of(callee);
+        if (!isPropertyAccessExpression(callee)) return false;
+        if (callee.expression.getText(source) === 'path') return at.arguments.some(of);
+        return (
+          OVER_A_LIST.includes(callee.name.text) && (of(callee.expression) || (callee.name.text.endsWith('ap') && at.arguments.some(of)))
+        );
+      }
+      const holds = isArrayLiteralExpression(at) || isObjectLiteralExpression(at) || isSpreadElement(at) || isSpreadAssignment(at);
+      return (holds || isPropertyAssignment(at)) && (at.forEachChild((child) => of(child) || undefined) ?? false);
+    };
+    const collect = (node: Node) => {
+      const value = isVariableDeclaration(node) ? node.initializer : isFunctionDeclaration(node) ? node : undefined;
+      const name = isVariableDeclaration(node) || isFunctionDeclaration(node) ? node.name : undefined;
+      const symbol = name && isIdentifier(name) ? checker.getSymbolAtLocation(name) : undefined;
+      if (value && symbol) values.set(symbol.id, () => [value]);
+      node.forEachChild(collect);
+    };
+    collect(source);
+    for (const statement of source.statements) {
+      const names = isVariableStatement(statement)
+        ? statement.declarationList.declarations.map((d) => ({ name: d.name, value: d.initializer }))
+        : isFunctionDeclaration(statement)
+          ? [{ name: statement.name, value: statement }]
+          : [];
+      if (!names.length || !statement.getText(source).startsWith('export ')) continue;
+      for (const { name, value } of names)
+        if (name && isIdentifier(name) && value && isSignatureDeclaration(unwrappedNode(value)) && answers(value)) found.add(name.text);
+    }
+  };
+  try {
+    for (const source of sources.values()) readIn(source);
+  } finally {
+    program.dispose();
+  }
+  return [...found].sort();
 }
 
 /** Whether a file of a `src` is left out: a test, beside its code or in a `test` folder. */
@@ -323,6 +400,14 @@ const one = (text: string, file = AT) => new Map([[file, text]]) satisfies Map<s
 const HEAD =
   "import fs from 'node:fs';\nimport path from 'node:path';\nimport { inboxDir, runsDir } from '../store-files/paths.store.ts';\n";
 
+/** A breach of each kind, planted in a file outside the layer: a kept path made, listed, looked at and removed. */
+const BREACHES = [
+  `${HEAD}fs.mkdirSync(path.join(runsDir(home), id), { recursive: true });\n`,
+  `${HEAD}fs.readdirSync(inboxDir(home));\n`,
+  `${HEAD}fs.statSync(path.join(runsDir(home), id, 'inputs'));\n`,
+  `${HEAD}fs.rmSync(path.join(inboxDir(home), name));\n`,
+];
+
 /** The fixtures the matcher refuses with no rule but its `ROOTS` and `FS_MODULES`'s default import. */
 const PLAIN = [
   `${HEAD}fs.readdirSync(runsDir());\n`,
@@ -333,7 +418,7 @@ const PLAIN = [
 const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
   aliases: [
     "import fs from 'node:fs';\nimport { runsDir as runs } from '../record/record.store.ts';\nfs.readdirSync(runs());\n",
-    "import fs from 'node:fs';\nimport { inboxDir as cards } from '../record/files.store.ts';\nfs.rmSync(cards(), { recursive: true });\n",
+    "import fs from 'node:fs';\nimport { inboxDir as cards } from '../store-files/paths.store.ts';\nfs.rmSync(cards(), { recursive: true });\n",
   ],
   literal: [
     `import fs from 'node:fs';\nimport path from 'node:path';\nfs.rmSync(path.join(home, 'worktrees', id), { recursive: true });\n`,
@@ -349,17 +434,20 @@ const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
   ],
   named: [
     "import { readdirSync as list } from 'node:fs';\nimport { runsDir } from '../record/record.store.ts';\nlist(runsDir());\n",
-    "import { rmSync } from 'node:fs';\nimport { inboxDir } from '../record/files.store.ts';\nrmSync(inboxDir());\n",
+    "import { rmSync } from 'node:fs';\nimport { inboxDir } from '../store-files/paths.store.ts';\nrmSync(inboxDir());\n",
+  ],
+  reads: [
+    "import { fileReads } from '../file-reads/file-reads.store.ts';\nimport { runCache } from '../store-files/paths.store.ts';\nfileReads.statSync(runCache(home, id));\n",
   ],
   wrappers: [
     "import path from 'node:path';\nimport { lstatOf, runsDir } from '../record/record.store.ts';\nlstatOf(path.join(runsDir(), id, 'artifacts'));\n",
-    "import { filesUnder, inputsDir } from '../record/record.store.ts';\nfilesUnder(inputsDir(home, run));\n",
-    "import { foldersIn, runsDir } from '../record/record.store.ts';\nfoldersIn(runsDir(home));\n",
+    "import { isDirectory, runsDir } from '../record/record.store.ts';\nisDirectory(runsDir(home));\n",
+    "import { fileNames, inputsDir } from '../record/record.store.ts';\nfileNames(inputsDir(home, run));\n",
     "import { inputsDir, statUnder } from '../record/record.store.ts';\nstatUnder(inputsDir(home, run), 'notes.md');\n",
   ],
   targets: [
     `${HEAD}fs.copyFileSync(given, path.join(runsDir(), id, 'inputs', 'notes.md'), fs.constants.COPYFILE_EXCL);\n`,
-    "import fsp from 'node:fs/promises';\nimport { inboxDir } from '../record/files.store.ts';\nawait fsp.rename(draft, inboxDir());\n",
+    "import fsp from 'node:fs/promises';\nimport { inboxDir } from '../store-files/paths.store.ts';\nawait fsp.rename(draft, inboxDir());\n",
   ],
 };
 
@@ -367,23 +455,40 @@ const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
 const PASSING = [
   `${HEAD}throw new Error(\`no run under \${runsDir()}\`);\n`,
   `${HEAD}fs.writeFileSync(file, \`the inbox is \${inboxDir()}\`);\n`,
-  `${HEAD}import { workRoot } from '../record/places.store.ts';\n` +
-    'export function started(id: string) {\n  const run = { id, workspace: workRoot(runsDir(), id) };\n  return run;\n}\n' +
+  `${HEAD}import { workRoot } from '../store-files/paths.store.ts';\n` +
+    'export function started(id: string) {\n  const run = { id, workspace: workRoot(home, id) };\n  return run;\n}\n' +
     "export function copied(run: { id: string }) {\n  fs.mkdirSync(path.join('/elsewhere', run.id));\n}\n",
-  `${HEAD}import { folderPlace } from '../record/places.store.ts';\nfolderPlace(runsDir()).make(run, plan, step);\n`,
+  `${HEAD}import { folderPlace } from '../record/places.store.ts';\nfolderPlace(home).make(run, plan, step);\n`,
   "import fsp from 'node:fs/promises';\nimport { runsDir } from './x.ts';\nconst dir = path.join(runsDir(), id);\nawait fsp.writeFile(file, dir);\n",
   `${HEAD}fs.readdirSync(path.join('src', name, 'files'));\n`,
 ];
 
 test('a fixture of each rule is one site with every rule on, over several lines too, naming its file, line and fix', () => {
   for (const fixture of [...PLAIN, ...Object.values(FIXTURES).flat()]) assert.equal(breaks(one(fixture)).length, 1, fixture);
-  for (const fixture of PLAIN) assert.equal(breaks(one(fixture), {}, []).length, 1, `${fixture} with no rule`);
+  for (const fixture of PLAIN) assert.equal(breaks(one(fixture), []).length, 1, `${fixture} with no rule`);
   assert.deepEqual([...sitesOf(one(PLAIN[0]))], [[AT, [{ line: 4, callee: 'fs.readdirSync' }]]]);
   assert.equal(sitesOf(one(FIXTURES.propagation[0])).get(AT)?.[0]?.line, 9);
 });
 
 test("texts that name the store's folders and hand fs none of them pass: a message, a content, another function's run, a place", () => {
   for (const text of PASSING) assert.deepEqual(breaks(one(text)), [], text);
+});
+
+test("REFUSED: a kept path made, listed, looked at or removed, in any file of either src that is not one of the layer's stores", () => {
+  for (const file of [AT, 'apps/api/src/new.ts', 'packages/agent-orchestrator/src/store-files/strays.verb.ts'])
+    for (const breach of BREACHES) assert.equal(breaks(one(breach, file)).length, 1, `${file}: ${breach}`);
+});
+
+test('ROOTS names each function of the layer that answers a kept path', () => {
+  const at = (file: string) => [file, fs.readFileSync(path.join(ROOT, file), 'utf8')] as const;
+  const layer = sourcesOf(ROOT).filter((file) => file.startsWith('packages/agent-orchestrator/src/store-files/'));
+  assert.deepEqual(
+    pathFunctionsOf(new Map(layer.map(at))).filter((name) => !ROOTS.includes(name)),
+    [],
+  );
+  const planted =
+    "import path from 'node:path';\nconst dir = (h: string) => path.join(h, 'runs');\nexport const newDir = (h: string) => path.join(dir(h), 'x');\nexport const there = (h: string) => fs.existsSync(dir(h));\nexport const held = (h: string) => {\n  const at = dir(h);\n  return { at };\n};\n";
+  assert.deepEqual(pathFunctionsOf(one(planted)), ['held', 'newDir']);
 });
 
 test("the layer's own stores hand fs what the store keeps, and no file beside them does", () => {
@@ -396,21 +501,13 @@ test('REFUSED: each rule does work — its fixtures are refused with it, and pas
     const others = RULES.filter((r) => r !== rule);
     for (const fixture of FIXTURES[rule]) {
       assert.equal(breaks(one(fixture)).length, 1, `${fixture} is refused with every rule on`);
-      assert.deepEqual(breaks(one(fixture), {}, others), [], `${fixture} passes without ${rule}`);
+      assert.deepEqual(breaks(one(fixture), others), [], `${fixture} passes without ${rule}`);
     }
   }
 });
 
-test('REFUSED: a file over its count, one under it, and one its count still names that is clean or gone', () => {
-  const twice = one(`${PLAIN[0]}fs.rmSync(runsDir());\n`);
-  assert.deepEqual(breaks(twice, { [AT]: { sites: 2 } }), []);
-  for (const sites of [1, 3]) assert.equal(breaks(twice, { [AT]: { sites } }).length, 1, `counted ${sites}`);
-  assert.equal(breaks(one('export {};\n'), { [AT]: { sites: 1 } }).length, 1);
-  assert.equal(breaks(new Map(), { [AT]: { sites: 1 } }).length, 1);
-});
-
 test('REFUSED: a function seed is tainted by its returns alone', () => {
-  for (const fixture of FIXTURES.returns) assert.equal(breaks(one(fixture), {}, ['returns']).length, 1, fixture);
+  for (const fixture of FIXTURES.returns) assert.equal(breaks(one(fixture), ['returns']).length, 1, fixture);
 });
 
 test("the scan reads the orchestrator's and the api's src, and no test nor file outside them", () => {
@@ -431,9 +528,9 @@ test("the scan reads the orchestrator's and the api's src, and no test nor file 
   assert.deepEqual(sourcesOf(root), ['apps/api/src/b.ts', 'packages/agent-orchestrator/src/a.ts']);
 });
 
-test("no file of the orchestrator's or the api's src outside the layer hands fs a path the store keeps, but the debt counted", () => {
+test("no file of the orchestrator's or the api's src outside the layer hands fs a path the store keeps", () => {
   const files = sourcesOf(ROOT);
   for (const file of [...OWN, 'packages/agent-orchestrator/src/forget/forget.verb.ts', 'apps/api/src/app.ts'])
     assert.ok(files.includes(file), `the scan reads ${file}, and a misrooted scan passes for nothing`);
-  assert.deepEqual(breaks(new Map(files.map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')])), STORE_PATHS_BASELINE), []);
+  assert.deepEqual(breaks(new Map(files.map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]))), []);
 });

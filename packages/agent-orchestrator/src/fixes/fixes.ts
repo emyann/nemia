@@ -330,7 +330,7 @@ export const runInPlayFixes = (run: string) =>
     { name: 'End the run first', acts: [{ command: 'cancel', args: { runId: { value: run } } }] },
   ]);
 
-/** Files no run names, which only a person lets go: the command that lists them and asks. */
+/** Files no run, card or proposal names, which only a person lets go: the command that lists them and asks. */
 export const strayFixes = () =>
   served([
     {

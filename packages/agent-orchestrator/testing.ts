@@ -61,10 +61,10 @@ import { EngineService, type Engine } from './src/runtime-client.ts';
 import { tokenDigest, tokenDoorAt, type StandingTokenFiled, type TokenFiled } from './src/token/token.store.ts';
 import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
-import { filesDir } from './src/start/files.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
 import { isDocTable, tableOfKey, type AccessTable, type TableName } from './src/keyspace/keyspace.ts';
 import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
+import { uploadFile } from './src/store-files/paths.store.ts';
 import {
   askNamesHeld,
   claimedCardsHeld,
@@ -345,7 +345,7 @@ export const dropProposals = (home: string, factory: string) =>
           for (const id of [row.objects_file, row.result_file]) {
             if (id === null) continue;
             yield* tx.put('files', { verb: 'delete', namespace: factory, name: id, expected: null, columns: {}, files: [] });
-            fs.rmSync(path.join(filesDir(home, factory), id), { force: true });
+            fs.rmSync(uploadFile(home, factory, id), { force: true });
           }
         }
       }),

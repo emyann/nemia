@@ -8,7 +8,6 @@
  * answered, the store's worktrees and this user's processes on every sweep; the clocks it keeps (`DepsMemory`) are lost at a restart,
  * which only delays a clear.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Clock, Effect } from 'effect';
 import { setting } from '../../config/config.store.ts';
@@ -17,9 +16,10 @@ import { RunDoor } from '../../runs/runs.store.ts';
 import { isRepositoryRun } from '../../record/record.ts';
 import { RunId } from '../../record/record.model.ts';
 import { processesNow } from '../../runtime-client.ts';
-import { clearDeps, depsFolders, emptyClearing } from '../../workspace/worktree.store.ts';
+import { clearDeps, depsFolders } from '../../workspace/worktree.store.ts';
 import { installsWaited } from '../../workspace/index.ts';
-import { runCache } from '../../record/places.store.ts';
+import { runCache } from '../../store-files/paths.store.ts';
+import { emptyClearing, runCacheRemoved, worktreeRuns, worktreesInstalled, worktreesReal } from '../../store-files/run-files.store.ts';
 import { freedBytes } from './freed.store.ts';
 import type { DepsSeen } from '../../../contracts/deps-idle.contract.ts';
 import { depsClearedLine, depsIdle, LEFT_MARKS, runOfEnvironment, worksIn, type Answered } from './prune.ts';
@@ -36,33 +36,6 @@ export const DEPS_IDLE = 60 * 60 * 1000;
 /** The most runs one sweep clears the dependencies of: a store with many resting runs is cleared over as many sweeps as that takes. */
 export const DEPS_A_SWEEP = 4;
 
-/** The name of each folder under `<home>/worktrees/` but the hidden ones (`.clearing`): a run's id each, where the store has that run. */
-function runFolders(home: string) {
-  try {
-    return fs
-      .readdirSync(path.join(home, 'worktrees'), { withFileTypes: true })
-      .flatMap((n) => (n.isDirectory() && !n.name.startsWith('.') ? [n.name] : []));
-  } catch {
-    return [];
-  }
-}
-
-/** Each worktree of the run `id` under `<home>/worktrees/<id>/` whose root holds a `node_modules` directory: one `lstat` each. */
-function installedOf(home: string, id: string) {
-  const at = path.join(home, 'worktrees', id);
-  let names: fs.Dirent[];
-  try {
-    names = fs.readdirSync(at, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  return names.flatMap((n) => {
-    if (!n.isDirectory()) return [];
-    const worktree = path.join(at, n.name);
-    return fs.lstatSync(path.join(worktree, 'node_modules'), { throwIfNoEntry: false })?.isDirectory() ? [worktree] : [];
-  });
-}
-
 /**
  * The runs one sweep asks about, among what the latest pass answered (`answers`) and the run folders of the store `home`: each
  * repository run, not pruned, with a `node_modules` in a worktree. A run is at rest for its dependencies where the pass found it at rest,
@@ -76,13 +49,13 @@ const candidatesOf = Effect.fnUntraced(function* (home: string, answers: readonl
   const door = (yield* RunDoor).runs;
   const installedIn = answers.flatMap((a) => {
     if (!isRepositoryRun(a.run) || a.run.pruned) return [];
-    const installed = installedOf(home, a.run.id);
+    const installed = worktreesInstalled(home, a.run.id);
     return installed.length ? [{ answer: a, installed }] : [];
   });
   const inPass = new Set(answers.map((a) => a.run.id));
-  const outside = runFolders(home).flatMap((id) => {
+  const outside = worktreeRuns(home).flatMap((id) => {
     if (inPass.has(id)) return [];
-    const installed = installedOf(home, id);
+    const installed = worktreesInstalled(home, id);
     return installed.length ? [{ id, installed }] : [];
   });
   const any = installedIn.length + outside.length > 0;
@@ -148,13 +121,7 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (answers: read
     return asked.clear;
   });
   if (due.length === 0) return [] as string[];
-  const real = (() => {
-    try {
-      return fs.realpathSync(path.join(home, 'worktrees'));
-    } catch {
-      return path.resolve(path.join(home, 'worktrees'));
-    }
-  })();
+  const real = worktreesReal(home);
   const holds = (id: string) =>
     processesNow(LEFT_MARKS).some(
       (p) => runOfEnvironment(p.env, home) === id || worksIn(p.cwdDeleted ? undefined : p.cwd, path.join(real, id)),
@@ -168,7 +135,7 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (answers: read
       const bytes = (yield* freedBytes([...modules, cache])).reduce((sum, n) => sum + n, 0);
       if ((yield* door.stamp(RunId.read(id))) !== stamps.get(id) || holds(id)) return { moved: true as const, bytes: 0 };
       yield* Effect.tryPromise(() => Promise.all(installed.map((worktree) => clearDeps(home, worktree))));
-      yield* Effect.tryPromise(() => fs.promises.rm(cache, { recursive: true, force: true }));
+      yield* Effect.tryPromise(() => runCacheRemoved(home, id));
       yield* products.lookAgain(id);
       return { moved: false as const, bytes };
     }).pipe(Effect.result);

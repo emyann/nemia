@@ -10,7 +10,6 @@
  * The test's store is its own, at `ROOT`, given as `ENV`, with `WF_DEFAULT_FACTORY_STARTS` in it: its runs start
  * in repositories no factory holds. No story leaves a run the tick of another would read: each passes only the runs it started.
  */
-import { frozenDir } from '../src/record/places.store.ts';
 import { askNames, askText, rewriteRun, runIds, runRecord, runText, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -32,8 +31,7 @@ import type { EnginePhase } from '../src/views/views-words.ts';
 import { advanceRun, artifactFiles, closeoutAsked, decideRun, list, phaseOfView, retryRun, startRun, runWith } from '../src/runner.ts';
 import { filesLacked } from '../src/artifacts/artifacts.store.ts';
 import type { Closeout } from '../src/closeout/index.ts';
-import { inputsDir } from '../src/record/record.store.ts';
-import { artifactsDir } from '../src/store-files/paths.store.ts';
+import { artifactsDir, frozenDir, inputsDir } from '../src/store-files/paths.store.ts';
 import { SIGNOFF } from '../src/run.ts';
 import { lackedOf } from '../src/record/record.ts';
 import { RUN_LABELS, SESSION_SECRET, SESSION_TOKEN, STEP_FILES } from '../src/filed/filed.ts';

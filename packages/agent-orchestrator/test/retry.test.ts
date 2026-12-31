@@ -63,9 +63,7 @@ import {
 } from '../src/runner.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
 import { PlaceService } from '../src/place/place.store.ts';
-import { artifactsDir } from '../src/store-files/paths.store.ts';
-import { frozenDir } from '../src/record/places.store.ts';
-import { checkOutputFile } from '../src/check/check.store.ts';
+import { artifactsDir, frozenDir, checkOutputFile } from '../src/store-files/paths.store.ts';
 import { readToken, sessionSecrets } from '../src/token/token.store.ts';
 import { SESSION_SECRET } from '../src/filed/filed.ts';
 import { passStanding } from '../src/standing/standing.verb.ts';

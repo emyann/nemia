@@ -10,7 +10,6 @@
  * (`runtime-client.ts`).
  */
 import type { Refusal } from '../refusal/refusal.ts';
-import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { asked, type Engine } from '../runtime-client.ts';
@@ -22,8 +21,8 @@ import { stepTaskId, tryOf, type Run } from '../record/record.ts';
 import { resourcesOf, type StepSpec } from '../step/step.ts';
 import { MOMENTUM } from '../status/status.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { artifactsDir, checkCloseout } from '../store-files/paths.store.ts';
-import { stepFilesAt } from '../record/places.store.ts';
+import { artifactsDir, stepFilesAt } from '../store-files/paths.store.ts';
+import { answerCleared, checksMade, stepFilesMade, stepFilesThere } from '../store-files/step-files.store.ts';
 import { lineSaid } from '../script-gone/script-gone.store.ts';
 import { writeCheckCloseout } from '../check/check.store.ts';
 import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
@@ -126,11 +125,10 @@ export const fileCommand = Effect.fn('fileCommand')(function* (
   const home = yield* StoreRoot;
   const { e, run } = f;
   if (!(yield* asked('view', e.view(taskId))).state.brief) {
-    const files = path.resolve(artifactsDir(home, run, step.name));
-    fs.mkdirSync(files, { recursive: true });
+    const files = path.resolve(stepFilesMade(home, run, step.name));
     const answer = path.join(files, COMMAND_ANSWER_FILE);
-    fs.rmSync(answer, { force: true });
-    fs.mkdirSync(path.dirname(checkCloseout(home, taskId)), { recursive: true });
+    answerCleared(home, run, step.name, COMMAND_ANSWER_FILE);
+    checksMade(home);
     const parent = step.after[0];
     const workspace = workspaceOf(run, step);
     const parentFiles = parent === undefined ? undefined : path.resolve(artifactsDir(home, run, parent));
@@ -165,7 +163,7 @@ export const fileCommand = Effect.fn('fileCommand')(function* (
           terminationMessagePath: answer,
           mounts: checkMountsOf(run, step, env, {
             beside,
-            reads: parentFiles !== undefined && fs.existsSync(parentFiles) ? [parentFiles] : [],
+            reads: parent !== undefined && parentFiles !== undefined && stepFilesThere(home, run, parent) ? [parentFiles] : [],
           }),
         },
         ...resourcesOf(step),

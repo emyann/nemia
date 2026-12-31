@@ -16,8 +16,8 @@ import { scratch } from 'test-kit/scratch';
 import { INBOX_ADD, INBOX_ATTACH, inboxDir, runWith, startFromInbox } from '../src/runner.ts';
 import { Effect } from 'effect';
 import { StoreRoot } from '../src/config/root.store.ts';
-import { FileDoor } from '../src/start/files.store.ts';
-import { inputsDir } from '../src/record/record.store.ts';
+import { Uploads } from '../src/store-files/uploads.store.ts';
+import { inputsDir } from '../src/store-files/paths.store.ts';
 import { main as cli } from '../src/cli/main.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { staged } from './story.ts';
@@ -49,17 +49,17 @@ const aRepo = () => {
   return repo;
 };
 
-/** A File of the default namespace kept with `bytes`, as an upload keeps one, through the File door at the store's root. */
+/** A File of the default namespace kept with `bytes`, as an upload keeps one, through the uploads at the store's root. */
 const kept = (bytes: Buffer, name = 'upload.png') =>
   Effect.runPromise(
     Effect.gen(function* () {
       const now = Date.now();
-      const door = yield* FileDoor;
-      const begun = yield* door.files.begin('default', now);
+      const door = yield* Uploads;
+      const begun = yield* door.uploads.begin('default', now);
       assert.ok(begun);
       begun.write(bytes);
       begun.close();
-      return yield* door.files.keep('default', {
+      return yield* door.uploads.keep('default', {
         id: begun.id,
         name,
         mediaType: 'image/png',

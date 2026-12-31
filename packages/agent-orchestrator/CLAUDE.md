@@ -41,10 +41,13 @@ of its kind, never from an older file that looks alike:
   `Object.hasOwn` guard put in front of it: that changes what a prototype key reads. The tests' own `test/tsconfig.json` leaves the
   flag off. `text.split(sep)[0]` is `firstPiece` (`src/piece/piece.ts`).
 - **`src/store-files/` makes, opens, moves and removes the paths the store keeps**, and gives each file a step leaves a row. What needs a
-  kept path (under `runs/`, `worktrees/`, `checks/`, `caches/`, `clones/`, `frozen/`, `files/`, `inbox/`) is a function of its
-  `paths.store.ts`; `test/store-paths.test.ts` refuses the call anywhere else, what did so before being counted in
-  `test/store-paths.baseline.ts`. A listing is due while the run's `revision` is past its `products_seen` and a folder's step stands past
-  what its row was listed at (`listingDue`), so any write of the run has it looked at, and a second look writes nothing. A test that wants
+  kept path (under `runs/`, `worktrees/`, `checks/`, `caches/`, `clones/`, `frozen/`, `files/`, `inbox/`) is a function of one of its
+  stores, which is handed the store's root and names (a run, a step, a digest, an id), never a ready path: `paths.store.ts` the bottom,
+  `step-files`, `run-files`, `frozen-files` and `upload-files` over it. `test/store-paths.test.ts` refuses the call in any other file, and excepts
+  none. It does not follow a path through a parameter, a callback or a loop's variable: what still reaches a kept path so is named in
+  `docs/architecture.md` (*The store's files are one layer's*), and is no example to copy.
+  A listing is due while the run's `revision` is past its `products_seen` and a folder's step stands past what its row was listed at
+  (`listingDue`), so any write of the run has it looked at, and a second look writes nothing. A test that wants
   rows writes the files, signs the step off in the record (`handedOff` its own task) and calls `products.list(id)` of the Run door, which
   is a promise (`Effect.runPromise`): it reads the disk off the thread. A read of a step's files goes through `read.verb.ts` there, never
   the folder: a finished run's are answered from the rows, and a run's own read walks no folder of a step at work. A folder a run leaves
@@ -270,8 +273,8 @@ of its kind, never from an older file that looks alike:
   primary key) and writes it by `docWrite`, or in a transaction by `KeyTxn.put`; a key under no table dies, so no code reads or writes a row nobody else sees. The index is only rebuilt by the sweep from the files; a definition stays a file in git.
   The tests reach a row through `testing.ts`, which routes such
   a key (`plantKey`, `recordText`, `keysUnder`, `dropRecord`).
-- **A File is read and written through the File door (`FileDoor`, `src/start/files.store.ts`), over the keyspace**, rooted as the
-  Proposal door is: a test gives a program `fileDoorMemory(root, keyspace?)` (`src/start/memory.store.ts`), its bytes under the root it
+- **A File is an upload of the layer (`Uploads`, `src/store-files/uploads.store.ts`), over the keyspace**, rooted as the
+  Proposal door is: a test gives a program `uploadsMemory(root, keyspace?)` (`src/store-files/uploads-memory.store.ts`), its bytes under the root it
   is given, and walks it with `test/file-walks.ts`. A File is a row of `files`. A card or a proposal names one by a column that is a foreign key to `files`; the keyspace refuses a write whose row names no live File (`KeyRefused`, `dangling`) and the delete of a File a live row names
   (`referenced`), each naming the key at fault in `pointer`. Cards keep their Files through the prune's inbox scan until they are records.
 - **A file written back is decoded by a `StructWithRest`**: a `Struct` strips the keys it does not name, and a record written by a newer

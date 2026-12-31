@@ -11,7 +11,6 @@
  * The door opens the store's keyspace (`markedKeyspace`) and nothing else: a store kept before the tables is opened once by the release
  * that moved its records into them, which the keyspace's open asks for (`schema.store.ts`).
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Actor, type ProductsFate } from 'objects';
 import { Effect, Option, Schema } from 'effect';
@@ -66,7 +65,7 @@ import {
   When,
   type AskEntry,
 } from '../record/record.store.ts';
-import { runFolderRemoved, runsDir } from '../store-files/paths.store.ts';
+import { runFolderRemoved } from '../store-files/paths.store.ts';
 import { processTexts } from '../shared-text/shared-text.ts';
 import type { AskKey, AskWritten, PersonRequest, Run } from '../record/record.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
@@ -78,6 +77,7 @@ import { askName, askNamed, cardClaimNamed, childClaimNamed, runNamed, runPartNa
 import { triesFiled, triesForgotten, triesSettled } from './tries.store.ts';
 import { productsForgotten, productsHeldOf, productsHoldName } from '../store-files/products-gone.store.ts';
 import { factoryIsDeleted } from '../factory/deletion/deletion.store.ts';
+import { runFolderThere } from '../store-files/run-files.store.ts';
 import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, standsAt, type AskRow } from './rows.store.ts';
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
@@ -524,7 +524,7 @@ function runReads(home: string, held: Held) {
           );
           if (there !== undefined || (yield* productsHoldName(ks, id))) return true;
         }
-        return yield* fromThrow(() => ownKey(id) && fs.existsSync(path.join(runsDir(home), id)));
+        return yield* fromThrow(() => ownKey(id) && runFolderThere(home, id));
       }),
   };
   return { ...reads, ...runListsOf(held), ...runPagesOf(held) };

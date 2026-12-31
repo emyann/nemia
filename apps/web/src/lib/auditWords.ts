@@ -194,7 +194,7 @@ export const DEEDS: Readonly<Record<string, Deed>> = {
   'server.setPauseTimeout': ['change', 'change', 'how long a pause waits'],
   'server.pause': ['pause', 'pause', 'all factories'],
   'server.resume': ['play', 'resume', 'all factories'],
-  'server.pruneStrays': ['remove', 'clean up', 'files no run names'],
+  'server.pruneStrays': ['remove', 'clean up', 'files nothing names'],
   'server.allowBare': ['key', 'allow', 'sessions with no wall'],
   'server.disallowBare': ['key', 'stop allowing', 'sessions with no wall'],
   'nemia.confirmRule': ['approve', 'confirm', 'a rule for Nemia'],

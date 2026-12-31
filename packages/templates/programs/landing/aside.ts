@@ -40,7 +40,23 @@ function swept(folder: string) {
   }
 }
 
-/** The empty folder `at` made a repository aside of the one whose top is `top` and shared folder `shared`; or the git that failed. */
+/** What a repository aside is set to, whatever the files it includes say: bare, serving every object, and tidying nothing up. */
+const ASIDE_CONFIG = `[core]
+\tbare = true
+[uploadpack]
+\tallowFilter = true
+\tallowAnySHA1InWant = true
+[gc]
+\tauto = 0
+[maintenance]
+\tauto = false
+`;
+
+/**
+ * The empty folder `at` made a repository aside of the one whose top is `top` and shared folder `shared`; or the git that failed. Each
+ * file of configuration git reads there and not here is included in the order git reads them, but one an earlier of them includes by
+ * itself: read twice, a key with several values would have each twice.
+ */
 async function madeAside(top: string, shared: string, at: string) {
   const format = (await run('git', ['rev-parse', '--show-object-format'], top)).out.trim();
   const init = ['init', '--quiet', '--bare', '--template=', ...(format ? [`--object-format=${format}`] : []), at];
@@ -50,21 +66,17 @@ async function madeAside(top: string, shared: string, at: string) {
   fs.writeFileSync(path.join(at, 'objects', 'info', 'alternates'), `${path.join(shared, 'objects')}\n`);
   const shallow = path.join(shared, 'shallow');
   if (fs.existsSync(shallow)) fs.copyFileSync(shallow, path.join(at, 'shallow'));
+  const config = path.join(at, 'config');
   const there = await run('git', ORIGINS, top);
-  const here = await run('git', ORIGINS, top, at);
-  const failed = [there, here].find((ran) => ran.status !== 0);
-  if (failed) return failed;
-  const read = filesOf(here.out, top);
-  fs.appendFileSync(
-    path.join(at, 'config'),
-    [
-      '[include]',
-      ...filesOf(there.out, top).flatMap((file) => (read.includes(file) ? [] : [`\tpath = ${quoted(file)}`])),
-      '[core]\n\tbare = true',
-      '[uploadpack]\n\tallowFilter = true\n\tallowAnySHA1InWant = true',
-      '[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n',
-    ].join('\n'),
-  );
+  if (there.status !== 0) return there;
+  let here = await run('git', ORIGINS, top, at);
+  for (const file of filesOf(there.out, top)) {
+    if (here.status !== 0) return here;
+    if (filesOf(here.out, top).includes(file)) continue;
+    fs.appendFileSync(config, `[include]\n\tpath = ${quoted(file)}\n`);
+    here = await run('git', ORIGINS, top, at);
+  }
+  fs.appendFileSync(config, ASIDE_CONFIG);
   return undefined;
 }
 
@@ -95,19 +107,55 @@ const ontoItself = (refspec: string) => {
   return `+${source}:${source}`;
 };
 
-/** The one refspec a clone is given, whose refs `isCurrent` can compare by name. */
-const EVERY_BRANCH = '+refs/heads/*:refs/remotes/origin/*';
+/** Whether a pattern of a refspec, with one `*` at most, names `ref`: what the `*` stands for, empty where it has none; else undefined. */
+const starOf = (pattern: string, ref: string) => {
+  const [before = '', after] = pattern.split('*');
+  if (after === undefined) return ref === pattern ? '' : undefined;
+  const isLong = ref.length >= before.length + after.length;
+  return isLong && ref.startsWith(before) && ref.endsWith(after) ? ref.slice(before.length, ref.length - after.length) : undefined;
+};
 
-/** Whether each branch the remote `says` it has stands here where it stands there, and no tag of it is missing. */
-async function isCurrent(cwd: string, says: string) {
-  const listed = await run('git', ['for-each-ref', '--format=%(objectname)%09%(refname)', 'refs/remotes/origin', 'refs/tags'], cwd);
+/** What `origin` is fetched by: its refspecs, and which of its tags are followed (`remote.origin.tagOpt`), empty where it says none. */
+type Fetches = { readonly refspecs: readonly string[]; readonly tags: string };
+
+/**
+ * Whether each ref a refspec asks of the remote, which `has` its refs, stands `here` where it stands there. One this cannot tell of is
+ * taken not to: one written nowhere here, one that names no whole ref, and one the remote no longer has, whose fetch says so.
+ */
+const isRead = (refspecs: readonly string[], has: readonly (readonly [string, string])[], here: ReadonlyMap<string, string>) => {
+  const left = refspecs.filter((spec) => spec.startsWith('^')).map((spec) => spec.slice(1));
+  const asked = refspecs.filter((spec) => !spec.startsWith('^')).map((spec) => spec.replace(/^\+/, '').split(':'));
+  return (
+    asked.length > 0 &&
+    asked.every(([from = '', to = '']) => {
+      const named = has.filter(([ref]) => starOf(from, ref) !== undefined && left.every((pattern) => starOf(pattern, ref) === undefined));
+      const isKnown = from.startsWith('refs/') && to.startsWith('refs/') && (from.includes('*') || named.length > 0);
+      return isKnown && named.every(([ref, at]) => here.get(to.replace('*', () => starOf(from, ref) ?? '')) === at);
+    })
+  );
+};
+
+/**
+ * Whether a fetch of `origin` would bring nothing, the remote `says` its refs so. A tag missing here counts where git would bring it: not
+ * where no tag is followed, and else, but where all are asked, only one of a commit that is here. That is asked with no download, which a
+ * partial clone would make of a commit it lacks.
+ */
+async function isCurrent(cwd: string, says: string, { refspecs, tags }: Fetches) {
+  const listed = await run('git', ['for-each-ref', '--format=%(refname)%09%(objectname)'], cwd);
   if (listed.status !== 0) return false;
-  const here = new Map(listed.out.split('\n').map((line) => line.split('\t').reverse() as [string, string]));
-  return says.split('\n').every((line) => {
-    const [at, ref = ''] = line.split('\t');
-    if (ref.startsWith('refs/heads/')) return here.get(ref.replace('refs/heads/', 'refs/remotes/origin/')) === at;
-    return !ref.startsWith('refs/tags/') || ref.endsWith('^{}') || here.has(ref);
-  });
+  const here = new Map(listed.out.split('\n').map((line) => line.split('\t') as [string, string]));
+  const has = says
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.split('\t').reverse() as [string, string]);
+  const refs = has.filter(([ref]) => !ref.endsWith('^{}'));
+  if (!isRead(refspecs, refs, here)) return false;
+  const missing = has.filter(([ref]) => ref.startsWith('refs/tags/') && !here.has(ref.replace(/\^\{\}$/, '')));
+  if (missing.length === 0 || tags === '--no-tags') return true;
+  if (tags === '--tags') return false;
+  const commits = missing.map(([, at]) => at);
+  const found = await run('git', ['rev-list', '--no-walk', '--ignore-missing', '--missing=allow-any', ...commits], cwd);
+  return found.status === 0 && found.out.trim() === '';
 }
 
 /**
@@ -121,11 +169,9 @@ export async function fetchedAside(cwd: string, shared: string) {
   await refuseLinked(cwd, ['fetch']);
   const config = async (key: string) =>
     (await run('git', ['config', '--get-all', `remote.origin.${key}`], cwd)).out.split('\n').filter(Boolean);
-  const [refspecs, [address = 'origin']] = [await config('fetch'), await config('url')];
-  if (refspecs.length === 1 && refspecs[0] === EVERY_BRANCH) {
-    const says = await run('git', ['ls-remote', '--quiet', 'origin'], cwd);
-    if (says.status !== 0 || (await isCurrent(cwd, says.out))) return { ...says, out: '' };
-  }
+  const [refspecs, [address = 'origin'], tagOpt] = [await config('fetch'), await config('url'), await config('tagOpt')];
+  const says = await run('git', ['ls-remote', '--quiet', 'origin'], cwd);
+  if (says.status !== 0 || (await isCurrent(cwd, says.out, { refspecs, tags: tagOpt.at(-1) ?? '' }))) return { ...says, out: '' };
   return await inAside(cwd, shared, async (at, top) => {
     const quiet = ['--no-write-fetch-head', 'origin'];
     const read = await run('git', ['fetch', '--refmap=', ...quiet, ...refspecs.map(ontoItself)], top, at);

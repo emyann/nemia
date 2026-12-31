@@ -644,8 +644,26 @@ var seated = async (factory, work) => {
     if (seats.free === SEATS) held.delete(factory);
   }
 };
+var STOP_GRACE_MS = 5e3;
+function signalled(leader, sent) {
+  if (leader === void 0) return;
+  try {
+    process.kill(-leader, sent);
+  } catch (err) {
+    if (err.code !== "ESRCH") throw err;
+  }
+}
 var spawned = (cmd, args, cwd, timeout, env, signal) => new Promise((resolve) => {
-  const child = spawn2(cmd, args, { stdio: ["ignore", "pipe", "pipe"], cwd, env, timeout, signal });
+  const child = spawn2(cmd, args, { stdio: ["ignore", "pipe", "pipe"], cwd, env, detached: true });
+  const ends = AbortSignal.any([signal, AbortSignal.timeout(timeout)]);
+  let killed;
+  const stop = (why) => {
+    failed ??= why;
+    if (killed !== void 0) return;
+    killed = setTimeout(() => signalled(child.pid, "SIGKILL"), STOP_GRACE_MS);
+    signalled(child.pid, "SIGTERM");
+  };
+  const ended = () => stop(ends.reason);
   const said = { stdout: [], stderr: [] };
   let bytes = 0;
   let failed;
@@ -653,19 +671,21 @@ var spawned = (cmd, args, cwd, timeout, env, signal) => new Promise((resolve) =>
     child[name].on("data", (chunk) => {
       bytes += chunk.length;
       if (bytes <= OUTPUT_BYTES) return void said[name].push(chunk);
-      failed ??= new Error(`it printed more than ${OUTPUT_BYTES / 1024 / 1024} MiB`);
-      child.kill("SIGKILL");
+      stop(new Error(`it printed more than ${OUTPUT_BYTES / 1024 / 1024} MiB`));
     });
+  if (ends.aborted) ended();
+  else ends.addEventListener("abort", ended, { once: true });
   child.on("error", (err) => failed ??= err);
-  child.on(
-    "close",
-    (code) => resolve({
+  child.on("close", (code) => {
+    ends.removeEventListener("abort", ended);
+    clearTimeout(killed);
+    resolve({
       status: failed === void 0 ? code : null,
       out: Buffer.concat(said.stdout).toString("utf8"),
       err: Buffer.concat(said.stderr).toString("utf8").trim() || (failed?.message ?? ""),
       missing: failed?.code === "ENOENT"
-    })
-  );
+    });
+  });
 });
 var run = async (cmd, args, cwd = here().cwd, aside) => {
   const { signal, factory } = here();

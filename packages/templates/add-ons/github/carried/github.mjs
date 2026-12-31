@@ -773,8 +773,26 @@ var seated = async (factory, work) => {
     if (seats.free === SEATS) held.delete(factory);
   }
 };
+var STOP_GRACE_MS = 5e3;
+function signalled(leader, sent) {
+  if (leader === void 0) return;
+  try {
+    process.kill(-leader, sent);
+  } catch (err) {
+    if (err.code !== "ESRCH") throw err;
+  }
+}
 var spawned = (cmd, args, cwd, timeout, env, signal) => new Promise((resolve) => {
-  const child = spawn2(cmd, args, { stdio: ["ignore", "pipe", "pipe"], cwd, env, timeout, signal });
+  const child = spawn2(cmd, args, { stdio: ["ignore", "pipe", "pipe"], cwd, env, detached: true });
+  const ends2 = AbortSignal.any([signal, AbortSignal.timeout(timeout)]);
+  let killed;
+  const stop = (why) => {
+    failed ??= why;
+    if (killed !== void 0) return;
+    killed = setTimeout(() => signalled(child.pid, "SIGKILL"), STOP_GRACE_MS);
+    signalled(child.pid, "SIGTERM");
+  };
+  const ended2 = () => stop(ends2.reason);
   const said = { stdout: [], stderr: [] };
   let bytes = 0;
   let failed;
@@ -782,19 +800,21 @@ var spawned = (cmd, args, cwd, timeout, env, signal) => new Promise((resolve) =>
     child[name].on("data", (chunk) => {
       bytes += chunk.length;
       if (bytes <= OUTPUT_BYTES) return void said[name].push(chunk);
-      failed ??= new Error(`it printed more than ${OUTPUT_BYTES / 1024 / 1024} MiB`);
-      child.kill("SIGKILL");
+      stop(new Error(`it printed more than ${OUTPUT_BYTES / 1024 / 1024} MiB`));
     });
+  if (ends2.aborted) ended2();
+  else ends2.addEventListener("abort", ended2, { once: true });
   child.on("error", (err) => failed ??= err);
-  child.on(
-    "close",
-    (code) => resolve({
+  child.on("close", (code) => {
+    ends2.removeEventListener("abort", ended2);
+    clearTimeout(killed);
+    resolve({
       status: failed === void 0 ? code : null,
       out: Buffer.concat(said.stdout).toString("utf8"),
       err: Buffer.concat(said.stderr).toString("utf8").trim() || (failed?.message ?? ""),
       missing: failed?.code === "ENOENT"
-    })
-  );
+    });
+  });
 });
 var run = async (cmd, args, cwd = here().cwd, aside) => {
   const { signal, factory } = here();
@@ -951,6 +971,16 @@ function swept(folder) {
     if (made !== void 0 && Date.now() - made > LEFT_MS) fs7.rmSync(at, { recursive: true, force: true });
   }
 }
+var ASIDE_CONFIG = `[core]
+	bare = true
+[uploadpack]
+	allowFilter = true
+	allowAnySHA1InWant = true
+[gc]
+	auto = 0
+[maintenance]
+	auto = false
+`;
 async function madeAside(top, shared, at) {
   const format = (await run("git", ["rev-parse", "--show-object-format"], top)).out.trim();
   const init = ["init", "--quiet", "--bare", "--template=", ...format ? [`--object-format=${format}`] : [], at];
@@ -961,21 +991,19 @@ async function madeAside(top, shared, at) {
 `);
   const shallow = path6.join(shared, "shallow");
   if (fs7.existsSync(shallow)) fs7.copyFileSync(shallow, path6.join(at, "shallow"));
+  const config = path6.join(at, "config");
   const there = await run("git", ORIGINS, top);
-  const here2 = await run("git", ORIGINS, top, at);
-  const failed = [there, here2].find((ran) => ran.status !== 0);
-  if (failed) return failed;
-  const read2 = filesOf(here2.out, top);
-  fs7.appendFileSync(
-    path6.join(at, "config"),
-    [
-      "[include]",
-      ...filesOf(there.out, top).flatMap((file) => read2.includes(file) ? [] : [`	path = ${quoted3(file)}`]),
-      "[core]\n	bare = true",
-      "[uploadpack]\n	allowFilter = true\n	allowAnySHA1InWant = true",
-      "[gc]\n	auto = 0\n[maintenance]\n	auto = false\n"
-    ].join("\n")
-  );
+  if (there.status !== 0) return there;
+  let here2 = await run("git", ORIGINS, top, at);
+  for (const file of filesOf(there.out, top)) {
+    if (here2.status !== 0) return here2;
+    if (filesOf(here2.out, top).includes(file)) continue;
+    fs7.appendFileSync(config, `[include]
+	path = ${quoted3(file)}
+`);
+    here2 = await run("git", ORIGINS, top, at);
+  }
+  fs7.appendFileSync(config, ASIDE_CONFIG);
   return void 0;
 }
 async function inAside(cwd, shared, work) {
@@ -995,25 +1023,41 @@ var ontoItself = (refspec) => {
   const [source = ""] = refspec.replace(/^\+/, "").split(":");
   return `+${source}:${source}`;
 };
-var EVERY_BRANCH = "+refs/heads/*:refs/remotes/origin/*";
-async function isCurrent(cwd, says) {
-  const listed2 = await run("git", ["for-each-ref", "--format=%(objectname)%09%(refname)", "refs/remotes/origin", "refs/tags"], cwd);
-  if (listed2.status !== 0) return false;
-  const here2 = new Map(listed2.out.split("\n").map((line) => line.split("	").reverse()));
-  return says.split("\n").every((line) => {
-    const [at, ref = ""] = line.split("	");
-    if (ref.startsWith("refs/heads/")) return here2.get(ref.replace("refs/heads/", "refs/remotes/origin/")) === at;
-    return !ref.startsWith("refs/tags/") || ref.endsWith("^{}") || here2.has(ref);
+var starOf = (pattern, ref) => {
+  const [before = "", after2] = pattern.split("*");
+  if (after2 === void 0) return ref === pattern ? "" : void 0;
+  const isLong = ref.length >= before.length + after2.length;
+  return isLong && ref.startsWith(before) && ref.endsWith(after2) ? ref.slice(before.length, ref.length - after2.length) : void 0;
+};
+var isRead = (refspecs, has, here2) => {
+  const left = refspecs.filter((spec) => spec.startsWith("^")).map((spec) => spec.slice(1));
+  const asked2 = refspecs.filter((spec) => !spec.startsWith("^")).map((spec) => spec.replace(/^\+/, "").split(":"));
+  return asked2.length > 0 && asked2.every(([from = "", to = ""]) => {
+    const named3 = has.filter(([ref]) => starOf(from, ref) !== void 0 && left.every((pattern) => starOf(pattern, ref) === void 0));
+    const isKnown = from.startsWith("refs/") && to.startsWith("refs/") && (from.includes("*") || named3.length > 0);
+    return isKnown && named3.every(([ref, at]) => here2.get(to.replace("*", () => starOf(from, ref) ?? "")) === at);
   });
+};
+async function isCurrent(cwd, says, { refspecs, tags }) {
+  const listed2 = await run("git", ["for-each-ref", "--format=%(refname)%09%(objectname)"], cwd);
+  if (listed2.status !== 0) return false;
+  const here2 = new Map(listed2.out.split("\n").map((line) => line.split("	")));
+  const has = says.split("\n").filter(Boolean).map((line) => line.split("	").reverse());
+  const refs = has.filter(([ref]) => !ref.endsWith("^{}"));
+  if (!isRead(refspecs, refs, here2)) return false;
+  const missing = has.filter(([ref]) => ref.startsWith("refs/tags/") && !here2.has(ref.replace(/\^\{\}$/, "")));
+  if (missing.length === 0 || tags === "--no-tags") return true;
+  if (tags === "--tags") return false;
+  const commits = missing.map(([, at]) => at);
+  const found = await run("git", ["rev-list", "--no-walk", "--ignore-missing", "--missing=allow-any", ...commits], cwd);
+  return found.status === 0 && found.out.trim() === "";
 }
 async function fetchedAside(cwd, shared) {
   await refuseLinked(cwd, ["fetch"]);
   const config = async (key) => (await run("git", ["config", "--get-all", `remote.origin.${key}`], cwd)).out.split("\n").filter(Boolean);
-  const [refspecs, [address = "origin"]] = [await config("fetch"), await config("url")];
-  if (refspecs.length === 1 && refspecs[0] === EVERY_BRANCH) {
-    const says = await run("git", ["ls-remote", "--quiet", "origin"], cwd);
-    if (says.status !== 0 || await isCurrent(cwd, says.out)) return { ...says, out: "" };
-  }
+  const [refspecs, [address = "origin"], tagOpt] = [await config("fetch"), await config("url"), await config("tagOpt")];
+  const says = await run("git", ["ls-remote", "--quiet", "origin"], cwd);
+  if (says.status !== 0 || await isCurrent(cwd, says.out, { refspecs, tags: tagOpt.at(-1) ?? "" })) return { ...says, out: "" };
   return await inAside(cwd, shared, async (at, top) => {
     const quiet2 = ["--no-write-fetch-head", "origin"];
     const read2 = await run("git", ["fetch", "--refmap=", ...quiet2, ...refspecs.map(ontoItself)], top, at);

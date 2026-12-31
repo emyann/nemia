@@ -197,10 +197,36 @@ const seated = async <T>(factory: string, work: () => Promise<T>) => {
   }
 };
 
-/** `cmd` started and followed to its end, ended by its time, by the program's stop, or by what it prints past the bound. */
+/** How long a command told to stop has to end, a git to take its locks away, before it is killed, in milliseconds. */
+const STOP_GRACE_MS = 5_000;
+
+/** `sent` sent to every process of the group `leader` leads; one that has ended is passed over. */
+function signalled(leader: number | undefined, sent: NodeJS.Signals) {
+  if (leader === undefined) return;
+  try {
+    process.kill(-leader, sent);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ESRCH') throw err;
+  }
+}
+
+/**
+ * `cmd` started and followed to its end, ended by its time, by the program's stop, or by what it prints past the bound. It leads a process
+ * group of its own, which is told to stop as a whole and killed after a grace: a signal to the wall's program alone leaves the git in it at
+ * work, its lock held.
+ */
 const spawned = (cmd: string, args: readonly string[], cwd: string, timeout: number, env: NodeJS.ProcessEnv, signal: AbortSignal) =>
   new Promise<Ran>((resolve) => {
-    const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], cwd, env, timeout, signal });
+    const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], cwd, env, detached: true });
+    const ends = AbortSignal.any([signal, AbortSignal.timeout(timeout)]);
+    let killed: NodeJS.Timeout | undefined;
+    const stop = (why: Error) => {
+      failed ??= why;
+      if (killed !== undefined) return;
+      killed = setTimeout(() => signalled(child.pid, 'SIGKILL'), STOP_GRACE_MS);
+      signalled(child.pid, 'SIGTERM');
+    };
+    const ended = () => stop(ends.reason as Error);
     const said = { stdout: [] as Buffer[], stderr: [] as Buffer[] };
     let bytes = 0;
     let failed: NodeJS.ErrnoException | undefined;
@@ -208,18 +234,21 @@ const spawned = (cmd: string, args: readonly string[], cwd: string, timeout: num
       child[name].on('data', (chunk: Buffer) => {
         bytes += chunk.length;
         if (bytes <= OUTPUT_BYTES) return void said[name].push(chunk);
-        failed ??= new Error(`it printed more than ${OUTPUT_BYTES / 1024 / 1024} MiB`);
-        child.kill('SIGKILL');
+        stop(new Error(`it printed more than ${OUTPUT_BYTES / 1024 / 1024} MiB`));
       });
+    if (ends.aborted) ended();
+    else ends.addEventListener('abort', ended, { once: true });
     child.on('error', (err: NodeJS.ErrnoException) => (failed ??= err));
-    child.on('close', (code) =>
+    child.on('close', (code) => {
+      ends.removeEventListener('abort', ended);
+      clearTimeout(killed);
       resolve({
         status: failed === undefined ? code : null,
         out: Buffer.concat(said.stdout).toString('utf8'),
         err: Buffer.concat(said.stderr).toString('utf8').trim() || (failed?.message ?? ''),
         missing: failed?.code === 'ENOENT',
-      }),
-    );
+      });
+    });
   });
 
 /**

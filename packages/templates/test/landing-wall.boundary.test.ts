@@ -5,7 +5,7 @@
  * git and bubblewrap or Seatbelt: a boundary file, in a process of its own since a process asks its machine for a wall once. Skipped where
  * the machine makes none, never on CI.
  */
-import { describe, test, type TestContext } from 'vitest';
+import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -106,6 +106,62 @@ describe.skipIf(!WALLS && !process.env.CI)('the git a landing runs, behind the w
     standIn(t, 'init --quiet --bare', `touch '${made}'`);
     assert.equal((await within(w.at, async () => await fetched())).status, 0);
     assert.equal(fs.existsSync(made), false);
+  });
+
+  for (const [name, clone, lands] of [
+    ['a tag no fetch brings', [], true],
+    ['a clone that follows no tag', ['--no-tags'], true],
+    ['a clone of the base alone', ['--single-branch'], true],
+    ['a partial clone', ['--filter=blob:none', '--single-branch'], true],
+    ['a tag of a commit that is here', [], false],
+  ] as const)
+    test(`with ${name}, a fetch makes ${lands ? 'nothing' : 'a repository'} aside, and leaves nothing for the next`, async (t) => {
+      const w = landing();
+      gitIn(w.bare, 'config', 'uploadpack.allowFilter', 'true');
+      const cwd = path.join(scratch('landing-clone-'), 'clone');
+      gitIn(w.repo, 'clone', '-q', ...clone, '--branch', 'main', `file://${w.bare}`, cwd);
+      const other = scratch('landing-other-');
+      gitIn(other, 'clone', '-q', w.bare, '.');
+      if (lands) commit(other, { 'gone.ts': 'export const gone = 1;\n' }, 'on no branch');
+      gitIn(other, 'tag', '-a', '-m', 'two', 'v2');
+      gitIn(other, 'push', '-q', 'origin', 'v2');
+      const made = path.join(scratch('landing-made-'), 'made');
+      standIn(t, 'init --quiet --bare', `touch '${made}'`);
+      const at = { ...w.at, cwd };
+      assert.equal((await within(at, async () => await fetched())).status, 0);
+      assert.equal(fs.existsSync(made), !lands);
+      assert.equal(gitIn(cwd, 'tag', '--list', 'v2').trim(), lands ? '' : 'v2');
+      fs.rmSync(made, { force: true });
+      assert.equal((await within(at, async () => await fetched())).status, 0);
+      assert.equal(fs.existsSync(made), false);
+    });
+
+  test('a git stopped at its filter behind the wall ends with what it runs, and leaves no lock', async () => {
+    const w = landing();
+    const { run: worktree } = w.runs['r-1'];
+    const reached = path.join(worktree, 'reached');
+    gitIn(w.repo, 'config', 'filter.held.clean', `touch '${reached}'; sleep 600`);
+    fs.writeFileSync(path.join(worktree, '.gitattributes'), 'left.txt filter=held\n');
+    fs.writeFileSync(path.join(worktree, 'left.txt'), 'left\n');
+    const stops = new AbortController();
+    const adds = within({ ...w.at, signal: stops.signal }, async () => await run('git', ['add', 'left.txt'], worktree));
+    const lock = path.join(w.shared, 'worktrees', 'run', 'index.lock');
+    await vi.waitFor(() => assert.ok(fs.existsSync(reached)), { timeout: 30_000 });
+    assert.ok(fs.existsSync(lock), 'git was at its filter, its index locked');
+    stops.abort();
+    assert.equal((await adds).status, null);
+    assert.equal(fs.existsSync(lock), false);
+  });
+
+  test("the git that signs in reads each value of the repository's configuration once, one of a file it includes too", async (t) => {
+    const w = landing();
+    movedOn(w);
+    fs.writeFileSync(path.join(w.shared, 'mine'), '[http]\n\textraHeader = X: 1\n');
+    gitIn(w.repo, 'config', 'include.path', 'mine');
+    const seen = path.join(scratch('landing-seen-'), 'seen');
+    standIn(t, '--refmap=', `git config --get-all http.extraHeader > '${seen}'`);
+    assert.equal((await within(w.at, async () => await fetched())).status, 0);
+    assert.equal(fs.readFileSync(seen, 'utf8'), 'X: 1\n');
   });
 
   test("a push moves the remote's branch and writes nothing in the repository", async () => {

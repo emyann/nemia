@@ -17,10 +17,10 @@
   },
   "add-ons/local-landing": {
     "version": "4.4.0",
-    "digest": "sha256:261344bc970c3768fb7127157242658725955ebc6ce7b874f26a74729a9dd1d1"
+    "digest": "sha256:da9c7dcc98c196cbd3abb888ff9bda5f94672e0aa6c963786bb5b0e06eebfefe"
   },
   "add-ons/github": {
     "version": "4.4.0",
-    "digest": "sha256:640a961ce7e78f857c43108fe4bfb0d4ca146c9f9c19abe985ed4f56ebd71382"
+    "digest": "sha256:e89f98497bbfadef44ba21ff5bd492a2ed310482cd4128ebdffa2983737eef6f"
   }
 }

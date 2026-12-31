@@ -459,22 +459,41 @@ test('what a person told the session is their own words, once, with when they re
     attempt: 1,
     text: 'Widen the api too.',
     arrived: '2026-09-13T00:01:00.000Z',
-    ahead: false,
-    by: null,
+    who: { kind: 'you' },
+    stands: 'running',
+    justSent: false,
   });
   assert.match(html, /data-session-message="told"/);
   assert.equal([...html.matchAll(/Widen the api too\./g)].length, 1, 'drawn once: the session\u2019s own line for them is taken out');
   assert.match(html, /data-session-arrived="2026-09-13T00:01:00\.000Z"/);
   assert.match(html, />You said, while it ran ·/, 'marked as yours, said while the session ran');
   assert.doesNotMatch(
-    own({ what: 'told', at, attempt: 1, text: 'Widen the api too.', arrived: null, ahead: false, by: null }),
+    own({
+      what: 'told',
+      at,
+      attempt: 1,
+      text: 'Widen the api too.',
+      arrived: null,
+      who: { kind: 'you' },
+      stands: 'running',
+      justSent: false,
+    }),
     /data-session-arrived/,
     'and says nothing of its arrival until the transcript shows it',
   );
 });
 
 test("what an agent told the session is drawn as that agent's, under its name, never as the person's", () => {
-  const html = own({ what: 'told', at, attempt: 1, text: 'Cut it.', arrived: null, ahead: false, by: 'operator' });
+  const html = own({
+    what: 'told',
+    at,
+    attempt: 1,
+    text: 'Cut it.',
+    arrived: null,
+    who: { kind: 'agent', name: 'operator' },
+    stands: 'running',
+    justSent: false,
+  });
   assert.match(html, /data-session-message="told-peer"/);
   assert.match(html, /data-session-bubble="told-peer"/);
   assert.match(html, />operator · agent, while it ran ·/);

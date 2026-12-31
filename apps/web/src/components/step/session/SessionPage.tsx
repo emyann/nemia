@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { CutButton } from '@/components/look';
 import { RunTrail } from '@/components/run/RunPage';
@@ -6,6 +7,7 @@ import { tryLabel } from '@/components/step/Closeout';
 import { StepRead } from '@/components/step/StepRead';
 import { Body, Title } from 'ui/ds';
 import { type Said } from '@/lib/api/asks';
+import { whoamiQuery } from '@/lib/api/tokens';
 import { FRAME_AREA, FRAME_EDGE } from '@/lib/classes';
 import { titleOf } from '@/lib/factory';
 import { stepLink } from '@/lib/factoryAddress';
@@ -43,13 +45,14 @@ export function SessionPage({ runId, name, gone }: { runId: string; name: string
 /**
  * The session of `step` in `run`, as a conversation that fills the page's column at the frame's whole width: its header, then the bands
  * over its talk, its talk, which alone scrolls, and the composer under it, in view — drawn only while there is a session to say anything
- * to, the stopped band standing in its place where there is not (`sayable`), and the talk then running to the page's foot. A step that
- * runs no session (`sessionStandIn`) says so, reads nothing, and has neither band nor composer.
+ * to or one still to begin, the step filed or not, the stopped band standing in its place where there is not (`sayable`), and the talk then
+ * running to the page's foot. A step that runs no session (`sessionStandIn`) says so, reads nothing, and has neither band nor composer.
  *
  * The transcript is told whether the step waits on a person's word — its session over, nothing of it running — and never whether the run is
  * held: a hold (the CLI's `hold`) answers nothing, and the session runs or rests as it did. What this page said that the run, as last read,
  * does not have yet is kept with the task it was said to, so a later try starts afresh. Words the transcript shows reaching the session are
- * drawn once, as what was said, where they reached it (`heardIn`).
+ * drawn once, as what was said, where they reached it (`heardIn`). Who is looking is read only where a person's words name who said them,
+ * so the viewer's are told from another's (`saidByYou`).
  *
  * The conversation is the current try's, whatever try the address shows, so its closeout leads to what that try said: the step's page with
  * the step's own choice taken back.
@@ -64,19 +67,17 @@ export function Session({ run, step }: { run: RunDetail; step: StepView }) {
   const task = stand === 'started' ? sessionToRead(step) : null;
   const following = useStepTranscript(run.id, step.name, task, waitsAtGate(stepState(step, cancelled, false), cancelled));
   const [sent, setSent] = useState<{ taskId: string | null; said: Said[] }>({ taskId: step.taskId, said: [] });
-  const said = useMemo(
-    () =>
-      mergeSaid(
-        step.said.map((s) => ({ ...s, after: s.after ?? null })),
-        sent.taskId === step.taskId ? sent.said : [],
-      ),
-    [step.said, step.taskId, sent],
-  );
-  const turns = useMemo(() => {
-    const heard = heardIn(following.events, said);
-    return withSaid(foldTranscript(heard.events), heard.said);
-  }, [following.events, said]);
   const say = sayable(run, step);
+  const kept = say.open && say.kept;
+  const byName = step.said.some((s) => s.actor?.kind === 'user');
+  const me = useQuery({ ...whoamiQuery, enabled: byName }).data?.status.userInfo.username ?? null;
+  const said = mergeSaid(
+    step.said.map((s) => ({ ...s, after: s.after ?? null })),
+    sent.taskId === step.taskId ? sent.said : [],
+    { me, kept },
+  );
+  const heard = heardIn(following.events, said);
+  const turns = withSaid(foldTranscript(heard.events), heard.said);
   const talks = stand !== 'none' && say.open;
   const itsCurrent = setTry({ ...(tries !== undefined && { try: tries }) }, step.name, null).try;
   const toSaid = router.buildLocation(stepLink(run.factory, run.id, step.name, itsCurrent, PAGE_VIEWS.report)).href;
@@ -166,15 +167,16 @@ const QUIET: Record<Exclude<SessionStand, 'started'>, string> = {
 /**
  * The session's talk, `turns` folded off what `following` read, and the message being written after them: or why there is none — how far
  * the session is (`stand`), or nothing in it the engine can read, each of which the family's empty shell carries (`SessionQuiet`); of a
- * session not started, the words kept for it, where there are some; while it is still being read, the shape of its turns
- * (`SessionReading`).
+ * session not started, or a step not filed, the words kept for it, where there are some; while it is still being read, the shape of its
+ * turns (`SessionReading`).
  * @param props.who Who the session's own words are drawn as: the step, by its name.
  * @param props.stand How far the session is.
  * @param props.following What was read of the conversation.
  * @param props.turns Its turns, with what was said to it laid in.
  */
 export function SessionBody({ who, stand, following, turns }: { who: string; stand: SessionStand; following: Following; turns: Turn[] }) {
-  if (stand === 'unstarted' && turns.length) return <SessionTalk who={who} turns={turns} live={false} writing={null} />;
+  if ((stand === 'unstarted' || stand === 'unfiled') && turns.length)
+    return <SessionTalk who={who} turns={turns} live={false} writing={null} />;
   if (stand !== 'started') return <SessionQuiet words={QUIET[stand]} />;
   if (following.loading) return <SessionReading words="Reading the conversation…" />;
   if (turns.length || following.partial)

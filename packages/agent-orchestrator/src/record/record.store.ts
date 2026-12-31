@@ -489,11 +489,19 @@ export function labelsIn(text: string) {
 
 /** A word said to a step before it was filed, as its record holds it. */
 const keptSaidIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ step: Schema.String, at: Schema.String, text: Schema.String, by: Schema.optional(Schema.String) })),
+  Schema.fromJsonString(
+    Schema.Struct({
+      step: Schema.String,
+      at: Schema.String,
+      text: Schema.String,
+      by: Schema.optional(Schema.String),
+      actor: Schema.optional(Actor),
+    }),
+  ),
 );
 
 /**
- * Whether the text is a word kept for a step before it was filed, `{ step, at, text, by? }`: what an import takes as one.
+ * Whether the text is a word kept for a step before it was filed, `{ step, at, text, by?, actor? }`: what an import takes as one.
  * @param text What the file holds.
  */
 export const isSaid = (text: string) => Option.isSome(keptSaidIn(text));

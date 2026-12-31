@@ -60,6 +60,7 @@ import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { ranOnWords, sessionRanOn } from '../release/index.ts';
 import { RunId } from '../record/record.model.ts';
 import { installsHolding } from '../workspace/index.ts';
+import { saidByFactory } from '../say/say.ts';
 import { keptAtRest, runEndingOf } from '../run-ending/run-ending.ts';
 
 /**
@@ -471,16 +472,18 @@ export const unjudgedWord =
 
 /**
  * How many times a person said something to each step's current try (`nemia say`): to its session while it ran (`heard`), and before that
- * session began (`ahead`), kept for its brief: the engine's `said` on the try's task, off views already read. Exported, log-free, for a
- * consumer that words a step as `nemia get runs` does.
+ * session began (`ahead`), kept for its brief; and how many times its factory told it its new rules (`rules`): the engine's `said` on the
+ * try's task, off views already read. Exported, log-free, for a consumer that words a step as `nemia get runs` does.
  * @param views The engine's views of tasks, already read, by task id.
  * @param run The run whose steps name the tasks.
  */
 export const saidCount = (views: ReadonlyMap<string, TaskView>, run: Run) => (stepName: string) => {
   const taskId = run.steps[stepName]?.taskId;
   const view = taskId ? views.get(taskId) : undefined;
+  const said = saidIn(view);
   const heard = heardIn(view).length;
-  return { heard, ahead: saidIn(view).length - heard };
+  const rules = said.filter(saidByFactory).length;
+  return { heard, ahead: said.length - rules - heard, rules };
 };
 
 /**
@@ -492,10 +495,11 @@ export const saidIn = (view: TaskView | undefined) => view?.state.said ?? [];
 
 /**
  * What was said to a task's sessions while they ran, which a session may never have read: what a try or a round that continues the session
- * is given again. The words kept before it began (`ahead`) were in its brief, and are left out.
+ * is given again. The words kept before it began (`ahead`) were in its brief, and are left out; and so is what its factory told it of its
+ * rules (`saidByFactory`), which the next prompt holds.
  * @param view The engine's view of the task; undefined for none.
  */
-export const heardIn = (view: TaskView | undefined) => saidIn(view).filter((s) => !s.ahead);
+export const heardIn = (view: TaskView | undefined) => saidIn(view).filter((s) => !s.ahead && !saidByFactory(s));
 
 /**
  * Whether a task settled and no session of it ever began: no attempt was made, or its harness refused to start each (`unstartable`), or it

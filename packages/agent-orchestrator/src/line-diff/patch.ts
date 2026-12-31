@@ -1,8 +1,8 @@
 /**
- * The unified diff of a file's text (`patchOf`), as an entry of the audit log keeps it: hunks with three lines of context and no file
- * header, over the line diff (`diff2Lines`). Pure.
+ * The unified diff of a text (`patchOf`): hunks with three lines of context and no file header, over the line diff (`diff2Lines`). An
+ * entry of the audit log keeps one of a file, and a session is told its factory's changed rules by one (`rulesWords`). Pure.
  */
-import { diff2Lines, linesOf } from '../line-diff/line-diff.ts';
+import { diff2Lines, linesOf } from './line-diff.ts';
 
 /** How many unchanged lines a hunk shows on each side of a change. */
 const CONTEXT = 3;

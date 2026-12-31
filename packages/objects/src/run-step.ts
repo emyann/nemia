@@ -844,7 +844,8 @@ export const StepGate = Schema.Struct({
 /**
  * Words said to a step (`Said`, say.ts), as they were kept or journalled (`text`): while its session ran, or before it began
  * (`ahead`), which are in its brief; who said them, as data (`actor`) and in words (`by`); where an agent wrote them, which (`from`)
- * and its words without the frame they were said in (`words`). None is the person's.
+ * and its words without the frame they were said in (`words`), none for the person's. A factory's, which tell the session its changed
+ * rules, say so in `actor`.
  */
 export const Said = Schema.Struct({
   at: Schema.String.annotate({ description: 'When the words were said, an ISO 8601 time.' }),
@@ -865,7 +866,11 @@ export const Said = Schema.Struct({
       description: 'True where the words were said before the session began, and kept: it reads them in its brief. Absent otherwise.',
     }),
   ),
-  by: Schema.optionalKey(Schema.String.annotate({ description: 'Who said the words, in words; absent where not recorded.' })),
+  by: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'Who said the words, in words: a person, an agent, or the factory of the run; absent where not recorded.',
+    }),
+  ),
   actor: Schema.optionalKey(Actor),
   from: Schema.optionalKey(ChatSpeaker.annotate({ description: 'Which agent wrote the words, where an agent did.' })),
   words: Schema.optionalKey(

@@ -1,7 +1,7 @@
 /**
  * What a walled Claude Code session is handed of Claude Code's own sign-ins (`withClaudeHanded`, `claudeSynced`, `claudeHandedOn`): what is
  * written in each copy, taken back and laid on the request. When each copy is refreshed, written or removed is `handedStepOf`'s, proved by
- * `contracts/claude-handed.contract.ts`; that the bundled Claude Code refreshes is `test/claude-handed.boundary.test.ts`'s, and that a wall
+ * `contracts/handed.contract.ts`; that the bundled Claude Code refreshes is `test/claude-handed.boundary.test.ts`'s, and that a wall
  * keeps the rest, `test/wall.boundary.test.ts`'s. How Claude Code is asked is a parameter each test gives.
  */
 import { afterEach, describe, test, vi } from 'vitest';

@@ -94,13 +94,13 @@ export const productsHoldName = (tx: RowReads, id: string) =>
  * @param tx The transaction the file goes in.
  * @param at The file: its folder and its path in it.
  */
-export const rowDropped = (tx: KeyTxn, { folder, path }: ProductPlace) =>
+export const rowDropped = (tx: KeyTxn, at: ProductPlace) =>
   Effect.gen(function* () {
-    yield* tx.rows.run('DELETE FROM products WHERE folder = ? AND path = ?', [folder, path]);
-    yield* tx.rows.run('UPDATE product_folders SET version = version + 1 WHERE id = ?', [folder]);
+    yield* tx.rows.run('DELETE FROM products WHERE folder = ? AND path = ?', [at.folder, at.path]);
+    yield* tx.rows.run('UPDATE product_folders SET version = version + 1 WHERE id = ?', [at.folder]);
     yield* tx.rows.run('DELETE FROM product_folders WHERE id = ? AND NOT EXISTS (SELECT 1 FROM products WHERE folder = ?)', [
-      folder,
-      folder,
+      at.folder,
+      at.folder,
     ]);
   });
 

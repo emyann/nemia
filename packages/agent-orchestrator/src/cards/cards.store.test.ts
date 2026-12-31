@@ -93,7 +93,7 @@ test('a card imported in a look is listed from its row when the same look lists 
   assert.equal(fs.existsSync(path.join(inbox, 'an-idea.md')), false);
   vi.useFakeTimers({ toFake: ['Date'] });
   try {
-    vi.setSystemTime(Date.now() + IMPORT_FRESH * 2);
+    vi.advanceTimersByTime(IMPORT_FRESH * 2);
     assert.deepEqual(list(), first);
   } finally {
     vi.useRealTimers();

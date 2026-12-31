@@ -111,7 +111,7 @@ test('an import due again inside one look reads the disk, and takes up a file pl
   const since = planted(root, 'b', '{"b":1}');
   vi.useFakeTimers({ toFake: ['Date'] });
   try {
-    vi.setSystemTime(Date.now() + IMPORT_FRESH * 2);
+    vi.advanceTimersByTime(IMPORT_FRESH * 2);
     await open();
   } finally {
     vi.useRealTimers();

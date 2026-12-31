@@ -25,6 +25,7 @@ import { runList } from '../src/run-list/run-list.verb.ts';
 import { cancelRun, retentionSet, retryRun, runWith as runEngine, startRun } from '../src/runner.ts';
 import { NotFound } from '../src/refusal/refusal.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
+import { runCache } from '../src/store-files/paths.store.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
 import { teardownOnce } from '../src/teardown/teardown.verb.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
@@ -369,5 +370,20 @@ describe('a finished run lets its work folder and its transcripts go once their 
     await sweep(inDays(0.2));
     assert.deepEqual(await has(run), [false, false]);
     assert.equal((await statusOf(run.id)).teardown?.state, 'done');
+  });
+  s.test('a daemon stopped once the work folder went and before its cache: the next sweep removes the cache', async () => {
+    const run = await finished();
+    const cache = runCache(ROOT, run.id);
+    fs.rmSync(path.dirname(run.work), { recursive: true });
+    fs.mkdirSync(cache, { recursive: true });
+    await stage.runWith(
+      engine(),
+      Effect.gen(function* () {
+        const at = new Date().toISOString();
+        yield* (yield* RunDoor).runs.prune(RunId.read(run.id), { at, worktrees: [], work: { at, bytes: 100 } });
+      }),
+    );
+    await sweep(inDays(0.2));
+    assert.equal(fs.existsSync(cache), false);
   });
 });

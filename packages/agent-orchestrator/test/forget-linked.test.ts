@@ -33,7 +33,8 @@ const git = (cwd: string, ...args: string[]) =>
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
 
-test("REFUSED before, now forgotten: a store under a link — git lists each worktree by its real path, and `nemia delete runs` still finds them as the run's, hands the directory's work off under the step whose it is, and removes them; nothing is held as a stray", async () => {
+/** A repository run of one step in the linked store, its step filed and settled as failed: the run, its worktree and what it is run on. */
+const failedRun = async () => {
   const repo = fs.mkdtempSync(path.join(REAL, 'repo-'));
   git(repo, 'init', '-q');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
@@ -66,13 +67,18 @@ test("REFUSED before, now forgotten: a store under a link — git lists each wor
   const run = await runPlaced(startRun({ brief: 'under a link', repo, workflowDir: folder }));
   await runWith(e, advanceRun(runRecord(ROOT, run.id)));
   const wt = runRecord(ROOT, run.id).steps.implement.workspace!;
+  tasks.set(`${run.id}-implement`, 'failed');
+  return { repo, e, run, wt };
+};
+
+test("REFUSED before, now forgotten: a store under a link — git lists each worktree by its real path, and `nemia delete runs` still finds them as the run's, hands the directory's work off under the step whose it is, and removes them; nothing is held as a stray", async () => {
+  const { repo, e, run, wt } = await failedRun();
   assert.ok(wt.startsWith(ROOT), 'the record names it through the link');
   assert.match(
     git(repo, 'worktree', 'list', '--porcelain'),
     new RegExp(`^worktree ${fs.realpathSync(wt).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`, 'm'),
     'git, by its real path',
   );
-  tasks.set(`${run.id}-implement`, 'failed');
   fs.writeFileSync(path.join(wt, 'left.txt'), 'left\n');
 
   const forgot = await runWith(e, forgetRun(run.id));
@@ -82,4 +88,21 @@ test("REFUSED before, now forgotten: a store under a link — git lists each wor
   );
   assert.ok(!fs.existsSync(wt) && !fs.existsSync(path.join(ROOT, 'worktrees', run.id)) && runText(ROOT, run.id) === undefined);
   assert.equal(git(repo, 'show', '--name-only', '--format=', `wf/${run.id}/${LINE_NAME}`), 'left.txt');
+});
+
+test('a store under a link: a worktree no longer on the disk is said gone by its real path, whether git lists it still or not, and one that stands is not', async () => {
+  const listed = await failedRun();
+  const unlisted = await failedRun();
+  const standing = await failedRun();
+  const at = (one: { wt: string }) => path.join(fs.realpathSync(ROOT), path.relative(ROOT, one.wt));
+  fs.rmSync(listed.wt, { recursive: true });
+  git(unlisted.repo, 'worktree', 'remove', '--force', unlisted.wt);
+  git(standing.repo, 'worktree', 'remove', '--force', standing.wt);
+  fs.mkdirSync(standing.wt, { recursive: true });
+  fs.writeFileSync(path.join(standing.wt, 'left.txt'), 'left\n');
+
+  for (const one of [listed, unlisted]) assert.deepEqual((await runWith(one.e, forgetRun(one.run.id))).gone, [at(one)]);
+  const held = await runWith(standing.e, forgetRun(standing.run.id));
+  assert.deepEqual([held.gone, held.left.map((l) => ('path' in l ? l.path : l))], [[], [at(standing)]]);
+  assert.ok(fs.existsSync(path.join(standing.wt, 'left.txt')));
 });

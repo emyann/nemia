@@ -104,11 +104,6 @@ fs.writeFileSync(path.join(LANDING, 'WORKFLOW.md'), '---\ndescription: A test wo
 fs.writeFileSync(path.join(LANDING, 'work.md'), '---\nkind: step\nplace: git\nharness: codex\n---\nwork it\n');
 fs.writeFileSync(path.join(LANDING, 'land.md'), '---\nkind: wait\nafter: work\nwaitsFor: [turn, landed]\n---\n');
 
-/** A workflow of one step that works in a folder of the run's own. */
-const FOLDER = fs.mkdtempSync(path.join(ROOT, 'wf-folder-'));
-fs.writeFileSync(path.join(FOLDER, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(FOLDER, 'work.md'), '---\nkind: step\nplace: folder\nharness: codex\n---\nwork it\n');
-
 /** The tasks of the run `id` the stand-in holds, by id. */
 const tasksOf = (id: string) => [...stage.board().tasks].filter(([taskId]) => taskId.startsWith(`${id}-`));
 
@@ -640,13 +635,6 @@ describe('an ended run gives back its worktree once it is due, and says what it 
     sign(id);
     await ticked((pass) => rests(pass, id, 'succeeded'), 'succeeded on its second try');
   });
-  s.test('a run in a folder is done as it ends, with no duty', async () => {
-    const run = await runPlaced(startRun({ brief: 'do it', workflowDir: FOLDER }));
-    await worked(run.id, 'done', false);
-    await sweep();
-    const teardown = await served(run.id);
-    assert.deepEqual([teardown?.state, teardown?.duties], ['done', []]);
-  });
   s.test('a prune by hand inside the delay removes the worktree, and the next sweep says it done', async () => {
     const { id } = await unmerged();
     await sweep();
@@ -853,6 +841,6 @@ test('a run pass wakes the sweep at the floor, before its five seconds; with no 
 
 test('a row a sweep wrote before the due moment was kept reads as it did, and serves none', () => {
   const found = teardownIn(JSON.stringify({ state: 'waiting', reason: 'NotDue', at: '2026-12-01T00:00:00.000Z', message: 'it failed' }));
-  const teardown = teardownOf({ ended: true, cuts: true, found }, { run: 'r-1', ended: true, now: STARTED, lateMs: HOUR });
+  const teardown = teardownOf({ ended: true, left: 'worktree', found }, { run: 'r-1', ended: true, now: STARTED, lateMs: HOUR });
   assert.deepEqual([teardown?.state, teardown?.reason, teardown?.dueAt], ['waiting', 'NotDue', null]);
 });

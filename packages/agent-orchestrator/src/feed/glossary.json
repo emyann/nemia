@@ -137,6 +137,10 @@
       "type": "Reason"
     },
     {
+      "term": "Folders to go",
+      "meaning": "a line about the store, `FoldersDue`, labelled with its run: written by the daemon's teardown sweep a week or more before it removes the work folder or the transcripts of a run that had ended before those had days, with their size and the date (`foldersLine`, `packages/agent-orchestrator/src/feed/feed.ts`). `FoldersGone`, \"folders gone\", is the one written once either went."
+    },
+    {
       "term": "Left running, ended",
       "meaning": "a Warning line about the store, `LeftEnded`, labelled with its run: written by the daemon's teardown sweep when it ended processes a finished run (at rest, succeeded or cancelled) left running, its note naming the run and each process by its pid and command. The daemon's deed, one line a run and sweep.",
       "type": "Reason"

@@ -7,6 +7,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { ACT_WORDS, fixLines, type RefusalRemedy } from 'objects';
 import {
+  followServerFixes,
   cardlessFixes,
   cardRepoFixes,
   cardStartCall,
@@ -55,6 +56,10 @@ const commands = (remedies: readonly RefusalRemedy[]) =>
   remedies.map((one) => ('hint' in one ? [] : [...one.acts.map(({ line }) => line), ...(one.again === undefined ? [] : [one.again.line])]));
 
 const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly (readonly string[])[]]>> = {
+  'days of a factory that do not read': [
+    followServerFixes('shop'),
+    [['nemia retention shop --succeeded-days server --failed-days server --transcripts-days server']],
+  ],
   'unofferedFixes(DEV, START_CALL)': [
     unofferedFixes(DEV, START_CALL),
     [["nemia start '<brief>' --workflows '<build|quick>'"], ['nemia edit factories/dev', "nemia start '<brief>'"]],

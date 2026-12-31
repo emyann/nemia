@@ -1,7 +1,4 @@
-/**
- * The closed words of a skill catalog, as `words.ts` holds every other: whose it is trusted as, the shape of its repository and what its
- * items are. Plain tuples of strings, importing nothing, each with its union beside it.
- */
+/** The closed words of a catalog: how far a person trusts it, the shape of its repository and what its items are. Pure. */
 
 /**
  * How far the person trusts a catalog, their word and nothing a check made: `official` (the vendor's own), `trusted` (read and

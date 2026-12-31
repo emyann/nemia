@@ -16,6 +16,7 @@ export {
   lineAsRead,
   REMOVED,
   LINE_WORDS,
+  foldersLine,
   leftEndedLine,
   unkeptLine,
   startedLine,

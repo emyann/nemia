@@ -25,10 +25,16 @@
  * `0028_product_base` keeps on a file's row whether the run's base holds the same bytes at its path, and at which commit; none is known
  * yet.
  * `0031_headers_moved` takes the headers of MCP servers out of the rows and into Secrets, and adds the rebuild the file is owed for it
- * (`headers-moved.store.ts`). `0032_strays` adds the table of the files no row names, with none in it yet.
+ * (`headers-moved.store.ts`).
+ * `0032_folder_retention` adds the days a factory keeps its finished runs' folders, and gives each run that has ended a date before which
+ * none of its folders goes (`folder-retention.store.ts`).
+ * `0033_strays` adds the table of the files no row names, with none in it yet
+ * (`strays-table.store.ts`).
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
+import { folderRetention } from './folder-retention.store.ts';
+import { strays } from './strays-table.store.ts';
 import { headersMoved } from './headers-moved.store.ts';
 import { pastPrefix } from './keyspace.ts';
 
@@ -927,25 +933,6 @@ const runFolders = Effect.gen(function* () {
   yield* sql`UPDATE runs SET products_seen = 0`;
 });
 
-/**
- * The bytes the store keeps that no row names (`strays`), a row for each found, by what it is and its name, never a path: when the feed
- * said it goes (`found_ms`), its size then, whether it waits on a person instead (`waits`), and whether its removal has begun
- * (`removing`). Written by `src/store-files/strays.store.ts`. A transcript's row is found by its session.
- */
-const strays = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`CREATE TABLE strays
-(
-	kind TEXT NOT NULL,
-	name TEXT NOT NULL,
-	found_ms INTEGER NOT NULL,
-	size INTEGER,
-	waits INTEGER NOT NULL,
-	removing INTEGER NOT NULL DEFAULT 0,
-	PRIMARY KEY (kind, name)) WITHOUT ROWID`;
-  yield* sql`CREATE INDEX run_folders_transcript_index ON run_folders (name) WHERE kind = 'transcript'`;
-});
-
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -967,7 +954,8 @@ export const KEYSPACE_MIGRATIONS = {
   '0029_product_list': productList,
   '0030_run_folders': runFolders,
   '0031_headers_moved': headersMoved,
-  '0032_strays': strays,
+  '0032_folder_retention': folderRetention,
+  '0033_strays': strays,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

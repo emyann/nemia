@@ -23,7 +23,9 @@ export const LEFT_GRACE: Duration.Input = '2 seconds';
 /** How often the sweep looks whether the processes it sent SIGTERM have ended, within the grace. */
 const LEFT_LOOK: Duration.Input = '25 millis';
 
-/** What one sweep's ending did: the processes it ended, by run, and those that work in each candidate's folder of worktrees, by run. */
+/**
+ * What one sweep's ending did: the processes it ended, by run, and those that work in each candidate's worktrees or work folder, by run.
+ */
 type LeftEnded = {
   readonly ended: ReadonlyMap<string, readonly ProcessNow[]>;
   readonly holds: ReadonlyMap<string, readonly ProcessNow[]>;
@@ -55,13 +57,13 @@ export const workingIn = (folder: string) => {
 };
 
 /**
- * Ends what the sessions of ended runs left running, and answers what works in the worktrees of `candidates`. This user's processes are
- * read once (`processesNow`), each told apart by its environment (`runOfEnvironment`), then the rows of the runs they are of, and no
- * other, right before any signal, so a run tried again meanwhile keeps its own: one closed that `over` takes has each of its processes
- * (`leftBehindOf`) sent SIGTERM, given up to the grace to end, and sent SIGKILL if it has not. The feed is told one
- * line a run whose processes were ended (`leftEndedLine`). A process sent a signal is named by its pid and its start, so a pid taken since
- * is never signalled. A line the feed would not take is a warning: the ending stands.
- * @param candidates The runs whose worktrees may be removed, by id.
+ * Ends what the sessions of ended runs left running, and answers what works in the worktrees and the work folders of `candidates`. This
+ * user's processes are read once (`processesNow`), each told apart by its environment (`runOfEnvironment`), then the rows of the runs
+ * they are of, and no other, right before any signal, so a run tried again meanwhile keeps its own: one closed that `over` takes has each
+ * of its processes (`leftBehindOf`) sent SIGTERM, given up to the grace to end, and sent SIGKILL if it has not. The feed is told one line
+ * a run whose processes were ended (`leftEndedLine`). A process sent a signal is named by its pid and its start, so a pid taken since is
+ * never signalled. A line the feed would not take is a warning: the ending stands.
+ * @param candidates The runs whose worktrees or work folders may be removed, by id.
  * @param over Whether nothing more of an ended run is to run, by its row.
  * @param grace How long a process sent SIGTERM is given to end.
  */
@@ -73,6 +75,7 @@ export const endLeftBehind = Effect.fn('endLeftBehind')(function* (
   const home = yield* StoreRoot;
   const door = (yield* RunDoor).runs;
   const worktrees = real(path.join(home, 'worktrees'));
+  const runs = real(path.join(home, 'runs'));
   const read = processesNow(LEFT_MARKS);
   const seen = read.map((p) => ({ p, as: { own: p.pid === process.pid, runOf: runOfEnvironment(p.env, home), cwd: cwdOf(p) } }));
   const named = [...new Set(seen.flatMap(({ as }) => (as.runOf === undefined ? [] : [as.runOf])))];
@@ -107,7 +110,10 @@ export const endLeftBehind = Effect.fn('endLeftBehind')(function* (
 
   const holds = new Map<string, ProcessNow[]>();
   for (const id of candidates) {
-    const theirs = seen.filter((s) => !s.as.own && !termed.has(s.p.pid) && worksIn(s.as.cwd, path.join(worktrees, id))).map((s) => s.p);
+    const folders = [path.join(worktrees, id), path.join(runs, id, 'work')];
+    const theirs = seen
+      .filter((s) => !s.as.own && !termed.has(s.p.pid) && folders.some((folder) => worksIn(s.as.cwd, folder)))
+      .map((s) => s.p);
     if (theirs.length > 0) holds.set(id, theirs);
   }
   yield* Effect.annotateCurrentSpan({ processes: read.length, ended: sent.length, held: holds.size });

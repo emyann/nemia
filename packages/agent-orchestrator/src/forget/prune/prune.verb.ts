@@ -201,6 +201,22 @@ export const sized = Effect.fn('prune.sized')(function* (ready: Ready) {
 const frozenSteps = (run: Run) =>
   Effect.map(stepsOrWhy(run), (read) => ('steps' in read ? { steps: read.steps } : { unfrozen: read.unloaded }));
 
+/**
+ * Whether anything of the folder run `id` is still to settle, judged as a prune judges a run of a repository: its record, its frozen steps
+ * and the engine's view of its tasks. What a pass filed and never wrote down is adopted on the copy read alone. Answers why, or null.
+ * @param id The run.
+ * @param standing Where the branches stand, as the caller read them once for every run it judges.
+ */
+export const folderUnsettled = Effect.fn('prune.folderUnsettled')(function* (id: string, standing: Standing) {
+  const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
+  const { steps, unfrozen } = yield* frozenSteps(run);
+  const { decided, held, owed } = yield* judgedOf(yield* EngineService, run, steps, { unmerged: true, artifacts: false }, standing);
+  if (decided === undefined)
+    return `its workflow no longer reads, so whether it is over cannot be told${unfrozen === undefined ? '' : ` (${unfrozen})`}`;
+  if (decided === 'running') return 'it is not over';
+  return held ?? (owed.length > 0 ? `${owed.join(', ')} still to be handed off` : null);
+});
+
 /** Where branches stand, as one read of them answers it (`standingLive`). */
 type Standing = Effect.Success<ReturnType<typeof standingLive>>;
 
@@ -310,7 +326,7 @@ export const sayLeft = (why: string | null) => {
  */
 const judgedOf = Effect.fn('prune.judged')(function* (
   e: Engine,
-  given: RepositoryRun,
+  given: Run,
   steps: StepSpec[] | undefined,
   flags: { unmerged: boolean; artifacts: boolean },
   standing: Standing | undefined,

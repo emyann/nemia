@@ -195,6 +195,8 @@ const STORE_LINES: readonly Case[] = [
     note: 'r-1 had finished, and a process it started still ran: pid 4242 (node)',
     reason: 'LeftEnded',
   },
+  { kind: 'Store', word: 'folders to go', note: 'r-1: its work folder, 4 KB, is removed after 2027-01-07 10:00 UTC', reason: 'FoldersDue' },
+  { kind: 'Store', word: 'folders gone', note: 'r-1: its work folder went, 4 KB', reason: 'FoldersGone' },
   { kind: 'Store', word: 'nemia not kept', note: 'file: the runtime refused the task', reason: 'NemiaUnkept' },
   { kind: 'Store', word: 'stray files found', note: '1, 5 B in all: checks/ae_x.closeout.json', reason: 'StrayFilesFound' },
   { kind: 'Store', word: 'stray files removed', note: '1, 5 B in all: checks/ae_x.closeout.json', reason: 'StrayFilesRemoved' },
@@ -329,10 +331,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      89,
-      "the table the owner named has 89 entries: the lifecycle events add ten, a proposal's lines add six (AwaitingApproval, Approved, Declined, Applied, NotApplied, ApprovalLapsed), a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), a call nobody judged one (ToolUnchecked), a step the run goes on without one (Omitted), and the files no run names two (StrayFilesFound, StrayFilesRemoved)",
+      91,
+      "the table the owner named has 91 entries: the lifecycle events add ten, a proposal's lines add six (AwaitingApproval, Approved, Declined, Applied, NotApplied, ApprovalLapsed), a join's stopped part adds two (AwaitingPart, of the run and of the step), a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), the keeper's failing beats one (NemiaUnkept), a finished run's folders two (FoldersDue, FoldersGone), a call nobody judged one (ToolUnchecked), a step the run goes on without one (Omitted), and the files no run names two (StrayFilesFound, StrayFilesRemoved)",
     );
-    assert.equal(REASON_CODES.length, 73, 'of 73 distinct codes');
+    assert.equal(REASON_CODES.length, 75, 'of 75 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],
@@ -478,6 +480,8 @@ describe('typeOf, messageOf and sourceOf: how serious a line is, what a person r
         ['tick', false, 'Normal', false],
         ['tick', false, 'Normal', false],
         ['daemon', false, 'Warning', false],
+        ['daemon', false, 'Normal', false],
+        ['daemon', false, 'Normal', false],
         ['daemon', false, 'Warning', false],
         ['daemon', true, 'Normal', false],
         ['daemon', true, 'Normal', false],

@@ -51,10 +51,12 @@ export const FORGETTING_PREFIX = '/registry/forgetting/';
 export const RUN_FORGETTING_PREFIX = '/registry/run_forgetting/';
 
 /**
- * The markers a run carries by a key of their own, each the text its file held: called off, pruned, held, who lifted a hold, the holds
- * lifted, assigned, how an assignee ended, labelled, asked to refresh, and released from its waiters' waits (`nemia release`).
+ * The markers a run carries by a key of their own, each the text its file held: called off, pruned, held, who lifted a hold,
+ * the holds lifted, assigned, how an assignee ended, labelled, asked to refresh, released from its waiters' waits (`nemia release`), and
+ * the transcripts let go of.
  */
 export const RUN_MARKERS = [
+  'letGo',
   'cancelled',
   'pruned',
   'hold',

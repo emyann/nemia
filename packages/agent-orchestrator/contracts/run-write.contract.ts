@@ -10,8 +10,8 @@
  * - `open` is set again by every write that moves the stamp, so a run the run controller closed comes back by any write that names it,
  *   from any process; the controller closes it only while the stamp is the one it read (`runs.close(id, stamp)`).
  * - `active_ms` is when the run was last active, what its teardown's delay is counted from (`run-teardown.contract.ts`): it moves with
- *   what the run does or a person asks of it, and never with what tears it down (`pruned`, `teardown`), a duty asked or answered (`duty`),
- *   what is observed of it (`status`) or how it is filed (`labels`), or a run would never come due.
+ *   what the run does or a person asks of it, and never with what tears it down (`pruned`, `letGo`, `teardown`), a duty asked or
+ *   answered (`duty`), what is observed of it (`status`) or how it is filed (`labels`), or a run would never come due.
  *
  * What the teardown sweep found of the run (`teardown`) is an observation too, and so are the files its steps left, as a listing wrote
  * their rows (`products`): neither moves a stamp or opens anything.
@@ -29,9 +29,9 @@ const RUN_COURSE_MARKS = ['cancelled', 'hold', 'unheld', 'lifted', 'refresh', 'r
 
 /**
  * The part of a run one write changes: its record, one of its asks, a word said before a step was filed, the claim a node holds on a run it
- * started (`child`), a duty a program holds in it, asked, answered or reopened (`duty`), one of its markers, the observed status the run
- * controller writes (`status`), what the teardown sweep found of it (`teardown`), or the files its steps left (`products`), one write for
- * a whole listing.
+ * started (`child`), a duty a program holds in it, asked, answered or reopened (`duty`), the tasks whose transcripts Nemia let go
+ * (`letGo`), which no try continues any more, one of its markers, the observed status the run controller writes (`status`), what the
+ * teardown sweep found of it (`teardown`), or the files its steps left (`products`), one write for a whole listing.
  */
 export type RunPart =
   | 'record'
@@ -39,6 +39,7 @@ export type RunPart =
   | 'said'
   | 'child'
   | 'duty'
+  | 'letGo'
   | 'status'
   | 'teardown'
   | 'products'
@@ -51,8 +52,11 @@ export type RunWriteMovesOf = { readonly stamp: boolean; readonly opens: boolean
 /** Whether `part` is what the daemon observed of the run: its status, where its teardown stands, or the files its steps left. */
 const isObserved = (part: RunPart) => part === 'status' || part === 'teardown' || part === 'products';
 
-/** Whether `part` says nothing the run did or was asked: what was observed of it, its worktrees gone, a program's duty, or its labels. */
-const isNoActivity = (part: RunPart) => isObserved(part) || part === 'pruned' || part === 'duty' || part === 'labels';
+/**
+ * Whether `part` says nothing the run did or was asked: what was observed of it, its folders gone, its transcripts let go, a program's
+ * duty, or its labels.
+ */
+const isNoActivity = (part: RunPart) => isObserved(part) || part === 'pruned' || part === 'letGo' || part === 'duty' || part === 'labels';
 
 const runWriteMovesSpec = spec<(part: RunPart) => RunWriteMovesOf>({
   ensures: {

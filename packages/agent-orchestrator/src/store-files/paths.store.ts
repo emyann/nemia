@@ -496,6 +496,34 @@ export const strayTaken = (home: string, kind: WholeStray, name: string) =>
 /** The folder of a run that holds the folders its steps work in. */
 const WORK = 'work';
 
+/** The folder of a run its steps' tools keep what they fetch in. */
+const CACHE = 'cache';
+
+/**
+ * The folders of a folder run that go once it is over: those its steps worked in, and the cache beside them.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const workFoldersOf = (home: string, id: string) => [WORK, CACHE].map((name) => path.join(runsDir(home), id, name));
+
+/**
+ * Whether the run has the folder its steps worked in, no link being one.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const workStands = (home: string, id: string) =>
+  fs.lstatSync(path.join(runsDir(home), id, WORK), { throwIfNoEntry: false })?.isDirectory() ?? false;
+
+/**
+ * The folders `workFoldersOf` names removed, the cache last, so a removal cut short still finds the work folder's mark to finish. A link in
+ * them is removed and never followed, and one that is gone is done. Rejects with what the filesystem said where one does not go.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const workRemoved = async (home: string, id: string) => {
+  for (const folder of workFoldersOf(home, id)) await fs.promises.rm(folder, { recursive: true, force: true });
+};
+
 /**
  * The name of the work folder of the run that `workspace` is, null for a workspace that is none, as a repository is. Told by the path's
  * end, so a store read where it was copied to answers the same.

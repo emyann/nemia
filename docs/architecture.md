@@ -667,7 +667,7 @@ The sweeps `up` forks, none of them a controller:
 
 | Sweep | What it keeps | Wakes on | Pace | File |
 | --- | --- | --- | --- | --- |
-| `teardown` | gives back the worktrees of ended runs once they are due, and is the one writer of where each run's teardown stands (`runs.looked`) | a run that ends: it reads the rows due for a look | 5 s | `src/teardown/teardown.verb.ts` |
+| `teardown` | gives back the worktrees, the work folders and the transcripts of ended runs once they are due (the transcripts through the runtime's `removeRecords`), and is the one writer of where each run's teardown stands (`runs.looked`) | a run that ends: it reads the rows due for a look | 5 s | `src/teardown/teardown.verb.ts` |
 | `clones` | clones a factory's volume again where its folder is gone; it writes no status | the timer alone: a clone is a folder a person or another process removes | 30 s | `src/factory/clones/clones.verb.ts` |
 | `disk` | measures what the store takes on disk, and has the size of each folder of a run at rest written on its row | the timer alone: the disk changes under files whatever process writes them | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
 | `retain` | removes the installed releases no one needs | the timer alone: releases are folders, and the processes that run them are the machine's | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |

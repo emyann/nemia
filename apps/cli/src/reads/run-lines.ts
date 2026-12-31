@@ -59,6 +59,9 @@ const byHandLines = (step: RunStepStatus) =>
     condition?.byHand === undefined ? [] : [`by hand, ${byHandWords(condition.byHand)}: ${condition.byHand.command}`],
   );
 
+/** An instant of the api's as a line says it, to the minute, in UTC. */
+const dateOf = (at: string) => `${at.slice(0, 16).replace('T', ' ')} UTC`;
+
 /**
  * A step's note: its own, the condition it waits on, how many questions its closeout asks, what it runs on, what its try was denied and
  * what it left in its work folder; none where it has none.
@@ -70,7 +73,7 @@ const noteOf = (step: RunStepStatus) =>
     step.asks ? `asks ${step.asks} question${step.asks === 1 ? '' : 's'}` : '',
     ranOnOf(step),
     step.denied?.words,
-    step.workLeft && workLeftWords(step.workLeft),
+    step.workLeft && workLeftWords(step.workLeft, step.workLeft.goesAt && dateOf(step.workLeft.goesAt)),
   ]
     .filter(Boolean)
     .join(' · ') || undefined;

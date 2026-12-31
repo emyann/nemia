@@ -28,6 +28,7 @@ import { FactoryStorage } from './storage.ts';
 import { PackageFrom } from './template.ts';
 import { Unwalled } from './wall.ts';
 import { FactoryWritten } from './written.ts';
+import { CATALOG_TRUSTS } from './words-catalog.ts';
 import {
   ACCESS_MODES,
   FACTORY_CONDITION_REASONS,
@@ -37,7 +38,6 @@ import {
   PROPOSAL_PHASES,
   REVISIONS_POLICIES,
 } from './words.ts';
-import { CATALOG_TRUSTS } from './catalog-words.ts';
 
 /**
  * A folder or repository of the person's machine the factory reaches: its stored name, its path, whether steps only read it, and the git

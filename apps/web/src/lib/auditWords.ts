@@ -132,6 +132,7 @@ export const DEEDS: Readonly<Record<string, Deed>> = {
   'factories.put': ['change', 'change', 'the factory'],
   'factories.putWords': ['change', 'change', 'the rules of the factory'],
   'factories.setAccess': ['key', 'change', 'who may do what in the factory'],
+  'factories.setRetention': ['change', 'change', 'how long the factory keeps folders'],
   'factories.delete': ['remove', 'delete', 'the factory'],
   'factories.trust': ['key', 'trust', 'the factory'],
   'factories.create': ['add', 'create', 'a factory'],

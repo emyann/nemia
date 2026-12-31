@@ -54,7 +54,8 @@ const MOVES = 31;
  */
 export const beforeHeadersMoved = (home: string) => {
   const db = new DatabaseSync(keyspaceFile(home));
-  db.exec('DROP TABLE IF EXISTS rebuild_owed');
+  db.exec('DROP TABLE IF EXISTS rebuild_owed; DROP TABLE retention; DROP TABLE strays; DROP INDEX run_folders_transcript_index');
+  db.exec('ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before');
   db.exec(`DELETE FROM effect_sql_migrations WHERE migration_id >= ${MOVES}`);
   db.close();
 };

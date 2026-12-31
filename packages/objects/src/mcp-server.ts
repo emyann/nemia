@@ -14,6 +14,7 @@ import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { EnvValue } from './secret.ts';
 import { FactoryWritten } from './written.ts';
+import { CATALOG_TRUSTS } from './words-catalog.ts';
 import {
   LOCAL_TRANSPORT,
   MCP_STATES,
@@ -24,7 +25,6 @@ import {
   SIGN_IN_ROUTES,
   SIGN_IN_STATES,
 } from './words.ts';
-import { CATALOG_TRUSTS } from './catalog-words.ts';
 
 /** The OAuth client a server signs in with: its id, and the port its callback listens on, where it names one. */
 export const McpServerOAuth = Schema.Struct({

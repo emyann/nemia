@@ -307,7 +307,7 @@ export {
   type CatalogItemKind,
   type CatalogShape,
   type CatalogTrust,
-} from './catalog-words.ts';
+} from './words-catalog.ts';
 export {
   NEED_STATES,
   type NeedState,

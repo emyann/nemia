@@ -35,7 +35,7 @@ export const roleTable = <Item extends { readonly metadata: ObjectMeta; readonly
 const BINDING_COLUMNS: readonly TableColumnDefinition[] = [
   column('Name', "The binding's name.", 0),
   column('Role', 'The role it grants, as kind/name.', 0),
-  column('Subjects', 'Who it grants to, as kind/name.', 0),
+  column('Subjects', 'Who it grants to, as kind/name, and until when.', 0),
 ];
 
 /**
@@ -50,7 +50,12 @@ export const roleBindingTable = <
   tableOf(list, BINDING_COLUMNS, ({ metadata, spec }: Item) => [
     metadata.name,
     `${spec.roleRef.kind}/${spec.roleRef.name}`,
-    spec.subjects.map((subject) => `${subject.kind}/${subject.name}`).join(', '),
+    spec.subjects
+      .map(
+        (subject) =>
+          `${subject.kind}/${subject.name}${subject.kind === 'User' && subject.expiresAt !== undefined ? ` until ${subject.expiresAt}` : ''}`,
+      )
+      .join(', '),
   ]) satisfies Table;
 
 /** The columns of an ungranted call's row, in the order its cells are. */

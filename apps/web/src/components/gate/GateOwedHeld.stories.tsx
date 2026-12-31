@@ -6,7 +6,7 @@ import { fits, gateIn, Placed, pressIn, saysPress, type GateArgs } from '../../.
 import { budgets, gateHandlers, gateSent } from '../../../.storybook/fixtures/gate';
 import { CARDS, OWED, owed } from 'ui/stories/asked';
 import { KEEP } from 'ui/stories/questions';
-import { user } from '../../../.storybook/gateRole';
+import { inHours, user } from '../../../.storybook/gateRole';
 import { settled } from 'ui/stories/play';
 
 /**
@@ -103,6 +103,16 @@ export const NotYoursAllNarrow: Story = {
   play: async (context) => {
     await NotYoursAll.play!(context);
     await fits(context.canvasElement);
+  },
+};
+
+/** A viewer the last read names, whose hold has ended since: the files are read, with nothing to answer or press. */
+export const HoldEnded: Story = {
+  args: { role: { name: 'signer', holders: [user('owner'), user('kim', inHours(-1))] }, viewer: 'kim' },
+  play: async ({ canvasElement }) => {
+    await compared(canvasElement);
+    await expect(canvasElement.querySelector('[data-gate-holder]')).toHaveTextContent('owner');
+    await expect(canvasElement.querySelector('[data-file-answer], [data-gate-press], [data-send-back], [data-accept-all]')).toBeNull();
   },
 };
 

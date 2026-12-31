@@ -172,9 +172,8 @@ const joined = (all: readonly Access[]) => ({
 /**
  * The access of an object of `kind` whose spec is `spec`, as `accessChange` compares it: an Agent's keys; a Workflow's nodes' keys, each
  * rule led by its step, and each key of a Secret a step or a check is given; a Hire's agent in its step; an McpServer's address and each
- * key of a Secret it is given; a Factory's attached workflows; a Role's rules, each verb on
- * each resource; a RoleBinding's subjects. A Skill lets nothing through of its own. A spec absent (an object not there) is
- * `NO_ACCESS`. Pure.
+ * key of a Secret it is given; a Factory's attached workflows; a Role's rules, each verb on each resource; a RoleBinding's subjects,
+ * each with the end of its hold. A Skill lets nothing through of its own. A spec absent (an object not there) is `NO_ACCESS`. Pure.
  * @param kind The object's kind: Agent, Workflow, Hire, McpServer, Factory, Role, RoleBinding or Skill; any other lets nothing through.
  * @param name The object's name, which an McpServer's rule carries.
  * @param spec The object's spec; undefined or null where the object is not there.
@@ -222,7 +221,7 @@ export function accessOf(kind: string, name: string, spec: unknown) {
       return {
         allows: (Array.isArray(s.subjects) ? s.subjects.map(recordOf) : []).map(
           (subject) =>
-            `bind ${String(ref.kind)}/${String(ref.name)} ${String(subject.kind)}/${typeof subject.namespace === 'string' ? subject.namespace : '*'}/${String(subject.name)}`,
+            `bind ${String(ref.kind)}/${String(ref.name)} ${String(subject.kind)}/${typeof subject.namespace === 'string' ? subject.namespace : '*'}/${String(subject.name)}${typeof subject.expiresAt === 'string' ? ` until ${subject.expiresAt}` : ''}`,
         ),
         denies: [],
         mode: 0,

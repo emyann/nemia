@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileReads } from '../file-reads/file-reads.store.ts';
 import type { Run } from '../record/record.ts';
 import { Conflict } from '../refusal/refusal.ts';
-import { GIVEN } from '../workspace/workspace.ts';
+import { GIVEN } from '../workspace/index.ts';
 import { artifactsDir, cardsDir, inboxDir, inputsDir, runCache, runsDir, workRoot } from './paths.store.ts';
 
 /** The run whose files they are. */

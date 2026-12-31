@@ -48,7 +48,7 @@ export const uploadFile = (home: string, namespace: string, id: string) => path.
  * The directory `nemia start --input` copies a run's files into: the run's own, beside its artifacts and outside every workspace, so a file
  * a person gave the run reaches each step without riding a branch. Named on each brief (`inputsLine`) with the names on the record.
  *
- * Outside every workspace is what a folder run's steps cannot reach: they run in `dontAsk`, fenced to their own folder. So a folder run
+ * Outside every workspace is what a folder run's steps cannot reach: they run fenced to their own folder. So a folder run
  * copies this directory into each folder it makes (`folderPlace.make`), and their briefs name that copy.
  * @param home The store's root folder.
  * @param run The run, by its id.

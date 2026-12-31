@@ -38,7 +38,6 @@ export {
   STRAY_KEPT,
   transcriptName,
   transcriptOf,
-  uploadName,
   uploadOf,
   uploadOwner,
   waitsNote,
@@ -49,3 +48,4 @@ export {
   type StrayOwner,
   type StraySized,
 } from './strays.ts';
+export type { UploadBegun, UploadHeld } from './uploads.ts';

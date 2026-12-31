@@ -283,7 +283,7 @@ const HARNESS_WORDS: Baseline = {
   'packages/agent-orchestrator/src/keys/tools.ts': { count: 14, ...MOVES.knobs },
   'packages/agent-orchestrator/src/list/list.ts': { count: 9, ...MOVES.wait },
   'packages/agent-orchestrator/src/record/places.store.ts': { count: 1, card: 'slice-2' },
-  'packages/agent-orchestrator/src/record/record.store.ts': { count: 2, ...MOVES.wait },
+  'packages/agent-orchestrator/src/record/record.store.ts': { count: 1, ...MOVES.wait },
   'packages/agent-orchestrator/src/record/record.ts': { count: 1, card: 'u42s' },
   'packages/agent-orchestrator/src/resource/told.verb.ts': { count: 4, card: 'u42s' },
   'packages/agent-orchestrator/src/try/try.ts': { count: 10, ...MOVES.reach },

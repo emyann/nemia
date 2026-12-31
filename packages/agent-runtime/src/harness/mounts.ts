@@ -24,7 +24,7 @@ export type Mount = {
    */
   backendOnly?: true;
   /**
-   * Where this machine has what the session finds at `path`, as a Pod's `hostPath` stands beside a `mountPath`. Absent: at `path`. Given
+   * Where this machine has what the session finds at `path`, as a Pod's hostPath stands beside a mountPath. Absent: at `path`. Given
    * by bubblewrap alone: on macOS the start is refused, and with no wall the session finds what the machine has at `path`. Refused without
    * `backendOnly`, since a harness's own tools and rules name what the machine has.
    */

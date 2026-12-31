@@ -45,8 +45,9 @@ export const commandMount = (m: CheckMount) => {
 };
 
 /**
- * What a command filed beside a step is mounted, for the system that runs it alone (`commandMount`): what `env` names, so what a command is told of is there, and what its step was given beyond the workspace (the run's
- * mounts, the factory's volumes and what the workspace needs besides itself), none of the first two where the step ran on a remote agent.
+ * What a command filed beside a step is mounted, for the system that runs it alone (`commandMount`): what `env` names, so what a command is
+ * told of is there, and what its step was given beyond the workspace (the run's mounts, the factory's volumes and what the workspace needs
+ * besides itself), none of the first two where the step ran on a remote agent.
  * @param run The run: the folders and the factory's volumes it mounts.
  * @param step The step the command is filed beside: its harness, its `writable:` and its fence.
  * @param env What the command is told (`checkEnvOf`), every path absolute and resolved.

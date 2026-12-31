@@ -37,7 +37,8 @@ export const gitAccess: GitAccessOf = (entry, ours) => {
  * The entries of git's folders `beside` names one by one, beside the folders themselves. `objects` is one, though it is written: named
  * alone, it cannot be moved from around `objects/info`. The shared folder's `commondir` and `gitdir` are not: no repository has them
  * there, and an entry that is not there cannot be mounted (`host.ts` refuses a `commondir` that appeared). Branches are held by their
- * folder, since a mount of a file is lost once the host's git replaces the file, and one of a folder is not.
+ * folder, since a mount of a file is lost once the host's git replaces the file, and one of a folder is not: for a worktree on Linux, the
+ * files at the top of the shared folder are therefore given as links in a laid folder, and not by their names here (`layout.ts`).
  * @param ours The folder of the run's branches, or null for a session in the checkout itself.
  */
 export const namedFor = (ours: string | null) =>

@@ -379,7 +379,8 @@ const aroundReads = (grants: readonly Grant[]) => {
 
 /**
  * `grants` with each folder around a read-only one bound on itself where the grant nearest above it is written: a folder something is
- * bound on cannot be moved, and one with a bind inside it can. Inside a grant found elsewhere on this machine, it is bound from its place there.
+ * bound on cannot be moved, and one with a bind inside it can. Inside a grant found elsewhere on this machine, it is bound from its place
+ * there.
  */
 const bound = (grants: readonly Grant[]) => {
   const nearest = (p: string) => grants.filter((g) => holds(g.path, p)).at(-1);
@@ -478,8 +479,9 @@ const mountsThere = (mounts: readonly WallMount[], writes: readonly string[]) =>
 
 /**
  * Why the machine's wall could not give one of `mounts`, the kept ones: on Linux the first that is not there, on macOS the first found
- * elsewhere than at its path, which Seatbelt cannot do, since it judges the paths the machine has. Undefined where it can give each. Said before the start, so it is the attempt's own refusal for every harness: a command's stderr, where bubblewrap would say
- * it, reads as the command's.
+ * elsewhere than at its path, which Seatbelt cannot do, since it judges the paths the machine has. Undefined where it can give each. Said
+ * before the start, so it is the attempt's own refusal for every harness: a command's stderr, where bubblewrap would say it, reads as the
+ * command's.
  */
 const missingOf = (mounts: readonly WallMount[]) => {
   if (process.platform === 'darwin') {
@@ -499,9 +501,9 @@ const quoted = (p: string) => `"${p.replaceAll('\\', '\\\\').replaceAll('"', '\\
 
 /**
  * The arguments bubblewrap is run with for a walled session: its own pid namespace, `/proc`, `/dev`, an empty `/tmp` and an empty home,
- * each grant bound in order, from where this machine has it (parents first, so a read-only mount inside the session's folder stays read-only, the folders around it bound
- * too, so none is moved from around it), the session's folder its working directory, and the harness's command after `--`. No
- * `--unshare-net`: the network is open, and no `--new-session`: the process group is kept.
+ * each grant bound in order, from where this machine has it (parents first, so a read-only mount inside the session's folder stays
+ * read-only, the folders around it bound too, so none is moved from around it), the session's folder its working directory, and the
+ * harness's command after `--`. No `--unshare-net`: the network is open, and no `--new-session`: the process group is kept.
  * @param grants What the session may reach, parents first (`wallOf`).
  * @param home The home folder, which the session finds empty.
  * @param cwd The session's working directory.

@@ -74,8 +74,8 @@ const isBranch = (shared: string) =>
     .some((line) => line.endsWith(` ${EVERY_RUN}`));
 
 /**
- * Git's lock on the worktree's own configuration, by its name in the worktree's own folder. Held while the worktree stands, it has git refuse
- * to replace that file, whose mount a session's reading of it rests on; `git worktree remove` passes over it.
+ * Git's lock on the worktree's own configuration, by its name in the worktree's own folder. Held while the worktree stands, it has git
+ * refuse to replace that file, whose mount a session's reading of it rests on; `git worktree remove` passes over it.
  */
 const HELD_CONFIG = 'config.worktree.lock';
 
@@ -157,9 +157,9 @@ function* includedFrom(workspace: string, origins: readonly string[]) {
 }
 
 /**
- * `answer`, what a workspace whose own folder of git's is `own` needs, as its session is given it: laid, on Linux, for a worktree. Elsewhere
- * it is given as it is: macOS judges a path by its name, whatever file is there, and a session in the checkout itself writes `HEAD` and
- * `index` in the shared folder.
+ * `answer`, what a workspace whose own folder of git's is `own` needs, as its session is given it: laid, on Linux, for a worktree.
+ * Elsewhere it is given as it is: macOS judges a path by its name, whatever file is there, and a session in the checkout itself writes
+ * `HEAD` and `index` in the shared folder.
  */
 function* givenOf(workspace: string, answer: readonly Beside[], shared: string, own: string, ours: string | null) {
   if (own === shared || process.platform !== 'linux') return answer;

@@ -1,6 +1,6 @@
 /**
- * What a walled session may reach of the disk: the pure decision a wall backend renders (`wall-backend.ts`). Three laws are proved, the rest
- * held by rows (`contracts/wall.contract.ts`).
+ * What a walled session may reach of the disk: the pure decision a wall backend renders (`wall-backend.ts`). Three laws are proved, the
+ * rest held by rows (`contracts/wall.contract.ts`).
  */
 import type { Grant, WallGiven, WallOf } from '../../contracts/wall.contract.ts';
 import { holds } from './wall-holds.ts';
@@ -8,7 +8,7 @@ import { holds } from './wall-holds.ts';
 /** The first denied folder the path `p` holds, if any. */
 const heldDenied = (g: WallGiven, p: string) => g.denied.find((d) => holds(p, d));
 
-/** How `p` is given back: a mount at its mode, from where it says this machine has it, the session's folder and the writes to write, a read to read. */
+/** How `p` is given back: a mount at its mode and from where it says, the session's folder and the writes to write, a read to read. */
 const grantOf = (g: WallGiven, p: string) => {
   const mount = g.mounts.find((m) => m.path === p);
   if (mount !== undefined) {
@@ -19,9 +19,9 @@ const grantOf = (g: WallGiven, p: string) => {
 };
 
 /**
- * The wall of one session, or its refusal where a folder it was handed, or one a mount is found at, holds a denied one. Each path is given back once, laid in
- * lexicographic order, where a folder comes before whatever lies inside it, and a mount's mode decides over the session's folder, a
- * write and a read.
+ * The wall of one session, or its refusal where a folder it was handed, or one a mount is found at, holds a denied one. Each path is given
+ * back once, laid in lexicographic order, where a folder comes before whatever lies inside it, and a mount's mode decides over the
+ * session's folder, a write and a read.
  * @param g What the session was given: its folder, mounts, writes, reads and the folders to keep from it.
  */
 export const wallOf: WallOf = (g) => {

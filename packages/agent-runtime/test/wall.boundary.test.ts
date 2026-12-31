@@ -112,6 +112,10 @@ const walled = (dirs: ReturnType<typeof planted>, script: string, own: readonly 
   return { status: ran.status, out: ran.stdout, said: ran.stderr };
 };
 
+/** How the wall backend places a session in the worktree that is given `mounts`. */
+const placedWith = (dirs: ReturnType<typeof planted>, mounts: Mount[]) =>
+  wallBackend({ root: dirs.root }).place({ name: 'wall', brief: '', cwd: dirs.work, config: { mounts } });
+
 describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on real processes', () => {
   test('it reads a read-only mount and writes its own folder', (t) => {
     const dirs = planted(t);
@@ -207,13 +211,6 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
     assert.equal(read.out, fs.readFileSync('/etc/resolv.conf', 'utf8'));
   });
 
-  /** A session in the worktree given `mounts`: how the backend places it, and what `script` came to there. */
-  const placedWith = (dirs: ReturnType<typeof planted>, mounts: Mount[]) => {
-    const placed = wallBackend({ root: dirs.root }).place({ name: 'wall', brief: '', cwd: dirs.work, config: { mounts } });
-    assert.ok(placed !== undefined);
-    return placed;
-  };
-
   test.skipIf(process.platform !== 'linux')(
     'it finds at a mount what lies where the mount says, a folder, a file and a mount inside one, and never what this machine has at the path',
     (t) => {
@@ -229,7 +226,7 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
         { path: path.join(there, 'inside'), readOnly: true, backendOnly: true, from: real },
         { path: path.join(there, 'file'), readOnly: true, backendOnly: true, from: path.join(real, 'kept') },
       ]);
-      assert.ok('wrap' in placed && placed.wrap !== undefined, JSON.stringify(placed));
+      assert.ok(placed && 'wrap' in placed && placed.wrap !== undefined, JSON.stringify(placed));
       const script = `cd '${there}'; ls; cat inside/kept file; echo x > made; echo x > inside/new; echo x > file; true`;
       const wrapped = placed.wrap({ cmd: 'sh', args: ['-c', script] });
       const ran = spawnSync(wrapped.cmd, wrapped.args, { cwd: dirs.work, encoding: 'utf8' });
@@ -246,7 +243,7 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
     const dirs = planted(t);
     const from = process.platform === 'darwin' ? dirs.ro : path.join(dirs.ro, 'gone');
     const placed = placedWith(dirs, [{ path: path.join(dirs.work, 'at'), readOnly: true, backendOnly: true, from }]);
-    assert.ok('refused' in placed && placed.refused.includes(from), JSON.stringify(placed));
+    assert.ok(placed && 'refused' in placed && placed.refused?.includes(from), JSON.stringify(placed));
   });
 
   test('it reads a file and a folder of the home its harness was told to read, and writes neither', (t) => {

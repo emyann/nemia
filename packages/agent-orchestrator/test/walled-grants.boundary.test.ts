@@ -82,8 +82,8 @@ const teamAt = (root: string, repo: string) => {
 const tempOf = (file: string) => (JSON.parse(fs.readFileSync(file, 'utf8')) as { env?: Record<string, string> }).env?.TMPDIR ?? '';
 
 /**
- * Every path of this machine the run file `file`'s command lets its session write, as bubblewrap's arguments or the Seatbelt profile say it:
- * of a bind, where the machine has it, which is not always where the session finds it.
+ * Every path of this machine the run file `file`'s command lets its session write, as bubblewrap's arguments or the Seatbelt profile say
+ * it: of a bind, where the machine has it, which is not always where the session finds it.
  */
 const writesOf = (file: string) => {
   const said = JSON.parse(fs.readFileSync(file, 'utf8')) as { cmd: string; args: string[] };

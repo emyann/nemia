@@ -934,18 +934,18 @@ const standing = (dir: string) =>
       .sort(([a], [b]) => (a < b ? -1 : 1)),
   );
 
-describe.skipIf(!LAYS)('the folder laid for a worktree in place of the one git shares', () => {
-  /** A worktree a run cut, and what is laid for it as a session is filed there. */
-  const laidFor = () => {
-    const home = fs.realpathSync(scratch('wf-git-beside-home-'));
-    const repo = fs.realpathSync(repository());
-    const shared = path.join(repo, '.git');
-    const { at, made } = cutIn(repo);
-    made();
-    const asked = () => besideIn(home, at, undefined, 'r-1');
-    return { home, repo, shared, at, asked, dir: path.join(shared, 'nemia', 'build') };
-  };
+/** A worktree a run cut, and what is laid for it as a session is filed there. */
+const laidFor = () => {
+  const home = fs.realpathSync(scratch('wf-git-beside-home-'));
+  const repo = fs.realpathSync(repository());
+  const shared = path.join(repo, '.git');
+  const { at, made } = cutIn(repo);
+  made();
+  const asked = () => besideIn(home, at, undefined, 'r-1');
+  return { home, repo, shared, at, asked, dir: path.join(shared, 'nemia', 'build') };
+};
 
+describe.skipIf(!LAYS)('the folder laid for a worktree in place of the one git shares', () => {
   test("it holds a place for each of git's folders, and a link to each of its files as it is now", () => {
     const { shared, asked, dir } = laidFor();
     asked();

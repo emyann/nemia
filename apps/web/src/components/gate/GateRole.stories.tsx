@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { page } from 'vitest/browser';
-import { binds, RoleLine, type RoleArgs, user } from '../../../.storybook/gateRole';
+import { binds, inHours, RoleLine, type RoleArgs, user } from '../../../.storybook/gateRole';
 
 /**
  * The role a gate names, on a line of the gate's head: who holds it now, and Hand on for a viewer who does. One story a state of the
@@ -53,6 +53,26 @@ export const SeveralWide: Story = {
       await page.viewport(innerWidth, innerHeight);
     };
   },
+};
+
+/** Two of them until an end, near and on another day, and one whose end has passed since the read, who is named no more. */
+const ENDING: RoleArgs['holders'] = [user('owner'), user('kim', inHours(6)), user('sam', inHours(72)), user('lee', inHours(-1))];
+
+/** Each hold that ends says when, in a word and its time, and no Hand on is given to a viewer whose own has. */
+export const Ending: Story = {
+  args: { holders: ENDING, viewer: 'lee' },
+  play: async ({ canvasElement }) => {
+    const said = [...canvasElement.querySelectorAll('[data-gate-holder]')].map((one) => one.textContent);
+    await expect(said).toHaveLength(3);
+    await expect(said[1]).toMatch(/^kim until /);
+    await expect(within(canvasElement).queryByRole('button')).toBeNull();
+  },
+};
+
+/** The same in a 360 px column, before one of them: the names wrap, and Hand on goes under them. */
+export const EndingNarrow: Story = {
+  args: { holders: ENDING, viewer: 'kim', width: 360 },
+  play: ({ canvasElement }) => fits(canvasElement),
 };
 
 /** A viewer who does not hold it reads who does, and is given no Hand on. */

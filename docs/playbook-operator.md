@@ -660,6 +660,8 @@ A step whose gate names a role (`gate: { role: signer }`) is answered by who hol
    A third, `get` and `update` on `rolebindings` with `resourceNames: [signer]`, lets a holder hand it on and take it back too; without it
    only the owner does.
 2. **Hand it on:** `nemia bind signer <user> --factory <factory>`, or Hand on at the gate. A run that already waits takes their next answer.
+   To give it for a while, add `--expires 8h` (or `2d`, a date, a date and time), or set Ends in the form. From then on their next answer is
+   refused, with nobody taking it back; typed again, the end is changed. A holder whose own hold ends hands it on no longer than that.
 3. **Take it back:** `nemia bind signer <user> --factory <factory> --off`, or Take back in the same form. The next answer is refused, and
    what was approved stands. A holder another binding names is not reached by it: the factory's Roles page says which.
 

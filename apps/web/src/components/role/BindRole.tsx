@@ -1,44 +1,55 @@
 /**
  * The dialog that binds a role of a factory to a user: the role, picked among those the viewer may hand on, and the user, one there is or
- * a name typed. It writes the binding named as the role is (`bindRole`), as a gate's Hand on does.
+ * a name typed, and when it ends. It writes the binding named as the role is (`bindRole`), as a gate's Hand on does.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { CutComboBox, CutSelect, FormFields } from '@/components/look';
 import { Body } from 'ui/ds';
+import { useNow } from 'ui/parts';
 import { bindRole, usersQuery } from '@/lib/api/roles';
+import { endsAt, NO_END } from '@/lib/ends';
 import type { HeldBinding, HeldRole } from '@/lib/roles';
+import { EndsField } from './EndsField';
 import { RoleDialog, RoleForm, useRoleWrite, type RoleWrite } from './RoleDialog';
 
-/** What Bind asks: the role handed to the user. */
-type Asked = { role: HeldRole; user: string };
+/** What Bind asks: the role handed to the user, until `expiresAt`, null for no end. */
+type Asked = { role: HeldRole; user: string; expiresAt: string | null };
 
-/** The users the binding named as `role` is gives it to; none where that binding grants a role of the other kind. */
+/**
+ * The users the binding named as `role` is gives it to, each with the end of their hold; none where that binding grants a role of the other
+ * kind.
+ */
 const holdersOf = (role: HeldRole | undefined, bindings: readonly HeldBinding[]) =>
   bindings
     .filter(
       (one) => one.kind === 'RoleBinding' && one.name === role?.name && one.roleRef.name === role.name && one.roleRef.kind === role.kind,
     )
-    .flatMap((one) => one.subjects.flatMap((subject) => (subject.kind === 'User' ? [subject.name] : [])));
+    .flatMap((one) => one.subjects.flatMap((subject) => (subject.kind === 'User' ? [subject] : [])));
 
 /**
- * The form: the role and the user, Bind once both are given and the user does not hold it by that binding yet, and Cancel. `owner`
+ * The form: the role and the user, Bind once both are given, and Cancel. A user who holds it by that binding
+ * with no end is given it again only until one. `owner`
  * holds the built-in admin and is never taken off a binding here, so is never put on one.
  */
 function BindForm({ roles, bindings, write }: { roles: readonly HeldRole[]; bindings: readonly HeldBinding[]; write: RoleWrite<Asked> }) {
   const [picked, setPicked] = useState('');
   const [user, setUser] = useState('');
+  const [ends, setEnds] = useState(NO_END);
+  const now = useNow(30_000);
   const known = useQuery(usersQuery);
   const typed = user.trim();
   const role = roles.find(({ name }) => name === picked);
   const holders = holdersOf(role, bindings);
-  const held = typed === 'owner' ? 'admin' : !write.pending && holders.includes(typed) ? picked : null;
-  const off = role === undefined || typed === '' || held !== null;
+  const endless = ends.when === 'never' && holders.some((one) => one.name === typed && one.expiresAt === undefined);
+  const held = typed === 'owner' ? 'admin' : !write.pending && endless ? picked : null;
+  const off = role === undefined || typed === '' || held !== null || endsAt(ends, now) === undefined;
   const suggestions = (known.data ?? [])
-    .filter((name) => name !== 'owner' && !holders.includes(name) && name.includes(typed))
+    .filter((name) => name !== 'owner' && !holders.some((one) => one.name === name) && name.includes(typed))
     .map((name) => ({ id: name, label: name }));
   const send = () => {
-    if (!off && !write.pending) write.send({ role, user: typed });
+    const expiresAt = endsAt(ends, Date.now());
+    if (!off && !write.pending && expiresAt !== undefined) write.send({ role, user: typed, expiresAt });
   };
   return (
     <RoleForm label="Bind a role" data-bind-role write={write} not="Not bound" verb="Bind" isDisabled={off} onSend={send}>
@@ -54,6 +65,7 @@ function BindForm({ roles, bindings, write }: { roles: readonly HeldRole[]; bind
           onSubmit={send}
         />
       </FormFields>
+      <EndsField ends={ends} onEnds={setEnds} />
       {held !== null && (
         <Body size="small" component="p" role="status" className="m-0 break-words">
           {typed} holds {held}
@@ -81,7 +93,7 @@ export function BindRole({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  const write = useRoleWrite(({ role, user }: Asked) => bindRole(factory, role.name, user, 'on', role.kind), onClose);
+  const write = useRoleWrite(({ role, user, expiresAt }: Asked) => bindRole(factory, role.name, user, 'on', expiresAt, role.kind), onClose);
   return (
     <RoleDialog title="Bind a role" isOpen={isOpen} pending={write.pending} onClose={write.close}>
       <BindForm roles={roles} bindings={bindings} write={write} />

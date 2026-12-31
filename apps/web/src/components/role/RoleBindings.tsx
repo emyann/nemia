@@ -8,6 +8,7 @@ import { ReadRefusal, WriteRefusal } from '@/lib/api/read';
 import { ACCESS_KEY, takeBack } from '@/lib/api/roles';
 import { takeBackOffered, type HeldBinding } from '@/lib/roles';
 import { HeadColumn, MovingRow } from './AccessTable';
+import { HoldEnd } from './HoldEnd';
 
 /**
  * Who a subject is, in words: `agent critic`, `step build.design`, `program land`, and `in <factory>` where it names one.
@@ -39,7 +40,7 @@ export function NotWritten({ error, not }: { error: Error; not: string }) {
 /** What a press of Take back asks: the user taken off the binding, and the cell that keeps the focus as they go. */
 type Asked = { binding: HeldBinding; user: string; cell: HTMLElement | null };
 
-/** Whom a binding grants its role to, one a line, with Take back beside each `offered` one. */
+/** Whom a binding grants its role to, one a line, each with when it ends or ended, with Take back beside each `offered` one. */
 function Subjects({
   binding,
   asked,
@@ -65,6 +66,12 @@ function Subjects({
             <div className="has-[button]:flex has-[button]:flex-wrap has-[button]:items-center has-[button]:justify-between has-[button]:gap-x-3">
               <Body size="small" component="span" data-binding-subject className="min-w-0 font-mono break-words">
                 {subjectWords(subject)}
+                {subject.kind === 'User' && subject.expiresAt !== undefined && (
+                  <>
+                    {' '}
+                    <HoldEnd at={subject.expiresAt} />
+                  </>
+                )}
               </Body>
               {takeBackOffered(subject, binding.origin, offered) && (
                 <PendingButton

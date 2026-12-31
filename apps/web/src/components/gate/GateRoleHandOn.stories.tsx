@@ -1,10 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
-import { binds, puts, roleHandlers, RoleLine, type RoleArgs, user } from '../../../.storybook/gateRole';
+import {
+  binds,
+  handOnPress as press,
+  namedOn as named,
+  openHandOn as open,
+  puts,
+  roleHandlers,
+  RoleLine,
+  type RoleArgs,
+  suggestionsShut,
+  user,
+} from '../../../.storybook/gateRole';
 import { holding } from 'ui/stories/held';
 import { phone } from 'ui/stories/phone';
-import { grown, settled } from 'ui/stories/play';
+import { settled } from 'ui/stories/play';
 
 /**
  * What Hand on opens at a gate that names a role: the plate grown out of the press, with who the role was handed to, each with Take back,
@@ -22,26 +33,6 @@ const meta: Meta<typeof RoleLine> = {
 export default meta;
 
 type Story = StoryObj<RoleArgs>;
-
-const press = () => screen.getByRole('button', { name: 'Hand on' });
-
-/** Closes the suggestions, which typing in the field opened, so the rest of the form is reached. */
-const suggestionsShut = async () => {
-  if (screen.queryByRole('listbox')) await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
-};
-
-/** Presses Hand on and answers the plate it grew into, once it has read who the binding names. */
-const open = async () => {
-  await userEvent.click(press());
-  const plate = await grown('Hand on signer');
-  await within(plate).findByRole('button', { name: 'Take back from kim' });
-  return plate;
-};
-
-/** The holders the line names, in order. */
-const named = (root: HTMLElement) =>
-  [...root.querySelectorAll('[data-gate-holder]:not([data-leaving])')].map((one) => one.textContent?.replace(',', ''));
 
 /**
  * Grown: whom the role was handed to, and the field for another; Hand on waits for a name. Escape folds it, and so does Cancel, which

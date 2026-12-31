@@ -94,6 +94,14 @@ describe('a status of access', () => {
   });
 });
 
+test("a user's hold may end at a time that names its zone, and at nothing else", () => {
+  const until = (expiresAt: unknown) =>
+    decodes(RoleBindingSpec, { roleRef: { kind: 'Role', name: 'r' }, subjects: [{ kind: 'User', name: 'kim', expiresAt }] });
+  for (const good of ['2026-12-31T18:00:00Z', '2026-12-31T18:00:00.000Z', '2026-12-31T18:00+02:00']) assert.ok(until(good), good);
+  for (const bad of ['soon', '', '2026-12-31', '2026-12-31T18:00:00', '2026-02-30T18:00:00Z', '2026-12-31T25:00:00Z', 5])
+    assert.ok(!until(bad), `REFUSED: ${bad}`);
+});
+
 test('roleBindOf keeps a field of the standing binding and of its other subjects that it does not read, either way', () => {
   const kim = { kind: 'User', name: 'kim', until: 'noon' } as const;
   const standing = {
@@ -101,8 +109,8 @@ test('roleBindOf keeps a field of the standing binding and of its other subjects
     subjects: [kim, { kind: 'User', name: 'sam' }],
     until: 'midnight',
   } as const;
-  assert.deepEqual(roleBindOf('off', 'signer', 'Role', 'sam', standing), { kind: 'write', spec: { ...standing, subjects: [kim] } });
-  assert.deepEqual(roleBindOf('on', 'signer', 'Role', 'lee', standing), {
+  assert.deepEqual(roleBindOf('off', 'signer', 'Role', 'sam', standing, null), { kind: 'write', spec: { ...standing, subjects: [kim] } });
+  assert.deepEqual(roleBindOf('on', 'signer', 'Role', 'lee', standing, null), {
     kind: 'write',
     spec: { ...standing, subjects: [...standing.subjects, { kind: 'User', name: 'lee' }] },
   });

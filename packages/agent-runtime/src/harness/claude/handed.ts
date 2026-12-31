@@ -41,7 +41,6 @@ import { claudeKeepsFile, claudeStored, CREDENTIALS_FILE, mcpKeyOf } from './sto
  */
 const LOGIN_FOLDER = 'claude-login';
 const TOKENS_FOLDER = 'claude-tokens';
-const CONFIG_FOLDER = 'claude-folder';
 const REFRESH_FOLDER = 'claude-refresh';
 
 /** How Claude Code is asked for a refresh, each a parameter a test gives; the real ones are `ASKS`. */
@@ -180,13 +179,19 @@ const serverHandings = (at: ClaudeHandedAt, config: HarnessArgs | undefined) =>
 const SESSION_FOLDER = 'claude';
 
 /**
+ * The config folder the runtime makes of its own, which a walled session whose task was handed none is started on.
+ * @param root The runtime's store root.
+ */
+export const claudeRuntimeFolder = (root: string) => path.join(root, 'claude-folder');
+
+/**
  * The host's config folder and the session's own a walled session is started on: neither where the task's `env` names one. The host's is
  * the task's, given the trust the engine's file gives; else the runtime's, whose trust is the engine's and no more, known by its path since
  * a kept request names it at a take-up. The session's is in its run's own folder: a held session's, which is long-lived, or a job's.
  */
 const foldersFor = (root: string, { name, config, restartPolicy }: SpawnRequest) => {
   if (setsFolderVariable(config, 'CLAUDE_CONFIG_DIR')) return {};
-  const ours = path.join(root, CONFIG_FOLDER);
+  const ours = claudeRuntimeFolder(root);
   const harnessFolder = config?.harnessFolder ?? ours;
   if (harnessFolder === ours) claudeTrustFollowed(claudeConfigFile(folderMade(ours)));
   else claudeSeeded(claudeConfigFile(harnessFolder));

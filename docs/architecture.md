@@ -291,7 +291,10 @@ asks `forget` of every task its record names, and the tick asks again for one th
 What all of it takes on the disk is the runtime's to say, by task (`kept`, `agent-runtime/src/service/kept.ts`): the harness it was
 filed on, a task's journal, the bodies it is first to name, its sessions' output kept whole, its harness's other files, and the harness's own record of each session its journal names by id, never one
 found by its folder, where a person's own sessions live too. Which factory a task is of, and which output is a check's, are the orchestrator's (`withKept`,
-`src/disk/disk.ts`; `keptOf`, `src/disk/disk.verb.ts`). `forget` leaves a harness's record: once its task is forgotten no journal names it, and it is counted for no task.
+`src/disk/disk.ts`; `keptOf`, `src/disk/disk.verb.ts`). `forget` leaves a harness's record unless asked for it: once its task is forgotten no journal names it, and it is counted for no task.
+What a harness recorded of a session is removed by the runtime alone (`removeRecords`, `forget` with `records`, `strayRecords`,
+`agent-runtime/src/service/records.ts`), only from the harness folders a caller handed and the runtime's own, never from the machine user's;
+which finished tasks' records go, and when, is the caller's.
 
 **Logs and traces**: each layer logs and spans in its own words — the runtime its task, kind and attempt (`appendFields` in
 `agent-runtime/src/core/engine/journal.ts`), the orchestrator its run and step (`advancePass`, `forStep`); each spans the work it does, never an item it looks at and skips, which it

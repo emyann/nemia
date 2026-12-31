@@ -12,6 +12,8 @@ export { ForgetRefused } from './forget.ts';
 export type { ForgetReport } from './forget.ts';
 export { KeptRefused } from './kept.ts';
 export type { KeptReport } from './kept.ts';
+export { RecordsRefused } from './records.ts';
+export type { RecordsReport, StrayReport } from './records.ts';
 export { CompactRefused } from './compact.ts';
 export type { CompactReport } from './compact.ts';
 export { McpStateRefused } from './mcp-state.ts';

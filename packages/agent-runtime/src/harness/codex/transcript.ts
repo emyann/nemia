@@ -6,8 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isFolder, isOwnFile, namesIn } from '../../core/own-bytes.ts';
 import type { TranscriptEvent } from '../seam.ts';
+import type { RecordsLayout } from '../records.ts';
 import { isoTime, type RecordFolders } from '../transcript.ts';
-import { codexHome } from './folder.ts';
+import { codexHome, codexUsersHome } from './folder.ts';
 import { Items, type RolloutItem, rolloutRecordOf } from './rollout.ts';
 
 /** What a rollout Codex has compressed ends with, after its name. */
@@ -81,6 +82,35 @@ export const codexRolloutFile = (threadId: string, { sessionFolder, harnessFolde
   const named = harnessFolder === undefined ? undefined : hostRollout(harnessFolder, threadId);
   return named ?? hostRollout(codexHome(), threadId);
 };
+
+/**
+ * The rollout of a thread that Codex has compressed, which is there though no event is read of it: in the host's home the run file names,
+ * then the host's now.
+ * @param threadId The thread's id.
+ * @param folders The folders the run file names, or undefined for none.
+ */
+export const codexCompressedRollout = (threadId: string, folders?: RecordFolders) =>
+  [folders?.harnessFolder ?? codexHome(), codexHome()]
+    .map((home) => rolloutIn(home, threadId, COMPRESSED))
+    .find((file) => file !== undefined);
+
+/** The records of the threads `ids`, each where `find` finds it. */
+const foundBy = (ids: ReadonlySet<string> | undefined, find: (id: string) => string | undefined) =>
+  [...(ids ?? [])].flatMap((sessionId) => {
+    const file = find(sessionId);
+    return file === undefined ? [] : [{ sessionId, path: file }];
+  });
+
+/**
+ * Where Codex keeps its records of its threads: a rollout for each, or the one it has compressed, in the host's own home, and in a walled
+ * session's own until the host has taken it back. One is found by its thread's id alone, so a folder asked for every record names none.
+ */
+export const codexRecords = {
+  in: (folder, ids) => foundBy(ids, (id) => codexKeptRollout(id, folder)),
+  own: (sessionFolder, ids) => foundBy(ids, (id) => codexOwnRollout(sessionFolder, id)),
+  home: codexHome,
+  users: () => [codexUsersHome(), codexHome()].flatMap((folder) => [folder, path.join(folder, 'sessions')]),
+} satisfies RecordsLayout;
 
 /** The text of a list of content blocks, as far as each has any. */
 const textsOf = (blocks: readonly (string | { readonly text?: string })[] | undefined) =>

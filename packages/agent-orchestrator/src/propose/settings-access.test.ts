@@ -42,6 +42,21 @@ describe('what filled files let through and run, before against after', () => {
       [],
     ],
     [
+      'a key of a Secret given to a step, and to a check of it, beside a key it had',
+      steps({ 'dev/a': 'env: { OLD: { valueFrom: { secretKeyRef: { name: github, key: old } } } }' }),
+      steps({
+        'dev/a':
+          'env: { OLD: { valueFrom: { secretKeyRef: { name: github, key: old } } }, NEW: { valueFrom: { secretKeyRef: { name: github, key: new } } } }\nchecks: [{ name: lint, run: "true", env: { LINT: { valueFrom: { secretKeyRef: { name: npm, key: read } } } } }]',
+      }),
+      'widens',
+      [
+        'dev/a: changes its env',
+        'dev/a: secret github/new as NEW',
+        'dev/a: check lint: secret npm/read as LINT',
+        'dev/a: its checks command changes',
+      ],
+    ],
+    [
       'a deny lost, beside a flag of the harness',
       steps({ 'dev/a': 'claude: { fence: { disallowedTools: WebFetch }, options: { verbose: "true" } }' }),
       steps({ 'dev/a': 'claude: { fence: { disallowedTools: Read }, options: { verbose: "true" } }' }),

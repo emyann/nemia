@@ -183,6 +183,9 @@ const Installs = Schema.Struct({
   runs: InstallLines('What it runs on the machine that the factory did not: each carried file, program and step command new or changed.'),
   roles: InstallLines('The roles and bindings it gives, new or changed: what it can do in Nemia.'),
   servers: InstallLines('The MCP servers its sessions load that no session of the factory loaded.'),
+  secrets: InstallLines(
+    'The keys of Secrets its steps and checks newly name, each as `<workflow>/<step>: secret <name>/<key> as <VARIABLE>`, a check named after its step.',
+  ),
   steps: InstallLines('The steps it adds, changes or removes, each as `<verb> <workflow>/<step>`.'),
   reads: InstallLines('The agents that read new text: of their own, or of a step they are hired into.'),
   settings: InstallLines('The settings it adds, each `<key>=<value>` as it renders with them.'),

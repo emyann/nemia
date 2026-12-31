@@ -9,7 +9,7 @@ import { personAskedOf } from './person-files.ts';
  *
  * @param moves - how the add-ons change; one detached is not taken
  * @param addOns - the add-ons wanted, by whose name a move is found
- * @param runs - whether it runs something new on the machine
+ * @param runs - whether it runs something new on the machine, or gives a step a key of a Secret
  * @param template - the template it takes: whether it is a catalog's (`from`) and its catalog's trust label now; none where it takes
  * no template
  */

@@ -15,8 +15,10 @@ import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
 import { ObjectGraph } from './graph.ts';
 import { WriteMeta, definitionStatus } from './definition.ts';
 import { StepOutputServed, WorkflowSetting } from './workflow-output.ts';
+import { Need } from './need.ts';
 import { NodeGate } from './node-gate.ts';
-import { FIX_KINDS, NEED_SCOPES, NODE_KINDS, type NodeKind, PLACE_KINDS, TRIGGER_RULES } from './words.ts';
+import { EnvValue } from './secret.ts';
+import { NODE_KINDS, type NodeKind, PLACE_KINDS, TRIGGER_RULES } from './words.ts';
 
 const Strings = Schema.Array(Schema.String);
 const Text = Schema.NullOr(Schema.String);
@@ -56,6 +58,7 @@ export const NODE_KEYS = [
   'memory',
   'memoryRequest',
   'budget',
+  'env',
   'check',
   'checks',
   'run',
@@ -89,7 +92,8 @@ export type NodeKey = (typeof NODE_KEYS)[number];
  * `skills`, names of skills a library holds (`skills`); `count`, a whole number, the parser's counts; `dollars`, an amount; `tokens`, a
  * number of tokens, which the form writes as a person does (`context`,
  * `200k`); `flag`, `true` or `false` (`remote`); `gate`, `true` or a map naming the role that
- * answers it (`gate`); `schema`, a file beside the step (`output`); `view`, a view's file beside the step (`view`, `gateView`).
+ * answers it (`gate`); `schema`, a file beside the step (`output`); `view`, a view's file beside the step (`view`, `gateView`);
+ * `env`, a map of variables, each a plain text or a key of a Secret (`env`).
  */
 export const NODE_KEY_FORMS = [
   'steps',
@@ -106,6 +110,7 @@ export const NODE_KEY_FORMS = [
   'gate',
   'schema',
   'view',
+  'env',
 ] as const;
 
 /** One of `NODE_KEY_FORMS`. */
@@ -147,6 +152,7 @@ export const NODE_KEY_FORM = {
   memory: 'text',
   memoryRequest: 'text',
   budget: 'dollars',
+  env: 'env',
   check: 'text',
   checks: 'text',
   run: 'text',
@@ -205,6 +211,7 @@ export const NODE_KIND_KEYS = {
     'memory',
     'memoryRequest',
     'budget',
+    'env',
     'check',
     'checks',
     'checkMemory',
@@ -269,6 +276,7 @@ export const NODE_KIND_KEYS = {
     'deadlineSeconds',
     'memory',
     'memoryRequest',
+    'env',
     'gate',
   ],
   wait: ['after', 'place', 'waitsFor'],
@@ -411,6 +419,12 @@ const stepKeyFields = {
         "The most the step's tries may cost together, in dollars; past it the run files nothing more for it until a person raises it.",
     }),
   ),
+  env: Schema.optionalKey(
+    Schema.NullOr(Schema.Record(Schema.String, EnvValue)).annotate({
+      description:
+        "The variables the step's session, or its command, is given, by name: each a plain text, or a key of a Secret of the run's factory whose value it is given as it starts. Its checks are not given them.",
+    }),
+  ),
   check: Schema.optionalKey(
     Text.annotate({
       description: "A shell command the run executes in the step's workspace after it hands off; exit 0 makes the step verified.",
@@ -419,7 +433,7 @@ const stepKeyFields = {
   checks: Schema.optionalKey(
     Text.annotate({
       description:
-        "The step's named checks, each a name, a shell line (run) or a condition it waits on (condition), and the checks it waits on (after); written as a YAML list; exit 0 of every one makes the step verified.",
+        "The step's named checks, each a name, a shell line (run) or a condition it waits on (condition), the checks it waits on (after) and the variables its line is given (env); written as a YAML list; exit 0 of every one makes the step verified.",
     }),
   ),
   run: Schema.optionalKey(
@@ -547,60 +561,6 @@ export const WorkflowFile = Schema.Struct({
   text: Schema.String.annotate({ description: "The file's text." }),
 });
 export type WorkflowFile = typeof WorkflowFile.Type;
-
-/** An answer a fix asks the person for before it runs, given to its command as `NEMIA_ANSWER_<NAME>` (its name in capitals). */
-export const NeedAsk = Schema.Struct({
-  name: Schema.String.annotate({
-    description: 'The name of the answer, given to the fix command as NEMIA_ANSWER_<NAME>, its name in capitals.',
-  }),
-  message: Schema.String.annotate({ description: 'The question put to the person.' }),
-});
-export type NeedAsk = typeof NeedAsk.Type;
-
-/**
- * A fix of a need: the shell command that puts it in place, what it does in words, the answers it asks first, the pattern of a code
- * its output shows a person (a device code), which the board and the client show large, and its kind (`FIX_KINDS`: `puts` where left
- * out, `typed` for one a person types on the server, `removes` for one that takes the need away).
- */
-export const NeedFix = Schema.Struct({
-  command: Schema.String.annotate({ description: 'The shell command that puts the need in place.' }),
-  message: Schema.String.annotate({ description: 'What the fix does, in words.' }),
-  asks: Schema.optionalKey(Schema.Array(NeedAsk).annotate({ description: 'The answers it asks the person for before it runs.' })),
-  code: Schema.optionalKey(
-    Schema.String.annotate({
-      description: 'The pattern of a code its output shows a person, such as a device code, which the board and the client show large.',
-    }),
-  ),
-  kind: Schema.optionalKey(
-    Schema.Literals(FIX_KINDS).annotate({
-      description: 'Its kind: puts where left out, typed for one a person types on the server, removes for one that takes the need away.',
-    }),
-  ),
-});
-export type NeedFix = typeof NeedFix.Type;
-
-/**
- * A machine need a workflow or a place declares: its name, what it is in words, the shell command whose exit 0 says it is in place, the
- * fixes that put it there, `fills`, the name of a place's need whose fixes this one's come before (a git identity, say), and
- * `scope` (`NEED_SCOPES`: `machine` where left out, `repository` for a need checked and fixed in each factory's repository).
- */
-export const Need = Schema.Struct({
-  name: Schema.String.annotate({ description: "The need's name." }),
-  message: Schema.String.annotate({ description: 'What the need is, in words.' }),
-  check: Schema.String.annotate({ description: 'The shell command whose exit 0 says the need is in place.' }),
-  fixes: Schema.optionalKey(Schema.Array(NeedFix).annotate({ description: 'The fixes that put the need in place.' })),
-  fills: Schema.optionalKey(
-    Schema.String.annotate({
-      description: "The name of a place's need whose fixes this one's come before, a git identity, say.",
-    }),
-  ),
-  scope: Schema.optionalKey(
-    Schema.Literals(NEED_SCOPES).annotate({
-      description: "Where it is checked and fixed: machine where left out, repository in each factory's repository.",
-    }),
-  ),
-});
-export type Need = typeof Need.Type;
 
 /** A thing a run of a workflow takes: declared in its WORKFLOW.md's `takes:`, handed by the node that starts the run. */
 export const WorkflowTake = Schema.Struct({

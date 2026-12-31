@@ -72,6 +72,16 @@ export const Empty: Story = {
   },
 };
 
+/** A step and a check of it, their workflow's name long. */
+const STEPS: SecretKeyStatus = {
+  ...TOKEN,
+  key: 'deploy',
+  usedBy: [
+    { kind: 'Step', name: 'publish-the-storefront/deploy-to-production', as: 'DEPLOY_TOKEN' },
+    { kind: 'Check', name: 'publish-the-storefront/deploy-to-production/answers-on-the-live-address', as: 'DEPLOY_TOKEN' },
+  ],
+};
+
 /** Two Secrets: a key set and unused, one set and used, and one awaited. */
 export const Kept: Story = {
   tags: ['network'],
@@ -93,6 +103,17 @@ export const Narrow: Story = {
       <SecretsCard {...args} />
     </div>
   ),
+};
+
+/** A key a step and its check are given, at a phone's width: their names wrap whole. */
+export const StepsNarrow: Story = {
+  tags: ['network'],
+  parameters: served(secret('hosting', [STEPS])),
+  render: Narrow.render!,
+  play: async ({ canvasElement }) => {
+    const users = await within(canvasElement).findByText(/answers-on-the-live-address as DEPLOY_TOKEN/);
+    await expect(users.scrollWidth).toBeLessThanOrEqual(users.clientWidth);
+  },
 };
 
 /** The question a removal asks: who uses what goes. Cancel stands first, and Remove takes the Secret off the card. */

@@ -3,10 +3,8 @@
  * rules, and read back by that digest: what a step's record names once its session holds others than its frozen step says
  * (`StepRecord.rulesHeld`).
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { frozenDir } from '../record/places.store.ts';
-import { workflowFilesDigest, type WorkflowFile } from './files.store.ts';
+import { workflowFilesDigest, workflowFilesOf, type WorkflowFile } from './files.store.ts';
 
 /** The one file of a frozen folder of rules. */
 const RULES_FILE = 'RULES.md';
@@ -28,7 +26,8 @@ export const rulesKept = (home: string, hex: string, known: readonly string[]) =
   const same = known.find((rules) => workflowFilesDigest(rulesFilesOf(rules)) === hex);
   if (same !== undefined) return same;
   try {
-    return fs.readFileSync(path.join(frozenDir(home, hex), RULES_FILE), 'utf8');
+    const kept = workflowFilesOf(frozenDir(home, hex)).find((file) => file.path === RULES_FILE);
+    return kept && Buffer.from(kept.bytes).toString('utf8');
   } catch {
     return undefined;
   }

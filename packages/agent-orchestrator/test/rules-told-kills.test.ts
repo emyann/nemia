@@ -64,7 +64,7 @@ const world = (deaf: boolean) => () => {
   }).pipe(
     Effect.provideService(StoreRoot, dir),
     Effect.provideService(FrozenDoor, frozen),
-    Effect.provide(clockAt({ now: Date.now() + 60_000 })),
+    Effect.provide(clockAt({ now: Date.parse('2100-01-01T00:00:00.000Z') })),
   );
   const passes = () => void Effect.runSync(Effect.andThen(pass, pass));
   return {

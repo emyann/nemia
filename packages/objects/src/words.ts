@@ -580,6 +580,7 @@ export const RUN_CAUSES = [
   'NotAllowed',
   'OutsideRun',
   'Busy',
+  'SecretAwaited',
 ] as const;
 
 /** One of `RUN_CAUSES`. */
@@ -1147,11 +1148,6 @@ export const CALLER_KINDS = ['user', 'agent'] as const;
 
 /** One of `CALLER_KINDS`. */
 export type CallerKind = (typeof CALLER_KINDS)[number];
-
-/**
- * Who a record says acted: a caller of the api, or a factory, which calls nothing and tells its own sessions that its rules changed.
- */
-export const ACTOR_KINDS = [...CALLER_KINDS, 'factory'] as const;
 
 /**
  * Who approved a proposal: a user outright (`person`, the word the record keeps, its `user` naming who), or an agent under a

@@ -553,6 +553,7 @@ async function specMarkup(spec: WorkflowStepSpec, build?: { unsaved: boolean; re
 
 const unset: WorkflowStepSpec = {
   kind: 'step',
+  env: null,
   harness: null,
   model: null,
   effort: null,

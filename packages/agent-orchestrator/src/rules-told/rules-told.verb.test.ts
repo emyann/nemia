@@ -37,7 +37,7 @@ let made = 0;
 /** The instant the passes read: past every session's start, unless a test says earlier. */
 const time = { now: 0 };
 beforeEach(() => {
-  time.now = Date.now() + 60_000;
+  time.now = Date.parse('2100-01-01T00:00:00.000Z');
 });
 
 /** A run of the steps `steps`, each with its frontmatter lines, in a factory of its own on `policy`, whose rules say `old`. */

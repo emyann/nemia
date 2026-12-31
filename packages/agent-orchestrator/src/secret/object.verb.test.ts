@@ -5,6 +5,8 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../../place/memory/index.ts';
@@ -63,4 +65,27 @@ test('a Secret removed while named answers who awaits it, and is awaited again; 
   assert.deepEqual((await run(unsetSecretKey('shop', 'alone', 'token'))).status.keys, []);
   for (const gone of [secretObject('shop', 'alone'), removeSecret('shop', 'alone'), unsetSecretKey('shop', 'github', 'token')])
     assert.equal(((await run(Effect.flip(gone as Effect.Effect<unknown, unknown, any>))) as { _tag: string })._tag, 'NotFound');
+});
+
+test('a step and a check of a workflow the factory offers use a key as a server does, and are named when it is removed', async () => {
+  plantFactory(ROOT, 'yard', JSON.stringify({ volumes: [] }));
+  const dir = path.join(ROOT, 'workflows', 'ship');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: Ships.\n---\n');
+  const ref = '{ valueFrom: { secretKeyRef: { name: hosting, key: deploy } } }';
+  fs.writeFileSync(
+    path.join(dir, 'send.md'),
+    `---\nkind: step\nplace: git\nenv: { STEP: ${ref} }\nchecks:\n  - name: live\n    run: "true"\n    env: { CHECK: ${ref} }\n---\nSend.\n`,
+  );
+  const usedBy = [
+    { kind: 'Step', name: 'ship/send', as: 'STEP' },
+    { kind: 'Check', name: 'ship/send/live', as: 'CHECK' },
+  ];
+  await run(setSecretKey({ factory: 'default', name: 'hosting', key: 'deploy', value: 'one' }, false));
+  const read = await run(secretObject('default', 'hosting'));
+  assert.deepEqual(
+    read.status.keys.map((k) => k.usedBy),
+    [usedBy],
+  );
+  assert.deepEqual((await run(removeSecret('default', 'hosting'))).awaited, [{ key: 'deploy', setAt: null, usedBy }]);
 });

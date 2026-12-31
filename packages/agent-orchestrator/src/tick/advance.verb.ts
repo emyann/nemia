@@ -32,6 +32,7 @@ import { assess, setupSteps, type Assessment } from './assess.ts';
 import { dutyLateMs } from '../duty/duty.verb.ts';
 import { setupWake } from '../setup/index.ts';
 import { installsAwaited, setUp, type Filed } from '../setup/setup.verb.ts';
+import { secretsReady } from './secrets-ready.verb.ts';
 import { serversReady } from './servers-ready.verb.ts';
 import type { FeedWords } from '../feed/index.ts';
 import { pauseAsksVoid } from '../retry/index.ts';
@@ -279,7 +280,7 @@ export const advancePass = Effect.fn('advancePass')(
       home,
     };
     const before = [ran.setup, ran.installs];
-    const set = yield* serversReady(f, yield* setUp(f, dueOf(next, assessed.check)));
+    const set = yield* secretsReady(f, yield* serversReady(f, yield* setUp(f, dueOf(next, assessed.check))));
     const { tried, rechecked } = yield* fileTries(f, set.tries);
     const looped = yield* fileRounds(f, set.rounds);
     const checked = yield* fileChecks(f, [...set.checks, ...rechecked]);

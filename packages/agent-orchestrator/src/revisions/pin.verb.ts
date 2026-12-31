@@ -62,6 +62,7 @@ import {
   type Pin,
 } from './revisions.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { secretsKeptIn } from '../secret/workflow-kept.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { firstPiece } from '../piece/piece.ts';
 
@@ -87,7 +88,8 @@ const workflowName = (dir: string) => path.basename(path.resolve(dir));
  *
  * Lenient where `nemia start` refuses: a folder whose factory no longer attaches the workflow, or whose rules file has stopped reading, is
  * loaded with what reads, since nothing is being started here — a run that has already frozen a workflow keeps it, and this is only read to
- * see whether the content moved. A folder that does not load at all fails, and its caller keeps the freeze.
+ * see whether the content moved. A folder that does not load at all fails, and its caller keeps the freeze; so does one that names a
+ * Secret where a branch may write it (`secretsKeptIn`), which `nemia start` refuses too.
  */
 const stepsNow = (
   home: string,
@@ -100,7 +102,8 @@ const stepsNow = (
       ? factoryFills(home, run.settings === undefined ? factory : { ...factory, settings: run.settings }, workflowName(run.workflowDir))
           .fills
       : undefined;
-    return yield* (yield* WorkflowDoor).workflows.read(WorkflowDir.read(run.workflowDir), places, fills);
+    const steps = yield* (yield* WorkflowDoor).workflows.read(WorkflowDir.read(run.workflowDir), places, fills);
+    return yield* secretsKeptIn(factory, run.workflowDir, steps);
   });
 
 /** The agents and skills `steps` name, each once, in the order the steps run. */

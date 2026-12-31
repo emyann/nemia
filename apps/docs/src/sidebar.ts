@@ -69,6 +69,7 @@ export const SIDEBAR = [
     items: [
       { label: 'Commands', link: '/docs/cli/' },
       { label: 'Workflow files', link: '/docs/workflow-files/' },
+      { label: 'Secrets', link: '/docs/secrets/' },
       { label: 'Agent files', link: '/docs/agent-files/' },
       { label: 'Skill sources', link: '/docs/skill-sources/' },
       { label: 'Factory file', link: '/docs/factory-file/' },

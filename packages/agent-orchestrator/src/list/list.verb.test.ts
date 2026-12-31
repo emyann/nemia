@@ -15,6 +15,8 @@ import { advanceRun, list, runWith, startRun } from '../runner.ts';
 import { standingSnapshot } from '../standing/standing.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import { main } from '../cli/main.ts';
+import { secretFiles } from '../secret/secret.store.ts';
+import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 
 const ROOT = scratch('wf-list-verb-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
@@ -40,4 +42,28 @@ test("a queued step's row says, in its note, the memory the runtime holds it bac
   );
   const note = listed.steps.find((s) => s.name === 'implement')?.note;
   for (const fact of ['memory', '2.5Gi', '1Gi']) assert.ok(note?.includes(fact), fact);
+});
+
+test("a step's row names the key of a Secret it waits for, until the key is set, with nothing written of the run", async () => {
+  const dir = path.join(ROOT, 'workflows', 'named');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+  const env = 'env: { TOKEN: { valueFrom: { secretKeyRef: { name: github, key: token } } } }';
+  fs.writeFileSync(path.join(dir, 'look.md'), `---\nkind: step\nplace: git\n${env}\n---\nLook.\n`);
+  const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
+  stage.place().world.repository(repo, { 'README.md': 'a repo\n' });
+  const run = await stage.runPlaced(startRun({ brief: 'look', repo, workflowDir: dir }));
+  const e = stage.board().e;
+  const noted = async () => {
+    const listed = await stage.runWith(
+      e,
+      Effect.flatMap(standingSnapshot(), (standing) => list(e, runRecord(ROOT, run.id), undefined, standing)),
+    );
+    return listed.steps.find((s) => s.name === 'look')?.message ?? '';
+  };
+  const before = JSON.stringify(runRecord(ROOT, run.id));
+  assert.ok((await noted()).includes(`nemia factory secret set ${DEFAULT_NAMESPACE} github token`), await noted());
+  secretFiles(ROOT).secrets.set(DEFAULT_NAMESPACE, 'github', 'token', 'one', new Date().toISOString());
+  assert.equal((await noted()).includes('Secret'), false);
+  assert.equal(JSON.stringify(runRecord(ROOT, run.id)), before);
 });

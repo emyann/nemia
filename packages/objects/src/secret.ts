@@ -32,16 +32,30 @@ export const EnvValue = Schema.Union([Schema.String, SecretValueFrom]).annotate(
 });
 export type EnvValue = typeof EnvValue.Type;
 
-/** The kinds of what names a key of a Secret (`SecretUser`): an MCP server the factory records or added from the library. */
-const SECRET_USER_KINDS = ['McpServer'] as const;
+/**
+ * The kinds of what names a key of a Secret (`SecretUser`): an MCP server the factory records or added from the library, a step of a
+ * workflow it offers, a command node among them, and one check of such a step.
+ */
+const SECRET_USER_KINDS = ['McpServer', 'Step', 'Check'] as const;
 
 /** What names a key of a Secret, and the variable it is given as. */
 export const SecretUser = Schema.Struct({
   kind: Schema.Literals(SECRET_USER_KINDS).annotate({ description: 'The kind of what names the key.' }),
-  name: Schema.String.annotate({ description: 'Its name.' }),
+  name: Schema.String.annotate({
+    description: "Its name: a server's, `<workflow>/<step>` for a step, `<workflow>/<step>/<check>` for a check.",
+  }),
   as: Schema.String.annotate({ description: 'The variable the value is given as.' }),
 }).annotate({ description: 'What names a key of a Secret, and the variable it is given as.' });
 export type SecretUser = typeof SecretUser.Type;
+
+/** The keys of Secrets something is given, each by its variable: what a page says of an `env:`, never a value. */
+export const NamedSecrets = Schema.Array(
+  Schema.Struct({
+    as: Schema.String.annotate({ description: 'The variable the value is given as.' }),
+    name: Schema.String.annotate({ description: "The Secret's name." }),
+    key: Schema.String.annotate({ description: 'The key of the Secret.' }),
+  }),
+);
 
 /** One key of a Secret: when its value was set, and who names it; never the value. */
 export const SecretKeyStatus = Schema.Struct({

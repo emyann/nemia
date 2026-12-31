@@ -6,7 +6,12 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
 import { BadRequest, Conflict, InternalError, Forbidden, Invalid, NotFound } from './api-errors.ts';
-import { ACTOR_KINDS } from './words.ts';
+import { CALLER_KINDS } from './words.ts';
+
+/**
+ * Who a record says acted: a caller of the api, or a factory, which calls nothing and tells its own sessions that its rules changed.
+ */
+export const ACTOR_KINDS = [...CALLER_KINDS, 'factory'] as const;
 
 /**
  * Who made a write, as the record keeps it: a user (`user`, the name its credential proves, with the token it presented as `token`;

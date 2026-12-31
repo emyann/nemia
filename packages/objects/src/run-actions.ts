@@ -15,6 +15,7 @@ import { Actor } from './token.ts';
 import { describedNumber } from './meta.ts';
 import { ChatSpeaker } from './nemia.ts';
 import { RunDrift } from './run.ts';
+import { SecretValueFrom } from './secret.ts';
 import { Answers, TakenBack } from './run-approve.ts';
 import { Paused } from './server-api.ts';
 import { ConditionReason } from './condition-form.ts';
@@ -860,6 +861,12 @@ export const RunExec = Schema.Struct({
     Schema.String.annotate({
       description:
         "The memory it asks of the machine, which it is admitted by: a Kubernetes quantity, such as 1Gi, no more than the daemon's WF_MEMORY_LIMIT. What a check asks where not given.",
+    }),
+  ),
+  env: Schema.optionalKey(
+    Schema.Record(Schema.String, SecretValueFrom).annotate({
+      description:
+        "The variables it is given from the Secrets of the run's factory, by name: the code it runs, which is the run's branch's, holds each value. A person alone names one. None where not given.",
     }),
   ),
 }).annotate({ identifier: 'RunExec' });

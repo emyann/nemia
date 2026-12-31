@@ -1,4 +1,5 @@
 /** The definitions a factory uses: workflows, agents, skills, templates, catalogs, plugins and models. */
+export { Need, NeedAsk, NeedFix } from './need.ts';
 export { LibraryAdd, LibraryAddList, LibraryAddSpec, LibraryAddStatus, LibraryAddWrite } from './library.ts';
 export { SkillUse, SkillUseList, SkillUseNamedBy, SkillUseSpec, SkillUseStatus } from './skill-use.ts';
 export { CardSkill, Origin, SkillCost, WriteMeta } from './definition.ts';
@@ -19,9 +20,6 @@ export {
   WorkflowFile,
   WorkflowList,
   WorkflowSpec,
-  Need,
-  NeedAsk,
-  NeedFix,
   WorkflowStatus,
   WorkflowNode,
   WorkflowNodeText,

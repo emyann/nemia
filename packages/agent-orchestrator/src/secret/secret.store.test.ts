@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { engineSecretOf, secretFiles, secretValueAt } from './secret.store.ts';
+import { engineSecretOf } from './reference.ts';
+import { secretFiles, secretValueAt } from './secret.store.ts';
 
 const AT = '2026-12-31T00:00:00.000Z';
 const home = () => scratch('wf-secret-store-');

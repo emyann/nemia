@@ -27,7 +27,7 @@ import { joinsMoved } from '../joined/joined.verb.ts';
 import { runEnded } from '../run-ending/run-ending.ts';
 import { passStanding, standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { dropInformed, Informer, informedJudgements, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';
-import { judgementOfRead, judgementsOf, type ProgramsHeld, sameJudgement } from '../summary/judgement.verb.ts';
+import { judgementOfRead, judgementsOf, type StandingsHeld, sameJudgement } from '../summary/judgement.verb.ts';
 import { type Judged, type Observed, runStatusesObserved } from '../run-status/run-status.verb.ts';
 import { advancePass, type Advanced } from './advance.verb.ts';
 import type { RunRead } from './told.verb.ts';
@@ -151,7 +151,7 @@ const informedBy = Effect.fnUntraced(function* (
   const home = yield* StoreRoot;
   const git = standingReader(yield* standingSnapshot());
   const listing = openRuns(ws);
-  const programs: ProgramsHeld = {};
+  const programs: StandingsHeld = {};
   const config = yield* StoreConfig;
   const read = yield* informerReadNow(
     e,
@@ -202,7 +202,7 @@ const judgedAlone = Effect.fnUntraced(function* (e: Engine, ws: WorkingSet, runs
   const home = yield* StoreRoot;
   const git = standingReader(yield* standingSnapshot());
   const listing = openRuns(ws);
-  const programs: ProgramsHeld = {};
+  const programs: StandingsHeld = {};
   const judged = new Map<string, Judged>();
   const rest: Run[] = [];
   for (const run of runs) {

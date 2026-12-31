@@ -24,8 +24,13 @@ import type { Beside, BesideMount } from '../../contracts/beside-mounts.contract
 import { besideMounts } from './beside/beside.ts';
 import type { SkillSource } from '../../contracts/session-home.contract.ts';
 import { expandedIn } from './session-start/spelled.ts';
+import { secretEnvOf } from '../secret/index.ts';
+import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 
 export type { HandedRunFolders } from '../../contracts/handed-folders.contract.ts';
+
+/** A task's secrets by the variable each is given as, the key left out for none. */
+const secretsOf = (secretEnv: Readonly<Record<string, string>>) => (Object.keys(secretEnv).length === 0 ? {} : { secretEnv });
 
 /**
  * The harness's arguments a step is filed with, which the engine carries to the runner unread (`HarnessArgs`), all from the workflow the
@@ -42,7 +47,8 @@ export type { HandedRunFolders } from '../../contracts/handed-folders.contract.t
  * needs besides itself (`t.beside`);
  * the MCP servers its sessions load, those its factory holds (`serversOf`), the step's files
  * directory and the run's copies of its workflow folder and its carried files, the run's labels and the try's session token in its
- * session's environment (`stepFilesEnv`) and named as the secret its token is (`secretEnv`), over the variables the step passes through
+ * session's environment (`stepFilesEnv`) and named as the secret its token is (`secretEnv`), beside each key of a Secret the step's `env:`
+ * names, over that line's plain variables, and over the variables the step passes through
  * to a harness that reads them from the task's
  * (`own.env`), never under them, and the harness's own arguments (`own`) last, a step's settings given its factory's harness
  * settings beneath its own (`ownWith`), and the pictures it is shown in its first message (`t.pictures`). Where the run froze a home and
@@ -61,7 +67,7 @@ export type { HandedRunFolders } from '../../contracts/handed-folders.contract.t
 export const filedConfig = <Own extends object>(
   step: StepSpec,
   steps: readonly StepSpec[],
-  run: Pick<Run, 'gates' | 'mounts' | 'volumes' | 'harnessSettings' | 'labels'> & Partial<Pick<Run, 'worked' | 'skillsOff'>>,
+  run: Pick<Run, 'gates' | 'mounts' | 'volumes' | 'harnessSettings' | 'labels' | 'factory'> & Partial<Pick<Run, 'worked' | 'skillsOff'>>,
   t: {
     model: string | undefined;
     budgetUsd: number | undefined;
@@ -116,6 +122,7 @@ export const filedConfig = <Own extends object>(
   });
   const owned = placed.own(ownWith(step, run.harnessSettings, t.own));
   const told = placed.mounts.map(mountOf);
+  const named = secretEnvOf(run.factory ?? DEFAULT_NAMESPACE, step.env);
   const { env: passedEnv, ...ownRest } = owned.own as typeof owned.own & { env?: Record<string, string> };
   return {
     model: t.model,
@@ -130,10 +137,11 @@ export const filedConfig = <Own extends object>(
     ...folderOf(step, t.harnessFolderFor),
     ...stepFilesEnv(step, t.runArtifacts, { workflowFiles: t.workflowFiles, carriedFiles: t.carriedFiles }, run.labels, {
       ...passedEnv,
+      ...named.env,
       ...placed.env,
       ...owned.env,
     }),
-    ...(t.sessionToken ? { secretEnv: { [SESSION_TOKEN]: SESSION_SECRET } } : {}),
+    ...secretsOf({ ...named.secretEnv, ...(t.sessionToken ? { [SESSION_TOKEN]: SESSION_SECRET } : {}) }),
     ...(t.pictures?.length ? { pictures: t.pictures.map((p) => ({ ...p })) } : {}),
     ...ownRest,
   };

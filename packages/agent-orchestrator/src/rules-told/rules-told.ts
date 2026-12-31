@@ -9,8 +9,8 @@ import type { RulesOwed } from '../../contracts/rules-owed.contract.ts';
 
 /**
  * The rules a session is to be told now, or null for none: those of its factory as they stand where it follows revisions, else those its
- * run took, unless the session holds them or its harness refused them for having no way in.
- * @param seen What the pass read of the step's session and of the rules it could be told.
+ * run took, unless the session holds them or its harness refused them for having no way in; from what
+ * the pass read of the session and of those rules.
  */
 export const rulesOwed: RulesOwed = ({ atWork, follows, file, frozen, held, refused }) => {
   if (!atWork) return null;

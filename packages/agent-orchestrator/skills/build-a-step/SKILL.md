@@ -64,6 +64,10 @@ The step is a node of the workflow's `spec.nodes`: its name, its `keys` and its 
 `nemia workflows keys` lists the keys. Set `agent`, `after` for what it waits on, and `gate: true` where a person decides. To add it to a
 workflow that exists, change the object you read and send it back whole, its `resourceVersion` kept.
 
+Where the step, a command node or a check needs a token, name it in that node's or that check's own `env`, never as a plain value:
+`env: { GITHUB_TOKEN: { valueFrom: { secretKeyRef: { name: github, key: token } } } }`. You never set the value: tell the person the command,
+`nemia factory secret set <factory> github token`. What names a key with no value waits.
+
 ## 6. Check
 
 Check each object before you show it: `nemia apply -f <file> --dry-run` runs every check of the write and writes nothing. A refusal names the

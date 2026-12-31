@@ -66,6 +66,7 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   now: number,
 ) {
   const home = yield* StoreRoot;
+  const door = yield* RunDoor;
   const git = standingReader(yield* standingSnapshot());
   const folders = folderReader(home);
   const observed = new Map<string, StatusDoc>();
@@ -97,8 +98,15 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
     const core = yield* runObjectCore(run, runReadingOf(steps), { said: SAID, listed: true });
     const over = runEnded(core.status.status);
     const told = telling({ id: run.id, ended: over, factory: run.factory });
-    const kept = { teardown: null, owes: owedBy(run.duties, over), holders: new Map(), told };
-    const answer = withDiskParts(core, diskPartsOf(run, home, yield* folders(run), true, kept));
+    const kept = {
+      teardown: null,
+      owes: owedBy(run.duties, over),
+      holders: new Map(),
+      told,
+      keeps: yield* door.products.keeps(RunId.read(run.id)),
+      products: new Map(),
+    };
+    const answer = withDiskParts(core, diskPartsOf(run, home, yield* folders(run), kept));
     const summary = summaryOf(one.judgement, home);
     asks.set(run.id, asksOfAPerson(summary));
     const { parts, growing } = framedPartsOf(summary, one.judgement, now);

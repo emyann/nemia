@@ -2011,22 +2011,24 @@ Its arguments:
 ## step
 
 ```text
-  nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--json]
+  nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--files-from <path>] [--files-limit <n>] [--json]
     what a step's try signed off with: its latest, or --try <n>; --include <parts>,
     comma-separated: tries (the default), artifacts (the tries, with the files
-    each handed on, counted alone otherwise), told (what the step was told, its brief
+    each handed on, counted alone otherwise), files (a page of what its files folder
+    holds, with its totals), told (what the step was told, its brief
     by layer and its task by part) and path (the path its task walked through the
     runtime's lifecycle); the other parts as YAML, --json: all as JSON;
     with either, --fields <names>, comma-separated: the closeout fields to answer,
     * for all, where a long one is left out otherwise; --body-from <n> and
-    --body-limit <n>: the characters of its body to answer;
+    --body-limit <n>: the characters of its body to answer; --files-from <path>
+    and --files-limit <n>: the page of its files, from the next the page before gave;
     --keys <names>, comma-separated: those keys of the answer alone, as
     tries.check or tries.closeout.summary, as YAML, or JSON with --json;
     a name --fields or --keys gives that the answer does not hold is refused,
     naming those it does, and each try says how much it asks of you (asked)
 ```
 
-Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked, its body a page at a time, and its files counted unless include names artifacts) or why that does not read, and a person's answer to it; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead, or the keys of it ?keys= names alone as a PartialAnswer.
+Reads a run's step, in the parts named by include (tries where none is): its tries, earliest first and the current one last, or the one try asked, each with its task, where it stands, its attempts, check, its closeout (its output narrowed to the fields asked, its body a page at a time, and its files counted unless include names artifacts) or why that does not read, and a person's answer to it; the files its files folder holds, a page at a time, with how many they are, what they weigh and how many are gone; what the step was told (its own body in the workflow, its brief by layer and its task by part); and the path its task walked through the runtime's lifecycle. Answers StepRead, or the keys of it ?keys= names alone as a PartialAnswer.
 
 Calls `GET /api/runs/:runId/steps/:step`.
 
@@ -2035,11 +2037,13 @@ Its arguments:
 - runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
 - step (<step> at a shell): The step's name.
 - try (--try at a shell): The try's number, from 1: its tries part holds that one try, and its path part is that try's; every try and the latest try's path where not given.
-- include (--include at a shell): The parts the read answers, comma-separated: tries, artifacts (the tries, each closeout with the files it handed on), told, path; tries where none is named, each closeout saying how many files it left out.
+- include (--include at a shell): The parts the read answers, comma-separated: tries, artifacts (the tries, each closeout with the files it handed on), files (a page of what its files folder holds), told, path; tries where none is named, each closeout saying how many files it left out.
 - keys (--keys at a shell): The keys of the answer to give alone, comma-separated, each a dotted path from its root, a list read through to each item: tries.check, tries.checks (a step with several), tries.closeout.artifacts. Each try answers beside them its number and what it asked of a person (asked), and a closeout read in part the fields it left out (outputLeftOut, missing). A key the answer does not hold is refused, naming those it does. It alone says which parts are read, include aside, and a closeout's output is whole unless fields names some. Every key of the parts asked where not given.
 - fields (--fields at a shell): The fields of the closeout's output to answer, comma-separated, * for every one, an empty one naming none; not given, the fields whose JSON is short. A name no closeout of the answer knows is refused, naming those they do, and so is any on a read that asks no tries.
 - bodyFrom (--body-from at a shell): The character the closeout body starts at; 0 where not given.
 - bodyLimit (--body-limit at a shell): How many characters of the closeout body to answer.
+- filesFrom (--files-from at a shell): The path the page of the step's files starts at, a file's own or the next the page before answered; the first file where not given.
+- filesLimit (--files-limit at a shell): How many of the step's files to answer: 100 where not given, and never more than 500.
 
 - On the port: Sends fields= where the call gives no fields: give it to ask otherwise.
 

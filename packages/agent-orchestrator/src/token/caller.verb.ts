@@ -9,6 +9,9 @@
 import { Clock, Effect } from 'effect';
 import { EngineService, asked } from '../runtime-client.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { StoreRoot } from '../config/root.store.ts';
+import type { ProposalCaller } from '../caller/index.ts';
+import { factoriesServed } from '../program/record.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { callerOf, tokenLife, tokenRunOf, tokenTaskOf, type CallerOf, type TokenNeed } from './token.ts';
 import { TokenDoor, standingOf, tokenDigest, type TokenFiled } from './token.store.ts';
@@ -43,8 +46,9 @@ const liveSession = Effect.fn('liveSession')(function* (record: TokenFiled) {
  * the user it signs in under its name, or refused `TokenExpired` once its expiry has passed; refused `UnknownToken`
  * where the store keeps no record of it, `UserTokenRequired` for a session's where
  * the route needs a standing one, `SessionEnded` where its session is no longer the live one, and otherwise its agent in its factory,
- * run and step (`callerOf`). Reads the store's root off the program (`StoreRoot`, through `TokenDoor`), the run off `RunDoor` and the
- * task off the engine (`EngineService`), each only where the judgement turns on it.
+ * run and step (`callerOf`); a program factories share, in none, is told with those it serves now, off the programs' record at each
+ * request, so one it no longer serves is out of its reach at once. Reads the store's root off the program (`StoreRoot`, through
+ * `TokenDoor`), the run off `RunDoor` and the task off the engine (`EngineService`), each only where the judgement turns on it.
  */
 export const sessionCaller = Effect.fn('sessionCaller')(function* (token: string | undefined, need: TokenNeed = 'none') {
   const now = yield* Clock.currentTimeMillis;
@@ -54,5 +58,9 @@ export const sessionCaller = Effect.fn('sessionCaller')(function* (token: string
   const standing = kept === null ? null : standingOf(kept);
   const record = standing !== null ? null : yield* door.tokens.read(token);
   const live = record === null || need === 'standing' ? false : yield* liveSession(record);
-  return callerOf(true, need, standing, record, live, now) satisfies CallerOf;
+  const caller: CallerOf = callerOf(true, need, standing, record, live, now);
+  if (caller.kind !== 'agent' || record === null || record.holds !== 'program' || record.factory !== null) return caller;
+  const home = yield* StoreRoot;
+  const serves = yield* Effect.sync(() => factoriesServed(home, record.task));
+  return { ...caller, shared: { task: record.task, serves } } satisfies ProposalCaller;
 });

@@ -118,7 +118,9 @@ for (const run of items)
       const at = checks.findIndex((check) => check.condition?.name === name);
       const was = checks[at]?.condition;
       if (!was || !due(step, checks, at)) continue;
-      const call = { factory: 'f', settings: given.settings, nemia, run, step, try: was.try, was, signal: new AbortController().signal };
+      const log = (line: string) => void process.stderr.write(`${line}\n`);
+      const { signal } = new AbortController();
+      const call = { factory: 'f', settings: given.settings, nemia, log, run, step, try: was.try, was, signal };
       try {
         const answer = await hook(call);
         if (!answer) continue;

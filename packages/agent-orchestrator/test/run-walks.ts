@@ -14,7 +14,7 @@
  */
 import { Effect } from 'effect';
 import type { DoorWalk } from './door-walks.ts';
-import { act, done } from './door-walks.ts';
+import { act, done, settled } from './door-walks.ts';
 import type { RunDoorShape } from '../src/runs/runs.store.ts';
 import { RunId } from '../src/record/record.model.ts';
 import type { PersonRequest, Run } from '../src/record/record.ts';
@@ -850,11 +850,66 @@ const RUNS: Record<string, Walk[]> = {
       says: false,
     },
   ],
-  'products.of': [
+  'products.standing': [
     {
-      name: 'a run whose files were not listed yet has no folder with a row',
-      walk: ({ door }) => (made(door, 'w-products-of'), act(door.products.of(idOf('w-products-of')))),
+      name: 'a run with no row has no folder',
+      walk: ({ door }) => settled(door.products.standing(idOf('w-products-never'))),
       says: [],
+    },
+  ],
+  'products.keeps': [
+    { name: 'a run with no row keeps no file', walk: ({ door }) => act(door.products.keeps(idOf('w-products-never'))), says: false },
+  ],
+  'products.page': [
+    {
+      name: 'a folder with no row has an empty page',
+      walk: ({ door }) => act(door.products.page(idOf('w-products-never'), 'make', '', 10)),
+      says: { items: [], next: null },
+    },
+  ],
+  'products.named': [
+    {
+      name: 'a path with no row is not known',
+      walk: ({ door }) => act(door.products.named(idOf('w-products-never'), 'make', ['a'])),
+      says: [],
+    },
+  ],
+  'products.top': [
+    {
+      name: 'a folder never there has no top',
+      walk: ({ door }) => settled(door.products.top(idOf('w-products-never'), 'make')),
+      says: undefined,
+    },
+  ],
+  'products.now': [
+    {
+      name: 'a run with no row has no folder to walk',
+      walk: ({ door }) => settled(door.products.now(idOf('w-products-never'), 'make', () => Effect.succeed([]))),
+      says: [],
+    },
+  ],
+  'products.namedNow': [
+    {
+      name: 'a file never there is not known',
+      walk: ({ door }) => settled(door.products.namedNow(idOf('w-products-never'), 'make', ['a'])),
+      says: [],
+    },
+  ],
+  'products.opened': [
+    {
+      name: 'a file never there is absent',
+      walk: ({ door }) =>
+        settled(
+          door.products.opened({ id: idOf('w-products-never'), step: 'make', path: 'a', told: () => Effect.succeed([]), listed: true }),
+        ),
+      says: { said: 'absent', bytes: null, from: 'rows' },
+    },
+  ],
+  'products.compared': [
+    {
+      name: 'nothing compared writes nothing',
+      walk: ({ door }) => act(door.products.compared(idOf('w-products-never'), 'make', [])),
+      says: undefined,
     },
   ],
   'runs.dropFiles': [

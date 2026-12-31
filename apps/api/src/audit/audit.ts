@@ -11,11 +11,12 @@
  */
 import { Cause, Effect, Exit } from 'effect';
 import type { MiddlewareHandler } from 'hono';
-import { auditRecorded } from 'agent-orchestrator';
+import { auditRecorded, callerActingIn, type ProposalCaller } from 'agent-orchestrator';
 import { DRY_RUN_ALL, READS_BY_POST, REQUEST_ATTRIBUTES, type ApiEndpointName } from 'objects';
 import type { AuditedOf } from '../../contracts/audited.contract.ts';
 import type { ApiEnv } from '../layer.ts';
 import { answered } from '../caller/caller.ts';
+import { grantRequestOf } from '../caller/grant.ts';
 import { endpointOf, endpointParams, type Endpoint } from '../objects/endpoints.ts';
 
 /**
@@ -77,6 +78,13 @@ async function bodyRead({ name, previewKey }: Endpoint, request: Request) {
 }
 
 /**
+ * The caller of a write as the record names it: as it acts in the factory the request names, as its judgement and its handler are given it
+ * (`callAsked`, objects/answer-bound.ts). No write names a run alone, so no run's factory is read.
+ */
+const callerRecorded = (endpoint: string, params: unknown, caller: ProposalCaller) =>
+  callerActingIn(caller, grantRequestOf(endpoint, params, {}, null)?.request.factory ?? null);
+
+/**
  * The middleware that records a write as it is answered: the request's endpoint, verb, the object its path names, who made it and the
  * status it was answered with, handed to the package (`auditRecorded`) after the rest of the request ran.
  * @param c The request's context, whose caller the gate put and whose runtime records.
@@ -97,17 +105,18 @@ export const writeAudited: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const received = Date.now();
   const { body, words, preview } = await bodyRead(endpoint, c.req.raw);
   if (preview) return next();
+  const params = endpointParams(endpoint, path);
   await next();
   const exit = await c.var.runtime.runPromiseExit(
     auditRecorded({
-      caller: c.var.presented === 'none' ? null : c.var.caller,
+      caller: c.var.presented === 'none' ? null : callerRecorded(endpoint.name, params, c.var.caller),
       received,
       path,
       verb: attributes.verb,
       endpoint: endpoint.name,
       resource: attributes.resource,
       subresource: attributes.subresource,
-      params: endpointParams(endpoint, path),
+      params,
       body,
       words,
       code: c.res.status,

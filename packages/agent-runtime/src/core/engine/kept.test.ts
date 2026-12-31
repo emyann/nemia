@@ -65,17 +65,22 @@ test('a store that offers no stamp has every journal read at each measure, and n
 
 test('a new process reads no journal the store put away with its summary, and says of each what its journal says', () => {
   const ran: Event[] = [FILED, { kind: 'starting', at, attempt: 1 }, { kind: 'settled', at, outcome: 'stopped', nativeId: 's-1' }];
-  const { ops, read } = storeOf(new Map(['away', 'appended', 'odd', 'whole'].map((id) => [id, ran])));
+  const { ops, read } = storeOf(new Map(['away', 'appended', 'odd', 'former', 'whole'].map((id) => [id, ran])));
   const summary = JSON.stringify(journalSummaryOf(ran));
   const summaries = new Map([
     ['away', { stamp: '3', summary }],
     ['appended', { stamp: '2', summary }],
     ['odd', { stamp: '3', summary: '{"refs":0}' }],
+    ['former', { stamp: '3', summary: JSON.stringify({ refs: [], harness: 'claude', attempts: [{ n: 1, nativeId: 's-1' }] }) }],
   ]);
   const putAway = { ...ops, summaries: Effect.succeed(summaries) };
   const known: JournalsRead = new Map();
   const first = Effect.runSync(journalsKept(putAway, known));
-  assert.deepEqual(read.splice(0), ['appended', 'odd', 'whole'], 'one at another stamp, or that does not decode, is read');
+  assert.deepEqual(
+    read.splice(0),
+    ['appended', 'odd', 'former', 'whole'],
+    'one at another stamp, or kept before it said what its task continued, is read',
+  );
   assert.deepEqual(first, Effect.runSync(journalsKept(ops)), 'the answer is the one read from the journals');
   assert.deepEqual(first[0]?.attempts, [{ n: 1, nativeId: 's-1' }]);
   read.splice(0);

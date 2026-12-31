@@ -62,6 +62,8 @@ const ENGINE_VERBS = {
   sweep: { phase: 'journals', changes: 'none' },
   removeBody: { phase: 'act', changes: 'none' },
   forget: { phase: 'act', changes: listed },
+  removeRecords: { phase: 'act', changes: listed },
+  strayRecords: { changes: 'none' },
   kept: { phase: 'journals', changes: 'none' },
   compact: { changes: 'all' },
   feed: { phase: 'journals', changes: 'none' },

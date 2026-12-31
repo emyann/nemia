@@ -5,8 +5,9 @@
  * own. Where that router stands is written on the story's wrapper (`data-at`), and how many times it moved (`data-moves`). A story's
  * parameters say `at`, the address it opens on, and `scrollMark: false`, for a story nothing marks the scrolls of.
  *
- * A page body's queries resolve against a query client made once for each story, retrying nothing, so a refused read is said at once;
- * its requests are answered by MSW (`mswLoader`) from the handlers a story names in `parameters.msw`, over fixtures typed by `objects`
+ * A page body's queries resolve against a query client made once for each story, which waits before no
+ * retry (`clientOfAStory`, `stage.tsx`), so a refused read is said at once; its requests are answered by
+ * MSW (`mswLoader`) from the handlers a story names in `parameters.msw`, over fixtures typed by `objects`
  * (`.storybook/fixtures/`). A request none of them answers, to the api or to another origin, never leaves the browser: it is answered
  * with a network error and the story fails after it is drawn, naming it (`strayHandler`, `straysSaid`, `network.ts`). Every story is
  * held to axe in the accessibility addon as `error`, so a violation fails `npm run stories`; a story that fails it today has its a11y

@@ -47,7 +47,7 @@ export const worktreeCut = (t: TestContext, leaf: string, cloned?: (repo: string
   cloned?.(repo);
   const workspace = path.join(root, 'worktrees', 'r-1', leaf);
   const made = heard(place.askNow('make', { repo, at: workspace, run: 'r-1', leaf, from: gitWorld.head(repo), also: [] }));
-  const { beside } = heard(place.askNow('beside', { workspace }));
+  const { beside } = heard(place.askNow('beside', { workspace, run: 'r-1' }));
   return { root, origin, repo, workspace, branch: made.branch, beside };
 };
 

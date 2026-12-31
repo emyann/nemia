@@ -18,8 +18,11 @@ const PRODUCTS_EVERY = '1 minute' satisfies Duration.Input;
 /** The most runs one pass lists: one with nothing due costs no place. */
 export const RUNS_A_PASS = 8;
 
-/** What a task's closeout told the runtime of its artifacts (`Told`), off its journal, which holds the names the run did not find. */
-const toldTo = (e: Engine) => (task: string) =>
+/**
+ * What a task's closeout told the runtime of its artifacts (`Told`), off its journal, which holds the names the run did not find.
+ * @param e The engine whose journals are read.
+ */
+export const toldTo = (e: Engine) => (task: string) =>
   asked('view', e.view(task)).pipe(
     Effect.map((view) => {
       const closeout = view.state.attempts.at(-1)?.closeout as { readonly artifacts?: unknown } | null | undefined;

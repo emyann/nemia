@@ -60,6 +60,7 @@ export const ROOTS = [
   'packages/objects/src',
   'packages/sdk/src/asks.ts',
   'packages/sdk/src/events.ts',
+  'packages/sdk/src/serving.ts',
   'packages/ui/src/facts',
   'apps/api/src/audit/audit.ts',
   'apps/api/src/board/board.ts',

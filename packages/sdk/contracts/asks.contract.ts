@@ -8,7 +8,7 @@
  * Every time is in whole milliseconds.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { RunConditionWrite } from 'objects';
+import type { RunConditionWrite, StepReason } from 'objects';
 
 /** How long a question that was answered Unknown, or a duty answered False, waits before it is asked again. */
 const BACKSTOP_MS = 30_000;
@@ -52,11 +52,29 @@ const revisited = (q: Question) => decided(q) && q.revisit;
 /** Something is left to ask: an answer the run waits on, or a decided one the program looks at again. */
 const open = (q: Question) => (q.asked && !decided(q)) || revisited(q);
 
+/** How a step stands to its try's checks: it waits on them, one of them refused the try, or neither. */
+export type OnChecks = 'waits' | 'refused' | 'neither';
+
+const onChecksSpec = spec<(reason: StepReason) => OnChecks>({
+  ensures: {
+    aWaitIsOneHoweverLongItLasts: {
+      description:
+        'A step waits on its checks while it is Checking, and still once a condition was left Unknown so long that it is said to await a person (AwaitingCondition)',
+      condition: ({ input: [reason], output }) => (output === 'waits') === (reason === 'Checking' || reason === 'AwaitingCondition'),
+    },
+    aRefusedTryIsToldFromAWait: {
+      description: 'A step whose checks refused its try is said refused, and no other step is',
+      condition: ({ input: [reason], output }) => (output === 'refused') === (reason === 'CheckFailed'),
+    },
+  },
+});
+export type OnChecksOf = Implementation<typeof onChecksSpec>;
+
 const reachedSpec = spec<(checking: boolean, ahead: readonly boolean[]) => boolean>({
   ensures: {
     reachedOnceTheChecksAheadPassed: {
       description:
-        'A step has reached a condition exactly where it is checking its try and every check listed before it passed on that try',
+        'A step has reached a condition exactly where it waits on the checks of its try and every check listed before it passed on that try',
       condition: ({ input: [checking, ahead], output }) => output === (checking && ahead.every((passed) => passed)),
     },
   },

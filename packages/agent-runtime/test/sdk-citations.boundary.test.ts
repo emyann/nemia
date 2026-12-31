@@ -62,6 +62,7 @@ const CLAIMS: Record<string, string> = {
   '7066': 'startup_failure_reason',
   '7380-7382': 'consumer_terms_accept_on_web',
   '7434': 'permissionMode',
+  '8527': 'cleanupPeriodDays',
   '11125': 'autoCompactWindow',
   '11336': 'claudeMdExcludes',
 };

@@ -90,16 +90,19 @@ The build runs your file to read what it declares, so do no work at its top leve
 | --- | --- | --- |
 | `factory` | every hook | the factory's name |
 | `settings` | every hook | the settings you named, typed, and read for this call |
+| `stateDirectory` | every hook | a folder of the program's own for this factory, kept across a restart and an upgrade |
+| `log` | every hook | prints a line of the program's log |
 | `nemia` | every hook | calls of Nemia, below |
-| `signal` | every hook | aborted when the program is stopped; it has 5 seconds to end |
+| `signal` | every hook | aborted when the program is stopped, with 5 seconds to end, or no longer serves the factory |
 | `event` | `on` | `id`, `name`, `at`, `run`, `message` and `labels`, with `workflow`, `step` and `try` where the event has them |
 | `run` | `condition`, `duty` | the run as it stands |
 | `step` | `condition` | the step that waits |
 | `try` | `condition`, `duty` | the try of the step, or the asking of the duty |
 | `was` | `condition`, `duty` | what is written already |
 
-A setting's new value is seen by the next call, not by one already at work. Nemia also starts a factory's programs again when one of its
-settings changes, so expect a hook at work to be stopped, and called again.
+A setting's new value is seen by the next call, not by one already at work. Unless the program is
+[shared](#share-it-between-factories), Nemia also starts it again when one of the factory's settings changes, so expect a hook at work to
+be stopped, and called again.
 
 `nemia` has four calls. Each needs a [role](#give-it-a-role) that allows it.
 
@@ -131,6 +134,23 @@ behind it are not held. The events of one run come in their order, but one that 
 
 **No old event is replayed.** A new program starts from now. If its place is lost, or too old to resume from, it starts from now too, and the
 log says which span was skipped.
+
+## Share it between factories
+
+Each factory runs its own copy of a program. Say `shared: true`, and one process serves every factory that has the same program:
+
+```ts
+const teller = program({ name: 'teller', description: 'Posts each failed run to a channel.', shared: true });
+```
+
+Your hooks don't change. Each call is for one factory: its settings, its `stateDirectory`, its `log` and its access. A factory joins or
+leaves while the program runs, and a slow or failing hook of one holds up no other.
+
+- **Same** means the same `program.yaml` and the same carried files. A factory whose files differ runs its own until they match again.
+- Keep nothing in a variable that one factory's call sets and another's reads. Key it by `factory`, or write it in `stateDirectory`.
+- Print with `log`. A line you print another way, as with `console.log`, shows in the log of every factory.
+- A crash of the process stops it for all of them, until Nemia starts it again.
+- When the program leaves a factory, `signal` is aborted and its calls there are refused.
 
 ## Give it a role
 

@@ -291,7 +291,10 @@ asks `forget` of every task its record names, and the tick asks again for one th
 What all of it takes on the disk is the runtime's to say, by task (`kept`, `agent-runtime/src/service/kept.ts`): the harness it was
 filed on, a task's journal, the bodies it is first to name, its sessions' output kept whole, its harness's other files, and the harness's own record of each session its journal names by id, never one
 found by its folder, where a person's own sessions live too. Which factory a task is of, and which output is a check's, are the orchestrator's (`withKept`,
-`src/disk/disk.ts`; `keptOf`, `src/disk/disk.verb.ts`). `forget` leaves a harness's record: once its task is forgotten no journal names it, and it is counted for no task.
+`src/disk/disk.ts`; `keptOf`, `src/disk/disk.verb.ts`). `forget` leaves a harness's record unless asked for it: once its task is forgotten no journal names it, and it is counted for no task.
+What a harness recorded of a session is removed by the runtime alone (`removeRecords`, `forget` with `records`, `strayRecords`,
+`agent-runtime/src/service/records.ts`), only from the harness folders a caller handed and the runtime's own, never from the machine user's;
+which finished tasks' records go, and when, is the caller's.
 
 **Logs and traces**: each layer logs and spans in its own words — the runtime its task, kind and attempt (`appendFields` in
 `agent-runtime/src/core/engine/journal.ts`), the orchestrator its run and step (`advancePass`, `forStep`); each spans the work it does, never an item it looks at and skips, which it
@@ -494,7 +497,7 @@ newest first by their own `continue` token. **Known limit:** a finished run's st
 that run (its record, a marker or an ask moves, or it is reconciled again), never because the world around it moved. What a person
 sees because of it: a finished run shows its old `to decide` in a list until something names it, for example after its branch is merged
 by hand or deleted outside Nemia, and a run's own page, which is judged when read, may say otherwise for that time. The board
-reads the object, each step's tries, their files with them, and told at `…/steps/:step?include=tries,artifacts` and `…/steps/:step?include=told`, keyed by the step's stamp so a step
+reads the object, each step's tries, their files with them, and told at `…/steps/:step?include=tries,artifacts` and `…/steps/:step?include=told`, and every file a step left at `…/steps/:step?include=files`, a page at a time, keyed by the step's stamp so a step
 reads again only when it moved, and the lines once at `GET /api/runs/:runId/record?include=lines`; the api's tests
 read the same. A run's and a step's read narrow by `?keys=`, dotted keys of the answer (`tries.checks`), answered as a
 `PartialAnswer` with those alone; a step's read counts the files its closeouts handed on (`artifactsLeftOut`) and lists them only where
@@ -644,7 +647,7 @@ Any other loop is a **sweep**: it keeps the machine or the store in order and ow
 | --- | --- | --- | --- | --- | --- | --- |
 | run | Runs and approved Proposals | each run's row (its record and its observed status), a proposal's phase | each write that names a run (its record, an ask, a marker), one run's key; any other write, the step across runs; the runtime's feed, the runs of the tasks that moved; and again after a second when a step moved something | every run not finished, every 30 s (`RUN_BACKSTOP`); the runs a hold, an assignee or a wait keeps from rest, at the daemon's interval (`nemia up [ms]`) | `src/controller/run.verb.ts` | `tickStep` (`src/tick/tick.verb.ts`: `reconciled` for the runs, `storeStep` for what crosses them), `withProposalsPass` (`src/apply/pass.verb.ts`) |
 | factory | Factories made from a template | base, tree and status: `observedGeneration`, conditions `Applied` and `ConflictsPending` | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/factory.verb.ts` | `reconcileOnce` (`src/factory/applied/applied.verb.ts`) |
-| program | Programs a factory's template declares | the task filed for each, and its record `programs.json`, which a Program's phase (`Pending`, `Waiting`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
+| program | Programs a factory's template declares | the task filed for each, or for the factories that share it, whom that task serves (`factories.json`), and its record `programs.json`, which a Program's phase (`Pending`, `Waiting`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
 | nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, the `role_bindings` and `cluster_role_bindings` tables, the `subscriptions` table | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
 | subscription | Subscriptions | each one's delivery cursor and the words said to its task | the `subscriptions` table | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
 
@@ -771,7 +774,8 @@ name is checked as `CardName.OnCreate` checks it, its text read as a card by `pa
 its invariants — a name taken is `Conflict` (a create refused `exists`, so `nemia inbox add` draws another), a card written back that is not there
 `NotFound`, and a try is decoded through the model's `MissedStart`. The inbox's verbs (`src/inbox/inbox.store.ts`, `inbox.verb.ts`) are
 programs that yield it, and its handlers yield the `StoreRoot` their program is given; the files of a store from before the keyspace, `inbox/<name>.md` and
-`queue/<name>.json`, are imported once by the kind's import (`CARD_FILES`) and moved under `<root>/imported/`. A step that reads
+`queue/<name>.json`, are imported once by the kind's import (`CARD_FILES`) and moved under `<root>/imported/`. A card is listed from its
+row, whether its file is in `inbox/` or not; an entry there that is no card file, a link included, is left and said in the log. A step that reads
 the inbox (`reads: [inbox]`) is handed a view of the cards rendered into `runs/<id>/inbox` when it is filed (`cardsViewed`). The run
 store holds no inbox.
 
@@ -980,7 +984,8 @@ question of that request takes that answer (`lookedOnce`, `apps/api/src/layer.ts
 only while one `stat` of the path still marks what was read, and never on a mark younger than two seconds, so an edit by hand shows on the
 next request, one of the same size within the same tick included (`contracts/kept-file.contract.ts`). What is **builtin**, coming with the running
 code (its skills, workflows, servers and templates), is read once for the life of the process, since an upgrade starts another. A write, a
-daemon's pass and the CLI open no look and read the disk itself, but for what is builtin. `WF_VERIFY_REST` reads each kept answer afresh too, and refuses one that differs.
+daemon's pass and the CLI open no look and read the disk itself, but for what is builtin. An import of a kind's files that a GET finds due
+(`kindKeyspace`) is a write, and reads the disk itself too: only the question of whether it is due goes through the look. `WF_VERIFY_REST` reads each kept answer afresh too, and refuses one that differs.
 
 ## The rules
 

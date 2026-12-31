@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { grantAnswered, StoreRoot, type ProposalCaller } from 'agent-orchestrator';
 import { Effect } from 'effect';
-import { grantCallerOf, grantRequestOf, runNamedAlone } from './grant.ts';
+import { grantCallerOf, grantRequestOf, runNamedAlone, ungrantedWords } from './grant.ts';
 import { ASKED_ENDPOINTS } from './reviewed.ts';
 
 const SESSION: ProposalCaller = {
@@ -62,6 +62,17 @@ test('only the reads of a run named alone are judged in that run’s factory, an
   assert.deepEqual([...new Set(named.map(({ method }) => method))], ['GET']);
   assert.equal(grantRequestOf('runs.get', { namespace: 'acme', name: 'r-1' }, {}, 'other')?.request.factory, 'acme');
   assert.equal(grantRequestOf('factories.get', { name: 'acme' }, {}, 'other')?.request.factory, 'acme');
+});
+
+test('a refusal offers a RoleBinding to a caller one can hold, and to a shared program where it does not serve what does hold it', () => {
+  const request = grantRequestOf('cards.create', { namespace: 'yard' }, {}, null)?.request ?? assert.fail('a card is written in a factory');
+  const said = (factory: string | null) => {
+    const who = { kind: 'subject', holds: 'program', name: 'land', factory, run: null, step: null, workflow: null } as const;
+    const words = ungrantedWords('POST /api/namespaces/yard/cards', request, 'card add', who, null, true);
+    return ['nemia propose', 'nemia apply -f', 'ClusterRoleBinding'].map((one) => words.includes(one));
+  };
+  assert.deepEqual(said('mill'), [true, false, false]);
+  assert.deepEqual(said(null), [false, true, true]);
 });
 
 test('a retry is the runs resource, its retry sub-resource and the run as its name; the caller is read as the subject its token was minted for', () => {

@@ -106,6 +106,7 @@ function renderedProgram(name: string, spec: Spec, file: string) {
   const program = {
     run,
     writes: Array.isArray(spec.writes) ? spec.writes.map(String) : [],
+    ...(spec.shared === true ? { shared: true } : {}),
     ...(states === undefined ? {} : { states }),
     ...(heard.listens.length ? { listens: heard.listens } : {}),
     ...(taken.length ? { duties: taken } : {}),

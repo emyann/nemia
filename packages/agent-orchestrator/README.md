@@ -2040,7 +2040,7 @@ gated ship runs the line whole on the merged tree.
 | `waiting on r-xyz` | not filed: the run was started `--after` a run that has not succeeded, by hand or as a card of `wf start <folder>` — `(cancelled)`, `(failed)` or `(no such run)` beside one that will not without a person ([below](#a-run-that-waits-on-a-run-wf-start---after)) | — |
 | `waiting for a run slot (2 of 2 in flight)` | not filed: `WF_MAX_RUNS` runs are in flight, and the tick files this run's roots once one settles, oldest held first ([below](#how-much-runs-at-once-wf_max_concurrent-and-wf_max_runs)) | — |
 | the engine's phase: `working`, `needs-human` — and, beside a `needs-human`, what its harness says it waits for: `needs-human: waiting for a permission prompt` | still going — `needs-human` with no closeout is a session its harness blocked, which `wf retry` takes ([below](#trying-again-retries-and-wf-retry)) | waits |
-| `unsigned` | it ended without the closeout it was asked for — its session went quiet, or its harness said `done`, and the engine recorded no statement (`closedOut: false`; a journal from before stage 4a says `failed`, `unsigned`, which the engine reads back as `former: 'unsigned'`, and one from before 2026-09-19 may say `succeeded`) — or without a field its `output:` declares, or its closeout named a file the run does not have | **never runs** — the run nudges it once a round first, below |
+| `unsigned` | it ended without the closeout it was asked for — its session went quiet, or its harness said `done`, and the engine recorded no statement (`closedOut: false`; a journal from before stage 4a says `failed`, `unsigned`, which the engine reads back as `former: 'unsigned'`, and one from before 2026-09-19 may say `succeeded`) — or without a field its `output:` declares, or its closeout named a file the run does not have, or the run's place refused to commit what it left, as on a branch that is not the run's (its note says what to do, and the next pass asks again) | **never runs** — the run nudges it once a round first, below |
 | `succeeded · BLOCKED` | it signed off `blocked` | **never runs** |
 | `checking` | signed off; its check is due or running. The api says which beside it (`RunStepStatus.checking`): `command`, a check's command runs on this machine; `start`, one has yet to start; `condition`, all that is left is a condition another writes | waits |
 | `verified ✓` | its check exited 0 | is filed |
@@ -2957,6 +2957,7 @@ metadata:
   name: ci-writer
 spec:
   run: node "$WF_CARRIED_FILES/ci-writer.ts"
+  shared: true
   writes: [ci-green, preview-ready, preview-gone]
   states:
     ci-green: [Queued, Running, Passed, Failed]
@@ -2973,17 +2974,35 @@ spec:
   settings: [region]
 ```
 
-- **The daemon keeps each program running per factory** (`programController`, `src/controller/program.verb.ts`; its beat `programsOnce` is in `src/program/program.verb.ts`): one task of the `program` harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, so a program never waits behind another or takes a slot a fix or script condition waits for; its memory is still counted), long-lived (`restartPolicy: 'Always'`), run in the factory's tree with `WF_CARRIED_FILES`, `WF_FACTORY`, `NEMIA_SERVER` (the url of the api ticking the store, off the lease, where one does: the controller starts after the api's url is on it, and a daemon with no api files programs without it) and its own session
+- **The daemon keeps each program running for its factory** (`programController`, `src/controller/program.verb.ts`; its beat `programsOnce` is in `src/program/program.verb.ts`): one task of the `program` harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, so a program never waits behind another or takes a slot a fix or script condition waits for; its memory is still counted), long-lived (`restartPolicy: 'Always'`), run in the factory's tree with `WF_CARRIED_FILES`, `WF_FACTORY`, `NEMIA_SERVER` (the url of the api ticking the store, off the lease, where one does: the controller starts after the api's url is on it, and a daemon with no api files programs without it) and its own session
   token, which writes through the api as any token holder does. Its task asks the memory a program holds at rest, a request of 128Mi
   and no limit of its own (`PROGRAM_RESOURCES`), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`),
   is filed at `PROGRAM_PRIORITY`, above every check and step and below a person's turn, so no step waiting for memory keeps out the program it waits on,
   and it runs under the engine's default limit (`WF_MEMORY_LIMIT`), as a session does, or bare on a host with none: what a program
-  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the task's id holds a digest of everything it is filed with (its harness, its ask, its brief, its folder, its command, its environment and the secrets it is named; `programTaskId`), with the conditions it writes, the events it listens to and the factory's generation, so a daemon that files a program another way stops each task filed the old way, and files it again on the beat that finds the old one settled (its `successor`, in `programsDue`), so no two processes of one program run side by side, and each filing or stop wakes the engine at once (`ENGINE_MOVED`), which keeps the gap about a second on an idle store; a beat after it, or a daemon restarted, files nothing twice. The record of what is filed (`programs.json`) is written whole, so a daemon killed while it writes forgets none. A reader that files nothing (a program's status, a waiting step's writer, an api started with `--no-tick` beside the daemon) finds the task under the id the controller's record holds for that factory and program (`filedIdOf`), never one it works out from its own process's environment. A carried file's content is not read into it: a change of the factory's carried files comes with a new generation. The runtime restarts a program whose process ends, with its back-off;
+  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the task's id holds a digest of everything it is filed with (its harness, its ask, its brief, its folder, its command, its environment and the secrets it is named; `programTaskId`), with the conditions it writes, the events it listens to and the factory's generation, so a daemon that files a program another way stops each task filed the old way, and files it again on the beat that finds the old one settled (a factory's claim on a program is held by its old task until that ends, `programsDue`), so no two processes of one program run side by side, and each filing or stop wakes the engine at once (`ENGINE_MOVED`), which keeps the gap about a second on an idle store; a beat after it, or a daemon restarted, files nothing twice. The record of what is filed (`programs.json`: each task with the factories it serves and those it was told to leave) is written whole, so a daemon killed while it writes forgets none. A reader that files nothing (a program's status, a waiting step's writer, an api started with `--no-tick` beside the daemon) finds the task under the id the controller's record holds for that factory and program (`programStandAt`), never one it works out from its own process's environment. A carried file's content is not read into it: a change of the factory's carried files comes with a new generation. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
-  `contracts/programs-due.contract.ts`), so a factory taken away stops its programs. A program stopped that way and declared again under
+  `contracts/programs-kept.contract.ts`), so a factory taken away stops its programs. A program stopped that way and declared again under
   the same id (a downgrade and the upgrade back, a factory removed and restored) is filed again, its stopped task forgotten first, with what
   that task printed; one the runtime settled with no stop asked (its spawn refused) stays `Down` until its declaration changes, and a
   daemon restarted does not bring it back.
+- **A program that says `shared: true` runs once for every factory whose program is the same**: its declaration (`program.yaml`) and its
+  factory's carried files, by their digests (`sharedTaskId`), and never the factory's generation, so a new setting or a new workflow starts
+  nothing again. Its task runs from a copy of those files in a folder of its own, `<store>/programs/<task>/`, named to it as
+  `RUNTIME_DIRECTORY` (`src/program/serving.store.ts`) in place of `WF_FACTORY` and `STATE_DIRECTORY`. There the controller writes
+  `factories.json`, the factories to serve, each with its state folder, numbered at each change (`generation`); and the program writes
+  `serving.json`, those it works for and the last number it read (`observedGeneration`), a factory it left named until its last hook has
+  ended. A factory joins and leaves while the program runs, the others undisturbed. One whose files come to differ is served by another task,
+  filed or told only once the first says it left (`stillLeaving`), so two processes never write one state folder, and joins again when they
+  match. The last factory to leave stops it, and its folder is removed. A factory whose carried files do not read runs its own, with a
+  warning in the daemon's log. One whose state folder cannot be made is left out alone, neither recorded nor told, its program `Waiting`
+  and the daemon's log saying why, until a beat finds the folder right (`stateReady`). `contracts/programs-kept.contract.ts` proves who serves whom, and `test/program-state-kills.test.ts`
+  searches the kills and the orders.
+- **A shared program's token is in no factory, and each request acts in the one it names** (`programActsIn`, `src/program/acts.ts`): its
+  roles there are that factory's bindings for the program, and what it writes is that factory's program's write. In a factory it does not
+  serve it is refused whatever a binding says, and in one it left at once, an open watch of it ended; the record the controller keeps is
+  read at each request. A call in no factory needs a store-wide role, under the strictest access of the factories it serves. A failure of
+  the process is every factory's: each one's settings page reads the same `Down`. Its log is one: a line opened with `[factory/<name>] `
+  shows in that factory's log alone, any other line in each one's (`lineShownIn`).
 - **A program is a kind with a status**, served in its factory's namespace (`GET /api/namespaces/<factory>/programs`, `programList`,
   `programObject`): its phase (`Pending`, `Waiting` with why the runtime has not admitted it, `Running`, `Down`), the times the runtime started it again and since when, read off the engine's
   task (`programStatus`), and, where it is `Down`, what to type. The factory's settings page draws a row of it. A step that waits on a
@@ -3006,10 +3025,10 @@ spec:
 - **A program may name the settings it reads as it runs**, in `settings:`, each one the template declares or a problem of the check
   (`programRefusals`, `src/template/programs.ts`). The factory's settings list it as a reader of each, beside those whose text is filled
   with one (`readersOf`). It is a declaration alone: a program reads the values through the api, and neither the
-  task's digest nor `factory.json` holds the list. A setting that changes still files the factory's programs again, as every change of its
-  spec does (its generation, in `programTaskId`).
+  task's digest nor `factory.json` holds the list. A setting that changes still files the factory's own programs again, as every change of
+  its spec does (its generation, in `programTaskId`), and never a shared one.
 - **A program has a folder of its own**, `<store>/factories/<factory>/state/<program>`, 0700, named to it as `STATE_DIRECTORY`, systemd's
-  name (`src/program/state.store.ts`): made before its task is filed, kept across its restarts, a daemon's and an upgrade, carried to the
+  name, or, for a shared program, beside each factory in `factories.json` (`src/program/state.store.ts`): made before its task is filed, kept across its restarts, a daemon's and an upgrade, carried to the
   new name where a version declares the program renamed (the renames are written down before the tree changes, so an upgrade cut short is
   ended before the renamed program is filed: `programStateFollowing`), and removed only with the factory's folder. A move leaves it on the source. At
   a declared rename alone, the process under the old name may run a few seconds beside the one under the new.
@@ -3170,14 +3189,14 @@ it files the step.
 - **`nemia decide` lists the files a step that waits on you named**, and `nemia step` those of each try: each path with its sentence and
   its before under it (*Why a file is handed on, and its before*).
 - **A file named by its path from the workspace is served as one in the directory is**, at `…/steps/:step/files/:file`, its path from the
-  directory encoded whole, once the run holds its copy; pruned, or never collected, it is read as its path alone.
+  directory encoded whole, once the run holds its copy; never collected, it is read as its path alone.
 
 **Each file a step leaves there has a row.** Such a file is a *product*: any regular file at any depth of the folder, named in the closeout or
 not, but what the run writes there itself (`closeout.json`, and `given/` and `checks/` at its top) and links. The daemon lists a folder
 (`productSweep`, `src/store-files/products.verb.ts`) once its step has signed off, again as its session and each of its checks ends, and after
 `nemia prune --artifacts`; the folder of a node that files no task, each time the run is over; a run from before the rows is listed the same way, a few runs a pass. A folder with no `listed_at` was not
-listed yet, which is not the same as an empty one. The rows are `products`, under a row of `product_folders` for each folder, read by the
-Run door's `products.of`, and a listing that changed something is announced once, under its run. Each row has a state: `kept`, `removed`
+listed yet, which is not the same as an empty one. The rows are `products`, under a row of `product_folders` for each folder, and what
+they come to is counted over them at each read of the run; a listing that changed something is announced once, under its run. Each row has a state: `kept`, `removed`
 where Nemia removed the file, `lost` where the closeout of the try that signed off names a file that is not there: its names are read from the task's journal, since the
 run leaves a file it did not find out of the `closeout.json` it writes. A file its step itself deleted later loses its row.
 `src/store-files/products.store.ts`, which alone writes the state, asks `productMove` (`src/store-files/products.ts`, proved by
@@ -3198,6 +3217,17 @@ stateDiagram-v2
   lost --> none: its step or a check took it away
 ```
 <!-- diagram:product:end -->
+
+**A read of a run answers its steps' files from those rows** (`src/store-files/read.verb.ts`), so a finished run's page looks at no file on
+the disk. A run says of each step how many files it left, their size and how many are gone; a step's read asked `include=files` lists them,
+named by a closeout or not, a page at a time (`filesFrom`, `filesLimit`). Sizes sum the kept files alone. Where a folder is read from is
+`filesRead`'s to say, and what opening a file answers `fileOpened`'s (`products.ts`, proved by `contracts/products-read.contract.ts`):
+
+- a step at work is read on the disk: its run counts the top of its folder alone and says whether there are folders under it, and the
+  whole folder is walked only when a person opens its files;
+- a run not listed yet is listed by the first read of it, and one whose listing fails is read on the disk;
+- a file that is gone keeps its name, size and state, and opening it answers 410 with the state (`details.state`); one whose row still
+  says kept is written `lost` as it is opened, unless the run's files were removed.
 
 A file reaches a later step by its path, declared: an `implement` that declares `screenshots`, the absolute paths
 of its PNGs, hands them to a `review` that reads them with `consumes: implement`.
@@ -5884,7 +5914,7 @@ holding a concurrency slot forever.
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
 | `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once in `frozen/<hex>/` by the digest of its content (`FrozenDoor`, `workflowFilesOf`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`), and the sweep of what no run names (`frozenSweep`) |
-| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), their rows (`products.store.ts`) and the sweep that lists them (`products.verb.ts`) |
+| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), their rows (`products.store.ts`) the sweep that lists them (`products.verb.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
 | `src/engine-output/sweep.verb.ts`, `src/engine-output/compact.verb.ts` | the daemon's daily pass over the output of ended runs (`outputSweep`), ten minutes after its first pass and once a day after, and the program it starts and waits on, which asks the engine's `compact`, so that no output is read in the daemon's memory |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |
@@ -5901,9 +5931,10 @@ holding a concurrency slot forever.
 | `src/base-file/commit-file.verb.ts` | one file of a run's repository at a commit its caller judged may be asked (`fileAtCommit`), for `GATE_FILE` and `CHANGED_FILE`: its bytes, or the reason the commit gives none, in the words both share |
 | `src/repository/repository.verb.ts` | the reads of a factory's repository at one commit: its files, a file's lines or bytes, the lines that match and the log, each asked of the place and refused by its cause (`REPOSITORY_FILES`, `REPOSITORY_LINES`, `REPOSITORY_CONTENT`, `REPOSITORY_SEARCH`, `REPOSITORY_COMMITS`) |
 | `src/repository/fetched.store.ts` | when each repository's base branch was last fetched, and the fetch asked for one not fetched in the last minute, once for the reads that come together (`fetchMemo`, `freshened`) |
+| `src/step-files/step-files.ts` | a file of a step as the api serves it — pure: the files a closeout named and those its folder holds (`filesNamed`, `filesHeld`, `fileHeld`), each with its size and state, and the address it is read at |
 | `src/file-before/file-before.store.ts` | the files of a step's closeouts with their pairs laid on them (`filesPaired`), the facts read off the step's folder and asked of the run's place |
 | `src/file-before/file-before.verb.ts` | a step's tries with the pairs of the files their closeouts named (`pairedTries`): what the api's read of a step serves where its files are asked |
-| `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have, off the disk alone as the step signs off (`filesLacked`), those there for the step after (`filesHanded`), what its files directory holds (`artifactFiles`) and one file of that directory or of a step's folder, read by its name and never by a path (`artifactFile`, `fileIn`) |
+| `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have, off the disk alone as the step signs off (`filesLacked`), those there for the step after (`filesHanded`), what its files directory holds (`artifactFiles`) and one file of a step's folder, read by its name and never by a path (`fileIn`) |
 | `src/folder/write.store.ts` | what the board's builder writes: a workflow folder from its steps (`writeWorkflowAt`, which `writeWorkflow` in `workflows.store.ts` calls), refused where it is no place the board lists (`workflowPlaceRefusal`) |
 | `src/skills/skills.store.ts` | what the board's skill picker and skill page write: a skill copied from another folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), refused as `NotFound`, `Conflict` or `Invalid` |
 | `src/skills/read.store.ts` | the skills read: where a workflow's agents and skills are looked for (`lookupRoots`), each skill an agent may give (`skillsFor`, with the package's builtin skills, `BUILTIN_SKILLS`, found last), a skill's rules (`readSkillRules`), its version (`skillVersion`), an agent card's entries (`cardSkills`) and whether a skill is told whole (`preloads`); at the bottom of the store's tree |

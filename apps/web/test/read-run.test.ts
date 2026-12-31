@@ -57,17 +57,18 @@ describe("get, the run page's reads: each decodes what the api gives, keeps out 
     answering(t, { tries: tries() });
     assert.deepEqual(await readTries(), tries());
   });
-  test('a file a closeout names keeps what the api served it with, or pruned it with: a bare path does not swallow either', async (t) => {
+  test('a file a closeout names keeps what the api served it with, or the state it is gone in: a bare path does not swallow either', async (t) => {
     answering(t, { tries: tries() });
-    const [artifact, pruned, bare] = (await readTries()).at(-1)?.closeout?.artifacts ?? [];
+    const [artifact, removed, bare] = (await readTries()).at(-1)?.closeout?.artifacts ?? [];
     assert.deepEqual(artifact, {
       path: 'shot.png',
+      state: 'kept',
       name: 'shot.png',
       url: '/api/runs/r-1/steps/implement/files/shot.png',
       kind: 'image',
       size: 2048,
     });
-    assert.deepEqual(pruned, { path: 'old.log', pruned: 'removed by wf prune --artifacts', prunedAt: '2026-09-30T06:00:00.000Z' });
+    assert.deepEqual(removed, { path: 'old.log', state: 'removed', name: 'old.log', kind: 'text', size: 12 });
     assert.deepEqual(bare, { path: 'RESPONSE.md' });
   });
   test("a key the board does not know is dropped from a step's tries, not refused", async (t) => {

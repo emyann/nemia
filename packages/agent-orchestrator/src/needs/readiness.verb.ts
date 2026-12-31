@@ -3,11 +3,11 @@
  * activated, with the command or the fix that puts it there and what it costs while missing (`cost`: a run waits on it, or it keeps the
  * server up or open) — each declared harness's two needs (installed, signed in), the service and its linger, the bind, the machine
  * (cgroup v2, the user's service manager, the tools folder, whether the sessions' memory fits it, whether their slice holds them to
- * what it allocates, the worktrees kept for unsaved work, the library's headers an upgrade let go of the value of, and Nemia's folder where the keeper could not trust it), the places' needs,
- * every factory's workflows' needs, the places' repository needs in each factory's repository, a factory at all, and a newer release —
- * and whether a run was ever started here (`ran`). Composed
- * from facts the package already holds; the machine's are read through `ReadinessFacts`, which a test hands its own. A verb: it
- * reads the store, this process's needs' readings (`NeedsMemory`), or the checks run now where it keeps none.
+ * what it allocates, the worktrees kept for unsaved work, the library's headers an upgrade let go of the value of, and Nemia's folder
+ * where the keeper could not trust it), the places' needs, every factory's workflows' needs, the places' repository needs in each
+ * factory's repository, a factory at all, and a newer release — and whether a run was ever started here (`ran`). Composed from facts the
+ * package already holds; the machine's are read through `ReadinessFacts`, which a test hands its own. A verb: it reads the store, this
+ * process's needs' readings (`NeedsMemory`), or the checks run now where it keeps none.
  */
 import { fileReads } from '../file-reads/file-reads.store.ts';
 import { sizeOf } from '../artifacts/artifacts.ts';

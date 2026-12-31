@@ -1,11 +1,11 @@
 /**
  * The McpServer: an MCP server a factory records, served as an object in the factory's namespace. Its `spec` is the record: of a remote
- * one its transport, its url, its headers, each served as written or by the key of the Secret that gives it, and its OAuth client; of a local
- * one (`LOCAL_TRANSPORT`) the package Nemia installs on this machine, the program of it to start, its arguments and its environment. One
- * flat object, as Kubernetes writes a spec of several forms, and a write that mixes them is refused. Its `status` is the state its
+ * one its transport, its url, its headers, each served as written or by the key of the Secret that gives it, and its OAuth client; of a
+ * local one (`LOCAL_TRANSPORT`) the package Nemia installs on this machine, the program of it to start, its arguments and its environment.
+ * One flat object, as Kubernetes writes a spec of several forms, and a write that mixes them is refused. Its `status` is the state its
  * harness reports now, or where a local one's package stands, absent on a builtin server Nemia offers (`/api/mcpservers`), which no
- * namespace holds.
- * A factory's list holds what it records and the servers it added from the library, each of those marked by `status.origin`.
+ * namespace holds. A factory's list holds what it records and the servers it added from the library, each of those marked by
+ * `status.origin`.
  *
  * Beside it, the body a write is sent (`McpServerWrite`) and the answers of a sign-in (`SignInStarted`, `SignInState`, `SignedOut`).
  * Plain Schemas of JSON, as every object of this package is.

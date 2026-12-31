@@ -140,7 +140,8 @@ export const envOf = (draft: Pick<EnvDraft, 'env'>) => {
 };
 
 /**
- * What `draft` says, plain and from a Secret, a row left blank not counted; null while a line or a row is unfinished, or one is named twice.
+ * What `draft` says, plain and from a Secret, a row left blank not counted; null while a line or a row is unfinished, or one is named
+ * twice.
  * @param draft The variables or the headers as typed.
  */
 const wholeOf = (draft: EnvDraft) => {

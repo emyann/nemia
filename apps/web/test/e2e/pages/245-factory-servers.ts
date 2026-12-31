@@ -177,7 +177,10 @@ async function checkAgain(page: Page, section: Locator) {
   await expectRows(section, states);
 }
 
-/** The form records a remote server, a header of it naming a key of a Secret that has no value yet, which the store's record holds and the list draws; Remove takes it off again. */
+/**
+ * The form records a remote server, a header of it naming a key of a Secret that has no value yet, which the store's record holds and the
+ * list draws; Remove takes it off again.
+ */
 async function recordAndRemove(page: Page, section: Locator) {
   await section.getByRole('textbox', { name: 'Name' }).fill(ADDED.name);
   await section.getByRole('textbox', { name: 'Address' }).fill(ADDED.url);
@@ -445,15 +448,14 @@ export default {
    * The section says the servers are handed to the steps whose agent names one, and that the state
    * is read on load and on a press alone, which Check again then does. The form records a remote server, which lands in the store's
    * record and in the list, and Remove takes it off again; a header given from a Secret says the key it is read from, and a
-   * recorded server loaded back into the form and recorded again is as it was. A sign-in waiting is completed by pasting back the address the
-   * browser was sent to, and a paste the api refuses is said in the panel (`pastesBack`);
-   * a sign-in by a code is drawn again on a reload, and cancelled (`reloadsACode`); a page opened on a signed-in server reads the
-   * states once (`opensSignedIn`). A sign-in's press reads none, and its completion or a sign-out reads
-   * them once.
-   * The record is taken back whatever happens.
+   * recorded server loaded back into the form and recorded again is as it was. A sign-in waiting is completed by pasting back the address
+   * the browser was sent to, and a paste the api refuses is said in the panel (`pastesBack`); a sign-in by a code is drawn again on a
+   * reload, and cancelled (`reloadsACode`); a page opened on a signed-in server reads the states once (`opensSignedIn`). A sign-in's press
+   * reads none, and its completion or a sign-out reads them once. The record is taken back whatever happens.
    *
-   * What the api refuses of a record — an `Authorization` header in plain text, a local server — is proven in its own tests of the McpServer's
-   * write, each answered 422 by name, and not driven through the board, since the e2e's watch counts every 4xx against a page and a
+   * What the api refuses of a record — an `Authorization` header in plain text, a local server — is proven in its own tests of the
+   * McpServer's write, each answered 422 by name, and not driven through the board, since the e2e's watch counts every 4xx against a page
+   * and a
    * `PageSpec` has no way to expect one (`checks.ts`, `visit.ts`): the rule `350-lift.ts` states. What a refusal
    * looks like drawn is the `ServerForm` stories' business, as the chips' colours are `ServerStanding`'s.
    */

@@ -1,9 +1,10 @@
 /**
  * A Secret's value on the real path, on real processes: a factory's local server names a key, a step that names the server is held until
  * the key is set, and its session is then started by the real engine, worker and job on a stand-in for Claude Code that starts the server
- * as Claude Code does, beside a remote server whose Authorization header names the same key. Each server has the value. The session's own environment, every command line of the machine and every file under the
- * store, the engine's and the database included, do not, while it runs and once it has ended, but for the Secret's own file: not even once
- * the session has printed the value, said it in its closeout and been denied a call that holds it, nor once a check, a program and a
+ * as Claude Code does, beside a remote server whose Authorization header names the same key. Each server has the value. The session's own
+ * environment, every command line of the machine and every file under the store, the engine's and the database included, do not, while it
+ * runs and once it has ended, but for the Secret's own file: not even once the session has printed the value, said it in its closeout and
+ * been denied a call that holds it, nor once a check, a program and a
  * `nemia exec` given one have printed it, whole and split over two writes. What is kept says `***` in its place.
  *
  * What a program saw it says by digest, since what it writes is under the store that is searched.

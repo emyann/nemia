@@ -1,6 +1,6 @@
 /**
- * The headers' move, a migration of the store's own database: until this release a header of a remote MCP server was kept in plain text, and
- * was served as a mask. Each value a person gave one is taken out of every record that held it and the record names a key of a Secret
+ * The headers' move, a migration of the store's own database: until this release a header of a remote MCP server was kept in plain text,
+ * and was served as a mask. Each value a person gave one is taken out of every record that held it and the record names a key of a Secret
  * instead: the library's file, each factory's servers, the objects of proposals, the servers' files an older release set aside, and the
  * journals of tasks, packed or not. A value a session may still be started with is in a Secret of its factory (`headerMove`), the Secret
  * named for the server and the key for the header; any other is let go, and a library server's is said (`headers-dropped.store.ts`). A
@@ -13,7 +13,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Clock, Context, Effect } from 'effect';
+import { Clock, Context, Effect, Option, Schema } from 'effect';
 import { SqlClient } from 'effect/sql';
 import type { HeaderMet } from '../../contracts/header-moved.contract.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
@@ -34,13 +34,7 @@ type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The value `text` holds, or undefined where it is no JSON: never the parser's error, whose words quote the text. */
-const parsedOf = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-};
+const parsedOf = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
 
 /** Where a server is kept: the factories a value of it is for, and whether a session may still be started from the record. */
 type Kept = { readonly factories: readonly string[]; readonly inUse: boolean };
@@ -67,7 +61,10 @@ const libraryRead = (home: string) => {
   return { servers, published: publishedOf(unedited) };
 };
 
-/** The move over the store `home` at `at`, its `published` headers left alone: a server's headers judged, and each value's key found. */
+/**
+ * The move over the store `home` at `at`, its `published` headers left alone: a server's headers judged, each whose value leaves the record
+ * with the key it names from now on (`headers`), and what was made (`made`).
+ */
 const moverOf = (home: string, published: ReadonlySet<string>, at: string) => {
   const found = new Map<string, string>();
   const made: string[] = [];
@@ -87,7 +84,6 @@ const moverOf = (home: string, published: ReadonlySet<string>, at: string) => {
     found.set(id, moved.key);
     return moved.key;
   };
-  /** The headers of the server `name` whose values leave the record, each with the key it names from now on. */
   const headers = (name: string, server: unknown, kept: Kept) => {
     if (!isObject(server) || !isObject(server.headers)) return [];
     return Object.entries(server.headers).flatMap(([header, value]) => {
@@ -171,7 +167,8 @@ const factoriesMoved = (mover: Mover) =>
 
 /**
  * The objects of proposals and what each replaced: Files, their bytes on the disk under the id they had, and their digest and size in
- * their row, the open proposals' first. The row is written from the bytes as they are, so bytes an upgrade wrote before it was cut have theirs again.
+ * their row, the open proposals' first. The row is written from the bytes as they are, so bytes an upgrade wrote before it was cut have
+ * theirs again.
  */
 const proposalsMoved = (home: string, mover: Mover) =>
   Effect.gen(function* () {
@@ -302,7 +299,9 @@ const packsMoved = (mover: Mover, settled: boolean) =>
     }
   });
 
-/** The store's records moved, in order: what a session may be started with first, so that a value let go never takes the key of one kept. */
+/**
+ * The store's records moved, in order: what a session may be started with first, so that a value let go never takes the key of one kept.
+ */
 const recordsMoved = (home: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

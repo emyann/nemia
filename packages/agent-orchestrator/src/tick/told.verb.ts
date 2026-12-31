@@ -419,8 +419,8 @@ export const recordedServers = (factory: string | undefined, home: string, own: 
 /**
  * One recorded server as a filing is handed it: a local one by the program its installed package starts, with the folder it is kept in. One
  * not installed is handed the folder itself, which starts nothing: a pass
- * holds the step before it comes to that (`servers-ready.verb.ts`). A variable or a header that names a key of a Secret of `factory` is handed as the
- * name the engine asks its value by, never the value, since what is filed is journalled.
+ * holds the step before it comes to that (`servers-ready.verb.ts`). A variable or a header that names a key of a Secret of `factory` is
+ * handed as the name the engine asks its value by, never the value, since what is filed is journalled.
  */
 const handedServer = (home: string, factory: string, server: FactoryServer) => {
   if (!isLocalServer(server)) return { server: mcpServerOf(reachedServer(factory, server)) } satisfies HandedServer;

@@ -76,7 +76,8 @@ export const mcpSecretsHanded = (r: SpawnRequest) =>
 
 /**
  * The request with the values its servers name taken back out of `env`, by the order `mcpSecretsHanded` gave them in: each is
- * removed from `env`, so nothing started from it later is handed one. Throws, naming the variable or header and its secret, where one is not there.
+ * removed from `env`, so nothing started from it later is handed one. Throws, naming the variable or header and its secret, where one is
+ * not there.
  * @param r The request a job read, which holds the names and no value.
  * @param env The job's own environment, changed in place.
  */

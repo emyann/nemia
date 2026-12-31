@@ -94,7 +94,8 @@ const serverObject = (
 
 /**
  * The library's server `name` recorded in the user library from `write`, refused `Invalid` as a factory's server write is. A
- * key of a Secret a header names is each factory's own that adds the server, since the library has none. With `dryRun` nothing is recorded, and the answer is the record as it would be stored.
+ * key of a Secret a header names is each factory's own that adds the server, since the library has none. With `dryRun` nothing is
+ * recorded, and the answer is the record as it would be stored.
  * @param home The store's root.
  * @param name The server's name.
  * @param write The server's write as it was sent.

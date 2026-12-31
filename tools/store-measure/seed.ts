@@ -1,7 +1,7 @@
 /**
  * A store of finished runs and runs in flight to measure the daemon on: `node --max-old-space-size=8192 tools/store-measure/seed.ts --out
- * <dir> [--finished 10000] [--open 10] [--batch 500] [--headers N]`. It writes `<dir>/wf` (the workflows' store), `<dir>/ae` (the runtime's),
- * `<dir>/volume` (the one folder the factory `measure` works on, with the workflows `measure-seed` and `measure-probe`) and
+ * <dir> [--finished 10000] [--open 10] [--batch 500] [--headers N]`. It writes `<dir>/wf` (the workflows' store),
+ * `<dir>/ae` (the runtime's), `<dir>/volume` (the one folder the factory `measure` works on, with the workflows `measure-seed` and `measure-probe`) and
  * `<dir>/seed.json` (the counts, the commit, the seconds it took, the bytes of each folder and of a finished run).
  *
  * It writes through the product's own doors, never by hand: the factory through the Factory door, each run's record through the Run door
@@ -15,7 +15,8 @@
  * in flight has one command node, `sleep 3600`, written after the last pass, so only a daemon files and starts it. `--finished 0`
  * gives the same runs in flight and none finished: the store bar 3 of `bars.ts` compares against. `--headers N` files each session step
  * with N remote servers, each with a header in plain text, as a release before headers named Secrets filed them, and packs the older half
- * of the settled journals (from 300 finished runs: the sweep waits for a journal four days old): the store the upgrade that moves the headers is timed on (`baselines/headers-moved1.txt`).
+ * of the settled journals (from 300 finished runs: the sweep waits for a journal four days old): the store the upgrade that moves the
+ * headers is timed on (`baselines/headers-moved1.txt`).
  *
  * It refuses, exit 2, an `--out` inside either live store, inside the checkout, or already holding files, before it writes anything;
  * exit 1 where a pass fails (naming the batch it reached) or the fence refused anything.
@@ -407,6 +408,23 @@ async function roundsSeeded(c: Writing, progress: (line: string) => void) {
 }
 
 /**
+ * Packs the journals that settled before `before`, as the daemon's sweep would.
+ * @param packedAt The sweep, made on a store at a time.
+ * @param wf The store's root.
+ * @param before The time the journals packed settled before, in ms.
+ * @param progress Where a line of progress goes.
+ */
+async function halfPacked(
+  packedAt: (wf: string, now: number) => Promise<{ journals: number; packs: number }>,
+  wf: string,
+  before: number,
+  progress: (line: string) => void,
+) {
+  const { journals, packs } = await packedAt(wf, before + PACKED_AFTER);
+  progress(`packed ${journals} journals into ${packs} packs`);
+}
+
+/**
  * Write the seed asked: the volume, the factory, the runs and their journals, a pass after each batch, and `seed.json`.
  * @param asked What the seed was asked.
  * @param progress Where a line of progress goes, one per batch.
@@ -458,10 +476,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
       await finishedWritten(writing, progress);
       const read = asked.rounds > 0 ? await roundsSeeded(writing, progress) : null;
       if (asked.finished > 0 || asked.rounds > 0) await marked(runtime, wf, taskStoreOps, progress);
-      if (asked.headers > 0) {
-        const { journals, packs } = await journalsPackedAt(wf, now - asked.finished * 300_000 + PACKED_AFTER);
-        progress(`packed ${journals} journals into ${packs} packs`);
-      }
+      if (asked.headers > 0) await halfPacked(journalsPackedAt, wf, now - asked.finished * 300_000, progress);
       const open: string[] = [];
       for (let n = 1; n <= asked.open; n++) {
         open.push(openId(n));

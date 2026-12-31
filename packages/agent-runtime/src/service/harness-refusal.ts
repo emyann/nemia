@@ -87,7 +87,8 @@ const mayAskWords = (spec: Filed, held: boolean) =>
  * 4. a `codex`: its session would start without the trust it names;
  * 5. a `command`, a `niceness` or a `terminationMessagePath`: its session would run something else than the process they name;
  * 6. an `env` on a harness that spawns no process of the session's own;
- * 7. a `secretEnv` on a local MCP server or a `secretHeaders` on a remote one, on a harness that would put its value where others read it, a command line;
+ * 7. a `secretEnv` on a local MCP server or a `secretHeaders` on a remote one, on a harness that would put its value where others read it,
+ * a command line;
  * 8. a mount in `mounts` on a harness that does not hold its mode: its session would not reach the folder as asked;
  * 9. a `callAdmission` on a harness that runs no command before a call: its session would make every call unadmitted;
  * 10. a `harnessFolder`: its session would run under the harness's own folder, whatever the task says;

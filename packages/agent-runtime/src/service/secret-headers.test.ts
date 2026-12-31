@@ -1,6 +1,7 @@
 /**
- * A remote server's header given from a secret, on each road that computes a sign-in's key: the bytes, and so the key, are those of the same
- * header in plain text, in a spawn's token file, a pass's refresh, a state read and a sign-out, and its value is in no argument of a command.
+ * A remote server's header given from a secret, on each road that computes a sign-in's key: the bytes, and so the key, are those of the
+ * same header in plain text, in a spawn's token file, a pass's refresh, a state read and a sign-out, and its value is in no argument of a
+ * command.
  */
 import type { McpServerStatus } from '@anthropic-ai/claude-agent-sdk';
 import { describe, test } from 'vitest';
@@ -81,7 +82,7 @@ describe('a header given from a secret keeps the key of the same header in plain
       return [{ name: 'a', status: 'connected', tools: [] }] as readonly McpServerStatus[];
     };
     await Effect.runPromise(mcpStateVerbOf(CLAUDE, root, undefined, ask, undefined, secrets)({ a: NAMED }));
-    assert.equal(mcpKeyOf('a', asked[0]?.a as RemoteMcpServer), mcpKeyOf('a', PLAIN));
+    assert.equal(mcpKeyOf('a', asked[0]?.a), mcpKeyOf('a', PLAIN));
     assert.ok('headersHelper' in (asked[0]?.a ?? {}));
     const refused = await Effect.runPromise(Effect.flip(mcpStateVerbOf(CLAUDE, root, undefined, ask)({ a: NAMED })));
     assert.equal(refused.reason, 'BadArgument');

@@ -34,7 +34,10 @@ export type RemoteServer = {
   readonly oauth?: { readonly clientId: string; readonly callbackPort?: number };
 };
 
-/** A remote server as the runtime is handed it: its plain headers, and each given from a Secret with the name the engine asks its value by. */
+/**
+ * A remote server as the runtime is handed it: its plain headers, and each given from a Secret with the name the engine asks its value
+ * by.
+ */
 type ReachedServer = Omit<RemoteServer, 'headers'> & {
   readonly headers?: Record<string, string>;
   readonly secretHeaders?: Record<string, string>;
@@ -185,7 +188,9 @@ export const factoryServerRefusal = (server: unknown) => {
 /** Whether `n` is a port an OAuth app's callback can be registered on: a whole number from 1 to 65535. */
 const isPort = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= 65535;
 
-/** Why a server's headers or its callback port are none, or undefined: a name HTTP does not take or one given twice, a port that is none. */
+/**
+ * Why a server's headers or its callback port are none, or undefined: a name HTTP does not take or one given twice, a port that is none.
+ */
 const partsRefusal = (server: Pick<McpServerWrite, 'headers' | 'oauth'>) => {
   const names = Object.keys(server.headers ?? {});
   if (!names.every((name) => HEADER_NAME.test(name)))

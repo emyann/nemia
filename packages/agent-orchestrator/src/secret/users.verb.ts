@@ -1,7 +1,7 @@
 /**
  * What names a key of a factory's Secrets (`secretUsers`), the one list of it: each variable of a local server, and each header of a remote
- * one, that the factory records or added from the library, and of a step or a check of a workflow it offers. What else comes to name one is listed here too, so a read, a
- * removal and the wait of a step cannot differ.
+ * one, that the factory records or added from the library, and of a step or a check of a workflow it offers. What else comes to name one
+ * is listed here too, so a read, a removal and the wait of a step cannot differ.
  */
 import { Effect } from 'effect';
 import type { SecretUse } from '../../contracts/secret-awaited.contract.ts';
@@ -69,8 +69,9 @@ export const workflowUses = (home: string, factory: Factory | undefined) =>
     .flatMap(({ dir, workflow }) => stepTextsIn(dir).flatMap(({ step, text }) => textUses(workflow, dir, step, text, factory)));
 
 /**
- * Each use of a key of the factory's Secrets: what names it, and the variable or header it is given as: its servers', then its workflows' steps' and
- * their checks'. Fails where the factory's servers or its adds do not read, in their words, rather than say that nothing names a key.
+ * Each use of a key of the factory's Secrets: what names it, and the variable or header it is given as: its servers', then its workflows'
+ * steps' and their checks'. Fails where the factory's servers or its adds do not read, in their words, rather than say that nothing names
+ * a key.
  * @param factory The factory's name, `default` among them.
  */
 export const secretUsers = Effect.fn('secretUsers')(function* (factory: string) {

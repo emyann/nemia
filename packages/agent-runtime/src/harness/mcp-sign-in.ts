@@ -113,8 +113,8 @@ const headersEnv = (server: RemoteMcpServer, values: Readonly<Record<string, str
  * The argv of `claude mcp add` for `server` under `name`, as `mcpServerOf` hands its bytes — the headers in its order, which is the
  * order the key is computed over. The headers come before the other options, never last: `--header` takes many values, and would read
  * the name as one more header (measured). It stores nothing a sign-in needs: it adds the server so that a remove finds its key.
- * A header given from a secret is written as a variable's name, `${AE_MCP_HEADER_<n>}`, which Claude Code keeps so in its `.claude.json` and
- * replaces by the variable's value where it computes the key (measured on 2.1.358): its value is in the child's environment alone.
+ * A header given from a secret is written as a variable's name, `${AE_MCP_HEADER_<n>}`, which Claude Code keeps so in its `.claude.json`
+ * and replaces by the variable's value where it computes the key (measured on 2.1.358): its value is in the child's environment alone.
  * Exported only for the tests that import it.
  * @param name The name the server is added under.
  * @param server The remote server, its URL, headers and OAuth app.

@@ -39,7 +39,10 @@ const answerOf = (m: Message) =>
     ? { protocolVersion: m.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 's', version: '1' } }
     : { tools: [] };
 
-/** A provider that grants `access-2` for a code, and for `refresh-1`, once, and the MCP server that takes `access-2` alone; the refresh tokens shown. */
+/**
+ * A provider that grants `access-2` for a code, and for `refresh-1`, once, and the MCP server that takes `access-2` alone; the refresh
+ * tokens shown.
+ */
 const provider = async (t: TestContext) => {
   const shown: (string | null)[] = [];
   const server = http.createServer((request, response) => {

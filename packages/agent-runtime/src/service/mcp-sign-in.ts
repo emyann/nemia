@@ -195,7 +195,7 @@ const signInRefused = (name: unknown, server: unknown, noClaude: () => string | 
   return unsupported === undefined ? undefined : ({ message: unsupported, reason: 'Unsupported' } as const);
 };
 
-/** Why the server `name` is not signed in to: its `Authorization` header is what signs it in, and a sign-in would never be read. */
+/** Why the server `name` is not signed in to: its `Authorization` header is its sign-in, and another would never be read. */
 const authorizedByHeader = (name: string) =>
   `\`${name}\` is given its \`Authorization\` header, which is how it signs in: there is no sign-in to make. Take the header off it to sign in here instead.`;
 
@@ -368,6 +368,60 @@ const refuse = (message: string, reason: RefusalReason = 'BadArgument') => Effec
 /** The failure of a sign-in verb for something that holds what it asks (`Held`): another sign-in on its port, or on the server. */
 const refuseHeld = (message: string) => refuse(message, 'Held');
 
+/** A recorded server with each header it names a secret in given its value, refused in words where one has none. */
+const valuedOf = (secrets: Secrets | undefined) =>
+  Effect.fnUntraced(function* (name: string, recorded: RemoteMcpServer) {
+    const { servers, unanswered } = serversNow(secrets, { [name]: recorded });
+    const given = servers[name];
+    if (given === undefined || !('url' in given)) return yield* refuse(unansweredWords(secrets, unanswered));
+    return given;
+  });
+
+/** The browser's road of a sign-in, one at a time on a callback port: its session asked, held and watched until it ends. */
+const browserOf = ({
+  ports: { byPort, claimed, waitsOn, settle },
+  signIns,
+  seams,
+  cwd,
+  program,
+  withinMs,
+}: {
+  ports: ReturnType<typeof portsHeld>;
+  signIns: ReturnType<typeof signInsHeld>;
+  seams: SignInSeams;
+  cwd: string;
+  program: () => string | undefined;
+  withinMs: number;
+}) =>
+  Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder: string | undefined) {
+    const key = signInKeyOf(name, folder);
+    const port = server.oauth?.callbackPort;
+    if (port === undefined) return yield* refuse(noCallbackPort(name));
+    const waiting = waitsOn(port);
+    if (waiting) {
+      return yield* refuseHeld(
+        `${waiting}, and the harness listens there for one at a time. Finish it in the browser, cancel it, or ask again after then.`,
+      );
+    }
+    claimed.set(port, { name, key });
+    return yield* Effect.gen(function* () {
+      mkdirSync(cwd, { recursive: true });
+      const session = yield* sessionAsked(seams.ask ?? claudeMcpSignIn, name, server, {
+        cwd,
+        executable: program(),
+        redirectUri: redirectUriOf(port),
+        ...(folder === undefined ? {} : { folder }),
+      });
+      const until = new Date(Date.now() + withinMs).toISOString();
+      const started = { route: 'browser', authUrl: session.authUrl, until } satisfies McpSignInStarted;
+      const held: Held = { name, key, session, until, started };
+      byPort.set(port, held);
+      signIns.move(key, 'start', { until, started });
+      watched(held, withinMs, (event, why) => settle(port, held, event, why));
+      return started;
+    }).pipe(Effect.ensuring(Effect.sync(() => claimed.delete(port))));
+  });
+
 /**
  * The four verbs over the harnesses this engine has, the hold of each waiting browser sign-in kept here by its callback port
  * (`portsHeld`) and of each waiting sign-in by a code by its server's name. Each is refused, with nothing spawned, where no harness of
@@ -389,46 +443,16 @@ export const mcpSignInVerbsOf = (
   secrets?: Secrets,
 ) => {
   const signIns = signInsHeld();
-  const valued = Effect.fnUntraced(function* (name: string, recorded: RemoteMcpServer) {
-    const { servers, unanswered } = serversNow(secrets, { [name]: recorded });
-    const given = servers[name];
-    if (given === undefined || !('url' in given)) return yield* refuse(unansweredWords(secrets, unanswered));
-    return given;
-  });
+  const valued = valuedOf(secrets);
   const devices = devicesHeld(signIns, root, seams.pace ?? 1);
-  const { byPort, claimed, waitsOn, portOf, settle, cancel } = portsHeld(signIns);
+  const ports = portsHeld(signIns);
+  const { byPort, waitsOn, portOf, cancel } = ports;
   const cwd = path.join(root, SIGN_IN_FOLDER);
   const withinMs = seams.withinMs ?? SIGN_IN_MS;
   const declared = declaredOf(harnesses);
   const noClaude = () => (verbHarnessOf('mcp', undefined, declared).kind === 'taken' ? undefined : noSignInHarness(declared));
-  const browser = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder: string | undefined) {
-    const key = signInKeyOf(name, folder);
-    const port = server.oauth?.callbackPort;
-    if (port === undefined) return yield* refuse(noCallbackPort(name));
-    const waiting = waitsOn(port);
-    if (waiting) {
-      return yield* refuseHeld(
-        `${waiting}, and the harness listens there for one at a time. Finish it in the browser, cancel it, or ask again after then.`,
-      );
-    }
-    claimed.set(port, { name, key });
-    return yield* Effect.gen(function* () {
-      mkdirSync(cwd, { recursive: true });
-      const session = yield* sessionAsked(seams.ask ?? claudeMcpSignIn, name, server, {
-        cwd,
-        executable: claudeExecutableOf(executable, harnessBin),
-        redirectUri: redirectUriOf(port),
-        ...(folder === undefined ? {} : { folder }),
-      });
-      const until = new Date(Date.now() + withinMs).toISOString();
-      const started = { route: 'browser', authUrl: session.authUrl, until } satisfies McpSignInStarted;
-      const held: Held = { name, key, session, until, started };
-      byPort.set(port, held);
-      signIns.move(key, 'start', { until, started });
-      watched(held, withinMs, (event, why) => settle(port, held, event, why));
-      return started;
-    }).pipe(Effect.ensuring(Effect.sync(() => claimed.delete(port))));
-  });
+  const program = () => claudeExecutableOf(executable, harnessBin);
+  const browser = browserOf({ ports, signIns, seams, cwd, program, withinMs });
 
   const mcpSignIn = Effect.fnUntraced(function* (name: string, recorded: RemoteMcpServer, folder?: string) {
     const key = signInKeyOf(name, folder);

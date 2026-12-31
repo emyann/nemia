@@ -21,8 +21,9 @@ const LEAST_MASKED = 8;
 export type Masks = readonly string[];
 
 /**
- * How much of what waits is written as it is, and how much right after it is masked.
- * @param waiting What waits, where the values stand in it, and whether more is to come.
+ * How much of what waits is written as it is, and how much right after it is masked: from its `length`, where the values stand in it
+ * (`found`), where one may have begun (`begun`), and whether nothing more is to come (`ended`).
+ * @public Read by tsverify, which proves it.
  */
 export const maskCut: MaskCutOf = ({ length, found, begun, ended }) => {
   const from = ended ? null : begun;

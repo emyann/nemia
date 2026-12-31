@@ -54,6 +54,7 @@ export {
   OWNER_USER,
 } from './role.ts';
 export { roleBindOf, type BindWay } from './role-bind.ts';
+export { holdEndOf, holdStands, standingSubjects } from './hold-end.ts';
 export {
   ACCESS_RESOURCES,
   GATE_RESOURCES,

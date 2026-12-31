@@ -65,7 +65,12 @@ test('expiresAtOf reads a person’s choice as an ISO time, and refuses what it 
   assert.equal(expiresAtOf('1d', now), '2026-12-05T10:00:00.000Z');
   assert.equal(expiresAtOf('never', now), null);
   assert.equal(expiresAtOf('2026-12-31', now), new Date(2027, 0, 1).toISOString());
-  for (const bad of ['0d', '3651d', 'soon', '2026-02-30', '', '30', '-5d']) assert.equal(expiresAtOf(bad, now), undefined, bad);
+  assert.equal(expiresAtOf('8h', now), new Date(now.getTime() + 8 * 3_600_000).toISOString());
+  assert.equal(expiresAtOf('2026-12-31T18:00+02:00', now), '2026-12-31T16:00:00.000Z');
+  assert.equal(expiresAtOf('2026-12-31T18:00Z', now), '2026-12-31T18:00:00.000Z');
+  assert.equal(expiresAtOf('2026-12-31T18:00', now), new Date(2026, 11, 31, 18).toISOString(), 'no zone is the caller’s own');
+  const times = ['0h', '8761h', '2026-12-31T25:00', '2026-02-30T18:00Z', '2026-12-31T18', '2026-12-31T18:00+99:00'];
+  for (const bad of ['0d', '3651d', 'soon', '2026-02-30', '', '30', '-5d', ...times]) assert.equal(expiresAtOf(bad, now), undefined, bad);
 });
 
 test('REFUSED: nemia token add with no user or an unreadable --expires, before anything is asked', () => {

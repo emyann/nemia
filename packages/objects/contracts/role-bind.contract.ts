@@ -64,14 +64,7 @@ const same = (one: EndingSubject, other: EndingSubject) =>
 const elsewhere = (standing: EndingBinding | null, role: string) => standing !== null && standing.roleRef.name !== role;
 
 const roleBindOfSpec = spec<
-  (
-    way: BindWay,
-    role: string,
-    kind: RoleRef['kind'],
-    user: string,
-    standing: EndingBinding | null,
-    expiresAt: string | null,
-  ) => RoleBind
+  (way: BindWay, role: string, kind: RoleRef['kind'], user: string, standing: EndingBinding | null, expiresAt: string | null) => RoleBind
 >({
   ensures: {
     anotherRoleIsLeft: {
@@ -112,8 +105,7 @@ const roleBindOfSpec = spec<
       condition: ({ input: [way, , , user], output }) => way !== 'off' || output.kind !== 'write' || !names(output.spec, user),
     },
     boundJoinsTheOthers: {
-      description:
-        'Whoever else the binding named when a user is bound is still named, in the same place, held until the same end',
+      description: 'Whoever else the binding named when a user is bound is still named, in the same place, held until the same end',
       condition: ({ input: [way, , , user, standing], output }) =>
         way !== 'on' ||
         output.kind !== 'write' ||

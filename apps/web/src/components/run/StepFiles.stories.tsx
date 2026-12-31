@@ -152,7 +152,9 @@ function Writing({ step, width }: Args) {
   const count = TOTALS.count + written;
   return (
     <>
-      <Button variant="outlined" onPress={() => setWritten(written + 1)}>Write a file</Button>
+      <Button variant="outlined" onPress={() => setWritten(written + 1)}>
+        Write a file
+      </Button>
       <Column width={width} step={{ ...step, products: { ...TOTALS, count, deeper: false, error: null } }} />
     </>
   );

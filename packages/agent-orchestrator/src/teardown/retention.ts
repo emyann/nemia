@@ -14,7 +14,6 @@ export const daysKept: DaysKeptOf = (server, own) => (own === null ? { days: ser
 
 /**
  * When a folder goes, and whether that is to be announced now. Pure.
- * @param facts When its clock says it goes, the moment before which nothing of its run goes, and the time now.
  */
 export const folderGoes: FolderGoesOf = ({ clockAt, notBefore, now }) => {
   if (notBefore === null) return { at: clockAt, announce: false };
@@ -23,7 +22,6 @@ export const folderGoes: FolderGoesOf = ({ clockAt, notBefore, now }) => {
 
 /**
  * Until when a folder stands once its going is announced, or null for a run given no notice. Pure.
- * @param facts The date the run was given, when its folder was announced, its clock, the time now and how long a notice is.
  */
 export const noticeUntil: NoticeUntil = ({ notBefore, saidAt, clockAt, now, noticeMs }) => {
   if (notBefore === null) return null;

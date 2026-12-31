@@ -57,7 +57,7 @@ export const filesGoneWords = (run: Pick<Run, 'pruned'>) =>
 export function filesGoneRefusal(run: Run, what: string) {
   const { work, artifacts: files } = run.pruned ?? {};
   if (work)
-    return `${run.id} was torn down at ${work.at}: its work folder was removed, as a finished run's is once its days are over, and ${what} would work in a folder that is gone and on no branch. Its files, its record and its answers are kept. For more work on it, start a new run with nemia start.`;
+    return `${run.id} was torn down at ${work.at}: its work folder was removed, as a finished run's is once its days are over, and ${what} would work in a folder that is gone and on no branch. Its files, its record and its answers are kept. For more work on it, start a new run.`;
   if (!files) return null;
   return `${run.id} was pruned at ${files.at}: its files were removed (nemia prune --artifacts), and ${what} would file work on a run whose files the steps after it read are gone. Its branches are kept, with the work on them — nemia decide ${run.id} names them. For more work on it, start a new run with nemia start.`;
 }

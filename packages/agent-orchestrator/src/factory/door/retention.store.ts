@@ -5,6 +5,7 @@
  */
 import { Option, Schema } from 'effect';
 import { NEVER_DAYS } from 'objects';
+import { followServerFixes } from '../../fixes/index.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { retentionKey } from './factory-keys.ts';
 
@@ -25,8 +26,13 @@ export function ownDaysOf(text: string | undefined, name: string) {
   const read = Schema.decodeUnknownOption(Schema.fromJsonString(OwnDaysSchema))(text);
   if (Option.isSome(read)) return read.value;
   throw new Invalid({
-    message: `${retentionKey(name)} does not read as days from 0: set them again with nemia retention ${name} --succeeded-days server --failed-days server --transcripts-days server.`,
-    details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'retention' }] },
+    message: `${retentionKey(name)} does not read as days from 0: nothing its runs left is removed until they are set again.`,
+    details: {
+      kind: 'Factory',
+      name,
+      causes: [{ reason: 'FieldValueInvalid', field: 'retention' }],
+      remedies: followServerFixes(name),
+    },
   });
 }
 

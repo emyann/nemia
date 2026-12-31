@@ -51,7 +51,7 @@ import { filedConfig, SESSION_SECRET, SESSION_TOKEN, tryModel } from '../filed/f
 import { filedOn, resumeOn } from '../pinned/pinned.ts';
 import { heldLine, picturesFiled, type PicturesFiled } from '../filed/pictures/pictures.store.ts';
 import { closeoutSchemaOf, parseCloseout, type Closeout } from '../closeout/index.ts';
-import { transcriptGone } from '../retry/retry-folders.ts';
+import { transcriptGone } from '../retry/index.ts';
 import { modeWord, nextTry, sessionModel, tryWord, type Retry } from '../retry/index.ts';
 import { inputsDir } from '../record/record.store.ts';
 import { artifactsDir, checkCloseout } from '../store-files/paths.store.ts';

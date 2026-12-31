@@ -18,7 +18,7 @@
  * run's status, measured to `metadata.asOf` (`servedStatus`). A plain list carries none of it.
  */
 import { Effect, Schema } from 'effect';
-import { ENDED } from '../runs/ended.ts';
+import { ENDED } from '../runs/index.ts';
 import { OWES, OWES_OF, teardownIn } from '../runs/run-lists.store.ts';
 import { DUTIES_OF, dutiesFrom } from '../runs/duties.store.ts';
 import { dutyTelling } from '../duty/duty.verb.ts';

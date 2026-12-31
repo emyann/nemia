@@ -25,3 +25,4 @@ export { retryRefusal, type RetryRefused } from './retry-refusal.ts';
 export type { TipOf } from './blocked-recheck.ts';
 export { retriesNamed } from './named.ts';
 export { WAITS_ON_PERSON, waitsOnPerson } from './waits.ts';
+export { transcriptGone } from './retry-folders.ts';

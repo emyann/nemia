@@ -21,6 +21,7 @@ import { setting } from '../config/config.store.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import type { OwnDays } from '../factory/door/retention.store.ts';
+import { noFactoryFixes } from '../fixes/index.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { daysKept } from './retention.ts';
@@ -69,17 +70,22 @@ const written = (value: number | 'never' | 'server') => (value === 'server' ? un
 /**
  * A factory's days set, or, under `dryRun`, only previewed: the days that hold after, who set each, and what is past them already, which
  * the next sweep removes, or announces a week before where the run was given a date. A clock left out stays as it is. Its finished runs
- * are looked at again at once. `NotFound`, naming `nemia get factories`, where the store lists no such factory.
+ * are looked at again at once. `NotFound` where the store lists no such factory.
  * @param factory The factory.
  * @param set The clocks to set.
  * @param dryRun Whether to preview alone.
  */
 export const retentionSet = Effect.fn('retentionSet')(function* (factory: string, set: FactoryRetentionSet, dryRun: boolean) {
   const door = yield* FactoryDoor;
-  if (!(yield* door.factories.list()).includes(factory))
+  const names = yield* door.factories.list();
+  if (!names.includes(factory))
     return yield* new NotFound({
-      message: `no factory ${factory}: list them with nemia get factories.`,
-      details: { kind: 'Factory', name: factory },
+      message: `no factory ${factory}.`,
+      details: {
+        kind: 'Factory',
+        name: factory,
+        remedies: noFactoryFixes({ command: RETENTION_WORDS.name, args: {} }, names),
+      },
     });
   const name = FactoryName.read(factory);
   const was = yield* door.retention.read(name).pipe(

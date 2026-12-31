@@ -75,7 +75,6 @@ export const bytesWords = (bytes: number) => {
 
 /**
  * The line that warns of what a step left in its work folder.
- * @param left What was left.
  * @param goes The day the folder goes as its reader says it, or undefined where it has no date.
  */
 export const workLeftWords = ({ files, size }: Pick<WorkLeft, 'files' | 'size'>, goes?: string) =>

@@ -103,7 +103,7 @@ export const mcpSecretsTaken = (r: SpawnRequest, env: Record<string, string | un
  * @param servers The session's servers by name.
  * @param values The values given at this spawn, by server, then variable or header; undefined where none names a secret.
  */
-export const withServerSecrets = (servers: Readonly<Record<string, McpServer>>, values: SpawnRequest['mcpSecrets']) =>
+const withServerSecrets = (servers: Readonly<Record<string, McpServer>>, values: SpawnRequest['mcpSecrets']) =>
   Object.fromEntries(
     Object.entries(servers).map(([name, server]) => {
       if (!('command' in server)) {

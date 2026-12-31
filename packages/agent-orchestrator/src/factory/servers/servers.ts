@@ -95,6 +95,7 @@ export const reachedServer = (factory: string, server: RemoteServer) => {
 /**
  * Why a header is not kept, the first that holds, or null (`server-header.contract.ts`).
  * @param seen The header as a write sends it (`headerSeen`).
+ * @public its contract is proved by its name.
  */
 export const headerRefusal: HeaderRefusalOf = (seen) => {
   if (seen.name === '') return 'Unnamed';

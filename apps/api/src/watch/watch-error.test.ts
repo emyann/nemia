@@ -79,6 +79,7 @@ for (const { form, headers, event } of FORMS)
         watchable((c) => (reads++ === 0 ? c.json(listed(acceptsTable(c.req.header('accept')))) : answeredWith(c, refused)), {
           kind: 'Thing',
           table: true,
+          watched: true,
         }),
       );
     const { types, status } = await endOf(await things.request('/things?watch=true', { headers }), event);

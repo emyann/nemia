@@ -19,6 +19,7 @@ import type { Settings } from '../config/config.store.ts';
 import { parentsRead, passParents, type AtRest, type Parents } from '../views/views.verb.ts';
 import { type PassStanding } from '../standing/standing.verb.ts';
 import type { PassRevisions } from '../revisions/pin.verb.ts';
+import { tellingsOf, type Tellings } from '../rules-told/rules-told.verb.ts';
 import { readRun } from '../tick/told.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 
@@ -151,7 +152,8 @@ export const runSlots = Effect.fn('runSlots')(function* (e: Engine, runs: readon
  * and the runs others wait on (`Parents`); and where the pass read its repositories stand (`passStanding`), which its parents are read
  * off — or, outside the tick's pass, where its caller read them (`standingNow`, `standingSnapshot`). Made by the pass and dropped with
  * it: the next reads the world again. And what resolving each run's kinds reads (`revisions`, `passRevisions`): one load and one
- * digest of each workflow folder a pass, shared by every run on it.
+ * digest of each workflow folder a pass, shared by every run on it. And how many sessions it may still tell their factory's new rules
+ * (`tellings`), counted over every run.
  */
 export type PassRead = {
   runs: readonly Run[];
@@ -159,6 +161,7 @@ export type PassRead = {
   parents: Parents;
   standing: PassStanding;
   revisions: PassRevisions;
+  tellings: Tellings;
 };
 
 /**
@@ -197,5 +200,5 @@ export const passRead = (
       }),
     );
   });
-  return { runs, slots, parents, standing, revisions } satisfies PassRead;
+  return { runs, slots, parents, standing, revisions, tellings: tellingsOf() } satisfies PassRead;
 };

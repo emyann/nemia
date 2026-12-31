@@ -10,12 +10,12 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 
 | Class | Who writes it | Where it lives | Tables |
 | --- | --- | --- | --- |
-| definition | A person, or an agent whose proposal a person approved | A file of its factory’s own files or of a repository, which git can hold. The store keeps an index of it. | `definitions` |
-| setting | A person, through the board or a command | A row of the database | `factories`, `access`, `servers` |
-| record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed` |
+| definition | A person, or an agent whose proposal a person approved | A file of its factory’s own files or of a repository, which git can hold. The store keeps an index of it, and a clone of the repository under `clones/`, shared by every run, which has no row. | `definitions` |
+| setting | A person, through the board or a command | A row of the database | `factories`, `access`, `retention`, `servers` |
+| record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed`, `frozen`, `strays` |
 | product | A step of a run, for whoever reads its work | A file under `runs/<id>/artifacts/<step>`, with a row | `product_folders`, `products` |
-| byproduct | A step or a tool as it works, for itself alone | A folder of its run, such as its worktrees, its installs and its check logs. It has no row yet. |  |
-| upload | A person, who hands a file to Nemia | A file kept under its digest, with a row | `files` |
+| byproduct | A step or a tool as it works, for itself alone | A folder of its run, such as its worktrees, its installs, its cache and its check logs, with a row for the folder and none for a file in it. What the runtime keeps of its own has none. | `run_folders` |
+| upload | A person, who hands a file to Nemia | A file kept under its digest, with a row; or a copy in the inputs folder of a run, which has one row | `files`, `run_folders` |
 
 ## Migrations
 
@@ -37,6 +37,11 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | 26 | `task_packs` |
 | 27 | `products` |
 | 28 | `product_base` |
+| 29 | `product_list` |
+| 30 | `run_folders` |
+| 31 | `headers_moved` |
+| 32 | `folder_retention` |
+| 33 | `strays` |
 
 ## access
 
@@ -537,6 +542,8 @@ The files folders of each run’s steps, one row for each: which try and task it
 
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
+| `product_folders_factory_index` | `factory` | no |  |
+| `product_folders_step_index` | `step` | no |  |
 | `sqlite_autoindex_product_folders_1` | `run`, `run_created`, `step` | yes |  |
 
 ## products
@@ -554,12 +561,19 @@ The files steps left, one row for each file of each folder, named by its step or
 | `state` | TEXT | no |  |  |
 | `base_ref` | TEXT | yes |  |  |
 | `at_base` | TEXT | yes |  |  |
+| `removing` | INTEGER | no | 0 |  |
 
 ### Foreign keys
 
 | Columns | References | On delete |
 | --- | --- | --- |
 | `folder` | `product_folders` (`id`) | cascade |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `products_removing_index` | `folder` | no | `removing = 1` |
 
 ## proposal_objects
 
@@ -612,6 +626,30 @@ The proposals, one row for each, with their phase, title and the files they use.
 | --- | --- | --- |
 | `namespace`, `result_file` | `files` (`namespace`, `name`) | no action |
 | `namespace`, `objects_file` | `files` (`namespace`, `name`) | no action |
+
+## rebuild_owed
+
+Whether the file is owed a rebuild since an upgrade took values out of its rows: one row until its free pages and its log are cleared.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `since` | TEXT | no |  |  |
+
+## retention
+
+How long the finished runs of a factory keep their folders, one row for each factory that set days of its own.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
 
 ## role_bindings
 
@@ -736,6 +774,41 @@ The figures of each run that is over, one row for each: what it froze, its cost,
 | --- | --- | --- | --- |
 | `run_facts_workflow_index` | `factory`, `workflow`, `created_at` | no |  |
 
+## run_folders
+
+The folders runs leave behind, one row for each, by its kind and its name and never its path: whose session it is where it is a transcript, whether it is there or gone, the size and files last measured once its run was at rest, and, for a work folder, the try that signed off last in it and what that try left there.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key, autoincrement |
+| `run` | TEXT | no |  |  |
+| `run_created` | INTEGER | no |  |  |
+| `factory` | TEXT | no |  |  |
+| `factory_created` | INTEGER | yes |  |  |
+| `kind` | TEXT | no |  |  |
+| `name` | TEXT | no |  |  |
+| `task` | TEXT | yes |  |  |
+| `state` | TEXT | no |  |  |
+| `size` | INTEGER | yes |  |  |
+| `files` | INTEGER | yes |  |  |
+| `measured_at` | TEXT | yes |  |  |
+| `gone_at` | TEXT | yes |  |  |
+| `left_step` | TEXT | yes |  |  |
+| `left_try` | INTEGER | yes |  |  |
+| `left_task` | TEXT | yes |  |  |
+| `left_files` | INTEGER | yes |  |  |
+| `left_bytes` | INTEGER | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `run_folders_factory_index` | `factory` | no |  |
+| `run_folders_transcript_index` | `name` | no | `kind = 'transcript'` |
+| `sqlite_autoindex_run_folders_1` | `run`, `run_created`, `kind`, `name` | yes |  |
+
 ## run_forgetting
 
 The runs that are being forgotten, one row for each, so that a forget cut short is finished at the next open.
@@ -829,6 +902,8 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 | `teardown` | TEXT | yes |  |  |
 | `lifted` | TEXT | yes |  |  |
 | `products_seen` | INTEGER | no | 0 |  |
+| `letGo` | TEXT | yes |  |  |
+| `folders_not_before` | INTEGER | yes |  |  |
 
 ### Indexes
 
@@ -942,6 +1017,21 @@ The store’s revision counter: its latest revision and the last revision whose 
 | --- | --- | --- | --- | --- |
 | `head` | INTEGER | no |  |  |
 | `compacted` | INTEGER | no |  |  |
+
+## strays
+
+The files and folders the store keeps that no run names, one row for each found, by its kind and its name and never its path: when the feed said it, its size, whether it waits on a person, and whether its removal has begun.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `kind` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `found_ms` | INTEGER | no |  |  |
+| `size` | INTEGER | yes |  |  |
+| `waits` | INTEGER | no |  |  |
+| `removing` | INTEGER | no | 0 |  |
 
 ## subscriptions
 

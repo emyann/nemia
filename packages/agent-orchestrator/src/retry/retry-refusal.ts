@@ -28,7 +28,8 @@ import { blockedRecheck, blockedRecheckRead, type TipOf } from './blocked-rechec
 import { remoteRetryRefusal } from '../harness/harness.ts';
 import { listedFor, modelFault, modelWords, stepModelJudged, type ModelLists } from '../workflow/index.ts';
 import { answersOr } from '../question/index.ts';
-import { filesGoneRefusal, heldRefusal } from '../forget/prune/prune.ts';
+import { heldRefusal, nothingLeftRefusal } from '../forget/prune/prune.ts';
+import { foldersGone, transcriptGone } from './retry-folders.ts';
 import { filedWithout } from '../omitted/omitted.ts';
 
 /** What `retryRefusal` was asked: its arguments, and the command its refusals name. */
@@ -74,7 +75,8 @@ export type RetryRefused = {
     | 'RunPruned'
     | 'RunHeld'
     | 'NotWaiting'
-    | 'HandedOn';
+    | 'HandedOn'
+    | 'TranscriptGone';
   readonly field?: string;
   readonly message: string;
   readonly parts?: readonly JoinPart[];
@@ -229,8 +231,18 @@ function askedStep(asked: Asked) {
   if (remoteBudget) return { cause: 'FieldValueNotSupported', field: 'payload.budget', message: remoteBudget } satisfies RetryRefused;
   const modelRefused = how.model === undefined ? undefined : retryModelRefusal(step, how.model, asked.lists);
   if (modelRefused) return modelRefused;
-  const pruned = filesGoneRefusal(run, 'a retry');
+  const gone = foldersGone({
+    mode: how.mode,
+    workGone: run.pruned?.work !== undefined,
+    transcriptGone: transcriptGone(run, run.steps[name]?.taskId),
+  });
+  const pruned = nothingLeftRefusal(run, 'a retry');
   if (pruned) return { cause: 'RunPruned', message: pruned } satisfies RetryRefused;
+  if (gone === 'TranscriptGone')
+    return {
+      cause: 'TranscriptGone',
+      message: `the transcript of ${name}'s session was removed, so no try can continue it. Ask a fresh session: ${command} --fresh.`,
+    } satisfies RetryRefused;
   const holding = heldRefusal(run, 'a retry');
   if (holding) return { cause: 'RunHeld', message: holding } satisfies RetryRefused;
   const follower = filedWithout(run, name);

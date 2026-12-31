@@ -24,9 +24,18 @@
  * `0027_products` adds the files folders of runs' steps and a row for each file in them, with no row until the daemon lists one.
  * `0028_product_base` keeps on a file's row whether the run's base holds the same bytes at its path, and at which commit; none is known
  * yet.
+ * `0031_headers_moved` takes the headers of MCP servers out of the rows and into Secrets, and adds the rebuild the file is owed for it
+ * (`headers-moved.store.ts`).
+ * `0032_folder_retention` adds the days a factory keeps its finished runs' folders, and gives each run that has ended a date before which
+ * none of its folders goes (`folder-retention.store.ts`).
+ * `0033_strays` adds the table of the files no row names, with none in it yet
+ * (`strays-table.store.ts`).
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
+import { folderRetention } from './folder-retention.store.ts';
+import { strays } from './strays-table.store.ts';
+import { headersMoved } from './headers-moved.store.ts';
 import { pastPrefix } from './keyspace.ts';
 
 /** The oldest migration a file may stop at and still be opened: the baseline's id. Below it, the file is refused `older`. */
@@ -877,6 +886,53 @@ const productBase = Effect.gen(function* () {
   yield* sql`ALTER TABLE products ADD COLUMN at_base TEXT`;
 });
 
+/**
+ * The products read as one list, and one of them removed: a product a person asked to remove is marked (`removing`) until its bytes are
+ * gone and its row says so, so a removal cut short is finished by the sweep, which finds it by its own index; and the folders of a factory
+ * and of a step are found by an index each, in the order of their ids. A run's are found by the key they had.
+ */
+const productList = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE products ADD COLUMN removing INTEGER NOT NULL DEFAULT 0`;
+  yield* sql`CREATE INDEX products_removing_index ON products (folder) WHERE removing = 1`;
+  yield* sql`CREATE INDEX product_folders_factory_index ON product_folders (factory)`;
+  yield* sql`CREATE INDEX product_folders_step_index ON product_folders (step)`;
+});
+
+/**
+ * The folders runs leave behind (`run_folders`), a row for each, by its kind and its name among its run's of that kind, never a path:
+ * whether it is there, its size when last measured, and, for a work folder, the try it was last counted at and what was left in it
+ * (`left_*`). Written by `src/store-files/folders.store.ts`. An owner is held as `product_folders` holds it, and no key points at `runs`.
+ * Every run is due a look again, so a run of before has its rows made by the pass that makes a new one's.
+ */
+const runFolders = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE run_folders
+(
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	run TEXT NOT NULL,
+	run_created INTEGER NOT NULL,
+	factory TEXT NOT NULL,
+	factory_created INTEGER,
+	kind TEXT NOT NULL,
+	name TEXT NOT NULL,
+	task TEXT,
+	state TEXT NOT NULL,
+	size INTEGER,
+	files INTEGER,
+	measured_at TEXT,
+	gone_at TEXT,
+	left_step TEXT,
+	left_try INTEGER,
+	left_task TEXT,
+	left_files INTEGER,
+	left_bytes INTEGER,
+	UNIQUE (run, run_created, kind, name)
+)`;
+  yield* sql`CREATE INDEX run_folders_factory_index ON run_folders (factory)`;
+  yield* sql`UPDATE runs SET products_seen = 0`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -895,6 +951,11 @@ export const KEYSPACE_MIGRATIONS = {
   '0026_task_packs': taskPacks,
   '0027_products': productRows,
   '0028_product_base': productBase,
+  '0029_product_list': productList,
+  '0030_run_folders': runFolders,
+  '0031_headers_moved': headersMoved,
+  '0032_folder_retention': folderRetention,
+  '0033_strays': strays,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

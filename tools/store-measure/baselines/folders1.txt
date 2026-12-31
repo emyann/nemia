@@ -1,0 +1,41 @@
+# A row for every folder the runs of a store left: what the first pass costs, and whether the rows say what a walk says
+
+Taken 2026-12-31 at 3faa93b98d by `node tools/store-measure/folders.ts --from <a copy>` (`folders1.json`), on a second copy of the
+copy `kept1.json` walked: 1303 runs, on AMD EPYC-Genoa Processor, 8 cores, node v26.15.1, a disk (ext4) whose names had just been written. The
+live store was neither read nor written.
+
+| | |
+|---|---|
+| the fill, folders and files together | 17.9 s of work in 163 passes of 8 runs |
+| a pass | p50 97 ms, max 399 ms |
+| the longest hold of the loop in a pass | p50 5 ms, max 36 ms |
+| the first sweep of the disk, which takes the sizes | 74.7 s, 2873598 names, longest hold 5.1 s |
+| the second, ten minutes later in a daemon | 65.1 s, 2576567 names, longest hold 5.5 s |
+| revisions the second sweep moved the store by | 0 |
+| reads the whole run list made under a run's work folder | 0 |
+
+| kind | rows | there | runs | files | MB | not measured | finished runs walked | files walked | MB walked |
+|---|---|---|---|---|---|---|---|---|---|
+| work | 0 | 0 | 0 | 0 | 0.0 | 0 | 0 | 0 | 0.0 |
+| worktree | 17 | 17 | 17 | 67528 | 2056.5 | 9 | 8 | 67047 | 1959.8 |
+| dependencies | 10 | 10 | 10 | 117969 | 1520.4 | 9 | 4 | 118450 | 1617.1 |
+| cache | 0 | 0 | 0 | 0 | 0.0 | 0 | 0 | 0 | 0.0 |
+| home | 2 | 2 | 2 | 22 | 0.1 | 0 | 2 | 22 | 0.1 |
+| inputs | 113 | 113 | 113 | 587 | 62.9 | 0 | 113 | 587 | 62.9 |
+| transcript | 0 | 0 | 0 | 0 | 0.0 | 0 | 832 | 11114 | 15839.6 |
+| check-logs | 487 | 487 | 487 | 2174 | 3.3 | 0 | 487 | 2174 | 3.3 |
+| check-closeouts | 1084 | 1084 | 1084 | 14001 | 62.1 | 2 | 1082 | 14001 | 62.1 |
+
+- The rows and the walk agree. Inputs, homes, check logs and check closeouts are the same to the file and to the byte. A worktree and its
+  installed dependencies are read together: 185,497 files and 3,576.9 MB in the rows, and the same in the walk. A worktree with no
+  `node_modules` of its own counts those deeper in it as its own, and the walk calls every one of them dependencies.
+  Since the review of this change the rows count those deeper than a worktree's root as the worktree's in every case, which moves bytes
+  between the two rows of a worktree and leaves their sum.
+- A row with no size is of a run that was not at rest when the copy was taken.
+- No transcript has a row here: the runtime finds a session's record at the path its journal names, which is in the store that was copied
+  and not in the copy. `kept1.json` counts 15.9 GB of them, so a store's sums will be larger than these by as much of it as is there.
+- The copy holds no folder run. The seed (the same command with no `--from`) holds 20: 40 work folders, 200 files, the same in both, and no
+  read under one by the run list.
+- The longest holds are the walk's own: in a profile of both sweeps the five longest stretches are all it listing and asking the names of a
+  cold disk, one burst after another, as the sweep did before it kept these rows.
+- Half of the tries and checks of this store were written before a row named its task. Their tasks are told from the step and the try.

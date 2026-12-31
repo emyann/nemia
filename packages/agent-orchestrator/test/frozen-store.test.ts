@@ -74,7 +74,7 @@ const aRepo = () => {
   return repo;
 };
 
-const started = (dir: string) => runPlaced(startRun({ brief: 'build a thing', repo: aRepo(), workflowDir: dir, isolate: false }));
+const started = (dir: string) => runPlaced(startRun({ brief: 'build a thing', repo: aRepo(), workflowDir: dir }));
 
 /** What the keyspace says of deleting the doc row `key` names: the refusal's name, or `deleted` where it was. */
 const deleting = async (key: string) => {
@@ -160,7 +160,7 @@ describe('frozen content is kept once, and a run points to it', () => {
       }),
     );
     attachWorkflowAt(ROOT, { factory: 'depfac', workflow: path.basename(t.dir) });
-    const run = await runPlaced(startRun({ brief: 'build a thing', repo, workflowDir: t.dir, factory: 'depfac', isolate: false }));
+    const run = await runPlaced(startRun({ brief: 'build a thing', repo, workflowDir: t.dir, factory: 'depfac' }));
     const kept = runRecord(ROOT, run.id).dependencyFiles ?? assert.fail('the record names the dependencies plugin');
     assert.ok(fs.existsSync(path.join(frozenDir(ROOT, kept), 'skills', 'dep-x', 'SKILL.md')), 'the plugin is kept in the store');
     assert.equal(await deleting(frozenKey(kept)), 'referenced', 'the record points to it');

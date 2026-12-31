@@ -272,7 +272,7 @@
     },
     {
       "term": "McpServer",
-      "meaning": "an MCP server a factory records, served as an object in the factory's namespace: its spec a remote one's transport, url, masked headers and OAuth client, or a local one's package, program, arguments and environment, its status the state its harness reports now or where a local one's install stands, and, on a server the factory added from the library rather than recorded, where the library keeps it (`status.origin`); a builtin server Nemia offers is served at `/api/mcpservers` with its spec alone and no namespace (`McpServer`, `packages/objects/src/mcp-server.ts`).",
+      "meaning": "an MCP server a factory records, served as an object in the factory's namespace: its spec a remote one's transport, url, headers (each plain text, or a key of a Secret) and OAuth client, or a local one's package, program, arguments and environment, its status the state its harness reports now or where a local one's install stands, and, on a server the factory added from the library rather than recorded, where the library keeps it (`status.origin`); a builtin server Nemia offers is served at `/api/mcpservers` with its spec alone and no namespace (`McpServer`, `packages/objects/src/mcp-server.ts`).",
       "type": "McpServer"
     },
     {
@@ -307,10 +307,6 @@
     {
       "term": "lastTransitionTime",
       "meaning": "when a Factory's condition last changed its status, `True` to `False` or back, in the condition: a pass that writes the same status keeps it, and a condition written before it was kept has none (`FactoryCondition`, `packages/objects/src/factory.ts`)."
-    },
-    {
-      "term": "Header mask",
-      "meaning": "what an McpServer's header value is served as, `********`, never a value a header is sent with: sent back on a write, it keeps the value the server holds, and for a header the server does not hold it is refused (`HEADER_MASK`, `packages/objects/src/words.ts`)."
     },
     {
       "term": "Fill origin",
@@ -647,7 +643,7 @@
     },
     {
       "term": "Role subject",
-      "meaning": "who a binding grants to: a user by its name (`User`, as `owner`), an agent, one step of a workflow, a program, or the group of every caller, `system:authenticated` (`RoleSubject`, `packages/objects/src/role.ts`).",
+      "meaning": "who a binding grants to: a user by its name (`User`, as `owner`), an agent, one step of a workflow, a program, or the group of every caller, `system:authenticated`; a user's hold may end, at `expiresAt` (`RoleSubject`, `packages/objects/src/role.ts`).",
       "type": "RoleSubject"
     },
     {
@@ -836,7 +832,7 @@
     },
     {
       "term": "Actor",
-      "meaning": "who made a write, as the record keeps it and the api serves it beside the write: a user, under the name of the token they presented, or an agent, by its session's run and step (`Actor`, `packages/objects/src/token.ts`). An approval, an answer, a retry, a hold, a pause and a cancel each record theirs, and the board says it in one wording (`actorWords`). Every key but `kind` optional, so a record written before actors were said reads with none; one written before users, `person`, reads as the user `owner` (`StoredActor`).",
+      "meaning": "who made a write, as the record keeps it and the api serves it beside the write: a user, under the name of the token they presented, or an agent, by its session's run and step; or a factory, by its name, for the words that tell its sessions at work its new rules (`Actor`, `packages/objects/src/token.ts`). An approval, an answer, a retry, a hold, a pause and a cancel each record theirs, and the board says it in one wording (`actorWords`). Every key but `kind` optional, so a record written before actors were said reads with none; one written before users, `person`, reads as the user `owner` (`StoredActor`).",
       "type": "Actor",
       "retired": [
         {
@@ -878,8 +874,13 @@
       "type": "BeforeFrom"
     },
     {
+      "term": "Product",
+      "meaning": "a file a step of a run left, as the api lists it with every run's: its run, step and path, its state (`kept`, `removed` or `lost`) and its size, never its bytes, which `GET /api/namespaces/<namespace>/products/<name>/content` answers (`Product`, `packages/objects/src/product.ts`). Its name carries its run, its files folder and its path's digest (`productNameOf`, `packages/objects/src/product-name.ts`). Whoever may delete the run may remove it, once the run is over. Not a File, which a person uploads.",
+      "type": "Product"
+    },
+    {
       "term": "File",
-      "meaning": "a file a factory keeps for a start to hand its run's steps, as the model APIs' Files API keeps one: uploaded once, its own request, as a form of one part (`POST /api/namespaces/<namespace>/files`), 64 MiB at most (`FILE_LIMIT`) and kept a day from its last write (`FILE_KEPT_FOR`), or while an inbox card names it, and answered as its file object, whose id (`file_…`) a start in the same namespace names as an input's `file` (and a factory's import, in `default`, as the export it files), and sent with a token or by an upload link (`FileObject`, `packages/objects/src/file.ts`); its bytes streamed again at `GET /api/namespaces/<namespace>/files/<id>/content`, a picture's preview where `?as=preview` asks it; its `digest` is sha256 of its bytes, `sha256:<hex>` (`FILE_DIGEST`).",
+      "meaning": "a file a factory keeps for a start to hand its run's steps, as the model APIs' Files API keeps one: uploaded once, its own request, as a form of one part (`POST /api/namespaces/<namespace>/files`), 64 MiB at most (`FILE_LIMIT`) and kept a day from its last write (`FILE_KEPT_FOR`), or while an inbox card names it, and answered as its file object, whose id (`file_…`) a start in the same namespace names as an input's `file` (and a factory's import, in `default`, as the export it files), and sent with a token or by an upload link (`FileObject`, `packages/objects/src/file.ts`); its bytes streamed again at `GET /api/namespaces/<namespace>/files/<id>/content`, a picture's preview where `?as=preview` asks it; its `digest` is sha256 of its bytes, `sha256:<hex>` (`FILE_DIGEST`). A file a step of a run left is another kind, a Product.",
       "type": "FileObject"
     },
     {
@@ -1197,7 +1198,7 @@
     },
     {
       "term": "Secret",
-      "meaning": "values a factory keeps by key and hands to what names them, served in the factory's namespace by which keys are set and when, and never by a value (`Secret`, `packages/objects/src/secret.ts`), after Kubernetes' Secret: no read gives a value back, it has no type, and no agent's or step's session writes one.",
+      "meaning": "values a factory keeps by key and hands to what names them, served in the factory's namespace by which keys are set and when, and never by a value (`Secret`, `packages/objects/src/secret.ts`), after Kubernetes' Secret: no read gives a value back, it has no type, and no agent's or step's session writes one, while a program whose role grants it sets its keys. Each key says who set it (`setBy`).",
       "type": "Secret"
     },
     {
@@ -1207,7 +1208,7 @@
     },
     {
       "term": "Awaited key",
-      "meaning": "a key of a Secret that something names and that has no value: `setAt` is null, and a step that needs it is not filed until it is set (`SecretKeyStatus`, `packages/objects/src/secret.ts`).",
+      "meaning": "a key of a Secret that something names and that has no value: `setAt` is null, and a step, a command, a check or a program that needs it is not filed until it is set (`SecretKeyStatus`, `packages/objects/src/secret.ts`).",
       "type": "SecretKeyStatus"
     },
     {

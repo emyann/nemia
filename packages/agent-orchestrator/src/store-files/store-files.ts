@@ -17,18 +17,19 @@ type ClassRule = { readonly writer: string; readonly lives: string; readonly tab
 export const FILE_CLASSES: Readonly<Record<FileClass, ClassRule>> = {
   definition: {
     writer: 'A person, or an agent whose proposal a person approved',
-    lives: 'A file of its factory’s own files or of a repository, which git can hold. The store keeps an index of it.',
+    lives:
+      'A file of its factory’s own files or of a repository, which git can hold. The store keeps an index of it, and a clone of the repository under `clones/`, shared by every run, which has no row.',
     tables: ['definitions'],
   },
   setting: {
     writer: 'A person, through the board or a command',
     lives: 'A row of the database',
-    tables: ['factories', 'access', 'servers'],
+    tables: ['factories', 'access', 'retention', 'servers'],
   },
   record: {
     writer: 'Nemia, of what it did and saw',
     lives: 'A row of the database',
-    tables: ['runs', 'tries', 'checks', 'changes', 'feed'],
+    tables: ['runs', 'tries', 'checks', 'changes', 'feed', 'frozen', 'strays'],
   },
   product: {
     writer: 'A step of a run, for whoever reads its work',
@@ -37,12 +38,13 @@ export const FILE_CLASSES: Readonly<Record<FileClass, ClassRule>> = {
   },
   byproduct: {
     writer: 'A step or a tool as it works, for itself alone',
-    lives: 'A folder of its run, such as its worktrees, its installs and its check logs. It has no row yet.',
-    tables: [],
+    lives:
+      'A folder of its run, such as its worktrees, its installs, its cache and its check logs, with a row for the folder and none for a file in it. What the runtime keeps of its own has none.',
+    tables: ['run_folders'],
   },
   upload: {
     writer: 'A person, who hands a file to Nemia',
-    lives: 'A file kept under its digest, with a row',
-    tables: ['files'],
+    lives: 'A file kept under its digest, with a row; or a copy in the inputs folder of a run, which has one row',
+    tables: ['files', 'run_folders'],
   },
 };

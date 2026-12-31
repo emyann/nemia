@@ -46,6 +46,7 @@ import {
   taskPhasesRead,
 } from '../views/views.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
+import { saidByFactory } from '../say/say.ts';
 import { RunId } from '../record/record.model.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -74,9 +75,8 @@ import { factoryOrNone, FactoryDoor } from '../factory/door/factories.store.ts';
 import { placedVolumes } from '../factory/volume/index.ts';
 import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 import { FactoryName } from '../factory/factory.model.ts';
-import { isLocalServer, type FactoryServer, type FactoryServers, type HandedServer } from '../factory/servers/index.ts';
-import { secretsNamed } from '../factory/local-servers/index.ts';
-import { engineSecretOf } from '../secret/secret.store.ts';
+import { isLocalServer, reachedServer, type FactoryServer, type FactoryServers, type HandedServer } from '../factory/servers/index.ts';
+import { secretEnvOf } from '../secret/index.ts';
 import { serverProgram } from '../factory/local-servers/install.store.ts';
 import { addedServers } from '../library/library.verb.ts';
 import { cardsViewed } from '../cards/cards.store.ts';
@@ -420,23 +420,22 @@ export const recordedServers = (factory: string | undefined, home: string, own: 
 /**
  * One recorded server as a filing is handed it: a local one by the program its installed package starts, with the folder it is kept in. One
  * not installed is handed the folder itself, which starts nothing: a pass
- * holds the step before it comes to that (`servers-ready.verb.ts`). A variable that names a key of a Secret of `factory` is handed as the
- * name the engine asks its value by, never the value, since what is filed is journalled.
+ * holds the step before it comes to that (`servers-ready.verb.ts`). A variable or a header that names a key of a Secret of `factory` is
+ * handed as the name the engine asks its value by, never the value, since what is filed is journalled.
  */
 const handedServer = (home: string, factory: string, server: FactoryServer) => {
-  if (!isLocalServer(server)) return { server: mcpServerOf(server) } satisfies HandedServer;
+  if (!isLocalServer(server)) return { server: mcpServerOf(reachedServer(factory, server)) } satisfies HandedServer;
   const found = serverProgram(home, server);
   const command = found.program ?? found.folder;
   const { type, args, env } = server;
-  const plain = Object.entries(env ?? {}).flatMap(([as, value]) => (typeof value === 'string' ? [[as, value] as const] : []));
-  const secrets = secretsNamed(env).map((named) => [named.as, engineSecretOf(factory, named)] as const);
+  const named = secretEnvOf(factory, env);
   return {
     server: mcpServerOf({
       type,
       command,
       ...(args && { args: [...args] }),
-      ...(env && { env: Object.fromEntries(plain) }),
-      ...(secrets.length > 0 && { secretEnv: Object.fromEntries(secrets) }),
+      ...(env && { env: named.env }),
+      ...(Object.keys(named.secretEnv).length > 0 && { secretEnv: named.secretEnv }),
     }),
     folder: found.folder,
   } satisfies HandedServer;
@@ -561,8 +560,8 @@ export const stepNamed = (f: TriedReads, name: string) =>
 /**
  * What was said to the step and read by no session of it, in the order said: the words kept for each try just behind the one being filed
  * whose session never began (`neverBegan`), walked back to the first try that began, and, where none did, those kept before the step was
- * filed (the run's `saidBefore`). An earlier try's task is read off the engine only while every try after it never began. Fails with
- * what the engine refuses of a read.
+ * filed (the run's `saidBefore`). What its factory told it of its rules is left out: the try's own prompt holds them. An earlier try's
+ * task is read off the engine only while every try after it never began. Fails with what the engine refuses of a read.
  * @param e The engine.
  * @param f What the pass read: the run and the engine's views of its tasks.
  * @param name The step's name.
@@ -574,7 +573,8 @@ export const unheardFor = Effect.fn('unheardFor')(function* (e: Engine, f: Tried
   for (const taskId of behind) {
     const view = f.reads.views.get(taskId) ?? (yield* asked('view', e.view(taskId)));
     if (!neverBegan(view)) return kept;
-    kept.unshift(...saidIn(view).map(({ at, text, by }) => ({ at, text, ...(by === undefined ? {} : { by }) })));
+    const said = saidIn(view).filter((s) => !saidByFactory(s));
+    kept.unshift(...said.map(({ at, text, by }) => ({ at, text, ...(by === undefined ? {} : { by }) })));
   }
   return [...(f.run.saidBefore?.[name] ?? []), ...kept];
 });

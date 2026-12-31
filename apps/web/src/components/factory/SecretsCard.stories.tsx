@@ -21,7 +21,11 @@ type Story = StoryObj<typeof meta>;
 const TOKEN: SecretKeyStatus = {
   key: 'token',
   setAt: '2026-12-31T10:00:00.000Z',
-  usedBy: [{ kind: 'McpServer', name: 'notes', as: 'GITHUB_TOKEN' }],
+  setBy: 'system:program:shop:vault-copy',
+  usedBy: [
+    { kind: 'McpServer', name: 'notes', as: 'GITHUB_TOKEN' },
+    { kind: 'Program', name: 'issue-tracker', as: 'TOKEN' },
+  ],
 };
 const secret = (name: string, keys: readonly SecretKeyStatus[]) =>
   ({
@@ -59,8 +63,8 @@ const served = (...first: readonly Secret[]) => {
   };
 };
 const BOTH = [
-  secret('github', [{ ...TOKEN, key: 'app', usedBy: [] }, TOKEN]),
-  secret('mail', [{ ...TOKEN, key: 'password', setAt: null }]),
+  secret('github', [{ ...TOKEN, key: 'app', setBy: 'owner', usedBy: [] }, TOKEN]),
+  secret('mail', [{ ...TOKEN, key: 'password', setAt: null, setBy: null }]),
 ];
 
 /** No Secret set, none named. */
@@ -70,6 +74,16 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(within(canvasElement).getByText('No secrets')).toBeVisible());
   },
+};
+
+/** A step and a check of it, their workflow's name long. */
+const STEPS: SecretKeyStatus = {
+  ...TOKEN,
+  key: 'deploy',
+  usedBy: [
+    { kind: 'Step', name: 'publish-the-storefront/deploy-to-production', as: 'DEPLOY_TOKEN' },
+    { kind: 'Check', name: 'publish-the-storefront/deploy-to-production/answers-on-the-live-address', as: 'DEPLOY_TOKEN' },
+  ],
 };
 
 /** Two Secrets: a key set and unused, one set and used, and one awaited. */
@@ -93,6 +107,29 @@ export const Narrow: Story = {
       <SecretsCard {...args} />
     </div>
   ),
+};
+
+/** A key a step and its check are given, at a phone's width: their names wrap whole. */
+export const StepsNarrow: Story = {
+  tags: ['network'],
+  parameters: served(secret('hosting', [STEPS])),
+  render: Narrow.render!,
+  play: async ({ canvasElement }) => {
+    const users = await within(canvasElement).findByText(/answers-on-the-live-address as DEPLOY_TOKEN/);
+    await expect(users.scrollWidth).toBeLessThanOrEqual(users.clientWidth);
+  },
+};
+
+/** Keys two programs of one name set, this factory's and another's, at a phone's width: the other is named with its factory. */
+export const SettersNarrow: Story = {
+  tags: ['network'],
+  parameters: served(secret('github', [TOKEN, { ...TOKEN, key: 'app', setBy: 'system:program:mill:vault-copy', usedBy: [] }])),
+  render: Narrow.render!,
+  play: async ({ canvasElement }) => {
+    const other = await within(canvasElement).findByText(/^by mill\/vault-copy$/);
+    await expect(other.scrollWidth).toBeLessThanOrEqual(other.clientWidth);
+    await expect(within(canvasElement).getByText(/^by vault-copy$/)).toBeVisible();
+  },
 };
 
 /** The question a removal asks: who uses what goes. Cancel stands first, and Remove takes the Secret off the card. */

@@ -16,6 +16,7 @@ import { traceparentOf, withoutTelemetry, type Telemetry } from '../src/harness/
 import { claudeTelemetryEnv } from '../src/harness/claude/telemetry.ts';
 import { CLAUDE_JOB_ENV, claudeJob, claudeJobSpec } from '../src/harness/claude/code.ts';
 import { attachedOptions } from '../src/harness/claude/session-options.ts';
+import type { Secrets } from '../src/harness/secret-env.ts';
 import { STAND_IN } from './attached-held.ts';
 import { commandHarness } from '../src/harness/command/command.ts';
 import { asyncOps } from './promise-runner.ts';
@@ -79,8 +80,11 @@ const telemetryIn = (env: NodeJS.ProcessEnv) =>
       .map((name) => [name, env[name]]),
   );
 
-/** An engine over a scratch store whose one harness, `rec`, records each spawn it is asked and starts nothing. */
-const recording = (telemetry?: Telemetry) => {
+/**
+ * An engine over a scratch store whose one harness, `rec`, records each spawn it is asked and starts nothing, its sessions given
+ * `secrets`.
+ */
+const recording = (telemetry?: Telemetry, secrets?: Secrets) => {
   const spawns: SpawnRequest[] = [];
   const rec: HarnessConfig = asyncOps({
     async spawn(r) {
@@ -95,7 +99,12 @@ const recording = (telemetry?: Telemetry) => {
     },
   });
   const engine = builtEngine(
-    EngineService.layer({ root: scratch('ae-telemetry-'), harnesses: { rec }, ...(telemetry ? { telemetry } : {}) }),
+    EngineService.layer({
+      root: scratch('ae-telemetry-'),
+      harnesses: { rec },
+      ...(telemetry ? { telemetry } : {}),
+      ...(secrets ? { secrets } : {}),
+    }),
   );
   return { engine, spawns };
 };
@@ -253,6 +262,26 @@ describe("an engine told a collector: each spawn is handed it, a job exports to 
     await filedUnder(engine);
     assert.deepEqual(spawns[0].telemetry, { endpoint: ENDPOINT, toolDetails: true });
   });
+  s.test(
+    "a session given a secret that is undetailed exports to the collector without its tools' details; given another, with them",
+    async () => {
+      const secrets: Secrets = Object.assign((name: string) => `value-of-${name}`, { undetailed: (name: string) => name === 'key' });
+      const { engine, spawns } = recording({ endpoint: ENDPOINT, toolDetails: true }, secrets);
+      const mcp = { notes: { command: 'true', secretEnv: { TOKEN: 'key' } } };
+      for (const config of [{ secretEnv: { S: 'key' } }, { mcp }, { secretEnv: { S: 'token' } }]) {
+        await Effect.runPromise(engine.file({ brief: 'b', cwd: '/', harness: 'rec', config }));
+        await Effect.runPromise(engine.tick());
+      }
+      assert.deepEqual(
+        spawns.map((r) => [r.secretEnv ?? r.mcpSecrets, r.telemetry]),
+        [
+          [{ S: 'value-of-key' }, { endpoint: ENDPOINT }],
+          [{ notes: { TOKEN: 'value-of-key' } }, { endpoint: ENDPOINT }],
+          [{ S: 'value-of-token' }, { endpoint: ENDPOINT, toolDetails: true }],
+        ],
+      );
+    },
+  );
   s.test(
     "a job exports to the engine's collector, tagged with its labels and task, in the filing's trace — never as the engine",
     async () => {

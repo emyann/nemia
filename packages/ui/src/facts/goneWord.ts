@@ -1,7 +1,7 @@
 /**
  * What a file whose bytes are gone says after its name: which it is, and its last size where that is known. Pure.
  */
-import { bytesWord } from './bytesWord.ts';
+import { bytesWords } from 'objects';
 import type { StepArtifact } from './closeoutParts.ts';
 
 /** A file whose bytes are gone: Nemia removed it, or it went missing. */
@@ -16,7 +16,7 @@ const WORDS = { removed: 'Removed', lost: 'Lost' } as const;
 export const goneWord = (file: Pick<GoneFile, 'state' | 'size'>) => {
   const { state, size } = file;
   const word = WORDS[state];
-  return size === null ? word : `${word} · ${bytesWord(size)}`;
+  return size === null ? word : `${word} · ${bytesWords(size)}`;
 };
 
 /**

@@ -113,13 +113,13 @@ function whole(request: Request, key: string) {
 /** What each verb reads of its request, in the order it names what it cannot read. */
 const READS: { readonly [V in PlaceVerb]: readonly ((request: Request) => void)[] } = {
   root: [each(text, 'dir')],
-  open: [each(text, 'root'), each(flag, 'isolate')],
+  open: [each(text, 'root')],
   follow: [each(text, 'repo')],
   locate: [each(text, 'repo'), each(textOrNull, 'ref')],
   fetch: [each(text, 'repo')],
   make: [each(text, 'repo', 'at', 'run', 'leaf', 'from'), each(texts, 'also'), given, again],
-  beside: [each(text, 'workspace'), each(textOrNull, 'run')],
-  handoff: [each(text, 'workspace', 'step', 'why'), each(textOrNull, 'run')],
+  beside: [each(text, 'workspace', 'run')],
+  handoff: [each(text, 'workspace', 'step', 'why', 'run')],
   read: [each(text, 'repo'), each(texts, 'at', 'paths'), most],
   report: [each(text, 'repo', 'baseRef', 'onto'), each(texts, 'branches', 'diffOf', 'atBase')],
   changed: [each(text, 'repo', 'onto', 'branch')],

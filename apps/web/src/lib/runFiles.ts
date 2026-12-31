@@ -2,7 +2,7 @@
  * The files of a run's step, or those its gate asks about, as the viewer's sheet lists and opens them: how each opens (`runFileOpens`,
  * proved by `contracts/run-file.contract.ts`) and its row in the tree beside it (`runFileRows`). Pure.
  */
-import { bytesWord } from 'ui/facts/bytesWord';
+import { bytesWords } from 'objects';
 import type { FileTreeRow } from '@/components/look';
 import type { RunFileFacts, RunFileOpensOf } from '../../contracts/run-file.contract.ts';
 import { extensionOf, READ_MOST, treeWordOf } from 'ui/facts/fileForms';
@@ -44,7 +44,7 @@ export const runFileOpens: RunFileOpensOf = (file) => {
 
 /** What a file's row says after its name: its size, how one listed with none changed, or why it opens nothing, with its last size. */
 const wordOfFile = (file: FileFacts) => {
-  if ('url' in file) return file.size === undefined ? ('mark' in file ? (file.mark ?? null) : null) : bytesWord(file.size);
+  if ('url' in file) return file.size === undefined ? ('mark' in file ? (file.mark ?? null) : null) : bytesWords(file.size);
   return isGone(file) ? goneWord(file) : 'not served';
 };
 

@@ -18,20 +18,31 @@
  * run's status, measured to `metadata.asOf` (`servedStatus`). A plain list carries none of it.
  */
 import { Effect, Schema } from 'effect';
-import { ENDED, OWES, OWES_OF, teardownIn } from '../runs/run-lists.store.ts';
+import { ENDED } from '../runs/index.ts';
+import { OWES, OWES_OF, teardownIn } from '../runs/run-lists.store.ts';
 import { DUTIES_OF, dutiesFrom } from '../runs/duties.store.ts';
 import { dutyTelling } from '../duty/duty.verb.ts';
 import type { DutyTold } from '../duty/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { teardownOf } from '../teardown/index.ts';
+import { leftGoing, teardownOf } from '../teardown/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, type Cell } from '../keyspace/keyspace.store.ts';
 import { labelsWhere } from '../keyspace/labels.store.ts';
-import { LIST_PAGE, RUN_OUTCOMES, RUN_STATES, type Run as RunObject, type RunList, type RunState, type RunUnjudged } from 'objects';
+import {
+  LIST_PAGE,
+  RUN_OUTCOMES,
+  RUN_STATES,
+  type Run as RunObject,
+  type RunList,
+  type RunState,
+  type RunUnjudged,
+  WorkLeft,
+} from 'objects';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { parseSelectors } from '../watch/selector.ts';
 import { listOf, selectorsRefused } from '../object/listed.verb.ts';
 import { badLimit, continuedAfter, continueToken, pageSizeOf } from '../object/page.ts';
+import { WORK_LEFT_OF } from '../store-files/folders.store.ts';
 import { ASKS_OF, stepsAsked } from '../runs/asks-beside.store.ts';
 import { recordIn } from '../run-status/run-status.store.ts';
 import { servedStatus } from '../run-status/index.ts';
@@ -92,6 +103,7 @@ type PageRow = {
   readonly duties: string | null;
   readonly owes: string;
   readonly asks: string | null;
+  readonly work_left: string;
 };
 
 /**
@@ -124,15 +136,36 @@ type Answered = { readonly item: RunObject } | { readonly unjudged: RunUnjudged 
 /** The names the `owes` column holds. */
 const namesIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)));
 
-/** Whether a run's `teardown` says Nemia's own duty of its worktrees is done: none of them is on disk. */
-const worktreesGone = (teardown: RunObject['status']['teardown']) =>
-  teardown !== null && teardown.duties.some((duty) => duty.name === 'worktree' && duty.holder === 'nemia' && duty.state === 'done');
+/** What the `work_left` column holds. */
+const workLeftIn = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Array(Schema.Struct({ task: Schema.String, ...WorkLeft.fields }))),
+);
+
+/**
+ * `steps` with what the current try of each left in its work folder laid on it, off the row's `work_left`, and when `teardown` says it
+ * goes.
+ */
+const leftLaid = (steps: RunObject['status']['steps'], column: string, teardown: RunObject['status']['teardown']) => {
+  const byTask = new Map(workLeftIn(column).map(({ task, ...left }) => [task, left]));
+  if (byTask.size === 0) return steps;
+  return steps.map((step) => {
+    const left = byTask.get(step.taskId ?? '');
+    return left === undefined ? step : leftGoing({ ...step, workLeft: left }, teardown);
+  });
+};
+
+/** What a run's `teardown` says is off the disk: its worktrees, or its work folder, once Nemia's own duty of them is done. */
+const goneOf = (teardown: RunObject['status']['teardown']) => {
+  const done = (name: string) =>
+    teardown?.duties.some((duty) => duty.name === name && duty.holder === 'nemia' && duty.state === 'done') ?? false;
+  return { ...(done('worktree') ? { worktrees: false } : {}), ...(done('work') ? { work: false } : {}) };
+};
 
 /**
  * One run of a page answered off its row: a status decoded and served as the list says it (`servedStatus`, the frame laid where `asOf`
  * is given) with where its teardown stands, what it owes and what a person asked of its steps laid over it, or a run left unjudged named
- * with why. Its worktrees are off the disk once the teardown's duty of them is done (`worktreesGone`), whatever the status recorded: a
- * teardown moves no stamp, so a run at rest is not judged again after it.
+ * with why. Its worktrees and work folder are off the disk once the teardown's duty of them is done (`goneOf`), whatever the status
+ * recorded: a teardown moves no stamp, so a run at rest is not judged again after it.
  * @param row The run's row.
  * @param asOf The instant a list asked by state is read at, in epoch ms, or undefined for a plain list.
  * @param told What the duties of its factory's programs are told against.
@@ -153,7 +186,7 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
   const teardown = teardownOf(
     {
       ended: row.ended === 1,
-      cuts: record.spec.isolate === true,
+      left: record.spec.place === 'folder' ? 'work' : record.spec.isolate === true ? 'worktree' : null,
       found: teardownIn(row.teardown),
       duties: dutiesFrom(row.duties),
     },
@@ -167,8 +200,8 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
       spec: record.spec,
       status: {
         ...status,
-        ...(row.asks === null ? {} : { steps: [...stepsAsked(record.status.steps, row.asks)] }),
-        ...(worktreesGone(teardown) ? { onDisk: { ...status.onDisk, worktrees: false } } : {}),
+        steps: leftLaid(row.asks === null ? record.status.steps : [...stepsAsked(record.status.steps, row.asks)], row.work_left, teardown),
+        onDisk: { ...status.onDisk, ...goneOf(teardown) },
         teardown,
         owes: [...namesIn(row.owes)],
       },
@@ -275,7 +308,7 @@ const pagedOf = Effect.fnUntraced(function* (
   if (names.length > 0)
     rows.push(
       ...(yield* keyspace.rows.all<PageRow>(
-        `SELECT runs.name, runs.revision, runs.run_namespace, runs.state, runs.status, runs.finished_ms, ${ENDED} AS ended, runs.teardown, ${DUTIES_OF}, ${OWES_OF}, ${ASKS_OF} FROM runs WHERE runs.namespace = '' AND runs.name IN (${names.map(() => '?').join(', ')})`,
+        `SELECT runs.name, runs.revision, runs.run_namespace, runs.state, runs.status, runs.finished_ms, ${ENDED} AS ended, runs.teardown, ${DUTIES_OF}, ${OWES_OF}, ${ASKS_OF}, ${WORK_LEFT_OF} FROM runs WHERE runs.namespace = '' AND runs.name IN (${names.map(() => '?').join(', ')})`,
         names,
       )),
     );

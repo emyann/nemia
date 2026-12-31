@@ -22,7 +22,7 @@
  * - `folderPlace.make` runs every time a step is filed, and a person's objection at a gate unfiles a step (`sentBack`) keeping its
  *   folder: the copy is replaced, never laid over the one before, or the step reads a file its parent has since deleted or renamed.
  * - The run makes no `given/` where a step has neither parent nor inputs, so a step's own file called `given` is work like any other
- *   (`folderFiles` lists it so) and reaches the step after it.
+ *   and reaches the step after it.
  * - `<folder>/given` is the run's to empty and write each time the step is filed: a link there is never followed, or the filing would
  *   remove and write wherever it points.
  */
@@ -261,15 +261,11 @@ test('a folder team starts from a directory that is no repository, and its recor
   assert.deepEqual(gitAsked(), []);
 });
 
-test('a folder team refuses --repo, --no-worktree and --after a run that is not there, before anything is written', async () => {
+test('a folder team refuses --repo and --after a run that is not there, before anything is written', async () => {
   const before = [...runFolderNames(ROOT), ...runIds(ROOT)].sort();
   const named = await rejection(() => runPlaced(startRun({ brief: 'x', repo: NOT_A_REPO, repoNamed: true, workflowDir: TEAM })));
   assert.equal(named.exitCode, 2);
   assert.deepEqual(named.details, { causes: [{ reason: 'FieldValueInvalid', field: 'query.repo' }] });
-
-  const inPlace = await rejection(() => runPlaced(startRun({ brief: 'x', repo: NOT_A_REPO, workflowDir: TEAM, isolate: false })));
-  assert.equal(inPlace.exitCode, 2);
-  assert.deepEqual(inPlace.details, { kind: 'Workflow', name: 'note', causes: [{ reason: 'FieldValueInvalid' }] });
 
   const waiting = await rejection(() => runPlaced(startRun({ brief: 'x', repo: NOT_A_REPO, workflowDir: TEAM, after: ['some-run-a1b2'] })));
   assert.equal(waiting.exitCode, 2);

@@ -27,12 +27,16 @@ export const sameTree = (a: string, b: string) => a === b || inside(a, b) || ins
 export const execReaches: ExecReaches = (at) => at.root === at.repo && (!inside(at.worktrees, at.dir) || inside(at.own, at.dir));
 
 /**
- * Why a command is not run, or null where it is: who asks first, then the folder, then what is at work there, then the store. Pure.
- * @param asked Who asks, and what is known of the folder and the store.
+ * Why a command is not run, or null where it is: who asks first, and for one a program asks that names a Secret, whether its own
+ * definition names the key, then the folder, then a key
+ * it names with no value, then what is at work there, then the store. Pure.
+ * @param asked Who asks, whether the command names a Secret, one the asker's own definition names or another, and what is known of the
+ * folder and the store.
  */
 export const execRefusal: ExecRefused = (asked) => {
-  if (asked.asker !== 'person' && !(asked.asker === 'program' && asked.ownFactory)) return 'NotAllowed';
+  if (asked.asker !== 'person' && !(asked.asker === 'program' && asked.ownFactory && asked.names !== 'others')) return 'NotAllowed';
   if (!asked.reached) return 'OutsideRun';
+  if (asked.awaited) return 'SecretAwaited';
   if (asked.busy) return 'Busy';
   return asked.paused ? 'Paused' : null;
 };

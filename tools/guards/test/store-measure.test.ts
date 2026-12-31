@@ -60,6 +60,7 @@ import { keptArgsOf, keptIn, namedFile } from '../../store-measure/kept.ts';
 import { entryArgsOf } from '../../store-measure/entry.ts';
 import { holderOf, pagesOf, sourceSizes } from '../../store-measure/entry-figures.ts';
 import { fillArgsOf, type FillMeasure } from '../../store-measure/fill.ts';
+import { foldersArgsOf, type FoldersMeasure } from '../../store-measure/folders.ts';
 import { watchArgsOf, type WatchMeasure } from '../../store-measure/watch.ts';
 import {
   classOf,
@@ -77,6 +78,7 @@ import { RESIDENT_KINDS, residentOf } from '../../store-measure/smaps.ts';
 import { engine, type Place } from 'agent-orchestrator';
 
 const FILL = path.join(import.meta.dirname, '..', '..', 'store-measure', 'fill.ts');
+const FOLDERS = path.join(import.meta.dirname, '..', '..', 'store-measure', 'folders.ts');
 const REPORT = path.join(import.meta.dirname, '..', '..', 'store-measure', 'report.ts');
 const LOOP = path.join(import.meta.dirname, '..', '..', 'store-measure', 'loop.ts');
 const HEAP = path.join(import.meta.dirname, '..', '..', 'store-measure', 'heap.ts');
@@ -313,6 +315,7 @@ test('on an empty store the report counts no run and holds every measure, the ma
     'tickPassInformed',
     'runList',
     'runListHundred',
+    'productList',
     'runSummaries',
     'stats',
     'runListAfterPass',
@@ -1433,12 +1436,13 @@ test('the seed refuses what it cannot be called with, exit 2, before it writes a
     ['--out', out, '--batch', '0'],
     ['--out', out, '--rounds', 'x'],
     ['--out', out, '--rounds', '-1'],
+    ['--out', out, '--headers', 'x'],
     ['--out', path.join(live, 'inside')],
     ['--out', path.join(path.resolve(import.meta.dirname, '..', '..'), 'seed-here')],
     ['--out', live],
   ])
     assert.equal(typeof seedArgsOf(args, env), 'string', `refused: ${args.join(' ')}`);
-  assert.deepEqual(seedArgsOf(['--out', out], env), { out, finished: 10_000, open: 10, batch: 500, rounds: 0 });
+  assert.deepEqual(seedArgsOf(['--out', out], env), { out, finished: 10_000, open: 10, batch: 500, rounds: 0, headers: 0 });
   const planted = path.join(live, 'planted.json');
   fs.writeFileSync(planted, '{}');
   assert.equal(report(['--bogus', 'x'], env, false, SEED).status, 2, 'an unknown flag, spawned');
@@ -1459,7 +1463,7 @@ const seeded = (finished: number, open: number) => {
 
 test("a small seed is read by the daemon's own code as its counts say, and nothing outside it was written", () => {
   const { out, record } = seeded(12, 2);
-  assert.deepEqual(record.counts, { finished: 12, open: 2, batch: 5, rounds: 0 });
+  assert.deepEqual(record.counts, { finished: 12, open: 2, batch: 5, rounds: 0, headers: 0 });
   assert.deepEqual(record.finished, { first: 'measure-done-00001', last: 'measure-done-00012' });
   assert.deepEqual(record.open, ['measure-open-01', 'measure-open-02']);
   assert.ok(record.bytes.wf > 0 && record.bytes.volume > 0);
@@ -1699,6 +1703,25 @@ test('on a small seed the fill gives each file its row, writes nothing at a seco
   const { alone, again, sent } = JSON.parse(fs.readFileSync(json, 'utf8')) as FillMeasure;
   assert.deepEqual([alone.folders, alone.products, again], [12, 40, 0]);
   assert.deepEqual([sent.runs.events, sent.feed], [3, { events: 0, bytes: 0 }]);
+});
+
+test("the folders' measure refuses a flag it does not know and a folder that is no store", () => {
+  for (const args of [['--runs', '3'], ['--from'], ['--from', scratch('store-measure-folders-none-')]])
+    assert.equal(typeof foldersArgsOf(args), 'string', `refused: ${args.join(' ')}`);
+  assert.deepEqual(foldersArgsOf([]), {});
+});
+
+test('on a seed of finished folder runs each work folder has a row that says what a walk says, a second sweep writes nothing, and the run list reads under none', () => {
+  const tmp = scratch('store-measure-folders-tmp-');
+  const json = path.join(scratch('store-measure-folders-json-'), 'folders.json');
+  const ran = report(['--json', json], { TMPDIR: tmp }, false, FOLDERS);
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.deepEqual(fs.readdirSync(tmp), [], 'the seed was not left in the temp folder');
+  const { kinds, sweeps, list, refusals } = JSON.parse(fs.readFileSync(json, 'utf8')) as FoldersMeasure;
+  const { rows, walked } = kinds.work;
+  assert.deepEqual({ runs: rows.runs, files: rows.files, bytes: rows.bytes }, walked);
+  assert.deepEqual([rows.rows, rows.files, rows.unmeasured], [40, 200, 0]);
+  assert.deepEqual([sweeps.revisions, list.underWork, refusals], [0, 0, []]);
 });
 
 test.for([

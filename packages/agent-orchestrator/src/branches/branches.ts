@@ -346,7 +346,7 @@ export function radiusLines(r: Radius) {
  * under it, which every other run's merge adds to, and read as the work it would show a person everything merged since the run
  * started. `tipBranches` refuses the same branch for the same reason.
  *
- * A run that worked on its base branch itself (`--no-worktree`) gives none: there that branch is exactly where its work is.
+ * A run that worked on its base branch itself (`isolate` false) gives none: there that branch is exactly where its work is.
  * @param result The run's result branches.
  * @param worked The branch each step worked on, undefined for a step that has none.
  * @param base The run's base branch, for a run that cut worktrees; absent otherwise.

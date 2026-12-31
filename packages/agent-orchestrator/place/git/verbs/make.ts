@@ -28,6 +28,7 @@ import {
   runRefs,
 } from '../git.ts';
 import { sharedOf } from '../host.ts';
+import { agentStarted } from '../signing.ts';
 import { strayUnder } from '../strays.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
 import { worktreeMake, type BranchFound, type WorktreeFound } from '../../../src/place/worktree-make/worktree-make.ts';
@@ -62,10 +63,13 @@ function* branchOf(repo: string, name: string, from: string) {
   return (contained ? 'contained' : 'own') satisfies BranchFound as BranchFound;
 }
 
-/** The arguments of `git worktree add` for each way of making one, on `name` at `at` from `from`. */
+/**
+ * The arguments of `git worktree add` for each way of making one, on `name` at `at` from `from`. A new branch follows none, whatever the
+ * person's `branch.autoSetupMerge` says: git would write that in the repository's configuration, which it may not write here (`wall.ts`).
+ */
 const ADDS = {
-  'new-branch': (name: string, at: string, from: string) => ['-b', name, at, from],
-  'move-branch': (name: string, at: string, from: string) => ['-B', name, at, from],
+  'new-branch': (name: string, at: string, from: string) => ['--no-track', '-b', name, at, from],
+  'move-branch': (name: string, at: string, from: string) => ['--no-track', '-B', name, at, from],
   'on-branch': (name: string, at: string, _from: string) => [at, name],
 } as const;
 
@@ -109,6 +113,7 @@ function* stood({ repo, at, from, again }: PlaceRequests['make'], name: string) 
 function* mergeAll(at: string, also: readonly string[]) {
   const failed: string[] = [];
   const nested = also.length ? yield* nestedIn(at) : [];
+  if (also.length) yield* agentStarted(at);
   for (const branch of also) {
     if (nested.length && (yield* gitSays(at, ['merge-base', '--is-ancestor', branch, 'HEAD'])) === undefined) {
       failed.push(

@@ -6,10 +6,14 @@
  * with, so a daemon that files a program another way (its environment, its secrets, its command) stops the old task, and files the new
  * one on the beat after the old has ended: one process at a time works for a factory's program and writes its state folder.
  *
+ * A program that names a key of a Secret with no value is not filed, and says what it waits for (`programAwaits`); one that runs goes on
+ * where a key is removed. The engine is filed the key's name, and asks its value as it starts the process.
+ *
  * A program's task is the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds),
  * long-lived (`restartPolicy: 'Always'`): its restart and its back-off are the runtime's, never this controller's. A task that settled
  * after a stop was asked of it is forgotten by the engine, which files an id once, and filed again where its id is declared again; one
- * that settled with no stop asked is not filed again under its id.
+ * that settled with no stop asked is filed again under its id only once a key it names was set since, or where a person starts it again
+ * (`restart.verb.ts`).
  *
  * A program runs in its factory's tree with the factory's carried files (`WF_CARRIED_FILES`), a folder of its own to keep state in
  * (`STATE_DIRECTORY`, state.store.ts) and its own session token (`WF_SESSION_TOKEN`), minted as it is filed, in the factory and no
@@ -27,10 +31,12 @@
  */
 import path from 'node:path';
 import { Effect } from 'effect';
+import { secretEnvOf } from '../secret/index.ts';
+import { programAwaits, programAwaitsSaid } from './awaits.verb.ts';
 import { holdersOf, isLate, type DutyHolders } from '../duty/index.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { EngineService, asked, type Engine } from '../runtime-client.ts';
+import { EngineService, asked, wallCarried, type Engine } from '../runtime-client.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
 import { needsEnv } from '../needs/needs.verb.ts';
@@ -45,7 +51,9 @@ import {
   PROGRAM_RESOURCES,
   claimOf,
   keptAfter,
+  programAwaiting,
   programDownMessage,
+  programPath,
   programStatus,
   programTaskId,
   programServedLater,
@@ -76,16 +84,16 @@ import type { FiledProgram } from '../../contracts/programs-kept.contract.ts';
 import { DEFAULT_NAMESPACE, type FactoryListing, type Program } from '../factory/factory.ts';
 
 /**
- * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell, its stdout and stderr
- * one stream, the tools folder and the daemon's own bin first on its path, its carried files, its session token named as a secret the
- * engine gives it, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a session's defaults, at a priority above every step
- * and check (`PROGRAM_PRIORITY`). Where an api ticks the store, its url too, as `NEMIA_SERVER`, so a program reaches the api without a
- * CLI.
+ * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell, its stdout and stderr one
+ * stream, the tools folder and the daemon's own bin first on its path and the wall an install carries last (`programPath`), its carried
+ * files, the variables its declaration gives it, its session token and each key of a Secret named as secrets the engine gives it, and the
+ * memory a program asks (`PROGRAM_RESOURCES`) in place of a session's defaults, at a priority above every step and check
+ * (`PROGRAM_PRIORITY`). Where an api ticks the store, its url too, as `NEMIA_SERVER`, so a program reaches the api without a CLI.
  * @param home The store's root folder.
  * @param server The url of the api ticking the store, or undefined where none does.
  * @param program The program as the template declares it.
  * @param of What this task is: the title it is briefed under, the folder it runs in, its carried files, its own variables, and the
- * factory it is told, none for a shared one.
+ * factory it is told and whose Secrets it names, none for a shared one, which names none.
  */
 const programFiling = (
   home: string,
@@ -99,9 +107,10 @@ const programFiling = (
     readonly factory?: string;
   },
 ) => {
-  const bin = ownBin();
+  const given = secretEnvOf(of.factory ?? '', program.env);
   const base = {
-    PATH: bin === undefined ? process.env.PATH : `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
+    ...given.env,
+    PATH: programPath(ownBin(), process.env.PATH, wallCarried()),
     ...(server === undefined ? {} : { NEMIA_SERVER: server }),
     ...of.env,
   };
@@ -115,7 +124,7 @@ const programFiling = (
     config: {
       command: ['sh', '-c', `exec 2>&1\n${program.run}`],
       env: needsEnv(home, base, { carriedFiles: of.carriedFiles, ...(of.factory === undefined ? {} : { factory: of.factory }) }),
-      secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
+      secretEnv: { ...given.secretEnv, [SESSION_TOKEN]: SESSION_SECRET },
     },
   } satisfies Omit<Parameters<Engine['file']>[0], 'id'>;
 };
@@ -245,8 +254,23 @@ const keptBefore = Effect.fnUntraced(function* (home: string) {
   );
 });
 
-/** The engine's view of the tasks `ids`, each with the claims it may still work for; one it holds none under left out. */
-const heldOf = Effect.fnUntraced(function* (e: Engine, home: string, ids: ReadonlySet<string>, kept: readonly KeptProgram[]) {
+/** When the task `state` settled, as near as the engine says: its last attempt's end, else that one's start, else its filing. */
+const settledAt = (state: ProgramHeld) => {
+  const last = state.attempts.at(-1);
+  return last?.endedAt ?? last?.startedAt ?? state.filedAt ?? '';
+};
+
+/**
+ * The engine's view of the tasks `ids`, each with the claims it may still work for, and whether a key it names was set since it settled,
+ * by when each was last set (`setAt`); one it holds none under left out.
+ */
+const heldOf = Effect.fnUntraced(function* (
+  e: Engine,
+  home: string,
+  ids: ReadonlySet<string>,
+  kept: readonly KeptProgram[],
+  setAt: ReadonlyMap<string, string | null>,
+) {
   const held: HeldProgram[] = [];
   for (const id of ids) {
     const { state } = yield* asked('view', e.view(id));
@@ -260,7 +284,8 @@ const heldOf = Effect.fnUntraced(function* (e: Engine, home: string, ids: Readon
           ? stillLeaving(entry, yield* Effect.sync(() => servingSaid(home, id)))
           : entry.leaving;
     const holds = entry === undefined || settled ? [] : [...entry.factories, ...leaving].map((factory) => claimOf(factory, entry.program));
-    held.push({ id, settled, stopRequested: Boolean(state.stopRequested), holds, leaving });
+    const valueSet = settled && (setAt.get(id) ?? '') > settledAt(state);
+    held.push({ id, settled, stopRequested: Boolean(state.stopRequested), valueSet, holds, leaving });
   }
   return held;
 });
@@ -343,8 +368,12 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
   const home = yield* StoreRoot;
   const e = yield* EngineService;
   const before = yield* keptBefore(home);
-  const held = yield* heldOf(e, home, new Set([...before, ...declared].map((one) => one.id)), before);
-  const due = programsDue(declared, held);
+  const awaits = yield* Effect.forEach(declared, (d) =>
+    Effect.map(programAwaits(d), ({ said, setAt }) => ({ id: d.id, claim: d.claim, awaits: said.length > 0, setAt })),
+  );
+  const setAt = new Map(awaits.map((one) => [one.id, one.setAt]));
+  const held = yield* heldOf(e, home, new Set([...before, ...declared].map((one) => one.id)), before, setAt);
+  const due = programsDue(awaits, held);
   const owed = declared.filter((d) => due.serve.some((s) => s.claim === d.claim));
   const served = yield* Effect.filter(owed, (d) =>
     d.carried === undefined && !due.file.includes(d.id) ? Effect.succeed(true) : stateReady(home, d),
@@ -364,8 +393,8 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
     yield* programToken(d);
     yield* asked('file', e.file({ id: d.id, ...d.filing }));
   }
-  for (const h of held.filter((one) => one.settled && !one.stopRequested && declared.some((d) => d.id === one.id)))
-    yield* Effect.logWarning(programDownMessage(h.id, false));
+  for (const h of held.filter((one) => one.settled && !one.stopRequested && !one.valueSet && due.serve.some((s) => s.id === one.id)))
+    yield* Effect.logWarning(programDownMessage(h.id));
   for (const id of due.stop) yield* asked('stop', e.stop(id).pipe(Effect.catchTag('StopRefused', () => Effect.void)));
   yield* sweptShared(e, home, kept);
   if (file.size + due.stop.length > 0) yield* writesPublished([ENGINE_MOVED]);
@@ -383,8 +412,10 @@ export const programsOnce = Effect.fn('programsOnce')(function* () {
  * and has not ended its work for the factory (`ahead`), or else its own id: that of its own task, not filed yet, or of a shared one that
  * does not serve the factory, filed or not (`without`). The record's id is not the reader's own where the controller
  * filed it from another environment (an api started with `--no-tick` beside the daemon).
+ * @param kept The tasks the controller keeps (`programsKept`).
+ * @param d The program as its factory declares it.
  */
-const taskOf = (kept: readonly KeptProgram[], d: Declared) => {
+export const taskOf = (kept: readonly KeptProgram[], d: Declared) => {
   const of = (named: 'factories' | 'leaving') => kept.find((one) => one.program === d.name && one[named].includes(d.factory));
   const serving = of('factories');
   const found = serving ?? of('leaving');
@@ -400,7 +431,8 @@ const taskOf = (kept: readonly KeptProgram[], d: Declared) => {
 /**
  * Where a declared program runs, as every reader says it: its task and whether factories share it, off the record, and its status, off
  * the engine's view of that task (`programStatus`), a task every factory it serves reads alike; Waiting, naming the task, where another
- * still works for the factory, or where the shared one does not serve it.
+ * still works for the factory, or where the shared one does not serve it, and Waiting, saying what to set, where no process of it is live
+ * and a key it names has no value.
  * @param e The engine the program's task is read from.
  * @param kept The tasks the controller keeps (`programsKept`).
  * @param d The program as its factory declares it.
@@ -409,7 +441,10 @@ export const programStandAt = Effect.fn('programStandAt')(function* (e: Engine, 
   const { id, shared, ahead, without } = taskOf(kept, d);
   if (without) return { id, shared, status: programServedLater(id) };
   if (ahead) return { id, shared, status: programWaitsOn(id) };
-  return { id, shared, status: programStatus(heldOfView(yield* asked('view', e.view(id))), id) };
+  const held = heldOfView(yield* asked('view', e.view(id)));
+  const live = held.filedAt !== undefined && held.settled === null;
+  const said = live ? [] : yield* programAwaitsSaid(d);
+  return { id, shared, status: said.length > 0 ? programAwaiting(said) : programStatus(held, id) };
 });
 
 /**

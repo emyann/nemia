@@ -4,6 +4,7 @@
  */
 import { Schema } from 'effect';
 import { CardSkill } from './definition.ts';
+import { NamedSecrets } from './secret.ts';
 import {
   CHECK_FAILURE_ACTIONS,
   COMMON_KEYS,
@@ -129,12 +130,16 @@ export const WorkflowStepPage = Schema.Struct({
       agentValue: Text.annotate({ description: "The agent's value where the step's file overrides it; null otherwise." }),
     }),
   ).annotate({ description: 'Where each key every harness takes comes from: the step, its template, its agent or the default.' }),
+  secrets: NamedSecrets.annotate({
+    description: 'The keys of Secrets its session or its command is given, never a value; empty where none.',
+  }),
   checks: Schema.Struct({
     chain: Schema.Array(
       Schema.Struct({
         name: Schema.String.annotate({ description: "The check's name." }),
         condition: Text.annotate({ description: 'The condition it waits on; null for a check that runs a command.' }),
         after: Schema.Array(Schema.String).annotate({ description: 'The checks it waits on.' }),
+        secrets: NamedSecrets.annotate({ description: 'The keys of Secrets it is given, never a value; empty where none.' }),
       }),
     ).annotate({ description: "The step's checks, in the order its file writes them; empty where it has none." }),
     retries: Schema.NullOr(Schema.Int).annotate({

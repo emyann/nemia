@@ -604,7 +604,9 @@ test(
   async (t) => {
     planted();
     const warned: string[] = [];
-    const keeper = Logger.make(({ message }) => void warned.push((Array.isArray(message) ? message : [message]).join(' ')));
+    const keeper = Logger.make(({ message, logLevel }) => {
+      if (logLevel === 'Warn') warned.push((Array.isArray(message) ? message : [message]).join(' '));
+    });
     const kept: Array<string | undefined> = [];
     const clock = steeredClock();
     const loop = Effect.runFork(
@@ -650,8 +652,8 @@ test(
 test('a second sweep with nothing written walks no root of a run at rest, and reads what the first did; a run at work is walked each time, and the backstop walks the rest again', async () => {
   planted();
   for (const name of ['a.json', 'a.asks', 'c.json']) fs.rmSync(path.join(ROOT, 'runs', name));
-  plantRun(ROOT, 'a', '{}');
-  plantRun(ROOT, 'b', '{}');
+  plantRun(ROOT, 'a', '{"factory":"acme"}');
+  plantRun(ROOT, 'b', '{"factory":"beta"}');
   const answers = [{ ...answered('a', 'acme'), feed: { atRest: true as const } }, answered('b', 'beta'), answered('c')];
   const time = { now: 0 };
   const memory = freshDiskMemory();
@@ -659,6 +661,8 @@ test('a second sweep with nothing written walks no root of a run at rest, and re
     over(registryOf(), diskOnce(answers, memory).pipe(Effect.provide(clockAt(time)), Effect.provide(runDoorKeyspace(ROOT)))).then(
       (r) => r.value,
     );
+  for (const _found of ['a folder no row names met', 'and found']) await sweep();
+  memory.tallies.clear();
   const first = await sweep();
   const listing = vi.spyOn(fs, 'readdirSync');
   try {
@@ -676,7 +680,7 @@ test('a second sweep with nothing written walks no root of a run at rest, and re
     listing.mockRestore();
   }
   file('worktrees/a/design/new.bin', 64);
-  plantRun(ROOT, 'a', '{"moved":true}');
+  plantRun(ROOT, 'a', '{"factory":"acme","moved":true}');
   const moved = await sweep();
   const bytesOf = (r: Awaited<ReturnType<typeof sweep>>) =>
     r.reading.entries.find((e) => e.part === 'worktrees' && e.factory === 'acme')?.bytes;

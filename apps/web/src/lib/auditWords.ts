@@ -4,7 +4,7 @@
  * not go through is said as tried. Beside it, who made it (`auditBy`), an edit made outside Nemia, which names nobody (`outsideSaid`), and
  * the days a list of entries falls on (`auditDays`). Pure.
  */
-import { auditAt, type AuditEntry, type AuditEvent, type OutsideEdit } from 'objects';
+import { actorWords, auditAt, type AuditEntry, type AuditEvent, type OutsideEdit } from 'objects';
 import { dayKey } from './runWords.ts';
 
 /** What was done, as it is said once done; the key is how it is said of a write that did not go through. */
@@ -53,6 +53,7 @@ const DONE = {
   'send back': 'sent back',
   sign: 'signed',
   start: 'started',
+  restart: 'restarted',
   stop: 'stopped',
   'stop allowing': 'stopped allowing',
   subscribe: 'subscribed',
@@ -116,6 +117,7 @@ export const DEEDS: Readonly<Record<string, Deed>> = {
   'runs.duty': ['report', 'report on', 'a duty of the run'],
   'runs.exec': ['play', 'run', 'a command in the run'],
   'runs.say': ['say', 'tell', 'a step of the run'],
+  'products.delete': ['remove', 'remove', 'the file'],
   'files.upload': ['add', 'add', 'a file'],
   'files.link': ['key', 'create', 'a link to upload a file'],
   'cards.update': ['change', 'change', 'the card'],
@@ -131,6 +133,7 @@ export const DEEDS: Readonly<Record<string, Deed>> = {
   'factories.put': ['change', 'change', 'the factory'],
   'factories.putWords': ['change', 'change', 'the rules of the factory'],
   'factories.setAccess': ['key', 'change', 'who may do what in the factory'],
+  'factories.setRetention': ['change', 'change', 'how long the factory keeps folders'],
   'factories.delete': ['remove', 'delete', 'the factory'],
   'factories.trust': ['key', 'trust', 'the factory'],
   'factories.create': ['add', 'create', 'a factory'],
@@ -156,6 +159,7 @@ export const DEEDS: Readonly<Record<string, Deed>> = {
   'libraryadds.delete': ['remove', 'remove', 'the library item'],
   'skilluses.put': ['change', 'change', 'who gets the skill'],
   'skilluses.delete': ['remove', 'remove', 'the skill'],
+  'programs.restart': ['play', 'restart', 'the program'],
   'secrets.setKey': ['key', 'change', 'a key of the secret'],
   'secrets.unsetKey': ['remove', 'remove', 'a key of the secret'],
   'secrets.delete': ['remove', 'remove', 'the secret'],
@@ -190,6 +194,7 @@ export const DEEDS: Readonly<Record<string, Deed>> = {
   'server.setPauseTimeout': ['change', 'change', 'how long a pause waits'],
   'server.pause': ['pause', 'pause', 'all factories'],
   'server.resume': ['play', 'resume', 'all factories'],
+  'server.pruneStrays': ['remove', 'clean up', 'files no run names'],
   'server.allowBare': ['key', 'allow', 'sessions with no wall'],
   'server.disallowBare': ['key', 'stop allowing', 'sessions with no wall'],
   'nemia.confirmRule': ['approve', 'confirm', 'a rule for Nemia'],
@@ -299,6 +304,7 @@ export function auditBy(event: AuditEvent) {
   const { actor, user } = event;
   if (actor === undefined) return { who: user.username === 'system:anonymous' ? 'Someone unknown' : user.username, through: null };
   if (actor.kind === 'user') return { who: actor.user ?? 'owner', through: actor.token === undefined ? null : `on ${actor.token}` };
+  if (actor.kind === 'factory') return { who: actorWords(actor), through: null };
   return { who: actor.agent ?? 'An agent', through: actor.run === undefined ? null : `from ${actor.run}` };
 }
 

@@ -33,12 +33,13 @@ import { nodeDraftOf } from '../propose/index.ts';
 import { definitionRevisionNow, definitionsSwept } from '../definition-index/definition-index.store.ts';
 import { FactoryDoor, filedFactory } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
-import { headersKept, serverGiven } from '../factory/servers/servers.verb.ts';
+import { serverGiven } from '../factory/servers/servers.verb.ts';
 import { ownAgentRefusal } from '../factory/wiring/own-agent.store.ts';
 import { wire } from '../factory/wiring/wire.verb.ts';
 import { withoutEntry } from '../factory/wiring/index.ts';
 import type { ProposalCaller } from '../caller/index.ts';
 import { rulesOfRoleRef } from '../role/role-ref.store.ts';
+import { endsWritten } from '../role/index.ts';
 import { accessGatesJudged } from '../role/role.verb.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { rolesAmong } from '../role/tree-access.store.ts';
@@ -212,7 +213,7 @@ const hireWritten = (place: ProposalPlace, factory: string, object: ProposedObje
     return uncounted(object);
   });
 
-/** An McpServer recorded as a direct write records one (`serverGiven`, `headersKept`), or taken back where it is removed. */
+/** An McpServer recorded as a direct write records one (`serverGiven`), or taken back where it is removed. */
 const serverWritten = (factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
     const door = (yield* FactoryDoor).servers;
@@ -222,7 +223,7 @@ const serverWritten = (factory: string, object: ProposedObject) =>
     const now =
       verbOf(object) === 'delete'
         ? withoutEntry(servers, server)
-        : { ...servers, [server]: yield* tried(() => headersKept(serverGiven(server, object.spec), servers[server], server)) };
+        : { ...servers, [server]: yield* tried(() => serverGiven(server, object.spec)) };
     yield* door.write(name, now);
     return uncounted(object);
   });
@@ -269,7 +270,11 @@ const accessWritten = (factory: string, object: ProposedObject, approver: Propos
         : kind === 'Role'
           ? (object.spec as RoleSpec).rules
           : ((yield* rulesOfRoleRef(door, factory, (object.spec as RoleBindingSpec).roleRef)) ?? []);
-    yield* accessGatesJudged(approver ?? null, factory, { kind, name, rules });
+    const ends =
+      verbOf(object) === 'delete' || kind === 'Role'
+        ? [null]
+        : endsWritten((yield* door.bindings.read(factory, name))?.spec, object.spec as RoleBindingSpec);
+    yield* accessGatesJudged(approver ?? null, factory, { kind, name, rules, ends });
     const collection = object.kind === 'Role' ? door.roles : door.bindings;
     if (verbOf(object) === 'delete') yield* collection.remove(factory, object.metadata.name, 'user');
     else {

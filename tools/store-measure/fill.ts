@@ -107,8 +107,12 @@ function filesLeft(wf: string, { runs, files, most }: FillAsked) {
   share(last, folders.length === 0 ? files : most);
 }
 
-/** `ask` answered by the one row it reads of the store's database. */
-function readOf(wf: string, ask: string) {
+/**
+ * `ask` answered by the one row it reads of the store's database.
+ * @param wf The store's folder.
+ * @param ask The statement, which answers one number.
+ */
+export function readOf(wf: string, ask: string) {
   const db = new DatabaseSync(path.join(wf, 'db', 'state.db'));
   try {
     return Number(Object.values(db.prepare(ask).get() ?? {})[0] ?? 0);
@@ -137,8 +141,12 @@ const productsOf = ({ orch, env, engine }: Served) => {
   return { due: () => Effect.runPromise(due), list: (id: string) => Effect.runPromise(list(id)) };
 };
 
-/** Every run due listed, a pass at a time as the sweep takes them, `rest` ms after each, the loop's delay read over both. */
-async function filled(s: Served, rest: number) {
+/**
+ * Every run due listed, a pass at a time as the sweep takes them, `rest` ms after each, the loop's delay read over both.
+ * @param s The served app over the store.
+ * @param rest How long after each pass, in ms.
+ */
+export async function filled(s: Served, rest: number) {
   const { due, list } = productsOf(s);
   const delay = monitorEventLoopDelay({ resolution: 1 });
   const passes: number[] = [];
@@ -298,7 +306,9 @@ export async function main(args: readonly string[]) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'store-measure-fill-'));
   const [first, second] = [path.join(root, 'alone'), path.join(root, 'watched')];
   try {
-    await seeded({ out: first, finished: asked.runs, open: 0, batch: asked.runs, rounds: 0 }, (line) => process.stderr.write(`${line}\n`));
+    await seeded({ out: first, finished: asked.runs, open: 0, batch: asked.runs, rounds: 0, headers: 0 }, (line) =>
+      process.stderr.write(`${line}\n`),
+    );
     filesLeft(path.join(first, 'wf'), asked);
     for (const folder of ['wf', 'ae', 'volume']) copyStore(path.join(first, folder), path.join(second, folder), []);
     const fence = installFence([root]);

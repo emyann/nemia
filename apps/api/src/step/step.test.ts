@@ -42,7 +42,12 @@ test("a step's checks read back typed, in the order written, with its retries an
   assert.deepEqual(
     checksOf({
       checks: [
-        { name: 'probe', run: 'node probe.ts', after: [] },
+        {
+          name: 'probe',
+          run: 'node probe.ts',
+          after: [],
+          env: { LEVEL: 'info', TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } },
+        },
         { name: 'ci', condition: 'ci', after: ['probe'] },
       ],
       retries: 2,
@@ -50,8 +55,8 @@ test("a step's checks read back typed, in the order written, with its retries an
     } as unknown as Parameters<typeof checksOf>[0]),
     {
       chain: [
-        { name: 'probe', condition: null, after: [] },
-        { name: 'ci', condition: 'ci', after: ['probe'] },
+        { name: 'probe', condition: null, after: [], secrets: [{ as: 'TOKEN', name: 'github', key: 'token' }] },
+        { name: 'ci', condition: 'ci', after: ['probe'], secrets: [] },
       ],
       retries: 2,
       failurePolicy: [{ action: 'FailStep', operator: 'In', codes: [78] }],

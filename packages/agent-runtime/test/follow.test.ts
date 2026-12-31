@@ -1,6 +1,7 @@
 /**
  * A `claude -p` job followed live (`RunnerOps.follow`, `followOf`): its run file, the stdout its worker keeps whole and its
- * transcript written by the test as the worker and Claude Code write them, and what a follower is handed read back in order.
+ * transcript written by the test as the worker and Claude Code write them, and what a follower is handed read back in order. And what the
+ * engine's own `follow` and `transcript` hand on of a session given a secret: its value masked, though it comes in two pieces.
  */
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -12,7 +13,10 @@ import { keepOnce, outputFilesAt } from '../src/harness/detached/kept-once.ts';
 import { claudeJob } from '../src/harness/claude/code.ts';
 import type { RunnerError } from '../src/harness/error.ts';
 import { claudeTranscriptEvents } from '../src/harness/claude/transcript.ts';
-import type { Followed } from '../src/harness/seam.ts';
+import type { Followed, TranscriptEvent } from '../src/harness/seam.ts';
+import { Engine as EngineService } from '../src/index.ts';
+import { builtEngine } from './engine.ts';
+import { asyncOps } from './promise-runner.ts';
 import { scratch } from 'test-kit/scratch';
 import { bell, until, WAITED } from '../src/waits/index.ts';
 import { outlived, story, teardowns } from 'test-kit/checkpoints';
@@ -175,6 +179,70 @@ describe('a job is followed live to its end, and followed again once settled', W
     assert.ok(Exit.isSuccess(await follow(j.ops, 'ae/f1/1', again)));
     assert.deepEqual(again, [{ kind: 'state', state: 'completed' }]);
   });
+});
+
+test("the engine's follow and transcript mask a secret's value: over two pieces of a text, and in an event's words, input and result", async () => {
+  const VALUE = 'the-value-followed';
+  const at = '2026-10-07T12:00:00.000Z';
+  const events: TranscriptEvent[] = [
+    { id: 'a-1', at, role: 'assistant', kind: 'text', text: `I used ${VALUE}.` },
+    { id: 'a-2', at, role: 'assistant', kind: 'tool_use', tool: { name: 'Bash', input: { command: `curl ${VALUE}`, tries: 2 } } },
+    { id: 'u-1', at, role: 'user', kind: 'tool_result', result: { text: `sent ${VALUE}`, isError: false } },
+  ];
+  const piece = (key: string, text: string, append: boolean, last = false) => ({ kind: 'partial', key, text, append, last }) as const;
+  const moments: Followed[] = [
+    { kind: 'state', state: 'working' },
+    piece('m:0', `I used ${VALUE.slice(0, 6)}`, false),
+    piece('m:0', `${VALUE.slice(6)}. And the`, true),
+    piece('m:0', '', true, true),
+    piece('m:1', `Again ${VALUE.slice(0, 6)}`, false),
+    piece('m:1', `Again ${VALUE} `, false),
+    { kind: 'events', events, cursor: 'c-1' },
+    { kind: 'state', state: 'completed' },
+  ];
+  let started = '';
+  const hand = {
+    ...asyncOps({
+      async spawn(r) {
+        started = r.name;
+      },
+      async observe() {
+        return new Map(started ? [[started, { sessionId: started, state: 'working' as const }]] : []);
+      },
+      async stop() {},
+      async logs() {
+        return '';
+      },
+      async transcript() {
+        return { events, cursor: 'c-1' };
+      },
+    }),
+    follow: () => Stream.fromIterable(moments),
+  };
+  const engine = builtEngine(EngineService.layer({ root: scratch('ae-follow-masked-'), harnesses: { hand }, secrets: () => VALUE }));
+  const id = await Effect.runPromise(engine.file({ brief: 'b', cwd: '/', harness: 'hand', config: { secretEnv: { S: 'one' } } }));
+  await Effect.runPromise(engine.tick());
+  const masked = [
+    { id: 'a-1', at, role: 'assistant', kind: 'text', text: 'I used ***.' },
+    { id: 'a-2', at, role: 'assistant', kind: 'tool_use', tool: { name: 'Bash', input: { command: 'curl ***', tries: 2 } } },
+    { id: 'u-1', at, role: 'user', kind: 'tool_result', result: { text: 'sent ***', isError: false } },
+  ];
+  assert.deepEqual((await Effect.runPromise(engine.transcript(id))).events, masked);
+  const stream = await Effect.runPromise(engine.follow(id));
+  const got = await Effect.runPromise(Stream.runCollect(stream ?? Stream.empty));
+  assert.deepEqual(
+    [...got],
+    [
+      { kind: 'state', state: 'working' },
+      piece('m:0', 'I used ', false),
+      piece('m:0', '***. And ', true),
+      piece('m:0', 'the', true, true),
+      piece('m:1', 'Again ', false),
+      piece('m:1', 'Again *** ', false),
+      { kind: 'events', events: masked, cursor: 'c-1' },
+      { kind: 'state', state: 'completed' },
+    ],
+  );
 });
 
 describe('REFUSED: a follow of a job fails, naming what to fix', () => {

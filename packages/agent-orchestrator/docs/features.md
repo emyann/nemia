@@ -4524,11 +4524,8 @@ beside it changes these readers and no more.
   that is no repository lists the store's own folder teams and files for them (`apps/api/test/folder-run.test.ts`). An api with
   *no* repository to point at is the Factory-workspaces slice, and is not this one.
 - **Where the work is.** A run carries `work` — the directory under the store it makes its folders in — where a git run has a
-  repository, a base and a branch; each step of it carries `files`, everything its folder holds now: each file a name reaches with
-  its size and a url, and what the route serves by no name — a directory, a link, a name it refuses — by its path alone, as any
-  path a closeout named that the api does not serve. Not only what a closeout named: what is in the folder, named or not, which is
-  the only way to see what a step left behind that it forgot to name. And nothing the list leaves out, since the board turns an
-  empty list into *the folder is empty*: a step whose work went into `notes/` is not a step that made nothing (`folderFiles`).
+  repository, a base and a branch; each step of it carries what it left in its folder
+  as it signed off, how many files and their size (`workLeft`), and no list of them: a step names the files it means to keep.
 - **Read on the board.** `GET /api/runs/<run>/steps/<step>/files/<name>` mirrors the artifacts route guard for guard: a name and
   never a path, opened without following a link, served uncached, unsniffed and sandboxed. A text file opens in a tab; the run's
   page says where its work is and each step's folder, copyable, where a git run's says repo, base and branch, and the Factory's
@@ -4586,11 +4583,8 @@ The fix is a copy, and the brief names the copy.
   file the parent has since deleted or renamed, which is the brief's sentence made false and a step raising findings about work that
   is gone. A round is not such a filing: `validateLoops` holds a loop's steps to a chain, so each continues the one before in its
   folder, and the round files the target itself in the folder its record keeps.
-- **And the board leaves it out.** `folderFiles` (`apps/api/src/steps/artifacts.ts`) lists everything a folder step's folder holds, by name
-  where the route serves it and by path where it cannot — a directory, a link — so that *the folder is empty* is never said of a step
-  whose work went into `notes/`. The run's own `given/` is not that step's work, and listed it would stand in the folder of every step
-  of every run started with `--input`: it is left out, under the name the package exports (`GIVEN`), and a regular file a step wrote
-  called `given` is still listed.
+- **And it is not the step's work.** The run's own `given/` is left out of what a step is said to have left in its folder (`isLeftBehind`), under
+  the name the package exports (`GIVEN`); a regular file a step wrote called `given` counts.
 - **What it does not do.** No size cap: a folder team that writes something large hands every fan-in child a whole copy of it. No
   case yet.
 - **Tests.** `test/folder.boundary.test.ts` runs a real fan-in (`a`, `b` → `c`) started with `--input` on the fake board and asserts, for
@@ -4609,6 +4603,9 @@ cannot be edited from the board. And the comment above `UNASKING`/`DEFAULT_MODE`
 
 ## Decided: a folder lives as long as its run
 
+*Changed on 2026-12-30: a finished run's work folder goes three days after a success and seven after anything else, its files kept
+(README, *A run's teardown*). What follows is why it was kept until then.*
+
 The slice named "a folder's lifetime — kept, cleaned, or none at all" was laid out at a plan gate on 22 September, and the owner
 chose the rule already there: a folder run's `runs/<id>/work/<step>` lives exactly as long as its record, until `wf rm`
 (`removeKeyed` in `forget.verb.ts`, `workRoot` in `places.store.ts`). Nothing was built but a test.
@@ -4618,11 +4615,10 @@ chose the rule already there: a folder run's `runs/<id>/work/<step>` lives exact
   bytes as `artifacts/write/note.md`. The other's write step left its folder empty, and review was never filed. The second copy the
   card worried about is one small file.
 - **Why kept.** `collectArtifacts` copies only what a closeout *names*, so a folder holds the only copy of what a step left unnamed,
-  and the board lists folders for exactly that (`folderFiles`). A run that ended on anything but success is written again in its
+  and the step says how much it left there (`workLeft`). A run that ended on anything but success is written again in its
   folders: `wf retry` (a nudge continues a session tied to that directory, and `--fresh` files there too), `nemia retry --round`, `nemia approve` of a loop
   out of rounds (the steps after a loop continue its folders), and a gate's send-back (`sentBack`); only a run whose every step succeeded is
-  never written again (`retryRefusal`). Removing a folder would also make the board lie: `folderFiles` reads a missing folder as an
-  empty one, and the run's page says *the folder is empty*. People are told where the folders are, by `wf start` and `wf decide`,
+  never written again (`retryRefusal`). People are told where the folders are, by `wf start` and `wf decide`,
   and `wf decide` offers `wf rm` as *forgets the run with its folders and files*.
 - **Not built, and what each would have cost.** *Cleaned* at a run's end: breaks every path above, and needs a new word on the
   board for a folder that is gone. A verb to drop `work/` and keep the record: a second forget with its own refusals, for 3 KB. A
@@ -5741,7 +5737,7 @@ The card `a-factory-s-mcp-servers-reco`, card 1 of the intent `mcp-servers-confi
 the factory added, and nothing else (`serversOf`, `src/filed/filed.ts`), and a step's session is handed the servers inline, byte-identical to the config any
 sign-in was made against: `mcpServerOf` (`agent-runtime/src/harness/mcp.ts`) is the one producer of those bytes, since the harness files
 a sign-in under `name|sha256({type,url,headers})[:16]` and two spellings are two servers to it. A remote entry carries
-`oauth: {clientId, callbackPort}` and never a secret; an `Authorization` header is refused by name.
+`oauth: {clientId, callbackPort}` and never a secret; an `Authorization` header is refused in plain text, and given from a key of a Secret (*A server's header names a Secret*).
 
 A server's state is an engine read verb, `mcpState`, which opens one short-lived Claude Code session for a whole record and answers the
 harness's own words — `connected`, `needs-auth`, `failed`, `pending`, `disabled` — carried whole above it. The board's factory settings
@@ -5953,6 +5949,97 @@ wrote the file the link names, anywhere the person can write.
 Tested in `test/git-place-verbs.boundary.test.ts`, `test/walled-git.boundary.test.ts`, `test/walled-grants.boundary.test.ts`, and the
 templates' `test/refresh.boundary.test.ts`.
 
+What it left: a check before git starts can be raced by a session at work. On a branch's log, 40 of 69 commits made while a loop swapped
+the link wrote through it. *Git on the host writes only its repository*, below, closes that where the machine makes a wall.
+
+## Shipped: git on the host writes only its repository (2026-12-31)
+
+A git the daemon or the landing's program runs, where it may write, runs behind the machine's own wall, so a link swapped in while it runs
+leads to a write the system refuses.
+
+- **One wall around one command** (`writesOnly`, agent-runtime's `src/harness/writes-only.ts`): the disk is read, the network is open, and
+  only the paths given are written. No session runs behind it.
+- **What starts how, and what is written, is proved** (`contracts/git-wall.contract.ts`, `place/git/wall.ts`). The repository's `config`
+  and `hooks` stay read-only, so `make` cuts a branch with `--no-track`: `branch.autoSetupMerge` would write the configuration.
+- **A fetch is made in two halves**, the one that signs in bare in a repository aside (`place/git/aside.ts`). It includes the files of
+  configuration git reads in the real one, by name, so the person's `includeIf "gitdir:"` still holds.
+- **The runtime is handed to the place** as a machine (`src/place/builtin.verb.ts`), since the place imports no runtime.
+- **The landing's programs do the same by themselves** (`packages/templates/programs/landing/wall.ts`, `aside.ts`), add-ons `github` and
+  `local-landing` 4.4.0. Their push goes from the repository aside. A program finds the bubblewrap a release carries last on its PATH.
+- **What it costs**, on a clone of this repository with its origin on the same disk, the middle of nine: a hand-off 98 to 100 ms before
+  and 147 to 173 after; following a remote with nothing new 45 to 52 and 59 to 65; with one new commit 112 to 118 and 257 to 283.
+
+Tested in `test/walled-git.boundary.test.ts`, agent-runtime's `test/wall.boundary.test.ts`, and the templates'
+`test/landing-wall.boundary.test.ts` and `test/refresh.boundary.test.ts`.
+
+What it leaves: a machine with no wall keeps the look alone. What a git behind the wall cannot do, and each cure, is in
+`place/git/README.md`. macOS was not measured.
 What it leaves: a check before git starts can be raced by a session at work. On a branch's log, 40 of 69 commits made while a loop swapped
 the link wrote through it. That log is now read-only to other runs; the logs of the remote's branches and the folders of `objects` are
 not, since a fetch and a commit write them. Only the host's git behind the wall closes that.
+
+## Shipped: a run in a repository always works in worktrees (2026-12-31)
+
+`nemia start --no-worktree` let a run work in the person's own checkout, where a session must write `HEAD` and `index` of git's real folder,
+so no mount could hold what git obeys there. The option is gone from the CLI, the api and a new record.
+
+- **Nobody used it**: of the 1,346 runs in the owner's store, none unfinished worked in the checkout.
+- **A stored one is still read**: listed, shown, decided, pruned and deleted, with the checkout and the base branch never touched. Nothing
+  more is filed for one unfinished, and nothing of it is committed: each step due says to start the run again.
+- **An older client is told**: a `noWorktree` sent to the api is refused by name, since starting in a worktree what was asked for the checkout
+  would be silent.
+- **A command in the checkout only reads git's folder.** An install of a clone's packages and a line of `nemia exec` still run there and write
+  its files. Measured on Linux with the wall on: before, such a command wrote `config` once a program on the host had replaced the file
+  under its mount; now it writes neither that nor a `commondir`, and it can neither stage nor commit. A command that commits runs in a
+  worktree, and `nemia exec` says so to one refused a write in the checkout.
+- **A checkout whose `.git` is a link is refused such a command**, since the command could replace the link.
+- **Rejected**: keeping the option for a store with a stored run, which keeps every path it needs; and a grant that writes the branches in the
+  checkout, which leaves `HEAD` and `index` on mounts of files.
+
+Tested in `test/walled-git.boundary.test.ts`, `test/git-place-verbs.boundary.test.ts`, `test/store.test.ts` and `apps/api`'s
+`src/runs/start-extras.test.ts` and `test/exec.test.ts`.
+
+What it leaves: `isolate` on every record, `true` on each new one, until no stored run holds `false`.
+
+## Shipped: a server's header names a Secret (2026-12-31)
+
+A remote server's header was kept in plain text in the factory's record, in the journal of each task given it and in each proposal, and
+served as a mask a form sent back. A header is now plain and served as written, or names a key of one of the factory's Secrets, as a
+variable of a local server does, and the mask is gone.
+
+- **The value reaches the connection alone**: the task's journal holds the Secret's name. The runtime hands the value to the session's
+  worker in an environment variable, which the worker takes out before it starts anything, and the worker lays it in the server's
+  `headers`, sent to Claude Code over the SDK's `initialize` message: never on the command line, nor in the agent's environment. A step
+  whose header's key has no value waits.
+- **The sign-in stands**: the harness files it under the header as sent, which the move leaves the same. A value changed asks a new sign-in.
+- **The upgrade moves what was kept** (`src/keyspace/headers-moved.store.ts`, migration 0031): each header a person gave becomes a key of a
+  Secret named for its server, and every record names it. The header of a library server no factory added has no factory to belong to: its
+  value is let go, and `nemia doctor` says each by name. What Nemia or a plugin publishes stays plain.
+- **No value is left in the file**: the daemon rebuilds the database within minutes, over the rows, the free pages and the log
+  (`rebuilt`). What it costs is `tools/store-measure/baselines/headers-moved1.txt`.
+- **Rejected**: the move in the background over many passes, which the measure did not ask for; and a mask kept beside the reference,
+  which would keep the value in the record.
+
+Tested in `test/headers-moved.test.ts`, `test/headers-moved-kills.test.ts` and `test/secret-leak.boundary.test.ts`.
+
+What it leaves: the files of runs made before the upgrade, and `engine/imported/`, keep an old value until they are removed.
+
+## Shipped: a program takes a Secret and can set them (2026-12-31)
+
+A program ran with the machine's environment alone: a token of its own had to stand in a file or in the daemon's environment. Its
+`program.yaml` now takes the `env` a step takes, and `@nemia/sdk` writes it from the source.
+
+- **It waits, and spends nothing**: with a key that has no value the program is not filed, and is `Waiting` with the Secret, the key and
+  the command to type. A Secret's write wakes the programs' controller, which files it. One that settled while its key was removed is
+  filed again once, when the key is set.
+- **A restart is a verb of programs** (`nemia programs restart`, the MCP port's `programs_restart`, **Restart** on the board): the task is
+  stopped, and the beat that files a settled program files it again, so the new process starts only after the old one ended. It holds no
+  state of its own. A shared program takes a role over every factory.
+- **A program can set Secrets** with a role that updates `secrets/keys`, and a session still cannot, whatever its role. An add-on, an
+  upgrade or a template that brings such a role is a person's to approve.
+- **A program hands a command only the keys it names itself.**
+- **Rejected**: a restart when a value changes, which would restart a program that sets its own Secret; a `restartedAt` stamp, a second
+  path to filing again; a vault integration of ours, since a program of an add-on does it.
+
+Tested in `src/program/program.verb.test.ts`, `src/program/program.verb.boundary.test.ts`, `test/program-state-kills.test.ts` and
+`apps/api/test/program-secrets.test.ts`.

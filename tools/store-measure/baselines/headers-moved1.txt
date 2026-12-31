@@ -1,0 +1,26 @@
+# What moving the headers into Secrets costs at the upgrade (migration 0031)
+
+Taken 2026-12-31 on the machine the live store is on (8 cores, 15 GB), Node 26.15.1, nothing else of the run's own at work (load average 3
+from others). The seed: `node --max-old-space-size=4096 tools/store-measure/seed.ts --out <dir> --finished 2000 --headers 2`, which files each
+of the 10,000 session tasks with two remote servers, a header each in plain text, and packs the older half of the journals (5,000 journals
+in 82 packs; 25,000 entries in rows). The database was then set back to migration 30 (its one table, `rebuild_owed`, dropped), closed, and
+opened by a throwaway process (not committed) that opened the keyspace, then ran the rebuild the daemon's sweep runs within five minutes. A second thread read the
+folder's sizes and the file system's free space every 20 ms. After each run no file held a seeded value.
+
+| figure | memory, 1st | memory, 2nd | disk (ext4) |
+|---|---|---|---|
+| the upgrade: the store's open, ms | 476 | 438 | 505 |
+| the rebuild after it, ms | 296 | 273 | 367 |
+| peak resident memory, MB (189 before the open) | 319 | 319 | 309 |
+| state.db before, MB | 93.2 | 93.2 | 93.2 |
+| state.db after, MB | 67.1 | 67.1 | 67.1 |
+| most the db folder held, MB | 160.8 | 160.8 | 160.8 |
+
+For 1,000 finished runs: at most 0.26 s for the open and 0.19 s for the rebuild, under the bar of 6 s. At 10,000, by that figure, 2.6 s and
+1.9 s. That is a figure carried up from 2,000, not one measured at 10,000.
+
+Free disk: the rebuild writes the new file into the log beside the database and once more in the temp folder, so it asks as much as
+`db/state.db` in each, and twice that where both are on one disk (133 MB here in memory, both on `/tmp`).
+
+A seeded journal is lighter than a real one, so the same process was run once on a copy of a real store (384 MB, in memory): 1.04 s for the open,
+earlier migrations it lacked included, 1.45 s for the rebuild, 289 MB of peak resident memory, 772 MB of free space taken.

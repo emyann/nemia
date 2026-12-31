@@ -45,7 +45,7 @@ const aRepo = () => {
   return repo;
 };
 
-test("a step's file is read off the run the store lists, never off a path made of its id; a repository run's step has no folder", async () => {
+test("a step's file is read off the run the store lists, never off a path made of its id", async () => {
   const started = await runPlaced(startRun({ brief: 'files', repo: aRepo(), workflowDir: oneStep() }));
   const dir = path.join(ROOT, 'runs', started.id, 'artifacts', 'implement');
   fs.mkdirSync(dir, { recursive: true });
@@ -54,12 +54,6 @@ test("a step's file is read off the run the store lists, never off a path made o
   const asked = { step: 'implement', name: 'notes.md' };
   assert.equal((await runWith(noEngine(), STEP_FILE.handler({ runId: started.id, ...asked }))).file?.toString(), 'notes');
   assert.deepEqual(await runWith(noEngine(), STEP_FILE.handler({ runId: `x/../${started.id}`, ...asked })), {
-    folder: null,
-    file: null,
-    said: 'absent',
-  });
-  assert.deepEqual(await runWith(noEngine(), STEP_FILE.handler({ runId: started.id, ...asked, from: 'folder' })), {
-    folder: null,
     file: null,
     said: 'absent',
   });

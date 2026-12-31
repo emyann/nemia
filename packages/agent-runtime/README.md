@@ -521,7 +521,7 @@ A check — `npm test`, a build — is a process, not an agent, and runs on the 
 |---|---|
 | `command` | the program and its arguments, a list of strings, the program first, no shell between: `["sh", "-c", "npm test"]` |
 | `env` | variables laid over the worker's own environment, names to strings: `{ "CI": "1" }`. Journalled with the task, so it carries no secret |
-| `secretEnv` | variables whose values are secrets, by the secret's name: `{ "API_TOKEN": "api-token" }`. Only names are journalled; the engine's `secrets` (`(name, task) => value or undefined`) gives each value at every spawn and each time a held session is taken up, and it reaches the process alone, never a journal, the feed or a run file. A name it gives no value for refuses the spawn, and ends a held session `failed` rather than resume it. A local server of `mcp` takes a `secretEnv` of its own, whose values reach that server's process alone, on a harness that declares `serverSecretEnv` (Claude Code) |
+| `secretEnv` | variables whose values are secrets, by the secret's name: `{ "API_TOKEN": "api-token" }`. Only names are journalled; the engine's `secrets` (`(name, task) => value or undefined`) gives each value at every spawn and each time a held session is taken up, and it reaches the process alone, never a journal, the feed or a run file, and is masked in what the session says of it (*What a secret's value is masked in*). A name it gives no value for refuses the spawn, and ends a held session `failed` rather than resume it. A local server of `mcp` takes a `secretEnv` of its own, whose values reach that server's process alone, and a remote one a `secretHeaders`, each value a whole header of its connection, on a harness that declares `serverSecrets` (Claude Code) |
 | `niceness` | 0 to 19: above 0 the process runs under `nice -n`, and in the idle IO class (`ionice -c3`) where the machine runs that — asked once a process, as the command would run it |
 | `terminationMessagePath` | an absolute path the process may write its last words to, read once when it exits (below) |
 
@@ -993,8 +993,11 @@ runtime started. The 0600 line of the other paths holds here as well, by another
 all the same (measured on Claude Code 2.1.306 on the old argv delivery, and held on the new one by `test/live.test.ts`), so a server given
 `--output-dir ${WF_STEP_FILES:-/tmp/playwright-mcp}` writes outside the workspace here.
 
-`mcpServerOf` (`src/harness/mcp.ts`) writes a server's bytes in one key order, a remote one's (`type`, `url`, `headers`, `oauth`) and a local one's
-(`type`, `command`, `args`, `env`). A state read (`mcpState`) takes remote servers alone and refuses a local one, since reading its state would start it.
+`mcpServerOf` (`src/harness/mcp.ts`) writes a server's bytes in one key order, a remote one's (`type`, `url`, `headers`, `secretHeaders`, `oauth`) and a local one's
+(`type`, `command`, `args`, `env`, `secretEnv`). A header given from a secret is laid in `headers` and passed through it again at each spawn
+(`withServerSecrets`, `src/harness/secret-env.ts`), so its sign-in key is that of the same header in plain text: a state read, a held token's file
+and a session all compute it with the values given, which is why a spawn's secrets are asked before its tokens. A new value is a new key, and
+asks for a new sign-in. A server whose `Authorization` is given is handed no token, and its sign-in is refused. A state read (`mcpState`) takes remote servers alone and refuses a local one, since reading its state would start it.
 
 **Strict is not the whole fence.** Claude in Chrome — which drives the operator's own browser, and
 whatever they are signed in to there — is switched on by a user setting
@@ -1820,6 +1823,33 @@ it adds `full_command` (Bash) and `file_path` (Read) to each `claude_code.tool` 
 `error` (its class otherwise), and `tool_parameters`, `tool_input` and `error` to the `tool_decision` and `tool_result` events; without
 it no command, path or error text leaves the session.
 
+A session given a secret that the engine's `secrets` marks (`undetailed(name)`) is started without the details, whatever the collector asks:
+Claude Code exports them itself, so nothing here could mask a value in them. It exports the rest as before.
+
+## What a secret's value is masked in
+
+A session can print a secret it was given. Each value the engine's `secrets` answered, 8 characters or more, reads `***` in what the
+runtime records and serves of that session:
+
+| What | Masked |
+|---|---|
+| the log and the streams of a detached run, and all that is read from them: closeout, denials, journal, feed | by its worker, as written |
+| a detached run's closing statement where its harness writes the file itself, its termination message, why its start failed | by its worker, before it writes the run's end |
+| a held session's capture and its asks | by its holder, as written; an answer reaches the session in its own words, or as the person gave it where two choices or two questions read the same once masked |
+| `transcript` and `follow` | as served, by the values the task's secrets have then: the harness's file is its own |
+
+A value is found as it was given and as JSON writes it in a string, also where it comes in two writes. Not masked:
+
+- a value shorter than 8 characters, and one encoded, split or reformatted;
+- a file the session writes itself, and what was recorded before the mask;
+- a value replaced or removed since: a transcript served later says it, and so does what is recorded of a session that goes on (its next
+  try or turn, or its take-up) and repeats it, since only the values given at that spawn or take-up are masked. Revoke it where it was issued;
+- a job's raw stream file while it writes a message, which holds the text in pieces, a value across two of them; the live view joins them, and
+  the pieces go once the run has ended;
+- what an engine that holds sessions serves another engine of the store on its own token-guarded port: the engine that reads it masks.
+
+An end of an output that may begin a value waits for the next output, or the run's end, before it is written.
+
 ## A harness's quota: `quota`
 
 A subscription has limits of its own — Claude Code's plan, five hours and a week — that no session's spend says. `quota(harness?)`
@@ -2376,7 +2406,8 @@ of pure code sits beside it.
 | `src/harness/settings.ts` | a harness's own project configuration in a directory, as a session started there gets it: `projectAllows`, the allow rules it grants, `[]` where the file is absent or names none and `undefined` for a harness that reads none |
 | `src/harness/user-agents.ts` | where each harness keeps its user's own agent files (`userAgentFolders`): Claude Code's `agents` in its config folder, which the store lists to copy into its library |
 | `src/harness/trust.ts` | a harness's trust of a folder, off the harness's own file: whether it is given (`trustedFolder`), what it is in a person's words (`folderTrust`), the act of giving it (`trustFolder`) and of taking it back from a folder Nemia made and every folder inside it (`untrustFolder`, refused for the home directory or a folder holding it), each `undefined` for a harness that keeps no trust |
-| `src/harness/secret-env.ts` | the secrets a task names in `config.secretEnv`: what the engine's `secrets` answered for each (`secretEnvOf`, proved by `contracts/secret-env.contract.ts`) the asking that lays the values on a request (`secretsGiven`), at a take-up of a held session too, and the runner that asks at every spawn (`secreted`); and those a local MCP server names, handed to a job in its environment (`mcpSecretsHanded`), taken out of it (`mcpSecretsTaken`) and laid on that server (`withServerSecrets`) |
+| `src/harness/secret-env.ts` | the secrets a task names in `config.secretEnv`: what the engine's `secrets` answered for each (`secretEnvOf`, proved by `contracts/secret-env.contract.ts`) the asking that lays the values on a request (`secretsGiven`), at a take-up of a held session too, and the runner that asks at every spawn (`secreted`); and those a local MCP server names, handed to a job in its environment (`mcpSecretsHanded`), taken out of it (`mcpSecretsTaken`) and laid on that server (`withServerSecrets`); the values to mask, a request's (`secretValuesOf`) or a task's now (`secretValuesNow`) |
+| `src/harness/secret-mask.ts` | the mask over a secret's value: what is looked for (`masksOf`), over bytes or a text that come in pieces (`byteMask`, `textMask`), a whole text (`maskedText`) and a JSON value (`maskedJson`); what passes, waits or is masked is `maskCut`'s, proved by `contracts/mask-cut.contract.ts`. Plain, for the worker |
 | `src/harness/telemetry.ts` | where an engine's sessions export (`Telemetry`), the runner that tells each spawn (`telemetered`), the trace context of the span that filed a task (`traceparentOf`), and the variables no child inherits from the engine's process (`withoutTelemetry`) |
 | `src/harness/mcp.ts` | a task's MCP servers: what is refused, the configs written, and Claude Code's flags for them; for Codex, the server names its config already has and a task's servers as its `mcp_servers` table |
 | `src/harness/mcp-transports.ts` | the transports of an MCP server, a list and its word (`MCP_TRANSPORTS`, `McpTransport`), read by `mcp.ts` and its contract |
@@ -2431,6 +2462,7 @@ of pure code sits beside it.
 | `src/harness/cgroup.ts` | a session's scope held by the host: the scope of systemd's user manager its process tree runs in, under a memory limit where it has one (`scopeArgv`), the probe that says why a host cannot make one (`scopeRefusal`), the cgroup a process sits in (`cgroupNow`), what a cgroup's files say of its memory (`cgroupMemoryOf`), which recorded scope may be ended (`scopeToEnd`), what it still holds (`scopeLeftIn`, `scopeLeft`) and its end (`endScopeIn`) |
 | `src/harness/host.ts` | the host backend (`hostBackend`): the scope a spawn asks for, every session's where the host makes one, its limit's bytes where it has one, and the argv before its command, or the words that say what to set |
 | `src/harness/wall-backend.ts` | the wall backend (`wallBackend`): the harness process inside bubblewrap (Linux, WSL2: the machine's own, else the release's copy, `bwrapOf`) or Seatbelt (macOS), what it renders (`bwrapArgvOf`, `seatbeltProfileOf`) and the probe that says what to install (`wallNow`, in a child of its own); it grants a session its login's copy to read and a temp folder of its own, and keeps from it the folders `denied` names at each start; `src/harness/wall.ts` is its decision (`wallOf`), and `src/harness/wall-holds.ts` the path test both share |
+| `src/harness/writes-only.ts` | one command of the host's that reads all of the disk and writes only the paths it is given (`writesOnly`), by the same bubblewrap or Seatbelt: no session's wall, and no backend |
 | `src/harness/session-temp.ts` | a walled session's own temp folder on macOS, inside the user's: its path, worked out from the store and the session's name (`sessionTempOf`), its making anew as the session starts (`sessionTempMade`) and its removal (`sessionTempGone`) |
 | `src/harness/chosen-backend.ts` | the backend every start asks (`chosenBackend`): the wall where the machine can wall, else the host where the layer above lets the session run bare (`EngineOptions.wall.bare`), else a refusal with the commands (`startsOn`, proved) |
 | `src/harness/backend.ts` | where a session runs, the seam (`Backend`, `placementOf`, `wallsOf`): what a start asks of it, and what it enforces or refuses (`docs/backends.md`) |
@@ -2518,6 +2550,7 @@ of pure code sits beside it.
 | `src/service/say.ts` | the engine's `say` verb, `sayVerbOf`, and `SayRefused` and `SayUnsent`: words handed to the attempt in flight through its harness, then journalled with where its transcript stood (`after`) |
 | `src/service/transcript-end.ts` | `transcriptEndOf`: the last event of a session's transcript as a `TranscriptMark`, or null when there is none to read; never fails |
 | `src/service/follow.ts` | the engine's `follow` verb, `followVerbOf`, and `FollowRefused`: the session of a task's latest attempt, followed live by its harness |
+| `src/service/masked.ts` | what `transcript` and `follow` serve, a secret's value masked by the values its task's secrets have now (`masksNow`, `maskedEvents`, `maskedMoments`) |
 | `src/service/in-use.ts` | the engine's `inUse` verb, `inUseVerbOf`: what the session of a task at work holds of the machine now, read off its own scope |
 | `src/service/output.ts` | the engine's `output` and `outputPage` verbs and `OutputRefused`: one stream of a task's latest attempt, kept whole by its harness, and a bounded page of one of any attempt's |
 | `src/service/attempt-asked.ts` | why a read refuses the attempt it names (`attemptRefusal`), for a transcript and a page of a stream |
@@ -2555,7 +2588,7 @@ of pure code sits beside it.
 | `test/records-kills.test.ts` | a removal of records killed before each of its writes, and two that share a session in each order tried, with a planted fault each search finds |
 | `test/feed-rotation.test.ts` | the feed rotated under its lock: readers parked before it read on, the forgotten counted; a feed with no header; a rotation stopped between its renames, and two racing; a stopped holder failing an append after `FEED_LOCK_WAIT_MS`, a dead one broken; a stopped writer keeping a rotation out; and what an append counts |
 | `test/admit.test.ts` | queued and admitted: the wait, the word, the pass after it, the pre-4c reading, `admit`'s refusals at shipped defaults, and a count proving the word asks no harness |
-| `test/secret-env.test.ts` | a task's `secretEnv` through the real worker: the process sees the value, no file the engine wrote holds it, and a secret the engine does not give refuses the spawn; and a held session's: no file holds the value from its start to its take-up, which asks for it anew, and an ended run file left with one is cleared |
+| `test/secret-env.test.ts` | a task's `secretEnv` through the real worker: the process sees the value, no file the engine wrote holds it though the process prints it, and a secret the engine does not give refuses the spawn; and a held session's: no file holds the value from its start to its take-up, which asks for it anew, and an ended run file left with one is cleared |
 | `test/telemetry.test.ts` | what a session is handed to export: the collector, the labels with the task's id and the filing's trace through the engine, Claude Code's variables in a job's environment, no child inheriting the engine's own, and each refusal — the real worker, a scratch collector and a stub `claude` on `PATH` |
 | `src/core/engine/counted.test.ts` | a long-lived attempt's counts journalled once a reading, none for a job, and how `fold` and the view read them |
 | `src/core/engine/journal.test.ts` | the store and the feed's cursor, and a journal written before the harness's arguments were one `config`, read in today's shape |

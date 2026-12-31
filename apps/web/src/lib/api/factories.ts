@@ -3,7 +3,7 @@
  * the lines a person types for it (`/api/factorycommands`, every factory's in one read), and made the board's view of it in one place
  * (`factoryViewOf`). A factory's rules, what every agent hired into it is told, and its instruction, Nemia's, which no step
  * is told, are its sub-resources; its hires are `Hire` objects named `<workflow>.<step>`; its MCP servers are `McpServer` objects,
- * their headers served masked, beside Nemia's builtin ones.
+ * beside Nemia's builtin ones.
  */
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { Schema } from 'effect';
@@ -15,7 +15,7 @@ import { askOnMount } from './mounted.ts';
 import {
   type AccessMode,
   DEFAULT_NAMESPACE,
-  type Factory as FactoryObject,
+  Factory as FactoryObject,
   FactoryAddPlan,
   type FactoryCommands,
   type FactoryCreate,
@@ -29,7 +29,7 @@ import {
   type McpServerInstall,
   type McpServerWrite,
 } from 'objects';
-import { call, factories, write, library, hireName, hires, mcpServers, programs, triggers, volumes } from './objects.ts';
+import { call, factories, partOf, read, write, library, hireName, hires, mcpServers, triggers, volumes } from './objects.ts';
 
 export type {
   FactoryCondition,
@@ -398,6 +398,19 @@ export const factoryNamesQuery = queryOptions({
 });
 
 /**
+ * What the runs of the factory `name` hold on the disk, summed, and those that hold the most.
+ * @param name The factory's name.
+ */
+export const factoryStorageQuery = (name: string) =>
+  queryOptions({
+    queryKey: ['factory-storage', name],
+    queryFn: () =>
+      call((c) => c.factories.get({ params: { name }, query: { include: 'storage' } }), read(FactoryObject)).then(({ status }) =>
+        partOf(status.storage, 'storage'),
+      ),
+  });
+
+/**
  * The rules of the factory `name`, read from its file on each request (with its instruction, one read of its words).
  * @param name The factory's name.
  */
@@ -511,7 +524,7 @@ export const hireAgent = (name: string, step: string, agent: string) => hires.pu
  */
 export const fireAgent = (name: string, step: string) => hires.delete(name, hireNamed(step));
 
-/** What an MCP server is, by its name: remote, by its `url`, each header's value served as the mask, or local, by its `package`. */
+/** What an MCP server is, by its name: remote, by its `url`, each header plain or naming a key of a Secret, or local, by its `package`. */
 export type BuiltinServer = { name: string } & McpServer['spec'];
 
 /**
@@ -575,10 +588,9 @@ export const factoryServersQuery = (name: string) =>
   });
 
 /**
- * Record `server` for the factory `name`, a second of one name replacing the first; a header sent as the mask it was read with keeps
- * the value stored. Rejects with a `WriteRefusal` in the package's words: no such factory (404), a name that is no factory's or no
- * server's (400), and a server it refuses (422) — a package at no exact version, an `Authorization` header, a `url` that is no address,
- * a transport the harness loads nothing from, a mask sent for a header it does not store.
+ * Record `server` for the factory `name`, a second of one name replacing the first. Rejects with a `WriteRefusal` in the package's words:
+ * no such factory (404), a name that is no factory's or no server's (400), and a server it refuses (422) — a package at no exact version,
+ * an `Authorization` header in plain text, a `url` that is no address, a transport the harness loads nothing from.
  * @param name The factory's name.
  * @param server The server's name.
  * @param body What is recorded of it: a remote one's transport, address, headers and OAuth client, or a local one's package, program,
@@ -657,13 +669,6 @@ export const prefetchTriggers = async (client: QueryClient, name: string) => {
   if (client.getQueryData(factoriesQuery.queryKey)?.some((factory) => factory.name === name))
     await client.prefetchQuery(factoryTriggersQuery(name));
 };
-
-/**
- * The programs of the factory `name`, each with its phase, its restarts and since when.
- * @param name The factory's name.
- */
-export const factoryProgramsQuery = (name: string) =>
-  queryOptions({ queryKey: ['factory-programs', name], queryFn: () => programs.list(name) });
 
 /**
  * The permission rules of the factory `name`'s settings files and what each step of its workflows can reach: the Permissions page's read.

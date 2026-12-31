@@ -225,6 +225,14 @@ export const Step = Schema.Struct({
   handOffRefused: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, message: Schema.String })),
   filesRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, lacked: Schema.Record(Schema.String, Schema.String) })),
   asksRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, refused: Schema.Record(Schema.String, Schema.String) })),
+  rulesHeld: Schema.optional(
+    Schema.Struct({
+      taskId: TaskId.OnRead,
+      files: Schema.String,
+      refused: Schema.optional(Schema.String),
+      untoldAt: Schema.optional(Schema.String),
+    }),
+  ),
   gateFiles: Schema.optional(
     Schema.Struct({
       taskId: TaskId.OnRead,
@@ -418,6 +426,15 @@ const Pruned = Schema.Struct({
   at: Schema.String,
   worktrees: Schema.Array(Schema.Struct({ path: Schema.String, bytes: Schema.Number })),
   artifacts: Schema.optional(Schema.Struct({ at: Schema.String, bytes: Schema.Number })),
+  work: Schema.optional(Schema.Struct({ at: Schema.String, bytes: Schema.Number })),
+});
+
+/** The transcripts Nemia let go of a run, composed on read (`LetGo`, record.ts). */
+const LetGo = Schema.Struct({
+  at: Schema.String,
+  tasks: Schema.Array(Schema.String),
+  bytes: Schema.Number,
+  early: Schema.optional(Schema.Literal(true)),
 });
 
 /** A folder a step may reach beyond its workspace (`Mount`, record.ts). */
@@ -459,7 +476,7 @@ const runFields = {
    * The digest of the steps as they were when the run started, kept once in the frozen store as `frozen/<hex>/steps.json` and read by
    * `stepsOf`; the record holds no step and no agent's text.
    *
-   * A fence, not a cache. The folder is a path anybody can edit — with `--no-worktree` a step works
+   * A fence, not a cache. The folder is a path anybody can edit — in a run stored as working in the checkout a step works
    * in the very checkout it lives in — and a `check:` is the command that judges a step: one the step
    * could rewrite would be a step marking its own homework. Every pass reads these. Absent, a run that has filed nothing reads the
    * folder.
@@ -751,6 +768,8 @@ const runFields = {
    * worktree again. One whose files went too takes no ask (`filesGoneRefusal`). Absent on a run nobody pruned.
    */
   pruned: Schema.optional(Pruned),
+  /** The transcripts of its sessions Nemia let go, kept as a column of the run's row (`letGo`) and never written into the record. */
+  letGo: Schema.optional(LetGo),
   /**
    * That a person holds the run until other runs land (`nemia hold <run> --until <run>…`), and since when — kept as a column of
    * the run's row, `hold`, as `cancelledAt` is, and never written into the record. While it stands the run files nothing
@@ -834,7 +853,7 @@ export const RepositoryRun = Schema.Struct({
   baseRef: Schema.String,
   /** The repository's branch when the run started. */
   branch: Schema.String,
-  /** Whether each step gets a worktree of its own. False only for `--no-worktree`. */
+  /** Whether its steps work in worktrees of their own: true on every start, false on a run stored while one could work in the checkout. */
   isolate: Schema.Boolean,
   /**
    * What records written while a run named its place's skill hold, by name and digest. Read and kept, never written: a run asks the place

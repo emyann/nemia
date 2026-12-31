@@ -39,6 +39,11 @@
     {
       "term": "worked out",
       "meaning": "what a session had to work out that is written nowhere, signed off as `workedOut` under a topic named as a skill covering it would be; the stats count each topic and the runs it came back in (`packages/templates/sdlc/RULES.md`)."
+    },
+    {
+      "term": "severity",
+      "meaning": "how serious a finding of build's or quick's review is, set by the reviewer on each: `serious` sends the work back to implement, with every finding; `minor` lets it land, and goes with the round's other findings into the one follow-up card the run files after the landing (`followUp`); `nit` stays on the run and earns no card alone (`packages/templates/sdlc/agents/agora/instructions.md`, `packages/templates/contracts/review-round.contract.ts`).",
+      "type": "Severity"
     }
   ]
 }

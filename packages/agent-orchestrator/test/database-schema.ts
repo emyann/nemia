@@ -55,6 +55,7 @@ export const TABLE_ABOUT: Record<string, string> = {
   applied: 'What the factory controller last observed of each factory, one row for each.',
   conversions: 'Marks that say a one-time conversion of the store is done, one row for each.',
   definitions: 'The index of the workflow and agent definitions found in the files, rebuilt by the store’s sweep.',
+  retention: 'How long the finished runs of a factory keep their folders, one row for each factory that set days of its own.',
   factories: 'The factories, one row for each, with the document that says their volumes, workflows and hires.',
   frozen: 'What runs froze, kept once under the digest of its content, which each run that names it points to.',
   servers: 'The MCP servers of each factory, one row for each factory.',
@@ -91,6 +92,10 @@ export const TABLE_ABOUT: Record<string, string> = {
     'The files folders of each run’s steps, one row for each: which try and task it was last listed at, whether that try had ended, whether Nemia removed its files, and when it was listed, empty while it was not yet.',
   products:
     'The files steps left, one row for each file of each folder, named by its step or not, with its size, when it was written and its state: kept, removed by Nemia, or lost.',
+  run_folders:
+    'The folders runs leave behind, one row for each, by its kind and its name and never its path: whose session it is where it is a transcript, whether it is there or gone, the size and files last measured once its run was at rest, and, for a work folder, the try that signed off last in it and what that try left there.',
+  strays:
+    'The files and folders the store keeps that no run names, one row for each found, by its kind and its name and never its path: when the feed said it, its size, whether it waits on a person, and whether its removal has begun.',
   labels: 'The labels of the rows of the tables that select by label, one row for each label of each row.',
   run_frozen:
     'The frozen workflow files each run points at, one row for each run and what it froze, so that what a run uses is never swept.',
@@ -115,6 +120,8 @@ export const TABLE_ABOUT: Record<string, string> = {
   run_said: 'The words said to each run, in order, one row for each.',
   runs: 'The runs, one row for each: its record, the columns a list reads, its markers, its status and the revisions that tell a pass the run moved.',
   store_revision: 'The store’s revision counter: its latest revision and the last revision whose old records were cleaned up.',
+  rebuild_owed:
+    'Whether the file is owed a rebuild since an upgrade took values out of its rows: one row until its free pages and its log are cleared.',
   sweeps: 'When the store last swept its old records, and the revision it swept up to.',
 };
 

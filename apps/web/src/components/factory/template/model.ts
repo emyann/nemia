@@ -15,6 +15,7 @@ import {
 import type { GlyphName } from 'ui/parts';
 import type { Factory } from '@/lib/api/factories';
 import { itemsOf, outlineOf } from '@/lib/outline';
+import { secretsGiven } from '@/lib/secretsGiven';
 import { hiresOf, type HireRead, type HireRow, type SettingRead } from '@/lib/template-inspector/templateInspector';
 import { NODE_WORDS } from '@/lib/words';
 
@@ -314,10 +315,12 @@ const DETAIL: Readonly<Record<string, (applied: Applied, name: string) => string
     const spec = applied.programs?.find((p) => p.metadata.name === name)?.spec;
     if (spec === undefined) return null;
     const heard = listensWords(spec.listens);
+    const given = secretsGiven(spec.env);
     return [
       spec.run,
       ...(spec.writes.length > 0 || heard.length === 0 ? [`writes ${spec.writes.join(', ') || 'no condition'}`] : []),
       ...(heard.length > 0 ? [`listens to ${heard.join('; ')}`] : []),
+      ...(given.length > 0 ? [`given ${given.join(', ')}`] : []),
     ].join(' · ');
   },
   trigger: (applied, name) => {

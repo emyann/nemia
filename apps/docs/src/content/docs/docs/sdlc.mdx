@@ -79,6 +79,8 @@ contracts the implementation must meet. Hypatia writes only throwaway scripts, o
 
 In build and quick:
 
+- Agora gives each finding a severity. One **serious** finding sends the work back, with every finding.
+- With none, the change lands. If a finding is **minor**, the run files one follow-up card for them all, and nothing starts it.
 - When its check fails, implement retries on its own, up to twice per round, and receives what the check printed.
 - For a failure only you can resolve, the run waits for you instead of retrying: on GitHub, a missing `gh` sign-in or a draft pull
   request; anywhere, a check of your own that exits with code 78, which implement's check failure policy lists.

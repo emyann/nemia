@@ -160,7 +160,7 @@ const MEMO = freshWorkingSet();
 /** A pass as the daemon makes one, with the memo it keeps — or with none, as a restarted daemon's first pass. */
 const pass = (memo = MEMO) => runWith(h.e, tickRun({ repo: ROOT, workingSet: memo, verifyRest: true }));
 const begun = async (workflowDir: string, more: Partial<Parameters<typeof startRun>[0]> = {}) =>
-  await runPlaced(startRun({ brief: 'paused', repo: REPO, workflowDir, isolate: false, ...more }));
+  await runPlaced(startRun({ brief: 'paused', repo: REPO, workflowDir, ...more }));
 const taskOf = (run: Run, step: string) => (runRecord(ROOT, run.id).steps[step]?.taskId ?? undefined) satisfies string | undefined;
 /** The row `nemia get runs` lists for `step` of `run`: its word and its note. */
 const rowOf = async (run: Run, step: string) => {

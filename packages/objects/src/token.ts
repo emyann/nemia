@@ -9,14 +9,25 @@ import { BadRequest, Conflict, InternalError, Forbidden, Invalid, NotFound } fro
 import { CALLER_KINDS } from './words.ts';
 
 /**
+ * Who a record says acted: a caller of the api, or a factory, which calls nothing and tells its own sessions that its rules changed.
+ */
+export const ACTOR_KINDS = [...CALLER_KINDS, 'factory'] as const;
+
+/**
  * Who made a write, as the record keeps it: a user (`user`, the name its credential proves, with the token it presented as `token`;
  * absent for a program run in-process, which is the user `owner`), or an agent, under its own name, by its session (`run` and `step`,
- * absent for a session no run filed). Every key but `kind` optional, so a record written before actors were said reads with none.
+ * absent for a session no run filed); or a factory, by its name (`factory`), which says words to its sessions alone. Every key but `kind`
+ * optional, so a record written before actors were said reads with none.
  */
 export const Actor = Schema.Struct({
-  kind: Schema.Literals(CALLER_KINDS).annotate({ description: 'Who made it: a user, or an agent.' }),
+  kind: Schema.Literals(ACTOR_KINDS).annotate({
+    description: 'Who made it: a user, an agent, or, for the words that tell a session its new rules, its factory.',
+  }),
   user: Schema.optionalKey(Schema.String.annotate({ description: "The user's name, for a write a user made; absent for an agent." })),
   agent: Schema.optionalKey(Schema.String.annotate({ description: "The agent's name, for a write an agent made; absent for a user." })),
+  factory: Schema.optionalKey(
+    Schema.String.annotate({ description: "The factory's name, for words a factory told a session; absent for a user and an agent." }),
+  ),
   token: Schema.optionalKey(
     Schema.String.annotate({
       description: 'The name of the standing token a user presented. Absent where none was.',
@@ -31,20 +42,21 @@ export const Actor = Schema.Struct({
 }).annotate({
   identifier: 'Actor',
   description:
-    'Who made a write: a user, under the name of the token they presented, or an agent, by the session of the run and step it works in.',
+    'Who made a write: a user, under the name of the token they presented, or an agent, by the session of the run and step it works in; or a factory, by its name, for the words that tell its sessions its new rules.',
 });
 export type Actor = typeof Actor.Type;
 
 /**
- * An actor in the words a person reads: `owner`; `operator, on ops` (a user, on the token it presented); `reviewer, of <run>/<step>`; or
- * the agent's name alone.
- * @param actor Who did it, a user or an agent, with the token or the run and step it acted by.
+ * An actor in the words a person reads: `owner`; `operator, on ops` (a user, on the token it presented); `reviewer, of <run>/<step>`; the
+ * agent's name alone; or `the factory acme`.
+ * @param actor Who did it, a user, an agent or a factory, with the token or the run and step it acted by.
  */
 export function actorWords(actor: Actor) {
   if (actor.kind === 'user') {
     const user = actor.user ?? 'owner';
     return actor.token === undefined ? user : `${user}, on ${actor.token}`;
   }
+  if (actor.kind === 'factory') return actor.factory === undefined ? 'the factory' : `the factory ${actor.factory}`;
   const agent = actor.agent ?? 'an agent';
   if (actor.run !== undefined) return `${agent}, of ${actor.run}${actor.step === undefined ? '' : `/${actor.step}`}`;
   return agent;
@@ -101,25 +113,40 @@ export const TokenMint = Schema.Struct({
 }).annotate({ identifier: 'TokenMint' });
 export type TokenMint = typeof TokenMint.Type;
 
+/** The midnight that opens the day `y`-`m`-`d` in the caller's own time zone; undefined for a day no month has. */
+const dayOf = (y: number, m: number, d: number) => {
+  const day = new Date(y, m - 1, d);
+  return day.getFullYear() === y && day.getMonth() === m - 1 && day.getDate() === d ? day : undefined;
+};
+
+/** The lengths a person types, by their letter: the most of each, and its milliseconds. */
+const LENGTHS = { h: { most: 8760, ms: 3_600_000 }, d: { most: 3650, ms: 86_400_000 } } as const;
+
+/** What `expiresAtOf` reads, as each `--expires` says it takes. */
+export const EXPIRES_TAKES = '8h, 30d, <n>h (1 to 8760), <n>d (1 to 3650), YYYY-MM-DD, YYYY-MM-DDTHH:MM (your own time) or never';
+
 /**
- * A choice of when a token expires, as the ISO 8601 time `TokenMint.expiresAt` carries: `<n>d` (1 to 3650), `n` days from
- * `now`; `YYYY-MM-DD`, the end of that day in the caller's own time zone; `never`, null. Anything else, undefined.
- * @param word What the person chose: `30d`, a `YYYY-MM-DD` date or `never`.
- * @param now The moment the days count from.
+ * A person's choice of an end, a token's or a hold's of a role, as the ISO 8601 time an `expiresAt` carries: `<n>h` (1 to 8760) or
+ * `<n>d` (1 to 3650), that long from `now`; `YYYY-MM-DD`, the end of that day; `YYYY-MM-DDTHH:MM`, that time, each in the caller's own
+ * time zone but where the time names one (`Z`, `+02:00`); `never`, null. Anything else, undefined.
+ * @param word What the person chose: `8h`, `30d`, a date, a date with a time, or `never`.
+ * @param now The moment a length counts from.
  */
 export function expiresAtOf(word: string, now: Date) {
   if (word === 'never') return null;
-  const days = /^(\d{1,4})d$/.exec(word);
-  if (days !== null) {
-    const n = Number(days[1]);
-    return n >= 1 && n <= 3650 ? new Date(now.getTime() + n * 86_400_000).toISOString() : undefined;
+  const length = /^(\d{1,4})([hd])$/.exec(word);
+  if (length !== null) {
+    const { most, ms } = LENGTHS[length[2] === 'h' ? 'h' : 'd'];
+    const n = Number(length[1]);
+    return n >= 1 && n <= most ? new Date(now.getTime() + n * ms).toISOString() : undefined;
   }
-  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(word);
+  const date = /^(\d{4})-(\d{2})-(\d{2})(T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?(Z|[+-]\d{2}:\d{2})?)?$/.exec(word);
   if (date === null) return undefined;
   const [y, m, d] = [Number(date[1]), Number(date[2]), Number(date[3])];
-  const day = new Date(y, m - 1, d);
-  if (day.getFullYear() !== y || day.getMonth() !== m - 1 || day.getDate() !== d) return undefined;
-  return new Date(y, m - 1, d + 1).toISOString();
+  if (dayOf(y, m, d) === undefined) return undefined;
+  if (date[4] === undefined) return new Date(y, m - 1, d + 1).toISOString();
+  const at = new Date(word);
+  return Number.isNaN(at.getTime()) ? undefined : at.toISOString();
 }
 
 /** What `POST /api/tokens` answers, once: the token as listed, and the token itself, which the store keeps only the digest of. */

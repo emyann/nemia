@@ -55,7 +55,7 @@ import { ForgetRefused } from './forget.ts';
 import type { TaskSpec } from './options.ts';
 import type { McpSignInStarted, McpSignInState } from './mcp-sign-in.ts';
 import { RecordsRefused } from './records.ts';
-import { keptVerbOf, recordsGone, type TestKeeps } from './test-kept.ts';
+import { keptVerbOf, recordsGone, strayRecordsVerbOf, type TestKeeps, type TestStray } from './test-kept.ts';
 import { mcpHeld, type TestMcpState } from './test-mcp-state.ts';
 import { accountSignInHeld, signInHeld } from './test-sign-in.ts';
 
@@ -369,6 +369,8 @@ export type TestEngine = {
   readonly restart: (id: string) => TestTask;
   /** Plants what `kept` answers of the task `id`, in bytes, in place of what was planted before; a task not held is never named. */
   readonly keeps: (id: string, sizes: TestKeeps) => void;
+  /** The records no task names, which `strayRecords` answers and removes from: a test pushes its own. */
+  readonly strays: TestStray[];
   /** Fails the next `times` asks of `kept` with a `JournalError`, as the engine fails one over a store that does not list. */
   readonly failKept: (times: number) => void;
   /** The record of each `mcpState` read asked, by the server names it was handed, in order: one entry per read. */
@@ -644,6 +646,7 @@ const keptOf = (
     transcript: transcriptOf(tasks),
     ...forgetVerbsOf(tasks, forgets, sizes, settledIn),
     kept: keptVerbOf(tasks, sizes, keptFailures),
+    strayRecords: strayRecordsVerbOf(held.strays),
   } satisfies Partial<EngineShape>;
 };
 
@@ -688,6 +691,7 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
     answered: [] as TestAnswer[],
     drains: [] as (number | null)[],
     sessionDrains: [] as ({ graceMs: number } | null)[],
+    strays: [] as TestStray[],
   };
   const sayRefusals = { left: 0 };
   const sizes = new Map<string, TestKeeps>();
@@ -733,7 +737,6 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
   const plantWall = (wall: WallRead) => void Object.assign(machine, { wall });
   const plantTranscript = (id: string, n: number, events: readonly TranscriptEvent[]) =>
     void taskFor(held.tasks, id, 'planting its transcript').transcripts.set(n, [...events]);
-  const restart = (id: string) => restartIn(held.tasks, id);
   const refuseSay = (times: number) => void Object.assign(sayRefusals, { left: times });
   const keeps = (id: string, planted: TestKeeps) => void sizes.set(id, planted);
   const failKept = (times: number) => void Object.assign(keptFailures, { left: times });
@@ -752,6 +755,6 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
     plantWall,
     cutAsks,
     plantTranscript,
-    restart,
+    restart: (id: string) => restartIn(held.tasks, id),
   };
 };

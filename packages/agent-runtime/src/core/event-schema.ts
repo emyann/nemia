@@ -34,6 +34,8 @@ const McpServerSchema = Schema.Union([
     type: Schema.Literals(['http', 'sse']),
     url: Schema.String,
     headers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+    /** Each header's secret, by its name, never a value (`RemoteMcpServer.secretHeaders`). */
+    secretHeaders: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
     /** An OAuth client's facts, never its secret, which Claude Code reads from its own store (`RemoteMcpServer`). */
     oauth: Schema.optionalKey(Schema.Struct({ clientId: Schema.String, callbackPort: Schema.optionalKey(Schema.Number) })),
   }),

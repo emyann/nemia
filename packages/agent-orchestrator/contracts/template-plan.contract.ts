@@ -6,7 +6,9 @@
  * A template taken from a catalog comes from a repository that is not Nemia's nor the person's own folder, and brings code the factory's
  * steps then run: its first add is always previewed. Its upgrades are held as any upgrade is (a switch, an add-on moved, a setting given
  * or dropped), and besides wherever what it installs runs on the machine and the catalog it came from is not vouched for: `unreviewed`,
- * or a catalog since removed, whose label is gone. Who may file such an upgrade is `person-files.contract.ts`'s.
+ * or a catalog since removed, whose label is gone. Whatever its template, a write that brings a role that sets the factory's Secrets, or a
+ * binding of one, widens access, so a person sees it listed before it is filed. Who may file such an upgrade is
+ * `person-files.contract.ts`'s.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { CatalogTrust } from 'objects';
@@ -21,6 +23,8 @@ export type TemplatePlanAsked = {
   readonly trust: CatalogTrust | null;
   /** Whether the install summary says the write runs something new on the machine (`Installed.runs` not empty). */
   readonly runs: boolean;
+  /** Whether the write brings a role that sets the factory's Secrets, or a binding of one (`givesSecretsWrite`). */
+  readonly setsSecrets: boolean;
   /** Whether an upgrade is held to a plan for the reasons it had already: a switch, an add-on moved, a setting given or dropped. */
   readonly otherwise: boolean;
 };
@@ -31,9 +35,14 @@ const vouched = (trust: CatalogTrust | null) => trust === 'official' || trust ==
 const templatePlanSpec = spec<(asked: TemplatePlanAsked) => boolean>({
   requires: ({ input: [asked] }) => asked.catalog || asked.trust === null,
   ensures: {
-    addAsksExactlyFromACatalog: {
-      description: "A factory made from a template is previewed first exactly when the template is a catalog's",
-      condition: ({ input: [asked], output }) => (asked.write === 'add' ? output === asked.catalog : true),
+    addAsksFromACatalogOrForSecrets: {
+      description:
+        "A factory made from a template is previewed first exactly when the template is a catalog's or brings a role that sets Secrets",
+      condition: ({ input: [asked], output }) => (asked.write === 'add' ? output === (asked.catalog || asked.setsSecrets) : true),
+    },
+    upgradeAsksForSecrets: {
+      description: "An upgrade that brings a role that sets the factory's Secrets is previewed first, whoever vouches for its template",
+      condition: ({ input: [asked], output }) => (asked.write === 'upgrade' && asked.setsSecrets ? output : true),
     },
     upgradeKeepsEveryReasonItHad: {
       description: 'An upgrade held to a plan for a switch, an add-on moved or a setting changed still is, whatever its template',
@@ -49,7 +58,9 @@ const templatePlanSpec = spec<(asked: TemplatePlanAsked) => boolean>({
       description:
         "An upgrade with none of those reasons files with no plan: a vouched catalog, a template that runs nothing new, or one not a catalog's",
       condition: ({ input: [asked], output }) =>
-        asked.write === 'upgrade' && !asked.otherwise && !(asked.catalog && asked.runs && !vouched(asked.trust)) ? !output : true,
+        asked.write === 'upgrade' && !asked.otherwise && !asked.setsSecrets && !(asked.catalog && asked.runs && !vouched(asked.trust))
+          ? !output
+          : true,
     },
   },
 });

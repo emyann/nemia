@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { engineSecretOf, secretFiles, secretValueAt } from './secret.store.ts';
+import { engineSecretOf } from './reference.ts';
+import { secretFiles, secretValueAt } from './secret.store.ts';
 
 const AT = '2026-12-31T00:00:00.000Z';
 const home = () => scratch('wf-secret-store-');
@@ -21,8 +22,8 @@ test("a Secret is a file of its owner's alone, in folders of its owner's alone, 
   assert.equal(modeOf(path.join(root, 'secrets', 'shop', 'github')), 0o600);
   assert.equal(modeOf(path.join(root, 'secrets', 'shop')), 0o700);
   assert.deepEqual(secrets.keys('shop'), [
-    { name: 'github', key: 'app', setAt: AT },
-    { name: 'github', key: 'token', setAt: AT },
+    { name: 'github', key: 'app', setAt: AT, setBy: null },
+    { name: 'github', key: 'token', setAt: AT, setBy: null },
   ]);
   assert.deepEqual(secrets.keys('other'), []);
 });

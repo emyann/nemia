@@ -104,7 +104,6 @@ describe('nemia start --card hands the run inbox cards: copied at start, mounted
       twoSteps(),
       '--repo',
       repo,
-      '--no-worktree',
       '--card',
       'lists-lbpq',
       '--card=rows-qeyh',
@@ -146,7 +145,7 @@ describe('nemia start --card hands the run inbox cards: copied at start, mounted
   s.test('a card that is not in the inbox is refused NotFound, before anything is written', async () => {
     const before = runsNow();
     await assert.rejects(
-      stage.main(['start', 'again', '--workflows', twoSteps(), '--repo', repo, '--no-worktree', '--card', 'lists-lbpq']),
+      stage.main(['start', 'again', '--workflows', twoSteps(), '--repo', repo, '--card', 'lists-lbpq']),
       refusedAs('NotFound'),
     );
     assert.deepEqual(runsNow(), before, 'no run is written');
@@ -161,7 +160,7 @@ describe('nemia start --card hands the run inbox cards: copied at start, mounted
       ['--card', 'rows-qeyh', '--input', given],
     ]) {
       await assert.rejects(
-        stage.main(['start', 'again', '--workflows', twoSteps(), '--repo', repo, '--no-worktree', ...flags]),
+        stage.main(['start', 'again', '--workflows', twoSteps(), '--repo', repo, ...flags]),
         refusedAs('Invalid'),
         flags.join(' '),
       );

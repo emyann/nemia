@@ -1,11 +1,11 @@
 /**
  * The McpServer: an MCP server a factory records, served as an object in the factory's namespace. Its `spec` is the record: of a remote
- * one its transport, its url, its headers, each value served as `HEADER_MASK` and never as it is kept, and its OAuth client; of a local
- * one (`LOCAL_TRANSPORT`) the package Nemia installs on this machine, the program of it to start, its arguments and its environment. One
- * flat object, as Kubernetes writes a spec of several forms, and a write that mixes them is refused. Its `status` is the state its
+ * one its transport, its url, its headers, each served as written or by the key of the Secret that gives it, and its OAuth client; of a
+ * local one (`LOCAL_TRANSPORT`) the package Nemia installs on this machine, the program of it to start, its arguments and its environment.
+ * One flat object, as Kubernetes writes a spec of several forms, and a write that mixes them is refused. Its `status` is the state its
  * harness reports now, or where a local one's package stands, absent on a builtin server Nemia offers (`/api/mcpservers`), which no
- * namespace holds.
- * A factory's list holds what it records and the servers it added from the library, each of those marked by `status.origin`.
+ * namespace holds. A factory's list holds what it records and the servers it added from the library, each of those marked by
+ * `status.origin`.
  *
  * Beside it, the body a write is sent (`McpServerWrite`) and the answers of a sign-in (`SignInStarted`, `SignInState`, `SignedOut`).
  * Plain Schemas of JSON, as every object of this package is.
@@ -14,8 +14,8 @@ import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { EnvValue } from './secret.ts';
 import { FactoryWritten } from './written.ts';
+import { CATALOG_TRUSTS } from './words-catalog.ts';
 import {
-  CATALOG_TRUSTS,
   LOCAL_TRANSPORT,
   MCP_STATES,
   MCP_TRANSPORTS,
@@ -63,7 +63,7 @@ const started = {
 const TRANSPORTS = [...MCP_TRANSPORTS, LOCAL_TRANSPORT] as const;
 
 /**
- * A server as a factory records it: a remote one's transport, url, headers by name (each value `HEADER_MASK` as served) and OAuth client,
+ * A server as a factory records it: a remote one's transport, url, headers by name (each plain or a key of a Secret) and OAuth client,
  * or a local one's package, program, arguments and environment.
  */
 export const McpServerSpec = Schema.Struct({
@@ -72,8 +72,9 @@ export const McpServerSpec = Schema.Struct({
   }),
   url: Schema.optionalKey(Schema.String.annotate({ description: "A remote server's url; absent on a local one." })),
   headers: Schema.optionalKey(
-    Schema.Record(Schema.String, Schema.String).annotate({
-      description: 'Its headers by name, each value HEADER_MASK as served and never as kept; absent where it has none.',
+    Schema.Record(Schema.String, EnvValue).annotate({
+      description:
+        'Its headers by name, each served as written or, where a key of a Secret gives it whole, by that key; absent where it has none.',
     }),
   ),
   oauth: Schema.optionalKey(McpServerOAuth.annotate({ description: 'The OAuth client it signs in with; absent where it uses none.' })),
@@ -83,7 +84,7 @@ export const McpServerSpec = Schema.Struct({
   ...started,
 }).annotate({
   description:
-    'The server as the factory records it: a remote one by its url, headers (each value masked) and OAuth client, a local one by its package, command, arguments and environment.',
+    'The server as the factory records it: a remote one by its url, headers (each plain text, or the key of a Secret its value is in) and OAuth client, a local one by its package, command, arguments and environment.',
 });
 export type McpServerSpec = typeof McpServerSpec.Type;
 
@@ -181,7 +182,7 @@ export type McpServerList = typeof McpServerList.Type;
 /**
  * A server recorded (`PUT …/mcpservers/<name>`): a remote one's url, transport, headers by name and OAuth client, or a local one's
  * package, program, arguments and environment. Its package is read loosely, so the refusal that says what to write answers a part left out
- * or misspelled. A header sent as `HEADER_MASK` keeps the value the server holds, and is refused for a header it does not hold.
+ * or misspelled. A header is plain text, or names the key of a Secret that gives it whole; `Authorization` is taken by a key alone.
  */
 export const McpServerWrite = Schema.Struct({
   type: Schema.optionalKey(
@@ -191,8 +192,9 @@ export const McpServerWrite = Schema.Struct({
   ),
   url: Schema.optionalKey(Schema.String.annotate({ description: "A remote server's url." })),
   headers: Schema.optionalKey(
-    Schema.Record(Schema.String, Schema.String).annotate({
-      description: 'Its headers by name; a value sent as HEADER_MASK keeps the value the server holds.',
+    Schema.Record(Schema.String, EnvValue).annotate({
+      description:
+        'Its headers by name, each plain text, served as written, or the key of a Secret that gives it whole; Authorization by a key alone.',
     }),
   ),
   oauth: Schema.optionalKey(McpServerOAuth.annotate({ description: 'The OAuth client it signs in with.' })),

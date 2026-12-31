@@ -352,7 +352,7 @@ export {
   writeSkill,
 } from './skills/skills.store.ts';
 export { PlaceService, type Place } from './place/place.store.ts';
-export { builtin, builtinGitPlace, gitPlaceLayer } from './place/builtin.store.ts';
+export { builtin, builtinGitPlace, gitPlaceLayer } from './place/builtin.verb.ts';
 export { briefNow } from './tick/told.verb.ts';
 export type {
   Changes,
@@ -512,6 +512,7 @@ export {
   roleBindingTable,
   roleTable,
   ungrantedCallTable,
+  productTable,
   userTable,
   catalogTable,
   scheduleTable,
@@ -550,6 +551,7 @@ export { StepBringer } from './script-gone/script-gone.store.ts';
 export { volumeList, volumeObject } from './factory/object/volume.verb.ts';
 export { programList, programObject } from './factory/object/program.verb.ts';
 export { programLog } from './factory/object/program-log.verb.ts';
+export { programRestarted } from './program/restart.verb.ts';
 export { daemonLog, DaemonLogHost } from './daemon/log.verb.ts';
 export { eventKept, eventList, eventObject } from './event-object/event.verb.ts';
 export { eventOf } from './event-object/event.ts';
@@ -704,7 +706,8 @@ export { totalOf, typeOf, usedOf, type RunRead, type StepUsed, type Usage } from
 export { tailOf, type LastSaid, type StepCheck, type StepLog } from './resource/checks.verb.ts';
 export { refusedPath } from './resource/files.store.ts';
 export type { StepArtifact, StepValue } from './step-files/step-files.ts';
-export { stepProducts } from './store-files/read.verb.ts';
+export { factoryStorage, stepProducts } from './store-files/read.verb.ts';
+export { productBytes, productGet, productRemoved, productsListed } from './store-files/product-list.verb.ts';
 export { kindsDrift, REVISION_KINDS, stepsDrift, type Drift } from './revisions/revisions.ts';
 export { driftNow } from './revisions/pin.verb.ts';
 export type { Pin } from './revisions/revisions.ts';
@@ -779,6 +782,7 @@ export {
 } from './role/role.verb.ts';
 export { RoleDoor, type RoleDoorShape } from './role/role.store.ts';
 export { accessSet } from './role/access.verb.ts';
+export { factoryRetention, retentionSet } from './teardown/retention.verb.ts';
 export { callerActingIn } from './program/index.ts';
 export { factoriesServed } from './program/record.store.ts';
 export { callJudged, type CallJudged } from './role/judged.verb.ts';
@@ -807,6 +811,7 @@ export { slotsRead } from './cap/slots-read.verb.ts';
 export { PAUSE, pauseNowOf, PAUSED, RESUME } from './pause/commands.verb.ts';
 export { TIMEOUT as PAUSE_TIMEOUT } from './pause/pause-timeout.verb.ts';
 export { allowBare, disallowBare, wallNowRead } from './wall/wall.verb.ts';
+export { straysPruned } from './store-files/strays.verb.ts';
 export { passesNow } from './meter/passes.verb.ts';
 export { SERIES } from './series/commands.verb.ts';
 export { SUBSCRIBE, UNSUBSCRIBE } from './subscription/subscription.verb.ts';

@@ -24,6 +24,7 @@ import { asked, type Engine } from '../runtime-client.ts';
 import { INSTALL_PRIORITY } from '../status/status.ts';
 import { besideHeard } from './beside.store.ts';
 import { folderHash, installMove, installTaskId, isInstallTask } from './install.ts';
+import { cacheEnv } from '../variables/variable.ts';
 import { npmSaid } from './npm-said.verb.ts';
 import type { Provisioned } from './workspace.ts';
 import {
@@ -155,12 +156,6 @@ const fileInstall = Effect.fnUntraced(function* (f: Installing, name: string, fo
   return true;
 });
 
-/**
- * The variables that send what npm and other tools keep between two commands into `cache`: a walled command's home is memory.
- * @param cache The folder of the store it may write.
- */
-export const cacheEnv = (cache: string) => ({ npm_config_cache: path.join(cache, 'npm'), XDG_CACHE_HOME: path.join(cache, 'xdg') });
-
 /** What came of an install asked about: none was due, it is waited for, or it ended, well or with what npm said. */
 type Installed =
   | { readonly came: 'none' }
@@ -282,8 +277,8 @@ const treeRead = Effect.fnUntraced(function* (f: Installing, run: RepositoryRun,
 
 /**
  * The `node_modules` of the worktree a step is about to be filed in, brought to its lockfile: ready, with what was done to it, or waited
- * for, and then nothing is filed there on this pass. Read once a pass for each worktree, and told in the pass's notes once. A run that
- * cuts no worktree waits for nothing.
+ * for, and then nothing is filed there on this pass. Read once a pass for each worktree, and told in the pass's notes once. A run in
+ * folders waits for nothing.
  * @param f The pass's filing.
  * @param name The step it is asked for, which the notes name.
  * @param worktree The worktree.
@@ -291,7 +286,7 @@ const treeRead = Effect.fnUntraced(function* (f: Installing, run: RepositoryRun,
  */
 export const treeFor = Effect.fn('treeFor')(function* (f: Installing, name: string, worktree: string, ask: TreeAsk) {
   const { run } = f;
-  if (!isRepositoryRun(run) || !run.isolate) return { state: 'ready' } satisfies Tree;
+  if (!isRepositoryRun(run)) return { state: 'ready' } satisfies Tree;
   const had = f.trees.get(worktree);
   if (had && (had.tree.state === 'waiting' || had.tree.again || REACH[had.ask] >= REACH[ask])) return had.tree;
   const tree = yield* withinEffect('act', treeRead(f, run, name, worktree, ask));

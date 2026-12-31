@@ -10,6 +10,7 @@ import { programsOf, type Entry } from '../applied/applied.store.ts';
 import type { RenderedAt } from '../applied/rendered.verb.ts';
 import type { Unwalled } from './declared.verb.ts';
 import { installedBy, installsNothing } from './installed.ts';
+import { movesPersonOnly } from './person-asked.ts';
 import { compose, type TreeMerge } from './index.ts';
 import { suggestedBy } from './suggested.ts';
 
@@ -53,6 +54,18 @@ export const installsSaid = (factory: Factory, base: readonly Entry[], render: R
   const programs = { before: programsOf(base), now: programsOf(render.entries) };
   const installs = installedBy(base, render.entries, render.hires, { before: factory.settings ?? {}, now: render.params }, programs);
   return installsNothing(installs) ? {} : { installs };
+};
+
+/**
+ * What a hand-made factory's takeover by `render` says it installs, with `personOnly` where only a person takes it over
+ * (`movesPersonOnly`). All the template brings counts as new, a tree already there too: that is the same render, left by a takeover
+ * stopped half way.
+ * @param factory The factory as it is.
+ * @param render The template rendered with its settings.
+ */
+export const takeoverSaid = (factory: Factory, render: RenderedAt) => {
+  const said = installsSaid(factory, [], render);
+  return { ...said, ...personSaid(movesPersonOnly([], [], said.installs)) };
 };
 
 /**

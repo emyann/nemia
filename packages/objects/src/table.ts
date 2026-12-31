@@ -39,6 +39,9 @@ export const Table = Schema.Struct({
     continue: Schema.optionalKey(
       Schema.String.annotate({ description: 'The opaque word that asks for the next page; absent on the last.' }),
     ),
+    summary: Schema.optionalKey(
+      Schema.String.annotate({ description: 'What the whole list comes to, in a line to print under the rows; absent for most lists.' }),
+    ),
   }).annotate({ description: 'Where the page stands.' }),
   columnDefinitions: Schema.Array(TableColumnDefinition).annotate({ description: 'The columns a client prints.' }),
   rows: Schema.Array(TableRow).annotate({ description: "A row per item, its cells in the columns' order." }),

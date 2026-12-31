@@ -34,6 +34,8 @@ import { renderedAt } from '../factory/applied/rendered.verb.ts';
 import { problemsSaid, type Unrendered } from '../factory/applied/index.ts';
 import { builtinSettings } from '../factory/settings/declared.verb.ts';
 import { treeDir } from '../factory/applied/applied.store.ts';
+import { filedByAPerson } from '../factory/upgrade/filer.verb.ts';
+import { takeoverSaid } from '../factory/upgrade/plan-said.verb.ts';
 import { sourceGiven } from '../template/door/templates.ts';
 import {
   adopted,
@@ -142,13 +144,17 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
   return { factory, source, sets, render, call } satisfies Asked;
 });
 
-/** What `nemia factory adopt --dry-run` previews of a hand-made factory: the plan, its digest, and the line that takes it over. */
-export type AdoptPreview = { kind: 'adopt'; plan: AdoptPlan; digest: string; line: string };
+/**
+ * What `nemia factory adopt --dry-run` previews of a hand-made factory: the plan, what the template installs, whether only a person takes
+ * it over, the plan's digest, and the line that takes it over.
+ */
+export type AdoptPreview = { kind: 'adopt'; plan: AdoptPlan; digest: string; line: string } & ReturnType<typeof takeoverSaid>;
 
 /**
  * `nemia factory adopt <name> --template <name|folder|archive> [--set …] --dry-run` on a factory made from no template: what taking it
- * over would change (`adoptPlan`) — its runs those the run list counts waiting or in flight (`kindOf`) — its digest, and the adopt
- * line; nothing written, and no `--plan` asked. Run with the store's root given (`StoreRoot`). Refused as `takeoverAsked` refuses.
+ * over would change (`adoptPlan`) — its runs those the run list counts waiting or in flight (`kindOf`) — what the template installs, with
+ * whether only a person takes it over (`takeoverSaid`), its digest, and the adopt line; nothing written, and no `--plan` asked. Run with
+ * the store's root given (`StoreRoot`). Refused as `takeoverAsked` refuses.
  */
 const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
   const home = yield* StoreRoot;
@@ -164,14 +170,17 @@ const adoptPreview = Effect.fn('adoptPreview')(function* (args: Args) {
   });
   const open = summaries.filter((r) => runInFactory(factory.name)(r) && kindOf(r) !== 'finished').map((r) => r.id);
   const plan = adoptPlan(factory, read.adoption, open, read.rules, render.dropped);
-  return { kind: 'adopt', plan, digest, line: adoptLine(factory.name, source, sets, digest) } satisfies AdoptPreview;
+  const said = yield* tried(() => takeoverSaid(factory, render));
+  const line = adoptLine(factory.name, source, sets, digest);
+  return { kind: 'adopt', plan, ...said, digest, line } satisfies AdoptPreview;
 });
 
 /** What `nemia factory adopt` wrote: the factory, its file, the template it is now made from, and the tree it runs from. */
 type Adopted = { name: string; file: string; template: FactoryTemplate; tree: string };
 
 /**
- * The takeover `args` ask, written: refused as `takeoverAsked` refuses; then no `--plan` (`Invalid`) and a `--plan` that is not the
+ * The takeover `args` ask, written: refused as `takeoverAsked` refuses; then an agent's session where only a person takes it over
+ * (`filedByAPerson`); then no `--plan` (`Invalid`) and a `--plan` that is not the
  * digest of the plan now (`Conflict`), the way out of each its preview; then what `adoptRefusal` refuses (`Conflict`). Then the render
  * staged as the base and the tree, and the factory's file given the template (`adopted`), through the Factory door.
  */
@@ -180,6 +189,8 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
   const verb = 'nemia factory adopt';
   const notDone = 'Nothing was taken over.';
   const { factory, source, render, call } = yield* takeoverAsked(args, verb, notDone);
+  const said = yield* tried(() => takeoverSaid(factory, render));
+  yield* filedByAPerson(said.personOnly === true, factory.name, notDone);
   const remedies = previewFixes({ factory: factory.name, call });
   const plan = textOf(args, 'plan');
   if (plan === undefined)

@@ -2,14 +2,15 @@
  * A program's state is written by one process at a time and never lost, wherever the daemon is killed: the real functions run on real
  * files, killed before each write (`exploreKills`), and the recovery is the passes a daemon started again makes.
  *
- * Four worlds. The beat that replaces a program's process by its successor (`programsBeat`), over the engine's stand-in, whose filing and
+ * Five worlds. The beat that replaces a program's process by its successor (`programsBeat`), over the engine's stand-in, whose filing and
  * stop each write a marker file first, so a kill there leaves them undone: it ends with the successor alone, and never files it beside the
- * process before it. And the upgrade that renames a program (`reconcileOnce`), over a template with an add-on, both read off builtin
- * folders: it ends with the state under the new name, though the daemon started again files the renamed
- * program, which writes, before the upgrade's next pass. A planted fault in each shows it finds one: a daemon that forgets what it filed,
- * and one that forgets the renames it began. And two of a factory that leaves the program others share for one of its own, and joins it
- * again: the controller's beats killed before each write, then the beats against the program's own reads and words in every order tried;
- * no two processes ever work for the factory at once, which a controller that reads the program's word without its number breaks.
+ * process before it. A restart a person asks (`programRestarted`), the same. And the upgrade that renames a program (`reconcileOnce`), over
+ * a template with an add-on, both read off builtin folders: it ends with the state under the new name, though the daemon started again
+ * files the renamed program, which writes, before the upgrade's next pass. A planted fault in each shows it finds one: a daemon that
+ * forgets what it filed, and one that forgets the renames it began. And two of a factory that leaves the program others share for one of
+ * its own, and joins it again: the controller's beats killed before each write, then the beats against the program's own reads and words in
+ * every order tried; no two processes ever work for the factory at once, which a controller that reads the program's word without its
+ * number breaks.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -32,7 +33,9 @@ import { programStateDir, programStateMade, STATE_DIRECTORY } from '../src/progr
 import { engineOf, EngineService } from '../src/runtime-client.ts';
 import { TemplateReadings, templateReadingsMemo } from '../src/template/readings.verb.ts';
 import { tokenDoorAt } from '../src/token/token.store.ts';
-import { createFactoryAt, readStatus } from '../testing.ts';
+import { programRestarted } from '../src/program/restart.verb.ts';
+import { testPlace } from '../place/memory/index.ts';
+import { createFactoryAt, plantFactory, readStatus } from '../testing.ts';
 import { withBuiltins } from './templated.ts';
 
 const HELD = scratch('wf-program-kills-');
@@ -131,6 +134,76 @@ test('a program is replaced by its successor alone, never beside it, wherever th
 
 test('REFUSED: a daemon that forgets what it filed leaves the process before running beside its successor', async () => {
   assert.equal(await verdictOf(replaced(true)), 'broken');
+});
+
+/**
+ * The world of a program a person starts again: its process asked to stop, then the beats, the process ending between them, killed before
+ * each write; the recovery is the beats of a daemon started since. `hasty`, the restart files the successor itself, waiting for nothing.
+ */
+const restarted = (hasty: boolean) => () => {
+  const root = folder();
+  const tree = path.join(root, 'factories/mill/tree');
+  fs.mkdirSync(tree, { recursive: true });
+  const programs = { watch: { run: 'node watch.ts', writes: [] } };
+  fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: [], hires: {}, programs }));
+  plantFactory(root, 'mill', JSON.stringify({ volumes: [], template: { source: root, version: '1.0.0', params: {} } }));
+  const stand = testEngine();
+  const e = engineOf(stand.layer);
+  const unsettled = () =>
+    [...new Set(stand.specs.map((s) => s.id ?? ''))].filter((id) => {
+      const { state } = Effect.runSync(e.view(id));
+      return Boolean(state.filedAt) && !state.settled;
+    });
+  let acts = 0;
+  let beside = false;
+  const marked = Effect.sync(() => fs.writeFileSync(path.join(root, `act-${++acts}`), ''));
+  const seen = Effect.sync(() => void (beside ||= unsettled().length > 0));
+  const cut = {
+    ...e,
+    file: (spec: Parameters<typeof e.file>[0]) => Effect.andThen(marked, Effect.andThen(seen, e.file(spec))),
+    stop: (id: string) => Effect.andThen(marked, e.stop(id)),
+    forget: (...given: Parameters<typeof e.forget>) => Effect.andThen(marked, e.forget(...given)),
+  };
+  const over = <A, E>(program: Effect.Effect<A, E, any>) =>
+    Effect.runSync(
+      program.pipe(
+        Effect.provide(EngineService.layer(cut)),
+        Effect.provide(tokenDoorAt(root)),
+        Effect.provide(StoreRoot.layer(root)),
+        Effect.provide(testPlace().layer),
+      ) as Effect.Effect<A, E>,
+    );
+  over(programsOnce());
+  const [old = ''] = unsettled();
+  const passes = () => {
+    for (const _ of [1, 2, 3]) {
+      over(programsOnce());
+      const { state } = Effect.runSync(e.view(old));
+      if (state.filedAt && !state.settled && state.stopRequested) stand.settle(old, 'stopped');
+    }
+  };
+  return {
+    program: () => {
+      over(programRestarted(cut, root, 'mill', 'watch', { kind: 'user', name: 'owner' }));
+      if (hasty) over(cut.file({ id: `${old}-again`, brief: 'watch', cwd: root, harness: 'program' }));
+      passes();
+    },
+    recovery: passes,
+    invariant: () => {
+      if (beside) return 'a process was filed beside the one before it';
+      const live = unsettled();
+      return live.length === 1 && live[0] === old ? null : `${live.length} processes: ${live.join(', ')}`;
+    },
+    close: () => fs.rmSync(root, { recursive: true, force: true }),
+  };
+};
+
+test('a program a person starts again runs alone, never beside the process before it, wherever the daemon is killed', async () => {
+  await exploreKills(restarted(false));
+});
+
+test('REFUSED: a restart that waits for no end files a process beside the one before it', async () => {
+  assert.equal(await verdictOf(restarted(true)), 'broken');
 });
 
 /** What the controller tells a shared program, and what the program says back. */

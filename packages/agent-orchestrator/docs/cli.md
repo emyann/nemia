@@ -252,14 +252,16 @@ nemia bare [allow [--why "<words>"] | off]
 
 Hand a role to a user in a factory, or take it back with `--off`.
 
-Flags: `--factory`, `--off`
+Flags: `--factory`, `--expires`, `--off`
 
 ```text wrap
-nemia bind <role> <user> --factory <factory> [--off]
+nemia bind <role> <user> --factory <factory> [--expires <when> | --off]
   hand a role to a user in a factory, or take it back with --off: the user
   joins or leaves the RoleBinding named as the role is, and whoever else it
   names stays. Only someone who holds the role may, and it holds at once,
-  for a gate that already waits too
+  for a gate that already waits too. --expires 8h, 2d, YYYY-MM-DD or
+  YYYY-MM-DDTHH:MM ends it by itself then; with none it lasts until taken
+  back, and typed again it takes the end given now
 ```
 
 ## nemia cancel
@@ -545,6 +547,19 @@ nemia doctor fix <need> [--factory <factory> [--workflow <workflow>]] [--index <
   returns
 ```
 
+## nemia download
+
+Write out a file a step of a run left, by the name nemia get products gives it.
+
+Flags: `--out`
+
+```text wrap
+nemia download <product> [--out <path>]
+  write out a file a step of a run left, by the name nemia get products
+  gives it: to --out, or to a file of its own name where the command is typed;
+  a file that is there already is never written over
+```
+
 ## nemia edit
 
 Open one object in your editor, and apply what you leave in it.
@@ -565,23 +580,28 @@ writes nothing. `nemia explain <resource>` says what a resource takes.
 
 Run one shell line in a folder of the run, behind the wall the run's checks run behind.
 
-Flags: `--workdir`, `--timeout`, `--start-timeout`, `--memory-request`
+Flags: `--workdir`, `--timeout`, `--start-timeout`, `--memory-request`, `--secret`
 
 ```text wrap
-nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] <command line>
+nemia exec <runId> [--workdir <folder>] [--timeout <seconds>] [--start-timeout <seconds>] [--memory-request <quantity>] [--secret <VAR>=<secret>/<key>]... <command line>
   run one shell line in a folder of the run, behind the wall the run's checks run behind: it
   writes that folder and a cache of its own, reaches the network, and has no sign-in and an
   empty home. What it prints comes as it prints it, each stream on its own. For a person, and
   for a program of the run's factory that a role allows (create on runs/exec): a program runs
   on the host, so it never runs a branch's code itself.
   --workdir: the repository's own folder, a worktree of the run, or one of its repository cut
-  elsewhere; left out, the run's first workspace
+  elsewhere; left out, the run's first workspace. In the repository's own folder it only reads the
+  repository's history: a line that commits runs in a worktree
   --timeout: the seconds it may run before it is ended; left out, as long as a check may
   --start-timeout: the seconds it may wait to start while the machine has no room: past them it
   is taken back, never run, and what it waited for is said; left out, as long as it takes. It
   goes ahead of every session that has not started, whenever it was asked
   --memory-request: the memory it asks of the machine, which it waits for (1Gi); left out, what a
   check asks (WF_CHECK_MEMORY_REQUEST)
+  --secret: a variable the line is given the value of a key of a Secret of the run's factory as
+  (GITHUB_TOKEN=github/token), as often as there are. A person names any key, a program only those
+  its own env names. The code it runs is the run's branch's, and holds the value: give a token
+  with few rights
   It exits with the line's own code, 75 when it was not started in its --start-timeout, 124 when
   it was ended past its time, and 125 when it did not run to an end otherwise: refused, the
   daemon out of reach, stopped or killed.
@@ -719,7 +739,8 @@ that the template or a workflow it will offer declares, --set winning: the previ
 drops. A run in flight keeps the workflow frozen on its record. The store's RULES.md is no longer read: the preview prints the
 nemia factory words --rules line that writes it into the tree. Refused: a factory made from a template
 already (upgrade it), a card filed and not started or a schedule naming a workflow the
-template does not offer, and a base or tree already there that is not the render.
+template does not offer, and a base or tree already there that is not the render. The preview lists what the
+template installs; one with a role that sets the factory's Secrets is taken over only by a person.
 
 ```
 
@@ -815,7 +836,8 @@ nemia factory secret set <factory> <secret> <key> < <file>
   a key of a factory's Secret set, or replaced, to what stdin holds, one
   trailing line break left out: printf %s "$TOKEN" | nemia factory secret
   set <factory> <secret> <key>. No command reads it back; what waited for
-  it starts. A server names it in its env as
+  it starts, and a program that runs takes it at nemia programs restart. A
+  server, a step, a check or a program names it in its env as
   { valueFrom: { secretKeyRef: { name, key } } }
 ```
 
@@ -935,7 +957,8 @@ Read the objects of a resource the api serves, or one by its name. The resources
                                ends (exit 3, a code of its own, where kubectl exits 0) or a signal stops it (128 and its number)
       --output-watch-events    with -w and -o json or yaml, print each change as {type, object}, which tells a removal from a change
   -l, --selector <selector>    a label selector (team=core), given again for another, of which one must take an object
-      --field-selector <term>  runs only: the runs in one state or outcome (status.state!=finished)
+      --field-selector <term>  runs: those in one state or outcome (status.state!=finished); products: those of one run, step
+                               or state, the terms joined by commas (spec.run=<run>,spec.step=<step>,status.state=kept)
   -o, --output <format>        json, yaml (each read back by nemia apply -f), name or wide (every column); a table where none is typed. A one-object -o name asks for its metadata alone
       --show-labels            a table with the labels of each object
   -L, --label-columns <key>    a table with a column of that label, given again for another
@@ -946,7 +969,10 @@ Read the objects of a resource the api serves, or one by its name. The resources
                                with -o json: status.phase,status.steps.check
   nemia get factories <name> prints the factory a line. One factory by its name only:
       --include settings       the factory with each setting it declares and what reads it, as YAML or with -o json
-  nemia get cards prints the cards in play, a page, and how to start, queue or drop one. Cards only:
+      --include storage        what its runs hold on the disk, and the largest of them, as YAML or with -o json
+  nemia get products prints the files the steps of runs left, a page, newest first, and what they all come to. It has no
+  watch: ask it again. nemia download <product> writes one out, nemia delete products/<product> removes one.
+  nemia get cards prints the cards in play, a page, and how to start, queue or drop one. Cards, and the last two products too:
       --all                    every card, those whose run ended too
       --search <words>         the cards whose idea holds the words
       --phase <phase>          the cards in one phase
@@ -1367,6 +1393,18 @@ nemia programs log <factory> <program> [--attempt <n> | --before <position> | --
   --attempt <n>: the last lines of an earlier start; --limit <n>: that many
 ```
 
+## nemia programs restart
+
+Start a factory's program again.
+
+```text wrap
+nemia programs restart <factory> <program>
+  start a factory's program again: the one that runs is stopped, and a new one
+  starts within seconds of its end, with the values its Secrets hold then. One that
+  is down starts too. What it printed before goes: read nemia programs log first.
+  One factories share starts again for all of them, so it takes a role over every one
+```
+
 ## nemia proposals approve
 
 Approve a waiting proposal, where your roles grant it.
@@ -1431,10 +1469,10 @@ named applied, and the removal of each it made. Prints the proposal's name, its 
 
 Free the space runs that are over hold.
 
-Flags: `--unmerged`, `--artifacts`, `--yes`
+Flags: `--unmerged`, `--artifacts`, `--strays`, `--yes`
 
 ```text wrap
-nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]
+nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes] | --strays [--yes]
   free the space runs that are over hold: their worktrees, removed
   through git, and nothing else — each run's record, branches and
   files are kept, and it stays on nemia get runs, nemia decide and the board,
@@ -1452,6 +1490,11 @@ nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]
   --artifacts, nothing more of it can run.
   A pruned run keeps what it froze, which goes only once the run is
   deleted (nemia delete runs) and no other run names it.
+  --strays, alone, lists the files in the store that no run names:
+  each with the date Nemia removes it, or none where it waits on your
+  word, as after its database is put back from an older copy. Those
+  listed that wait are then removed. A folder that holds a git
+  repository is left for you to remove.
 ```
 
 ## nemia record
@@ -1486,7 +1529,8 @@ nemia refresh <runId> [<step>] [--base [--message <text>] [--off]]
   a run that has filed nothing, which resolves afresh at its first filing
   anyway, of one already on the newest revision of every kind, and of one
   whose factory follows revisions (nemia edit factories/<factory>), whose every
-  filing takes them with no refresh;
+  filing takes them with no refresh. A session at work is told what changed
+  in the factory's rules;
   --base: take the base instead — a loop's work that no longer merges
   cleanly goes back to merge it, once, on the next tick, on the round it
   is on, which the merge does not spend; the step is the one that closes
@@ -1583,6 +1627,21 @@ Resume the store.
 nemia resume
   resume the store: each session parked goes on as the same try, and the
   next pass files what waits
+```
+
+## nemia retention
+
+How long the finished runs of a factory keep their work folders, worktrees and transcripts, and set it.
+
+Flags: `--succeeded-days`, `--failed-days`, `--transcripts-days`, `--dry-run`
+
+```text wrap
+nemia retention <factory> [--succeeded-days <n>] [--failed-days <n>] [--transcripts-days <n>] [--dry-run]
+  how long the finished runs of a factory keep their work folders,
+  worktrees and transcripts, and set it: days from 0, never to keep them,
+  or server to follow the server. With no clock it changes none and says
+  what holds, who set it and what is past it already. --dry-run says that
+  of the days given. Only you set them
 ```
 
 ## nemia retry
@@ -1854,10 +1913,10 @@ nemia skills use <name> --gets <every-run|one-repository|named> [--repository <v
 
 Start a run of a workflow from a brief, a text, or a card of the inbox.
 
-Flags: `--workflows`, `--repo`, `--after`, `--from`, `--input`, `--card`, `--gate`, `--model`, `--label`, `--brief`, `--factory`, `--no-worktree`
+Flags: `--workflows`, `--repo`, `--after`, `--from`, `--input`, `--card`, `--gate`, `--model`, `--label`, `--brief`, `--factory`
 
 ```text wrap
-nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
+nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
   start a run of a workflow from a brief, a text, or a card of the inbox
   --workflows <name>: the workflow, by its name, as its factory offers
   it (nemia workflows lists them); a card's own workflow: where it names
@@ -2060,8 +2119,9 @@ nemia token add <name> --user <user> [--expires <when>]
   mint a token under a name, printed this once: the store keeps only its
   digest. A request presenting it, as Authorization: Bearer <token>, is
   the user --user names: owner for your own device, or another user held
-  to the roles bound to it (nemia apply -f). --expires 30d, 90d, <n>d,
-  YYYY-MM-DD or never (the default) says when it stops working.
+  to the roles bound to it (nemia apply -f). --expires 8h, 30d, <n>h,
+  <n>d, YYYY-MM-DD, YYYY-MM-DDTHH:MM or never (the default) says when it
+  stops working.
   nemia token rm frees it
 ```
 

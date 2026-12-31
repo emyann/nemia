@@ -112,7 +112,6 @@ export {
 export type { FrozenStep } from './former/former.ts';
 export {
   directoryFence,
-  fansOut,
   isFolderTeam,
   loopSpan,
   orderSteps,
@@ -185,3 +184,4 @@ export {
   type WriteAt,
   type WriteRefused,
 } from './definition/served.ts';
+export { secretsNamed } from './secret/index.ts';

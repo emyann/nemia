@@ -61,15 +61,15 @@ const formOf = (key: string) => (NODE_KEY_FORM as Readonly<Record<string, string
 /**
  * The keys of a step's `block` the loader reads as text though they hold a map (`MAP_KEYS`), or a list of maps (`checks:`), by the
  * loader's own rule (`keptAsJson`): the block read as the loader reads it (`readFrontmatter`, every scalar the string written), whether
- * the file writes it in flow or as a block. Each is the JSON text `readKeys` keeps of it, but a `gate:`, which a spec carries as the map
- * itself, its expressions as written. A key written as a line is left out, carried as it reads.
+ * the file writes it in flow or as a block. Each is the JSON text `readKeys` keeps of it, but a `gate:` and an `env:`, which a spec
+ * carries as the map itself, its expressions as written. A key written as a line is left out, carried as it reads.
  */
 const mapsRead = (name: string, block: string | null) =>
   block === null
     ? {}
     : Object.fromEntries(
         readFrontmatter(name, block).entries.flatMap(({ key, value }) =>
-          keptAsJson(key, value, MAP_KEYS) ? [[key, formOf(key) === 'gate' ? value : JSON.stringify(value)]] : [],
+          keptAsJson(key, value, MAP_KEYS) ? [[key, ['gate', 'env'].includes(formOf(key) ?? '') ? value : JSON.stringify(value)]] : [],
         ),
       );
 

@@ -7,7 +7,8 @@
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
 import { WriteMeta } from './definition.ts';
-import { CATALOG_ITEM_KINDS, CATALOG_SHAPES, CATALOG_TRUSTS, SKILL_SOURCE_TYPES } from './words.ts';
+import { CATALOG_ITEM_KINDS, CATALOG_SHAPES, CATALOG_TRUSTS } from './words-catalog.ts';
+import { SKILL_SOURCE_TYPES } from './words.ts';
 
 /** What the person says of a catalog: where it is read from, the ref it follows, and how far they trust it. */
 export const CatalogSpec = Schema.Struct({

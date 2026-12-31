@@ -27,10 +27,10 @@ export const declarationOf = (harness: string | undefined) => {
 };
 
 /**
- * Whether harness `harness` can give an MCP server it starts a value of a Secret (`serverSecretEnv`), and no other process of it. Pure.
+ * Whether harness `harness` can give an MCP server it starts a value of a Secret (`serverSecrets`), and no other process of it. Pure.
  * @param harness The harness's name, or undefined for the default one.
  */
-export const givesServersSecrets = (harness: string | undefined) => declarationOf(harness)?.can.includes('serverSecretEnv') ?? false;
+export const givesServersSecrets = (harness: string | undefined) => declarationOf(harness)?.can.includes('serverSecrets') ?? false;
 
 /**
  * Whether a task on harness `harness` runs an agent's session, which costs something: false only for one the runtime declares runs no
@@ -117,6 +117,7 @@ const REMOTE_REFUSED: Partial<Record<NodeKey, string>> = {
     "gives a session on this machine a folder of the store to read, and a remote agent works on another party's machine, where no folder of this one is mounted",
   budget: 'is a spend cap a harness of ours keeps, and a remote agent keeps none and reports no cost',
   memory: "limits the memory of a session's process on this machine, and a remote agent's process runs on another party's machine",
+  env: "gives a session's process its variables, and a remote agent's process runs on another party's machine, with none of ours and no Secret of the factory",
   memoryRequest: "asks memory of this machine for a session, and a remote agent's process runs on another party's machine",
   output:
     "declares the fields of a closing statement the harness is asked for, and A2A has no closeout schema: a Task the agent completes is the step's sign-off, and a data part on its reply is what it says",

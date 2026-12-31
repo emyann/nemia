@@ -20,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { commandsOf, gitIn, tip as tipIn } from './origin.ts';
+import { type Gh, commandsOf, ghStub, gitIn, tip as tipIn } from './origin.ts';
 import {
   BASE_RULE,
   DERIVED,
@@ -40,7 +40,7 @@ import {
 import { SEND_BACKS as SENT_BACKS } from '../programs/landing/land-write.ts';
 import type { Nemia } from '@nemia/sdk';
 import { run as started } from '../programs/landing/command.ts';
-import { within } from '../programs/landing/here.ts';
+import { type Here, within } from '../programs/landing/here.ts';
 import { linkedIn } from '../programs/landing/links.ts';
 import { forwarded } from '../programs/landing/send-back.ts';
 
@@ -60,6 +60,12 @@ const commands = (w: World) => ({
   needs: `test -f deps/c.ts && printf 'cut\\n' > ${DERIVED} && git add ${DERIVED} && touch '${w.marker}'`,
 });
 
+/** Where a hook of the program works, in a fixture's checkout, with a state of its own. */
+const hookIn = (w: World) => {
+  const [stateDirectory, { signal }] = [scratch('landing-state-'), new AbortController()];
+  return { cwd: w.repo, signal, nemia: {} as Nemia, factory: 'f', stateDirectory, log: () => {} } satisfies Here;
+};
+
 /** Where a fixture's install touches when it runs to its end. */
 const installed = (w: World) => `${w.marker}-install`;
 
@@ -78,12 +84,12 @@ const installs = (w: World) => ({
  * One pass of the program over the run, the pull request open at its reviewed tip, the factory's `flags` given; `scratch` leaves the
  * branch no worktree.
  */
-function turn(w: World, flags: Flags, scratch = false) {
+function turn(w: World, flags: Flags, scratch = false, gh?: Gh) {
   const { run, tip } = w.runs[RUN];
   if (scratch) gitIn(w.repo, 'worktree', 'remove', '--force', run);
   const runs = [served(RUN, { repo: w.repo, workspace: scratch ? null : run, startedAt: '2026-11-27T10:00:00Z' })];
   const rules = [BASE_RULE, { when: 'pr list', out: JSON.stringify([listed(RUN, tip)]) }];
-  return pass(runs, rules, flags);
+  return pass(runs, rules, flags, gh);
 }
 
 /** The one write of a pass: the condition `turn` of the run, which every case here reads. */
@@ -242,7 +248,7 @@ test('the checkout is asked how it stands without entering a repository inside i
   fs.appendFileSync(path.join(nested, '.git', 'config'), `${configured}${filter}`);
   fs.writeFileSync(path.join(nested, '.git', 'info', 'attributes'), '* filter=planted\n');
   fs.writeFileSync(path.join(nested, 'x'), 'y\n');
-  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => {} };
+  const at = hookIn(w);
   const said = await within(at, async () => await forwarded(w.repo, 'main'));
   assert.ok(said.includes('is fast-forwarded to'));
   assert.ok(!fs.existsSync(ran), 'nothing its configuration names ran');
@@ -340,7 +346,7 @@ test("REFUSED: a fetch while the remote's branches are a link to the repository'
   fs.symlinkSync(path.join(w.repo, '.git', 'refs', 'heads'), remote);
   const r = turn(w, given(commands(w).cut));
   assert.ok(`${r.err}${JSON.stringify(r.written)}`.includes(remote), `the link is named: ${r.err}${JSON.stringify(r.written)}`);
-  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => undefined };
+  const at = hookIn(w);
   assert.ok((await within(at, async () => await forwarded(w.repo, 'main'))).includes(remote));
   assert.deepEqual([tipIn(w.repo, 'main'), tipIn(w.bare, RESULT), fs.existsSync(w.marker)], [base, w.runs[RUN].tip, false]);
 });
@@ -396,12 +402,40 @@ test('REFUSED: a commit where HEAD leads to the branch through another ref, over
 test('git started here packs no branch when it tidies up, by either way it has to, whatever the repository asks', async () => {
   const w = world('held');
   for (const key of ['gc.packRefs', 'maintenance.pack-refs.enabled']) gitIn(w.repo, 'config', key, 'true');
-  const at = { cwd: w.repo, signal: new AbortController().signal, nemia: {} as Nemia, factory: 'f', log: () => undefined };
+  const at = hookIn(w);
   for (const tidy of [['gc'], ['maintenance', 'run']]) {
     const ran = await within(at, async () => await started('git', [...tidy, '--quiet']));
     assert.equal(ran.status, 0, ran.err);
     assert.ok(fs.existsSync(path.join(w.repo, '.git', 'refs', 'heads', 'main')), `${tidy.join(' ')} leaves the branch in its own file`);
   }
+});
+
+/**
+ * More bytes than a pipe holds (64 KiB on Linux), and fewer than one variable may (128 KiB). Git hands its signer the commit on stdin and
+ * takes a signer that ends before it has read it all for one that failed: a commit this long makes that so every time, where a short one
+ * makes it so only when the signer ends before git writes.
+ */
+const OVER_A_PIPE = 100_000;
+
+test("a refresh signed with the person's key has gpg's agent started before its commit, and lands signed", () => {
+  const w = world('derived');
+  const gh = ghStub();
+  const started = path.join(gh.bin, 'agent-started');
+  const gpg = path.join(gh.bin, 'signs');
+  fs.writeFileSync(path.join(gh.bin, 'gpgconf'), `#!/bin/sh\n[ "$*" = '--launch gpg-agent' ] && touch '${started}'\n`, { mode: 0o755 });
+  fs.writeFileSync(
+    gpg,
+    `#!/bin/sh\ncat >/dev/null\ntest -e '${started}' || exit 2\necho signed\nprintf '\\n[GNUPG:] SIG_CREATED \\n' >&2\n`,
+    {
+      mode: 0o755,
+    },
+  );
+  gitIn(w.repo, 'config', 'commit.gpgSign', 'true');
+  gitIn(w.repo, 'config', 'gpg.program', gpg);
+  const env = () => ({ ...gh.env(), GIT_COMMITTER_NAME: 'x'.repeat(OVER_A_PIPE) });
+  const r = turn(w, given(commands(w).cut), false, { ...gh, env });
+  assert.deepEqual(stateOf(r), ['True', 'Refreshed'], written(r).message);
+  assert.ok(gitIn(w.repo, 'cat-file', 'commit', tipIn(w.bare, RESULT)!).includes('gpgsig signed'));
 });
 
 test("the factory's install runs on the merged tree before the refresh, which reads what it installed", () => {

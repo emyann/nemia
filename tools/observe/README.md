@@ -54,8 +54,8 @@ values inside the dashboard's range, so a probe's name leaves a 24-hour view a d
 2026-10-25 (14 days); their metrics are deleted on 2027-01-09 (90 days), and a range that reaches back that far lists them until then.
 
 Add `NEMIA_TOOL_DETAILS=1` beside it for each session's tool spans to say their inputs too — a Bash call's command, a file's path, an
-error's words — which then stay in this machine's Tempo and Loki. **Time** reads Bash by its command's head only then: without it, a
-Bash call is `Bash: (no command)`.
+error's words — which then stay in this machine's Tempo and Loki. **Time** reads Bash by its command's head only then: without it, and
+for a session given a Secret of its factory's, a Bash call is `Bash: (no command)`.
 
 ## Profile the daemon
 

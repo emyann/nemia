@@ -162,8 +162,10 @@ shipped or stored: the api and the board carry a code or an address to open and 
 
 **A factory's Secrets are the orchestrator's, and what a server is given them by is the runtime's.** The values are files behind one door,
 `packages/agent-orchestrator/src/secret/secret.store.ts`, never in the database; the shape of a reference is `objects`' `EnvValue`. The runtime knows
-no Secret: a local server of a task's config has a `secretEnv` of names, which it asks the engine's `secrets` for at each spawn and take-up, and
-gives that server's process alone. Whether a harness can is its `serverSecretEnv` capability, which the orchestrator reads at the write.
+no Secret: a local server of a task's config has a `secretEnv` of names, and a remote one a `secretHeaders`, which it asks the engine's `secrets` for at
+each spawn, take-up, state read and sign-out, and gives that server's process, or its connection, alone. A program's `env` reaches its process the same way, a `secretEnv` on its task; whether one with a key that has no value is filed is the orchestrator's (`programsDue`). Whether a harness can is its `serverSecrets` capability, which the orchestrator reads at the write.
+The runtime also masks what its `secrets` answered, whoever's it is, in what it records and serves of the session given it
+(`agent-runtime/src/harness/secret-mask.ts`); the orchestrator says which of them keep a session's tools' inputs out of its telemetry (`undetailed`).
 
 **An account sign-in is four more engine verbs**, `harnessSignIn`, `harnessSignInState`, `harnessSignInCode` and `harnessSignInCancel` (`agent-runtime/src/service/harness-sign-in.ts`), for a harness whose declaration marks a sign-in fix `account`: Claude Code's own `/login`, driven through the SDK (`agent-runtime/src/harness/claude/login.ts`), whose address the board shows and whose one-time code the person pastes back, read by `claudeLoginCodeOf` (proved by `contracts/claude-login-code.contract.ts`) and kept nowhere. Its word moves by `signInMove` as a server's does, nothing journalled. Claude Code reads the token variable before a stored sign-in, so the orchestrator takes the kept token away when one connects (`dropKeptToken`, `agent-orchestrator/src/sign-in/account.verb.ts`), and refuses a start while the service's own environment sets it (`keptTokenOriginOf`, proved by `contracts/kept-token.contract.ts`). The api serves it under `readiness`, `admin`'s alone, and the MCP port offers none of it.
 
@@ -172,7 +174,7 @@ gives that server's process alone. Whether a harness can is its `serverSecretEnv
 default: the daemon, a CLI command, the api's layer and each test give one by name, and a program given none does not compile
 (`src/place/place.store.test.ts`). Git is one place, in code outside `src` (`packages/agent-orchestrator/place/git`), one object for
 every factory and repository of its process, a question a call that runs git and no process between
-(`test/git-ask.boundary.test.ts`); it is given as `gitPlaceLayer` by `src/place/builtin.store.ts`, the one file of `src` that imports it (`placeBreaks` in `test/boundary.test.ts`),
+(`test/git-ask.boundary.test.ts`); it is given as `gitPlaceLayer` by `src/place/builtin.verb.ts`, the one file of `src` that imports it (`placeBreaks` in `test/boundary.test.ts`),
 so no `src` names git (`test/git-calls.test.ts`). A place declares its own name and what it is for (`PlaceDeclared`), and is served read only as the kind `Place`
 (`src/place/object/place.verb.ts`), with the factories that use it (`contracts/place-users.contract.ts`). What commits hold at paths is its verb `read`: for each commit and path asked at once,
 whether a file is there, an id its content alone gives, so two versions are compared with no bytes read, its size, and its bytes up to
@@ -236,7 +238,9 @@ read off the run by a verb (`seenOf`, `src/admission/seen.verb.ts`), and admissi
 **The store's files are one layer's** (`src/store-files/`): it makes, opens, moves and removes the paths the store keeps, and what did so
 elsewhere before is a debt that only shrinks (`test/store-paths.baseline.ts`). What the store keeps is of six classes by who writes it, each
 living in one place (`FILE_CLASSES`, drawn in `packages/agent-orchestrator/docs/database.md`). A file a step leaves is a product, and has a
-row under the run: listed level-triggered by `productSweep`, its state moved by one function (`productMove`) and written by one store.
+row under the run: listed level-triggered by `productSweep`, its state moved by one function (`productMove`) and written by one store. A
+folder a run leaves behind (a work folder, a worktree, its installs, a transcript) is a byproduct and has one row, none for a file in it:
+the same look says which there are (`runFolderOf`, `folderWritten`), and `disk` hands the layer the sizes its one walk read of a run at rest.
 
 **The daemon and its lease** are the orchestrator's (`src/daemon/`, `up` in `src/daemon/up.verb.ts`): one store takes one daemon, which
 holds `daemon.json` (its pid, `by` and the `url` an api serves at) and ticks. The api's process is that daemon unless started with
@@ -245,7 +249,7 @@ served by the daemon keeps its store ticking; a board served with `--no-tick` ti
 next pass. Beside its passes it tears ended runs down (`teardown` in `src/teardown/teardown.verb.ts`, forked by `up`), reading the rows
 that are due and no others and asking `nemia prune`'s own judgement of each, a few runs a sweep; and it measures what the store takes on the disk, part by part and by factory
 (`disk` in `src/disk/disk.verb.ts`, forked by `up`: a sweep of its own after the first pass and every ten minutes, whose reading each
-pass keeps in the series and no pass walks; it asks the runtime what it keeps by task, `kept`, and says the engine's folder and the
+pass keeps in the series and no pass walks; what that walk met makes the files and their rows agree, `straysSettled`; it asks the runtime what it keeps by task, `kept`, and says the engine's folder and the
 sessions' records by the factory of the run that filed each task). A person may run it as a login service (`nemia service install`, `src/service/`), which runs the same daemon and hands the
 lease over only when told: from the checkout, or, run from an install, from `releases/current`. `nemia service restart`
 (`src/service/restart.verb.ts`) restarts the service's daemon as a take-over does (`takeOver`, `src/service/takeover.verb.ts`, shared with
@@ -442,7 +446,7 @@ machine could read it with `ps` and claim it first. Who acted stays readable (`a
 is `the person, on board-<day>`; from their terminal, `the person, on local`; from an agent's standing token, `<agent>, by its token
 <name>` (`the token <name>` where the agent is named after it); from an agent's session, `<agent>, of <run>/<step>`.
 
-**A gate that names a role is judged where it is answered.** `gate: { role: <name> }` asks one more permission of an approval, of its take-back and of a send-back: `create` on `gates/answer` with the role's name in `resourceNames`, as Kubernetes asks an approver of a certificate for `approve` on the named signer. No endpoint serves that resource, so the orchestrator's verbs judge it (`answerJudged`, `gate/answer.verb.ts`), every door alike, against the bindings as they stand then; the run freezes the role's name alone. `admin` does not grant it: the owner holds it by the built-in `system:gates`, anyone else by a binding to a role that names it. The rule against escalation then keeps a non-holder from binding itself or minting a holder's token, and beside it a write that replaces or removes a holder's binding, or the role it names, asks for the same hold (`gatesJudged`); so handing the role on is one whole write of the RoleBinding named as the role, decided by `roleBindOf` (`objects`) for `nemia bind` and the board alike, with no endpoint of its own. A proposal is judged so as it is approved and again as it is written, and a factory's tree, which nobody's hold stands behind, hands no gate at all (`treeAccessOf`, `AccessHandsAGate`). No route, a person's or a condition's own, starts or skips anything past such a gate, and a run that has started keeps the role of each of its gates through a refresh.
+**A gate that names a role is judged where it is answered.** `gate: { role: <name> }` asks one more permission of an approval, of its take-back and of a send-back: `create` on `gates/answer` with the role's name in `resourceNames`, as Kubernetes asks an approver of a certificate for `approve` on the named signer. No endpoint serves that resource, so the orchestrator's verbs judge it (`answerJudged`, `gate/answer.verb.ts`), every door alike, against the bindings as they stand then, a user's hold that has ended (`expiresAt` on the subject) counting for nothing: it is dropped where a binding becomes a grant (`role/grant.verb.ts`), so every judgement of access agrees, with no pass and no timer; the run freezes the role's name alone. `admin` does not grant it: the owner holds it by the built-in `system:gates`, anyone else by a binding to a role that names it. The rule against escalation then keeps a non-holder from binding itself or minting a holder's token, and beside it a write that replaces or removes a holder's binding, or the role it names, asks for the same hold (`gatesJudged`); so handing the role on is one whole write of the RoleBinding named as the role, decided by `roleBindOf` (`objects`) for `nemia bind` and the board alike, with no endpoint of its own. A proposal is judged so as it is approved and again as it is written, and a factory's tree, which nobody's hold stands behind, hands no gate at all (`treeAccessOf`, `AccessHandsAGate`). No route, a person's or a condition's own, starts or skips anything past such a gate, and a run that has started keeps the role of each of its gates through a refresh.
 
 **Roles judge access, and no caller grants more than it holds.** There is no route the person alone reaches: `admin` opens every route the
 old owner-only guard closed, and the built-in `edit` and `view` grant none of them (the access resources, `ACCESS_RESOURCES`, the daemon's log `daemon/log` among them, and
@@ -450,7 +454,8 @@ the writes of the machine, `MACHINE_RESOURCES`, in `objects`' `request-attribute
 unless a role grants it (`adminAlone`). One write no agent makes whatever its roles: letting sessions run with no wall, and taking that
 back (`PUT` and `DELETE /api/wall/bare`, `bareChange`, refused `PersonOnly`). Kubernetes' rule against escalation holds beside it, in the orchestrator's pure
 `escalationOf` (`contracts/escalation.contract.ts`): a Role, ClusterRole or binding is written only by a caller that holds every rule
-it would grant, at its scope; a token is minted for a user only by a caller that holds every permission that user holds; a proposal is
+it would grant, at its scope, until each end the write gives (`endsGivenOf`, `contracts/ends-given.contract.ts`; a role has no end), so
+nobody hands on what they hold past their own end; a token is minted for a user only by a caller that holds every permission that user holds; a proposal is
 approved only by a caller whose roles grant the approval and every change and who holds every rule of each Role and RoleBinding it
 writes (`Escalates`, 403). No caller but `owner` mints or retires a credential that signs in `owner` (`OwnerCredential`). Nemia has no
 `bind` or `escalate` verb. A user approves outright, its own proposals among them; an agent only under a rule a user confirmed, in its
@@ -652,7 +657,7 @@ Any other loop is a **sweep**: it keeps the machine or the store in order and ow
 | --- | --- | --- | --- | --- | --- | --- |
 | run | Runs and approved Proposals | each run's row (its record and its observed status), a proposal's phase | each write that names a run (its record, an ask, a marker), one run's key; any other write, the step across runs; the runtime's feed, the runs of the tasks that moved; and again after a second when a step moved something | every run not finished, every 30 s (`RUN_BACKSTOP`); the runs a hold, an assignee or a wait keeps from rest, at the daemon's interval (`nemia up [ms]`) | `src/controller/run.verb.ts` | `tickStep` (`src/tick/tick.verb.ts`: `reconciled` for the runs, `storeStep` for what crosses them), `withProposalsPass` (`src/apply/pass.verb.ts`) |
 | factory | Factories made from a template | base, tree and status: `observedGeneration`, conditions `Applied` and `ConflictsPending` | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/factory.verb.ts` | `reconcileOnce` (`src/factory/applied/applied.verb.ts`) |
-| program | Programs a factory's template declares | the task filed for each, or for the factories that share it, whom that task serves (`factories.json`), and its record `programs.json`, which a Program's phase (`Pending`, `Waiting`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
+| program | Programs a factory's template declares | the task filed for each, or for the factories that share it, whom that task serves (`factories.json`), and its record `programs.json`, which a Program's phase (`Pending`, `Waiting`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/`, `/secrets/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
 | nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, the `role_bindings` and `cluster_role_bindings` tables, the `subscriptions` table | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
 | subscription | Subscriptions | each one's delivery cursor and the words said to its task | the `subscriptions` table | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
 
@@ -662,13 +667,13 @@ The sweeps `up` forks, none of them a controller:
 
 | Sweep | What it keeps | Wakes on | Pace | File |
 | --- | --- | --- | --- | --- |
-| `teardown` | gives back the worktrees of ended runs once they are due, and is the one writer of where each run's teardown stands (`runs.looked`) | a run that ends: it reads the rows due for a look | 5 s | `src/teardown/teardown.verb.ts` |
+| `teardown` | gives back the worktrees, the work folders and the transcripts of ended runs once they are due (the transcripts through the runtime's `removeRecords`), and is the one writer of where each run's teardown stands (`runs.looked`) | a run that ends: it reads the rows due for a look | 5 s | `src/teardown/teardown.verb.ts` |
 | `clones` | clones a factory's volume again where its folder is gone; it writes no status | the timer alone: a clone is a folder a person or another process removes | 30 s | `src/factory/clones/clones.verb.ts` |
-| `disk` | measures what the store takes on disk | the timer alone: the disk changes under files whatever process writes them | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
+| `disk` | measures what the store takes on disk, and has the size of each folder of a run at rest written on its row | the timer alone: the disk changes under files whatever process writes them | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
 | `retain` | removes the installed releases no one needs | the timer alone: releases are folders, and the processes that run them are the machine's | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |
 | `tokenSweep` | deletes the records of session tokens whose sessions have ended | each run's end (the `finished` hub), and the timer for a try, a keeper session or a program that ended mid-run, or a run deleted | `TOKEN_SWEEP_EVERY`, 1 min | `src/token/sweep.verb.ts` |
 | `frozenSweep` | removes frozen content no run names, once past its grace | `nemia delete runs` (a `run_forgetting` row, announced at `/registry/run_forgetting/`), and the timer for a delete made in another process | `FROZEN_SWEEP_EVERY`, 10 min | `src/frozen/sweep.verb.ts` |
-| `productSweep` | lists the files steps left, a row for each, 8 runs a pass, those at work first | a write of a run or of what is published of its status (`/registry/runs/`, `/registry/runstatus/`), and the timer for one made in another process | 1 min | `src/store-files/products.verb.ts` |
+| `productSweep` | keeps a row for each folder a run leaves, and lists the files steps left, a row for each, 8 runs a pass, those at work first | a write of a run or of what is published of its status (`/registry/runs/`, `/registry/runstatus/`), and the timer for one made in another process | 1 min | `src/store-files/products.verb.ts` |
 | `outputSweep` | keeps once the output of ended runs still kept twice, by the engine's `compact` in a process of its own | the timer alone: a worker keeps its own at its end, and what a killed one left writes no key | 10 min after the first pass, then 1 day | `src/engine-output/sweep.verb.ts` |
 | `journalPacking` | packs the journals of tasks settled more than three days ago | the timer alone: a journal is due by its age | `PACK_EVERY`, 1 hour | `src/task-events/pack.verb.ts` |
 | `ownTasksSweep` | forgets the tasks Nemia files for itself, of no run: an upgrade, a fix, a check turn and a server's install a week after it started, but for the three newest of each kind and one a page reads, and a program's once nothing names it | the timer alone: only time makes a job old, and a program's end writes no key it could wait for | `OWN_TASKS_EVERY`, 10 min | `src/forget/own/sweep.verb.ts` |
@@ -1072,8 +1077,12 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
 
 A place's code (`place/<name>/`, the git place's `place.ts`, `git.ts` and `verbs/`) is none of the five, and stands beside `src`: it
 imports node's built-ins, `effect`, its own files, and what a place is (`src/place/place.ts`, `src/place/place.store.ts`), and one file
-of `src` alone imports it, `src/place/builtin.store.ts`, which gives it as a layer (`gitPlaceLayer`); every other file asks the place it
-is given (`PlaceService`). `placeBreaks` in the same test holds both. The CLI's `main` is handed its place as it is handed its engine,
+of `src` alone imports it, `src/place/builtin.verb.ts`, which gives it as a layer (`gitPlaceLayer`); every other file asks the place it
+is given (`PlaceService`). `placeBreaks` in the same test holds both. What the machine does for a place, the wall a git that writes runs
+behind, is the runtime's (`writesOnly`), which that same file hands to it: which git takes it, and over which paths, is the place's. A
+git that needs the person's sign-in runs bare, in a repository aside that no session reaches (`place/git/aside.ts`). A program's git is
+held the same way by a second copy, since a program may import neither the place nor the runtime:
+`packages/templates/programs/landing/wall.ts` and `aside.ts`. A change to one copy is a change to both. The CLI's `main` is handed its place as it is handed its engine,
 the git place where it is handed none, and each command gives its program that one: `test/cli-place.test.ts` refuses a file of
 `src/cli` that names the git place.
 

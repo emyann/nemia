@@ -251,6 +251,29 @@ export const unknownRunFixes = (command: keyof typeof RUN_NAMED) =>
   served([{ name: 'Name another run', ...again({ command, args: {} }, RUN_NAMED[command]) }]);
 
 /**
+ * A file of a run still in play, asked away: it waits for the run, or the run is ended first.
+ * @param run The run's id.
+ */
+export const runInPlayFixes = (run: string) =>
+  served([
+    { name: 'Wait for the run', hint: 'Remove the file again once the run has finished and is closed, a few seconds after.' },
+    { name: 'End the run first', acts: [{ command: 'cancel', args: { runId: { value: run } } }] },
+  ]);
+
+/** Files no run names, which only a person lets go: the command that lists them and asks. */
+export const strayFixes = () =>
+  served([
+    {
+      name: 'Have a person remove them',
+      acts: [{ command: 'prune', args: { strays: { value: true } } }],
+    },
+  ]);
+
+/** No product of the name given: words, since a list is read to find another. */
+export const noProductFixes = () =>
+  served([{ name: 'Name another file', hint: 'List the products again, of its run or its factory, and take the name the list gives.' }]);
+
+/**
  * No card of the name given: another named in the call made again, or the idea filed.
  * @param command The command refused; undefined where a card was written and only filing one is left.
  */
@@ -420,6 +443,25 @@ export const unfilledFixes = (factory: string, workflow: string, steps: readonly
       {
         name: steps.length === 1 ? 'Hire an agent' : 'Hire an agent into each step',
         hint: `Hire an agent in ${factory} into ${steps.map((step) => `${workflow}/${step}`).join(', ')}, then start again.`,
+      },
+    ],
+    factory,
+  );
+
+/**
+ * Keys of a factory's Secrets that have no value: each set by a person, whose value is read on stdin.
+ * @param factory The factory whose Secrets they are.
+ * @param keys The keys, each by its Secret's name and its own.
+ */
+export const awaitedKeyFixes = (factory: string, keys: readonly { readonly name: string; readonly key: string }[]) =>
+  served(
+    [
+      {
+        name: 'Set the value, on stdin',
+        acts: keys.map(({ name, key }) => ({
+          command: 'factory secret set' as const,
+          args: { factory: { value: factory }, secret: { value: name }, key: { value: key } },
+        })),
       },
     ],
     factory,
@@ -633,3 +675,17 @@ export const refusalLine = (thrown: unknown) =>
     .map((line) => line.trim())
     .filter(Boolean)
     .join(' / ');
+
+/**
+ * The way out of a factory whose own days do not read: it follows the server's again.
+ * @param factory The factory's name.
+ */
+export const followServerFixes = (factory: string) => {
+  const server = { value: 'server' };
+  return served([
+    {
+      name: 'Follow the server',
+      acts: [{ command: 'retention', args: { factory: { value: factory }, succeeded: server, failed: server, transcripts: server } }],
+    },
+  ]);
+};

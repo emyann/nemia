@@ -55,6 +55,10 @@ import type { ProposalCaller } from '../caller/index.ts';
 import { skillFilesRefusal } from '../skills/index.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';
 import { runId } from '../record/record.store.ts';
+import { useLine } from '../secret/index.ts';
+import { workflowUses } from '../secret/users.verb.ts';
+import { factoryOrNone } from '../factory/door/factories.store.ts';
+import type { Access } from '../../contracts/proposal-access.contract.ts';
 
 /**
  * What a proposal of the Factory may change: its attached workflows, its rules, its instruction and its settings, by name: each one named
@@ -288,7 +292,11 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
     if (refused !== undefined) return yield* Effect.fail(refused);
     const merged = verb === 'delete' ? undefined : mergedSpec(object, now.spec);
     const accessed = (spec: unknown) =>
-      Effect.map(serverAdded(place.home, object, spec), (whole) => accessOf(object.kind, object.metadata.name, whole));
+      Effect.gen(function* () {
+        const access = accessOf(object.kind, object.metadata.name, yield* serverAdded(place.home, object, spec));
+        const given = object.kind === 'Factory' ? yield* attachedSecrets(place.home, object.metadata.name, spec) : [];
+        return { ...access, allows: [...access.allows, ...given] } satisfies Access;
+      });
     const before = yield* accessed(now.spec);
     const after = verb === 'delete' ? null : yield* accessed(yield* folderShaped(place, factory, object, merged, judged));
     const settings = yield* settingsAccess(place, factory, object);
@@ -304,6 +312,19 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
   });
 
 /**
+ * A line for each key of a Secret a step or a check of a workflow the factory `name` attaches in `spec` is given, as its files say now, so
+ * attaching a workflow says them as writing one does.
+ */
+const attachedSecrets = Effect.fnUntraced(function* (home: string, name: string, spec: unknown) {
+  const workflows = recordOf(spec)?.workflows;
+  const factory = yield* factoryOrNone(name);
+  if (factory === undefined || !Array.isArray(workflows)) return [];
+  const attached = { ...factory, workflows: workflows.filter((one): one is string => typeof one === 'string') };
+  const uses = yield* tried(() => workflowUses(home, attached));
+  return uses.map((use) => useLine(use.by.name.split('/').slice(0, 2).join('/'), use));
+});
+
+/**
  * The spec of a LibraryAdd of a server with what the factory's steps are handed under its name (`server`), so its access says it: the
  * local server the add gives, else the library's remote one; undefined for a local one the add has no copy of, which starts nothing. Any
  * other spec as it is.
@@ -314,7 +335,7 @@ const serverAdded = (home: string, object: ProposedObject, spec: unknown) =>
     if (add?.kind !== 'McpServer' || add.server !== undefined) return spec;
     const held = libraryServerHeld(home, String(add.name));
     if (held !== undefined && isLocalServer(held)) return undefined;
-    return { ...add, ...(held !== undefined && { server: serverFacts(held, true) }) };
+    return { ...add, ...(held !== undefined && { server: serverFacts(held) }) };
   });
 
 /**

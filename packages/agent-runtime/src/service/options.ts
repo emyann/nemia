@@ -232,7 +232,8 @@ export type EngineOptions = {
    * The value of each secret a task names in `config.secretEnv`, asked at every spawn (`secreted`) and each time a held session is
    * taken up again: `name` is the secret's name and `task` the id of the task. `undefined` when there is none, and a spawn that names it is
    * refused before anything runs, a held session ended `failed` rather than resumed. The
-   * value is laid in the session's process and written nowhere: not on the task, the journal, the feed or a run file.
+   * value is laid in the session's process and written nowhere: not on the task, the journal, the feed or a run file; and where the
+   * session says one of 8 characters or more as it was given, what is recorded and served of it says `***` (`harness/secret-mask.ts`).
    */
   secrets?: Secrets;
   /**
@@ -471,7 +472,9 @@ type RunnersGiven = {
 
 /**
  * Each configured harness as the seam's value, by name: composed into one `Runner`, and asked directly for a task's logs. With
- * `telemetry`, each spawn is told where to export (`telemetered`).
+ * `telemetry`, each spawn is told where to export (`telemetered`), before its secrets are given (`secreted`), which may keep its tools'
+ * details back; and its secrets are given before its servers' tokens are looked for (`tokened`), since a token is held under its server's
+ * headers and one of them may be a secret.
  * @param harnesses The engine's harnesses, each by its name.
  * @param given What every runner is made with: the store's root, the credentials, the telemetry and where programs are found.
  */
@@ -481,8 +484,8 @@ export const runnersOf = (harnesses: Record<string, HarnessConfig>, given: Runne
   return Object.fromEntries(
     Object.entries(harnesses).map(([name, h]) => {
       const ops = runnerOf(name, h, given, isSpec(h) && h.privileged ? host : backend);
-      const telemetry = given.telemetry ? telemetered(ops, given.telemetry) : ops;
-      return [name, tokened(secreted(telemetry, given.secrets), given.root)] satisfies [string, RunnerOps];
+      const handed = secreted(tokened(ops, given.root), given.secrets);
+      return [name, given.telemetry ? telemetered(handed, given.telemetry) : handed] satisfies [string, RunnerOps];
     }),
   ) satisfies Record<string, RunnerOps>;
 };

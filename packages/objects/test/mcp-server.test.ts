@@ -1,13 +1,15 @@
 /**
  * The McpServer (`src/mcp-server.ts`): a server and a page of them as the Api's endpoints answer them, every key kept, its headers
- * masked as the api serves them; a builtin server, with no namespace and no status; its transport and state closed words; the write body
+ * plain text or a key of a Secret; a builtin server, with no namespace and no status; its transport and state closed words; the write body
  * and the sign-in's answers as the Api's endpoints take and answer them.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
-import { API_VERSION, HEADER_MASK, McpServer, McpServerWrite, SignInState, serverTarget } from 'objects';
+import { API_VERSION, McpServer, McpServerWrite, SignInState, serverTarget } from 'objects';
 import { answered, taken } from './served.ts';
+
+const AUTHORIZATION = { valueFrom: { secretKeyRef: { name: 'github', key: 'authorization' } } } as const;
 
 const github = {
   apiVersion: API_VERSION,
@@ -16,7 +18,7 @@ const github = {
   spec: {
     type: 'http',
     url: 'https://api.githubcopilot.com/mcp/',
-    headers: { 'X-MCP-Toolsets': HEADER_MASK },
+    headers: { 'X-MCP-Toolsets': 'actions,repos', Authorization: AUTHORIZATION },
     oauth: { clientId: 'abc', callbackPort: 8765 },
   },
   status: { state: 'needs-auth', tools: 12, error: 'sign in first' },
@@ -41,14 +43,19 @@ test("the Api's get answers a server, its list and the builtin list a page of th
   assert.equal(answered('mcpservers', 'listLibrary', { ...page, kind: 'ServerList' }), undefined);
 });
 
-test("the header mask is no value a header is sent with, and the write takes the old route's server and a server read back", () => {
-  assert.equal(HEADER_MASK, '********');
-  const read = { type: 'http', url: 'https://api.githubcopilot.com/mcp/', headers: { 'X-MCP-Toolsets': HEADER_MASK } };
+test('the write takes a server read back, a header plain text or a key of a Secret, and refuses one that is neither', () => {
+  const read = {
+    type: 'http',
+    url: 'https://api.githubcopilot.com/mcp/',
+    headers: { 'X-MCP-Toolsets': 'actions', Authorization: AUTHORIZATION },
+  };
   assert.deepEqual(taken('mcpservers', 'put', read), read);
   assert.deepEqual(taken('mcpservers', 'put', { url: 'https://x.example/mcp' }), { url: 'https://x.example/mcp' });
   const signedIn = { url: 'https://x.example/mcp', oauth: { clientId: 'abc' } };
   assert.deepEqual(taken('mcpservers', 'put', signedIn), signedIn);
   assert.equal(taken('mcpservers', 'put', { type: 'carrier-pigeon' }), undefined);
+  for (const neither of [{ valueFrom: {} }, { valueFrom: { secretKeyRef: { name: 'github' } } }, 1])
+    assert.equal(taken('mcpservers', 'put', { ...read, headers: { Authorization: neither } }), undefined);
 });
 
 const files = {

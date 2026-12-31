@@ -4,6 +4,7 @@ export { documentFile, isMap, spelled, type FactorySpec, type ReadFolder, type T
 export { checkTemplate } from './check.ts';
 export { dutiesOf, dutiesRefused } from './duties.ts';
 export { listensOf, listensUnheld } from './listens.ts';
+export { programEnvRefused } from './program-env.ts';
 export { statesOf } from './states.ts';
 export { addOnSpec, BLOCK_NAME, blocksListed, checkAddOn, isAddOn } from './add-on.ts';
 export { addOnRenamesIn } from './add-on-renames.ts';

@@ -34,6 +34,7 @@ import { paused } from '../record/files.store.ts';
 import {
   approvalHoldOffIn,
   holdPutIn,
+  letGoIn,
   markerMethods,
   ownKey,
   prunedPutIn,
@@ -297,15 +298,16 @@ type RunRead = {
   readonly released: string | null;
   readonly labels: string | null;
   readonly duties: string | null;
+  readonly letGo: string | null;
 };
 
 /** The columns a read of runs selects. */
-const RUN_COLUMNS = `name, stamp_revision, doc, cancelled, pruned, hold, unheld, lifted, assignee, unassigned, released, labels, ${DUTIES_OF}`;
+const RUN_COLUMNS = `name, stamp_revision, doc, cancelled, pruned, hold, unheld, lifted, assignee, unassigned, released, labels, letGo, ${DUTIES_OF}`;
 
 /** A run's markers as its row holds them, with the words said to its steps. */
 const marksOfRow = (row: RunRead, said: readonly string[]) => {
   const marks: { -readonly [K in Exclude<keyof RunMarksOf, 'said' | 'duties'>]?: string } = {};
-  for (const key of ['cancelled', 'pruned', 'hold', 'unheld', 'lifted', 'assignee', 'unassigned', 'released', 'labels'] as const) {
+  for (const key of ['cancelled', 'pruned', 'hold', 'unheld', 'lifted', 'assignee', 'unassigned', 'released', 'labels', 'letGo'] as const) {
     const text = row[key];
     if (text !== null) marks[key] = text;
   }
@@ -737,6 +739,8 @@ function askWrittenBy(open: Opened) {
               return { written: false, where: key, stray: null, pruned: true } satisfies AskWritten;
             if (there === undefined && person.stamp !== undefined && !(yield* standsAt(tx, id, person.stamp)))
               return { written: false, where: key, stray: null, moved: true } satisfies AskWritten;
+            if (there === undefined && person.continues !== undefined && (yield* letGoIn(tx, id, person.continues)))
+              return { written: false, where: key, stray: null, letGo: true } satisfies AskWritten;
             const hold = person.of === 'gate' && there === undefined ? person.hold : undefined;
             if (hold !== undefined && (yield* holdPutIn(tx, id, hold, person.unprune)) === null)
               return { written: false, where: key, stray: null, unheld: true } satisfies AskWritten;

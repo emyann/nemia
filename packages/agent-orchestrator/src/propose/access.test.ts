@@ -37,6 +37,16 @@ test("a deny lost is said as the step's own line, as accessOf writes the deny, w
   assert.deepEqual(agent, ['no longer denies Bash(x)']);
 });
 
+test('each key of a Secret a step or a check of a workflow is newly given is a line of its own, and a plain variable is none', () => {
+  const given = (as: string, name: string, key: string) => ({ LEVEL: 'info', [as]: { valueFrom: { secretKeyRef: { name, key } } } });
+  const step = (keys: Readonly<Record<string, unknown>>) => ({ nodes: [{ name: 'draw', keys }] });
+  const checked = { env: given('NEW', 'github', 'new'), checks: [{ name: 'lint', run: 'npm test', env: given('LINT', 'npm', 'read') }] };
+  assert.deepEqual(widenedLines(accessOf('Workflow', 'print', step({})), accessOf('Workflow', 'print', step(checked))), [
+    'draw: secret github/new as NEW',
+    'draw: check lint: secret npm/read as LINT',
+  ]);
+});
+
 test('a removal says nothing', () => {
   assert.deepEqual(widenedBy(access(['a'], ['x'], 3), null), []);
 });

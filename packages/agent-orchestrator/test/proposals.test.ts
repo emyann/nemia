@@ -8,7 +8,7 @@
  * the Proposal door's own refusals. Kinds
  * and `_tag`s are asserted, never a sentence. The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { beforeAll, describe, test } from 'vitest';
+import { beforeAll, describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -642,7 +642,7 @@ describe("a Skill of the factory's home is read, proposed, approved and undone w
 });
 
 /** The Factory `name` read now, proposed with its parts `spec` names over it, at the version it was read. */
-async function factoryChanged(name: string, spec: { rules?: string; instruction?: string }) {
+async function factoryChanged(name: string, spec: { rules?: string; instruction?: string; workflows?: string[] }) {
   const now = await run(currentOf(PLACE, name, 'Factory', name));
   return { kind: 'Factory', metadata: { name, resourceVersion: now.version ?? undefined }, spec } satisfies ProposedObject;
 }
@@ -760,6 +760,23 @@ const survey = (keys: Record<string, unknown> = {}) =>
       nodes: [{ name: 'look', keys: { kind: 'step', place: 'folder', agent: 'surveyor', ...keys }, body: 'Look.\n' }],
     },
   }) satisfies ProposedObject;
+
+test('attaching a workflow of the store whose step and check name a Secret says each key as a line', async () => {
+  factory('attaching');
+  const dir = path.join(ROOT, 'workflows', 'print');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: Prints.\n---\n');
+  const env = (as: string) => `env: { ${as}: { valueFrom: { secretKeyRef: { name: github, key: read } } } }`;
+  const checks = `checks:\n  - name: lint\n    run: npm test\n    ${env('LINT')}`;
+  fs.writeFileSync(path.join(dir, 'draw.md'), `---\nkind: step\nplace: folder\n${env('READ')}\n${checks}\n---\nDraw.\n`);
+  const object = await factoryChanged('attaching', { workflows: ['dev', 'print'] });
+  const { status } = await run(proposeProgram(OWNER, 'attaching', { title: 'Attach print', objects: [object] }, PLACE));
+  fs.rmSync(dir, { recursive: true });
+  assert.deepEqual(
+    status.changes[0]?.widenedBy?.filter((line) => line.includes('secret')),
+    ['print/draw: secret github/read as READ', 'print/draw: check lint: secret github/read as LINT'],
+  );
+});
 
 /** The proposal of `objects` in the factory `name`, by the person; judged alone where `dryRun`. */
 const proposing = (name: string, objects: readonly ProposedObject[], dryRun = false) =>
@@ -1512,6 +1529,57 @@ test('REFUSED: an admin user approves no proposal that hands a gate its role, no
   assert.notEqual((await run(proposalGet('gated', widened.metadata.name))).status.phase, 'applied');
   const names = (await run(roleBindingsList('gated'))).map((b) => b.metadata.name);
   assert.ok(!names.includes('kim-plain') && !names.includes('signers'), names.join(', '));
+});
+
+test('REFUSED: an approver whose hold ends approves no binding that lasts longer, as proposed or as the hold it changes; one until then they do', async () => {
+  factory('lent');
+  await plantRun('r-lent', 'lent');
+  const signs = { resources: ['gates/answer'], resourceNames: ['signer'], verbs: ['create'] } as const;
+  const kim: Caller = { kind: 'user', name: 'lent-kim' };
+  const admin = { roleRef: { kind: 'ClusterRole' as const, name: 'admin' }, subjects: [{ kind: 'User' as const, name: 'lent-kim' }] };
+  await run(clusterRoleBindingPut(OWNER, 'lent-kim', admin));
+  await run(rolePut(OWNER, 'lent', 'signer', { rules: [signs] }));
+  const end = '2099-01-01T06:00:00.000Z';
+  const to = (name: string, expiresAt?: string) => ({
+    roleRef: { kind: 'Role' as const, name: 'signer' },
+    subjects: [{ kind: 'User' as const, name, ...(expiresAt === undefined ? {} : { expiresAt }) }],
+  });
+  await run(roleBindingPut(OWNER, 'lent', 'kim-signs', to('lent-kim', end)));
+  const { resourceVersion } = (await run(roleBindingGet('lent', 'kim-signs'))).metadata;
+  const made = (metadata: ProposedObject['metadata'], spec: ReturnType<typeof to>) =>
+    run(
+      proposeProgram(
+        agentOf('implementer', 'lent', 'r-lent'),
+        'lent',
+        { title: 'Access', objects: [{ kind: 'RoleBinding', metadata, spec }], applyAt: 'run-end' },
+        PLACE,
+      ),
+    );
+  const endless = await made({ name: 'kim-signs', resourceVersion }, to('lent-kim'));
+  assert.equal(endless.status.widens, true, 'an end taken off reads as widening');
+  for (const { metadata } of [endless, await made({ name: 'sam-signs' }, to('lent-sam'))])
+    assert.equal((await refusalOf(approveProgram(kim, 'lent', metadata.name, PLACE))).reason, 'Escalates');
+  const short = await made({ name: 'lee-signs' }, to('lent-lee', end));
+  assert.equal((await run(approveProgram(kim, 'lent', short.metadata.name, PLACE))).status.phase, 'approved');
+});
+
+test('REFUSED: an approver whose only role over the factory has ended approves nothing, with no write between; just before the end they do', async (t) => {
+  factory('ended');
+  await plantRun('r-ended', 'ended');
+  const kim: Caller = { kind: 'user', name: 'ended-kim' };
+  const end = '2099-01-01T06:00:00.000Z';
+  const subjects = [{ kind: 'User' as const, name: 'ended-kim', expiresAt: end }];
+  await run(clusterRoleBindingPut(OWNER, 'ended-kim', { roleRef: { kind: 'ClusterRole', name: 'admin' }, subjects }));
+  const made = async (body: string) => {
+    const spec = { title: 'A change', objects: [await devChanged('ended', body)], applyAt: 'run-end' as const };
+    return (await run(proposeProgram(agentOf('implementer', 'ended', 'r-ended'), 'ended', spec, PLACE))).metadata.name;
+  };
+  const [before, after] = [await made('Before.\n'), await made('After.\n')];
+  t.onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(end) - 1000 });
+  assert.equal((await run(approveProgram(kim, 'ended', before, PLACE))).status.phase, 'approved');
+  vi.setSystemTime(Date.parse(end));
+  assert.equal((await refusalOf(approveProgram(kim, 'ended', after, PLACE))).reason, 'Ungranted');
 });
 
 test('REFUSED: a write of access that touches a gate’s role with nobody known to have approved it, and a gate that names no role there is', async () => {

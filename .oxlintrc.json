@@ -831,9 +831,8 @@
     {
       "files": ["apps/web/src/components/step/StepForm.tsx"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 135, "skipBlankLines": true, "skipComments": true }],
-        "complexity": ["error", { "max": 39 }],
-        "sonarjs/cognitive-complexity": ["error", 17]
+        "max-lines-per-function": ["error", { "max": 127, "skipBlankLines": true, "skipComments": true }],
+        "complexity": ["error", { "max": 38 }]
       }
     },
     {
@@ -1012,7 +1011,7 @@
     {
       "files": ["packages/agent-runtime/src/service/engine.ts"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 99, "skipBlankLines": true, "skipComments": true }]
+        "max-lines-per-function": ["error", { "max": 96, "skipBlankLines": true, "skipComments": true }]
       }
     }
   ],

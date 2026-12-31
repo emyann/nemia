@@ -57,6 +57,35 @@ export const Local: Story = {
   },
 };
 
+/** The remote form of `canvas` filled with a plain header and one from a Secret, and recorded: the header names the key, never a value. */
+const headersGiven: Story['play'] = async ({ canvasElement, args, userEvent }) => {
+  const form = within(canvasElement);
+  await userEvent.type(form.getByRole('textbox', { name: 'Name' }), 'docs');
+  await userEvent.type(form.getByRole('textbox', { name: 'Address' }), 'https://docs.example/mcp');
+  await userEvent.type(form.getByRole('textbox', { name: 'Headers' }), 'X-Team');
+  await expect(form.getByRole('button', { name: 'Record' })).toBeDisabled();
+  await userEvent.type(form.getByRole('textbox', { name: 'Headers' }), '=nemia, mill');
+  await userEvent.click(form.getByRole('button', { name: 'Add header' }));
+  await userEvent.type(form.getByRole('textbox', { name: 'Header' }), 'Authorization');
+  await userEvent.type(form.getByRole('textbox', { name: 'Secret' }), 'docs');
+  await expect(form.getByRole('button', { name: 'Record' })).toBeDisabled();
+  await userEvent.type(form.getByRole('textbox', { name: 'Key' }), 'token');
+  await userEvent.click(form.getByRole('button', { name: 'Record' }));
+  await expect(args.onRecord).toHaveBeenLastCalledWith('docs', {
+    type: 'http',
+    url: 'https://docs.example/mcp',
+    headers: { 'X-Team': 'nemia, mill', Authorization: { valueFrom: { secretKeyRef: { name: 'docs', key: 'token' } } } },
+  });
+  await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  atRest();
+};
+
+/** A remote server's headers, a plain one a line and one from a Secret a row. */
+export const Headers: Story = { play: headersGiven };
+
+/** The same in a narrow column (360 px): the row's fields stack. */
+export const HeadersNarrow: Story = { args: { width: 328 }, play: headersGiven };
+
 /** Local chosen in a narrow column (360 px): the fields stack, and nothing scrolls sideways. */
 export const LocalNarrow: Story = {
   args: { width: 328 },
@@ -74,7 +103,7 @@ export const LocalWithSecret: Story = {
     const form = await localChosen(canvasElement);
     await userEvent.type(form.getByRole('textbox', { name: 'Package' }), '@acme/notes');
     await userEvent.type(form.getByRole('textbox', { name: 'Version' }), '1.2.3');
-    await userEvent.click(form.getByRole('button', { name: 'Use a secret' }));
+    await userEvent.click(form.getByRole('button', { name: 'Add variable' }));
     await userEvent.type(form.getByRole('textbox', { name: 'Variable' }), 'TOKEN');
     await expect(form.getByRole('button', { name: 'Record' })).toBeDisabled();
     await userEvent.type(form.getByRole('textbox', { name: 'Secret' }), 'github');

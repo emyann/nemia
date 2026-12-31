@@ -447,7 +447,7 @@ const GENERAL_INPUTS = {
       },
       include: {
         type: 'string',
-        description: `Of one factory by its name: a part to answer beside it, ${FACTORY_INCLUDES.join(', ')}: each setting it declares, with its value and what reads it, in status.settings.`,
+        description: `Of one factory by its name: a part to answer beside it, ${FACTORY_INCLUDES.join(', ')}: each setting it declares, with its value and what reads it, in status.settings; or what its runs hold on the disk, in status.storage.`,
       },
       search: { type: 'string', description: "Cards only: the words a card's title or name must hold." },
       orderBy: { type: 'string', description: `Cards only: the order of the list: ${Object.values(INBOX_SORTS).join(', ')}.` },

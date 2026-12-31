@@ -1210,16 +1210,20 @@
     },
     {
       "term": "Program",
-      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, or once for several (a shared program), as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) that runs on the host, outside the wall, and is restarted by the runtime when it ends; it writes the conditions its `writes:` names, in the states its `states:` gives for each, where it declares any, and says in its `listens:` which lifecycle events it listens to, which delivers and grants nothing (`packages/agent-orchestrator/src/template/listens.ts`). It keeps its own files in its state folder, `STATE_DIRECTORY`, which outlives a restart and an upgrade (`packages/agent-orchestrator/src/program/state.store.ts`). Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`); what it printed is read by `nemia programs log`, a page at a time."
+      "meaning": "a long-lived command a template declares (`programs/<name>/program.yaml`), which the daemon keeps running for each factory made from it, or once for several (a shared program), as a task of the program harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, its memory still counted) that runs on the host, outside the wall, and is restarted by the runtime when it ends; it writes the conditions its `writes:` names, in the states its `states:` gives for each, where it declares any, and says in its `listens:` which lifecycle events it listens to, which delivers and grants nothing (`packages/agent-orchestrator/src/template/listens.ts`). It keeps its own files in its state folder, `STATE_DIRECTORY`, which outlives a restart and an upgrade (`packages/agent-orchestrator/src/program/state.store.ts`). Served as a kind in its factory's namespace with a status (`phase`: Pending, Waiting, Running or Down; its restarts and since when), read off the engine's task (`programStatus`); what it printed is read by `nemia programs log`, a page at a time. Its `env` gives its process variables, plain or keys of the factory's Secrets, whose values that process alone holds; it is not filed while one has no value."
     },
     {
       "term": "Program phase",
-      "meaning": "where a factory's program runs: not filed yet (`Pending`), filed and its turn not come (`Waiting`), `Running`, or settled by the runtime (`Down`) (`programStatus`, `packages/agent-orchestrator/src/program/program.ts`). A run that waits on a condition is judged on it, so the informer reads it again before it serves one.",
+      "meaning": "where a factory's program runs: not filed yet (`Pending`), waiting for its turn, for a Secret's value or to start again (`Waiting`), `Running`, or settled by the runtime (`Down`) (`programStatus`, `packages/agent-orchestrator/src/program/program.ts`). A run that waits on a condition is judged on it, so the informer reads it again before it serves one.",
       "type": "ProgramPhase",
       "lifecycle": {
         "is": "not-a-lifecycle",
         "why": "read off the engine's task at each look, never written down"
       }
+    },
+    {
+      "term": "Program restart",
+      "meaning": "a program started again on a person's ask (`nemia programs restart`, `POST /api/namespaces/<namespace>/programs/<name>/restart`): its task is stopped, or forgotten where it is down (`programRestart`, `packages/agent-orchestrator/src/program/program.ts`), and the programs' controller files it again once its process has ended, with the values its Secrets hold then. One that would not start again is refused, not stopped, and one that factories share takes a role over every factory (`packages/agent-orchestrator/src/program/restart.verb.ts`)."
     },
     {
       "term": "Program listen",
@@ -1264,7 +1268,7 @@
     },
     {
       "term": "Gate's role",
-      "meaning": "the role a step's gate names (`gate: { role }`): who holds it is whoever a binding gives a rule that lets it answer the gate and names the role, and always the owner, by the built-in `system:gates`; never a holder of admin for being one. Handed to a user and taken back in one act, `nemia bind` or Hand on at the gate. Read as each answer comes, never frozen with the run (`gateAnswerOf`, `packages/agent-orchestrator/src/role/gate-role.ts`).",
+      "meaning": "the role a step's gate names (`gate: { role }`): who holds it is whoever a binding gives a rule that lets it answer the gate and names the role, and always the owner, by the built-in `system:gates`; never a holder of admin for being one. Handed to a user and taken back in one act, `nemia bind` or Hand on at the gate, until an end where one is given, past which the hold counts for nothing. Read as each answer comes, never frozen with the run (`gateAnswerOf`, `packages/agent-orchestrator/src/role/gate-role.ts`).",
       "type": "GateAnswerOf"
     },
     {
@@ -1364,6 +1368,10 @@
       "term": "Setup",
       "meaning": "what must be ready before a run's steps are filed: a list of duties (`setupOf`, `packages/agent-orchestrator/src/setup/setup.ts`), worked out on each pass and each read and served as the run's `status.setup`. Only a duty's last failure is written (`Run.setup`), by the pass.",
       "type": "Run"
+    },
+    {
+      "term": "Retention",
+      "meaning": "how many days a finished run keeps its work folder or worktree, by how it ended, and its transcripts: the factory's own where it set one (`nemia retention`), else the server's, and `never` for no date (`daysKept`, `packages/agent-orchestrator/src/teardown/retention.ts`). A file a step handed over has none."
     },
     {
       "term": "Teardown",
@@ -1781,7 +1789,7 @@
     },
     {
       "term": "Product",
-      "meaning": "a file a step left in its files folder, named in its closeout or not, at any depth: a row of `products` under its folder's row of `product_folders`, with its size, when it was written and its state. What the run writes there itself (the closeout, what the step was given, its checks' logs) and a link are none (`packages/agent-orchestrator/src/store-files/products.store.ts`).",
+      "meaning": "a file a step left in its files folder, named in its closeout or not, at any depth: a row of `products` under its folder's row of `product_folders`, with its size, when it was written and its state. What the run writes there itself (the closeout, what the step was given, its checks' logs) and a link are none (`packages/agent-orchestrator/src/store-files/products.store.ts`). Served one by one and as one list as the `Product` of `objects` (`packages/agent-orchestrator/src/store-files/product-list.verb.ts`).",
       "type": "Product"
     },
     {
@@ -1793,7 +1801,9 @@
         "files": [
           "packages/agent-orchestrator/contracts/product-state.contract.ts",
           "packages/agent-orchestrator/contracts/products-read.contract.ts",
+          "packages/agent-orchestrator/contracts/product-removal.contract.ts",
           "packages/agent-orchestrator/src/store-files/products.ts",
+          "packages/agent-orchestrator/src/store-files/product-removal.ts",
           "packages/agent-orchestrator/src/store-files/products.store.ts"
         ],
         "move": "productWritten",
@@ -1806,6 +1816,24 @@
       "term": "Listing",
       "meaning": "one look at a step's files folder that brings its products' rows to what is there, due as the step signs off, as its try ends and after its files are removed (`listingDue`, `packages/agent-orchestrator/src/store-files/products.ts`). A folder never listed is said so, never as empty.",
       "type": "ListingFacts"
+    },
+    {
+      "term": "Run folder",
+      "meaning": "a folder a run leaves behind, with one row of `run_folders` and none for a file in it: a step's `work` folder, a `worktree` and the `dependencies` installed in it, the run's `cache` and `home`, a session's `transcript`, its checks' logs and closeouts, and the `inputs` a person handed it. `runFolderOf` (`packages/agent-orchestrator/src/store-files/folders.ts`) says which folder is one, and a link, as a factory's volume is among them, is none. It is there or gone, and sized once its run is at rest.",
+      "type": "RunFolderKind"
+    },
+    {
+      "term": "Stray",
+      "meaning": "bytes in a place of the store Nemia writes that no row names: a file in a step's files folder, a check's closeout, the folder or the worktrees of a run with no row, or a transcript in a factory's harness folder that no task names. Found by the disk sweep and kept as a row of `strays`; removed 7 days after the feed said it, or on a person's word (`nemia prune --strays`) where a whole run's folder is among them or they are more than a small share of the store. A git checkout is never removed. What is done with one is `strayFate`'s (`packages/agent-orchestrator/contracts/stray.contract.ts`).",
+      "type": "StrayKind"
+    },
+    {
+      "term": "Work left",
+      "meaning": "what a folder step left in its work folder as it signed off: how many files and their size, those the run gave it and those a files folder holds left out (`isLeftBehind`, `packages/agent-orchestrator/src/store-files/left.ts`). The step succeeds all the same, and says it as a warning."
+    },
+    {
+      "term": "Storage",
+      "meaning": "what a run or a factory holds on the disk, summed off the rows: its products, its byproducts and what was uploaded to it, each apart, with how many folders have no size yet. The runtime's own files are in none (`packages/objects/src/storage.ts`)."
     },
     {
       "term": "Try row",

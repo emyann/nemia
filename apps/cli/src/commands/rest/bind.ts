@@ -1,17 +1,17 @@
 /**
- * A role handed to a user in a factory, or taken back: `nemia bind <role> <user> --factory <factory> [--off]` (`rolebindings.put`). The
- * RoleBinding named as the role is is read, what to write is decided by `objects`' `roleBindOf`, and it is written whole; who may is the
- * api's to judge.
+ * A role handed to a user in a factory, until an end where one is given, or taken back: `nemia bind <role> <user> --factory <factory>
+ * [--expires <when> | --off]` (`rolebindings.put`). The RoleBinding named as the role is is read, what to write is decided by
+ * `objects`' `roleBindOf`, and it is written whole; who may is the api's to judge.
  */
-import { type Args, BIND_WORDS, roleBindOf, type RoleSubject } from 'objects';
+import { type Args, BIND_WORDS, expiresAtOf, roleBindOf, type RoleSubject } from 'objects';
 import { asked } from '../../objects.ts';
 import { orNone } from '../../objects/kinds.ts';
 import { Refused } from '../../refused.ts';
 import { said, switchArg, textArg } from '../requests.ts';
 
-/** Who a subject is, in a few words: a user by name, any other by its kind and name. */
+/** Who a subject is, in a few words: a user by name, with when their hold ends, any other by its kind and name. */
 const subjectSaid = (subject: RoleSubject) => {
-  if (subject.kind === 'User') return subject.name;
+  if (subject.kind === 'User') return `${subject.name}${subject.expiresAt === undefined ? '' : ` until ${subject.expiresAt}`}`;
   return `${subject.kind.toLowerCase()} ${subject.kind === 'Step' ? `${subject.workflow}.` : ''}${subject.name}`;
 };
 
@@ -40,8 +40,8 @@ const kindOf = async (namespace: string, role: string) => {
 };
 
 /**
- * `nemia bind`'s runner: the role handed over or taken back, and who its binding names now; a user it names already is said so, and
- * nothing is written.
+ * `nemia bind`'s runner: the role handed over or taken back, and who its binding names now, each until its end; a user it names already
+ * until the end asked is said so, and nothing is written.
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function bind(args: Args) {
@@ -49,6 +49,7 @@ export async function bind(args: Args) {
   const role = textArg(args, 'role') ?? '';
   const user = textArg(args, 'user') ?? '';
   const way = switchArg(args, 'off') ? 'off' : 'on';
+  const expiresAt = expiresAtOf(textArg(args, 'expires') ?? 'never', new Date()) ?? null;
   const params = { namespace, name: role };
   const standing = await asked(
     BIND_WORDS.name,
@@ -60,6 +61,7 @@ export async function bind(args: Args) {
     standing === null ? await kindOf(namespace, role) : standing.spec.roleRef.kind,
     user,
     standing?.spec ?? null,
+    expiresAt,
   );
   if (act.kind === 'another')
     throw new Refused(

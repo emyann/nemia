@@ -59,8 +59,8 @@ const REFUSED = { taskId: 'task-1', reason: 'refused' };
 const plantedRuns = async () => {
   emptyRuns(ROOT);
   stage.place().world.repository(REPO, {});
-  const first = await stage.runPlaced(startRun({ brief: 'at rest', repo: REPO, workflowDir: FOLDER, isolate: false }));
-  const second = await stage.runPlaced(startRun({ brief: 'waits', repo: REPO, workflowDir: FOLDER, isolate: false, after: [first.id] }));
+  const first = await stage.runPlaced(startRun({ brief: 'at rest', repo: REPO, workflowDir: FOLDER }));
+  const second = await stage.runPlaced(startRun({ brief: 'waits', repo: REPO, workflowDir: FOLDER, after: [first.id] }));
   await stage.runWith(
     Object.assign(stage.board().e, { tick: () => Effect.succeed(QUIET) as never, tallied: undefined }),
     tickRun({ repo: ROOT }),
@@ -190,16 +190,20 @@ test('a task filed or stopped outside a pass brings the engine’s own pass at t
   });
 });
 
-test('a Secret’s key set wakes every open run at the floor, not at the backstop', WAITED, async (t) => {
-  const planted = await plantedRuns();
-  await controlled(t, [{}], async ({ clock, passes, seen, publish }) => {
-    await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
-    publish('/secrets/default');
-    await clock.adjust(1_000);
-    await until(t, () => passes() === 2, 'a pass at one second', { bell: clock.bell });
-    assert.deepEqual([...(seen()[1] ?? [])].sort(), [...planted].sort());
+for (const [what, name] of [
+  ['a Secret’s key set', '/secrets/default'],
+  ['a factory’s changed rules numbered in the index', '/registry/definitions/acme/factory/acme'],
+] as const)
+  test(`${what} wakes every open run at the floor, not at the backstop`, WAITED, async (t) => {
+    const planted = await plantedRuns();
+    await controlled(t, [{}], async ({ clock, passes, seen, publish }) => {
+      await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
+      publish(name);
+      await clock.adjust(1_000);
+      await until(t, () => passes() === 2, 'a pass at one second', { bell: clock.bell });
+      assert.deepEqual([...(seen()[1] ?? [])].sort(), [...planted].sort());
+    });
   });
-});
 
 test('a write of the status the controller alone writes wakes nothing', WAITED, async (t) => {
   emptyRuns(ROOT);
@@ -255,8 +259,8 @@ test('a record changed with no write announced is read at the backstop and not b
 test('a run whose record does not read is tried again alone, and the runs batched with it are reconciled', WAITED, async (t) => {
   emptyRuns(ROOT);
   stage.place().world.repository(REPO, {});
-  const broken = (await stage.runPlaced(startRun({ brief: 'unreadable', repo: REPO, workflowDir: FOLDER, isolate: false }))).id;
-  await stage.runPlaced(startRun({ brief: 'readable', repo: REPO, workflowDir: FOLDER, isolate: false }));
+  const broken = (await stage.runPlaced(startRun({ brief: 'unreadable', repo: REPO, workflowDir: FOLDER }))).id;
+  await stage.runPlaced(startRun({ brief: 'readable', repo: REPO, workflowDir: FOLDER }));
   unreadable = broken;
   try {
     await controlled(t, [{}], async ({ clock, passes, handed }) => {

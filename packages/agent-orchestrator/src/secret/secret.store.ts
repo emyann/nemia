@@ -1,7 +1,7 @@
 /**
  * The files of a factory's Secrets, and the one module that knows them: a file a Secret, `<home>/secrets/<factory>/<name>`, its owner's
- * alone (0600, in folders 0700) and written whole, each key with its value and when it was set. A value is never in the keyspace, its log
- * or its watch, and it is not encrypted here: this door is the seam a keychain or a cipher takes the place of.
+ * alone (0600, in folders 0700) and written whole, each key with its value, when it was set and by whom. A value is never in the keyspace,
+ * its log or its watch, and it is not encrypted here: this door is the seam a keychain or a cipher takes the place of.
  *
  * An Effect service, `SecretDoor`, rooted as the other doors are. Every method answers names and times alone. One key's
  * value is read by `secretValueAt`, which answers the engine as it starts a session (`sessionSecrets`) and which nothing else calls.
@@ -19,13 +19,18 @@ import { writesPublished } from '../pace/pace.store.ts';
 import { secretFixes } from '../fixes/index.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
+import { movedKey } from './header-moved.ts';
+import { ENGINE_SECRET } from './reference.ts';
 import { secretValueRefusal, VALUE_REFUSED } from './value.ts';
 
-/** A key that has a value, and when it was set: what the store says of one. */
-export type SecretKeySet = { readonly name: string; readonly key: string; readonly setAt: string };
+/** A key that has a value, when it was set and by whom, null where the file does not say: what the store says of one. */
+export type SecretKeySet = { readonly name: string; readonly key: string; readonly setAt: string; readonly setBy: string | null };
 
-/** What a Secret's file holds: each key's value and when it was set. */
-const SecretFile = Schema.Record(Schema.String, Schema.Struct({ value: Schema.String, setAt: Schema.String }));
+/** What a Secret's file holds: each key's value, when it was set and by whom, which a file written before that was kept leaves out. */
+const SecretFile = Schema.Record(
+  Schema.String,
+  Schema.Struct({ value: Schema.String, setAt: Schema.String, setBy: Schema.optionalKey(Schema.String) }),
+);
 type SecretFile = typeof SecretFile.Type;
 
 /** The prefix of the names a write of a factory's Secrets is published under, for the loops that wait on one. */
@@ -110,7 +115,7 @@ const written = (home: string, factory: string, name: string, keys: SecretFile) 
 /** Each key set of one Secret, by its name. */
 const keysIn = (home: string, factory: string, name: string) =>
   Object.entries(readSecret(home, factory, name) ?? {})
-    .map(([key, { setAt }]) => ({ name, key, setAt }) satisfies SecretKeySet)
+    .map(([key, { setAt, setBy }]) => ({ name, key, setAt, setBy: setBy ?? null }) satisfies SecretKeySet)
     .sort((a, b) => (a.key < b.key ? -1 : 1));
 
 /**
@@ -139,10 +144,11 @@ export const secretFiles = (home: string) => ({
         },
       });
     },
-    /** One key's value set, or replaced, at `at`. */
-    set: (factory: string, name: string, key: string, value: string, at: string) => {
+    /** One key's value set, or replaced, at `at`, by `by` as an audit entry names them, none said where left out. */
+    set: (factory: string, name: string, key: string, value: string, at: string, by?: string) => {
       secretFiles(home).secrets.judged(factory, name, key, value);
-      written(home, factory, name, { ...readSecret(home, factory, name), [key]: { value, setAt: at } });
+      const kept = { value, setAt: at, ...(by === undefined ? {} : { setBy: by }) };
+      written(home, factory, name, { ...readSecret(home, factory, name), [key]: kept });
     },
     /** One key and its value removed: `NotFound` where it has none. */
     unset: (factory: string, name: string, key: string) => {
@@ -168,16 +174,46 @@ export const secretFiles = (home: string) => ({
   },
 });
 
-/** The keys of the engine's secrets that are a key of a factory's Secret, as a task's config names one. */
-const ENGINE_SECRET = 'secret/';
+/** A header's value an upgrade moves, or only finds the key of: which Secret, the keys it may be given in order, and in which factories. */
+export type ValueMoved = {
+  readonly factories: readonly string[];
+  readonly name: string;
+  readonly offered: readonly string[];
+  readonly value: string;
+  /** Whether the value is kept: written in each factory whose Secret has it under no key yet. */
+  readonly keep: boolean;
+  /** The time now, which a key written is said to be set at. */
+  readonly at: string;
+};
 
 /**
- * The name the engine knows a key of a factory's Secret by, which a task's config holds in place of the value.
- * @param factory The factory whose Secret it is.
- * @param ref The Secret and the key.
+ * The key `moved`'s value has in the Secret of each of its factories: the first offered under which none holds another value
+ * (`movedKey`), so a key a person set is never written over, and one an upgrade cut short wrote is found again. Written as it is, whatever
+ * its size, since the header was sent so; answers the key, and the factories it was written in now. Refused (`Invalid`) where every key
+ * offered holds another value, and where a Secret's file does not read.
+ * @param home The store's root folder.
+ * @param moved The value, where it goes and whether it is kept.
  */
-export const engineSecretOf = (factory: string, ref: { readonly name: string; readonly key: string }) =>
-  `${ENGINE_SECRET}${factory}/${ref.name}/${ref.key}`;
+export const valueMoved = (home: string, moved: ValueMoved) => {
+  const { factories, name, offered, value, keep, at } = moved;
+  const read = factories.map((factory) => ({ factory, keys: readSecret(home, factory, name) ?? {} }));
+  const held = read.flatMap(({ keys }) => Object.entries(keys).map(([key, one]) => ({ key, value: one.value })));
+  const key = movedKey(offered, held, value);
+  if (key === null)
+    throw new Invalid({
+      message: `the Secret ${name} of ${factories.join(', ')} holds another value under each key a header's could take: remove the ones nothing names, then open the store again.`,
+      details: { kind: 'Secret', name },
+    });
+  const made = keep ? read.filter(({ keys }) => !Object.hasOwn(keys, key)) : [];
+  for (const { factory, keys } of made) written(home, factory, name, { ...keys, [key]: { value, setAt: at } });
+  return { key, made: made.map(({ factory }) => factory) };
+};
+
+/**
+ * Whether the engine's secret `secret` is a key of a factory's Secret (`engineSecretOf`).
+ * @param secret The name the engine asks by.
+ */
+export const isFactorySecret = (secret: string) => secret.startsWith(ENGINE_SECRET);
 
 /**
  * The value of the engine's secret `secret` where it names a key of a factory's Secret (`engineSecretOf`) that has one now, else none.
@@ -186,7 +222,7 @@ export const engineSecretOf = (factory: string, ref: { readonly name: string; re
  * @param secret The name the engine asks by.
  */
 export const secretValueAt = (home: string, secret: string) => {
-  const [factory, name, key, ...rest] = secret.startsWith(ENGINE_SECRET) ? secret.slice(ENGINE_SECRET.length).split('/') : [];
+  const [factory, name, key, ...rest] = isFactorySecret(secret) ? secret.slice(ENGINE_SECRET.length).split('/') : [];
   if (!factory || factory.startsWith('.') || name === undefined || key === undefined || rest.length > 0 || !SECRET_NAME.test(name))
     return undefined;
   try {
@@ -203,7 +239,7 @@ export const secretValueAt = (home: string, secret: string) => {
  * @param secret The name the engine asked by.
  */
 export const secretAbsent = (secret: string) => {
-  const [factory, name, key] = secret.startsWith(ENGINE_SECRET) ? secret.slice(ENGINE_SECRET.length).split('/') : [];
+  const [factory, name, key] = isFactorySecret(secret) ? secret.slice(ENGINE_SECRET.length).split('/') : [];
   if (factory === undefined || name === undefined || key === undefined) return undefined;
   return `the Secret ${name} of ${factory} has no value under ${key}: nemia factory secret set ${factory} ${name} ${key}, the value on stdin`;
 };
@@ -219,7 +255,7 @@ const secretsAt = (home: string) => {
   return {
     secrets: {
       ...door,
-      set: (factory, name, key, value, at) => said(factory, door.set(factory, name, key, value, at)),
+      set: (factory, name, key, value, at, by) => said(factory, door.set(factory, name, key, value, at, by)),
       unset: (factory, name, key) => said(factory, door.unset(factory, name, key)),
       remove: (factory, name) => said(factory, door.remove(factory, name)),
       removeAll: (factory) => said(factory, door.removeAll(factory)),

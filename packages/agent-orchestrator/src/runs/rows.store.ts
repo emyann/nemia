@@ -8,6 +8,7 @@
 import { Clock, Effect, Option, Schema } from 'effect';
 import { KeyRefused, type Cell, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { tableKeyOf, tableRowOf } from '../keyspace/index.ts';
+import { ENDED } from './ended.ts';
 import { runStatusKey } from './run-keys.ts';
 import { runWriteMoves, type RunPart } from '../run-status/index.ts';
 
@@ -32,18 +33,49 @@ export const runRow = (tx: RowReads, id: string) =>
   );
 
 /**
+ * Whether the run is at rest, so nothing of it reads or writes its files: it finished, and no write opened it again since.
+ * @param tx The transaction, or the keyspace.
+ * @param id The run's id.
+ */
+export const runRests = (tx: RowReads, id: string) =>
+  Effect.map(
+    tx.rows.all("SELECT 1 FROM runs WHERE namespace = ? AND name = ? AND open = 0 AND state = 'finished'", [NAMESPACE, id]),
+    (rows) => rows.length > 0,
+  );
+
+/**
  * Whether the run's row still is at `stamp`, as `tx` reads it.
- * @param tx The transaction.
+ * @param tx Where to read, a transaction or the keyspace.
  * @param id The run's id.
  * @param stamp The stamp it was read at.
  */
-export const standsAt = (tx: KeyTxn, id: string, stamp: string) =>
+export const standsAt = (tx: RowReads, id: string, stamp: string) =>
   Effect.map(
     tx.rows.all<{ readonly n: number }>("SELECT COUNT(*) AS n FROM runs WHERE namespace = '' AND name = ? AND stamp_revision = ?", [
       id,
       Number(stamp),
     ]),
     ([row]) => (row?.n ?? 0) > 0,
+  );
+
+/** A run as the disk sweep places what it finds under it: `rests` is 1 once it is over or was never opened. */
+export type RunPlace = {
+  readonly name: string;
+  readonly factory: string;
+  readonly stamp: number;
+  readonly created: number;
+  readonly rests: number;
+};
+
+/**
+ * Every run's place: its factory, the stamp its row stands at, the revision it was made at, and whether it is at rest.
+ * @param tx Where to read, a transaction or the keyspace.
+ */
+export const runPlaces = (tx: RowReads) =>
+  tx.rows.all<RunPlace>(
+    `SELECT name, run_namespace AS factory, stamp_revision AS stamp, created_revision AS created,
+       (open = 0 OR COALESCE(state = 'finished', 0)) AS rests
+     FROM runs WHERE namespace = ''`,
   );
 
 /**
@@ -120,6 +152,17 @@ export const runPutIfThere = (tx: KeyTxn, id: string, part: RunPart, columns: Re
   });
 
 /**
+ * The run's row due a look of the teardown sweep now, where none was found of its transcripts yet.
+ * @param tx The transaction.
+ * @param id The run's id.
+ */
+export const transcriptsToLook = (tx: KeyTxn, id: string) =>
+  tx.rows.run(
+    "UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND name = ? AND (teardown_due IS NULL OR teardown -> '$.transcripts' IS NULL)",
+    [id],
+  );
+
+/**
  * The run's row and every row that hangs from it removed, in `tx`: its asks, its words, its duties, what was told of its events, the
  * claims it holds as a parent and the one its parent holds on it, its labels and the frozen records it names. The rows that hang from an id
  * with no row of its own go too (the asks and words a run left behind); false where there was no row of the run itself.
@@ -173,9 +216,42 @@ export const runToList = (tx: RowReads, id: string) =>
   );
 
 /**
+ * Those of the runs `ids` a row of the Run door still says, one whose own row is gone too: its asks, what was said to it, a run it started
+ * or was started by, or its deletion under way.
+ * @param tx The transaction, or the keyspace.
+ * @param ids The runs' ids.
+ */
+export const runsSaid = (tx: RowReads, ids: readonly string[]) =>
+  Effect.map(
+    tx.rows.all<{ readonly name: string }>(
+      `SELECT n.value AS name FROM json_each(?) AS n WHERE EXISTS (SELECT 1 FROM runs AS r WHERE r.namespace = '' AND r.name = n.value)
+         OR EXISTS (SELECT 1 FROM run_forgetting AS r WHERE r.namespace = '' AND r.name = n.value)
+         OR EXISTS (SELECT 1 FROM run_asks AS r WHERE r.run = n.value) OR EXISTS (SELECT 1 FROM run_said AS r WHERE r.run = n.value)
+         OR EXISTS (SELECT 1 FROM run_children AS r WHERE r.parent = n.value) OR EXISTS (SELECT 1 FROM run_children AS r WHERE r.child = n.value)`,
+      [JSON.stringify(ids)],
+    ),
+    (rows) => rows.map((row) => row.name),
+  );
+
+/**
+ * Those of the runs `ids` whose transcripts were let go once their days were over (`letGo`), not `early` by another hand.
+ * @param tx The transaction, or the keyspace.
+ * @param ids The runs' ids.
+ */
+export const runsLetGo = (tx: RowReads, ids: readonly string[]) =>
+  Effect.map(
+    tx.rows.all<{ readonly name: string }>(
+      "SELECT name FROM runs WHERE namespace = '' AND json_valid(letGo) AND letGo ->> '$.early' IS NULL AND name IN (SELECT value FROM json_each(?))",
+      [JSON.stringify(ids)],
+    ),
+    (rows) => new Set(rows.map((row) => row.name)),
+  );
+
+/**
  * A step that filed a task, as the run's record and the rows of its try say it: 1 for signed once what it named was collected, and for
  * ended once its session did; and how many of its checks ended. A check at work reads `unfinished`, as one stopped does, so that word is
- * counted once the run is over, when none is at work; and whether one is at work, which none is once the run is over.
+ * counted once the run is over, when none is at work; and whether one is at work, which none is once the run is over. Beside them, the
+ * folder it works in, and when its try was filed, null where no row of the try is there yet.
  */
 export type StepFiled = {
   readonly step: string;
@@ -185,6 +261,8 @@ export type StepFiled = {
   readonly ended: number;
   readonly checked: number;
   readonly checking: number;
+  readonly workspace: string | null;
+  readonly filedAt: string | null;
 };
 
 /**
@@ -194,13 +272,14 @@ export type StepFiled = {
  */
 export const stepsFiled = (tx: RowReads, id: string) =>
   tx.rows.all<StepFiled>(
-    `SELECT s.step, s.task, s.try, s.signed,
+    `SELECT s.step, s.task, s.try, s.signed, s.workspace,
+       (SELECT t.filed_at FROM tries AS t WHERE t.run = ?1 AND t.step = s.step AND t.try = s.try) AS filedAt,
        COALESCE((SELECT t.ended FROM tries AS t WHERE t.run = ?1 AND t.step = s.step AND t.try = s.try), 0) AS ended,
        (SELECT COUNT(*) FROM checks AS c WHERE c.run = ?1 AND c.step = s.step AND c.try = s.try
          AND (c.verdict <> 'unfinished' OR (c.verdict = 'unfinished' AND s.over))) AS checked,
        (NOT s.over AND EXISTS (SELECT 1 FROM checks AS c WHERE c.run = ?1 AND c.step = s.step AND c.try = s.try
          AND c.verdict = 'unfinished')) AS checking
-     FROM (SELECT COALESCE(r.state = 'finished', 0) AS over, e.key AS step, e.value ->> '$.taskId' AS task, COALESCE(json_array_length(e.value, '$.tries'), 0) + 1 AS try,
+     FROM (SELECT COALESCE(r.state = 'finished', 0) AS over, e.key AS step, e.value ->> '$.taskId' AS task, e.value ->> '$.workspace' AS workspace, COALESCE(json_array_length(e.value, '$.tries'), 0) + 1 AS try,
          COALESCE(e.value ->> '$.handedOff' = e.value ->> '$.taskId', 0)
            OR COALESCE(e.value ->> '$.filesRead.taskId' = e.value ->> '$.taskId', 0) AS signed
        FROM runs AS r, json_each(CASE WHEN json_valid(r.doc) THEN r.doc ELSE '{}' END, '$.steps') AS e
@@ -330,3 +409,11 @@ export const asksSetAside = (tx: KeyTxn, id: string, names: readonly string[], v
     if (moved.length > 0) yield* runPutIfThere(tx, id, 'ask');
     return moved;
   });
+
+/**
+ * The ended runs of a factory made due for a look, in the transaction that writes its days: none is left waiting on the days before.
+ * @param tx The transaction.
+ * @param factory The factory whose days are written.
+ */
+export const foldersDueIn = (tx: KeyTxn, factory: string) =>
+  tx.rows.run(`UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND run_namespace = ? AND ${ENDED}`, [factory]);

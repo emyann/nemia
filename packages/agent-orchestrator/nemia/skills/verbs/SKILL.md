@@ -259,6 +259,11 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                naming those it does, and each try says how much it asks of you (asked)
                                each tool's words: tools.md#step
                                on the port: step
+  nemia download <product> [--out <path>]
+                               write out a file a step of a run left, by the name nemia get products
+                               gives it: to --out, or to a file of its own name where the command is typed;
+                               a file that is there already is never written over
+                               CLI only: a session reads the file as the resource nemia:///api/namespaces/<factory>/products/<name>/content, which its Product names
   nemia repo files <factory> <volume> [<path>] [--match <glob>] [--ref <ref> | --run <runId>] [--limit <n>] [--continue <token>]
                                the files of a factory's repository: one folder's, the root's by default, or
                                with --match <glob> every file it names (src/**/*.ts); at the base branch, or
@@ -391,7 +396,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
 They write, and are yours to run unasked, on your judgement: say what you did.
 
 ```text
-  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
+  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
                                start a run of a workflow from a brief, a text, or a card of the inbox
                                --workflows <name>: the workflow, by its name, as its factory offers
                                it (nemia workflows lists them); a card's own workflow: where it names
@@ -521,7 +526,8 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                a run that has filed nothing, which resolves afresh at its first filing
                                anyway, of one already on the newest revision of every kind, and of one
                                whose factory follows revisions (nemia edit factories/<factory>), whose every
-                               filing takes them with no refresh;
+                               filing takes them with no refresh. A session at work is told what changed
+                               in the factory's rules;
                                --base: take the base instead — a loop's work that no longer merges
                                cleanly goes back to merge it, once, on the next tick, on the round it
                                is on, which the merge does not spend; the step is the one that closes
@@ -725,7 +731,8 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                a git URL, cloned; each writable one trusted for its steps unless --no-trust;
                                with --template, made from a template that passes its check, its settings
                                given with --set; the daemon renders its tree; a template a catalog
-                               lists is made only by the --plan its --dry-run printed
+                               lists, or one with a role that sets Secrets, is made only by the --plan
+                               its --dry-run printed
                                reads with --dry-run; asked every time without it
                                each tool's words: tools.md#factory_add
                                on the port: factory_add
@@ -780,7 +787,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                cancel a run: stop what it has in flight, and file nothing more
                                each tool's words: tools.md#cancel
                                on the port: cancel
-  nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]
+  nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes] | --strays [--yes]
                                free the space runs that are over hold: their worktrees, removed
                                through git, and nothing else — each run's record, branches and
                                files are kept, and it stays on nemia get runs, nemia decide and the board,
@@ -798,6 +805,11 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                --artifacts, nothing more of it can run.
                                A pruned run keeps what it froze, which goes only once the run is
                                deleted (nemia delete runs) and no other run names it.
+                               --strays, alone, lists the files in the store that no run names:
+                               each with the date Nemia removes it, or none where it waits on your
+                               word, as after its database is put back from an older copy. Those
+                               listed that wait are then removed. A folder that holds a git
+                               repository is left for you to remove.
                                each tool's words: tools.md#prune
                                on the port: prune
   nemia pause-timeout [<d>]
@@ -808,6 +820,15 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                pause a timeout of its own
                                each tool's words: tools.md#pause-timeout
                                on the port: pause-timeout
+  nemia retention <factory> [--succeeded-days <n>] [--failed-days <n>] [--transcripts-days <n>] [--dry-run]
+                               how long the finished runs of a factory keep their work folders,
+                               worktrees and transcripts, and set it: days from 0, never to keep them,
+                               or server to follow the server. With no clock it changes none and says
+                               what holds, who set it and what is past it already. --dry-run says that
+                               of the days given. Only you set them
+                               reads with --dry-run; asked every time without it
+                               each tool's words: tools.md#retention
+                               on the port: retention
   nemia policy confirm <agent> <id> --words '<words>'
                                put in force a rule the agent proposed, or the default again, as its
                                words read: from then on, at auto, the answer it names is given unasked
@@ -908,6 +929,13 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                forgotten whole, with every step's tries (nemia delete --help)
                                each tool's words: tools.md#delete
                                on the port: delete
+  nemia programs restart <factory> <program>
+                               start a factory's program again: the one that runs is stopped, and a new one
+                               starts within seconds of its end, with the values its Secrets hold then. One that
+                               is down starts too. What it printed before goes: read nemia programs log first.
+                               One factories share starts again for all of them, so it takes a role over every one
+                               each tool's words: tools.md#programs_restart
+                               on the port: programs_restart
   nemia factory move <name> --to <context> [--from <context>] [--volume <name>=<url|path> ...] [--cards follow|stay]
                                move a factory to the store another context names: its file, its tree's
                                edits and its unstarted cards; its volumes given there, left
@@ -934,11 +962,13 @@ Each asks the person at a prompt every time it runs: say what it does before you
   nemia library rm <Agent|McpServer> <name> --factory <factory>
                                take an add off a factory: the item stays in the library
                                on the port: through delete
-  nemia bind <role> <user> --factory <factory> [--off]
+  nemia bind <role> <user> --factory <factory> [--expires <when> | --off]
                                hand a role to a user in a factory, or take it back with --off: the user
                                joins or leaves the RoleBinding named as the role is, and whoever else it
                                names stays. Only someone who holds the role may, and it holds at once,
-                               for a gate that already waits too
+                               for a gate that already waits too. --expires 8h, 2d, YYYY-MM-DD or
+                               YYYY-MM-DDTHH:MM ends it by itself then; with none it lasts until taken
+                               back, and typed again it takes the end given now
                                on the port: through apply
   nemia edit <resource>[/<name>] [<name>] [-n <namespace>]
                                open one object in your editor, and apply what you leave in it (nemia edit --help)

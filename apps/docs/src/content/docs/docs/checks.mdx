@@ -31,6 +31,26 @@ The command comes from the folder as it was when the run started, frozen on the 
 by a step, never reaches the run. Only a check that finished counts as a verdict on the work. A check killed at its deadline, or
 stopped, says nothing about the work, and you can run it again with `--recheck`.
 
+## Give it a secret
+
+A check in `checks` can be given variables of its own, a key of a [Secret](/docs/secrets/) among them. Its step doesn't get
+them, and it doesn't get its step's:
+
+```yaml
+checks:
+  - name: published
+    run: node check-release.js
+    env:
+      NPM_TOKEN:
+        valueFrom:
+          secretKeyRef:
+            name: npm
+            key: read
+```
+
+Until the key is set, the check waits, spends no try, and says which command to type. The code it runs comes from the run's branch and
+holds the value, so give the token few rights.
+
 ## Try again
 
 When a check fails a step, `retries` sets how many times the run sends the work back on its own. It continues the same session and

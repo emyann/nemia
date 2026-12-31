@@ -22,7 +22,7 @@ export type Linked = { readonly file: string; readonly is: 'link' | 'head' | 'un
 type Entry = { readonly folder: 'shared' | 'own'; readonly name: string };
 
 /** The commands that write nothing in git's folders as the landing types them, its optional locks off; any other is taken to write. */
-const READING: readonly string[] = [
+export const READING: readonly string[] = [
   'status',
   'diff',
   'config',
@@ -64,8 +64,11 @@ function stops(command: string, ours: string | null, { folder, name }: Entry) {
   return true;
 }
 
-/** The command of `args`, past the options before it, `worktree` with the word after it. */
-function commandOf(args: readonly string[]) {
+/**
+ * The command of `args`, past the options before it, `worktree` with the word after it.
+ * @param args The arguments of a git.
+ */
+export function commandOf(args: readonly string[]) {
   let at = 0;
   while (args[at]?.startsWith('-')) at += args[at] === '-c' || args[at] === '-C' ? 2 : 1;
   const [command = '', next = ''] = args.slice(at);

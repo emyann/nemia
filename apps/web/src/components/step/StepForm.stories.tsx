@@ -280,3 +280,64 @@ export const ViewRefused: Story = {
     await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   },
 };
+
+/** The form cut to a step's variables. */
+const ENV_FORM: KeyForm = {
+  ...FORM,
+  keys: [{ key: 'env', meaning: 'The variables its session is given.', kind: 'env', choices: null, byHarness: null }],
+};
+
+/** A step given a plain variable and one from a Secret. */
+const givenStep = {
+  ...stepOf(null, null),
+  spec: { ...UNSET, env: { LOG_LEVEL: 'info', GITHUB_TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } } },
+} satisfies DraftStep as DraftStep;
+
+/** The form over a draft of the step given variables, in a box `width` wide, and what the draft holds. */
+function EnvDrafted({ width }: { width: number }) {
+  const [steps, setSteps] = useState([givenStep]);
+  const [step] = steps as [DraftStep];
+  return (
+    <div data-width={width} style={{ maxWidth: width }}>
+      <StepForm
+        step={step}
+        steps={steps}
+        form={ENV_FORM}
+        schemas={[]}
+        base={{ steps: [] }}
+        check={null}
+        refused={null}
+        layers={null}
+        update={(change) => setSteps(change)}
+        onRemoved={() => undefined}
+      />
+      <output data-draft className="block font-mono text-body-small wrap-anywhere">
+        {JSON.stringify(step.spec.env)}
+      </output>
+    </div>
+  );
+}
+
+/** A second variable is given from a Secret and the first taken off: the draft holds the reference, and nothing scrolls sideways. */
+const givesASecret: Story['play'] = async ({ canvasElement }) => {
+  const page = within(canvasElement);
+  const box = canvasElement.querySelector<HTMLElement>('[data-width]')!;
+  await userEvent.click(page.getByRole('button', { name: 'Add variable' }));
+  await userEvent.type(page.getAllByRole('textbox', { name: 'Variable' })[1], 'NPM_TOKEN');
+  await userEvent.type(page.getAllByRole('textbox', { name: 'Secret' })[1], 'npm');
+  await userEvent.type(page.getAllByRole('textbox', { name: 'Key' })[1], 'publish');
+  await userEvent.click(page.getByRole('button', { name: 'Remove GITHUB_TOKEN' }));
+  await waitFor(() => expect(page.getAllByRole('textbox', { name: 'Variable' })).toHaveLength(1));
+  await expect(page.getByRole('textbox', { name: 'Variable' })).toHaveValue('NPM_TOKEN');
+  await expect(canvasElement.querySelector('[data-draft]')?.textContent).toBe(
+    JSON.stringify({ LOG_LEVEL: 'info', NPM_TOKEN: { valueFrom: { secretKeyRef: { name: 'npm', key: 'publish' } } } }),
+  );
+  await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+  atRest();
+};
+
+/** The variables on a wide form: a Secret's row stands on one line. */
+export const Env: Story = { render: () => <EnvDrafted width={900} />, play: givesASecret };
+
+/** The same at a phone's width: a row's fields stack. */
+export const EnvNarrow: Story = { render: () => <EnvDrafted width={328} />, play: givesASecret };

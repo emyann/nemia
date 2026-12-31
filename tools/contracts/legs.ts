@@ -86,6 +86,7 @@ export const ROOTS = [
   'apps/web/test/text.ts',
   'apps/web/test/stories.ts',
   'packages/templates/released.ts',
+  'packages/templates/sdlc/carried/review-round.ts',
   'packages/templates/programs/github/ci-log.ts',
   'packages/templates/programs/github/ci-write.ts',
   'packages/templates/programs/landing/land-write.ts',

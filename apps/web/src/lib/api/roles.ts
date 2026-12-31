@@ -85,21 +85,29 @@ const kindOf = async (factory: string, role: string) => {
 };
 
 /**
- * Hands the role `role` to a user in a factory, or takes it back, as the command line's `bind` does: the binding named as the role is
- * is read again, what to write is `roleBindOf`'s, and it is written whole. Writes nothing where the user holds it already. Rejects with
- * the api's refusal in full, or in words where the binding does not name the user, or grants another role or one of another kind than
- * `kind`.
+ * Hands the role `role` to a user in a factory, until an end where one is given, or takes it back, as the command line's `bind` does: the
+ * binding named as the role is is read again, what to write is `roleBindOf`'s, and it is written whole. Writes nothing where the user holds
+ * it already until that end. Rejects with the api's refusal in full, or in words where the binding does not name the user, or grants
+ * another role or one of another kind than `kind`.
  * @param factory The factory the role is handed over in.
  * @param role The role's name.
  * @param user The user's name.
  * @param way Whether the user is handed the role (`on`) or it is taken back (`off`).
+ * @param expiresAt When the hold given ends, an ISO 8601 time; null where it lasts until taken back, and for `off`.
  * @param kind Whether the role is a Role of the factory or a ClusterRole, where the caller knows; else the standing binding's kind, or the
  * one a first binding names.
  */
-export const bindRole = async (factory: string, role: string, user: string, way: BindWay, kind?: HeldRole['kind']) => {
+export const bindRole = async (
+  factory: string,
+  role: string,
+  user: string,
+  way: BindWay,
+  expiresAt: string | null,
+  kind?: HeldRole['kind'],
+) => {
   const standing = (await orNone(roleBindings.get(factory, role)))?.spec ?? null;
   const granted = standing?.roleRef;
-  const act = roleBindOf(way, role, kind ?? granted?.kind ?? (await kindOf(factory, role)), user, standing);
+  const act = roleBindOf(way, role, kind ?? granted?.kind ?? (await kindOf(factory, role)), user, standing, expiresAt);
   if (granted && (act.kind === 'another' || granted.kind !== (kind ?? granted.kind)))
     throw new Error(`The binding ${role} grants ${[granted.kind, granted.name].join(' ')}: give it another name`);
   if (act.kind === 'unheld') throw new Error(`Another binding gives ${user} the role: see Roles`);
@@ -116,7 +124,7 @@ export const bindRole = async (factory: string, role: string, user: string, way:
 export const takeBack = async (factory: string, binding: string, user: string) => {
   const standing = (await orNone(roleBindings.get(factory, binding)))?.spec;
   if (standing === undefined) return;
-  const act = roleBindOf('off', standing.roleRef.name, standing.roleRef.kind, user, standing);
+  const act = roleBindOf('off', standing.roleRef.name, standing.roleRef.kind, user, standing, null);
   if (act.kind === 'write') await roleBindings.put(factory, binding, act.spec);
 };
 

@@ -19,7 +19,6 @@ import {
   PeakMark,
   Said,
   Spent,
-  StepArtifact,
   StepProducts,
   StepAttempts,
   StepBudget,
@@ -29,6 +28,7 @@ import {
   StepUsed,
 } from './run-step.ts';
 import { StepAsk, StepAsking } from './step-ask.ts';
+import { Storage, WorkGone, WorkLeft } from './storage.ts';
 import { QueuedFor, StepInUse } from './run-room.ts';
 import { RunStepDenied } from './run-denied.ts';
 import { Blocker } from './remedy.ts';
@@ -373,10 +373,12 @@ export const RunStepStatus = Schema.Struct({
   taskId: NullString.annotate({ description: 'The task of its current try; null while none was filed.' }),
   workspace: NullString.annotate({ description: 'The folder the step works in; null where it has none yet.' }),
   branch: NullString.annotate({ description: "The branch the step's work is on; null where it has none." }),
-  files: List(StepArtifact).annotate({
-    description: "Every file a folder run's step folder holds, each served or only its path; empty where there is no folder.",
-  }),
-  filesError: NullString.annotate({ description: "Why the step's folder could not be read; null where it was." }),
+  workLeft: Schema.optionalKey(
+    WorkLeft.annotate({
+      description:
+        'What the step left in its work folder as it signed off, neither copied in by the run nor kept in its files folder: it goes with the folder. A warning, on a step that succeeded all the same; absent where it left nothing.',
+    }),
+  ),
   note: NullString.annotate({
     description:
       'What nemia get runs prints beside the step, for one tried again or in a loop past its first round (try 2, by retries: 1; round 2 of 3), but not the condition it waits on, which now says; null where it prints nothing.',
@@ -723,6 +725,7 @@ export const RunStatus = Schema.Struct({
           bytes: Schema.Finite.annotate({ description: 'The bytes it held.' }),
         }),
       ).annotate({ description: 'The files directory the prune removed where --artifacts took it; null where it did not.' }),
+      work: Schema.optionalKey(WorkGone),
       said: Schema.optionalKey(
         Schema.String.annotate({ description: 'The prune in words, as nemia get runs says it; absent where none was said.' }),
       ),
@@ -734,9 +737,18 @@ export const RunStatus = Schema.Struct({
   onDisk: Schema.Struct({
     worktrees: Schema.Boolean.annotate({ description: 'Whether its worktrees are still on disk.' }),
     files: Schema.Boolean.annotate({ description: "Whether its steps' files directory is still on disk." }),
+    work: Schema.optionalKey(
+      Schema.Boolean.annotate({ description: 'Whether a folder run’s work folder is on disk; absent on any other.' }),
+    ),
   }).annotate({
-    description: "What of the run is still on disk: its worktrees, and its steps' files directory.",
+    description: "What of the run is still on disk: its worktrees or its work folder, and its steps' files directory.",
   }),
+  storage: Schema.optionalKey(
+    Storage.annotate({
+      description:
+        "What the run holds on the disk: the files its steps left, the folders its work left behind and what a person handed it, each summed. The runtime's own files, its journals and its sessions' output, are left out. Absent on a list's item.",
+    }),
+  ),
   setup: Schema.Array(SetupDuty).annotate({
     description:
       'What must be ready before the run starts a step, in the order it is done, each as it stands now; empty for a run that needs nothing made.',

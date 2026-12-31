@@ -20,7 +20,7 @@ import { placeOver } from './place-over.ts';
 import { startRun } from '../src/start/start.verb.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { PlaceService } from '../src/place/place.store.ts';
-import { gitPlaceLayer, builtinGitPlace } from '../src/place/builtin.store.ts';
+import { gitPlaceLayer, builtinGitPlace } from '../src/place/builtin.verb.ts';
 
 import { Invalid } from '../src/refusal/refusal.ts';
 
@@ -73,7 +73,7 @@ const written = () => {
  * refusal it failed with.
  */
 async function started(workflowDir: string, repo: string, layer = gitPlaceLayer) {
-  const program = startRun({ brief: 'add a flag', repo, workflowDir, isolate: true });
+  const program = startRun({ brief: 'add a flag', repo, workflowDir });
   const exit = await Effect.runPromiseExit(program.pipe(Effect.provide(layer), Effect.provideService(StoreRoot, ROOT)));
   if (exit._tag === 'Success') return exit.value;
   throw Effect.runSync(Effect.flip(Effect.failCause(exit.cause)));

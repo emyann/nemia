@@ -13,6 +13,17 @@ import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
 import { RULE_VOCABULARY } from './request-attributes.ts';
 import { RESOURCE_VERBS, ROLE_ORIGINS, ROLE_REF_KINDS } from './words.ts';
 
+/** An ISO 8601 time to the minute or finer, with its zone. */
+const ZONED_TIME = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/** Whether `written` is a time that reads: one of `ZONED_TIME`, on a day its month has. */
+const isZonedTime = (written: string) => {
+  const day = ZONED_TIME.exec(written)?.[1];
+  if (day === undefined || Number.isNaN(Date.parse(written))) return false;
+  const midnight = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(midnight.getTime()) && midnight.toISOString().startsWith(day);
+};
+
 /** The resources a rule may name, each with its verbs. */
 const RESOURCES = new Map(RULE_VOCABULARY.map((entry) => [entry.resource, entry.verbs]));
 
@@ -158,8 +169,9 @@ const SubjectNamespace = Schema.optionalKey(
 /**
  * Who a binding grants to: a user, an agent, one step of a workflow, a program, or the group of every caller (`system:authenticated`, which
  * Kubernetes' `system:discovery` is bound to). Where it departs from Kubernetes' subjects (User, Group, ServiceAccount): Nemia has no
- * ServiceAccount, its User is a name a standing token proves (no stored object), its one Group is that of every caller, and a subject
- * names no namespace where the binding's scope says it.
+ * ServiceAccount, its User is a name a standing token proves (no stored object), its one Group is that of every caller, a subject
+ * names no namespace where the binding's scope says it, and a User's hold may end (`expiresAt`, a standing token's word), where Kubernetes'
+ * subjects never do: a role is handed to a person for a while, and one binding names several, each until their own time.
  */
 export const RoleSubject = Schema.Union([
   Schema.Struct({
@@ -181,6 +193,17 @@ export const RoleSubject = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('User').annotate({ description: 'A user, by the name a standing token signs in.' }),
     name: Schema.String.annotate({ description: "The user's name." }),
+    expiresAt: Schema.optionalKey(
+      Schema.String.annotate({
+        description:
+          "When the user's hold of the role ends, an ISO 8601 time with its zone: from then on this binding grants them nothing. Absent, it lasts until taken back.",
+      }).check(
+        Schema.makeFilter(
+          (written) =>
+            isZonedTime(written) || 'expiresAt is an ISO 8601 time with its zone, as 2026-12-31T18:00:00Z: write one, or leave it out.',
+        ),
+      ),
+    ),
   }),
   Schema.Struct({
     kind: Schema.Literal('Group').annotate({ description: 'A group of callers.' }),

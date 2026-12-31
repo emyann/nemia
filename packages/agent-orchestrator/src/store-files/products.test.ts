@@ -9,11 +9,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { Effect, Exit, Scope } from 'effect';
+import { Effect } from 'effect';
+import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
-import { aStore, ID, runOf, stepAt, storeOf, type Store } from '../../test/products-stage.ts';
+import { aStore, ID, openedAt, runOf, stepAt, storeOf, type Store } from '../../test/products-stage.ts';
+import { plantedAt, straysFound, sweptOn } from '../../test/strays-stage.ts';
 import type { ProductEvent, ProductPlace } from '../../contracts/product-state.contract.ts';
-import { keyspaceFile, keyspaceIn, memoryKeyspace, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { keyspaceFile, memoryKeyspace, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { runPut } from '../runs/rows.store.ts';
 import { productMove } from './products.ts';
 import { RUNS_A_PASS } from './products.verb.ts';
@@ -254,15 +256,7 @@ describe('the runs of a pass', () => {
   test('a run that was over before the rows is filled by the same pass: its files, an empty folder said empty, a named file gone lost', async () => {
     const home = scratch('wf-products-old-');
     const file = keyspaceFile(home);
-    const opened = async <A>(use: (s: Store) => Promise<A>) => {
-      const scope = Scope.makeUnsafe();
-      try {
-        return await use(storeOf(await run(keyspaceIn(file, scope)), home));
-      } finally {
-        await run(Scope.close(scope, Exit.void));
-      }
-    };
-    await opened(async (s) => {
+    await openedAt(home, async (s) => {
       await run(s.door.runs.create(runOf({ make: stepAt('make', true), idle: stepAt('idle', false) })));
       s.left('make', { a: '1' });
       s.closed('make', ['a', 'gone.png']);
@@ -271,13 +265,16 @@ describe('the runs of a pass', () => {
     });
     const db = new DatabaseSync(file);
     try {
-      db.exec(`DROP INDEX runs_products_due_index; ALTER TABLE runs DROP COLUMN products_seen; DROP TABLE products; DROP TABLE product_folders;
+      db.exec(`DROP INDEX runs_products_due_index; ALTER TABLE runs DROP COLUMN products_seen; DROP TABLE products; DROP TABLE product_folders; DROP TABLE run_folders; DROP TABLE rebuild_owed; DROP TABLE strays; DROP TABLE retention; ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before;
         DELETE FROM effect_sql_migrations WHERE migration_id > 26`);
     } finally {
       db.close();
     }
-    await opened(async (s) => {
-      assert.deepEqual(await s.rows(), {}, 'not listed yet');
+    await openedAt(home, async (s) => {
+      const kept = [path.join(s.folder('make'), 'a'), plantedAt(s, `worktrees/${ID}/make/b.md`)];
+      for (const day of [0, 8]) await sweptOn(s, testEngine(), day);
+      assert.deepEqual([await s.rows(), await straysFound(s)], [{}, []], 'not listed yet, and no sweep judges it');
+      assert.ok(kept.every((at) => fs.existsSync(at)));
       assert.equal(await s.pass(), 1);
       assert.deepEqual(await s.rows(), { idle: {}, make: { a: 'kept', 'gone.png': 'lost' } });
     });

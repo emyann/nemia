@@ -25,7 +25,7 @@ import { Effect } from 'effect';
 import { runGiven, runOver } from './placed.ts';
 import type { StoreRoot as StoreRootNeeded } from '../src/config/root.store.ts';
 import { startRun, tickRun, runWith as runEngine, gitPlaceLayer, StoreRoot, readInbox as readInboxVerb } from '../src/runner.ts';
-import { builtinGitPlace } from '../src/place/builtin.store.ts';
+import { builtinGitPlace } from '../src/place/builtin.verb.ts';
 import { main } from '../src/cli/main.ts';
 
 const ROOT = scratch('wf-queue-');
@@ -165,13 +165,12 @@ const oneStep = (() => {
  * `nemia start`, for real, of a one-step run over a repository of its own unless given one — created at `createdAt`, written over the
  * record as the test's to say.
  */
-const started = async (brief: string, createdAt: string, opts: { isolate?: boolean; after?: string[]; repo?: string } = {}) => {
+const started = async (brief: string, createdAt: string, opts: { after?: string[]; repo?: string } = {}) => {
   const run = await runPlaced(
     startRun({
       brief,
       repo: opts.repo ?? aRepo(),
       workflowDir: oneStep,
-      isolate: opts.isolate ?? false,
       ...(opts.after ? { after: opts.after } : {}),
     }),
   );

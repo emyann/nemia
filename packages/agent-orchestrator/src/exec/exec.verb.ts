@@ -4,20 +4,22 @@
  * it, and a program of the run's factory, which runs on the host with one and so must not run a branch's code itself. Its output is
  * followed as it grows, then its end; a caller that goes has it stopped, and one that bounds how long it may wait to start is told what it
  * waited for once that is out. It is admitted ahead of every session that has not started (`EXEC_PRIORITY`), by what a check asks unless it
- * names its own amount, and may start in the memory lent to the checks. A verb: it asks the run's place, and files and reads through the
- * engine.
+ * names its own amount, and may start in the memory lent to the checks. A person may give it a key of a Secret of the run's factory as a
+ * variable (`env`), and a program one its own definition names now, which a person approved it to hold: the task names the key alone, and
+ * the value is asked at its start. A verb: it asks the run's place, and files and reads through the engine.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { memoryBytesOf, memoryQuantityRefusal } from 'agent-runtime/vocabulary';
 import { Clock, Effect, Option, Schema, Semaphore, Stream } from 'effect';
-import type { ExecEnded, ExecStreamName } from 'objects';
-import type { ExecRefusal } from '../../contracts/exec-refusal.contract.ts';
+import { SecretValueFrom, type ExecEnded, type ExecStreamName } from 'objects';
+import type { ExecNames, ExecRefusal } from '../../contracts/exec-refusal.contract.ts';
 import { CHECK_DEADLINE_SECONDS, CHECK_NICENESS } from '../check/index.ts';
 import { checkMounts, commandMount } from '../check/check-mounts/check-mounts.ts';
 import { CallerGiven } from '../caller/caller.model.ts';
 import { setting } from '../config/config.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { besideMounts } from '../filed/beside/beside.ts';
 import { admissionWords, type HeldBack } from '../list/list.ts';
 import { ENGINE_MOVED, writesPublished } from '../pace/pace.store.ts';
@@ -34,10 +36,17 @@ import { EXEC_PRIORITY } from '../status/status.ts';
 import { stopAsked } from '../tick/held.verb.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import { isInstallTask } from '../workspace/index.ts';
-import { cacheEnv } from '../workspace/install.verb.ts';
+import type { SecretKey, SecretUse } from '../../contracts/secret-awaited.contract.ts';
+import { awaitedUses, secretEnvOf, secretsNamed, type SecretVariable } from '../secret/index.ts';
+import { SecretDoor } from '../secret/secret.store.ts';
+import { cacheEnv, COMMAND_BESIDE, variableWhy } from '../variables/variable.ts';
 import { execEnd, execNext, execReaches, execRefusal, execTaskId, isExecTask, sameTree } from './exec.ts';
+import { awaitedKeyFixes } from '../fixes/index.ts';
 
-/** What a command takes: the run, its line, the folder it runs in, how long it may run and wait to start, what it asks, and who asks. */
+/**
+ * What a command takes: the run, its line, the folder it runs in, how long it may run and wait to start, what it asks of the machine, the
+ * keys of Secrets it is given, by variable, and who asks.
+ */
 export const ExecInput = Schema.Struct({
   runId: Schema.String,
   command: Schema.String,
@@ -45,6 +54,7 @@ export const ExecInput = Schema.Struct({
   timeoutSeconds: Schema.optionalKey(Schema.Finite),
   startTimeoutSeconds: Schema.optionalKey(Schema.Finite),
   memoryRequest: Schema.optionalKey(Schema.String),
+  env: Schema.optionalKey(Schema.Record(Schema.String, SecretValueFrom)),
   caller: CallerGiven,
 });
 export type ExecInput = typeof ExecInput.Type;
@@ -75,6 +85,20 @@ const resolved = (p: string) => {
   }
 };
 
+/** What a system says of a write to a folder mounted to read. */
+const READ_ONLY = /read-only file system/i;
+
+/** Whether `dir` is the checkout of the run's repository, or a folder of it. */
+const inCheckout = (run: Run, dir: string) => {
+  if (!isRepositoryRun(run)) return false;
+  const repo = resolved(run.repo);
+  return dir === repo || dir.startsWith(`${repo}${path.sep}`);
+};
+
+/** What a line in the checkout is told after its own words, where a write was refused it: its repository's history is only read there. */
+const HISTORY_IS_READ =
+  "\nnemia exec: in the repository's own checkout a command writes the files and only reads the repository's history. One that commits runs in a worktree: name it with --workdir <folder>.\n";
+
 /** Whether the run reaches `dir` (`execReaches`), its repository asked of the run's place. */
 const reaches = Effect.fnUntraced(function* (home: string, run: Run, dir: string) {
   if (!isRepositoryRun(run) || !fs.existsSync(dir)) return false;
@@ -91,18 +115,30 @@ const reaches = Effect.fnUntraced(function* (home: string, run: Run, dir: string
   });
 });
 
-/** The refusal `refused` of a command asked in `dir` of the run, with what to do next. */
-const refusalOf = (refused: ExecRefusal, run: Run, dir: string) => {
+/** The refusal `refused` of a command asked in `dir` of the run, `awaited` the keys it names with no value, with what to do next. */
+const refusalOf = (refused: ExecRefusal, run: Run, dir: string, names: ExecNames, awaited: readonly SecretKey[]) => {
   const at = { kind: 'Run', name: run.id } as const;
   if (refused === 'NotAllowed')
     return new Forbidden({
       details: { ...at, causes: [{ reason: 'NotAllowed' }] },
-      message: `Only a person, or a program of the factory ${runNamespace(run.factory)} whose role allows it, runs a command in ${run.id}: a session runs its own in its workspace.`,
+      message:
+        names === 'others'
+          ? `A command is given a Secret by a person, or by a program of the factory ${runNamespace(run.factory)} whose own definition names that key: name the key in the program's env:, in programs/<name>/program.yaml, ask in ${run.id} without --secret, or have a person ask it.`
+          : `Only a person, or a program of the factory ${runNamespace(run.factory)} whose role allows it, runs a command in ${run.id}: a session runs its own in its workspace.`,
     });
   if (refused === 'OutsideRun')
     return new Invalid({
       details: { ...at, causes: [{ reason: 'OutsideRun', field: 'workdir' }] },
       message: `${dir} is no folder of ${run.id}: name its repository's checkout, one of its own worktrees (nemia get runs/${run.id} lists them), or one cut elsewhere of its repository, with --workdir <folder>.`,
+    });
+  if (refused === 'SecretAwaited')
+    return new Conflict({
+      details: {
+        ...at,
+        causes: [{ reason: 'SecretAwaited', field: 'env' }],
+        remedies: awaitedKeyFixes(runNamespace(run.factory), awaited),
+      },
+      message: `No value is set for what the command names: ${awaited.map(({ name, key }) => `${name}/${key}`).join(', ')}. Set it, then ask again.`,
     });
   if (refused === 'Busy')
     return new Conflict({
@@ -125,6 +161,26 @@ export const execTasks = Effect.fnUntraced(function* (e: Engine, id: string) {
   }
 });
 
+/** Those of the keys `named` of the factory's Secrets that have no value; nothing is read where none is named. */
+const keysAwaited = Effect.fnUntraced(function* (factory: string, named: readonly SecretVariable[]) {
+  if (named.length === 0) return [];
+  const uses = named.map(({ name, key, as }) => ({ name, key, by: { kind: 'Step', name: 'exec', as } }) satisfies SecretUse);
+  return awaitedUses(yield* (yield* SecretDoor).secrets.keys(factory), uses) satisfies readonly SecretKey[];
+});
+
+/**
+ * Whose the keys `named` are: none is named, the program that asks names each in its definition as its factory holds it now, or some
+ * other. A program that acts for no factory of its own, or that its factory no longer declares, names none.
+ */
+const namesOf = Effect.fnUntraced(function* (caller: ExecInput['caller'], named: readonly SecretVariable[]) {
+  if (named.length === 0) return 'nothing' satisfies ExecNames;
+  if (caller.kind === 'user' || caller.holds !== 'program' || caller.factory === null) return 'others' satisfies ExecNames;
+  const programs = (yield* factoryOrNone(caller.factory))?.programs ?? {};
+  const own = Object.hasOwn(programs, caller.agent) ? secretsNamed(programs[caller.agent]?.env) : [];
+  const all = named.every((one) => own.some((held) => held.name === one.name && held.key === one.key));
+  return (all ? 'itsOwn' : 'others') satisfies ExecNames;
+});
+
 /** The command filed as the run's next one, once nothing refuses it, the engine woken: its task's id, asking `memory` of the machine. */
 const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memory: string) {
   const home = yield* StoreRoot;
@@ -132,14 +188,19 @@ const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memor
   const { caller } = given;
   const dir = resolved(given.workdir ?? run.workspace);
   const { views } = yield* asked('unfinished', e.unfinished());
+  const named = secretsNamed(given.env);
+  const names = yield* namesOf(caller, named);
+  const awaited = caller.kind === 'user' || names === 'itsOwn' ? yield* keysAwaited(runNamespace(run.factory), named) : [];
   const refused = execRefusal({
     asker: caller.kind === 'user' ? 'person' : caller.holds === 'program' ? 'program' : 'other',
     ownFactory: caller.kind === 'agent' && caller.factory === runNamespace(run.factory),
     reached: yield* reaches(home, run, dir),
     busy: views.some((v) => (isExecTask(v.id) || isInstallTask(v.id)) && !v.state.settled && sameTree(resolved(v.state.cwd ?? ''), dir)),
     paused: pauseStands(home),
+    names,
+    awaited: awaited.length > 0,
   });
-  if (refused !== null) return yield* Effect.fail(refusalOf(refused, run, dir));
+  if (refused !== null) return yield* Effect.fail(refusalOf(refused, run, dir, names, awaited));
   const notes: string[] = [];
   const beside = yield* besideHeard({ run, notes }, { name: 'exec' }, dir);
   if (!beside)
@@ -181,6 +242,7 @@ const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memor
           WF_LABELS: JSON.stringify(run.labels ?? {}),
           ...cacheEnv(cache),
         },
+        ...(named.length > 0 && { secretEnv: secretEnvOf(runNamespace(run.factory), given.env).secretEnv }),
         niceness: CHECK_NICENESS,
         mounts,
       },
@@ -219,9 +281,10 @@ const stopped = Effect.fnUntraced(function* (e: Engine, id: string) {
 
 /**
  * The command `id`, filed at `filedAt`, followed from its first byte to its end (`execNext`): taken back where it has not started in
- * `startWithinMs`, null for no bound, and stopped where its reader goes before its end.
+ * `startWithinMs`, null for no bound, and stopped where its reader goes before its end. One in the repository's own `checkout` that failed
+ * on a write refused it is told where a command that commits runs (`HISTORY_IS_READ`).
  */
-const followed = (id: string, everyMs: number, filedAt: number, startWithinMs: number | null) =>
+const followed = (id: string, everyMs: number, filedAt: number, startWithinMs: number | null, checkout: boolean) =>
   Stream.paginate({ stdout: 0, stderr: 0, at: 0, first: true, givenUp: false, wait: undefined }, (sent: Sent) =>
     Effect.gen(function* () {
       if (!sent.first) yield* Effect.sleep(everyMs);
@@ -248,7 +311,9 @@ const followed = (id: string, everyMs: number, filedAt: number, startWithinMs: n
       ).filter((piece) => piece.text !== '');
       if (next === 'ended' || next === 'notAdmitted') {
         const end = next === 'ended' ? execEnd(state.attempts.at(-1)) : notAdmitted(wait);
-        return [[...pieces, { kind: 'ended', end }], Option.none<Sent>()] as const;
+        const told: readonly ExecFollowed[] =
+          checkout && end.exitCode !== 0 && READ_ONLY.test(stderr) ? [{ kind: 'output', stream: 'stderr', text: HISTORY_IS_READ }] : [];
+        return [[...pieces, ...told, { kind: 'ended', end }], Option.none<Sent>()] as const;
       }
       const quiet = pieces.length === 0 && now - sent.at >= QUIET_MS;
       const said: readonly ExecFollowed[] = quiet ? [{ kind: 'output', stream: 'stdout', text: '' }] : pieces;
@@ -275,6 +340,10 @@ const misgiven = (given: ExecInput, limit: string | undefined) => {
   if (!isTime(given.timeoutSeconds)) return { field: 'timeoutSeconds', takes: 'takes a whole number of seconds from 1 with --timeout' };
   if (!isTime(given.startTimeoutSeconds))
     return { field: 'startTimeoutSeconds', takes: 'takes a whole number of seconds from 1 with --start-timeout' };
+  for (const [name, value] of Object.entries(given.env ?? {})) {
+    const refused = variableWhy(name, value, COMMAND_BESIDE);
+    if (refused !== undefined) return { field: `env.${name}`, takes: `is given --secret ${name}, which ${refused.replace(/\.$/, '')}` };
+  }
   if (given.memoryRequest === undefined) return undefined;
   const why = memoryQuantityRefusal(given.memoryRequest);
   if (why !== undefined)
@@ -288,7 +357,8 @@ const misgiven = (given: ExecInput, limit: string | undefined) => {
 
 /**
  * One command run in a folder of a run, walled, and followed: refused before anything is filed for a run that is not there (`NotFound`), a
- * line with no word, a time that is no whole number of seconds from 1 or a memory request that does not read or is above the daemon's limit
+ * line with no word, a variable no command is given, a time that is no whole number of seconds from 1 or a memory request that does not
+ * read or is above the daemon's limit
  * (`Invalid`), and for what `execRefusal` says; else its output and then its end, as a stream whose reader's going stops the command.
  * @param given The run, the line, where, how long it may run and wait to start, what it asks of the machine, and who asks.
  * @param everyMs How long to wait between two reads of its output, in ms, `FOLLOW_MS` when absent.
@@ -314,5 +384,6 @@ export const execIn = Effect.fn('execIn')(function* (given: ExecInput, everyMs: 
   const memory = given.memoryRequest ?? (yield* setting('checkMemoryRequest'));
   const id = yield* FILING.withPermits(1)(execFiled(given, run, memory));
   const within = given.startTimeoutSeconds;
-  return followed(id, everyMs, yield* Clock.currentTimeMillis, within === undefined ? null : within * 1000);
+  const checkout = inCheckout(run, resolved(given.workdir ?? run.workspace));
+  return followed(id, everyMs, yield* Clock.currentTimeMillis, within === undefined ? null : within * 1000, checkout);
 });

@@ -16,9 +16,18 @@ const typedKey = (args: Args) => ({
   key: textArg(args, 'key') ?? '',
 });
 
-/** What names `key` of `secret`, said as each server and the variable it is given as; '' where nothing does. */
+/** What names `key` of `secret`, said as each server, step, check or program and the variable it is given as; '' where nothing does. */
 const usersOf = (secret: Secret, key: string) =>
   (secret.status.keys.find((one) => one.key === key)?.usedBy ?? []).map(({ name, as }) => `${name} as ${as}`).join(', ');
+
+/** For each program `key` of `secret` is given to, the command that starts it again: one that runs holds the value it started with. */
+const restartsOf = (secret: Secret, key: string) => {
+  const programs = (secret.status.keys.find((one) => one.key === key)?.usedBy ?? []).filter(({ kind }) => kind === 'Program');
+  return [...new Set(programs.map(({ name }) => name))].map(
+    (name) =>
+      `the program ${name} takes it when it starts: nemia programs restart ${secret.metadata.namespace} ${name}, where it runs already`,
+  );
+};
 
 /** The value stdin holds, one trailing line break left out; refused at a terminal, where it would be shown as it is typed. */
 const valueGiven = ({ namespace, name, key }: ReturnType<typeof typedKey>) => {
@@ -44,7 +53,10 @@ export async function factorySecretSet(args: Args) {
   const value = valueGiven(params);
   const secret = await asked(FACTORY_SECRET_SET_WORDS.name, (c) => c.secrets.setKey({ params, query: {}, payload: { value } }));
   const users = usersOf(secret, params.key);
-  said([`${params.name}/${params.key} of ${params.namespace} is set${users === '' ? '' : `, given to ${users}`}`]);
+  said([
+    `${params.name}/${params.key} of ${params.namespace} is set${users === '' ? '' : `, given to ${users}`}`,
+    ...restartsOf(secret, params.key),
+  ]);
   return 0;
 }
 

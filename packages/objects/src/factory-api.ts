@@ -60,6 +60,7 @@ import {
 } from './api-params.ts';
 import { dryRunQuery, Forbidden, InternalError, listQuery, objectErrors, ReadFailed } from './api-errors.ts';
 import { RepositoryCommits, RepositoryFile, RepositoryFiles, RepositoryLines, RepositoryMatches } from './repository.ts';
+import { FactoryRetention, FactoryRetentionSet } from './retention.ts';
 import { UngrantedRow } from './ungranted.ts';
 import { ACCESS_MODES, FACTORY_INCLUDES } from './words.ts';
 
@@ -129,7 +130,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
       include: Schema.optionalKey(
         Schema.Literals(FACTORY_INCLUDES).annotate({
           description:
-            'A part the read answers beside the factory: settings, each setting it declares and what reads it, in status.settings.',
+            'A part the read answers beside the factory: settings, each setting it declares and what reads it, in status.settings; or storage, what its runs hold on the disk, in status.storage.',
         }),
       ),
     },
@@ -137,7 +138,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Reads one factory by its name: its repositories, workflows, places, settings and status. With ?include=settings its status.settings holds each setting it declares with its type, its default, the value it holds and what of the factory reads it, and the files whose settings could not be read; a change is a proposal of the Factory naming that setting alone, at the version answered. Answers the Factory.',
+    'Reads one factory by its name: its repositories, workflows, places, settings and status. With ?include=settings its status.settings holds each setting it declares with its type, its default, the value it holds and what of the factory reads it, and the files whose settings could not be read; a change is a proposal of the Factory naming that setting alone, at the version answered. With ?include=storage its status.storage holds what its runs hold on the disk, summed, and the largest of them. Answers the Factory.',
   ),
   HttpApiEndpoint.put('put', '/api/factories/:name', {
     params: factoryParams,
@@ -158,6 +159,16 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   }).annotate(
     OpenApi.Description,
     "Switches a factory's access mode, record or refuse, which only the person writes. At refuse a call from a session, a command node or a program that no role grants is answered 403 (Forbidden, reason ungranted) and kept in the Ungranted records; at record it is answered as it always was and kept. Answers FactoryAccess: the mode and, from the Ungranted records, each kind of call that would now be refused, by agent, step or program. With ?dryRun=All nothing is written. The switch warns and never blocks. A factory the store does not list is NotFound, naming nemia get factories.",
+  ),
+  HttpApiEndpoint.put('setRetention', '/api/factories/:name/retention', {
+    params: factoryParams,
+    query: { dryRun: dryRunQuery },
+    payload: FactoryRetentionSet,
+    success: FactoryRetention,
+    error: [...objectErrors, Forbidden],
+  }).annotate(
+    OpenApi.Description,
+    'Sets how many days the finished runs of a factory keep their work folders or worktrees, by how they ended, and their transcripts: a whole number from 0, never, or server to follow the server; a clock left out stays as it is. Answers FactoryRetention: the days that hold with who set each, and how many runs, and their bytes, are past them already. With ?dryRun=All nothing is written. Only the admin role grants it (Forbidden), since what is past its days is removed for good. A factory the store does not list is NotFound.',
   ),
   HttpApiEndpoint.get('words', '/api/factories/:name/words', {
     params: factoryParams,
@@ -211,7 +222,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read, and made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
+    "Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read. It, and any template that brings a role that sets the factory's Secrets, is made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
   ),
   HttpApiEndpoint.get('export', '/api/factories/:name/export', {
     params: factoryParams,
@@ -293,10 +304,10 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     payload: FactoryAdoptWrite,
     query: { dryRun: dryRunQuery },
     success: [FactoryAdopted, FactoryAdoptPlan],
-    error: objectErrors,
+    error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    'Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan and its digest, a read.',
+    "Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan, what the template installs and its digest, a read. A takeover whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).",
   ),
   HttpApiEndpoint.post('upgrade', '/api/factories/:factory/upgrade', {
     params: factoryOwnParams,
@@ -345,7 +356,7 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Records an MCP server in the person's library, whole, its headers kept masked; a factory gets it once it adds it. With ?dryRun=All every check runs and nothing is written: the answer is the McpServer as it would read, or the same refusal.",
+    "Records an MCP server in the person's library, whole, each header in plain text or named by a key of a Secret, which each factory that adds it holds a value of; a factory gets it once it adds it. With ?dryRun=All every check runs and nothing is written: the answer is the McpServer as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('deleteLibrary', '/api/mcpservers/:name', {
     params: libraryParams,
@@ -362,7 +373,7 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Lists a factory's MCP servers in its namespace, a page at a time, each header's value masked, and a local one with where its install stands; ?labelSelector= keeps those whose labels match. Answers an McpServerList, or the same page as a Table where the request asks for one.",
+    "Lists a factory's MCP servers in its namespace, a page at a time, each header as recorded, plain text or the key of a Secret it names, and a local one with where its install stands; ?labelSelector= keeps those whose labels match. Answers an McpServerList, or the same page as a Table where the request asks for one.",
   ),
   HttpApiEndpoint.get('get', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
@@ -370,7 +381,7 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Reads one of a factory's MCP servers by its name, each header's value masked. Answers the McpServer, or its PartialObjectMetadata, read from the record without asking the harness for its state, where the request's Accept asks for it.",
+    "Reads one of a factory's MCP servers by its name, each header as recorded, plain text or the key of a Secret it names. Answers the McpServer, or its PartialObjectMetadata, read from the record without asking the harness for its state, where the request's Accept asks for it.",
   ),
   HttpApiEndpoint.put('put', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
@@ -380,7 +391,7 @@ export class McpServersGroup extends HttpApiGroup.make('mcpservers').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Records an MCP server in a factory under the name in the path: a remote one by its url, a header sent as the mask keeping the value stored, or a local one by its package at an exact version, which Nemia then installs once on this machine. Answers the McpServer as it reads after, with the file written and the address or the package it replaced. With ?dryRun=All nothing is written and the harness is not asked: it runs every check the write runs and answers the McpServer as the write would leave it, its state not read.',
+    'Records an MCP server in a factory under the name in the path: a remote one by its url, each header plain text or a key of a Secret (an Authorization only a key), or a local one by its package at an exact version, which Nemia then installs once on this machine. Answers the McpServer as it reads after, with the file written and the address or the package it replaced. With ?dryRun=All nothing is written and the harness is not asked: it runs every check the write runs and answers the McpServer as the write would leave it, its state not read.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/mcpservers/:name', {
     params: cardParams,
@@ -834,5 +845,13 @@ export class ProgramsGroup extends HttpApiGroup.make('programs').add(
   }).annotate(
     OpenApi.Description,
     "Reads what one of a factory's programs printed, its standard output and error as one, a page at a time: the last lines of its latest start where no place is named, those before or after a position a page gave, or the last lines of an earlier start. A read takes at most 256 KiB, so a page of long lines holds fewer than it asked. The latest output is kept, a few MiB of each of the last five starts, and older output is deleted: a read of a place whose lines are gone answers the first ones kept, and gone says so. Answers ProgramLog. Invalid for a position given before the program's declaration or its factory changed, since what it printed until then is not kept.",
+  ),
+  HttpApiEndpoint.post('restart', '/api/namespaces/:namespace/programs/:name/restart', {
+    params: cardParams,
+    success: Program,
+    error: [...objectErrors, Forbidden],
+  }).annotate(
+    OpenApi.Description,
+    "Starts one of a factory's programs again: its process is asked to stop, and the daemon starts another within seconds of its end, with the values its Secrets hold then; one that is down is started too. What the earlier starts printed is no longer kept. A program that is to start already, or that waits, is left as it is. Answers the Program, whose status says where it stands. Conflict (reason SecretAwaited) where the program runs and a key of a Secret it names has no value, since it would stop and not start: it goes on running, and the remedy sets the key. Forbidden (reason Ungranted) for a program factories share, where the caller has no role over every factory: one process serves them all.",
   ),
 ) {}

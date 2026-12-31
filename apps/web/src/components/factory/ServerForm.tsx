@@ -2,12 +2,10 @@
  * The form that records an MCP server for a factory: remote, by its address, or local, by its package at an exact version. A press on
  * the other kind slides its fields in along the choice, and keeps what was typed of both.
  *
- * The api refuses an `Authorization` header in its own words: nothing a person types enters the record, and a server's own sign-in is the
- * road for a credential. **A header's value is never shown**: a recorded server loaded back carries the mask (`HEADER_MASK`), which sent
- * back unchanged keeps the value the record holds.
+ * The api refuses an `Authorization` header in plain text, in its own words: a credential is a key of a Secret the header names
+ * (`EnvFields`), or the server's own sign-in.
  */
-import { useState, type ReactNode } from 'react';
-import { HEADER_MASK } from 'objects';
+import { useState } from 'react';
 import { Body, Button } from 'ui/ds';
 import { Choice, ChoiceGroup, Refusal } from 'ui/parts';
 import { Form, FormField, FormFields, SlideAlong } from '@/components/look';
@@ -15,36 +13,25 @@ import type { BuiltinServer, McpServerWrite } from '@/lib/api/factories';
 import {
   draftOf,
   EMPTY_DRAFT,
-  envOf,
   SERVER_KINDS,
   transportOf,
   writeOf,
-  type SecretDraft,
+  type EnvDraft,
   type ServerDraft,
   type ServerKind,
 } from '@/lib/serverDraft';
+import { EnvFields, Note, Typed } from './EnvFields';
 
 /** How the form writes one field of its draft: the same handler for each, by the field's key. */
 type Fills = {
   draft: ServerDraft;
-  set: (key: Exclude<keyof ServerDraft, 'kind' | 'secrets'>) => (value: string) => void;
-  setSecrets: (secrets: readonly SecretDraft[]) => void;
+  set: (key: Exclude<keyof ServerDraft, 'kind' | 'headers' | keyof EnvDraft>) => (value: string) => void;
+  setEnv: (env: EnvDraft) => void;
+  setHeaders: (headers: EnvDraft) => void;
 };
 
-/** A word to be typed as it is. */
-const Typed = ({ children }: { children: ReactNode }) => (
-  <Body size="small" component="span" className="font-mono">
-    {children}
-  </Body>
-);
-
-/** A field's note, in the failure's ink while what is typed is none it takes. */
-const Note = ({ known, children }: { known: boolean; children: ReactNode }) => (
-  <span className={known ? undefined : 'text-failure'}>{children}</span>
-);
-
-/** A remote server's fields: its address and transport, its headers, and the OAuth client it signs in as. No secret. */
-function RemoteFields({ draft, set }: Fills) {
+/** A remote server's fields: its address and transport, its headers, and the OAuth client it signs in as. */
+function RemoteFields({ draft, set, setHeaders }: Fills) {
   return (
     <>
       <FormField label="Address" name="url" value={draft.url} onChange={set('url')} placeholder="https://api.githubcopilot.com/mcp/" />
@@ -56,18 +43,7 @@ function RemoteFields({ draft, set }: Fills) {
         placeholder="http"
         hint={<Note known={transportOf(draft) !== null}>http or sse.</Note>}
       />
-      <FormField
-        label="Headers"
-        name="header"
-        value={draft.header}
-        onChange={set('header')}
-        placeholder="X-MCP-Toolsets=actions,repos"
-        hint={
-          <span data-server-header-note>
-            <Typed>name=value</Typed>, separated by commas. <Typed>{HEADER_MASK}</Typed> keeps the recorded value.
-          </span>
-        }
-      />
+      <EnvFields given="header" draft={draft.headers} onDraft={setHeaders} />
       <FormField
         label="OAuth client id"
         name="clientId"
@@ -81,39 +57,8 @@ function RemoteFields({ draft, set }: Fills) {
   );
 }
 
-/** The variables given from a Secret, a row each: the variable, the Secret and the key. */
-function SecretFields({ draft: { secrets }, setSecrets }: Pick<Fills, 'draft' | 'setSecrets'>) {
-  const at = (row: number, part: Partial<SecretDraft>) => setSecrets(secrets.map((one, i) => (i === row ? { ...one, ...part } : one)));
-  return (
-    <div role="group" aria-label="Secrets" data-server-secrets className="col-span-full @container flex min-w-0 flex-col gap-3">
-      {secrets.map((one, i) => (
-        <div key={i} className="grid min-w-0 grid-cols-1 items-start gap-3 @md:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
-          <FormField label="Variable" name={`secret-as-${i}`} value={one.as} onChange={(as) => at(i, { as })} placeholder="TOKEN" />
-          <FormField label="Secret" name={`secret-name-${i}`} value={one.name} onChange={(name) => at(i, { name })} placeholder="github" />
-          <FormField label="Key" name={`secret-key-${i}`} value={one.key} onChange={(key) => at(i, { key })} placeholder="token" />
-          <span className="@md:self-center">
-            <Button
-              variant="outlined"
-              size="xsmall"
-              aria-label={`Remove ${one.as || 'variable'}`}
-              onPress={() => setSecrets(secrets.filter((_, row) => row !== i))}
-            >
-              Remove
-            </Button>
-          </span>
-        </div>
-      ))}
-      <span>
-        <Button variant="outlined" size="xsmall" onPress={() => setSecrets([...secrets, { as: '', name: '', key: '' }])}>
-          Use a secret
-        </Button>
-      </span>
-    </div>
-  );
-}
-
 /** A local server's fields: its package and version, the program it starts, its arguments, its environment and its secrets. */
-function LocalFields({ draft, set, setSecrets }: Fills) {
+function LocalFields({ draft, set, setEnv }: Fills) {
   return (
     <>
       <FormField
@@ -151,19 +96,7 @@ function LocalFields({ draft, set, setSecrets }: Fills) {
           </>
         }
       />
-      <FormField
-        label="Environment"
-        name="env"
-        area="medium"
-        value={draft.env}
-        onChange={set('env')}
-        hint={
-          <Note known={envOf(draft) !== null}>
-            One <Typed>NAME=value</Typed> a line. To give a secret, name one.
-          </Note>
-        }
-      />
-      <SecretFields draft={draft} setSecrets={setSecrets} />
+      <EnvFields draft={draft} onDraft={setEnv} />
     </>
   );
 }
@@ -222,7 +155,8 @@ export function ServerForm({
 }) {
   const [draft, setDraft] = useState<ServerDraft>(EMPTY_DRAFT);
   const set: Fills['set'] = (key) => (value) => setDraft((was) => ({ ...was, [key]: value }));
-  const setSecrets: Fills['setSecrets'] = (secrets) => setDraft((was) => ({ ...was, secrets }));
+  const setEnv: Fills['setEnv'] = ({ env, secrets }) => setDraft((was) => ({ ...was, env, secrets }));
+  const setHeaders: Fills['setHeaders'] = (headers) => setDraft((was) => ({ ...was, headers }));
   const body = writeOf(draft);
   const name = draft.name.trim();
   const held = pending || body === null || name === '';
@@ -253,7 +187,7 @@ export function ServerForm({
         />
         <SlideAlong at={draft.kind} strip={SERVER_KINDS}>
           <FormFields>
-            <Fields draft={draft} set={set} setSecrets={setSecrets} />
+            <Fields draft={draft} set={set} setEnv={setEnv} setHeaders={setHeaders} />
           </FormFields>
         </SlideAlong>
       </FormFields>

@@ -1,0 +1,95 @@
+/**
+ * What a run and a factory hold on the disk, off the rows the store keeps (`Storage`): the files their steps left, the folders their work
+ * left behind, and what a person handed them, each apart. And what a folder step left in its work folder when it signed off (`WorkLeft`),
+ * with the one line that warns of it (`workLeftWords`).
+ */
+import { Schema } from 'effect';
+import { Retention } from './retention.ts';
+
+/** Folders and what they hold: how many, their bytes, and how many have no size yet. */
+const FoldersHeld = Schema.Struct({
+  count: Schema.Finite.annotate({ description: 'How many folders there are.' }),
+  size: Schema.Finite.annotate({
+    description:
+      'The bytes of those that were measured, summed: a transcript by the disk it takes, any other folder by the sizes of its files.',
+  }),
+  unmeasured: Schema.Finite.annotate({
+    description: 'How many of them have no size yet, and are in no byte: a folder is measured once its run is at rest.',
+  }),
+});
+
+const ofStorage = {
+  products: Schema.Struct({
+    count: Schema.Finite.annotate({ description: 'How many files there are.' }),
+    size: Schema.Finite.annotate({ description: 'Their bytes, summed.' }),
+  }).annotate({ description: 'The files steps left in their files folders, those kept.' }),
+  byproducts: FoldersHeld.annotate({
+    description:
+      "The folders the work left behind: steps' work folders, worktrees and the dependencies installed in them, the run's cache and home, sessions' transcripts, and the checks' logs and closeouts.",
+  }),
+  uploads: FoldersHeld.annotate({ description: 'The folders of what a person handed the run as it started.' }),
+};
+
+/** What a run holds on the disk. The runtime's own files, its journals and its sessions' output, are in none of the sums. */
+export const Storage = Schema.Struct(ofStorage).annotate({ identifier: 'Storage' });
+export type Storage = typeof Storage.Type;
+
+/** What the runs of a factory hold on the disk together, and those that hold the most. */
+export const FactoryStorage = Schema.Struct({
+  ...ofStorage,
+  largest: Schema.Array(
+    Schema.Struct({
+      run: Schema.String.annotate({ description: 'The run, by its name.' }),
+      size: Schema.Finite.annotate({ description: 'The bytes of its files and folders, summed.' }),
+    }),
+  ).annotate({ description: 'The runs that hold the most, the largest first, at most five.' }),
+  retention: Retention,
+}).annotate({ identifier: 'FactoryStorage' });
+export type FactoryStorage = typeof FactoryStorage.Type;
+
+/** The work folder of a folder run, once it was removed. */
+export const WorkGone = Schema.Struct({
+  at: Schema.String.annotate({ description: 'When it was removed, an ISO 8601 time.' }),
+  bytes: Schema.Finite.annotate({ description: 'The bytes it held.' }),
+}).annotate({ description: 'The work folder of a folder run, removed once its days were over; absent on any other.' });
+
+/** What a folder step left in its work folder as it signed off: the files neither copied in by the run nor kept in its files folder. */
+export const WorkLeft = Schema.Struct({
+  files: Schema.Finite.annotate({ description: 'How many files.' }),
+  size: Schema.Finite.annotate({ description: 'Their bytes, summed.' }),
+  goesAt: Schema.optionalKey(
+    Schema.String.annotate({ description: 'When the work folder goes, with them, an ISO 8601 time; absent where it has no date yet.' }),
+  ),
+}).annotate({ identifier: 'WorkLeft' });
+export type WorkLeft = typeof WorkLeft.Type;
+
+/**
+ * Bytes as a person reads them.
+ * @param bytes How many.
+ */
+export const bytesWords = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
+  return bytes < 1024 ** 3 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+};
+
+/**
+ * The line that warns of what a step left in its work folder.
+ * @param goes The day the folder goes as its reader says it, or undefined where it has no date.
+ */
+export const workLeftWords = ({ files, size }: Pick<WorkLeft, 'files' | 'size'>, goes?: string) =>
+  `${files} file${files === 1 ? '' : 's'} left in its work folder · ${bytesWords(size)}${goes === undefined ? '' : ` · goes ${goes}`}`;
+
+/**
+ * What folders come to as a person reads it: how many, their size, and how many have none yet.
+ */
+export const foldersWords = ({ count, size, unmeasured }: Storage['byproducts']) =>
+  [`${count} folder${count === 1 ? '' : 's'}`, bytesWords(size), ...(unmeasured === 0 ? [] : [`${unmeasured} not measured`])].join(' · ');
+
+/**
+ * What files come to as a person reads it.
+ */
+export const filesWords = ({ count, size }: Storage['products']) => `${count} file${count === 1 ? '' : 's'} · ${bytesWords(size)}`;
+
+/** What the sums leave out, said beside them. */
+export const STORAGE_LEAVES_OUT = "The runtime's own files are left out.";

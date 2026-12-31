@@ -627,8 +627,7 @@ describe('A run measured as its record says: a lone gate approved, a run called 
     return t.end;
   });
   const s = story(test);
-  const start = (files: Record<string, string>) =>
-    stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: folder(files), isolate: false }));
+  const start = (files: Record<string, string>) => stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: folder(files) }));
   const ONE = { 'work.md': '---\nkind: step\nplace: git\n---\nDo it.\n' };
   s.test(
     'a gate approved with nothing after it, on a pass that files nothing and hands over no timeline, is timed once and marked on disk',

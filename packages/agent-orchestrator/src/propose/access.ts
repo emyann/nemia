@@ -5,7 +5,8 @@
 import { fenceReach } from 'agent-runtime/vocabulary';
 import type { Access, AccessChangeOf, AccessTogetherOf, WidenedByOf } from '../../contracts/proposal-access.contract.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
-import { isLocalWritten, localServerLine, secretsNamed } from '../factory/local-servers/index.ts';
+import { isLocalWritten, localServerLine } from '../factory/local-servers/index.ts';
+import { secretsNamed, stepUses, useLine } from '../secret/index.ts';
 import { FENCE_KEYS } from '../workflow/index.ts';
 
 /** A step's fence keys this reads, by the layer's own list (`FENCE_KEYS`): its allows, its denies and its permission mode. */
@@ -147,11 +148,25 @@ const serverLine = (name: string, server: Readonly<Record<string, unknown>>) => 
   return `server ${name} ${said(server.type, 'http')} ${said(server.url, '')}`;
 };
 
-/** The lines of the server `name`: its own (`serverLine`), then one for each key of a Secret it is given, so a person reads each apart. */
+/**
+ * The lines of the server `name`: its own (`serverLine`), then one for each key of a Secret it is given, so a person reads each apart. A
+ * header's says the address its value is sent to, so an address that changes lists it again.
+ */
 const serverLines = (name: string, server: Readonly<Record<string, unknown>>) => [
   serverLine(name, server),
   ...secretsNamed(server.env).map((named) => `server ${name}: secret ${named.name}/${named.key} as ${named.as}`),
+  ...secretsNamed(server.headers).map(
+    (named) => `server ${name}: secret ${named.name}/${named.key} as the header ${named.as}, sent to ${String(server.url)}`,
+  ),
 ];
+
+/**
+ * A line for each key of a Secret the step `step` is given and each its checks are (`stepUses`), as a person approves it.
+ * @param step The step, as each line is led by it.
+ * @param keys The step's keys, as its frontmatter or a spec holds them.
+ */
+export const secretsAccess = (step: string, keys: Readonly<Record<string, unknown>>) =>
+  ({ allows: stepUses(step, keys).map((use) => useLine(step, use)), denies: [], mode: 0 }) satisfies Access;
 
 /** Accesses joined: every rule of each, and the furthest mode. */
 const joined = (all: readonly Access[]) => ({
@@ -162,10 +177,9 @@ const joined = (all: readonly Access[]) => ({
 
 /**
  * The access of an object of `kind` whose spec is `spec`, as `accessChange` compares it: an Agent's keys; a Workflow's nodes' keys, each
- * rule led by its step; a Hire's agent in its step; an McpServer's address and each key of a Secret it is given; a Factory's attached
- * workflows; a Role's rules, each verb on
- * each resource; a RoleBinding's subjects. A Skill lets nothing through of its own. A spec absent (an object not there) is
- * `NO_ACCESS`. Pure.
+ * rule led by its step, and each key of a Secret a step or a check is given; a Hire's agent in its step; an McpServer's address and each
+ * key of a Secret it is given; a Factory's attached workflows; a Role's rules, each verb on each resource; a RoleBinding's subjects,
+ * each with the end of its hold. A Skill lets nothing through of its own. A spec absent (an object not there) is `NO_ACCESS`. Pure.
  * @param kind The object's kind: Agent, Workflow, Hire, McpServer, Factory, Role, RoleBinding or Skill; any other lets nothing through.
  * @param name The object's name, which an McpServer's rule carries.
  * @param spec The object's spec; undefined or null where the object is not there.
@@ -178,7 +192,12 @@ export function accessOf(kind: string, name: string, spec: unknown) {
       return keysAccess(recordOf(s.keys), '');
     case 'Workflow': {
       const steps = Array.isArray(s.nodes) ? s.nodes.map(recordOf) : [];
-      return joined(steps.map((step) => keysAccess(recordOf(step.keys), `${String(step.name)}: `)));
+      return joined(
+        steps.flatMap((step) => {
+          const [at, keys] = [String(step.name), recordOf(step.keys)];
+          return [keysAccess(keys, `${at}: `), secretsAccess(at, keys)];
+        }),
+      );
     }
     case 'Hire':
       return {
@@ -208,7 +227,7 @@ export function accessOf(kind: string, name: string, spec: unknown) {
       return {
         allows: (Array.isArray(s.subjects) ? s.subjects.map(recordOf) : []).map(
           (subject) =>
-            `bind ${String(ref.kind)}/${String(ref.name)} ${String(subject.kind)}/${typeof subject.namespace === 'string' ? subject.namespace : '*'}/${String(subject.name)}`,
+            `bind ${String(ref.kind)}/${String(ref.name)} ${String(subject.kind)}/${typeof subject.namespace === 'string' ? subject.namespace : '*'}/${String(subject.name)}${typeof subject.expiresAt === 'string' ? ` until ${subject.expiresAt}` : ''}`,
         ),
         denies: [],
         mode: 0,

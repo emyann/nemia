@@ -87,6 +87,15 @@ describe('a line asked in a run', () => {
     assert.equal(lines().length, 0);
   });
 
+  test("REFUSED: an agent's token of the run's own factory names a Secret, a person's a key with no value or no variable, and nothing is filed", async () => {
+    const naming = (as: string) => ({ env: { [as]: { valueFrom: { secretKeyRef: { name: 'github', key: 'unset' } } } } });
+    assert.equal((await asked(SESSION, naming('TOKEN'))).status, 403);
+    const unset = await asked(PERSON, naming('TOKEN'));
+    assert.deepEqual([unset.status, causeOf(await unset.json())?.reason], [409, 'SecretAwaited']);
+    assert.equal((await asked(PERSON, naming('NOT A NAME'))).status, 422);
+    assert.equal(lines().length, 0);
+  });
+
   test("REFUSED: another run's worktree is named", async () => {
     const res = await asked(PERSON, { workdir: OTHERS });
     assert.equal(res.status, 422);
@@ -112,6 +121,17 @@ describe('a line asked in a run', () => {
     const said = await res.text();
     assert.match(said, /event: output\ndata: {"stream":"stderr","text":"no good"}/);
     assert.match(said, /event: ended\ndata: {"reason":"Exited","exitCode":3}/);
+  });
+
+  test('a line refused a write in the checkout is told, after its own words, that one that commits runs in a worktree; any other is not', async () => {
+    const refused = "fatal: Unable to create 'index.lock': Read-only file system";
+    const saidOf = async (printed: string) => {
+      const res = await asked(PERSON);
+      standIn().settle(latest()!.spec.id, 'failed', { exitCode: 128, printed: { stderr: printed } });
+      return await res.text();
+    };
+    assert.match(await saidOf(refused), /Read-only file system[\s\S]*--workdir[\s\S]*event: ended/);
+    assert.doesNotMatch(await saidOf('no good'), /--workdir/);
   });
 
   test('a caller that closes its connection leaves no line at work', async (t) => {

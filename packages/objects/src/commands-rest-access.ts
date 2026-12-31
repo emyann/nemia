@@ -1,13 +1,15 @@
 /**
- * The words of access. `nemia bind <role> <user> --factory <factory> [--off]` hands a role to a user in a factory, or takes it back, by one
- * whole write of the RoleBinding named as the role is (`roleBindOf`). `nemia access <factory> record|refuse [--dry-run]`, served by
- * `PUT /api/factories/:name/access`, whose handler takes the person's token alone, sets what the factory does with a call no role grants:
- * record it, or refuse it. With `--dry-run` it writes nothing and lists, from the Ungranted records, each call that would now be refused.
- * Out of an agent's reach (class `none`): a mode written is a grant withheld. And `nemia auth can-i <verb> <resource>`, which says whether
- * the caller may do a call, and which roles would allow it (`POST /api/selfsubjectaccessreviews`). Pure.
+ * The words of access. `nemia bind <role> <user> --factory <factory> [--expires <when> | --off]` hands a role to a user in a factory, until
+ * an end where one is given, or takes it back, by one whole write of the RoleBinding named as the role is (`roleBindOf`). `nemia access
+ * <factory> record|refuse [--dry-run]`, served by `PUT /api/factories/:name/access`, whose handler takes the person's token alone, sets
+ * what the factory does with a call no role grants: record it, or refuse it. With `--dry-run` it writes nothing and lists, from the
+ * Ungranted records, each call that would now be refused. Out of an agent's reach (class `none`): a mode written is a grant withheld. And
+ * `nemia auth can-i <verb> <resource>`, which says whether the caller may do a call, and which roles would allow it (`POST
+ * /api/selfsubjectaccessreviews`). Pure.
  */
 import type { Args, CommandWords, Flag } from './command.ts';
 import { ANSWER_JSON, DRY_RUN } from './commands-flags.ts';
+import { EXPIRES_TAKES, expiresAtOf } from './token.ts';
 import { ACCESS_MODES, RESOURCE_VERBS } from './words.ts';
 
 /** How `nemia access` is typed, as its refusals end on it. */
@@ -51,10 +53,23 @@ export const ACCESS_WORDS = {
 } as const satisfies CommandWords;
 
 /** What `nemia bind` takes. */
-const BIND_USAGE = '<role> <user> --factory <factory> [--off]';
+const BIND_USAGE = '<role> <user> --factory <factory> [--expires <when> | --off]';
 
 /** How `nemia bind` is typed, as its refusals end on it. */
 const BIND_SHAPE = `nemia bind ${BIND_USAGE}, as nemia bind signer sam --factory hiring`;
+
+/** Why the end `nemia bind` is given is refused, or null where it is given none or one it takes. */
+const endRefusal = (args: Args) => {
+  if (typeof args.expires !== 'string') return null;
+  if (args.off === true)
+    return `--expires says when a role handed over ends, and --off takes it back now: type one of them: ${BIND_SHAPE}.`;
+  const now = new Date();
+  const end = expiresAtOf(args.expires, now);
+  if (end === undefined) return `--expires takes ${EXPIRES_TAKES}, not ${args.expires}: ${BIND_SHAPE}.`;
+  return end !== null && Date.parse(end) <= now.getTime()
+    ? `--expires takes a time after now, and ${args.expires} has passed: ${BIND_SHAPE}.`
+    : null;
+};
 
 /** `nemia bind <role> <user> --factory <factory>`: a role handed to a user in a factory, or, with `--off`, taken back. */
 export const BIND_WORDS = {
@@ -66,7 +81,9 @@ export const BIND_WORDS = {
     'hand a role to a user in a factory, or take it back with --off: the user',
     'joins or leaves the RoleBinding named as the role is, and whoever else it',
     'names stays. Only someone who holds the role may, and it holds at once,',
-    'for a gate that already waits too',
+    'for a gate that already waits too. --expires 8h, 2d, YYYY-MM-DD or',
+    'YYYY-MM-DDTHH:MM ends it by itself then; with none it lasts until taken',
+    'back, and typed again it takes the end given now',
   ],
   spec: {
     positionals: [
@@ -82,12 +99,19 @@ export const BIND_WORDS = {
         takes: `--factory takes the factory the role is handed over in: ${BIND_SHAPE}`,
         twice: `nemia bind takes --factory once, one factory at a time: ${BIND_SHAPE}`,
       },
+      {
+        flag: '--expires',
+        kind: 'text',
+        key: 'expires',
+        takes: `--expires takes when the user stops holding the role: ${EXPIRES_TAKES}: ${BIND_SHAPE}.`,
+        port: { keys: ['subjects'] },
+      },
       { flag: '--off', kind: 'switch', key: 'off', port: { keys: ['subjects'] } },
     ],
     unknown: (arg) => `nemia bind takes one role and one user, not ${arg}: ${BIND_SHAPE}.`,
     missing: `nemia bind takes the role, then the user: ${BIND_SHAPE}.`,
   },
-  check: (args) => (typeof args.factory === 'string' ? null : `nemia bind names the factory with --factory: ${BIND_SHAPE}.`),
+  check: (args) => (typeof args.factory === 'string' ? endRefusal(args) : `nemia bind names the factory with --factory: ${BIND_SHAPE}.`),
   writes: true,
   class: 'ask',
   only: { side: 'cli', why: "the api serves it as the RoleBinding's `put` of `objects`' Api" },

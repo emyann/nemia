@@ -77,7 +77,7 @@ const started = async (card?: string) => {
   const repo = scratch('wf-summary-repo-');
   stand().world.repository(repo, {});
   const from = card === undefined ? {} : { from: { inbox: card } };
-  const run = await runPlaced(startRun({ brief: 'sum me', repo, workflowDir: team(), isolate: true, ...from }));
+  const run = await runPlaced(startRun({ brief: 'sum me', repo, workflowDir: team(), ...from }));
   await runWith(e(), advanceRun(runRecord(ROOT, run.id)));
   return run.id;
 };

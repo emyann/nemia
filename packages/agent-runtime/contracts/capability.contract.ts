@@ -15,8 +15,8 @@ import { type Implementation, spec } from '@emyann/tsverify';
  * A word a harness's declaration lists: a key of a task's config it takes, a kind of session it keeps, or an Engine verb it answers.
  *
  * - `contextTokens`, `claudeFlags` (a task's `config.claude`, carried whole), `codexArgs` (`config.codex`), `commandArgs` (`command`,
- *   `niceness`, `terminationMessagePath`), `env`, `serverSecretEnv` (a local MCP server's variables given from secrets,
- *   `config.mcp.<name>.secretEnv`), `readOnlyMount`, `writableMount`, `callAdmission`, `enabledSkills`,
+ *   `niceness`, `terminationMessagePath`), `env`, `serverSecrets` (an MCP server's variables or headers given from secrets,
+ *   `config.mcp.<name>.secretEnv` and `secretHeaders`), `readOnlyMount`, `writableMount`, `callAdmission`, `enabledSkills`,
  *   `harnessFolder` (a config folder of its own for a task's sessions),
  *   `pictures` (shown in a session's first message), `memoryLimit`, `bridge` (a session bridged to a remote control): a task's config
  *   it takes;
@@ -31,7 +31,7 @@ export type Capability =
   | 'codexArgs'
   | 'commandArgs'
   | 'env'
-  | 'serverSecretEnv'
+  | 'serverSecrets'
   | 'readOnlyMount'
   | 'writableMount'
   | 'callAdmission'

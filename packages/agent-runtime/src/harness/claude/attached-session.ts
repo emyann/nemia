@@ -47,6 +47,8 @@ import type { SpawnRequest } from '../seam.ts';
 import { type Block, PictureUnread, openingOf, pictureBlocks } from './pictures.ts';
 import type { AskQuestion } from '../../core/index.ts';
 import { own } from '../../core/own.ts';
+import { secretValuesOf } from '../secret-env.ts';
+import { maskedJson, maskedText, masksOf, type Masks } from '../secret-mask.ts';
 import { cutWords } from '../../core/restart.ts';
 import { claudeHeardFile, keepHeard } from './heard.ts';
 import { cgroupMemoryOf, cgroupNow, endScopeIn, memoryKept, scopeToEnd } from '../cgroup.ts';
@@ -128,6 +130,8 @@ export type Live = {
   after?: { tool: string };
   done: Promise<void>;
   pushed?: (m: SDKMessage) => void;
+  /** What is masked in all this process writes of what the session says: the secrets' values it was started or taken up with. */
+  masks: Masks;
   /** What the `init` lines this process captured say to a reader of its capture (`initLineKept`): none before the first. */
   initRead?: InitRead;
   /**
@@ -278,7 +282,42 @@ const questionsOf = (input: unknown) => {
 };
 
 /**
- * The person's answers to the call that `line` opens an ask for, waited for: the ask written down once (`appendAsk`), then the
+ * Every pick of `labels`, each once and in any order, that a person shown them masked answers as `said`, in the labels' own words: none
+ * where they wrote words of their own, and several where two choices read the same once masked.
+ */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+const picksSaid = (masks: Masks, labels: readonly string[], said: string): string[] =>
+  labels.flatMap((label, i) => {
+    const shown = maskedText(masks, label);
+    if (said === shown) return [label];
+    if (!said.startsWith(`${shown}, `)) return [];
+    const others = labels.filter((_, at) => at !== i);
+    return picksSaid(masks, others, said.slice(shown.length + 2)).map((rest) => `${label}, ${rest}`);
+  });
+
+/**
+ * The answers `given` to the ask `line`, by its own questions and in its own choices' words: what a person was shown, and answered by, is
+ * the ask masked, where a question or a choice says a secret's value. Where two questions or two picks read the same masked, nothing says
+ * which the person meant: the answer is left as they gave it.
+ */
+const answersTo = (masks: Masks, line: AskLine, given: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(given).map(([shown, answer]) => {
+      const [asked, another] = (line.questions ?? []).filter((q) => maskedText(masks, q.question) === shown);
+      if (asked === undefined || another !== undefined) return [shown, answer];
+      const picks = new Set(
+        picksSaid(
+          masks,
+          asked.options.map((o) => o.label),
+          answer,
+        ),
+      );
+      return [asked.question, picks.size === 1 ? [...picks].join('') : answer];
+    }),
+  );
+
+/**
+ * The person's answers to the call that `line` opens an ask for, waited for: the ask written down once (`appendAsk`), masked, then the
  * session's answers file read every `ASK_EVERY_MS` until a line names the call, which is written down as closed and answered; nothing
  * where the call's signal aborted, the holder let the session go, or the turn ended first, which leaves the ask open — and the layer
  * above then owes the answer as words. A question and a permission share it: they differ only in the line they write.
@@ -292,7 +331,7 @@ const heldFor = async (root: string, live: Live, line: AskLine, signal: AbortSig
   const { id } = line;
   if (!live.asking.has(id)) {
     live.asking.add(id);
-    appendAsk(root, live.run.name, line);
+    appendAsk(root, live.run.name, maskedJson(live.masks, line));
   }
   for (;;) {
     const given = readAnswers(root, live.run.name).find((a) => a.id === id);
@@ -300,7 +339,7 @@ const heldFor = async (root: string, live: Live, line: AskLine, signal: AbortSig
       const at = new Date().toISOString();
       appendAsk(root, live.run.name, { id, at, closed: at, how: 'taken' });
       live.asking.delete(id);
-      return given.answers;
+      return answersTo(live.masks, line, given.answers);
     }
     if (signal.aborted || live.letGo || !live.asking.has(id)) return undefined;
     await new Promise((r) => setTimeout(r, ASK_EVERY_MS));
@@ -467,11 +506,12 @@ const hooksOf = (root: string, live: Live, held: Held, mayAsk: boolean, pollMs: 
 };
 
 /**
- * Appends `line` to the session's capture, as a reader of a job's stream reads it: an `init` line only where it changes what the
- * process's earlier ones said (`initLineKept`, folding `live.initRead`), every other line as `claudeStreamKept` keeps it.
+ * Appends `line` to the session's capture, each secret's value in it masked, as a reader of a job's stream reads it: an `init` line only
+ * where it changes what the process's earlier ones said (`initLineKept`, folding `live.initRead`), every other line as `claudeStreamKept`
+ * keeps it.
  */
 const capture = (root: string, live: Live, line: object) => {
-  const text = JSON.stringify(line);
+  const text = JSON.stringify(maskedJson(live.masks, line));
   const init = initLineKept(text, live.initRead);
   if (init) live.initRead = init.read;
   const kept = init ? init.kept : claudeStreamKept(text);
@@ -785,6 +825,7 @@ export const startSession = (
     open,
     unanswered: new Set(),
     asking: new Set(),
+    masks: masksOf(secretValuesOf(r)),
     done: Promise.resolve(),
     ...(options.pushed ? { pushed: options.pushed } : {}),
   };

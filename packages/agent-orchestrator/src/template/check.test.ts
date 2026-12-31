@@ -920,6 +920,29 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(states({ states: { ready: ['Queued', 'ready now'] } }), FILE, ['spec', 'states', 'ready', 1], 'ready now');
     assertRefused(states({ states: { ready: [] } }), FILE, ['spec', 'states', 'ready'], 'states:');
   });
+  test('a program is given variables, each a text, a setting or a key of a Secret, and one it cannot be given is refused where it stands', () => {
+    const FILE = 'programs/keeper/program.yaml';
+    const given = (env: unknown, more: object = {}) =>
+      refusalsOf((docs) => {
+        const held: Record<string, unknown> = docs;
+        held[FILE] = doc('Program', 'keeper', { run: 'node keeper.ts', env, ...more });
+      });
+    const TOKEN = { valueFrom: { secretKeyRef: { name: '${{ settings.check }}', key: 'token' } } };
+    assert.deepEqual(given({ LEVEL: 'info', CHECK: '${{ settings.check }}', TOKEN }), []);
+    assert.deepEqual(given({ LEVEL: 'info' }, { shared: true }), []);
+    for (const [name, value] of [
+      ['PATH', '/bin'],
+      ['STATE_DIRECTORY', '/tmp'],
+      ['RUNTIME_DIRECTORY', '/tmp'],
+      ['WF_TOKEN', 'x'],
+      ['LD_PRELOAD', 'x.so'],
+      ['A-B', 'x'],
+      ['TOKEN', { valueFrom: { secretKeyRef: { name: 'github' } } }],
+      ['TOKEN', 3],
+    ] as const)
+      assertRefused(given({ [name]: value }), FILE, ['spec', 'env', name], name);
+    assertRefused(given({ LEVEL: 'info', TOKEN }, { shared: true }), FILE, ['spec', 'env', 'TOKEN'], 'shared');
+  });
   test('a program may name the settings it reads as it runs, each one declared or refused where it stands', () => {
     const FILE = 'programs/keeper/program.yaml';
     const reads = (...settings: string[]) =>

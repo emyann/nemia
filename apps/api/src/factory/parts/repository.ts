@@ -16,6 +16,7 @@ import {
   type Handled,
 } from 'agent-orchestrator';
 import { ReadFailed, type RepositoryAt } from 'objects';
+import { attachedAs } from '../../objects/attached.ts';
 import { answered } from '../../objects/refused.ts';
 import { servedHeaders } from '../../objects/served-file.ts';
 import type { Served } from '../../layer.ts';
@@ -80,12 +81,9 @@ export const repositoryContent = (input: Parameters<typeof REPOSITORY_CONTENT.ha
       headers: {
         ...servedHeaders(file, 'no-store'),
         'content-location': address,
-        'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(path.posix.basename(file)).replace(/['()*]/g, escaped)}`,
+        'content-disposition': attachedAs(path.posix.basename(file)),
         ...(at.fetchedAt === undefined ? {} : { 'nemia-fetched-at': at.fetchedAt }),
         ...(at.unfetched === undefined ? {} : { 'nemia-unfetched': encodeURIComponent(at.unfetched) }),
       },
     });
   });
-
-/** A character `encodeURIComponent` leaves and a header's `filename*` does not take, percent-encoded. */
-const escaped = (char: string) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`;

@@ -22,9 +22,9 @@ const put = async (page: Page, at: string, spec: object) => {
 export default {
   /**
    * A gate's role handed on and taken back at the gate: REGATED is written with build's gate naming the role `signer`, its Role and an
-   * empty binding of that name. The gate's head names the owner; Hand on names the user, and the head says them once the run is read
-   * again; the factory's Roles page lists the binding with them; Take back removes the name. The run, the binding and the Role are then
-   * taken back, from the runs page so no read finds the run gone: every page after reads the store as seeded.
+   * empty binding of that name. The gate's head names the owner; Hand on names the user and an end, typed in the form, and the head says
+   * both once the run is read again; the factory's Roles page lists the binding with them; Take back removes the name. The run, the binding
+   * and the Role are then taken back, from the runs page so no read finds the run gone: every page after reads the store as seeded.
    */
   name: 'gate-role',
   route: '/runs',
@@ -53,16 +53,24 @@ export default {
       await line.getByRole('button', { name: 'Hand on' }).click();
       const user = plate.getByRole('combobox', { name: 'User' });
       await user.fill(TAKER);
-      await user.press('Enter');
-      await expectVisible(taker, 'handed on: the head names the new holder');
+      await user.press('Escape');
+      await plate.getByRole('button', { name: 'Ends' }).click();
+      await page.getByRole('option', { name: 'At', exact: true }).click();
+      const time = plate.getByLabel('Time');
+      await time.fill(`${new Date().getFullYear() + 1}-06-15T18:00`);
+      await time.press('Enter');
+      await expectVisible(
+        taker.locator('[data-hold-end]', { hasText: 'until 15 Jun' }),
+        'handed on: the head names the new holder, until the end',
+      );
       await expectCount(plate, 0, 'and the form folds');
       await settled(page);
       await photograph(page, path.join(OUT, `gate-role-${await themeOf(page)}.png`));
 
       await goTo(`/factories/${FACTORY}/roles`);
       await expectVisible(
-        page.locator(`tr[data-binding="${ROLE}"]`, { hasText: TAKER }),
-        "the factory's Roles page lists the binding, naming the new holder",
+        page.locator(`tr[data-binding="${ROLE}"]`, { hasText: TAKER }).locator('[data-hold-end]', { hasText: 'until 15 Jun' }),
+        "the factory's Roles page lists the binding, naming the new holder until the end",
       );
 
       await goTo(`/runs/${REGATED.id}`);

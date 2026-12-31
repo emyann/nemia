@@ -1126,10 +1126,10 @@ test('an answerPart that names no part of the file is refused as invalid params'
 test('fileUriOf takes answerPart out of the path it hands the api, keeping the other keys', () => {
   const base = 'nemia:///api/runs/r/steps/s/files/a.md';
   const token = partTokenOf(39_000, answerDigestOf('a file'));
-  assert.deepEqual(fileUriOf(`${base}?from=folder&answerPart=${token}`), {
-    path: '/api/runs/r/steps/s/files/a.md?from=folder',
+  assert.deepEqual(fileUriOf(`${base}?as=preview&answerPart=${token}`), {
+    path: '/api/runs/r/steps/s/files/a.md?as=preview',
     part: token,
-    whole: `${base}?from=folder`,
+    whole: `${base}?as=preview`,
   });
   assert.deepEqual(fileUriOf(`${base}?answerPart=${token}`), { path: '/api/runs/r/steps/s/files/a.md', part: token, whole: base });
   assert.equal(fileUriOf(base)?.part, undefined);

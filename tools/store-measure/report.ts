@@ -22,6 +22,7 @@
  *   the rows it wrote (`run_facts`, `tries`, `checks`) and opens no journal; the header gives their number and size. `runListHundred`:
  *   `GET /api/runs?limit=100`, the same way, the page the list answered by default before it answered 20, so a `--compare` against a
  *   baseline before tells the page's cut from the item's.
+ * - `productList`: `GET /api/products`, the first page of every file the runs' steps left, with the count and the bytes of them all.
  * - `runSummaries`: the board's frame read, the RunList asked by state (`GET /api/runs?fieldSelector=status.state!=finished`), which
  *   judges every run to count it, over apps as `runList` is, kept under the key the baselines timed `GET /api/runs-summaries` by, the
  *   read it replaced, so a `--compare` reads the frame's time against the old summaries' on one store.
@@ -646,6 +647,13 @@ const cardReads = async (
   cardCounts: await overApps(passed, (app) => get(app, CARD_COUNTS_URL), repeat),
 });
 
+/** The lists of the whole store a page at a time: the runs at the default page and at 100, and the files their steps left. */
+const listReads = async (fresh: () => Promise<Built>, get: (app: App, url: string) => Promise<unknown>, repeat: number) => ({
+  runList: await overApps(fresh, (app) => get(app, '/api/runs'), repeat),
+  runListHundred: await overApps(fresh, (app) => get(app, '/api/runs?limit=100'), repeat),
+  productList: await overApps(fresh, (app) => get(app, '/api/products'), repeat),
+});
+
 /** The measure on the copy at `root`: `wf`, the workflows' store, and `ae`, the runtime's. */
 async function measure(asked: Asked, root: string, fence: Fence) {
   const { wf, env } = copyEnvOf(root);
@@ -673,8 +681,7 @@ async function measure(asked: Asked, root: string, fence: Fence) {
   const objectOf = (id: string | null, over = fresh) =>
     id === null ? null : overApps(over, (app) => get(app, `/api/runs/${encodeURIComponent(id)}`), repeat);
   const measures: Record<MeasureKey, Measured | null> = {
-    runList: await overApps(fresh, (app) => get(app, '/api/runs'), repeat),
-    runListHundred: await overApps(fresh, (app) => get(app, '/api/runs?limit=100'), repeat),
+    ...(await listReads(fresh, get, repeat)),
     runSummaries: await overApps(fresh, (app) => get(app, '/api/runs?fieldSelector=status.state!%3Dfinished'), repeat),
     ...(await statsReads(fresh, get, repeat, () => statsRecordingMeasured(orch, place, fence, env), statsScope(factory))),
     finishedRun: await objectOf(finishedRun),

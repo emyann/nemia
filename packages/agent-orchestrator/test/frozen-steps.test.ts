@@ -39,7 +39,7 @@ const aRepo = () => {
   return repo;
 };
 
-const started = () => runPlaced(startRun({ brief: 'build a thing', repo: aRepo(), workflowDir: team(), isolate: false }));
+const started = () => runPlaced(startRun({ brief: 'build a thing', repo: aRepo(), workflowDir: team() }));
 
 const rawOf = async (id: string) => runText(ROOT, id) ?? assert.fail('the record is in the keyspace');
 

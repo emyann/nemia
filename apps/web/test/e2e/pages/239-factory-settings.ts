@@ -155,6 +155,29 @@ async function readSections(page: Page, kept: string) {
   }
 }
 
+/** At 360 pixels, what waits on the person (a rules file that does not read) stands above what the runs hold on the disk. */
+async function waitsAboveDisk(page: Page, kept: string) {
+  const size = page.viewportSize()!;
+  fs.mkdirSync(path.dirname(kept), { recursive: true });
+  fs.writeFileSync(kept, '---\nmodel: none\n---\n');
+  try {
+    await page.setViewportSize({ width: 360, height: size.height });
+    await page.reload({ waitUntil: 'load' });
+    await idle(page);
+    const [waits, disk] = [page.locator('[data-settings-waits]'), page.locator('[data-glance-disk]')];
+    await expectVisible(waits, 'rules that do not read wait on the person');
+    await expectVisible(disk, 'what the runs hold on the disk is shown');
+    const [above, below] = await Promise.all([waits.boundingBox(), disk.boundingBox()]);
+    if (!above || !below || above.y + above.height > below.y)
+      throw new Refused(
+        `narrow, what waits stands above the disk — it ends at ${above && above.y + above.height}, the disk starts at ${below?.y}`,
+      );
+  } finally {
+    fs.rmSync(kept, { force: true });
+    await page.setViewportSize(size);
+  }
+}
+
 /** Where the reader says what Nemia reads is kept, and the file it names. */
 async function expectKept(section: Locator, kept: 'store' | 'folder', file: string, assertion: string) {
   await expectVisible(section.locator(`[data-instruction-kept="${kept}"]`), assertion);
@@ -218,7 +241,7 @@ export default {
    * A factory's settings, reached by the Settings place of its pane: General, Automation and Rules for a factory made from no template,
    * each tab pressed with its place in the address and kept on a reload; the status line's items opening their tab; the ⋯ holding the
    * session command. Its rules: none yet, one added, edited in place, then cleared, asked twice; a file of sections, every entry
-   * listed. What Nemia reads, opened from the
+   * listed; one that does not read, which waits above the disk's lines on a phone. What Nemia reads, opened from the
    * Nemia card: read from NEMIA.md, pointed at a file of the folder, then kept in the store and edited there, cleared, and put back.
    * The factory's file and the store's folder for it are taken back whatever happens.
    */
@@ -241,6 +264,7 @@ export default {
       await photograph(page, path.join(OUT, `factory-settings-general-${await themeOf(page)}.png`));
       await keepRules(page, path.join(folder, 'RULES.md'));
       await readSections(page, path.join(folder, 'RULES.md'));
+      await waitsAboveDisk(page, path.join(folder, 'RULES.md'));
       await keepWhatNemiaReads(page, checkout, path.join(folder, 'NEMIA.md'), FACTORY);
       if (JSON.stringify(asRead(storedFactory(FACTORY))) !== JSON.stringify(asRead(factoryText)))
         throw new Refused(`back to NEMIA.md, the factory's file is as it was — it holds ${storedFactory(FACTORY)}`);

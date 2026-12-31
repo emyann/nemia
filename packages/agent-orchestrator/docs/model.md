@@ -53,13 +53,28 @@ keychain can take its place. A value is written and never read back: a read is b
 
 - **`secretUsers` is the one list of what names a key** (`src/secret/users.verb.ts`): the read, a removal's answer and the wait of a step
   all ask it, and `awaitedUses` (`contracts/secret-awaited.contract.ts`) which of them have no value.
-- **A step whose server names a key with no value is not filed** (`src/tick/servers-ready.verb.ts`): no try is spent, and its note says the
-  key and the command. A write publishes `/secrets/<factory>`, which wakes the open runs; the controller's backstop meets a write of another
-  process.
-- **A task names, never holds**: its config carries `secret/<factory>/<name>/<key>` for each variable, and the engine asks `sessionSecrets` at
+- **What names a key**: a local server's `env`, a remote one's `headers`, a step's, a command node's, each check's and a program's, and one command asked by a person
+  or by a program, which names only keys its own current definition names (`nemia exec --secret`, `contracts/exec-refusal.contract.ts`). One reader of the reference (`src/secret/reference.ts`), one judge of a variable (`variableRefusal`,
+  `contracts/step-variable.contract.ts`). A step is not given its checks' variables, nor a check its step's.
+- **Only a workflow of the factory's tree, of the store or of Nemia's own may name one** (`namesSecrets`): a repository's branch could write
+  any other, and hand itself a value nobody agreed to. A start of one is refused, saying how to move it, and `secretUsers` leaves it out.
+- **What names a key with no value is not filed** (`src/tick/servers-ready.verb.ts`, `src/tick/secrets-ready.verb.ts`): no try is spent, and
+  its note and its row say the key and the command. A write publishes `/secrets/<factory>`, which wakes the open runs; the controller's backstop meets a write of another
+  process. A program waits the same way (`src/program/awaits.verb.ts`, `contracts/programs-kept.contract.ts`): it is not filed, and is `Waiting`
+  with the key and the command. One that settled while a key was missing is filed again, once, when the key is set. A value replaced
+  reaches it only when a person starts it again (`src/program/restart.verb.ts`).
+- **A template, an upgrade or an add-on says each Secret a program newly names**, and a role that sets Secrets, which only a person
+  accepts (`src/factory/upgrade/sets-secrets.ts`, `person-asked.ts`).
+- **A task names, never holds**: its `secretEnv`, or its server's, carries `secret/<factory>/<name>/<key>` for each variable, and the engine asks `sessionSecrets` at
   each spawn and each take-up. A Secret removed between the filing and the spawn ends that attempt as `unstartable`, and the wait holds
   the next.
+- **What is recorded says `***` for a value given** (*Secret mask*, the runtime's glossary; `agent-runtime/README.md`, *What a secret's value is
+  masked in*), and a session given a key exports no input of its tools (`undetailed`, `sessionSecrets`), its token alone keeping none back.
+  The whole path is held by `test/secret-leak.boundary.test.ts`. Not masked: a value under 8 characters, one encoded, split or reformatted,
+  a file a step writes, and a value replaced or removed since: a transcript served later says it, and a session that goes on after it can
+  repeat it, which is then recorded as it stands. It is revoked where it was issued.
 - **A session sets none, whatever its roles** (`contracts/session-barred.contract.ts`), asked first in the one judgement of a call.
+  A program with a role that updates `secrets/keys` sets one, under its own token, and each key keeps who set it (`setBy`).
 - **It goes with its factory's name**: a removal takes the Secrets after the record, and a filing clears what a killed removal left.
 
 ## The diagram
@@ -115,6 +130,7 @@ erDiagram
     list approvals "optional"
     list acceptances "optional"
     object pruned "optional"
+    object letGo "optional"
     object hold "optional"
     object unheld "optional"
     list lifted "optional"
@@ -179,6 +195,7 @@ erDiagram
     list approvals "optional"
     list acceptances "optional"
     object pruned "optional"
+    object letGo "optional"
     object hold "optional"
     object unheld "optional"
     list lifted "optional"
@@ -212,6 +229,7 @@ erDiagram
     object handOffRefused "optional"
     object filesRead "optional"
     object asksRead "optional"
+    object rulesHeld "optional"
     object gateFiles "optional"
     object gateFilesUnread "optional"
     list filesAccepted "optional"

@@ -49,7 +49,7 @@ import {
 import { budgetWord } from '../money/money.ts';
 import { durationWord } from '../usage/usage.ts';
 import { acceptedNote, exhaustedNote, heldLater, heldNote, roundDueNote } from '../round/round.ts';
-import { keptBefore, saidBeforeWord, saidWord } from '../say/say.ts';
+import { keptBefore, rulesToldWord, saidBeforeWord, saidWord } from '../say/say.ts';
 import { askedQuestions } from '../question/index.ts';
 import { assess, type Assessment, type AssessRead } from '../tick/assess.ts';
 import { filesGoneWords } from '../forget/prune/prune.ts';
@@ -195,7 +195,7 @@ export interface ListingInput {
    * How many times a person said something to each step's current try (`nemia say`), off the engine's `said` on its task: to its session
    * (`heard`), and before that session began (`ahead`).
    */
-  readonly saidTo?: (step: string) => { readonly heard: number; readonly ahead: number };
+  readonly saidTo?: (step: string) => { readonly heard: number; readonly ahead: number; readonly rules: number };
   /** The cap on runs in flight holding this run (`heldRuns`), if it does: what its roots say where `waiting` would be. */
   readonly slot?: RunSlot;
   /**
@@ -276,6 +276,11 @@ export interface ListingInput {
    * runtime's cap says so in its note (`answerNoted`). Left out, or undefined for a task, no note says one.
    */
   readonly answerOf?: (taskId: string) => string | undefined;
+  /**
+   * What each step waits for of its factory's Secrets, in words (`stepAwaits`): before its session or its command starts, and before its
+   * checks do. A step due but for it says so where `pending` would be, and one filed, due again, in its note. Left out, no row says one.
+   */
+  readonly awaitsOf?: ((step: StepSpec) => { readonly session: readonly string[]; readonly checks: readonly string[] }) | undefined;
 }
 
 /** Whether a step carries a routing key a step's word reads: a condition's `routes:`, or a workflow node's `workflow:`. */
@@ -317,9 +322,10 @@ export function listing(input: ListingInput) {
       )) satisfies StoodWord as StoodWord;
   const statuses = new Map(steps.map((s) => [s.name, stoodOf(s).status]));
   const words = steps.some(routes) ? routedWords(steps, run, statuses, read.signedOff) : statuses;
+  const rowsOf = listedSteps(input, assessed, stoodOf, words);
   const listed = answerNoted(
     input,
-    conditionNoted(input, startErrorNoted(input, memoryNoted(input, admissionNoted(input, listedSteps(input, assessed, stoodOf, words))))),
+    conditionNoted(input, startErrorNoted(input, memoryNoted(input, admissionNoted(input, awaitedNoted(input, assessed, rowsOf))))),
   );
   const routing = { steps, run, closeoutOf: input.closeoutOf };
   const said = routesSaid(routing, words);
@@ -499,11 +505,12 @@ const answerNoted = ({ steps, read, answerOf }: ListingInput, listed: Listing) =
 
 /**
  * How often a step was said to (`nemia say`): to its current try's sessions (`saidWord`), and before a session of that try began
- * (`saidBeforeWord`): the words kept on its task, and those kept before it was filed (`keptBefore`).
+ * (`saidBeforeWord`): the words kept on its task, and those kept before it was filed (`keptBefore`). And how often its factory told that
+ * try its new rules (`rulesToldWord`).
  */
 const notedSaid = (run: Run, name: string, saidTo: NonNullable<ListingInput['saidTo']>) => {
-  const { heard, ahead } = saidTo(name);
-  return [saidWord(heard), saidBeforeWord(keptBefore(run, name).length + ahead)].filter(Boolean).join(' · ');
+  const { heard, ahead, rules } = saidTo(name);
+  return [saidWord(heard), saidBeforeWord(keptBefore(run, name).length + ahead), rulesToldWord(rules)].filter(Boolean).join(' · ');
 };
 
 /** What a step's note says of the pass: why its work is not handed off, the need that holds it, and the steps it runs without. */
@@ -533,6 +540,35 @@ const restingRow = (
       ? (judgedRow(ended, verdictRead(read, step.name), false)?.message ?? ended)
       : budgetStatus(step, ended, read);
   return { name: step.name, message: `omitted · ${how}`, ...coded({ reason: 'Omitted' }), branch: run.steps[step.name]?.branch ?? null };
+};
+
+/**
+ * What the step `step` waits for of its factory's Secrets before what is due of it: its session, a try or a round of it, and its checks;
+ * nothing where nothing is due.
+ */
+const awaitedBy = ({ ready, due, check }: Assessment, step: StepSpec, awaitsOf: NonNullable<ListingInput['awaitsOf']>) => {
+  const { name } = step;
+  const retry = due.retry.find((r) => r.step === name);
+  const starts = ready.includes(name) || (retry !== undefined && retry.mode !== 'recheck') || due.round.some((r) => r.target === name);
+  const checked = check.includes(name) || retry?.mode === 'recheck';
+  if (!starts && !checked) return [];
+  const { session, checks } = awaitsOf(step);
+  return [...(starts ? session : []), ...(checked ? checks : [])];
+};
+
+/** The rows with what each step due waits for of its factory's Secrets (`awaitsOf`): in place of `pending`, else in its note. */
+const awaitedNoted = (input: ListingInput, assessed: Assessment, listed: Listing) => {
+  const { awaitsOf } = input;
+  if (awaitsOf === undefined) return listed;
+  const steps = new Map(input.steps.map((step) => [step.name, step]));
+  const rows = listed.steps.map((row) => {
+    const step = steps.get(row.name);
+    const said = step === undefined ? [] : awaitedBy(assessed, step, awaitsOf);
+    if (said.length === 0) return row;
+    if (row.reason === 'Pending') return { ...row, message: said.join(' · ') };
+    return { ...row, note: [row.note, ...said].filter(Boolean).join(' · ') };
+  });
+  return { ...listed, steps: rows } satisfies Listing;
 };
 
 /** The steps a filed step runs without (`StepRecord.without`); nothing where it runs on all it waits on. */
@@ -598,7 +634,7 @@ function listedSteps(
     closeoutOf,
     answers = [],
     waits = [],
-    saidTo = () => ({ heard: 0, ahead: 0 }),
+    saidTo = () => ({ heard: 0, ahead: 0, rules: 0 }),
     slot,
     waitingOf = () => undefined,
     deniedOf = () => refusedCallsOf(undefined),

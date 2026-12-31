@@ -1,18 +1,15 @@
 /**
- * The board's reads of a run's step, entries of the command table the api alone serves: a file of its files directory, a file of a folder
- * step's own folder, its task's path through the runtime's lifecycle and its conversation.
+ * The board's reads of a run's step, entries of the command table the api alone serves: a file of its files directory, its task's
+ * path through the runtime's lifecycle and its conversation.
  */
 import { Effect, Schema } from 'effect';
-import { STEP_FILE_FROM } from 'objects';
-import { EngineService, asked, tried, type Engine } from '../runtime-client.ts';
+import { EngineService, asked, type Engine } from '../runtime-client.ts';
 import type { Flag, Positional, Spec } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
-import { fileUnder } from '../artifacts/artifacts.store.ts';
 import { productOpened } from '../store-files/read.verb.ts';
 import type { ProductOpened } from '../store-files/products.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { isRepositoryRun } from '../record/record.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { transcriptAskedRead, transcriptCursorRead, transcriptPaged } from '../transcript-page/transcript-page.ts';
 
@@ -27,18 +24,16 @@ const stepSpec = (more: readonly Positional[], keys: readonly string[]) =>
     unknown: (arg) => `the board's reads of a step take no ${arg}.`,
   }) satisfies Spec;
 
-/** The file's path under the step's folder, as the api's path names it, encoded whole as one segment. */
+/** The file's path under the step's files directory, as the api's path names it, encoded whole as one segment. */
 const NAME: readonly Positional[] = [{ key: 'name', takes: 'required', kind: 'name' }];
 
 /**
- * What a read of a step's file takes: the run's id, the step's name, the file's path under its folder, its parts split at `/`, and where it
- * is read from (`from`): the step's files directory (`artifacts`, where none is said) or a folder step's own folder (`folder`).
+ * What a read of a step's file takes: the run's id, the step's name, and the file's path under its files directory, its parts split at `/`.
  */
 export const StepFileInput = Schema.Struct({
   runId: Schema.String,
   step: Schema.String,
   name: Schema.String,
-  from: Schema.optionalKey(Schema.Literals(STEP_FILE_FROM)),
 });
 export type StepFileInput = typeof StepFileInput.Type;
 
@@ -67,36 +62,27 @@ export const StepTranscriptInput = Schema.Struct({
 export type StepTranscriptInput = typeof StepTranscriptInput.Type;
 
 /**
- * The file at the path `name` under the files directory of the step `step` of the run `id` (`productOpened`), from `artifacts`; or, from
- * `folder`, the folder the step works in — null for a step of a repository run, which works on a branch, and for one not filed yet — and
- * its file at the path `name` under it (`fileUnder`). The file is null where there is none; the folder is null for `artifacts`, and `said`
- * is why a file of `artifacts` has no bytes: `removed`, `lost` or `absent`.
+ * The file at the path `name` under the files directory of the step `step` of the run `id` (`productOpened`): null where there are no
+ * bytes, and `said` is why: `removed`, `lost` or `absent`.
  */
-export const STEP_FILE: Command<{ folder: string | null; file: Buffer | null; said: ProductOpened['said'] }, StepFileInput> = {
+export const STEP_FILE: Command<{ file: Buffer | null; said: ProductOpened['said'] }, StepFileInput> = {
   name: 'step file',
   served: [{ endpoint: 'steps.file' }],
-  usage: '<runId> <step> <name> [--from artifacts|folder]',
-  help: ["one file of a step's files directory, or of a folder step's own folder"],
-  spec: stepSpec(NAME, ['from']),
+  usage: '<runId> <step> <name>',
+  help: ["one file of a step's files directory"],
+  spec: stepSpec(NAME, []),
   writes: false,
   class: 'read',
   only: {
     side: 'api',
-    why: "the board links each file a step's closeout named and each file a folder step's folder holds; at the command line a person opens the file",
+    why: "the board links each file a step's closeout named; at the command line a person opens the file",
   },
   input: StepFileInput,
-  handler: Effect.fnUntraced(function* ({ runId, step, name, from }: StepFileInput) {
+  handler: Effect.fnUntraced(function* ({ runId, step, name }: StepFileInput) {
     const run = yield* (yield* RunDoor).runs.find(RunId.read(runId), () => {});
-    if (from !== 'folder') {
-      if (run === undefined) return { folder: null, file: null, said: 'absent' as const };
-      const { said, bytes } = yield* productOpened(run.id, step, name);
-      return { folder: null, file: bytes, said };
-    }
-    const folder = run && !isRepositoryRun(run) ? (run.steps[step]?.workspace ?? null) : null;
-    return yield* tried(() => {
-      const file = folder === null ? null : fileUnder(folder, name);
-      return { folder, file, said: file === null ? ('absent' as const) : ('served' as const) };
-    });
+    if (run === undefined) return { file: null, said: 'absent' as const };
+    const { said, bytes } = yield* productOpened(run.id, step, name);
+    return { file: bytes, said };
   }),
   print: () => [],
 };

@@ -96,6 +96,7 @@ const codes = (err: unknown) => {
 
 /** Each key a remote step may not set, with a value the parser takes on a local harness. */
 const LOCAL_ONLY: Record<string, string> = {
+  env: '{ LEVEL: info }',
   model: 'opus',
   effort: 'high',
   context: '200k',

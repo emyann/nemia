@@ -1,4 +1,5 @@
 /** The command words and parser, and the MCP port's tool words and guidance. */
+export { execSecretOf } from './commands-runs-exec.ts';
 export { PORT_PAGE, routeToolOf, toolDescriptionOf, toolLinesOf, toolWordsOf, toolsOf } from './tool-words.ts';
 export type { DescribedApi, GeneralVerb, GeneralWords, LinkWords, ToolWords } from './tool-words.ts';
 export { GUIDANCE, type Guidance, portInstructions, shellGuidance } from './guidance.ts';
@@ -149,12 +150,13 @@ export { SKILLS_ADD_WORDS, SKILLS_DROP_WORDS, SKILLS_UPDATE_WORDS, SKILLS_USE_WO
 export { CATALOGS_ADD_WORDS, CATALOGS_TRUST_WORDS, CATALOGS_UPDATE_WORDS } from './commands-definitions-catalogs.ts';
 export { PLUGINS_ADD_WORDS, PLUGINS_UPDATE_WORDS } from './commands-definitions-plugins.ts';
 export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from './commands-library.ts';
+export { DOWNLOAD_WORDS } from './commands-general-download.ts';
 export { READ_WORDS, RECORD_WORDS, STEP_WORDS, WATCH_WORDS } from './commands-reads.ts';
 export { CHECK_OUTPUT_WORDS } from './commands-reads.ts';
 export { INBOX_SORTS } from './inbox-sorts.ts';
 export { REPO_FILES_WORDS, REPO_LOG_WORDS, REPO_LINES_WORDS, REPO_SEARCH_WORDS, REPO_WORDS } from './commands-repo.ts';
 export { DAEMON_LOG_WORDS, DAEMON_WORDS } from './commands-daemon.ts';
-export { PROGRAM_WORDS, PROGRAMS_LOG_WORDS } from './commands-programs.ts';
+export { PROGRAM_WORDS, PROGRAMS_LOG_WORDS, PROGRAMS_RESTART_WORDS } from './commands-programs.ts';
 export { REST_WORDS } from './commands-rest.ts';
 export { LAST_TAKES, LOGS_WORDS, MEMORY_WORDS, RANGE_TAKES, SERIES_WORDS } from './commands-rest-reads.ts';
 export { SERVER_READ_WORDS, SERVER_WORDS } from './commands-rest-server.ts';
@@ -164,4 +166,5 @@ export { PROPOSALS_APPROVE_WORDS, PROPOSALS_DECLINE_WORDS, REST_PROPOSAL_WORDS }
 export { AUDIT_WORDS, sinceOf } from './commands-rest-audit.ts';
 export { AUTH_WHOAMI_WORDS, TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';
 export { ACCESS_WORDS, AUTH_CAN_I_WORDS, BIND_WORDS } from './commands-rest-access.ts';
+export { RETENTION_WORDS } from './commands-rest-retention.ts';
 export { STATS_KEYS, STATS_MANUAL, STATS_WORDS, statsRefusal } from './commands-rest-stats.ts';

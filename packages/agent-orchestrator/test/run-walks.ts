@@ -14,12 +14,14 @@
  */
 import { Effect } from 'effect';
 import type { DoorWalk } from './door-walks.ts';
-import { act, done, settled } from './door-walks.ts';
+import { act, acted, done, settled } from './door-walks.ts';
 import type { RunDoorShape } from '../src/runs/runs.store.ts';
 import { RunId } from '../src/record/record.model.ts';
 import type { PersonRequest, Run } from '../src/record/record.ts';
 import { LIFECYCLE_EVENTS, type Actor } from 'objects';
 import { upgraded, type RunLine } from '../src/feed/index.ts';
+import { STRAY_KEPT } from '../src/store-files/index.ts';
+import type { StrayLook } from '../src/store-files/strays.store.ts';
 import { runEventsDue, untold } from '../src/run-events/run-events.ts';
 
 type Walk = DoorWalk<RunDoorShape>;
@@ -30,6 +32,9 @@ const at = '2026-09-30T09:00:00.000Z';
 /** Who acted, as the api hands each write its caller's actor: the person on a token, and an agent's session. */
 const ON_LAPTOP: Actor = { kind: 'user', user: 'owner', token: 'laptop' };
 const REVIEWER: Actor = { kind: 'agent', agent: 'reviewer', run: 'r-1', step: 'review' };
+/** The name of a product no row is of, and what a state no file is in sums to. */
+const NO_PRODUCT = 'w-products-never.1.0000000000000000';
+const NO_FILES = { files: 0, bytes: 0 };
 const idOf = (id: string) => RunId.read(id) satisfies RunId;
 
 /** A repository run's record as the tick writes one today, naming no frozen steps: the tests that read steps keep them themselves. */
@@ -836,6 +841,77 @@ const RUNS: Record<string, Walk[]> = {
       says: undefined,
     },
   ],
+  'runs.followed': [
+    {
+      name: 'a run another in flight was started after is followed, and that one is not',
+      walk: ({ door }) => {
+        made(door, 'w-led');
+        act(door.runs.create({ ...aRun('w-following'), after: ['w-led'] }));
+        const followed = act(door.runs.followed()) as readonly string[];
+        return [followed.includes('w-led'), followed.includes('w-following')];
+      },
+      says: [true, false],
+    },
+  ],
+  'runs.pastDays': [
+    {
+      name: 'a factory whose runs have not ended has none past its days',
+      walk: ({ door }) => {
+        const all = Number.MAX_SAFE_INTEGER;
+        return act(door.runs.pastDays({ factory: 'w-none', succeededBefore: all, failedBefore: all, transcriptsBefore: all }));
+      },
+      says: { runs: 0, bytes: 0 },
+    },
+  ],
+  'runs.announced': [
+    {
+      name: 'a run whose folder was announced to go is counted, by what it takes and when it goes',
+      walk: ({ door }) => {
+        const count = () => act(door.runs.announced()) as { runs: number; bytes: number; first: string | null };
+        const before = count();
+        made(door, 'w-announced');
+        const stamp = act(door.runs.stamp(idOf('w-announced'))) as string;
+        const found = { state: 'waiting', reason: 'NotDue', at, message: null, bytes: 7, announced: at, dueAt: at } as const;
+        act(door.runs.looked([{ id: 'w-announced', stamp, found, again: 1 }]));
+        const after = count();
+        return [after.runs - before.runs, after.bytes - before.bytes, after.first];
+      },
+      says: [1, 7, at],
+    },
+    {
+      name: 'a run announced and then held, which has no day any more, is not',
+      walk: ({ door }) => {
+        const before = act(door.runs.announced()) as { runs: number };
+        made(door, 'w-announced-held');
+        const stamp = act(door.runs.stamp(idOf('w-announced-held'))) as string;
+        const found = { state: 'kept', reason: 'Held', at, message: null, bytes: 7, announced: at } as const;
+        act(door.runs.looked([{ id: 'w-announced-held', stamp, found, again: 1 }]));
+        return (act(door.runs.announced()) as { runs: number }).runs - before.runs;
+      },
+      says: 0,
+    },
+  ],
+  'runs.letGo': [
+    {
+      name: 'marked at the stamp it was judged at, and not at one it has moved from',
+      walk: ({ door }) => {
+        made(door, 'w-let-go');
+        const id = idOf('w-let-go');
+        const stamp = act(door.runs.stamp(id)) as string;
+        act(door.runs.prune(id, { at, worktrees: [] }));
+        const moved = act(door.runs.letGo(id, { at, tasks: ['w-let-go-implement'], bytes: 1 }, stamp));
+        return [moved, act(door.runs.letGo(id, { at, tasks: ['w-let-go-implement'], bytes: 1 }, act(door.runs.stamp(id)) as string))];
+      },
+      says: [false, true],
+    },
+  ],
+  'products.removed': [
+    {
+      name: 'a run with no folder has none to say gone',
+      walk: ({ door }) => act(door.products.removed(idOf('w-products-never'), { kinds: ['work'] })),
+      says: undefined,
+    },
+  ],
   'products.due': [
     {
       name: 'a run just made is due a look at its files',
@@ -903,6 +979,75 @@ const RUNS: Record<string, Walk[]> = {
           door.products.opened({ id: idOf('w-products-never'), step: 'make', path: 'a', told: () => Effect.succeed([]), listed: true }),
         ),
       says: { said: 'absent', bytes: null, from: 'rows' },
+    },
+  ],
+  'products.measured': [
+    {
+      name: 'a run with no row is given no folder',
+      walk: ({ door }) => settled(door.products.measured(idOf('w-products-never'), { stamp: '0', sizes: new Map(), transcripts: [] })),
+      says: undefined,
+    },
+  ],
+  'products.lookAgain': [
+    {
+      name: 'a run with no row is due no look',
+      walk: ({ door }) => (
+        settled(door.products.lookAgain(idOf('w-products-never'))),
+        done(door.products.due()).includes('w-products-never')
+      ),
+      says: false,
+    },
+  ],
+  'products.holders': [
+    {
+      name: 'a run just made is one a folder can be of',
+      walk: ({ door }) => (made(door, 'w-products-holders'), done(door.products.holders()).runs.has('w-products-holders')),
+      says: true,
+    },
+  ],
+  'products.workLeft': [
+    {
+      name: 'a run with no row left nothing',
+      walk: ({ door }) => [...done(door.products.workLeft(idOf('w-products-never')))],
+      says: [],
+    },
+  ],
+  'products.storage': [
+    {
+      name: 'a run with no row holds nothing',
+      walk: ({ door }) => done(door.products.storage(idOf('w-products-never'))).products,
+      says: { count: 0, size: 0 },
+    },
+  ],
+  'products.factoryStorage': [
+    {
+      name: 'a factory with no run holds nothing',
+      walk: ({ door }) => done(door.products.factoryStorage('w-products-never', 3)).largest,
+      says: [],
+    },
+  ],
+  'products.paged': [
+    {
+      name: 'a factory with no file has an empty page',
+      walk: ({ door }) => act(door.products.paged({ factory: 'w-never', selected: {} }, null, 10)),
+      says: [],
+    },
+  ],
+  'products.summed': [
+    {
+      name: 'a factory with no file sums to nothing in every state',
+      walk: ({ door }) => settled(door.products.summed({ factory: 'w-never', selected: {} }, null)),
+      says: { totals: { kept: NO_FILES, removed: NO_FILES, lost: NO_FILES }, remaining: 0 },
+    },
+  ],
+  'products.called': [
+    { name: 'a name no file has is not known', walk: ({ door }) => act(door.products.called(NO_PRODUCT)), says: undefined },
+  ],
+  'products.remove': [
+    {
+      name: 'a name no file has is refused as not found',
+      walk: ({ door }) => acted(door.products.remove(NO_PRODUCT)),
+      says: { refused: 'NotFound' },
     },
   ],
   'products.compared': [
@@ -1509,6 +1654,124 @@ const ASSIGNEES: Record<string, Walk[]> = {
   ],
 };
 
+/** What a sweep looked at under `name`: the worktrees of a run nobody holds, `size` bytes of them. */
+const straying = (name: string, size = 5) =>
+  ({ kind: 'run-worktrees', name, size, there: true, checkout: false, unread: false }) satisfies StrayLook;
+
+/** The day a stray of a walk is found, and the one its 7 days are over. */
+const FOUND = Date.parse(at);
+const DUE = FOUND + STRAY_KEPT;
+
+/** A stray found and, its days over, marked to be removed. */
+const marked = (door: Door, name: string) => {
+  done(door.products.straysJudged([straying(name)], 0, FOUND));
+  done(door.products.straysJudged([straying(name)], 0, DUE));
+};
+
+/** The finding of `name` as the door reads it, undefined where there is none. */
+const findingOf = (door: Door, name: string) => done(door.products.strays())?.find((one) => one.name === name);
+
+/** The door's strays, and what a sweep makes agree. */
+const STRAYS: Record<string, Walk[]> = {
+  'products.strays': [
+    {
+      name: 'a finding is read back as it was found',
+      walk: ({ door }) => {
+        const before = findingOf(door, 'w-stray-read');
+        done(door.products.straysJudged([straying('w-stray-read')], 0, FOUND));
+        return [before, { ...findingOf(door, 'w-stray-read') }];
+      },
+      says: [undefined, { kind: 'run-worktrees', name: 'w-stray-read', size: 5, foundMs: FOUND, waits: false, removing: false }],
+    },
+  ],
+  'products.straysJudged': [
+    {
+      name: 'a stray is said once, stays its days, and is then to be taken; one a run names is no finding',
+      walk: ({ door }) => {
+        made(door, 'w-stray-held');
+        const looks = [straying('w-stray-judged'), straying('w-stray-held')];
+        const judged = [FOUND, DUE - 1, DUE].map((now) => done(door.products.straysJudged(looks, 0, now)));
+        return [judged.map(({ said, take }) => [said.length > 0, take.map((one) => one.name)]), findingOf(door, 'w-stray-held')];
+      },
+      says: [
+        [
+          [true, []],
+          [false, []],
+          [false, ['w-stray-judged']],
+        ],
+        undefined,
+      ],
+    },
+  ],
+  'products.straysLet': [
+    {
+      name: "one past the clock's bound waits, and goes on a person's word; one the clock takes is not theirs to let go",
+      walk: ({ door }) => {
+        const [large, small] = [straying('w-stray-large', 2 * 1024 * 1024), straying('w-stray-small')];
+        done(door.products.straysJudged([small], 0, FOUND));
+        done(door.products.straysJudged([large], 0, FOUND));
+        const waits = findingOf(door, large.name)?.waits;
+        const let_ = done(door.products.straysLet([large, small])).map((one) => one.name);
+        return [waits, let_, findingOf(door, large.name)?.removing, findingOf(door, small.name)?.removing];
+      },
+      says: [true, ['w-stray-large'], true, false],
+    },
+  ],
+  'products.strayTaken': [
+    {
+      name: 'the bytes of one found go only once its removal is marked',
+      walk: async ({ door }) => {
+        const stray = straying('w-stray-taken');
+        done(door.products.straysJudged([stray], 0, FOUND));
+        const early = await settled(door.products.strayTaken(stray));
+        done(door.products.straysJudged([stray], 0, DUE));
+        return [early, await settled(door.products.strayTaken(stray))];
+      },
+      says: [false, true],
+    },
+  ],
+  'products.closeoutsTaken': [
+    {
+      name: 'the closeouts found go only once their removal is marked',
+      walk: ({ door }) => {
+        const closeout = { ...straying('w-closeout-taken'), kind: 'check-closeout' } satisfies StrayLook;
+        const took = () => done(door.products.closeoutsTaken([closeout])).map((one) => one.name);
+        done(door.products.straysJudged([closeout], 0, FOUND));
+        const early = took();
+        done(door.products.straysJudged([closeout], 0, DUE));
+        return [early, took()];
+      },
+      says: [[], ['w-closeout-taken']],
+    },
+  ],
+  'products.straysGone': [
+    {
+      name: 'a finding removed is said once and its row goes; one not marked stays',
+      walk: ({ door }) => {
+        marked(door, 'w-stray-gone');
+        done(door.products.straysJudged([straying('w-stray-stays')], 0, FOUND));
+        const gone = () => done(door.products.straysGone([straying('w-stray-gone'), straying('w-stray-stays')], at)) !== null;
+        return [gone(), gone(), findingOf(door, 'w-stray-gone'), findingOf(door, 'w-stray-stays')?.removing];
+      },
+      says: [true, false, undefined, false],
+    },
+  ],
+  'products.agreed': [
+    {
+      name: 'nothing is judged of the files of a run with no row',
+      walk: ({ door }) => settled(door.products.agreed('w-products-never', '0', new Map([['make', new Map()]]))),
+      says: [],
+    },
+  ],
+  'products.keepers': [
+    {
+      name: 'a run with no file, and one with no row, keep none',
+      walk: ({ door }) => (made(door, 'w-keepers'), done(door.products.keepers(['w-keepers', 'w-products-never']))),
+      says: [],
+    },
+  ],
+};
+
 export const RUN_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   ...RUNS,
   ...ASK_WALKS,
@@ -1517,4 +1780,5 @@ export const RUN_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   ...SAID,
   ...LABELS,
   ...FORGETTING,
+  ...STRAYS,
 };

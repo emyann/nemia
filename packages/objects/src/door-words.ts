@@ -30,7 +30,6 @@ export {
   FILL_ORIGINS,
   GATE_BUDGETS_FROM,
   type GateBudgetsFrom,
-  HEADER_MASK,
   HANDED_HOW,
   type HandedHow,
   PART_STANDINGS,
@@ -299,8 +298,6 @@ export {
   type LibraryAddKind,
   SKILL_SOURCE_TYPES,
   type SkillSourceType,
-  SKILL_UPDATE_KINDS,
-  type SkillUpdateKind,
 } from './words.ts';
 export {
   CATALOG_ITEM_KINDS,
@@ -310,7 +307,7 @@ export {
   type CatalogItemKind,
   type CatalogShape,
   type CatalogTrust,
-} from './words.ts';
+} from './words-catalog.ts';
 export {
   NEED_STATES,
   type NeedState,
@@ -368,4 +365,6 @@ export type { HarnessCheckName, HarnessCheckState, Milestone, MilestoneState, Tu
 export { isAtWork, isPending, waitsOnAPerson } from './phase-reads.ts';
 export { EDITABLE_KINDS, type EditableKind } from './words-definition.ts';
 
+export { PRODUCT_STATES } from './product-state.ts';
 export type { GoneState, ProductState } from './product-state.ts';
+export { SKILL_UPDATE_KINDS, type SkillUpdateKind } from './words-skill-update.ts';

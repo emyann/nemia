@@ -7,8 +7,10 @@
  * `contracts/programs-kept.contract.ts`.
  */
 import { createHash } from 'node:crypto';
+import path from 'node:path';
 import type { ProgramsDueOf, StillLeavingOf } from '../../contracts/programs-kept.contract.ts';
 import type { Program as ProgramObject } from 'objects';
+import type { ProgramRestartOf } from '../../contracts/program-restart.contract.ts';
 import type { ProgramHeld, ProgramStatusOf } from '../../contracts/program-status.contract.ts';
 import type { Program } from '../factory/factory.ts';
 
@@ -30,6 +32,18 @@ export const PROGRAM_HARNESS = 'program';
 
 /** The id every program's task begins with, which the record of the controller and a person's `nemia get runs` tell it by. */
 export const PROGRAM_PREFIX = 'program-';
+
+/**
+ * The PATH a program is given: the daemon's own, after the folder of its own bin, so a program types the commands of the Nemia that runs
+ * it; and last the folder of the bubblewrap its install carries, so a program that walls what it runs finds one on a machine that has none.
+ * @param bin The folder of the daemon's own bin, or undefined where it has none.
+ * @param daemon The PATH the daemon has, or undefined where it has none.
+ * @param wall The bubblewrap the install carries, or undefined where it carries none.
+ */
+export const programPath = (bin: string | undefined, daemon: string | undefined, wall: string | undefined) => {
+  const folders = [bin, daemon, wall && path.dirname(wall)].filter(Boolean);
+  return folders.length > 0 ? folders.join(path.delimiter) : undefined;
+};
 
 /**
  * A value's JSON with each object's keys in order, so two filings that differ only in the order their fields were written read alike.
@@ -92,18 +106,32 @@ export const claimOf = (factory: string, program: string) => `${factory}/${progr
 
 /**
  * What a beat does: each declared claim is served by the task it is declared under, but while another that has not ended may still work for
- * it; a task that serves one and is not held, or ended on request, is filed; a live one nobody declares is asked to stop. A task that
- * settled with no stop asked is not filed again under its id.
- * @param declared The claims the factories declare now, each with the id of the task that is to serve it.
+ * it, or while a key it names has no value and no process of it runs; a task that serves one and is not held, or ended on request or given
+ * a value since, is filed; a live one nobody declares is asked to stop. Any other task that settled is not filed again under its id.
+ * @param declared The claims the factories declare now, each with the id of the task that is to serve it, and whether it awaits a value.
  * @param filed The tasks of programs the engine holds, each with the claims it may still work for.
  */
 export const programsDue: ProgramsDueOf = (declared, filed) => {
-  const serve = declared.filter((d) => !filed.some((f) => f.id !== d.id && !f.settled && f.holds.includes(d.claim)));
+  const serve = declared.filter(
+    (d) =>
+      !filed.some((f) => f.id !== d.id && !f.settled && f.holds.includes(d.claim)) &&
+      !(d.awaits && !filed.some((f) => f.id === d.id && !f.settled)),
+  );
   return {
     serve,
-    file: serve.filter((s) => !filed.some((f) => f.id === s.id && !(f.settled && f.stopRequested))).map((s) => s.id),
+    file: serve.filter((s) => !filed.some((f) => f.id === s.id && !(f.settled && (f.stopRequested || f.valueSet)))).map((s) => s.id),
     stop: filed.filter((f) => !f.settled && !f.stopRequested && !declared.some((d) => d.id === f.id)).map((f) => f.id),
   };
+};
+
+/**
+ * What a person's asking to start a program again does to its task.
+ * @param task Where its task stands, and whether it awaits a value.
+ */
+export const programRestart: ProgramRestartOf = (task) => {
+  if (!task.filed || task.stopRequested) return 'Nothing';
+  if (task.settled) return task.awaits ? 'Nothing' : 'Forget';
+  return task.awaits ? 'SecretAwaited' : 'Stop';
 };
 
 /**
@@ -172,21 +200,18 @@ export type { ProgramHeld } from '../../contracts/program-status.contract.ts';
 type ProgramStatus = NonNullable<ProgramObject['status']>;
 
 /**
- * What a person reads of a program whose task the runtime settled: where a stop was asked of it, that the daemon files it again
- * (`programsDue`); otherwise that it will not be started again, and what to type so it runs.
+ * What a person reads of a program whose task the runtime settled with no stop asked: that it will not be started again by itself, and
+ * what to type so it runs.
  * @param id The program's task id.
- * @param stopRequested Whether a stop was asked of the task before it settled.
  */
-export const programDownMessage = (id: string, stopRequested: boolean) =>
-  stopRequested
-    ? `The program task ${id} was stopped on request: the daemon files it again within seconds (nemia up keeps it).`
-    : `The program task ${id} is down and the runtime will not restart it: change its \`run:\` in programs/<name>/program.yaml and apply the template again (nemia factory upgrade).`;
+export const programDownMessage = (id: string) =>
+  `The program task ${id} is down and the runtime will not restart it: read its log, then nemia programs restart <factory> <program>. Where its command is at fault, change its \`run:\` in programs/<name>/program.yaml and apply the template again (nemia factory upgrade).`;
 
 /**
- * Where a factory's program runs, read off its task: Pending where the engine holds none filed, Down where the runtime settled it (its
- * `message` says what to type, or that the daemon files it again), Waiting where its turn is not admitted and started yet (its
- * `message` says why, `since` the filing), and Running otherwise, its restarts the attempts after the first and `since` the start of
- * the latest. Proved by `contracts/program-status.contract.ts`.
+ * Where a factory's program runs, read off its task: Pending where the engine holds none filed, Waiting where a stop was asked of it, since
+ * the daemon files it again once it ended, or where its turn is not admitted and started yet (its `message` says why, `since` the
+ * filing), Down where the runtime settled it with no stop asked (its `message` says what to type), and Running otherwise, its restarts the
+ * attempts after the first and `since` the start of the latest. Proved by `contracts/program-status.contract.ts`.
  * @param held The program's task as the engine holds it, or undefined where it holds none.
  * @param id The task's id, which the message of a Down program names.
  */
@@ -194,6 +219,12 @@ export const programStatus: ProgramStatusOf = (held: ProgramHeld | undefined, id
   if (held?.filedAt === undefined) return { phase: 'Pending', restarts: 0 } satisfies ProgramStatus;
   const last = held.attempts.at(-1);
   const restarts = Math.max(0, held.attempts.length - 1);
+  if (held.stopRequested === true)
+    return {
+      phase: 'Waiting',
+      restarts,
+      message: `it was asked to stop: the daemon starts it again within seconds of its process ending (nemia up keeps it).`,
+    } satisfies ProgramStatus;
   if (held.settled === null && held.admission !== undefined) {
     const message =
       held.words !== undefined
@@ -208,7 +239,7 @@ export const programStatus: ProgramStatusOf = (held: ProgramHeld | undefined, id
     phase: 'Down',
     restarts,
     since: last?.endedAt ?? last?.startedAt ?? held.filedAt,
-    message: programDownMessage(id, held.stopRequested === true),
+    message: programDownMessage(id),
   } satisfies ProgramStatus;
 };
 
@@ -236,13 +267,21 @@ export const programServedLater = (id: string) =>
   }) satisfies ProgramStatus;
 
 /**
+ * Where a program with no process of its own stands while a key it names has no value: Waiting, on what to set.
+ * @param said What it waits for, a line for each key, with the command that sets it.
+ */
+export const programAwaiting = (said: readonly string[]) =>
+  ({ phase: 'Waiting', restarts: 0, message: said.join('; ') }) satisfies ProgramStatus;
+
+/**
  * What a program's object says as its spec, of a program as its factory or its template declares it. Pure.
- * @param program The line it runs, whether factories share it, the conditions it writes, the states it gives them, the events it listens
- * to and the duties it takes.
+ * @param program The line it runs, the variables it is given, a key of a Secret as it is written, whether factories share it, the
+ * conditions it writes, the states it gives them, the events it listens to and the duties it takes.
  */
 export const programSpecOf = (program: Program) =>
   ({
     run: program.run,
+    ...(program.env === undefined ? {} : { env: program.env }),
     ...(program.shared === true ? { shared: true } : {}),
     writes: [...program.writes],
     ...(program.states === undefined ? {} : { states: program.states }),

@@ -287,11 +287,29 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** What takes a file back to before `0033_strays`: no row of a file no run names. */
+const NO_STRAYS = 'DROP TABLE strays; DROP INDEX run_folders_transcript_index;';
+
+/** What undoes the days a finished run keeps its folders, as a file of the release before them has none. */
+const NO_RETENTION = `${NO_STRAYS} DROP TABLE retention; ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before;`;
+
+/** What takes a file back to before `0031_headers_moved`: nothing says it is owed a rebuild. */
+const NO_OWED = `${NO_RETENTION} DROP TABLE rebuild_owed;`;
+
+/** What takes a file back to before `0030_run_folders`: no row of a folder a run left. */
+const NO_FOLDERS = `${NO_OWED} DROP TABLE run_folders;`;
+
+/** What takes a file back to before `0029_product_list`: no mark of a removal asked, and no index of the list's. */
+const NO_LIST = `${NO_FOLDERS} DROP INDEX products_removing_index;
+  ALTER TABLE products DROP COLUMN removing;
+  DROP INDEX product_folders_factory_index;
+  DROP INDEX product_folders_step_index;`;
+
 /** What takes a file back to before `0028_product_base`: nothing said of how a file compared to its run's base. */
-const NO_BASE = `ALTER TABLE products DROP COLUMN base_ref; ALTER TABLE products DROP COLUMN at_base;`;
+const NO_BASE = `${NO_LIST} ALTER TABLE products DROP COLUMN base_ref; ALTER TABLE products DROP COLUMN at_base;`;
 
 /** What takes a file back to before `0027_products`: no row of a step's files, and no revision a run was last looked at for them. */
-const NO_PRODUCTS = `DROP INDEX runs_products_due_index;
+const NO_PRODUCTS = `${NO_FOLDERS} DROP INDEX runs_products_due_index;
   ALTER TABLE runs DROP COLUMN products_seen;
   DROP TABLE products;
   DROP TABLE product_folders;`;
@@ -395,7 +413,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 28);
+    assert.equal(KEYSPACE_SCHEMA, 33);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -418,7 +436,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     await Effect.runPromise(Scope.close(again, Exit.void));
     assert.deepEqual(
       raw(file, 'SELECT * FROM products').map((row) => ({ ...row })),
-      [{ folder: 1, path: 'a.png', size: 3, written_ms: 4, state: 'kept', base_ref: null, at_base: null }],
+      [{ folder: 1, path: 'a.png', size: 3, written_ms: 4, state: 'kept', base_ref: null, at_base: null, removing: 0 }],
     );
   });
 
@@ -779,6 +797,44 @@ describe('the runs that ended before a run had a teardown', () => {
       { name: 'failed', active_ms: at, teardown_due: 0, teardown: null },
       { name: 'landed', active_ms: at + 5, teardown_due: 0, teardown: null },
     ]);
+  });
+});
+
+describe('the runs that ended before their folders had days', () => {
+  test('each is given a week before any of its folders goes and is due for a look at once, and an open one is given none', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    const db = new DatabaseSync(file);
+    try {
+      for (const name of ['failed', 'landed', 'open']) planted(db, name, name === 'landed' ? 'succeeded' : 'failed', null);
+      db.exec(NO_RETENTION);
+      db.exec("UPDATE runs SET state = 'finished', phase = 'succeeded', teardown_due = NULL WHERE name = 'landed'");
+      db.exec("UPDATE runs SET state = 'waiting', phase = 'failed', teardown_due = NULL WHERE name = 'failed'");
+      db.exec("UPDATE runs SET state = 'inFlight', phase = 'running', teardown_due = NULL WHERE name = 'open'");
+      db.exec('DELETE FROM effect_sql_migrations WHERE migration_id > 31');
+    } finally {
+      db.close();
+    }
+    const from = Date.now();
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    const week = 7 * 24 * 60 * 60 * 1000;
+    const given = raw(file, 'SELECT name, teardown_due AS due, folders_not_before AS until FROM runs ORDER BY name');
+    assert.deepEqual(
+      given.map(({ name, due, until }) => [
+        name,
+        due,
+        until === null ? null : Number(until) - week >= from - 1000 && Number(until) - week - 1000 <= Date.now(),
+      ]),
+      [
+        ['failed', 0, true],
+        ['landed', 0, true],
+        ['open', null, null],
+      ],
+    );
   });
 });
 

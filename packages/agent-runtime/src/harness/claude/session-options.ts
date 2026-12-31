@@ -35,7 +35,7 @@ import { keptTranscripts } from './retention.ts';
 import { claudeTelemetryEnv } from './telemetry.ts';
 import { CLAUDE_JOB_ENV } from './job-env.ts';
 import { withTokenHelpers } from '../mcp-token.ts';
-import { withServerSecrets } from '../secret-env.ts';
+import { serversGiven } from '../secret-env.ts';
 import { claudeFolderEnv } from './folder.ts';
 import { withoutTelemetry } from '../telemetry.ts';
 import { harnessMounts } from '../pass.ts';
@@ -230,8 +230,8 @@ const askedOf = (r: SpawnRequest) =>
  *   unread), the session to resume, the worktree, and the spend cap;
  * - the environment: the engine's own, its telemetry taken out (`withoutTelemetry`), with the session's config folder (`claudeFolderEnv`),
  *   its `env`, the values of its `secretEnv` (`SpawnRequest.secretEnv`), `CLAUDE_JOB_ENV` and the
- *   session's own telemetry laid over it, as a job's; a value of `mcpSecretEnv` is on its server's own `env` alone
- *   (`withServerSecrets`), which the SDK sends on its `initialize` request.
+ *   session's own telemetry laid over it, as a job's; a value of `mcpSecrets` is on its server's own `env` or `headers`
+ *   alone (`serversGiven`), which the SDK sends on its `initialize` request.
  *
  * Throws, in words that say what to do, for a flag of `config.claude` given more than one value, which `extraArgs` cannot repeat, and
  * for the two prompt files given together or a prompt file that cannot be read (`promptOf`).
@@ -240,7 +240,7 @@ const askedOf = (r: SpawnRequest) =>
 export const attachedOptions = (r: SpawnRequest) => {
   const c = r.config;
   const { extra, plugins, settings, systemPrompt } = extraOf(r.cwd, admittedFlags(c));
-  const servers = withTokenHelpers(withServerSecrets(c?.mcp ?? {}, r.mcpSecretEnv), r.mcpTokenFiles);
+  const servers = withTokenHelpers(serversGiven(r), r.mcpTokenFiles);
   const window = c?.contextTokens;
   const windowed = window !== undefined && typeof settings === 'object';
   return {

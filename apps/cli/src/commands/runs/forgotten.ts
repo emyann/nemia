@@ -4,23 +4,10 @@
  * removed, handed off and already gone, the files removed, what became of each branch, and what the engine did with its tasks. A run not
  * forgotten — refused, held, or with no record — is the api's refusal, in its words, and is no answer here.
  */
-import type { RunRemoved } from 'objects';
+import { bytesWords, type RunRemoved } from 'objects';
 
 /** What the engine forgot of a removed run's tasks. */
 type Engine = NonNullable<RunRemoved['engine']>;
-
-/**
- * Bytes, as a person reads them.
- * @param bytes The size, in bytes.
- */
-export const sizeOf = (bytes: number) =>
-  bytes < 1024
-    ? `${bytes} B`
-    : bytes < 1024 ** 2
-      ? `${(bytes / 1024).toFixed(1)} KB`
-      : bytes < 1024 ** 3
-        ? `${(bytes / 1024 ** 2).toFixed(1)} MB`
-        : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 
 /** `n` tasks, in words. */
 const tasksWord = (n: number) => `${n} task${n === 1 ? '' : 's'}`;
@@ -28,7 +15,7 @@ const tasksWord = (n: number) => `${n} task${n === 1 ? '' : 's'}`;
 /** What the engine forgot of the run's tasks, with their journals' size and feed lines; empty where it forgot none. */
 const forgotWords = (f: Engine) =>
   f.forgotten.length
-    ? `the engine forgot ${tasksWord(f.forgotten.length)} of it (${sizeOf(f.journalBytes)} of journal, ${f.feedLines} feed line${f.feedLines === 1 ? '' : 's'})`
+    ? `the engine forgot ${tasksWord(f.forgotten.length)} of it (${bytesWords(f.journalBytes)} of journal, ${f.feedLines} feed line${f.feedLines === 1 ? '' : 's'})`
     : '';
 
 /** What waits of the run's tasks, and why, and that the daemon's passes forget it from `marker`; empty where nothing waits. */

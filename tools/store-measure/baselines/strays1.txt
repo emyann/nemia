@@ -1,0 +1,24 @@
+# The first disk sweep once it makes the store's files and rows agree, and the hourly ask of the runtime
+
+Taken 2026-12-31, before (cb452d3f9d) and after, alone on AMD EPYC-Genoa Processor, 8 cores, node v26.15.1, by a script of the
+session's on throwaway copies: `seed.ts --finished 2000`, then in each of the 8,000 files folders of its runs' steps five files of 500 bytes
+and a closeout, every folder listed (40,000 rows). A new process for each reading, three before and three after, two with strays. The live store
+was neither read nor written.
+
+| | first sweep | names read | peak resident memory | longest hold | second sweep |
+|---|---|---|---|---|---|
+| before | 1.08, 1.12, 1.12 s | 60,014 | 354 to 356 MB | 104 to 109 ms | 234 to 245 ms, 14 names |
+| after, no stray | 1.38, 1.41, 1.47 s | 60,014 | 378 to 379 MB | 105 to 109 ms | 235 to 246 ms, 14 names |
+| after, 600 strays found | 1.46, 1.47 s | 60,615 | 380 to 382 MB | 106 to 109 ms | 301 to 303 ms, 115 names |
+
+- The process held 272 to 276 MB before its first sweep.
+- The 601 names more are the 600 strays and the checks folder: a stray costs the walk its own name and no other.
+- A run at rest is compared with its rows when its folder is walked, once an hour, a run at a time, and the thread is given up between two.
+
+The hourly ask of the transcripts no task names (`strayRecords`), over 2,000 of them of 20 KB in one factory's folder: 567 ms the first time,
+then 114 to 119 ms, its longest hold 33 to 42 ms. A pass of the daemon alone took 46 to 52 ms with a longest hold of 8 to 9 ms; eight passes, each
+begun with an ask, took 64 to 68 ms with a longest hold of 7 to 8 ms, less than the ask itself takes: no pass waits on it.
+
+The two sweeps of 600 closeouts beside 24,000 rows of checks, on a store that holds nothing else, three times: finding them 183 to 198 ms with
+a longest hold of 59 to 64 ms, removing them 217 to 227 ms with a longest hold of 52 to 53 ms. The tasks are read once for each 500 closeouts,
+in the transaction that removes them. The figures above were taken before the strays were written 500 at a time, and not again since.

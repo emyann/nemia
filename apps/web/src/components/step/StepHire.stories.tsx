@@ -47,6 +47,7 @@ const page = (extra: Partial<WorkflowStepPage> = {}) =>
       { layer: 'policy', words: 0 },
     ],
     settings: [],
+    secrets: [],
     recentRuns: [],
     checks: { chain: [], retries: null, failurePolicy: [] },
     ...extra,

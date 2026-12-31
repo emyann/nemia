@@ -290,10 +290,18 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * It is one more in each for the runtime's `harness/claude/permission-words.ts`, which `agent-runtime/vocabulary` gives
  * `PERMISSION_ALWAYS` from, the answer whose rules Nemia's keeper keeps: constants and a pure reader, importing nothing.
+ *
+ * It is six more in each for the variables a step, a command and a check are given: `workflow/step-env.ts`, which reads a step's `env:`,
+ * `variables/variable.ts`, which judges each variable, and `secret/index.ts`, the face they read a reference through, with its
+ * `reference.ts`, `step-uses.ts` and `awaited.ts`: all pure, and touching no disk; and one more in each for that face's `program-uses.ts`,
+ * the keys a program names, as pure.
+ *
+ * `agent-orchestrator/run` is one more for `feed/stray-line.ts`, the feed's line of the files no run names, which the feed's face gives:
+ * pure, importing the feed's own two files.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 391, effect: 15 },
-  'agent-orchestrator/workflow': { all: 302, effect: 15 },
+  'agent-orchestrator/run': { all: 401, effect: 15 },
+  'agent-orchestrator/workflow': { all: 310, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

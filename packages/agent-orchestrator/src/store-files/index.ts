@@ -7,7 +7,41 @@ export {
   listingDue,
   productWritten,
   type FilesFrom,
+  type FileSeen,
   type ListingFacts,
   type ProductRow,
   type ProductState,
 } from './products.ts';
+export {
+  folderClass,
+  folderWritten,
+  runFolderOf,
+  type FolderMeasure,
+  type FolderRow,
+  type RunFolder,
+  type RunFolderKind,
+  type RunFolderState,
+} from './folders.ts';
+export { isLeftBehind, leftDue, type StepAt } from './left.ts';
+export { GIT_NAME, metIn } from './met.ts';
+export {
+  foundNote,
+  removedNote,
+  stepFileName,
+  stepFileOf,
+  strayBound,
+  strayFate,
+  strayKey,
+  strayMost,
+  strayWhere,
+  STRAY_KEPT,
+  transcriptName,
+  transcriptOf,
+  waitsNote,
+  type FilesMet,
+  type StrayHeld,
+  type StrayKind,
+  type StrayName,
+  type StrayOwner,
+  type StraySized,
+} from './strays.ts';

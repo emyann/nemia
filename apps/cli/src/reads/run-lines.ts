@@ -2,10 +2,24 @@
  * The lines `nemia get runs <run>` prints of one run, off the `Run` the api answers (`GET /api/runs/:name`), in the words its status
  * already carries: its head line — its name, its brief's first line, whether it was called off, what it cost and the labels asked — then
  * a step a line, its word, its cost, its branch and its note, with the command that writes a condition it waits on where that is offered
- * and its sign-off line under it where its current try has one, and under them what it asks of a person: what to decide, the steps that
- * wait on you, a run waited on that never succeeds, a hold and what lifts it, and where its work ended up. Pure.
+ * and its sign-off line under it where its current try has one, under them what the run holds on the disk, and what it asks of a person:
+ * what to decide, the steps that wait on you, a run waited on that never succeeds, a hold and what lifts it, and where its work ended up.
+ * Pure.
  */
-import { type Blocker, byHandWords, headline, type Run, type RunStepStatus, type TableAsked, waitingBesides } from 'objects';
+import {
+  type Blocker,
+  byHandWords,
+  filesWords,
+  foldersWords,
+  headline,
+  type Run,
+  type RunStepStatus,
+  type Storage,
+  STORAGE_LEAVES_OUT,
+  type TableAsked,
+  waitingBesides,
+  workLeftWords,
+} from 'objects';
 
 /** How much of a brief's first line the head line shows. */
 const BRIEF_WIDTH = 56;
@@ -45,9 +59,12 @@ const byHandLines = (step: RunStepStatus) =>
     condition?.byHand === undefined ? [] : [`by hand, ${byHandWords(condition.byHand)}: ${condition.byHand.command}`],
   );
 
+/** An instant of the api's as a line says it, to the minute, in UTC. */
+const dateOf = (at: string) => `${at.slice(0, 16).replace('T', ' ')} UTC`;
+
 /**
- * A step's note: its own, the condition it waits on, how many questions its closeout asks, what it runs on and what its try was denied;
- * none where it has none.
+ * A step's note: its own, the condition it waits on, how many questions its closeout asks, what it runs on, what its try was denied and
+ * what it left in its work folder; none where it has none.
  */
 const noteOf = (step: RunStepStatus) =>
   [
@@ -56,9 +73,23 @@ const noteOf = (step: RunStepStatus) =>
     step.asks ? `asks ${step.asks} question${step.asks === 1 ? '' : 's'}` : '',
     ranOnOf(step),
     step.denied?.words,
+    step.workLeft && workLeftWords(step.workLeft, step.workLeft.goesAt && dateOf(step.workLeft.goesAt)),
   ]
     .filter(Boolean)
     .join(' · ') || undefined;
+
+/**
+ * What files and folders come to on the disk, in one line: those handed over, those left behind and those a person handed, where there are.
+ */
+export const storageLine = ({ products, byproducts, uploads }: Storage) =>
+  [
+    `on disk: ${filesWords(products)} handed over`,
+    `${foldersWords(byproducts)} left behind`,
+    ...(uploads.count === 0 ? [] : [`${foldersWords(uploads)} handed in`]),
+  ].join(', ') + `. ${STORAGE_LEAVES_OUT}`;
+
+/** Whether nothing of a run is on the disk, neither a file nor a folder: its line is then left out. */
+const holdsNothing = ({ products, byproducts, uploads }: Storage) => products.count + byproducts.count + uploads.count === 0;
 
 /** The labels asked beside the head line: the whole map with `--show-labels`, and each `-L <key>`'s value, `<none>` where unset. */
 const labelsOf = (labels: Readonly<Record<string, string>>, asked: TableAsked) => {
@@ -112,6 +143,7 @@ export function runLines(run: Run, asked: TableAsked) {
       const under = [...byHandLines(step), ...(signedOff ? [signedOff] : [])];
       return [line, ...under.map((words) => `${' '.repeat(SIGN_OFF_INDENT)}${words}`)];
     }),
+    ...(status.storage === undefined || holdsNothing(status.storage) ? [] : [`   ${storageLine(status.storage)}`]),
     ...asksLines(run),
   ];
 }

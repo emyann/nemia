@@ -7,11 +7,13 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { ACT_WORDS, fixLines, type RefusalRemedy } from 'objects';
 import {
+  followServerFixes,
   cardlessFixes,
   cardRepoFixes,
   cardStartCall,
   FILE_CALL,
   gateFixes,
+  awaitedKeyFixes,
   goneFileFixes,
   goneUploadFixes,
   joinFixes,
@@ -21,6 +23,8 @@ import {
   noFactoryFixes,
   noHandedCardFixes,
   noLogFixes,
+  noProductFixes,
+  strayFixes,
   noRunFixes,
   noWorkflowFixes,
   unknownRunFixes,
@@ -32,6 +36,7 @@ import {
   resendCall,
   resendCardFixes,
   rulesFixes,
+  runInPlayFixes,
   severalFactoriesFixes,
   START_CALL,
   startCallOf,
@@ -51,6 +56,10 @@ const commands = (remedies: readonly RefusalRemedy[]) =>
   remedies.map((one) => ('hint' in one ? [] : [...one.acts.map(({ line }) => line), ...(one.again === undefined ? [] : [one.again.line])]));
 
 const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly (readonly string[])[]]>> = {
+  'days of a factory that do not read': [
+    followServerFixes('shop'),
+    [['nemia retention shop --succeeded-days server --failed-days server --transcripts-days server']],
+  ],
   'unofferedFixes(DEV, START_CALL)': [
     unofferedFixes(DEV, START_CALL),
     [["nemia start '<brief>' --workflows '<build|quick>'"], ['nemia edit factories/dev', "nemia start '<brief>'"]],
@@ -146,6 +155,9 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
   ],
   "labelFixes('dev', [TEAM])": [labelFixes('dev', [TEAM]), [[]]],
   "noLogFixes('/store/daemon.log')": [noLogFixes('/store/daemon.log'), [[]]],
+  "runInPlayFixes('r-1')": [runInPlayFixes('r-1'), [[], ['nemia cancel r-1']]],
+  'noProductFixes()': [noProductFixes(), [[]]],
+  'strayFixes()': [strayFixes(), [['nemia prune --strays']]],
   'cardlessFixes()': [cardlessFixes(), [["nemia inbox add '<idea>'"]]],
   "rulesFixes('dev', START_CALL)": [rulesFixes('dev', START_CALL), [['nemia factory words dev --clear-rules', "nemia start '<brief>'"]]],
   "untrustedFixes('dev', cardStartCall('fix-it'))": [
@@ -154,6 +166,13 @@ const ROWS: Readonly<Record<string, readonly [readonly RefusalRemedy[], readonly
   ],
   'untrustedFixes(undefined)': [untrustedFixes(undefined), [[]]],
   "unfilledFixes('dev', 'build', ['plan', 'review'])": [unfilledFixes('dev', 'build', ['plan', 'review']), [[]]],
+  "awaitedKeyFixes('dev', two keys)": [
+    awaitedKeyFixes('dev', [
+      { name: 'github', key: 'token' },
+      { name: 'npm', key: 'read' },
+    ]),
+    [['nemia factory secret set dev github token', 'nemia factory secret set dev npm read']],
+  ],
   "goneFileFixes('fix-it', 'dev')": [goneFileFixes('fix-it', 'dev'), [["nemia inbox attach fix-it '<file>'", 'nemia start fix-it']]],
   'goneUploadFixes(START_CALL)': [goneUploadFixes(START_CALL), [["nemia start '<brief>'"]]],
   "gateFixes(START_CALL, 'desing', ['plan', 'review'])": [

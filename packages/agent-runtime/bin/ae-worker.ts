@@ -70,6 +70,11 @@
  * `harness/detached/kept-once.ts`), where the files' sizes agree with the count. It reads none of the output back, and a failure there
  * leaves the files for the pass that compacts, and never stops the end from being written.
  *
+ * A plan with `masks` names the variables of this worker's environment that hold a secret's value: each value is masked in all this writes
+ * of the run (`harness/secret-mask.ts`) — the log, each stream's file, the bytes counted for the order, a start's error and a refused
+ * start, the termination message — and in the closing statement the harness wrote itself (`answerFile`), before the run's end is written.
+ * What it reads of the output itself, the start event and the line that closes the input, it reads as the harness printed it.
+ *
  * A plan with `terminationMessagePath` has that file read once, at the harness's exit, and what it held written as `terminationMessage`
  * beside the exit code (`terminationMessageAt`).
  *
@@ -98,7 +103,8 @@
  * `wake` sends nothing.
  *
  * argv: <runFile> [--scope-by <scope argv> --]  — JSON: { cmd, args, cwd, logFile, env?, streams?, stopFile?, start?, input?,
- * inputAt?, stopGraceMs?, beatMs?, keep?, once?, terminationMessagePath?, memoryLimit?, scoped? }
+ * inputAt?, stopGraceMs?, beatMs?, keep?, once?, terminationMessagePath?, memoryLimit?, scoped?,
+ * masks?, answerFile? }
  */
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -111,6 +117,10 @@ import { processStart } from '../src/process/alive.ts';
 import { sendWake } from '../src/harness/detached/wake.ts';
 import { keepCounted, turnsCounted } from '../src/harness/detached/kept-once.ts';
 import { keptWriter } from '../src/harness/detached/kept-output.ts';
+import { byteMask, maskedText, masksOf } from '../src/harness/secret-mask.ts';
+import { ownBytesOf } from '../src/core/own-bytes.ts';
+import { replaceFile } from '../src/core/replace.ts';
+import { TERMINATION_MESSAGE_BYTES } from '../src/harness/command/vocabulary.ts';
 import type { OutputBounds, OutputPartBounds } from '../src/core/output-part.ts';
 
 /** The run file the worker is started on, its one argument; a worker started without one says how to start it, and exits 2. */
@@ -144,7 +154,12 @@ const plan = JSON.parse(handed) as {
   scoped?: true;
   cgroup?: string;
   unscoped?: string;
+  masks?: string[];
+  answerFile?: string;
 };
+
+/** What is masked in all this worker writes of the run: the values of the variables the plan names. */
+const masks = masksOf((plan.masks ?? []).flatMap((name) => process.env[name] ?? []));
 
 /** The argv this worker was handed to start the session's worker behind (`--scope-by`), its `--` last; absent with none. */
 const scopeBy = process.argv[3] === '--scope-by' ? process.argv.slice(4) : undefined;
@@ -413,8 +428,32 @@ const apart = plan.streams && {
   stdout: writerOf(plan.streams.stdout, plan.keep?.stream, 'w'),
   stderr: writerOf(plan.streams.stderr, plan.keep?.stream, 'w'),
 };
-/** Ends the log and each stream's file, and calls `done` once every one of them is on disk. */
+/** The bytes each stream wrote to the log in turn, masked, for a plan with `once`. */
+const counted = plan.once && turnsCounted();
+/** How much of the end of the harness's stderr is kept in memory, in bytes, for the line `startErrorNow` takes from it. */
+const SAID_LAST_BYTES = 4_096;
+let saidLast = Buffer.alloc(0);
+/**
+ * What keeps a stream's output, masked, wherever it is kept: the log, the stream's own file, the count of its turns, and of stderr the end
+ * a failed start is told by. `end` keeps what the mask held back, once no more of the stream is to be kept.
+ */
+const keeperOf = (stream: 'stdout' | 'stderr') => {
+  const mask = byteMask(masks);
+  const keep = (bytes: Buffer) => {
+    if (bytes.length === 0) return;
+    log.write(bytes);
+    apart?.[stream].write(bytes);
+    if (counted) counted.add(stream, bytes.length);
+    if (stream === 'stderr' && start && status.nativeId === undefined)
+      saidLast = Buffer.concat([saidLast, bytes]).subarray(-SAID_LAST_BYTES);
+  };
+  return { write: (chunk: Buffer) => keep(mask.write(chunk)), end: () => keep(mask.end()) };
+};
+const keepers = { stdout: keeperOf('stdout'), stderr: keeperOf('stderr') };
+/** Keeps what each stream's mask held back, ends the log and each stream's file, and calls `done` once every one of them is on disk. */
 const endFiles = (done: () => void) => {
+  keepers.stdout.end();
+  keepers.stderr.end();
   const files = [log, ...Object.values(apart ?? {})];
   let left = files.length;
   for (const file of files) file.end(() => --left === 0 && done());
@@ -468,24 +507,14 @@ if (start) {
     const id = Object.hasOwn(o, start.id) ? o[start.id] : undefined;
     if (typeof id === 'string' && ID.test(id)) write({ nativeId: id });
     else {
-      const found = Object.hasOwn(o, start.id) ? JSON.stringify(id).slice(0, 200) : 'nothing';
+      const found = Object.hasOwn(o, start.id) ? maskedText(masks, JSON.stringify(id)).slice(0, 200) : 'nothing';
       write({ startRefused: { line: at, field: start.id, found } });
     }
     return false;
   });
 }
-stdout.on('data', log.write);
-stderr.on('data', log.write);
-if (apart) {
-  stdout.on('data', apart.stdout.write);
-  stderr.on('data', apart.stderr.write);
-}
-/** The bytes each stream wrote to the log in turn, for a plan with `once`. */
-const counted = plan.once && turnsCounted();
-if (counted) {
-  stdout.on('data', (chunk: Buffer) => counted.add('stdout', chunk.length));
-  stderr.on('data', (chunk: Buffer) => counted.add('stderr', chunk.length));
-}
+stdout.on('data', keepers.stdout.write);
+stderr.on('data', keepers.stderr.write);
 /** Keeps the output once, its files closed, for a plan with `once`; a failure is none, the files left as they are. */
 const keepOutputOnce = () => {
   if (!counted || !plan.streams || gone) return;
@@ -494,14 +523,8 @@ const keepOutputOnce = () => {
   } catch {}
 };
 
-/** How much of the end of the harness's stderr is kept in memory, in bytes, for the line `startErrorNow` takes from it. */
-const SAID_LAST_BYTES = 4_096;
 /** The most characters of a start's error a run file keeps: a path and the words around it. */
 const START_ERROR_CHARS = 600;
-let saidLast = Buffer.alloc(0);
-stderr.on('data', (chunk: Buffer) => {
-  if (start && status.nativeId === undefined) saidLast = Buffer.concat([saidLast, chunk]).subarray(-SAID_LAST_BYTES);
-});
 /** Why a harness that says when it starts never did: the last line it wrote on stderr; undefined once it started, or where it said none. */
 const startErrorNow = () => {
   if (!start || status.nativeId !== undefined || status.startRefused !== undefined) return undefined;
@@ -587,6 +610,24 @@ const closed = (s: NodeJS.ReadableStream & { closed?: boolean }) =>
     else s.once('close', () => resolve());
   });
 
+/** The run's termination message, masked: its end left out where the cap cut it and it may begin a value. */
+const terminationNow = () => {
+  const said = plan.terminationMessagePath === undefined ? undefined : terminationMessageAt(plan.terminationMessagePath);
+  return said === undefined ? undefined : maskedText(masks, said, Buffer.byteLength(said) >= TERMINATION_MESSAGE_BYTES);
+};
+/**
+ * Masks the closing statement the harness wrote itself, before the run's end is written, so no reader meets a value there. One that is no
+ * file of the run's own, or cannot be read, no reader takes either.
+ */
+const answerMasked = () => {
+  if (plan.answerFile === undefined || masks.length === 0 || gone) return;
+  try {
+    const text = ownBytesOf(plan.answerFile)?.toString('utf8');
+    const masked = text === undefined ? undefined : maskedText(masks, text);
+    if (masked !== undefined && masked !== text) replaceFile(plan.answerFile, masked);
+  } catch {}
+};
+
 child.on('exit', (code) => {
   clearInterval(beat);
   clearInterval(inbox);
@@ -596,11 +637,11 @@ child.on('exit', (code) => {
   void Promise.race([drained, bound]).then(() =>
     endFiles(() => {
       keepOutputOnce();
-      const said = plan.terminationMessagePath === undefined ? undefined : terminationMessageAt(plan.terminationMessagePath);
+      answerMasked();
       write({
         state: stopped ? 'stopped' : code === 0 ? 'done' : 'failed',
         exitCode: stopped ? -1 : (code ?? -1),
-        terminationMessage: said,
+        terminationMessage: terminationNow(),
         startError: stopped || code === 0 ? undefined : startErrorNow(),
         ...memoryNow(),
       });
@@ -612,8 +653,8 @@ child.on('exit', (code) => {
 child.on('error', (e) => {
   clearInterval(beat);
   clearInterval(inbox);
-  write({ state: 'failed', exitCode: -1, startError: quote(e.message, START_ERROR_CHARS) });
-  log.write(`\n[worker] spawn failed: ${String(e)}\n`);
+  write({ state: 'failed', exitCode: -1, startError: quote(maskedText(masks, e.message), START_ERROR_CHARS) });
+  log.write(maskedText(masks, `\n[worker] spawn failed: ${String(e)}\n`));
   endFiles(() => {});
   void tell().then(() => setTimeout(() => process.exit(1), 50));
 });

@@ -22,7 +22,7 @@ import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
 import { packagesHeld } from '../src/factory/local-servers/install.store.ts';
 import { freshPackageMemory, packagesKept } from '../src/factory/local-servers/keep.verb.ts';
 import { FACTORY_SERVERS } from '../src/factory/servers/servers.verb.ts';
-import { gitPlaceLayer } from '../src/place/builtin.store.ts';
+import { gitPlaceLayer } from '../src/place/builtin.verb.ts';
 import { advanceRun, engine, retryRun, runWith, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { runOver } from './placed.ts';

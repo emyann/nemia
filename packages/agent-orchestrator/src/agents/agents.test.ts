@@ -285,6 +285,7 @@ const WIRING = [
   'brief',
   'forEach',
   'relabel',
+  'env',
 ];
 
 describe('REFUSED at shipped defaults: an agent file, one row per line it may not say', () => {

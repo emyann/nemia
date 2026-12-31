@@ -96,6 +96,7 @@ describe("under this machine's context a person makes a factory from a template'
     const plan = await out(['factory', 'adopt', 'plain', '--template', './press', '--dry-run']);
     assert.match(plan, /^plain: taken over by the template, in place/m);
     assert.match(plan, /^settings dropped: budgte$/m);
+    assert.match(plan, /^changes: .*press\/draft/m);
     const digest = /^plan: (sha256:\S+)$/m.exec(plan)?.[1] ?? assert.fail(plan);
     const adopted = await out(['factory', 'adopt', 'plain', '--template', './press', '--plan', digest]);
     assert.match(adopted, /^plain: taken over by .* at 0\.1\.0$/m);
@@ -236,7 +237,7 @@ test('a plan only a person files says so, in the add and the upgrade preview, an
     kind: 'add',
     name: 'team',
     template: { source: 'x@y', version: '1.0.0' },
-    installs: { runs: ['a'], roles: [], servers: [], steps: [], reads: [], settings: [] },
+    installs: { runs: ['a'], roles: [], servers: [], secrets: [], steps: [], reads: [], settings: [] },
     digest: 'd',
     line: 'nemia factory add team --template x@y --plan d',
   } as const;
@@ -259,7 +260,7 @@ test('the preview of an add names the add-ons the factory would start with, so t
       kind: 'add',
       name: 'made',
       template: { source: 'press', version: '0.1.0', addOns },
-      installs: { runs: [], roles: [], servers: [], steps: [], reads: [], settings: [] },
+      installs: { runs: [], roles: [], servers: [], secrets: [], steps: [], reads: [], settings: [] },
       digest: 'sha256:1',
       line: 'nemia factory add made',
     }) as unknown as Parameters<typeof addPlanLines>[0];

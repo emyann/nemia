@@ -154,7 +154,7 @@ Every gate gets a short formatted section, then one question. The person decides
 - **A round (blocked):** the questions exactly as the agent wrote them, each option with what it means, and the agent's recommendation.
   A round arrives as data (`open` in the question shape): print title, body, options and the recommended one.
 - **A landing:** what landed; the proof (checks, reviewer's verdict); the trial merge; the cost; the reviewer's
-  findings in one line each, with whether they are worth a round.
+  findings in one line each, with the severity it gave them, and the follow-up card it files for the minor ones.
 - **The operator's view:** agree or disagree with the agent's recommendation, and say why in a sentence. Disagree when a rule of the
   person's is at stake (a rule the person stated, the repository's CLAUDE.md, a cost line), never for taste. Agents' cost estimates have
   run 2–4× high on mechanical moves (estimated "past $80", landed at $15–31): say so when a cut is proposed on cost.
@@ -212,7 +212,8 @@ rm "$S"/node_modules; git worktree remove "$S"
   not begun (waiting on `--after`, a hold, an earlier step or a slot) are kept, and its session reads them once in its brief, under
   *Said before you started*: say them now rather than waiting for the step to run.
 - **Send a landing back:** the gate's send-back goes to review (`nemia retry <run> review --message`). Review is read-only, so tell it to
-  sign off with `again: true` and the findings for implement, which files the next implement round. `nemia retry --round` is only for a loop out
+  sign off with `again: true` and the findings for implement, one of them `serious` (its check refuses a round without one), which files the
+  next implement round. `nemia retry --round` is only for a loop out
   of rounds. Fold small findings and owed changes into a round that must happen anyway (a merge of main), never a round for them alone.
 - A spec, round or send-back the person answered keeps their exact choice; the operator adds only what makes it buildable (the file,
   the fixture, the measure, the data the step's fence kept it from reading).
@@ -287,6 +288,29 @@ rm "$S"/node_modules; git worktree remove "$S"
 
      The next worktree of each clone waits for one install, about a minute. Nemia installs no repository of your own: where one is a
      factory's folder, run `npm ci` there.
+  10. **Once, for the release that moves each server's header into a Secret.** Say these in its release notes.
+     - **Before, on the older release**, list the headers your library's servers hold, by name alone:
+
+       ```sh
+       jq -r '.servers | to_entries[] | select(.value.headers) | "\(.key): \(.value.headers | keys | join(", "))"' ~/.agent-workflows/workflows/mcpservers.json
+       ```
+
+       A server no factory added (`nemia get mcpservers -n <factory>`, for each factory, does not list it) loses its headers' values, since a
+       Secret belongs to a factory. To keep one, add the server to a factory first, or keep the value yourself.
+     - **Before, copy the database, the library's file and the proposals' files** (`db/state.db`, `workflows/mcpservers.json`, `files/`)
+       to a place of your own, the daemon stopped: the upgrade rewrites a header inside an open proposal's file where it lies. The copy
+       holds every value in plain text: delete it once the release stands.
+     - **Free disk**: as much as `db/state.db` beside it, and as much again in the temp folder. On a seeded store the upgrade took about
+       0.3 s for 1,000 finished runs, and the rebuild within five minutes after it 0.2 s (`tools/store-measure/baselines/headers-moved1.txt`).
+     - **After**, `nemia get secrets -n <factory>` lists the Secrets made, each named for its server with a key for each header, and the
+       daemon's log says each as it is made. Where `nemia upgrade` restarts the service itself, it prints each server and header
+       whose value was let go; after a restart by hand, run `nemia doctor`, which says them until the server is added to a factory or
+       changed. A header of a server Nemia or a plugin publishes stays in plain text.
+     - **What still holds an old value**: the files of runs started before it (`engine/runs/`), `engine/imported/`, and any backup, until they are
+       removed. Where a header is a real token, issue a new one and revoke the old. A new value asks a new sign-in of a server that signs in.
+     - **To roll back,** stop the daemon, put the three copies back (`files/` whole, in place of the one there; and remove
+       `db/state.db-wal` and `db/state.db-shm`), then `nemia upgrade <an older tag>`. A run started after the upgrade is
+       lost by it, and so is any change a person made since.
 - **Cut a product release** (`tools/release/README.md`). These are GitHub releases `v<x.y.z>`, apart from the local `nemia-*` tags
   above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Each
   release publishes `@nemia/sdk` to npm at its version, once a person has published it the first time (*The package on npm* there).
@@ -506,11 +530,28 @@ or *waiting outside* is not shortened by more sessions at once.
 4. **Restart the daemon** (`systemctl --user daemon-reload`, then `systemctl --user restart nemia.service`), and read `nemia doctor`
    again: its `memory-fit` and `sessions-slice` pieces are met.
 
-### Worktrees of ended runs
+### Folders of ended runs
+
+**To keep them, say never before you upgrade.** From this release the daemon also removes the work folder of a finished folder run (3 days
+after a success, 7 after a failure or a cancel) and the transcripts of a finished run's sessions (30 days). Nothing of a run that had ended
+before the upgrade goes without a line on the feed at least 7 days before. To stop it before it starts, set these in the daemon's environment,
+which the release before reads too (99999 days is never):
+
+```
+WF_TEARDOWN_SUCCEEDED_DAYS=99999
+WF_TEARDOWN_FAILED_DAYS=99999
+WF_TEARDOWN_TRANSCRIPTS_DAYS=never
+```
+
+Or, once upgraded, for one factory: `nemia retention <factory> --succeeded-days never --failed-days never --transcripts-days never`. With
+`--dry-run` it writes nothing and says how many runs and bytes are past the days given; `server` follows the server's again. `nemia doctor`
+says how many runs have folders announced to go, their bytes and the first date.
+
+Files a step handed over, check logs and inputs have no clock: they go when the run is deleted.
 
 The daemon removes an ended run's worktree by itself: at once when merged, after `WF_TEARDOWN_SUCCEEDED_DAYS` (3) when it succeeded and
 nobody merged it, after `WF_TEARDOWN_FAILED_DAYS` (7) when it failed or was cancelled. Set either in the daemon's environment, a whole
-number of days, 0 for at once. `status.teardown` of `nemia get run <run> -o json` says where one stands and what to do.
+number of days, 0 for at once, or `never`. `status.teardown` of `nemia get run <run> -o json` says where one stands and what to do.
 
 Where a program of the factory holds a duty in the teardown, the worktree waits for it `WF_TEARDOWN_DUTY_HOURS` (24) at most, then goes, and
 the run still shows the duty as owed. A duty of a setup or a teardown not done after `WF_DUTY_LATE_MINUTES` (60) says so on the run, with the
@@ -642,6 +683,8 @@ A step whose gate names a role (`gate: { role: signer }`) is answered by who hol
    A third, `get` and `update` on `rolebindings` with `resourceNames: [signer]`, lets a holder hand it on and take it back too; without it
    only the owner does.
 2. **Hand it on:** `nemia bind signer <user> --factory <factory>`, or Hand on at the gate. A run that already waits takes their next answer.
+   To give it for a while, add `--expires 8h` (or `2d`, a date, a date and time), or set Ends in the form. From then on their next answer is
+   refused, with nobody taking it back; typed again, the end is changed. A holder whose own hold ends hands it on no longer than that.
 3. **Take it back:** `nemia bind signer <user> --factory <factory> --off`, or Take back in the same form. The next answer is refused, and
    what was approved stands. A holder another binding names is not reached by it: the factory's Roles page says which.
 

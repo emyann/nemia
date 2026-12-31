@@ -10,7 +10,7 @@
 import { Effect } from 'effect';
 import { callerActingIn, callReviewed, Invalid, reviewOf } from 'agent-orchestrator';
 import { Api, REVIEWED_MOST, type ResourceAttributes, type SelfSubjectAccessReview } from 'objects';
-import { grantCallerOf, reviewedCallOf, runFactoryOf, unnamedIn } from '../caller/index.ts';
+import { grantCallerOf, reviewedCallOf, runFactoryOf, runNamedBy, unnamedIn } from '../caller/index.ts';
 import type { Served } from '../layer.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
 import { answered } from '../objects/refused.ts';
@@ -32,9 +32,9 @@ const unnamed = (asked: ResourceAttributes, index: number, { key, verbs }: NonNu
 };
 
 /** The run `asked` names, or null where it is a call on no run, or on every one. */
-const runAsked = ({ resource, name }: ResourceAttributes) => (resource === 'runs' && name !== undefined && name !== '' ? name : null);
+const runAsked = ({ resource, name }: ResourceAttributes) => runNamedBy(resource, name ?? null);
 
-/** The calls `asked` as the api judges them, refused whole where they are too many or one is a call no role rule can name. */
+/** The calls `asked` as the api judges them, refused whole where they are too many or one is a call no role judges. */
 const callsOf = async (asked: readonly ResourceAttributes[], s: Served) => {
   if (asked.length > REVIEWED_MOST)
     throw new Invalid({
@@ -46,7 +46,7 @@ const callsOf = async (asked: readonly ResourceAttributes[], s: Served) => {
     const wrong = unnamedIn(one);
     if (wrong !== undefined) throw unnamed(one, index, wrong);
     const call = reviewedCallOf(one, runs[index] ?? null);
-    if (call === undefined) throw new Error(`no endpoint is found for ${ASKED}[${index}], which a role rule names`);
+    if (call === undefined) throw new Error(`no endpoint is found for ${ASKED}[${index}], which a role judges`);
     return call;
   });
 };

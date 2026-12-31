@@ -9,7 +9,7 @@ Generated from the command table and the Api, never edited by hand: from the rep
 ## start
 
 ```text
-  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
+  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
     start a run of a workflow from a brief, a text, or a card of the inbox
     --workflows <name>: the workflow, by its name, as its factory offers
     it (nemia workflows lists them); a card's own workflow: where it names
@@ -69,7 +69,7 @@ Its arguments:
 - repo (--repo at a shell): The folder whose repository holds the factory that places the run, for a start in default.
 - models (--model at a shell): Each step's model for this run alone, step to model, as `--model <step>=<model>` gives it.
 - gates (--gate at a shell): The steps gated in this run (--gate): each one's closeout waits for an approval before anything after it is filed.
-- noWorktree (--no-worktree at a shell): Whether the run works with no worktree of its own (--no-worktree).
+- noWorktree: Refused: a run in a repository always works in worktrees of its own.
 - inputs (--input at a shell): The files handed to its steps (`--input <file>`), each by its name.
 - workflow (--workflows at a shell): The workflow to run, by name.
 - from: Where the workflow is read from when both the repository and the user library have it: repo or user.
@@ -83,7 +83,7 @@ Its arguments:
 ## inbox_start
 
 ```text
-  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--no-worktree] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
+  nemia start <brief.md|card|"text"> --workflows <name> [--repo .] [--after <runId> ...] [--from <runId> ...] [--input <file> ...] [--card <name> ...] [--gate <step> ...] [--model <step>=<model> ...] [--label <edit> ...] [--factory <name>] [--brief "<brief>"]
     start a run of a workflow from a brief, a text, or a card of the inbox
     --workflows <name>: the workflow, by its name, as its factory offers
     it (nemia workflows lists them); a card's own workflow: where it names
@@ -150,7 +150,7 @@ Its arguments:
 - cards (--card at a shell): The inbox cards it is handed, by name.
 - models (--model at a shell): Each step's model for this run alone, step to model, as `--model <step>=<model>` gives it.
 - gates (--gate at a shell): The steps gated in this run (--gate): each one's closeout waits for an approval before anything after it is filed.
-- noWorktree (--no-worktree at a shell): Whether the run works with no worktree of its own (--no-worktree).
+- noWorktree: Refused: a run in a repository always works in worktrees of its own.
 - inputs (--input at a shell): The files handed to its steps (`--input <file>`), each by its name.
 
 ## inbox_add
@@ -296,10 +296,11 @@ Its arguments:
     a git URL, cloned; each writable one trusted for its steps unless --no-trust;
     with --template, made from a template that passes its check, its settings
     given with --set; the daemon renders its tree; a template a catalog
-    lists is made only by the --plan its --dry-run printed
+    lists, or one with a role that sets Secrets, is made only by the --plan
+    its --dry-run printed
 ```
 
-Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read, and made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).
+Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one. A template a catalog lists, <name>@<catalog>, is pinned to the commit the catalog read. It, and any template that brings a role that sets the factory's Secrets, is made only by the plan its preview printed: with ?dryRun=All nothing is filed and nothing sent is kept, and it answers FactoryAddPlan, the template, what it installs, its digest and the line that makes the factory, a read. A plan that says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).
 
 Calls `POST /api/factories`.
 
@@ -311,7 +312,7 @@ Its arguments:
 - template (--template at a shell): The template to make the factory from; none files it by hand.
 - sets (--set at a shell): The template's settings as `--set` words, `<key>=<value>`; asked only with a template.
 - noTrust (--no-trust at a shell): Whether to leave its places untrusted.
-- plan (--plan at a shell): The digest the preview of a template a catalog lists printed: that template is made only by the plan previewed.
+- plan (--plan at a shell): The digest its preview printed: a template a catalog lists, or one that brings a role that sets the factory's Secrets, is made only by the plan previewed.
 
 ## factory_adopt
 
@@ -322,7 +323,7 @@ Its arguments:
     digest, and writes nothing
 ```
 
-Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan and its digest, a read.
+Takes over a hand-made factory by the template the body sends, following the plan its preview printed. Answers FactoryAdopted: its file, the template it is now made from and the tree it runs from. With ?dryRun=All it takes nothing over and keeps nothing sent: it previews the takeover and answers FactoryAdoptPlan, the plan, what the template installs and its digest, a read. A takeover whose plan says personOnly is refused to an agent's session (Forbidden, reason PersonOnly).
 
 Calls `POST /api/factories/:factory/adopt`.
 
@@ -667,7 +668,8 @@ Its arguments:
     a run that has filed nothing, which resolves afresh at its first filing
     anyway, of one already on the newest revision of every kind, and of one
     whose factory follows revisions (nemia edit factories/<factory>), whose every
-    filing takes them with no refresh;
+    filing takes them with no refresh. A session at work is told what changed
+    in the factory's rules;
     --base: take the base instead — a loop's work that no longer merges
     cleanly goes back to merge it, once, on the next tick, on the round it
     is on, which the merge does not spend; the step is the one that closes
@@ -803,12 +805,12 @@ Its arguments:
 ## step_file
 
 ```text
-  nemia step file <runId> <step> <name> [--from artifacts|folder]
-    one file of a step's files directory, or of a folder step's own folder
+  nemia step file <runId> <step> <name>
+    one file of a step's files directory
     the port's alone: no `nemia` verb runs it at a shell
 ```
 
-Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or a small picture of it where as asks one (thumbnail or preview), kept by the browser and asked again each time, or Gone where a prune removed it from the files directory.
+Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory, as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or a small picture of it where as asks one (thumbnail or preview), kept by the browser and asked again each time, or Gone where a prune removed it from the files directory.
 
 Calls `GET /api/runs/:runId/steps/:step/files/:file`.
 
@@ -817,7 +819,6 @@ Its arguments:
 - runId (<runId> at a shell): The run's id, found among the runs the store lists in any namespace.
 - step (<step> at a shell): The step's name.
 - file: The file's path under the step's folder, encoded whole as one segment of the request's path, its `/` as `%2F` (`e2e%2Fbar.png`). One that climbs out (`..`), is absolute, or passes a link is refused.
-- from (--from at a shell): Where the file is read: artifacts, the step's files directory where not given, or folder, a folder step's own folder.
 - as: What to answer of a picture: thumbnail, a WebP of at most 320 by 200 pixels cut from its top; preview, the whole picture as a WebP of at most 48 KiB, in an SVG of the original width and height; the file itself where not given, and where no such picture is made of it (a text, an SVG, a picture that does not read; for a preview, one that moves or is within 48 KiB already).
 - beside: The address of the picture a preview is shown beside, the before of an after or the after of a before, as the api gave it: the two are made at one scale and quality, so they differ only where the originals do. Read with as=preview alone; one that is not there is left out.
 
@@ -1266,7 +1267,7 @@ Its arguments:
 ## prune
 
 ```text
-  nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes]
+  nemia prune [<runId> ...] [--unmerged] [--artifacts] [--yes] | --strays [--yes]
     free the space runs that are over hold: their worktrees, removed
     through git, and nothing else — each run's record, branches and
     files are kept, and it stays on nemia get runs, nemia decide and the board,
@@ -1284,6 +1285,11 @@ Its arguments:
     --artifacts, nothing more of it can run.
     A pruned run keeps what it froze, which goes only once the run is
     deleted (nemia delete runs) and no other run names it.
+    --strays, alone, lists the files in the store that no run names:
+    each with the date Nemia removes it, or none where it waits on your
+    word, as after its database is put back from an older copy. Those
+    listed that wait are then removed. A folder that holds a git
+    repository is left for you to remove.
 ```
 
 Lets go of what a run no longer needs: its lines, its worktrees and its files, keeping what cannot go yet with why; with preview, lists what it would free and removes nothing. Answers RunPruned.
@@ -1398,6 +1404,29 @@ Its arguments:
 Reads where Nemia is: her task and its session, how a person reaches her, what her ended sessions cost, and each binding that names her. Answers NemiaStatus.
 
 Calls `GET /api/nemia`.
+
+## retention
+
+```text
+  nemia retention <factory> [--succeeded-days <n>] [--failed-days <n>] [--transcripts-days <n>] [--dry-run]
+    how long the finished runs of a factory keep their work folders,
+    worktrees and transcripts, and set it: days from 0, never to keep them,
+    or server to follow the server. With no clock it changes none and says
+    what holds, who set it and what is past it already. --dry-run says that
+    of the days given. Only you set them
+```
+
+Sets how many days the finished runs of a factory keep their work folders or worktrees, by how they ended, and their transcripts: a whole number from 0, never, or server to follow the server; a clock left out stays as it is. Answers FactoryRetention: the days that hold with who set each, and how many runs, and their bytes, are past them already. With ?dryRun=All nothing is written. Only the admin role grants it (Forbidden), since what is past its days is removed for good. A factory the store does not list is NotFound.
+
+Calls `PUT /api/factories/:name/retention`.
+
+Its arguments:
+
+- name (<factory> at a shell): The factory's name.
+- dryRun (--dry-run at a shell): All previews the call: nothing is written, and the answer is the plan.
+- succeeded (--succeeded-days at a shell): Days a run that succeeded keeps its folder, never, or server for the server’s.
+- failed (--failed-days at a shell): Days a run that failed or was cancelled keeps its folder, never, or server for the server’s.
+- transcripts (--transcripts-days at a shell): Days a run’s transcripts are kept, never, or server for the server’s.
 
 ## memory
 
@@ -1553,8 +1582,9 @@ Its arguments:
     mint a token under a name, printed this once: the store keeps only its
     digest. A request presenting it, as Authorization: Bearer <token>, is
     the user --user names: owner for your own device, or another user held
-    to the roles bound to it (nemia apply -f). --expires 30d, 90d, <n>d,
-    YYYY-MM-DD or never (the default) says when it stops working.
+    to the roles bound to it (nemia apply -f). --expires 8h, 30d, <n>h,
+    <n>d, YYYY-MM-DD, YYYY-MM-DDTHH:MM or never (the default) says when it
+    stops working.
     nemia token rm frees it
 ```
 
@@ -1809,7 +1839,7 @@ Its arguments:
 - labelSelector (-l, --selector at a shell): The labels the items must hold, comma-joined: team=core,tier!=gold.
 - fieldSelector (--field-selector, --phase at a shell): The fields the items must hold, in the kind's own terms: status.state!=finished for runs, status.inPlay=true or status.phase=<phase> for cards.
 - keys (--keys at a shell): Of one run by its name: the keys of it to answer alone, comma-separated, each a dotted path from its root, a list read through to each item: status.phase, status.steps.check.
-- include (--include at a shell): Of one factory by its name: a part to answer beside it, settings: each setting it declares, with its value and what reads it, in status.settings.
+- include (--include at a shell): Of one factory by its name: a part to answer beside it, settings, storage: each setting it declares, with its value and what reads it, in status.settings; or what its runs hold on the disk, in status.storage.
 - search (--search at a shell): Cards only: the words a card's title or name must hold.
 - orderBy (--sort at a shell): Cards only: the order of the list: metadata.creationTimestamp desc, metadata.creationTimestamp, metadata.name.
 
@@ -2173,6 +2203,25 @@ Its arguments:
 - limit (--limit at a shell): The most lines to answer, a whole number from 1: 200 where absent, and never more than 2000.
 
 - On the port: Answers 200 at most unless limit is given; to read on, give its answer's next as from; to read back, give its answer's before as before.
+
+## programs_restart
+
+```text
+  nemia programs restart <factory> <program>
+    start a factory's program again: the one that runs is stopped, and a new one
+    starts within seconds of its end, with the values its Secrets hold then. One that
+    is down starts too. What it printed before goes: read nemia programs log first.
+    One factories share starts again for all of them, so it takes a role over every one
+```
+
+Starts one of a factory's programs again: its process is asked to stop, and the daemon starts another within seconds of its end, with the values its Secrets hold then; one that is down is started too. What the earlier starts printed is no longer kept. A program that is to start already, or that waits, is left as it is. Answers the Program, whose status says where it stands. Conflict (reason SecretAwaited) where the program runs and a key of a Secret it names has no value, since it would stop and not start: it goes on running, and the remedy sets the key. Forbidden (reason Ungranted) for a program factories share, where the caller has no role over every factory: one process serves them all.
+
+Calls `POST /api/namespaces/:namespace/programs/:name/restart`.
+
+Its arguments:
+
+- namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
+- name (<program> at a shell): The object's name, unique in its namespace for its kind.
 
 ## daemon_log
 

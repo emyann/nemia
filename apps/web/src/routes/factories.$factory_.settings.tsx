@@ -1,13 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { FactorySettings } from '@/components/factory/FactorySettings';
 import { ReadTrouble } from '@/components/look';
-import {
-  factoriesQuery,
-  factoryInstructionQuery,
-  factoryProgramsQuery,
-  factoryRulesQuery,
-  factoryTriggersQuery,
-} from '@/lib/api/factories';
+import { factoriesQuery, factoryInstructionQuery, factoryRulesQuery, factoryTriggersQuery } from '@/lib/api/factories';
+import { factoryProgramsQuery } from '@/lib/api/programs';
 import { ensured } from '@/lib/ensured';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { appliedAgentsQuery, appliedTemplateQuery, appliedWorkflowsQuery } from '@/lib/api/templates';

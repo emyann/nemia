@@ -22,7 +22,7 @@ const waiting = (id: string, at: string) =>
 
 /** Where a hook of `factory` works, that runs no command. */
 const hookOf = (factory: string) =>
-  ({ cwd: '/r', signal: new AbortController().signal, nemia: {} as Nemia, factory, log: () => {} }) satisfies Here;
+  ({ cwd: '/r', signal: new AbortController().signal, nemia: {} as Nemia, factory, stateDirectory: '/s', log: () => {} }) satisfies Here;
 
 /** What a world's invariants found broken, by the thing it holds, so a planted bug is told by what broke. */
 type Broken = ('slot' | 'base' | 'checkout')[];

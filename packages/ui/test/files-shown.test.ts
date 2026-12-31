@@ -72,7 +72,6 @@ test("a plate reads the thumbnail of a picture, and of a pair's after, where the
   const base = '/api/runs/r-1/base/files/b.png';
   const rows: Array<[string, string]> = [
     [file, `${file}?as=thumbnail`],
-    [`${file}?from=folder`, `${file}?from=folder&as=thumbnail`],
     [`${gate}b2c3`, `${gate}b2c3&as=thumbnail`],
     [base, `${base}?as=thumbnail`],
     ['data:image/png;base64,AAAA', 'data:image/png;base64,AAAA'],
@@ -86,7 +85,6 @@ test('a frame reads the preview of a picture and links its original, and each of
   const file = '/api/runs/r-1/steps/shoot/files/a%2Fb.png';
   const base = '/api/runs/r-1/base/files/a%2Fb.png';
   assert.equal(previewOf(file), `${file}?as=preview`);
-  assert.equal(previewOf(`${file}?from=folder`), `${file}?from=folder&as=preview`);
   assert.equal(previewOf('data:image/png;base64,AAAA', file), 'data:image/png;base64,AAAA');
   assert.equal(previewOf(file, '/api/files/b.png'), `${file}?as=preview`, 'an address the api reads no picture at is not sent');
   const after = served('a/b.png', 'image', { url: file, before: { path: 'a/b.png', from: 'base', url: base } });

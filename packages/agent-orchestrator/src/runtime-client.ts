@@ -152,14 +152,19 @@ export type {
   Usage,
 } from 'agent-runtime';
 /** What the engine's `forget` removed, or would, and its refusal by task (`engineForgetting`). */
-export { ForgetRefused, type ForgetReport, type KeptReport } from 'agent-runtime';
+export { ForgetRefused, type ForgetReport, type KeptReport, type StrayReport } from 'agent-runtime';
+/** How long after an attempt's start the engine's `say` waits for its session: what a pass that must not wait lets go by (`tellRules`). */
+export { SAY_LOOKS_MS } from 'agent-runtime';
 /** The name the engine gives a task's session, which is the name `claude agents` lists it under (`harnessWaitLine`). */
 export { nameFor } from 'agent-runtime';
 
 /** Why this host cannot hold a task's memory limit, a scope of systemd's user manager in a slice where given, or `undefined`. */
 export { scopeRefusal } from 'agent-runtime';
-/** Whether this machine walls its sessions, as an engine's `wall()` answers it, for a program with no engine (`nemia doctor carry`). */
-export { wallNow } from 'agent-runtime';
+/**
+ * The machine's wall for what has no engine: whether there is one (`wallNow`; `wallHeld` where the caller cannot wait), the bubblewrap the
+ * install carries, and one command walled to the paths it writes.
+ */
+export { wallCarried, wallHeld, wallNow, writesOnly } from 'agent-runtime';
 /**
  * This user's processes with the variables asked for, and their end by pid and start: what the teardown sweep reads a finished run's left
  * by.

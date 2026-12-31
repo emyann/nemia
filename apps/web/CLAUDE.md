@@ -651,7 +651,8 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   so no page composes a gate. The step's page draws the same view less its questions beside its main view (`GateAsked.tsx`). A new thing to show
   at a gate is a part of the catalog, never a section here. What its press says is `pressOf` (`lib/gatePress.ts`, proved by `contracts/gate-press.contract.ts`). What a step asks around
   its gate (`stepAsks`) is drawn by `packages/ui/src/parts/Asks.tsx` everywhere, its case by `askStandsOf` (`packages/ui/src/facts/askStands.ts`).
-  The role a gate names, who holds it and Hand on are `components/gate/GateRole.tsx`, whose press writes by `bindRole` (`lib/api/roles.ts`).
+  The role a gate names, who holds it and Hand on are `components/gate/GateRole.tsx`, whose press writes by `bindRole` (`lib/api/roles.ts`);
+  when a hold ends is asked by `components/role/EndsField.tsx` and said by `components/role/HoldEnd.tsx`, at the gate and on the Roles page alike.
 - The files a gate asks a yes for are drawn and answered by the package's `Files`, in every place, under the package's own heading (`Asked`): what is
   left, which file comes next, what the press waits on and sends, and whether the viewer may answer are `packages/ui/src/facts/gateOwed.ts`, proved by
   `packages/ui/contracts/gate-owed.contract.ts`. The answers are drafts in the page (`lib/useFileAnswers.ts`), each held to the content it was given
@@ -692,7 +693,7 @@ beside its form and never in it: a way out is a form of its own, and a press in 
   Inbox asks one page of its own namespace's cards (`inboxPageQuery` with its factory, paged and counted by the api), and the reads that take every page are the Inbox's chains (`chainsQuery`), the sidebar's cards in play (`factoryInboxQuery`) and a label's cards in play
   (`inboxSelectedQuery`), each over cards still in play alone.
   A hire is written to its `Hire`, named
-  `<workflow>.<step>`; a server's header is served as the mask (`HEADER_MASK`), and a form sends it back unchanged to keep the value.
+  `<workflow>.<step>`; a server's header is plain, or names a key of a Secret, drawn and typed as a variable of a local server is (`EnvFields`, `lib/serverDraft.ts`).
   A definition is seen as the board's view of its kind in one place each — `workflowViewOf` (`lib/api/workflows.ts`), `agentViewOf`
   (`agents.ts`), `skillRowOf` and `skillDetailOf` (`skills.ts`) — read in `default` where the board has no factory, else in the factory's
   namespace; the Agents and Skills pages read each origin whole (`?origin=`), shadowed or not, and a page's `$from` is the origin, `factory`

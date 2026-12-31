@@ -4,10 +4,14 @@ import { taskStoreOps } from 'agent-orchestrator/testing';
 /**
  * What the measures take of the orchestrator's testing entry, which only a file under a `test/` folder or a test imports
  * (`packages/agent-orchestrator/test/contract.test.ts`): the frozen steps a seeded run names, the Run door at a root, read at once,
- * a factory filed through its door, the runtime's tasks as the store's rows hold them, and a pack of their journals, made and read.
+ * a factory filed through its door, the runtime's tasks as the store's rows hold them, the sweep that takes the sizes of what runs leave,
+ * and a pack of their journals, made and read.
  */
 export {
   createFactoryAt,
+  diskOnce,
+  freshDiskMemory,
+  journalsPackedAt,
   journalsOfPack,
   keepSteps,
   packBytesOf,

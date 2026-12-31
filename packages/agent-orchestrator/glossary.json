@@ -1579,7 +1579,7 @@
     },
     {
       "term": "Claude token file",
-      "meaning": "the person's own Claude subscription token, the one `claude setup-token` prints, kept in `<WF_ROOT>/claude-token` at mode 0600 by `nemia claude-token set` and never printed, logged or served (`packages/agent-orchestrator/src/sign-in/`). The daemon loads it at its start into `CLAUDE_CODE_OAUTH_TOKEN` where that is unset (`loadClaudeToken`), and refuses a file another user can read, naming `chmod 600`. A Claude account sign-in from the board takes it away once it connects (`dropKeptToken`).",
+      "meaning": "the person's own Claude subscription token, the one `claude setup-token` prints, kept in `<WF_ROOT>/claude-token` at mode 0600 by `nemia claude-token set` and never printed, logged or served (`packages/agent-orchestrator/src/sign-in/`). The daemon loads it at its start into `CLAUDE_CODE_OAUTH_TOKEN` where that is unset (`loadClaudeToken`), which Claude Code's sessions inherit and no check or program does, and refuses a file another user can read, naming `chmod 600`. A Claude account sign-in from the board takes it away once it connects (`dropKeptToken`).",
       "type": "ClaudeTokenState",
       "lifecycle": {
         "is": "not-a-lifecycle",

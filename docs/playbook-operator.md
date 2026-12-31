@@ -430,7 +430,7 @@ From this release a run no longer inherits the daemon's environment (`packages/a
 daemon's environment*). **Before the upgrade**, since the release before cannot say it:
 
 1. List the names the daemon holds, never their values: `tr '\0' '\n' < /proc/<pid>/environ | cut -d= -f1 | sort`, the pid as
-   `nemia service status` says it.
+   `nemia daemon` says it.
 2. Each token a step, a check or a program uses (`GITHUB_TOKEN`, `GH_TOKEN`, `NPM_TOKEN`): `nemia factory secret set <factory> <secret>
    <key>`, and name it in the `env:` of what uses it.
 3. Each other variable a run needs (`JAVA_HOME`, a moved toolchain folder): add its name to `NEMIA_PASS_ENV`, by `nemia service install

@@ -172,6 +172,7 @@ describe.skipIf(!walls && !process.env.CI)("a branch's own code behind the wall"
     const { deps, kept, notes } = await ready(t, at);
     assert.deepEqual([deps?.tree, kept?.kept], ['copied', 'installed'], notes.join('\n'));
     assert.equal(fs.readFileSync(path.join(clone, 'ran.txt'), 'utf8'), 'ran\n', 'the install ran it');
+    assert.equal(fs.readdirSync(path.join(at.root, 'caches')).length, 1, "it fetched into the clone's cache, not the run's");
     assert.deepEqual(configured(clone), [], 'nor what git outside the wall obeys');
     assert.deepEqual(escaped(at.root), []);
   });

@@ -27,9 +27,21 @@ import { fenceMoved, frontmatterKey } from '../former/former.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { commentTails, rewriteFormer } from './frontmatter.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
+import { inboxDir } from '../store-files/paths.store.ts';
+import { inboxFileText, inboxFileThere, inboxFileWritten, inboxMarkdown } from '../store-files/run-files.store.ts';
+import { markdownIn } from './markdown.store.ts';
 
-/** The folders a walk does not go into: a repository's history and a package's dependencies. */
-const SKIPPED = new Set(['.git', 'node_modules']);
+/**
+ * A folder a rewrite covers, and how its files are listed, looked for, read and written, each file by its whole path: an ordinary folder's
+ * by `fs` (`folderOf`), the inbox's by the store's files layer (`inboxOf`).
+ */
+type Place = {
+  readonly folder: string;
+  readonly files: () => readonly string[];
+  readonly there: (file: string) => boolean;
+  readonly text: (file: string) => string;
+  readonly written: (file: string, text: string) => void;
+};
 
 /**
  * What a walk found: the files rewritten (or due, under `--check`), those refused with why, each ` #` tail as `file:line`, and each fence
@@ -44,11 +56,41 @@ export type Rewritten = {
 };
 
 /**
- * The folders a rewrite covers given none, under the store `home`: its workflows and inbox, and each factory's tree and applied base, as
- * `factory/applied/applied.store.ts` lays them out (`treeDir`, `appliedDir`). Only those there.
+ * An ordinary folder, a person's or a factory's: a file is written whole (`writeWhole`) at its own mode, so a read-only file is never
+ * writable in between.
+ * @param folder The folder.
+ */
+export const folderOf = (folder: string) =>
+  ({
+    folder,
+    files: () => markdownIn(folder),
+    there: (file) => fs.existsSync(file),
+    text: (file) => fs.readFileSync(file, 'utf8'),
+    written: (file, text) => writeWhole(file, text, { mode: fs.statSync(file).mode & 0o777 }),
+  }) satisfies Place;
+
+/** The inbox of the store `home`, whose files the store's files layer opens, each by its path from the inbox. */
+const inboxOf = (home: string) => {
+  const from = (file: string) => path.relative(inboxDir(home), file);
+  return {
+    folder: inboxDir(home),
+    files: () => inboxMarkdown(home),
+    there: (file) => inboxFileThere(home, from(file)),
+    text: (file) => inboxFileText(home, from(file)),
+    written: (file, text) => inboxFileWritten(home, from(file), text),
+  } satisfies Place;
+};
+
+/** Whether a folder is there, a link to one followed. */
+const isFolder = (dir: string) => fs.existsSync(dir) && fs.statSync(dir).isDirectory();
+
+/**
+ * The places a rewrite covers given none, under the store `home`: its workflows and inbox, and each factory's tree and applied base, as
+ * `factory/applied/applied.store.ts` lays them out (`treeDir`, `appliedDir`). Only the folders there, and the inbox, which holds no file
+ * where it is not.
  * @param home The store's home folder.
  */
-export function storeFolders(home: string) {
+export function storePlaces(home: string) {
   const factories = path.join(home, 'factories');
   const named = fs.existsSync(factories)
     ? fs
@@ -57,32 +99,13 @@ export function storeFolders(home: string) {
         .map((d) => d.name)
         .sort()
     : [];
-  return [
-    path.join(home, 'workflows'),
-    path.join(home, 'inbox'),
-    ...named.flatMap((name) => ['tree', 'applied'].map((sub) => path.join(factories, name, sub))),
-  ].filter((dir) => fs.existsSync(dir) && fs.statSync(dir).isDirectory());
-}
-
-/**
- * Every `*.md` file under `dir`, in order, `.git`, `node_modules` and links passed over.
- * @param dir The folder to walk.
- */
-// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-function markdownIn(dir: string): string[] {
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-    .flatMap((d) => {
-      const at = path.join(dir, d.name);
-      if (d.isDirectory()) return SKIPPED.has(d.name) ? [] : markdownIn(at);
-      return d.isFile() && d.name.endsWith('.md') ? [at] : [];
-    });
-}
-
-/** `text` written whole over `file` (`writeWhole`) at the file's own mode, so a read-only file is never writable in between. */
-function replaceFile(file: string, text: string) {
-  writeWhole(file, text, { mode: fs.statSync(file).mode & 0o777 });
+  const kept = named.flatMap((name) => ['tree', 'applied'].map((sub) => path.join(factories, name, sub)));
+  const places: Place[] = [
+    ...[path.join(home, 'workflows')].filter(isFolder).map(folderOf),
+    inboxOf(home),
+    ...kept.filter(isFolder).map(folderOf),
+  ];
+  return places;
 }
 
 /** The lines of `text`'s frontmatter, already YAML, that YAML ends at ` #`, as `file:line`; none for a frontmatter that does not read. */
@@ -96,18 +119,18 @@ function tailsOf(file: string, text: string) {
   }
 }
 
-/** The folders `args` names, resolved, each refused (`NotFound`) where it is no folder; the store's own where it names none. */
-function foldersOf(args: Args, home: string) {
+/** The places of the folders `args` names, each refused (`NotFound`) where it is no folder; the store's own where it names none. */
+function placesOf(args: Args, home: string) {
   const given = Array.isArray(args.folders) ? (args.folders as readonly string[]) : [];
-  if (!given.length) return storeFolders(home);
+  if (!given.length) return storePlaces(home);
   return given.map((folder) => {
     const dir = path.resolve(folder);
-    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory())
+    if (!isFolder(dir))
       throw new NotFound({
         message: `nemia frontmatter rewrite: ${dir} is no folder. Name a folder of markdown files, or none for the store's own: nemia frontmatter rewrite [<folder>...]. Nothing was rewritten.`,
         details: { causes: [{ reason: 'FieldValueNotFound', field: 'folder' }] },
       });
-    return dir;
+    return folderOf(dir) satisfies Place;
   });
 }
 
@@ -123,41 +146,48 @@ const fenced = (file: string) =>
  * The harness `file` runs on, for the block its fence moves into: its own `harness:` line, else the agent its `agent:` line names, read
  * beside its folder (`agents/<name>.md`), whose harness is its own line's or the default; an agent's own file with no line runs on the
  * default. Undefined where nothing here says: a step with no `agent:` line, which a factory may hire onto any agent, or one whose agent
- * lives in another place.
+ * lives in another place. The agent is looked for and read through `place`, the file's own.
  */
-function harnessOfFile(file: string, text: string) {
+function harnessOfFile(place: Place, file: string, text: string) {
   const own = frontmatterKey(text, 'harness');
   if (own !== undefined) return own;
   if (path.basename(path.dirname(file)) === AGENTS_FOLDER) return DEFAULT_HARNESS;
   const agent = frontmatterKey(text, 'agent');
   const at = agent === undefined ? undefined : path.join(path.dirname(file), '..', AGENTS_FOLDER, `${agent}.md`);
-  if (at === undefined || !fs.existsSync(at)) return undefined;
-  return frontmatterKey(fs.readFileSync(at, 'utf8'), 'harness') ?? DEFAULT_HARNESS;
+  if (at === undefined || !place.there(at)) return undefined;
+  return frontmatterKey(place.text(at), 'harness') ?? DEFAULT_HARNESS;
+}
+
+/** Every markdown file of `places`, in their order, with its place: the first's, where two hold it. */
+function filesOf(places: readonly Place[]) {
+  const files = new Map<string, Place>();
+  for (const place of places) for (const file of place.files()) if (!files.has(file)) files.set(file, place);
+  return files;
 }
 
 /**
- * Each markdown file under `folders` rewritten where its frontmatter is former — or only found, under `check` — and read for tails.
- * @param folders The folders whose markdown files are read.
+ * Each markdown file of `places` rewritten where its frontmatter is former — or only found, under `check` — and read for tails. Every
+ * file is listed before one is written.
+ * @param places The places whose markdown files are read.
  * @param check Whether only to find the files to rewrite, writing none.
  */
-export function rewriteFolders(folders: readonly string[], check: boolean) {
-  const files = [...new Set(folders.flatMap(markdownIn))];
+export function rewritePlaces(places: readonly Place[], check: boolean) {
   const rewritten: string[] = [];
   const refused: { file: string; why: string }[] = [];
   const tails: string[] = [];
   const kept: { file: string; key: string }[] = [];
-  for (const file of files) {
-    const text = fs.readFileSync(file, 'utf8');
+  for (const [file, place] of filesOf(places)) {
+    const text = place.text(file);
     try {
       const yaml = rewriteFormer(file, text);
       const moved = fenced(file)
-        ? fenceMoved(file, yaml.text, harnessOfFile(file, yaml.text))
+        ? fenceMoved(file, yaml.text, harnessOfFile(place, file, yaml.text))
         : { text: yaml.text, changed: false, kept: [] };
       kept.push(...moved.kept.map((key) => ({ file, key })));
       const written = moved.text;
       const changed = yaml.changed || moved.changed;
       if (changed) {
-        if (!check) replaceFile(file, written);
+        if (!check) place.written(file, written);
         rewritten.push(file);
       }
       tails.push(...tailsOf(file, changed ? written : text));
@@ -224,10 +254,15 @@ export const FRONTMATTER_REWRITE: Command<Rewritten> = {
   handler: (args) =>
     Effect.gen(function* () {
       const home = yield* StoreRoot;
-      const folders = yield* tried(() => foldersOf(args, home));
+      const places = yield* tried(() => placesOf(args, home));
       const check = args.check === true;
-      const factories = check ? [] : factoriesAt(home, folders);
-      const rewrite = tried(() => rewriteFolders(folders, check));
+      const factories = check
+        ? []
+        : factoriesAt(
+            home,
+            places.map((place) => place.folder),
+          );
+      const rewrite = tried(() => rewritePlaces(places, check));
       const found = yield* factories.reduce((act, factory) => nemiaWrites(home, factory, act), rewrite);
       return yield* ended(found);
     }),

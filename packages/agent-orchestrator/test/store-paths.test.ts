@@ -15,12 +15,26 @@
  * - **`targets`**: an `fs` call that takes two paths (`TWO_PATHS`), a copy, a move or a link, hands `fs` its second argument too;
  * - **`parameters`**: a parameter of a function of the file is tainted where a call of that function by its name in the file gives it one,
  *   or where its default is one: a function declared, held by a variable, or handed to the call a variable holds (`Effect.fn`), its
- *   parameter destructured or a rest among them.
+ *   parameter destructured or a rest among them;
+ * - **`destructured`**: each name a variable is destructured by is tainted where what it takes apart holds one, and so is a name whose
+ *   default in a pattern, a parameter's too, is one;
+ * - **`loops`**: each name a `for…of` declares is tainted where what it goes over holds one;
+ * - **`callbacks`**: the parameter a list's method (`GIVEN_BY`), or `Effect.forEach`, gives an element to is tainted where the list holds
+ *   one, and the one `reduce` carries where what it starts from does: a function written there, or one of the file named there;
+ * - **`held`**: a call of a function an object holds, a property's or a method, is a kept path where that function answers one: on the
+ *   object itself, a name of it, an object around it, a parameter given it or what a call handed it answers, all in the file. That function
+ *   is written there or is one of `ROOTS` by its name; called by a key that is no literal, any the object holds may be the one.
+ *
+ * What holds a path is what is one or may answer one: the condition of a `?:` is neither, nor is an object for a function it holds, nor
+ * that function named and not called, so a door made of functions that read the inbox is no path of the inbox.
+ *
+ * A file whose text names none of `ROOTS` and no folder of `KEPT` in quotes is not parsed: nothing else begins a path here.
  *
  * A path is an `fs` call's first argument, and its second under `targets`: what is written is no path, so a text that names the inbox
- * passes. Not followed: a path that reaches `fs` through a callback's parameter, a loop's variable, a variable destructured, a method or a
- * function of another file that is not one of `ROOTS`, one built by a string of its own rather than `path.join`, and a path kept in a
- * record and read back from it. What still reaches a kept path so is named in
+ * passes. Not followed: a path that reaches `fs` through the callback of any other call (`Effect.map`, `then`), a function of another
+ * file that is not one of `ROOTS`, one an object of another file holds among them, a parameter of a function an object holds, a function
+ * an object holds that is named and called later, one built by a string of its own rather than `path.join`, and a path kept in a record
+ * and read back from it. What still reaches a kept path so is named in
  * `docs/architecture.md`, *The store's files are one layer's*.
  *
  * The test reads the api's sources: `turbo.json` makes `apps/*\/src` an input of this package's tests.
@@ -34,13 +48,17 @@ import {
   isArrayLiteralExpression,
   isAsExpression,
   isBinaryExpression,
+  isBindingElement,
   isBlock,
   isCallExpression,
   isConditionalExpression,
+  isElementAccessExpression,
   isExpression,
+  isForOfStatement,
   isFunctionDeclaration,
   isIdentifier,
   isImportDeclaration,
+  isMethodDeclaration,
   isNamedImports,
   isNamespaceImport,
   isNonNullExpression,
@@ -57,6 +75,7 @@ import {
   isSpreadElement,
   isStringLiteral,
   isVariableDeclaration,
+  isVariableDeclarationList,
   isVariableStatement,
 } from 'tsrs/ast';
 import type { BindingName, CallExpression, Expression, Identifier, Node, SignatureDeclaration, SourceFile } from 'tsrs/ast';
@@ -85,6 +104,7 @@ const ROOTS = [
   'checkOutputFile',
   'checkOutputWritten',
   'cloneCache',
+  'cloneCacheMade',
   'filesAt',
   'formerHomeOf',
   'formerHomeReal',
@@ -94,6 +114,7 @@ const ROOTS = [
   'handedFolders',
   'homeSkillAt',
   'inboxDir',
+  'inboxMarkdown',
   'inboxReal',
   'inputsDir',
   'keepBeside',
@@ -128,10 +149,37 @@ const WRAPPERS = ['lstatOf', 'isDirectory', 'fileNames', 'statUnder'];
 /** The `fs` calls whose second argument is a path too. */
 const TWO_PATHS = ['copyFile', 'cp', 'rename', 'link', 'symlink'].flatMap((name) => [name, `${name}Sync`]);
 
-type Rule = 'aliases' | 'literal' | 'propagation' | 'returns' | 'named' | 'reads' | 'wrappers' | 'targets' | 'parameters';
+type Rule =
+  | 'aliases'
+  | 'literal'
+  | 'propagation'
+  | 'returns'
+  | 'named'
+  | 'reads'
+  | 'wrappers'
+  | 'targets'
+  | 'parameters'
+  | 'destructured'
+  | 'loops'
+  | 'callbacks'
+  | 'held';
 
 /** The parts of the matcher, each of which a fixture proves. */
-const RULES: readonly Rule[] = ['aliases', 'literal', 'propagation', 'returns', 'named', 'reads', 'wrappers', 'targets', 'parameters'];
+const RULES: readonly Rule[] = [
+  'aliases',
+  'literal',
+  'propagation',
+  'returns',
+  'named',
+  'reads',
+  'wrappers',
+  'targets',
+  'parameters',
+  'destructured',
+  'loops',
+  'callbacks',
+  'held',
+];
 
 /** `node` without the parentheses, `as`, `satisfies` and `!` around it. */
 function unwrapped(node: Expression) {
@@ -200,7 +248,29 @@ function isKeptJoin(call: CallExpression) {
   );
 }
 
-/** The names a parameter binds: its own, or each of the pattern it is destructured by. */
+/** The name of a function an object holds under a key that is computed, or asked for by one: it may be any. */
+const ANY = '*';
+
+/** The name an object's property or method has: `ANY` for a computed one. */
+const heldName = ({ name }: { readonly name: Node }) => (isIdentifier(name) || isStringLiteral(name) ? name.text : ANY);
+
+/** A function an object holds, as a property's value or a method, with the name it is held by: none for another node. */
+function heldFunctionOf(node: Node) {
+  const fn = isMethodDeclaration(node) ? node : isPropertyAssignment(node) ? unwrappedNode(node.initializer) : undefined;
+  if (!fn || !isSignatureDeclaration(fn) || !(isMethodDeclaration(node) || isPropertyAssignment(node))) return undefined;
+  return { fn, name: heldName(node) };
+}
+
+/** What a call asks of an object: the object, and the name of the function it calls on it, `ANY` for a key that is no literal. */
+function askedOf(call: CallExpression) {
+  const callee = unwrapped(call.expression);
+  if (isPropertyAccessExpression(callee)) return { holder: callee.expression, name: callee.name.text };
+  if (!isElementAccessExpression(callee)) return undefined;
+  const key = callee.argumentExpression;
+  return { holder: callee.expression, name: isStringLiteral(key) ? key.text : ANY };
+}
+
+/** The names a parameter or a variable binds: its own, or each of the pattern it is destructured by. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
 function namesBound(name: BindingName): Identifier[] {
   if (isIdentifier(name)) return [name];
@@ -228,31 +298,111 @@ const givenTo = (fn: SignatureDeclaration, calls: readonly CallExpression[]) =>
     })),
   );
 
+/** A name, and what may give it its value. */
+type Seed = { name: Identifier; value: () => Node[] };
+
+/** Each method of a list that calls its callback, by the places of the parameters it gives an element to. */
+const GIVEN_BY = new Map<string, readonly number[]>([
+  ...['map', 'flatMap', 'filter', 'forEach', 'some', 'every', 'find', 'findIndex', 'findLast', 'findLastIndex'].map(
+    (name) => [name, [0]] as const,
+  ),
+  ...['reduce', 'reduceRight'].map((name) => [name, [1]] as const),
+  ...['sort', 'toSorted'].map((name) => [name, [0, 1]] as const),
+]);
+
+/** The names a pattern or a loop at `node` declares, each with what gives it its value, under `rules`. */
+function seedsDeclared(node: Node, rules: readonly Rule[]) {
+  const from = (name: BindingName, value: Node) => namesBound(name).map((id) => ({ name: id, value: () => [value] }));
+  if (rules.includes('destructured') && isVariableDeclaration(node) && !isIdentifier(node.name) && node.initializer)
+    return from(node.name, node.initializer) satisfies Seed[];
+  if (rules.includes('destructured') && isBindingElement(node) && node.name && node.initializer)
+    return from(node.name, node.initializer) satisfies Seed[];
+  if (rules.includes('loops') && isForOfStatement(node) && isVariableDeclarationList(node.initializer))
+    return node.initializer.declarations.flatMap((one) => from(one.name, node.expression)) satisfies Seed[];
+  return [] satisfies Seed[];
+}
+
+/**
+ * The names the callback of `node` binds, where it is a call of a list's method or of `Effect.forEach`, each with the list it is given an
+ * element of, or what a `reduce` starts from. `named` answers the file's function a name is.
+ */
+function seedsGiven(node: Node, named: (id: Identifier) => SignatureDeclaration | undefined) {
+  const callee = isCallExpression(node) ? unwrapped(node.expression) : undefined;
+  if (!isCallExpression(node) || !callee || !isPropertyAccessExpression(callee)) return [] satisfies Seed[];
+  const holder = unwrapped(callee.expression);
+  const ofEffect = isIdentifier(holder) && holder.text === 'Effect';
+  const places = ofEffect && callee.name.text !== 'forEach' ? undefined : GIVEN_BY.get(callee.name.text);
+  const [list, back, start] = ofEffect ? [node.arguments[0], node.arguments[1]] : [holder, node.arguments[0], node.arguments[1]];
+  if (!places || !list || !back) return [] satisfies Seed[];
+  const at = unwrapped(back);
+  const fn = isIdentifier(at) ? named(at) : functionOf(at);
+  const given = (place: number, value: Node) => {
+    const parameter = fn?.parameters[place];
+    return parameter ? namesBound(parameter.name).map((name) => ({ name, value: () => [value] })) : [];
+  };
+  const carried = callee.name.text.startsWith('reduce') && start ? given(0, start) : [];
+  return [...places.flatMap((place) => given(place, list)), ...carried] satisfies Seed[];
+}
+
 type Site = { line: number; callee: string };
 
 /** Each call of `source` that hands `fs` a path the store keeps, by its line and its callee, under `rules`. */
 function sitesIn(source: SourceFile, checker: Checker, rules: readonly Rule[]) {
   const { roots, fsNames } = bindingsOf(source, rules);
   const tainted = new Set<number>();
-  const symbolOf = (id: Identifier) =>
-    (isShorthandPropertyAssignment(id.parent)
-      ? checker.getShorthandAssignmentValueSymbol(id.parent)
-      : checker.getSymbolAtLocation(id)) satisfies Symbol | undefined;
+  const doors = new Map<number, ReadonlySet<string>>();
+  const symbols = new Map<Identifier, Symbol | undefined>();
+  const symbolOf = (id: Identifier) => {
+    if (!symbols.has(id))
+      symbols.set(
+        id,
+        isShorthandPropertyAssignment(id.parent) ? checker.getShorthandAssignmentValueSymbol(id.parent) : checker.getSymbolAtLocation(id),
+      );
+    return symbols.get(id);
+  };
   const isRoot = (call: CallExpression) => {
     const callee = unwrapped(call.expression);
     return (isIdentifier(callee) && roots.has(callee.text)) || (rules.includes('literal') && isKeptJoin(call));
   };
+  const rootHeldAt = (node: Node) => {
+    if (!isPropertyAssignment(node) && !isShorthandPropertyAssignment(node)) return undefined;
+    const value = isPropertyAssignment(node) ? unwrapped(node.initializer) : node.name;
+    return isIdentifier(value) && roots.has(value.text) ? heldName(node) : undefined;
+  };
+  // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+  const doorsIn = (node: Node): string[] => {
+    if (isIdentifier(node)) return [...(doors.get(symbolOf(node)?.id ?? -1) ?? [])];
+    const held = heldFunctionOf(node);
+    if (held) return returnsOf(held.fn).some(holds) ? [held.name] : [];
+    const root = rootHeldAt(node);
+    if (root !== undefined) return [root];
+    if (isConditionalExpression(node)) return [...doorsIn(node.whenTrue), ...doorsIn(node.whenFalse)];
+    if (isSignatureDeclaration(node)) return returnsOf(node).flatMap(doorsIn);
+    const names: string[] = [];
+    node.forEachChild((child) => {
+      names.push(...doorsIn(child));
+    });
+    return names;
+  };
+  const answersHeld = (call: CallExpression) => {
+    const asked = rules.includes('held') ? askedOf(call) : undefined;
+    const names = asked ? doorsIn(asked.holder) : [];
+    return asked !== undefined && (asked.name === ANY ? names.length > 0 : names.includes(asked.name) || names.includes(ANY));
+  };
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
   const holds = (node: Node): boolean => {
-    if (isCallExpression(node) && isRoot(node)) return true;
+    if (isCallExpression(node) && (isRoot(node) || answersHeld(node))) return true;
     if (isIdentifier(node)) {
       const symbol = symbolOf(node);
       return symbol !== undefined && tainted.has(symbol.id);
     }
+    if (heldFunctionOf(node)) return false;
+    if (isConditionalExpression(node)) return holds(node.whenTrue) || holds(node.whenFalse);
     if (isSignatureDeclaration(node)) return rules.includes('returns') && returnsOf(node).some(holds);
     return node.forEachChild((child) => holds(child) || undefined) ?? false;
   };
-  const seeds: Array<{ name: Identifier; value: () => Node[] }> = [];
+  const seeds: Seed[] = [];
+  const given: Seed[] = [];
   const functions = new Map<number, SignatureDeclaration>();
   const calls = new Map<number, CallExpression[]>();
   const called = (node: Node) => {
@@ -267,7 +417,10 @@ function sitesIn(source: SourceFile, checker: Checker, rules: readonly Rule[]) {
     if (own && fn) functions.set(own.id, fn);
     node.forEachChild(called);
   };
+  const functionNamed = (id: Identifier) => functions.get(symbolOf(id)?.id ?? -1);
   const collect = (node: Node) => {
+    given.push(...seedsDeclared(node, rules));
+    if (rules.includes('callbacks')) given.push(...seedsGiven(node, functionNamed));
     if (isVariableDeclaration(node) && isIdentifier(node.name) && node.initializer) {
       const init = node.initializer;
       seeds.push({ name: node.name, value: () => [init] });
@@ -279,28 +432,23 @@ function sitesIn(source: SourceFile, checker: Checker, rules: readonly Rule[]) {
     if (isFunctionDeclaration(node) && node.name) seeds.push({ name: node.name, value: () => [node] });
     node.forEachChild(collect);
   };
-  collect(source);
   called(source);
-  const given = rules.includes('parameters') ? [...functions].flatMap(([id, fn]) => givenTo(fn, calls.get(id) ?? [])) : [];
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const { name, value } of given) {
-      const symbol = symbolOf(name);
-      if (!symbol || tainted.has(symbol.id) || !value().some(holds)) continue;
-      tainted.add(symbol.id);
-      grew = true;
-    }
-    for (const seed of seeds) {
-      const symbol = symbolOf(seed.name);
-      if (!symbol || tainted.has(symbol.id)) continue;
-      const isFunction = seed.value().some((v) => isSignatureDeclaration(unwrappedNode(v)));
-      if (!rules.includes(isFunction ? 'returns' : 'propagation')) continue;
-      if (seed.value().some(holds)) {
-        tainted.add(symbol.id);
-        grew = true;
-      }
-    }
-  }
+  collect(source);
+  if (rules.includes('parameters')) given.push(...[...functions].flatMap(([id, fn]) => givenTo(fn, calls.get(id) ?? [])));
+  const grows = ({ name, value }: Seed) => {
+    const id = symbolOf(name)?.id;
+    if (id === undefined) return false;
+    const had = doors.get(id)?.size ?? 0;
+    const now = rules.includes('held') ? new Set([...(doors.get(id) ?? []), ...value().flatMap(doorsIn)]) : new Set<string>();
+    if (now.size > had) doors.set(id, now);
+    const isNew = !tainted.has(id) && value().some(holds);
+    if (isNew) tainted.add(id);
+    return isNew || now.size > had;
+  };
+  const isFollowed = ({ value }: Seed) =>
+    rules.includes(value().some((v) => isSignatureDeclaration(unwrappedNode(v))) ? 'returns' : 'propagation');
+  const followed = [...given, ...seeds.filter(isFollowed)];
+  while (followed.filter(grows).length > 0);
   const sites: Site[] = [];
   const visit = (node: Node) => {
     if (isCallExpression(node)) {
@@ -358,9 +506,12 @@ function programFrom(texts: ReadonlyMap<string, string>) {
 
 const FIX = 'add what it needs to a store of src/store-files/ and call that';
 
+/** What a text a kept path begins in has: a name of `ROOTS`, or a folder of `KEPT` in quotes. */
+const NAMES_KEPT = new RegExp(`\\b(?:${ROOTS.join('|')})\\b|['"](?:${KEPT.join('|')})['"]`);
+
 /** Each file of `texts` outside the layer that hands `fs` a path the store keeps, and where, under `rules`. */
 function sitesOf(texts: ReadonlyMap<string, string>, rules: readonly Rule[] = RULES) {
-  const { sources, checker, program } = programFrom(texts);
+  const { sources, checker, program } = programFrom(new Map([...texts].filter(([, text]) => NAMES_KEPT.test(text))));
   try {
     return new Map(
       [...sources]
@@ -521,6 +672,35 @@ const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
     `${HEAD}const gone = (why: string, ...dirs: string[]) => fs.rmSync(dirs[0]);\nexport const all = () => gone('over', inboxDir());\n`,
     `${HEAD}export const gone = (dir = inboxDir()) => fs.rmSync(dir);\n`,
   ],
+  destructured: [
+    `${HEAD}export function gone(home: string) {\n  const { at } = { at: inboxDir(home) };\n  fs.rmSync(at);\n}\n`,
+    `${HEAD}const [first] = [runsDir(home)];\nfs.readdirSync(first);\n`,
+    `${HEAD}export const gone = ({ dir = inboxDir() }: { dir?: string }) => fs.rmSync(dir);\n`,
+  ],
+  loops: [
+    `${HEAD}for (const dir of [runsDir(home), '/elsewhere']) fs.rmSync(dir);\n`,
+    `${HEAD}for (const [name, dir] of Object.entries({ runs: runsDir(home) })) fs.readdirSync(dir);\n`,
+  ],
+  callbacks: [
+    `${HEAD}export const there = (ids: string[]) => ids.map((id) => path.join(runsDir(), id)).some((dir) => fs.existsSync(dir));\n`,
+    `${HEAD}const gone = (dir: string) => fs.rmSync(dir);\n[inboxDir(home)].forEach(gone);\n`,
+    `${HEAD}[{ at: inboxDir(home) }].forEach(({ at }) => fs.rmSync(at));\n`,
+    `${HEAD}export const all = Effect.forEach([inboxDir(home)], (dir) => Effect.sync(() => fs.rmSync(dir)));\n`,
+    `${HEAD}names.reduce((at, name) => {\n  fs.mkdirSync(at);\n  return name;\n}, runsDir(home));\n`,
+    `${HEAD}[inboxDir(home)].sort((a, b) => fs.statSync(b).mtimeMs);\n`,
+  ],
+  held: [
+    `${HEAD}const CARDS = { files: (home: string) => [inboxDir(home)] };\nfs.rmSync(CARDS.files(home)[0]);\n`,
+    `${HEAD}const CARDS: Kind = {\n  files(home: string) {\n    const at = inboxDir(home);\n    return [at];\n  },\n};\nfs.rmSync(CARDS['files'](home)[0]);\n`,
+    `${HEAD}const listed = (kind: Kind) => fs.readdirSync(kind.folder(home));\nexport const all = () => listed({ folder: (home: string) => inboxDir(home) });\n`,
+    `${HEAD}const KINDS = { cards: { folder: (home: string) => inboxDir(home) } };\nconst { cards } = KINDS;\nconst at = cards.folder(home);\nfs.statSync(at);\n`,
+    `${HEAD}const doorOf = (home: string) => ({ folder: () => inboxDir(home) });\nfs.rmSync(doorOf(home).folder());\n`,
+    `${HEAD}const KIND = { folder: inboxDir };\nfs.rmSync(KIND.folder(home));\n`,
+    `${HEAD}const KIND = { inboxDir };\nfs.rmSync(KIND.inboxDir(home));\n`,
+    "import fs from 'node:fs';\nimport { inboxDir as cards } from '../store-files/paths.store.ts';\nconst KIND = { folder: cards };\nfs.rmSync(KIND.folder(home));\n",
+    `${HEAD}const CARDS = { files: (home: string) => [inboxDir(home)] };\nfs.rmSync(CARDS[key](home)[0]);\n`,
+    `${HEAD}const CARDS = { [key]: (home: string) => [inboxDir(home)] };\nfs.rmSync(CARDS.files(home)[0]);\n`,
+  ],
 };
 
 /** Texts that name the store's folders and hand `fs` none of them: each passes. */
@@ -534,6 +714,14 @@ const PASSING = [
   "import fsp from 'node:fs/promises';\nimport { runsDir } from './x.ts';\nconst dir = path.join(runsDir(), id);\nawait fsp.writeFile(file, dir);\n",
   `${HEAD}fs.readdirSync(path.join('src', name, 'files'));\n`,
   `${HEAD}const made = (said: string, dir: string) => fs.mkdirSync(dir);\nexport const all = (dir: string) => made(inboxDir(), dir);\n`,
+  `${HEAD}const CARDS = { files: (home: string) => [inboxDir(home)] };\nfor (const card of doorOver(CARDS).entries()) fs.writeFileSync(path.join('/elsewhere', card), '');\n`,
+  `${HEAD}const CARDS = {\n  files(home: string) {\n    return [inboxDir(home)];\n  },\n};\nfor (const card of doorOver(CARDS).entries()) fs.rmSync(card);\n`,
+  `${HEAD}const CARDS = { files: (home: string) => [inboxDir(home)], name: 'cards' };\nconst named = nameOf(CARDS.files);\nfs.mkdirSync(path.join('/elsewhere', CARDS.name, named));\n`,
+  `${HEAD}const CARDS = { files: (home: string) => [inboxDir(home)], kept: () => '/elsewhere' };\nfs.mkdirSync(CARDS.kept());\n`,
+  `${HEAD}const KIND = { folder: inboxDir };\nfs.mkdirSync(path.join('/elsewhere', nameOf(KIND.folder)));\n`,
+  `${HEAD}const PLACES = { kept: () => '/elsewhere' };\nfs.mkdirSync(PLACES[key]());\ntold(inboxDir());\n`,
+  `${HEAD}const repo = given === inboxDir(home) ? '/one' : '/other';\nfs.statSync(repo);\n`,
+  `${HEAD}for (const name of ['a', 'b']) fs.mkdirSync(path.join('/elsewhere', name));\n[inboxDir(home)].map((dir) => told(dir));\n`,
   `${HEAD}const told = (dir: string) => \`in \${dir}\`;\nconst made = (dir: string) => fs.mkdirSync(dir);\nexport const all = (at: string) => [told(inboxDir()), made(at)];\n`,
 ];
 

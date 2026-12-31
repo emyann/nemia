@@ -6,7 +6,6 @@
  * waits on the folder is left out of the pass, and a later one reads where the task stands (`installMove`). The checkout of a clone Nemia
  * keeps is installed the same way, one task for every run that needs it.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Clock, Effect } from 'effect';
 import type { InstallTask } from '../../contracts/install-move.contract.ts';
@@ -16,7 +15,7 @@ import { isCloneFolder } from '../factory/clones/index.ts';
 import { besideMounts } from '../filed/beside/beside.ts';
 import { withinEffect } from '../meter/tally.store.ts';
 import { setting } from '../config/config.store.ts';
-import { cloneCache, runCache } from '../store-files/paths.store.ts';
+import { cloneCacheMade, runCacheMade } from '../store-files/run-files.store.ts';
 import { lstatOf } from '../record/record.store.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import type { Refusal } from '../refusal/refusal.ts';
@@ -119,16 +118,15 @@ export const heldByInstall = (run: Run, name: string, worktree: string) => {
   }
 };
 
-/** An install to file where one is due: what asks for it, npm's arguments, and the cache it writes. */
-type Wanted = { readonly because: string; readonly args: readonly string[]; readonly cache: string };
+/** An install to file where one is due: what asks for it, npm's arguments, and the clone whose cache it writes, the run's where none. */
+type Wanted = { readonly because: string; readonly args: readonly string[]; readonly clone?: string };
 
 /** File the install of `folder` as the task `id`: whether it was filed, false where the pass may not or the place did not answer. */
 const fileInstall = Effect.fnUntraced(function* (f: Installing, name: string, folder: string, id: string, wanted: Wanted) {
   if (!(yield* f.mayFile)) return false;
   const beside = yield* besideHeard(f, { name }, folder);
   if (!beside) return false;
-  const { cache } = wanted;
-  fs.mkdirSync(cache, { recursive: true });
+  const cache = wanted.clone === undefined ? runCacheMade(f.home, f.run.id) : cloneCacheMade(f.home, wanted.clone);
   const mounts = checkMounts({
     workspace: folder,
     files: cache,
@@ -214,7 +212,7 @@ const checkoutKept = Effect.fnUntraced(function* (f: Installing, run: Repository
     }
   }
   const due = at.task === 'none' ? checkoutDue(f.home, run.repo) : ({ due: false } as const);
-  const wanted = due.due ? { because: due.because, args: INSTALL_ARGS, cache: cloneCache(f.home, folderHash(run.repo)) } : null;
+  const wanted = due.due ? { because: due.because, args: INSTALL_ARGS, clone: folderHash(run.repo) } : null;
   const step = yield* installStep(f, name, run.repo, at, wanted);
   return step.came === 'waiting' ? undefined : keptOf(step);
 });
@@ -267,7 +265,7 @@ const treeRead = Effect.fnUntraced(function* (f: Installing, run: RepositoryRun,
   }
   const got = yield* provisionDeps(run.repo, worktree);
   if (got.tree === 'due') {
-    const wanted = { because: due?.because ?? got.because, args: CI_ARGS, cache: runCache(home, run.id) };
+    const wanted = { because: due?.because ?? got.because, args: CI_ARGS };
     checkoutTold(f, run.repo, name, kept);
     yield* installStep(f, name, worktree, yield* standingOf(f, worktree), wanted);
     return WAITING;

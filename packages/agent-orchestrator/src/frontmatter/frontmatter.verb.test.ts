@@ -12,7 +12,7 @@ import { scratch } from 'test-kit/scratch';
 import { inFormerForm, readFrontmatter, rewriteFormer } from './frontmatter.ts';
 import { readKeys } from '../former/former.ts';
 import { splitFrontmatter, WorkflowError } from '../step/step.ts';
-import { FRONTMATTER_REWRITE, rewriteFolders, rewrittenLines, storeFolders, type Rewritten } from './frontmatter.verb.ts';
+import { folderOf, FRONTMATTER_REWRITE, rewritePlaces, rewrittenLines, storePlaces, type Rewritten } from './frontmatter.verb.ts';
 import { parseAgent, parseWorkflow } from '../workflow.ts';
 import { storeGiven } from '../../test/config-given.ts';
 
@@ -46,18 +46,21 @@ test("the store's workflows, inbox and a templated factory's tree and applied ba
   const home = scratch('wf-frontmatter-store-');
   const files = [
     put(path.join(home, 'workflows', 'build', 'land.md'), FORMER),
-    put(path.join(home, 'inbox', 'card.md'), FORMER),
+    put(path.join(home, 'inbox', 'card.md'), FORMER, 0o600),
     put(path.join(home, 'factories', 'acme', 'tree', 'workflows', 'build', 'land.md'), FORMER),
     put(path.join(home, 'factories', 'acme', 'applied', 'workflows', 'build', 'land.md'), FORMER, 0o444),
   ];
   put(path.join(home, 'workflows', 'node_modules', 'x', 'land.md'), FORMER);
   put(path.join(home, 'workflows', '.git', 'land.md'), FORMER);
-  assert.deepEqual(storeFolders(home), [
-    path.join(home, 'workflows'),
-    path.join(home, 'inbox'),
-    path.join(home, 'factories', 'acme', 'tree'),
-    path.join(home, 'factories', 'acme', 'applied'),
-  ]);
+  assert.deepEqual(
+    storePlaces(home).map((place) => place.folder),
+    [
+      path.join(home, 'workflows'),
+      path.join(home, 'inbox'),
+      path.join(home, 'factories', 'acme', 'tree'),
+      path.join(home, 'factories', 'acme', 'applied'),
+    ],
+  );
 
   const checked = await rewrite(home, { check: true });
   assert.equal(checked.failed?.exitCode, 1, '--check ends with exit 1 where a rewrite is due');
@@ -77,12 +80,29 @@ test("the store's workflows, inbox and a templated factory's tree and applied ba
     assert.equal(bodyOf(text), bodyOf(FORMER), 'the body byte for byte');
   }
   assert.equal(fs.statSync(files[3]).mode & 0o777, 0o444, "the applied base's file stays read-only");
+  assert.equal(fs.statSync(files[1]).mode & 0o777, 0o600, "and the inbox's file keeps its own mode");
   assert.equal(fs.readFileSync(path.join(home, 'workflows', 'node_modules', 'x', 'land.md'), 'utf8'), FORMER);
   assert.deepEqual(fs.readdirSync(path.dirname(files[0])), ['land.md'], 'no file left beside the one renamed onto it');
 
   const again = await rewrite(home, {});
   assert.deepEqual(again.found?.rewritten, [], 'a second run finds nothing to rewrite');
   assert.equal((await rewrite(home, { check: true })).failed, undefined, 'and --check passes');
+});
+
+test('a step in the inbox takes the harness of the agent beside it, and a store with no inbox is covered like any other', async () => {
+  const home = scratch('wf-frontmatter-inbox-');
+  assert.deepEqual((await rewrite(home, {})).found?.rewritten, []);
+  const step = put(path.join(home, 'inbox', 'dev', 'review.md'), '---\nkind: step\nagent: reviewer\npermissionMode: plan\n---\nReview.\n');
+  put(path.join(home, 'inbox', 'agents', 'reviewer.md'), '---\nharness: codex\nmodel: gpt-5\n---\nYou review.\n');
+  const { found } = await rewrite(home, {});
+  assert.deepEqual([found?.rewritten, found?.kept], [[step], []]);
+});
+
+test('an inbox that is a link to itself is passed over, and the rest of the store is rewritten', async () => {
+  const home = scratch('wf-frontmatter-loop-');
+  fs.symlinkSync(path.join(home, 'inbox'), path.join(home, 'inbox'));
+  const file = put(path.join(home, 'workflows', 'step.md'), FORMER);
+  assert.deepEqual((await rewrite(home, {})).found?.rewritten, [file]);
 });
 
 test('REFUSED: a mode that cannot be set leaves the read-only file in place, unreplaced, and no hidden file beside it', () => {
@@ -93,7 +113,7 @@ test('REFUSED: a mode that cannot be set leaves the read-only file in place, unr
     throw new Error('chmod refused');
   });
   try {
-    assert.throws(() => rewriteFolders([dir], false));
+    assert.throws(() => rewritePlaces([folderOf(dir)], false));
     assert.ok(chmod.mock.calls.length > 0, 'the mode step was reached');
   } finally {
     chmod.mockRestore();
@@ -111,7 +131,7 @@ test('a folder given: a file in neither form refused at its line, a ` #` tail li
   const neither = put(path.join(dir, 'neither.md'), NEITHER);
   const plain = put(path.join(dir, 'plain.md'), 'No frontmatter.\n');
 
-  const found = rewriteFolders([dir], false);
+  const found = rewritePlaces([folderOf(dir)], false);
   assert.deepEqual(found.rewritten, [former]);
   assert.deepEqual(found.tails, [`${tail}:3`], 'the line YAML ends at " #"');
   assert.deepEqual(

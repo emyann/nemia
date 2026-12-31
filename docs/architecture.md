@@ -237,12 +237,13 @@ read off the run by a verb (`seenOf`, `src/admission/seen.verb.ts`), and admissi
 
 **The store's files are one layer's** (`src/store-files/`): what makes, opens, moves or removes a path the store keeps
 is a function of it, and `test/store-paths.test.ts` refuses a call elsewhere that hands `fs` such a path, itself or through a function of the
-same file, no file excepted. The test does not follow a path through a callback, a loop's variable, a destructured variable or another file's
-function that is not one of the layer's, and code outside the layer still reaches one so. What writes there: deleting a run, which removes
-`runs/<id>` (`src/runs/records.store.ts`); the import of a kind's files of before, which moves them aside (`src/keyspace/import.store.ts`);
-the cache a run's installs fetch into, which is made (`src/workspace/install.verb.ts`); and a run's place and its installs, inside its
-worktrees. The rest only looks or reads, as the disk sweep's walk, teardown, `nemia prune`, `nemia exec`, the pictures a session is shown
-and the workflow read from `frozen/` do.
+same file, a function an object of the file holds and is called on it, a loop's variable, the callback of a list's method or a destructured
+variable, no file excepted. The test does not follow a path through the callback of any other call (`Effect.map`, `then`), a parameter of a
+function an object holds, such a function named and called later, a function of another file that is not one of the layer's, one its object
+holds among them, or a path read back from a record, and code outside the layer still reaches one so. What writes there: the import of a
+kind's files of before, which lists them by the kind's own function and moves them aside (`src/keyspace/import.store.ts`); and a run's place
+and its installs, inside its worktrees. The rest only looks or reads, as the disk sweep's walk, the sizes teardown and
+`nemia prune` measure, `nemia exec`, the pictures a session is shown and the workflow read from `frozen/` do.
 What the store keeps is of six classes by who writes it, each
 living in one place (`FILE_CLASSES`, drawn in `packages/agent-orchestrator/docs/database.md`). A file a step leaves is a product, and has a
 row under the run: listed level-triggered by `productSweep`, its state moved by one function (`productMove`) and written by one store. A
@@ -1066,7 +1067,8 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
   places.store, config.store, whole-file.store, alive.store, series.store, subscription.store, disk.store, a2a.store,
   keyspace.store and frozen.store in the folders. They load as a tree. At the bottom are keyspace/keyspace.store.ts (the keyspace, one
   SQLite file), record/places.store.ts, skills/read.store.ts (where agents and skills are looked for, and the skills read there),
-  skills/listed.store.ts (the skills a harness lists of a folder), real-path/real-path.store.ts (a path as git names it),
+  skills/listed.store.ts (the skills a harness lists of a folder), frontmatter/markdown.store.ts (the markdown files under a folder),
+  real-path/real-path.store.ts (a path as git names it),
   meter/tally.store.ts (the pass's meter), whole-file/whole-file.store.ts (`writeWhole`, a file's text written to a hidden file beside
   it and renamed over it), process/alive.store.ts (`alive`, whether a pid is there, a refusal for want of permission counting as there)
   and config/config.store.ts, store-files/paths.store.ts (the paths the store keeps and what is done on them, which the layer's step-files, run-files, frozen-files and upload-files are over), and pace/pace.store.ts (the signal of the keys the store wrote), which import no store file; the keyspace imports the signal alone; config/root.store.ts, the store's

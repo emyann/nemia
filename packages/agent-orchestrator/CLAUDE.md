@@ -44,9 +44,10 @@ of its kind, never from an older file that looks alike:
   kept path (under `runs/`, `worktrees/`, `checks/`, `caches/`, `clones/`, `frozen/`, `files/`, `inbox/`) is a function of one of its
   stores, which is handed the store's root and names (a run, a step, a digest, an id), never a ready path: `paths.store.ts` the bottom,
   `step-files`, `run-files`, `frozen-files` and `upload-files` over it. `test/store-paths.test.ts` refuses the call in any other file, and excepts
-  none; a path handed to a function of the same file is followed. It does not follow one through a callback, a loop's variable, a
-  destructured variable or another file's function that is not in its `ROOTS`: what still reaches a kept path so is named in
-  `docs/architecture.md` (*The store's files are one layer's*), and is no example to copy.
+  none; a path is followed through a function of the same file, one an object of the file holds and is called on it, a loop's variable, the
+  callback of a list's method and a destructured variable. It is not followed through the callback of any other call (`Effect.map`,
+  `then`) or another file's function that is not in its `ROOTS`, one its object holds among them: what still reaches a kept path so is named
+  in `docs/architecture.md` (*The store's files are one layer's*), and is no example to copy.
   A listing is due while the run's `revision` is past its `products_seen` and a folder's step stands past what its row was listed at
   (`listingDue`), so any write of the run has it looked at, and a second look writes nothing. A test that wants
   rows writes the files, signs the step off in the record (`handedOff` its own task) and calls `products.list(id)` of the Run door, which

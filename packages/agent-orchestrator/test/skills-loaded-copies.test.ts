@@ -11,7 +11,7 @@ import { loadedSkillsOf } from '../src/skills/loaded.verb.ts';
 import { skillFolderOf } from '../src/stats/stats.verb.ts';
 import { runsDir, frozenDir } from '../src/store-files/paths.store.ts';
 import type { Run } from '../src/record/record.ts';
-import type { StepSpec } from '../src/step/step.ts';
+import { GIVEN_FOLDER, type StepSpec } from '../src/step/step.ts';
 
 const ROOT = scratch('wf-loaded-copies-');
 const repo = path.join(ROOT, 'repo');
@@ -48,4 +48,26 @@ test("a skill the run's home and its repository both hold is found in the home, 
   fs.writeFileSync(own, '---\nname: look\n---\n');
   assert.equal(skillFolderOf(ROOT, { ...run, frozenHome }, step, 'look'), own);
   assert.equal(skillFolderOf(ROOT, run, step, 'look'), path.join(repo, '.claude', 'skills', 'look', 'SKILL.md'));
+});
+
+test("a skill read from a copy of the step's plugin is its home's, its dependency's or the factory's gift where only that holds it", () => {
+  const [frozenHome, dependencyFiles] = ['d'.repeat(64), 'e'.repeat(64)];
+  const put = (...names: string[]) => {
+    const at = path.join(...names, 'SKILL.md');
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.writeFileSync(at, '---\nname: x\n---\n');
+  };
+  put(frozenDir(ROOT, frozenHome), '.claude', 'skills', 'homely');
+  put(frozenDir(ROOT, dependencyFiles), 'skills', 'depended');
+  put(frozenDir(ROOT, dependencyFiles), GIVEN_FOLDER, 'skills', 'gift', 'skills', 'gift');
+  const rows = ['homely', 'depended', 'gift', 'nowhere'].map((skill) => ({
+    skill,
+    by: 'path' as const,
+    file: path.join(frozenDir(ROOT, now), 'nemia-implementer', 'skills', skill, 'SKILL.md'),
+  }));
+  const held = { ...run, frozenHome, dependencyFiles, skillsGiven: { gift: 'library' } } as unknown as Run;
+  assert.deepEqual(
+    loadedSkillsOf(ROOT, held, step, [rows])[0]?.map((r) => r.origin),
+    ['home', 'dependency', 'library', null],
+  );
 });

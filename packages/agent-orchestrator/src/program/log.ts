@@ -1,9 +1,10 @@
 /**
  * What a read of a program's log is of, pure: which attempt and how many lines it reads (`programLogAsked`, proved by
  * `contracts/program-log-asked.contract.ts`), and the spelling of a position in one attempt's output, which a page gives and the next read
- * names (`programPositionText`). A position says the filing its attempt is of, so one kept across a refiling is never read as a place in
- * another task's output.
+ * names (`programPositionText`), and which lines of a shared program one factory's log shows (`lineShownIn`). A position says the filing
+ * its attempt is of, so one kept across a refiling is never read as a place in another task's output.
  */
+import type { LineShownIn } from '../../contracts/program-line.contract.ts';
 import type { ProgramLogAskedOf } from '../../contracts/program-log-asked.contract.ts';
 
 /** The most bytes of a program's output one read takes, whatever it asks: what it printed has no end while it runs. */
@@ -51,3 +52,13 @@ export const programPositionOf = (text: string) => {
   if (!Number.isSafeInteger(attempt) || !Number.isSafeInteger(byte)) return undefined;
   return { filing, attempt, byte } satisfies ProgramPosition;
 };
+
+/** How a line a shared program prints about a factory opens, before the factory's name. */
+const ABOUT = '[factory/';
+
+/**
+ * Whether a line a program printed is shown in the log of one factory: a line about another is not.
+ * @param line The line, whole.
+ * @param factory The factory whose log is read.
+ */
+export const lineShownIn: LineShownIn = (line, factory) => !line.startsWith(ABOUT) || line.startsWith(ABOUT + factory + '] ');

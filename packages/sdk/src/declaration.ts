@@ -8,7 +8,8 @@ const filled = <T extends Readonly<Record<string, unknown>>>(fields: T) =>
   ) as Partial<T>;
 
 /**
- * The Program document a program declares: the line that runs its bundle, what it writes, listens to, takes on and reads.
+ * The Program document a program declares: the line that runs its bundle, whether factories share it, what it writes, listens to, takes
+ * on and reads.
  * @param said What was said to the program.
  */
 export const declarationOf = (said: Said) => {
@@ -21,6 +22,7 @@ export const declarationOf = (said: Said) => {
     spec: {
       run: `node "$WF_CARRIED_FILES/${said.name}.mjs"`,
       ...filled({
+        shared: said.shared || undefined,
         writes: answered.map(({ name }) => name),
         states: states.length === 0 ? undefined : Object.fromEntries(states),
         listens: said.events.map(({ event, narrowed: { workflow, step, labels } }) => filled({ event, workflow, step, labels })),

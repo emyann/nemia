@@ -22,7 +22,7 @@ test('a first start is handed no old event, a repeat is skipped, and a restart g
   const p = teller();
   p.on('RunFailed', { workflow: 'build', labels: { team: 'web' } }, ({ event }) => heard.push(event.id));
   const first = working(api, p);
-  void hearing(first.made, dir);
+  void hearing({ ...first.made, stateDirectory: dir });
   await until(() => api.watching('events'));
   const web = { team: 'web' };
   api.emit(eventAt(2, 'a', 'RunFailed', web));
@@ -33,7 +33,7 @@ test('a first start is handed no old event, a repeat is skipped, and a restart g
   first.stop();
   await until(() => !api.watching('events'));
   api.emit(eventAt(5, 'c', 'RunFailed', web));
-  void hearing(working(api, p).made, dir);
+  void hearing({ ...working(api, p).made, stateDirectory: dir });
   await until(() => heard.length === 3);
   assert.deepEqual(heard, ['2', '4', '5']);
 });
@@ -48,7 +48,7 @@ test('a hook that throws is tried 4 times, then dropped, while the later events 
     if (event.id === '1') throw new Error('the channel is down');
   });
   const { made, lines, pass } = working(api, p);
-  void hearing(made, dir);
+  void hearing({ ...made, stateDirectory: dir });
   await until(() => api.watching('events'));
   api.emit(eventAt(1, 'a'));
   api.emit(eventAt(2, 'a'));
@@ -78,7 +78,7 @@ test('a place the feed no longer holds, and one that does not read, start from n
     const dir = scratch('sdk-hearing-');
     fs.writeFileSync(path.join(dir, 'events.json'), held);
     const { made, lines, move } = working(api, p);
-    void hearing(made, dir);
+    void hearing({ ...made, stateDirectory: dir });
     await until(() => {
       move(2_000);
       return api.watching('events');
@@ -103,7 +103,7 @@ test('a feed made again under a running program gives its cursors again, and eac
     if (event.id === '10') await new Promise<void>((resolve) => end.set(event.run, resolve));
   });
   const { made, lines, pass } = working(api, p);
-  void hearing(made, dir);
+  void hearing({ ...made, stateDirectory: dir });
   await until(() => api.watching('events'));
   api.emit(eventAt(9, 'a'));
   api.emit(eventAt(10, 'slow'));
@@ -133,7 +133,7 @@ test('an api that is down spends no try of a hook, and holds its event', async (
   p.on('RunFailed', ({ event, settings }) => heard.push(`${event.id} ${settings.room}`));
   api.state.settings = [{ name: 'room', type: 'string', value: 'ops', default: null }];
   const { made, lines, pass } = working(api, p);
-  void hearing(made, dir);
+  void hearing({ ...made, stateDirectory: dir });
   await until(() => api.watching('events'));
   api.state.down = true;
   api.emit(eventAt(1, 'a'));

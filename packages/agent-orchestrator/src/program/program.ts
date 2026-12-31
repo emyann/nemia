@@ -1,12 +1,13 @@
 /**
  * The programs a factory's template declares (`programs/<name>/program.yaml`), as the daemon keeps them: a task of the program harness
  * (the runtime's command harness under a name of its own, in a pool no session ceiling bounds), long-lived (`restartPolicy:
- * 'Always'`), one for each factory and program, which the runtime restarts when its process ends.
- * What is pure of that: the task's id, which says what it runs, and what a beat files and stops, proved by
- * `contracts/programs-due.contract.ts`.
+ * 'Always'`), which the runtime restarts when its process ends: one for each factory and program, or, for a program that says it is
+ * `shared`, one for every factory that runs the same.
+ * What is pure of that: the task's id, which says what it runs, and what a beat serves, files and stops, proved by
+ * `contracts/programs-kept.contract.ts`.
  */
 import { createHash } from 'node:crypto';
-import type { ProgramsDueOf } from '../../contracts/programs-due.contract.ts';
+import type { ProgramsDueOf, StillLeavingOf } from '../../contracts/programs-kept.contract.ts';
 import type { Program as ProgramObject } from 'objects';
 import type { ProgramHeld, ProgramStatusOf } from '../../contracts/program-status.contract.ts';
 import type { Program } from '../factory/factory.ts';
@@ -68,15 +69,41 @@ export const programTaskId = (
 };
 
 /**
- * Whether `id` is the id of a task of the program `name` of `factory`, filed from any filing: its prefix and a digest's eight hex
- * characters, as `programTaskId` writes it.
- * @param factory The factory's name.
+ * The id of the task that runs a shared program for every factory whose program is the same: the program's name, and a digest of what it
+ * runs, its declaration, its carried files and what its process is given. No factory is in it, nor the task's own folder, so a factory
+ * that joins or leaves moves nobody else.
  * @param name The program's name.
- * @param id The task's id.
+ * @param filing What the task is filed with but the paths of its own folder, which its id names.
+ * @param program The program as the template declares it.
+ * @param carried The digest of the carried files it runs from.
  */
-export const isProgramTaskOf = (factory: string, name: string, id: string) => {
-  const head = `${PROGRAM_PREFIX}${factory}-${name}-`;
-  return id.startsWith(head) && /^[0-9a-f]{8}$/.test(id.slice(head.length));
+export const sharedTaskId = (name: string, filing: unknown, program: Program, carried: string) =>
+  `${PROGRAM_PREFIX}${name}-${createHash('sha256')
+    .update(canonicalJson([filing, program, carried]))
+    .digest('hex')
+    .slice(0, 8)}`;
+
+/**
+ * A program of a factory, as one process at a time may work for it.
+ * @param factory The factory's name.
+ * @param program The program's name.
+ */
+export const claimOf = (factory: string, program: string) => `${factory}/${program}`;
+
+/**
+ * What a beat does: each declared claim is served by the task it is declared under, but while another that has not ended may still work for
+ * it; a task that serves one and is not held, or ended on request, is filed; a live one nobody declares is asked to stop. A task that
+ * settled with no stop asked is not filed again under its id.
+ * @param declared The claims the factories declare now, each with the id of the task that is to serve it.
+ * @param filed The tasks of programs the engine holds, each with the claims it may still work for.
+ */
+export const programsDue: ProgramsDueOf = (declared, filed) => {
+  const serve = declared.filter((d) => !filed.some((f) => f.id !== d.id && !f.settled && f.holds.includes(d.claim)));
+  return {
+    serve,
+    file: serve.filter((s) => !filed.some((f) => f.id === s.id && !(f.settled && f.stopRequested))).map((s) => s.id),
+    stop: filed.filter((f) => !f.settled && !f.stopRequested && !declared.some((d) => d.id === f.id)).map((f) => f.id),
+  };
 };
 
 /**
@@ -87,16 +114,57 @@ export const isProgramTaskOf = (factory: string, name: string, id: string) => {
 export const isProgramTask = (id: string) => id.startsWith(PROGRAM_PREFIX) && /^.+-[0-9a-f]{8}$/.test(id.slice(PROGRAM_PREFIX.length));
 
 /**
- * What a beat does: each declared id the engine holds no task under is filed, and so is one whose task settled after a stop was asked of
- * it, but none while the task its program was filed as before has not ended, since both would write its state folder; each live task the
- * engine holds whose id is no longer declared is asked to stop. A task that settled with no stop asked is not filed again under its id.
- * @param declared The ids the factories' templates declare now.
- * @param filed The tasks of programs the engine holds.
+ * The factories a shared task was told to leave and may still work for: all of them until it answers the last telling, then those it names.
+ * @param told What it was last told.
+ * @param said What it says, null where it said nothing that reads.
  */
-export const programsDue: ProgramsDueOf = (declared, filed) => ({
-  file: declared.filter((id) => !filed.some((f) => (f.id === id ? !(f.settled && f.stopRequested) : f.successor === id && !f.settled))),
-  stop: filed.filter((f) => !f.settled && !f.stopRequested && !declared.some((id) => id === f.id)).map((f) => f.id),
-});
+export const stillLeaving: StillLeavingOf = (told, said) =>
+  told.leaving.filter((f) => said === null || said.observedGeneration !== told.generation || said.factories.includes(f));
+
+/** A task the controller keeps, as its record says it (`record.store.ts`). */
+type Kept = {
+  readonly id: string;
+  readonly program: string;
+  readonly shared: boolean;
+  readonly generation: number;
+  readonly factories: readonly string[];
+  readonly leaving: readonly string[];
+};
+
+/**
+ * The tasks the controller keeps after a beat: each that serves a program, and each that has not ended. The factories a task no longer
+ * serves are those it was told to leave, until it has settled or, a shared one, says it left; its telling's number goes up exactly where
+ * the factories it serves changed.
+ * @param before The tasks kept before the beat.
+ * @param held The tasks the engine holds, each with the factories it was told to leave and may still work for.
+ * @param served The programs served from this beat on, each with its task, and its carried files where factories share it.
+ */
+export const keptAfter = (
+  before: readonly Kept[],
+  held: readonly { readonly id: string; readonly settled: boolean; readonly leaving: readonly string[] }[],
+  served: readonly { readonly id: string; readonly name: string; readonly factory: string; readonly carried?: unknown }[],
+) =>
+  [...new Set([...before, ...served].map((one) => one.id))].flatMap((id) => {
+    const was = before.find((one) => one.id === id);
+    const task = held.find((one) => one.id === id);
+    const mine = served.filter((one) => one.id === id);
+    const [first] = mine;
+    const factories = mine.map((one) => one.factory).sort();
+    const live = task !== undefined && !task.settled;
+    if (!live && first === undefined) return [];
+    const left = live ? [...task.leaving, ...(was?.factories ?? [])] : [];
+    const same = was !== undefined && was.factories.length === factories.length && was.factories.every((one, i) => one === factories[i]);
+    return [
+      {
+        id,
+        program: first?.name ?? was?.program ?? '',
+        shared: first === undefined ? was?.shared === true : first.carried !== undefined,
+        generation: was === undefined ? 1 : same ? was.generation : was.generation + 1,
+        factories,
+        leaving: [...new Set(left)].filter((one) => !factories.includes(one)),
+      } satisfies Kept,
+    ];
+  });
 
 export type { ProgramHeld } from '../../contracts/program-status.contract.ts';
 
@@ -145,12 +213,37 @@ export const programStatus: ProgramStatusOf = (held: ProgramHeld | undefined, id
 };
 
 /**
+ * Where a program stands while the task that ran it before has not ended its work for the factory: Waiting, on that task.
+ * @param id The task it waits on.
+ */
+export const programWaitsOn = (id: string) =>
+  ({
+    phase: 'Waiting',
+    restarts: 0,
+    message: `It starts once the program task ${id}, which ran it before, has ended its work for this factory: what that one is doing is in the program's log.`,
+  }) satisfies ProgramStatus;
+
+/**
+ * Where a program stands while the shared task that is to run it does not serve its factory, whether or not it is filed: Waiting,
+ * saying where the reason is read.
+ * @param id The shared task.
+ */
+export const programServedLater = (id: string) =>
+  ({
+    phase: 'Waiting',
+    restarts: 0,
+    message: `The program task ${id} does not serve this factory yet. It does within seconds; where it does not, the daemon's log says why: nemia daemon log.`,
+  }) satisfies ProgramStatus;
+
+/**
  * What a program's object says as its spec, of a program as its factory or its template declares it. Pure.
- * @param program The line it runs, the conditions it writes, the states it gives them, the events it listens to and the duties it takes.
+ * @param program The line it runs, whether factories share it, the conditions it writes, the states it gives them, the events it listens
+ * to and the duties it takes.
  */
 export const programSpecOf = (program: Program) =>
   ({
     run: program.run,
+    ...(program.shared === true ? { shared: true } : {}),
     writes: [...program.writes],
     ...(program.states === undefined ? {} : { states: program.states }),
     ...(program.listens === undefined ? {} : { listens: program.listens }),

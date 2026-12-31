@@ -57,22 +57,40 @@ function program(says) {
       answers(name);
       duties.push({ name, phase: asked.phase, optional: asked.optional ?? false, states: asked.states, hook });
     },
-    [SAID]: { name: says.name, description: says.description, settings: says.settings ?? {}, events, conditions, duties }
+    [SAID]: {
+      name: says.name,
+      description: says.description,
+      shared: says.shared ?? false,
+      settings: says.settings ?? {},
+      events,
+      conditions,
+      duties
+    }
   };
   return made;
 }
 var saidOf = (value) => typeof value === "object" && value !== null && SAID in value ? value[SAID] : void 0;
 
 // ../landing/command.ts
-import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+// ../landing/here.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+var place = new AsyncLocalStorage();
+var here = () => {
+  const at = place.getStore();
+  if (at === void 0) throw new Error("no hook is at work here: call this within one (`within`)");
+  return at;
+};
+var within = (at, work) => place.run(at, work);
+var toItsEnd = (work) => within({ ...here(), signal: new AbortController().signal }, work);
+
 // ../landing/in-turn.ts
 var held = /* @__PURE__ */ new Map();
 var inTurn = async ({ kind, of }, work, order = "") => {
-  const key = `${kind} ${of}`;
+  const key = `${here().factory} ${kind} ${of}`;
   const waiting = held.get(key);
   if (waiting === void 0) held.set(key, []);
   else
@@ -319,14 +337,6 @@ var MENDS = {
 };
 
 // ../landing/command.ts
-var place = new AsyncLocalStorage();
-var here = () => {
-  const at = place.getStore();
-  if (at === void 0) throw new Error("no hook is at work here: call this within one (`within`)");
-  return at;
-};
-var within = (at, work) => place.run(at, work);
-var toItsEnd = (work) => within({ ...here(), signal: new AbortController().signal }, work);
 var Refusal = class extends Error {
   mend;
   constructor(message, mend) {
@@ -392,8 +402,10 @@ function gitEnv(cwd) {
   };
 }
 var SEATS = 8;
-var seats = { free: SEATS, waiting: [] };
-var seated = async (work) => {
+var held2 = /* @__PURE__ */ new Map();
+var seated = async (factory, work) => {
+  const seats = held2.get(factory) ?? { free: SEATS, waiting: [] };
+  held2.set(factory, seats);
   if (seats.free > 0) seats.free -= 1;
   else await new Promise((resolve) => seats.waiting.push(resolve));
   try {
@@ -402,6 +414,7 @@ var seated = async (work) => {
     const next = seats.waiting.shift();
     if (next === void 0) seats.free += 1;
     else next();
+    if (seats.free === SEATS) held2.delete(factory);
   }
 };
 var spawned = (cmd, args, cwd, timeout, env, signal) => new Promise((resolve) => {
@@ -428,8 +441,8 @@ var spawned = (cmd, args, cwd, timeout, env, signal) => new Promise((resolve) =>
   );
 });
 var run = async (cmd, args, cwd = here().cwd, timeout = BOUND) => {
-  const { signal } = here();
-  return seated(async () => spawned(cmd, args, cwd, timeout, gitEnv(workedIn(args, cwd)), signal));
+  const { signal, factory } = here();
+  return seated(factory, async () => spawned(cmd, args, cwd, timeout, gitEnv(workedIn(args, cwd)), signal));
 };
 var START_SECONDS = 10;
 var HELD_SECONDS = 600;
@@ -531,8 +544,8 @@ var owedIn = (gates) => gates.flatMap(({ files }) => files.items.filter((it) => 
 var unheldBy = async ({ files }, named2) => {
   const { head } = files;
   if (head === null) return [...named2];
-  const held2 = await Promise.all(named2.map(async ({ tip }) => await descends(tip, head)));
-  return named2.filter((_, i) => !held2[i]);
+  const held3 = await Promise.all(named2.map(async ({ tip }) => await descends(tip, head)));
+  return named2.filter((_, i) => !held3[i]);
 };
 var acceptedHere = async (gates, named2) => (await unheldOf(gates, named2)).length === 0 && owedIn(gates).length === 0;
 var unheldOf = async (gates, named2) => [
@@ -545,7 +558,7 @@ async function blendedWith(gates, onto, head) {
   const fork = await git(`where ${head.slice(0, 12)} forked from ${onto}`, "merge-base", onto, head);
   const read = await Promise.all([differing(fork, onto), differing(fork, head), differing(onto, head)]);
   const [theirs, ours, apart] = read.map((paths) => new Set(paths));
-  return asked.filter((path3) => theirs?.has(path3) && ours?.has(path3) && apart?.has(path3)).sort();
+  return asked.filter((path4) => theirs?.has(path4) && ours?.has(path4) && apart?.has(path4)).sort();
 }
 var NAMED = 10;
 var filesSaid = (paths) => `${paths.slice(0, NAMED).join(", ")}${paths.length > NAMED ? ` and ${paths.length - NAMED} more` : ""}`;
@@ -581,8 +594,7 @@ var ageOf = (r) => `${r.status.startedAt ?? "~"} ${r.metadata.name}`;
 
 // ../landing/hook.ts
 var saysAs = (was, said) => was.status === said.status && ["reason", "message", "subject", "link"].every((field) => (was[field] ?? "") === (said[field] ?? ""));
-var logged = (of, what) => void process.stdout.write(`${of}: ${what}
-`);
+var logged = (of, what) => here().log(`${of}: ${what}`);
 var orNotRun = async (work) => {
   try {
     return await work();
@@ -592,14 +604,14 @@ var orNotRun = async (work) => {
   }
 };
 var answered = async (name, call, folder, judge) => {
-  const { factory, nemia, signal, step, try: tried, was } = call;
+  const { factory, nemia, signal, log: log2, step, try: tried, was } = call;
   if (was.status === "Unknown" && was.reason === SENT_BACK) return void 0;
   const served = servedOf(call.run);
   const id = served.metadata.name;
-  const path3 = ["namespaces", factory, "runs", id, "steps", step.name, "conditions", name].map(encodeURIComponent).join("/");
-  const put = (said) => nemia.request("PUT", `/api/${path3}`, { ...said, try: tried });
+  const path4 = ["namespaces", factory, "runs", id, "steps", step.name, "conditions", name].map(encodeURIComponent).join("/");
+  const put = (said) => nemia.request("PUT", `/api/${path4}`, { ...said, try: tried });
   let told = false;
-  const held2 = async (message) => {
+  const held3 = async (message) => {
     try {
       await put({ status: "Unknown", reason: "AwaitingRoom", message });
     } catch (err) {
@@ -612,13 +624,12 @@ var answered = async (name, call, folder, judge) => {
   try {
     const cwd = folder(served);
     if (!cwd || !fs2.existsSync(cwd)) throw new Unread(`the folder ${cwd ?? "(none)"} to read the repository in does not exist`);
-    const said = await within({ cwd, signal, nemia, factory }, () => judge({ served, step: step.name, tried, was, held: held2 }));
+    const said = await within({ cwd, signal, nemia, factory, log: log2 }, () => judge({ served, step: step.name, tried, was, held: held3 }));
     if (told && said !== void 0 && saysAs(was, said)) await put(said);
     return said;
   } catch (err) {
     if (!(err instanceof Refusal) && !(err instanceof NemiaError)) throw err;
-    process.stderr.write(`${id} ${step.name} ${name}: ${err.message}
-`);
+    log2(`${id} ${step.name} ${name}: ${err.message}`);
     return void 0;
   }
 };
@@ -634,9 +645,9 @@ var SEND_BACKS = 2;
 var sendBackWrite = (r) => r.cause !== "other" && r.sent < SEND_BACKS ? "send" : "refuse";
 
 // ../landing/send-back.ts
-async function readAt(path3) {
+async function readAt(path4) {
   try {
-    return await here().nemia.request("GET", path3);
+    return await here().nemia.request("GET", path4);
   } catch (err) {
     if (!(err instanceof NemiaError)) throw err;
     throw new Refusal(`${err.message}, so the merges asked of this run are unknown`);
@@ -656,8 +667,8 @@ var triedSaid = (sent) => sent.map(
 async function mergeAsked(id, words) {
   const { nemia, factory } = here();
   try {
-    const path3 = `/api/namespaces/${encodeURIComponent(factory)}/runs/${encodeURIComponent(id)}/refresh`;
-    await nemia.request("POST", path3, { base: true, ...words === void 0 ? {} : { message: words } });
+    const path4 = `/api/namespaces/${encodeURIComponent(factory)}/runs/${encodeURIComponent(id)}/refresh`;
+    await nemia.request("POST", path4, { base: true, ...words === void 0 ? {} : { message: words } });
     return void 0;
   } catch (err) {
     if (!(err instanceof NemiaError)) throw err;
@@ -727,19 +738,19 @@ ${dirty}` };
 }
 async function readHeads(repo) {
   const file = (await run("git", ["rev-parse", "--git-path", "MERGE_HEAD"], repo)).out.trim();
-  const path3 = file.startsWith("/") ? file : `${repo}/${file}`;
-  return fs3.existsSync(path3) ? fs3.readFileSync(path3, "utf8").split("\n").filter(Boolean) : [];
+  const path4 = file.startsWith("/") ? file : `${repo}/${file}`;
+  return fs3.existsSync(path4) ? fs3.readFileSync(path4, "utf8").split("\n").filter(Boolean) : [];
 }
 var taken = (repo) => toItsEnd(async () => {
   await run("git", ["merge", "--abort"], repo);
   await run("git", ["reset", "-q", "--hard"], repo);
 });
-async function judged(id, repo, command, given2, held2) {
+async function judged(id, repo, command, given2, held3) {
   try {
     const ran = await walled(id, repo, command, seconds("WF_LAND_CHECK_SECONDS", CHECK_SECONDS), {
       memory: given2.localCheckMemory,
       setting: "landingCheckMemoryRequest",
-      held: (words) => held2(`the local check (\`${command}\`) ${words}`)
+      held: (words) => held3(`the local check (\`${command}\`) ${words}`)
     });
     const said = `${ran.out}${ran.err}`.trim().split("\n").slice(-30).join("\n");
     return { ok: ran.status === 0, status: ran.status, said };
@@ -748,7 +759,7 @@ async function judged(id, repo, command, given2, held2) {
     throw err;
   }
 }
-async function mergedHere(served, repo, onto, named2, given2, held2) {
+async function mergedHere(served, repo, onto, named2, given2, held3) {
   const id = served.metadata.name;
   const at = { id, step: landStepOf(served) };
   const subject = served.spec.brief.split("\n")[0].trim() || `Land ${id}`;
@@ -781,7 +792,7 @@ The merge is taken back.`,
     );
   }
   if (given2.localCheck) {
-    const checked = await judged(id, repo, given2.localCheck, given2, held2);
+    const checked = await judged(id, repo, given2.localCheck, given2, held3);
     if (!checked.ok) {
       await taken(repo);
       return personal(
@@ -829,7 +840,7 @@ Merge \`${onto}\`, keep both meanings in each file named, and change nothing els
     }
   );
 }
-async function landedHere({ served, held: held2 }, given2, repo, onto) {
+async function landedHere({ served, held: held3 }, given2, repo, onto) {
   const id = served.metadata.name;
   const named2 = await tips(id);
   if (named2.length === 0)
@@ -865,7 +876,7 @@ async function landedHere({ served, held: held2 }, given2, repo, onto) {
       reason: "Busy",
       message: `Waiting to merge into ${onto}: the checkout ${repo} is in use. Commit or stash what is there and run \`git switch ${onto}\`, and the landing goes on. What holds it: ${why}`
     };
-  return await mergedHere(served, repo, onto, named2, given2, held2);
+  return await mergedHere(served, repo, onto, named2, given2, held3);
 }
 var stillAsked = async ({ served, tried }) => {
   const now = servedOf(await here().nemia.run(served.metadata.name));
@@ -887,6 +898,7 @@ var SETTINGS = { localCheck: "string", landingCheckMemoryRequest: "string" };
 var land = program({
   name: "land",
   description: "Lands the factory's runs one at a time in the repository's own checkout, once each change is judged there.",
+  shared: true,
   settings: SETTINGS
 });
 var hooks = {
@@ -894,6 +906,45 @@ var hooks = {
 };
 land.condition("landed", { states: LANDED }, hooks.landed);
 var land_default = land;
+
+// ../../../sdk/src/clock.ts
+import { setTimeout as after } from "node:timers/promises";
+var LONGEST = 2147483647;
+var CLOCK = {
+  now: () => Math.round(performance.now()),
+  sleep: (ms, signal) => after(Math.min(ms, LONGEST), void 0, { signal }).catch((err) => {
+    if (!signal.aborted) throw err;
+  })
+};
+
+// ../../../sdk/src/declaration.ts
+var filled = (fields) => Object.fromEntries(
+  Object.entries(fields).filter(([, value]) => value !== void 0 && !(Array.isArray(value) && value.length === 0))
+);
+var declarationOf = (said) => {
+  const answered2 = [...said.conditions, ...said.duties];
+  const states = answered2.flatMap(({ name, states: words }) => words === void 0 ? [] : [[name, words]]);
+  return {
+    apiVersion: "nemia.dev/v1alpha1",
+    kind: "Program",
+    metadata: { name: said.name, description: said.description },
+    spec: {
+      run: `node "$WF_CARRIED_FILES/${said.name}.mjs"`,
+      ...filled({
+        shared: said.shared || void 0,
+        writes: answered2.map(({ name }) => name),
+        states: states.length === 0 ? void 0 : Object.fromEntries(states),
+        listens: said.events.map(({ event, narrowed: { workflow, step, labels } }) => filled({ event, workflow, step, labels })),
+        duties: said.duties.map(({ name, phase, optional }) => filled({ condition: name, phase, optional: optional || void 0 })),
+        settings: Object.keys(said.settings)
+      })
+    }
+  };
+};
+
+// ../../../sdk/src/serving.ts
+import fs5 from "node:fs";
+import path3 from "node:path";
 
 // ../../../sdk/src/answering.ts
 import { isDeepStrictEqual } from "node:util";
@@ -990,18 +1041,19 @@ var settingsFor = (asked, served) => {
 var UNREAD_MS = 5e3;
 var REOPEN_MS = 2e3;
 var messageOf = (err) => err instanceof Error ? err.message : String(err);
-var callFor = async ({ said, factory, api, signal, log: log2 }, about) => {
+var callFor = async ({ said, factory, stateDirectory, api, signal, log: log2 }, about) => {
   try {
     const read = Object.keys(said.settings).length === 0 ? { values: {} } : settingsFor(said.settings, await api.settings());
-    if (read.wrong === void 0) return { factory, settings: read.values, nemia: api.nemia, signal };
+    if (read.wrong === void 0)
+      return { factory, settings: read.values, stateDirectory, nemia: api.nemia, log: log2, signal };
     log2(`${about}: not called: ${read.wrong}`);
   } catch (err) {
     if (!signal.aborted) log2(`${about}: not called: ${messageOf(err)}`);
   }
   return null;
 };
-var start = ({ atWork }, work) => {
-  const going = work().finally(() => atWork.delete(going));
+var start = ({ atWork, failed }, work) => {
+  const going = work().catch(failed).finally(() => atWork.delete(going));
   atWork.add(going);
 };
 var outage = ({ log: log2, signal }, what) => {
@@ -1083,7 +1135,7 @@ var ask = async (working, name, run3, asking, memory) => {
   }
 };
 var askerOf = (working, sources) => {
-  const { clock, signal } = working;
+  const { clock, failed, signal } = working;
   const kept = /* @__PURE__ */ new Map();
   const calling = /* @__PURE__ */ new Set();
   const wakes = /* @__PURE__ */ new Map();
@@ -1113,7 +1165,7 @@ var askerOf = (working, sources) => {
       if (off.signal.aborted || signal.aborted) return;
       wakes.delete(name);
       look(name);
-    });
+    }).catch(failed);
   };
   const look = (name) => {
     if (signal.aborted || calling.has(name)) return;
@@ -1150,9 +1202,9 @@ var follow = async (working, source, { look, gone }) => {
   const list = async () => {
     moved = /* @__PURE__ */ new Set();
     const { items, version } = await api.runs(selector);
-    const held2 = new Set(items.map((run3) => run3.metadata.name));
+    const held3 = new Set(items.map((run3) => run3.metadata.name));
     for (const run3 of items) if (!moved.has(run3.metadata.name)) runs.set(run3.metadata.name, run3);
-    for (const name of runs.keys()) if (!held2.has(name) && !moved.has(name)) gone(source, name);
+    for (const name of runs.keys()) if (!held3.has(name) && !moved.has(name)) gone(source, name);
     for (const name of runs.keys()) look(name);
     return version;
   };
@@ -1174,12 +1226,12 @@ var follow = async (working, source, { look, gone }) => {
     try {
       const version = await list();
       const over = new AbortController();
-      const watched = watch(version).catch(messageOf).finally(() => over.abort());
+      const watched2 = watch(version).catch(messageOf).finally(() => over.abort());
       while (!over.signal.aborted && !signal.aborted) {
         await clock.sleep(BACKSTOP_MS2, AbortSignal.any([signal, over.signal]));
         if (!over.signal.aborted && !signal.aborted) await list().catch((err) => ended(messageOf(err)));
       }
-      ended(await watched);
+      ended(await watched2);
     } catch (err) {
       ended(messageOf(err));
     }
@@ -1249,9 +1301,9 @@ var callsOf = ({ server, token, factory, signal }) => {
     cause: err
   });
   const targetOf = (name, params, query) => {
-    const path3 = REQUESTS[name].path.replace(/:([A-Za-z]+)/g, (_all, key) => encodeURIComponent(params[key] ?? ""));
+    const path4 = REQUESTS[name].path.replace(/:([A-Za-z]+)/g, (_all, key) => encodeURIComponent(params[key] ?? ""));
     const asked = new URLSearchParams(Object.entries(query).filter((one) => typeof one[1] === "string"));
-    return asked.size === 0 ? path3 : `${path3}?${asked.toString()}`;
+    return asked.size === 0 ? path4 : `${path4}?${asked.toString()}`;
   };
   const request = async (method, target, body) => {
     const what = `${method} ${target}`;
@@ -1336,57 +1388,23 @@ var apiOf = (caller) => {
       run: async (name) => await call("run", { name }),
       step,
       exec,
-      request: (method, path3, body) => request(method, path3, body)
-    }
-  };
-};
-
-// ../../../sdk/src/clock.ts
-import { setTimeout as after } from "node:timers/promises";
-var LONGEST = 2147483647;
-var CLOCK = {
-  now: () => Math.round(performance.now()),
-  sleep: (ms, signal) => after(Math.min(ms, LONGEST), void 0, { signal }).catch((err) => {
-    if (!signal.aborted) throw err;
-  })
-};
-
-// ../../../sdk/src/declaration.ts
-var filled = (fields) => Object.fromEntries(
-  Object.entries(fields).filter(([, value]) => value !== void 0 && !(Array.isArray(value) && value.length === 0))
-);
-var declarationOf = (said) => {
-  const answered2 = [...said.conditions, ...said.duties];
-  const states = answered2.flatMap(({ name, states: words }) => words === void 0 ? [] : [[name, words]]);
-  return {
-    apiVersion: "nemia.dev/v1alpha1",
-    kind: "Program",
-    metadata: { name: said.name, description: said.description },
-    spec: {
-      run: `node "$WF_CARRIED_FILES/${said.name}.mjs"`,
-      ...filled({
-        writes: answered2.map(({ name }) => name),
-        states: states.length === 0 ? void 0 : Object.fromEntries(states),
-        listens: said.events.map(({ event, narrowed: { workflow, step, labels } }) => filled({ event, workflow, step, labels })),
-        duties: said.duties.map(({ name, phase, optional }) => filled({ condition: name, phase, optional: optional || void 0 })),
-        settings: Object.keys(said.settings)
-      })
+      request: (method, path4, body) => request(method, path4, body)
     }
   };
 };
 
 // ../../../sdk/src/events.ts
 var listensTo = (entry, heard) => entry.event === heard.event && (entry.workflow === null || entry.workflow === heard.workflow) && (entry.step === null || entry.step === heard.step) && entry.labels.every((label) => heard.labels.some((one) => one.key === label.key && one.value === label.value));
-var handsOver = (cursor, settled, held2) => !settled.includes(cursor) && !held2.includes(cursor);
+var handsOver = (cursor, settled2, held3) => !settled2.includes(cursor) && !held3.includes(cursor);
 var nextOf = (run3) => run3.some((one) => one === "calling") ? -1 : run3.findIndex((one) => one === "ready");
 var triedAgainAfter = (tries) => {
   if (tries >= 4) return null;
   if (tries === 1) return 1e3;
   return tries === 2 ? 1e4 : 6e4;
 };
-var passed = (settled) => {
-  const first = settled.findIndex((one) => !one);
-  return first < 0 ? settled.length : first;
+var passed = (settled2) => {
+  const first = settled2.findIndex((one) => !one);
+  return first < 0 ? settled2.length : first;
 };
 var startOf = (kept, expired) => {
   if (kept.kind === "none") return { from: "now", skippedSince: null };
@@ -1410,10 +1428,10 @@ var placeIn = (dir) => {
   let written = "";
   const save = () => {
     if (after2 === void 0) return;
-    const settled = [...before, ...arrived.filter((one) => one.settled && !one.mark).map((one) => one.cursor)];
-    const says = JSON.stringify({ after: after2, settled });
+    const settled2 = [...before, ...arrived.filter((one) => one.settled && !one.mark).map((one) => one.cursor)];
+    const says = JSON.stringify({ after: after2, settled: settled2 });
     if (says === written) return;
-    fs4.writeFileSync(`${file}.new`, JSON.stringify({ after: after2, settled, at: (/* @__PURE__ */ new Date()).toISOString() }));
+    fs4.writeFileSync(`${file}.new`, JSON.stringify({ after: after2, settled: settled2, at: (/* @__PURE__ */ new Date()).toISOString() }));
     fs4.renameSync(`${file}.new`, file);
     written = says;
   };
@@ -1449,9 +1467,9 @@ var placeIn = (dir) => {
     /** The arrival of an event that is handed over, which `settle` is given; null for a repeat, which is not. */
     takes: (cursor) => {
       const known = arrived.some((one) => one.cursor === cursor);
-      const held2 = arrived.filter((one) => !one.settled).map((one) => one.cursor);
-      const settled = arrived.filter((one) => one.settled).map((one) => one.cursor);
-      const fresh = handsOver(cursor, [...recent, ...before, ...settled], held2);
+      const held3 = arrived.filter((one) => !one.settled).map((one) => one.cursor);
+      const settled2 = arrived.filter((one) => one.settled).map((one) => one.cursor);
+      const fresh = handsOver(cursor, [...recent, ...before, ...settled2], held3);
       if (known || recent.includes(cursor)) return null;
       before = before.filter((one) => one !== cursor);
       const arrival = { cursor, mark: false, settled: !fresh };
@@ -1499,12 +1517,12 @@ var eventOf = ({ metadata, reason, message, involved, ...served }) => {
 };
 var isExpired = (err) => err instanceof NemiaError && (err.code === 410 || err.code === 400);
 var handerOf = (working, place2) => {
-  const { said, clock, log: log2, signal } = working;
+  const { said, clock, failed, log: log2, signal } = working;
   const runs = /* @__PURE__ */ new Map();
   const hooks2 = said.events.map((hook) => ({ entry: entryOf(hook), hook: hook.hook }));
   let freed = () => {
   };
-  const settled = (arrival) => {
+  const settled2 = (arrival) => {
     place2.settle(arrival);
     freed();
   };
@@ -1515,14 +1533,14 @@ var handerOf = (working, place2) => {
     if (left.length === 0) runs.delete(run3);
     else runs.set(run3, left);
     owed.hooks -= 1;
-    if (owed.hooks === 0) settled(owed.arrival);
+    if (owed.hooks === 0) settled2(owed.arrival);
   };
   const pause = (handing, ms) => {
     handing.standing = "pausing";
     void clock.sleep(ms, signal).then(() => {
       handing.standing = "ready";
       look(handing.event.run);
-    });
+    }).catch(failed);
   };
   const hand = async (handing) => {
     const { event, hook } = handing;
@@ -1557,7 +1575,7 @@ var handerOf = (working, place2) => {
     if (arrival === null) return;
     const heard = { event: event.name, workflow: event.workflow ?? null, step: event.step ?? null, labels: labelsOf(event.labels) };
     const listening = hooks2.filter(({ entry }) => listensTo(entry, heard));
-    if (listening.length === 0) return settled(arrival);
+    if (listening.length === 0) return settled2(arrival);
     const owed = { arrival, hooks: listening.length };
     const handings = listening.map(({ hook }) => ({ event, owed, hook, standing: "ready", tries: 0 }));
     runs.set(event.run, [...runs.get(event.run) ?? [], ...handings]);
@@ -1572,9 +1590,9 @@ var handerOf = (working, place2) => {
   };
   return { take, room };
 };
-var hearing = async (working, dir) => {
-  const { said, api, clock, log: log2, signal } = working;
-  const place2 = placeIn(dir);
+var hearing = async (working) => {
+  const { said, stateDirectory, api, clock, log: log2, signal } = working;
+  const place2 = placeIn(stateDirectory);
   const { take, room } = handerOf(working, place2);
   const selector = `lifecycle=v1,reason in (${[...new Set(said.events.map(({ event }) => event))].join(",")})`;
   const { well, ended } = outage(working, "the events");
@@ -1614,36 +1632,151 @@ var hearing = async (working, dir) => {
   }
 };
 
+// ../../../sdk/src/serving.ts
+var BACKSTOP_MS3 = 2e3;
+var LINE_MOST = 6e4;
+var servingDue = (named2, atWork) => ({
+  start: named2.filter((factory) => !atWork.some((one) => one.factory === factory)),
+  leave: atWork.filter((one) => !one.leaving && !named2.includes(one.factory)).map((one) => one.factory)
+});
+var aboutFactory = (log2, factory) => (message) => {
+  for (const line of message.split("\n"))
+    for (let at = 0; at === 0 || at < line.length; at += LINE_MOST) log2(`[factory/${factory}] ${line.slice(at, at + LINE_MOST)}`);
+};
+var settled = async (atWork) => {
+  while (atWork.size > 0) await Promise.allSettled(atWork);
+};
+var attached = (running, factory, log2) => {
+  const { name, stateDirectory } = factory;
+  const left = new AbortController();
+  const signal = AbortSignal.any([running.signal, left.signal]);
+  const { said, server, token, clock } = running;
+  const once = async () => {
+    const broken = new AbortController();
+    const until = AbortSignal.any([signal, broken.signal]);
+    const failed = (err) => {
+      if (!until.aborted) log2(`${said.name} failed: ${messageOf(err)}: it starts again`);
+      broken.abort();
+    };
+    const api = apiOf({ server, factory: name, token, signal: until });
+    const working = { said, factory: name, stateDirectory, api, clock, log: log2, failed, signal: until, atWork: /* @__PURE__ */ new Set() };
+    await Promise.all([
+      ...said.conditions.length + said.duties.length === 0 ? [] : [answering(working).catch(failed)],
+      ...said.events.length === 0 ? [] : [hearing(working).catch(failed)]
+    ]);
+    await settled(working.atWork);
+  };
+  const served = async () => {
+    while (!signal.aborted) {
+      await once();
+      await clock.sleep(REOPEN_MS, signal);
+    }
+  };
+  return { ended: served(), leave: () => left.abort() };
+};
+var writtenWhole = (file, text) => {
+  if (fs5.existsSync(file) && fs5.readFileSync(file, "utf8") === text) return;
+  const hidden = path3.join(path3.dirname(file), `.${path3.basename(file)}.${process.pid}`);
+  fs5.writeFileSync(hidden, text);
+  fs5.renameSync(hidden, file);
+};
+var watched = (dir, signal, wake) => {
+  try {
+    fs5.watch(dir, { signal }, wake).on("error", () => {
+    });
+  } catch {
+    return;
+  }
+};
+var servingShared = async (running, dir) => {
+  const { clock, log: log2, signal } = running;
+  const atWork = /* @__PURE__ */ new Map();
+  const ends = /* @__PURE__ */ new Set();
+  let observedGeneration = 0;
+  let wake = () => {
+  };
+  let unread;
+  const say = () => {
+    const serving = { observedGeneration, factories: [...atWork.keys()] };
+    writtenWhole(path3.join(dir, "serving.json"), `${JSON.stringify(serving)}
+`);
+  };
+  const begin = (factory) => {
+    const { ended, leave } = attached(running, factory, aboutFactory(log2, factory.name));
+    atWork.set(factory.name, { leaving: false, leave });
+    const end = ended.then(() => {
+      ends.delete(end);
+      atWork.delete(factory.name);
+      wake();
+    });
+    ends.add(end);
+  };
+  const pass = () => {
+    const told = JSON.parse(fs5.readFileSync(path3.join(dir, "factories.json"), "utf8"));
+    const due = servingDue(
+      told.factories.map(({ name }) => name),
+      [...atWork].map(([factory, { leaving }]) => ({ factory, leaving }))
+    );
+    for (const [name, one] of atWork)
+      if (due.leave.includes(name)) {
+        one.leaving = true;
+        one.leave();
+      }
+    observedGeneration = told.generation;
+    const starting = told.factories.filter(({ name }) => due.start.includes(name));
+    for (const { name } of starting) atWork.set(name, { leaving: false, leave: () => {
+    } });
+    try {
+      say();
+    } catch (err) {
+      for (const { name } of starting) atWork.delete(name);
+      throw err;
+    }
+    for (const factory of starting) begin(factory);
+  };
+  watched(dir, signal, () => wake());
+  while (!signal.aborted) {
+    const woken = new AbortController();
+    wake = () => woken.abort();
+    try {
+      pass();
+      unread = void 0;
+    } catch (err) {
+      const why = messageOf(err);
+      if (why !== unread) log2(`the factories to serve could not be read (${why}): trying again`);
+      unread = why;
+    }
+    await clock.sleep(BACKSTOP_MS3, AbortSignal.any([signal, woken.signal]));
+  }
+  await Promise.all(ends);
+};
+
 // ../../../sdk/src/run.ts
 var STOP_MS = 5e3;
-var GIVEN = {
-  NEMIA_SERVER: "the api's address",
-  WF_FACTORY: "the factory's name",
-  WF_SESSION_TOKEN: "the program's token",
-  STATE_DIRECTORY: "the program's state folder"
-};
+var GIVEN = { NEMIA_SERVER: "the api's address", WF_SESSION_TOKEN: "the program's token" };
+var ONE = { WF_FACTORY: "the factory's name", STATE_DIRECTORY: "the program's state folder" };
 var log = (line) => void process.stderr.write(`${line}
 `);
+var lacking = (names) => Object.entries(names).filter(([name]) => !process.env[name]?.trim()).map(([name, what]) => `${name} (${what})`);
 var serve = async (said) => {
-  const missing = Object.entries(GIVEN).filter(([name]) => !process.env[name]?.trim());
+  const { NEMIA_SERVER: server = "", WF_SESSION_TOKEN: token = "", RUNTIME_DIRECTORY: dir = "" } = process.env;
+  const missing = lacking(dir.trim() === "" ? { ...GIVEN, ...ONE } : GIVEN);
   if (missing.length > 0) {
-    const names = missing.map(([name, what]) => `${name} (${what})`).join(", ");
     log(
-      `${said.name}: not started: no ${names}. Nemia sets each for a program of a factory: declare the program in a template or an add-on, and start it with the factory`
+      `${said.name}: not started: no ${missing.join(", ")}. Nemia sets each for a program of a factory: declare the program in a template or an add-on, and start it with the factory`
     );
     return 1;
   }
-  const { NEMIA_SERVER: server = "", WF_FACTORY: factory = "", WF_SESSION_TOKEN: token = "", STATE_DIRECTORY: dir = "" } = process.env;
   const stopped = new AbortController();
   for (const signal2 of ["SIGTERM", "SIGINT"]) process.once(signal2, () => stopped.abort());
   const { signal } = stopped;
-  const api = apiOf({ server, factory, token, signal });
-  const working = { said, factory, api, clock: CLOCK, log, signal, atWork: /* @__PURE__ */ new Set() };
-  await Promise.all([
-    ...said.conditions.length + said.duties.length === 0 ? [] : [answering(working)],
-    ...said.events.length === 0 ? [] : [hearing(working, dir)]
-  ]);
-  await Promise.race([Promise.allSettled(working.atWork), CLOCK.sleep(STOP_MS, new AbortController().signal)]);
+  const running = { said, server, token, clock: CLOCK, log, signal };
+  const { WF_FACTORY: name = "", STATE_DIRECTORY: stateDirectory = "" } = process.env;
+  const ended = dir.trim() === "" ? attached(running, { name, stateDirectory }, log).ended : servingShared(running, dir);
+  const late = new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true })).then(
+    () => CLOCK.sleep(STOP_MS, new AbortController().signal)
+  );
+  await Promise.race([ended, late]);
   return 0;
 };
 var run2 = async (program2) => {

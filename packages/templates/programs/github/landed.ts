@@ -12,7 +12,8 @@
  * `ci` to judge it again and send it back.
  */
 import { acceptedAt, awaitingFiles } from '../landing/accepted.ts';
-import { here, run, sharedOf } from '../landing/command.ts';
+import { run, sharedOf } from '../landing/command.ts';
+import { here } from '../landing/here.ts';
 import { type Handed, type Judging, answered, logged, orNotRun } from '../landing/hook.ts';
 import { inTurn } from '../landing/in-turn.ts';
 import { landWrite } from '../landing/land-write.ts';

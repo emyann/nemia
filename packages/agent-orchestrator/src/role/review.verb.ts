@@ -50,9 +50,16 @@ const candidatesFor = Effect.fnUntraced(function* (factory: string | null, who: 
  * @param who Who asks, of its own call.
  * @param held Whether the person keeps the call.
  * @param everywhere Whether the call, which names no factory, is asked about in every one (`callJudged`).
+ * @param serves The factories a shared program serves (`callJudged`).
  */
-export const callReviewed = Effect.fnUntraced(function* (request: GrantRequest, who: GrantCaller, held: boolean, everywhere: boolean) {
-  const call = yield* callJudged(request, who, held, everywhere);
+export const callReviewed = Effect.fnUntraced(function* (
+  request: GrantRequest,
+  who: GrantCaller,
+  held: boolean,
+  everywhere: boolean,
+  serves: readonly string[] = [],
+) {
+  const call = yield* callJudged(request, who, held, everywhere, serves);
   const decided = accessDecisionOf(call);
   const unread = Effect.fnUntraced(function* (what: string, cause: Cause.Cause<unknown>) {
     yield* Effect.logWarning(`a call asked about was not reviewed whole, since ${what}: ${Cause.pretty(cause)}`);

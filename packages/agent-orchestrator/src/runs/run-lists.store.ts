@@ -166,6 +166,14 @@ const endedListsOf = (held: Held) =>
               (rows) => rows.map(endedOf),
             ),
       ),
+  }) satisfies Pick<RunDoorShape['runs'], 'ended' | 'teardownDue'>;
+
+/**
+ * The Run door's reads of what the teardown of every ended run rests on and keeps, from the keyspace read `held`.
+ * @param held The keyspace a read reads, or none.
+ */
+const keptListsOf = (held: Held) =>
+  ({
     followed: () =>
       Effect.flatMap(held, (ks) =>
         ks === undefined
@@ -226,14 +234,17 @@ const endedListsOf = (held: Held) =>
               (rows) => ({ runs: rows[0]?.runs ?? 0, bytes: rows[0]?.bytes ?? 0 }),
             ),
       ),
-  }) satisfies Pick<RunDoorShape['runs'], 'ended' | 'teardownDue' | 'followed' | 'pastDays' | 'announced' | 'unsaved'>;
+  }) satisfies Pick<RunDoorShape['runs'], 'followed' | 'pastDays' | 'announced' | 'unsaved'>;
 
 /**
  * The Run door's reads of the run rows' stamps, which are open, which are finished and which there are, from the keyspace read `held`.
  * @param held The keyspace a read reads, or none.
  */
 export function runListsOf(held: Held) {
-  const lists: Pick<RunDoorShape['runs'], 'stamp' | 'stamps' | 'opened' | 'finished' | 'ids' | 'ended' | 'teardownDue' | 'followed' | 'pastDays' | 'announced' | 'unsaved'> = {
+  const lists: Pick<
+    RunDoorShape['runs'],
+    'stamp' | 'stamps' | 'opened' | 'finished' | 'ids' | 'ended' | 'teardownDue' | 'followed' | 'pastDays' | 'announced' | 'unsaved'
+  > = {
     stamp: (id) =>
       Effect.flatMap(held, (ks) =>
         ks === undefined
@@ -277,6 +288,7 @@ export function runListsOf(held: Held) {
             ),
       ),
     ...endedListsOf(held),
+    ...keptListsOf(held),
     ids: () =>
       Effect.flatMap(held, (ks) =>
         ks === undefined

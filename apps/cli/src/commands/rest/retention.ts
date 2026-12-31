@@ -11,13 +11,15 @@ import { said, textArg } from '../requests.ts';
 const KEEPS = { succeeded: 'folders after a success', failed: 'folders after a failure', transcripts: 'transcripts' };
 
 /** The clocks `args` gives, by name; none for one not given. */
-const clocksOf = (args: Args): FactoryRetentionSet =>
-  Object.fromEntries(
+const clocksOf = (args: Args) => {
+  const set: FactoryRetentionSet = Object.fromEntries(
     RETENTION_CLOCKS.flatMap((clock) => {
       const word = textArg(args, clock);
       return word === undefined ? [] : [[clock, word === 'server' || word === 'never' ? word : daysOfWord(word)]];
     }),
   );
+  return set;
+};
 
 /**
  * `nemia retention`'s runner: the days that hold and who set each, and what is past them already.
@@ -31,7 +33,9 @@ export async function retention(args: Args) {
   const { runs, bytes } = answer.past;
   said([
     answer.dryRun ? `dry run: ${answer.factory} would keep; nothing was written` : `${answer.factory} keeps`,
-    ...RETENTION_CLOCKS.map((clock) => `  ${KEEPS[clock]}: ${keptDaysWords(answer.retention[clock].days)}, set by the ${answer.retention[clock].by}`),
+    ...RETENTION_CLOCKS.map(
+      (clock) => `  ${KEEPS[clock]}: ${keptDaysWords(answer.retention[clock].days)}, set by the ${answer.retention[clock].by}`,
+    ),
     runs === 0
       ? 'no finished run is past them'
       : `${runs} finished run${runs === 1 ? ' is' : 's are'} past them, ${bytesWords(bytes)}${answer.dryRun ? ' would go' : ' to go'} at the next sweep, or once the week's notice given is over`,

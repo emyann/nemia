@@ -61,12 +61,21 @@ const letGoSince = (id: string) =>
 
 /**
  * What the write of an ask did, refused as `Raced` where the run was pruned after the verb read it (`AskWritten.pruned`), moved from the
- * stamp the ask was judged at (`AskWritten.moved`), or let the session it continues go (`AskWritten.letGo`): what every verb that asks `broughtBack` writes its ask through.
+ * stamp the ask was judged at (`AskWritten.moved`), or let the session it continues go (`AskWritten.letGo`): what every verb that asks
+ * `broughtBack` writes its ask through.
  * @param id The run.
  * @param write The write of the ask, carrying what `broughtBack` answered.
  */
 export const unlessRaced = <E, R>(id: string, write: Effect.Effect<AskWritten, E, R>) =>
   Effect.flatMap(write, (written) => {
-    const lost = written.written ? undefined : written.pruned ? pruningNow(id) : written.moved ? movedSince(id) : written.letGo ? letGoSince(id) : undefined;
+    const lost = written.written
+      ? undefined
+      : written.pruned
+        ? pruningNow(id)
+        : written.moved
+          ? movedSince(id)
+          : written.letGo
+            ? letGoSince(id)
+            : undefined;
     return lost === undefined ? Effect.succeed(written) : Effect.fail(lost);
   });

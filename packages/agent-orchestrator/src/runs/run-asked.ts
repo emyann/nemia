@@ -74,7 +74,12 @@ export type TranscriptsFound = {
 };
 
 /** A transcript of a session of a run, by its row: the session, the task it is held for, its size where measured, whether it is there. */
-export type TranscriptRow = { readonly session: string; readonly task: string | null; readonly size: number | null; readonly there: boolean };
+export type TranscriptRow = {
+  readonly session: string;
+  readonly task: string | null;
+  readonly size: number | null;
+  readonly there: boolean;
+};
 
 /** An ended run by its row's columns alone, as the teardown reads it: no record is read. */
 export type EndedRow = {

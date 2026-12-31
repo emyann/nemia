@@ -328,7 +328,8 @@ export const takesAsks: TakesAsks = (run) => MARK_MEANS[marksOf(run)].takesAsks 
 export const askedOf = (run: Pick<Run, 'cancelledAt' | 'pruned' | 'hold'>) => ({ ...run, filesGone: nothingLeftToRun(run) });
 
 /**
- * Whether what a later step of the run needs was removed for good: its files, or the folders its steps worked in, which no branch holds. Pure.
+ * Whether what a later step of the run needs was removed for good: its files, or the folders its steps worked in, which no branch holds.
+ * Pure.
  * @param run The run, with its prune marker.
  */
 export const nothingLeftToRun = (run: Pick<Run, 'pruned'>) => run.pruned?.artifacts !== undefined || run.pruned?.work !== undefined;
@@ -1018,9 +1019,16 @@ export type RunStore = {
     readonly teardownDue: (now: number, limit: number) => readonly EndedRow[];
     /** The runs a run that has not ended was started `--after`, by id: what they left may still be read. */
     readonly followed: () => readonly string[];
-    /** The factory's ended runs whose last activity is at or before the moment of its clock, in epoch milliseconds, and what those clocks remove of them takes. */
-    readonly pastDays: (before: { readonly factory: string; readonly succeededBefore: number; readonly failedBefore: number; readonly transcriptsBefore: number },
-    ) => { readonly runs: number; readonly bytes: number };
+    /**
+     * The factory's ended runs whose last activity is at or before the moment of its clock, in epoch milliseconds, and what those clocks
+     * remove of them takes.
+     */
+    readonly pastDays: (before: {
+      readonly factory: string;
+      readonly succeededBefore: number;
+      readonly failedBefore: number;
+      readonly transcriptsBefore: number;
+    }) => { readonly runs: number; readonly bytes: number };
     /** The ended runs whose folders or transcripts were announced and still stand, what those take, and the first date one goes. */
     readonly announced: () => { readonly runs: number; readonly bytes: number; readonly first: string | null };
     /** Makes the ended runs of a factory due for a look, once its days changed. */
@@ -1092,7 +1100,10 @@ export type RunStore = {
      * `stamp`, only while the run's row is at it, in one transaction. Answers whether it wrote.
      */
     readonly prune: (id: string, marker: Pruned | undefined, stamp?: string) => boolean;
-    /** Write that the transcripts of the run's sessions are let go, before the first is removed, while its row is at `stamp`: whether it wrote. */
+    /**
+     * Write that the transcripts of the run's sessions are let go, before the first is removed, while its row is at `stamp`: whether it
+     * wrote.
+     */
     readonly letGo: (id: string, letGo: LetGo, stamp: string) => boolean;
     /** The prune marker as its file reads now, with no read of the record: undefined for a run with none. */
     readonly pruned: (id: string) => Pruned | undefined;

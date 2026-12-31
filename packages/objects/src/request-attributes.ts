@@ -414,18 +414,11 @@ export const ACCESS_RESOURCES: readonly string[] = [
 
 /**
  * What acts on the machine outside every factory, each a plural covering its sub-resources: the catalogs and their plugins, a need's
- * fix and a harness's turn (`readiness`), an upgrade, a new repository, whether sessions run with no wall (`wall`), and how long a factory's runs keep their folders, which are
- * removed for good (`factories/retention`). Only the
- * built-in `admin` role grants their writes; `view` and `edit` still read them.
+ * fix and a harness's turn (`readiness`), an upgrade, a new repository, whether sessions run with no wall (`wall`), and how long a
+ * factory's runs keep their folders, which are removed for good (`factories/retention`). Only the built-in `admin` role grants their
+ * writes; `view` and `edit` still read them.
  */
-export const MACHINE_RESOURCES: readonly string[] = [
-  'catalogs',
-  'readiness',
-  'upgrades',
-  'repositories',
-  'wall',
-  'factories/retention',
-];
+export const MACHINE_RESOURCES: readonly string[] = ['catalogs', 'readiness', 'upgrades', 'repositories', 'wall', 'factories/retention'];
 
 /** The verb a kind route does, as discovery reads it. */
 const verbOfRoute = (route: NonNullable<ReturnType<typeof routeOf>>) => {

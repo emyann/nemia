@@ -60,6 +60,7 @@ import {
 import {
   Api,
   DRY_RUN_ALL,
+  type FactoryRetentionSet,
   type Factory,
   type FACTORY_INCLUDES,
   type FactoryAdoptWrite,
@@ -326,6 +327,10 @@ const resolved = (factory: string, { conflict, ours, theirs, text }: FactoryReso
     return s.inRequest(proposing(FACTORY_RESOLVE.handler({ factory, conflict, ours, theirs, text })));
   });
 
+/** The days of the factory `name` set, or previewed under a dry run. */
+const retentionPut = (name: string, set: FactoryRetentionSet, dryRun: boolean) =>
+  answeredWrite((s: Served) => s.inRequest(retentionSet(name, set, dryRun)));
+
 export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
   handlers
     .handle('listAll', ({ query }) =>
@@ -363,9 +368,7 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
     .handle('setAccess', ({ params: { name }, payload, query }) =>
       answeredWrite((s: Served) => s.inRequest(accessSet(name, payload.mode, query.dryRun !== undefined))),
     )
-    .handle('setRetention', ({ params: { name }, payload, query }) =>
-      answeredWrite((s: Served) => s.inRequest(retentionSet(name, payload, query.dryRun !== undefined))),
-    )
+    .handle('setRetention', ({ params: { name }, payload, query }) => retentionPut(name, payload, query.dryRun !== undefined))
     .handle('words', ({ params: { name } }) => words('GET', name))
     .handle('putWords', ({ params: { name }, payload }) => words('PUT', name, payload))
     .handle('delete', ({ params: { name } }) =>

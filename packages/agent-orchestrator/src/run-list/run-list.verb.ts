@@ -141,7 +141,10 @@ const workLeftIn = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Array(Schema.Struct({ task: Schema.String, ...WorkLeft.fields }))),
 );
 
-/** `steps` with what the current try of each left in its work folder laid on it, off the row's `work_left`, and when `teardown` says it goes. */
+/**
+ * `steps` with what the current try of each left in its work folder laid on it, off the row's `work_left`, and when `teardown` says it
+ * goes.
+ */
 const leftLaid = (steps: RunObject['status']['steps'], column: string, teardown: RunObject['status']['teardown']) => {
   const byTask = new Map(workLeftIn(column).map(({ task, ...left }) => [task, left]));
   if (byTask.size === 0) return steps;
@@ -153,15 +156,16 @@ const leftLaid = (steps: RunObject['status']['steps'], column: string, teardown:
 
 /** What a run's `teardown` says is off the disk: its worktrees, or its work folder, once Nemia's own duty of them is done. */
 const goneOf = (teardown: RunObject['status']['teardown']) => {
-  const done = (name: string) => teardown?.duties.some((duty) => duty.name === name && duty.holder === 'nemia' && duty.state === 'done') ?? false;
+  const done = (name: string) =>
+    teardown?.duties.some((duty) => duty.name === name && duty.holder === 'nemia' && duty.state === 'done') ?? false;
   return { ...(done('worktree') ? { worktrees: false } : {}), ...(done('work') ? { work: false } : {}) };
 };
 
 /**
  * One run of a page answered off its row: a status decoded and served as the list says it (`servedStatus`, the frame laid where `asOf`
  * is given) with where its teardown stands, what it owes and what a person asked of its steps laid over it, or a run left unjudged named
- * with why. Its worktrees and work folder are off the disk once the teardown's duty of them is done (`goneOf`), whatever the status recorded: a
- * teardown moves no stamp, so a run at rest is not judged again after it.
+ * with why. Its worktrees and work folder are off the disk once the teardown's duty of them is done (`goneOf`), whatever the status
+ * recorded: a teardown moves no stamp, so a run at rest is not judged again after it.
  * @param row The run's row.
  * @param asOf The instant a list asked by state is read at, in epoch ms, or undefined for a plain list.
  * @param told What the duties of its factory's programs are told against.

@@ -853,6 +853,6 @@ test('a run pass wakes the sweep at the floor, before its five seconds; with no 
 
 test('a row a sweep wrote before the due moment was kept reads as it did, and serves none', () => {
   const found = teardownIn(JSON.stringify({ state: 'waiting', reason: 'NotDue', at: '2026-12-01T00:00:00.000Z', message: 'it failed' }));
-  const teardown = teardownOf({ ended: true, cuts: true, found }, { run: 'r-1', ended: true, now: STARTED, lateMs: HOUR });
+  const teardown = teardownOf({ ended: true, left: 'worktree', found }, { run: 'r-1', ended: true, now: STARTED, lateMs: HOUR });
   assert.deepEqual([teardown?.state, teardown?.reason, teardown?.dueAt], ['waiting', 'NotDue', null]);
 });

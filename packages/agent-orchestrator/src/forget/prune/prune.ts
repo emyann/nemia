@@ -10,7 +10,16 @@
 import path from 'node:path';
 import { holdOf } from '../../wait-point/wait-point.ts';
 import { firstPiece } from '../../piece/piece.ts';
-import { andList, isRepositoryRun, nothingLeftToRun, prunedWords, type Beside, type RepositoryRun, type Pruned, type Run } from '../../record/record.ts';
+import {
+  andList,
+  isRepositoryRun,
+  nothingLeftToRun,
+  prunedWords,
+  type Beside,
+  type RepositoryRun,
+  type Pruned,
+  type Run,
+} from '../../record/record.ts';
 import { heldOn, holdWord } from '../../wait/wait.ts';
 import { sizeOf } from '../../artifacts/artifacts.ts';
 import type { Decision } from '../../decide/decide.ts';
@@ -24,11 +33,15 @@ import type { RunStatusWord } from 'objects';
  * @param pruned The run's pruned mark, whose `artifacts` says its files were removed too.
  */
 export const prunedKept = (pruned: Pruned) =>
-  pruned.work ? 'its files and record are kept' : pruned.artifacts ? 'its branches and record are kept' : 'its branches, record and files are kept';
+  pruned.work
+    ? 'its files and record are kept'
+    : pruned.artifacts
+      ? 'its branches and record are kept'
+      : 'its branches, record and files are kept';
 
 /**
- * What is said of a run whose files, or whose work folder, went, where a verb would be offered on it: nothing more of it can run. Undefined for
- * every other run, one whose worktrees alone were removed among them, which an ask brings back.
+ * What is said of a run whose files, or whose work folder, went, where a verb would be offered on it: nothing more of it can run.
+ * Undefined for every other run, one whose worktrees alone were removed among them, which an ask brings back.
  * @param run The run.
  */
 export const filesGoneWords = (run: Pick<Run, 'pruned'>) =>

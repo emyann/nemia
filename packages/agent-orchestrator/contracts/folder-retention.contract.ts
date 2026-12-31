@@ -85,7 +85,11 @@ const givenAt = (f: NoticeFacts) => (f.saidAt !== null ? f.saidAt : f.now > f.cl
 
 const noticeUntilSpec = spec<(facts: NoticeFacts) => number | null>({
   requires: ({ input: [f] }) =>
-    (f.notBefore === null || whole(f.notBefore)) && (f.saidAt === null || whole(f.saidAt)) && whole(f.clockAt) && whole(f.now) && whole(f.noticeMs),
+    (f.notBefore === null || whole(f.notBefore)) &&
+    (f.saidAt === null || whole(f.saidAt)) &&
+    whole(f.clockAt) &&
+    whole(f.now) &&
+    whole(f.noticeMs),
   ensures: {
     onlyARunWithADateIsGivenNotice: {
       description: 'A run that ended once its folders had a clock is given no notice, and every other run is',

@@ -569,9 +569,9 @@ const teardownMethods = ({ inside }: Marking) =>
         }),
       ),
     foldersDue: ({ factory }: { readonly factory: string }) =>
-      inside((tx) => tx.rows.run(`UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND run_namespace = ? AND ${ENDED}`, [factory])).pipe(
-        Effect.asVoid,
-      ),
+      inside((tx) =>
+        tx.rows.run(`UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND run_namespace = ? AND ${ENDED}`, [factory]),
+      ).pipe(Effect.asVoid),
   }) satisfies Pick<Shape['runs'], 'looked' | 'foldersDue'>;
 
 /**

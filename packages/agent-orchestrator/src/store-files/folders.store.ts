@@ -69,7 +69,10 @@ export type FolderMethods = {
   /** Ask for a look at the run, whose folders a caller changed. */
   readonly lookAgain: (id: string) => Effect.Effect<void, Refusal>;
   /** Write the folders of these kinds gone, or, for transcripts, those of these sessions, which the caller removed. */
-  readonly removed: (id: string, gone: { readonly kinds: readonly RunFolderKind[]; readonly sessions?: readonly string[] }) => Effect.Effect<void, Refusal>;
+  readonly removed: (
+    id: string,
+    gone: { readonly kinds: readonly RunFolderKind[]; readonly sessions?: readonly string[] },
+  ) => Effect.Effect<void, Refusal>;
   /** Every run the store has, and the run of each task. */
   readonly holders: () => Effect.Effect<Holders, Refusal>;
   /** What the steps of the run left in their work folders, by the task that signed off last there. */
@@ -209,7 +212,10 @@ const foldersPut = (marking: Marking, id: string, run: RunToList, puts: readonly
               ],
             );
           if (puts.some(({ kind, row }) => kind === 'transcript' && row.state === 'there'))
-            yield* tx.rows.run("UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND name = ? AND (teardown_due IS NULL OR teardown -> '$.transcripts' IS NULL)", [id]);
+            yield* tx.rows.run(
+              "UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND name = ? AND (teardown_due IS NULL OR teardown -> '$.transcripts' IS NULL)",
+              [id],
+            );
           return true;
         }),
       );

@@ -16,5 +16,5 @@ export const transcriptGone = (run: Pick<Run, 'letGo'>, task: string | null | un
  * What a try is refused for of a run whose folders went, or null where it may be asked. Pure.
  * @param facts The way the try is asked, and whether the run's work folders and the transcript of the step's session are gone.
  */
-export const foldersGone: FoldersGoneOf = (facts) => 
+export const foldersGone: FoldersGoneOf = (facts) =>
   facts.workGone ? 'WorkGone' : facts.mode === 'continue' && facts.transcriptGone ? 'TranscriptGone' : null;

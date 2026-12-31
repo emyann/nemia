@@ -211,7 +211,8 @@ export const folderUnsettled = Effect.fn('prune.folderUnsettled')(function* (id:
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
   const { steps, unfrozen } = yield* frozenSteps(run);
   const { decided, held, owed } = yield* judgedOf(yield* EngineService, run, steps, { unmerged: true, artifacts: false }, standing);
-  if (decided === undefined) return `its workflow no longer reads, so whether it is over cannot be told${unfrozen === undefined ? '' : ` (${unfrozen})`}`;
+  if (decided === undefined)
+    return `its workflow no longer reads, so whether it is over cannot be told${unfrozen === undefined ? '' : ` (${unfrozen})`}`;
   if (decided === 'running') return 'it is not over';
   return held ?? (owed.length > 0 ? `${owed.join(', ')} still to be handed off` : null);
 });

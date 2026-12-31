@@ -1,12 +1,11 @@
 /**
- * The Factory door's records: a factory, its access mode, the days it keeps its runs' folders, its servers and what the controller last observed of it are rows of the
- * keyspace's tables (`src/keyspace/keyspace.store.ts`), `factories`, `access`, `servers` — the default
+ * The Factory door's records: a factory, its access mode, the days it keeps its runs' folders, its servers and what the controller last
+ * observed of it are rows of the keyspace's tables (`src/keyspace/keyspace.store.ts`), `factories`, `access`, `servers` — the default
  * factory's included, whose servers are its alone — and `applied` (`factory-keys.ts` names each row by the key it is published under),
  * each holding the text of the file it was, so a key the model does not name is kept. This is the door's layer for them: each method
- * reads the store's factories at once as a snapshot (`FactoryHeld`), judges it by `factory.store.ts` — which writes no record — and writes
- * what that answers, each write of several records in one transaction (`within`), so an access mode written beside the generation it
- * counts, or a move of the volumes, is
- * all-or-nothing.
+ * reads the store's factories at once as a snapshot (`FactoryHeld`), judges it by `factory.store.ts` — which writes no record — and
+ * writes what that answers, each write of several records in one transaction (`within`), so an access mode written beside the generation
+ * it counts, or a move of the volumes, is all-or-nothing.
  *
  * A store's files from before the keyspace — `factories/<name>.json`, and `servers.json` and `status.json` in a factory's
  * folder — are taken up by the kind's import (`FACTORY_FILES`, `src/keyspace/import.store.ts`), level-triggered, and moved aside under
@@ -170,8 +169,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
               const file = yield* fromThrow(() => removedFactory(snap, name));
               yield* dropIn(tx, factoryKey(name));
               for (const { key } of FOLDER_RECORDS) yield* dropIn(tx, key(name));
-              yield* dropIn(tx, accessKey(name));
-              yield* dropIn(tx, retentionKey(name));
+              for (const key of [accessKey(name), retentionKey(name)]) yield* dropIn(tx, key);
               return file;
             }),
           )
@@ -251,7 +249,9 @@ const accessRecords = ({ home, open, recordOf }: Context) =>
       }),
   }) satisfies FactoryLayer['access'];
 
-/** The days of the door as records: a write of none holds no record, and one that changes them counts the generation, as the access does. */
+/**
+ * The days of the door as records: a write of none holds no record, and one that changes them counts the generation, as the access does.
+ */
 const retentionRecords = ({ home, open, recordOf }: Context) =>
   ({
     read: (name) => Effect.flatMap(recordOf(retentionKey(name)), (text) => fromThrow(() => ownDaysOf(text, name))),
@@ -342,7 +342,12 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
       return yield* keyspace
         .within((tx) =>
           Effect.gen(function* () {
-            const gone = [yield* dropIn(tx, serversKey(name)), yield* dropIn(tx, appliedKey(name)), yield* dropIn(tx, accessKey(name)), yield* dropIn(tx, retentionKey(name))];
+            const gone = [
+              yield* dropIn(tx, serversKey(name)),
+              yield* dropIn(tx, appliedKey(name)),
+              yield* dropIn(tx, accessKey(name)),
+              yield* dropIn(tx, retentionKey(name)),
+            ];
             return gone.some(Boolean);
           }),
         )

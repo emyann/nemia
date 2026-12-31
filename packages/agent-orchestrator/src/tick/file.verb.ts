@@ -370,7 +370,10 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
   const files = artifactsDir(home, run, r.step);
   fs.mkdirSync(files, { recursive: true });
   const remote = isRemoteHarness(step.harness);
-  const continued = r.mode === 'continue' && !remote && record.taskId !== null && !transcriptGone(run, record.taskId) ? sessionIn(reads.views, record.taskId) : undefined;
+  const continued =
+    r.mode === 'continue' && !remote && record.taskId !== null && !transcriptGone(run, record.taskId)
+      ? sessionIn(reads.views, record.taskId)
+      : undefined;
   const resumeFrom = resumeOn(continued, step, f, record);
   const { refusal, refusals } = remote ? {} : yield* checkRefusalsHanded(f, files, step, record);
   const closeouts = yield* askingReads(f, r, resumeFrom);

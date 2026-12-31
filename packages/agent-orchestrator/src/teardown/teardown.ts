@@ -154,10 +154,16 @@ export type LeftFolder = 'worktree' | 'work folder';
  * @param run The run's id, how it ended, and what it left.
  * @param dueAt When it is due, in milliseconds since the epoch, or null where its days are never.
  */
-export const waitingWords = (run: { readonly id: string; readonly ending: TeardownEnding; readonly left: LeftFolder }, dueAt: number | null) => {
+export const waitingWords = (
+  run: { readonly id: string; readonly ending: TeardownEnding; readonly left: LeftFolder },
+  dueAt: number | null,
+) => {
   const { id, ending, left } = run;
   const unmerged = ending === 'succeeded' && left === 'worktree' ? ' and is not merged' : '';
-  const now = left === 'worktree' ? `nemia prune ${id}${ending === 'cancelled' ? '' : ' --unmerged'} removes it now` : `nemia delete runs/${id} removes the run now`;
+  const now =
+    left === 'worktree'
+      ? `nemia prune ${id}${ending === 'cancelled' ? '' : ' --unmerged'} removes it now`
+      : `nemia delete runs/${id} removes the run now`;
   return `${ENDED_WORDS[ending]}${unmerged}: its ${left} ${dueAt === null ? 'is kept with no date, its days being never' : `is removed after ${minuteOf(dueAt)}`}, and ${now}`;
 };
 
@@ -174,7 +180,8 @@ export const dutiesWaitWords = (ending: TeardownEnding, dueAt: number | null) =>
  * @param id The run's id.
  * @param left What it left.
  */
-export const heldKeptWords = (id: string, left: LeftFolder) => `it is held, and a held run keeps its ${left}: lift the hold with nemia hold ${id} --off`;
+export const heldKeptWords = (id: string, left: LeftFolder) =>
+  `it is held, and a held run keeps its ${left}: lift the hold with nemia hold ${id} --off`;
 
 /**
  * What a person reads of a run the server's setting keeps, and how to let it go. Pure.
@@ -203,18 +210,32 @@ type Goes = { readonly at: number | null; readonly announce: boolean };
  * When what an ended run left goes, by its clock and the date the run was given, and whether to announce it now. Pure.
  * @param row The ended run's row.
  * @param days How long it is kept: what a run that succeeded leaves, and what any other does.
- * @param facts Whether it is on its base, whether its removal began, whether the run's date holds it, when it was announced and the time now.
+ * @param facts Whether it is on its base, whether its removal began, whether the run's date holds it, when it was announced and the time
+ * now.
  */
 export const goesOf = (
   row: Pick<EndedRow, 'cancelled' | 'outcome' | 'activeAt' | 'notBefore'>,
   days: { readonly succeeded: number; readonly failed: number },
-  facts: { readonly merged: boolean; readonly begun: boolean; readonly dated: boolean; readonly announced: string | undefined; readonly now: number },
+  facts: {
+    readonly merged: boolean;
+    readonly begun: boolean;
+    readonly dated: boolean;
+    readonly announced: string | undefined;
+    readonly now: number;
+  },
 ) => {
   const { merged, begun, dated, announced, now } = facts;
   const ending = endingOf(row);
   if (!begun && !merged && (ending === 'succeeded' ? days.succeeded : days.failed) >= NEVER_DAYS)
     return { at: null, announce: false } satisfies Goes as Goes;
-  const clockAt = teardownDueAt({ begun, ending, merged, activeAt: row.activeAt, succeededMs: days.succeeded * DAY, failedMs: days.failed * DAY });
+  const clockAt = teardownDueAt({
+    begun,
+    ending,
+    merged,
+    activeAt: row.activeAt,
+    succeededMs: days.succeeded * DAY,
+    failedMs: days.failed * DAY,
+  });
   const saidAt = announced === undefined ? null : Date.parse(announced);
   const notBefore = dated && !begun ? noticeUntil({ notBefore: row.notBefore, saidAt, clockAt, now, noticeMs: NOTICE }) : null;
   return folderGoes({ clockAt, notBefore, now }) satisfies Goes as Goes;
@@ -227,6 +248,50 @@ const goingOf = (row: EndedRow) => row.transcripts.some((t) => t.there && t.task
 const bytesOf = (row: EndedRow) => {
   const sizes = row.transcripts.flatMap((t) => (t.there && t.size !== null ? [t.size] : []));
   return sizes.length === 0 ? {} : { bytes: sizes.reduce((sum, n) => sum + n, 0) };
+};
+
+/** What is found of transcripts none of which is there: `gone` where the run is not marked so, before their time or after, else done. */
+const transcriptsGone = (row: EndedRow, early: boolean) => {
+  const covered = row.transcripts.every((t) => t.task === null || (row.letGo?.tasks.includes(t.task) ?? false));
+  if (!covered) return { gone: early ? ('early' as const) : ('late' as const) };
+  return {
+    state: 'done',
+    reason: null,
+    message: row.letGo?.early ? 'they were gone before their time, removed by something other than Nemia' : null,
+    ...(row.letGo === null ? {} : { bytes: row.letGo.bytes }),
+    again: null,
+  } satisfies TranscriptsFound as TranscriptsFound;
+};
+
+/** Whether what was found of transcripts is a removal that failed, to be tried again only after `now`. */
+const triedLater = ({ failures, again }: TranscriptsFound, now: number) => failures !== undefined && again !== null && again > now;
+
+/**
+ * Where transcripts that are there stand: a removal that began (`begun`) waits for nothing; one that has not waits for the run to settle.
+ */
+const transcriptsStood = (
+  row: EndedRow,
+  { begun, due, keeps, followed }: { readonly begun: boolean; readonly due: boolean; readonly keeps: boolean; readonly followed: boolean },
+) =>
+  teardownStanding({
+    stands: true,
+    duties: 'none',
+    due,
+    settled: begun || (row.closed && !followed),
+    held: row.held && !begun,
+    keeps: keeps && !begun,
+    locked: false,
+    inUse: false,
+    work: 'saved',
+    failed: false,
+  });
+
+/** Why transcripts are still kept, in words: until `at`, null for never, or until the run, or one that follows it, settles. */
+const transcriptsWords = (reason: TeardownFound['reason'], at: number | null, followed: boolean) => {
+  if (reason === 'NotDue')
+    return at === null ? 'they are kept with no date, their days being never' : `they are removed after ${minuteOf(at)}`;
+  if (reason !== 'NotSettled') return null;
+  return followed ? followedWords : 'something of the run is still to settle';
 };
 
 /**
@@ -248,54 +313,23 @@ export const transcriptsLook = (
     { succeeded: sweep.days, failed: sweep.days },
     { merged: false, begun, dated: true, announced: before?.announced, now },
   );
-  if (!row.transcripts.some((t) => t.there)) {
-    const covered = row.transcripts.every((t) => t.task === null || (row.letGo?.tasks.includes(t.task) ?? false));
-    if (!covered) return { gone: at === null || at > now ? ('early' as const) : ('late' as const) };
-    return {
-      state: 'done',
-      reason: null,
-      message: row.letGo?.early ? 'they were gone before their time, removed by something other than Nemia' : null,
-      ...(row.letGo === null ? {} : { bytes: row.letGo.bytes }),
-      again: null,
-    } satisfies TranscriptsFound as TranscriptsFound;
-  }
-  if (before?.failures !== undefined && before.again !== null && before.again > now) return before;
-  const settled = begun || (row.closed && !sweep.followed);
-  const stood = teardownStanding({
-    stands: true,
-    duties: 'none',
-    due: at !== null && at <= now,
-    settled,
-    held: row.held && !begun,
-    keeps: sweep.keeps && !begun,
-    locked: false,
-    inUse: false,
-    work: 'saved',
-    failed: false,
-  });
+  if (!row.transcripts.some((t) => t.there)) return transcriptsGone(row, at === null || at > now);
+  if (before !== undefined && triedLater(before, now)) return before;
+  const stood = transcriptsStood(row, { begun, due: at !== null && at <= now, keeps: sweep.keeps, followed: sweep.followed });
   if (stood.state === 'owed') return 'go' as const;
-  const said = announce && settled && stood.reason === 'NotDue' ? new Date(now).toISOString() : undefined;
-  const announced = before?.announced ?? said;
+  const waits = stood.reason === 'NotDue';
+  const announced = before?.announced ?? (announce && waits ? new Date(now).toISOString() : undefined);
   return {
     ...stood,
-    message:
-      stood.reason === 'NotDue'
-        ? at === null
-          ? 'they are kept with no date, their days being never'
-          : `they are removed after ${minuteOf(at)}`
-        : stood.reason === 'NotSettled'
-          ? sweep.followed
-            ? followedWords
-            : 'something of the run is still to settle'
-          : null,
-    ...(stood.reason === 'NotDue' && at !== null ? { dueAt: new Date(at).toISOString() } : {}),
+    message: transcriptsWords(stood.reason, at, sweep.followed),
+    ...(waits && at !== null ? { dueAt: new Date(at).toISOString() } : {}),
     ...bytesOf(row),
     ...(announced === undefined ? {} : { announced }),
     again: teardownLook({
       state: stood.state,
       dueAt: at ?? now,
       now,
-      againMs: stood.reason === 'NotDue' ? TRANSCRIPTS_AGAIN : TEARDOWN_AGAIN,
+      againMs: waits ? TRANSCRIPTS_AGAIN : TEARDOWN_AGAIN,
       retryMs: TEARDOWN_RETRY,
       dutyAt: null,
     }),
@@ -311,10 +345,23 @@ export const transcriptsLook = (
  */
 export const transcriptsStay = (row: EndedRow, left: { readonly shared: boolean; readonly message: string }, now: number) => {
   if (left.shared)
-    return { state: 'kept', reason: 'InUse', message: left.message, ...bytesOf(row), again: now + TRANSCRIPTS_AGAIN } satisfies TranscriptsFound as TranscriptsFound;
+    return {
+      state: 'kept',
+      reason: 'InUse',
+      message: left.message,
+      ...bytesOf(row),
+      again: now + TRANSCRIPTS_AGAIN,
+    } satisfies TranscriptsFound as TranscriptsFound;
   const failures = (row.found?.transcripts?.failures ?? 0) + 1;
   const again = now + teardownRetry(failures);
-  return { state: 'owed', reason: 'RemoveFailed', message: left.message, failures, ...bytesOf(row), again } satisfies TranscriptsFound as TranscriptsFound;
+  return {
+    state: 'owed',
+    reason: 'RemoveFailed',
+    message: left.message,
+    failures,
+    ...bytesOf(row),
+    again,
+  } satisfies TranscriptsFound as TranscriptsFound;
 };
 
 /** Whether the folders of a run are gone, as a look found it: nothing is left on disk, whatever is still owed. */
@@ -335,12 +382,22 @@ export const foldersNews = (row: EndedRow, found: TeardownFound) => {
     `${row.id}: its ${what}${part.bytes === undefined ? '' : `, ${bytesWords(part.bytes)},`} ${what === 'transcripts' ? 'are' : 'is'} removed after ${part.dueAt === undefined ? 'a week' : minuteOf(Date.parse(part.dueAt))}; nemia retention ${row.factory} ${clock} never keeps it`;
   const went = (what: string, bytes: number) => `${row.id}: its ${what} went, ${bytesWords(bytes)}`;
   if (found.announced !== undefined && row.found?.announced === undefined)
-    news.push({ reason: 'FoldersDue', note: goes('work folder', endingOf(row) === 'succeeded' ? '--succeeded-days' : '--failed-days', found) });
-  if (row.work !== null && foldersDone(found) && !foldersDone(row.found)) news.push({ reason: 'FoldersGone', note: went('work folder', row.work.bytes) });
+    news.push({
+      reason: 'FoldersDue',
+      note: goes('work folder', endingOf(row) === 'succeeded' ? '--succeeded-days' : '--failed-days', found),
+    });
+  if (row.work !== null && foldersDone(found) && !foldersDone(row.found))
+    news.push({ reason: 'FoldersGone', note: went('work folder', row.work.bytes) });
   const [was, is] = [row.found?.transcripts, found.transcripts];
   if (is?.announced !== undefined && was?.announced === undefined)
     news.push({ reason: 'FoldersDue', note: goes('transcripts', '--transcripts-days', is) });
-  if (is?.state === 'done' && was?.state !== 'done' && row.letGo !== null && row.letGo.bytes > 0 && Date.parse(row.letGo.at) >= row.activeAt)
+  if (
+    is?.state === 'done' &&
+    was?.state !== 'done' &&
+    row.letGo !== null &&
+    row.letGo.bytes > 0 &&
+    Date.parse(row.letGo.at) >= row.activeAt
+  )
     news.push({ reason: 'FoldersGone', note: went('transcripts', row.letGo.bytes) });
   return news;
 };
@@ -369,9 +426,10 @@ export const foundAt = (before: TeardownFound | null, now: number, found: Omit<T
 
 /**
  * A run's teardown as it is served, off its rows alone: null while the run has not ended, and waiting where no sweep has looked at it yet.
- * Its duties are Nemia's own — the folder its steps worked in, its transcripts — and then those its factory's programs hold. The worktree is gone once a
- * program's duty is all that is left. Pure.
- * @param run Whether the run has ended, which folder of its own its steps work in, where they do, what the last look found of it, and its duties.
+ * Its duties are Nemia's own — the folder its steps worked in, its transcripts — and then those its factory's programs hold. The worktree
+ * is gone once a program's duty is all that is left. Pure.
+ * @param run Whether the run has ended, which folder of its own its steps work in, where they do, what the last look found of it, and its
+ * duties.
  * @param told What the programs' duties are told against.
  */
 export const teardownOf = (
@@ -394,14 +452,20 @@ export const teardownOf = (
   const failed = reason === 'RemoveFailed';
   const own = (
     name: keyof typeof DUTIES,
-    at: { readonly state: TeardownState; readonly done: boolean; readonly failed: boolean; readonly message: string | null; readonly dueAt?: string | undefined },
+    at: {
+      readonly state: TeardownState;
+      readonly done: boolean;
+      readonly failed: boolean;
+      readonly message: string | null;
+      readonly dueAt?: string | undefined;
+    },
   ) =>
     ({
       name,
       ...DUTIES[name],
       ...teardownDuty({ teardown: at.state, done: at.done, failed: at.failed }),
       message: at.message,
-      dueAt: at.dueAt ?? null,
+      ...(at.dueAt === undefined ? {} : { dueAt: at.dueAt }),
     }) satisfies ServedDuty;
   const folder =
     run.left === null
@@ -409,9 +473,7 @@ export const teardownOf = (
       : [own(run.left, { state, done: state === 'done' || reason === 'DutyOwed', failed, message: failed ? message : null, dueAt })];
   const kept = run.found?.transcripts;
   const transcripts =
-    kept === undefined
-      ? []
-      : [own('transcripts', { ...kept, done: kept.state === 'done', failed: kept.reason === 'RemoveFailed' })];
+    kept === undefined ? [] : [own('transcripts', { ...kept, done: kept.state === 'done', failed: kept.reason === 'RemoveFailed' })];
   const duties = [...folder, ...transcripts, ...dutiesIn(run, 'teardown').map((duty) => dutyServed(duty, told))];
   return { state, reason, at, dueAt: dueAt ?? null, message, duties } satisfies RunTeardown;
 };

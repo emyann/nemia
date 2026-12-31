@@ -13,7 +13,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Clock, type Duration, Effect, Exit, type PubSub } from 'effect';
 import { NEVER_DAYS, type TeardownReason } from 'objects';
-import type { Refusal } from '../refusal/refusal.ts';
 import { setting } from '../config/config.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { clearIdleDeps, freshDepsMemory } from '../forget/prune/deps.verb.ts';
@@ -223,7 +222,9 @@ const lookedAt = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, stand
     if ('ready' in judged) return { row, ready: { ...judged.ready, stamp: row.stamp } } satisfies Looked;
     if (judged.left) return { row, gone: judged.left } satisfies Looked;
   }
-  const waits = nothing ? dutiesWaitWords(endingOf(row), dueAt) : waitingWords({ id: row.id, ending: endingOf(row), left: 'worktree' }, dueAt);
+  const waits = nothing
+    ? dutiesWaitWords(endingOf(row), dueAt)
+    : waitingWords({ id: row.id, ending: endingOf(row), left: 'worktree' }, dueAt);
   const message =
     stands.reason === 'NotDue'
       ? waits
@@ -233,8 +234,8 @@ const lookedAt = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, stand
 });
 
 /**
- * One folder run looked at whose work folder is due: whether anything of it is still to settle, as a prune judges, whether a later run still
- * follows it and whether a process works there; or that the folder goes now. A removal that began is finished, and judged no more.
+ * One folder run looked at whose work folder is due: whether anything of it is still to settle, as a prune judges, whether a later run
+ * still follows it and whether a process works there; or that the folder goes now. A removal that began is finished, and judged no more.
  */
 const workLooked = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, standing: Effect.Success<ReturnType<typeof standingLive>>) {
   const home = yield* StoreRoot;
@@ -261,15 +262,12 @@ const workLooked = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, sta
     if (unasked(row)) return { row, ask: true } satisfies Looked;
     if (stands.reason !== 'DutyAsked') return { row, work: true } satisfies Looked;
   }
-  const message =
-    stands.reason === 'InUse' && holders !== undefined
-      ? heldWords(holders, folderOf(home, row, sweep))
-      : stands.reason === 'DutyAsked'
-        ? dutiesWords(row, sweep)
-        : unread
-          ? `it could not be judged: ${whyOf(judged.cause)}`
-          : (why ?? followedWords);
-  return { row, wrote: wroteOf(row, sweep, dueAt, { ...stands, message }) } satisfies Looked;
+  const words = () => {
+    if (stands.reason === 'InUse' && holders !== undefined) return heldWords(holders, folderOf(home, row, sweep));
+    if (stands.reason === 'DutyAsked') return dutiesWords(row, sweep);
+    return unread ? `it could not be judged: ${whyOf(judged.cause)}` : (why ?? followedWords);
+  };
+  return { row, wrote: wroteOf(row, sweep, dueAt, { ...stands, message: words() }) } satisfies Looked;
 });
 
 /**
@@ -303,7 +301,8 @@ const offTheRow = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep) {
           : waitingWords({ id: row.id, ending: endingOf(row), left }, dueAt);
   const said = announce && stands.reason === 'NotDue' && row.closed && !sweep.followed.has(row.id);
   if (!said && row.found?.announced === undefined) return wroteOf(row, sweep, dueAt, { ...stands, message });
-  const bytes = row.found?.bytes ?? row.workBytes ?? (yield* freedBytes(workFoldersOf(yield* StoreRoot, row.id))).reduce((sum, n) => sum + n, 0);
+  const bytes =
+    row.found?.bytes ?? row.workBytes ?? (yield* freedBytes(workFoldersOf(yield* StoreRoot, row.id))).reduce((sum, n) => sum + n, 0);
   return wroteOf(row, sweep, dueAt, { ...stands, message, bytes, ...(said ? { announced: new Date(sweep.now).toISOString() } : {}) });
 });
 
@@ -380,24 +379,25 @@ const removed = Effect.fnUntraced(function* (looks: readonly Looked[], now: numb
   return done;
 });
 
-/** What is written of a run once its removal was tried, off its row as it reads then; null where the run moved meanwhile. */
+/** What is written of a run once its removal was tried, with its row as it reads then; null where the run moved meanwhile. */
 const triedOf = Effect.fnUntraced(function* (before: EndedRow, did: Pick<Pruning, 'id' | 'left'>, sweep: Sweep) {
+  const at = (row: EndedRow, found: Omit<TeardownFound, 'at' | 'transcripts'>) => ({ row, wrote: wroteOf(row, sweep, sweep.now, found) });
   const home = yield* StoreRoot;
   const door = (yield* RunDoor).runs;
   const [row] = yield* door.ended([before.id]);
   if (row === undefined || row.activeAt !== before.activeAt) return null;
   const gone = did.left.length === 0 && !fs.existsSync(path.join(home, 'worktrees', row.id)) && !workLeft(home, row);
   if (gone && row.duties.some((duty) => duty.mark !== 'done'))
-    return wroteOf(row, sweep, sweep.now, { state: 'owed', reason: 'DutyOwed', message: dutiesWords(row, sweep) });
+    return at(row, { state: 'owed', reason: 'DutyOwed', message: dutiesWords(row, sweep) });
   if (gone)
-    return wroteOf(row, sweep, sweep.now, {
+    return at(row, {
       state: 'done',
       reason: null,
       message: besideWords(row.id, yield* door.keptBeside(RunId.read(row.id))),
     });
   const message = did.left.length ? leftLines(did).join(' ').trim() : `${folderOf(home, row, sweep)} still stands`;
   const failures = (before.found?.failures ?? 0) + 1;
-  return wroteOf(row, sweep, sweep.now, { state: 'owed', reason: 'RemoveFailed', message, failures });
+  return at(row, { state: 'owed', reason: 'RemoveFailed', message, failures });
 });
 
 /** Whether what was found of `row` asks a person to act: by its reason, or since a duty of it is late or nobody holds it. */
@@ -485,8 +485,10 @@ export const teardownOnce = Effect.fn('teardownOnce')(function* (grace: Duration
   const asked = (standing ?? []).filter((row) => !off.has(row.id)).slice(0, TEARDOWN_A_SWEEP);
   const runs = (yield* Effect.forEach(asked, (row) => door.find(RunId.read(row.id)))).filter((run) => run !== undefined);
   const branches = yield* standingLive(runs);
-  const lookOf = (row: EndedRow): Effect.Effect<Looked, Refusal, Effect.Services<ReturnType<typeof lookedAt> | ReturnType<typeof workLooked>>> =>
-    works.has(row.id) ? workLooked(row, sweep, branches) : lookedAt(row, sweep, branches);
+  const lookOf = Effect.fnUntraced(function* (row: EndedRow) {
+    const looked: Looked = works.has(row.id) ? yield* workLooked(row, sweep, branches) : yield* lookedAt(row, sweep, branches);
+    return looked;
+  });
   const judged = yield* Effect.forEach(asked, lookOf, { concurrency: TEARDOWN_A_SWEEP });
   const looks: readonly Looked[] = [...bareLooks, ...judged];
 
@@ -496,7 +498,7 @@ export const teardownOnce = Effect.fn('teardownOnce')(function* (grace: Duration
   const did = yield* removed(toRemove, now);
   const tried = yield* Effect.forEach(toRemove, ({ row }) => {
     const one = did.get(row.id);
-    return one === undefined ? Effect.succeed(null) : Effect.map(triedOf(row, one, sweep), (wrote) => wrote && { row, wrote });
+    return one === undefined ? Effect.succeed(null) : triedOf(row, one, sweep);
   });
   const said = yield* written(
     [

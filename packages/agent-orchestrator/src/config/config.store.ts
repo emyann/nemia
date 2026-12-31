@@ -1,16 +1,16 @@
 /**
  * The `WF_` environment the package reads: where the store lives (`WF_ROOT`), the daemon's two ceilings (`WF_MAX_CONCURRENT`,
  * `WF_MAX_RUNS`), whether a pass judges its runs at rest in full (`WF_VERIFY_REST`), whether a finished run keeps its worktrees
- * (`WF_KEEP_WORKTREES`), how long an ended run keeps its worktree or work folder (`WF_TEARDOWN_SUCCEEDED_DAYS`, `WF_TEARDOWN_FAILED_DAYS`) and
- * its transcripts (`WF_TEARDOWN_TRANSCRIPTS_DAYS`), how long that
- * worktree waits for a program's duty and after how long a duty is late (`WF_TEARDOWN_DUTY_HOURS`, `WF_DUTY_LATE_MINUTES`), how long the
- * series are kept (`WF_METRICS_MINUTE_DAYS`, `WF_METRICS_HOUR_DAYS`), and the memory limit each session runs under by default and the
- * slice its scope is made in (`WF_MEMORY_LIMIT`, `WF_CGROUP_PARENT`), the memory each asks of the machine by default and the floor the
- * daemon keeps (`WF_MEMORY_REQUEST`, `WF_MEMORY_RESERVED`), and whether the daemon of an archive install checks for a newer release
- * (`NEMIA_RELEASE_CHECK`), and the folders the person's folder listing may read (`WF_FOLDER_ROOTS`). Each is an Effect `Config`
- * with its default, and each has a plain reader that takes the environment it is given — never `process.env` by default — and answers the
- * value or throws `Invalid`, exit 2, in the variable's own words. A value that is set and not one the variable takes is refused, never
- * read as its default. Reads no disk.
+ * (`WF_KEEP_WORKTREES`), how long an ended run keeps its worktree or work folder (`WF_TEARDOWN_SUCCEEDED_DAYS`,
+ * `WF_TEARDOWN_FAILED_DAYS`) and its transcripts (`WF_TEARDOWN_TRANSCRIPTS_DAYS`), how long that worktree waits for a program's duty and
+ * after how long a duty is late (`WF_TEARDOWN_DUTY_HOURS`, `WF_DUTY_LATE_MINUTES`), how long the series are kept
+ * (`WF_METRICS_MINUTE_DAYS`, `WF_METRICS_HOUR_DAYS`), and the memory limit each session runs under by default and the slice its scope is
+ * made in (`WF_MEMORY_LIMIT`, `WF_CGROUP_PARENT`), the memory each asks of the machine by default and the floor the daemon keeps
+ * (`WF_MEMORY_REQUEST`, `WF_MEMORY_RESERVED`), and whether the daemon of an archive install checks for a newer release
+ * (`NEMIA_RELEASE_CHECK`), and the folders the person's folder listing may read (`WF_FOLDER_ROOTS`). Each is an Effect `Config` with its
+ * default, and each has a plain reader that takes the environment it is given — never `process.env` by default — and answers the value or
+ * throws `Invalid`, exit 2, in the variable's own words. A value that is set and not one the variable takes is refused, never read as its
+ * default. Reads no disk.
  *
  * A program reads them as services with no default, given where it is composed: `StoreConfig`, every setting, and `StoreRoot`, the store's
  * directory, both given by `storeConfigLayer(env)` (`root.store.ts`, which imports this file) — `src/cli/main.ts` and the daemon from
@@ -110,7 +110,10 @@ const daysKeptOf = (name: string, unset: number) =>
 /** `WF_TEARDOWN_TRANSCRIPTS_DAYS`: days from 0, or `never`, a finished run keeps its transcripts after its last activity. */
 const teardownTranscripts = daysKeptOf('WF_TEARDOWN_TRANSCRIPTS_DAYS', TRANSCRIPTS_DAYS);
 
-/** `WF_TEARDOWN_SUCCEEDED_DAYS`: days from 0, or `never`, a run that succeeded and is not merged keeps its worktree or its work folder after its last activity. */
+/**
+ * `WF_TEARDOWN_SUCCEEDED_DAYS`: days from 0, or `never`, a run that succeeded and is not merged keeps its worktree or its work folder
+ * after its last activity.
+ */
 const teardownSucceeded = daysKeptOf('WF_TEARDOWN_SUCCEEDED_DAYS', SUCCEEDED_DAYS);
 
 /** `WF_TEARDOWN_FAILED_DAYS`: days from 0, or `never`, a run that failed or was cancelled keeps its worktree or its work folder. */
@@ -281,8 +284,8 @@ export const teardownSucceededDays = (env: Env) =>
   );
 
 /**
- * `WF_TEARDOWN_FAILED_DAYS`, how many days after its last activity a run that failed or was cancelled keeps its worktree, or its work folder
- * where it is a folder run: a whole number from 0, or `never` for no date; 7 when unset, empty or blank.
+ * `WF_TEARDOWN_FAILED_DAYS`, how many days after its last activity a run that failed or was cancelled keeps its worktree, or its work
+ * folder where it is a folder run: a whole number from 0, or `never` for no date; 7 when unset, empty or blank.
  * @param env The environment the variable is read from, as `process.env` holds it.
  */
 export const teardownFailedDays = (env: Env) =>

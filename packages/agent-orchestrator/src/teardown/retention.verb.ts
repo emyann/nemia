@@ -37,7 +37,7 @@ const heldBy = Effect.fnUntraced(function* (own: OwnDays) {
     succeeded: daysKept(yield* setting('teardownSucceededDays'), own.succeeded ?? null),
     failed: daysKept(yield* setting('teardownFailedDays'), own.failed ?? null),
     transcripts: daysKept(yield* setting('teardownTranscriptsDays'), own.transcripts ?? null),
-  } satisfies Retention as Retention;
+  } satisfies Retention;
 });
 
 /**

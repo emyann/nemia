@@ -47,6 +47,12 @@ export const FactoryStorage = Schema.Struct({
 }).annotate({ identifier: 'FactoryStorage' });
 export type FactoryStorage = typeof FactoryStorage.Type;
 
+/** The work folder of a folder run, once it was removed. */
+export const WorkGone = Schema.Struct({
+  at: Schema.String.annotate({ description: 'When it was removed, an ISO 8601 time.' }),
+  bytes: Schema.Finite.annotate({ description: 'The bytes it held.' }),
+}).annotate({ description: 'The work folder of a folder run, removed once its days were over; absent on any other.' });
+
 /** What a folder step left in its work folder as it signed off: the files neither copied in by the run nor kept in its files folder. */
 export const WorkLeft = Schema.Struct({
   files: Schema.Finite.annotate({ description: 'How many files.' }),

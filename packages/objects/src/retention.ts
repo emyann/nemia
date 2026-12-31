@@ -31,8 +31,12 @@ export const daysOfWord = (word: string) => {
 
 /** How long one thing is kept, and who set it. */
 const KeptFor = Schema.Struct({
-  days: Schema.NullOr(Schema.Finite).annotate({ description: 'The days it is kept after its run’s last activity, null where it never goes.' }),
-  by: Schema.Literals(['server', 'factory']).annotate({ description: 'Who set those days: the factory, by a value of its own, or the server.' }),
+  days: Schema.NullOr(Schema.Finite).annotate({
+    description: 'The days it is kept after its run’s last activity, null where it never goes.',
+  }),
+  by: Schema.Literals(['server', 'factory']).annotate({
+    description: 'Who set those days: the factory, by a value of its own, or the server.',
+  }),
 });
 
 /** How long the finished runs of a factory keep what they leave. */
@@ -45,16 +49,19 @@ export const Retention = Schema.Struct({
 export type Retention = typeof Retention.Type;
 
 /** What a person writes of one clock: whole days, `never`, or `server` to follow the server again. */
-const Written = Schema.Union([
-  Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: NEVER_DAYS })),
-  Schema.Literals([NEVER, 'server']),
-]);
+const Written = Schema.Union([Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: NEVER_DAYS })), Schema.Literals([NEVER, 'server'])]);
 
 /** The clocks a person sets of a factory; one left out stays as it is. */
 export const FactoryRetentionSet = Schema.Struct({
-  succeeded: Schema.optionalKey(Written.annotate({ description: 'Days a run that succeeded keeps its folder, never, or server for the server’s.' })),
-  failed: Schema.optionalKey(Written.annotate({ description: 'Days a run that failed or was cancelled keeps its folder, never, or server for the server’s.' })),
-  transcripts: Schema.optionalKey(Written.annotate({ description: 'Days a run’s transcripts are kept, never, or server for the server’s.' })),
+  succeeded: Schema.optionalKey(
+    Written.annotate({ description: 'Days a run that succeeded keeps its folder, never, or server for the server’s.' }),
+  ),
+  failed: Schema.optionalKey(
+    Written.annotate({ description: 'Days a run that failed or was cancelled keeps its folder, never, or server for the server’s.' }),
+  ),
+  transcripts: Schema.optionalKey(
+    Written.annotate({ description: 'Days a run’s transcripts are kept, never, or server for the server’s.' }),
+  ),
 }).annotate({ identifier: 'FactoryRetentionSet', description: 'The clocks to set of a factory; one left out stays as it is.' });
 /** See `FactoryRetentionSet`. */
 export type FactoryRetentionSet = typeof FactoryRetentionSet.Type;
@@ -68,7 +75,10 @@ export const FactoryRetention = Schema.Struct({
     runs: Schema.Finite.annotate({ description: 'The finished runs with a folder or a transcript past these days.' }),
     bytes: Schema.Finite.annotate({ description: 'What those take, in bytes, as last measured.' }),
   }).annotate({ description: 'What is past these days already, so goes at the next sweep, or a week after it is announced.' }),
-}).annotate({ identifier: 'FactoryRetention', description: 'How long a factory keeps what its finished runs leave, and what is past that.' });
+}).annotate({
+  identifier: 'FactoryRetention',
+  description: 'How long a factory keeps what its finished runs leave, and what is past that.',
+});
 /** See `FactoryRetention`. */
 export type FactoryRetention = typeof FactoryRetention.Type;
 

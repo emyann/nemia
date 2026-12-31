@@ -225,7 +225,7 @@ const prunedOf = (run: Run) =>
 /** What of a run is on disk: its worktrees or its work folder, a stat each and no git, and whether it keeps a file, as its rows say. */
 const onDiskOf = (run: Run, home: string, files: boolean) => ({
   worktrees: isRepositoryRun(run) && fs.existsSync(path.join(home, 'worktrees', run.id)),
-  work: !isRepositoryRun(run) && workStands(home, run.id),
+  ...(isRepositoryRun(run) ? {} : { work: workStands(home, run.id) }),
   files,
 });
 
@@ -477,7 +477,7 @@ const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
     cancelledAt: run.cancelledAt ?? null,
     ...(run.cancelledBy ? { cancelledBy: run.cancelledBy } : {}),
     pruned: prunedOf(run),
-    onDisk: { worktrees: false, files: false, work: false },
+    onDisk: { worktrees: false, files: false },
     setup: [],
     teardown: null,
     owes: [],

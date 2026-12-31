@@ -20,15 +20,14 @@ import type { Status } from '../applied/applied.store.ts';
  * A layer of the Factory door: the factories filed (listed by name, listed as each reads with its record — or why its record does not
  * read, so one bad record hides no other — read, filed, written back, removed, each write answering the key it wrote, and the records an
  * earlier release wrote moved once into one list of volumes, answering each moved and each left with why), a factory's level (none where
- * it follows the store's), the days it keeps its finished runs' folders where it sets its own (`retention`), its rules (a read's file, its words or why they do not read; a write's file; whether a clear found any), its
- * instruction (where it is kept and its words; the text the store keeps written, answering its file, or cleared, answering whether there
- * was any), its servers (none where it has none), what the controller last observed of it (`status`: none where it wrote none; a write
- * answering whether it changed what was there), and its own folder as a whole (its files, by path from it, sorted, but those that stay
- * with the store, which it names; placed where none is, answering the folder, `AlreadyExists` where one is; removed with its level,
- * servers and
- * status, answering whether there was any). A `preview` of a factory judges its rewrite as a write does and writes nothing, answering
- * the file the write would change and the factory as it would then read. A layer knows no default factory: the door answers it before
- * a layer is asked.
+ * it follows the store's), the days it keeps its finished runs' folders where it sets its own (`retention`), its rules (a read's file,
+ * its words or why they do not read; a write's file; whether a clear found any), its instruction (where it is kept and its words; the
+ * text the store keeps written, answering its file, or cleared, answering whether there was any), its servers (none where it has none),
+ * what the controller last observed of it (`status`: none where it wrote none; a write answering whether it changed what was there), and
+ * its own folder as a whole (its files, by path from it, sorted, but those that stay with the store, which it names; placed where none
+ * is, answering the folder, `AlreadyExists` where one is; removed with its level, servers and status, answering whether there was any). A
+ * `preview` of a factory judges its rewrite as a write does and writes nothing, answering the file the write would change and the factory
+ * as it would then read. A layer knows no default factory: the door answers it before a layer is asked.
  */
 export type FactoryLayer = {
   readonly factories: {

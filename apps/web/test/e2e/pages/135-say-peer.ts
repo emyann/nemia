@@ -20,7 +20,7 @@ export default {
    * Another user's words to a step's running session: the person binds `edit` to the user `operator` and mints it a standing token
    * of its own (`POST /api/tokens`, as `nemia token add <name> --user operator` does), the operator posts words with it and names
    * no one, the session's say file hears them in the frame that names it, and the step's conversation draws them at the left in a
-   * ringed bubble under `operator · agent`, unframed and once, never as the person's. It takes its writes back —
+   * ringed bubble under `operator said`, unframed and once, never as the viewer's nor as an agent's. It takes its writes back —
    * the token, draft's task journal, the engine's feed, its conversation and its say file, as `say` does, and the record
    * of the call no role granted — so each page after it reads the store as seeded.
    */
@@ -68,11 +68,11 @@ export default {
 
       await page.reload({ waitUntil: 'load' });
       const talk = page.getByRole('log', { name: "The step's conversation" });
-      const told = talk.locator('[data-session-message="told-peer"]', { hasText: WORDS });
+      const told = talk.locator('[data-session-message="told-person"]', { hasText: WORDS });
       await expectVisible(told, "the operator's words, a turn of their own in the step's conversation");
-      await expectVisible(told.getByText('operator · agent, while it ran', { exact: false }), 'under its own name, an agent');
-      await expectVisible(told.locator('[data-session-bubble="told-peer"]'), 'in a ringed bubble of its own');
-      await expectCount(talk.locator('[data-session-message="told"]', { hasText: WORDS }), 0, "never drawn as the person's");
+      await expectVisible(told.getByText('operator said, while it ran', { exact: false }), 'under their own name, a person');
+      await expectVisible(told.locator('[data-session-bubble="told-person"]'), 'in a ringed bubble of its own');
+      await expectCount(talk.locator('[data-session-message="told"]', { hasText: WORDS }), 0, "never drawn as the viewer's");
       await expectCount(talk.getByText(WORDS, { exact: true }), 1, 'the words drawn once, unframed');
       await expectCount(talk.getByText(FRAMED, { exact: false }), 0, 'and the frame they were handed in is not drawn');
       await settled(page);

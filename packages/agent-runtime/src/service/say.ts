@@ -66,8 +66,11 @@ const keptAhead = (state: State) =>
   state.attempts.length === 0 &&
   state.config?.command === undefined;
 
-/** Who said the words, as `Engine.say` is told it: `by`, in the caller's words, journalled with them. */
-export type SayOptions = { readonly by?: string };
+/**
+ * Who said the words, as `Engine.say` is told it, journalled with them: `by`, in the caller's words, and `actor`, the caller's own fields
+ * for the same, kept as given.
+ */
+export type SayOptions = { readonly by?: string; readonly actor?: Readonly<Record<string, string>> };
 
 /**
  * `say` over the engine's journal (`read`, `go`), its runners and harnesses, and the harness a task runs on (`harnessOf`), as
@@ -96,10 +99,10 @@ export const sayVerbOf = (
       unsentOf(SAY, (e) => `the words could not be kept for ${taskId} (${wordsOf(e)}). Nothing was journalled; ask again.`),
     );
   };
-  return Effect.fn('Engine.say')(function* (taskId: string, text: string, { by }: SayOptions = {}) {
+  return Effect.fn('Engine.say')(function* (taskId: string, text: string, { by, actor }: SayOptions = {}) {
     if (typeof text !== 'string' || !text.trim())
       return yield* Effect.fail(refused('BadArgument', '`text` is empty. Give the words the session should hear.'));
-    const who = by === undefined ? {} : { by };
+    const who = { ...(by === undefined ? {} : { by }), ...(actor === undefined ? {} : { actor }) };
     const filed = fold(taskId, yield* read(taskId));
     const kept = keptAhead(filed) ? yield* keptFor(taskId, text, who) : undefined;
     if (kept !== undefined) return kept;

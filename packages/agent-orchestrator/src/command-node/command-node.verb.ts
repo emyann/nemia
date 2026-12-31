@@ -21,7 +21,7 @@ import { stepTaskId, tryOf, type Run } from '../record/record.ts';
 import { resourcesOf, type StepSpec } from '../step/step.ts';
 import { MOMENTUM } from '../status/status.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { artifactsDir } from '../record/record.store.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 import { stepFilesAt } from '../record/places.store.ts';
 import { lineSaid } from '../script-gone/script-gone.store.ts';
 import { checkCloseout, writeCheckCloseout } from '../check/check.store.ts';

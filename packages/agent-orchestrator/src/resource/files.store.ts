@@ -4,7 +4,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { artifactsDir, statUnder } from '../record/record.store.ts';
+import { statUnder } from '../record/record.store.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 import { artifactPlace, filesPrunedWords, GIVEN, HANDED_CLOSEOUT, isRepositoryRun, type Run } from '../run.ts';
 import type { ArtifactKind, BeforeFrom } from 'objects';
 import { isFilePath } from '../artifacts/artifacts.ts';

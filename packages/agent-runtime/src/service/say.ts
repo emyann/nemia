@@ -52,8 +52,14 @@ const SAY: WrittenVerb<SayRefused, SayUnsent, NonNullable<Harnessed['runner']['s
   },
 };
 
-/** How long after its attempt's start `say` looks for a session its harness does not list yet, and how often. */
-const STARTING: LookAgain = { withinMs: 15_000, everyMs: 100 };
+/**
+ * How long after its attempt's start `say` looks for a session its harness does not list yet: past it, `say` answers without a wait. For a
+ * caller that must not wait, and asks later.
+ */
+export const SAY_LOOKS_MS = 15_000;
+
+/** How `say` looks for that session: within `SAY_LOOKS_MS`, and how often. */
+const STARTING: LookAgain = { withinMs: SAY_LOOKS_MS, everyMs: 100 };
 
 /**
  * Whether words said to the task now are kept for its first attempt: it has started none, is neither settled nor asked to stop, and its

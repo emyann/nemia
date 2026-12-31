@@ -12,7 +12,7 @@
  * The worker is not walled: it writes the run file and the log under the runtime's store. The cgroup scope stays outside the wall, around
  * the worker, and is the memory wall on Linux.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -216,8 +216,25 @@ const ranOf = (command: string, args: readonly string[], ms: number) =>
       resolve(program);
     };
     child.stderr?.setEncoding('utf8').on('data', (text: string) => (said += text));
-    child.on('close', (status) => done({ status, said: said.trim().split('\n').at(-1) ?? '' }));
+    child.on('close', (status) => done({ status, said: lastLine(said) }));
   });
+
+/** The last line of what a program said. */
+const lastLine = (said: string) => said.trim().split('\n').at(-1) ?? '';
+
+/** How `command` ran, as `ranOf` says it, the thread held until it ends. */
+const ranHeld = (command: string, args: readonly string[], ms: number) => {
+  const { error, status, stderr } = spawnSync(command, args, {
+    stdio: ['ignore', 'ignore', 'pipe'],
+    encoding: 'utf8',
+    timeout: ms,
+    killSignal: 'SIGKILL',
+  });
+  const code = error && 'code' in error ? error.code : undefined;
+  if (code === 'ENOENT') return 'missing' satisfies WallFound['program'];
+  if (code === 'ETIMEDOUT') return 'silent' satisfies WallFound['program'];
+  return { status, said: error?.message ?? lastLine(stderr) } satisfies WallFound['program'];
+};
 
 /** AppArmor's switch over unprivileged user namespaces, where the machine has one. */
 const apparmorNow = () => {
@@ -240,16 +257,36 @@ const SEATBELT_PROBE = ['-p', '(version 1)(allow default)', 'true', 'wall-probe'
  */
 const CARRIED = path.join(import.meta.dirname, '..', '..', '..', '..', 'bwrap', 'bwrap');
 
+/** The bubblewrap this install carries; undefined where it carries none. */
+export const wallCarried = () => (runnable(CARRIED) ? CARRIED : undefined);
+
+/** What the probe runs on this machine: the wall's program, none where there is none, and its arguments. */
+const probed = () => {
+  if (process.platform === 'darwin') return { bwrap: undefined, command: SEATBELT, args: SEATBELT_PROBE };
+  const bwrap = bwrapOf(programOnPath('bwrap'), wallCarried());
+  return { bwrap, command: bwrap?.path, args: BWRAP_PROBE };
+};
+
+/** What the probe found, its program having run as `program` says. */
+const foundOf = (bwrap: Bwrap | undefined, program: WallFound['program']) => {
+  const { platform } = process;
+  if (platform === 'darwin') return { platform, program } satisfies WallFound as WallFound;
+  return { platform, bwrap, program, apparmor: platform === 'linux' ? apparmorNow() : undefined } satisfies WallFound as WallFound;
+};
+
 /**
  * What the probe finds of this machine now, its event loop never held: the wall's program is a child waited for.
  * @param ms How long the program may take before it reads `silent`.
  */
 export const wallFound = async (ms: number = PROBE_MS) => {
-  const { platform } = process;
-  if (platform === 'darwin') return { platform, program: await ranOf(SEATBELT, SEATBELT_PROBE, ms) } satisfies WallFound as WallFound;
-  const bwrap = bwrapOf(programOnPath('bwrap'), runnable(CARRIED) ? CARRIED : undefined);
-  const program = bwrap === undefined ? 'missing' : await ranOf(bwrap.path, BWRAP_PROBE, ms);
-  return { platform, bwrap, program, apparmor: platform === 'linux' ? apparmorNow() : undefined } satisfies WallFound as WallFound;
+  const { bwrap, command, args } = probed();
+  return foundOf(bwrap, command === undefined ? 'missing' : await ranOf(command, args, ms));
+};
+
+/** What the probe finds of this machine now, the thread held until it answers. */
+const wallFoundHeld = () => {
+  const { bwrap, command, args } = probed();
+  return foundOf(bwrap, command === undefined ? 'missing' : ranHeld(command, args, PROBE_MS));
 };
 
 /** What a machine reads as where the probe itself failed (no process left, say): missing, so nothing starts on it, and asked again. */
@@ -260,26 +297,32 @@ const unasked = (err: unknown) => {
 
 /**
  * A machine's wall as one process remembers it. `last` answers at once: the last reading, or undefined before the first, asking again
- * behind it where a missing one is old. `now` waits for the first reading alone, then answers as `last` does.
+ * behind it where a missing one is old. `now` waits for the first reading alone, then answers as `last` does; `held` does too, the
+ * thread held for that first one, for a caller that cannot wait otherwise. A wall once found stands, whatever a slower ask then says.
  * A machine that could not be asked reads missing (`unasked`), so neither ever fails.
  * @param ask Asks the machine.
  * @param clock The clock a reading's age is told by.
+ * @param askHeld Asks the machine with the thread held.
  */
-export const wallMemory = (ask: () => Promise<WallFound>, clock: () => Instant = instantNow) => {
+export const wallMemory = (ask: () => Promise<WallFound>, clock: () => Instant = instantNow, askHeld: () => WallFound = wallFoundHeld) => {
   let kept: { read: WallRead; at: Instant } | undefined;
   let asking: Promise<WallRead> | undefined;
   const again = async () => {
     const read = await ask().then(wallReadOf, unasked);
-    kept = { read, at: clock() };
     asking = undefined;
-    return read;
+    if (kept?.read.kind !== 'walls') kept = { read, at: clock() };
+    return kept.read;
   };
   const asked = () => (asking ??= again());
   const last = () => {
     if (kept === undefined || (kept.read.kind === 'missing' && elapsedMs(kept.at, clock()) >= ASK_AGAIN_MS)) void asked();
     return kept?.read;
   };
-  return { last, now: async () => last() ?? (await asked()) };
+  const held = () => {
+    if (kept === undefined) kept = { read: wallReadOf(askHeld()), at: clock() };
+    return last() ?? kept.read;
+  };
+  return { last, now: async () => last() ?? (await asked()), held };
 };
 
 /** This process's memory of its machine's wall: every engine and every read of the process share it. */
@@ -291,11 +334,17 @@ export const wallLast = machine.last;
 /** The machine's wall, the first reading waited for (`wallMemory`). */
 export const wallNow = Effect.promise(machine.now);
 
+/** The machine's wall, the thread held for the first reading (`wallMemory`): for a caller that is not asynchronous. */
+export const wallHeld = machine.held;
+
 /** What a start is refused with before the machine's wall was read once. */
 export const UNREAD = 'Whether this machine can wall its sessions is not read yet: start the session again.';
 
-/** The path `p` as the disk has it; for one that does not exist, its name in its folder as the disk has that. */
-const realOf = (p: string) => {
+/**
+ * The path `p` as the disk has it; for one that does not exist, its name in its folder as the disk has that.
+ * @param p The path, absolute.
+ */
+export const realOf = (p: string) => {
   for (let at = p; ; at = path.dirname(at)) {
     try {
       return path.join(fs.realpathSync(at), path.relative(at, p));
@@ -388,8 +437,9 @@ const aroundReads = (grants: readonly Grant[]) => {
  * `grants` with each folder around a read-only one bound on itself where the grant nearest above it is written: a folder something is
  * bound on cannot be moved, and one with a bind inside it can. Inside a grant found elsewhere on this machine, it is bound from its place
  * there.
+ * @param grants The grants, each path once.
  */
-const bound = (grants: readonly Grant[]) => {
+export const bound = (grants: readonly Grant[]) => {
   const nearest = (p: string) => grants.filter((g) => holds(g.path, p)).at(-1);
   const around = aroundReads(grants).filter((p) => nearest(p)?.mode === 'write' && !grants.some((g) => g.path === p));
   const boundAt = (p: string) => {

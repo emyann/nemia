@@ -4,9 +4,9 @@
  * a tag or a full 40-character commit (fetched where the host serves one by its name, as GitHub, GitLab and Bitbucket do), or null
  * for the remote's default branch; answers `{ commit, ref }`: the commit fetched, and the ref it was fetched by (the default
  * branch's name where none was given). Only that commit is fetched (depth 1, no tags). The tree is made in a hidden folder beside
- * `into` and renamed onto it once whole, so `into` is either absent or the whole tree; git asks no one at a terminal for a
- * credential. Refuses a relative `into`, an `into` that holds anything, a ref that begins with a dash, and a remote or a ref git
- * cannot reach, in git's last words, no password said.
+ * `into` and renamed onto it once whole, so `into` is either absent or the whole tree; no session reaches that folder, so git runs bare
+ * there; git asks no one at a terminal for a credential. Refuses a relative `into`, an `into` that holds anything, a ref that begins
+ * with a dash, and a remote or a ref git cannot reach, in git's last words, no password said.
  */
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -38,9 +38,10 @@ export function* snapshot({ url, ref, into }: PlaceRequests['snapshot']) {
     }
     fs.mkdirSync(hidden);
     yield* git(hidden, ['init', '--quiet']);
-    yield* printed({ cmd: 'git', cwd: hidden, args: ['fetch', '--quiet', '--depth', '1', '--no-tags', '--', url, named], env: NO_PROMPT });
+    const fetch = ['fetch', '--quiet', '--depth', '1', '--no-tags', '--', url, named];
+    yield* printed({ cmd: 'git', cwd: hidden, args: fetch, env: NO_PROMPT, aside: true });
     const commit = yield* git(hidden, ['rev-parse', '--verify', 'FETCH_HEAD^{commit}']);
-    yield* git(hidden, ['checkout', '--quiet', '--detach', commit]);
+    yield* printed({ cmd: 'git', cwd: hidden, args: ['checkout', '--quiet', '--detach', commit], aside: true });
     fs.rmSync(path.join(hidden, '.git'), { recursive: true, force: true });
     if (fs.existsSync(into)) fs.rmdirSync(into);
     fs.renameSync(hidden, into);

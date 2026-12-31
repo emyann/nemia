@@ -12,7 +12,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { SHIPPED_PLACE_NEEDS } from './place.ts';
-import { builtinGitPlace } from './builtin.store.ts';
+import { builtinGitPlace } from './builtin.verb.ts';
 import { checkRan, needsEnv } from '../needs/needs.verb.ts';
 import { needStateOf } from '../needs/needs.ts';
 import { toolsBinDir } from '../config/root.store.ts';

@@ -1,8 +1,9 @@
 /**
  * The reads of git a landing makes, in the folder its hook works in, whichever way the factory lands: the run's result branches here
  * (`tips`), what a commit leaves out of them (`leftOut`), the merge that brought them into the base (`mergeOf`), how two commits stand
- * (`descends`), and the one fetch of `origin`. A read that fails refuses.
+ * (`descends`), and the one fetch of `origin`; and the one push, of a run's branch. A read that fails refuses.
  */
+import { fetchedAside, inAside } from './aside.ts';
 import { Refusal, type Ran, git, refuseStrayRemote, run, sharedOf } from './command.ts';
 import { here } from './here.ts';
 import { inTurn } from './in-turn.ts';
@@ -118,8 +119,26 @@ export const fetched = (cwd = here().cwd) => {
     await Promise.resolve();
     queued.delete(key);
     refuseStrayRemote(cwd, '`origin` is not fetched');
-    return await run('git', ['fetch', '--no-write-fetch-head', 'origin'], cwd);
+    return await fetchedAside(cwd, of);
   });
   queued.set(key, made);
   return made;
+};
+
+/**
+ * The commit `commit` pushed to `branch` of `origin`, never forced: that branch alone, no tag and no submodule with it whatever the
+ * repository's settings ask. It runs no git hook, as no git here does (`run`), and is pushed from a repository aside, so it writes nothing
+ * here: what git last read of that branch of the remote moves at the next fetch. Refuses where git's record of the remote leads to a
+ * branch here, which that fetch would move.
+ * @param cwd The folder of the repository, or of a worktree of it.
+ * @param commit The commit to push, by its hash.
+ * @param branch The run's branch, the one ref written.
+ */
+export const pushTo = (cwd: string, commit: string, branch: string) => {
+  const of = sharedOf(cwd) ?? cwd;
+  return inTurn({ kind: 'repository', of }, async () => {
+    refuseStrayRemote(cwd, `\`${branch}\` is not pushed`);
+    const push = ['push', '--no-follow-tags', '--no-recurse-submodules', 'origin', `${commit}:refs/heads/${branch}`];
+    return await inAside(cwd, of, async (at, top) => await run('git', push, top, at));
+  });
 };

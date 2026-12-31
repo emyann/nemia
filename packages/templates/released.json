@@ -16,11 +16,11 @@
     "digest": "sha256:98611c4ef68d9d59f098582af9e9a1c7ab9e78c5ad4e29c5f0008f78c09339fd"
   },
   "add-ons/local-landing": {
-    "version": "4.3.0",
-    "digest": "sha256:59ea3e6ee23b81e691f1886cfc963b9d3d4d212d9ff151d6af4700a3a56d1d05"
+    "version": "4.4.0",
+    "digest": "sha256:da9c7dcc98c196cbd3abb888ff9bda5f94672e0aa6c963786bb5b0e06eebfefe"
   },
   "add-ons/github": {
-    "version": "4.3.0",
-    "digest": "sha256:900b4b478e6a17bb66a0ba9f27618f3957baa6c0e56d25f6cd7a326f9661a958"
+    "version": "4.4.0",
+    "digest": "sha256:e89f98497bbfadef44ba21ff5bd492a2ed310482cd4128ebdffa2983737eef6f"
   }
 }

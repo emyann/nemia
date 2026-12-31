@@ -7,11 +7,10 @@
  * the merge group itself and nothing can derive a file inside it; every other is given the turn at once, `Parallel`, and is not brought
  * up. The same holds under `landingParallel` on a base with no queue, for a run that derives nothing and does not conflict.
  */
-import { pushTo } from '../landing/command.ts';
 import { here } from '../landing/here.ts';
 import { type Handed, type Judging, answered, orNotRun } from '../landing/hook.ts';
 import { turnWrite } from '../landing/land-write.ts';
-import { short } from '../landing/landing.ts';
+import { pushTo, short } from '../landing/landing.ts';
 import { lacksBase } from '../landing/refresh.ts';
 import { MENDS, mended } from '../landing/remedies.ts';
 import { folderOf } from '../landing/served.ts';

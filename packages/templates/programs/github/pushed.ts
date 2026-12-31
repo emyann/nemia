@@ -5,7 +5,7 @@
  * (`ci-write.ts`): this module reads the world, does the act it answers, reads again and asks again, until the answer ends the pass.
  *
  * - **Pushed**: the workspace's `HEAD`, to the step's own branch `wf/<run>/<leaf>` and no other, never the remote's default branch, never
- *   forced, no git hook run (`pushTo`, `command.ts`). A ref the remote rejects is the session's to answer, by a merge.
+ *   forced, no git hook run (`pushTo`, `landing.ts`). A ref the remote rejects is the session's to answer, by a merge.
  * - **Opened or updated**: opened by `gh pr create` with its labels, since a check its opening starts may read them. GitHub's own create
  *   takes none, over REST or GraphQL, so `gh` gives them in the request right after, within the one command, and GitHub sends `labeled`
  *   after `opened`: a check started by the first can still read none, and its run on the second is the one that counts (`latest`,
@@ -31,10 +31,10 @@
  */
 import { type Opened, type PushedRead, pushedWrite } from './ci-write.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { type Ran, Refusal, Unread, base, pushTo, run, saidWhole, seconds, unauthed } from '../landing/command.ts';
+import { type Ran, Refusal, Unread, base, run, saidWhole, seconds, unauthed } from '../landing/command.ts';
 import { here } from '../landing/here.ts';
 import { type Handed, answered } from '../landing/hook.ts';
-import { short } from '../landing/landing.ts';
+import { pushTo, short } from '../landing/landing.ts';
 import { gh, hinted, parsed } from './gh.ts';
 import { type LabelRule, ruleOf, settable } from './label-rules.ts';
 import { type Mend, type Remedies, MENDS, mended, relabel } from '../landing/remedies.ts';

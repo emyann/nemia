@@ -14,31 +14,7 @@ import { Effect } from 'effect';
 import type { GitEntry } from '../../contracts/git-access.contract.ts';
 import type { GitLinkStopsOf } from '../../contracts/git-links.contract.ts';
 import { filesUnder, folderOf, leadsOf, linkIn, loggedAt, putBack, quoted } from './strays.ts';
-
-/** The commands that write nothing in git's folders as the host types them, its optional locks off. */
-const READING: readonly string[] = [
-  'status',
-  'diff',
-  'diff-tree',
-  'config',
-  'remote',
-  'ls-remote',
-  'symbolic-ref',
-  'worktree list',
-  'rev-parse',
-  'rev-list',
-  'for-each-ref',
-  'merge-base',
-  'cherry',
-  'log',
-  'grep',
-  'cat-file',
-  'hash-object',
-  'ls-tree',
-  'ls-files',
-  'check-ignore',
-  'archive',
-];
+import { READING } from './wall.ts';
 
 /** The commands that move what was last read of the remotes. */
 const REMOTE: readonly string[] = ['fetch', 'push'];

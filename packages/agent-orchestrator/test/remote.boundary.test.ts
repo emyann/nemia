@@ -35,7 +35,7 @@ import { engineOf } from '../src/runtime-client.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { handled, listedRow, stepRow, told, type StartedAnswer } from './typed.ts';
 import { shownNote, shownStatus, type RunsListed } from '../src/list/list.ts';
-import { builtinGitPlace } from '../src/place/builtin.store.ts';
+import { builtinGitPlace } from '../src/place/builtin.verb.ts';
 import { PRECEDENCE } from '../src/run.ts';
 import { SAY } from '../src/say/commands.verb.ts';
 import type { Env } from '../src/config/config.store.ts';

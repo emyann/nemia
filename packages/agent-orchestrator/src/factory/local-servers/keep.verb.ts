@@ -15,7 +15,7 @@ import { paced } from '../../pace/paced.verb.ts';
 import { asked, EngineService, tried } from '../../runtime-client.ts';
 import { MOMENTUM } from '../../status/status.ts';
 import { retryDelay } from '../../workqueue/workqueue.ts';
-import { cacheEnv } from '../../workspace/install.verb.ts';
+import { cacheEnv } from '../../variables/variable.ts';
 import { FactoryDoor } from '../door/factories.store.ts';
 import { SERVERS_PREFIX } from '../door/index.ts';
 import { FactoryName } from '../factory.model.ts';

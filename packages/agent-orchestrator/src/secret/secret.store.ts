@@ -19,6 +19,7 @@ import { writesPublished } from '../pace/pace.store.ts';
 import { secretFixes } from '../fixes/index.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
+import { ENGINE_SECRET } from './reference.ts';
 import { secretValueRefusal, VALUE_REFUSED } from './value.ts';
 
 /** A key that has a value, and when it was set: what the store says of one. */
@@ -167,17 +168,6 @@ export const secretFiles = (home: string) => ({
     removeAll: (factory: string) => fs.rmSync(factoryDir(home, factory), { recursive: true, force: true }),
   },
 });
-
-/** The keys of the engine's secrets that are a key of a factory's Secret, as a task's config names one. */
-const ENGINE_SECRET = 'secret/';
-
-/**
- * The name the engine knows a key of a factory's Secret by, which a task's config holds in place of the value.
- * @param factory The factory whose Secret it is.
- * @param ref The Secret and the key.
- */
-export const engineSecretOf = (factory: string, ref: { readonly name: string; readonly key: string }) =>
-  `${ENGINE_SECRET}${factory}/${ref.name}/${ref.key}`;
 
 /**
  * The value of the engine's secret `secret` where it names a key of a factory's Secret (`engineSecretOf`) that has one now, else none.

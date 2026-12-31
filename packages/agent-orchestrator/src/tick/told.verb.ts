@@ -75,8 +75,7 @@ import { placedVolumes } from '../factory/volume/index.ts';
 import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { isLocalServer, type FactoryServer, type FactoryServers, type HandedServer } from '../factory/servers/index.ts';
-import { secretsNamed } from '../factory/local-servers/index.ts';
-import { engineSecretOf } from '../secret/secret.store.ts';
+import { secretEnvOf } from '../secret/reference.ts';
 import { serverProgram } from '../factory/local-servers/install.store.ts';
 import { addedServers } from '../library/library.verb.ts';
 import { cardsViewed } from '../cards/cards.store.ts';
@@ -428,15 +427,14 @@ const handedServer = (home: string, factory: string, server: FactoryServer) => {
   const found = serverProgram(home, server);
   const command = found.program ?? found.folder;
   const { type, args, env } = server;
-  const plain = Object.entries(env ?? {}).flatMap(([as, value]) => (typeof value === 'string' ? [[as, value] as const] : []));
-  const secrets = secretsNamed(env).map((named) => [named.as, engineSecretOf(factory, named)] as const);
+  const named = secretEnvOf(factory, env);
   return {
     server: mcpServerOf({
       type,
       command,
       ...(args && { args: [...args] }),
-      ...(env && { env: Object.fromEntries(plain) }),
-      ...(secrets.length > 0 && { secretEnv: Object.fromEntries(secrets) }),
+      ...(env && { env: named.env }),
+      ...(Object.keys(named.secretEnv).length > 0 && { secretEnv: named.secretEnv }),
     }),
     folder: found.folder,
   } satisfies HandedServer;

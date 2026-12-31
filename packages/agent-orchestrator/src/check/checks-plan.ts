@@ -3,19 +3,21 @@
  * (`after:`), resolved into the plan the pass files by (`CheckSpec`), or the condition it waits on
  * (`condition:`, which runs nothing). A check that names no `after:` waits on the
  * enabled check above it, `after: []` on none; a check turned off (`enabled: false`) is taken out, and the checks that waited on it wait
- * on what it waited on. A command's `memoryRequest:` is what it asks of the machine, in place of its step's `checkMemory:`. `check:
- * <line>` is the one-check shorthand, read beside it by `stepChecks` (`src/step/step.ts`). The words follow GitHub Actions, whose step's
- * `run:` is a shell line and whose jobs wait by name.
+ * on what it waited on. A command's `memoryRequest:` is what it asks of the machine, in place of its step's `checkMemory:`, and its
+ * `env:` the variables it is given, its own and never its step's. `check: <line>` is the one-check shorthand, read beside it by
+ * `stepChecks` (`src/step/step.ts`). The words follow GitHub Actions, whose step's `run:` is a shell line and whose jobs wait by name.
  */
 import { readFrontmatter, type FrontmatterValue } from '../frontmatter/frontmatter.ts';
 import { memoryQuantityRefusal } from 'agent-runtime/vocabulary';
 import { oneSettingOf } from '../setting/setting.ts';
 import { refuse, type CheckSpec } from '../step/step.ts';
+import type { EnvNamed } from '../secret/reference.ts';
+import { COMMAND_BESIDE, envRead } from '../variables/variable.ts';
 
 /** What a check's name is: a word of lower-case letters, digits and dashes, opening on a letter, as a task id carries it. */
 const CHECK_NAME = /^[a-z][a-z0-9-]*$/;
 
-const ENTRY_KEYS = ['name', 'run', 'condition', 'after', 'enabled', 'memoryRequest'] as const;
+const ENTRY_KEYS = ['name', 'run', 'condition', 'after', 'enabled', 'memoryRequest', 'env'] as const;
 
 const EXAMPLE =
   '`checks: [ { name: types, run: npm run typecheck }, { name: lint, run: npm run lint, after: [] }, { name: ready, condition: ready } ]`';
@@ -25,7 +27,10 @@ type Written = {
   name: string;
   after: readonly string[] | undefined;
   enabled: boolean;
-} & ({ run: string; memoryRequest?: string; condition?: undefined } | { condition: string; run?: undefined; memoryRequest?: undefined });
+} & (
+  | { run: string; memoryRequest?: string; env?: EnvNamed; condition?: undefined }
+  | { condition: string; run?: undefined; memoryRequest?: undefined; env?: undefined }
+);
 
 /** Whether a value is a map of YAML. */
 const isMap = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -54,12 +59,25 @@ function whatOf(step: string, name: string, entry: Record<string, unknown>, draf
       field: `checks.${name}.run`,
       message: `${step}: the check \`${name}\` has both \`run:\` and \`condition:\`. Keep \`run: <command>\` to run a command, or \`condition: <name>\` to wait on a condition a program or a person writes.`,
     });
-  if (entry.condition === undefined) return { run: runOf(step, name, entry.run), ...requestOf(step, name, entry.memoryRequest, draft) };
+  if (entry.condition === undefined) {
+    const env = envRead(`${step}: the check \`${name}\`'s`, `checks.${name}.env`, entry.env, COMMAND_BESIDE, draft);
+    return {
+      run: runOf(step, name, entry.run),
+      ...requestOf(step, name, entry.memoryRequest, draft),
+      ...(env === undefined ? {} : { env }),
+    };
+  }
   if (entry.memoryRequest !== undefined)
     refuse({
       reason: 'FieldValueInvalid',
       field: `checks.${name}.memoryRequest`,
       message: `${step}: the check \`${name}\` waits on a condition, which runs nothing and asks no memory. Delete its \`memoryRequest:\`.`,
+    });
+  if (entry.env !== undefined)
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: `checks.${name}.env`,
+      message: `${step}: the check \`${name}\` waits on a condition, which runs nothing and is given no variable. Delete its \`env:\`.`,
     });
   if (typeof entry.condition !== 'string' || !CHECK_NAME.test(entry.condition))
     refuse({
@@ -216,7 +234,11 @@ function throughDisabled(checks: readonly (Written & { after: readonly string[] 
         ({
           name: c.name,
           ...(c.condition === undefined
-            ? { run: c.run, ...(c.memoryRequest === undefined ? {} : { memoryRequest: c.memoryRequest }) }
+            ? {
+                run: c.run,
+                ...(c.memoryRequest === undefined ? {} : { memoryRequest: c.memoryRequest }),
+                ...(c.env === undefined ? {} : { env: c.env }),
+              }
             : { condition: c.condition }),
           after: [...new Set(resolve(c.after, new Set([c.name])))],
         }) satisfies CheckSpec,
@@ -274,7 +296,13 @@ export const checksWritten = (checks: readonly CheckSpec[]) =>
   checks.map((c) => {
     const entry: Record<string, FrontmatterValue> =
       c.condition === undefined
-        ? { name: c.name, run: c.run, after: [...c.after], ...(c.memoryRequest === undefined ? {} : { memoryRequest: c.memoryRequest }) }
+        ? {
+            name: c.name,
+            run: c.run,
+            after: [...c.after],
+            ...(c.memoryRequest === undefined ? {} : { memoryRequest: c.memoryRequest }),
+            ...(c.env === undefined ? {} : { env: c.env }),
+          }
         : { name: c.name, condition: c.condition, after: [...c.after] };
     return entry;
   });

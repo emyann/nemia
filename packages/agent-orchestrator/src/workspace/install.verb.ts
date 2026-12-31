@@ -24,6 +24,7 @@ import { asked, type Engine } from '../runtime-client.ts';
 import { INSTALL_PRIORITY } from '../status/status.ts';
 import { besideHeard } from './beside.store.ts';
 import { folderHash, installMove, installTaskId, isInstallTask } from './install.ts';
+import { cacheEnv } from '../variables/variable.ts';
 import { npmSaid } from './npm-said.verb.ts';
 import type { Provisioned } from './workspace.ts';
 import {
@@ -154,12 +155,6 @@ const fileInstall = Effect.fnUntraced(function* (f: Installing, name: string, fo
   );
   return true;
 });
-
-/**
- * The variables that send what npm and other tools keep between two commands into `cache`: a walled command's home is memory.
- * @param cache The folder of the store it may write.
- */
-export const cacheEnv = (cache: string) => ({ npm_config_cache: path.join(cache, 'npm'), XDG_CACHE_HOME: path.join(cache, 'xdg') });
 
 /** What came of an install asked about: none was due, it is waited for, or it ended, well or with what npm said. */
 type Installed =

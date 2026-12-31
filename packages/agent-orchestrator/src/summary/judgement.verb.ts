@@ -6,6 +6,7 @@
  * tick's pass judges a run once and the requests answer from that. A verb: it reads the engine's journals through the client, the
  * store's workflow folders and where branches stand as its `git` gives them.
  */
+import { StoreRoot } from '../config/root.store.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { holdOf } from '../wait-point/wait-point.ts';
 import { Clock, Effect } from 'effect';
@@ -34,6 +35,9 @@ import {
 } from './reads.verb.ts';
 import { type GitAsked, judge, standingsOf } from './judged.verb.ts';
 import { unjudgedWord, type Parents } from '../views/views.verb.ts';
+import type { SecretsStanding } from '../secret/index.ts';
+import { mayAwaitSecret, secretsStanding } from '../secret/standing.verb.ts';
+import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 
 /**
  * What stands in place of a task's brief in the views a run is judged on. Every reader of a judgement tells only whether a task was filed
@@ -79,6 +83,8 @@ export type Judgement = {
   readonly judged: JudgedRun;
   readonly asked: GitAsked;
   readonly programs: readonly ProgramStanding[] | undefined;
+  /** Where its factory's Secrets stood, undefined for a run that may wait on none (`mayAwaitSecret`). */
+  readonly secrets: SecretsStanding | undefined;
 };
 
 /** A step of a run left unjudged: its word off the views that did read (`unjudgedWord`), and its branch, null where it has none. */
@@ -105,8 +111,22 @@ const unjudgedSteps = (run: Run, names: readonly string[], views: Views, unreada
  */
 type Listed = { readonly views: Views; readonly tasksOf: ReadonlyMap<string, readonly string[]>; readonly unreadable: Unreadable };
 
-/** The programs' standing, read once for the runs of one listing that names one (`namesPrograms`, `programsStanding`). */
-export type ProgramsHeld = { current?: ReadonlyMap<string, readonly ProgramStanding[]> };
+/**
+ * What the runs of one listing are judged on beside their tasks, each read once for the first that needs it: the programs' standing
+ * (`namesPrograms`, `programsStanding`), and by factory where its Secrets stand (`mayAwaitSecret`, `secretsStanding`).
+ */
+export type StandingsHeld = { current?: ReadonlyMap<string, readonly ProgramStanding[]>; secrets?: Map<string, SecretsStanding> };
+
+/** Where the Secrets of the factory of `run` stand, read once into `held`; undefined where none of `steps` may wait on one. */
+const secretsOf = Effect.fnUntraced(function* (home: string, run: Run, steps: readonly StepSpec[], held: StandingsHeld) {
+  if (!mayAwaitSecret(steps)) return undefined;
+  const factory = run.factory ?? DEFAULT_NAMESPACE;
+  const known = held.secrets?.get(factory);
+  if (known !== undefined) return known;
+  const read = yield* Effect.provideService(secretsStanding(factory), StoreRoot, home);
+  (held.secrets ??= new Map()).set(factory, read);
+  return read;
+});
 
 /** One run judged off `listed`, or why it is not (`JudgedOrWhy`): what `judgementsOf` does for each run and `judgementOfRead` for one. */
 const judgedOne = Effect.fnUntraced(function* (
@@ -115,7 +135,7 @@ const judgedOne = Effect.fnUntraced(function* (
   run: Run,
   { views: listed, tasksOf, unreadable }: Listed,
   git: BranchReader,
-  programs: ProgramsHeld,
+  programs: StandingsHeld,
   store?: () => readonly Run[],
   parents?: Parents,
 ) {
@@ -125,6 +145,7 @@ const judgedOne = Effect.fnUntraced(function* (
   const waits = namesPrograms(run, judgedSteps(run, held), { now: yield* Clock.currentTimeMillis, lateMs: yield* dutyLateMs });
   if (waits && programs.current === undefined) programs.current = yield* programsStanding(e, home);
   const standing = waits ? (programs.current?.get(run.factory ?? 'default') ?? []) : undefined;
+  const secrets = yield* secretsOf(home, run, judgedSteps(run, held), programs);
   const asked: GitAsked = { branches: [], failed: false };
   const views = judgedViews(run, tasksOf, listed);
   const reader = seenBy(e, views);
@@ -134,13 +155,14 @@ const judgedOne = Effect.fnUntraced(function* (
       git,
       standings: (status, steps) => standingsOf(run, steps, status, git, asked),
       programs: standing,
+      secrets,
       ...(store ? { store } : {}),
       ...(parents ? { parents } : {}),
     }),
   );
   return 'judged' in one
     ? ({
-        judgement: { run, names, steps: judgedSteps(run, held), views, judged: one.judged, asked, programs: standing },
+        judgement: { run, names, steps: judgedSteps(run, held), views, judged: one.judged, asked, programs: standing, secrets },
       } satisfies JudgedOrWhy)
     : ({ unjudged: one.unreadable, saidBy: one.saidBy, steps: unjudgedSteps(run, names, views, unreadable) } satisfies JudgedOrWhy);
 });
@@ -162,7 +184,7 @@ export const judgementsOf = Effect.fn('judgementsOf')(function* (
 ) {
   const listed = yield* viewsFor(e, runs, store, parents);
   const out = new Map<string, JudgedOrWhy>();
-  const programs: ProgramsHeld = {};
+  const programs: StandingsHeld = {};
   for (const run of runs) {
     out.set(run.id, yield* judgedOne(e, home, run, listed, git, programs, store, parents));
     yield* Effect.yieldNow;
@@ -190,7 +212,7 @@ export const judgementOfRead = Effect.fn('judgementOfRead')(function* (
   read: { readonly views: ReadonlyMap<string, TaskView> },
   git: BranchReader,
   store?: () => readonly Run[],
-  programs: ProgramsHeld = {},
+  programs: StandingsHeld = {},
 ) {
   if (run.after?.length || (holdOf(run) && !run.cancelledAt)) return undefined;
   if (!judgedTasks(run).every((id) => read.views.has(id))) return undefined;

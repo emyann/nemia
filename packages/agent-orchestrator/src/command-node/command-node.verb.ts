@@ -1,7 +1,8 @@
 /**
  * A command node (`run:`) filed as a command task under the id its node would get (`stepTaskId`): its shell line run with `sh -c` in its
  * first parent's workspace, told what a check is told (`CheckEnv`), its first parent's closeout (`WF_CLOSEOUT`) and files folder
- * (`WF_PARENT_ARTIFACTS`), the file it answers in (`WF_ANSWER`, read by the runtime once at exit) and a token minted for its task under
+ * (`WF_PARENT_ARTIFACTS`), its own `env:`, never over what Nemia sets, each key of a Secret by its name alone, the file it answers in
+ * (`WF_ANSWER`, read by the runtime once at exit) and a token minted for its task under
  * the agent it names (`WF_SESSION_TOKEN`), so the `nemia` it calls acts as that agent while it runs, asking the memory its `memory:` and
  * `memoryRequest:` name (`resourcesOf`), and mounted what a check is mounted (`checkMountsOf`) with its first parent's files folder to
  * read. Its line says which script is missing where one it names is not in its folders (`lineSaid`). What
@@ -31,6 +32,8 @@ import { StoreRoot } from '../config/root.store.ts';
 import { besideHeard } from '../workspace/beside.store.ts';
 import type { Beside } from '../../contracts/beside-mounts.contract.ts';
 import { COMMAND_ANSWER_FILE, isCommandNode } from './command-node.ts';
+import { secretEnvOf } from '../secret/reference.ts';
+import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 
 /** How much of the end of a stream is asked of the engine to find its last line. */
 const COMMAND_LINE_BYTES = 4096;
@@ -143,6 +146,7 @@ export const fileCommand = Effect.fn('fileCommand')(function* (
       ...(parentFiles === undefined ? {} : { WF_PARENT_ARTIFACTS: parentFiles }),
       WF_ANSWER: answer,
     };
+    const named = secretEnvOf(run.factory ?? DEFAULT_NAMESPACE, step.env);
     yield* sessionTokenFor(run, step, taskId, tryOf(run, step.name));
     yield* asked(
       'file',
@@ -155,8 +159,8 @@ export const fileCommand = Effect.fn('fileCommand')(function* (
         deadlineSeconds: step.deadlineSeconds ?? CHECK_DEADLINE_SECONDS,
         config: {
           command: ['sh', '-c', yield* lineSaid(run, step.name, step.run, folders)],
-          env,
-          secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
+          env: { ...named.env, ...env },
+          secretEnv: { ...named.secretEnv, [SESSION_TOKEN]: SESSION_SECRET },
           niceness: CHECK_NICENESS,
           terminationMessagePath: answer,
           mounts: checkMountsOf(run, step, env, {

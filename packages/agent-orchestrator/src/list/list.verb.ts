@@ -52,6 +52,9 @@ import { programsOfRuns } from '../program/program.verb.ts';
 import { readPause } from '../pause/pause.store.ts';
 import { currentTasks, finishingAmong, parkedAmong, type Pause, type Paused, type PauseHeld } from '../pause/pause.ts';
 import { judgedTasks } from '../workspace/index.ts';
+import { stepAwaits, type SecretsStanding } from '../secret/index.ts';
+import { mayAwaitSecret, secretsStanding } from '../secret/standing.verb.ts';
+import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 
 /**
  * How a caller reads a run (`listReading`): what it already holds, and what it asks to be read. Each left out is read as `nemia get runs`
@@ -88,6 +91,8 @@ export type ListReadingHow = {
    * whether the program that holds a late duty runs; left out, a row says no more than that one is waited for.
    */
   programs?: readonly ProgramStanding[] | undefined;
+  /** Where the Secrets of the run's factory stand (`secretsStanding`), for a run that may wait on one; left out, no row says a key awaited. */
+  secrets?: SecretsStanding | undefined;
 };
 
 /**
@@ -107,6 +112,10 @@ export type ListReading = Listing & {
   spendOf: SpendOf;
   spend: Spend;
 };
+
+/** What a step of `run` waits for of its factory's Secrets, where `secrets` says where they stand. */
+const awaitsIn = (run: Run, secrets: SecretsStanding | undefined) =>
+  secrets && ((step: StepSpec) => stepAwaits(run.factory ?? DEFAULT_NAMESPACE, secrets, step));
 
 /**
  * The package's one reading of a run, over one read of each task: what `nemia get runs` and the api's list both answer from.
@@ -159,6 +168,7 @@ export const listReading = Effect.fnUntraced(function* (e: Engine, run: Run, how
     deniedOf: deniedOf(views),
     ...(how.releases === undefined ? {} : { ranOnOf: ranOnOf(views, how.releases) }),
     writerOf: how.programs && writerOfIn(how.programs),
+    awaitsOf: awaitsIn(run, how.secrets),
     waitShownOf,
     dutyWordsOf: (duty) => dutyWords(duty, { run: run.id, ended: false, now, lateMs, programs: how.programs }),
     now,
@@ -199,7 +209,9 @@ export const list = Effect.fn('list')(function* (
   programs?: readonly ProgramStanding[],
 ) {
   const read = standing ?? (yield* standingSnapshot());
+  const secrets = mayAwaitSecret(yield* Effect.orDie(stepsOf(run))) ? yield* secretsStanding(run.factory ?? DEFAULT_NAMESPACE) : undefined;
   return yield* listReading(e, run, {
+    secrets,
     slot,
     git: standingReader(read),
     ...(releases === undefined ? {} : { releases }),

@@ -95,11 +95,13 @@ import {
   type StepTold,
   type Told,
 } from './told.verb.ts';
+import { checksReady } from './secrets-ready.verb.ts';
 import { found, handedRunsFor, inboxViewed, recordNamed, stepNamed, taskToStop, tryTold, unheardFor } from './told.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { setting } from '../config/config.store.ts';
+import { secretEnvOf } from '../secret/reference.ts';
 
 /** A task as the engine is asked to file it (`e.file`). */
 type Spec = Parameters<Engine['file']>[0];
@@ -641,13 +643,17 @@ export const fileChecks = Effect.fn('fileChecks')(function* (f: Filing, names: r
   return checked;
 });
 
+/** Whether a step's checks are the one its `check:` line writes, whose task its record names alone. */
+const isShorthand = (plan: readonly CheckSpec[]) => plan.length === 1 && plan[0]?.name === SHORTHAND_CHECK;
+
 /**
  * File a step's check where the engine does not hold it, on the `check` harness, with the command the run froze and a deadline,
  * and put it on the record: the setup brought the step's worktree to its lockfile first (`depsGiven`), and where that install failed
  * the check runs no command and ends with no verdict (`checkArgv`'s `unprovisioned`).
  * Answers whether it filed a check or changed the step's record: false where every check due waits on a condition not written yet and the
  * record names its tasks already, and where the place did not say what the workspace needs besides itself: no check is then filed or put
- * on the record, since a step's one check on it is never filed again, and the next pass asks again. A check filed is noted to the pass's
+ * on the record, since a step's one check on it is never filed again, and the next pass asks again; and where all it would file waits for a
+ * key of a Secret with no value (`checksReady`), for the same reason. A check filed is noted to the pass's
  * meter by what it belongs to (`noteFiledCheck`), never its run, and records the commit the step's branch was at as the pass read it
  * (`CheckTask.tip`), which a recheck of a blocked step compares against (`blockedRecheck`).
  */
@@ -660,20 +666,21 @@ const fileCheck = Effect.fnUntraced(function* (f: Filing, name: string) {
   const due = record.check
     ? stepChecksDue(run, step, f.reads.phaseOf).file
     : checksDue(plan.map((c) => ({ ...c, standing: 'waiting' as const }))).file;
-  const filing = plan.filter((c) => due.includes(c.name));
+  const asked = plan.filter((c) => due.includes(c.name));
+  const filing = yield* checksReady(f, name, asked);
   const beside = yield* besideChecks(f, name, filing);
   if (!beside) return false;
   let filed = false;
   for (const check of filing) if (yield* fileOneCheck(f, name, check, beside)) filed = true;
+  if (!filed && filing.length < asked.length && record.check === undefined) return false;
   const tasks = Object.fromEntries(plan.map((c) => [c.name, currentCheckTask(run, name, c.name)]));
-  const shorthand = plan.length === 1 && first.name === SHORTHAND_CHECK;
   const tip = record.check?.tip ?? (record.branch ? f.heads?.()?.[record.branch] : undefined);
   const laidAt = record.check?.laidAt;
   const check = {
     taskId: tasks[first.name] ?? checkTaskId(run, name),
     ...(tip ? { tip } : {}),
     ...(laidAt ? { laidAt } : {}),
-    ...(shorthand ? {} : { tasks }),
+    ...(isShorthand(plan) ? {} : { tasks }),
   };
   if (!filed && isDeepStrictEqual(record.check, check)) return false;
   run.steps[name] = { ...record, check };
@@ -728,7 +735,8 @@ const keptChecks = (
 /**
  * File one of a step's checks where the engine does not hold it, as its own task (`currentCheckTask`), its environment naming it
  * (`WF_CHECK`) and carrying a token minted for its task under the step's agent (`stepToken`), so a `nemia` it calls acts as the step's
- * agent while the check runs and is refused once it settles; and mounted what its environment names and what its step was given
+ * agent while the check runs and is refused once it settles, beside its own `env:`, never its step's and never over what Nemia sets, each
+ * key of a Secret by its name alone; and mounted what its environment names and what its step was given
  * (`checkMountsOf`), `beside` being what its workspace needs besides itself. Where a script its line
  * names is not in the step's folders, the line says so when it fails (`lineSaid`). Answers whether it filed one.
  */
@@ -757,6 +765,7 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
     }),
     WF_CHECK: check.name,
   };
+  const named = secretEnvOf(run.factory ?? DEFAULT_NAMESPACE, check.env);
   yield* sessionTokenFor(run, step, taskId, tryOf(run, name));
   const byDefault = yield* setting('checkMemoryRequest');
   yield* asked(
@@ -771,8 +780,8 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
       ...checkRequestOf(step, check, byDefault),
       config: {
         command: checkArgv(yield* lineSaid(run, name, command, folders), firstThing),
-        env,
-        secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
+        env: { ...named.env, ...env },
+        secretEnv: { ...named.secretEnv, [SESSION_TOKEN]: SESSION_SECRET },
         niceness: CHECK_NICENESS,
         mounts: checkMountsOf(run, step, env, { beside }),
       },

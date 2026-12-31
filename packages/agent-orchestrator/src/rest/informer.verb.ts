@@ -60,6 +60,8 @@ import type { Parents } from '../views/views.verb.ts';
 import { evictedBy, informedOf, type Watch } from './rest.ts';
 import { NeedsMemory, needsVersionOf, wallNeedRead } from '../needs/needs.verb.ts';
 import { hasStarted } from '../wait/wait.ts';
+import type { SecretsStanding } from '../secret/index.ts';
+import { secretsStanding } from '../secret/standing.verb.ts';
 
 /**
  * One run's kept value and what it was judged on: the run as it was read, which `judgedOn` compares; whether it was
@@ -80,6 +82,8 @@ type Entry<T> = {
   needs?: number | undefined;
   /** Where its factory's programs stood when it was judged, undefined where it was judged on none, or was at rest: it waits on none. */
   programs: readonly ProgramStanding[] | undefined;
+  /** Where its factory's Secrets stood when it was judged, undefined where it was judged on none, or was at rest: it waits on none. */
+  secrets: SecretsStanding | undefined;
   summary: RunSummary | undefined;
   value: T | undefined;
 };
@@ -202,7 +206,8 @@ export type InformerRead<T> = {
   answered(run: Run, fresh: T, summarize?: (fresh: T) => RunSummary): Effect.Effect<void, Refusal>;
   /**
    * Keep `value` for `run`, judged on its record as read, on the tips of `branches` — the result branches git was asked about for it, and
-   * its base branch with them — as `heads` gives them, and on `programs`, where its factory's programs stood, `atRest` as the judgement
+   * its base branch with them — as `heads` gives them, and on `standing`, where its factory's programs and its Secrets stood, `atRest` as
+   * the judgement
    * says, in the pass now running. Held until `commit`. A run still moving is kept only once a pass has started: kept before, it would be
    * served by nothing. What is not kept takes out what the informer held for the run. A run at rest keeps `summary` and its `value` goes to
    * the whole judgements held beside.
@@ -215,7 +220,7 @@ export type InformerRead<T> = {
     atRest: boolean,
     summary: RunSummary | undefined,
     whole: boolean,
-    programs: readonly ProgramStanding[] | undefined,
+    standing: Pick<Entry<T>, 'programs' | 'secrets'>,
   ): void;
   /**
    * Put what `keep` held into memory: all of it, where nobody read the feed on past this read; otherwise each run no line of whose tasks
@@ -308,7 +313,8 @@ const judgedOn = <T>(entry: Entry<T>, run: Run, stamp: string | undefined, needs
 
 /**
  * What the informer checks before it serves a run from memory, by each watch of `RUN_INPUTS` but `request`: the run's stamp
- * (`stampHeld`), with where the needs' readings that may hold it stood (`needsVersionOf`), the feed (`quiet`), the
+ * (`stampHeld`), with where the needs' readings that may hold it stood (`needsVersionOf`) and its factory's Secrets (`secretsHeld`), the
+ * feed (`quiet`), the
  * tips (`tipsHeld`) and its factory's programs (`programsHeld`). A watch added there fails the typecheck here until the informer checks it.
  */
 const INFORMER_CHECKS = { stamp: 'stampHeld', feed: 'quiet', tips: 'tipsHeld', programs: 'programsHeld' } as const satisfies Record<
@@ -334,7 +340,8 @@ type Served<T> = { readonly kept: Kept<T>; readonly entry: Entry<T> };
 
 /**
  * What `serving` reads an entry against: the feed's quiet, the stamps, the needs' readings, the tips now, where each factory's programs
- * stand (undefined where no entry that could be served was judged on them), and what it served.
+ * stand (undefined where no entry that could be served was judged on them), where the Secrets of each factory such an entry was judged on
+ * stand, and what it served.
  */
 type Standing<T> = {
   fed: boolean;
@@ -342,6 +349,7 @@ type Standing<T> = {
   needsMemo: Parameters<typeof needsVersionOf>[0];
   now: (repo: string) => ReadonlyMap<string, string>;
   programs: ReadonlyMap<string, readonly ProgramStanding[]> | undefined;
+  secrets: ReadonlyMap<string, SecretsStanding>;
   gave: Map<string, Served<T>>;
 };
 
@@ -351,6 +359,10 @@ const inPass = (memo: InformerMemo<unknown>, entry: Entry<unknown>) => entry.pas
 /** Whether the programs `run`'s entry was judged on stand as they stood, or it was judged on none. */
 const programsHeld = (entry: Entry<unknown>, run: Run, programs: Standing<unknown>['programs']) =>
   entry.programs === undefined || isDeepStrictEqual(entry.programs, programs?.get(run.factory ?? DEFAULT_NAMESPACE) ?? []);
+
+/** Whether the Secrets `run`'s entry was judged on stand as they stood, or it was judged on none. */
+const secretsHeld = (entry: Entry<unknown>, run: Run, secrets: Standing<unknown>['secrets']) =>
+  entry.secrets === undefined || isDeepStrictEqual(entry.secrets, secrets.get(run.factory ?? DEFAULT_NAMESPACE));
 
 /**
  * What a read of the informer is served of a run, as `wants` says: the entry where `informedOf` serves it (its summary where the reader
@@ -366,7 +378,9 @@ const serving =
     if (!entry) return undefined;
     const whole = entry.value ?? memo.whole.get(run.id);
     const verdict = informedOf({
-      [INFORMER_CHECKS.stamp]: judgedOn(entry, run, standing.stamps.get(run.id), needsVersionOf(standing.needsMemo, run)),
+      [INFORMER_CHECKS.stamp]:
+        judgedOn(entry, run, standing.stamps.get(run.id), needsVersionOf(standing.needsMemo, run)) &&
+        secretsHeld(entry, run, standing.secrets),
       [INFORMER_CHECKS.feed]: standing.fed,
       [INFORMER_CHECKS.tips]: isDeepStrictEqual(tipsOf(run, Object.keys(entry.tips), standing.now), entry.tips),
       [INFORMER_CHECKS.programs]: programsHeld(entry, run, standing.programs),
@@ -403,7 +417,7 @@ const differs = <T>(was: Kept<T>, fresh: T, summarize: ((fresh: T) => RunSummary
 
 /**
  * What an entry is checked against, read now: the machine's wall and the needs' readings, the engine's feed followed (`followedFeed`), the
- * stamps, and where the programs stand, read only where an entry of the pass now running was judged on them.
+ * stamps, and where the programs and each factory's Secrets stand, read only where an entry of the pass now running was judged on them.
  * @param e The engine the feed and the programs' tasks are read through.
  * @param memo The informer.
  * @param ids The runs the read is about, every run where left out.
@@ -418,7 +432,12 @@ const watched = Effect.fnUntraced(function* (e: Engine, memo: InformerMemo<unkno
   const programs = entries.some((entry) => entry.programs !== undefined && inPass(memo, entry))
     ? yield* programsStanding(e, yield* StoreRoot)
     : undefined;
-  return { fed, stamps, needsMemo, programs };
+  const factories = new Set(
+    entries.filter((entry) => entry.secrets !== undefined && inPass(memo, entry)).map(({ run }) => run.factory ?? DEFAULT_NAMESPACE),
+  );
+  const secrets = new Map<string, SecretsStanding>();
+  for (const factory of factories) secrets.set(factory, yield* secretsStanding(factory));
+  return { fed, stamps, needsMemo, programs, secrets };
 });
 
 /**
@@ -472,7 +491,7 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T>(
         `The informer answered ${run.id} differently from a fresh judgement (WF_VERIFY_REST): something it was judged on is not watched.`,
       );
     }, Effect.provide(context)),
-    keep(run, value, branches, heads, atRest, summary, whole, programs) {
+    keep(run, value, branches, heads, atRest, summary, whole, standing) {
       const stamp = stamps.get(run.id);
       if (!fed || stamp === undefined || (!atRest && memo.pass === undefined)) {
         dropInformed(memo, run.id);
@@ -486,7 +505,8 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T>(
         atRest,
         pass: memo.pass,
         needs,
-        programs: atRest ? undefined : programs,
+        programs: atRest ? undefined : standing.programs,
+        secrets: atRest ? undefined : standing.secrets,
         summary: atRest ? summary : undefined,
         value: atRest && summary !== undefined && !whole ? undefined : value,
       });
@@ -629,7 +649,7 @@ const informed = Effect.fnUntraced(function* <A>(
       resting,
       resting ? summarized(home, run, one.judgement) : undefined,
       keepWhole,
-      one.judgement.programs,
+      one.judgement,
     );
   }
   yield* read.commit();

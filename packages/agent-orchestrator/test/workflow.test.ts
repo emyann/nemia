@@ -353,6 +353,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
       | 'relabel'
       | 'waitsFor'
       | 'checks'
+      | 'env'
       | 'run'
     >,
     string

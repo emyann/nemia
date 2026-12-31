@@ -3,7 +3,7 @@
  * parser gives it, so what `nemia start` kept in `steps.json` is read as it was written.
  */
 import { Schema } from 'effect';
-import { FIELD_SHAPES, GATE_FILE_CHANGES, TRIGGER_RULES } from 'objects';
+import { EnvValue, FIELD_SHAPES, GATE_FILE_CHANGES, TRIGGER_RULES } from 'objects';
 
 /**
  * Shapes a field of a run's frozen output may still hold, retired since the run started and read as the shape that replaced them
@@ -90,6 +90,9 @@ const FrozenView = Schema.Struct({
   spec: Schema.Struct({ root: Schema.String, elements: Schema.Record(Schema.String, Schema.Unknown) }),
 });
 
+/** The variables of a step or of a check: each a plain text, or the key of a Secret it names, as written and never a value. */
+const StepEnv = Schema.Record(Schema.String, EnvValue);
+
 const frozenStepFields = {
   kind: Schema.optionalKey(Schema.Literals(NODE_KINDS)),
   name: Schema.String,
@@ -120,6 +123,7 @@ const frozenStepFields = {
   remote: Schema.optionalKey(Schema.Boolean),
   deadlineSeconds: Schema.optionalKey(Schema.Finite),
   memory: Schema.optionalKey(Schema.String),
+  env: Schema.optionalKey(StepEnv),
   budget: Schema.optionalKey(Schema.Finite),
   check: Schema.optionalKey(Schema.String),
   checks: Schema.optionalKey(
@@ -131,6 +135,7 @@ const frozenStepFields = {
             run: Schema.String,
             after: Schema.Array(Schema.String),
             memoryRequest: Schema.optionalKey(Schema.String),
+            env: Schema.optionalKey(StepEnv),
           }),
           Rest,
         ),

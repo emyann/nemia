@@ -65,6 +65,7 @@ import {
   unfilledRefused,
   workflowRefused,
 } from './refused.ts';
+import { secretsKeptIn } from '../secret/workflow-kept.verb.ts';
 import { startServersHeld } from './servers-held.verb.ts';
 import { NO_ALLOWS, repoAllows, type Allows } from '../trust/allows.verb.ts';
 import {
@@ -115,7 +116,8 @@ const settingsAt = (factory: Factory | undefined) => {
  * against the agent hired, as if its file named it. Refused: first, a workflow the factory has not attached (`unattachedRefusal`), before
  * its folder is read, since a factory offers only its workflows; then every workflow node whose workflow the factory does not offer; then
  * every step left with no agent (`unfilledRefusal`), since a factory's steps are filled by its hires; and a hire into a step whose file
- * names its own agent (`parseWorkflow`). With no factory — the default — every workflow is offered, and a step that names no agent is a
+ * names its own agent (`parseWorkflow`); then a workflow that names a Secret and is kept where a branch may write it (`secretsKeptIn`).
+ * With no factory — the default — every workflow is offered, and a step that names no agent is a
  * plain session, as it always was. In either, last, a step that names an MCP server the factory does not hold (`startServersHeld`).
  *
  * The factory's rules are read here, once, with its hires (`factoryFills`), and handed to every step: the run freezes them with its
@@ -135,13 +137,16 @@ const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places
         details: { kind: 'Workflow', name: workflowName, causes: [{ reason: 'FieldValueInvalid' }] },
       }),
     );
-  if (!factory) return yield* startServersHeld(DEFAULT_NAMESPACE, workflowName, yield* workflows.read(dir, places), call);
+  if (!factory) {
+    const read = yield* secretsKeptIn(undefined, dir, yield* workflows.read(dir, places));
+    return yield* startServersHeld(DEFAULT_NAMESPACE, workflowName, read, call);
+  }
   const workflow = workflowName;
   const unattached = workflowRefused(factory, workflow, call);
   if (unattached) return yield* Effect.fail(unattached);
   const { fills, error } = factoryFills(home, factory, workflow);
   if (error !== null) return yield* Effect.fail(rulesRefused(factory.name, error, call));
-  const steps = yield* workflows.read(dir, places, fills);
+  const steps = yield* secretsKeptIn(factory, dir, yield* workflows.read(dir, places, fills));
   const refused = nodeRefused(factory, workflowName, steps) ?? unfilledRefused(factory.name, workflow, steps);
   if (refused) return yield* Effect.fail(refused);
   return yield* startServersHeld(factory.name, workflow, steps, call);

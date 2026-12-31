@@ -11,7 +11,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { factoryOrNone, FactoryDoor } from '../factory/door/factories.store.ts';
-import { secretsNamed } from '../factory/local-servers/index.ts';
+import { secretsNamed } from '../secret/reference.ts';
 import { type FactoryServer, type NamedServer, namesIn, secretHarnessWords, unheldNamed, unheldWords } from '../factory/servers/index.ts';
 import type { Fills } from '../folder/folder.ts';
 import { frontmatterValues } from '../frontmatter/frontmatter.ts';

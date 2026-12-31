@@ -216,8 +216,9 @@ const isTable = (json: unknown): json is Table =>
   Predicate.isObject(json) && json.kind === 'Table' && Array.isArray(json.rows) && Array.isArray(json.columnDefinitions);
 
 /**
- * The text a `Table` is answered as: its lines as `nemia <verb> -o wide` prints them, what the whole list comes to where it says it, then the token of the next page where there is one;
- * where it has no row, a line saying so and the defaults `tool` sent that `args` did not lift.
+ * The text a `Table` is answered as: its lines as `nemia <verb> -o wide` prints them, what the whole list comes to where
+ * it says it, then the token of the next page where there is one; where it has no row, a line saying so and the defaults `tool` sent that
+ * `args` did not lift.
  */
 const tableText = (tool: CalledTool, table: Table, args: Readonly<Record<string, unknown>>) => {
   const lines = tableLines(table, { wide: true, showLabels: true, columns: [] });
@@ -229,7 +230,12 @@ const tableText = (tool: CalledTool, table: Table, args: Readonly<Record<string,
           `none listed${sent.length > 0 ? `, sent ${sent.map(([k, v]) => `${k}=${v}`).join(' and ')}: give ${sent.map(([k]) => `${k} ""`).join(' and ')} for every item` : ''}`,
         ];
   const { summary, continue: next } = table.metadata;
-  return [...lines, ...none, ...(summary === undefined ? [] : [summary]), ...(next === undefined ? [] : [`more: call again with continue ${next}`])].join('\n');
+  return [
+    ...lines,
+    ...none,
+    ...(summary === undefined ? [] : [summary]),
+    ...(next === undefined ? [] : [`more: call again with continue ${next}`]),
+  ].join('\n');
 };
 
 /** How `tool`'s endpoint is bounded (`objects`' `READS`), where it is a read. */

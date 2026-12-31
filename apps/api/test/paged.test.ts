@@ -200,6 +200,8 @@ const PAGES: Readonly<
   'factoryTemplate.programs': { url: '/api/factories/sdlc/template/programs' },
   'catalogs.listAll': { url: '/api/catalogs' },
   'subscriptions.listAll': { url: '/api/subscriptions', planted: SUBSCRIPTIONS },
+  'products.listAll': { url: '/api/products' },
+  'products.list': { url: '/api/namespaces/default/products' },
   'ungrantedcalls.listAll': { url: '/api/ungrantedcalls' },
   'ungrantedcalls.list': { url: '/api/namespaces/default/ungrantedcalls' },
   'users.listAll': { url: '/api/users' },

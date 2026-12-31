@@ -693,10 +693,14 @@ const notWatched = (path: string) =>
  * that resumes counts what it missed by it.
  * Given `named`, a change is read by the names it says, never the list whole.
  * @param list The list's handler, which answers a request that is no watch and gives each read of one.
- * @param of The kind of the list's objects, whether the list answers a `Table`, whether it can be watched at all, and `follow` or `named` where the list has one.
+ * @param of The kind of the list's objects, whether the list answers a `Table`, whether it can be watched at all, and
+ *   `follow` or `named` where the list has one.
  */
 export const watchable =
-  (list: Listed, of: { readonly kind: string; readonly table: boolean; readonly watched: boolean; readonly follow?: Follow; readonly named?: NamedList }) =>
+  (
+    list: Listed,
+    of: { readonly kind: string; readonly table: boolean; readonly watched: boolean; readonly follow?: Follow; readonly named?: NamedList },
+  ) =>
   async (c: RequestContext<ApiEnv>) => {
     const asked = c.req.query('watch');
     if (asked === undefined || asked === 'false') return list(c);

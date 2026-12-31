@@ -13,7 +13,15 @@ import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { RoleDoor, StoreRoot } from 'agent-orchestrator';
 import { keepSteps, plantFactory, plantRun, plantRunStatus, RunId, runDoorAt, testPlace } from 'agent-orchestrator/testing';
-import { type AuditEventList, type Product, type ProductList, type Run, type SelfSubjectAccessReview, type Table, TABLE_ACCEPT } from 'objects';
+import {
+  type AuditEventList,
+  type Product,
+  type ProductList,
+  type Run,
+  type SelfSubjectAccessReview,
+  type Table,
+  TABLE_ACCEPT,
+} from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
@@ -44,7 +52,11 @@ const read = async <T>(url: string, headers?: Readonly<Record<string, string>>) 
 };
 
 /** A run of `factory` whose step `write` signed off and left `files`, listed; over unless `open`. */
-const left = async (id: string, files: Readonly<Record<string, string>>, { factory, open = false }: { factory?: string; open?: boolean } = {}) => {
+const left = async (
+  id: string,
+  files: Readonly<Record<string, string>>,
+  { factory, open = false }: { factory?: string; open?: boolean } = {},
+) => {
   Effect.runSync(engineFor(standIn()).file({ id: `${id}-write`, brief: 'Write it.', cwd: root, harness: 'codex' }));
   standIn().settle(`${id}-write`, 'succeeded', {
     startedAt: AT,
@@ -76,9 +88,7 @@ const left = async (id: string, files: Readonly<Record<string, string>>, { facto
   const { metadata, spec, status } = run;
   plantRunStatus(root, id, JSON.stringify({ metadata, spec, status: { ...status, state: open ? 'waiting' : 'finished' } }));
   if (!open)
-    await runDoorAt(root, ({ runs }) =>
-      Effect.flatMap(runs.stamps(), (stamps) => runs.close(RunId.read(id), stamps.get(id) ?? '')),
-    );
+    await runDoorAt(root, ({ runs }) => Effect.flatMap(runs.stamps(), (stamps) => runs.close(RunId.read(id), stamps.get(id) ?? '')));
   return folder;
 };
 
@@ -118,7 +128,8 @@ test('REFUSED 400: a watch of a list that takes none, which discovery does not o
     assert.deepEqual(causeOf(await res.json()), { reason: 'FieldValueNotSupported', field: 'query.watch' });
   }
   const { resources } = await read<{ resources: { name: string; verbs: string[] }[] }>('/api');
-  assert.deepEqual(resources.find((one) => one.name === 'products')?.verbs.toSorted(), ['delete', 'get', 'list']);
+  const { verbs = [] } = resources.find((one) => one.name === 'products') ?? {};
+  assert.deepEqual([...verbs].sort(), ['delete', 'get', 'list']);
 });
 
 test('its bytes are served under its own name, and are gone for good once it is removed, which the list then says', async () => {
@@ -148,7 +159,9 @@ test('REFUSED 409: a file of a run in play stays, whoever asks', async () => {
   const folder = await left('p-play', { 'a.md': 'one' }, { open: true });
   const res = await send('DELETE', addressOf(await product('p-play', 'a.md')));
   assert.equal(res.status, 409, await res.clone().text());
-  assert.ok(((await res.json()) as { message: string }).message.includes('nemia cancel p-play'));
+  const { details } = (await res.json()) as { details: { kind: string; name: string; remedies: { acts?: { line: string }[] }[] } };
+  assert.deepEqual([details.kind, details.name], ['Run', 'p-play']);
+  assert.ok(details.remedies.some((r) => r.acts?.some((act) => act.line === 'nemia cancel p-play')));
   assert.ok(fs.existsSync(path.join(folder, 'a.md')));
 });
 

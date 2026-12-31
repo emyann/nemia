@@ -95,7 +95,7 @@ export const reviewedCallOf = (
   const read = grantRequestOf(found.endpoint, params, asked.verb === 'watch' ? { watch: true } : {}, runFactory);
   if (read === undefined) return undefined;
   return {
-    request: read.request satisfies GrantRequest as GrantRequest,
+    request: read.request satisfies GrantRequest,
     held: callKept(found.endpoint, { method: found.method }),
     everywhere: found.takes.includes('namespace') && read.request.factory === null,
   };

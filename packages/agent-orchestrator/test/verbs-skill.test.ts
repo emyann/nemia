@@ -90,6 +90,7 @@ test('the verbs the api serves beside the table are said once, each with its cla
       ['explain', 'read'],
       ['record', 'read'],
       ['step', 'read'],
+      ['download', 'read'],
       ['repo files', 'read'],
       ['repo lines', 'read'],
       ['repo search', 'read'],

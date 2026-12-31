@@ -197,9 +197,14 @@ describe('a read of the runs searches by a key', () => {
       const next = first.metadata.continue;
       for (const query of [ask, ...(next === undefined ? [] : [{ ...ask, continue: next }])])
         for (const plan of await plansOf(ks, 'product_folders AS f', () => runtime.runPromise(productsListed(factory, query)))) {
-          const [folders = '', products] = plan.replace(fieldSelector === 'spec.run=r-9' ? '; USE TEMP B-TREE FOR ORDER BY' : '', '').split(/; (.*)/);
+          const [folders = '', products] = plan
+            .replace(fieldSelector === 'spec.run=r-9' ? '; USE TEMP B-TREE FOR ORDER BY' : '', '')
+            .split(/; (.*)/);
           assert.match(folders, new RegExp(`^(SCAN f$|SEARCH f USING (COVERING )?${index} )`));
-          assert.ok(folders !== 'SCAN f' || (index === 'INTEGER PRIMARY KEY' && next === undefined) || query === ask, 'the first page alone starts at the newest');
+          assert.ok(
+            folders !== 'SCAN f' || (index === 'INTEGER PRIMARY KEY' && next === undefined) || query === ask,
+            'the first page alone starts at the newest',
+          );
           assert.ok(products === undefined || products === 'SEARCH p USING PRIMARY KEY (folder=?)', plan);
         }
     }

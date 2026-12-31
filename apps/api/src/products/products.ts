@@ -22,7 +22,7 @@ const without = ({ metadata: { name }, spec }: Product, said: 'removed' | 'lost'
       details: { kind: 'Product', name },
       message: `${name} cannot be read as a file: a link or a folder stands at ${spec.path}. ${where}.`,
     });
-  const why = said === 'removed' ? 'was removed' : "is lost: its bytes are no longer in the store, and Nemia did not remove them";
+  const why = said === 'removed' ? 'was removed' : 'is lost: its bytes are no longer in the store, and Nemia did not remove them';
   return new Gone({ message: `${name} ${why}. ${where}.`, details: { state: said } });
 };
 

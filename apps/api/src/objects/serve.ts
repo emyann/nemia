@@ -46,7 +46,7 @@ import {
 import { agentsHandlers } from '../agents/index.ts';
 import { skillsHandlers } from '../skills/index.ts';
 import { workflowsHandlers } from '../workflows/index.ts';
-import { productsHandlers } from '../products/index.ts';
+import { productsHandlers } from '../products/products.ts';
 import { proposalsHandlers } from '../proposals/proposals.ts';
 import { catalogsHandlers } from '../catalogs/handlers.ts';
 import {

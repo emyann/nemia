@@ -258,6 +258,21 @@ const REFUSALS: readonly Refusal[] = [
     names: ['TOKEN'],
   },
   {
+    name: 'mcpRefuses: secretHeaders that is no map of names',
+    refused: () => refusesOne({ ...REMOTE, secretHeaders: ['Authorization'] }),
+    names: ['secretHeaders'],
+  },
+  {
+    name: 'mcpRefuses: a header of secretHeaders that names no secret',
+    refused: () => refusesOne({ ...REMOTE, secretHeaders: { Authorization: '' } }),
+    names: ['secretHeaders.Authorization'],
+  },
+  {
+    name: 'mcpRefuses: a header given both as text and from a secret, whatever its case',
+    refused: () => refusesOne({ ...REMOTE, headers: { 'x-team': 'plain' }, secretHeaders: { 'X-Team': 'a-secret' } }),
+    names: ['x-team'],
+  },
+  {
     name: 'mcpRefuses: oauth that names no client',
     refused: () => refusesOne({ ...REMOTE, oauth: { callbackPort: 8791 } }),
     names: ['names no client', 'Set `clientId`'],

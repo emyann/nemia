@@ -272,7 +272,7 @@
     },
     {
       "term": "McpServer",
-      "meaning": "an MCP server a factory records, served as an object in the factory's namespace: its spec a remote one's transport, url, masked headers and OAuth client, or a local one's package, program, arguments and environment, its status the state its harness reports now or where a local one's install stands, and, on a server the factory added from the library rather than recorded, where the library keeps it (`status.origin`); a builtin server Nemia offers is served at `/api/mcpservers` with its spec alone and no namespace (`McpServer`, `packages/objects/src/mcp-server.ts`).",
+      "meaning": "an MCP server a factory records, served as an object in the factory's namespace: its spec a remote one's transport, url, headers (each plain text, or a key of a Secret) and OAuth client, or a local one's package, program, arguments and environment, its status the state its harness reports now or where a local one's install stands, and, on a server the factory added from the library rather than recorded, where the library keeps it (`status.origin`); a builtin server Nemia offers is served at `/api/mcpservers` with its spec alone and no namespace (`McpServer`, `packages/objects/src/mcp-server.ts`).",
       "type": "McpServer"
     },
     {
@@ -307,10 +307,6 @@
     {
       "term": "lastTransitionTime",
       "meaning": "when a Factory's condition last changed its status, `True` to `False` or back, in the condition: a pass that writes the same status keeps it, and a condition written before it was kept has none (`FactoryCondition`, `packages/objects/src/factory.ts`)."
-    },
-    {
-      "term": "Header mask",
-      "meaning": "what an McpServer's header value is served as, `********`, never a value a header is sent with: sent back on a write, it keeps the value the server holds, and for a header the server does not hold it is refused (`HEADER_MASK`, `packages/objects/src/words.ts`)."
     },
     {
       "term": "Fill origin",

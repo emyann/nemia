@@ -473,7 +473,8 @@ type RunnersGiven = {
 /**
  * Each configured harness as the seam's value, by name: composed into one `Runner`, and asked directly for a task's logs. With
  * `telemetry`, each spawn is told where to export (`telemetered`), before its secrets are given (`secreted`), which may keep its tools'
- * details back.
+ * details back; and its secrets are given before its servers' tokens are looked for (`tokened`), since a token is held under its server's
+ * headers and one of them may be a secret.
  * @param harnesses The engine's harnesses, each by its name.
  * @param given What every runner is made with: the store's root, the credentials, the telemetry and where programs are found.
  */
@@ -483,9 +484,8 @@ export const runnersOf = (harnesses: Record<string, HarnessConfig>, given: Runne
   return Object.fromEntries(
     Object.entries(harnesses).map(([name, h]) => {
       const ops = runnerOf(name, h, given, isSpec(h) && h.privileged ? host : backend);
-      const handed = secreted(ops, given.secrets);
-      const told = given.telemetry ? telemetered(handed, given.telemetry) : handed;
-      return [name, tokened(told, given.root)] satisfies [string, RunnerOps];
+      const handed = secreted(tokened(ops, given.root), given.secrets);
+      return [name, given.telemetry ? telemetered(handed, given.telemetry) : handed] satisfies [string, RunnerOps];
     }),
   ) satisfies Record<string, RunnerOps>;
 };

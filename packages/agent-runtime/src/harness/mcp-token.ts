@@ -29,7 +29,8 @@ import { alive, processStart } from '../process/alive.ts';
 import type { LockHolder, RefreshLockOf } from '../../contracts/mcp-token.contract.ts';
 import { handedFileOf, readHanded, type HandedToken } from './mcp-handed.ts';
 import { refreshOnce, tokenDueOf, type TokenGrant } from './mcp-device.ts';
-import { mcpServerOf } from './mcp.ts';
+import { givesAuthorization, mcpServerOf } from './mcp.ts';
+import { serversGiven } from './secret-env.ts';
 import type { RemoteMcpServer, RunnerOps, SpawnRequest } from './seam.ts';
 
 /** How long before its expiry a held token counts as due, so a session is never handed one that lapses as it starts. */
@@ -363,10 +364,14 @@ export const tokenLeftMs = (file: string, now: number) => {
 /** The least a refresh request is given, in milliseconds: less is a refresh that cannot answer, and the token is handed as read. */
 const MIN_REFRESH_MS = 1000;
 
-/** The recorded remote servers of a task's `mcp`, by name: those with a `url`. */
+/** The remote servers of `mcp` a token may be held for, by name: those with a `url` and no `Authorization` header of their own. */
 const remotesOf = (mcp: Record<string, unknown> | undefined) =>
   Object.entries(mcp ?? {}).flatMap(([name, server]) =>
-    typeof server === 'object' && server !== null && 'url' in server && typeof server.url === 'string'
+    typeof server === 'object' &&
+    server !== null &&
+    'url' in server &&
+    typeof server.url === 'string' &&
+    !givesAuthorization(server as RemoteMcpServer)
       ? [[name, server as RemoteMcpServer] as const]
       : [],
   );
@@ -374,7 +379,8 @@ const remotesOf = (mcp: Record<string, unknown> | undefined) =>
 /**
  * The record of each remote server of `mcp`, by name, whether or not a token is held in it.
  * @param root The engine's store root, where the tokens are held.
- * @param mcp A task's servers by name, local and remote; a server with no `url` is left out.
+ * @param mcp A task's servers by name, local and remote, their secrets given: a server with no `url`, or with an `Authorization` header of
+ *   its own, is left out.
  */
 export const tokenRecordsOf = (root: string, mcp: Record<string, unknown> | undefined) =>
   remotesOf(mcp).map(([name, server]) => [name, tokenFileOf(root, name, server)] as const);
@@ -395,13 +401,14 @@ export const tokensGiven = async (root: string, mcp: Record<string, unknown> | u
 
 /**
  * `r` handed the token files of its remote servers as they are now (`tokensGiven`), in place of any it carried: a request kept in a run
- * file names those of when it was written.
+ * file names those of when it was written. A token is found by its server's headers, so the request's secrets are given first
+ * (`secretsGiven`).
  * @param root The engine's store root, where the tokens are held.
  * @param r What a harness is asked to start.
  */
 export const withTokensGiven = async (root: string, r: SpawnRequest) => {
   const { mcpTokenFiles: _, ...rest } = r;
-  const mcpTokenFiles = await tokensGiven(root, r.config?.mcp);
+  const mcpTokenFiles = await tokensGiven(root, serversGiven(r));
   return { ...rest, ...(mcpTokenFiles === undefined ? {} : { mcpTokenFiles }) } satisfies SpawnRequest;
 };
 

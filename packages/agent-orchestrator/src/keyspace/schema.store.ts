@@ -24,9 +24,14 @@
  * `0027_products` adds the files folders of runs' steps and a row for each file in them, with no row until the daemon lists one.
  * `0028_product_base` keeps on a file's row whether the run's base holds the same bytes at its path, and at which commit; none is known
  * yet.
+ * `0031_headers_moved` takes the headers of MCP servers out of the rows and into Secrets, and adds the rebuild the file is owed for it
+ * (`headers-moved.store.ts`).
+ * `0032_deletions` marks a folder of kept files whose run was deleted, and adds the table of the deletes of factories.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
+import { deletions } from './deletions.store.ts';
+import { headersMoved } from './headers-moved.store.ts';
 import { pastPrefix } from './keyspace.ts';
 
 /** The oldest migration a file may stop at and still be opened: the baseline's id. Below it, the file is refused `older`. */
@@ -924,27 +929,6 @@ const runFolders = Effect.gen(function* () {
   yield* sql`UPDATE runs SET products_seen = 0`;
 });
 
-/**
- * What a delete leaves and what is left of one: a files folder whose run was deleted and its files kept (`run_gone`), and the factory its
- * run was of where that was deleted since (`former_factory`), each found by an index of its own; and the deletes of factories
- * (`factory_deletions`), a row for each name, its `state` beside its record. Written by `src/store-files/products.store.ts` and
- * `src/factory/deletion/deletion.store.ts`. A folder of before is of a run that is there.
- */
-const deletions = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`ALTER TABLE product_folders ADD COLUMN run_gone INTEGER NOT NULL DEFAULT 0`;
-  yield* sql`ALTER TABLE product_folders ADD COLUMN former_factory TEXT`;
-  yield* sql`CREATE INDEX product_folders_gone_index ON product_folders (factory) WHERE run_gone = 1`;
-  yield* sql`CREATE INDEX product_folders_former_index ON product_folders (former_factory) WHERE former_factory IS NOT NULL`;
-  yield* sql`CREATE TABLE factory_deletions
-(
-	namespace TEXT NOT NULL, name TEXT NOT NULL,
-	revision INTEGER NOT NULL, created_revision INTEGER NOT NULL,
-	state TEXT NOT NULL, doc TEXT NOT NULL,
-	PRIMARY KEY (namespace, name)
-)`;
-});
-
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -965,7 +949,8 @@ export const KEYSPACE_MIGRATIONS = {
   '0028_product_base': productBase,
   '0029_product_list': productList,
   '0030_run_folders': runFolders,
-  '0031_deletions': deletions,
+  '0031_headers_moved': headersMoved,
+  '0032_deletions': deletions,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

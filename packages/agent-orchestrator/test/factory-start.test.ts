@@ -658,11 +658,11 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       dropFactory(ROOT, 'default');
     },
   );
-  /** The factory `name` deleted, its runs cancelled first: asked, its runs' tasks stopped and the runs judged over, then carried out. */
-  const removedCancelling = async (name: string) => {
-    const typed = ['factory', 'rm', name, '--cancel-runs'];
+  const removedCancelling = async (rm: string[]) => {
+    const typed = [...rm, '--cancel-runs'];
     await typedFrom(ROOT, typed);
-    for (const id of stage.board().stopped) stage.board().settle(id, 'stopped');
+    const { stopped, tasks, settle } = stage.board();
+    for (const id of stopped.filter((task) => tasks.has(task))) settle(id, 'stopped');
     await stage.runWith(stage.board().e, Effect.flatMap(EngineService, runStatusesPassed));
     await typedFrom(ROOT, typed);
   };
@@ -671,14 +671,15 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
     setInstructionAt(ROOT, { factory: 'pipao', at: { store: true } });
     writeInstructionText(ROOT, 'pipao', 'Ship small.');
     const mono = factoryText(ROOT, 'mono');
-    await refusedBy(() => typedFrom(ROOT, ['factory', 'rm', 'pipao']), 'Conflict', { kind: 'Factory', reason: 'InFlight' });
-    await removedCancelling('pipao');
+    const rm = ['factory', 'rm', 'pipao'];
+    await refusedBy(() => typedFrom(ROOT, rm), 'Conflict', { kind: 'Factory', reason: 'InFlight' });
+    await removedCancelling(rm);
     assert.deepEqual([fs.existsSync(rules), fs.existsSync(path.join(FACTORIES, 'pipao'))], [false, false]);
     assert.deepEqual(factoryFiles(), ['mono']);
     assert.deepEqual(factoryText(ROOT, 'mono'), mono);
     plantFactory(ROOT, 'torn', '{');
     await typedFrom(ROOT, ['factory', 'rm', 'torn']);
-    await removedCancelling('mono');
+    await removedCancelling(['factory', 'rm', 'mono']);
     assert.deepEqual(factoryFiles(), []);
   });
   s.test('REFUSED: an rm of a name with no factory touches no folder of that name', async () => {

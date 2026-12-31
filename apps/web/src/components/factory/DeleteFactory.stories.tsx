@@ -22,7 +22,7 @@ const api = (open: Parameters<typeof listOf>[0] = []) => [
   http.get('/api/factories/:name/deletion', () => HttpResponse.json(REMOVING)),
   http.delete('/api/factories/:name', ({ request }) => {
     sent.push(new URL(request.url).searchParams.toString());
-    return HttpResponse.json(REMOVING, { status: 202 });
+    return HttpResponse.json(REMOVING);
   }),
   storageAnswer,
 ];

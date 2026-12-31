@@ -30,7 +30,6 @@ export {
   FILL_ORIGINS,
   GATE_BUDGETS_FROM,
   type GateBudgetsFrom,
-  HEADER_MASK,
   HANDED_HOW,
   type HandedHow,
   PART_STANDINGS,

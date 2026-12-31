@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page, Request, Response, Route } from 'playwright';
-import { HEADER_MASK, type McpServerList } from 'objects';
+import type { McpServerList } from 'objects';
 import { harnessFolder, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { FACTORIES } from '../seed.ts';
@@ -23,7 +23,7 @@ const RECORDED = {
 };
 
 /** The server the page records through the form, and takes off again. */
-const ADDED = { name: 'linear', url: 'https://mcp.linear.app/mcp', header: 'X-Team=nemia' };
+const ADDED = { name: 'linear', url: 'https://mcp.linear.app/mcp', header: 'X-Team=nemia', secret: { name: 'linear', key: 'token' } };
 
 /**
  * The five words a harness has for a server's state, as the runtime carries them (`MCP_STATES`), and the board's word for none read.
@@ -112,10 +112,9 @@ async function expectRows(section: Locator, states: States) {
   const row = section.locator('[data-factory-server="github"]');
   await expectVisible(row.getByText(RECORDED.github.url, { exact: false }), "a row shows the server's address");
   await expectVisible(
-    row.locator('[data-server-headers]', { hasText: `X-MCP-Toolsets: ${HEADER_MASK}` }),
-    'and the headers it is reached with, each value masked',
+    row.locator('[data-server-headers]', { hasText: `X-MCP-Toolsets: ${RECORDED.github.headers['X-MCP-Toolsets']}` }),
+    'and the headers it is reached with',
   );
-  await expectCount(row.getByText(RECORDED.github.headers['X-MCP-Toolsets'], { exact: false }), 0, "a header's value is never shown");
   await expectVisible(row.locator('[data-server-oauth]', { hasText: 'Iv23li-e2e' }), 'and the client it signs in as');
   for (const name of ['github', 'docs']) {
     const state = states.get(name);
@@ -178,17 +177,32 @@ async function checkAgain(page: Page, section: Locator) {
   await expectRows(section, states);
 }
 
-/** The form records a remote server, which the store's record holds and the list draws; Remove takes it off again. */
+/**
+ * The form records a remote server, a header of it naming a key of a Secret that has no value yet, which the store's record holds and the
+ * list draws; Remove takes it off again.
+ */
 async function recordAndRemove(page: Page, section: Locator) {
   await section.getByRole('textbox', { name: 'Name' }).fill(ADDED.name);
   await section.getByRole('textbox', { name: 'Address' }).fill(ADDED.url);
   await section.getByRole('textbox', { name: 'Headers' }).fill(ADDED.header);
+  await section.getByRole('button', { name: 'Add header', exact: true }).click();
+  await section.getByRole('textbox', { name: 'Header', exact: true }).fill('Authorization');
+  await section.getByRole('textbox', { name: 'Secret', exact: true }).fill(ADDED.secret.name);
+  await section.getByRole('textbox', { name: 'Key', exact: true }).fill(ADDED.secret.key);
   await wrote(page, section, 'Record', 'PUT');
   const held = recorded()[ADDED.name];
-  if (held?.url !== ADDED.url || held.headers?.['X-Team'] !== 'nemia')
+  if (held?.url !== ADDED.url || held.headers?.['X-Team'] !== 'nemia' || typeof held.headers.Authorization !== 'object')
     throw new Refused(`recorded, the server is the factory's record — it holds ${JSON.stringify(held)}`);
   await expectVisible(section.locator('[data-servers-done]', { hasText: 'Recorded' }), 'the page says what a run does with it now');
   await expectVisible(section.locator(`[data-factory-server="${ADDED.name}"]`), 'and the server is a row of the list');
+  await expectVisible(
+    section.locator(`[data-factory-server="${ADDED.name}"] [data-server-headers]`, { hasText: 'Authorization from linear/token' }),
+    'its header says the key it is read from',
+  );
+  await expectVisible(
+    section.locator(`[data-factory-server="${ADDED.name}"] [data-server-awaits]`),
+    'and the key is awaited until it is set',
+  );
   await settled(page);
   await photograph(page, path.join(OUT, `factory-servers-recorded-${await themeOf(page)}.png`), { fullPage: true });
   const row = section.locator(`[data-factory-server="${ADDED.name}"]`);
@@ -201,18 +215,17 @@ async function recordAndRemove(page: Page, section: Locator) {
 }
 
 /**
- * A recorded server loaded back into the form carries each header as the mask it was read with, and Record sends it back unchanged:
- * the store's record keeps the value it held, never the mask.
+ * A recorded server loaded back into the form carries each header as it is recorded, and Record sends it back unchanged.
  */
-async function keepsTheMask(page: Page, section: Locator) {
+async function keepsTheHeader(page: Page, section: Locator) {
   await section.locator('[data-server-recorded]').getByRole('button', { name: 'github', exact: true }).click();
   const header = await section.getByRole('textbox', { name: 'Headers' }).inputValue();
-  if (header !== `X-MCP-Toolsets=${HEADER_MASK}`)
-    throw new Refused(`the form holds the header as the mask — it holds ${JSON.stringify(header)}`);
+  if (header !== `X-MCP-Toolsets=${RECORDED.github.headers['X-MCP-Toolsets']}`)
+    throw new Refused(`the form holds the header recorded — it holds ${JSON.stringify(header)}`);
   await wrote(page, section, 'Record', 'PUT');
   const held = recorded().github?.headers?.['X-MCP-Toolsets'];
   if (held !== RECORDED.github.headers['X-MCP-Toolsets'])
-    throw new Refused(`the mask sent back keeps the value recorded — the record holds ${JSON.stringify(held)}`);
+    throw new Refused(`the header sent back is the one recorded — the record holds ${JSON.stringify(held)}`);
 }
 
 /** What a person pastes back on the paste page: the address the browser was sent to, with a code and a state, and one that is not it. */
@@ -434,16 +447,15 @@ export default {
    * addresses, so which word comes back is the network's and the harness's, and what the page is about is that the board carries it.
    * The section says the servers are handed to the steps whose agent names one, and that the state
    * is read on load and on a press alone, which Check again then does. The form records a remote server, which lands in the store's
-   * record and in the list, and Remove takes it off again; a header's value is shown as the mask, and a recorded server loaded back
-   * into the form and recorded again keeps the value the record holds. A sign-in waiting is completed by pasting back the address the
-   * browser was sent to, and a paste the api refuses is said in the panel (`pastesBack`);
-   * a sign-in by a code is drawn again on a reload, and cancelled (`reloadsACode`); a page opened on a signed-in server reads the
-   * states once (`opensSignedIn`). A sign-in's press reads none, and its completion or a sign-out reads
-   * them once.
-   * The record is taken back whatever happens.
+   * record and in the list, and Remove takes it off again; a header given from a Secret says the key it is read from, and a
+   * recorded server loaded back into the form and recorded again is as it was. A sign-in waiting is completed by pasting back the address
+   * the browser was sent to, and a paste the api refuses is said in the panel (`pastesBack`); a sign-in by a code is drawn again on a
+   * reload, and cancelled (`reloadsACode`); a page opened on a signed-in server reads the states once (`opensSignedIn`). A sign-in's press
+   * reads none, and its completion or a sign-out reads them once. The record is taken back whatever happens.
    *
-   * What the api refuses of a record — an `Authorization` header, a local server — is proven in its own tests of the McpServer's
-   * write, each answered 422 by name, and not driven through the board, since the e2e's watch counts every 4xx against a page and a
+   * What the api refuses of a record — an `Authorization` header in plain text, a local server — is proven in its own tests of the
+   * McpServer's write, each answered 422 by name, and not driven through the board, since the e2e's watch counts every 4xx against a page
+   * and a
    * `PageSpec` has no way to expect one (`checks.ts`, `visit.ts`): the rule `350-lift.ts` states. What a refusal
    * looks like drawn is the `ServerForm` stories' business, as the chips' colours are `ServerStanding`'s.
    */
@@ -466,7 +478,7 @@ export default {
       await settled(page);
       await photograph(page, path.join(OUT, `factory-servers-listed-${await themeOf(page)}.png`), { fullPage: true });
       await recordAndRemove(page, section);
-      await keepsTheMask(page, section);
+      await keepsTheHeader(page, section);
       await pastesBack(page);
       await reloadsACode(page);
       await opensSignedIn(page);

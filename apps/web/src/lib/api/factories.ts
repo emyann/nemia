@@ -3,7 +3,7 @@
  * the lines a person types for it (`/api/factorycommands`, every factory's in one read), and made the board's view of it in one place
  * (`factoryViewOf`). A factory's rules, what every agent hired into it is told, and its instruction, Nemia's, which no step
  * is told, are its sub-resources; its hires are `Hire` objects named `<workflow>.<step>`; its MCP servers are `McpServer` objects,
- * their headers served masked, beside Nemia's builtin ones.
+ * beside Nemia's builtin ones.
  */
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { Schema } from 'effect';
@@ -562,7 +562,7 @@ export const hireAgent = (name: string, step: string, agent: string) => hires.pu
  */
 export const fireAgent = (name: string, step: string) => hires.delete(name, hireNamed(step));
 
-/** What an MCP server is, by its name: remote, by its `url`, each header's value served as the mask, or local, by its `package`. */
+/** What an MCP server is, by its name: remote, by its `url`, each header plain or naming a key of a Secret, or local, by its `package`. */
 export type BuiltinServer = { name: string } & McpServer['spec'];
 
 /**
@@ -626,10 +626,9 @@ export const factoryServersQuery = (name: string) =>
   });
 
 /**
- * Record `server` for the factory `name`, a second of one name replacing the first; a header sent as the mask it was read with keeps
- * the value stored. Rejects with a `WriteRefusal` in the package's words: no such factory (404), a name that is no factory's or no
- * server's (400), and a server it refuses (422) — a package at no exact version, an `Authorization` header, a `url` that is no address,
- * a transport the harness loads nothing from, a mask sent for a header it does not store.
+ * Record `server` for the factory `name`, a second of one name replacing the first. Rejects with a `WriteRefusal` in the package's words:
+ * no such factory (404), a name that is no factory's or no server's (400), and a server it refuses (422) — a package at no exact version,
+ * an `Authorization` header in plain text, a `url` that is no address, a transport the harness loads nothing from.
  * @param name The factory's name.
  * @param server The server's name.
  * @param body What is recorded of it: a remote one's transport, address, headers and OAuth client, or a local one's package, program,

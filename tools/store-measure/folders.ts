@@ -99,7 +99,9 @@ export function foldersArgsOf(args: readonly string[]) {
 async function storeAt(root: string, from: string | undefined) {
   const wf = path.join(root, 'wf');
   if (from === undefined) {
-    await seeded({ out: root, finished: SEED_RUNS, open: 0, batch: SEED_RUNS, rounds: 0 }, (line) => process.stderr.write(`${line}\n`));
+    await seeded({ out: root, finished: SEED_RUNS, open: 0, batch: SEED_RUNS, rounds: 0, headers: 0 }, (line) =>
+      process.stderr.write(`${line}\n`),
+    );
     for (let run = 1; run <= SEED_RUNS; run++)
       for (const step of ['plan', 'make']) {
         const folder = path.join(wf, 'runs', finishedId(run), 'work', step, 'deep');

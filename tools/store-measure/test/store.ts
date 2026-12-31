@@ -11,6 +11,7 @@ export {
   createFactoryAt,
   diskOnce,
   freshDiskMemory,
+  journalsPackedAt,
   journalsOfPack,
   keepSteps,
   packBytesOf,

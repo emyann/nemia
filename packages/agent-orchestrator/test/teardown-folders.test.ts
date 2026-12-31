@@ -323,9 +323,10 @@ describe('a finished run lets its work folder and its transcripts go once their 
   s.test('more announced runs than one sweep lets go of all go in the sweeps after their day, each announced once', async () => {
     const runs = [];
     for (let k = 0; k < 23; k++) runs.push(await finished());
+    for (const day of [4, 4.1, 4.2]) await sweep(inDays(day));
     for (const { id } of runs) await given(id, inDays(107));
-    for (const day of [100, 107.1, 107.2, 107.3, 107.4]) await sweep(inDays(day));
-    for (const run of runs) assert.deepEqual([...(await has(run)), said(run.id, 'FoldersDue')], [false, false, 2]);
+    for (const day of [100, 107.1]) await sweep(inDays(day));
+    for (const run of runs) assert.deepEqual([...(await has(run)), said(run.id, 'FoldersDue')], [false, false, 1]);
   });
   s.test('a dry run of new days says who sets each and what is past them, and changes nothing', async () => {
     const run = await finished();

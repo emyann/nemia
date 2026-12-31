@@ -251,8 +251,8 @@ const accessRecords = ({ home, open, recordOf }: Context) =>
   }) satisfies FactoryLayer['access'];
 
 /**
- * The days of the door as records: a write of none holds no record, and one that changes them counts the generation, as the access does, and
- * makes the factory's ended runs due for a look, so new days never stand with no run woken.
+ * The days of the door as records: a write of none holds no record, and one that changes them counts the generation, as the access does,
+ * and makes the factory's ended runs due for a look, so new days never stand with no run woken.
  */
 const retentionRecords = ({ home, open, recordOf }: Context) =>
   ({

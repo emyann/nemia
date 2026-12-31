@@ -34,7 +34,7 @@ export const dutySaid: DutySaidOf = (facts) => {
   return { how: facts.reason === 'Failed' ? 'failed' : 'asked', skip: false };
 };
 
-/** One row of what a run owes: the worktree or the work folder, or a duty of its setup or its teardown. */
+/** One row of what a run owes: the worktree or the work folder, its sessions' transcripts, or a duty of its setup or its teardown. */
 export type OwesRow = {
   /** What tells the row from another, and one asking of a duty from the next. */
   readonly key: string;
@@ -43,7 +43,7 @@ export type OwesRow = {
   readonly program: string | null;
   readonly word: string;
   readonly hue: Hue;
-  /** When the worktree or the work folder goes, an ISO 8601 time; null for any other row. */
+  /** When the worktree, the work folder or the transcripts go, an ISO 8601 time; null for any other row. */
   readonly goes: string | null;
   /** What stands under the row: the api's sentence of it, or, of a late duty that failed, the words of that answer; null for neither. */
   readonly message: string | null;
@@ -73,8 +73,28 @@ const dutyRow = (duty: SetupDuty | TeardownDuty, phase: 'setup' | 'teardown', en
 };
 
 /**
+ * The duty of the transcripts of an ended run's sessions, which Nemia holds itself, or undefined where the run has none.
+ * @param teardown The run's teardown, null for a run not over.
+ */
+export const transcriptsDuty = (teardown: RunDetail['teardown']) =>
+  teardown?.duties.find((duty) => duty.holder === 'nemia' && duty.name === 'transcripts');
+
+/** The row of the transcripts `duty`: the day they go, or that they could not be removed; none where they are gone or have no day. */
+const transcriptsRow = (duty: TeardownDuty | undefined, now: Date) => {
+  if (duty === undefined || duty.state === 'done') return [];
+  const row = { key: 'transcripts', name: 'transcripts', program: null, skip: null };
+  if (duty.state === 'failed') {
+    const { word, hue } = WORKTREE_OWED.RemoveFailed;
+    return [{ ...row, word, hue, goes: null, message: duty.message }] satisfies OwesRow[];
+  }
+  if (duty.dueAt === undefined) return [];
+  const word = goesAt(instantWords(new Date(duty.dueAt), now));
+  return [{ ...row, word, hue: WORKTREE_OWED.NotDue.hue, goes: duty.dueAt, message: null }] satisfies OwesRow[];
+};
+
+/**
  * The rows of what `run` owes, in the order its page draws them: while it goes, each duty of its setup; once it has ended, its worktree or
- * its work folder, then each duty of its teardown as the api serves them.
+ * its work folder, its transcripts, then each duty of its teardown as the api serves them.
  * @param run The run's setup, its teardown, and what it has on disk.
  * @param now The instant it is now, which sets how much of a date is said.
  */
@@ -101,5 +121,9 @@ export const owesOf = (run: Pick<RunDetail, 'setup' | 'teardown' | 'onDisk'>, no
             skip: null,
           },
         ];
-  return [...worktree, ...teardown.duties.flatMap((duty) => dutyRow(duty, 'teardown', true))] satisfies OwesRow[];
+  return [
+    ...worktree,
+    ...transcriptsRow(transcriptsDuty(teardown), now),
+    ...teardown.duties.flatMap((duty) => dutyRow(duty, 'teardown', true)),
+  ] satisfies OwesRow[];
 };

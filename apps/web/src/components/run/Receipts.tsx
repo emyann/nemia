@@ -8,6 +8,7 @@ import { durationWords } from '@/lib/duration';
 import { waitedMs } from '@/lib/factory';
 import { RECEIPTS, type Receipt } from '@/lib/receipts';
 import type { RunDetail } from '@/lib/runView';
+import { transcriptsDuty } from '@/lib/runOwes';
 import { ENDED, loadedSkillWord } from '@/lib/words';
 import { bytesWords, filesWords, foldersWords, STORAGE_LEAVES_OUT } from 'objects';
 import { Checks as TryChecks, code, pathRow, Read, readRows, specRows, spentRows, when } from '../step/StepFacts';
@@ -140,6 +141,18 @@ function tornDownRow({ pruned, teardown }: RunDetail) {
   );
 }
 
+/** Until when the run keeps its work folder and its sessions' transcripts, or that these went, each a row only where it is said. */
+function keptRows({ teardown }: RunDetail) {
+  const until = (dueAt: string | undefined) => (dueAt === undefined ? null : <span>kept until {when(dueAt)}</span>);
+  const work = teardown?.duties.find((duty) => duty.holder === 'nemia' && duty.name === 'work');
+  const transcripts = transcriptsDuty(teardown);
+  const rows: Array<[string, ReactNode]> = [
+    ['work folder', until(work?.dueAt)],
+    ['transcripts', transcripts?.state === 'done' ? (transcripts.message ?? 'removed') : until(transcripts?.dueAt)],
+  ];
+  return rows.filter(([, value]) => value !== null);
+}
+
 /** When the run was called off, and who called it off where its record says (`Actor`); nothing for a run never called off. */
 function cancelledRow(run: RunDetail) {
   if (!run.cancelledAt) return undefined;
@@ -197,6 +210,7 @@ function Where({ run }: { run: RunDetail }) {
           ['started', startedRow(run)],
           [ENDED.cancelled.word, cancelledRow(run)],
           ['torn down', tornDownRow(run)],
+          ...keptRows(run),
           ['workflow', code(run.workflowDir)],
           ...diskRows(run),
         ]}

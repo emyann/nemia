@@ -4,7 +4,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { FOLDER_LATER, owesClient } from '../../../.storybook/fixtures/owes';
 import { RunOwes } from './RunOwes';
 
-/** What an ended folder run still owes, its work folder, in a column `width` pixels wide. */
+/** What an ended folder run still owes, its work folder and its transcripts, in a column `width` pixels wide. */
 const meta: Meta<{ width: number }> = {
   title: 'Run/RunOwesFolder',
   args: { width: 1100 },
@@ -19,10 +19,12 @@ const meta: Meta<{ width: number }> = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The row says the work folder goes, and when, with nothing past the column's edge. */
+/** A row each says the work folder and the transcripts go, and when, with nothing past the column's edge. */
 const saysWhen = async (canvas: HTMLElement) => {
   await waitFor(() => expect(within(canvas).getByText('work folder')).toBeVisible());
   await waitFor(() => expect(within(canvas).getByText('Goes 18 Nov 5:30 PM')).toBeVisible());
+  await expect(within(canvas).getByText('transcripts')).toBeVisible();
+  await expect(within(canvas).getByText('Goes 11 Dec 5:30 PM')).toBeVisible();
   const place = canvas.querySelector<HTMLElement>('[data-place]')!;
   await expect(place.scrollWidth).toBeLessThanOrEqual(place.clientWidth);
 };

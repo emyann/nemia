@@ -1308,6 +1308,7 @@ const PINNED: Record<string, string[]> = {
     'rewriteFormer',
     'rulesOf',
     'fenceKeyOf',
+    'secretsNamed',
     'stepSharesOf',
     'layerWordsOf',
     'sessionContext',

@@ -367,9 +367,8 @@ test('REFUSED: a landing in a worktree whose HEAD is a link: typed as it says, t
   const head = gitIn(w.runs[RUN].run, 'rev-parse', '--path-format=absolute', '--git-path', 'HEAD').trim();
   fs.rmSync(head);
   fs.symlinkSync(`refs/heads/${RESULT}`, head);
-  const { message, remedies } = written(turn(w, given(commands(w).cut)));
-  const said = (remedies ?? []).map((r) => ('hint' in r ? r.hint : '')).join(' ');
-  const line = /run `([^`]*)`/i.exec(said)?.[1];
+  const { message } = written(turn(w, given(commands(w).cut)));
+  const line = /run `([^`]*)`/i.exec(message)?.[1];
   assert.ok(line, message);
   execFileSync('sh', ['-c', line.replace('<its branch>', RESULT)]);
   assert.equal(fs.lstatSync(head).isSymbolicLink(), false);

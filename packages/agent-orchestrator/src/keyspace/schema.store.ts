@@ -924,6 +924,31 @@ const runFolders = Effect.gen(function* () {
   yield* sql`UPDATE runs SET products_seen = 0`;
 });
 
+/** How long a run that had ended before its folders had a clock keeps them once they have one, at the least, in milliseconds. */
+const FOLDERS_NOTICE = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * How long a finished run keeps its folders: the days a factory sets for its own (`retention`), the transcripts Nemia let go of a run
+ * (`let_go`), marked before the first is removed, and the moment before which none of a run's folders goes (`folders_not_before`), which
+ * only a run that had ended by now is given, so what is past its clock already is announced before it goes. Each of those is due a look.
+ */
+const folderRetention = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE retention
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`;
+  yield* sql`ALTER TABLE runs ADD COLUMN let_go TEXT`;
+  yield* sql`ALTER TABLE runs ADD COLUMN folders_not_before INTEGER`;
+  yield* sql`UPDATE runs SET teardown_due = 0, folders_not_before = CAST(ROUND(unixepoch('subsec') * 1000) AS INTEGER) + ${FOLDERS_NOTICE}
+    WHERE state = 'finished' OR phase IN ('failed', 'stopped')`;
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
@@ -944,6 +969,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0028_product_base': productBase,
   '0029_product_list': productList,
   '0030_run_folders': runFolders,
+  '0031_folder_retention': folderRetention,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

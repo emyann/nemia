@@ -211,9 +211,11 @@ export const retryRun = Effect.fn('retry')(function* (
   const ask = askOf(run, stepName, how, caller && actorOf(caller));
   const mark = yield* broughtBack(run);
   const judged = standing.sendsBack ? { stamp } : {};
+  const task = run.steps[stepName]?.taskId;
+  const continued = how.mode === 'continue' && task ? { continues: task } : {};
   const written = yield* unlessRaced(
     id,
-    (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask, ...judged, ...mark }),
+    (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask, ...judged, ...continued, ...mark }),
   );
   const file = written.where;
   if (!written.written) {

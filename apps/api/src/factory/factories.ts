@@ -48,8 +48,10 @@ import {
   factoryExportLinked,
   factoryExportSent,
   factoryImported,
+  factoryRetention,
   factoryStorage,
   Invalid as Refused,
+  retentionSet,
   withResolutionProposerAs,
   withUpgradeCaller,
   withTemplateTaken,
@@ -192,7 +194,7 @@ const factoryRead = (s: Served, name: string, include: (typeof FACTORY_INCLUDES)
     const factory: Factory = yield* factoryObject(s.home, name);
     if (include === undefined) return factory;
     if (include === 'storage') {
-      const storage = yield* factoryStorage(name);
+      const storage = { ...(yield* factoryStorage(name)), retention: yield* factoryRetention(name) };
       const held: Factory = { ...factory, status: { ...factory.status, storage } };
       return held;
     }
@@ -360,6 +362,9 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
     )
     .handle('setAccess', ({ params: { name }, payload, query }) =>
       answeredWrite((s: Served) => s.inRequest(accessSet(name, payload.mode, query.dryRun !== undefined))),
+    )
+    .handle('setRetention', ({ params: { name }, payload, query }) =>
+      answeredWrite((s: Served) => s.inRequest(retentionSet(name, payload, query.dryRun !== undefined))),
     )
     .handle('words', ({ params: { name } }) => words('GET', name))
     .handle('putWords', ({ params: { name }, payload }) => words('PUT', name, payload))

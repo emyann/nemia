@@ -581,6 +581,7 @@ export const RUN_CAUSES = [
   'OutsideRun',
   'Busy',
   'SecretAwaited',
+  'TranscriptGone',
 ] as const;
 
 /** One of `RUN_CAUSES`. */
@@ -987,6 +988,8 @@ export const EVENT_REASONS = [
   'CardWaitStalled',
   'CardWaitFreed',
   'LeftEnded',
+  'FoldersDue',
+  'FoldersGone',
   'NemiaUnkept',
   'Ungranted',
   'Declined',

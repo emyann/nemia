@@ -185,6 +185,19 @@ const unsavedPiece = ({ runs, bytes }: { readonly runs: number; readonly bytes: 
       : `${runs} ended ${runs === 1 ? 'run keeps its worktree' : 'runs keep their worktrees'} for unsaved work, ${sizeOf(bytes)}: read which work in each run's status.teardown (nemia get runs -o json), commit it on its branch or discard it, and the worktree is removed`,
   );
 
+/** The folders of ended runs that are to go once their notice is over take disk and keep nothing up: no run waits on them. */
+const FOLDERS: Of = { name: 'folders-to-go', area: 'machine', cost: 'server' };
+
+/** How many ended runs have folders or transcripts announced to go, what those take, and when the first goes, with how to keep them. */
+const foldersPiece = ({ runs, bytes, first }: { readonly runs: number; readonly bytes: number; readonly first: string | null }) =>
+  piece(
+    FOLDERS,
+    'met',
+    runs === 0
+      ? 'no folder of an ended run waits to go'
+      : `the folders and transcripts of ${runs} ended ${runs === 1 ? 'run' : 'runs'}, ${sizeOf(bytes)}, go once their notice is over${first === null ? '' : `, the first at ${first}`}: to keep a factory's, type nemia retention <factory> --succeeded-days never --failed-days never --transcripts-days never`,
+  );
+
 /** The machine's wall, with its commands to type; met with none where a person allowed bare, saying who and since when. */
 const wallPiece = (wall: Wall) => {
   const state = wallNeedState(wall.state, wall.bare !== null);
@@ -972,11 +985,12 @@ export const readinessOf = Effect.fn('readinessOf')(function* (facts: ReadinessF
   const wall = Option.isNone(engine) ? wallServed(yield* wallNow, readBare(home)) : yield* wallOf(engine.value, home);
   const wanted = harnessesWanted(memo, yield* harnessesNamed(home, factories));
   const unsaved = yield* (yield* RunDoor).runs.unsaved();
+  const announced = yield* (yield* RunDoor).runs.announced();
   const groups: readonly (() => readonly ReadinessPiece[])[] = [
     () => harnessPieces(home, memo, facts, wanted, installs),
     () => [...servicePieces(facts), bindPiece(facts)],
     () => machinePieces(home, facts),
-    () => [wallPiece(wall), unsavedPiece(unsaved), ...needPieces(memo, workflows, untrusted)],
+    () => [wallPiece(wall), unsavedPiece(unsaved), foldersPiece(announced), ...needPieces(memo, workflows, untrusted)],
     () => [...repositoryPieces(memo, factories, untrusted), factoryPiece(factories), releasePiece(home, facts)],
   ];
   const pieces: ReadinessPiece[] = [];

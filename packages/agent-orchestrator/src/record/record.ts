@@ -198,10 +198,17 @@ export const BY_CAP = 64;
 
 /**
  * What `nemia prune` removed of a run, as its file says it: when, and each worktree with the bytes it held (`du`), which are what it freed
+ * — and, for a folder run, when the folders its steps worked in went and what that freed (`work`)
  * — and, once `nemia prune --artifacts` removed its files directory (`runs/<id>/artifacts/`), when that was and what it freed. `at` is when
  * its worktrees went; a prune of the files alone, of a run whose worktrees were already gone or never cut, says its own time there too.
  */
-export type Pruned = { at: string; worktrees: ReadonlyArray<{ path: string; bytes: number }>; artifacts?: PrunedFiles };
+export type Pruned = { at: string; worktrees: ReadonlyArray<{ path: string; bytes: number }>; artifacts?: PrunedFiles; work?: PrunedFiles };
+
+/**
+ * The transcripts Nemia let go of a run: when, the tasks whose sessions they were, and what they took. A run is marked before the first is
+ * removed, so no try continues a session that is going. `early` where they were found gone before their time, by no act of Nemia's.
+ */
+export type LetGo = { readonly at: string; readonly tasks: readonly string[]; readonly bytes: number; readonly early?: true };
 
 /** When `nemia prune --artifacts` removed a run's files directory, and the bytes that freed. */
 export type PrunedFiles = { at: string; bytes: number };
@@ -315,10 +322,16 @@ export const setAside: SetAside = (run) => MARK_MEANS[marksOf(run)].setAside;
 export const takesAsks: TakesAsks = (run) => MARK_MEANS[marksOf(run)].takesAsks && !(run.pruned !== undefined && run.filesGone);
 
 /**
- * A run as `takesAsks` reads it: its marks, and whether `nemia prune --artifacts` removed its files.
+ * A run as `takesAsks` reads it: its marks, and whether what a later step needs was removed for good.
  * @param run The run, with its marks composed on it.
  */
-export const askedOf = (run: Pick<Run, 'cancelledAt' | 'pruned' | 'hold'>) => ({ ...run, filesGone: run.pruned?.artifacts !== undefined });
+export const askedOf = (run: Pick<Run, 'cancelledAt' | 'pruned' | 'hold'>) => ({ ...run, filesGone: nothingLeftToRun(run) });
+
+/**
+ * Whether what a later step of the run needs was removed for good: its files, or the folders its steps worked in, which no branch holds. Pure.
+ * @param run The run, with its prune marker.
+ */
+export const nothingLeftToRun = (run: Pick<Run, 'pruned'>) => run.pruned?.artifacts !== undefined || run.pruned?.work !== undefined;
 
 /**
  * Whether a person's ask of the run is honoured, and anything may be asked of a person, on this pass: never of a run called off, pruned
@@ -670,6 +683,7 @@ export const andList = (items: readonly string[]) =>
  * @param pruned The run's prune marker, as read.
  */
 export const prunedWords = (pruned: Pruned) => {
+  if (pruned.work) return `torn down at ${pruned.work.at || 'a time its marker no longer says'} — its work folder was removed`;
   const files = pruned.artifacts ? filesPrunedWords(pruned.artifacts) : '';
   if (pruned.artifacts && !pruned.worktrees.length)
     return `pruned at ${pruned.artifacts.at || 'a time its marker no longer says'} — ${files}`;
@@ -682,7 +696,7 @@ export const prunedWords = (pruned: Pruned) => {
  * @param run The pruned run.
  */
 export const pastPrune = (run: Pick<Run, 'id' | 'pruned'>) =>
-  run.pruned?.artifacts
+  nothingLeftToRun(run)
     ? 'Start a new run for the work with nemia start.'
     : `Retry a step of it first, which brings its worktree back: nemia retry ${run.id} <step>.`;
 
@@ -816,8 +830,12 @@ export type JudgedAt = { readonly stamp?: string | undefined };
  * A person's request beside a run, of its verb and which, as its verb writes it, whether it takes the run's pruned mark back, and the stamp
  * it was judged at.
  */
+/** The task whose session an ask continues, where it continues one: not written once its transcript was let go. */
+type Continues = { readonly continues?: string };
+
 export type PersonRequest = TakesMark &
   JudgedAt &
+  Continues &
   (
     | { kind: 'retry'; of: 'try'; ask: RetryAsk }
     | { kind: 'retry'; of: 'round'; ask: RoundAsk }
@@ -831,11 +849,11 @@ export type PersonRequest = TakesMark &
  * says why that file is not an ask of its kind, read as the tick reads it, and is null when it reads as one or is gone since — or not,
  * since the hold it was to put could not be (`unheld`): the run is held already, or was called off — or not, since the run was pruned
  * after the verb read it (`pruned`), and the ask takes no mark back — or not, since the run moved from the stamp the ask was judged at
- * (`moved`).
+ * (`moved`) — or not, since the transcript of the session it would continue was let go after the verb read the run (`letGo`).
  */
 export type AskWritten =
   | { written: true; where: string }
-  | { written: false; where: string; stray: string | null; unheld?: true; pruned?: true; moved?: true };
+  | { written: false; where: string; stray: string | null; unheld?: true; pruned?: true; moved?: true; letGo?: true };
 
 /**
  * A try's row in `tries`: its place in the run (`step`, `try`), whether it ended, and the figures its session and checks gave, each null
@@ -998,6 +1016,15 @@ export type RunStore = {
      * minute after their last activity still are not: one read of an index, so a run that waits out its delay costs no pass anything.
      */
     readonly teardownDue: (now: number, limit: number) => readonly EndedRow[];
+    /** The runs a run that has not ended was started `--after`, by id: what they left may still be read. */
+    readonly followed: () => readonly string[];
+    /** The factory's ended runs whose last activity is at or before the moment of its clock, in epoch milliseconds, and what those clocks remove of them takes. */
+    readonly pastDays: (before: { readonly factory: string; readonly succeededBefore: number; readonly failedBefore: number; readonly transcriptsBefore: number },
+    ) => { readonly runs: number; readonly bytes: number };
+    /** The ended runs whose folders or transcripts were announced and still stand, what those take, and the first date one goes. */
+    readonly announced: () => { readonly runs: number; readonly bytes: number; readonly first: string | null };
+    /** Makes the ended runs of a factory due for a look, once its days changed. */
+    readonly foldersDue: (at: { readonly factory: string }) => void;
     /** How many ended runs keep their worktrees because their work is unsaved, and the bytes those took when they were last looked at. */
     readonly unsaved: () => { readonly runs: number; readonly bytes: number };
     /**
@@ -1065,6 +1092,8 @@ export type RunStore = {
      * `stamp`, only while the run's row is at it, in one transaction. Answers whether it wrote.
      */
     readonly prune: (id: string, marker: Pruned | undefined, stamp?: string) => boolean;
+    /** Write that the transcripts of the run's sessions are let go, before the first is removed, while its row is at `stamp`: whether it wrote. */
+    readonly letGo: (id: string, letGo: LetGo, stamp: string) => boolean;
     /** The prune marker as its file reads now, with no read of the record: undefined for a run with none. */
     readonly pruned: (id: string) => Pruned | undefined;
   };
@@ -1078,7 +1107,8 @@ export type RunStore = {
      * answered as `written: false`, with why that file is no ask of its kind (`AskWritten`). An approval's `hold` is put in the same
      * transaction: both are written, or, where the run takes no hold, neither. With `unprune`, the run's pruned mark is taken
      * back in it too, only where the ask is written; without it, an ask of a run that carries the mark by then is not written.
-     * With a `stamp`, only while the run's row is at it, read in the same transaction.
+     * With a `stamp`, only while the run's row is at it, read in the same transaction. One that `continues` a task whose transcript was let
+     * go by then is not written.
      */
     readonly write: (id: string, ask: PersonRequest) => AskWritten;
     /** Where a person finds the ask `key` of the run: the key a message names for them to read. */

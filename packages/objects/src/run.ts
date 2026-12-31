@@ -725,6 +725,12 @@ export const RunStatus = Schema.Struct({
           bytes: Schema.Finite.annotate({ description: 'The bytes it held.' }),
         }),
       ).annotate({ description: 'The files directory the prune removed where --artifacts took it; null where it did not.' }),
+      work: Schema.optionalKey(
+        Schema.Struct({
+          at: Schema.String.annotate({ description: 'When it was removed, an ISO 8601 time.' }),
+          bytes: Schema.Finite.annotate({ description: 'The bytes it held.' }),
+        }).annotate({ description: 'The work folder of a folder run, removed once its days were over; absent on any other.' }),
+      ),
       said: Schema.optionalKey(
         Schema.String.annotate({ description: 'The prune in words, as nemia get runs says it; absent where none was said.' }),
       ),
@@ -736,8 +742,9 @@ export const RunStatus = Schema.Struct({
   onDisk: Schema.Struct({
     worktrees: Schema.Boolean.annotate({ description: 'Whether its worktrees are still on disk.' }),
     files: Schema.Boolean.annotate({ description: "Whether its steps' files directory is still on disk." }),
+    work: Schema.Boolean.annotate({ description: 'Whether the folder a folder run’s steps worked in is still on disk.' }),
   }).annotate({
-    description: "What of the run is still on disk: its worktrees, and its steps' files directory.",
+    description: "What of the run is still on disk: its worktrees or its work folder, and its steps' files directory.",
   }),
   storage: Schema.optionalKey(
     Storage.annotate({

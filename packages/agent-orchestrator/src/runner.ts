@@ -781,6 +781,7 @@ export {
 } from './role/role.verb.ts';
 export { RoleDoor, type RoleDoorShape } from './role/role.store.ts';
 export { accessSet } from './role/access.verb.ts';
+export { factoryRetention, retentionSet } from './teardown/retention.verb.ts';
 export { callerActingIn } from './program/index.ts';
 export { factoriesServed } from './program/record.store.ts';
 export { callJudged, type CallJudged } from './role/judged.verb.ts';

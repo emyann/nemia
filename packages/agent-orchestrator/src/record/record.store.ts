@@ -20,6 +20,7 @@ import {
   type Acceptance,
   type Approval,
   type Hold,
+  type LetGo,
   type LiftedHold,
   type Run,
   type Unheld,
@@ -369,11 +370,30 @@ export function prunedIn(text: string) {
   const [at, worktrees, artifacts] = [fieldOf(json, 'at'), fieldOf(json, 'worktrees'), fieldOf(json, 'artifacts')];
   const [artifactsAt, artifactsBytes] = [fieldOf(artifacts, 'at'), fieldOf(artifacts, 'bytes')];
   const pruned = { at: isText(at) ? at : '', worktrees: isList(worktrees) ? worktrees.filter(isPrunedWorktree) : [] };
-  if (artifacts === undefined) return pruned satisfies Pruned as Pruned;
+  const work = fieldOf(json, 'work');
+  const [workAt, workBytes] = [fieldOf(work, 'at'), fieldOf(work, 'bytes')];
+  const folder = work === undefined ? {} : { work: { at: isText(workAt) ? workAt : '', bytes: isAmount(workBytes) ? workBytes : 0 } };
+  if (artifacts === undefined) return { ...pruned, ...folder } satisfies Pruned as Pruned;
   return {
     ...pruned,
+    ...folder,
     artifacts: { at: isText(artifactsAt) ? artifactsAt : '', bytes: isAmount(artifactsBytes) ? artifactsBytes : 0 },
   } satisfies Pruned as Pruned;
+}
+
+/**
+ * The transcripts let go as their column's text reads. A text that does not read as one still says some went, of no task named.
+ * @param text What the `let_go` column holds.
+ */
+export function letGoIn(text: string) {
+  const json = jsonOr(text);
+  const [at, tasks, bytes] = [fieldOf(json, 'at'), fieldOf(json, 'tasks'), fieldOf(json, 'bytes')];
+  return {
+    at: isText(at) ? at : '',
+    tasks: isList(tasks) ? tasks.filter(isText) : [],
+    bytes: isAmount(bytes) ? bytes : 0,
+    ...(fieldOf(json, 'early') === true ? { early: true as const } : {}),
+  } satisfies LetGo as LetGo;
 }
 
 /**
@@ -529,6 +549,7 @@ export type RunMarks = {
 } & {
   readonly said?: readonly string[];
   readonly duties?: readonly RunDuty[];
+  readonly letGo?: string;
 };
 
 /**
@@ -592,6 +613,7 @@ export const composedRun = (run: Run, asks: readonly AskEntry[], marks: RunMarks
     ...(cancelled?.at ? { cancelledAt: cancelled.at } : {}),
     ...(cancelled?.at && cancelled.by ? { cancelledBy: cancelled.by } : {}),
     ...(pruned ? { pruned } : {}),
+    ...(marks.letGo === undefined ? {} : { letGo: letGoIn(marks.letGo) }),
     ...heldIn(marks),
     ...assignedIn(marks),
     ...(saidBefore ? { saidBefore } : {}),
@@ -633,6 +655,7 @@ export const recordIn = (id: string, text: string, where: string, share?: (key: 
       'approvals',
       'acceptances',
       'pruned',
+      'letGo',
       'hold',
       'unheld',
       'lifted',
@@ -993,6 +1016,7 @@ export const recordValue = ({
   approvals: _,
   acceptances: __,
   pruned: ___,
+  letGo: __________,
   hold: ____,
   lifted: _________,
   labels: ______,

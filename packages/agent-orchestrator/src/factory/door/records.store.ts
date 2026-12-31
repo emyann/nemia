@@ -1,5 +1,5 @@
 /**
- * The Factory door's records: a factory, its access mode, its servers and what the controller last observed of it are rows of the
+ * The Factory door's records: a factory, its access mode, the days it keeps its runs' folders, its servers and what the controller last observed of it are rows of the
  * keyspace's tables (`src/keyspace/keyspace.store.ts`), `factories`, `access`, `servers` — the default
  * factory's included, whose servers are its alone — and `applied` (`factory-keys.ts` names each row by the key it is published under),
  * each holding the text of the file it was, so a key the model does not name is kept. This is the door's layer for them: each method
@@ -39,10 +39,11 @@ import {
   type FactoryHeld,
 } from '../factory.store.ts';
 import { accessOf, accessText } from './access.store.ts';
+import { ownDaysOf, ownDaysText } from './retention.store.ts';
 import type { AccessMode } from 'objects';
 import { serversOf, serversTextOf } from '../servers/servers.store.ts';
 import { statusOf, statusText, writeTreeWiring } from '../applied/applied.store.ts';
-import { APPLIED_PREFIX, FACTORIES_PREFIX, accessKey, appliedKey, factoryKey, serversKey } from './factory-keys.ts';
+import { APPLIED_PREFIX, FACTORIES_PREFIX, accessKey, appliedKey, factoryKey, retentionKey, serversKey } from './factory-keys.ts';
 import type { FactoryLayer } from './layer.store.ts';
 import { skillOverridesFolded } from '../../skills/skill-list.store.ts';
 import type { TreeFile } from '../../archive/archive.ts';
@@ -170,6 +171,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
               yield* dropIn(tx, factoryKey(name));
               for (const { key } of FOLDER_RECORDS) yield* dropIn(tx, key(name));
               yield* dropIn(tx, accessKey(name));
+              yield* dropIn(tx, retentionKey(name));
               return file;
             }),
           )
@@ -205,6 +207,19 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
       }),
   }) satisfies FactoryLayer['factories'];
 
+/** Counts the generation of the factory `name` in `tx`, where it is filed: a change of its spec was made beside its record. */
+const countedIn = (home: string, tx: KeyTxn, name: string) =>
+  Effect.gen(function* () {
+    const snap = yield* snapshotOf(home, tx.docList);
+    if (!readFactoriesAt(snap).some((f) => f.name === name && !('error' in f))) return;
+    const { text: counted, wiring } = yield* fromThrow(() =>
+      rewriteFactoryAt(snap, readFactoryAt(snap, name), 'Nothing was written.', true),
+    );
+    if (wiring !== undefined) yield* fromThrow(() => writeTreeWiring(home, name, wiring));
+    if (counted !== undefined)
+      yield* tx.docWrite(factoryKey(name), { verb: 'update', expected: snap.texts.get(name)?.revision ?? null, value: counted });
+  });
+
 /**
  * The access mode of the door as records: absent reads `record`, a write of `record` holds no record, and a write that changes the mode
  * counts the generation, in the same transaction, where the factory is filed.
@@ -229,24 +244,33 @@ const accessRecords = ({ home, open, recordOf }: Context) =>
                   return undefined;
                 }
               });
-              const snap = yield* snapshotOf(home, tx.docList);
-              const filed = readFactoriesAt(snap).some((f) => f.name === name && !('error' in f));
-              if (was === mode || !filed) return;
-              const { text: counted, wiring } = yield* fromThrow(() =>
-                rewriteFactoryAt(snap, readFactoryAt(snap, name), 'Nothing was written.', true),
-              );
-              if (wiring !== undefined) yield* fromThrow(() => writeTreeWiring(home, name, wiring));
-              if (counted !== undefined)
-                yield* tx.docWrite(factoryKey(name), {
-                  verb: 'update',
-                  expected: snap.texts.get(name)?.revision ?? null,
-                  value: counted,
-                });
+              if (was !== mode) yield* countedIn(home, tx, name);
             }),
           )
           .pipe(racedOn(name));
       }),
   }) satisfies FactoryLayer['access'];
+
+/** The days of the door as records: a write of none holds no record, and one that changes them counts the generation, as the access does. */
+const retentionRecords = ({ home, open, recordOf }: Context) =>
+  ({
+    read: (name) => Effect.flatMap(recordOf(retentionKey(name)), (text) => fromThrow(() => ownDaysOf(text, name))),
+    write: (name, days) =>
+      Effect.gen(function* () {
+        const keyspace = yield* open;
+        yield* keyspace
+          .within((tx) =>
+            Effect.gen(function* () {
+              const text = ownDaysText(days);
+              if ((yield* tx.docGet(retentionKey(name)))?.value === text) return;
+              if (text === undefined) yield* dropIn(tx, retentionKey(name));
+              else yield* putIn(tx, retentionKey(name), text);
+              yield* countedIn(home, tx, name);
+            }),
+          )
+          .pipe(racedOn(name));
+      }),
+  }) satisfies FactoryLayer['retention'];
 
 /** The servers of the door as records: a write of none holds no record. */
 const serversRecords = ({ open, recordOf }: Context) =>
@@ -318,7 +342,7 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
       return yield* keyspace
         .within((tx) =>
           Effect.gen(function* () {
-            const gone = [yield* dropIn(tx, serversKey(name)), yield* dropIn(tx, appliedKey(name)), yield* dropIn(tx, accessKey(name))];
+            const gone = [yield* dropIn(tx, serversKey(name)), yield* dropIn(tx, appliedKey(name)), yield* dropIn(tx, accessKey(name)), yield* dropIn(tx, retentionKey(name))];
             return gone.some(Boolean);
           }),
         )
@@ -352,6 +376,7 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
   return {
     factories: factoryRecordsOf(context),
     access: accessRecords(context),
+    retention: retentionRecords(context),
     servers: serversRecords(context),
     status: statusRecords(context),
     read,

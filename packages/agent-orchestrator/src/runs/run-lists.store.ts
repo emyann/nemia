@@ -9,7 +9,21 @@ import { sweepKept } from './kept-runs.store.ts';
 import { dutiesIn } from '../duty/index.ts';
 import { DUTIES_OF, dutiesFrom } from './duties.store.ts';
 import type { Held } from './marks.store.ts';
+import { ENDED } from './ended.ts';
+import { letGoIn, prunedIn } from '../record/record.store.ts';
 import type { EndedRow, TeardownFound } from './run-asked.ts';
+
+/** What the `teardown` column says of the run's transcripts. */
+const TranscriptsIn = Schema.Struct({
+  state: Schema.Literals(TEARDOWN_STATES),
+  reason: Schema.NullOr(Schema.Literals(TEARDOWN_REASONS)),
+  message: Schema.NullOr(Schema.String),
+  dueAt: Schema.optionalKey(Schema.String),
+  failures: Schema.optionalKey(Schema.Finite),
+  bytes: Schema.optionalKey(Schema.Finite),
+  announced: Schema.optionalKey(Schema.String),
+  again: Schema.NullOr(Schema.Finite),
+});
 
 /** What the `teardown` column holds. */
 const foundIn = Schema.decodeUnknownOption(
@@ -22,7 +36,23 @@ const foundIn = Schema.decodeUnknownOption(
       dueAt: Schema.optionalKey(Schema.String),
       failures: Schema.optionalKey(Schema.Finite),
       bytes: Schema.optionalKey(Schema.Finite),
+      announced: Schema.optionalKey(Schema.String),
+      transcripts: Schema.optionalKey(TranscriptsIn),
     }),
+  ),
+);
+
+/** What the subselect of a run's transcripts answers. */
+const transcriptsIn = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({
+        session: Schema.String,
+        task: Schema.NullOr(Schema.String),
+        size: Schema.NullOr(Schema.Finite),
+        there: Schema.Literals([0, 1]),
+      }),
+    ),
   ),
 );
 
@@ -34,12 +64,6 @@ export const teardownIn = (text: string | null) => {
   const found: TeardownFound | null = text === null ? null : Option.getOrNull(foundIn(text));
   return found;
 };
-
-/**
- * The runs that have ended, by their rows, as SQL: the state of one that failed or was stopped is `waiting`, on the person, so its phase
- * says it.
- */
-export const ENDED = "(runs.state = 'finished' OR runs.phase IN ('failed', 'stopped'))";
 
 /**
  * The names of the duties the run at `runs` was asked and has not done, as SQL rows: a setup's until the run ends, a teardown's until it
@@ -61,7 +85,12 @@ const RESTLESS = 60_000;
 
 /** The columns an ended run is read by. */
 const ENDED_COLUMNS = `name, stamp_revision AS stamp, outcome, open, hold IS NOT NULL AS held, cancelled IS NOT NULL AS cancelled,
-  pruned IS NOT NULL AS pruned, COALESCE(active_ms, 0) AS active, teardown, run_namespace AS factory, ${DUTIES_OF}`;
+  pruned IS NOT NULL AS pruned, COALESCE(active_ms, 0) AS active, teardown, run_namespace AS factory, ${DUTIES_OF},
+  CASE WHEN json_valid(pruned) THEN pruned ->> '$.work' END IS NOT NULL AS working, pruned AS pruning, let_go, folders_not_before,
+  (SELECT CASE WHEN COUNT(*) = COUNT(w.size) THEN COALESCE(SUM(w.size), 0) END FROM run_folders AS w
+    WHERE w.run = runs.name AND w.run_created = runs.created_revision AND w.kind IN ('work', 'cache') AND w.state = 'there') AS work_bytes,
+  (SELECT json_group_array(json_object('session', t.name, 'task', t.task, 'size', t.size, 'there', t.state = 'there')) FROM run_folders AS t
+    WHERE t.run = runs.name AND t.run_created = runs.created_revision AND t.kind = 'transcript') AS transcripts`;
 
 /** An ended run's row as `ENDED_COLUMNS` answers it. */
 type EndedRead = {
@@ -76,6 +105,12 @@ type EndedRead = {
   readonly teardown: string | null;
   readonly factory: string;
   readonly duties: string | null;
+  readonly working: number;
+  readonly pruning: string | null;
+  readonly let_go: string | null;
+  readonly folders_not_before: number | null;
+  readonly work_bytes: number | null;
+  readonly transcripts: string;
 };
 
 /** The row read as an ended run. */
@@ -92,6 +127,11 @@ const endedOf = (row: EndedRead) =>
     found: teardownIn(row.teardown),
     factory: row.factory,
     duties: dutiesIn({ duties: dutiesFrom(row.duties) }, 'teardown'),
+    work: row.working === 1 && row.pruning !== null ? (prunedIn(row.pruning).work ?? null) : null,
+    workBytes: row.work_bytes,
+    transcripts: Option.getOrElse(transcriptsIn(row.transcripts), () => []).map((t) => ({ ...t, there: t.there === 1 })),
+    letGo: row.let_go === null ? null : letGoIn(row.let_go),
+    notBefore: row.folders_not_before,
   }) satisfies EndedRow;
 
 /**
@@ -126,6 +166,54 @@ const endedListsOf = (held: Held) =>
               (rows) => rows.map(endedOf),
             ),
       ),
+    followed: () =>
+      Effect.flatMap(held, (ks) =>
+        ks === undefined
+          ? Effect.succeed([] as string[])
+          : Effect.map(
+              ks.rows.all<{ readonly id: string }>(
+                `SELECT DISTINCT a.value AS id FROM runs, json_each(CASE WHEN json_valid(doc) THEN doc ELSE '{}' END, '$.after') AS a
+                  WHERE runs.namespace = '' AND runs.open = 1 AND NOT COALESCE(${ENDED}, 0)`,
+                [],
+              ),
+              (rows) => rows.map((row) => row.id),
+            ),
+      ),
+    pastDays: ({ factory, succeededBefore, failedBefore, transcriptsBefore }) =>
+      Effect.flatMap(held, (ks) =>
+        ks === undefined
+          ? Effect.succeed({ runs: 0, bytes: 0 })
+          : Effect.map(
+              ks.rows.all<{ readonly runs: number; readonly bytes: number }>(
+                `SELECT COUNT(DISTINCT runs.name) AS runs, COALESCE(SUM(f.size), 0) AS bytes FROM runs
+                  JOIN run_folders AS f ON f.run = runs.name AND f.run_created = runs.created_revision AND f.state = 'there'
+                  WHERE runs.namespace = '' AND runs.run_namespace = ? AND ${ENDED} AND (
+                    (f.kind = 'transcript' AND COALESCE(active_ms, 0) <= ?)
+                    OR (f.kind IN ('work', 'worktree') AND COALESCE(active_ms, 0) <=
+                      CASE WHEN cancelled IS NULL AND outcome IN ('succeeded', 'undecided') THEN ? ELSE ? END))`,
+                [factory, transcriptsBefore, succeededBefore, failedBefore],
+              ),
+              ([row]) => ({ runs: row?.runs ?? 0, bytes: row?.bytes ?? 0 }),
+            ),
+      ),
+    announced: () =>
+      Effect.flatMap(held, (ks) =>
+        ks === undefined
+          ? Effect.succeed({ runs: 0, bytes: 0, first: null })
+          : Effect.map(
+              ks.rows.all<{ readonly runs: number; readonly bytes: number | null; readonly first: string | null }>(
+                `SELECT COUNT(DISTINCT name) AS runs, SUM(bytes) AS bytes, MIN(due) AS first FROM (
+                    SELECT name, teardown ->> '$.bytes' AS bytes, teardown ->> '$.dueAt' AS due FROM runs
+                      WHERE namespace = '' AND teardown_due IS NOT NULL AND json_valid(teardown) AND teardown ->> '$.announced' IS NOT NULL
+                    UNION ALL
+                    SELECT name, teardown ->> '$.transcripts.bytes', teardown ->> '$.transcripts.dueAt' FROM runs
+                      WHERE namespace = '' AND teardown_due IS NOT NULL AND json_valid(teardown) AND teardown ->> '$.transcripts.announced' IS NOT NULL
+                      AND teardown ->> '$.transcripts.dueAt' IS NOT NULL)`,
+                [],
+              ),
+              ([row]) => ({ runs: row?.runs ?? 0, bytes: row?.bytes ?? 0, first: row?.first ?? null }),
+            ),
+      ),
     unsaved: () =>
       Effect.flatMap(held, (ks) =>
         ks === undefined
@@ -138,14 +226,14 @@ const endedListsOf = (held: Held) =>
               (rows) => ({ runs: rows[0]?.runs ?? 0, bytes: rows[0]?.bytes ?? 0 }),
             ),
       ),
-  }) satisfies Pick<RunDoorShape['runs'], 'ended' | 'teardownDue' | 'unsaved'>;
+  }) satisfies Pick<RunDoorShape['runs'], 'ended' | 'teardownDue' | 'followed' | 'pastDays' | 'announced' | 'unsaved'>;
 
 /**
  * The Run door's reads of the run rows' stamps, which are open, which are finished and which there are, from the keyspace read `held`.
  * @param held The keyspace a read reads, or none.
  */
 export function runListsOf(held: Held) {
-  const lists: Pick<RunDoorShape['runs'], 'stamp' | 'stamps' | 'opened' | 'finished' | 'ids' | 'ended' | 'teardownDue' | 'unsaved'> = {
+  const lists: Pick<RunDoorShape['runs'], 'stamp' | 'stamps' | 'opened' | 'finished' | 'ids' | 'ended' | 'teardownDue' | 'followed' | 'pastDays' | 'announced' | 'unsaved'> = {
     stamp: (id) =>
       Effect.flatMap(held, (ks) =>
         ks === undefined

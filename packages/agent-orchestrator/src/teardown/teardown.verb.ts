@@ -12,7 +12,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Clock, type Duration, Effect, Exit, type PubSub } from 'effect';
-import type { TeardownReason } from 'objects';
+import { NEVER_DAYS, type TeardownReason } from 'objects';
+import type { Refusal } from '../refusal/refusal.ts';
 import { setting } from '../config/config.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { clearIdleDeps, freshDepsMemory } from '../forget/prune/deps.verb.ts';
@@ -22,10 +23,13 @@ import { dutyAt, dutyWords, heldNow, isLate, isOwed, teardownOwes, type DutyHold
 import { dutyTelling } from '../duty/duty.verb.ts';
 import { dutyHoldersAt } from '../program/program.verb.ts';
 import { freedLine, heldWords, leftLines, pruneLines, type Answered, type Pruning } from '../forget/prune/prune.ts';
-import { forgetGone, freedByRepo, judging, sized, type Judged, type Ready } from '../forget/prune/prune.verb.ts';
+import { folderUnsettled, forgetGone, freedByRepo, judging, sized, type Judged, type Ready } from '../forget/prune/prune.verb.ts';
 import { paced, whyOf } from '../pace/paced.verb.ts';
 import { RunId } from '../record/record.model.ts';
-import type { EndedRow, TeardownFound, TeardownLooked } from '../runs/index.ts';
+import type { EndedRow, TeardownFound, TeardownLooked, TranscriptsFound } from '../runs/index.ts';
+import { workFoldersOf, workStands } from '../store-files/paths.store.ts';
+import { foldersTold, transcriptsSwept, workFolderRemoved } from './folders.verb.ts';
+import { retentionOf, type Retention } from './retention.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { standingLive } from '../standing/standing.verb.ts';
 import {
@@ -37,8 +41,10 @@ import {
   keepsWords,
   readOfFacts,
   TEARDOWN_AGAIN,
-  teardownDueAt,
+  followedWords,
+  goesOf,
   teardownLook,
+  teardownNext,
   teardownRetry,
   teardownStanding,
   waitingWords,
@@ -53,9 +59,8 @@ export const TEARDOWN_A_SWEEP = 4;
 /** The most rows one sweep reads: those with nothing on disk are settled together. */
 const ROWS_A_SWEEP = 1000;
 
-/** An hour and a day, in milliseconds. */
+/** An hour, in milliseconds. */
 const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
 
 /** The reasons a person must act on, said once in the daemon's log while their words stand. */
 const WARNED: ReadonlySet<TeardownReason> = new Set(['Locked', 'InUse', 'Unread', 'Unsaved', 'RemoveFailed']);
@@ -64,8 +69,14 @@ const WARNED: ReadonlySet<TeardownReason> = new Set(['Locked', 'InUse', 'Unread'
 type Sweep = {
   readonly now: number;
   readonly keeps: boolean;
-  readonly succeededMs: number;
-  readonly failedMs: number;
+  /** How long each clock keeps a thing in a factory. */
+  readonly retentionIn: (factory: string) => Retention;
+  /** The folder runs whose work folder is on disk, or was being removed. */
+  readonly works: ReadonlySet<string>;
+  /** The runs a run that is not over was started after. */
+  readonly followed: ReadonlySet<string>;
+  /** What this sweep found of the transcripts of each run that has any. */
+  readonly transcripts: ReadonlyMap<string, TranscriptsFound>;
   /** The longest a worktree waits for a program's duty, in milliseconds. */
   readonly mostMs: number;
   /** What the duties of a run are told against. */
@@ -83,11 +94,45 @@ type Looked =
   | { readonly row: EndedRow; readonly wrote: TeardownLooked }
   | { readonly row: EndedRow; readonly ask: true }
   | { readonly row: EndedRow; readonly ready: Ready }
+  | { readonly row: EndedRow; readonly work: true }
   | { readonly row: EndedRow; readonly gone: Parameters<typeof forgetGone>[0] };
 
-/** When `row` is due, `merged` where its result was read as merged. */
-const dueOf = (row: EndedRow, merged: boolean, { succeededMs, failedMs }: Pick<Sweep, 'succeededMs' | 'failedMs'>) =>
-  teardownDueAt({ ending: endingOf(row), merged, begun: row.pruned, activeAt: row.activeAt, succeededMs, failedMs });
+/** What a factory keeps where its days do not read: everything, until they do. */
+const NEVER = {
+  succeeded: { days: NEVER_DAYS, by: 'factory' },
+  failed: { days: NEVER_DAYS, by: 'factory' },
+  transcripts: { days: NEVER_DAYS, by: 'factory' },
+} as const satisfies Retention;
+
+/** The days that hold in `factory`, or `NEVER` where they do not read, so one row nobody can read stops no other factory's sweep. */
+const retentionOrNever = Effect.fnUntraced(function* (factory: string) {
+  const exit = yield* Effect.exit(retentionOf(factory));
+  if (Exit.isSuccess(exit)) return exit.value;
+  yield* Effect.logWarning(`nothing of the runs of ${factory} goes, since its days do not read: ${whyOf(exit.cause)}`);
+  const never: Retention = NEVER;
+  return never;
+});
+
+/** When the folder of `row` goes, null for never, and whether to announce it now; `merged` where its result was read as merged. */
+const dueOf = (row: EndedRow, merged: boolean, { retentionIn, works, now }: Pick<Sweep, 'retentionIn' | 'works' | 'now'>) => {
+  const { succeeded, failed } = retentionIn(row.factory);
+  const facts = { merged, begun: row.pruned, dated: works.has(row.id), announced: row.found?.announced, now };
+  return goesOf(row, { succeeded: succeeded.days, failed: failed.days }, facts);
+};
+
+/** Whether what goes `at` a moment, null for never, is due at `now`. */
+const isDue = (at: number | null, now: number) => at !== null && at <= now;
+
+/** What `row` left to go. */
+const leftBy = (row: EndedRow, { works }: Pick<Sweep, 'works'>) => (works.has(row.id) ? ('work folder' as const) : ('worktree' as const));
+
+/** The folder on disk of what `row` left. */
+const folderOf = (home: string, row: EndedRow, sweep: Pick<Sweep, 'works'>) =>
+  sweep.works.has(row.id) ? (workFoldersOf(home, row.id)[0] ?? home) : path.join(home, 'worktrees', row.id);
+
+/** Whether the work folder of the run at `row` is there, or its removal began and left something. */
+const workLeft = (home: string, row: EndedRow) =>
+  workStands(home, row.id) || (row.work !== null && workFoldersOf(home, row.id).some((folder) => fs.existsSync(folder)));
 
 /** The duties of `row` nobody was asked for yet: they are asked together, once it is owed. */
 const unasked = (row: EndedRow) => row.duties.some((duty) => duty.mark === 'idle');
@@ -106,23 +151,31 @@ const dutyNext = (row: EndedRow, { now, mostMs, telling }: Sweep, reason: Teardo
 };
 
 /** What is written of `row`: what the look found, with when it is due while its delay runs, and when the sweep looks again. */
-const wroteOf = (row: EndedRow, sweep: Sweep, dueAt: number, found: Omit<TeardownFound, 'at'>) =>
-  ({
+const wroteOf = (row: EndedRow, sweep: Sweep, dueAt: number | null, found: Omit<TeardownFound, 'at' | 'transcripts'>) => {
+  const transcripts = sweep.transcripts.get(row.id);
+  const announced = found.state === 'done' ? undefined : (found.announced ?? row.found?.announced);
+  return {
     id: row.id,
     stamp: row.stamp,
     found: foundAt(row.found, sweep.now, {
       ...found,
-      ...(found.reason === 'NotDue' ? { dueAt: new Date(dueAt).toISOString() } : {}),
+      ...(found.reason === 'NotDue' && dueAt !== null ? { dueAt: new Date(dueAt).toISOString() } : {}),
+      ...(announced === undefined ? {} : { announced }),
+      ...(transcripts === undefined ? {} : { transcripts }),
     }),
-    again: teardownLook({
-      state: found.state,
-      dueAt,
-      dutyAt: dutyNext(row, sweep, found.reason),
-      now: sweep.now,
-      againMs: TEARDOWN_AGAIN,
-      retryMs: teardownRetry(found.failures ?? 0),
-    }),
-  }) satisfies TeardownLooked;
+    again: teardownNext(
+      teardownLook({
+        state: found.state,
+        dueAt: dueAt ?? sweep.now,
+        dutyAt: dutyNext(row, sweep, found.reason),
+        now: sweep.now,
+        againMs: TEARDOWN_AGAIN,
+        retryMs: teardownRetry(found.failures ?? 0),
+      }),
+      transcripts?.again ?? null,
+    ),
+  } satisfies TeardownLooked;
+};
 
 /** The bytes a judged run's worktrees take on disk. */
 const unsavedBytes = (judged: Judged) =>
@@ -152,14 +205,14 @@ const lookedAt = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, stand
   const home = yield* StoreRoot;
   const judged = yield* judgedOrWhy(row, standing);
   const nothing = !('ready' in judged) && judged.pruning.kind === 'nothing';
-  const dueAt = dueOf(row, judged.facts?.decided === 'merged', sweep);
+  const { at: dueAt } = dueOf(row, judged.facts?.decided === 'merged', sweep);
   const holders = sweep.holds.get(row.id);
   const read = nothing ? { settled: judged.left !== undefined, locked: false, work: 'saved' as const } : readOfFacts(judged.facts);
   const stands = teardownStanding({
     stands: true,
     held: false,
     keeps: false,
-    due: dueAt <= sweep.now || (nothing && !unasked(row)),
+    due: isDue(dueAt, sweep.now) || (nothing && !unasked(row)),
     inUse: holders !== undefined,
     failed: false,
     duties: owedOf(row, sweep),
@@ -170,7 +223,7 @@ const lookedAt = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, stand
     if ('ready' in judged) return { row, ready: { ...judged.ready, stamp: row.stamp } } satisfies Looked;
     if (judged.left) return { row, gone: judged.left } satisfies Looked;
   }
-  const waits = nothing ? dutiesWaitWords(endingOf(row), dueAt) : waitingWords(row.id, endingOf(row), dueAt);
+  const waits = nothing ? dutiesWaitWords(endingOf(row), dueAt) : waitingWords({ id: row.id, ending: endingOf(row), left: 'worktree' }, dueAt);
   const message =
     stands.reason === 'NotDue'
       ? waits
@@ -180,16 +233,58 @@ const lookedAt = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, stand
 });
 
 /**
- * What the row alone says of a run whose folder of worktrees stands, one that waits for a duty among them, or null where its place is
+ * One folder run looked at whose work folder is due: whether anything of it is still to settle, as a prune judges, whether a later run still
+ * follows it and whether a process works there; or that the folder goes now. A removal that began is finished, and judged no more.
+ */
+const workLooked = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep, standing: Effect.Success<ReturnType<typeof standingLive>>) {
+  const home = yield* StoreRoot;
+  const begun = row.work !== null;
+  const { at: dueAt } = dueOf(row, false, sweep);
+  const judged = begun ? null : yield* Effect.exit(folderUnsettled(row.id, standing));
+  const unread = judged !== null && Exit.isFailure(judged);
+  const why = judged !== null && Exit.isSuccess(judged) ? judged.value : null;
+  const followed = !begun && sweep.followed.has(row.id);
+  const holders = sweep.holds.get(row.id);
+  const stands = teardownStanding({
+    stands: true,
+    held: false,
+    keeps: false,
+    due: true,
+    settled: why === null && !followed,
+    locked: false,
+    inUse: holders !== undefined,
+    work: unread ? 'unread' : 'saved',
+    failed: false,
+    duties: owedOf(row, sweep),
+  });
+  if (stands.state === 'owed') {
+    if (unasked(row)) return { row, ask: true } satisfies Looked;
+    if (stands.reason !== 'DutyAsked') return { row, work: true } satisfies Looked;
+  }
+  const message =
+    stands.reason === 'InUse' && holders !== undefined
+      ? heldWords(holders, folderOf(home, row, sweep))
+      : stands.reason === 'DutyAsked'
+        ? dutiesWords(row, sweep)
+        : unread
+          ? `it could not be judged: ${whyOf(judged.cause)}`
+          : (why ?? followedWords);
+  return { row, wrote: wroteOf(row, sweep, dueAt, { ...stands, message }) } satisfies Looked;
+});
+
+/**
+ * What the row alone says of a run whose worktrees or work folder stands, one that waits for a duty among them, or null where its place is
  * asked.
  */
-const offTheRow = (row: EndedRow, sweep: Sweep) => {
-  const dueAt = dueOf(row, false, sweep);
+const offTheRow = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep) {
+  const { at: dueAt, announce } = dueOf(row, false, sweep);
+  const left = leftBy(row, sweep);
+  if (left === 'work folder' && row.work !== null) return null;
   const stands = teardownStanding({
     stands: true,
     held: row.held,
     keeps: sweep.keeps,
-    due: dueAt <= sweep.now || endingOf(row) === 'succeeded',
+    due: isDue(dueAt, sweep.now) || (left === 'worktree' && endingOf(row) === 'succeeded'),
     settled: true,
     locked: false,
     inUse: false,
@@ -200,26 +295,29 @@ const offTheRow = (row: EndedRow, sweep: Sweep) => {
   if (stands.reason === null) return null;
   const message =
     stands.reason === 'Held'
-      ? heldKeptWords(row.id)
+      ? heldKeptWords(row.id, left)
       : stands.reason === 'KeepWorktrees'
-        ? keepsWords(row.id)
+        ? keepsWords(row.id, left)
         : stands.reason === 'DutyAsked'
           ? dutiesWords(row, sweep)
-          : waitingWords(row.id, endingOf(row), dueAt);
-  return wroteOf(row, sweep, dueAt, { ...stands, message });
-};
+          : waitingWords({ id: row.id, ending: endingOf(row), left }, dueAt);
+  const said = announce && stands.reason === 'NotDue' && row.closed && !sweep.followed.has(row.id);
+  if (!said && row.found?.announced === undefined) return wroteOf(row, sweep, dueAt, { ...stands, message });
+  const bytes = row.found?.bytes ?? row.workBytes ?? (yield* freedBytes(workFoldersOf(yield* StoreRoot, row.id))).reduce((sum, n) => sum + n, 0);
+  return wroteOf(row, sweep, dueAt, { ...stands, message, bytes, ...(said ? { announced: new Date(sweep.now).toISOString() } : {}) });
+});
 
 /**
  * What a look makes of a run with no folder of worktrees: done where no duty of it is left, else its duties waited out, asked, and owed
  * until each is done. A server that keeps worktrees (`WF_KEEP_WORKTREES`) keeps none here, so it asks them all the same.
  */
 const bareLook = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep) {
-  const dueAt = dueOf(row, false, sweep);
+  const { at: dueAt } = dueOf(row, false, sweep);
   const stands = teardownStanding({
     stands: false,
     held: row.held,
     keeps: false,
-    due: dueAt <= sweep.now,
+    due: isDue(dueAt, sweep.now),
     settled: true,
     locked: false,
     inUse: false,
@@ -232,7 +330,7 @@ const bareLook = Effect.fnUntraced(function* (row: EndedRow, sweep: Sweep) {
     stands.state === 'done'
       ? besideWords(row.id, yield* (yield* RunDoor).runs.keptBeside(RunId.read(row.id)))
       : stands.reason === 'Held'
-        ? heldKeptWords(row.id)
+        ? heldKeptWords(row.id, 'worktree')
         : stands.reason === 'NotDue'
           ? dutiesWaitWords(endingOf(row), dueAt)
           : dutiesWords(row, sweep);
@@ -260,7 +358,7 @@ const heldRows = Effect.fnUntraced(function* (rows: readonly EndedRow[], holders
  * What each removal did, by run: the worktrees of those ready measured, then through one `remove` a repository, each marked only while its
  * row is at the stamp it was judged at; then the folders of those with none. A run written since is left out, and looked at again.
  */
-const removed = Effect.fnUntraced(function* (looks: readonly Looked[]) {
+const removed = Effect.fnUntraced(function* (looks: readonly Looked[], now: number) {
   const done = new Map<string, Pick<Pruning, 'id' | 'worktrees' | 'left'>>();
   const ready = yield* Effect.forEach(
     looks.flatMap((l) => ('ready' in l ? [l.ready] : [])),
@@ -275,6 +373,10 @@ const removed = Effect.fnUntraced(function* (looks: readonly Looked[]) {
       done.set(r.run.id, pruning ?? { id: r.run.id, worktrees: [], left: [{ path: r.within, unread: failed }] });
     });
   for (const l of looks) if ('gone' in l) done.set(l.row.id, { id: l.row.id, worktrees: [], ...(yield* forgetGone(l.gone)) });
+  for (const l of looks) {
+    const went = 'work' in l ? yield* workFolderRemoved(l.row, now) : null;
+    if (went !== null) done.set(l.row.id, { id: l.row.id, worktrees: [], ...went });
+  }
   return done;
 });
 
@@ -284,7 +386,7 @@ const triedOf = Effect.fnUntraced(function* (before: EndedRow, did: Pick<Pruning
   const door = (yield* RunDoor).runs;
   const [row] = yield* door.ended([before.id]);
   if (row === undefined || row.activeAt !== before.activeAt) return null;
-  const gone = did.left.length === 0 && !fs.existsSync(path.join(home, 'worktrees', row.id));
+  const gone = did.left.length === 0 && !fs.existsSync(path.join(home, 'worktrees', row.id)) && !workLeft(home, row);
   if (gone && row.duties.some((duty) => duty.mark !== 'done'))
     return wroteOf(row, sweep, sweep.now, { state: 'owed', reason: 'DutyOwed', message: dutiesWords(row, sweep) });
   if (gone)
@@ -293,7 +395,7 @@ const triedOf = Effect.fnUntraced(function* (before: EndedRow, did: Pick<Pruning
       reason: null,
       message: besideWords(row.id, yield* door.keptBeside(RunId.read(row.id))),
     });
-  const message = did.left.length ? leftLines(did).join(' ').trim() : `${path.join(home, 'worktrees', row.id)} still stands`;
+  const message = did.left.length ? leftLines(did).join(' ').trim() : `${folderOf(home, row, sweep)} still stands`;
   const failures = (before.found?.failures ?? 0) + 1;
   return wroteOf(row, sweep, sweep.now, { state: 'owed', reason: 'RemoveFailed', message, failures });
 });
@@ -310,9 +412,10 @@ const written = Effect.fnUntraced(function* (
   looks: ReadonlyArray<{ readonly row: EndedRow; readonly wrote: TeardownLooked }>,
   sweep: Sweep,
 ) {
-  const ids = new Set(yield* (yield* RunDoor).runs.looked(looks.map((l) => l.wrote)));
+  const told = yield* foldersTold(looks);
+  const ids = new Set(yield* (yield* RunDoor).runs.looked(told.map((l) => l.wrote)));
   const said: string[] = [];
-  for (const { row, wrote } of looks) {
+  for (const { row, wrote } of told) {
     const { reason, message } = wrote.found;
     if (!ids.has(row.id) || !toWarn(row, reason, sweep) || row.found?.message === message) continue;
     const line = `${row.id}  not torn down: ${message}`;
@@ -341,28 +444,33 @@ export const teardownOnce = Effect.fn('teardownOnce')(function* (grace: Duration
   const home = yield* StoreRoot;
   const door = (yield* RunDoor).runs;
   const now = yield* Clock.currentTimeMillis;
-  const times = {
-    succeededMs: (yield* setting('teardownSucceededDays')) * DAY,
-    failedMs: (yield* setting('teardownFailedDays')) * DAY,
-  };
   const due = yield* door.teardownDue(now, ROWS_A_SWEEP);
+  const kept = new Map<string, Retention>();
+  for (const factory of new Set(due.map((row) => row.factory))) kept.set(factory, yield* retentionOrNever(factory));
+  const retentionIn = (factory: string) => kept.get(factory) ?? NEVER;
+  const followed = new Set(due.length === 0 ? [] : yield* door.followed());
+  const keeps = yield* setting('keepWorktrees');
   const open = due.some((row) => row.duties.some((duty) => duty.mark !== 'done'));
   const holdersIn = open ? yield* dutyHoldersAt(home) : () => null;
-  const rows = yield* heldRows(due, holdersIn);
+  const { rows, found: transcripts } = yield* transcriptsSwept(yield* heldRows(due, holdersIn), { now, keeps, retentionIn, followed });
+  const works = new Set(rows.filter((row) => workLeft(home, row)).map((row) => row.id));
   const [standing, bare] = [true, false].map((there) =>
-    rows.filter((row) => fs.existsSync(path.join(home, 'worktrees', row.id)) === there),
+    rows.filter((row) => (works.has(row.id) || fs.existsSync(path.join(home, 'worktrees', row.id))) === there),
   );
   const { ended, holds } = yield* endLeftBehind(
     (standing ?? []).map((row) => row.id),
-    (row) => endingOf(row) !== 'failed' || dueOf(row, false, times) <= now,
+    (row) => endingOf(row) !== 'failed' || isDue(dueOf(row, false, { retentionIn, works, now }).at, now),
     grace,
   );
   const mostMs = (yield* setting('teardownDutyHours')) * HOUR;
   const telling = yield* dutyTelling(rows);
   const sweep: Sweep = {
     now,
-    keeps: yield* setting('keepWorktrees'),
-    ...times,
+    keeps,
+    retentionIn,
+    works,
+    followed,
+    transcripts,
     mostMs,
     telling: ({ id, factory }) => telling({ id, factory, ended: true }),
     holdersIn,
@@ -370,21 +478,22 @@ export const teardownOnce = Effect.fn('teardownOnce')(function* (grace: Duration
   };
 
   const bareLooks = yield* Effect.forEach(bare ?? [], (row) => bareLook(row, sweep));
-  const offRow = (standing ?? []).flatMap((row) => {
-    const wrote = offTheRow(row, sweep);
-    return wrote === null ? [] : [{ row, wrote }];
-  });
+  const offRow = (yield* Effect.forEach(standing ?? [], (row) => Effect.map(offTheRow(row, sweep), (wrote) => ({ row, wrote })))).flatMap(
+    ({ row, wrote }) => (wrote === null ? [] : [{ row, wrote }]),
+  );
   const off = new Set(offRow.map(({ row }) => row.id));
   const asked = (standing ?? []).filter((row) => !off.has(row.id)).slice(0, TEARDOWN_A_SWEEP);
   const runs = (yield* Effect.forEach(asked, (row) => door.find(RunId.read(row.id)))).filter((run) => run !== undefined);
   const branches = yield* standingLive(runs);
-  const judged = yield* Effect.forEach(asked, (row) => lookedAt(row, sweep, branches), { concurrency: TEARDOWN_A_SWEEP });
+  const lookOf = (row: EndedRow): Effect.Effect<Looked, Refusal, Effect.Services<ReturnType<typeof lookedAt> | ReturnType<typeof workLooked>>> =>
+    works.has(row.id) ? workLooked(row, sweep, branches) : lookedAt(row, sweep, branches);
+  const judged = yield* Effect.forEach(asked, lookOf, { concurrency: TEARDOWN_A_SWEEP });
   const looks: readonly Looked[] = [...bareLooks, ...judged];
 
   for (const l of looks)
     if ('ask' in l) yield* (yield* RunDoor).duties.ask(RunId.read(l.row.id), 'teardown', sweep.holdersIn(l.row.factory), l.row.stamp);
-  const toRemove = looks.filter((l) => 'ready' in l || 'gone' in l);
-  const did = yield* removed(toRemove);
+  const toRemove = looks.filter((l) => 'ready' in l || 'gone' in l || 'work' in l);
+  const did = yield* removed(toRemove, now);
   const tried = yield* Effect.forEach(toRemove, ({ row }) => {
     const one = did.get(row.id);
     return one === undefined ? Effect.succeed(null) : Effect.map(triedOf(row, one, sweep), (wrote) => wrote && { row, wrote });

@@ -18,12 +18,13 @@
  * run's status, measured to `metadata.asOf` (`servedStatus`). A plain list carries none of it.
  */
 import { Effect, Schema } from 'effect';
-import { ENDED, OWES, OWES_OF, teardownIn } from '../runs/run-lists.store.ts';
+import { ENDED } from '../runs/ended.ts';
+import { OWES, OWES_OF, teardownIn } from '../runs/run-lists.store.ts';
 import { DUTIES_OF, dutiesFrom } from '../runs/duties.store.ts';
 import { dutyTelling } from '../duty/duty.verb.ts';
 import type { DutyTold } from '../duty/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { teardownOf } from '../teardown/index.ts';
+import { leftGoing, teardownOf } from '../teardown/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, type Cell } from '../keyspace/keyspace.store.ts';
 import { labelsWhere } from '../keyspace/labels.store.ts';
@@ -140,24 +141,26 @@ const workLeftIn = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Array(Schema.Struct({ task: Schema.String, ...WorkLeft.fields }))),
 );
 
-/** `steps` with what the current try of each left in its work folder laid on it, off the row's `work_left`. */
-const leftLaid = (steps: RunObject['status']['steps'], column: string) => {
+/** `steps` with what the current try of each left in its work folder laid on it, off the row's `work_left`, and when `teardown` says it goes. */
+const leftLaid = (steps: RunObject['status']['steps'], column: string, teardown: RunObject['status']['teardown']) => {
   const byTask = new Map(workLeftIn(column).map(({ task, ...left }) => [task, left]));
   if (byTask.size === 0) return steps;
   return steps.map((step) => {
     const left = byTask.get(step.taskId ?? '');
-    return left === undefined ? step : { ...step, workLeft: left };
+    return left === undefined ? step : leftGoing({ ...step, workLeft: left }, teardown);
   });
 };
 
-/** Whether a run's `teardown` says Nemia's own duty of its worktrees is done: none of them is on disk. */
-const worktreesGone = (teardown: RunObject['status']['teardown']) =>
-  teardown !== null && teardown.duties.some((duty) => duty.name === 'worktree' && duty.holder === 'nemia' && duty.state === 'done');
+/** What a run's `teardown` says is off the disk: its worktrees, or its work folder, once Nemia's own duty of them is done. */
+const goneOf = (teardown: RunObject['status']['teardown']) => {
+  const done = (name: string) => teardown?.duties.some((duty) => duty.name === name && duty.holder === 'nemia' && duty.state === 'done') ?? false;
+  return { ...(done('worktree') ? { worktrees: false } : {}), ...(done('work') ? { work: false } : {}) };
+};
 
 /**
  * One run of a page answered off its row: a status decoded and served as the list says it (`servedStatus`, the frame laid where `asOf`
  * is given) with where its teardown stands, what it owes and what a person asked of its steps laid over it, or a run left unjudged named
- * with why. Its worktrees are off the disk once the teardown's duty of them is done (`worktreesGone`), whatever the status recorded: a
+ * with why. Its worktrees and work folder are off the disk once the teardown's duty of them is done (`goneOf`), whatever the status recorded: a
  * teardown moves no stamp, so a run at rest is not judged again after it.
  * @param row The run's row.
  * @param asOf The instant a list asked by state is read at, in epoch ms, or undefined for a plain list.
@@ -179,7 +182,7 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
   const teardown = teardownOf(
     {
       ended: row.ended === 1,
-      cuts: record.spec.isolate === true,
+      left: record.spec.place === 'folder' ? 'work' : record.spec.isolate === true ? 'worktree' : null,
       found: teardownIn(row.teardown),
       duties: dutiesFrom(row.duties),
     },
@@ -193,8 +196,8 @@ const answeredOf = (row: PageRow, asOf: number | undefined, told: DutyTold) => {
       spec: record.spec,
       status: {
         ...status,
-        steps: leftLaid(row.asks === null ? record.status.steps : [...stepsAsked(record.status.steps, row.asks)], row.work_left),
-        ...(worktreesGone(teardown) ? { onDisk: { ...status.onDisk, worktrees: false } } : {}),
+        steps: leftLaid(row.asks === null ? record.status.steps : [...stepsAsked(record.status.steps, row.asks)], row.work_left, teardown),
+        onDisk: { ...status.onDisk, ...goneOf(teardown) },
         teardown,
         owes: [...namesIn(row.owes)],
       },

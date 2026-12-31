@@ -24,6 +24,7 @@ import { over, asked, EngineService, type TaskView } from '../runtime-client.ts'
 import { PlaceService } from '../place/place.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
+import { workStands } from '../store-files/paths.store.ts';
 import { runProducts } from '../store-files/read.verb.ts';
 import { budgetOf, isRepositoryRun, overBudget, placeOf, type Run, stepSpend } from '../run.ts';
 import { consumedOf } from '../workflow/index.ts';
@@ -59,7 +60,7 @@ import { joinWords, partsJoined } from '../joined/index.ts';
 import { owedBy, type DutyTold } from '../duty/index.ts';
 import { dutyTelling } from '../duty/duty.verb.ts';
 import { setupOf } from '../setup/index.ts';
-import { teardownOf } from '../teardown/index.ts';
+import { leftGoing, teardownOf } from '../teardown/index.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import { commandWordsIn } from '../resource/tries.verb.ts';
 import { partStops, stepStop } from '../step-stop/step-stop.verb.ts';
@@ -216,13 +217,15 @@ const prunedOf = (run: Run) =>
         at: run.pruned.at,
         worktrees: run.pruned.worktrees.map(({ path: p, bytes }) => ({ path: p, bytes })),
         artifacts: run.pruned.artifacts ? { at: run.pruned.artifacts.at, bytes: run.pruned.artifacts.bytes } : null,
+        ...(run.pruned.work ? { work: { at: run.pruned.work.at, bytes: run.pruned.work.bytes } } : {}),
         said: `${prunedWords(run.pruned)}; ${prunedKept(run.pruned)}`,
       }
     : null;
 
-/** What of a run `nemia prune` would find: its worktrees, a stat and no git, and whether it keeps a file, as its rows say. */
+/** What of a run is on disk: its worktrees or its work folder, a stat each and no git, and whether it keeps a file, as its rows say. */
 const onDiskOf = (run: Run, home: string, files: boolean) => ({
   worktrees: isRepositoryRun(run) && fs.existsSync(path.join(home, 'worktrees', run.id)),
+  work: !isRepositoryRun(run) && workStands(home, run.id),
   files,
 });
 
@@ -474,7 +477,7 @@ const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
     cancelledAt: run.cancelledAt ?? null,
     ...(run.cancelledBy ? { cancelledBy: run.cancelledBy } : {}),
     pruned: prunedOf(run),
-    onDisk: { worktrees: false, files: false },
+    onDisk: { worktrees: false, files: false, work: false },
     setup: [],
     teardown: null,
     owes: [],
@@ -518,8 +521,8 @@ const runObjectOf = Effect.fnUntraced(function* (
   const [row] = yield* (yield* RunDoor).runs.ended([run.id]);
   const ended = row !== undefined;
   const told = (yield* dutyTelling([run]))({ id: run.id, ended, factory: run.factory });
-  const cuts = isRepositoryRun(run) && run.isolate;
-  const teardown = teardownOf({ ended, cuts, found: row?.found ?? null, duties: run.duties }, told);
+  const left = !isRepositoryRun(run) ? 'work' : run.isolate ? 'worktree' : null;
+  const teardown = teardownOf({ ended, left, found: row?.found ?? null, duties: run.duties }, told);
   const core = yield* runObjectCore(run, at, reads);
   const roles = reads.listed ? [] : core.status.steps.flatMap(({ gate }) => (gate?.role === undefined ? [] : [gate.role.name]));
   const holders = yield* gateHoldersNow(run, [...new Set(roles)]);
@@ -662,7 +665,7 @@ export const diskPartsOf = (
  * @param parts The disk parts laid over it.
  */
 export const withDiskParts = (object: RunObject, parts: RunDiskParts) => {
-  const laid = object.status.steps.map((step) => ({ step, files: parts.files(step.name) }));
+  const laid = object.status.steps.map((step) => ({ step, files: leftGoing(parts.files(step.name), parts.teardown) }));
   const setup = parts.setup(object.status.state === 'finished');
   const resourceVersion = runVersion({
     core: object.metadata.resourceVersion,

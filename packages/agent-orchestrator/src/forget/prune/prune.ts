@@ -10,7 +10,7 @@
 import path from 'node:path';
 import { holdOf } from '../../wait-point/wait-point.ts';
 import { firstPiece } from '../../piece/piece.ts';
-import { andList, isRepositoryRun, prunedWords, type Beside, type RepositoryRun, type Pruned, type Run } from '../../record/record.ts';
+import { andList, isRepositoryRun, nothingLeftToRun, prunedWords, type Beside, type RepositoryRun, type Pruned, type Run } from '../../record/record.ts';
 import { heldOn, holdWord } from '../../wait/wait.ts';
 import { sizeOf } from '../../artifacts/artifacts.ts';
 import type { Decision } from '../../decide/decide.ts';
@@ -24,15 +24,15 @@ import type { RunStatusWord } from 'objects';
  * @param pruned The run's pruned mark, whose `artifacts` says its files were removed too.
  */
 export const prunedKept = (pruned: Pruned) =>
-  pruned.artifacts ? 'its branches and record are kept' : 'its branches, record and files are kept';
+  pruned.work ? 'its files and record are kept' : pruned.artifacts ? 'its branches and record are kept' : 'its branches, record and files are kept';
 
 /**
- * What is said of a run whose files went with its worktrees, where a verb would be offered on it: nothing more of it can run. Undefined for
+ * What is said of a run whose files, or whose work folder, went, where a verb would be offered on it: nothing more of it can run. Undefined for
  * every other run, one whose worktrees alone were removed among them, which an ask brings back.
  * @param run The run.
  */
 export const filesGoneWords = (run: Pick<Run, 'pruned'>) =>
-  run.pruned?.artifacts ? `nothing more of it can run: it was ${prunedWords(run.pruned)}` : undefined;
+  nothingLeftToRun(run) && run.pruned ? `nothing more of it can run: it was ${prunedWords(run.pruned)}` : undefined;
 
 /**
  * Why a verb that would file work of a run is refused since `nemia prune --artifacts` removed its files, which the steps after it read and
@@ -42,7 +42,9 @@ export const filesGoneWords = (run: Pick<Run, 'pruned'>) =>
  * @param what The verb, as the refusal names it.
  */
 export function filesGoneRefusal(run: Run, what: string) {
-  const files = run.pruned?.artifacts;
+  const { work, artifacts: files } = run.pruned ?? {};
+  if (work)
+    return `${run.id} was torn down at ${work.at}: its work folder was removed, as a finished run's is once its days are over, and ${what} would work in a folder that is gone and on no branch. Its files, its record and its answers are kept. For more work on it, start a new run with nemia start.`;
   if (!files) return null;
   return `${run.id} was pruned at ${files.at}: its files were removed (nemia prune --artifacts), and ${what} would file work on a run whose files the steps after it read are gone. Its branches are kept, with the work on them — nemia decide ${run.id} names them. For more work on it, start a new run with nemia start.`;
 }
@@ -134,7 +136,7 @@ export function pruneRefusal(
   const again = pruneAgain(id, { unmerged, artifacts });
   const agreed = unmerged || (Boolean(run.pruned) && !facts.files);
   if (!isRepositoryRun(run)) {
-    return `a folder run: its steps' folders are its work, kept with the run until it is forgotten — no worktree to prune. nemia delete runs/${id} forgets it with them.`;
+    return `a folder run has no worktree to prune: its work folder goes by itself once its days are over, as nemia get runs/${id} says, and nemia delete runs/${id} removes the run with it now.`;
   }
   const said: string[] = [];
   if (facts.decided === undefined) {

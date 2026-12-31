@@ -66,3 +66,44 @@ const folderGoesSpec = spec<(facts: FolderGoesFacts) => FolderGoes>({
   },
 });
 export type FolderGoesOf = Implementation<typeof folderGoesSpec>;
+
+/** What `noticeUntil` reads, each moment in ms since the epoch. */
+export type NoticeFacts = {
+  /** The date the run was given when it had ended before anything of it had a clock; null for a run that has none. */
+  readonly notBefore: number | null;
+  /** When its folder was announced; null while it was not. */
+  readonly saidAt: number | null;
+  /** When its clock says the folder goes. */
+  readonly clockAt: number;
+  readonly now: number;
+  /** How long after it is announced a folder still stands, in ms. */
+  readonly noticeMs: number;
+};
+
+/** The moment the notice counts from: when it was given, else the first moment it can be, once the clock has passed. */
+const givenAt = (f: NoticeFacts) => (f.saidAt !== null ? f.saidAt : f.now > f.clockAt ? f.now : f.clockAt);
+
+const noticeUntilSpec = spec<(facts: NoticeFacts) => number | null>({
+  requires: ({ input: [f] }) =>
+    (f.notBefore === null || whole(f.notBefore)) && (f.saidAt === null || whole(f.saidAt)) && whole(f.clockAt) && whole(f.now) && whole(f.noticeMs),
+  ensures: {
+    onlyARunWithADateIsGivenNotice: {
+      description: 'A run that ended once its folders had a clock is given no notice, and every other run is',
+      condition: ({ input: [f], output }) => (output === null) === (f.notBefore === null),
+    },
+    neverBeforeTheDate: {
+      description: 'A notice never ends before the date the run was given',
+      condition: ({ input: [f], output }) => output === null || f.notBefore === null || output >= f.notBefore,
+    },
+    theWholeNoticeIsGiven: {
+      description: 'What goes was announced the whole notice before, however late it was announced',
+      condition: ({ input: [f], output }) => output === null || output >= givenAt(f) + f.noticeMs,
+    },
+    noLongerThanEither: {
+      description: "A notice ends at the run's date or once it was given whole, and at no other moment",
+      condition: ({ input: [f], output }) => output === null || output === f.notBefore || output === givenAt(f) + f.noticeMs,
+    },
+  },
+});
+/** Until when a folder stands after it is announced: the date `folderGoes` is handed as `notBefore`. */
+export type NoticeUntil = Implementation<typeof noticeUntilSpec>;

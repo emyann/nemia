@@ -139,7 +139,7 @@ export const STORE = 'store';
 /**
  * The store's line of the feed: when, which store (`STORE`), the word — its pause put or lifted (`storeOnce`), its readiness
  * (`readinessLines`), or the processes of a finished run the daemon's teardown sweep ended
- * (`leftEndedLine`) — and the note beside it: the moment the pause was put, each missing piece a run
+ * (`leftEndedLine`), or that a finished run's folders are to go or went (`foldersLine`) — and the note beside it: the moment the pause was put, each missing piece a run
  * waits on with its fix, or the run and each process ended. A put carries who put the pause (`by`), the person's words for why
  * (`why`) and the caller who put it (`actor`), each where the pause's file says it, never in the note, which pairs the put with its
  * lift. Of no run, so it carries no run's labels — a line of
@@ -340,6 +340,26 @@ export const leftEndedLine = (run: string, note: string, at: string) =>
     involved: { kind: 'Store', name: STORE },
     labels: { run },
     reason: 'LeftEnded',
+  }) as StoreLine;
+
+/**
+ * The line the daemon's teardown sweep writes of the folders or the transcripts of a finished run `run`, at `at`: that they are to go
+ * (`FoldersDue`), a week before at the least, or that they went (`FoldersGone`): the store's, labelled with the run alone, as
+ * `leftEndedLine`'s. Pure.
+ * @param reason Whether they are to go or went.
+ * @param run The run's id.
+ * @param note The words naming the run, what goes, its size and when.
+ * @param at When it was written, an ISO time.
+ */
+export const foldersLine = (reason: 'FoldersDue' | 'FoldersGone', run: string, note: string, at: string) =>
+  upgraded({
+    at,
+    store: STORE,
+    word: LINE_WORDS[reason],
+    note,
+    involved: { kind: 'Store', name: STORE },
+    labels: { run },
+    reason,
   }) as StoreLine;
 
 /**

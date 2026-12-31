@@ -51,6 +51,7 @@ import { filedConfig, SESSION_SECRET, SESSION_TOKEN, tryModel } from '../filed/f
 import { filedOn, resumeOn } from '../pinned/pinned.ts';
 import { heldLine, picturesFiled, type PicturesFiled } from '../filed/pictures/pictures.store.ts';
 import { closeoutSchemaOf, parseCloseout, type Closeout } from '../closeout/index.ts';
+import { transcriptGone } from '../retry/retry-folders.ts';
 import { modeWord, nextTry, sessionModel, tryWord, type Retry } from '../retry/index.ts';
 import { inputsDir } from '../record/record.store.ts';
 import { artifactsDir, checkCloseout } from '../store-files/paths.store.ts';
@@ -369,7 +370,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
   const files = artifactsDir(home, run, r.step);
   fs.mkdirSync(files, { recursive: true });
   const remote = isRemoteHarness(step.harness);
-  const continued = r.mode === 'continue' && !remote && record.taskId !== null ? sessionIn(reads.views, record.taskId) : undefined;
+  const continued = r.mode === 'continue' && !remote && record.taskId !== null && !transcriptGone(run, record.taskId) ? sessionIn(reads.views, record.taskId) : undefined;
   const resumeFrom = resumeOn(continued, step, f, record);
   const { refusal, refusals } = remote ? {} : yield* checkRefusalsHanded(f, files, step, record);
   const closeouts = yield* askingReads(f, r, resumeFrom);
@@ -968,10 +969,10 @@ const heldSaid = (pictured: PicturesFiled | undefined) => {
 /** The `pictures` a session's config is filed with, where it is shown any. */
 const picturesConfig = (pictured: PicturesFiled | undefined) => (pictured?.pictures.length ? { pictures: pictured.pictures } : {});
 
-/** The session of the step a step resumes, off its current task: undefined for a step with none. */
+/** The session of the step a step resumes, off its current task: undefined for a step with none, or whose transcript was let go. */
 const sessionOf = (f: Filing, stepName: string) => {
   const taskId = f.run.steps[stepName]?.taskId;
-  return taskId ? sessionIn(f.reads.views, taskId) : undefined;
+  return taskId && !transcriptGone(f.run, taskId) ? sessionIn(f.reads.views, taskId) : undefined;
 };
 
 /**

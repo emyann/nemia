@@ -20,6 +20,7 @@ import {
   stepTaskId,
   type Assignee,
   type Hold,
+  type LetGo,
   type Pruned,
   type Released,
   type RunStore,
@@ -34,6 +35,7 @@ import { FilingCheck } from '../task-events/task-events.store.ts';
 import { dutyMethods, setupReopenedIn } from './duties.store.ts';
 import { eventMethods } from './events.store.ts';
 import { runPutIfThere, standsAt } from './rows.store.ts';
+import { ENDED } from './ended.ts';
 import type { TeardownLooked } from './run-asked.ts';
 import type { RunPart } from '../run-status/index.ts';
 
@@ -205,6 +207,21 @@ export const holdPutIn = (tx: KeyTxn, id: string, put: Omit<Hold, 'at'>, unprune
     yield* marked(tx, id, 'hold', 'hold', JSON.stringify(hold, null, 2));
     return hold;
   });
+
+/**
+ * Whether the transcript of the session of `task` was let go, in `tx`: what the write of an ask that continues it is refused on.
+ * @param tx The transaction the ask is written in.
+ * @param id The run's id.
+ * @param task The task whose session the ask continues.
+ */
+export const letGoIn = (tx: KeyTxn, id: string, task: string) =>
+  Effect.map(
+    tx.rows.all(
+      "SELECT 1 FROM runs, json_each(CASE WHEN json_valid(let_go) THEN let_go ELSE '{}' END, '$.tasks') AS t WHERE runs.namespace = '' AND runs.name = ? AND t.value = ?",
+      [id, task],
+    ),
+    (rows) => rows.length > 0,
+  );
 
 /**
  * Whether the run carries a pruned mark, in `tx`: what the write of an ask that takes none back is refused on.
@@ -516,9 +533,16 @@ const calledMethods = (home: string, { inside, held }: Marking) =>
           return true;
         }),
       ),
+    letGo: (id, letGo: LetGo, stamp: string) =>
+      inside((tx) =>
+        Effect.gen(function* () {
+          if (!(yield* standsAt(tx, id, stamp))) return false;
+          return yield* runPutIfThere(tx, id, 'letGo', { let_go: JSON.stringify(letGo) });
+        }),
+      ),
     pruned: (id) =>
       Effect.map(markerHeld(held, id, 'pruned'), (there) => (there === undefined ? undefined : (prunedIn(there) as Pruned | undefined))),
-  }) satisfies Pick<Shape['runs'], 'calledOff' | 'cancel' | 'prune' | 'pruned'>;
+  }) satisfies Pick<Shape['runs'], 'calledOff' | 'cancel' | 'prune' | 'letGo' | 'pruned'>;
 
 /**
  * What the teardown sweep found of each run it looked at, written in one transaction: only while the run's row is at the stamp it was
@@ -544,7 +568,11 @@ const teardownMethods = ({ inside }: Marking) =>
           return written;
         }),
       ),
-  }) satisfies Pick<Shape['runs'], 'looked'>;
+    foldersDue: ({ factory }: { readonly factory: string }) =>
+      inside((tx) => tx.rows.run(`UPDATE runs SET teardown_due = 0 WHERE namespace = '' AND run_namespace = ? AND ${ENDED}`, [factory])).pipe(
+        Effect.asVoid,
+      ),
+  }) satisfies Pick<Shape['runs'], 'looked' | 'foldersDue'>;
 
 /**
  * The Run door's markers beside a run: written in `open`, read from `held`; the store's pause and a run's files directory are read in

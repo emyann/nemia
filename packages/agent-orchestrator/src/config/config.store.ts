@@ -1,7 +1,8 @@
 /**
  * The `WF_` environment the package reads: where the store lives (`WF_ROOT`), the daemon's two ceilings (`WF_MAX_CONCURRENT`,
  * `WF_MAX_RUNS`), whether a pass judges its runs at rest in full (`WF_VERIFY_REST`), whether a finished run keeps its worktrees
- * (`WF_KEEP_WORKTREES`), how long an ended run keeps its worktree (`WF_TEARDOWN_SUCCEEDED_DAYS`, `WF_TEARDOWN_FAILED_DAYS`), how long that
+ * (`WF_KEEP_WORKTREES`), how long an ended run keeps its worktree or work folder (`WF_TEARDOWN_SUCCEEDED_DAYS`, `WF_TEARDOWN_FAILED_DAYS`) and
+ * its transcripts (`WF_TEARDOWN_TRANSCRIPTS_DAYS`), how long that
  * worktree waits for a program's duty and after how long a duty is late (`WF_TEARDOWN_DUTY_HOURS`, `WF_DUTY_LATE_MINUTES`), how long the
  * series are kept (`WF_METRICS_MINUTE_DAYS`, `WF_METRICS_HOUR_DAYS`), and the memory limit each session runs under by default and the
  * slice its scope is made in (`WF_MEMORY_LIMIT`, `WF_CGROUP_PARENT`), the memory each asks of the machine by default and the floor the
@@ -20,6 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Config, ConfigProvider, Context, Effect, Layer, Result, Schema } from 'effect';
 import { memoryBytesOf, memoryQuantityRefusal } from 'agent-runtime/vocabulary';
+import { daysOfWord } from 'objects';
 import { Invalid } from '../refusal/refusal.ts';
 
 /** An environment as a reader takes it: `process.env`, or a record a test means. */
@@ -95,11 +97,24 @@ const wholeNumberOf = (name: string, unset: number) =>
     Config.withDefault(unset),
   );
 
-/** `WF_TEARDOWN_SUCCEEDED_DAYS`: days from 0 a run that succeeded and is not merged keeps its worktree after its last activity. */
-const teardownSucceeded = wholeNumberOf('WF_TEARDOWN_SUCCEEDED_DAYS', SUCCEEDED_DAYS);
+/** Days a finished run keeps its sessions' transcripts when `WF_TEARDOWN_TRANSCRIPTS_DAYS` is unset, empty or blank. */
+const TRANSCRIPTS_DAYS = 30;
 
-/** `WF_TEARDOWN_FAILED_DAYS`: days from 0 a run that failed or was cancelled keeps its worktree after its last activity. */
-const teardownFailed = wholeNumberOf('WF_TEARDOWN_FAILED_DAYS', FAILED_DAYS);
+/** Days a thing is kept, from 0, or `never`: read from the variable `name`, `unset` when it is unset, empty or blank. */
+const daysKeptOf = (name: string, unset: number) =>
+  Config.schema(Schema.String.check(Schema.makeFilter((value: string) => !value.trim() || daysOfWord(value) !== undefined)), name).pipe(
+    Config.map((value) => daysOfWord(value) ?? unset),
+    Config.withDefault(unset),
+  );
+
+/** `WF_TEARDOWN_TRANSCRIPTS_DAYS`: days from 0, or `never`, a finished run keeps its transcripts after its last activity. */
+const teardownTranscripts = daysKeptOf('WF_TEARDOWN_TRANSCRIPTS_DAYS', TRANSCRIPTS_DAYS);
+
+/** `WF_TEARDOWN_SUCCEEDED_DAYS`: days from 0, or `never`, a run that succeeded and is not merged keeps its worktree or its work folder after its last activity. */
+const teardownSucceeded = daysKeptOf('WF_TEARDOWN_SUCCEEDED_DAYS', SUCCEEDED_DAYS);
+
+/** `WF_TEARDOWN_FAILED_DAYS`: days from 0, or `never`, a run that failed or was cancelled keeps its worktree or its work folder. */
+const teardownFailed = daysKeptOf('WF_TEARDOWN_FAILED_DAYS', FAILED_DAYS);
 
 /** `WF_TEARDOWN_DUTY_HOURS`: hours from 0 an ended run's worktree waits for a program's duty once it is asked. */
 const teardownDuty = wholeNumberOf('WF_TEARDOWN_DUTY_HOURS', DUTY_HOURS);
@@ -252,8 +267,8 @@ export const keepsWorktrees = (env: Env) =>
   );
 
 /**
- * `WF_TEARDOWN_SUCCEEDED_DAYS`, how many days after its last activity a run that succeeded and is not merged keeps its worktree: a whole
- * number from 0, or 3 when unset, empty or blank.
+ * `WF_TEARDOWN_SUCCEEDED_DAYS`, how many days after its last activity a run that succeeded and is not merged keeps its worktree, or its
+ * work folder where it is a folder run: a whole number from 0, or `never` for no date; 3 when unset, empty or blank.
  * @param env The environment the variable is read from, as `process.env` holds it.
  */
 export const teardownSucceededDays = (env: Env) =>
@@ -262,12 +277,12 @@ export const teardownSucceededDays = (env: Env) =>
     'WF_TEARDOWN_SUCCEEDED_DAYS',
     env,
     (value) =>
-      `WF_TEARDOWN_SUCCEEDED_DAYS=${value} is not a count of days. It is how many days a run that succeeded and is not merged keeps its worktree after its last activity, a whole number from 0: WF_TEARDOWN_SUCCEEDED_DAYS=3 — or unset, for ${SUCCEEDED_DAYS}.`,
+      `WF_TEARDOWN_SUCCEEDED_DAYS=${value} is not a count of days. It is how many days a run that succeeded and is not merged keeps its worktree or its work folder after its last activity, a whole number from 0, or never: WF_TEARDOWN_SUCCEEDED_DAYS=3 — or unset, for ${SUCCEEDED_DAYS}.`,
   );
 
 /**
- * `WF_TEARDOWN_FAILED_DAYS`, how many days after its last activity a run that failed or was cancelled keeps its worktree: a whole number
- * from 0, or 7 when unset, empty or blank.
+ * `WF_TEARDOWN_FAILED_DAYS`, how many days after its last activity a run that failed or was cancelled keeps its worktree, or its work folder
+ * where it is a folder run: a whole number from 0, or `never` for no date; 7 when unset, empty or blank.
  * @param env The environment the variable is read from, as `process.env` holds it.
  */
 export const teardownFailedDays = (env: Env) =>
@@ -276,7 +291,21 @@ export const teardownFailedDays = (env: Env) =>
     'WF_TEARDOWN_FAILED_DAYS',
     env,
     (value) =>
-      `WF_TEARDOWN_FAILED_DAYS=${value} is not a count of days. It is how many days a run that failed or was cancelled keeps its worktree after its last activity, a whole number from 0: WF_TEARDOWN_FAILED_DAYS=7 — or unset, for ${FAILED_DAYS}.`,
+      `WF_TEARDOWN_FAILED_DAYS=${value} is not a count of days. It is how many days a run that failed or was cancelled keeps its worktree or its work folder after its last activity, a whole number from 0, or never: WF_TEARDOWN_FAILED_DAYS=7 — or unset, for ${FAILED_DAYS}.`,
+  );
+
+/**
+ * `WF_TEARDOWN_TRANSCRIPTS_DAYS`, how many days after its last activity a finished run keeps the transcripts of its sessions, those in the
+ * folders Nemia hands a harness: a whole number from 0, or `never` for no date; 30 when unset, empty or blank.
+ * @param env The environment the variable is read from, as `process.env` holds it.
+ */
+export const teardownTranscriptsDays = (env: Env) =>
+  read(
+    teardownTranscripts,
+    'WF_TEARDOWN_TRANSCRIPTS_DAYS',
+    env,
+    (value) =>
+      `WF_TEARDOWN_TRANSCRIPTS_DAYS=${value} is not a count of days. It is how many days a finished run keeps its sessions' transcripts after its last activity, a whole number from 0, or never: WF_TEARDOWN_TRANSCRIPTS_DAYS=30 — or unset, for ${TRANSCRIPTS_DAYS}.`,
   );
 
 /**
@@ -591,6 +620,7 @@ export type Settings = {
   readonly keepWorktrees: boolean;
   readonly teardownSucceededDays: number;
   readonly teardownFailedDays: number;
+  readonly teardownTranscriptsDays: number;
   readonly teardownDutyHours: number;
   readonly dutyLateMinutes: number;
   readonly metricsMinuteDays: number;
@@ -637,6 +667,9 @@ export const settingsOf = (env: Env) =>
     },
     get teardownFailedDays() {
       return teardownFailedDays(env);
+    },
+    get teardownTranscriptsDays() {
+      return teardownTranscriptsDays(env);
     },
     get teardownDutyHours() {
       return teardownDutyHours(env);

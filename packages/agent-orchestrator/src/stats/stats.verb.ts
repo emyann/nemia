@@ -28,10 +28,9 @@ import { mergedOf, standingsOf, type BranchReader } from '../branches/branches.s
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
 import { tryMemoryOf } from '../out-of-memory/index.ts';
-import { agentFilesAt, renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
+import { renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
 import { pluginOf, skillTurnCost } from '../agents/agents.ts';
 import { homeSkillApplies, runHomeAt } from '../frozen/frozen.store.ts';
-import { frozenDir } from '../record/places.store.ts';
 import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
 import { bareSkillOf, deniedApart } from '../keys/index.ts';
 import type { SeriesMemo } from '../series/series.ts';
@@ -45,6 +44,7 @@ import { selectsLabels } from '../watch/selector.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { idleOver } from './idle.verb.ts';
 import { sessionRowsRead, statsRowsRead } from './rows.store.ts';
+import { frozenSkillAt, frozenSkillText } from '../store-files/frozen-files.store.ts';
 
 /**
  * What a run froze (`frozenOf`): its steps, and each skill by the version of its rendered copy (`renderedSkillVersions`), where the copy
@@ -73,6 +73,35 @@ export const mergedRun = (run: Run, steps: readonly StepSpec[], git: BranchReade
 };
 
 /**
+ * The folders of skills the store keeps for a session of `step`, in the order it finds them: its own plugin's, then the run's
+ * dependencies'.
+ */
+const skillsKeptFor = (run: Run, step: StepSpec) => {
+  const rendered = run.agentFiles?.[step.name];
+  const dependencies = run.dependencyFiles;
+  return [
+    ...(step.agent === undefined || rendered === undefined
+      ? []
+      : [{ hex: rendered, folder: path.join(pluginOf(step.agent.name), 'skills') }]),
+    ...(dependencies === undefined ? [] : ['skills', path.join(GIVEN_FOLDER, 'skills')].map((folder) => ({ hex: dependencies, folder }))),
+  ];
+};
+
+/**
+ * The SKILL.md of the skill of the bare name `bare` in the folders a session of `step` starts in or beside: the run's factory home
+ * (`runHomeAt`), then its repository and each folder it mounted, read now.
+ */
+const skillBesideOf = (home: string, run: Run, step: StepSpec, bare: string) => {
+  const folders = [
+    ...[runHomeAt(home, run)].flatMap((at) => (at === undefined ? [] : [at])),
+    ...(run.repo === undefined ? [] : [run.repo]),
+    ...(run.volumes ?? []).map((m) => m.path),
+  ];
+  const own = addedFolderReadsOf(step.harness ?? DEFAULT_HARNESS)?.skills ?? [];
+  return folders.map((f) => path.join(f, ...own, bare, 'SKILL.md')).find((file) => fs.existsSync(file));
+};
+
+/**
  * The SKILL.md a session of `step` finds `skill` at, by name: the step's own plugin's copy, then the run's dependencies', then its
  * factory home's (`runHomeAt`), then the run's repository and each folder it mounted, read now. Undefined where none holds it.
  * @param home The store's root.
@@ -80,28 +109,15 @@ export const mergedRun = (run: Run, steps: readonly StepSpec[], git: BranchReade
  * @param step The step whose session was offered the skill.
  * @param skill The skill, as the step writes it.
  */
-export function skillFolderOf(home: string, run: Run, step: StepSpec, skill: string) {
-  const bare = bareSkillOf(skill);
-  const rendered = step.agent === undefined ? undefined : agentFilesAt(home, run, step.name);
-  const under = [
-    ...(step.agent === undefined || rendered === undefined ? [] : [path.join(rendered, pluginOf(step.agent.name), 'skills')]),
-    ...(run.dependencyFiles === undefined
-      ? []
-      : [
-          path.join(frozenDir(home, run.dependencyFiles), 'skills'),
-          path.join(frozenDir(home, run.dependencyFiles), GIVEN_FOLDER, 'skills'),
-        ]),
-  ];
-  const folders = [
-    ...[runHomeAt(home, run)].flatMap((at) => (at === undefined ? [] : [at])),
-    ...(run.repo === undefined ? [] : [run.repo]),
-    ...(run.volumes ?? []).map((m) => m.path),
-  ];
-  const own = addedFolderReadsOf(step.harness ?? DEFAULT_HARNESS)?.skills ?? [];
-  return [...under, ...folders.map((f) => path.join(f, ...own))]
-    .map((dir) => path.join(dir, bare, 'SKILL.md'))
-    .find((file) => fs.existsSync(file));
-}
+export const skillFolderOf = (home: string, run: Run, step: StepSpec, skill: string) =>
+  frozenSkillAt(home, skillsKeptFor(run, step), bareSkillOf(skill)) ?? skillBesideOf(home, run, step, bareSkillOf(skill));
+
+/** The text of that SKILL.md (`skillFolderOf`), undefined where none holds the skill. */
+const skillTextOf = (home: string, run: Run, step: StepSpec, bare: string) => {
+  const kept = frozenSkillText(home, skillsKeptFor(run, step), bare);
+  const beside = kept === undefined ? skillBesideOf(home, run, step, bare) : undefined;
+  return beside === undefined ? kept : fs.readFileSync(beside, 'utf8');
+};
 
 /**
  * What `skill` costs a session of `step`, off the copy of its SKILL.md the run froze: the step's own plugin's, then its factory home's
@@ -114,10 +130,8 @@ export function skillFolderOf(home: string, run: Run, step: StepSpec, skill: str
  * @param skill The skill, as the step writes it.
  */
 function skillCostOf(home: string, run: Run, step: StepSpec, skill: string) {
-  const file = skillFolderOf(home, run, step, skill);
-  return file === undefined
-    ? null
-    : skillTurnCost(bareSkillOf(skill), fs.readFileSync(file, 'utf8'), declarationOf(step.harness)?.skillListing?.descriptionChars);
+  const text = skillTextOf(home, run, step, bareSkillOf(skill));
+  return text === undefined ? null : skillTurnCost(bareSkillOf(skill), text, declarationOf(step.harness)?.skillListing?.descriptionChars);
 }
 
 /**

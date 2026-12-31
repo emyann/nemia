@@ -6,7 +6,7 @@
  * the runtime through the client (`runtime-client.ts`); it never stops anything.
  */
 import { RunId } from '../../record/record.model.ts';
-import { runCache } from '../../record/places.store.ts';
+import { runCacheRemoved, worktreesThere } from '../../store-files/run-files.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -165,7 +165,7 @@ export const judging = Effect.fn('prune.judging')(function* (
     const pruning = nothingLeft(run, artifacts);
     const left = { run, place, within, stamp };
     if (run.pruned) return { pruning, left } satisfies Judged;
-    if (!fs.existsSync(within)) return { pruning } satisfies Judged;
+    if (!worktreesThere(home, id)) return { pruning } satisfies Judged;
     const of = yield* judgedOf(e, run, steps, { unmerged: true, artifacts }, standing);
     return besideJudged(pruning, left, { ...of, worktrees: [], ...(unfrozen === undefined ? {} : { unfrozen }) });
   }
@@ -273,8 +273,8 @@ const settledBeside = Effect.fnUntraced(function* (id: string, within: string) {
     const stands = fs.existsSync(within);
     const working = stands ? workingIn(within) : null;
     if (working !== null) return { left: [{ path: within, beside: working }] };
-    const cache = runCache(yield* StoreRoot, id);
-    yield* Effect.tryPromise(() => fs.promises.rm(cache, { recursive: true, force: true }));
+    const home = yield* StoreRoot;
+    yield* Effect.tryPromise(() => runCacheRemoved(home, id));
     if (!stands) return { left: [] };
     const beside = yield* door.keepBeside(RunId.read(id), within, new Date().toISOString());
     return beside.entries > 0 ? { beside, left: [] } : { left: [] };

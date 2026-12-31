@@ -8,8 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { loadedSkillsOf } from '../src/skills/loaded.verb.ts';
-import { frozenDir } from '../src/record/places.store.ts';
-import { runsDir } from '../src/store-files/paths.store.ts';
+import { runsDir, frozenDir } from '../src/store-files/paths.store.ts';
 import type { Run } from '../src/record/record.ts';
 import type { StepSpec } from '../src/step/step.ts';
 

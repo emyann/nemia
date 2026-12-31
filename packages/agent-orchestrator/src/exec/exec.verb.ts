@@ -25,7 +25,8 @@ import { admissionWords, type HeldBack } from '../list/list.ts';
 import { ENGINE_MOVED, writesPublished } from '../pace/pace.store.ts';
 import { pauseStands } from '../pause/pause.store.ts';
 import { PlaceService } from '../place/place.store.ts';
-import { frozenDir, runCache } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
+import { runCacheMade } from '../store-files/run-files.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
@@ -211,8 +212,7 @@ const execFiled = Effect.fnUntraced(function* (given: ExecInput, run: Run, memor
       }),
     );
   const id = execTaskId(run.id, (yield* execTasks(e, run.id)).length + 1);
-  const cache = runCache(home, run.id);
-  fs.mkdirSync(cache, { recursive: true });
+  const cache = runCacheMade(home, run.id);
   const workflowFiles = run.workflowFiles === undefined ? undefined : frozenDir(home, run.workflowFiles);
   const carriedFiles = run.carriedFiles === undefined ? undefined : frozenDir(home, run.carriedFiles);
   const mounts = checkMounts({

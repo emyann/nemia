@@ -49,6 +49,7 @@ import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { execTasks } from '../exec/exec.verb.ts';
 import { ownInstallTasks } from '../workspace/index.ts';
+import { checkFiles, emptyWorktreesRemoved } from '../store-files/paths.store.ts';
 
 /** A run's answer when nothing of its worktrees or branches was touched, afresh on each call. */
 const nothing = () =>
@@ -378,7 +379,7 @@ const removeKeyed = Effect.fnUntraced(function* (home: string, id: string, names
   const checks = path.join(home, 'checks');
   let logs: string[] = [];
   try {
-    logs = fs.readdirSync(checks);
+    logs = checkFiles(home);
   } catch (err) {
     sayLeft(leftWhy(checks, err, ['ENOENT']));
   }
@@ -388,7 +389,7 @@ const removeKeyed = Effect.fnUntraced(function* (home: string, id: string, names
   });
   const worktrees = path.join(home, 'worktrees', id);
   try {
-    fs.rmdirSync(worktrees);
+    emptyWorktreesRemoved(home, id);
     removed.push(`worktrees/${id}/`);
   } catch (err) {
     sayLeft(leftWhy(worktrees, err, ['ENOENT', 'ENOTEMPTY', 'EEXIST']));

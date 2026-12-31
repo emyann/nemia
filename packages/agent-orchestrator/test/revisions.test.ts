@@ -40,7 +40,7 @@ import { staged, story } from './story.ts';
 import { digestOf, followedSteps, gatesKept, kindsDrift, stepsDrift, type Pin } from '../src/revisions/revisions.ts';
 import { advanceRun, approveRun, driftNow, startRun, retryRun, runWith as runEngine } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory } from '../testing.ts';
-import { frozenDir } from '../src/record/places.store.ts';
+import { frozenDir } from '../src/store-files/paths.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 

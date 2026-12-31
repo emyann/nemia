@@ -784,8 +784,8 @@
     },
     {
       "term": "File record",
-      "meaning": "a File as the keyspace holds it, a row of its `files` table at its namespace and id (a record that points to it names the key `/registry/files/<namespace>/<id>`): its file object with the sha256 digest of its bytes, which stay a file under `<store>/files/<namespace>/`, written before the record and removed after it. Read and written through the File door (`packages/agent-orchestrator/src/start/files.store.ts`), whose prune lets go of one through the keyspace, so a File a live record points to is kept; a store's `<id>.json` records of before it are imported once and moved aside under `<store>/imported/files/`.",
-      "type": "FileDoorShape"
+      "meaning": "a File as the keyspace holds it, a row of its `files` table at its namespace and id (a record that points to it names the key `/registry/files/<namespace>/<id>`): its file object with the sha256 digest of its bytes, which stay a file under `<store>/files/<namespace>/`, written before the record and removed after it. Read and written through `Uploads` (`packages/agent-orchestrator/src/store-files/uploads.store.ts`), whose prune lets go of one through the keyspace, so a File a live record points to is kept; a store's `<id>.json` records of before it are imported once and moved aside under `<store>/imported/files/`.",
+      "type": "UploadsShape"
     },
     {
       "term": "Rm",
@@ -1824,7 +1824,7 @@
     },
     {
       "term": "Stray",
-      "meaning": "bytes in a place of the store Nemia writes that no row names: a file in a step's files folder, a check's closeout, the folder or the worktrees of a run with no row, or a transcript in a factory's harness folder that no task names. Found by the disk sweep and kept as a row of `strays`; removed 7 days after the feed said it, or on a person's word (`nemia prune --strays`) where a whole run's folder is among them or they are more than a small share of the store. A git checkout is never removed. What is done with one is `strayFate`'s (`packages/agent-orchestrator/contracts/stray.contract.ts`).",
+      "meaning": "bytes in a place of the store Nemia writes that no row names: a file in a step's files folder, a check's closeout, the folder or the worktrees of a run with no row, what a cut-off upload left with no row, or a transcript in a factory's harness folder that no task names. Found by the disk sweep and kept as a row of `strays`; removed 7 days after the feed said it, or on a person's word (`nemia prune --strays`) where a whole run's folder is among them or they are more than a small share of the store. A git checkout is never removed. What is done with one is `strayFate`'s (`packages/agent-orchestrator/contracts/stray.contract.ts`).",
       "type": "StrayKind"
     },
     {

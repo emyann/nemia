@@ -1,25 +1,118 @@
 /**
  * The paths the store keeps files at, and what is done on them: the layer's bottom. It makes, lists, sizes and removes the files folders of
  * runs' steps (`runs/<id>/artifacts/<step>`) and moves what was left beside a run's worktrees into them; the rows that follow are
- * `products.store.ts`'s. What of the store's other paths has not moved here yet is counted in `test/store-paths.baseline.ts`. It imports no
- * store file, since the record's store is over it.
+ * `products.store.ts`'s. The layer's other stores are over it, and a file outside the layer that hands `fs` a kept path is refused where
+ * the guard sees it (`test/store-paths.test.ts`, whose header says what it does not follow). It imports no store file, since the record's
+ * store is over it.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Schema } from 'effect';
 import { HANDED_CLOSEOUT, isFilePath } from '../artifacts/artifacts.ts';
-import type { Beside, Run } from '../record/record.ts';
+import { CARDS_FOLDER, type Beside, type Run } from '../record/record.ts';
 import { GIVEN } from '../workspace/index.ts';
 import { runFolderOf, type RunFolder } from './folders.ts';
 import { GIT_NAME } from './met.ts';
 import type { FileSeen, FoundAt } from './products.ts';
-import { stepFileOf, type StrayKind } from './strays.ts';
+import { stepFileOf, uploadOf, type StrayKind } from './strays.ts';
 
 /**
  * The folder of every run's record and the files beside it: `runs/` under the store's root.
  * @param home The store's root folder.
  */
 export const runsDir = (home: string) => path.join(home, 'runs');
+
+/**
+ * The inbox: cards before they are started, one `<name>.md` per card (`parseInboxCard` in inbox.ts), in the store beside `runs/` — not in a
+ * repository, since a card's `repo:` says which one the idea is about.
+ * @param home The store's root folder.
+ */
+export const inboxDir = (home: string) => path.join(home, 'inbox');
+
+/**
+ * The folder the uploads are kept in, or that of one namespace's: `files/<namespace>/<id>` for the bytes of one.
+ * @param home The store's root folder.
+ * @param namespace The namespace, a factory's name or `default`; the folder of them all where it is left out.
+ */
+export const uploadsDir = (home: string, namespace?: string) =>
+  namespace === undefined ? path.join(home, 'files') : path.join(home, 'files', namespace);
+
+/**
+ * Where the bytes of one upload are kept.
+ * @param home The store's root folder.
+ * @param namespace The upload's namespace.
+ * @param id The upload's id.
+ */
+export const uploadFile = (home: string, namespace: string, id: string) => path.join(uploadsDir(home, namespace), id);
+
+/**
+ * The directory `nemia start --input` copies a run's files into: the run's own, beside its artifacts and outside every workspace, so a file
+ * a person gave the run reaches each step without riding a branch. Named on each brief (`inputsLine`) with the names on the record.
+ *
+ * Outside every workspace is what a folder run's steps cannot reach: they run fenced to their own folder. So a folder run
+ * copies this directory into each folder it makes (`folderPlace.make`), and their briefs name that copy.
+ * @param home The store's root folder.
+ * @param run The run, by its id.
+ */
+export const inputsDir = (home: string, run: Pick<Run, 'id'>) => path.join(runsDir(home), run.id, 'inputs');
+
+/**
+ * The directory `nemia start --card` copies each card a run is handed into, as `<name>.md`: `cards/` under its inputs (`inputsDir`).
+ * @param home The store's root folder.
+ * @param run The run, by its id.
+ */
+export const cardsDir = (home: string, run: Pick<Run, 'id'>) => path.join(inputsDir(home, run), CARDS_FOLDER);
+
+/**
+ * What the walled commands of a run keep between two of them, npm's cache first: `runs/<id>/cache`, one a run, since what one run's branch
+ * writes there must reach no other, and gone with the run's folder.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const runCache = (home: string, id: string) => path.join(runsDir(home), id, CACHE);
+
+/**
+ * What the installs of a clone's own checkout keep: `caches/<name>`, apart from every run's.
+ * @param home The store's root folder.
+ * @param name The clone's name there, its folder's digest (`folderHash`).
+ */
+export const cloneCache = (home: string, name: string) => path.join(home, 'caches', name);
+
+/**
+ * The folder of the content under `hex` (`Run.workflowFiles`, `carriedFiles`, `dependencyFiles`, an entry of `agentFiles`), `frozen/<hex>`
+ * in the store: shared by every run that froze it, and read-only. With no `hex`, the folder of all of it.
+ * @param home The store's home folder.
+ * @param hex The digest of one content, or undefined for the folder of every one.
+ */
+export const frozenDir = (home: string, hex?: string) => (hex === undefined ? path.join(home, 'frozen') : path.join(home, 'frozen', hex));
+
+/**
+ * The folders the files a step's definition names are in: the workflow's and the carried one, each only where a digest of it is named.
+ * The step's own where it holds any (`Run.stepFolders`), whole, else the run's: what everything filed for a step is told and mounted.
+ * @param home The store's home folder.
+ * @param run The run, by the digests of its folders and of its steps' own.
+ * @param step The step's name.
+ */
+export const stepFilesAt = (home: string, run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'stepFolders'>, step: string) => {
+  const { workflowFiles, carriedFiles } = run.stepFolders?.[step] ?? run;
+  return {
+    ...(workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, workflowFiles) }),
+    ...(carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, carriedFiles) }),
+  };
+};
+
+/** The folder of a run that holds the folders its steps work in. */
+const WORK = 'work';
+
+/** The folder of a run its steps' tools keep what they fetch in. */
+const CACHE = 'cache';
+
+/**
+ * A folder run's folders: `runs/<id>/work`, beside its artifacts and inputs, and removed with them.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const workRoot = (home: string, id: string) => path.join(runsDir(home), id, WORK);
 
 /** A run's files directory, `runs/<id>/artifacts`: a folder for each step, and one for what was beside its worktrees. */
 const filesDir = (home: string, id: string) => path.join(runsDir(home), id, 'artifacts');
@@ -45,6 +138,16 @@ export const artifactsDir = (home: string, run: Pick<Run, 'id'>, step: string) =
  * @param taskId The id of the check's task.
  */
 export const checkCloseout = (home: string, taskId: string) => path.join(home, 'checks', `${taskId}.closeout.json`);
+
+/**
+ * Where a step is handed a stream of a check's whole output: `checks/<task>.<stream>.log` in the step's own files folder, which its session
+ * reads.
+ * @param dir The step's files folder (`artifactsDir`).
+ * @param taskId The id of the check's task.
+ * @param stream The stream.
+ */
+export const checkOutputFile = (dir: string, taskId: string, stream: 'stdout' | 'stderr') =>
+  path.join(dir, CHECKS, `${taskId}.${stream}.log`);
 
 /** What is at a path, its link not followed: undefined where nothing is. */
 const at = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false });
@@ -121,6 +224,29 @@ export const keptBeside = (home: string, id: string) => {
   const entries = namesIn(kept).reduce((sum, move) => sum + namesIn(path.join(kept, move)).length, 0);
   return entries === 0 ? undefined : ({ entries, at: kept } satisfies Beside);
 };
+/**
+ * The run's own copy of its factory's home under `runs/<id>/home`, and with `hex` the one copy under that digest (`Run.homeFiles`): the
+ * folder each local session of a run started before the home was kept in the store starts in.
+ * @param home The store's root.
+ * @param id The run's id.
+ * @param hex The digest of one copy, or undefined for the folder of every copy.
+ */
+export const formerHomeOf = (home: string, id: string, hex?: string) =>
+  path.join(runsDir(home), id, 'home', ...(hex === undefined ? [] : [hex]));
+
+/**
+ * The names of the files in the store's folder of checks; throws as the folder's read does.
+ * @param home The store's root folder.
+ */
+export const checkFiles = (home: string) => fs.readdirSync(path.join(home, 'checks'));
+
+/**
+ * Remove a run's folder of worktrees where it is empty; throws where it is not, or is not there.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const emptyWorktreesRemoved = (home: string, id: string) => fs.rmdirSync(path.join(home, 'worktrees', id));
+
 /** The folder's step, `''`, where a listing names the folder of what was beside a run's worktrees: no step has that name. */
 export const BESIDE_STEP = '';
 
@@ -418,7 +544,7 @@ export const runFoldersThere = async (home: string, id: string, tasks: readonly 
  */
 export const stepOfFolder = (folder: string) => (folder === BESIDE ? BESIDE_STEP : folder);
 
-/** Where a stray that is no step's file and no transcript is. */
+/** Where a stray that is no step's file, no upload and no transcript is. */
 const strayAt = (home: string, kind: WholeStray, name: string) =>
   kind === 'run-folder'
     ? path.join(runsDir(home), name)
@@ -426,8 +552,8 @@ const strayAt = (home: string, kind: WholeStray, name: string) =>
       ? path.join(home, 'worktrees', name)
       : checkCloseout(home, name);
 
-/** A stray the store keeps outside the files of a step, and the runtime does not. */
-type WholeStray = Exclude<StrayKind, 'step-file' | 'transcript'>;
+/** A stray the store keeps outside the files of a step and the uploads, and the runtime does not. */
+type WholeStray = Exclude<StrayKind, 'step-file' | 'upload' | 'transcript'>;
 
 /** Whether a git checkout is in the folder `at`, at any depth, no link followed. Rejects where a folder in it does not read. */
 const holdsCheckout = async (at: string) => {
@@ -448,8 +574,31 @@ const inCheckout = (folder: string, rel: string) => {
 };
 
 /**
- * What is there now of a stray, no link followed: whether it is still what its kind says, a folder or a file; its size where it is a file;
- * and whether a git checkout is in it, or it is in one. Rejects with what the filesystem said where it does not read.
+ * The bytes or the part of an upload by its name as a stray, no link followed on the way to it: undefined where no regular file is there.
+ */
+const uploadNow = (home: string, name: string) => {
+  const { namespace, file } = uploadOf(name);
+  if (![uploadsDir(home), uploadsDir(home, namespace)].every((dir) => at(dir)?.isDirectory())) return undefined;
+  const place = uploadFile(home, namespace, file);
+  const st = at(place);
+  return st?.isFile() ? { place, st } : undefined;
+};
+
+/**
+ * The bytes or the part of an upload no row names removed, one already gone taken as removed. Throws what the filesystem said where it
+ * would not go.
+ * @param home The store's root folder.
+ * @param name Its name as a stray.
+ */
+export const uploadTaken = (home: string, name: string) => {
+  const found = uploadNow(home, name);
+  if (found !== undefined) fs.unlinkSync(found.place);
+};
+
+/**
+ * What is there now of a stray, no link followed: whether it is still what its kind says, a folder or a file; its size where it is a file,
+ * and when it was last written where it is an upload's; and whether a git checkout is in it, or it is in one. Rejects with what the
+ * filesystem said where it does not read.
  * @param home The store's root folder.
  * @param kind What it may be a stray of.
  * @param name Its name.
@@ -461,6 +610,11 @@ export const strayLooked = async (home: string, kind: Exclude<StrayKind, 'transc
     const file = (await filesNow(home, run, stepOfFolder(folder), [rel])).get(rel);
     const checkout = file !== undefined && (await inCheckout(path.join(filesDir(home, run), folder), rel));
     return { there: file !== undefined, checkout, size: file?.size ?? null };
+  }
+  if (kind === 'upload') {
+    const found = uploadNow(home, name);
+    const seen = found && seenOf(found.st);
+    return { there: seen !== undefined, checkout: false, size: seen?.size ?? null, writtenMs: seen?.writtenMs ?? null };
   }
   const place = strayAt(home, kind, name);
   const st = await orGone(fs.promises.lstat(place), undefined);
@@ -484,20 +638,14 @@ export const closeoutTaken = (home: string, task: string) => {
 };
 
 /**
- * A stray that is no step's file and no transcript removed, a folder off the thread with no link in it followed. Rejects with what the
- * filesystem said where it would not go.
+ * A stray that is no step's file, no upload and no transcript removed, a folder off the thread with no link in it followed. Rejects with
+ * what the filesystem said where it would not go.
  * @param home The store's root folder.
  * @param kind What it is a stray of.
  * @param name Its name.
  */
 export const strayTaken = (home: string, kind: WholeStray, name: string) =>
   fs.promises.rm(strayAt(home, kind, name), { recursive: true, force: true });
-
-/** The folder of a run that holds the folders its steps work in. */
-const WORK = 'work';
-
-/** The folder of a run its steps' tools keep what they fetch in. */
-const CACHE = 'cache';
 
 /**
  * The folders of a folder run that go once it is over: those its steps worked in, and the cache beside them.
@@ -549,16 +697,4 @@ export const workFilesNow = async (home: string, id: string, folder: string, ste
     file: { ...file, given: rel.startsWith(`${GIVEN}/`) },
     copies: kept.flatMap((there) => there.get(rel) ?? []),
   }));
-};
-
-/**
- * The file a File's record of `namespace` names, as it stands: where it is, its text and its mode; undefined where it is not there.
- * @param home The store's root folder.
- * @param namespace The namespace, a factory's name or `default`.
- * @param id The File's id.
- */
-export const keptText = (home: string, namespace: string, id: string) => {
-  const file = path.join(home, 'files', namespace, id);
-  if (!fs.existsSync(file)) return undefined;
-  return { file, text: fs.readFileSync(file, 'utf8'), mode: fs.statSync(file).mode & 0o777 };
 };

@@ -217,7 +217,7 @@ function filesSaid(step: Pick<StepSpec, 'harness'>, run: Run, inputsDir: string 
  * (`--after`), filed on the pass that saw them succeed, or was handed runs as context
  *   (`--from`): what each concluded (`handedSection`), the runs waited on first, gathered by file.verb.ts. Given to no other step: a run
  *   with neither, and every step after a root, is composed without it.
- * @param inputsDir The directory the run copied `nemia start --input` files into (`inputsDir` in record.store.ts): named, with
+ * @param inputsDir The directory the run copied `nemia start --input` files into (`inputsDir` in paths.store.ts): named, with
  *   `run.inputs`, under their own heading after what was asked for, as mounted where `folders` holds it (`inputsLine`).
  * @param checked For a step filed after checked steps: what each of their checks said on the try or round it follows
  *   (`checkHandedSection`), read by file.verb.ts. Absent, and nothing is said of a check: the board's preview composes without it.

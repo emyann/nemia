@@ -27,13 +27,13 @@ import {
   checkoutDue,
   checkoutParts,
   clearDeps,
-  emptyClearing,
   lockfileParts,
   provisionDeps,
   provisionedNotes,
   worktreeDue,
   worktreeParts,
 } from './worktree.store.ts';
+import { emptyClearing } from '../store-files/run-files.store.ts';
 
 const ROOT = scratch('wf-deps-');
 

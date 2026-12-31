@@ -14,7 +14,6 @@
  * answers from its memo, and no cap is set on runs or sessions.
  */
 import { askNames, dropAsk, dropMarker, dropRun, markerText, plantRun, runFolderNames, runIds, runRecord, runsNow } from '../testing.ts';
-import { frozenDir } from '../src/record/places.store.ts';
 import { takeBackAsk } from '../src/take-back/take-back.verb.ts';
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -55,8 +54,7 @@ import { stepsNow } from './steps-now.ts';
 import { isRepositoryRun } from '../src/run.ts';
 import { EngineService as Service, engineOf } from '../src/runtime-client.ts';
 import { Invalid, isRefusal } from '../src/refusal/refusal.ts';
-import { inputsDir } from '../src/record/record.store.ts';
-import { runsDir } from '../src/store-files/paths.store.ts';
+import { runsDir, frozenDir, inputsDir } from '../src/store-files/paths.store.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { PHASES } from '../src/meter/meter.ts';
 import { main } from '../src/cli/main.ts';

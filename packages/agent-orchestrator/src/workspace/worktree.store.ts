@@ -8,7 +8,6 @@
  * hand-off the place's `handoff`; `nemia delete runs`'s removal is `forget.verb.ts`'s.
  */
 import fs from 'node:fs';
-import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { Effect, Option, Schema, Semaphore } from 'effect';
 import { isCloneFolder } from '../factory/clones/index.ts';
@@ -29,11 +28,12 @@ import {
   type Installed,
   type Provisioned,
 } from './workspace.ts';
-import { folderPlace, inputsRoot } from '../record/places.store.ts';
+import { folderPlace } from '../record/places.store.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { lstatOf } from '../record/record.store.ts';
-import { runsDir } from '../store-files/paths.store.ts';
+import { inputsDir } from '../store-files/paths.store.ts';
+import { foldersCleared, worktreesReal } from '../store-files/run-files.store.ts';
 import type { Place } from '../place/place.store.ts';
 import type { Followed, PlaceRequests } from '../place/place.ts';
 
@@ -381,9 +381,6 @@ export function worktreeParts(worktree: string) {
   return lockfileParting(lock, installedAt(worktree, lock), 'worktree');
 }
 
-/** Where a worktree's cleared `node_modules` wait to be removed, under the store's `worktrees/`: a rename into it is atomic. */
-const CLEARING = '.clearing';
-
 /**
  * The `node_modules` a worktree holds of its own: its root's, and that of each workspace folder its lockfile installs into
  * (`workspaceModules`) — where the folder is the worktree's own directory and its `node_modules` a directory, never a link. Read from the
@@ -412,30 +409,14 @@ export function depsFolders(worktree: string) {
  * A link is never followed. A removal that was cut
  * short is finished by `emptyClearing`. Answers how many it cleared.
  * @param home The store's root folder, whose `worktrees/.clearing` takes what is cleared.
- * @param worktree The worktree's root folder.
+ * @param worktree The worktree's root folder, under the store's `worktrees/`.
  */
-export async function clearDeps(home: string, worktree: string) {
-  const waiting = path.join(home, 'worktrees', CLEARING);
-  const moved: string[] = [];
-  for (const modules of depsFolders(worktree)) {
-    fs.mkdirSync(waiting, { recursive: true });
-    const to = path.join(waiting, `${Date.now().toString(36)}-${randomUUID()}`);
-    fs.renameSync(modules, to);
-    moved.push(to);
-  }
-  await Promise.all(moved.map((to) => fs.promises.rm(to, { recursive: true, force: true })));
-  return moved.length;
-}
-
-/**
- * What a cleared `node_modules` left in `<home>/worktrees/.clearing/` removed, where a removal was cut short by the daemon's end.
- * @param home The store's root folder.
- */
-export async function emptyClearing(home: string) {
-  const waiting = path.join(home, 'worktrees', CLEARING);
-  const left = await fs.promises.readdir(waiting).catch(() => []);
-  await Promise.all(left.map((name) => fs.promises.rm(path.join(waiting, name), { recursive: true, force: true })));
-}
+export const clearDeps = (home: string, worktree: string) =>
+  foldersCleared(
+    home,
+    path.relative(worktreesReal(home), fs.realpathSync(worktree)),
+    depsFolders(worktree).map((folder) => path.relative(worktree, folder)),
+  );
 
 /**
  * What a filing in a worktree did to its `node_modules` (`install.verb.ts`): provisioned where it had none, or cleared and
@@ -646,7 +627,7 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
   const { steps, step } = ranShape(run, frozen, routed);
   const plan = workspacePlan(steps, step);
   const cut = (made: Cut) => ({ cut: made });
-  if (!isRepositoryRun(run)) return cut(folderPlace(runsDir(home)).make(run, plan, step.name));
+  if (!isRepositoryRun(run)) return cut(folderPlace(home).make(run, plan, step.name));
   const of = (name: string) => {
     const s = run.steps[name];
     if (!s?.workspace || !s.branch) throw new Error(`${step.name}: ${name} has no workspace yet`);
@@ -666,7 +647,7 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
     leaf: cutName(frozen, routed),
     from: plan.kind === 'merge' ? of(plan.from).branch : plan.from ? of(plan.from).branch : run.baseRef,
     also: plan.kind === 'merge' ? plan.also.map((other) => of(other).branch) : [],
-    ...(to ? { given: { from: inputsRoot(runsDir(home), run.id), to } } : {}),
+    ...(to ? { given: { from: inputsDir(home, run), to } } : {}),
   });
   if (!('made' in asked)) return asked;
   const { made } = asked;
@@ -697,7 +678,7 @@ export const workspaceAgain = Effect.fn('workspaceAgain')(function* (home: strin
     from: run.baseRef,
     also: [],
     again: true,
-    ...(to ? { given: { from: inputsRoot(runsDir(home), run.id), to } } : {}),
+    ...(to ? { given: { from: inputsDir(home, run), to } } : {}),
   });
   return 'made' in asked ? { notes: asked.made.notes } : asked;
 });

@@ -10,9 +10,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 import { runHomeAt } from '../frozen/frozen.store.ts';
-import { formerHomeOf } from '../frozen/former.store.ts';
+import { formerHomeOf } from '../store-files/paths.store.ts';
 import { startOf } from '../filed/filed.ts';
 import { DEFAULT_HARNESS, HARNESSES } from '../harness/harness.ts';
 import type { Run } from '../record/record.ts';

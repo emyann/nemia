@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 import { heldBytes, ownBytes } from './bounded.ts';
 import { processTexts } from '../shared-text/shared-text.ts';
 import { frozenStepsAt, frozenStepsMemo, STEPS_FILE, stepsFilesOf } from './steps.store.ts';

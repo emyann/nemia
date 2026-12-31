@@ -37,7 +37,7 @@ const NOT_YET: Readonly<Record<string, number>> = {
   'src/run-list/run-list.verb.ts': 4,
   'src/run-status/run-status.store.ts': 4,
   'src/run-status/run-status.verb.ts': 1,
-  'src/start/files.store.ts': 2,
+  'src/store-files/uploads.store.ts': 2,
 };
 
 /** How many queries of a table another folder owns each source file makes. */

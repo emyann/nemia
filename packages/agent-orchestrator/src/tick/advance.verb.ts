@@ -36,7 +36,6 @@ import { secretsReady } from './secrets-ready.verb.ts';
 import { serversReady } from './servers-ready.verb.ts';
 import type { FeedWords } from '../feed/index.ts';
 import { pauseAsksVoid } from '../retry/index.ts';
-import { runsDir } from '../store-files/paths.store.ts';
 import { collectArtifacts, filesLacked, handCloseout } from '../artifacts/artifacts.store.ts';
 import { filesPaired } from '../file-before/file-before.store.ts';
 import { workFolderOf } from '../resource/files.store.ts';
@@ -498,7 +497,7 @@ const handOffAll = Effect.fnUntraced(function* (run: Run, r: RunRead, place: Pla
     if (!record?.taskId || !record.workspace) continue;
     const handed = isRepositoryRun(run)
       ? yield* handedOffBy(place, run, record.workspace, name)
-      : { unhanded: folderPlace(runsDir(home)).handOff(run, name) };
+      : { unhanded: folderPlace(home).handOff(run, name) };
     const { unhanded } = handed;
     if (unhanded === undefined) {
       const { handOffRefused: _, ...rest } = record;

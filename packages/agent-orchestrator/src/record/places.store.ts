@@ -7,11 +7,9 @@
  * `advance` makes for a step, what it does when the step is finished, and where it all lives, which is under the run's own directory in the
  * store, so `nemia delete runs` forgets it with the record and runs no git.
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import type { FolderRun, Run } from './record.ts';
-import { GIVEN, givenPlan, type WorkspacePlan } from '../workspace/index.ts';
-import { Conflict } from '../refusal/refusal.ts';
+import { givenCopied, givenOwned, workFolderMade } from '../store-files/run-files.store.ts';
+import type { FolderRun } from './record.ts';
+import { givenPlan, type WorkspacePlan } from '../workspace/index.ts';
 
 /**
  * What a folder run's steps are told of their workspace, under `## Your workspace` in each brief: the folder is the run's, and what a
@@ -32,100 +30,6 @@ export type Place = {
 };
 
 /**
- * A folder run's folders: `runs/<id>/work`, beside its artifacts and inputs, and removed with them. `runs` is the store's `runs/`.
- * @param runs The store's `runs/` folder.
- * @param id The run's id.
- */
-export const workRoot = (runs: string, id: string) => path.join(runs, id, 'work');
-
-/**
- * Where `nemia start --input` puts a run's files: `runs/<id>/inputs`, the one writer of that path, which record.store.ts's `inputsDir`
- * reads. Here because a folder step's folder is given a copy of it (`folderPlace.make`), and a path two files spell for themselves drifts
- * apart.
- * @param runs The store's `runs/` folder.
- * @param id The run's id.
- */
-export const inputsRoot = (runs: string, id: string) => path.join(runs, id, 'inputs');
-
-/**
- * What the walled commands of a run keep between two of them, npm's cache first: `runs/<id>/cache`, one a run, since what one run's branch
- * writes there must reach no other, and gone with the run's folder.
- * @param home The store's root folder.
- * @param id The run's id.
- */
-export const runCache = (home: string, id: string) => path.join(home, 'runs', id, 'cache');
-
-/**
- * What the installs of a clone's own checkout keep: `caches/<name>`, apart from every run's.
- * @param home The store's root folder.
- * @param name The clone's name there, its folder's digest (`folderHash`).
- */
-export const cloneCache = (home: string, name: string) => path.join(home, 'caches', name);
-
-/**
- * The folder of the content under `hex` (`Run.workflowFiles`, `carriedFiles`, `dependencyFiles`, an entry of `agentFiles`), `frozen/<hex>`
- * in the store: shared by every run that froze it, and read-only. With no `hex`, the folder of all of it.
- * @param home The store's home folder.
- * @param hex The digest of one content, or undefined for the folder of every one.
- */
-export const frozenDir = (home: string, hex?: string) => (hex === undefined ? path.join(home, 'frozen') : path.join(home, 'frozen', hex));
-
-/**
- * The folders the files a step's definition names are in: the workflow's and the carried one, each only where a digest of it is named.
- * The step's own where it holds any (`Run.stepFolders`), whole, else the run's: what everything filed for a step is told and mounted.
- * @param home The store's home folder.
- * @param run The run, by the digests of its folders and of its steps' own.
- * @param step The step's name.
- */
-export const stepFilesAt = (home: string, run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'stepFolders'>, step: string) => {
-  const { workflowFiles, carriedFiles } = run.stepFolders?.[step] ?? run;
-  return {
-    ...(workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, workflowFiles) }),
-    ...(carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, carriedFiles) }),
-  };
-};
-
-/**
- * Replaces `to` with a copy of the directory `from`, taken now, or with nothing when `from` is not there. The copy leaves out:
- * - every symlink, unfollowed: a link in a step's folder pointing out of it undoes the fence, as `writeWorkflow` refuses by name;
- * - the source's own `given/` directory, which the run made for that step: what a step waits on is what that step made. A regular file
- *   a step wrote and called `given` is its work, and is copied.
- *
- * `to` is emptied first, never merged over: a step is filed again after a person sends work back to it (`sentBack`), and its copy then
- * holds no file the parent has since deleted or renamed.
- */
-function copyGiven(from: string, to: string) {
-  fs.rmSync(to, { recursive: true, force: true });
-  if (!fs.existsSync(from)) return;
-  const skip = path.join(from, GIVEN);
-  fs.cpSync(from, to, {
-    recursive: true,
-    force: true,
-    filter: (src) => {
-      const at = fs.lstatSync(src);
-      return !at.isSymbolicLink() && !(src === skip && at.isDirectory());
-    },
-  });
-}
-
-/**
- * Refuses, with exit 2 and nothing removed, a `<workspace>/given` that is a link or not a directory: `copyGiven` empties and writes that
- * path on each filing, and would otherwise remove and write wherever the link points, outside the folder. Passes when it is absent.
- */
-function ownGiven(workspace: string) {
-  const at = path.join(workspace, GIVEN);
-  const found = fs.lstatSync(at, { throwIfNoEntry: false });
-  if (!found || (found.isDirectory() && !found.isSymbolicLink())) return;
-  const what = found.isSymbolicLink() ? 'a link' : 'not a directory';
-  throw new Conflict({
-    details: { causes: [{ reason: 'FieldValueInvalid', field: GIVEN }] },
-    message:
-      `${at} is ${what}, and \`${GIVEN}/\` in a step's folder is the run's own: it is emptied and written each time the step is filed, so it is never followed. ` +
-      `Remove or rename it — the step's own work belongs outside \`${GIVEN}/\` — and the next tick files the step.`,
-  });
-}
-
-/**
  * The `folder` kind. Each step gets `runs/<id>/work/<step>`, except a step that continues another's session (`inherit`), which works in
  * that step's folder, since a harness session is tied to the directory it ran in. A fork and a fan-in each get a folder of their own, and
  * nothing is merged into it: what the steps before it made reaches it as their declared output (`consumes:`), their collected artifacts,
@@ -133,9 +37,9 @@ function ownGiven(workspace: string) {
  *
  * `make` copies in what the step's brief tells it to read (`givenPlan`, which words the brief off the same plan): a folder team runs in
  * `dontAsk`, where a path outside its directory is denied without a prompt. With nothing to copy, the folder is left as it was.
- * @param runs The store's `runs/` folder, under which each run's folders are made.
+ * @param home The store's root folder, under whose `runs/` each run's folders are made.
  */
-export const folderPlace = (runs: string) =>
+export const folderPlace = (home: string) =>
   ({
     make(run, plan, step) {
       if (plan.kind === 'inherit') {
@@ -143,17 +47,16 @@ export const folderPlace = (runs: string) =>
         if (!from) throw new Error(`${step}: ${plan.from} has no folder yet`);
         return { workspace: from, notes: [] };
       }
-      const workspace = path.join(workRoot(runs, run.id), step);
-      fs.mkdirSync(workspace, { recursive: true });
+      const workspace = workFolderMade(home, run.id, step);
       const given = givenPlan(run, plan);
       const notes: string[] = [];
-      if (given.inputs || given.from.length > 0) ownGiven(workspace);
+      if (given.inputs || given.from.length > 0) givenOwned(home, run.id, step);
       if (given.inputs) {
-        copyGiven(inputsRoot(runs, run.id), path.join(workspace, given.inputs));
+        givenCopied(home, run, step, given.inputs);
         notes.push(`${given.inputs}: the files nemia start --input gave the run and the cards --card handed it, copied in`);
       }
       for (const g of given.from) {
-        copyGiven(g.source, path.join(workspace, g.dir));
+        givenCopied(home, run, step, g.dir, g.source);
         notes.push(`${g.dir}: ${g.step}'s folder, copied in`);
       }
       return { workspace, notes };

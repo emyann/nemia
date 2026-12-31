@@ -5,7 +5,6 @@
  * disk alone, so a pass that died half way leaves the next one to finish. A verb: it asks the run's place, and writes the run handed to
  * it, which the pass writes down.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Clock, Effect } from 'effect';
 import { isCommandNode } from '../command-node/index.ts';
@@ -28,6 +27,7 @@ import { ranShape, workspacePlan, type Provisioned } from '../workspace/index.ts
 import { heldByInstall, installAtWork, treeFor, type Installing, type TreeAsk } from '../workspace/install.verb.ts';
 import { cutNotes, workspaceAgain, workspaceAt, workspaceFor, type Uncut } from '../workspace/worktree.store.ts';
 import { heldBySetup, nextAttempt, setupDone, setupFailed, workspaceMove } from './setup.ts';
+import { worktreesThere } from '../store-files/run-files.store.ts';
 
 /** What of the pass's filing the setup reads and writes. */
 type Setting = Installing & {
@@ -136,7 +136,7 @@ const remade = Effect.fnUntraced(function* (f: Setting, run: RepositoryRun, name
 /** Whether `name` may be filed on the workspace `named` for it: a worktree of the run's own that is gone is made again first. */
 const readyOn = Effect.fnUntraced(function* (f: Setting, run: RepositoryRun, name: string, named: string | undefined, now: number) {
   const workspace = named !== undefined && ownWorktree(f.home, run, named) ? named : undefined;
-  const stands = workspace !== undefined && fs.existsSync(workspace);
+  const stands = workspace !== undefined && worktreesThere(f.home, run.id, path.basename(workspace));
   const move = workspaceMove({ recorded: workspace !== undefined, stands, waiting: now < nextAttempt(run, name) });
   if (move === 'use' && workspace !== undefined) setupDone(run, 'worktree', name, workspace);
   if (move === 'remake' && workspace !== undefined) return yield* remade(f, run, name, workspace);

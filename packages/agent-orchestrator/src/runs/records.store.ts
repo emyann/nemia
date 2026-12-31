@@ -77,6 +77,7 @@ import { runKey, RUN_MARKERS } from './run-keys.ts';
 import { askName, askNamed, cardClaimNamed, childClaimNamed, runNamed, runPartNamed, spentAskNamed } from './run-names.ts';
 import { triesFiled, triesForgotten, triesSettled } from './tries.store.ts';
 import { productsForgotten } from '../store-files/products.store.ts';
+import { runFolderThere } from '../store-files/run-files.store.ts';
 import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, standsAt, type AskRow } from './rows.store.ts';
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
@@ -503,7 +504,7 @@ function runReads(home: string, held: Held) {
           );
           if (there !== undefined) return true;
         }
-        return yield* fromThrow(() => ownKey(id) && fs.existsSync(path.join(runsDir(home), id)));
+        return yield* fromThrow(() => ownKey(id) && runFolderThere(home, id));
       }),
   };
   return { ...reads, ...runListsOf(held), ...runPagesOf(held) };

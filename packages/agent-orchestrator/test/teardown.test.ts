@@ -19,7 +19,7 @@ import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { clockAt, steeredClock } from './steered.ts';
-import { runCache } from '../src/record/places.store.ts';
+import { runCache } from '../src/store-files/paths.store.ts';
 import type { PlaceOutcome, PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { approveRun, cancelRun, CONDITION, decideRun, OWNER, retryRun, startRun, runWith as runEngine } from '../src/runner.ts';

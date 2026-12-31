@@ -1,7 +1,7 @@
 /**
  * A factory's files (`objects`' `FilesGroup`): one uploaded for a start in its namespace to hand its run's steps, as the model APIs'
  * Files API takes one — a form of one part, `file` (`multipart/form-data`), read as the stream of its parts and written to the store as
- * its bytes come (the package's File door, `begin`), hashed as they come and never held whole in memory, then kept (`keep`) and answered
+ * its bytes come (the package's uploads, `begin`), hashed as they come and never held whole in memory, then kept (`keep`) and answered
  * as the file object, its digest sha256 of its bytes. A
  * start names it by its id (runs/start.ts, `withInputs`). The form's limits are its endpoint's (`FILE_LIMIT`, one part): a file past the
  * cap is `RequestEntityTooLarge`, a 413 naming it; a form with no file part, a second part or a file with no name, `Invalid`;
@@ -14,7 +14,7 @@
 import path from 'node:path';
 import { ByteSize, Cause, Effect, Exit, Stream } from 'effect';
 import { type HttpServerRequest, HttpServerResponse, Multipart } from 'effect/http';
-import { type FileBegun, FileDoor, fileBytes, UPLOAD_LINK } from 'agent-orchestrator';
+import { type UploadBegun, type UploadHeld, UPLOAD_LINK, uploadBytes, Uploads } from 'agent-orchestrator';
 import {
   Api,
   BadRequest,
@@ -94,7 +94,7 @@ type Sent = { readonly name: string; readonly mediaType: string };
  * was sent as and how many bytes were written. Fails with the form's own error, `PastCap` for bytes past `FILE_LIMIT`, or `NotOneFile`
  * for a part that is no file named `file`, a second one, or a file with no name.
  */
-const written = (parts: Stream.Stream<Multipart.Part, Multipart.MultipartError>, begun: FileBegun) =>
+const written = (parts: Stream.Stream<Multipart.Part, Multipart.MultipartError>, begun: UploadBegun) =>
   Effect.gen(function* () {
     let sent: Sent | undefined;
     let size = 0;
@@ -127,7 +127,7 @@ const uploaded = (namespace: string, parts: Stream.Stream<Multipart.Part, Multip
   Effect.gen(function* () {
     const now = Date.now();
     const begun = yield* answeredWriteIn(namespace, (s) =>
-      s.inRequest(Effect.flatMap(FileDoor, (door) => door.files.begin(namespace, now))),
+      s.inRequest(Effect.flatMap(Uploads, (door) => door.uploads.begin(namespace, now))),
     );
     if (begun === undefined)
       return yield* Effect.fail(
@@ -139,13 +139,13 @@ const uploaded = (namespace: string, parts: Stream.Stream<Multipart.Part, Multip
     const { id } = begun;
     const exit = yield* Effect.exit(written(parts, begun));
     if (Exit.isFailure(exit)) {
-      yield* answeredWriteIn(namespace, (s) => s.inRequest(Effect.flatMap(FileDoor, (door) => door.files.drop(namespace, id))));
+      yield* answeredWriteIn(namespace, (s) => s.inRequest(Effect.flatMap(Uploads, (door) => door.uploads.drop(namespace, id))));
       const failure = exit.cause.reasons.find((r) => r._tag === 'Fail');
       if (failure === undefined) return yield* Effect.die(Cause.squash(exit.cause));
       return yield* Effect.fail(refusalOf(failure.error));
     }
     const file: FileObject = { id, ...exit.value, digest: begun.digest(), createdAt: new Date(now).toISOString() };
-    return yield* answeredWriteIn(namespace, (s) => s.inRequest(Effect.flatMap(FileDoor, (door) => door.files.keep(namespace, file))));
+    return yield* answeredWriteIn(namespace, (s) => s.inRequest(Effect.flatMap(Uploads, (door) => door.uploads.keep(namespace, file))));
   });
 
 /**
@@ -175,7 +175,7 @@ const linked = (namespace: string, base: string | undefined, request: HttpServer
 const keptAt = (namespace: string, id: string) =>
   Effect.gen(function* () {
     const served = yield* ServedNow;
-    const at = yield* Effect.promise(() => served.inRequest(Effect.flatMap(FileDoor, (door) => door.files.read(namespace, id))));
+    const at = yield* Effect.promise(() => served.inRequest(Effect.flatMap(Uploads, (door) => door.uploads.read(namespace, id))));
     if (at === undefined)
       return yield* Effect.fail(
         new NotFound({
@@ -190,17 +190,17 @@ const keptAt = (namespace: string, id: string) =>
 const isPicture = (mediaType: string): mediaType is PictureMediaType => (PICTURE_TYPES as readonly string[]).includes(mediaType);
 
 /**
- * The preview of the kept picture at `at`, as a run's is made (`SmallPictures`), or null where it is served as it is. It is kept for a
+ * The preview of the kept picture `held`, as a run's is made (`SmallPictures`), or null where it is served as it is. It is kept for a
  * day as the file is: the bytes of an id never change.
  */
-const previewAt = Effect.fnUntraced(function* (file: FileObject, at: string) {
+const previewAt = Effect.fnUntraced(function* (held: UploadHeld) {
   const served = yield* ServedNow;
-  const bytes = Buffer.concat(yield* Stream.runCollect(Stream.fromAsyncIterable(fileBytes(at), (cause) => cause)).pipe(Effect.orDie));
+  const bytes = Buffer.concat(yield* Stream.runCollect(Stream.fromAsyncIterable(uploadBytes(held), (cause) => cause)).pipe(Effect.orDie));
   const made = yield* Effect.promise(() =>
-    served.inRequest(Effect.flatMap(SmallPictures, ({ preview }) => preview({ mediaType: file.mediaType, file: bytes }, null))),
+    served.inRequest(Effect.flatMap(SmallPictures, ({ preview }) => preview({ mediaType: held.file.mediaType, file: bytes }, null))),
   );
   if (made === null) return null;
-  const headers = servedHeaders(file.name, 'private, max-age=86400, immutable', PREVIEW_MADE);
+  const headers = servedHeaders(held.file.name, 'private, max-age=86400, immutable', PREVIEW_MADE);
   return HttpServerResponse.uint8Array(made, { contentType: PREVIEW_MADE.type, headers });
 });
 
@@ -214,11 +214,12 @@ const previewAt = Effect.fnUntraced(function* (file: FileObject, at: string) {
  */
 const contentOf = (namespace: string, id: string, as: 'preview' | undefined) =>
   Effect.gen(function* () {
-    const { file, path: at } = yield* keptAt(namespace, id);
+    const held = yield* keptAt(namespace, id);
+    const { file } = held;
     const picture = isPicture(file.mediaType);
-    const preview = picture && as === 'preview' ? yield* previewAt(file, at) : null;
+    const preview = picture && as === 'preview' ? yield* previewAt(held) : null;
     if (preview !== null) return preview;
-    const body = Stream.fromAsyncIterable(fileBytes(at), (cause) => cause);
+    const body = Stream.fromAsyncIterable(uploadBytes(held), (cause) => cause);
     return HttpServerResponse.stream(body, {
       contentType: picture ? file.mediaType : UNTYPED,
       headers: {

@@ -116,7 +116,7 @@ export const homeConversionOf: HomeConversionOf = (run) => {
 
 /**
  * How long content is kept after it was last kept, named by a run or not: a start writes its content before the run's record that
- * points to it. A day, as the File door's.
+ * points to it. A day, as the uploads'.
  */
 export const FROZEN_KEPT_FOR = 24 * 60 * 60 * 1000;
 

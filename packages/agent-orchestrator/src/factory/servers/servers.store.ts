@@ -26,7 +26,7 @@ const RemoteServerSchema = Schema.StructWithRest(
   Schema.Struct({
     type: Schema.Literals(MCP_TRANSPORTS),
     url: Schema.String,
-    headers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+    headers: Schema.optionalKey(Schema.Record(Schema.String, EnvValue)),
     oauth: Schema.optionalKey(Schema.Struct({ clientId: Schema.String, callbackPort: Schema.optionalKey(Schema.Number) })),
   }),
   [Schema.Record(Schema.String, Schema.Unknown)],

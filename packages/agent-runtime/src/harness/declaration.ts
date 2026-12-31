@@ -24,7 +24,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'codexArgs',
   'commandArgs',
   'env',
-  'serverSecretEnv',
+  'serverSecrets',
   'readOnlyMount',
   'writableMount',
   'callAdmission',

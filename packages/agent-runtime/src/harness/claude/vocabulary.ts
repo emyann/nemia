@@ -573,7 +573,7 @@ export const CLAUDE_DECLARATION: HarnessDeclaration = {
     'contextTokens',
     'claudeFlags',
     'env',
-    'serverSecretEnv',
+    'serverSecrets',
     'readOnlyMount',
     'writableMount',
     'callAdmission',

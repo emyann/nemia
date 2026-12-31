@@ -193,8 +193,10 @@ const secretsKept = Effect.fnUntraced(function* (
   if (refused.length > 0) yield* Effect.fail(namedRefused(of, refused, 'FieldValueNotSupported', secretHarnessWords(factory, refused)));
 });
 
-/** Whether `server` names a key of a Secret in its environment. */
-const takesSecret = (server: NonNullable<ServerNow>) => 'env' in server && secretsNamed(server.env).length > 0;
+/** Whether `server` names a key of a Secret, in its environment or its headers. */
+const takesSecret = (server: NonNullable<ServerNow>) =>
+  secretsNamed('env' in server ? server.env : undefined).length > 0 ||
+  secretsNamed('headers' in server ? server.headers : undefined).length > 0;
 
 /**
  * Refuse (`Invalid`) the write of an agent or of a server that leaves a step of `factory` on a harness which cannot give the server it

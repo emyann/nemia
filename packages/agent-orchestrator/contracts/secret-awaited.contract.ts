@@ -11,9 +11,9 @@ import { type Implementation, spec } from '@emyann/tsverify';
 export type SecretKey = { readonly name: string; readonly key: string };
 
 /**
- * A place that names a key: the kind of what names it, its name, and the variable the value is given as. `McpServer` is a server the
- * factory records or added from the library, by its name; `Step` a step of a workflow it offers, its command where it runs one, by
- * `<workflow>/<step>`; `Check` one check of such a step, by `<workflow>/<step>/<check>`. A kind that comes to name a Secret is a word
+ * A place that names a key: the kind of what names it, its name, and the variable, or the header, the value is given as. `McpServer` is a
+ * server the factory records or added from the library, by its name; `Step` a step of a workflow it offers, its command where it runs one,
+ * by `<workflow>/<step>`; `Check` one check of such a step, by `<workflow>/<step>/<check>`. A kind that comes to name a Secret is a word
  * added here.
  */
 export type SecretUse = SecretKey & {

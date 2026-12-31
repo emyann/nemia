@@ -19,6 +19,7 @@ import { ServerSignIn } from './ServerSignIn';
 import { LOCAL_TRANSPORT } from 'objects';
 import { Button } from 'ui/ds';
 import { awaitedBy, secretsQuery } from '@/lib/api/secrets';
+import { envLines } from '@/lib/serverDraft';
 import { AwaitedTag } from './SecretsCard';
 import { NEW_KEY, SetSecret } from './SetSecret';
 import { factoryServersQuery, recordServer, removeServer, type FactoryServer, type McpServerWrite } from '../../lib/api/factories.ts';
@@ -55,7 +56,7 @@ export function ServerRow({
   awaits?: readonly KeyNamed[];
   onSet?: (asked: KeyNamed) => void;
 }) {
-  const headers = Object.entries(server.headers ?? {});
+  const headers = envLines(server.headers, ': ');
   const local = server.type === LOCAL_TRANSPORT;
   const error = server.install?.message ?? server.error;
   return (
@@ -88,7 +89,11 @@ export function ServerRow({
       ))}
       {headers.length > 0 && (
         <p data-server-headers className="font-mono text-body-small break-all text-on-surface-variant">
-          {headers.map(([k, v]) => `${k}: ${v}`).join('  ')}
+          {headers.map((line) => (
+            <span key={line} className="block">
+              {line}
+            </span>
+          ))}
         </p>
       )}
       {server.oauth && (

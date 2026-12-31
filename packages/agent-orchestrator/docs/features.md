@@ -5734,7 +5734,7 @@ The card `a-factory-s-mcp-servers-reco`, card 1 of the intent `mcp-servers-confi
 the factory added, and nothing else (`serversOf`, `src/filed/filed.ts`), and a step's session is handed the servers inline, byte-identical to the config any
 sign-in was made against: `mcpServerOf` (`agent-runtime/src/harness/mcp.ts`) is the one producer of those bytes, since the harness files
 a sign-in under `name|sha256({type,url,headers})[:16]` and two spellings are two servers to it. A remote entry carries
-`oauth: {clientId, callbackPort}` and never a secret; an `Authorization` header is refused by name.
+`oauth: {clientId, callbackPort}` and never a secret; an `Authorization` header is refused in plain text, and given from a key of a Secret (*A server's header names a Secret*).
 
 A server's state is an engine read verb, `mcpState`, which opens one short-lived Claude Code session for a whole record and answers the
 harness's own words — `connected`, `needs-auth`, `failed`, `pending`, `disabled` — carried whole above it. The board's factory settings
@@ -5997,3 +5997,26 @@ Tested in `test/walled-git.boundary.test.ts`, `test/git-place-verbs.boundary.tes
 `src/runs/start-extras.test.ts` and `test/exec.test.ts`.
 
 What it leaves: `isolate` on every record, `true` on each new one, until no stored run holds `false`.
+
+## Shipped: a server's header names a Secret (2026-12-31)
+
+A remote server's header was kept in plain text in the factory's record, in the journal of each task given it and in each proposal, and
+served as a mask a form sent back. A header is now plain and served as written, or names a key of one of the factory's Secrets, as a
+variable of a local server does, and the mask is gone.
+
+- **The value reaches the connection alone**: the task's journal holds the Secret's name. The runtime hands the value to the session's
+  worker in an environment variable, which the worker takes out before it starts anything, and the worker lays it in the server's
+  `headers`, sent to Claude Code over the SDK's `initialize` message: never on the command line, nor in the agent's environment. A step
+  whose header's key has no value waits.
+- **The sign-in stands**: the harness files it under the header as sent, which the move leaves the same. A value changed asks a new sign-in.
+- **The upgrade moves what was kept** (`src/keyspace/headers-moved.store.ts`, migration 0031): each header a person gave becomes a key of a
+  Secret named for its server, and every record names it. The header of a library server no factory added has no factory to belong to: its
+  value is let go, and `nemia doctor` says each by name. What Nemia or a plugin publishes stays plain.
+- **No value is left in the file**: the daemon rebuilds the database within minutes, over the rows, the free pages and the log
+  (`rebuilt`). What it costs is `tools/store-measure/baselines/headers-moved1.txt`.
+- **Rejected**: the move in the background over many passes, which the measure did not ask for; and a mask kept beside the reference,
+  which would keep the value in the record.
+
+Tested in `test/headers-moved.test.ts`, `test/headers-moved-kills.test.ts` and `test/secret-leak.boundary.test.ts`.
+
+What it leaves: the files of runs made before the upgrade, and `engine/imported/`, keep an old value until they are removed.

@@ -162,8 +162,8 @@ shipped or stored: the api and the board carry a code or an address to open and 
 
 **A factory's Secrets are the orchestrator's, and what a server is given them by is the runtime's.** The values are files behind one door,
 `packages/agent-orchestrator/src/secret/secret.store.ts`, never in the database; the shape of a reference is `objects`' `EnvValue`. The runtime knows
-no Secret: a local server of a task's config has a `secretEnv` of names, which it asks the engine's `secrets` for at each spawn and take-up, and
-gives that server's process alone. Whether a harness can is its `serverSecretEnv` capability, which the orchestrator reads at the write.
+no Secret: a local server of a task's config has a `secretEnv` of names, and a remote one a `secretHeaders`, which it asks the engine's `secrets` for at
+each spawn, take-up, state read and sign-out, and gives that server's process, or its connection, alone. Whether a harness can is its `serverSecrets` capability, which the orchestrator reads at the write.
 The runtime also masks what its `secrets` answered, whoever's it is, in what it records and serves of the session given it
 (`agent-runtime/src/harness/secret-mask.ts`); the orchestrator says which of them keep a session's tools' inputs out of its telemetry (`undetailed`).
 

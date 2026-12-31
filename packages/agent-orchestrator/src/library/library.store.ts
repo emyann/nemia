@@ -37,6 +37,7 @@ import {
   type FactoryServer,
   type FactoryServers,
   type RemoteServer,
+  headersFacts,
 } from '../factory/servers/index.ts';
 import { localServerLine, type LocalServer } from '../factory/local-servers/index.ts';
 import type { LibraryRef } from './library.ts';
@@ -143,7 +144,7 @@ export function libraryAddsFile(home: string, name: string) {
 
 /** The add of `kind` named `name` as a factory holds it, its server's own fields alone. */
 const addHeld = (kind: LibraryRef['kind'], name: string, server: FactoryServer | undefined) => {
-  const copy = server === undefined ? undefined : serverFacts(server, false);
+  const copy = server === undefined ? undefined : serverFacts(server);
   return { kind, name, ...(copy !== undefined && isLocalServer(copy) && { server: copy }) } satisfies FactoryAdd;
 };
 
@@ -292,13 +293,13 @@ export function recordPlugin(home: string, id: string, entry: PluginInstall) {
 }
 
 /**
- * The digest of a library server as it is held, whatever order its keys were written in: of a remote one's type, url, headers and oauth
- * client, and of a local one's package, command, arguments and environment.
+ * The digest of a library server as it is held, whatever order its keys were written in: of a remote one's type, url, headers, a key of a
+ * Secret in one spelling, and oauth client, and of a local one's package, command, arguments and environment.
  * @param server The server as the library records it.
  */
 export function serverDigest(server: LocalServer | (Omit<RemoteServer, 'type'> & { readonly type?: RemoteServer['type'] })) {
   if ('package' in server) return createHash('sha256').update(localServerLine('', server)).digest('hex');
-  const headers = Object.entries(server.headers ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const headers = Object.entries(headersFacts(server.headers ?? {})).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return createHash('sha256')
     .update(JSON.stringify({ type: server.type ?? 'http', url: server.url, headers, oauth: server.oauth ?? null }))
     .digest('hex');

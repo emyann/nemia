@@ -103,11 +103,11 @@ export type SpawnRequest = {
    */
   secretEnv?: Readonly<Record<string, string>>;
   /**
-   * The values of the secrets the task's local MCP servers name (`config.mcp.<name>.secretEnv`), by server, then by variable: set as
-   * `secretEnv` is, and as it never on `config` and written nowhere. A harness lays each on that server's process alone, never in the
-   * session's own. Absent: no server names one.
+   * The values of the secrets the task's MCP servers name (`config.mcp.<name>.secretEnv` and `secretHeaders`), by server, then by variable
+   * or header: set as `secretEnv` is, and as it never on `config` and written nowhere. A harness lays each on that server's process, or on
+   * its connection to it, alone, never in the session's own process. Absent: no server names one.
    */
-  mcpSecretEnv?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  mcpSecrets?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 };
 
 /**
@@ -121,7 +121,7 @@ export type McpServer = LocalMcpServer | RemoteMcpServer;
 /**
  * A server the harness starts beside the session, as a `.mcp.json` entry gives it, and `secretEnv`, ours: each variable of that server
  * alone given from a secret, by the name the engine's `secrets` knows it by, as a task's `config.secretEnv` names one for the session's
- * own process. The names are journalled with the task; the values are asked at each spawn (`SpawnRequest.mcpSecretEnv`).
+ * own process. The names are journalled with the task; the values are asked at each spawn (`SpawnRequest.mcpSecrets`).
  */
 export type LocalMcpServer = {
   type?: 'stdio';
@@ -144,11 +144,16 @@ export type LocalMcpServer = {
  * of the wrong shape is now refused rather than ignored. It carries no secret, and `oauth` sits outside the sign-in key's hash
  * (`name|sha256({type,url,headers})[:16]`), which is why changing it asks for no new sign-in.
  * Look for it in `sdk.d.ts` on each SDK bump, and say here when it is declared.
+ *
+ * `secretHeaders` is ours: each header whose whole value is given from a secret, by the name the engine's `secrets` knows it by, as
+ * `LocalMcpServer.secretEnv` names a variable's. Laid in `headers` at each spawn (`withServerSecrets`), so a header given from a secret is
+ * the same bytes to the harness, and the same sign-in key, as one given in plain text.
  */
 export type RemoteMcpServer = {
   type: 'http' | 'sse';
   url: string;
   headers?: Record<string, string>;
+  secretHeaders?: Record<string, string>;
   oauth?: { clientId: string; callbackPort?: number };
 };
 

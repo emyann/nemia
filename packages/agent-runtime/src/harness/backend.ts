@@ -99,7 +99,7 @@ export const askedOf = (r: SpawnRequest) => {
     memoryLimit: r.resources?.limits?.memory !== undefined,
     readOnlyMount: mounts.some((m) => m.readOnly),
     writableMount: mounts.some((m) => !m.readOnly),
-    secretEnv: Object.keys({ ...r.secretEnv, ...r.mcpSecretEnv }).length > 0,
+    secretEnv: Object.keys({ ...r.secretEnv, ...r.mcpSecrets }).length > 0,
     credentials:
       Object.keys(r.mcpTokenFiles ?? {}).length > 0 || r.credentialsFolder !== undefined || r.config?.harnessFolder !== undefined,
     networkOpen: network === 'open',

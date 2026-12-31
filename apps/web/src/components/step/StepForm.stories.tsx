@@ -322,7 +322,7 @@ function EnvDrafted({ width }: { width: number }) {
 const givesASecret: Story['play'] = async ({ canvasElement }) => {
   const page = within(canvasElement);
   const box = canvasElement.querySelector<HTMLElement>('[data-width]')!;
-  await userEvent.click(page.getByRole('button', { name: 'Add a secret' }));
+  await userEvent.click(page.getByRole('button', { name: 'Add variable' }));
   await userEvent.type(page.getAllByRole('textbox', { name: 'Variable' })[1], 'NPM_TOKEN');
   await userEvent.type(page.getAllByRole('textbox', { name: 'Secret' })[1], 'npm');
   await userEvent.type(page.getAllByRole('textbox', { name: 'Key' })[1], 'publish');

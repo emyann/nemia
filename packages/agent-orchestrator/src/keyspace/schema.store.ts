@@ -24,9 +24,12 @@
  * `0027_products` adds the files folders of runs' steps and a row for each file in them, with no row until the daemon lists one.
  * `0028_product_base` keeps on a file's row whether the run's base holds the same bytes at its path, and at which commit; none is known
  * yet.
+ * `0031_headers_moved` takes the headers of MCP servers out of the rows and into Secrets, and adds the rebuild the file is owed for it
+ * (`headers-moved.store.ts`). `0032_strays` adds the table of the files no row names, with none in it yet.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
+import { headersMoved } from './headers-moved.store.ts';
 import { pastPrefix } from './keyspace.ts';
 
 /** The oldest migration a file may stop at and still be opened: the baseline's id. Below it, the file is refused `older`. */
@@ -939,8 +942,7 @@ const strays = Effect.gen(function* () {
 	size INTEGER,
 	waits INTEGER NOT NULL,
 	removing INTEGER NOT NULL DEFAULT 0,
-	PRIMARY KEY (kind, name)
-) WITHOUT ROWID`;
+	PRIMARY KEY (kind, name)) WITHOUT ROWID`;
   yield* sql`CREATE INDEX run_folders_transcript_index ON run_folders (name) WHERE kind = 'transcript'`;
 });
 
@@ -964,7 +966,8 @@ export const KEYSPACE_MIGRATIONS = {
   '0028_product_base': productBase,
   '0029_product_list': productList,
   '0030_run_folders': runFolders,
-  '0031_strays': strays,
+  '0031_headers_moved': headersMoved,
+  '0032_strays': strays,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

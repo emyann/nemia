@@ -1436,12 +1436,13 @@ test('the seed refuses what it cannot be called with, exit 2, before it writes a
     ['--out', out, '--batch', '0'],
     ['--out', out, '--rounds', 'x'],
     ['--out', out, '--rounds', '-1'],
+    ['--out', out, '--headers', 'x'],
     ['--out', path.join(live, 'inside')],
     ['--out', path.join(path.resolve(import.meta.dirname, '..', '..'), 'seed-here')],
     ['--out', live],
   ])
     assert.equal(typeof seedArgsOf(args, env), 'string', `refused: ${args.join(' ')}`);
-  assert.deepEqual(seedArgsOf(['--out', out], env), { out, finished: 10_000, open: 10, batch: 500, rounds: 0 });
+  assert.deepEqual(seedArgsOf(['--out', out], env), { out, finished: 10_000, open: 10, batch: 500, rounds: 0, headers: 0 });
   const planted = path.join(live, 'planted.json');
   fs.writeFileSync(planted, '{}');
   assert.equal(report(['--bogus', 'x'], env, false, SEED).status, 2, 'an unknown flag, spawned');
@@ -1462,7 +1463,7 @@ const seeded = (finished: number, open: number) => {
 
 test("a small seed is read by the daemon's own code as its counts say, and nothing outside it was written", () => {
   const { out, record } = seeded(12, 2);
-  assert.deepEqual(record.counts, { finished: 12, open: 2, batch: 5, rounds: 0 });
+  assert.deepEqual(record.counts, { finished: 12, open: 2, batch: 5, rounds: 0, headers: 0 });
   assert.deepEqual(record.finished, { first: 'measure-done-00001', last: 'measure-done-00012' });
   assert.deepEqual(record.open, ['measure-open-01', 'measure-open-02']);
   assert.ok(record.bytes.wf > 0 && record.bytes.volume > 0);

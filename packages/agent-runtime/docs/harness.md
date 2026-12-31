@@ -199,14 +199,19 @@ the orchestrator's code holds a fact today, it is named beside it.
   delivery, and held by `test/live.test.ts` on a signed-in run: that a `${NAME:-default}` in a server's arguments is expanded, and that
   an HTTP server's `oauth` is echoed on `McpServerStatus.config` (both measured on the argv delivery, through 2.1.325).
 - **A local server's secrets** (`config.mcp.<name>.secretEnv`, a variable to a secret's name) are given by a harness that declares
-  `serverSecretEnv`: Claude Code, over that request. The task's config, journalled, holds the names; the engine asks for each value at
-  every spawn and every take-up of a held session (`secretsGiven`, `src/harness/secret-env.ts`), on `SpawnRequest.mcpSecretEnv`, which no
+  `serverSecrets`: Claude Code, over that request. The task's config, journalled, holds the names; the engine asks for each value at
+  every spawn and every take-up of a held session (`secretsGiven`, `src/harness/secret-env.ts`), on `SpawnRequest.mcpSecrets`, which no
   request file and no run file keeps. A job's worker carries each in its environment as `AE_MCP_SECRET_<n>`, one a value, and the job
   takes them out before it builds an option, so the session's own environment, a copy of the job's, holds none. Another process of the
   same user can still read the worker's and the job's first environment (`/proc/<pid>/environ`), and the server's own. Codex takes its
   servers on its command line (`-c mcp_servers=…`), which other users of the machine read, so it does not declare the word, and a task
   that asks it there is refused. Claude Code documents that it expands `${VAR}` in a server's `env`
   (https://code.claude.com/docs/en/mcp): a value holding `${` may not arrive as given, and the engine that answers a secret keeps none.
+- **A remote server's secrets** (`config.mcp.<name>.secretHeaders`, a header to a secret's name) go the same way, each value a whole header,
+  laid in the server's `headers` before the `initialize` request. A sign-out writes such a header on the command line of `claude mcp add` as
+  `${AE_MCP_HEADER_<n>}`, the value in that child's environment: Claude Code 2.1.358 keeps the variable's name in its `.claude.json` and
+  computes the key from the value, so the remove clears the sign-in (measured on a sign-in it wrote itself against a stub provider; with the
+  variable unset the sign-in stays). Held by `test/claude-handed.boundary.test.ts`.
 - **The transcript is Claude Code's own file, and is never rewritten**: it resumes from it, and a read's cursor hashes its bytes. A secret's
   value a session said stays there as it was said, in a folder of the user's alone, and is masked as the engine serves it (`transcript`,
   `follow`, `src/service/masked.ts`), by the values the task's secrets have then: one replaced or removed since is served as it stands. A

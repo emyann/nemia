@@ -299,8 +299,8 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * pure, importing the feed's own two files.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 398, effect: 15 },
-  'agent-orchestrator/workflow': { all: 308, effect: 15 },
+  'agent-orchestrator/run': { all: 399, effect: 15 },
+  'agent-orchestrator/workflow': { all: 309, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

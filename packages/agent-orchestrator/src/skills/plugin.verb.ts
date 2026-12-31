@@ -233,7 +233,7 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
 
 /** The server `name` recorded in the user library as the plugin declared it, which the read found the library's rule takes. */
 const serverRecorded = (root: string, name: string, server: FactoryServer | undefined) => {
-  if (server !== undefined) writeLibraryServers(root, { ...libraryServers(root), [name]: serverFacts(server, false) });
+  if (server !== undefined) writeLibraryServers(root, { ...libraryServers(root), [name]: serverFacts(server) });
 };
 
 /** The server `name` as an install answers it: what it runs, and the environment recorded as written, by name. */

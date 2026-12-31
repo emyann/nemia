@@ -1,29 +1,30 @@
 /**
- * A factory's MCP servers as objects (mcp-server.verb.ts): headers masked, the state carried or why it is unread; the builtin with no
+ * A factory's MCP servers as objects (mcp-server.verb.ts): headers as recorded, the state carried or why it is unread; the builtin with no
  * namespace.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Schema } from 'effect';
-import { HEADER_MASK, McpServer, McpServerList } from 'objects';
+import { McpServer, McpServerList } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../../config/root.store.ts';
 import { builtinServerList, mcpServerOf } from './mcp-server.verb.ts';
 
 const home = scratch('nemia-mcp-server-object-');
 const builtin = (query: Parameters<typeof builtinServerList>[0]) => builtinServerList(query).pipe(Effect.provideService(StoreRoot, home));
+const HEADERS = { 'X-Toolsets': 'repos', Authorization: { valueFrom: { secretKeyRef: { name: 'docs', key: 'authorization' } } } };
 const at = { stamp: () => '6', head: '6' };
 
-test("a server's headers are masked, its state carried, and why the states are unread is its error", () => {
+test("a server's headers are as recorded, a Secret's key named, its state carried, and why the states are unread is its error", () => {
   const s = mcpServerOf(
-    { name: 'docs', type: 'http', url: 'https://docs.example', headers: { authorization: 'Bearer secret' }, state: 'connected', tools: 3 },
+    { name: 'docs', type: 'http', url: 'https://docs.example', headers: HEADERS, state: 'connected', tools: 3 },
     'mill',
     '2026-11-01T00:00:00.000Z',
     null,
     at,
   );
   assert.ok(Schema.is(McpServer)(s));
-  assert.deepEqual(s.spec.headers, { authorization: HEADER_MASK });
+  assert.deepEqual(s.spec.headers, HEADERS);
   assert.deepEqual(s.status, { state: 'connected', tools: 3 });
   assert.equal(s.metadata.namespace, 'mill');
   assert.equal(s.metadata.resourceVersion, '6');

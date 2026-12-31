@@ -68,7 +68,7 @@ export const given = [
     },
     { env: { ...from('VAULT_TOKEN', 'vault', 'token'), ...from('VAULT_ADDRESS_OF_THE_TEAM', 'vault', 'address-of-the-team') } },
   ),
-  program('land', ['landed'], { phase: 'Running', restarts: 0, since: '2026-12-10T08:00:00.000Z' }, { shared: true }),
+  program('lander', ['merged'], { phase: 'Running', restarts: 0, since: '2026-12-10T08:00:00.000Z' }, { shared: true }),
 ];
 
 /**

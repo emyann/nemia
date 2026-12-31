@@ -2,8 +2,8 @@
  * The keys of a factory's Secrets its programs name (`env:` of `programs/<name>/program.yaml`): the one reading of it, which the line a
  * person approves, the awaited list, a removal's answer and the wait of a program all take, so none can name another set. Pure.
  */
-import { Option, Schema } from 'effect';
 import type { SecretUse } from '../../contracts/secret-awaited.contract.ts';
+import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { secretRefWritten, secretsNamed } from './reference.ts';
 
 /**
@@ -19,11 +19,15 @@ export const programUses = (programs: Readonly<Record<string, { readonly env?: u
       ),
     );
 
-/** A program's spec as text, of which its variables alone are read. */
-const SpecText = Schema.fromJsonString(Schema.Struct({ env: Schema.optionalKey(Schema.Unknown) }));
-
 /** What the spec `text` names, nothing where it does not read. */
-const specRead = (text: string) => Option.getOrElse(Schema.decodeUnknownOption(SpecText)(text), () => ({}));
+const specRead = (text: string) => {
+  try {
+    const spec: unknown = frontmatterValues(text);
+    return typeof spec === 'object' && spec !== null && 'env' in spec ? { env: spec.env } : {};
+  } catch {
+    return {};
+  }
+};
 
 /**
  * A line for each key of a Secret the programs name (`programUseLine`), as a person approves it.

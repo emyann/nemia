@@ -16,7 +16,8 @@ type EnvDeclared = { readonly name: string; readonly env: unknown; readonly shar
  * @param declared The program's name, its variables and whether it is shared.
  * @param draft Whether its setting expressions are not filled yet.
  */
-export const programEnvRefused = ({ name, env, shared }: EnvDeclared, draft: boolean) => {
+export const programEnvRefused = (declared: EnvDeclared, draft: boolean) => {
+  const { name, env, shared } = declared;
   const secrets = shared === true ? secretsNamed(env, secretRefWritten) : [];
   return [
     ...Object.entries(isMap(env) ? env : {}).flatMap(([variable, value]) => {

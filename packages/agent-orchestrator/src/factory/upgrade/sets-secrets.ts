@@ -4,7 +4,7 @@
  * (`movesPersonOnly`). Pure.
  */
 import { frontmatterValues } from '../../frontmatter/frontmatter.ts';
-import { builtinClusterRoles } from '../../role/builtin.ts';
+import { builtinClusterRoles } from '../../role/index.ts';
 
 /** A file of access in a tree: the folder it is in, then its name. */
 const ACCESS_FILE = /^(roles|rolebindings|clusterrolebindings)\/([^/]+)\/[^/]+\.yaml$/;

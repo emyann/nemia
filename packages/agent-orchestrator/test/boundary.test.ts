@@ -757,7 +757,8 @@ function cliBreaks(sources: Sources) {
  * (`src/pace/paced.verb.ts`), a clock and the store's own writes, with the two sweeps that ask the runtime nothing: the clones
  * (`src/factory/clones/clones.verb.ts`) and the keyspace's compaction (`src/keyspace/compact.verb.ts`); the output's sweep, whose
  * own process asks the runtime in its place (`src/engine-output/compact.verb.ts`, which reaches the client); and the place as an object
- * (`src/place/object/place.verb.ts`), read off what the place declares and the Factory door. Named one by one, so any other verb that
+ * (`src/place/object/place.verb.ts`), read off what the place declares and the Factory door; and what a program waits for
+ * (`src/program/awaits.verb.ts`), on the Secret, Role and Factory doors alone. Named one by one, so any other verb that
  * stops reaching the client is still refused.
  */
 const DOORED_ONLY: readonly string[] = [
@@ -783,6 +784,7 @@ const DOORED_ONLY: readonly string[] = [
   'src/keyspace/compact.verb.ts',
   'src/engine-output/sweep.verb.ts',
   'src/place/object/place.verb.ts',
+  'src/program/awaits.verb.ts',
 ];
 
 /**

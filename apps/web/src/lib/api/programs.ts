@@ -40,13 +40,13 @@ export const factoryProgramsQuery = (name: string) =>
  * The call a restart of `program` makes, as the roles are asked of it: in its factory, or in every one where factories share it.
  * @param program The program.
  */
-export const restartAsked = ({ metadata, spec }: Program) =>
+export const restartAsked = (program: Program) =>
   ({
     verb: 'create',
     resource: 'programs',
     subresource: 'restart',
-    name: metadata.name,
-    ...(spec.shared === true ? {} : { namespace: metadata.namespace }),
+    name: program.metadata.name,
+    ...(program.spec.shared === true ? {} : { namespace: program.metadata.namespace }),
   }) satisfies ResourceAttributes;
 
 /**

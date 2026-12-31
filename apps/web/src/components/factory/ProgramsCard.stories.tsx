@@ -75,7 +75,7 @@ export const ListensWide: Story = heardAt(960);
 const givenAt = (width: number) =>
   ({
     render: (args) => (
-      <QueryClientProvider client={held(given, ['land'])}>
+      <QueryClientProvider client={held(given, ['lander'])}>
         <div style={{ width }}>
           <ProgramsCard {...args} />
         </div>

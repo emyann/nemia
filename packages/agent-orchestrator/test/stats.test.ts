@@ -28,7 +28,7 @@ import { Invalid } from '../src/refusal/refusal.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { dropRun, keepSteps, plantRun } from '../testing.ts';
 import { createHash } from 'node:crypto';
-import { frozenDir } from '../src/record/places.store.ts';
+import { frozenDir } from '../src/store-files/paths.store.ts';
 
 const ROOT = scratch('wf-stats-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { advanceRun, startRun, runWith as runEngine } from '../src/runner.ts';
 import { main as cli } from '../src/cli/main.ts';
-import { frozenDir } from '../src/record/places.store.ts';
+import { frozenDir } from '../src/store-files/paths.store.ts';
 import { engineOf, over } from '../src/runtime-client.ts';
 import { closeoutReader, taskPhasesRead } from '../src/views/views.verb.ts';
 import { runWords } from '../src/route/routed/routed-words.ts';

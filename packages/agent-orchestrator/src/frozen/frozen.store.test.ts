@@ -14,7 +14,7 @@ import { Effect } from 'effect';
 import { FrozenDoor, homeFilesOf, homeSkillApplies, runHomeAt, startFoundAt } from './frozen.store.ts';
 import { formerHomeOf } from './former.store.ts';
 import { workflowFilesOf, type WorkflowFile } from './files.store.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { FROZEN_KEPT_FOR, frozenKey } from './frozen-keys.ts';

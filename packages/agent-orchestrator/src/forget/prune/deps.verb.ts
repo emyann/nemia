@@ -19,7 +19,7 @@ import { RunId } from '../../record/record.model.ts';
 import { processesNow } from '../../runtime-client.ts';
 import { clearDeps, depsFolders, emptyClearing } from '../../workspace/worktree.store.ts';
 import { installsWaited } from '../../workspace/index.ts';
-import { runCache } from '../../record/places.store.ts';
+import { runCache } from '../../store-files/paths.store.ts';
 import { freedBytes } from './freed.store.ts';
 import type { DepsSeen } from '../../../contracts/deps-idle.contract.ts';
 import { depsClearedLine, depsIdle, LEFT_MARKS, runOfEnvironment, worksIn, type Answered } from './prune.ts';

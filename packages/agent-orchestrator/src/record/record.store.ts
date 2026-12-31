@@ -14,7 +14,6 @@ import { fileReads } from '../file-reads/file-reads.store.ts';
 import { StoredActor } from '../caller/stored-actor.model.ts';
 import {
   BY_CAP,
-  CARDS_FOLDER,
   oneLine,
   WHY_CAP,
   type Acceptance,
@@ -35,8 +34,6 @@ import { personRoutes, unrouted, withRoutes } from '../route/index.ts';
 import { personConditions, unconditioned, withConditions } from '../condition/condition.ts';
 
 import { RETRY_MODES, TRY_CAUSES, upgradeAsk, upgradeTries, type RetryAsk } from '../retry/index.ts';
-import { inputsRoot } from './places.store.ts';
-import { runsDir } from '../store-files/paths.store.ts';
 import type { AsksRead, SaidBefore } from './record.ts';
 import type { RunDuty } from '../duty/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -1033,25 +1030,6 @@ export const recordValue = ({
   duties: ________,
   ...run
 }: Run) => JSON.stringify(unconditioned(unrouted(run)));
-
-/**
- * The directory `nemia start --input` copies a run's files into: the run's own, beside its artifacts and outside every workspace, so a file
- * a person gave the run reaches each step without riding a branch. Named on each brief (`inputsLine`) with the names on the record.
- *
- * Outside every workspace is what a folder run's steps cannot reach: they run in `dontAsk`, fenced to their own folder. So a folder run
- * copies this directory into each folder it makes (`folderPlace.make`), and their briefs name that copy. The path itself is
- * `places.store.ts`'s (`inputsRoot`), as that is where the copy is read from.
- * @param home The store's root folder.
- * @param run The run, by its id.
- */
-export const inputsDir = (home: string, run: Pick<Run, 'id'>) => inputsRoot(runsDir(home), run.id);
-
-/**
- * The directory `nemia start --card` copies each card a run is handed into, as `<name>.md`: `cards/` under its inputs (`inputsDir`).
- * @param home The store's root folder.
- * @param run The run, by its id.
- */
-export const cardsDir = (home: string, run: Pick<Run, 'id'>) => path.join(inputsDir(home, run), CARDS_FOLDER);
 
 /**
  * What is at a path, its link not followed: undefined where nothing is.

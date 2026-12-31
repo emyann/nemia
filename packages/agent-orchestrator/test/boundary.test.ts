@@ -98,7 +98,7 @@ const beneathCli = (sources: Sources) => kinds(sources).VERB.filter((f) => !isCl
 
 /**
  * The bottom of the store's tree: they import no store file but the pace (the keyspace's tables, its shared write, are a part of the
- * keyspace and imported by it alone; the run store is over `store-files/paths.store.ts`). Among them the three mechanics every store may
+ * keyspace and imported by it alone; the run store and a folder run's place are over `store-files/paths.store.ts`). Among them the three mechanics every store may
  * use, a file written whole (`whole-file.store.ts`), whether a process is there (`alive.store.ts`) and what the store's writes wake
  * (`pace.store.ts`).
  */
@@ -157,7 +157,7 @@ const MIGRATION = 'src/keyspace/headers-moved.store.ts';
  * the store, the client and the verbs beneath the CLI alone import them.
  */
 const STORE_SHARED: Record<string, readonly string[]> = {
-  'src/record/places.store.ts': [],
+  'src/record/places.store.ts': ['src/store-files/paths.store.ts'],
   'src/store-files/paths.store.ts': [],
   'src/store-files/products.store.ts': [
     'src/door/door.store.ts',
@@ -343,7 +343,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/runs/marks.store.ts',
     'src/runs/rows.store.ts',
   ],
-  'src/frozen/steps.store.ts': ['src/frozen/files.store.ts', 'src/record/places.store.ts'],
+  'src/frozen/steps.store.ts': ['src/frozen/files.store.ts', 'src/store-files/paths.store.ts'],
   'src/runs/runs.store.ts': ['src/door/door.store.ts', 'src/door/repository.store.ts', 'src/runs/records.store.ts'],
   'src/door/repository.store.ts': ['src/keyspace/keyspace.store.ts'],
   'src/runs/run-pages.store.ts': ['src/door/repository.store.ts', 'src/runs/marks.store.ts', 'src/runs/runs.store.ts'],

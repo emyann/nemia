@@ -3,7 +3,7 @@
  * rules, and read back by that digest: what a step's record names once its session holds others than its frozen step says
  * (`StepRecord.rulesHeld`).
  */
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 import { workflowFilesDigest, workflowFilesOf, type WorkflowFile } from './files.store.ts';
 
 /** The one file of a frozen folder of rules. */

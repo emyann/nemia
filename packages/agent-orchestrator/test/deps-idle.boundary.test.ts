@@ -18,7 +18,7 @@ import { clearIdleDeps, DEPS_A_SWEEP, DEPS_IDLE, freshDepsMemory } from '../src/
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { recordIn, runStatusesWritten } from '../src/run-status/run-status.store.ts';
 import { RunId } from '../src/record/record.model.ts';
-import { runCache } from '../src/record/places.store.ts';
+import { runCache } from '../src/store-files/paths.store.ts';
 import { installTaskId } from '../src/workspace/install.ts';
 import type { Answered } from '../src/forget/prune/prune.ts';
 import type { Run } from '../src/run.ts';

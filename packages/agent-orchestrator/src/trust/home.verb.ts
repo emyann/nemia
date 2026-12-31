@@ -10,7 +10,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 import { runHomeAt } from '../frozen/frozen.store.ts';
 import { formerHomeOf } from '../frozen/former.store.ts';
 import { startOf } from '../filed/filed.ts';

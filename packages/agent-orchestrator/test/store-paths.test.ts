@@ -66,7 +66,6 @@ const ROOTS = [
   'artifactsDir',
   'inboxDir',
   'inputsDir',
-  'inputsRoot',
   'cardsDir',
   'workRoot',
   'runCache',
@@ -333,7 +332,7 @@ const PLAIN = [
 const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
   aliases: [
     "import fs from 'node:fs';\nimport { runsDir as runs } from '../record/record.store.ts';\nfs.readdirSync(runs());\n",
-    "import fs from 'node:fs';\nimport { inboxDir as cards } from '../record/files.store.ts';\nfs.rmSync(cards(), { recursive: true });\n",
+    "import fs from 'node:fs';\nimport { inboxDir as cards } from '../store-files/paths.store.ts';\nfs.rmSync(cards(), { recursive: true });\n",
   ],
   literal: [
     `import fs from 'node:fs';\nimport path from 'node:path';\nfs.rmSync(path.join(home, 'worktrees', id), { recursive: true });\n`,
@@ -349,7 +348,7 @@ const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
   ],
   named: [
     "import { readdirSync as list } from 'node:fs';\nimport { runsDir } from '../record/record.store.ts';\nlist(runsDir());\n",
-    "import { rmSync } from 'node:fs';\nimport { inboxDir } from '../record/files.store.ts';\nrmSync(inboxDir());\n",
+    "import { rmSync } from 'node:fs';\nimport { inboxDir } from '../store-files/paths.store.ts';\nrmSync(inboxDir());\n",
   ],
   wrappers: [
     "import path from 'node:path';\nimport { lstatOf, runsDir } from '../record/record.store.ts';\nlstatOf(path.join(runsDir(), id, 'artifacts'));\n",
@@ -359,7 +358,7 @@ const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
   ],
   targets: [
     `${HEAD}fs.copyFileSync(given, path.join(runsDir(), id, 'inputs', 'notes.md'), fs.constants.COPYFILE_EXCL);\n`,
-    "import fsp from 'node:fs/promises';\nimport { inboxDir } from '../record/files.store.ts';\nawait fsp.rename(draft, inboxDir());\n",
+    "import fsp from 'node:fs/promises';\nimport { inboxDir } from '../store-files/paths.store.ts';\nawait fsp.rename(draft, inboxDir());\n",
   ],
 };
 
@@ -367,10 +366,10 @@ const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
 const PASSING = [
   `${HEAD}throw new Error(\`no run under \${runsDir()}\`);\n`,
   `${HEAD}fs.writeFileSync(file, \`the inbox is \${inboxDir()}\`);\n`,
-  `${HEAD}import { workRoot } from '../record/places.store.ts';\n` +
-    'export function started(id: string) {\n  const run = { id, workspace: workRoot(runsDir(), id) };\n  return run;\n}\n' +
+  `${HEAD}import { workRoot } from '../store-files/paths.store.ts';\n` +
+    'export function started(id: string) {\n  const run = { id, workspace: workRoot(home, id) };\n  return run;\n}\n' +
     "export function copied(run: { id: string }) {\n  fs.mkdirSync(path.join('/elsewhere', run.id));\n}\n",
-  `${HEAD}import { folderPlace } from '../record/places.store.ts';\nfolderPlace(runsDir()).make(run, plan, step);\n`,
+  `${HEAD}import { folderPlace } from '../record/places.store.ts';\nfolderPlace(home).make(run, plan, step);\n`,
   "import fsp from 'node:fs/promises';\nimport { runsDir } from './x.ts';\nconst dir = path.join(runsDir(), id);\nawait fsp.writeFile(file, dir);\n",
   `${HEAD}fs.readdirSync(path.join('src', name, 'files'));\n`,
 ];

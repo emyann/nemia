@@ -9,7 +9,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FolderRun, Run } from './record.ts';
+import { inputsDir, workRoot } from '../store-files/paths.store.ts';
+import type { FolderRun } from './record.ts';
 import { GIVEN, givenPlan, type WorkspacePlan } from '../workspace/index.ts';
 import { Conflict } from '../refusal/refusal.ts';
 
@@ -29,60 +30,6 @@ export type Place = {
    * left uncommitted; a folder has nothing to commit, and its files are where the step left them.
    */
   handOff(run: FolderRun, step: string): void;
-};
-
-/**
- * A folder run's folders: `runs/<id>/work`, beside its artifacts and inputs, and removed with them. `runs` is the store's `runs/`.
- * @param runs The store's `runs/` folder.
- * @param id The run's id.
- */
-export const workRoot = (runs: string, id: string) => path.join(runs, id, 'work');
-
-/**
- * Where `nemia start --input` puts a run's files: `runs/<id>/inputs`, the one writer of that path, which record.store.ts's `inputsDir`
- * reads. Here because a folder step's folder is given a copy of it (`folderPlace.make`), and a path two files spell for themselves drifts
- * apart.
- * @param runs The store's `runs/` folder.
- * @param id The run's id.
- */
-export const inputsRoot = (runs: string, id: string) => path.join(runs, id, 'inputs');
-
-/**
- * What the walled commands of a run keep between two of them, npm's cache first: `runs/<id>/cache`, one a run, since what one run's branch
- * writes there must reach no other, and gone with the run's folder.
- * @param home The store's root folder.
- * @param id The run's id.
- */
-export const runCache = (home: string, id: string) => path.join(home, 'runs', id, 'cache');
-
-/**
- * What the installs of a clone's own checkout keep: `caches/<name>`, apart from every run's.
- * @param home The store's root folder.
- * @param name The clone's name there, its folder's digest (`folderHash`).
- */
-export const cloneCache = (home: string, name: string) => path.join(home, 'caches', name);
-
-/**
- * The folder of the content under `hex` (`Run.workflowFiles`, `carriedFiles`, `dependencyFiles`, an entry of `agentFiles`), `frozen/<hex>`
- * in the store: shared by every run that froze it, and read-only. With no `hex`, the folder of all of it.
- * @param home The store's home folder.
- * @param hex The digest of one content, or undefined for the folder of every one.
- */
-export const frozenDir = (home: string, hex?: string) => (hex === undefined ? path.join(home, 'frozen') : path.join(home, 'frozen', hex));
-
-/**
- * The folders the files a step's definition names are in: the workflow's and the carried one, each only where a digest of it is named.
- * The step's own where it holds any (`Run.stepFolders`), whole, else the run's: what everything filed for a step is told and mounted.
- * @param home The store's home folder.
- * @param run The run, by the digests of its folders and of its steps' own.
- * @param step The step's name.
- */
-export const stepFilesAt = (home: string, run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'stepFolders'>, step: string) => {
-  const { workflowFiles, carriedFiles } = run.stepFolders?.[step] ?? run;
-  return {
-    ...(workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, workflowFiles) }),
-    ...(carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, carriedFiles) }),
-  };
 };
 
 /**
@@ -133,9 +80,9 @@ function ownGiven(workspace: string) {
  *
  * `make` copies in what the step's brief tells it to read (`givenPlan`, which words the brief off the same plan): a folder team runs in
  * `dontAsk`, where a path outside its directory is denied without a prompt. With nothing to copy, the folder is left as it was.
- * @param runs The store's `runs/` folder, under which each run's folders are made.
+ * @param home The store's root folder, under whose `runs/` each run's folders are made.
  */
-export const folderPlace = (runs: string) =>
+export const folderPlace = (home: string) =>
   ({
     make(run, plan, step) {
       if (plan.kind === 'inherit') {
@@ -143,13 +90,13 @@ export const folderPlace = (runs: string) =>
         if (!from) throw new Error(`${step}: ${plan.from} has no folder yet`);
         return { workspace: from, notes: [] };
       }
-      const workspace = path.join(workRoot(runs, run.id), step);
+      const workspace = path.join(workRoot(home, run.id), step);
       fs.mkdirSync(workspace, { recursive: true });
       const given = givenPlan(run, plan);
       const notes: string[] = [];
       if (given.inputs || given.from.length > 0) ownGiven(workspace);
       if (given.inputs) {
-        copyGiven(inputsRoot(runs, run.id), path.join(workspace, given.inputs));
+        copyGiven(inputsDir(home, run), path.join(workspace, given.inputs));
         notes.push(`${given.inputs}: the files nemia start --input gave the run and the cards --card handed it, copied in`);
       }
       for (const g of given.from) {

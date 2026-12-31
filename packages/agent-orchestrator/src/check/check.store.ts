@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Closeout } from '../closeout/index.ts';
-import { checkCloseout } from '../store-files/paths.store.ts';
+import { checkCloseout, checkOutputFile } from '../store-files/paths.store.ts';
 import { REFUSAL_FILE_BYTES, type KeptFile, type RefusalKept } from './check.ts';
 
 /**
@@ -26,15 +26,6 @@ export const writeCheckCloseout = (home: string, taskId: string, closeout: Close
 
 /** A stream of a check's task. */
 type Stream = 'stdout' | 'stderr';
-
-/**
- * Where a step is handed a stream of a check's whole output: `checks/<task>.<stream>.log` in the step's own files folder, which its session
- * reads.
- * @param dir The step's files folder (`artifactsDir`).
- * @param taskId The id of the check's task.
- * @param stream The stream.
- */
-export const checkOutputFile = (dir: string, taskId: string, stream: Stream) => path.join(dir, 'checks', `${taskId}.${stream}.log`);
 
 /**
  * Write a stream of a check's output where the step handed it reads it (`checkOutputFile`), its folder made first. Returns the path.

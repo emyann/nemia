@@ -6,7 +6,7 @@
  * the runtime through the client (`runtime-client.ts`); it never stops anything.
  */
 import { RunId } from '../../record/record.model.ts';
-import { runCache } from '../../record/places.store.ts';
+import { runCache } from '../../store-files/paths.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';

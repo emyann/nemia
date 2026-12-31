@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Schema } from 'effect';
 import { HANDED_CLOSEOUT, isFilePath } from '../artifacts/artifacts.ts';
-import type { Beside, Run } from '../record/record.ts';
+import { CARDS_FOLDER, type Beside, type Run } from '../record/record.ts';
 import { GIVEN } from '../workspace/index.ts';
 import { runFolderOf, type RunFolder } from './folders.ts';
 import { GIT_NAME } from './met.ts';
@@ -20,6 +20,82 @@ import { stepFileOf, type StrayKind } from './strays.ts';
  * @param home The store's root folder.
  */
 export const runsDir = (home: string) => path.join(home, 'runs');
+
+/**
+ * The inbox: cards before they are started, one `<name>.md` per card (`parseInboxCard` in inbox.ts), in the store beside `runs/` — not in a
+ * repository, since a card's `repo:` says which one the idea is about.
+ * @param home The store's root folder.
+ */
+export const inboxDir = (home: string) => path.join(home, 'inbox');
+
+/**
+ * The directory `nemia start --input` copies a run's files into: the run's own, beside its artifacts and outside every workspace, so a file
+ * a person gave the run reaches each step without riding a branch. Named on each brief (`inputsLine`) with the names on the record.
+ *
+ * Outside every workspace is what a folder run's steps cannot reach: they run in `dontAsk`, fenced to their own folder. So a folder run
+ * copies this directory into each folder it makes (`folderPlace.make`), and their briefs name that copy.
+ * @param home The store's root folder.
+ * @param run The run, by its id.
+ */
+export const inputsDir = (home: string, run: Pick<Run, 'id'>) => path.join(runsDir(home), run.id, 'inputs');
+
+/**
+ * The directory `nemia start --card` copies each card a run is handed into, as `<name>.md`: `cards/` under its inputs (`inputsDir`).
+ * @param home The store's root folder.
+ * @param run The run, by its id.
+ */
+export const cardsDir = (home: string, run: Pick<Run, 'id'>) => path.join(inputsDir(home, run), CARDS_FOLDER);
+
+/**
+ * What the walled commands of a run keep between two of them, npm's cache first: `runs/<id>/cache`, one a run, since what one run's branch
+ * writes there must reach no other, and gone with the run's folder.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const runCache = (home: string, id: string) => path.join(runsDir(home), id, CACHE);
+
+/**
+ * What the installs of a clone's own checkout keep: `caches/<name>`, apart from every run's.
+ * @param home The store's root folder.
+ * @param name The clone's name there, its folder's digest (`folderHash`).
+ */
+export const cloneCache = (home: string, name: string) => path.join(home, 'caches', name);
+
+/**
+ * The folder of the content under `hex` (`Run.workflowFiles`, `carriedFiles`, `dependencyFiles`, an entry of `agentFiles`), `frozen/<hex>`
+ * in the store: shared by every run that froze it, and read-only. With no `hex`, the folder of all of it.
+ * @param home The store's home folder.
+ * @param hex The digest of one content, or undefined for the folder of every one.
+ */
+export const frozenDir = (home: string, hex?: string) => (hex === undefined ? path.join(home, 'frozen') : path.join(home, 'frozen', hex));
+
+/**
+ * The folders the files a step's definition names are in: the workflow's and the carried one, each only where a digest of it is named.
+ * The step's own where it holds any (`Run.stepFolders`), whole, else the run's: what everything filed for a step is told and mounted.
+ * @param home The store's home folder.
+ * @param run The run, by the digests of its folders and of its steps' own.
+ * @param step The step's name.
+ */
+export const stepFilesAt = (home: string, run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'stepFolders'>, step: string) => {
+  const { workflowFiles, carriedFiles } = run.stepFolders?.[step] ?? run;
+  return {
+    ...(workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, workflowFiles) }),
+    ...(carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, carriedFiles) }),
+  };
+};
+
+/** The folder of a run that holds the folders its steps work in. */
+const WORK = 'work';
+
+/** The folder of a run its steps' tools keep what they fetch in. */
+const CACHE = 'cache';
+
+/**
+ * A folder run's folders: `runs/<id>/work`, beside its artifacts and inputs, and removed with them.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const workRoot = (home: string, id: string) => path.join(runsDir(home), id, WORK);
 
 /** A run's files directory, `runs/<id>/artifacts`: a folder for each step, and one for what was beside its worktrees. */
 const filesDir = (home: string, id: string) => path.join(runsDir(home), id, 'artifacts');
@@ -45,6 +121,16 @@ export const artifactsDir = (home: string, run: Pick<Run, 'id'>, step: string) =
  * @param taskId The id of the check's task.
  */
 export const checkCloseout = (home: string, taskId: string) => path.join(home, 'checks', `${taskId}.closeout.json`);
+
+/**
+ * Where a step is handed a stream of a check's whole output: `checks/<task>.<stream>.log` in the step's own files folder, which its session
+ * reads.
+ * @param dir The step's files folder (`artifactsDir`).
+ * @param taskId The id of the check's task.
+ * @param stream The stream.
+ */
+export const checkOutputFile = (dir: string, taskId: string, stream: 'stdout' | 'stderr') =>
+  path.join(dir, CHECKS, `${taskId}.${stream}.log`);
 
 /** What is at a path, its link not followed: undefined where nothing is. */
 const at = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false });
@@ -492,12 +578,6 @@ export const closeoutTaken = (home: string, task: string) => {
  */
 export const strayTaken = (home: string, kind: WholeStray, name: string) =>
   fs.promises.rm(strayAt(home, kind, name), { recursive: true, force: true });
-
-/** The folder of a run that holds the folders its steps work in. */
-const WORK = 'work';
-
-/** The folder of a run its steps' tools keep what they fetch in. */
-const CACHE = 'cache';
 
 /**
  * The folders of a folder run that go once it is over: those its steps worked in, and the cache beside them.

@@ -505,19 +505,19 @@ const runFields = {
    */
   handedThrough: Schema.optional(Schema.Array(Schema.Struct({ run: RunId.OnRead, through: RunId.OnRead }))),
   /**
-   * The files `nemia start --input` copied into the run's own `inputs/` directory (`inputsDir` in record.store.ts), by name, in the order
+   * The files `nemia start --input` copied into the run's own `inputs/` directory (`inputsDir` in paths.store.ts), by name, in the order
    * given. Named on every step's brief that carries what was asked for (`inputsLine`), and under the run's line in `nemia decide`. Absent
    * on a run given none.
    */
   inputs: Schema.optional(Schema.Array(Schema.String)),
   /**
    * The inbox cards `nemia start --card` handed the run, by name, in the order given: each copied at start into the run's
-   * `inputs/cards/<name>.md` (`cardsDir` in record.store.ts), so a card edited or removed since reads as it was. Named on every step's
+   * `inputs/cards/<name>.md` (`cardsDir` in paths.store.ts), so a card edited or removed since reads as it was. Named on every step's
    * brief beside the inputs (`inputsLine`). Absent on a run handed none.
    */
   cards: Schema.optional(Schema.Array(Schema.String)),
   /**
-   * The digest's hex of the run's workflow folder, kept once in the store (`frozenDir` in frozen.store.ts: `frozen/<hex>`, shared
+   * The digest's hex of the run's workflow folder, kept once in the store (`frozenDir` in paths.store.ts: `frozen/<hex>`, shared
    * and read-only), which its next filings take:
    * every check and session is told the folder as `WF_WORKFLOW_FILES`, but one of a step that holds folders of its own (`stepFolders`).
    * Kept at `nemia start` (`FrozenDoor`) and again wherever the run's pins move (`renderAgain`), so a check line and the scripts it runs
@@ -525,7 +525,7 @@ const runFields = {
    */
   workflowFiles: Schema.optional(Schema.String),
   /**
-   * The digest's hex of the carried folder beside its workflow's, kept once in the store (`frozenDir` in frozen.store.ts): every check
+   * The digest's hex of the carried folder beside its workflow's, kept once in the store (`frozenDir` in paths.store.ts): every check
    * and session is told it as `WF_CARRIED_FILES`. Taken with `workflowFiles`, at `nemia start` and wherever the run's pins move
    * (`renderAgain`), and a step that holds folders of its own (`stepFolders`) is told its own; absent where no `carried/` stands beside
    * the workflow's folder.

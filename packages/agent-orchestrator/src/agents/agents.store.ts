@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { workflowFilesOf } from '../frozen/files.store.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 import type { Run } from '../record/record.ts';
 import {
   AGENTS_FOLDER,

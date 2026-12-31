@@ -29,11 +29,11 @@ import {
   type Installed,
   type Provisioned,
 } from './workspace.ts';
-import { folderPlace, inputsRoot } from '../record/places.store.ts';
+import { folderPlace } from '../record/places.store.ts';
 import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { lstatOf } from '../record/record.store.ts';
-import { runsDir } from '../store-files/paths.store.ts';
+import { inputsDir } from '../store-files/paths.store.ts';
 import type { Place } from '../place/place.store.ts';
 import type { Followed, PlaceRequests } from '../place/place.ts';
 
@@ -646,7 +646,7 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
   const { steps, step } = ranShape(run, frozen, routed);
   const plan = workspacePlan(steps, step);
   const cut = (made: Cut) => ({ cut: made });
-  if (!isRepositoryRun(run)) return cut(folderPlace(runsDir(home)).make(run, plan, step.name));
+  if (!isRepositoryRun(run)) return cut(folderPlace(home).make(run, plan, step.name));
   const of = (name: string) => {
     const s = run.steps[name];
     if (!s?.workspace || !s.branch) throw new Error(`${step.name}: ${name} has no workspace yet`);
@@ -666,7 +666,7 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
     leaf: cutName(frozen, routed),
     from: plan.kind === 'merge' ? of(plan.from).branch : plan.from ? of(plan.from).branch : run.baseRef,
     also: plan.kind === 'merge' ? plan.also.map((other) => of(other).branch) : [],
-    ...(to ? { given: { from: inputsRoot(runsDir(home), run.id), to } } : {}),
+    ...(to ? { given: { from: inputsDir(home, run), to } } : {}),
   });
   if (!('made' in asked)) return asked;
   const { made } = asked;
@@ -697,7 +697,7 @@ export const workspaceAgain = Effect.fn('workspaceAgain')(function* (home: strin
     from: run.baseRef,
     also: [],
     again: true,
-    ...(to ? { given: { from: inputsRoot(runsDir(home), run.id), to } } : {}),
+    ...(to ? { given: { from: inputsDir(home, run), to } } : {}),
   });
   return 'made' in asked ? { notes: asked.made.notes } : asked;
 });

@@ -17,7 +17,7 @@ import { INBOX_ADD, INBOX_ATTACH, inboxDir, runWith, startFromInbox } from '../s
 import { Effect } from 'effect';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { FileDoor } from '../src/start/files.store.ts';
-import { inputsDir } from '../src/record/record.store.ts';
+import { inputsDir } from '../src/store-files/paths.store.ts';
 import { main as cli } from '../src/cli/main.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { staged } from './story.ts';

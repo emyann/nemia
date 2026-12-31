@@ -10,7 +10,7 @@ import { Context, Effect } from 'effect';
 import type { StoreRoot } from '../config/root.store.ts';
 import { WORKFLOW_FILES } from '../filed/filed.ts';
 import type { Run } from '../record/record.ts';
-import type { stepFilesAt } from '../record/places.store.ts';
+import type { stepFilesAt } from '../store-files/paths.store.ts';
 import { sayingOnFailure, scriptGoneWords, scriptsNamed, type Brought, type ScriptNamed } from './script-gone.ts';
 
 /** What brings the step `step` into the workflow `workflow` of the factory `factory`, undefined for the default one. */

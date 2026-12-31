@@ -9,7 +9,7 @@ import { DEFAULT_NAMESPACE, type StatusDetails } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { workflowFolder } from '../folder/folder.store.ts';
 import { unattachedRefusal, wiredRepo, type Factory } from '../factory/factory.ts';
-import { inboxDir } from '../record/files.store.ts';
+import { inboxDir } from '../store-files/paths.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { type RefusedCall, unofferedFixes } from '../fixes/index.ts';
 import { FileDoor, filesDir } from '../start/files.store.ts';

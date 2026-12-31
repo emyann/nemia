@@ -290,10 +290,9 @@ export {
   takeoverLine,
 } from './daemon/index.ts';
 export type { DaemonFile, DaemonStanding, Identity, Liveness } from './daemon/index.ts';
-export { inputsDir, runId } from './record/record.store.ts';
-export { artifactsDir } from './store-files/paths.store.ts';
+export { runId } from './record/record.store.ts';
+export { artifactsDir, inputsDir, inboxDir } from './store-files/paths.store.ts';
 export { stepsOf } from './steps/steps.verb.ts';
-export { inboxDir } from './record/files.store.ts';
 export { keptRuns, RunDoor, runFound } from './runs/runs.store.ts';
 export { RECORD_CEILING } from './keyspace/keyspace.store.ts';
 export { type RunStore, lackedOf } from './record/record.ts';

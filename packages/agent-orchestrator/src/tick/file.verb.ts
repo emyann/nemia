@@ -53,9 +53,7 @@ import { heldLine, picturesFiled, type PicturesFiled } from '../filed/pictures/p
 import { closeoutSchemaOf, parseCloseout, type Closeout } from '../closeout/index.ts';
 import { transcriptGone } from '../retry/index.ts';
 import { modeWord, nextTry, sessionModel, tryWord, type Retry } from '../retry/index.ts';
-import { inputsDir } from '../record/record.store.ts';
-import { artifactsDir, checkCloseout } from '../store-files/paths.store.ts';
-import { stepFilesAt } from '../record/places.store.ts';
+import { artifactsDir, checkCloseout, inputsDir, stepFilesAt } from '../store-files/paths.store.ts';
 import { writeCheckCloseout, writeCheckOutputs } from '../check/check.store.ts';
 import type { Cut } from '../workspace/worktree.store.ts';
 import { cutFor, depsGiven } from '../setup/setup.verb.ts';

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { Schema } from 'effect';
 import { FrozenStepSchema } from '../folder/frozen-step.model.ts';
 import { asNamed, nodesAsNamed, orderSteps } from '../workflow.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 import { processTexts, SHARED_TEXT_MIN } from '../shared-text/shared-text.ts';
 import { heldBytes, ownBytes } from './bounded.ts';
 import type { StepSpec } from '../step/step.ts';

@@ -24,7 +24,7 @@ import { admissionWords, type HeldBack } from '../list/list.ts';
 import { ENGINE_MOVED, writesPublished } from '../pace/pace.store.ts';
 import { pauseStands } from '../pause/pause.store.ts';
 import { PlaceService } from '../place/place.store.ts';
-import { frozenDir, runCache } from '../record/places.store.ts';
+import { frozenDir, runCache } from '../store-files/paths.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';

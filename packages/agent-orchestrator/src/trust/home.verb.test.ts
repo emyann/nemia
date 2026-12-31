@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import { scratch } from 'test-kit/scratch';
 import { parseWorkflow } from '../workflow.ts';
 import { formerHomeOf } from '../frozen/former.store.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 import { harnessFolderOf } from '../factory/harness-folder/harness-folder.ts';
 import { trustedFolder } from '../runtime-client.ts';
 import { trustRunHome, untrustFrozenHomes, untrustRunHome } from './home.verb.ts';

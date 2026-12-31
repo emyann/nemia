@@ -27,7 +27,6 @@ import type { SkillsFound } from '../agents/agents.ts';
 import { placesOf } from '../folder/lookup.store.ts';
 import { addedOf } from '../library/library.store.ts';
 import { pinsOf } from '../revisions/pin.verb.ts';
-import { workRoot } from '../record/places.store.ts';
 import { gateRefusal } from '../ending/ending.ts';
 import { modelsRefusal, withModels, type RunModels } from './models.ts';
 import { isRepositoryRun, type Mount, type Run } from '../record/record.ts';
@@ -39,11 +38,10 @@ import { cardsRefusal, inputName, inputRefusal, type InputFile } from './inputs.
 import { CardDoor } from '../cards/cards.store.ts';
 import { CardName } from '../inbox/inbox.model.ts';
 import { inboxNameRefusal } from '../inbox/index.ts';
-import { inboxDir } from '../record/files.store.ts';
 import { trustRunHome } from '../trust/home.verb.ts';
 import { storeRootRefusal } from './store-root.ts';
-import { cardsDir, inputsDir, runId } from '../record/record.store.ts';
-import { artifactsDir, runsDir } from '../store-files/paths.store.ts';
+import { runId } from '../record/record.store.ts';
+import { artifactsDir, workRoot, inboxDir, cardsDir, inputsDir } from '../store-files/paths.store.ts';
 import { agentFilesOf, dependencyFilesOf } from '../agents/agents.store.ts';
 import { skillsOfRun } from '../skills/given.store.ts';
 import { carriedFilesOf, FrozenDoor, homeFilesOf } from '../frozen/frozen.store.ts';
@@ -426,7 +424,7 @@ type Told = Pick<
 
 /** Why a folder team refuses `--repo`: its run works in folders it makes, and would never look at the repository named. */
 const repoNamedRefusal = (home: string, repo: string) =>
-  `--repo ${repo}: this workflow's steps say \`place: folder\`, so the run works in folders it makes under ${workRoot(runsDir(home), '<run>')}, with no git repository, and would never look at ${repo}.\n` +
+  `--repo ${repo}: this workflow's steps say \`place: folder\`, so the run works in folders it makes under ${workRoot(home, '<run>')}, with no git repository, and would never look at ${repo}.\n` +
   `Start it without --repo, or start a workflow whose steps work on a repository.`;
 
 /**
@@ -621,7 +619,7 @@ const folderRun = Effect.fn('folderRun')(function* (id: string, told: Told, step
   const run: Run = {
     id,
     place: { kind: 'folder' },
-    workspace: workRoot(runsDir(home), id),
+    workspace: workRoot(home, id),
     ...told,
     steps,
     createdAt: new Date().toISOString(),

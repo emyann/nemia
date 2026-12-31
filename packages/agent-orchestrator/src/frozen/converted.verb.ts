@@ -21,7 +21,7 @@ import { conversionOf, FROZEN_CONVERTED_KEY, runAtWork } from './frozen-keys.ts'
 import { formerAgentsOf, formerFilesOf, formerFoldersOf, formerMovedAside, formerRunsOf } from './former.store.ts';
 import { FrozenDoor } from './frozen.store.ts';
 import { workflowFilesOf } from './files.store.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 
 /** What this process knows of a store's conversion, by root: done, or the runs still waiting to be moved aside. */
 const KNOWN = new Map<string, { readonly done: true } | { readonly waiting: Set<string> }>();

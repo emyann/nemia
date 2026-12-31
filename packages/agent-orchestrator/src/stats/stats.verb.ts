@@ -31,7 +31,7 @@ import { tryMemoryOf } from '../out-of-memory/index.ts';
 import { agentFilesAt, renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
 import { pluginOf, skillTurnCost } from '../agents/agents.ts';
 import { homeSkillApplies, runHomeAt } from '../frozen/frozen.store.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
 import { bareSkillOf, deniedApart } from '../keys/index.ts';
 import type { SeriesMemo } from '../series/series.ts';

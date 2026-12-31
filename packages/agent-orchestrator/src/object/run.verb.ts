@@ -518,8 +518,8 @@ const runObjectOf = Effect.fnUntraced(function* (
   const core = yield* runObjectCore(run, at, reads);
   const roles = reads.listed ? [] : core.status.steps.flatMap(({ gate }) => (gate?.role === undefined ? [] : [gate.role.name]));
   const holders = yield* gateHoldersNow(run, [...new Set(roles)]);
-  const keeps = yield* (yield* RunDoor).products.keeps(RunId.read(run.id));
   const products = reads.listed ? new Map<string, StepProducts>() : yield* runProducts(run.id);
+  const keeps = yield* (yield* RunDoor).products.keeps(RunId.read(run.id));
   const kept = { teardown, owes: owedBy(run.duties, ended), holders, told, keeps, products };
   return withDiskParts(core, diskPartsOf(run, at.home, at.folder, kept));
 });

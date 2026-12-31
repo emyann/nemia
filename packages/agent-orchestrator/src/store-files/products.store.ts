@@ -391,14 +391,13 @@ const standingAt = (home: string, ks: RowReads, id: string) =>
   });
 
 /**
- * Whether the run keeps a file: a kept row; or, for a folder not listed yet, a run at work that filed something, or one over none of whose
- * folders was listed, whose files nobody said removed.
+ * Whether the run keeps a file: a kept row; or, for a run not over, a folder there is that its rows do not answer yet (a step at work, or
+ * one not listed); or, for one over whose files nobody said removed, a folder not listed yet.
  */
-const keepsAny = (ks: RowReads, id: string) =>
+const keepsAny = (home: string, ks: RowReads, id: string) =>
   Effect.gen(function* () {
     const run = yield* runToList(ks, id);
     if (run === undefined) return false;
-    if (run.finished === 0 && run.filed > 0) return true;
     const [row] = yield* ks.rows.all<{ readonly kept: number; readonly folders: number; readonly unlisted: number }>(
       `SELECT COUNT(*) AS folders, COUNT(*) FILTER (WHERE f.listed_at IS NULL) AS unlisted,
          COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM products AS p WHERE p.folder = f.id AND p.state = 'kept')) AS kept
@@ -406,43 +405,46 @@ const keepsAny = (ks: RowReads, id: string) =>
       [id, run.created],
     );
     if (row === undefined || row.kept > 0) return row !== undefined;
+    if (run.finished === 0) {
+      const there = new Set((yield* read(() => foldersThere(home, id))).steps);
+      return (yield* facingNow(home, ks, id, run)).some((folder) => there.has(folder.step) && fromOf(folder) !== 'rows');
+    }
     return run.removed === 0 && run.filed > 0 && (row.folders === 0 || row.unlisted > 0);
   });
 
 /** The files of a step's folder from the path `from`, one more than `limit` read to say where the next page starts. */
 const pageAt = (ks: RowReads, id: string, step: string, from: string, limit: number) =>
-  Effect.map(
-    ks.rows.all<Product>(
+  Effect.gen(function* () {
+    const run = yield* runRow(ks, id);
+    const rows = yield* ks.rows.all<Product>(
       `SELECT p.path, p.state, p.size, p.written_ms AS writtenMs
-       FROM runs AS r CROSS JOIN product_folders AS f ON f.run = r.name AND f.run_created = r.created_revision AND f.step = ?
-         CROSS JOIN products AS p ON p.folder = f.id
-       WHERE r.namespace = '' AND r.name = ? AND p.path >= ? ORDER BY p.path LIMIT ?`,
-      [step, id, from, limit + 1],
-    ),
-    (rows) => ({ items: rows.slice(0, limit), next: rows[limit]?.path ?? null }) satisfies ProductPage,
-  );
+       FROM product_folders AS f CROSS JOIN products AS p ON p.folder = f.id
+       WHERE f.run = ? AND f.run_created = ? AND f.step = ? AND p.path >= ? ORDER BY p.path LIMIT ?`,
+      [id, run?.created ?? null, step, from, limit + 1],
+    );
+    return { items: rows.slice(0, limit), next: rows[limit]?.path ?? null } satisfies ProductPage;
+  });
 
 /** A row of a named file, with how it compared to the base. */
 type NamedRow = Product & { readonly base: string | null; readonly atBase: Compared['at'] | null };
 
 /** The rows a step's folder has of `paths`, by path. */
 const rowsNamed = (ks: RowReads, id: string, step: string, paths: readonly string[]) =>
-  Effect.map(
-    ks.rows.all<NamedRow>(
+  Effect.gen(function* () {
+    const run = yield* runRow(ks, id);
+    const rows = yield* ks.rows.all<NamedRow>(
       `SELECT p.path, p.state, p.size, p.written_ms AS writtenMs, p.base_ref AS base, p.at_base AS atBase
-       FROM runs AS r CROSS JOIN product_folders AS f ON f.run = r.name AND f.run_created = r.created_revision AND f.step = ?
-         CROSS JOIN json_each(?) AS n CROSS JOIN products AS p ON p.folder = f.id AND p.path = n.value
-       WHERE r.namespace = '' AND r.name = ?`,
-      [step, JSON.stringify([...new Set(paths)]), id],
-    ),
-    (rows) =>
-      new Map(
-        rows.map(({ base, atBase, ...row }) => [
-          row.path,
-          { ...row, compared: base === null || atBase === null ? null : { base, at: atBase } } satisfies ProductNamed,
-        ]),
-      ),
-  );
+       FROM product_folders AS f CROSS JOIN json_each(?) AS n CROSS JOIN products AS p ON p.folder = f.id AND p.path = n.value
+       WHERE f.run = ? AND f.run_created = ? AND f.step = ?`,
+      [JSON.stringify([...new Set(paths)]), id, run?.created ?? null, step],
+    );
+    return new Map(
+      rows.map(({ base, atBase, ...row }) => [
+        row.path,
+        { ...row, compared: base === null || atBase === null ? null : { base, at: atBase } } satisfies ProductNamed,
+      ]),
+    );
+  });
 
 /** What a read says of a path: its row as `productWritten` would leave it, nothing written; null where it would have none. */
 const judgedAs = (path: string, held: ProductNamed | null, seen: Parameters<typeof productWritten>[1]) => {
@@ -581,7 +583,7 @@ export const productMethods = (home: string, marking: Marking) => {
     due: () => from<readonly string[], never>(runsToLookAt, []),
     list: (id, told) => listed(home, marking, id, told),
     standing: (id) => from<readonly FolderStands[], never>((ks) => standingAt(home, ks, id), []),
-    keeps: (id) => from((ks) => keepsAny(ks, id), false),
+    keeps: (id) => from((ks) => keepsAny(home, ks, id), false),
     page: (id, step, first, limit) => from<ProductPage, never>((ks) => pageAt(ks, id, step, first, limit), { items: [], next: null }),
     named: (id, step, paths) => from<readonly ProductNamed[], never>((ks) => namedAt(home, ks, id, step, paths), []),
     top: (id, step) => topNow(home, id, step),

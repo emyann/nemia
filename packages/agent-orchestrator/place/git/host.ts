@@ -180,7 +180,14 @@ export function* hostGit(typed: Typed, machine: Machine, wall: Walls) {
     GIT_OPTIONAL_LOCKS: '0',
   };
   const walled = wall.kind === 'walls' && gitStarts({ command: commandOf(args), aside, wall: wall.kind }) === 'walled';
-  return walled ? walledGit({ ...typed, env }, kept, machine, wall.program) : { cmd: 'git', args, env, walled: false };
+  if (!walled) return { cmd: 'git', args, env, walled: false };
+  try {
+    return walledGit({ ...typed, env }, kept, machine, wall.program);
+  } catch (err) {
+    return {
+      refused: `git was not started, since a folder it writes here could not be made or read: ${err instanceof Error ? err.message : String(err)}. Nemia keeps git's passing files in ${machine.folder(env)}: free some room on its disk, or give yourself the right to write it, then ask again`,
+    };
+  }
 }
 
 /** How `git ls-files -s` opens the entry of a repository recorded inside another. */

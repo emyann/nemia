@@ -799,6 +799,33 @@ describe.skipIf(!walls && !process.env.CI)('the git of the host, behind a wall o
     assert.deepEqual(asides(), []);
   });
 
+  test(
+    "the half of a fetch that signs in reads each value of the repository's configuration once, one of a file it includes too",
+    WAITED,
+    (t) => {
+      const at = cut(t);
+      movedOn(at);
+      fs.writeFileSync(path.join(at.repo, '.git', 'mine'), '[http]\n\textraHeader = X: 1\n');
+      execFileSync('git', ['config', 'include.path', 'mine'], { cwd: at.repo });
+      const seen = path.join(at.root, 'seen');
+      gitFirst(t, '--refmap=', `"$real" config --get-all http.extraHeader > '${seen}'`);
+      const followed = builtinGitPlace.askNow('follow', { repo: at.repo });
+      assert.ok('answer' in followed && followed.answer.state === 'fast-forwarded', JSON.stringify(followed));
+      assert.equal(fs.readFileSync(seen, 'utf8'), 'X: 1\n');
+    },
+  );
+
+  test("REFUSED: a git that writes where Nemia's folder of git's cannot be made, naming it, by either way of asking", WAITED, async (t) => {
+    const at = cut(t);
+    fs.writeFileSync(path.join(at.workspace, 'left.txt'), 'left\n');
+    const root = path.join(at.root, 'file');
+    fs.writeFileSync(root, '');
+    vi.stubEnv('WF_ROOT', root);
+    const asked = { workspace: at.workspace, step: 'look', why: '', run: 'r-1' };
+    for (const outcome of [builtinGitPlace.askNow('handoff', asked), await Effect.runPromise(builtinGitPlace.ask('handoff', asked))])
+      assert.ok('refused' in outcome && outcome.refused.includes(path.join(root, 'git')), JSON.stringify(outcome));
+  });
+
   test('a verb stopped at its deadline while git runs behind the wall leaves no lock', WAITED, (t) => {
     const at = cut(t);
     const reached = path.join(at.workspace, 'reached');

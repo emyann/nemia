@@ -47,9 +47,22 @@ function swept(folder: string) {
   }
 }
 
+/** What a repository aside is set to, whatever the files it includes say: bare, serving every object, and tidying nothing up. */
+const ASIDE_CONFIG = `[core]
+\tbare = true
+[uploadpack]
+\tallowFilter = true
+\tallowAnySHA1InWant = true
+[gc]
+\tauto = 0
+[maintenance]
+\tauto = false
+`;
+
 /**
  * The empty folder `at` made a repository aside of the one of `repo`, whose top is `top`. The configuration it includes is each file git
- * reads there and not here, one the person includes by the repository's folder among them; no value of it is read or written.
+ * reads there and not here, one the person includes by the repository's folder among them, in the order git reads them and but one an
+ * earlier of them includes by itself: read twice, a key with several values would have each twice. No value of it is read or written.
  */
 function* madeAside(repo: string, top: string, at: string) {
   const shared = sharedOf(repo) ?? top;
@@ -60,18 +73,16 @@ function* madeAside(repo: string, top: string, at: string) {
   fs.writeFileSync(path.join(at, 'objects', 'info', 'alternates'), `${path.join(shared, 'objects')}\n`);
   const shallow = path.join(shared, 'shallow');
   if (fs.existsSync(shallow)) fs.copyFileSync(shallow, path.join(at, 'shallow'));
+  const config = path.join(at, 'config');
+  const listed = { cmd: 'git', cwd: top, args: ORIGINS, env: { GIT_DIR: at }, aside: true } as const;
   const there = filesOf(yield* printed({ cmd: 'git', cwd: top, args: ORIGINS }), top);
-  const here = filesOf(yield* printed({ cmd: 'git', cwd: top, args: ORIGINS, env: { GIT_DIR: at }, aside: true }), top);
-  fs.appendFileSync(
-    path.join(at, 'config'),
-    [
-      '[include]',
-      ...there.filter((file) => !here.includes(file)).map((file) => `\tpath = ${quoted(file)}`),
-      '[core]\n\tbare = true',
-      '[uploadpack]\n\tallowFilter = true\n\tallowAnySHA1InWant = true',
-      '[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n',
-    ].join('\n'),
-  );
+  let here = filesOf(yield* printed(listed), top);
+  for (const file of there) {
+    if (here.includes(file)) continue;
+    fs.appendFileSync(config, `[include]\n\tpath = ${quoted(file)}\n`);
+    here = filesOf(yield* printed(listed), top);
+  }
+  fs.appendFileSync(config, ASIDE_CONFIG);
 }
 
 /**

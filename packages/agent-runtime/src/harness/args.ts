@@ -423,12 +423,16 @@ const mayAskRefusalOf = ({ mayAsk }: HarnessArgs) =>
 /** The variables a harness folder sets on a session, which a task's own `env` may not set beside it. */
 const FOLDER_VARIABLES = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'] as const;
 
+/** Those, and the variable that names Codex's home, which takes no harness folder from a task. */
+type FolderVariable = (typeof FOLDER_VARIABLES)[number] | 'CODEX_HOME';
+
 /**
- * Whether a task's own `env` or `secretEnv` sets the variable `name` of a harness folder, which then rules its sessions.
+ * Whether a task's own `env` or `secretEnv` sets the variable `name`, which says where a harness keeps its files and then rules its
+ * sessions.
  * @param config The task's configuration, or undefined for none.
  * @param name The variable asked about.
  */
-export const setsFolderVariable = (config: HarnessArgs | undefined, name: (typeof FOLDER_VARIABLES)[number]) =>
+export const setsFolderVariable = (config: HarnessArgs | undefined, name: FolderVariable) =>
   [config?.env, config?.secretEnv].some((given) => typeof given === 'object' && given !== null && Object.hasOwn(given, name));
 
 /**

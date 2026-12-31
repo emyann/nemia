@@ -68,3 +68,36 @@ export const ownBytesOf = (file: string) => {
     fs.closeSync(fd);
   }
 };
+
+/** What is at `at` itself, no link followed: undefined where nothing is, and where a session took the modes off a folder on the way. */
+const itself = (at: string) => {
+  try {
+    return fs.lstatSync(at, { throwIfNoEntry: false });
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Whether `dir` is a folder itself, a link to one being none, and so is one that cannot be asked about.
+ * @param dir The path asked about.
+ */
+export const isFolder = (dir: string) => itself(dir)?.isDirectory() === true;
+
+/**
+ * Whether `file` is a regular file itself, a link to one being none, and so is one that cannot be asked about.
+ * @param file The path asked about.
+ */
+export const isOwnFile = (file: string) => itself(file)?.isFile() === true;
+
+/**
+ * The names in `dir`, none where it is not there or cannot be listed.
+ * @param dir The folder listed.
+ */
+export const namesIn = (dir: string) => {
+  try {
+    return fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+};

@@ -14,9 +14,11 @@ import { scratch } from 'test-kit/scratch';
 import { fold, type Event } from '../core/index.ts';
 import { heldToken, holdToken, REFRESH_MARGIN_MS, tokenFileOf } from '../harness/mcp-token.ts';
 import { withClaudeHanded } from '../harness/claude/handed.ts';
+import { codexSignInCopy } from '../harness/codex/handed.ts';
 import { mcpKeyOf } from '../harness/claude/store.ts';
 import type { RemoteMcpServer } from '../harness/seam.ts';
-import { claudeSources, heldSources, REFRESH_RETRY_MS, tokensKept } from './mcp-refresh.ts';
+import { until } from '../waits/index.ts';
+import { claudeSources, heldSources, homeSources, REFRESH_RETRY_MS, tokensKept } from './mcp-refresh.ts';
 
 const provider = setupServer();
 beforeAll(() => provider.listen({ onUnhandledFrame: 'error' }));
@@ -97,6 +99,36 @@ describe('claudeSources: a pass keeps the copies of the walled Claude Code sessi
     assert.equal(await Effect.runPromise(others(views)), null);
     await Effect.runPromise(Scope.close(scope, Exit.void));
     assert.deepEqual(asked, [walled.url]);
+  });
+});
+
+describe('homeSources: a pass keeps the copy of the sign-in the walled sessions of one harness read', () => {
+  const PLAIN: RemoteMcpServer = { type: 'http', url: 'https://plain.example/mcp' };
+  const isCodex = (harness: string | undefined) => harness === undefined;
+
+  test('kept for a task in flight on that harness; none for another harness, a settled task, or before one was handed it', async (t) => {
+    const [root, host] = [scratch('ae-codex-refresh-'), scratch('ae-codex-refresh-host-')];
+    vi.stubEnv('CODEX_HOME', host);
+    const plant = (key: string) =>
+      fs.writeFileSync(path.join(host, 'auth.json'), JSON.stringify({ auth_mode: 'apikey', OPENAI_API_KEY: key }));
+    plant('sk-1');
+    const copy = codexSignInCopy(() => 'codex')(root);
+    const working = [viewed('a', PLAIN, STARTED)];
+    assert.deepEqual(homeSources(copy, isCodex)(working), [], 'no walled session was handed it yet');
+    fs.mkdirSync(path.dirname(copy.file));
+    assert.deepEqual(homeSources(copy, () => false)(working), []);
+    assert.deepEqual(homeSources(copy, isCodex)([viewed('b', PLAIN, STARTED, SETTLED)]), []);
+    const scope = Scope.makeUnsafe();
+    const keep = tokensKept(scope, homeSources(copy, isCodex), 0);
+    const pass = async () => {
+      await Effect.runPromise(keep(working));
+      await until(t, () => fs.existsSync(copy.file) && copy.leftMs(Date.now()) === null, 'the copy to say what the host holds');
+      return (JSON.parse(fs.readFileSync(copy.file, 'utf8')) as { OPENAI_API_KEY: string }).OPENAI_API_KEY;
+    };
+    assert.equal(await pass(), 'sk-1');
+    plant('sk-2');
+    assert.equal(await pass(), 'sk-2');
+    await Effect.runPromise(Scope.close(scope, Exit.void));
   });
 });
 

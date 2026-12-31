@@ -83,6 +83,17 @@ export const codexRolloutFile = (threadId: string, { sessionFolder, harnessFolde
   return named ?? hostRollout(codexHome(), threadId);
 };
 
+/**
+ * The rollout of a thread that Codex has compressed, which is there though no event is read of it: in the host's home the run file names,
+ * then the host's now.
+ * @param threadId The thread's id.
+ * @param folders The folders the run file names, or undefined for none.
+ */
+export const codexCompressedRollout = (threadId: string, folders?: RecordFolders) =>
+  [folders?.harnessFolder ?? codexHome(), codexHome()]
+    .map((home) => rolloutIn(home, threadId, COMPRESSED))
+    .find((file) => file !== undefined);
+
 /** The records of the threads `ids`, each where `find` finds it. */
 const foundBy = (ids: ReadonlySet<string> | undefined, find: (id: string) => string | undefined) =>
   [...(ids ?? [])].flatMap((sessionId) => {

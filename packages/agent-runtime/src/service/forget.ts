@@ -84,14 +84,18 @@ const feedCountsOf = (go: Go, ids: readonly string[], dry: boolean) =>
 
 /**
  * The sessions of a task with `records`, what became of their records, said on each: one said under the name of an attempt the task never
- * made, which would have continued its session, has an entry of its own. A record that goes, or would, is taken out of what is left.
+ * made, which would have continued its session, has an entry of its own. A record in `gone`, those of every task asked that go or would, is
+ * taken out of what is left, whichever session names it.
  */
-const withRecords = (sessions: ForgetReport['tasks'][number]['sessions'], records: RecordsReport['tasks'][number]['sessions']) => {
+const withRecords = (
+  sessions: ForgetReport['tasks'][number]['sessions'],
+  records: RecordsReport['tasks'][number]['sessions'],
+  gone: ReadonlySet<string>,
+) => {
   const unnamed = records.filter((r) => !sessions.some((s) => s.name === r.name)).map((r) => r.name);
   return [...sessions, ...[...new Set(unnamed)].map((name) => ({ name, files: [], left: [] }))].map((s) => {
     const of = records.filter((r) => r.name === s.name).map(({ name: _, ...rest }) => rest);
-    const gone = of.flatMap((r) => r.removed);
-    return { ...s, left: s.left.filter((at) => !gone.includes(at)), records: of };
+    return { ...s, left: s.left.filter((at) => !gone.has(at)), records: of };
   });
 };
 
@@ -146,10 +150,11 @@ export const forgetVerbOf = (
     const before = yield* feedCountsOf(go, ids, dry);
     const sizes = held.map((h) => bytesOf(h.taskId, h.events));
     const records = options?.records === true ? yield* recordsOf(held, !dry) : undefined;
+    const gone = new Set((records ?? []).flatMap((t) => t.sessions.flatMap((s) => s.removed)));
     const tasks: ForgetReport['tasks'] = [];
     for (const [i, h] of held.entries()) {
       const kept = yield* sessionsOf(h, dry);
-      const sessions = records ? withRecords(kept, records[i]?.sessions ?? []) : kept;
+      const sessions = records ? withRecords(kept, records[i]?.sessions ?? [], gone) : kept;
       tasks.push({ taskId: h.taskId, journalBytes: sizes[i] ?? 0, feedLines: countOf(before, h.taskId), sessions });
     }
     if (dry) return { forgotten: false, tasks } satisfies ForgetReport;

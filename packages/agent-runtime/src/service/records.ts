@@ -43,8 +43,8 @@ export type SessionRecords = { sessionId: string; bytes: number; removed: string
 
 /**
  * What `removeRecords` removed, or without `yes` would: each task asked, with each session it ran or continued that has a record,
- * by the name of the attempt it is said on, a session two of the tasks name on the first alone; and in words, on the task's own `left`,
- * what its harness keeps where this engine has no way to remove it.
+ * by the name of the attempt it is said on, a session two of the tasks name on the first alone; and on the task's own `left`, where its
+ * harness has no way to remove a record, what that harness keeps: each record it names by its path, or else in words.
  */
 export type RecordsReport = {
   removed: boolean;
@@ -53,7 +53,8 @@ export type RecordsReport = {
 
 /**
  * The records no kept task of the store names, by harness, session and the folder they were found in, with when one was last written; and
- * on `left`, each folder asked that is the machine user's own, which is not looked in.
+ * on `left`, each folder asked that is the machine user's own, which is not looked in, and each such record of a harness that has no way
+ * to remove one.
  */
 export type StrayReport = {
   removed: boolean;
@@ -80,12 +81,15 @@ const optionsTaken = (options: unknown, keys: readonly string[]) => {
 
 const handedWords = (args: readonly unknown[]) => `it was handed ${args.map((a) => JSON.stringify(a)).join(', ')}: ${NOTHING}.`;
 
+/** `value` put after what `map` holds under `key`. */
+const addedTo = <V>(map: Map<string, V[]>, key: string, value: V) => map.set(key, [...(map.get(key) ?? []), value]);
+
 /** The kept tasks that name each session: none for a task that let its records go, nor for one of `going`. */
 const namersOf = (journals: readonly JournalKept[], going: ReadonlySet<string>) => {
   const namers = new Map<string, string[]>();
   for (const task of journals) {
     if (task.letGo || going.has(task.taskId)) continue;
-    for (const id of namesById(task).keys()) namers.set(id, [...(namers.get(id) ?? []), task.taskId]);
+    for (const id of namesById(task).keys()) addedTo(namers, id, task.taskId);
   }
   return namers;
 };
@@ -154,6 +158,25 @@ const wordsLeft = (go: Go, { taskId, state, runner, harness }: Held) => {
 };
 
 /**
+ * What became of the records `runner` keeps of the sessions `ids`, looked for wherever `sessions` left one, each judged by `judge` and
+ * removed with `yes`; or, of a harness with no `removeRecords`, those records, which all stay (`stays`).
+ */
+const endedOf = Effect.fnUntraced(function* (
+  go: Go,
+  { kept, removeRecords }: SeamOps,
+  asked: { ids: ReadonlySet<string>; sessions: ReturnType<typeof sessionsOfJournal>; yes: boolean },
+  judge: (found: readonly SessionRecord[]) => readonly Fated[],
+) {
+  const { ids, sessions, yes } = asked;
+  const answered = kept ? Object.values(yield* go(kept(sessions))).flatMap((k) => k.records) : [];
+  const found = [...new Map(answered.filter((r) => ids.has(r.sessionId)).map((r) => [r.path, r])).values()];
+  if (!removeRecords) return { fated: [], stays: found };
+  const fated = judge(found);
+  const ended = yes ? yield* removedBy(fated, (gone) => go(removeRecords({ ids: gone, sessions, folders: [] }))) : fated;
+  return { fated: ended, stays: [] };
+});
+
+/**
  * The records of the sessions of `held`, settled tasks every guard let through, removed, or without `yes` told. With it, each task first
  * says on its journal that its records may go, so one cut short is finished by the next call, and of two tasks that share a session the
  * last to say so takes the record. A record is looked for wherever a task that names its session left one.
@@ -172,30 +195,31 @@ export const recordsRemoved = Effect.fnUntraced(function* (over: Over, held: rea
   const [namers, unsure] = [namersOf(journals, asked), anyUnread(journals, asked)];
   const byTask = new Map(journals.map((j) => [j.taskId, namesById(j)]));
   const fates = new Map<string, Fated[]>();
+  const stuck = new Map<string, string[]>();
   for (const harness of new Set(held.map((h) => h.harness))) {
     const runner = own(runners, harness);
     const ids = new Set(held.filter((h) => h.harness === harness).flatMap((h) => [...(byTask.get(h.taskId)?.keys() ?? [])]));
-    if (!runner?.kept || !ids.size) continue;
+    if (!runner || !ids.size) continue;
     const near = journals.filter(
       (j) => harnessNamed(j.harness) === harness && [...(byTask.get(j.taskId)?.keys() ?? [])].some((id) => ids.has(id)),
     );
-    const sessions = near.flatMap((j) => sessionsOfJournal(j));
-    const answered = Object.values(yield* go(runner.kept(sessions))).flatMap((k) => k.records);
-    const found = [...new Map(answered.filter((r) => ids.has(r.sessionId)).map((r) => [r.path, r])).values()];
-    const { removeRecords } = runner;
-    const fated = fatedOf(found, namers, () => unsure);
-    const ended = yes && removeRecords ? yield* removedBy(fated, (gone) => go(removeRecords({ ids: gone, sessions, folders: [] }))) : fated;
-    for (const f of ended) fates.set(f.record.sessionId, [...(fates.get(f.record.sessionId) ?? []), f]);
+    const { fated, stays } = yield* endedOf(go, runner, { ids, sessions: near.flatMap((j) => sessionsOfJournal(j)), yes }, (found) =>
+      fatedOf(found, namers, () => unsure),
+    );
+    for (const f of fated) addedTo(fates, f.record.sessionId, f);
+    for (const r of stays) addedTo(stuck, r.sessionId, r.path);
   }
   const said = new Set<string>();
   const tasks: RecordsReport['tasks'] = [];
   for (const h of held) {
-    const sessions = [...(byTask.get(h.taskId) ?? [])].flatMap(([id, name]) => {
+    const named = [...(byTask.get(h.taskId) ?? [])];
+    const sessions = named.flatMap(([id, name]) => {
       const fated = said.has(id) ? undefined : fates.get(id);
       said.add(id);
       return fated ? [{ name, ...reported(id, fated, namers) }] : [];
     });
-    tasks.push({ taskId: h.taskId, sessions, left: yield* wordsLeft(go, h) });
+    const words = yield* wordsLeft(go, h);
+    tasks.push({ taskId: h.taskId, sessions, left: [...new Set([...words, ...named.flatMap(([id]) => stuck.get(id) ?? [])])] });
   }
   return tasks;
 });
@@ -225,7 +249,10 @@ const removeRecordsVerbOf = (over: Over, harnessOf: (state: State) => Harnessed)
 /** How far a file's time may stand behind the clock a start is journalled by: file systems keep a coarser one. */
 const FILE_CLOCK_MS = 1_000;
 
-/** The strays among `listed`, one harness's records under the folders asked, removed with `yes`; `only` narrows them to those sessions. */
+/**
+ * The strays among `listed`, one harness's records under the folders asked, removed with `yes`; `only` narrows them to those sessions. Of a
+ * harness with no `removeRecords`, those that would go are on `left`, by their paths.
+ */
 const straysOf = Effect.fnUntraced(function* (
   over: Over,
   harness: string,
@@ -243,8 +270,10 @@ const straysOf = Effect.fnUntraced(function* (
   const unsure = (id: string) => unread || opened.some((since) => (writtenAt.get(id) ?? 0) >= since);
   const removeRecords = own(runners, harness)?.removeRecords;
   const fated = fatedOf(records, namers, unsure);
+  const able = removeRecords ? fated : fated.filter((f) => f.fate !== 'Remove');
+  const left = removeRecords ? [] : fated.filter((f) => f.fate === 'Remove').map((f) => f.record.path);
   const ended =
-    asked.yes && removeRecords ? yield* removedBy(fated, (ids) => go(removeRecords({ ids, sessions: [], folders: asked.folders }))) : fated;
+    asked.yes && removeRecords ? yield* removedBy(able, (ids) => go(removeRecords({ ids, sessions: [], folders: asked.folders }))) : able;
   const folderOf = new Map(records.map((r) => [r.path, r.folder]));
   const groups = new Map<string, { folder: string; sessionId: string; fated: Fated[] }>();
   for (const f of ended) {
@@ -253,12 +282,13 @@ const straysOf = Effect.fnUntraced(function* (
     group.fated.push(f);
     groups.set(`${sessionId} ${folder}`, group);
   }
-  return [...groups.values()].map((g) => ({
+  const strays = [...groups.values()].map((g) => ({
     harness,
     folder: g.folder,
     writtenAt: new Date(writtenAt.get(g.sessionId) ?? 0).toISOString(),
     ...reported(g.sessionId, g.fated, namers),
   }));
+  return { records: strays, left };
 });
 
 /**
@@ -280,8 +310,9 @@ const strayRecordsVerbOf = (over: Over) =>
     for (const [harness, runner] of Object.entries(over.runners)) {
       if (!runner.recordsIn) continue;
       const listed = yield* over.go(runner.recordsIn(folders));
-      report.records.push(...(yield* straysOf(over, harness, listed, asked)));
-      report.left.push(...listed.left.filter((folder) => !report.left.includes(folder)));
+      const { records, left } = yield* straysOf(over, harness, listed, asked);
+      report.records.push(...records);
+      report.left.push(...[...listed.left, ...left].filter((at) => !report.left.includes(at)));
     }
     return report;
   });

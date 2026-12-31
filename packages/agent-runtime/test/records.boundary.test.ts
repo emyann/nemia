@@ -67,7 +67,15 @@ const ran = (
 const journalled = async (
   root: string,
   taskId: string,
-  o: { harness?: string; harnessFolder?: string; nativeId?: string; resumeFrom?: string; settled?: boolean; started?: string } = {},
+  o: {
+    harness?: string;
+    harnessFolder?: string;
+    nativeId?: string;
+    resumeFrom?: string;
+    settled?: boolean;
+    started?: string;
+    attempts?: number;
+  } = {},
 ) => {
   const events: Event[] = [
     {
@@ -79,22 +87,21 @@ const journalled = async (
       ...(o.harnessFolder ? { config: { harnessFolder: o.harnessFolder } } : {}),
       ...(o.resumeFrom ? { resumeFrom: o.resumeFrom } : {}),
     },
-    { kind: 'starting', at: o.started ?? at, attempt: 1 },
-    { kind: 'spawned', at, attempt: 1 },
   ];
-  if (o.settled !== false)
-    events.push(
-      {
+  for (let attempt = 1; attempt <= (o.attempts ?? 1); attempt++) {
+    events.push({ kind: 'starting', at: o.started ?? at, attempt }, { kind: 'spawned', at, attempt });
+    if (o.settled !== false)
+      events.push({
         kind: 'ended',
         at,
-        attempt: 1,
+        attempt,
         sessionId: `job-${taskId}`,
         observed: 'succeeded',
         reason: 'harness',
         ...(o.nativeId ? { nativeId: o.nativeId } : {}),
-      },
-      { kind: 'settled', at, outcome: 'succeeded' },
-    );
+      });
+  }
+  if (o.settled !== false) events.push({ kind: 'settled', at, outcome: 'succeeded' });
   await Effect.runPromise(
     Effect.gen(function* () {
       const j = yield* Journal;
@@ -305,6 +312,25 @@ describe('the machine user’s own folder: every call leaves what is there, and 
     assert.equal(fs.existsSync(rollout), true);
   });
 
+  test('a rollout Codex has compressed is there: its conversation reads empty and never as gone, before a removal leaves it and after', async () => {
+    const { root, engine } = stand();
+    const day = path.join(HOME, '.codex', 'sessions', '2026', '12', '30');
+    const rollout = path.join(day, `rollout-2026-12-30T10-00-00-${S1}.jsonl.zst`);
+    fs.mkdirSync(day, { recursive: true });
+    fs.writeFileSync(rollout, '');
+    await journalled(root, 'cz', { harness: 'codex', nativeId: S1 });
+    const read = async () => {
+      const { events, gone } = await run(engine.transcript('cz'));
+      return { events, gone };
+    };
+    assert.deepEqual(await read(), { events: [], gone: undefined });
+    const { tasks } = await run(engine.removeRecords(['cz'], { yes: true }));
+    assert.deepEqual(tasks[0]?.sessions[0]?.left, [{ path: rollout, reason: 'UsersOwn' }]);
+    assert.deepEqual(await read(), { events: [], gone: undefined });
+    fs.rmSync(rollout);
+    assert.equal((await read()).gone, 'removed');
+  });
+
   test('a rollout in a Codex home only the run file names, one the host used before, is left and named', async () => {
     const { root, engine } = stand();
     const former = scratch('ae-records-codex-');
@@ -326,6 +352,47 @@ test('a harness with no removal says in words that it leaves whatever it keeps',
   const { tasks } = await run(engine.removeRecords(['b1'], { yes: true }));
   assert.deepEqual([tasks[0]?.sessions, tasks[0]?.left.length], [[], 1]);
   assert.ok(tasks[0]?.left[0]?.includes('bare') && tasks[0].left[0].includes('ae/b1/1'), tasks[0]?.left[0]);
+});
+
+test('a harness that names its records and cannot remove them: each is left and named, by both removals and among the strays, counted or not', async () => {
+  const file = path.join(scratch('ae-records-kept-'), 'n.jsonl');
+  fs.writeFileSync(file, 'x');
+  const record = { sessionId: S1, path: file, place: 'Handed' as const };
+  const keeping: RunnerOps = {
+    ...asyncOps({ spawn: async () => {}, observe: async () => new Map(), stop: async () => {}, logs: async () => '' }),
+    kept: () => Effect.succeed({ 'ae/k1/1': { files: [], records: [record] } }),
+    forget: () => Effect.succeed({ files: [], left: [file] }),
+    recordsIn: () => Effect.succeed({ records: [{ ...record, folder: path.dirname(file), writtenAt: 0 }], left: [] }),
+  };
+  const { root, engine } = stand({ claude: 'claude', keeping });
+  const strays = await run(engine.strayRecords([], { yes: true }));
+  assert.deepEqual([strays.records, strays.left], [[], [file]]);
+  await journalled(root, 'k1', { harness: 'keeping', nativeId: S1 });
+  for (const yes of [false, true]) {
+    const { tasks } = await run(engine.removeRecords(['k1'], { yes }));
+    assert.deepEqual(tasks, [{ taskId: 'k1', sessions: [], left: [file] }]);
+  }
+  for (const yes of [false, true]) {
+    const { tasks } = await run(engine.forget(['k1'], { yes, records: true }));
+    assert.deepEqual(tasks[0]?.sessions, [{ name: 'ae/k1/1', files: [], left: [file], records: [] }]);
+  }
+  assert.equal(fs.existsSync(file), true);
+});
+
+test('forget with records counts a transcript two attempts and two tasks share as going from each, as the removal then does', async () => {
+  const { root, handed, engine } = stand();
+  await journalled(root, 'm1', { harnessFolder: handed, nativeId: S1, attempts: 2 });
+  await journalled(root, 'm2', { harnessFolder: handed, nativeId: S1 });
+  recorded(handed, S1);
+  const leftBy = async (yes: boolean) =>
+    (await run(engine.forget(['m1', 'm2'], { yes, records: true }))).tasks.flatMap((t) => t.sessions.map((s) => [s.name, s.left]));
+  const counted = await leftBy(false);
+  assert.deepEqual(counted, [
+    ['ae/m1/1', []],
+    ['ae/m1/2', []],
+    ['ae/m2/1', []],
+  ]);
+  assert.deepEqual(await leftBy(true), counted);
 });
 
 test('forget with records counts them, then takes them with the journal, and without it leaves and names them', async () => {

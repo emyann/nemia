@@ -139,6 +139,7 @@ export type HarnessSpec = {
    * `file` is given the folders the run's own file names (`RecordFolders`), looked in before the harness's own.
    * `records`, optional, says where the harness keeps its records of its sessions (`RecordsLayout`), which `kept` measures and
    * `removeRecords` removes from; absent, the runner names none and has neither verb.
+   * `unread`, optional, finds a record `file` does not, kept in a form no event is read of, so the conversation is not said gone.
    * `spent`, optional, is what the session at work has spent so far by its record `file`, as the harness wrote it there at or after
    * `since`, the run's start in ms (`Sighting.spent`); a throw is a line of it that does not decode.
    */
@@ -146,6 +147,7 @@ export type HarnessSpec = {
     file: (nativeId: string, folders?: RecordFolders) => string | undefined;
     events: (entry: unknown, offset: number, file: string) => TranscriptEvent[];
     records?: RecordsLayout;
+    unread?: (nativeId: string, folders?: RecordFolders) => string | undefined;
     spent?: (file: string, since: number) => SpentSoFar | undefined;
   };
   /**
@@ -678,7 +680,7 @@ const LOG_TAIL = { chars: 8_000, bytes: 24_000 };
 /**
  * A detached runner's `transcript`, for a spec that keeps one: read from the harness's own record, found by the run's `nativeId`
  * off its own run file; a name with no run file is taken for that id itself, its folders read off the run file of `name`, the
- * session's, where the caller gives it.
+ * session's, where the caller gives it. A record kept in a form it does not read (`unread`) gives no events, and is not said gone.
  */
 const transcriptOf = (spec: HarnessSpec, root: string, reader: NonNullable<HarnessSpec['transcript']>) =>
   ((sessionId, after, name) =>
@@ -687,7 +689,8 @@ const transcriptOf = (spec: HarnessSpec, root: string, reader: NonNullable<Harne
         const hit = runNamed(spec, root, sessionId);
         const nativeId = hit ? hit.run.nativeId : sessionId;
         const kept = hit ?? (name === undefined ? undefined : runNamed(spec, root, name));
-        return readTranscript(nativeId ? reader.file(nativeId, kept?.run) : undefined, after, reader.events);
+        const { gone, ...read } = await readTranscript(nativeId ? reader.file(nativeId, kept?.run) : undefined, after, reader.events);
+        return gone === undefined || (nativeId && reader.unread?.(nativeId, kept?.run)) ? read : { ...read, gone };
       },
       catch: (cause) =>
         new RunnerError({ verb: 'transcript', message: `${spec.name}: ${cause instanceof Error ? cause.message : String(cause)}` }),

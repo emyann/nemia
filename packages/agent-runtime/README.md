@@ -2747,7 +2747,8 @@ as one that continues it does; `Unsure`, a journal did not read, so it may name 
 
 Before anything is removed each task's journal takes one `records-let-go` entry. So a removal cut short is finished by asking again, the last
 of two tasks that share a session takes its record, and `transcript` answers such a task with no events and `gone: 'removed'` (`'missing'`
-where the journal says nothing of it). A session whose record is gone cannot be continued: a task whose `resumeFrom` names one is refused
+where the journal says nothing of it). One Codex has compressed is there, so it reads empty and is not said gone. A harness with no
+`removeRecords` has its records left and named, never said to go. A session whose record is gone cannot be continued: a task whose `resumeFrom` names one is refused
 at its spawn, saying to file it again without.
 
 `Engine.strayRecords(folders, { sessions, yes })` reports the records under `folders` and the runtime's own that no kept task names, and with

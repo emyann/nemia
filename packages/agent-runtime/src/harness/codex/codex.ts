@@ -21,7 +21,7 @@ import {
   CODEX_SIGN_IN_COMMAND,
 } from './vocabulary.ts';
 import { resumeGoneWords } from '../records.ts';
-import { codexKeptRollout, codexRecords, codexRolloutEvents, codexRolloutFile } from './transcript.ts';
+import { codexCompressedRollout, codexKeptRollout, codexRecords, codexRolloutEvents, codexRolloutFile } from './transcript.ts';
 import { codexMcpServerNames, codexMcpServers } from '../mcp.ts';
 import { programIn } from '../harness-bin.ts';
 import { harnessMounts } from '../pass.ts';
@@ -342,7 +342,7 @@ export const codexHarness = (o: { signInMs?: number; harnessBin?: string } = {})
   readOutput: codexOutput,
   streams: true,
   partials: codexPartials,
-  transcript: { file: codexRolloutFile, events: codexRolloutEvents, records: codexRecords },
+  transcript: { file: codexRolloutFile, events: codexRolloutEvents, records: codexRecords, unread: codexCompressedRollout },
   noChannel:
     '`codex exec` reads its prompt once and takes nothing while it runs: there is no channel into a running Codex session. Continue its thread with a new task that carries the words, its `resumeFrom` naming this session (`ae file`).',
   start: CODEX_START,

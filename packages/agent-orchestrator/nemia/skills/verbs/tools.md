@@ -1416,7 +1416,7 @@ Calls `PUT /api/factories/:name/retention`.
 
 Its arguments:
 
-- name: The factory's name.
+- name (<factory> at a shell): The factory's name.
 - dryRun (--dry-run at a shell): All previews the call: nothing is written, and the answer is the plan.
 - succeeded (--succeeded-days at a shell): Days a run that succeeded keeps its folder, never, or server for the server’s.
 - failed (--failed-days at a shell): Days a run that failed or was cancelled keeps its folder, never, or server for the server’s.

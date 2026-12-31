@@ -8,7 +8,7 @@
  * a pass the landing then found red, are judged again (`rejudged`).
  */
 import { FailedOnConflict, Unmerged, lacksBase, refresh } from '../landing/refresh.ts';
-import { Refusal, Unread, pushTo, run, seconds } from '../landing/command.ts';
+import { LinkLeft, Refusal, Unread, pushTo, run, seconds } from '../landing/command.ts';
 import { here, inFolder } from '../landing/here.ts';
 import { type Handed, type Judging, answered, orNotRun } from '../landing/hook.ts';
 import { short } from '../landing/landing.ts';
@@ -140,7 +140,7 @@ async function refreshed(a: Asked, pr: Pr, given: Given) {
     try {
       lacks = await lacksBase(pr.baseRefName, pr.headRefOid);
     } catch (err) {
-      if (err instanceof Refusal) throw new Unread(err.message);
+      if (err instanceof Refusal && !(err instanceof LinkLeft)) throw new Unread(err.message);
       throw err;
     }
     if (!lacks)

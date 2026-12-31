@@ -9,7 +9,7 @@
  * carries its fixes.
  */
 import { NemiaError } from '@nemia/sdk';
-import { ENTERS_NONE, Refusal, run } from './command.ts';
+import { ENTERS_NONE, Refusal, run, saidWhole } from './command.ts';
 import { here } from './here.ts';
 import { inTurn } from './in-turn.ts';
 import { fetched } from './landing.ts';
@@ -27,13 +27,9 @@ import { SENT_BACK } from './served.ts';
 export async function forwarded(repo: string | null, onto: string) {
   if (!repo) return 'the repository has no checkout here to fast-forward';
   const hold = async (...args: string[]) => await run('git', args, repo);
-  return await inTurn({ kind: 'checkout', of: repo }, async () => {
-    const left = 'the checkout is brought up by the next landing';
-    const read = await fetched(repo).catch((err: unknown) => {
-      if (err instanceof Refusal) return err.message;
-      throw err;
-    });
-    if (typeof read === 'string') return `${read} In ${repo}, ${left}`;
+  const left = 'the checkout is brought up by the next landing';
+  const work = inTurn({ kind: 'checkout', of: repo }, async () => {
+    const read = await fetched(repo);
     if (read.status !== 0) return `\`git fetch origin\` failed in ${repo}: ${left}`;
     const on = (await hold('symbolic-ref', '--short', 'HEAD')).out.trim();
     const dirty = (await hold('status', '--porcelain', '--untracked-files=no', ENTERS_NONE)).out.trim();
@@ -42,6 +38,10 @@ export async function forwarded(repo: string | null, onto: string) {
     if ((await hold('merge', '--ff-only', `origin/${onto}`)).status !== 0)
       return `\`${onto}\` in ${repo} was not fast-forwarded to origin/${onto}: it holds commits upstream does not`;
     return `\`${onto}\` in ${repo} is fast-forwarded to ${(await hold('rev-parse', 'HEAD')).out.trim().slice(0, 12)}`;
+  });
+  return await work.catch((err: unknown) => {
+    if (err instanceof Refusal) return `${saidWhole(err)} In ${repo}, ${left}`;
+    throw err;
   });
 }
 

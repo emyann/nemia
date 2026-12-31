@@ -106,7 +106,7 @@ const queued = new Map<string, Promise<Ran>>();
 
 /**
  * Fetches `origin`, one fetch of a repository at a time: what was asked while another ran is one fetch after it, made for all who asked.
- * Refuses, nothing fetched, while a ref outside the branches leads to one, which the fetch would move.
+ * Refuses, nothing fetched, while a ref outside the branches leads by name to one, which the fetch would move.
  * @param cwd A folder of the repository; the hook's where none is given.
  */
 export const fetched = (cwd = here().cwd) => {
@@ -118,7 +118,7 @@ export const fetched = (cwd = here().cwd) => {
     await Promise.resolve();
     queued.delete(key);
     refuseStrayRemote(cwd, '`origin` is not fetched');
-    return await run('git', ['fetch', 'origin'], cwd);
+    return await run('git', ['fetch', '--no-write-fetch-head', 'origin'], cwd);
   });
   queued.set(key, made);
   return made;

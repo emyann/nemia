@@ -1,9 +1,9 @@
 /**
  * The refs no git here may write through. A session writes some refs of the repository: its worktree's `HEAD`, its run's branches, a
  * remote's. One may be made to lead to a branch the session cannot write, and git here, outside the wall, would then move that branch when
- * it fetches, pushes or commits. A link of the file system is `links.ts`'s, asked before every git that writes, but at the two refs a landing
- * can put back as they were, the branch that lands and its worktree's `HEAD`. Refs are read as the files git keeps them in: git's own
- * listing leaves out one that leads to a branch not made yet.
+ * it fetches, pushes or commits. A link of the file system is `links.ts`'s, asked before every git that writes, but at the two refs a
+ * landing can put back as they were, the branch that lands and its worktree's `HEAD`. Refs are read as the files git keeps them in:
+ * git's own listing leaves out one that leads to a branch not made yet.
  */
 import fs from 'node:fs';
 import path from 'node:path';

@@ -69,7 +69,7 @@ export const gitLinkStops: GitLinkStopsOf = (writing, link) => {
   return true;
 };
 
-/** The folders git keeps a repository in as one of its worktrees has them: the shared one, and the worktree's own, the same in a checkout. */
+/** The folders git keeps a repository in as a worktree has them: the shared one, and the worktree's own, the same in a checkout. */
 export type GitFolders = { readonly shared: string; readonly own: string };
 
 /** One entry of a folder a look had listed. */
@@ -140,6 +140,17 @@ const linkWords = (kept: GitFolders, entry: GitEntry, file: string) =>
 const unlistedWords = (dir: string) =>
   `${dir} could not be listed, so git might write through a link in it: a session may have closed it. Open it (chmod u+rwx ${quoted(dir)}), then ask again`;
 
+/** The entry `leaf` of the folder `under`. */
+const entryIn = ({ folder, name }: GitEntry, leaf: string) =>
+  ({ folder, name: name === '' ? leaf : `${name}/${leaf}` }) satisfies GitEntry as GitEntry;
+
+/** The tops of the folders `kept`, one in a checkout. */
+const topsOf = ({ shared, own }: GitFolders) =>
+  [
+    { folder: 'shared', name: '' },
+    ...(own === shared ? [] : [{ folder: 'own', name: '' } as const]),
+  ] satisfies GitEntry[] as readonly GitEntry[];
+
 /**
  * Why git may not be started for a link in the folders it would write, in words that name the link and what removes it; undefined where
  * it may.
@@ -154,23 +165,15 @@ export function* linkLook(kept: GitFolders, args: readonly string[]) {
   const enters = (entry: GitEntry) =>
     (entry.folder === 'shared' && LISTED.includes(entry.name)) || (ENTERED.includes(entry.name.split('/')[0] ?? '') && stops(entry));
   const at = (entry: GitEntry) => path.join(kept[entry.folder], entry.name);
-  let folders: readonly GitEntry[] = [
-    { folder: 'shared', name: '' },
-    ...(kept.own === kept.shared ? [] : [{ folder: 'own', name: '' } as const]),
-  ];
+  let folders = topsOf(kept);
   while (folders.length > 0) {
     const all: readonly (readonly Listed[] | null)[] = yield folders.map(at);
-    const next: GitEntry[] = [];
-    for (const [i, { folder, name }] of folders.entries()) {
-      const listed = all[i];
-      if (!listed) return unlistedWords(at({ folder, name }));
-      for (const { name: leaf, kind } of listed) {
-        const entry: GitEntry = { folder, name: name === '' ? leaf : `${name}/${leaf}` };
-        if (kind === 'link' && stops(entry)) return linkWords(kept, entry, at(entry));
-        if (kind === 'folder' && enters(entry)) next.push(entry);
-      }
-    }
-    folders = next;
+    const closed = folders.find((_, i) => !all[i]);
+    if (closed) return unlistedWords(at(closed));
+    const found = folders.flatMap((under, i) => (all[i] ?? []).map(({ name, kind }) => ({ kind, entry: entryIn(under, name) })));
+    const link = found.find(({ kind, entry }) => kind === 'link' && stops(entry));
+    if (link) return linkWords(kept, link.entry, at(link.entry));
+    folders = found.filter(({ kind, entry }) => kind === 'folder' && enters(entry)).map(({ entry }) => entry);
   }
   return undefined;
 }

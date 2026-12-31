@@ -20,14 +20,24 @@ export type GitWriting = {
   readonly ours: string | null;
 };
 
+/** Whether the command reads what commits, trees and files hold. */
+const readsContent = (command: string) =>
+  command === 'diff' ||
+  command === 'diff-tree' ||
+  command === 'grep' ||
+  command === 'cat-file' ||
+  command === 'hash-object' ||
+  command === 'ls-tree' ||
+  command === 'ls-files' ||
+  command === 'archive';
+
 /**
  * Whether the command writes nothing in git's folders as the host types it, its optional locks off (`GIT_OPTIONAL_LOCKS=0`). A command
  * that is not here is taken to write: `merge-tree` is not, since it writes objects.
  */
 const onlyReads = (command: string) =>
+  readsContent(command) ||
   command === 'status' ||
-  command === 'diff' ||
-  command === 'diff-tree' ||
   command === 'config' ||
   command === 'remote' ||
   command === 'ls-remote' ||
@@ -39,13 +49,7 @@ const onlyReads = (command: string) =>
   command === 'merge-base' ||
   command === 'cherry' ||
   command === 'log' ||
-  command === 'grep' ||
-  command === 'cat-file' ||
-  command === 'hash-object' ||
-  command === 'ls-tree' ||
-  command === 'ls-files' ||
-  command === 'check-ignore' ||
-  command === 'archive';
+  command === 'check-ignore';
 
 /** Whether the command moves what the repository last read of its remotes. */
 const movesRemotes = (command: string) => command === 'fetch' || command === 'push';

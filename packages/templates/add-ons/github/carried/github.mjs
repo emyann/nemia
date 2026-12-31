@@ -228,6 +228,8 @@ var listed = async (dir) => {
     return code === "ENOENT" || code === "ENOTDIR" ? [] : null;
   }
 };
+var entryIn = ({ folder, name }, leaf) => ({ folder, name: name === "" ? leaf : `${name}/${leaf}` });
+var topsOf = ({ shared, own }) => [{ folder: "shared", name: "" }, ...own === shared ? [] : [{ folder: "own", name: "" }]];
 async function linkedIn(kept, args) {
   const command = commandOf(args);
   if (READING.includes(command)) return void 0;
@@ -235,22 +237,15 @@ async function linkedIn(kept, args) {
   const stopped = (entry) => runs.some((ours) => stops(command, ours, entry));
   const enters = (entry) => entry.folder === "shared" && LISTED.includes(entry.name) || ENTERED.includes(entry.name.split("/")[0] ?? "") && stopped(entry);
   const at = (entry) => path.join(kept[entry.folder], entry.name);
-  let folders = [
-    { folder: "shared", name: "" },
-    ...kept.own === kept.shared ? [] : [{ folder: "own", name: "" }]
-  ];
+  let folders = topsOf(kept);
   while (folders.length > 0) {
-    const all = await Promise.all(folders.map(async (it) => ({ it, entries: await listed(at(it)) })));
-    const next = [];
-    for (const { it, entries } of all) {
-      if (entries === null) return { file: at(it), is: "unlisted" };
-      for (const found of entries) {
-        const entry = { folder: it.folder, name: it.name === "" ? found.name : `${it.name}/${found.name}` };
-        if (found.isSymbolicLink() && stopped(entry)) return { file: at(entry), is: "link" };
-        if (found.isDirectory() && enters(entry)) next.push(entry);
-      }
-    }
-    folders = next;
+    const all = await Promise.all(folders.map(async (under) => ({ under, held: await listed(at(under)) })));
+    const closed = all.find(({ held: held2 }) => held2 === null);
+    if (closed) return { file: at(closed.under), is: "unlisted" };
+    const found = all.flatMap(({ under, held: held2 }) => (held2 ?? []).map((it) => ({ it, entry: entryIn(under, it.name) })));
+    const link = found.find(({ it, entry }) => it.isSymbolicLink() && stopped(entry));
+    if (link) return { file: at(link.entry), is: "link" };
+    folders = found.filter(({ it, entry }) => it.isDirectory() && enters(entry)).map(({ entry }) => entry);
   }
   return void 0;
 }

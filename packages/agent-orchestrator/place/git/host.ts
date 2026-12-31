@@ -30,7 +30,7 @@ const HOST_CONFIG = [
 /** Whether `dir` is a folder git keeps a repository in. */
 const keepsRepository = (dir: string) => ['HEAD', 'objects', 'refs'].every((name) => fs.existsSync(path.join(dir, name)));
 
-/** The folders the `.git` file `file` leads to: the one it names, which is its own, and the one its worktrees share where it is a worktree's. */
+/** The folders the `.git` file `file` leads to: the one it names, which is its own, and where it is a worktree's the shared one. */
 function namedBy(file: string) {
   const named = /^gitdir: (.+)$/m.exec(fs.readFileSync(file, 'utf8'))?.[1];
   if (named === undefined) return undefined;
@@ -71,8 +71,9 @@ const MAKES: readonly string[] = ['init', 'clone'];
 
 /**
  * How git may be started in `cwd` with `args` on the host: the environment to give it, or why it is not started, in words that name the
- * file or the link and what removes it. It yields the folders it wants listed (`linkLook`). Pairs `env` already configures git with are kept, the host's after them, which win. Git typed in the shared folder itself is not
- * told which it is, since it would then read past the checkout that folder names (`core.worktree`).
+ * file or the link and what removes it. It yields the folders it wants listed (`linkLook`). Pairs `env` already configures git with are
+ * kept, the host's after them, which win. Git typed in the shared folder itself is not told which it is, since it would then read past the
+ * checkout that folder names (`core.worktree`).
  * @param env The environment the command would run in.
  * @param cwd The folder it is typed in.
  * @param args Its arguments, the command first.

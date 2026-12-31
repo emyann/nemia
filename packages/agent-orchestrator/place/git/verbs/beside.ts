@@ -11,7 +11,8 @@
  * written and no run's. A file an include names is read too where the
  * session could write it, whether git takes it now or not. A folder in no repository answers none. Refuses a `workspace` that is no
  * directory, a file an include names that is not there and that the session could make, a repository that keeps its branches in no files,
- * a link in place of a file or a folder it makes, which it would write through, and a file to read reached through a link the session could replace.
+ * a link in place of a file or a folder it makes, which it would write through, and a file to read reached through a
+ * link the session could replace.
  *
  * No credential is among them: a key and a credential helper's store are read by other programs, and the place names neither.
  */

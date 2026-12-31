@@ -106,7 +106,7 @@ const keepsRepository = (dir: string) => ['HEAD', 'objects', 'refs'].every((name
 /** The folders of a repository in no worktree, which are one. */
 const asOne = (dir: string) => ({ shared: dir, own: dir }) satisfies GitFolders;
 
-/** The folders git keeps the repository in whose top is `dir`: its own, and the one its worktrees share; undefined where `dir` is no top. */
+/** The folders git keeps the repository in whose top is `dir`: its own, and the one its worktrees share; undefined where it is none. */
 function keptAt(dir: string) {
   const at = path.join(dir, '.git');
   const found = fs.statSync(at, { throwIfNoEntry: false });

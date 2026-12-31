@@ -1,8 +1,8 @@
 /**
  * The links of the file system no git here may write through. Git follows a link where it writes: the index, a log, the message of a
  * commit, a folder of refs or of objects. A session writes those files behind the wall and can leave a link in place of one, and git here,
- * outside the wall, would then write whatever file it names. So `command.ts` looks here before each git that writes, and starts none where a
- * link stops it. The git place of Nemia decides the same of its own git, by laws a verifier proves
+ * outside the wall, would then write whatever file it names. So `command.ts` looks here before each git that writes, and starts none
+ * where a link stops it. The git place of Nemia decides the same of its own git, by laws a verifier proves
  * (`packages/agent-orchestrator/contracts/git-links.contract.ts`): a change to one is a change to both.
  *
  * Only the folders a link could stop that git in are listed, with the thread free: the branches and logs of the runs it writes for, never
@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** The folders git keeps a repository in as one of its worktrees has them: the shared one, and the worktree's own, the same in a checkout. */
+/** The folders git keeps a repository in as a worktree has them: the shared one, and the worktree's own, the same in a checkout. */
 export type GitFolders = { readonly shared: string; readonly own: string };
 
 /** What stops a git: the link at `file`, or the folder there, which could not be listed. */
@@ -96,6 +96,14 @@ const listed = async (dir: string) => {
   }
 };
 
+/** The entry `leaf` of the folder `under`. */
+const entryIn = ({ folder, name }: Entry, leaf: string) =>
+  ({ folder, name: name === '' ? leaf : `${name}/${leaf}` }) satisfies Entry as Entry;
+
+/** The tops of the folders `kept`, one in a checkout. */
+const topsOf = ({ shared, own }: GitFolders) =>
+  [{ folder: 'shared', name: '' }, ...(own === shared ? [] : [{ folder: 'own', name: '' } as const])] satisfies Entry[] as readonly Entry[];
+
 /**
  * What stops git from being started with `args`: a link in the folders it would write, or a folder one could be in that could not be
  * listed; undefined where nothing does.
@@ -110,22 +118,15 @@ export async function linkedIn(kept: GitFolders, args: readonly string[]) {
   const enters = (entry: Entry) =>
     (entry.folder === 'shared' && LISTED.includes(entry.name)) || (ENTERED.includes(entry.name.split('/')[0] ?? '') && stopped(entry));
   const at = (entry: Entry) => path.join(kept[entry.folder], entry.name);
-  let folders: readonly Entry[] = [
-    { folder: 'shared', name: '' },
-    ...(kept.own === kept.shared ? [] : [{ folder: 'own', name: '' } as const]),
-  ];
+  let folders = topsOf(kept);
   while (folders.length > 0) {
-    const all = await Promise.all(folders.map(async (it) => ({ it, entries: await listed(at(it)) })));
-    const next: Entry[] = [];
-    for (const { it, entries } of all) {
-      if (entries === null) return { file: at(it), is: 'unlisted' } satisfies Linked as Linked;
-      for (const found of entries) {
-        const entry: Entry = { folder: it.folder, name: it.name === '' ? found.name : `${it.name}/${found.name}` };
-        if (found.isSymbolicLink() && stopped(entry)) return { file: at(entry), is: 'link' } satisfies Linked as Linked;
-        if (found.isDirectory() && enters(entry)) next.push(entry);
-      }
-    }
-    folders = next;
+    const all = await Promise.all(folders.map(async (under) => ({ under, held: await listed(at(under)) })));
+    const closed = all.find(({ held }) => held === null);
+    if (closed) return { file: at(closed.under), is: 'unlisted' } satisfies Linked as Linked;
+    const found = all.flatMap(({ under, held }) => (held ?? []).map((it) => ({ it, entry: entryIn(under, it.name) })));
+    const link = found.find(({ it, entry }) => it.isSymbolicLink() && stopped(entry));
+    if (link) return { file: at(link.entry), is: 'link' } satisfies Linked as Linked;
+    folders = found.filter(({ it, entry }) => it.isDirectory() && enters(entry)).map(({ entry }) => entry);
   }
   return undefined;
 }

@@ -17,7 +17,7 @@ import { Refusal, run } from '../programs/landing/command.ts';
 import { type Here, within } from '../programs/landing/here.ts';
 import { fetched, pushTo } from '../programs/landing/landing.ts';
 import { KEPT_WORDS } from '../programs/landing/wall.ts';
-import { commit, resultOf, world } from './land.ts';
+import { type World, commit, resultOf, world } from './land.ts';
 import { gitIn, tip } from './origin.ts';
 
 process.env.PATH = pathWithWall();
@@ -35,6 +35,19 @@ const landing = () => {
   const outside = path.join(fs.realpathSync(scratch('landing-outside-')), 'outside');
   fs.writeFileSync(outside, 'mine\n');
   return { ...w, at, outside, shared: path.join(fs.realpathSync(w.repo), '.git') };
+};
+
+/**
+ * The base of `origin` moved on, its new commit's hash. It is pushed from another clone, as another person's is: newer git, pushing from
+ * the checkout to the address of its `origin`, moves what was last read of it there, and leaves a fetch nothing to bring.
+ */
+const movedOn = (w: Pick<World, 'repo' | 'bare'>) => {
+  const other = scratch('landing-other-');
+  gitIn(other, 'clone', '-q', '--branch', 'main', w.bare, '.');
+  const to = commit(other, { 'd.ts': 'export const d = 4;\n' }, 'moved on');
+  gitIn(other, 'push', '-q', 'origin', 'main');
+  assert.notEqual(gitIn(w.repo, 'rev-parse', 'refs/remotes/origin/main').trim(), to, 'the checkout has not read it yet');
+  return to;
 };
 
 /** Each git whose arguments hold `words` runs `first` before it does what it was asked, until the test ends. */
@@ -71,9 +84,7 @@ describe.skipIf(!WALLS && !process.env.CI)('the git a landing runs, behind the w
 
   test('REFUSED: a fetch while a link is put at the log it writes, for the link and not as git failed: nothing goes through it', async (t) => {
     const w = landing();
-    const { bare } = w;
-    commit(w.repo, { 'd.ts': 'export const d = 4;\n' }, 'moved on');
-    gitIn(w.repo, 'push', '-q', bare, 'main');
+    movedOn(w);
     const log = path.join(w.shared, 'logs', 'refs', 'remotes', 'origin', 'main');
     standIn(t, '.insteadOf=', `ln -sf '${w.outside}' '${log}'`);
     await assert.rejects(
@@ -86,8 +97,7 @@ describe.skipIf(!WALLS && !process.env.CI)('the git a landing runs, behind the w
 
   test('a fetch brings the base in, leaves nothing aside, and makes nothing aside where there is nothing new', async (t) => {
     const w = landing();
-    const to = commit(w.repo, { 'd.ts': 'export const d = 4;\n' }, 'moved on');
-    gitIn(w.repo, 'push', '-q', w.bare, 'main');
+    const to = movedOn(w);
     const ran = await within(w.at, async () => await fetched());
     assert.equal(ran.status, 0, ran.err);
     assert.equal(gitIn(w.repo, 'rev-parse', 'refs/remotes/origin/main').trim(), to);

@@ -13,7 +13,7 @@ export const STORE_PATHS_BASELINE: Readonly<Record<string, { readonly sites: num
     why: "a closeout written and a named file copied into a step's files folder",
   },
   'packages/agent-orchestrator/src/cards/cards.store.ts': {
-    sites: 2,
+    sites: 1,
     why: "the inbox's card files of before cards had rows, looked at for their import",
   },
   'packages/agent-orchestrator/src/check/check.store.ts': {

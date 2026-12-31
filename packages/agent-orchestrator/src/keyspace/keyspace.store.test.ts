@@ -287,20 +287,29 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
-/** `db` with no packs of tasks' journals, as before `0026_task_packs`. */
-const beforePacks = (db: DatabaseSync) => db.exec('DROP TABLE packed_tasks; DROP TABLE task_packs');
+/** What takes a file back to before `0027_products`: no row of a step's files, and no revision a run was last looked at for them. */
+const NO_PRODUCTS = `DROP INDEX runs_products_due_index;
+  ALTER TABLE runs DROP COLUMN products_seen;
+  DROP TABLE products;
+  DROP TABLE product_folders;`;
 
-/** `db` with no table of how long each factory was idle, as before `0025_activity_spans`. */
-const beforeSpans = (db: DatabaseSync) => {
-  beforePacks(db);
-  db.exec('DROP TABLE activity_spans');
-};
+/** What takes a file back to before `0026_task_packs`: nor any pack of tasks' journals. */
+const NO_PACKS = `${NO_PRODUCTS} DROP TABLE packed_tasks; DROP TABLE task_packs;`;
 
-/** `db` with no table of what the feed carries of the lines it dropped, as before `0024_feed_folded`. */
-const beforeFolded = (db: DatabaseSync) => {
-  beforeSpans(db);
-  db.exec('DROP TABLE feed_folded');
-};
+/** What takes a file back to before `0025_activity_spans`: nor any table of how long each factory was idle. */
+const NO_SPANS = `${NO_PACKS} DROP TABLE activity_spans;`;
+
+/** What takes a file back to before `0024_feed_folded`: nor any table of what the feed carries of the lines it dropped. */
+const NO_FOLDED = `${NO_SPANS} DROP TABLE feed_folded;`;
+
+/** `db` as before `0026_task_packs`. */
+const beforePacks = (db: DatabaseSync) => db.exec(NO_PACKS);
+
+/** `db` as before `0025_activity_spans`. */
+const beforeSpans = (db: DatabaseSync) => db.exec(NO_SPANS);
+
+/** `db` as before `0024_feed_folded`. */
+const beforeFolded = (db: DatabaseSync) => db.exec(NO_FOLDED);
 
 /** `db` with the indexes it had before `0023_read_indexes`. */
 const beforeReadIndexes = (db: DatabaseSync) => {
@@ -383,7 +392,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 26);
+    assert.equal(KEYSPACE_SCHEMA, 27);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -405,7 +414,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
     exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
     exec(file, 'DROP TABLE run_events');
-    for (const table of ['feed_folded', 'activity_spans', 'packed_tasks', 'task_packs']) exec(file, `DROP TABLE ${table}`);
+    exec(file, NO_FOLDED);
     exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 18');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();
@@ -448,7 +457,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     exec(file, 'ALTER TABLE run_facts ADD COLUMN wall_ms INTEGER');
     exec(file, 'ALTER TABLE runs DROP COLUMN lifted');
     exec(file, 'DROP TABLE run_events');
-    for (const table of ['feed_folded', 'activity_spans', 'packed_tasks', 'task_packs']) exec(file, `DROP TABLE ${table}`);
+    exec(file, NO_FOLDED);
     exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id >= 19');
     const rows = raw(file, 'SELECT namespace, name, revision, doc FROM catalogs');
     const again = Scope.makeUnsafe();

@@ -3,6 +3,7 @@
  * not read as a run is refused by `runRecord` with its fix and left out of `listRuns`; an ask a verb would not write is not honoured, and
  * says why in the verb's words; a marker that does not read still holds its run. Every shape a former `nemia` wrote reads as it did.
  */
+import { runsDir } from '../store-files/paths.store.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,7 +28,7 @@ import {
 const ROOT = scratch('wf-record-read-');
 /** A person's route for a condition's try, planted where `nemia route` writes it. */
 const plantRoute = (id: string, step: string, n: number, text: string) => plantAsk(ROOT, id, routeAsk(step, n), text);
-const { UnreadableRecord, acceptanceIn, approvalIn, askIn, roundAskIn, runsDir } = store;
+const { UnreadableRecord, acceptanceIn, approvalIn, askIn, roundAskIn } = store;
 
 fs.mkdirSync(runsDir(ROOT), { recursive: true });
 

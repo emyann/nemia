@@ -13,7 +13,8 @@
  *   what the run does or a person asks of it, and never with what tears it down (`pruned`, `teardown`), a duty asked or answered (`duty`),
  *   what is observed of it (`status`) or how it is filed (`labels`), or a run would never come due.
  *
- * What the teardown sweep found of the run (`teardown`) is an observation too: it moves no stamp and opens nothing.
+ * What the teardown sweep found of the run (`teardown`) is an observation too, and so are the files its steps left, as a listing wrote
+ * their rows (`products`): neither moves a stamp or opens anything.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -29,7 +30,8 @@ const RUN_COURSE_MARKS = ['cancelled', 'hold', 'unheld', 'lifted', 'refresh', 'r
 /**
  * The part of a run one write changes: its record, one of its asks, a word said before a step was filed, the claim a node holds on a run it
  * started (`child`), a duty a program holds in it, asked, answered or reopened (`duty`), one of its markers, the observed status the run
- * controller writes (`status`), or what the teardown sweep found of it (`teardown`).
+ * controller writes (`status`), what the teardown sweep found of it (`teardown`), or the files its steps left (`products`), one write for
+ * a whole listing.
  */
 export type RunPart =
   | 'record'
@@ -39,14 +41,15 @@ export type RunPart =
   | 'duty'
   | 'status'
   | 'teardown'
+  | 'products'
   | (typeof PERSON_MARKS)[number]
   | (typeof RUN_COURSE_MARKS)[number];
 
 /** What a write moves of the run's row besides its revision: its stamp, whether it opens the run again, and its last activity. */
 export type RunWriteMovesOf = { readonly stamp: boolean; readonly opens: boolean; readonly activity: boolean };
 
-/** Whether `part` is what the daemon observed of the run: its status, or where its teardown stands. */
-const isObserved = (part: RunPart) => part === 'status' || part === 'teardown';
+/** Whether `part` is what the daemon observed of the run: its status, where its teardown stands, or the files its steps left. */
+const isObserved = (part: RunPart) => part === 'status' || part === 'teardown' || part === 'products';
 
 /** Whether `part` says nothing the run did or was asked: what was observed of it, its worktrees gone, a program's duty, or its labels. */
 const isNoActivity = (part: RunPart) => isObserved(part) || part === 'pruned' || part === 'duty' || part === 'labels';
@@ -55,7 +58,7 @@ const runWriteMovesSpec = spec<(part: RunPart) => RunWriteMovesOf>({
   ensures: {
     whatIsObservedMovesNoStamp: {
       description:
-        "What the daemon observed of a run, its status or its teardown, leaves the run's stamp where it was, so its own write never sends the run round again",
+        "What the daemon observed of a run, its status, its teardown or its files, leaves the run's stamp where it was, so its own write never sends the run round again",
       condition: ({ input: [part], output }) => !isObserved(part) || !output.stamp,
     },
     everyInputMovesTheStamp: {

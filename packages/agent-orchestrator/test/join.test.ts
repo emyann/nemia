@@ -15,7 +15,7 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { approveRun, cancelRun, forgetRun, RELEASE, retryRun, runWith, startFromInbox, tickRun } from '../src/runner.ts';
-import { artifactsDir } from '../src/record/record.store.ts';
+import { artifactsDir } from '../src/store-files/paths.store.ts';
 import { INBOX_RESEND } from '../src/inbox/commands.verb.ts';
 import { cardsListed } from './cards-listed.ts';
 import { argvOf, linesOf } from './assessed.ts';

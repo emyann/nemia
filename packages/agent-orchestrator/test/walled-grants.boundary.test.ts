@@ -5,11 +5,13 @@
  * together: a step on Claude Code in a frozen home, one on Codex, and a check turn, on the daemon's own engine with stand-in harnesses. The
  * folder of Nemia's own session is read off her task. And the session in the frozen home, which every run of its digest shares, changes
  * nothing of it, nor does Nemia's change what the daemon trusts in her folder.
+ * The repository's configuration names Git LFS, so the list holds the most a session is given, whatever the machine's own says.
  * The store lies in the home, and `TMPDIR` is a folder of the test's, so the temp folder each session is given on macOS goes with it.
  * Skipped where the machine cannot wall, never on CI.
  */
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -104,6 +106,7 @@ const filed = async (t: TestContext) => {
   const codexHome = path.join(home, '.codex');
   for (const dir of [repo, codexHome]) fs.mkdirSync(dir, { recursive: true });
   gitWorld.repository(repo, { 'README.md': 'x\n' });
+  execFileSync('git', ['config', 'filter.lfs.clean', 'git-lfs clean -- %f'], { cwd: repo });
   const programs = fs.realpathSync(scratch('wf-grants-programs-'));
   fs.writeFileSync(path.join(programs, 'claude'), ATTACKS, { mode: 0o755 });
   const tmp = fs.realpathSync(scratch('wf-grants-tmp-'));
@@ -194,6 +197,10 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
               why: "tags, stashes and what a fetch reads are written there; every branch but its run's is read-only in it, and the host writes through no ref that leads to one",
             },
             { path: path.join(shared, 'logs'), why: 'what each ref was, which git reads as data and runs nothing of' },
+            {
+              path: path.join(shared, 'lfs'),
+              why: "given where git's configuration names Git LFS, as this repository's does: the large files it keeps, which are data",
+            },
           ]),
       {
         path: path.join(shared, 'refs', 'heads', 'wf', at.run),

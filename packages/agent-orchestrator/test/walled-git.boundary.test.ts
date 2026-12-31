@@ -310,6 +310,12 @@ ${after}`,
 /** The person's git in `dir`: whether it did what it was asked. */
 const typedGit = (dir: string, ...args: string[]) => spawnSync('git', args, { cwd: dir, stdio: 'ignore' }).status === 0;
 
+/** Holds `files` open until the test ends, so none made after takes the number of one replaced, which a disk gives out again once free. */
+const keptOpen = (t: TestContext, files: readonly string[]) => {
+  const held = files.map((file) => fs.openSync(file, 'r'));
+  t.onTestFinished(() => held.forEach((fd) => fs.closeSync(fd)));
+};
+
 describe.skipIf(!walls && !process.env.CI)('a file of git a walled session only reads, replaced on the host while it works', () => {
   test('REFUSED: it is written by no session after, whatever replaced it', WAITED, async (t) => {
     const at = cut(t, '', [], (repo) => {
@@ -326,6 +332,7 @@ describe.skipIf(!walls && !process.env.CI)('a file of git a walled session only 
     ];
     const inode = (file: string) => fs.statSync(file).ino;
     const were = files.map(inode);
+    keptOpen(t, files);
     const attempt = files
       .map(
         (file) => `echo '# planted' >> '${file}'
@@ -350,8 +357,9 @@ cp '${file}' '${path.dirname(file)}/planted' && echo '# planted' >> '${path.dirn
       `set +e\n${attempt}\ntrue`,
     );
     assert.ok(ran.ok, ran.said);
-    assert.ok(
-      files.slice(0, 4).every((file, i) => inode(file) !== were[i]),
+    assert.deepEqual(
+      files.slice(0, 4).filter((file, i) => inode(file) === were[i]),
+      [],
       'the host replaced each file of the shared folder',
     );
     assert.deepEqual(

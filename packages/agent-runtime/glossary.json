@@ -445,6 +445,10 @@
       "type": "HarnessArgs"
     },
     {
+      "term": "Secret mask",
+      "meaning": "`***` in place of each value of a secret a session was given, 8 characters or more, as given or as JSON writes it, in what is recorded of the session as it is written and in its transcript as it is served; which bytes pass, wait or are masked is decided by `maskCut` (`packages/agent-runtime/src/harness/secret-mask.ts`, `packages/agent-runtime/contracts/mask-cut.contract.ts`)."
+    },
+    {
       "term": "Responses",
       "meaning": "the model responses an attempt's session made, each counted once, in its usage; absent where its runner could not see them.",
       "type": "Usage",

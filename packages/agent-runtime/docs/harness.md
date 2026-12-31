@@ -207,6 +207,12 @@ the orchestrator's code holds a fact today, it is named beside it.
   servers on its command line (`-c mcp_servers=…`), which other users of the machine read, so it does not declare the word, and a task
   that asks it there is refused. Claude Code documents that it expands `${VAR}` in a server's `env`
   (https://code.claude.com/docs/en/mcp): a value holding `${` may not arrive as given, and the engine that answers a secret keeps none.
+- **The transcript is Claude Code's own file, and is never rewritten**: it resumes from it, and a read's cursor hashes its bytes. A secret's
+  value a session said stays there as it was said, in a folder of the user's alone, and is masked as the engine serves it (`transcript`,
+  `follow`, `src/service/masked.ts`), by the values the task's secrets have then: one replaced or removed since is served as it stands. A
+  Codex rollout is the same.
+- **Claude Code exports its telemetry straight to the collector**, past anything of ours that could mask it. So a session given a secret
+  the engine marks `undetailed` is started without `OTEL_LOG_TOOL_DETAILS` (`secretsGiven`), and exports none of what that adds (above).
 - **The mode a session ran in is its `init` line's `permissionMode`** (`sdk.d.ts:7434`), and the runtime reads it as the attempt's
   `ranIn` (`harness/detached/output.ts`): what was asked is the task's `permissionMode`, what ran is what Claude Code printed. The SDK
   prints one `init` per turn, so the last one is read, as `claude_code_version` is, and the capture keeps a later `init` that names

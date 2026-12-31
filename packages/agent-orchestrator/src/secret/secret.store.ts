@@ -19,6 +19,7 @@ import { writesPublished } from '../pace/pace.store.ts';
 import { secretFixes } from '../fixes/index.ts';
 import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
+import { movedKey } from './header-moved.ts';
 import { ENGINE_SECRET } from './reference.ts';
 import { secretValueRefusal, VALUE_REFUSED } from './value.ts';
 
@@ -168,6 +169,40 @@ export const secretFiles = (home: string) => ({
     removeAll: (factory: string) => fs.rmSync(factoryDir(home, factory), { recursive: true, force: true }),
   },
 });
+
+/** A header's value an upgrade moves, or only finds the key of: which Secret, the keys it may be given in order, and in which factories. */
+export type ValueMoved = {
+  readonly factories: readonly string[];
+  readonly name: string;
+  readonly offered: readonly string[];
+  readonly value: string;
+  /** Whether the value is kept: written in each factory whose Secret has it under no key yet. */
+  readonly keep: boolean;
+  /** The time now, which a key written is said to be set at. */
+  readonly at: string;
+};
+
+/**
+ * The key `moved`'s value has in the Secret of each of its factories: the first offered under which none holds another value
+ * (`movedKey`), so a key a person set is never written over, and one an upgrade cut short wrote is found again. Written as it is, whatever
+ * its size, since the header was sent so; answers the key, and the factories it was written in now. Refused (`Invalid`) where every key
+ * offered holds another value, and where a Secret's file does not read.
+ * @param home The store's root folder.
+ * @param moved The value, where it goes and whether it is kept.
+ */
+export const valueMoved = (home: string, { factories, name, offered, value, keep, at }: ValueMoved) => {
+  const read = factories.map((factory) => ({ factory, keys: readSecret(home, factory, name) ?? {} }));
+  const held = read.flatMap(({ keys }) => Object.entries(keys).map(([key, one]) => ({ key, value: one.value })));
+  const key = movedKey(offered, held, value);
+  if (key === null)
+    throw new Invalid({
+      message: `the Secret ${name} of ${factories.join(', ')} holds another value under each key a header's could take: remove the ones nothing names, then open the store again.`,
+      details: { kind: 'Secret', name },
+    });
+  const made = keep ? read.filter(({ keys }) => !Object.hasOwn(keys, key)) : [];
+  for (const { factory, keys } of made) written(home, factory, name, { ...keys, [key]: { value, setAt: at } });
+  return { key, made: made.map(({ factory }) => factory) };
+};
 
 /**
  * Whether the engine's secret `secret` is a key of a factory's Secret (`engineSecretOf`).

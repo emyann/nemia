@@ -3,7 +3,8 @@
  * the head the sweep of at least `KEYSPACE_WINDOW` ago saw removed (`compact`, as Kubernetes compacts), so a watch can start from
  * any revision
  * of the last 5 minutes at least and is refused `gone` before it. The sweeps' heads and times are rows of the file (`sweeps`), so a
- * restart carries nothing. A sweep then rebuilds the file where a quarter of it or more is free (`shrunkOnce`).
+ * restart carries nothing. A sweep then rebuilds the file where an upgrade owes it (`rebuilt`), or where a quarter of it or more is free
+ * (`shrunkOnce`).
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
@@ -26,6 +27,7 @@ const compactOnce = (home: string) =>
   Effect.gen(function* () {
     const keyspace = yield* keyspaceAt(keyspaceFile(home));
     const to = yield* keyspace.compact(KEYSPACE_WINDOW, Date.now());
+    yield* keyspace.rebuilt;
     yield* shrunkOnce(keyspace);
     return to;
   });

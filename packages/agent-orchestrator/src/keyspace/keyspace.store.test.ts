@@ -287,8 +287,11 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** What takes a file back to before `0031_headers_moved`: nothing says it is owed a rebuild. */
+const NO_OWED = 'DROP TABLE rebuild_owed;';
+
 /** What takes a file back to before `0030_run_folders`: no row of a folder a run left. */
-const NO_FOLDERS = 'DROP TABLE run_folders;';
+const NO_FOLDERS = `${NO_OWED} DROP TABLE run_folders;`;
 
 /** What takes a file back to before `0029_product_list`: no mark of a removal asked, and no index of the list's. */
 const NO_LIST = `${NO_FOLDERS} DROP INDEX products_removing_index;
@@ -404,7 +407,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 30);
+    assert.equal(KEYSPACE_SCHEMA, 31);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));

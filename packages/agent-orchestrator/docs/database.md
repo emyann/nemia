@@ -39,6 +39,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | 28 | `product_base` |
 | 29 | `product_list` |
 | 30 | `run_folders` |
+| 31 | `headers_moved` |
 
 ## access
 
@@ -623,6 +624,16 @@ The proposals, one row for each, with their phase, title and the files they use.
 | --- | --- | --- |
 | `namespace`, `result_file` | `files` (`namespace`, `name`) | no action |
 | `namespace`, `objects_file` | `files` (`namespace`, `name`) | no action |
+
+## rebuild_owed
+
+Whether the file is owed a rebuild since an upgrade took values out of its rows: one row until its free pages and its log are cleared.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `since` | TEXT | no |  |  |
 
 ## role_bindings
 

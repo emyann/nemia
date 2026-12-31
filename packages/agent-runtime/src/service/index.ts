@@ -1,6 +1,6 @@
 /** The engine as an Effect service, and what its verbs fail with that the core does not already name. */
 export { DrainRefused, Engine, EngineRefused, ListRefused, TranscriptRefused, QuotaRefused } from './engine.ts';
-export { SayRefused, SayUnsent } from './say.ts';
+export { SayRefused, SayUnsent, SAY_LOOKS_MS } from './say.ts';
 export { InterruptRefused, InterruptUnsent } from './interrupt.ts';
 export { AnswerRefused, AnswerUnsent } from './answer.ts';
 export type { Answering, AskAnswered } from './answer.ts';

@@ -16,3 +16,6 @@ export const Person: Story = {};
 
 /** An agent, by the run and the step its session worked in. */
 export const Agent: Story = { args: { actor: { kind: 'agent', agent: 'courier', run: 'the-morning-round-2e13', step: 'pack' } } };
+
+/** A factory, by its name. */
+export const Factory: Story = { args: { actor: { kind: 'factory', factory: 'bakery' } } };

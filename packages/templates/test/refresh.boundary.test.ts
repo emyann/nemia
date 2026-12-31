@@ -410,19 +410,31 @@ test('git started here packs no branch when it tidies up, by either way it has t
   }
 });
 
+/**
+ * More bytes than a pipe holds (64 KiB on Linux), and fewer than one variable may (128 KiB). Git hands its signer the commit on stdin and
+ * takes a signer that ends before it has read it all for one that failed: a commit this long makes that so every time, where a short one
+ * makes it so only when the signer ends before git writes.
+ */
+const OVER_A_PIPE = 100_000;
+
 test("a refresh signed with the person's key has gpg's agent started before its commit, and lands signed", () => {
   const w = world('derived');
   const gh = ghStub();
   const started = path.join(gh.bin, 'agent-started');
   const gpg = path.join(gh.bin, 'signs');
   fs.writeFileSync(path.join(gh.bin, 'gpgconf'), `#!/bin/sh\n[ "$*" = '--launch gpg-agent' ] && touch '${started}'\n`, { mode: 0o755 });
-  fs.writeFileSync(gpg, `#!/bin/sh\ntest -e '${started}' || exit 2\necho signed\nprintf '\\n[GNUPG:] SIG_CREATED \\n' >&2\n`, {
-    mode: 0o755,
-  });
+  fs.writeFileSync(
+    gpg,
+    `#!/bin/sh\ncat >/dev/null\ntest -e '${started}' || exit 2\necho signed\nprintf '\\n[GNUPG:] SIG_CREATED \\n' >&2\n`,
+    {
+      mode: 0o755,
+    },
+  );
   gitIn(w.repo, 'config', 'commit.gpgSign', 'true');
   gitIn(w.repo, 'config', 'gpg.program', gpg);
-  const r = turn(w, given(commands(w).cut), false, gh);
-  assert.deepEqual(stateOf(r), ['True', 'Refreshed'], r.err);
+  const env = () => ({ ...gh.env(), GIT_COMMITTER_NAME: 'x'.repeat(OVER_A_PIPE) });
+  const r = turn(w, given(commands(w).cut), false, { ...gh, env });
+  assert.deepEqual(stateOf(r), ['True', 'Refreshed'], written(r).message);
   assert.ok(gitIn(w.repo, 'cat-file', 'commit', tipIn(w.bare, RESULT)!).includes('gpgsig signed'));
 });
 

@@ -832,7 +832,7 @@
     },
     {
       "term": "Actor",
-      "meaning": "who made a write, as the record keeps it and the api serves it beside the write: a user, under the name of the token they presented, or an agent, by its session's run and step (`Actor`, `packages/objects/src/token.ts`). An approval, an answer, a retry, a hold, a pause and a cancel each record theirs, and the board says it in one wording (`actorWords`). Every key but `kind` optional, so a record written before actors were said reads with none; one written before users, `person`, reads as the user `owner` (`StoredActor`).",
+      "meaning": "who made a write, as the record keeps it and the api serves it beside the write: a user, under the name of the token they presented, or an agent, by its session's run and step; or a factory, by its name, for the words that tell its sessions at work its new rules (`Actor`, `packages/objects/src/token.ts`). An approval, an answer, a retry, a hold, a pause and a cancel each record theirs, and the board says it in one wording (`actorWords`). Every key but `kind` optional, so a record written before actors were said reads with none; one written before users, `person`, reads as the user `owner` (`StoredActor`).",
       "type": "Actor",
       "retired": [
         {

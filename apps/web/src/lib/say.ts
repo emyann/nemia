@@ -87,9 +87,10 @@ export const saidByYou: SaidByYou = (actor, me) => {
   return actor.kind === 'user' && (me === null || (actor.user ?? OWNER_USER) === me);
 };
 
-/** Whose words `said` are, to the viewer `me`: an agent's and another person's under their name. */
+/** Whose words `said` are, to the viewer `me`: an agent's and another person's under their name, the factory's as the factory's. */
 const whoseOf = ({ actor, from }: Said, me: string | null) => {
   if (actor === undefined && from?.kind === 'agent') return { kind: 'agent', name: from.name } satisfies ShownSaid['who'];
+  if (actor?.kind === 'factory') return { kind: 'factory' } satisfies ShownSaid['who'];
   if (saidByYou(actor ?? null, me)) return { kind: 'you' } satisfies ShownSaid['who'];
   return actor?.kind === 'agent'
     ? ({ kind: 'agent', name: actor.agent ?? 'an agent' } satisfies ShownSaid['who'])

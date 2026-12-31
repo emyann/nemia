@@ -7,6 +7,9 @@
  * write that names no run wakes it. Between two backstops, a store nothing writes to is read
  * not at all.
  *
+ * A factory's own row of the definition index written (`isFactoryRow`) names every run not finished, since a session of one at work may be
+ * owed its new rules (`tellRules`).
+ *
  * Five wakes are not writes of the keyspace. A factory's Secret written says so (`SECRETS_PREFIX`) and names every run not finished,
  * since a
  * step of one may wait for the key. What files or stops a task outside a pass, the programs' beat or a command asked in a run, says so
@@ -36,6 +39,7 @@ import { Clock, Duration, Effect, PubSub, Schedule, Stream } from 'effect';
 import { EngineService } from '../runtime-client.ts';
 import { evictedBy } from '../rest/index.ts';
 import { ENGINE_MOVED, StoreWrites } from '../pace/pace.store.ts';
+import { isFactoryRow } from '../definition-index/definition-index.store.ts';
 import { SECRETS_PREFIX } from '../secret/secret.store.ts';
 import { RUNSTATUS_PREFIX, runOfKey } from '../runs/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -177,7 +181,7 @@ export const runController = <E>(
               const run = runOfKey(name);
               if (run !== null) yield* queue.add(run);
               else if (name === ENGINE_MOVED) yield* queue.add(ENGINE_KEY);
-              else if (name.startsWith(SECRETS_PREFIX)) yield* everyRun;
+              else if (name.startsWith(SECRETS_PREFIX) || isFactoryRow(name)) yield* everyRun;
               else if (name.startsWith('/registry/') && !QUIET.some((p) => name.startsWith(p))) yield* queue.add(STORE_KEY);
             }),
           ),

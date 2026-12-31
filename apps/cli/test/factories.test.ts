@@ -281,6 +281,39 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.match(changed.out, /^factories\/mill configured$/m);
     assert.match(await out(['get', 'factories', '-o', 'wide']), /\bfollow\b/);
   });
+  s.test(
+    '`factory secret set` keeps what stdin holds but its last line break, and says no value back; `unset` and `delete` take it',
+    async () => {
+      const VALUE = 'marker-52c1';
+      const set = await nemia(['factory', 'secret', 'set', 'mill', 'github', 'token'], `${VALUE}\n`);
+      assert.equal(set.code, 0, set.err);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(store.root, 'secrets', 'mill', 'github'), 'utf8')).token.value, VALUE);
+      const listed = await out(['get', 'secrets', '-n', 'mill']);
+      assert.match(listed, /^github /m);
+      const typed = await nemia(['factory', 'secret', 'set', 'mill', 'github', 'token', VALUE], '');
+      assert.equal(typed.code, 2, 'a value typed as an argument is refused');
+      const empty = await nemia(['factory', 'secret', 'set', 'mill', 'github', 'token'], '\n');
+      assert.equal(empty.code, 2);
+      const removed = await nemia(['factory', 'secret', 'unset', 'mill', 'github', 'token']);
+      assert.equal(removed.code, 0, removed.err);
+      assert.equal((await nemia(['delete', 'secrets/github', '-n', 'mill'])).code, 2, 'nothing is left of it');
+      assert.doesNotMatch(JSON.stringify([set, listed, empty, removed]), new RegExp(VALUE));
+    },
+  );
+  s.test('a Secret deleted while a server names it says who waits', async () => {
+    const server = {
+      type: 'stdio',
+      package: { registryType: 'npm', identifier: 'some-server', version: '1.2.3' },
+      args: [],
+      env: { TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } },
+    };
+    const recorded = await nemia(['apply', '-f', await filed('notes', 'McpServer', server, 'mill')]);
+    assert.equal(recorded.code, 0, recorded.err);
+    await nemia(['factory', 'secret', 'set', 'mill', 'github', 'token'], 'one');
+    const said = await out(['delete', 'secrets/github', '-n', 'mill']);
+    assert.match(said, /notes/);
+    assert.match(await out(['get', 'secrets', '-n', 'mill']), /^github /m);
+  });
   s.test('`delete factories/mill` removes it, and the listing holds the default alone', async () => {
     assert.equal(await out(['delete', 'factories/mill']), 'factories/mill deleted\n');
     const listed = await out(['get', 'factories']);

@@ -33,6 +33,8 @@ import { withTemplateTaken } from '../../template/given.store.ts';
 import type { Factory } from '../factory.ts';
 import { FileDoor } from '../../start/files.store.ts';
 import { fileDoorMemory } from '../../start/memory.store.ts';
+import { secretObjects } from '../../secret/index.ts';
+import { secretDoorAt, secretFiles } from '../../secret/secret.store.ts';
 import { factoryExported, factoryExportSent, factoryImported } from './move.verb.ts';
 
 const stand = eachTest(testPlace);
@@ -147,6 +149,15 @@ const imported = (dst: Side, exp: FactoryExport, more: { volumes?: Record<string
   );
 };
 
+/** Every text of an export: its JSON, and each file its packed folders hold. */
+const everyText = (exp: FactoryExport) =>
+  [
+    JSON.stringify(exp),
+    ...(exp.folder === undefined
+      ? []
+      : unpackArchive(Buffer.from(exp.folder.archive, 'base64')).files.map(({ bytes }) => new TextDecoder().decode(bytes))),
+  ].join('\n');
+
 /** What `dst` holds of a move: its factories but the default, its folder's files, and its cards. */
 const held = (dst: Side) => ({
   factories: done(dst.factories.factories.list()).filter((name) => name !== 'default'),
@@ -202,6 +213,24 @@ describe('the export reads the source whole and writes nothing of it', () => {
   test('the file it carries holds no tree, generation counted as read', () => {
     const file = JSON.parse(exp.file) as Record<string, unknown>;
     assert.equal('tree' in file || 'name' in file, false);
+  });
+  test('its Secrets stay: the archive holds the name a server gives and no value, and the target awaits the key', async () => {
+    const src = side('wf-move-secret-src-');
+    planted(src);
+    const env = { TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } };
+    const notes = { type: 'stdio', package: { registryType: 'npm', identifier: 'some-server', version: '1.2.3' }, args: [], env } as const;
+    done(src.factories.servers.write(NAME, { notes }));
+    secretFiles(src.root).secrets.set('shop', 'github', 'token', 'a-value-that-stays', SINCE);
+    const exp = await exported(src);
+    assert.equal(everyText(exp).includes('a-value-that-stays'), false);
+    const dst = side('wf-move-secret-dst-');
+    secretFiles(dst.root).secrets.set('shop', 'github', 'token', 'left by another shop', SINCE);
+    answer(await imported(dst, exp));
+    const [secret] = answer(await on(dst, secretObjects('shop').pipe(Effect.provide(secretDoorAt(dst.root)))));
+    assert.deepEqual(
+      secret?.status.keys.map(({ key, setAt }) => ({ key, setAt })),
+      [{ key: 'token', setAt: null }],
+    );
   });
   test('nothing of the source is written', () => {
     assert.deepEqual(done(src.cards.cards.entries()).length, 3);

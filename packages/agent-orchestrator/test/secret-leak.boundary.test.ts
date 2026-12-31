@@ -23,8 +23,10 @@ import { gitPlaceLayer } from '../src/place/builtin.store.ts';
 import { advanceRun, engine, runWith, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { secretFiles } from '../src/secret/secret.store.ts';
+import { RETRY } from '../src/retry/commands.verb.ts';
 import { runOver } from './placed.ts';
 import { staged, story } from './story.ts';
+import { handled } from './typed.ts';
 
 const ROOT = allowBare(fs.realpathSync(scratch('wf-secret-leak-')));
 const HERE = fs.realpathSync(scratch('wf-secret-leak-here-'));
@@ -196,4 +198,39 @@ describe("a Secret's value reaches the process of the server that names it, and 
     assert.notDeepEqual(holding(`secret/${DEFAULT_NAMESPACE}/github/token`), [], 'the search covers the files of the task that names it');
     assert.deepEqual(holding(), []);
   });
+
+  s.test(
+    'a Secret removed between the filing and the spawn starts nothing, and the step tried again is held until it is set',
+    async (t) => {
+      const first = id;
+      id = (await over(e, startRun({ brief: 'look again', repo: HERE, workflowDir: path.join(ROOT, 'workflows', 'look') }))).id;
+      assert.notEqual(id, first);
+      const { secrets } = secretFiles(ROOT);
+      assert.deepEqual((await advanced()).filed, ['see']);
+      secrets.remove(DEFAULT_NAMESPACE, 'github');
+      const task = `${id}-see`;
+      await until(
+        t,
+        async () => {
+          await over(e, e.tick());
+          return (await over(e, e.view(task))).state.settled !== null;
+        },
+        'the attempt ended',
+        { everyMs: 50 },
+      );
+      assert.deepEqual(
+        (await over(e, e.view(task))).state.attempts.map(({ reason }) => reason),
+        ['unstartable'],
+      );
+      assert.equal(fs.existsSync(path.join(files(), 'server.json')), false);
+      await advanced();
+      await handled(RETRY, { runId: id, step: 'see' }, { e, env: ENV });
+      const { filed, notes } = await advanced();
+      assert.deepEqual(filed, []);
+      assert.ok(
+        notes.some((note) => note.includes('nemia factory secret set')),
+        notes.join('\n'),
+      );
+    },
+  );
 });

@@ -11,7 +11,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | Class | Who writes it | Where it lives | Tables |
 | --- | --- | --- | --- |
 | definition | A person, or an agent whose proposal a person approved | A file of its factory’s own files or of a repository, which git can hold. The store keeps an index of it, and a clone of the repository under `clones/`, shared by every run, which has no row. | `definitions` |
-| setting | A person, through the board or a command | A row of the database | `factories`, `access`, `servers` |
+| setting | A person, through the board or a command | A row of the database | `factories`, `access`, `retention`, `servers` |
 | record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed`, `frozen` |
 | product | A step of a run, for whoever reads its work | A file under `runs/<id>/artifacts/<step>`, with a row | `product_folders`, `products` |
 | byproduct | A step or a tool as it works, for itself alone | A folder of its run, such as its worktrees, its installs, its cache and its check logs, with a row for the folder and none for a file in it. What the runtime keeps of its own has none. | `run_folders` |
@@ -40,6 +40,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | 29 | `product_list` |
 | 30 | `run_folders` |
 | 31 | `headers_moved` |
+| 32 | `folder_retention` |
 
 ## access
 
@@ -635,6 +636,20 @@ Whether the file is owed a rebuild since an upgrade took values out of its rows:
 | --- | --- | --- | --- | --- |
 | `since` | TEXT | no |  |  |
 
+## retention
+
+How long the finished runs of a factory keep their folders, one row for each factory that set days of its own.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
 ## role_bindings
 
 The role bindings of each factory, one row for each, with the role it grants and its document.
@@ -885,6 +900,8 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 | `teardown` | TEXT | yes |  |  |
 | `lifted` | TEXT | yes |  |  |
 | `products_seen` | INTEGER | no | 0 |  |
+| `letGo` | TEXT | yes |  |  |
+| `folders_not_before` | INTEGER | yes |  |  |
 
 ### Indexes
 

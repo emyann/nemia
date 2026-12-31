@@ -60,6 +60,7 @@ import {
 } from './api-params.ts';
 import { dryRunQuery, Forbidden, InternalError, listQuery, objectErrors, ReadFailed } from './api-errors.ts';
 import { RepositoryCommits, RepositoryFile, RepositoryFiles, RepositoryLines, RepositoryMatches } from './repository.ts';
+import { FactoryRetention, FactoryRetentionSet } from './retention.ts';
 import { UngrantedRow } from './ungranted.ts';
 import { ACCESS_MODES, FACTORY_INCLUDES } from './words.ts';
 
@@ -158,6 +159,16 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   }).annotate(
     OpenApi.Description,
     "Switches a factory's access mode, record or refuse, which only the person writes. At refuse a call from a session, a command node or a program that no role grants is answered 403 (Forbidden, reason ungranted) and kept in the Ungranted records; at record it is answered as it always was and kept. Answers FactoryAccess: the mode and, from the Ungranted records, each kind of call that would now be refused, by agent, step or program. With ?dryRun=All nothing is written. The switch warns and never blocks. A factory the store does not list is NotFound, naming nemia get factories.",
+  ),
+  HttpApiEndpoint.put('setRetention', '/api/factories/:name/retention', {
+    params: factoryParams,
+    query: { dryRun: dryRunQuery },
+    payload: FactoryRetentionSet,
+    success: FactoryRetention,
+    error: [...objectErrors, Forbidden],
+  }).annotate(
+    OpenApi.Description,
+    'Sets how many days the finished runs of a factory keep their work folders or worktrees, by how they ended, and their transcripts: a whole number from 0, never, or server to follow the server; a clock left out stays as it is. Answers FactoryRetention: the days that hold with who set each, and how many runs, and their bytes, are past them already. With ?dryRun=All nothing is written. Only the admin role grants it (Forbidden), since what is past its days is removed for good. A factory the store does not list is NotFound.',
   ),
   HttpApiEndpoint.get('words', '/api/factories/:name/words', {
     params: factoryParams,

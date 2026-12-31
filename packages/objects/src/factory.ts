@@ -28,9 +28,9 @@ import { FactoryStorage } from './storage.ts';
 import { PackageFrom } from './template.ts';
 import { Unwalled } from './wall.ts';
 import { FactoryWritten } from './written.ts';
+import { CATALOG_TRUSTS } from './words-catalog.ts';
 import {
   ACCESS_MODES,
-  CATALOG_TRUSTS,
   FACTORY_CONDITION_REASONS,
   FACTORY_CONDITION_STATUSES,
   FACTORY_CONDITION_TYPES,

@@ -26,9 +26,12 @@
  * yet.
  * `0031_headers_moved` takes the headers of MCP servers out of the rows and into Secrets, and adds the rebuild the file is owed for it
  * (`headers-moved.store.ts`).
+ * `0032_folder_retention` adds the days a factory keeps its finished runs' folders, and gives each run that has ended a date before which
+ * none of its folders goes (`folder-retention.store.ts`).
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
+import { folderRetention } from './folder-retention.store.ts';
 import { headersMoved } from './headers-moved.store.ts';
 import { pastPrefix } from './keyspace.ts';
 
@@ -948,6 +951,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0029_product_list': productList,
   '0030_run_folders': runFolders,
   '0031_headers_moved': headersMoved,
+  '0032_folder_retention': folderRetention,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { Receipts } from './Receipts';
+import { FOLDER_LATER } from '../../../.storybook/fixtures/owes';
 import { CODES, PLAN, runOf, stepOf, tryOf } from '../../../.storybook/fixtures/steps';
 
 /** The run's receipts, a story a state: the links at the foot of the page, and a receipt opened in its sheet by the address. */
@@ -151,4 +152,31 @@ export const StorageNarrow: Story = {
     await expect(folders?.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
     await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
   },
+};
+
+/** The days an ended folder run keeps its work folder and its transcripts until. */
+const saysUntil = async (canvasElement: HTMLElement) => {
+  const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+  await expect(sheet.querySelector('[data-fact="work folder"] dd')).toHaveTextContent('kept until 18 Nov');
+  await expect(sheet.querySelector('[data-fact="transcripts"] dd')).toHaveTextContent('kept until 11 Dec');
+  await expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
+};
+
+/** What an ended folder run left, each with the day it goes. */
+export const KeptUntil: Story = {
+  tags: ['overlay'],
+  parameters: { at: '/?receipt=where' },
+  args: { run: FOLDER_LATER },
+  render: Storage.render,
+  play: ({ canvasElement }) => saysUntil(canvasElement),
+};
+
+/** The same in a window of 360 pixels. */
+export const KeptUntilNarrow: Story = {
+  tags: ['overlay'],
+  parameters: { at: '/?receipt=where' },
+  args: { run: FOLDER_LATER },
+  render: StorageNarrow.render,
+  beforeEach: StorageNarrow.beforeEach,
+  play: ({ canvasElement }) => saysUntil(canvasElement),
 };

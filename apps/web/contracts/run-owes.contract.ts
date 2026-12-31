@@ -16,7 +16,7 @@ export type WorktreeFacts = {
   readonly reason: TeardownReason | null;
   /** Whether the daemon has looked at the ended run (`teardown.at` is there). */
   readonly looked: boolean;
-  /** Whether a worktree of the run is on disk (`onDisk.worktrees`). */
+  /** Whether a worktree of the run, or its work folder, is on disk (`onDisk.worktrees`, `onDisk.work`). */
   readonly onDisk: boolean;
 };
 

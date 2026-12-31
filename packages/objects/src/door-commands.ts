@@ -166,4 +166,5 @@ export { PROPOSALS_APPROVE_WORDS, PROPOSALS_DECLINE_WORDS, REST_PROPOSAL_WORDS }
 export { AUDIT_WORDS, sinceOf } from './commands-rest-audit.ts';
 export { AUTH_WHOAMI_WORDS, TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';
 export { ACCESS_WORDS, AUTH_CAN_I_WORDS, BIND_WORDS } from './commands-rest-access.ts';
+export { RETENTION_WORDS } from './commands-rest-retention.ts';
 export { STATS_KEYS, STATS_MANUAL, STATS_WORDS, statsRefusal } from './commands-rest-stats.ts';

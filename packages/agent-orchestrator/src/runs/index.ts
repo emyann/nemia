@@ -3,4 +3,5 @@
  */
 export { RUN_FORGETTING_PREFIX, RUNS_PREFIX, RUNSTATUS_PREFIX, runOfKey } from './run-keys.ts';
 export { ASK_WORDS } from './run-names.ts';
-export type { EndedRow, RunRef, RunWhere, TeardownFound, TeardownLooked } from './run-asked.ts';
+export { ENDED } from './ended.ts';
+export type { EndedRow, RunRef, RunWhere, TeardownFound, TeardownLooked, TranscriptsFound } from './run-asked.ts';

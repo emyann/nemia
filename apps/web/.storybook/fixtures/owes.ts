@@ -66,6 +66,28 @@ export const SETUP_FAILED = {
   ],
 } satisfies RunDetail;
 
+/** The transcripts of a run's sessions, removed on a day to come. */
+const TRANSCRIPTS_LATER = {
+  name: 'transcripts',
+  holder: 'nemia',
+  required: true,
+  state: 'pending',
+  reason: 'NotAsked',
+  message: 'they are removed after 2026-12-11 17:30',
+  dueAt: '2026-12-11T17:30:00.000Z',
+} satisfies TeardownDuty;
+
+/** A folder run that failed, its work folder and its transcripts each removed on a day to come. */
+export const FOLDER_LATER = {
+  ...ended(
+    FAILED,
+    { state: 'waiting', reason: 'NotDue', dueAt: '2026-11-18T17:30:00.000Z', message: 'it failed: its work folder is removed later' },
+    [{ ...own('pending'), name: 'work', dueAt: '2026-11-18T17:30:00.000Z' }, TRANSCRIPTS_LATER],
+    false,
+  ),
+  onDisk: { worktrees: false, files: true, work: true },
+} satisfies RunDetail;
+
 /** A run that failed, its worktree given back on a day to come. */
 export const DUE_LATER = ended(
   FAILED,

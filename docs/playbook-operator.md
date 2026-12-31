@@ -530,11 +530,28 @@ or *waiting outside* is not shortened by more sessions at once.
 4. **Restart the daemon** (`systemctl --user daemon-reload`, then `systemctl --user restart nemia.service`), and read `nemia doctor`
    again: its `memory-fit` and `sessions-slice` pieces are met.
 
-### Worktrees of ended runs
+### Folders of ended runs
+
+**To keep them, say never before you upgrade.** From this release the daemon also removes the work folder of a finished folder run (3 days
+after a success, 7 after a failure or a cancel) and the transcripts of a finished run's sessions (30 days). Nothing of a run that had ended
+before the upgrade goes without a line on the feed at least 7 days before. To stop it before it starts, set these in the daemon's environment,
+which the release before reads too (99999 days is never):
+
+```
+WF_TEARDOWN_SUCCEEDED_DAYS=99999
+WF_TEARDOWN_FAILED_DAYS=99999
+WF_TEARDOWN_TRANSCRIPTS_DAYS=never
+```
+
+Or, once upgraded, for one factory: `nemia retention <factory> --succeeded-days never --failed-days never --transcripts-days never`. With
+`--dry-run` it writes nothing and says how many runs and bytes are past the days given; `server` follows the server's again. `nemia doctor`
+says how many runs have folders announced to go, their bytes and the first date.
+
+Files a step handed over, check logs and inputs have no clock: they go when the run is deleted.
 
 The daemon removes an ended run's worktree by itself: at once when merged, after `WF_TEARDOWN_SUCCEEDED_DAYS` (3) when it succeeded and
 nobody merged it, after `WF_TEARDOWN_FAILED_DAYS` (7) when it failed or was cancelled. Set either in the daemon's environment, a whole
-number of days, 0 for at once. `status.teardown` of `nemia get run <run> -o json` says where one stands and what to do.
+number of days, 0 for at once, or `never`. `status.teardown` of `nemia get run <run> -o json` says where one stands and what to do.
 
 Where a program of the factory holds a duty in the teardown, the worktree waits for it `WF_TEARDOWN_DUTY_HOURS` (24) at most, then goes, and
 the run still shows the duty as owed. A duty of a setup or a teardown not done after `WF_DUTY_LATE_MINUTES` (60) says so on the run, with the

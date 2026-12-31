@@ -24,12 +24,30 @@ export const Left: Story = {
   },
 };
 
+/** The run has ended: the line says when the folder goes too, at a wide column. */
+export const Going: Story = {
+  args: { left: { files: 14, size: 2_202_009, goesAt: '2026-11-18T17:30:00.000Z' } },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement).toHaveTextContent('14 files left in its work folder · 2.1 MB · goes 18 Nov 5:30 PM');
+  },
+};
+
 /** The same at a narrow column: the line wraps and nothing scrolls sideways. */
 export const Narrow: Story = {
   args: { left: { files: 1, size: 812 }, width: 200 },
   play: async ({ canvasElement }) => {
     await expect(canvasElement).toHaveTextContent('1 file left in its work folder · 812 B');
     const place = canvasElement.querySelector<HTMLElement>('[data-place]')!;
+    await expect(place.scrollWidth).toBeLessThanOrEqual(place.clientWidth);
+  },
+};
+
+/** When the folder goes, at a phone's column: the line wraps and nothing scrolls sideways. */
+export const GoingNarrow: Story = {
+  args: { left: { files: 14, size: 2_202_009, goesAt: '2026-11-18T17:30:00.000Z' }, width: 260 },
+  play: async ({ canvasElement }) => {
+    const place = canvasElement.querySelector<HTMLElement>('[data-place]')!;
+    await expect(place).toHaveTextContent('goes 18 Nov 5:30 PM');
     await expect(place.scrollWidth).toBeLessThanOrEqual(place.clientWidth);
   },
 };

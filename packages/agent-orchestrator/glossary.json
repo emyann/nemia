@@ -1370,6 +1370,10 @@
       "type": "Run"
     },
     {
+      "term": "Retention",
+      "meaning": "how many days a finished run keeps its work folder or worktree, by how it ended, and its transcripts: the factory's own where it set one (`nemia retention`), else the server's, and `never` for no date (`daysKept`, `packages/agent-orchestrator/src/teardown/retention.ts`). A file a step handed over has none."
+    },
+    {
       "term": "Teardown",
       "meaning": "when an ended run gives back what it holds, and why it has not (`teardownOf`, `packages/agent-orchestrator/src/teardown/teardown.ts`): worked out by a sweep off the rows that are due, kept on the run's row as what was observed, and served as the run's `status.teardown`, beside its result. Proved by `packages/agent-orchestrator/contracts/run-teardown.contract.ts`.",
       "type": "Run"

@@ -257,7 +257,12 @@ test('a finished run whose recorded status was written before a run had a teardo
     assert.equal(res.status, 200, `${address} answers its page`);
     const list = (await res.json()) as RunList;
     const fourth = list.items.find((item) => item.metadata.name === 'l-fourth');
-    assert.deepEqual([fourth?.status.teardown?.state, fourth?.status.teardown?.duties], ['waiting', []], address);
+    const { state, duties } = fourth?.status.teardown ?? {};
+    assert.deepEqual(
+      [state, duties?.map((duty) => [duty.name, duty.holder, duty.state])],
+      ['waiting', [['work', 'nemia', 'pending']]],
+      address,
+    );
     assert.equal(list.unjudged, undefined, 'and no run is left unjudged');
   }
 });

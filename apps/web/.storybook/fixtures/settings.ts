@@ -178,6 +178,7 @@ export const STORAGE: FactoryStorage = {
     { run: 'one-shorter-m3q8', size: 3_221_225_472 },
     { run: 'the-totals-of-a-basket-read-once-z7t1', size: 1_073_741_824 },
   ],
+  retention: { succeeded: { days: 3, by: 'server' }, failed: { days: 10, by: 'factory' }, transcripts: { days: null, by: 'factory' } },
 };
 
 /** The api as the page asks it for what a factory's runs hold on the disk. */

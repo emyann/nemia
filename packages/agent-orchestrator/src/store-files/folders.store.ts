@@ -21,6 +21,7 @@ import {
   runRow,
   runToList,
   standsAt,
+  transcriptsToLook,
   type RowReads,
   type RunToList,
   type StepFiled,
@@ -68,6 +69,11 @@ export type FolderMethods = {
   readonly measured: (id: string, read: Measured) => Effect.Effect<void, Refusal>;
   /** Ask for a look at the run, whose folders a caller changed. */
   readonly lookAgain: (id: string) => Effect.Effect<void, Refusal>;
+  /** Write the folders of these kinds gone, or, for transcripts, those of these sessions, which the caller removed. */
+  readonly removed: (
+    id: string,
+    gone: { readonly kinds: readonly RunFolderKind[]; readonly sessions?: readonly string[] },
+  ) => Effect.Effect<void, Refusal>;
   /** Every run the store has, and the run of each task. */
   readonly holders: () => Effect.Effect<Holders, Refusal>;
   /** What the steps of the run left in their work folders, by the task that signed off last there. */
@@ -206,6 +212,7 @@ const foldersPut = (marking: Marking, id: string, run: RunToList, puts: readonly
                 row.measure?.files ?? null,
               ],
             );
+          if (puts.some(({ kind, row }) => kind === 'transcript' && row.state === 'there')) yield* transcriptsToLook(tx, id);
           return true;
         }),
       );
@@ -330,6 +337,22 @@ const measuredOnce = (home: string, marking: Marking, id: string, { stamp, sizes
     );
   });
 
+/** The rows of the folders a caller removed, said gone: those of `kinds`, of `sessions` alone where they are named. */
+const removedOf = ({ inside }: Marking, id: string, kinds: readonly RunFolderKind[], sessions: readonly string[] | undefined) =>
+  inside((tx) =>
+    Effect.gen(function* () {
+      const row = yield* runRow(tx, id);
+      if (row === undefined) return;
+      yield* tx.rows.run(
+        `UPDATE run_folders SET state = 'gone', gone_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE run = ?1 AND run_created = ?4 AND state = 'there'
+           AND kind IN (SELECT value FROM json_each(?2)) AND (?3 IS NULL OR name IN (SELECT value FROM json_each(?3)))`,
+        [id, JSON.stringify(kinds), sessions === undefined ? null : JSON.stringify(sessions), row.created],
+      );
+      yield* runPutIfThere(tx, id, 'products');
+    }),
+  );
+
 /** Every run, and the run of each task of a step or of a check. */
 const holdersOf = (ks: RowReads) =>
   Effect.gen(function* () {
@@ -450,6 +473,7 @@ export const folderMethods = (home: string, marking: Marking) => {
         while ((yield* measuredOnce(home, marking, id, read)) === 'overtaken');
       }),
     lookAgain: (id) => from(() => Effect.asVoid(marking.inside((tx) => runPutIfThere(tx, id, 'products'))), undefined),
+    removed: (id, { kinds, sessions }) => from(() => removedOf(marking, id, kinds, sessions), undefined),
     holders: () => from<Holders>(holdersOf, { runs: new Map(), runOfTask: new Map() }),
     workLeft: (id) => from<ReadonlyMap<string, WorkLeft>>((ks) => workLeftOf(ks, id), new Map()),
     storage: (id) => from<Storage>((ks) => runStorage(ks, id), NO_STORAGE),

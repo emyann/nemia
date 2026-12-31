@@ -21,6 +21,11 @@ export const TeardownDuty = Schema.Struct({
   message: Schema.NullOr(Schema.String).annotate({
     description: 'What a person reads of it, and what to do; null where there is nothing to say.',
   }),
+  dueAt: Schema.optionalKey(
+    Schema.String.annotate({
+      description: "When it goes, an ISO 8601 time, while its days run; absent where it has no date. On Nemia's own alone.",
+    }),
+  ),
   asked: Schema.optionalKey(
     DutyAsked.annotate({
       description:

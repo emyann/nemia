@@ -137,6 +137,7 @@ export const addPlan = (over: Partial<FactoryUpgradePlan> = {}) =>
       runs: ['carried/spell-check.ts'],
       roles: [],
       servers: [],
+      secrets: [],
       steps: ['add writer/draft', 'add writer/review'],
       reads: ['editor'],
       settings: [],

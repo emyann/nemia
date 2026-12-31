@@ -51,7 +51,7 @@ function KeyRow({ status, onSet, onRemove }: { status: SecretKeyStatus; onSet: (
           </Body>
         )}
       </span>
-      <Body size="small" component="span" colorRole="on-surface-variant" className="min-w-0 break-words">
+      <Body size="small" component="span" colorRole="on-surface-variant" className="min-w-0 wrap-anywhere">
         {users.length === 0 ? 'Unused' : users.join(', ')}
       </Body>
       <span className="flex flex-wrap items-center gap-2 @xl:justify-end">
@@ -124,7 +124,7 @@ function RemoveSecret({ factory, asked, isOpen, onClose }: { factory: string; as
   const { name, key, users } = asked;
   return (
     <SecretBox title={`Remove ${key === undefined ? name : `${name}/${key}`}?`} isOpen={isOpen} onClose={close}>
-      <Body size="medium" data-secret-users className="min-w-0 break-words">
+      <Body size="medium" data-secret-users className="min-w-0 wrap-anywhere">
         {users.length === 0 ? 'Nothing uses it.' : `Used by ${users.join(', ')}. Steps wait until it is set again.`}
       </Body>
       {change.error && <Refusal error={change.error} not="Not removed" />}

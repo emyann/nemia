@@ -7,15 +7,15 @@
  * session would start without that server's tools and spend its try finding out. It reads the record, the disk and the engine and installs
  * nothing: the keeper does (`factory/local-servers/keep.verb.ts`).
  */
-import { Effect, Result } from 'effect';
+import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { isLocalServer, unheldServers, type FactoryServers } from '../factory/servers/index.ts';
 import { serverInstall } from '../factory/local-servers/phase.verb.ts';
 import { givesServersSecrets } from '../harness/harness.ts';
-import { awaitedUses } from '../secret/index.ts';
-import { SecretDoor } from '../secret/secret.store.ts';
+import { awaitsSaid } from '../secret/index.ts';
+import { secretsStanding } from '../secret/standing.verb.ts';
 import { serverUses } from '../secret/users.verb.ts';
 import { addedServersReadable } from '../library/library.verb.ts';
 import type { Retry } from '../retry/index.ts';
@@ -24,8 +24,12 @@ import type { StepSpec } from '../step/step.ts';
 import type { Filing } from './file.verb.ts';
 import { stepNamed } from './told.verb.ts';
 
-/** Whether a try files a session: not one that only stops, runs a check again, or answers a session held open. */
-const startsSession = (f: Filing, r: Retry) => {
+/**
+ * Whether a try files a session, or a command node's command: not one that only stops, runs a check again, or answers a session held open.
+ * @param f The pass's filing.
+ * @param r The try.
+ */
+export const startsSession = (f: Filing, r: Retry) => {
   if (r.stopFirst || r.mode === 'recheck') return false;
   const taskId = f.run.steps[r.step]?.taskId;
   return !(r.by === 'ask' && r.mode === 'continue' && taskId && f.closer.awaitsWord(taskId));
@@ -68,7 +72,7 @@ const secretWaits = Effect.fnUntraced(function* (factory: string, servers: Facto
     return uses.length === 0 ? [] : [{ step, uses }];
   });
   if (named.length === 0) return [];
-  const set = yield* Effect.result((yield* SecretDoor).secrets.keys(factory));
+  const standing = yield* secretsStanding(factory);
   return named.flatMap(({ step, uses }) => {
     const { name } = step;
     if (!givesServersSecrets(step.harness)) {
@@ -80,11 +84,7 @@ const secretWaits = Effect.fnUntraced(function* (factory: string, servers: Facto
         },
       ];
     }
-    if (Result.isFailure(set)) return [{ name, note: `${name}: waits for a Secret of ${factory}: ${set.failure.message}` }];
-    return awaitedUses(set.success, uses).map((use) => ({
-      name,
-      note: `${name}: waits for the key ${use.key} of the Secret ${use.name}, which the MCP server ${use.by.name} is given as ${use.by.as}: nemia factory secret set ${factory} ${use.name} ${use.key}, the value on stdin`,
-    }));
+    return awaitsSaid(factory, standing, uses).map((said) => ({ name, note: `${name}: ${said}` }));
   });
 });
 

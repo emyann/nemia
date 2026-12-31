@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { EnvFields } from '../factory/EnvFields';
+import { envDraftOf, envTyped, type EnvDraft } from '@/lib/serverDraft';
 import type { KeyField, KeyForm } from '../../lib/api/builder.ts';
 import type { StepLayers } from '../../lib/api/layers.ts';
 import type { WorkflowStepSpec } from '../../lib/api/library.ts';
@@ -258,20 +260,9 @@ function KeyInput({
         />
       );
       break;
-    case 'list': {
-      const listed = value as string[] | null;
-      control = (
-        <Typed
-          label={key}
-          mono
-          value={listed ? listed.join(', ') : ''}
-          placeholder={given ?? listUnsetWords(key)}
-          canon={(typed) => listOf(typed).join(', ')}
-          commit={(typed) => set(key, (key === 'tools' && !typed.trim() ? null : listOf(typed)) as never)}
-        />
-      );
+    case 'list':
+      control = <ListKey label={key} value={value as string[] | null} given={given} onList={(v) => set(key, v as never)} />;
       break;
-    }
     case 'skills':
       control = <StepSkills value={value as string[] | null} keyName={key} step={step} update={update} form={form} />;
       break;
@@ -304,6 +295,9 @@ function KeyInput({
     case 'gate':
       control = <GateKey field={field} value={value as WorkflowStepSpec['gate']} onGate={(v) => set(key, v as never)} />;
       break;
+    case 'env':
+      control = <EnvKey label={key} value={value as WorkflowStepSpec['env']} onEnv={(v) => set(key, v as never)} />;
+      break;
     case 'schema':
       control = <SchemaInput form={form} label={key} step={step} schemas={files.schemas} update={update} given={given} />;
       break;
@@ -316,6 +310,30 @@ function KeyInput({
       {control}
       <Meaning>{meaning}</Meaning>
     </div>
+  );
+}
+
+/** A `list` key's control: its words on one line, a comma between them; no tools typed is no `tools:` line. */
+function ListKey({
+  label,
+  value,
+  given,
+  onList,
+}: {
+  label: keyof WorkflowStepSpec;
+  value: readonly string[] | null;
+  given: string | null;
+  onList: (value: string[] | null) => void;
+}) {
+  return (
+    <Typed
+      label={label}
+      mono
+      value={value ? value.join(', ') : ''}
+      placeholder={given ?? listUnsetWords(label)}
+      canon={(typed) => listOf(typed).join(', ')}
+      commit={(typed) => onList(label === 'tools' && !typed.trim() ? null : listOf(typed))}
+    />
   );
 }
 
@@ -382,6 +400,34 @@ function GateKey({
         {field.key}: {said}
       </span>
     </Checkbox>
+  );
+}
+
+/**
+ * The `env` key's control: the step's plain variables and those given from a Secret (`EnvFields`), over what is typed, which a value set
+ * from elsewhere replaces.
+ */
+function EnvKey({
+  label,
+  value,
+  onEnv,
+}: {
+  label: string;
+  value: WorkflowStepSpec['env'];
+  onEnv: (value: WorkflowStepSpec['env']) => void;
+}) {
+  const [typed, setTyped] = useState({ draft: envDraftOf(value ?? undefined), sent: value });
+  if (value !== typed.sent) setTyped({ draft: envDraftOf(value ?? undefined), sent: value });
+  const type = (draft: EnvDraft) => {
+    const env = envTyped(draft);
+    const sent = Object.keys(env).length === 0 ? null : env;
+    setTyped({ draft, sent });
+    onEnv(sent);
+  };
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <EnvFields label={label} draft={typed.draft} onDraft={type} />
+    </div>
   );
 }
 
@@ -455,8 +501,8 @@ function givenText(key: keyof WorkflowStepSpec, value: WorkflowStepSpec[keyof Wo
     ? value.join(', ')
     : key === 'context' && typeof value === 'number'
       ? contextText(value)
-      : typeof value === 'object' && !('length' in value)
-        ? gateText(value)
+      : typeof value === 'object'
+        ? gateText(value as Parameters<typeof gateText>[0])
         : String(value);
   return `${text} — ${agent}'s`;
 }

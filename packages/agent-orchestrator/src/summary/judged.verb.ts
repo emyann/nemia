@@ -50,6 +50,7 @@ import {
 } from '../phase/phase.ts';
 import { joiningOf } from '../joined/index.ts';
 import { bare, judgedSteps, type Views } from './reads.verb.ts';
+import type { SecretsStanding } from '../secret/index.ts';
 
 /** Where a run stands, as `assess` decides it: `running` until every step is final one way or the other. */
 export type RunStatus = Assessment['status'];
@@ -601,6 +602,8 @@ export type JudgeHow = {
    * Where the programs of the run's factory stand (`ListReadingHow`'s `programs`); left out, a step says no more than what it waits for.
    */
   programs?: readonly ProgramStanding[] | undefined;
+  /** Where the Secrets of the run's factory stand (`ListReadingHow`'s `secrets`); left out, no step says a key it waits for. */
+  secrets?: SecretsStanding | undefined;
 };
 
 /** Whether the tick may still lift the hold on its own: it names runs or cards, and none waits on a person. */
@@ -637,7 +640,7 @@ export const judge = Effect.fn('judge')(function* (
   names: readonly string[],
   held: readonly StepSpec[] | null,
   views: Views,
-  { reader, git, standings = () => [], parent, parents, config, store, programs }: JudgeHow,
+  { reader, git, standings = () => [], parent, parents, config, store, programs, secrets }: JudgeHow,
 ) {
   const steps = judgedSteps(run, held);
   const shown = [...steps, ...names.filter((name) => !steps.some((s) => s.name === name)).map(bare)];
@@ -653,6 +656,7 @@ export const judge = Effect.fn('judge')(function* (
     ...(parents ? { parents } : {}),
     ...(store ? { store } : {}),
     programs,
+    secrets,
   });
   const { status, ready, omit, check, retry, round } = read.assessed;
   const waiting = runWaitingOf(run, read.waiting);

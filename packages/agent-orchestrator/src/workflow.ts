@@ -184,3 +184,4 @@ export {
   type WriteAt,
   type WriteRefused,
 } from './definition/served.ts';
+export { secretsNamed } from './secret/index.ts';

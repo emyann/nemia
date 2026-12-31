@@ -1,10 +1,11 @@
 /**
- * Whether a command asked to run in a folder of a run is run (agent-orchestrator, src/exec/exec.ts; no code yet): `nemia exec`, `kubectl
+ * Whether a command asked to run in a folder of a run is run (agent-orchestrator, src/exec/exec.ts): `nemia exec`, `kubectl
  * exec`'s word, one shell line run as a task of the engine behind the wall a run's checks run behind, with no sign-in. A program of a
  * factory runs on the host with one, and hands over so what it must not run itself: a line that runs code of a run's branch.
  *
  * What it is given is wide for whoever is walled already (a folder of the run, written, and what the folder's repository keeps beside
- * it), so no session, check or command of a run may ask for one: a person may, and a program of the run's own factory.
+ * it), so no session, check or command of a run may ask for one: a person may, and a program of the run's own
+ * factory. A person alone names a Secret in one, since no gate shows what it would be given.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -58,35 +59,58 @@ export type ExecAsked = {
   readonly ownFactory: boolean;
   /** Whether the folder is one the run reaches (`execReaches`). */
   readonly reached: boolean;
+  /** Whether the command names a key of a Secret of the run's factory, to be given as a variable. */
+  readonly names: boolean;
+  /** Whether a key it names has no value now (`awaitedUses`); false where it names none. */
+  readonly awaited: boolean;
   /** Whether a command asked before is still at work in the folder, queued or running. */
   readonly busy: boolean;
   /** Whether the store is paused, so nothing it files would start. */
   readonly paused: boolean;
 };
 
-/** Why a command is not run: the caller may not ask, the folder is not the run's, one is at work there, or the store is paused. */
-export type ExecRefusal = 'NotAllowed' | 'OutsideRun' | 'Busy' | 'Paused';
+/**
+ * Why a command is not run: the caller may not ask, the folder is not the run's, a key of a Secret it names has no value, one is at work
+ * there, or the store is paused.
+ */
+export type ExecRefusal = 'NotAllowed' | 'OutsideRun' | 'SecretAwaited' | 'Busy' | 'Paused';
 
-/** Whether who asks may ask for a command in this run at all. */
-const mayAsk = (a: ExecAsked) => a.asker === 'person' || (a.asker === 'program' && a.ownFactory);
+/**
+ * Whether who asks may ask for this command in this run at all: a command is no definition a person approved, so only a person names a
+ * Secret in one.
+ */
+const mayAsk = (a: ExecAsked) => a.asker === 'person' || (a.asker === 'program' && a.ownFactory && !a.names);
+
+/** Whether nothing of who asks, of the folder nor of a Secret refuses the command. */
+const goes = (a: ExecAsked) => mayAsk(a) && a.reached && !a.awaited;
 
 const execRefusalSpec = spec<(asked: ExecAsked) => ExecRefusal | null>({
+  requires: ({ input: [a] }) => a.names || !a.awaited,
   ensures: {
     onlyAPersonOrTheFactorysProgram: {
-      description: "A command is refused as not allowed exactly to whoever is neither a person nor a program of the run's own factory",
+      description:
+        "A command is refused as not allowed exactly to whoever is no person, nor a program of the run's own factory naming no Secret",
       condition: ({ input: [a], output }) => (output === 'NotAllowed') === !mayAsk(a),
+    },
+    onlyAPersonNamesASecret: {
+      description: 'A command that names a Secret is run for a person alone, so nothing else reads one no person saw named',
+      condition: ({ input: [a], output }) => !a.names || a.asker === 'person' || output === 'NotAllowed',
     },
     onlyInTheRunsFolders: {
       description: 'Of those who may ask, one that names a folder the run does not reach is told so, before anything of the store',
       condition: ({ input: [a], output }) => (output === 'OutsideRun') === (mayAsk(a) && !a.reached),
     },
+    neverWithoutAValueItNames: {
+      description: "A command that names a key with no value is told so, once its caller and its folder are the run's",
+      condition: ({ input: [a], output }) => (output === 'SecretAwaited') === (mayAsk(a) && a.reached && a.awaited),
+    },
     oneAtATimeInAFolder: {
       description: 'A second command is refused in a folder where one is at work, so no two write one tree',
-      condition: ({ input: [a], output }) => (output === 'Busy') === (mayAsk(a) && a.reached && a.busy),
+      condition: ({ input: [a], output }) => (output === 'Busy') === (goes(a) && a.busy),
     },
     nothingOnAPausedStore: {
       description: 'A command is refused while the store is paused, so its caller never waits on one that cannot start',
-      condition: ({ input: [a], output }) => (output === 'Paused') === (mayAsk(a) && a.reached && !a.busy && a.paused),
+      condition: ({ input: [a], output }) => (output === 'Paused') === (goes(a) && !a.busy && a.paused),
     },
   },
 });

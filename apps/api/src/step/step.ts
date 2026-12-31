@@ -25,7 +25,7 @@ import {
 } from 'agent-orchestrator';
 import type { AgentReading, Factory, FactoryListing } from 'agent-orchestrator';
 import { toldLayers, type Run } from 'agent-orchestrator/run';
-import { fenceKeyOf, layerWordsOf, NODE_KEYS, stepSharesOf } from 'agent-orchestrator/workflow';
+import { fenceKeyOf, layerWordsOf, NODE_KEYS, secretsNamed, stepSharesOf } from 'agent-orchestrator/workflow';
 import type { AgentGives, SkillsFound, StepSpec } from 'agent-orchestrator/workflow';
 import { COMMON_KEYS, DEFAULT_NAMESPACE, FENCE_COMMON_KEY, type WorkflowStepPage } from 'objects';
 import { givenSkills } from '../skills/skills.ts';
@@ -253,7 +253,12 @@ export function settingsOf(step: StepSpec, templated: readonly string[], agent: 
  */
 export const checksOf = (step: Pick<StepSpec, 'checks' | 'retries' | 'checkFailurePolicy'>) =>
   ({
-    chain: (step.checks ?? []).map((c) => ({ name: c.name, condition: c.condition ?? null, after: [...c.after] })),
+    chain: (step.checks ?? []).map((c) => ({
+      name: c.name,
+      condition: c.condition ?? null,
+      after: [...c.after],
+      secrets: secretsNamed(c.env),
+    })),
     retries: step.retries ?? null,
     failurePolicy: (step.checkFailurePolicy?.rules ?? []).map((r) => ({
       action: r.action,
@@ -325,6 +330,7 @@ export async function stepPage(s: Served, { name, from, dir }: { name: string; f
     },
     layerWords: layerWordsOf(layers),
     settings: settingsOf(found, templated, gives),
+    secrets: secretsNamed(found.env),
     checks: checksOf(found),
     recentRuns: recentRunsOf(
       await s.inRequest(keptRuns(memo.records.step, stepRun, s.config.verifyRest)),

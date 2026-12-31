@@ -350,6 +350,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
       | 'relabel'
       | 'waitsFor'
       | 'checks'
+      | 'env'
       | 'run'
     >,
     string
@@ -436,6 +437,8 @@ test('every key a step has is read — none is accepted and then dropped', () =>
   );
   const commanded = fm('publish', 'after: verify\nrun: npm publish', 'command');
   assert.equal(commanded.run, 'npm publish', 'a command node: src/command-node/command-node.test.ts reads it too');
+  const given = fm('ship', 'env: { LEVEL: info }');
+  assert.deepEqual(given.env, { LEVEL: 'info' }, 'env: is a map, and src/workflow/step-env.test.ts reads it too');
   const viewed = parseWorkflow(
     'viewed',
     '---\nkind: step\nplace: git\noutput: v.schema.json\nview: v.view.json\ngateView: v.view.json\n---\nDo the work.\n',
@@ -453,6 +456,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     gateView: viewed.gateView,
     checks: checked.checks,
     run: commanded.run,
+    env: given.env,
     routes: condition.routes,
     route: condition.route,
     workflow: routed.workflow,

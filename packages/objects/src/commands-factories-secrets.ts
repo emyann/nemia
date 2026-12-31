@@ -25,7 +25,7 @@ export const FACTORY_SECRET_SET_WORDS = {
     "a key of a factory's Secret set, or replaced, to what stdin holds, one",
     'trailing line break left out: printf %s "$TOKEN" | nemia factory secret',
     'set <factory> <secret> <key>. No command reads it back; what waited for',
-    'it starts. A server names it in its env as',
+    'it starts. A server, a step or a check names it in its env as',
     '{ valueFrom: { secretKeyRef: { name, key } } }',
   ],
   spec: writerSpec('factory secret set', SECRET_USAGE, WHICH_KEY, []),

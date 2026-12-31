@@ -265,6 +265,7 @@ export const reviewStep = (workflow: 'build' | 'quick') => ({
     { layer: 'policy', words: 0 },
   ],
   settings: [],
+  secrets: [],
   recentRuns: [],
   checks: { chain: [], retries: null, failurePolicy: [] },
 }) satisfies WorkflowStepPage;

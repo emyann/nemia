@@ -276,6 +276,11 @@ export interface ListingInput {
    * runtime's cap says so in its note (`answerNoted`). Left out, or undefined for a task, no note says one.
    */
   readonly answerOf?: (taskId: string) => string | undefined;
+  /**
+   * What each step waits for of its factory's Secrets, in words (`stepAwaits`): before its session or its command starts, and before its
+   * checks do. A step due but for it says so where `pending` would be, and one filed, due again, in its note. Left out, no row says one.
+   */
+  readonly awaitsOf?: ((step: StepSpec) => { readonly session: readonly string[]; readonly checks: readonly string[] }) | undefined;
 }
 
 /** Whether a step carries a routing key a step's word reads: a condition's `routes:`, or a workflow node's `workflow:`. */
@@ -317,9 +322,10 @@ export function listing(input: ListingInput) {
       )) satisfies StoodWord as StoodWord;
   const statuses = new Map(steps.map((s) => [s.name, stoodOf(s).status]));
   const words = steps.some(routes) ? routedWords(steps, run, statuses, read.signedOff) : statuses;
+  const rowsOf = listedSteps(input, assessed, stoodOf, words);
   const listed = answerNoted(
     input,
-    conditionNoted(input, startErrorNoted(input, memoryNoted(input, admissionNoted(input, listedSteps(input, assessed, stoodOf, words))))),
+    conditionNoted(input, startErrorNoted(input, memoryNoted(input, admissionNoted(input, awaitedNoted(input, assessed, rowsOf))))),
   );
   const routing = { steps, run, closeoutOf: input.closeoutOf };
   const said = routesSaid(routing, words);
@@ -533,6 +539,35 @@ const restingRow = (
       ? (judgedRow(ended, verdictRead(read, step.name), false)?.message ?? ended)
       : budgetStatus(step, ended, read);
   return { name: step.name, message: `omitted · ${how}`, ...coded({ reason: 'Omitted' }), branch: run.steps[step.name]?.branch ?? null };
+};
+
+/**
+ * What the step `step` waits for of its factory's Secrets before what is due of it: its session, a try or a round of it, and its checks;
+ * nothing where nothing is due.
+ */
+const awaitedBy = ({ ready, due, check }: Assessment, step: StepSpec, awaitsOf: NonNullable<ListingInput['awaitsOf']>) => {
+  const { name } = step;
+  const retry = due.retry.find((r) => r.step === name);
+  const starts = ready.includes(name) || (retry !== undefined && retry.mode !== 'recheck') || due.round.some((r) => r.target === name);
+  const checked = check.includes(name) || retry?.mode === 'recheck';
+  if (!starts && !checked) return [];
+  const { session, checks } = awaitsOf(step);
+  return [...(starts ? session : []), ...(checked ? checks : [])];
+};
+
+/** The rows with what each step due waits for of its factory's Secrets (`awaitsOf`): in place of `pending`, else in its note. */
+const awaitedNoted = (input: ListingInput, assessed: Assessment, listed: Listing) => {
+  const { awaitsOf } = input;
+  if (awaitsOf === undefined) return listed;
+  const steps = new Map(input.steps.map((step) => [step.name, step]));
+  const rows = listed.steps.map((row) => {
+    const step = steps.get(row.name);
+    const said = step === undefined ? [] : awaitedBy(assessed, step, awaitsOf);
+    if (said.length === 0) return row;
+    if (row.reason === 'Pending') return { ...row, message: said.join(' · ') };
+    return { ...row, note: [row.note, ...said].filter(Boolean).join(' · ') };
+  });
+  return { ...listed, steps: rows } satisfies Listing;
 };
 
 /** The steps a filed step runs without (`StepRecord.without`); nothing where it runs on all it waits on. */

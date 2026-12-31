@@ -580,6 +580,7 @@ export const RUN_CAUSES = [
   'NotAllowed',
   'OutsideRun',
   'Busy',
+  'SecretAwaited',
 ] as const;
 
 /** One of `RUN_CAUSES`. */

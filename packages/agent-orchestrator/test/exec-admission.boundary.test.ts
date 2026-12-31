@@ -170,6 +170,22 @@ const machineOf = (t: TestContext, roomGi: number, set: Env = {}, raisedAfterMs 
 
 const FULL = ['waits-1', 'waits-2', 'waits-3'];
 
+describe('a command that names a Secret', () => {
+  test.for(['program', 'agent', 'step'] as const)(
+    "REFUSED: a %s of the run's own factory asks, by the kind of its token, before any key is read",
+    async (holds, t) => {
+      const m = machineOf(t, 8);
+      const caller = { kind: 'agent', name: 'keeper', holds, factory: 'default' } as unknown as ExecInput['caller'];
+      const env = { TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } };
+      await assert.rejects(
+        m.ask(1, { caller, env }).then(({ end }) => end),
+        (refused: { _tag?: string }) => refused._tag === 'Forbidden',
+      );
+      assert.equal(Boolean((await m.view('r-1-exec.1')).state.brief), false, 'nothing is filed');
+    },
+  );
+});
+
 describe('a command asked behind a full queue of sessions', () => {
   test('asked last, it starts before every session that waits, however long they have', WAITED, async (t) => {
     const m = machineOf(t, 4.5);

@@ -38,7 +38,7 @@ import { filedByAPerson } from './filer.verb.ts';
 import { Clock, Effect } from 'effect';
 import type { Factory, FactoryAddOn, FactoryTemplate, TemplateAt } from '../factory.ts';
 import { addOnsWanted } from '../applied/add-ons.verb.ts';
-import { installedBy, type Installed } from './installed.ts';
+import { installedBy, runsOrGiven, type Installed } from './installed.ts';
 import { breaksSaid, installsSaid, movesSaid, personSaid, rewritesSaid, suggestsSaid, unwalledSaid } from './plan-said.verb.ts';
 import { addOnMoves, renamesSince, sameAccepts, type AddOnMove } from '../applied/packages.ts';
 import {
@@ -469,12 +469,12 @@ const planReasons = (asked: Asked, args: Args) =>
   asked.render.dropped.length > 0 ||
   !sameAccepts(asked.factory.template.accepts, asked.accepts);
 
-/** Whether the upgrade `asked` runs something new on the machine: what its install summary lists under `runs`. */
+/** Whether the upgrade `asked` runs something new on the machine or gives a step a key of a Secret, as its install summary lists them. */
 const runsNew = (asked: Asked) => {
   const { factory, base, render } = asked;
   const programs = { before: programsOf(base), now: programsOf(render.entries) };
   const installs = installedBy(base, render.entries, render.hires, { before: factory.settings ?? {}, now: render.params }, programs);
-  return installs.runs.length > 0;
+  return runsOrGiven(installs);
 };
 
 /** Whether the upgrade `asked` is filed only by a person: it takes a package from a catalog nobody vouched for and runs something new. */
@@ -615,7 +615,7 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
   const to = template.version;
   const suggests = yield* tried(() => suggestsSaid([], render.entries, template.accepts ?? []));
   const installs = yield* tried(() => installsSaid(factory, [], render));
-  const personOnly = movesPersonOnly(moves, template.addOns, (installs.installs?.runs.length ?? 0) > 0);
+  const personOnly = movesPersonOnly(moves, template.addOns, runsOrGiven(installs.installs));
   if (dry) {
     const next = { line: line('--plan', digest), digest, dropped: render.dropped };
     const relies = yield* reliesSaid(factory, [], render.entries);

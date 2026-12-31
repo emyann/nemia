@@ -20,6 +20,7 @@ import { writeLibraryAdds, writeLibraryServers } from '../src/library/library.st
 import { currentOf } from '../src/propose/current.verb.ts';
 import { proposeProgram } from '../src/propose/propose.verb.ts';
 import { runWith as runEngine } from '../src/runner.ts';
+import { journalsOfPack } from '../src/task-events/packs.store.ts';
 import { engineOf, taskStoreOps } from '../src/runtime-client.ts';
 import { runOver } from './placed.ts';
 
@@ -113,4 +114,55 @@ export const storeBefore = async () => {
   await Effect.runPromise(keyspacesClosed);
   beforeHeadersMoved(home);
   return home;
+};
+
+/**
+ * Every file under `dir`.
+ * @param dir The folder; one that is not there holds none.
+ */
+export const filesUnder = (dir: string) =>
+  fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .map((name) => path.join(dir, name))
+        .filter((file) => fs.statSync(file).isFile())
+    : [];
+
+/**
+ * The names of the planted values `bytes` holds.
+ * @param bytes What is searched.
+ */
+export const plantedIn = (bytes: Buffer | string) =>
+  Object.entries(PLANTED)
+    .filter(([, value]) => bytes.includes(value))
+    .map(([name]) => name);
+
+/**
+ * Each planted value found outside the Secrets, as `<file>: <the value's name>`, the packs unpacked.
+ * @param home The store's root folder.
+ */
+export const foundIn = (home: string) => {
+  const db = new DatabaseSync(keyspaceFile(home), { readOnly: true });
+  const packs = db.prepare('SELECT doc FROM task_packs').all() as { doc: Uint8Array }[];
+  db.close();
+  return [
+    ...filesUnder(home)
+      .filter((file) => !file.startsWith(path.join(home, 'secrets')))
+      .flatMap((file) => plantedIn(fs.readFileSync(file)).map((name) => `${path.relative(home, file)}: ${name}`)),
+    ...packs.flatMap(({ doc }) => plantedIn(JSON.stringify([...journalsOfPack(doc)])).map((name) => `a pack: ${name}`)),
+  ];
+};
+
+/**
+ * The `mcp` of each filing of a task's journal, packed or not.
+ * @param home The store's root folder.
+ * @param task The task's id.
+ */
+export const filedIn = (home: string, task: string) => {
+  const db = new DatabaseSync(keyspaceFile(home), { readOnly: true });
+  const rows = (db.prepare('SELECT doc FROM task_events WHERE task = ? ORDER BY seq').all(task) as { doc: string }[]).map((r) => r.doc);
+  const packs = db.prepare('SELECT doc FROM task_packs').all() as { doc: Uint8Array }[];
+  db.close();
+  const docs = [...rows, ...packs.flatMap(({ doc }) => journalsOfPack(doc).get(task) ?? [])];
+  return docs.map((doc) => JSON.parse(doc)).flatMap((e) => (e.kind === 'filed' ? [e.config.mcp] : []));
 };

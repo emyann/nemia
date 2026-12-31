@@ -62,7 +62,8 @@ export type Sighting = {
   terminationMessage?: string;
   /**
    * Why the session never started, in the words of what refused it (the wall, the harness), for a process that ended before it said it
-   * had one. Absent from a session that started. **Carried, never judged**: `decide` does not read it.
+   * had one, or why a held session was not resumed as it was taken up. Absent from any other session. **Carried,
+   * never judged**: `decide` does not read it.
    */
   error?: string;
   /** What the cgroup its process tree ran in said of its memory, for a task run under a memory limit (`MemoryUse`). */
@@ -680,7 +681,8 @@ export type Attempt = {
   turn?: number;
   /**
    * Why nothing started: what a failed spawn call said (the refusal behind `unstartable`, or an error after which a session may still
-   * exist), or what its process said as it ended before it had a session (`Sighting.error`). Carried, never read, but behind `unstartable`.
+   * exist), or what its sighting said of a session that never started or was not resumed (`Sighting.error`). Carried, never
+   * read, but behind `unstartable`.
    */
   error?: string;
   /** When its session was first listed with no process, while no process has been seen since: an open gap. See `gap`. */

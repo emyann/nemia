@@ -1075,7 +1075,8 @@ const heldOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>
     ...homed.map(({ home }) => home.host()),
   ];
   const backend = chosenBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall, denied });
-  const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin: options.harnessBin });
+  const { harnessBin, secrets } = options;
+  const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin, secrets });
   return { backend, host, attached, homed };
 };
 

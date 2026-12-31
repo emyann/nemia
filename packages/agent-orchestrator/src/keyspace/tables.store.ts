@@ -22,8 +22,8 @@ import {
   type WriteVerb,
 } from './keyspace.ts';
 
-/** A column's value as a write sets it. */
-export type Cell = string | number | null;
+/** A column's value as a write sets it; bytes for a BLOB. */
+export type Cell = string | number | null | Uint8Array;
 
 /**
  * A write of one row of a table: its verb, the row's place, the revision the writer read it at (null where it names none), the columns

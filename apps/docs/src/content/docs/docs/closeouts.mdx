@@ -31,6 +31,7 @@ packages/templates/sdlc/workflows/front-door/answer.schema.json
 ```
 
 These fields come on top of the common ones and of its agent's own, each field declared once. A later step reads them with `consumes`, as data.
+On a run's step, **Its fields** shows which file asked for each one.
 
 The board displays each field of `output` according to its schema: text, a list, a list of objects read one at a time, a yes or no, or a
 number. A field can also name a shape, such as `questions` or `budgets`, which the board draws in its own way

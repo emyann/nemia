@@ -1,0 +1,143 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed"
+      ],
+      "description": "Always proposed: a person accepts or declines the decision after you, and the route of `proposed-decision` holds their answer."
+    },
+    "title": {
+      "type": "string",
+      "description": "The decision in a short line."
+    },
+    "question": {
+      "type": "string",
+      "description": "The question the report answers, as the angles were given it."
+    },
+    "evidence": {
+      "type": "array",
+      "description": "The evidence that bears on the decision, by angle, each with its source as the angle read it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "angle": {
+            "type": "string",
+            "enum": [
+              "own-code",
+              "prior-art",
+              "measure",
+              "case-against"
+            ],
+            "description": "The angle that found it."
+          },
+          "finding": {
+            "type": "string",
+            "description": "What was found, in a sentence or two."
+          },
+          "source": {
+            "type": "string",
+            "description": "Where it was read: a file and its line, a commit, a page's address, or the command run."
+          },
+          "read": {
+            "type": "string",
+            "description": "The day it was read, YYYY-MM-DD."
+          },
+          "excerpt": {
+            "type": "string",
+            "description": "The passage the finding rests on, word for word, or the lines the command printed."
+          }
+        },
+        "required": [
+          "angle",
+          "finding",
+          "source",
+          "read",
+          "excerpt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "disagreements": {
+      "type": "array",
+      "description": "Each point where the angles pull apart: which angles, what each says, and how it was weighed. Empty only when they agree.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unchecked": {
+      "type": "array",
+      "description": "What could not be checked, and each missing angle with why it is missing. Empty when nothing is.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "context": {
+      "type": "string",
+      "description": "The forces at play, stated as facts and not argued."
+    },
+    "options": {
+      "type": "array",
+      "description": "The options considered, the recommended one among them.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "option": {
+            "type": "string",
+            "description": "The option, in a line."
+          },
+          "for": {
+            "type": "array",
+            "description": "What speaks for it.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "against": {
+            "type": "array",
+            "description": "What speaks against it.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "option",
+          "for",
+          "against"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "decision": {
+      "type": "string",
+      "description": "The recommended decision, in full sentences and the active voice: \"We will …\", and why this option."
+    },
+    "consequences": {
+      "type": "array",
+      "description": "What follows once it is applied, the bad and the neutral as well as the good.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cards": {
+      "x-shape": "changes",
+      "description": "Follow-up cards to file or edit once the person accepts the decision; they may decline any. For each, `kind` is Card. To file a new one: `action` is create, `name` is a short lowercase word used once, `resourceVersion` is null, `body` is the whole text with its title on the first line, `labels` are what the factory's rules ask of a card, and `files` is [] unless the card this run started from carries one it needs. To edit a card the inbox already has: `action` patch, `name` the card's own name, `resourceVersion` the one `nemia get cards/<name> -o yaml` serves, read just before you sign off, `body` its whole new text or null to keep it, `labels` the edits, each <key>=<value> to set or <key>- to remove, and `files` [] to keep the card's own. Empty for none."
+    }
+  },
+  "required": [
+    "status",
+    "title",
+    "question",
+    "evidence",
+    "disagreements",
+    "unchecked",
+    "context",
+    "options",
+    "decision",
+    "consequences",
+    "cards"
+  ],
+  "additionalProperties": false
+}

@@ -1,6 +1,6 @@
 /** The questions a run asks of a program as it stands: a condition a try of a step waits on, or a duty the run owes. Pure. */
 import type { Run as ServedRun, SetupDuty } from 'objects';
-import { type Question, reached } from './asks.ts';
+import { type Question, onChecks, reached } from './asks.ts';
 import type { ConditionHook, DutyHook } from './program.ts';
 import type { Code, Step, Was } from './types.ts';
 
@@ -17,9 +17,6 @@ export type Asked = Pick<Question, 'kind' | 'asked' | 'status' | 'revisit'> & {
   /** The step that waits; undefined for a duty. */
   readonly step: Step | undefined;
 };
-
-/** Why a step whose try was checked is not over: its checks run, or one refused the try and what follows is not settled. */
-const CHECKED: readonly (string | null | undefined)[] = ['Checking', 'CheckFailed'];
 
 /** Nothing written. */
 const NOTHING: Was = { status: null, reason: null, message: null, subject: null, link: null };
@@ -39,6 +36,7 @@ export const conditionAsked = (run: ServedRun, { name, revisit }: ConditionHook)
     const condition = checks[at]?.condition;
     if (condition === undefined) return [];
     const { status, message, subject, link, try: tried } = condition;
+    const stands = onChecks(step.reason);
     return [
       {
         kind: 'condition',
@@ -46,10 +44,10 @@ export const conditionAsked = (run: ServedRun, { name, revisit }: ConditionHook)
         name,
         try: tried,
         asked: reached(
-          step.reason === 'Checking',
+          stands === 'waits',
           checks.slice(0, at).map((check) => check.verdict?.result === 'passed'),
         ),
-        revisit: revisit && CHECKED.includes(step.reason),
+        revisit: revisit && stands !== 'neither',
         status,
         was: { status, reason: condition.reason as Code | null, message, subject, link },
         remedies: condition.remedies ?? [],

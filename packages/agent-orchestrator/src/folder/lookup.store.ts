@@ -2,8 +2,8 @@
  * Where a run on a repository looks for its steps' agents and skills, beside its folder's own, and the workflow folders a place holds: a
  * store file, since it names the store and lists a folder.
  */
-import fs from 'node:fs';
 import path from 'node:path';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { AGENTS_FOLDER, CARRIED_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
 import type { LibraryAdded, PlacedVolume } from '../skills/read.store.ts';
 
@@ -31,7 +31,7 @@ export const placesOf = (home: string, repo: string | undefined, added?: Library
 export function foldersIn(dir: string) {
   let names: string[];
   try {
-    names = fs.readdirSync(dir);
+    names = fileReads.readdirSync(dir);
   } catch (err) {
     if (['ENOENT', 'ENOTDIR'].includes((err as NodeJS.ErrnoException).code ?? '')) return [];
     throw new Error(
@@ -45,7 +45,7 @@ export function foldersIn(dir: string) {
     .filter((name) => {
       if (name.startsWith('.') || name === AGENTS_FOLDER || name === SKILLS_FOLDER || name === CARRIED_FOLDER) return false;
       try {
-        return fs.statSync(path.join(dir, name)).isDirectory();
+        return fileReads.statSync(path.join(dir, name)).isDirectory();
       } catch {
         return false;
       }

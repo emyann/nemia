@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Actor } from 'objects';
 import { Effect, Option, Schema } from 'effect';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { StoreConfig } from '../config/config.store.ts';
 import { keepRun, keptRun } from './kept-runs.store.ts';
 import { fromThrow } from '../door/door.store.ts';
@@ -59,12 +60,12 @@ import {
   recordIn,
   recordValue,
   lstatOf,
-  runsDir,
   sayOnce,
   UnreadableRecord,
   When,
   type AskEntry,
 } from '../record/record.store.ts';
+import { runsDir } from '../store-files/paths.store.ts';
 import { processTexts } from '../shared-text/shared-text.ts';
 import type { AskKey, AskWritten, PersonRequest, Run } from '../record/record.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
@@ -74,6 +75,7 @@ import type { RunId } from '../record/record.model.ts';
 import { runKey, RUN_MARKERS } from './run-keys.ts';
 import { askName, askNamed, cardClaimNamed, childClaimNamed, runNamed, runPartNamed, spentAskNamed } from './run-names.ts';
 import { triesFiled, triesForgotten, triesSettled } from './tries.store.ts';
+import { productsForgotten } from '../store-files/products.store.ts';
 import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, standsAt, type AskRow } from './rows.store.ts';
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
@@ -607,6 +609,7 @@ const forgottenRows = (ks: Keyspace, id: string) =>
           yield* tx.put('card_claims', { verb: 'delete', namespace: '', name: card, expected: null, columns: {}, files: [] });
         yield* runRemoved(tx, id);
         yield* triesForgotten(tx, id);
+        yield* productsForgotten(tx, id);
         if (place !== undefined) yield* runPutIfThere(tx, place.parent, 'child');
         return removed;
       }),
@@ -680,11 +683,15 @@ function runWrites(home: string, open: Opened, held: Held) {
               const waiting = waitingOf(judged.id, yield* asksOf(tx, judged.id));
               const run = filesKeptOf(judged, waiting);
               const made = spent.write || run !== judged ? pointing({ doc: bareValue(run, row.cancelled !== null) }, run) : undefined;
-              if (made !== undefined && !(row.open === 1 && row.doc === made.doc)) {
+              const moved = made !== undefined && !(row.open === 1 && row.doc === made.doc);
+              if (moved) {
                 yield* runPut(tx, run.id, 'record', runRowColumns(run, made.doc), made.points);
                 yield* triesFiled(tx, run);
               }
-              if (spent.rows !== undefined) yield* triesSettled(tx, run.id, spent.rows);
+              if (spent.rows !== undefined) {
+                yield* triesSettled(tx, run.id, spent.rows);
+                if (!moved && spent.rows.tries.length + spent.rows.checks.length > 0) yield* runPut(tx, run.id, 'products', {});
+              }
               yield* asksSetAside(tx, run.id, spentNames(run, spent.asks, spent.rounds, spent.voided ?? [], waiting));
               return true;
             }),
@@ -820,7 +827,11 @@ function askMethods(open: Opened, held: Held) {
  * @param held The keyspace a read reads, or undefined where there is none.
  */
 export function runRecords(home: string, open: Opened, held: Held) {
-  const { holds, released, assignees, said, labels, refresh, forgetting, duties, events, ...markers } = markerMethods(home, open, held);
+  const { holds, released, assignees, said, labels, refresh, forgetting, duties, events, products, ...markers } = markerMethods(
+    home,
+    open,
+    held,
+  );
   return {
     runs: { ...runReads(home, held), ...runWrites(home, open, held), ...markers },
     asks: askMethods(open, held),
@@ -833,6 +844,7 @@ export function runRecords(home: string, open: Opened, held: Held) {
     forgetting,
     duties,
     events,
+    products,
   } satisfies Shape;
 }
 
@@ -847,4 +859,4 @@ export const markedKeyspace = (home: string) => keyspaceAt(keyspaceFile(home));
  * @param home The store's root folder.
  */
 export const markedKeyspaceHeld = (home: string) =>
-  Effect.suspend(() => (fs.existsSync(keyspaceFile(home)) ? markedKeyspace(home) : Effect.succeed(undefined)));
+  Effect.suspend(() => (fileReads.existsSync(keyspaceFile(home)) ? markedKeyspace(home) : Effect.succeed(undefined)));

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { http } from 'msw';
+import { expect, waitFor, within } from 'storybook/test';
 import { unreadRuns, withParts } from '../../../.storybook/fixtures/runsGraph';
 import { farthestEnd, framesOf, graphIn, GraphInRoom, resting } from '../../../.storybook/runsGraph';
 
@@ -31,9 +32,21 @@ export const WithParts: Story = {
   },
 };
 
-/** A run it needs that cannot be read is a row that says why; one that is gone is not drawn. */
+/** The run by name each read of `Unreadable` asked for, in order: emptied before it is drawn. */
+const askedFor: string[] = [];
+
+/** Notes the run a read names and answers nothing, so the handler after it does. */
+const noted = http.get('/api/runs/:name', ({ params }) => void askedFor.push(String(params['name'])));
+
+/**
+ * A run it needs that cannot be read is a row that says why; one that is gone is not drawn. It ends once the refused read has been sent
+ * its four times, so no try of it is left for the story after it.
+ */
 export const Unreadable: Story = {
-  parameters: { msw: unreadRuns },
+  parameters: { msw: [noted, ...unreadRuns] },
+  beforeEach: () => {
+    askedFor.length = 0;
+  },
   play: async ({ canvasElement }) => {
     const graph = await graphIn(canvasElement);
     await expect(within(graph).getByRole('button', { name: /^4ewu: could not be read, / })).toBeInTheDocument();
@@ -48,5 +61,6 @@ export const Unreadable: Story = {
       ['toCome', expect.stringMatching(/^0/)],
     ]);
     await expect(graph.querySelector('[data-link*="4ewu>"]')).toHaveAttribute('data-says', 'unknown');
+    await waitFor(() => expect(askedFor.filter((name) => name.endsWith('-4ewu')).length).toBeGreaterThanOrEqual(4));
   },
 };

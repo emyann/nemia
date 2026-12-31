@@ -41,13 +41,15 @@ describe('ae compact: the CLI takes its arguments, the verb asks each harness wi
     assert.deepEqual(await Effect.runPromise(verb({ yes: true })), { compacted: true, harnesses: { claude: SAID } });
     assert.deepEqual(asked, [true, false]);
   });
-  s.test('ae compact says each harness its captures and bytes, and each capture left with why', () => {
+  s.test('ae compact says each harness its output and bytes, and each left with why', () => {
     assert.deepEqual(compactLines({ compacted: false, harnesses: { claude: SAID } }), [
-      'claude: 3 capture(s), 2 to rewrite: `ae compact --yes` rewrites them; 900 bytes before, 300 after',
+      'claude: 3 file(s) of output, 2 to reduce: `ae compact --yes` reduces them; 900 bytes before, 300 after',
       '  left a.log: its worker is at work',
     ]);
-    assert.match(compactLines({ compacted: true, harnesses: { claude: SAID } })[0], /2 rewritten;/);
-    assert.deepEqual(compactLines({ compacted: true, harnesses: {} }), ['no harness keeps less of an ended capture: nothing to compact']);
+    assert.match(compactLines({ compacted: true, harnesses: { claude: SAID } })[0], /2 reduced;/);
+    assert.deepEqual(compactLines({ compacted: true, harnesses: {} }), [
+      "no harness keeps its sessions' output on this disk: nothing to compact",
+    ]);
   });
   s.test("a harness's failure fails compact", async () => {
     const failing = seamed(() => Effect.fail(new RunnerError({ verb: 'compact', message: 'the disk is gone' })));

@@ -204,7 +204,14 @@ function dueDrift(workflow: Workflow) {
       ];
 }
 
-/** The archive's matrix: built where the tag job says the assets are due, one leg per platform on its runner, at the tag. */
+/** The condition of a step only a Linux leg of the archive runs, and what it installs there, which builds bubblewrap (`bwrap.ts`). */
+const ON_LINUX = "startsWith(matrix.platform, 'linux-')";
+const COMPILER = 'apt-get install -y musl-tools';
+
+/**
+ * The archive's matrix: built where the tag job says the assets are due, one leg per platform on its runner, at the tag, with the compiler
+ * of a Linux release's bubblewrap installed before the build.
+ */
 function archiveDrift(workflow: Workflow) {
   const job = workflow.jobs.archive as ReleaseJob | undefined;
   if (job === undefined) return [];
@@ -218,6 +225,12 @@ function archiveDrift(workflow: Workflow) {
       `the archive job's matrix in ${RELEASE} reads ${JSON.stringify(given)}, not ${JSON.stringify(RUNNERS)} with runs-on: \${{ matrix.runner }}: give each platform of archive.ts a leg on its runner`,
     );
   const build = (job.steps ?? []).find((step) => step.run?.trim().startsWith(ARCHIVE) === true);
+  const steps = job.steps ?? [];
+  const compiler = steps.findIndex((step) => step.if === ON_LINUX && step.run?.includes(COMPILER) === true);
+  if (compiler === -1 || build === undefined || compiler > steps.indexOf(build))
+    sentences.push(
+      `the archive job in ${RELEASE} does not install musl-tools on Linux before its build: give it, ahead of the build, a step if: ${ON_LINUX} that runs sudo ${COMPILER}, or no Linux archive can build its bubblewrap`,
+    );
   const read = (key: string, from: string) => build?.env?.[key]?.includes(from) === true;
   if (!read('PLATFORM', 'matrix.platform') || !read('TAG', 'needs.tag.outputs.tag') || !read('SOURCE', 'github.repository'))
     sentences.push(
@@ -671,6 +684,18 @@ test("REFUSED: a platform's leg gone or on another runner, the archive built wha
   );
   refused(all(planted(RELEASE, '--json isDraft,assets', '--json assets')), 'isDraft', 'a draft left by a cut-off run never due');
   refused(all(planted(RELEASE, '    needs: [tag, archive]\n', '    needs: [tag]\n')), 'the upload job', 'the upload before the archives');
+});
+
+test("REFUSED: a Linux archive built with no compiler of its bubblewrap, on every platform's leg, or installed after the build", () => {
+  const all = (release: string) => drift(release, text(LABEL_CHECK), text(NOTES));
+  const source = text(RELEASE);
+  const [from, build] = ['      - name: Install the compiler', '      - name: Build the archive'].map((step) => source.indexOf(step));
+  const after = source.indexOf('      - name: Run the archive');
+  assert.ok(from !== -1 && from < build && build < after, 'the three steps stand in this order today');
+  const [step, building] = [source.slice(from, build), source.slice(build, after)];
+  refused(all(source.replace(step, () => '')), 'musl-tools', 'no compiler');
+  refused(all(source.replace(`        if: ${ON_LINUX}\n`, '')), 'musl-tools', 'a macOS leg asked for apt-get');
+  refused(all(source.replace(step + building, () => building + step)), 'musl-tools', 'the compiler after the build');
 });
 
 test('REFUSED: an identity token granted to another job, the environment gone or given elsewhere, an install or a token beside the publish, the package packed off the tag or whatever npm has', () => {

@@ -11,6 +11,7 @@ import path from 'node:path';
 import { Effect, Exit } from 'effect';
 import { Malformed } from './asked.ts';
 import { hostGit, nestedOf } from './host.ts';
+import { looked, lookedNow } from './links.ts';
 import { stopChild, stopGroup, stoppedWords, threwWords, unreadNow } from '../../src/place/place.store.ts';
 import type { PlaceAnswers, PlaceVerb } from '../../src/place/place.ts';
 
@@ -125,6 +126,12 @@ export const runBranch = (run: string, leaf: string) => `${runBranches(run)}${le
 /** The prefix every branch of `run` opens with, the run's id between two slashes after the product's short name. */
 export const runBranches = (run: string) => `wf/${run}/`;
 
+/** The folder of the branches of `run`, as a whole ref: what a session of the run writes, and no other's. */
+export const runRefs = (run: string) => `refs/heads/${runBranches(run).slice(0, -1)}`;
+
+/** The file that keeps a run's folder of branches there when git takes away its last one: git passes over a ref named as a lock. */
+export const HELD_REFS = 'nemia-held.lock';
+
 /** Whether `dir` is a directory, so that git is never run where it cannot start. */
 export const isDirectory = (dir: string) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false;
 
@@ -194,11 +201,14 @@ export type Asked = {
   readonly started: () => void;
 };
 
-/** How `command` is started: the environment it runs in, the place's own with its own variables laid over it, or why it may not be. */
-const startOf = (command: Command, asked: Asked) => {
+/**
+ * How `command` is started: the environment it runs in, the place's own with its own variables laid over it, or why it may not be. It
+ * yields the folders it wants listed first (`hostGit`).
+ */
+function* startOf(command: Command, asked: Asked) {
   const env = command.env ? { ...asked.env, ...command.env } : asked.env;
-  return command.cmd === 'git' ? hostGit(env, command.cwd ?? process.cwd(), command.args) : { env, refused: undefined };
-};
+  return command.cmd === 'git' ? yield* hostGit(env, command.cwd ?? process.cwd(), command.args) : { env, refused: undefined };
+}
 
 /** `body` resumed with how its last command ended, or started with none. */
 function moved<V extends PlaceVerb>(body: Asking<Reply<V>>, ran?: Ran) {
@@ -263,7 +273,7 @@ export function answeredNow<V extends PlaceVerb>(verb: V, body: Asking<Reply<V>>
   for (;;) {
     if ('threw' in at) return unreadNow(verb, thrownWords(verb, at.threw));
     if (at.step.done) return outcomeOf(at.step.value);
-    const start = startOf(at.step.value, asked);
+    const start = lookedNow(startOf(at.step.value, asked));
     if (start.refused !== undefined) return endedBy(body, start.refused);
     const { ran, timedOut, killed } = ranNow(at.step.value, start.env, until - performance.now(), asked);
     if (timedOut) return unreadNow(verb, stoppedWords(asked.deadlineMs, killed, ran.stderr, asked.graceMs));
@@ -328,7 +338,7 @@ export const answered = <V extends PlaceVerb>(verb: V, make: () => Asking<Reply<
       for (;;) {
         if ('threw' in at) return unreadNow(verb, thrownWords(verb, at.threw));
         if (at.step.done) return outcomeOf(at.step.value);
-        const start = startOf(at.step.value, asked);
+        const start = yield* looked(startOf(at.step.value, asked));
         if (start.refused !== undefined) return endedBy(body, start.refused);
         at = moved(body, yield* ranLater(at.step.value, start.env, asked, heard));
       }

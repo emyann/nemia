@@ -7,6 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileReads } from '../../file-reads/file-reads.store.ts';
 import { factoryNameRefusal, fillsOf, workedOn, type Factory } from '../factory.ts';
 import { Conflict, Invalid } from '../../refusal/refusal.ts';
 import { factoryRulesRefusal, FACTORY_RULES_FILE, rulesFile } from './rules.ts';
@@ -56,13 +57,13 @@ export const rulesAtHome = (home: string, factory: Pick<Factory, 'name' | 'tree'
  * @param file The path of the rules' file.
  */
 export function readRules(file: string) {
-  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+  const stat = fileReads.lstatSync(file, { throwIfNoEntry: false });
   if (!stat) return { words: null, error: null };
   if (stat.isSymbolicLink())
     return { words: null, error: `${file} is a link, and the store keeps its own file: write the rules again to replace it.` };
   if (!stat.isFile()) return { words: null, error: `${file} is not a file: remove it, and write the rules again.` };
   try {
-    const text = fs.readFileSync(file, 'utf8');
+    const text = fileReads.readFileSync(file, 'utf8');
     return { words: text.trim() || null, error: factoryRulesRefusal(file, text) ?? null };
   } catch (err) {
     return { words: null, error: `${file} does not read: ${(err as Error).message}` };

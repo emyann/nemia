@@ -22,15 +22,15 @@ import {
 import { HarnessFailed, HarnessHandler, OPEN_LISTINGS, type TranscriptRequest } from '../src/a2a/handler.ts';
 import { closeoutOf, followUpOf, messageOf, RUNTIME_EXTENSION, sightingOf, wordsOf } from '../src/a2a/map.ts';
 import type { Event, Sighting } from '../src/core/domain.ts';
-import { RunnerError, type ExpectedSession, type RunnerOps, type SpawnRequest } from '../src/harness/seam.ts';
+import { RunnerError, type ExpectedSession, type RecordsAsked, type RunnerOps, type SpawnRequest } from '../src/harness/seam.ts';
 
 const ctx = new ServerCallContext();
 
 /**
  * A harness a test moves by hand, what it was asked, and a journal in memory, behind one handler. It has every verb a
- * driver may have — `find`, `release`, `quota`, `say`, `output`, `transcript`, `observeFor`, `forget`, `kept`, `compact` — unless
- * `bare`, which leaves it the four every driver has; `noFind` takes `find` alone away, and `noObserveFor` `observeFor`
- * alone. `acted` is what the harness was asked, reads left out.
+ * driver may have — `find`, `release`, `quota`, `say`, `output`, `transcript`, `observeFor`, `forget`, `kept`, `recordsIn`,
+ * `removeRecords`, `compact` — unless `bare`, which leaves it the four every driver has; `noFind` takes `find` alone away, and
+ * `noObserveFor` `observeFor` alone. `acted` is what the harness was asked, reads left out.
  */
 const harness = (
   o: {
@@ -138,6 +138,16 @@ const harness = (
             Effect.suspend(() => {
               asked.push(['kept', [sessions]]);
               return Effect.succeed(Object.fromEntries(sessions.map((s) => [s.name, { files: [`/runs/${s.name}.json`], records: [] }])));
+            }),
+          recordsIn: (folders: readonly string[]) =>
+            Effect.suspend(() => {
+              asked.push(['recordsIn', folders]);
+              return Effect.succeed({ records: [], left: [...folders] });
+            }),
+          removeRecords: (request: RecordsAsked) =>
+            Effect.suspend(() => {
+              asked.push(['removeRecords', request]);
+              return Effect.succeed({ removed: [], left: [] });
             }),
           compact: (options: { dry: boolean }) =>
             Effect.suspend(() => {
@@ -521,6 +531,38 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
     refusedWith(RequestMalformedError),
   ],
   [
+    'a list of records by folder on a harness that has none',
+    (h) => h.handler.sessionRecordsIn({ folders: [] }, ctx),
+    refusedWith(UnsupportedOperationError),
+    { bare: true },
+  ],
+  [
+    'a list of records under a folder that is not absolute',
+    (h) => h.handler.sessionRecordsIn({ folders: ['here'] }, ctx),
+    refusedWith(RequestMalformedError),
+  ],
+  [
+    'a removal of records on a harness that removes none',
+    (h) => h.handler.removeSessionRecords({ ids: [], sessions: [], folders: [] }, ctx),
+    refusedWith(UnsupportedOperationError),
+    { bare: true },
+  ],
+  [
+    'a removal of records under a folder that is not absolute',
+    (h) => h.handler.removeSessionRecords({ ids: [], sessions: [], folders: ['here'] }, ctx),
+    refusedWith(RequestMalformedError),
+  ],
+  [
+    'a removal of the records of a session of no id',
+    (h) => h.handler.removeSessionRecords({ ids: [''], sessions: [], folders: [] }, ctx),
+    refusedWith(RequestMalformedError),
+  ],
+  [
+    'a removal of records near a name that is not a session name',
+    (h) => h.handler.removeSessionRecords({ ids: ['n-1'], sessions: [{ name: 'elsewhere' }], folders: [] }, ctx),
+    refusedWith(RequestMalformedError),
+  ],
+  [
     'a compact on a harness that keeps every capture whole',
     (h) => h.handler.compactSessions({ dry: true }, ctx),
     refusedWith(UnsupportedOperationError),
@@ -649,6 +691,8 @@ describe("the card and the runtime's extension: each method offered as the drive
               'harnessQuota',
               'forgetSession',
               'sessionKept',
+              'sessionRecordsIn',
+              'removeSessionRecords',
               'compactSessions',
             ],
             say: true,
@@ -688,6 +732,16 @@ describe("the card and the runtime's extension: each method offered as the drive
       'ae/t-2/1': { files: ['/runs/ae/t-2/1.json'], records: [] },
     });
     assert.deepEqual(h.acted(), [['kept', [sessions]]]);
+  });
+  test('sessionRecordsIn and removeSessionRecords hand the driver what was asked, whole', async () => {
+    const h = harness();
+    assert.deepEqual(await h.handler.sessionRecordsIn({ folders: ['/f'] }, ctx), { records: [], left: ['/f'] });
+    const removal = { ids: ['n-1'], sessions: [{ name: 'ae/t-1/1', harnessFolder: '/f', continued: ['n-0'] }], folders: ['/g'] };
+    assert.deepEqual(await h.handler.removeSessionRecords(removal, ctx), { removed: [], left: [] });
+    assert.deepEqual(h.acted(), [
+      ['recordsIn', ['/f']],
+      ['removeRecords', removal],
+    ]);
   });
   test("forgetSession hands the driver's forget the session and whether to remove, and answers what it removed", async () => {
     const h = harness();

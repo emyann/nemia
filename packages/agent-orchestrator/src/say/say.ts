@@ -1,12 +1,13 @@
 /**
  * Words a person says to a step's session while it runs (`nemia say`): what the engine journalled (`Said`, `SaidTo`), what the package
- * refuses before the engine is asked (`sayRefusal`), when the words are kept for a step's first try instead (`saidAhead`), and how
- * `nemia get runs` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`). Pure.
+ * refuses before the engine is asked (`sayRefusal`), when the words are kept for a step's first try instead (`saidAhead`, `keptBefore`),
+ * and how `nemia get runs` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`). Pure.
  */
+import type { SaidAfter } from 'objects';
 import { holdOf } from '../wait-point/wait-point.ts';
 import { fenced, pastPrune, prunedWords, tryOf, type Run } from '../record/record.ts';
 import { heldOn, holdWord } from '../wait/wait.ts';
-import type { SaidAfter } from 'objects';
+import type { KeptBefore } from '../../contracts/kept-before.contract.ts';
 import type { SaidBy } from '../../contracts/step-speaker.contract.ts';
 import type { SayRefusal } from '../../contracts/say-refusal.contract.ts';
 import { AGENT_OPENS, AGENT_WRITES } from './agent-frame/agent-frame.ts';
@@ -15,8 +16,8 @@ import { AGENT_OPENS, AGENT_WRITES } from './agent-frame/agent-frame.ts';
  * A person's words, said to a step's session while it ran (`nemia say`), as the engine journalled them: when, to which attempt of the
  * step's task, the words as given, and the last event of the session's transcript before they went (`after`, `{ kind, id }`, null when
  * the engine read none). `ahead` where the session had not begun, so the words wait for its brief, and `by`, who said them, as a person
- * reads it. The engine's own `Said`, named here because this file does not import the engine: views.verb.ts reads it off
- * the task's `state.said`. The engine's journal is the record, and the run keeps no copy.
+ * reads it, `actor` the same as data. The engine's own `Said`, named here because this file does not import the engine: views.verb.ts
+ * reads it off the task's `state.said`. The engine's journal is the record, and the run keeps no copy.
  */
 export type Said = {
   at: string;
@@ -25,6 +26,7 @@ export type Said = {
   after?: { kind: SaidAfterKind; id: string } | null;
   ahead?: true;
   by?: string;
+  actor?: Readonly<Record<string, string>>;
 };
 
 /**
@@ -45,6 +47,19 @@ export type SaidTo = Said & { try: number };
 export const saidAhead = (run: Run, name: string) => {
   const step = run.steps[name];
   return step !== undefined && !step.taskId && !step.tries?.length;
+};
+
+/**
+ * The words said to the step `name` before anything of it was filed, in the order said, while it is on its first try or has none: what
+ * that try's brief carries, the list counts and the run's object serves. None once a try is behind it: they were that try's. Pure.
+ * @param run The run whose record keeps them.
+ * @param name The step they were said to.
+ * @public tsverify proves it through this export.
+ */
+export const keptBefore: KeptBefore = (run, name) => {
+  const step = Object.hasOwn(run.steps, name) ? run.steps[name] : undefined;
+  if (step?.tries?.length || run.saidBefore === undefined || !Object.hasOwn(run.saidBefore, name)) return [];
+  return run.saidBefore[name] ?? [];
 };
 
 /**

@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
+import { fileReads } from '../../file-reads/file-reads.store.ts';
 import { checked, doorOf, rootedDoor, type DoorOf } from '../../door/door.store.ts';
 import { AlreadyExists, Invalid, NotFound, type Refusal } from '../../refusal/refusal.ts';
 import { ARCHIVE_LIMIT, contentDigest, packArchive, pathRefusals, unpackArchive, type TreeFile } from '../../archive/archive.ts';
@@ -149,7 +150,7 @@ export const takenArchive = (at: string) =>
  */
 export function walkFolder(dir: string, problems: Problem[], under = '') {
   return (
-    fs
+    fileReads
       .readdirSync(path.join(dir, under), { withFileTypes: true })
       .sort((a, b) => a.name.localeCompare(b.name))
       // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
@@ -171,12 +172,12 @@ export function walkFolder(dir: string, problems: Problem[], under = '') {
 function readTree(dir: string, problems: Problem[], under = '') {
   return walkFolder(dir, problems, under).map((file) => {
     const at = path.join(dir, file);
-    return { path: file, mode: fs.statSync(at).mode & 0o777, bytes: fs.readFileSync(at) };
+    return { path: file, mode: fileReads.statSync(at).mode & 0o777, bytes: fileReads.readFileSync(at) };
   }) satisfies TreeFile[];
 }
 
 /** Whether `at` is a folder, and no link to one. */
-const isFolder = (at: string) => fs.lstatSync(at, { throwIfNoEntry: false })?.isDirectory() === true;
+const isFolder = (at: string) => fileReads.lstatSync(at, { throwIfNoEntry: false })?.isDirectory() === true;
 
 /**
  * The folder whose blocks the add-on at `dir` may list: the one that holds the `add-ons/` folder the add-on is in; undefined for an add-on
@@ -237,8 +238,8 @@ export function templateFiles() {
   return {
     templates: {
       read: (source) => {
-        const stat = fs.statSync(source, { throwIfNoEntry: false });
-        if (stat?.isFile()) return { ...unpackArchive(fs.readFileSync(source), ARCHIVE_LIMIT, source), problems: [] };
+        const stat = fileReads.statSync(source, { throwIfNoEntry: false });
+        if (stat?.isFile()) return { ...unpackArchive(fileReads.readFileSync(source), ARCHIVE_LIMIT, source), problems: [] };
         if (!stat?.isDirectory()) throw noTemplateAt(source);
         const name = path.basename(source);
         const problems: Problem[] = [];
@@ -304,10 +305,13 @@ export const BuiltinTemplates = Context.Reference<string>('agent-orchestrator/Bu
  * @param folder The folder of builtin templates.
  */
 export function builtinTemplatesIn(folder: string) {
-  if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return [];
-  return fs
+  if (!fileReads.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return [];
+  return fileReads
     .readdirSync(folder, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && fs.statSync(path.join(folder, entry.name, 'nemia.yaml'), { throwIfNoEntry: false })?.isFile())
+    .filter(
+      (entry) =>
+        entry.isDirectory() && fileReads.statSync(path.join(folder, entry.name, 'nemia.yaml'), { throwIfNoEntry: false })?.isFile(),
+    )
     .map((entry) => entry.name)
     .sort();
 }

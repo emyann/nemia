@@ -102,6 +102,9 @@ const pullsPage = (url: string, head: string) => `${repositoryOf(url)}/pulls?q=$
 /** What ending the run leaves, said where that is the way out. */
 const ENDED = 'Then end the run: a card or a run that waits on it stays held until `nemia release <run>` lets it go.';
 
+/** `text` as one word of a shell, whatever a session put in it: a person types these words. */
+const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
+
 /** What a person mends outside Nemia, for each refusal of the landing's programs: its facts in, its `Mend` out. */
 export const MENDS = {
   /** No `gh` on the machine. */
@@ -257,6 +260,44 @@ export const MENDS = {
     name: 'Settle what the remote asks',
     hint: `Read why the remote declined \`${branch}\`. Where it holds commits the branch here lacks, merge \`origin/${branch}\` into it.`,
     once: 'it can be pushed',
+  }),
+  /** The link `file` in place of a worktree's `HEAD`, without which the worktree is none. */
+  linkedHead: (file: string) => ({
+    name: 'Put the worktree back on its branch',
+    hint: `Read what ${file} leads to, then run \`rm ${quoted(file)} && echo 'ref: refs/heads/<its branch>' > ${quoted(file)}\`, with the name of the worktree's branch.`,
+    once: 'it is back',
+  }),
+  /** The link `file`, in the folders git writes. */
+  linked: (file: string) => ({
+    name: 'Remove the link',
+    hint: `Read what ${file} leads to, then run \`rm ${quoted(file)}\`. Where it stood for a branch, put the branch back at its last commit, which its file under \`logs\` names.`,
+    once: 'it is removed',
+  }),
+  /** What `mend` mends, then the end of the merge it left in progress in the worktree `at`. */
+  leftMerging: (mend: Mend, at: string) => ({ ...mend, hint: `${mend.hint} Then run \`git -C ${quoted(at)} merge --abort\`.` }),
+  /** The folder `dir` of git's, which could not be listed. */
+  unlisted: (dir: string) => ({
+    name: 'Open the folder',
+    hint: `Run \`chmod u+rwx ${quoted(dir)}\`: it is one git writes, and nobody could read what is in it.`,
+    once: 'it is open',
+  }),
+  /** A ref kept in `file` that leads to a branch it should not. */
+  stray: (file: string) => ({
+    name: 'Remove the ref',
+    hint: `Remove ${file}: it is a name git follows to another branch, and the work it hides is on that branch.`,
+    once: 'it is removed',
+  }),
+  /** The branch that lands, kept in `file` of the folder `shared`, is another name of one, or a link: it goes back to its reviewed tip. */
+  strayBranch: (file: string, shared: string, branch: string, tip: string) => ({
+    name: 'Put the branch back',
+    hint: `Run \`rm ${quoted(file)} && git --git-dir=${quoted(shared)} update-ref --no-deref ${quoted(`refs/heads/${branch}`)} ${tip}\`, which puts the branch back at the commit that was reviewed.`,
+    once: 'it is back',
+  }),
+  /** The worktree `at`, whose `HEAD` is `file`, was left off the branch that lands: `linked` where that file is a link. */
+  strayHead: (file: string, at: string, branch: string, linked: boolean) => ({
+    name: 'Put the worktree back on its branch',
+    hint: `Where ${at} is still there, run \`${linked ? `rm ${quoted(file)} && echo ${quoted(`ref: refs/heads/${branch}`)} > ${quoted(file)}` : `git -C ${quoted(at)} switch ${quoted(branch)}`}\`. What the factory installs or refreshes with moved it, and does again until that is corrected.`,
+    once: 'it is back',
   }),
   /** Repositories `nested` inside the run's worktree. */
   nested: (nested: string) => ({

@@ -1,6 +1,6 @@
 /**
  * The harness folder as Claude Code reads it (`folder.ts`): the environment a folder gives a session, where the engine's credentials stay,
- * and the needs-auth entries a folder forgets.
+ * the variable that names a session's temp folder to it, and the needs-auth entries a folder forgets.
  */
 import { afterEach, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { claudeTranscriptCarried } from './transcript.ts';
 import type { ClaudeFlags } from './vocabulary.ts';
-import { claudeCredentialsHome, claudeFolderEnv, claudeFolderOf, claudeReads, forgetHeldNeedsAuth } from './folder.ts';
+import { claudeCredentialsHome, claudeFolderEnv, claudeFolderOf, claudeReads, claudeTempEnv, forgetHeldNeedsAuth } from './folder.ts';
 
 const KEYS = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'] as const;
 const before = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
@@ -30,6 +30,17 @@ afterEach(() => {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
+});
+
+describe('claudeTempEnv: Claude Code is told of the temp folder its wall gave it', () => {
+  const named = { CLAUDE_CODE_TMPDIR: '/its/own' };
+  for (const [name, folder, task, expected] of [
+    ['a session given no folder is told of none', undefined, {}, {}],
+    ['a session given one is told of it', '/wall/temp', { config: { env: { OTHER: 'x' } } }, { CLAUDE_CODE_TMPDIR: '/wall/temp' }],
+    ['a task that names its own in `env` keeps it', '/wall/temp', { config: { env: named } }, {}],
+    ['a task that names its own in `secretEnv` keeps it', '/wall/temp', { secretEnv: named }, {}],
+  ] as const)
+    test(name, () => assert.deepEqual(claudeTempEnv(folder, task), expected));
 });
 
 describe('claudeReads: what a task has Claude Code read is said, for a wall to give it back', () => {

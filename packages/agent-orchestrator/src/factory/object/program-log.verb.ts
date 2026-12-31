@@ -2,6 +2,8 @@
  * What a factory's program printed, a page at a time (`ProgramLog`, from `objects`), read off the engine's task it runs as now: the last
  * lines of its latest start, the lines before or after a position an earlier page gave, or the last lines of an earlier start. Its stdout
  * holds both streams (`programFiling`). A read takes one bounded window of it (`PROGRAM_LOG_BYTES`), since a program's output has no end.
+ * Of a program factories share, a factory reads the lines about it and those about none (`lineShownIn`), a page's places being the whole
+ * output's.
  * A read the engine fails dies in the runtime's words (`asked`), which the api answers as `ReadFailed`.
  */
 import { Effect } from 'effect';
@@ -10,7 +12,16 @@ import { asked, type Engine } from '../../runtime-client.ts';
 import { Invalid } from '../../refusal/refusal.ts';
 import { checkOutputLines } from '../../check-output/check-output.ts';
 import { countOf } from '../../transcript-page/transcript-page.ts';
-import { PROGRAM_LOG_BYTES, programFilingOf, programLogAsked, programPositionOf, programPositionText } from '../../program/index.ts';
+import {
+  lineShownIn,
+  PROGRAM_LOG_BYTES,
+  programFilingOf,
+  programLogAsked,
+  programPositionOf,
+  programPositionText,
+} from '../../program/index.ts';
+import { programStandAt } from '../../program/program.verb.ts';
+import { programsKept } from '../../program/record.store.ts';
 import { declaredProgram } from './program.verb.ts';
 
 /** What a read of a program's log asks, as its query or its command line spells it. */
@@ -79,6 +90,16 @@ const besideOf = (page: { from: number; to: number; size: number; gone?: true } 
 };
 
 /**
+ * Whether the byte `from` of what the start `attempt` of the task `id` printed is inside a line, or may be, the bytes before it being gone:
+ * such a page's first line lost the opening that says which factory it is about, so a shared program's log leaves it out.
+ */
+const startsInsideALine = Effect.fnUntraced(function* (e: Engine, id: string, attempt: number, from: number) {
+  if (from === 0) return false;
+  const page = yield* asked('outputPage', e.outputPage(id, 'stdout', { attempt, before: from, lines: 1, bytes: 16 }));
+  return page?.text.endsWith('\n') !== true;
+});
+
+/**
  * A page of what the program `name` of the factory `namespace` printed (`ProgramLog`): the last lines of its latest start, of the start
  * `attempt`, the lines `before` a position or those on `from` one, `limit` of them or `PROGRAM_LOG_PAGE`'s default; no line and no attempt
  * for a program not started yet. Where the lines before the page are no longer kept it says `gone`, with no position before it, and with
@@ -97,7 +118,7 @@ export const programLog = Effect.fn('programLog')(function* (
   name: string,
   query: ProgramLogQuery,
 ) {
-  const { id } = yield* declaredProgram(home, namespace, name);
+  const { id, shared } = yield* programStandAt(e, programsKept(home), yield* declaredProgram(home, namespace, name));
   const filing = programFilingOf(id);
   const from = positionOf('from', query, filing);
   if (from instanceof Invalid) return yield* Effect.fail(from);
@@ -119,10 +140,12 @@ export const programLog = Effect.fn('programLog')(function* (
   const place = { ...(from === null ? {} : { from: from.byte }), ...(before === null ? {} : { before: before.byte }) };
   const page = yield* asked('outputPage', e.outputPage(id, 'stdout', { attempt, ...place, lines, bytes: PROGRAM_LOG_BYTES }));
   const at = (byte: number) => programPositionText({ filing, attempt, byte });
+  const printed = checkOutputLines(page?.text ?? '', undefined).map((line) => line.text);
+  const cut = shared && page !== undefined && (yield* startsInsideALine(e, id, attempt, page.from));
   const answered: ProgramLog = {
     attempt,
     running: attempts.some((a) => a.n === attempt && a.ended === null),
-    lines: checkOutputLines(page?.text ?? '', undefined).map((line) => line.text),
+    lines: shared ? printed.slice(cut ? 1 : 0).filter((line) => lineShownIn(line, namespace)) : printed,
     ...besideOf(page, at),
   };
   return answered;

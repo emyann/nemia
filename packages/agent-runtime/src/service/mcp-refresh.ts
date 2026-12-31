@@ -1,11 +1,14 @@
 /**
  * The refresh of what the sessions at work read and may not refresh, on the engine's tick: the MCP tokens the runtime holds
- * (`harness/mcp-handed.ts`), and the copies of Claude Code's own sign-ins a walled session was handed (`harness/claude/handed.ts`), so the
- * host asks for a new one before the old one lapses. Each is a source (`RefreshSource`), and one loop paces them all. Level-triggered:
- * each pass reads the tasks in flight and the tokens on disk afresh, starts what is due in the background, and answers when the next is,
- * which the tick's report carries (`TickReport.dueInMs`). A token no session in flight uses is left alone until one starts, which
- * refreshes it first (`tokened`, `claudeHandedOn`).
+ * (`harness/mcp-handed.ts`), the copies of Claude Code's own sign-ins a walled session was handed (`harness/claude/handed.ts`), and the
+ * copy of the sign-in of a harness whose sessions have a home of their own (`HarnessSpec.home`), so the host asks for a new one before the
+ * old one lapses. Each is a source (`RefreshSource`), and one loop paces them all. Level-triggered: each pass reads the tasks in flight and
+ * the tokens on disk afresh, starts what is due in the background, and answers when the next is, which the tick's report carries
+ * (`TickReport.dueInMs`). A token no session in flight uses is left alone until one starts, which refreshes it first (`tokened`,
+ * `claudeHandedOn`, `ownHomeOps`).
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { Effect, type Scope } from 'effect';
 import type { RefreshTurnOf } from '../../contracts/mcp-token.contract.ts';
 import { elapsedMs, type Instant } from '../core/clock.ts';
@@ -14,6 +17,7 @@ import type { TaskView } from '../core/engine/index.ts';
 import { turnOf } from '../core/turn.ts';
 import { configForTurn } from '../harness/args.ts';
 import { claudeSourcesOf, type ClaudeHandedAt } from '../harness/claude/handed.ts';
+import type { HandedCopy } from '../harness/detached/own-home.ts';
 import { heldToken, tokenLeftMs, tokenRecordsOf } from '../harness/mcp-token.ts';
 
 /** The pause between two asks for one token, where the first did not reach the provider. */
@@ -73,6 +77,16 @@ export const claudeSources = (at: ClaudeHandedAt, isClaude: (harness: string | u
     at,
     inFlight(views).filter(({ state }) => isClaude(state.harness)),
   ) satisfies RefreshSource[];
+
+/**
+ * The copy of a harness's sign-in its walled sessions in flight read, as a source, where one was handed it (its folder is there).
+ * @param copy The copy, as the harness keeps it (`OwnHome.signIn`).
+ * @param isOn Whether a task filed for this harness, undefined for the engine's default, runs on the harness.
+ */
+export const homeSources = (copy: HandedCopy, isOn: (harness: string | undefined) => boolean) => (views: readonly Viewed[]) =>
+  (inFlight(views).some(({ state }) => isOn(state.harness)) && fs.existsSync(path.dirname(copy.file))
+    ? [{ id: copy.file, leftMs: copy.leftMs, renew: () => copy.settled().then(() => undefined) }]
+    : []) satisfies RefreshSource[];
 
 /**
  * What a tick does for the tokens of the tasks it viewed: starts each refresh that is due, in `scope` and never waited for, and answers

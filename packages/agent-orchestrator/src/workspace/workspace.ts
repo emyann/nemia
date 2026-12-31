@@ -31,7 +31,7 @@
 import path from 'node:path';
 import { isJoin } from '../joined/index.ts';
 import { conditionOf, routesTo, type StepSpec } from '../step/step.ts';
-import { placeOf, type Run, type TaskPhase } from '../record/record.ts';
+import { isRepositoryRun, placeOf, type Run, type TaskPhase } from '../record/record.ts';
 import type { CheckoutInstallOf } from '../../contracts/checkout-install.contract.ts';
 import type { WorktreeDepsOf } from '../../contracts/worktree-deps.contract.ts';
 import type { InputsGiven } from '../../contracts/inputs-given.contract.ts';
@@ -398,6 +398,14 @@ export type WorkspacePlan =
  * worktree its place cut (`inputsGiven`), and `given/from/<step>` in a folder step's folder alone.
  */
 export const GIVEN = 'given';
+
+/**
+ * The run a workspace was cut for, as a place is asked with it (`beside`, `handoff`): null for the repository's own checkout, where a run
+ * that cuts no worktree works, and for a run in folders. Never read off the workspace, which its session writes. Pure.
+ * @param run The run.
+ * @param workspace The workspace of a step of it, absolute.
+ */
+export const cutForRun = (run: Run, workspace: string) => (isRepositoryRun(run) && run.isolate && workspace !== run.repo ? run.id : null);
 
 /**
  * Where a step finds the run's inputs copied into its own workspace, by the path from it, or null where none is copied: `given/inputs`

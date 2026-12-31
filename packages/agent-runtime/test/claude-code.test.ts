@@ -162,8 +162,15 @@ describe(
     s.test(
       'a job resumed from a session none of its runs is, the SDK writing its resume as one argument, carries no cost it cannot tell from its parent',
       async (c) => {
-        const argvs = f.said('argv.jsonl')?.length ?? 0;
-        await Effect.runPromise(ops.spawn({ name: 'ae/u/2', brief: 'go', cwd: f.dir, resumeFrom: OTHER_ID }));
+        const started = () => f.said('argv.jsonl')?.length ?? 0;
+        const argvs = started();
+        const resumed = { name: 'ae/u/2', brief: 'go', cwd: f.dir, resumeFrom: OTHER_ID };
+        const { refused } = await Effect.runPromise(Effect.flip(ops.spawn(resumed)));
+        assert.equal(refused, true);
+        assert.equal(started(), argvs);
+        fs.mkdirSync(path.join(config, 'projects', '-u'), { recursive: true });
+        fs.writeFileSync(path.join(config, 'projects', '-u', `${OTHER_ID}.jsonl`), '');
+        await Effect.runPromise(ops.spawn(resumed));
         const seen = await done('ae/u/2', c);
         assert.ok(
           (f.said('argv.jsonl')?.[argvs] as string[] | undefined)?.includes(`--resume=${OTHER_ID}`),

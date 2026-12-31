@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
 import { Actor } from 'objects';
+import { fileReads } from '../file-reads/file-reads.store.ts';
 import { oneLine } from '../record/record.ts';
 import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { Identity } from '../daemon/index.ts';
@@ -43,7 +44,7 @@ export const pauseFile = (home: string) => path.join(home, PAUSE_FILE);
  * runtime's admission, a run's stamp — in place of the file's path.
  * @param home The store's root.
  */
-export const pauseStands = (home: string) => fs.existsSync(pauseFile(home));
+export const pauseStands = (home: string) => fileReads.existsSync(pauseFile(home));
 
 /** A field of the file as it was written: one line of words, or absent. */
 const Said = Schema.optional(Schema.String);
@@ -83,7 +84,7 @@ export type PauseFileRead = { pause: Pause; heldBy?: PauseHolder; text: string }
 export function readPauseFile(home: string) {
   let text: string;
   try {
-    text = fs.readFileSync(pauseFile(home), 'utf8');
+    text = fileReads.readFileSync(pauseFile(home), 'utf8');
   } catch {
     return null;
   }

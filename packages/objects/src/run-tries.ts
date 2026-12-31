@@ -22,6 +22,7 @@ import {
   WAIT_ON,
 } from './words.ts';
 import { VIEW_PARTS, VIEW_SOURCES } from './words-view.ts';
+import { OutputDeclarer } from './workflow-output.ts';
 import type { FieldUnheld } from '../contracts/field-unheld.contract.ts';
 
 /** An array as the package's types hold one, mutable, so a page built off the object keeps their types. */
@@ -139,6 +140,13 @@ export const StepCloseout = Schema.Struct({
       description: 'The shape of each field of its schema its output marked by x-shape; absent where it marked none.',
     }),
   ),
+  /** Who declares each field of `schema` (`OutputDeclarer`), on a read that names fields; absent from any other, and where not known. */
+  owners: Schema.optionalKey(
+    Schema.Record(Schema.String, OutputDeclarer).annotate({
+      description:
+        "Who asked for each field of its schema, the step's agent or the step, with the schema file, off the run's frozen step, on a read that names fields (?fields=); absent otherwise, and on a run that did not keep it.",
+    }),
+  ),
   tallies: List(
     Schema.Struct({
       tally: Schema.String.annotate({
@@ -239,8 +247,8 @@ export type BodyPage = { readonly from: number; readonly limit: number };
  * past its most), `bodyNext` the character to read on from where more is left; of its `output` (and the `schema` it was read by) the
  * fields `fields` names — every one where it names `*`, and where it is not given those whose JSON is at most `SHORT_FIELD` characters —
  * those it left out named in `outputLeftOut`; the closeout as it came (`raw`) kept where `fields` names `*`, narrowed the
- * same way (`rawNarrowed`), else left out, as null; and the files it handed on (`artifacts`) where they are asked, else none, counted in
- * `artifactsLeftOut`. Pure.
+ * same way (`rawNarrowed`), else left out, as null; who declares each field kept (`owners`) where `fields` is given; and the files it
+ * handed on (`artifacts`) where they are asked, else none, counted in `artifactsLeftOut`. Pure.
  *
  * @param closeout The closeout read whole.
  * @param fields The names `?fields=` lists (`fieldsNamed`), or undefined where it was not given.
@@ -261,7 +269,7 @@ export const closeoutNarrowed = (
   const from = Math.max(0, body.from);
   const to = from + Math.min(Math.max(1, body.limit), BODY_PAGE.most);
   const whole = closeout.body;
-  const { bodyNext: _bodyNext, view, gateView, ...rest } = closeout;
+  const { bodyNext: _bodyNext, view, gateView, owners, ...rest } = closeout;
   return {
     ...rest,
     ...(artifacts ? {} : { artifacts: [], artifactsLeftOut: closeout.artifacts.length }),
@@ -270,6 +278,7 @@ export const closeoutNarrowed = (
     output: kept(closeout.output),
     schema: kept(closeout.schema),
     ...(closeout.shapes === undefined ? {} : { shapes: kept(closeout.shapes) }),
+    ...(fields === undefined || owners === undefined ? {} : { owners: kept(owners) }),
     raw: fields?.includes('*') === true ? rawNarrowed(closeout.raw, from, to, artifacts) : null,
     ...(fields?.includes('*') === true && view !== undefined ? { view } : {}),
     ...(fields?.includes('*') === true && gateView !== undefined ? { gateView } : {}),

@@ -6,6 +6,7 @@ metadata:
   description: Lands the factory's runs one at a time in the repository's own checkout, once each change is judged there.
 spec:
   run: node "$WF_CARRIED_FILES/land.mjs"
+  shared: true
   writes:
     - landed
   states:

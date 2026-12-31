@@ -1,5 +1,5 @@
 /**
- * sdlc's watch on CI (`programs/github/ci.ts`, a hook of the program the daemon keeps running per factory):
+ * sdlc's watch on CI (`programs/github/ci.ts`, a hook of the program the daemon keeps running for the factories):
  * one pass over a fixture of the factory's unfinished runs, handed to the hooks (`test/hooks.ts`), against a stub `gh`
  * answering from a fixture (`test/origin.ts`), in a scratch repository whose result branch is the step's. Each case reads what the
  * hooks answered, and what it did to GitHub as the calls of `gh`.

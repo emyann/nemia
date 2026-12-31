@@ -23,8 +23,9 @@ import path from 'node:path';
 import { nameParts, type Denial, type Sighting, type SpentSoFar, type Usage } from '../../core/index.ts';
 import type { OutputBounds } from '../../core/output-part.ts';
 import { RunnerError, type RunnerOps, type SpawnRequest, type TranscriptEvent } from '../seam.ts';
-import { forgetFiles, keptOf } from '../forget.ts';
 import { readTranscript, type RecordFolders } from '../transcript.ts';
+import type { RecordsLayout } from '../records.ts';
+import { recordOps } from './records.ts';
 import { countRead, readText } from '../../core/engine/tally.ts';
 import { instantNow } from '../../core/engine/now.ts';
 import { elapsedMs, type Instant } from '../../core/clock.ts';
@@ -45,9 +46,12 @@ import { startable, startWorker } from './start-worker.ts';
 import { hostBackend } from '../host.ts';
 import type { Backend, Wrap, WrapFile } from '../backend.ts';
 import { ownFolderOf, writtenFile } from './own-folder.ts';
+import type { OwnHome } from './own-home.ts';
+import { sessionTempGone } from '../session-temp.ts';
 import { spawnFiles, spawnInput } from './spawn-files.ts';
 import { outputPageOf } from './output-page.ts';
-import { isOutputFile, outputCleared, streamIn } from './kept-output.ts';
+import { outputCleared, streamIn, type KeptAt } from './kept-output.ts';
+import { outputFilesAt, type StreamName } from './kept-once.ts';
 import type { HarnessIO } from './harness-io.ts';
 import type { Capability } from '../declaration.ts';
 
@@ -62,15 +66,20 @@ import { wakeSocketOf } from './wake.ts';
 export type HarnessSpec = {
   name: string;
   /**
-   * The folders this harness writes of its own (its configuration, and its credentials unless they are kept from a walled session, as
-   * Claude Code's are), which a backend that walls its sessions gives back to write, read at each spawn. Absent: none.
+   * Each walled session of this harness runs under a home of its own, in its run's own folder, and the harness's own home is the host's
+   * alone: what the runner that hands it needs of it (`ownHomeOps`, `own-home.ts`). Its `prepare` makes the home ready. Absent: none.
    */
-  own?: (r: SpawnRequest) => string[];
+  home?: OwnHome;
   /**
    * The files and folders a task has this harness read outside the session's folder (an agent's prompt, a plugin), absolute, which a
    * backend that walls its sessions gives back to read alone, read at each spawn. Absent: none.
    */
   reads?: (r: SpawnRequest) => string[];
+  /**
+   * The variables by which this harness's program is told to keep its own temp files in `folder`, the temp folder the session's wall made
+   * for it (`Wrap`), for a program that does not follow `TMPDIR`: laid over the wall's own. Absent: none.
+   */
+  tempEnv?: (folder: string, r: SpawnRequest) => Record<string, string>;
   /**
    * The command that runs a brief to completion. Exit 0 is success; anything else is failure. `env`, when given, is laid over
    * the worker's own environment for this process alone: the engine's, less its telemetry (`withoutTelemetry`). `ranIn`, when
@@ -127,16 +136,18 @@ export type HarnessSpec = {
    * for a harness that keeps one. `file` is given the harness's own session id, the run's `nativeId`,
    * and may read the disk to find it, as `prepare` does; `events` is pure, given the line parsed, the
    * byte offset it starts at, and the file, for a refusal to name. Absent, the runner has no `transcript`, and `logs` is what it gives.
-   * `records`, optional, finds the record of many sessions in one pass, each id's paths, where `file` asked once an id would
-   * list the harness's folders once an id. `file` and `records` are given the folders the runs' own files
-   * name (`RecordFolders`), where their records are looked for before the harness's own.
+   * `file` is given the folders the run's own file names (`RecordFolders`), looked in before the harness's own.
+   * `records`, optional, says where the harness keeps its records of its sessions (`RecordsLayout`), which `kept` measures and
+   * `removeRecords` removes from; absent, the runner names none and has neither verb.
+   * `unread`, optional, finds a record `file` does not, kept in a form no event is read of, so the conversation is not said gone.
    * `spent`, optional, is what the session at work has spent so far by its record `file`, as the harness wrote it there at or after
    * `since`, the run's start in ms (`Sighting.spent`); a throw is a line of it that does not decode.
    */
   transcript?: {
     file: (nativeId: string, folders?: RecordFolders) => string | undefined;
     events: (entry: unknown, offset: number, file: string) => TranscriptEvent[];
-    records?: (nativeIds: readonly string[], folders?: readonly RecordFolders[]) => Map<string, string[]>;
+    records?: RecordsLayout;
+    unread?: (nativeId: string, folders?: RecordFolders) => string | undefined;
     spent?: (file: string, since: number) => SpentSoFar | undefined;
   };
   /**
@@ -178,14 +189,15 @@ export type HarnessSpec = {
   contextTokens?: { least: number; most: number };
   /**
    * The harness prints a resumed session's cost and API time as totals that carry its parent's on, not as its own:
-   * a resumed Claude Code job does. Set, the run file keeps the id it resumed and, read once at its spawn, the parent's printed
+   * a resumed Claude Code job does. Set, the run file keeps, beside the id it resumed, read once at its spawn, the parent's printed
    * totals (`carried`) — the latest run started before it under that id, as its own output read them — which a look takes
    * off. Where there is no such run, or it printed no total, the attempt carries no cost rather than its parent's too.
    */
   resumeCostCarried?: true;
   /**
    * The worker keeps the harness's stdout and its stderr each whole, in a file of its own beside the log (`.stdout`, `.stderr`),
-   * and the runner reads them (`output`), until its session has ended: then stdout as `keepOutput` keeps it, where the spec has one.
+   * and the runner reads them (`output`), until its session has ended: then the log alone, stdout in it as `keepOutput` keeps it where
+   * the spec has one, and the order of the two in it (`.order`, `kept-once.ts`), out of which each stream reads as it did.
    * Of a long-lived run (`restartPolicy: 'Always'`) of a spec with no `readOutput`, the log and each stream keep their latest part alone
    * (`DetachedOptions.keep`), and those of the task's attempts before its last five are removed. Absent: the log alone, both streams in
    * one, and the runner has no `output`.
@@ -194,7 +206,8 @@ export type HarnessSpec = {
   /**
    * What a capture of this harness keeps once its session has ended, as text: the log, and stdout where it is kept whole (`streams`),
    * each rewritten so at the read that keeps what was read (`outputIn`, `keepCapture`), and only when `readOutput` reads the kept
-   * text as it read the whole. Pure, and keeping what it keeps of a kept capture. Absent: a capture is kept whole.
+   * text as it read the whole. Pure, and keeping what it keeps of a kept capture. A capture is cut before its run's output is kept once,
+   * never after. Absent: a capture is kept whole.
    */
   keepOutput?: (output: string) => string;
   /**
@@ -546,9 +559,6 @@ const sayTo = (spec: HarnessSpec, root: string, input: NonNullable<HarnessSpec['
 const observeErrorOf = (spec: HarnessSpec) => (cause: unknown) =>
   new RunnerError({ verb: 'observe', message: `${spec.name}: ${cause instanceof Error ? cause.message : String(cause)}` });
 
-/** One of a process's two output streams, by the name its file and `output` give it. */
-type StreamName = 'stdout' | 'stderr';
-
 /** The run `name` names under `spec`'s folder at `root`, or `undefined` when it has none or its file cannot be read. */
 const runNamed = (spec: HarnessSpec, root: string, name: string) => {
   const at = runAt(spec, root, name);
@@ -592,24 +602,29 @@ export const endedRunsOf = (spec: HarnessSpec, root: string, nativeId: string) =
     .sort((a, b) => startOf(a.run) - startOf(b.run))
     .map(({ run }) => run);
 
-/** The file a run's `stream` is kept in, or its first part's, beside its run file in `dir`. */
-const streamFileOf = (dir: string, name: string, stream: StreamName) => path.join(dir, `${safe(name)}.${stream}`);
-
 /** Whether `spec` may keep a run's output bounded: one that keeps its streams, and reads nothing out of a run's whole output. */
 const mayBound = (spec: HarnessSpec) => spec.streams === true && spec.readOutput === undefined;
 
-/** Where the output `end` of the run under `name` is kept, in parts where its run file says it is bounded (`RunFile.keep`). */
-const keptAt = (spec: HarnessSpec, root: string, name: string, end: StreamName | 'log') => ({
-  file: `${runPathOf(spec, root, name)}.${end}`,
-  bounded: mayBound(spec) && runNamed(spec, root, name)?.run.keep !== undefined,
-});
+/**
+ * Where the output `end` of the run under `name` is kept, in parts where its run file says it is bounded (`RunFile.keep`); and, of a
+ * stream, the log and the order it is read by once its own file has gone.
+ */
+const keptAt = (spec: HarnessSpec, root: string, name: string, end: StreamName | 'log') => {
+  const files = outputFilesAt(runPathOf(spec, root, name));
+  return {
+    file: files[end],
+    bounded: mayBound(spec) && runNamed(spec, root, name)?.run.keep !== undefined,
+    ...(end === 'log' ? {} : { inLog: { log: files.log, order: files.order, stream: end } }),
+  } satisfies KeptAt;
+};
 
 /**
  * What the plan of the request `r` says of its output: the bounds of a long-lived run's (`keep`), once what the attempts before it no
- * longer keep is removed (`outputCleared`), and nothing for any other run, which keeps its output whole.
+ * longer keep is removed (`outputCleared`); for any other run, which keeps its output whole, that its worker keeps it once at its end
+ * (`once`), where the spec keeps its streams and cuts nothing of a capture first.
  */
-const boundedOutput = (spec: HarnessSpec, dir: string, r: SpawnRequest, keep: OutputBounds) => {
-  if (r.restartPolicy !== 'Always' || !mayBound(spec)) return {};
+const plannedOutput = (spec: HarnessSpec, dir: string, r: SpawnRequest, keep: OutputBounds) => {
+  if (r.restartPolicy !== 'Always' || !mayBound(spec)) return spec.streams && !spec.keepOutput ? { once: true } : {};
   outputCleared(dir, safe(r.name), nameParts(r.name)?.n);
   return { keep };
 };
@@ -627,61 +642,17 @@ const outputOps = (spec: HarnessSpec, root: string) =>
       }
     : {}) satisfies Pick<RunnerOps, 'output' | 'outputPage'>;
 
-/** The folders the sessions left their records in, as their run files keep them: a session with no run file names none. */
-const foldersOf = (spec: HarnessSpec, root: string, sessions: readonly { name: string }[]) =>
-  sessions.flatMap((s) => (fs.existsSync(runFileOf(spec, root, s.name)) ? (runNamed(spec, root, s.name)?.run ?? []) : []));
-
 /**
- * What a detached runner keeps of a session, off one listing of its run folder: `files`, the session's run file and every file
- * beside it, each named by the run's name and an end after a dot, a name with no dot being no session's; and `records`, by
- * session name, the harness's own record of each of the sessions given, when the spec keeps one, found in one pass where the
- * spec has one (`transcript.records`).
+ * The command of `spec` for `r` behind the wall's `wrap` where the backend has one: its `cmd` and `args` wrapped, the wall's variables laid
+ * over its own, then the harness's for the temp folder the wall made (`tempEnv`), the rest as it was.
  */
-const sessionFilesOf = (spec: HarnessSpec, root: string) => {
-  const dir = path.join(root, 'runs', spec.name);
-  const listed = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-  const byRun = new Map<string, string[]>();
-  for (const f of listed) {
-    const dot = f.indexOf('.');
-    if (dot < 0) continue;
-    byRun.set(f.slice(0, dot), [...(byRun.get(f.slice(0, dot)) ?? []), path.join(dir, f)]);
-  }
-  return {
-    files: (name: string) => byRun.get(safe(name)) ?? [],
-    records: (sessions: readonly { name: string; nativeId?: string }[]) => {
-      const reader = spec.transcript;
-      const ids = sessions.flatMap((s) => (s.nativeId ? [s.nativeId] : []));
-      if (!reader || !ids.length) return new Map<string, string[]>();
-      const folders = foldersOf(
-        spec,
-        root,
-        sessions.filter((s) => s.nativeId),
-      );
-      const found = reader.records?.(ids, folders);
-      const of = (id: string) => {
-        if (found) return found.get(id) ?? [];
-        const file = reader.file(id);
-        return file ? [file] : [];
-      };
-      return new Map(sessions.flatMap((s) => (s.nativeId ? [[s.name, of(s.nativeId)] as const] : [])));
-    },
-  };
+const walledOf = (wrap: Wrap | undefined, spec: HarnessSpec, r: SpawnRequest, io: HarnessIO, own: string) => {
+  const command = spec.command(r, io);
+  if (wrap === undefined) return command;
+  const { cmd, args, env, temp } = wrap({ cmd: command.cmd, args: command.args, files: walledFilesOf(io, own) });
+  const added = { ...env, ...(temp === undefined ? {} : spec.tempEnv?.(temp, r)) };
+  return { ...command, cmd, args, ...(Object.keys(added).length === 0 ? {} : { env: { ...command.env, ...added } }) };
 };
-
-/**
- * A detached runner's `forget`: the session's run file and every file beside it, its own folder whole among them, each named by the
- * run's name and an end after a dot; the harness's own record of its conversation, when the spec keeps one, left and named.
- */
-const forgetRunOf = (spec: HarnessSpec, root: string) =>
-  ((session, { dry }) =>
-    Effect.suspend(() => {
-      const keeps = sessionFilesOf(spec, root);
-      return forgetFiles(spec.name, keeps.files(session.name), () => keeps.records([session]).get(session.name) ?? [], dry);
-    })) satisfies NonNullable<RunnerOps['forget']>;
-
-/** The harness's `command` behind the wall's `wrap` where the backend has one: its `cmd` and `args` wrapped, the rest as it was. */
-const walledOf = <C extends { cmd: string; args: string[] }>(wrap: Wrap | undefined, command: C, io: HarnessIO, own: string) =>
-  wrap ? { ...command, ...wrap({ cmd: command.cmd, args: command.args, files: walledFilesOf(io, own) }) } : command;
 
 /**
  * What the runner named for a harness's command, which a wall gives back: the files it reads, and the run's own folder (`own`), the one
@@ -703,31 +674,13 @@ const workerFor = (r: SpawnRequest, log: string, unlimited: boolean) => ({
   ...(r.secretEnv ? { env: r.secretEnv } : {}),
 });
 
-/** A session's `files`, beside its run file, split into its log and streams (`output`, `isOutputFile`) and the rest (`files`). */
-const outputApart = (files: readonly string[]) => ({
-  files: files.filter((file) => !isOutputFile(file)),
-  output: files.filter(isOutputFile),
-});
-
 /** The most characters of a session's log `logs` answers, and the bytes read for them: none takes more than three for each. */
 const LOG_TAIL = { chars: 8_000, bytes: 24_000 };
 
 /**
- * A detached runner's `kept`: what `forgetRunOf` would remove of each session, its streams apart (`outputApart`), and the record it
- * leaves, off one listing.
- */
-const keptRunOf = (spec: HarnessSpec, root: string) =>
-  ((sessions) =>
-    Effect.suspend(() => {
-      const keeps = sessionFilesOf(spec, root);
-      const records = keeps.records(sessions);
-      return keptOf(spec.name, sessions, ({ name }) => ({ ...outputApart(keeps.files(name)), records: records.get(name) ?? [] }));
-    })) satisfies NonNullable<RunnerOps['kept']>;
-
-/**
  * A detached runner's `transcript`, for a spec that keeps one: read from the harness's own record, found by the run's `nativeId`
  * off its own run file; a name with no run file is taken for that id itself, its folders read off the run file of `name`, the
- * session's, where the caller gives it.
+ * session's, where the caller gives it. A record kept in a form it does not read (`unread`) gives no events, and is not said gone.
  */
 const transcriptOf = (spec: HarnessSpec, root: string, reader: NonNullable<HarnessSpec['transcript']>) =>
   ((sessionId, after, name) =>
@@ -736,7 +689,8 @@ const transcriptOf = (spec: HarnessSpec, root: string, reader: NonNullable<Harne
         const hit = runNamed(spec, root, sessionId);
         const nativeId = hit ? hit.run.nativeId : sessionId;
         const kept = hit ?? (name === undefined ? undefined : runNamed(spec, root, name));
-        return readTranscript(nativeId ? reader.file(nativeId, kept?.run) : undefined, after, reader.events);
+        const { gone, ...read } = await readTranscript(nativeId ? reader.file(nativeId, kept?.run) : undefined, after, reader.events);
+        return gone === undefined || (nativeId && reader.unread?.(nativeId, kept?.run)) ? read : { ...read, gone };
       },
       catch: (cause) =>
         new RunnerError({ verb: 'transcript', message: `${spec.name}: ${cause instanceof Error ? cause.message : String(cause)}` }),
@@ -764,7 +718,7 @@ const followOps = (spec: HarnessSpec, root: string, dir: string) => {
         {
           harness: spec.name,
           run: () => runOf(name),
-          stdout: streamFileOf(dir, name, 'stdout'),
+          stdout: keptAt(spec, root, name, 'stdout'),
           dir,
           prefix: `${safe(name)}.`,
           partials,
@@ -784,8 +738,10 @@ const runFileOps = (spec: HarnessSpec, root: string, dir: string) => ({
   inUse: (name: string) => Effect.sync(() => inUseIn(runNamed(spec, root, name)?.run.cgroup)),
   ...followOps(spec, root, dir),
   ...compactOps(spec, dir),
-  forget: forgetRunOf(spec, root),
-  kept: keptRunOf(spec, root),
+  ...recordOps({ name: spec.name, records: spec.transcript?.records }, root, {
+    fileName: safe,
+    folders: (name) => (fs.existsSync(runFileOf(spec, root, name)) ? runNamed(spec, root, name)?.run : undefined),
+  }),
   ...(spec.bridgeAsked ? { bridgeAsked: spec.bridgeAsked } : {}),
 });
 
@@ -828,7 +784,7 @@ const runFileOps = (spec: HarnessSpec, root: string, dir: string) => ({
  *   3. Clears what the previous attempt under the name left and writes the files the run is given, taking the `io` they say
  *      (`spawnFiles`): a re-spawn of the same attempt must not find the previous one's answer waiting for it, nor a stop
  *      asked of it, nor, of a long-lived run, a part of its output, removed with that of the attempts too old to keep theirs
- *      (`boundedOutput`); it is given the closeout's schema, the servers its task names and no more, and, for a spec with
+ *      (`plannedOutput`); it is given the closeout's schema, the servers its task names and no more, and, for a spec with
  *      `needsRequest`, the spawn request itself. The inbox is never written or cleared: it is the person's, and a run
  *      spawned again under the name starts past what was said to the one before it.
  *   4. Writes the run file before the launch, with no pid: the run is intended, and a crash here leaves a file that says
@@ -876,7 +832,8 @@ const runFileOps = (spec: HarnessSpec, root: string, dir: string) => ({
  *   removed: they are the record `logs` reads.
  * - `logs`: the last 8000 characters of the harness's output, its end alone read.
  * - `output` (a spec with `streams`): one stream of the run under a name, all that is kept of it or its last bytes, read from its own
- *   file, or parts (`kept-output.ts`), alone; `undefined` when there is none, a run spawned before the spec kept streams among them.
+ *   file, or parts (`kept-output.ts`), alone, or out of the log once the run has ended (`kept-once.ts`); `undefined` when there is none, a
+ *   run spawned before the spec kept streams among them.
  * - `transcript` (a spec with `transcript`): the conversation, from the harness's own record, found by the harness's own
  *   id — the run's `nativeId`, which the worker reads off the harness's start event, so until it has printed one there is
  *   nothing to read. A name with no run file is taken for that id itself: the id an attempt's end was recorded with,
@@ -979,7 +936,8 @@ const stopRunOf = (spec: HarnessSpec, root: string, graceMs: number) => (name: s
 
 /**
  * A detached runner's `release`: nothing for a run still at work, whose worker's own exit writes what it cost; else its stop
- * (`stopRunOf`), failing while its harness's group or its scope still holds a process, so the engine asks again on its next pass.
+ * (`stopRunOf`), failing while its harness's group or its scope still holds a process, so the engine asks again on its next pass; then its
+ * temp folder removed.
  */
 const releaseOf = (spec: HarnessSpec, root: string, graceMs: number) =>
   ((session) =>
@@ -990,6 +948,7 @@ const releaseOf = (spec: HarnessSpec, root: string, graceMs: number) =>
         if (!hit || wordOf(spec, root, name, hit.run, instantNow()) === 'working') return;
         const left = stopRunOf(spec, root, graceMs)(name);
         if (left) throw new Error(LEFT_RUNNING(name, left));
+        sessionTempGone(root, name);
       },
       catch: (cause) =>
         new RunnerError({ verb: 'release', message: `${spec.name}: ${cause instanceof Error ? cause.message : String(cause)}` }),
@@ -1011,9 +970,9 @@ const LEFT_RUNNING = (name: string, { group, scope }: Left) => {
 /** What a request's run file keeps of what it asked: its termination message, its spend cap and its folders. */
 const askedOf = (spec: HarnessSpec, r: SpawnRequest) => ({ ...terminationOf(spec, r), ...capOf(r), ...folderOf(r) });
 
-/** The run a request resumes and the cost it carries, where the harness carries one across a resume. */
+/** The conversation a request resumes, and the cost it carries, where the harness carries one across a resume. */
 const resumedOf = <C>(spec: HarnessSpec, r: SpawnRequest, carried: (resumeFrom: string) => C) =>
-  spec.resumeCostCarried && r.resumeFrom ? { resumeFrom: r.resumeFrom, carried: carried(r.resumeFrom) } : {};
+  r.resumeFrom ? { resumeFrom: r.resumeFrom, ...(spec.resumeCostCarried ? { carried: carried(r.resumeFrom) } : {}) } : {};
 
 /** What a look at a run finds: its sighting, a warning, or both. */
 type Looked = { sighting?: Sighting; warning?: string };
@@ -1079,9 +1038,9 @@ const runnerOf = (spec: HarnessSpec, root: string, { keep, ...bounds }: RunnerBo
       Effect.try({
         try: () => {
           const r = { ...asked, cwd: path.resolve(asked.cwd) };
-          const { argv, wrap, ...limit } = startable(r, backend, spec.own?.(r), spec.reads?.(r));
+          const { argv, wrap, ...limit } = startable(r, backend, spec.reads?.(r));
           fs.mkdirSync(dir, { recursive: true });
-          const streams = { stdout: streamFileOf(dir, r.name, 'stdout'), stderr: streamFileOf(dir, r.name, 'stderr') };
+          const output = outputFilesAt(path.join(dir, safe(r.name)));
           outputs.delete(r.name);
           const io = spawnFiles(spec, r, {
             run: runPathOf(spec, root, r.name),
@@ -1089,22 +1048,21 @@ const runnerOf = (spec: HarnessSpec, root: string, { keep, ...bounds }: RunnerBo
             schema: schemaFile(r.name),
             mcp: mcpFile(r.name),
             request: requestFile(r.name),
-            log: logFile(r.name),
+            output,
             kept: saidFiles(r.name).kept,
             stop: stopFile(r.name),
             launched: launchedFile(r.name),
-            streams,
           });
-          const { cmd, args, env, ranIn } = walledOf(wrap, spec.command(r, io), io, ownFolderOf(runPathOf(spec, root, r.name)));
+          const { cmd, args, env, ranIn } = walledOf(wrap, spec, r, io, ownFolderOf(runPathOf(spec, root, r.name)));
           const input = spawnInput(spec, r, inboxFile(r.name));
           const plan = {
             name: r.name,
             cmd,
             args,
             cwd: r.cwd,
-            logFile: logFile(r.name),
+            logFile: output.log,
             ...(env ? { env } : {}),
-            ...(spec.streams ? { streams } : {}),
+            ...(spec.streams ? { streams: { stdout: output.stdout, stderr: output.stderr } } : {}),
             stopFile: stopFile(r.name),
             ...(spec.start ? { start: spec.start } : {}),
             ...resumedOf(spec, r, (from) => carriedBy(readAll(), from, Date.now(), r.name)),
@@ -1112,7 +1070,7 @@ const runnerOf = (spec: HarnessSpec, root: string, { keep, ...bounds }: RunnerBo
           };
           fs.writeFileSync(
             runFile(r.name),
-            firstRunFile({ ...plan, ...askedOf(spec, r), ...bounds, ...boundedOutput(spec, dir, r, keep), ...limit, ranIn }),
+            firstRunFile({ ...plan, ...askedOf(spec, r), ...bounds, ...plannedOutput(spec, dir, r, keep), ...limit, ranIn }),
           );
           const pid = startWorker(runFile(r.name), r.cwd, argv, workerFor(r, logFile(r.name), limit.memoryLimit === undefined));
           if (pid !== undefined) writeLaunched(launchedFile(r.name), pid);

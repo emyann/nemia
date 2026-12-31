@@ -24,6 +24,7 @@ const DOOR_FILES = [
   'src/harness/config-folders.ts',
   'src/harness/claude/vocabulary.ts',
   'src/harness/claude/rules.ts',
+  'src/harness/claude/permission-words.ts',
   'src/harness/claude/job-env.ts',
   'src/harness/codex/vocabulary.ts',
   'src/harness/pass.ts',

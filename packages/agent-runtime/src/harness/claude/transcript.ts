@@ -6,9 +6,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { originOf, type TranscriptEvent, type TranscriptOriginKind } from '../seam.ts';
-import { ownOpened } from '../../core/own-bytes.ts';
+import { isFolder, isOwnFile, namesIn, ownOpened } from '../../core/own-bytes.ts';
 import { isoTime, type RecordFolders } from '../transcript.ts';
+import type { RecordsLayout } from '../records.ts';
 import { claudeFolderOf } from './folder.ts';
+import { claudeHome } from './trust.ts';
 import { Attachments, Blocks, type ContentBlock, decodeLine, type Line, lineOf, ResultTexts, writtenAt } from './lines.ts';
 
 /**
@@ -21,26 +23,11 @@ const projectsOf = (folder: string | undefined) =>
 /** Whether a Claude Code session's id is one to name a file by: it is read off what the session printed, so no other names a path. */
 const isPlainId = (sessionId: string) => /^[A-Za-z0-9_-]+$/.test(sessionId);
 
-/** What is at `at` itself, no link followed: undefined where nothing is, and where a session took the modes off a folder on the way. */
-const itself = (at: string) => {
-  try {
-    return fs.lstatSync(at, { throwIfNoEntry: false });
-  } catch {
-    return undefined;
-  }
-};
-
-/**
- * Whether `dir` is a folder itself, a link to one being none, and so is one that cannot be asked about.
- * @param dir The path asked about.
- */
-export const isFolder = (dir: string) => itself(dir)?.isDirectory() === true;
-
 /** The projects of a session's config folder `folder`: none where it, the run's own around it or its `projects` is no real folder. */
 const ownProjects = (folder: string) => {
   const projects = path.join(folder, 'projects');
   if (![path.dirname(folder), folder, projects].every(isFolder)) return [];
-  return listed(projects)
+  return namesIn(projects)
     .map((d) => path.join(projects, d))
     .filter(isFolder);
 };
@@ -55,7 +42,7 @@ export const claudeOwnTranscript = (folder: string, sessionId: string) => {
   if (!isPlainId(sessionId)) return undefined;
   return ownProjects(folder)
     .map((project) => path.join(project, `${sessionId}.jsonl`))
-    .find((file) => itself(file)?.isFile() === true);
+    .find(isOwnFile);
 };
 
 const transcripts = new Map<string, string>();
@@ -69,7 +56,7 @@ const keptTranscript = (sessionId: string, folder: string | undefined) => {
     const key = JSON.stringify([projects, sessionId]);
     const known = transcripts.get(key);
     if (known && fs.existsSync(known)) return known;
-    for (const d of listed(projects)) {
+    for (const d of namesIn(projects)) {
       const f = path.join(projects, d, `${sessionId}.jsonl`);
       if (fs.existsSync(f)) {
         transcripts.set(key, f);
@@ -98,7 +85,7 @@ export const claudeTranscriptCarried = (folder: string | undefined, sessionId: s
   if (folder === undefined || !isPlainId(sessionId)) return;
   const [own, engines] = [path.join(claudeFolderOf(folder), 'projects'), path.join(claudeFolderOf(undefined), 'projects')];
   if (own === engines) return;
-  for (const d of listed(engines)) {
+  for (const d of namesIn(engines)) {
     for (const name of [`${sessionId}.jsonl`, sessionId]) {
       const from = path.join(engines, d, name);
       const to = path.join(own, d, name);
@@ -113,37 +100,35 @@ export const claudeTranscriptCarried = (folder: string | undefined, sessionId: s
   }
 };
 
-/** The names in `dir`, none where it cannot be listed. */
-const listed = (dir: string) => {
-  try {
-    return fs.readdirSync(dir);
-  } catch {
-    return [];
-  }
-};
+/** The records in the project folders `projects`: each transcript and each folder beside it, named by a session's id that `takes` takes. */
+const recordsUnder = (projects: readonly string[], takes: (id: string) => boolean) =>
+  projects.flatMap((project) =>
+    namesIn(project).flatMap((name) => {
+      const sessionId = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
+      return takes(sessionId) ? [{ sessionId, path: path.join(project, name) }] : [];
+    }),
+  );
+
+/** The shape of the ids Claude Code gives its sessions, which a record under no id asked is known by: a project folder holds more. */
+const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /**
- * Claude Code's record of each session of `sessionIds`, by id: its transcript, and the folder beside it named by the same id
- * where it keeps one. Found in one pass over the project folders, each listed once, whatever the count of ids; an id no folder
- * holds has no key, and a record under an id not asked is never named.
+ * Where Claude Code keeps its records of its sessions: a transcript, and the folder beside it named by the same id where it keeps one,
+ * under each project of a config folder. The machine user's own are the one in their home and the one this process's
+ * `CLAUDE_CONFIG_DIR` names.
  */
-const transcriptRecords = (sessionIds: readonly string[], folders: readonly RecordFolders[] = []) => {
-  const asked = new Set(sessionIds);
-  const found = new Map<string, string[]>();
-  if (!asked.size) return found;
-  const own = folders.flatMap(({ sessionFolder }) => (sessionFolder === undefined ? [] : ownProjects(sessionFolder)));
-  const hosts = folders.flatMap(({ harnessFolder }) => (harnessFolder === undefined ? [] : [path.join(harnessFolder, 'projects')]));
-  const kept = [...new Set([...hosts, ...projectsOf(undefined)])].flatMap((projects) =>
-    listed(projects).map((d) => path.join(projects, d)),
-  );
-  for (const project of new Set([...own, ...kept])) {
-    for (const name of listed(project)) {
-      const id = name.endsWith('.jsonl') ? name.slice(0, -6) : name;
-      if (asked.has(id)) found.set(id, [...(found.get(id) ?? []), path.join(project, name)]);
-    }
-  }
-  return found;
-};
+export const claudeRecords = {
+  in: (folder, ids) => {
+    const projects = path.join(folder, 'projects');
+    return recordsUnder(
+      namesIn(projects).map((d) => path.join(projects, d)),
+      (id) => ids?.has(id) ?? SESSION_ID.test(id),
+    );
+  },
+  own: (sessionFolder, ids) => recordsUnder(ownProjects(sessionFolder), (id) => ids.has(id)),
+  home: () => claudeFolderOf(undefined),
+  users: () => [claudeHome(), claudeFolderOf(undefined)].flatMap((folder) => [folder, path.join(folder, 'projects')]),
+} satisfies RecordsLayout;
 
 /**
  * When a Claude Code session's transcript was last written: its file's mtime in whole milliseconds, as the Agent SDK's
@@ -174,14 +159,6 @@ type BlockOf<T extends string> = Extract<ContentBlock, { type: T }>;
  * @param folders The folders its run file names, looked in before the engine's own; absent, the engine's own alone.
  */
 export const claudeTranscriptFile = (sessionId: string, folders?: RecordFolders) => transcriptFile(sessionId, folders);
-
-/**
- * A detached spec's `transcript.records` for Claude Code: `transcriptRecords`.
- * @param sessionIds The Claude Code sessions' ids whose transcript files are looked for.
- * @param folders The folders their run files name, searched beside the engine's own.
- */
-export const claudeTranscriptRecords = (sessionIds: readonly string[], folders?: readonly RecordFolders[]) =>
-  transcriptRecords(sessionIds, folders);
 
 /** A tool result's content as text: a string as it is, a list of blocks as their text, naming any that is not text. */
 const resultText = (content: BlockOf<'tool_result'>['content']) =>

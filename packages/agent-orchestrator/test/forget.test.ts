@@ -66,7 +66,7 @@ import type { Env } from '../src/config/config.store.ts';
 import { typed as onHandler } from './typed.ts';
 import { forgetTyped, type Typed } from './forgetting.ts';
 import { runNamed, runPartNamed } from '../src/runs/run-names.ts';
-import { runsDir } from '../src/record/record.store.ts';
+import { runsDir } from '../src/store-files/paths.store.ts';
 import { COMMAND_WORDS } from 'objects';
 import type { Place } from '../src/runner.ts';
 

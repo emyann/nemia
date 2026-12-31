@@ -3133,12 +3133,11 @@ wf start ./ui.md --repo ~/code/myapp --input ./mock.png --input ./notes/api.md
   On a folder run the directory is outside the step's fence, so the run copies the files into each folder it makes and
   the line names the copy: ``… They are copied into `given/inputs` in this folder.``
 
-  A run that cuts worktrees copies them into each worktree too, at the same `given/inputs`, through its place's `make`
+  A repository run copies them into each worktree too, at the same `given/inputs`, through its place's `make`
   (asked with `given`, written anew at every cut, kept out of git by a `.gitignore` of `*` at its top), and the line names
   the copy after the folder: ``… The run copied the same files into `given/inputs` in your workspace, which git ignores
   …``. A step then puts a file in place whole with a copy inside its workspace (`cp given/inputs/DESIGN.md packages/ui/`),
-  which no harness refuses as it refuses one that reads from outside it; its fence is unchanged. A step on the base, and
-  every step of a run without isolation, work in a checkout a person works in, and are given no copy (`inputsGiven`,
+  which no harness refuses as it refuses one that reads from outside it; its fence is unchanged (`inputsGiven`,
   `contracts/inputs-given.contract.ts`).
 - **`wf decide` names them under the run's line**: `inputs  mock.png, api.md  —  in <dir>`.
 - **Refused before anything is written**, by name and with the fix: a file that is not there, a directory, anything else

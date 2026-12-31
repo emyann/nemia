@@ -906,7 +906,7 @@ export const wiredRepoFor = Effect.fnUntraced(function* (name: string, workflow:
  * there are any.
  *
  * Fails with the refusal it met, every one before anything is written (`stepsToStart`, the place's `open` — a `.worktreeinclude` it
- * refuses among them, for a run that cuts worktrees — and those above); dies of anything else, an `open` not heard and the copy's and the
+ * refuses among them — and those above); dies of anything else, an `open` not heard and the copy's and the
  * render's `Error` included (`tried`).
  */
 /**

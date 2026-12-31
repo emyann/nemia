@@ -48,7 +48,7 @@ test('REFUSED: a program that asks the place and is given none does not compile,
   assert.equal(given, UNASKED.declared, 'and given one by name, it reads that one');
 });
 
-test("openPlace answers open's answer, and hands open the root and whether the run cuts worktrees", () => {
+test("openPlace answers open's answer, and hands open the root", () => {
   const asked: unknown[] = [];
   const place = placeOver(UNASKED, {
     open: (request) => {

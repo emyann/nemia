@@ -10,7 +10,7 @@
  * down is adopted on the fields, schema and pins its filing wrote; a folder whose steps are a set
  * `nemia start` refuses is not taken, and a kind that stops reading between passes stops that run alone; and the verb's refusals.
  *
- * The place is the stand-in (`testPlace`): the subject is the pin, not git, and the steps work in the checkout itself. Each
+ * The place is the stand-in (`testPlace`): the subject is the pin, not git. Each
  * team is given a folder, an agent and a skill named for itself, so no test's edit of a kind moves another's number.
  */
 import {

@@ -208,7 +208,7 @@ const repositoryRunOf = (run: Run) => {
   assert.ok(isRepositoryRun(run), `${run.id} works on a repository`);
   return run satisfies RepositoryRun;
 };
-/** `nemia start` over a fresh repository, the steps working in the checkout itself. */
+/** `nemia start` over a fresh repository. */
 const started = async (dir: string) => repositoryRunOf(await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir })));
 /** `nemia start` over `implement` (with `keys`) → `review`, run until implement's check settles `phase`, with the exit code given. */
 const throughCheck = async (keys: string, phase: EnginePhase, exitCode?: number) => {

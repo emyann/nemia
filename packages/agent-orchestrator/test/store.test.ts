@@ -419,7 +419,7 @@ const repositoryRunOf = (run: Run) => {
   return run satisfies RepositoryRun;
 };
 
-/** `nemia start`, for real, over a fresh repository, the steps working in the checkout itself. */
+/** `nemia start`, for real, over a fresh repository. */
 const started = async (dir: string) => repositoryRunOf(await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir })));
 
 test('a pass that filed a check and died before writing the run down is adopted, never filed twice', async () => {

@@ -99,7 +99,7 @@ async function startRefused(act: () => unknown, tag: 'NotFound' | 'Invalid', abo
   return said;
 }
 
-/** A repository with one commit on `main`, for a run with no worktree to stand on. */
+/** A repository with one commit on `main`, for a run to start from. */
 function aRepo() {
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stand().world.repository(repo, { 'README.md': 'x\n' });

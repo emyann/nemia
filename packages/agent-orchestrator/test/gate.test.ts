@@ -135,7 +135,7 @@ const asksOf = (id: string, dir = '') =>
 /** The record as the tick wrote it, unread by `runRecord`. */
 const recordOf = (id: string) => runText(ROOT, id) ?? '';
 
-/** `nemia start --gate plan` on `plan → implement → review`, the steps in the checkout, run until plan has signed off and waits there. */
+/** `nemia start --gate plan` on `plan → implement → review`, run until plan has signed off and waits there. */
 const atItsGate = async (keys: Parameters<typeof planned>[0] = {}) => {
   const run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: planned(keys), gates: ['plan'] }));
   const b = stage.board();

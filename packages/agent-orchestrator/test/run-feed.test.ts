@@ -137,7 +137,7 @@ const UNGATED = folderOf({ plan: [], implement: ['after: plan'] });
 /** `implement → ship`, whose ending holds at its gate once it has signed off. */
 const ENDING = folderOf({ implement: [], ship: ['after: implement', 'gate: true'] });
 
-/** A run started on `workflowDir` in a repository of its own, */
+/** A run started on `workflowDir` in a repository of its own. */
 const started = (brief: string, workflowDir = GATED) => stage.runPlaced(startRun({ brief, repo: aRepo(), workflowDir }));
 
 /** The feed's lines about a run that are written for a person: a program's, the lifecycle events, are `lifecycle-events.test.ts`'s. */

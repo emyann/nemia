@@ -7,7 +7,8 @@
  * (`WF_METRICS_MINUTE_DAYS`, `WF_METRICS_HOUR_DAYS`), and the memory limit each session runs under by default and the slice its scope is
  * made in (`WF_MEMORY_LIMIT`, `WF_CGROUP_PARENT`), the memory each asks of the machine by default and the floor the daemon keeps
  * (`WF_MEMORY_REQUEST`, `WF_MEMORY_RESERVED`), and whether the daemon of an archive install checks for a newer release
- * (`NEMIA_RELEASE_CHECK`), and the folders the person's folder listing may read (`WF_FOLDER_ROOTS`). Each is an Effect `Config` with its
+ * (`NEMIA_RELEASE_CHECK`), the folders the person's folder listing may read (`WF_FOLDER_ROOTS`), and the names of the daemon's variables
+ * every run is let have (`NEMIA_PASS_ENV`). Each is an Effect `Config` with its
  * default, and each has a plain reader that takes the environment it is given — never `process.env` by default — and answers the value or
  * throws `Invalid`, exit 2, in the variable's own words. A value that is set and not one the variable takes is refused, never read as its
  * default. Reads no disk.
@@ -609,10 +610,22 @@ export const SESSION_VARIABLES = [
 /**
  * The daemon's serving variables: where its api listens (`NEMIA_BIND`), whether its store is marked exposed (`WF_EXPOSED`) and the names
  * it is reached at besides (`WF_SERVED_NAMES`), which a
- * service bound beyond its machine sets in its unit and so every session and check it runs inherits. A test seat drops them, so an api a
+ * service bound beyond its machine sets in its unit. No run inherits them; a test seat drops them for a shell that set one, so an api a
  * test starts listens on the loopback and the store it made reads as not exposed, as on CI; a test that means one sets it itself.
  */
 export const SERVING_VARIABLES = ['NEMIA_BIND', 'WF_EXPOSED', 'WF_SERVED_NAMES'] as const;
+
+/**
+ * `NEMIA_PASS_ENV`, the names of the daemon's variables every run of every factory is let have beside what it needs, as an administrator
+ * lists them in systemd's `PassEnvironment=`: split at commas, spaces around each dropped, as written, none where it is unset or blank.
+ * Which of them may pass is `namesPassed`'s to say.
+ * @param env The environment the variable is read from, as `process.env` holds it.
+ */
+export const passEnv = (env: Env) =>
+  (env.NEMIA_PASS_ENV ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
 
 /** Every `WF_` setting a program reads besides the root, each as its reader answers it. */
 export type Settings = {
@@ -639,6 +652,7 @@ export type Settings = {
   readonly exposed: boolean;
   readonly servedNames: readonly string[];
   readonly releaseCheck: boolean;
+  readonly passEnv: readonly string[];
   readonly folderRoots: readonly string[];
   readonly engineStore: string;
 };
@@ -716,6 +730,7 @@ export const settingsOf = (env: Env) =>
     get servedNames() {
       return servedNames(env);
     },
+    passEnv: passEnv(env),
     get releaseCheck() {
       return releaseCheck(env);
     },

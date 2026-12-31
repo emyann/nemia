@@ -52,6 +52,7 @@ import {
 import { envNameOf, readRemoteAgents, remoteAgentsFile } from './harness/a2a.store.ts';
 import { type Env, type Settings, settingsOf, wfRoot } from './config/config.store.ts';
 import { toolsBinDir } from './config/root.store.ts';
+import { namesPassed } from './pass-env/pass-env.ts';
 import { pauseStands } from './pause/pause.store.ts';
 import { readBare } from './wall/bare.store.ts';
 import { ALLOW_LINE } from './wall/wall.ts';
@@ -328,12 +329,16 @@ export const modelsHarnesses = () => Object.keys(HARNESSES).filter((name) => dec
  * Each harness's program is looked for first in the store's tools folder's `bin/` (`harnessBin`, `toolsBinDir`), where `nemia doctor
  * fix` activates one, read by the runtime at every spawn.
  *
+ * A process it starts inherits of `env` what the runtime gives any, and the names let through here (`namesPassed`): Nemia's own three and
+ * those of `NEMIA_PASS_ENV`. A name of that list which may not pass is said on stderr and left out.
+ *
  * When the process exports its own telemetry (`otlpOf`), the engine is handed the same collector, and each session it starts exports
  * there too, tagged with the labels its task was filed with (`stepLabels`); with its tools' inputs only when `NEMIA_TOOL_DETAILS` is
  * `1` (`sessionTelemetryOf`). Any other value is said on stderr and leaves them off (`toolDetailsRefusalOf`), as an export interval that
  * is no number is (`exportIntervalRefusalOf`).
  * @param env The environment the store's settings and the telemetry's are read from: `WF_ROOT`, the `WF_MEMORY_*` variables,
- * `WF_MAX_CONCURRENT`, `WF_CGROUP_PARENT`, `NEMIA_TOOL_DETAILS` and the export intervals (`EXPORT_INTERVALS`), as the sentences above say.
+ * `WF_MAX_CONCURRENT`, `WF_CGROUP_PARENT`, `NEMIA_TOOL_DETAILS`, `NEMIA_PASS_ENV` and the export intervals (`EXPORT_INTERVALS`), as the
+ * sentences above say.
  */
 export const engine = (env: Env) => {
   const root = wfRoot(env);
@@ -342,7 +347,8 @@ export const engine = (env: Env) => {
   const remote = Object.fromEntries([...read.agents].map(([name, agent]) => [`${REMOTE_PREFIX}${name}`, agent]));
   for (const why of refusalsOf(read)) console.error(`nemia: ${why} ${LEFT_OUT}`);
   const harnesses = { ...HARNESSES, ...remote };
-  for (const why of [toolDetailsRefusalOf(env), exportIntervalRefusalOf(env)]) if (why) console.error(`nemia: ${why}`);
+  const { passed, refused } = namesPassed(config.passEnv);
+  for (const why of [toolDetailsRefusalOf(env), exportIntervalRefusalOf(env), ...refused]) if (why) console.error(`nemia: ${why}`);
   const telemetry = sessionTelemetryOf(env);
   return engineOf(
     RuntimeEngine.layer({
@@ -350,6 +356,7 @@ export const engine = (env: Env) => {
       journal: taskStoreOps(root),
       harnesses,
       harnessBin: toolsBinDir(root),
+      inherits: passed,
       holder: holderOption(root),
       credentials: credentialsAt(root),
       secrets: sessionSecrets(root),

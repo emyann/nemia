@@ -35,7 +35,9 @@ import { secretEnvOf } from '../secret/index.ts';
 import { programAwaits, programAwaitsSaid } from './awaits.verb.ts';
 import { holdersOf, isLate, type DutyHolders } from '../duty/index.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
+import { passEnv } from '../config/config.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { namesPassed } from '../pass-env/pass-env.ts';
 import { EngineService, asked, wallCarried, type Engine } from '../runtime-client.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
@@ -164,10 +166,12 @@ const carriedRead = (dir: string) => {
  * Every program the listed factories declare, each with what its task is filed with and its id (`programTaskId`, `sharedTaskId`): a
  * factory with no tree, or none declared, gives none, and a factory the listing could not read gives none.
  * @param listing The store's factories, as the Factory door lists them.
- * @param home The store's root folder, whose tools folder and own variables a program's environment holds.
+ * @param home The store's root folder, whose tools folder and own variables a program's environment holds, beside this
+ * process's PATH and the names it lets through.
  */
 export const declaredPrograms = (listing: readonly FactoryListing[], home: string) => {
   const server = apiUrlOn(home);
+  const { passed } = namesPassed(passEnv(process.env));
   return listing.flatMap((f) => {
     if ('error' in f || f.tree === undefined || f.programs === undefined) return [];
     const { tree, programs, name: factory, generation } = f;
@@ -176,7 +180,7 @@ export const declaredPrograms = (listing: readonly FactoryListing[], home: strin
       const read = program.shared === true ? carriedRead(carriedOf(tree)) : undefined;
       if (read?.carried !== undefined) {
         const { carried } = read;
-        const id = sharedTaskId(name, sharedFiling(home, server, name, program, '', ''), program, carried.digest);
+        const id = sharedTaskId(name, sharedFiling(home, server, name, program, '', ''), program, carried.digest, passed);
         const filing = sharedFiling(home, server, name, program, sharedDir(home, id), sharedCarried(home, id));
         return { ...said, id, filing, carried } satisfies Declared;
       }
@@ -187,7 +191,7 @@ export const declaredPrograms = (listing: readonly FactoryListing[], home: strin
         env: { [STATE_DIRECTORY]: programStateDir(home, factory, name) },
         factory,
       });
-      const id = programTaskId(factory, name, filing, program, generation);
+      const id = programTaskId(factory, name, filing, program, generation, passed);
       return { ...said, id, filing, ...(read === undefined ? {} : { apart: read.apart }) } satisfies Declared;
     });
   });

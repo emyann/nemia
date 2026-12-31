@@ -1,6 +1,5 @@
 /**
- * What a folder step left in its work folder when it signed off, which its step warns of (agent-orchestrator, src/store-files/folders.ts;
- * no code yet): whether the folder is counted now (`leftDue`), and whether one file of it counts (`isLeftBehind`). A file left there goes
+ * What a folder step left in its work folder when it signed off, which its step warns of (agent-orchestrator, src/store-files/left.ts): whether the folder is counted now (`leftDue`), and whether one file of it counts (`isLeftBehind`). A file left there goes
  * with the folder; one in the step's files folder is kept. The step succeeds either way.
  *
  * Steps that continue one another's session work in one folder. What is left in it is said by the last of them that signed off, so no file

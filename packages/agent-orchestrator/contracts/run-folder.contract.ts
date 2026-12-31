@@ -1,5 +1,5 @@
 /**
- * The row of a folder a run leaves behind (agent-orchestrator, src/store-files/folders.ts; no code yet): which folder of the store is a
+ * The row of a folder a run leaves behind (agent-orchestrator, src/store-files/folders.ts): which folder of the store is a
  * run's to have a row (`runFolderOf`), and what a look at it writes of its row (`folderWritten`). The rows are written by those answers
  * alone, by one store (`src/store-files/folders.store.ts`), read afresh from the row and the disk each time, so a look cut short is
  * finished by the next and one taken again writes nothing.

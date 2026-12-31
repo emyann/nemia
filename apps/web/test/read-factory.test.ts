@@ -165,6 +165,7 @@ const readServers = factoryServersQuery('mill').queryFn as unknown as () => Prom
 const millView: Factory = {
   name: 'mill',
   default: false,
+  deleting: false,
   worksOn: ['/work/mill'],
   workflows: ['build'],
   hires: { 'build/implement': 'implementer' },

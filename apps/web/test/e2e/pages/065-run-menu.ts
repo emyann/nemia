@@ -24,7 +24,7 @@ export default {
    * Whatever a person can do to a whole run is behind one button in its header, the kit's menu: GATED, in flight, offers Hold, whose
    * item opens the hold's own dialog; SHAPED, written as a try of an agent, over and holding files on disk, offers Remove and Prune, its
    * menu opened by Enter on its first item, Prune opening its own dialog and Remove asking its own question. Nothing is pressed past
-   * the question: each is taken back, with Escape or Keep it, and SHAPED with it.
+   * the question: each is taken back, with Escape or Cancel, and SHAPED with it.
    */
   name: 'run-menu',
   route: `/runs/${GATED.id}`,
@@ -64,8 +64,8 @@ export default {
 
       const remove = await askRunAction(page, 'Remove…', `Remove ${id}`);
       await expectVisible(remove.locator('[data-remove-run]').getByRole('button', { name: 'Remove', exact: true }), 'Remove asks first');
-      await remove.getByRole('button', { name: 'Keep it' }).click();
-      await expectCount(remove, 0, 'and Keep it takes the question back, nothing removed');
+      await remove.getByRole('button', { name: 'Cancel' }).click();
+      await expectCount(remove, 0, 'and Cancel takes the question back, nothing removed');
     } finally {
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(page);

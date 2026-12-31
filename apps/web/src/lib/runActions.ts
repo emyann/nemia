@@ -15,9 +15,9 @@ const ACTION_LABEL: Record<AskedAction, string> = {
 const OVER: ReadonlySet<ActionableRun['status']> = new Set(['succeeded', 'failed', 'cancelled'] as const);
 
 /**
- * The run's menu, the one list every surface that offers it reads, in its order: Remove for a try and for a run that is over, Lift while held, else Hold where it can
- * be held, Prune where it would take anything — `Prune its files…` where its worktrees are gone — then Edit labels…, and last the card the
- * run was started from, a link, where it was started from one.
+ * The run's menu, the one list every surface that offers it reads, in its order: Remove for a try and for a run that is over, Lift while
+ * held, else Hold where it can be held, Prune where it would take anything — `Prune its files…` where its worktrees are gone — then Edit
+ * labels…, and last the card the run was started from, a link, where it was started from one.
  * @param run the run the menu is on
  */
 export const runActionsOf: RunActionsOf = (run: ActionableRun) => [

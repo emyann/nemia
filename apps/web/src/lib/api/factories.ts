@@ -19,6 +19,9 @@ import {
   FactoryAddPlan,
   type FactoryCommands,
   type FactoryCreate,
+  factoryDeleteQuery,
+  FactoryDeletion,
+  type ProductsFate,
   FactoryCreated,
   FactoryUpgraded,
   FactoryUpgradePlan,
@@ -100,6 +103,8 @@ export type FactoryVolume = {
 export type Factory = {
   name: string;
   default: boolean;
+  /** Whether its delete is under way (`factoryDeletionQuery`). */
+  deleting: boolean;
   worksOn: string[];
   workflows: string[] | null;
   hires: Record<string, string>;
@@ -145,6 +150,7 @@ export const factoryViewOf = (factory: FactoryObject, commands: FactoryCommands)
   return {
     name: factory.metadata.name,
     default: factory.metadata.name === DEFAULT_NAMESPACE,
+    deleting: factory.metadata.deletionTimestamp !== undefined,
     worksOn: spec.volumes.filter((v) => !v.readOnly).map((v) => v.path),
     workflows: spec.workflows ? [...spec.workflows] : null,
     hires: { ...spec.hires },
@@ -409,6 +415,38 @@ export const factoryStorageQuery = (name: string) =>
         partOf(status.storage, 'storage'),
       ),
   });
+
+/** How often the delete of a factory is read while it goes on. */
+const DELETION_EVERY_MS = 1_000;
+
+/**
+ * How the delete of the factory `name` stands, read each second while it goes on; the factories are read again once it is over. Asked only
+ * where a delete is known to be under way: the api has none to say of any other name.
+ * @param name The factory's name.
+ */
+export const factoryDeletionQuery = (name: string) =>
+  queryOptions({
+    queryKey: ['factory-deletion', name],
+    queryFn: async ({ client }) => {
+      const now = await call((c) => c.factories.deletion({ params: { name } }), read(FactoryDeletion));
+      if (now.state === 'removed') void client.invalidateQueries({ queryKey: ['factories'] });
+      return now;
+    },
+    refetchInterval: ({ state }) => (state.data?.state === 'removing' ? DELETION_EVERY_MS : false),
+  });
+
+/**
+ * Ask for the delete of the factory `name`, its runs with it: how it stands, the daemon going on with it. Rejects with a `WriteRefusal`
+ * naming its runs that are not finished where `cancelRuns` is not asked.
+ * @param name The factory's name.
+ * @param products What becomes of the files its runs' steps produced.
+ * @param cancelRuns Whether its runs that are not finished are cancelled first.
+ */
+export const deleteFactory = (name: string, products: ProductsFate, cancelRuns: boolean) =>
+  call(
+    (c) => c.factories.delete({ params: { name }, query: factoryDeleteQuery({ products, cancelRuns }) }),
+    write(FactoryDeletion, 'The factory may be going: read the factories again before deleting it again.'),
+  );
 
 /**
  * The rules of the factory `name`, read from its file on each request (with its instruction, one read of its words).

@@ -110,9 +110,10 @@ export function QuestionPopover({
 }
 
 /**
- * The question an action asks once its press in a menu was made: Remove and Lift their second press with Keep it, Hold its form, Prune its
- * choice and its second press, Edit labels… its editor and a Done. `onClose` closes the surface it is asked in, on Keep it, Cancel or
- * Close, and once the write is done; each write reads the run and the lists again (`runsMoved`). `leave` sends a removal back to Runs.
+ * The question an action asks once its press in a menu was made: Remove its files' fate, Lift its second press with Keep it, Hold its form,
+ * Prune its choice and its second press, Edit labels… its editor and a Done. `onClose` closes the surface it is asked in, on Keep it,
+ * Cancel or Close, and once the write is done; each write reads the run and the lists again (`runsMoved`). `leave` sends a removal back to
+ * Runs.
  */
 export function RunQuestion({
   run,

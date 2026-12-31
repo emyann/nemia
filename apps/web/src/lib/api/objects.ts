@@ -98,7 +98,6 @@ import {
   RunList,
   type RunPrune,
   RunPruned,
-  RunRemoved,
   type RunRetry,
   RunSaid,
   type OutputStream,
@@ -416,9 +415,6 @@ export const runs = {
       (c) => c.runs.create({ params: { namespace }, query: repo === undefined ? {} : { repo }, payload: start }),
       write(RunStarted, may),
     ),
-  /** A try's run removed: its record and the folders it worked in. */
-  delete: (namespace: string, name: string, may: string) =>
-    call((c) => c.runs.delete({ params: { namespace, name }, query: {} }), write(RunRemoved, may)),
   /** A finished run pruned: its worktrees, and its files with `artifacts`. */
   prune: (namespace: string, name: string, how: RunPrune, may: string) =>
     call((c) => c.runs.prune({ params: { namespace, name }, payload: how }), write(RunPruned, may)),

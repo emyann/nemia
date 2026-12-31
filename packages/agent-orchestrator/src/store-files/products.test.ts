@@ -10,8 +10,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Effect } from 'effect';
+import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { aStore, ID, openedAt, runOf, stepAt, storeOf, type Store } from '../../test/products-stage.ts';
+import { plantedAt, straysFound, sweptOn } from '../../test/strays-stage.ts';
 import type { ProductEvent, ProductPlace } from '../../contracts/product-state.contract.ts';
 import { keyspaceFile, memoryKeyspace, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { runPut } from '../runs/rows.store.ts';
@@ -263,13 +265,16 @@ describe('the runs of a pass', () => {
     });
     const db = new DatabaseSync(file);
     try {
-      db.exec(`DROP INDEX runs_products_due_index; ALTER TABLE runs DROP COLUMN products_seen; DROP TABLE products; DROP TABLE product_folders; DROP TABLE run_folders; DROP TABLE rebuild_owed; DROP TABLE retention; ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before;
+      db.exec(`DROP INDEX runs_products_due_index; ALTER TABLE runs DROP COLUMN products_seen; DROP TABLE products; DROP TABLE product_folders; DROP TABLE run_folders; DROP TABLE rebuild_owed; DROP TABLE strays; DROP TABLE retention; ALTER TABLE runs DROP COLUMN letGo; ALTER TABLE runs DROP COLUMN folders_not_before;
         DELETE FROM effect_sql_migrations WHERE migration_id > 26`);
     } finally {
       db.close();
     }
     await openedAt(home, async (s) => {
-      assert.deepEqual(await s.rows(), {}, 'not listed yet');
+      const kept = [path.join(s.folder('make'), 'a'), plantedAt(s, `worktrees/${ID}/make/b.md`)];
+      for (const day of [0, 8]) await sweptOn(s, testEngine(), day);
+      assert.deepEqual([await s.rows(), await straysFound(s)], [{}, []], 'not listed yet, and no sweep judges it');
+      assert.ok(kept.every((at) => fs.existsSync(at)));
       assert.equal(await s.pass(), 1);
       assert.deepEqual(await s.rows(), { idle: {}, make: { a: 'kept', 'gone.png': 'lost' } });
     });

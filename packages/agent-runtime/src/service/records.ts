@@ -292,19 +292,29 @@ const straysOf = Effect.fnUntraced(function* (
 });
 
 /**
+ * Why an ask of `strayRecords` is refused before anything is looked at, or undefined where it is taken: the engine's and the stand-in's.
+ * @param args What it was handed.
+ */
+export const strayAskRefusal = (args: readonly unknown[]) => {
+  const [folders, options] = args;
+  const sessions = (options as { sessions?: unknown } | undefined)?.sessions;
+  const taken = optionsTaken(options, ['sessions', 'yes']) && (sessions === undefined || listOf(sessions, (id) => id !== ''));
+  if (args.length <= 2 && listOf(folders, path.isAbsolute) && taken) return undefined;
+  return new RecordsRefused({
+    reason: 'BadArgument',
+    message: `takes the harness folders to look in, a list of absolute paths, empty for the runtime's own alone, and \`{ sessions }\`, the ids to keep to, and \`{ yes: true }\` to remove what no task names; ${handedWords(args)}`,
+  });
+};
+
+/**
  * `strayRecords` over `over`: each harness that lists its records by folder asked for those under `folders` and the runtime's own, and the
  * journals read after, so a session started between the two is in doubt and never a stray.
  */
 const strayRecordsVerbOf = (over: Over) =>
   Effect.fn('Engine.strayRecords')(function* (folders: readonly string[], options?: { sessions?: readonly string[]; yes?: boolean }) {
-    const args = [...arguments];
+    const refused = strayAskRefusal([...arguments]);
+    if (refused) return yield* refused;
     const sessions = options?.sessions;
-    const taken = optionsTaken(options, ['sessions', 'yes']) && (sessions === undefined || listOf(sessions, (id) => id !== ''));
-    if (args.length > 2 || !listOf(folders, path.isAbsolute) || !taken)
-      return yield* refuse(
-        'BadArgument',
-        `takes the harness folders to look in, a list of absolute paths, empty for the runtime's own alone, and \`{ sessions }\`, the ids to keep to, and \`{ yes: true }\` to remove what no task names; ${handedWords(args)}`,
-      );
     const report: StrayReport = { removed: options?.yes === true, records: [], left: [] };
     const asked = { folders, only: sessions === undefined ? undefined : new Set(sessions), yes: report.removed };
     for (const [harness, runner] of Object.entries(over.runners)) {

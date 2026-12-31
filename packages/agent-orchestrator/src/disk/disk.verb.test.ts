@@ -604,7 +604,9 @@ test(
   async (t) => {
     planted();
     const warned: string[] = [];
-    const keeper = Logger.make(({ message }) => void warned.push((Array.isArray(message) ? message : [message]).join(' ')));
+    const keeper = Logger.make(({ message, logLevel }) => {
+      if (logLevel === 'Warn') warned.push((Array.isArray(message) ? message : [message]).join(' '));
+    });
     const kept: Array<string | undefined> = [];
     const clock = steeredClock();
     const loop = Effect.runFork(
@@ -659,7 +661,7 @@ test('a second sweep with nothing written walks no root of a run at rest, and re
     over(registryOf(), diskOnce(answers, memory).pipe(Effect.provide(clockAt(time)), Effect.provide(runDoorKeyspace(ROOT)))).then(
       (r) => r.value,
     );
-  await sweep();
+  for (const _found of ['a folder no row names met', 'and found']) await sweep();
   memory.tallies.clear();
   const first = await sweep();
   const listing = vi.spyOn(fs, 'readdirSync');

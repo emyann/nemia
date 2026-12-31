@@ -662,6 +662,18 @@ const REMOVE_RECORDS: readonly Walk[] = [
   },
 ];
 
+const STRAY_RECORDS: readonly Walk[] = [
+  {
+    name: 'an ask of the records no task names is refused a folder that is no absolute path, and finds none where none was left',
+    walk: async ({ engine }) => [
+      await asked(engine.strayRecords(['here'])),
+      await asked(engine.strayRecords([])),
+      await asked(engine.strayRecords([], { yes: true })),
+    ],
+    says: [{ refused: 'RecordsRefused' }, { removed: false, records: [], left: [] }, { removed: true, records: [], left: [] }],
+  },
+];
+
 /** A forget's report, as far as both sides say it: whether anything went, and the tasks it names. */
 const reported = (report: Awaited<ReturnType<typeof asked<{ forgotten: boolean; tasks: { taskId: string }[] }, unknown>>>) =>
   (report && 'tasks' in report ? { forgotten: report.forgotten, tasks: report.tasks.map((t) => t.taskId) } : report) satisfies unknown;
@@ -1037,6 +1049,7 @@ export const WALKS = {
   transcript: TRANSCRIPT,
   forget: FORGET,
   removeRecords: REMOVE_RECORDS,
+  strayRecords: STRAY_RECORDS,
   kept: KEPT,
   hold: HOLD,
   drain: DRAIN,
@@ -1073,7 +1086,6 @@ export const UNKEPT = [
   'up',
   'sweep',
   'removeBody',
-  'strayRecords',
   'compact',
 ] as const satisfies readonly Exclude<keyof EngineShape, Kept>[];
 

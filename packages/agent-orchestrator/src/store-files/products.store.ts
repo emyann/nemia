@@ -21,6 +21,7 @@ import {
   runLookedAt,
   runPutIfThere,
   runRests,
+  standsAt,
   runRow,
   runsToLookAt,
   runToList,
@@ -34,10 +35,14 @@ import {
   filesRead,
   listingDue,
   productWritten,
+  stepFileName,
   type FilesFrom,
+  type FilesMet,
+  type FileSeen,
   type ListingFacts,
   type ProductRow,
   type ProductState,
+  type StraySized,
 } from './index.ts';
 import { folderMethods, foldersFollowed, foldersForgotten, type FolderMethods } from './folders.store.ts';
 import {
@@ -49,6 +54,7 @@ import {
   type ProductPlace,
   type ProductsAsked,
 } from './product-list.store.ts';
+import { strayMethods, type StrayMethods } from './strays.store.ts';
 import { productRemovalAsked, productRemovalDue } from './product-removal.ts';
 import {
   BESIDE_STEP,
@@ -61,6 +67,7 @@ import {
   foldersThere,
   folderTop,
   keepBeside,
+  stepOfFolder,
 } from './paths.store.ts';
 
 /** The most rows one transaction writes, so none holds the thread for long. */
@@ -95,15 +102,26 @@ export type ProductOpened =
 /** The artifacts the closeout of a task told the runtime, by the task: none where it told none, or its journal does not read. */
 export type Told = (task: string) => Effect.Effect<readonly unknown[], Refusal>;
 
+/** What the door does of the folders of its runs and of the strays, each over tables of its own. */
+type BesideProducts = FolderMethods & StrayMethods;
+
 /** The Run door's products: which runs a listing may be due of, the listing of one, what its rows say, and one file opened. */
-export type ProductMethods = FolderMethods & {
+export type ProductMethods = BesideProducts & {
   /** The runs whose row moved since a listing last looked at them, those at work first. */
   readonly due: () => Effect.Effect<readonly string[], Refusal>;
   /**
-   * Follow the folders the run leaves behind, and list each files folder of it that is due, what each signed try's closeout named asked of
-   * `told`: whether anything was written.
+   * Follow the folders the run leaves behind, and list each files folder of it that is due, what each signed try's closeout named asked
+   * of `told`: whether anything was written.
    */
   readonly list: (id: RunId, told: Told) => Effect.Effect<boolean, Refusal>;
+  /**
+   * The rows of a run at rest whose files were listed made to agree with what a walk met in its files folders, each difference looked at
+   * again first: a kept file that is gone reads as lost, one that is back as kept. Answers the files met that no row names. Nothing is
+   * judged of a run that is not so, or that moved since `stamp`.
+   */
+  readonly agreed: (id: string, stamp: string, met: FilesMet) => Effect.Effect<readonly StraySized[], Refusal>;
+  /** Those of the runs `ids` a row says keep a file. */
+  readonly keepers: (ids: readonly string[]) => Effect.Effect<readonly string[], Refusal>;
   /** Where each files folder of a step of the run stands, and what its rows come to. */
   readonly standing: (id: RunId) => Effect.Effect<readonly FolderStands[], Refusal>;
   /** Whether the run keeps a file, one of a folder not listed yet counted as kept. */
@@ -770,6 +788,133 @@ const comparedAt = ({ held, inside }: Marking, id: string, step: string, files: 
     );
   });
 
+/** A folder of a run and one file of it, null for a folder with none, and whether a removal of either is marked. */
+type FiledRow = ProductRow & {
+  readonly step: string;
+  readonly version: number;
+  readonly folderGoing: number;
+  readonly path: string | null;
+  readonly going: number | null;
+};
+
+/** Every files folder of the run and each file in it. */
+const filedAt = (tx: RowReads, id: string, created: number) =>
+  tx.rows.all<FiledRow>(
+    `SELECT f.step, f.version, f.removing IS NOT NULL AS folderGoing, p.path, p.removing AS going, p.state, p.size, p.written_ms AS writtenMs
+     FROM product_folders AS f LEFT JOIN products AS p ON p.folder = f.id WHERE f.run = ? AND f.run_created = ?`,
+    [id, created],
+  );
+
+/** Whether a row says of its file what a walk met of it, or says it gone where the walk met nothing. */
+const saysSo = ({ state, size, writtenMs }: ProductRow, met: FileSeen | undefined) =>
+  met === undefined ? state !== 'kept' : state === 'kept' && size === met.size && writtenMs === met.writtenMs;
+
+/** A file whose row differs from what a walk met. */
+type Differs = { readonly step: string; readonly path: string; readonly row: ProductRow };
+
+/** What the rows of the files `differ` are made to say, each file looked at on the disk again, as `productWritten` judges it. */
+const agreeing = (home: string, id: string, differ: readonly Differs[]) =>
+  Effect.gen(function* () {
+    const changes: Change[] = [];
+    for (const step of new Set(differ.map((one) => one.step))) {
+      const inIt = differ.filter((one) => one.step === step);
+      const now = yield* read(() =>
+        filesNow(
+          home,
+          id,
+          step,
+          inIt.map((one) => one.path),
+        ),
+      );
+      for (const { path, row } of inIt) {
+        const write = productWritten(row, { file: now.get(path) ?? null, named: true, removing: false });
+        if (write.kind === 'put') changes.push({ step, path, ...write.row });
+      }
+    }
+    return changes;
+  });
+
+/**
+ * The rows of the files `differ` of the run written as the disk says, at most `ROWS_A_WRITE` a transaction, each while the run and its
+ * folders are as they were read or as the one before left them. It stops where another write came between: the next walk judges afresh.
+ */
+const differsWritten = (
+  home: string,
+  { inside }: Marking,
+  id: string,
+  run: RunToList,
+  rows: readonly FiledRow[],
+  differ: readonly Differs[],
+) =>
+  Effect.gen(function* () {
+    const versions = new Map(rows.map((row) => [row.step, row.version]));
+    let revision = run.revision;
+    for (let from = 0; from < differ.length; from += ROWS_A_WRITE) {
+      const changes = yield* agreeing(home, id, differ.slice(from, from + ROWS_A_WRITE));
+      if (changes.length === 0) continue;
+      const steps = [...new Set(changes.map((one) => one.step))];
+      const wrote = yield* inside((tx) =>
+        Effect.gen(function* () {
+          const { same, unmoved } = yield* stillAt(tx, id, { ...run, revision });
+          const folders = yield* foldersAt(tx, id, run.created);
+          if (!same || !unmoved || folders.some((folder) => versions.get(folder.step) !== folder.version)) return undefined;
+          yield* changesWritten(tx, id, run, changes);
+          for (const step of steps)
+            yield* tx.rows.run('UPDATE product_folders SET version = version + 1 WHERE run = ? AND run_created = ? AND step = ?', [
+              id,
+              run.created,
+              step,
+            ]);
+          yield* runPutIfThere(tx, id, 'products');
+          yield* runLookedAt(tx, id);
+          return (yield* runRow(tx, id))?.revision;
+        }),
+      );
+      if (wrote === undefined) return;
+      revision = wrote;
+      for (const step of steps) versions.set(step, (versions.get(step) ?? 0) + 1);
+    }
+  });
+
+/** What a walk met in the files folders of the run against its rows (`ProductMethods.agreed`). */
+const agreedAt = (home: string, marking: Marking, ks: Keyspace, id: string, stamp: string, met: FilesMet) =>
+  Effect.gen(function* () {
+    const run = yield* runToList(ks, id);
+    if (run === undefined || run.removed === 1 || run.revision > run.seen) return [];
+    if (!(yield* runRests(ks, id)) || !(yield* standsAt(ks, id, stamp))) return [];
+    const rows = yield* filedAt(ks, id, run.created);
+    const going = new Set(rows.filter((row) => row.folderGoing === 1).map((row) => row.step));
+    const files = new Map([...met].map(([folder, inIt]) => [stepOfFolder(folder), { folder, inIt }]));
+    const named = new Map<string, Set<string | null>>();
+    for (const { step, path } of rows) named.set(step, (named.get(step) ?? new Set()).add(path));
+    const differ = rows.flatMap((row) =>
+      row.path === null || row.going === 1 || going.has(row.step) || saysSo(row, files.get(row.step)?.inIt.get(row.path))
+        ? []
+        : [{ step: row.step, path: row.path, row } satisfies Differs],
+    );
+    yield* differsWritten(home, marking, id, run, rows, differ);
+    return [...files]
+      .filter(([step]) => !going.has(step))
+      .flatMap(([step, { folder, inIt }]) =>
+        [...inIt].flatMap(([path, { size }]) =>
+          named.get(step)?.has(path) === true
+            ? []
+            : [{ kind: 'step-file', name: stepFileName(id, folder, path), size } satisfies StraySized],
+        ),
+      );
+  });
+
+/** Those of the runs `ids` a row says keep a file. */
+const keepersOf = (ks: RowReads, ids: readonly string[]) =>
+  Effect.map(
+    ks.rows.all<{ readonly run: string }>(
+      `SELECT DISTINCT f.run FROM json_each(?) AS n CROSS JOIN product_folders AS f ON f.run = n.value
+       WHERE EXISTS (SELECT 1 FROM products AS p WHERE p.folder = f.id AND p.state = 'kept')`,
+      [JSON.stringify(ids)],
+    ),
+    (rows) => rows.map((row) => row.run),
+  );
+
 /** The runs a pass of the sweep looks at: those whose row moved, and those of a removal not finished. */
 const runsDue = (ks: RowReads) =>
   Effect.gen(function* () {
@@ -792,6 +937,9 @@ export const productMethods = (home: string, marking: Marking) => {
     Effect.flatMap(marking.held, (ks) => (ks === undefined ? Effect.succeed(none) : ask(ks)));
   const methods: ProductMethods = {
     ...folderMethods(home, marking),
+    ...strayMethods(home, marking),
+    agreed: (id, stamp, met) => from<readonly StraySized[], Refusal>((ks) => agreedAt(home, marking, ks, id, stamp, met), []),
+    keepers: (ids) => from<readonly string[], never>((ks) => (ids.length === 0 ? Effect.succeed([]) : keepersOf(ks, ids)), []),
     due: () => from<readonly string[], never>(runsDue, []),
     list: (id, told) => listed(home, marking, id, told),
     standing: (id) => from<readonly FolderStands[], never>((ks) => standingAt(home, ks, id), []),

@@ -135,6 +135,7 @@ function SettingBody({ read, setting, edit }: { read: FactorySettings; setting: 
           type={setting.type}
           label={setting.name}
           value={draft}
+          description="Never a secret."
           long={isLong(current)}
           onChange={edit.change}
           error={outcome?.kind === 'refused' ? outcome.message : undefined}

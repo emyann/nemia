@@ -62,6 +62,7 @@ test('only the reads of a run named alone are judged in that run’s factory, an
   assert.deepEqual([...new Set(named.map(({ method }) => method))], ['GET']);
   assert.equal(grantRequestOf('runs.get', { namespace: 'acme', name: 'r-1' }, {}, 'other')?.request.factory, 'acme');
   assert.equal(grantRequestOf('factories.get', { name: 'acme' }, {}, 'other')?.request.factory, 'acme');
+  assert.equal(runNamedAlone('products.getAll', { name: 'r-1.7.0123456789abcdef' }), 'r-1', 'a product names its run');
 });
 
 test('a refusal offers a RoleBinding to a caller one can hold, and to a shared program where it does not serve what does hold it', () => {

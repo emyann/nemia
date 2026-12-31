@@ -64,9 +64,8 @@ const folder = (steps: Record<string, string>, extra: Record<string, string> = {
   return dir;
 };
 
-/** `nemia start` over a fresh repository, the steps working in its checkout unless `isolate`, each then in a worktree of its own. */
-const started = async (dir: string, isolate = false) =>
-  await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir, isolate }));
+/** `nemia start` over a fresh repository, its steps working in worktrees of its own. */
+const started = async (dir: string) => await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir }));
 
 /**
  * An engine board a test settles by hand, which writes down each call made of it — its verb and the task it names — in order (`calls`).
@@ -158,8 +157,8 @@ row(FILED, 'a fresh step is filed with no look first; the step after it waits, u
   assert.deepEqual(p.calls, ['file R-implement']);
   assert.deepEqual(
     p.counted,
-    { journals: 0, act: 6 },
-    'the hand-off, the cut of its workspace, the events told, its filing, the write and the asks',
+    { journals: 0, act: 7 },
+    'the hand-off, the cut of its workspace, its worktree read against its lockfile, the events told, its filing, the write and the asks',
   );
 
   const again = await pass(b, run.id);
@@ -176,7 +175,11 @@ row(FILED, "a signed step's check is looked for, then filed; once it passes, the
   const checking = await pass(b, run.id);
   assert.deepEqual(checking.advanced.checked, ['implement']);
   assert.deepEqual(checking.calls, ['view R-implement', 'view R-implement-check', 'view R-implement-check', 'file R-implement-check']);
-  assert.deepEqual(checking.counted, { journals: 3, act: 5 }, 'the hand-off, the events told, the filing, the write and the asks');
+  assert.deepEqual(
+    checking.counted,
+    { journals: 3, act: 6 },
+    'the hand-off, its worktree read against its lockfile, the events told, the filing, the write and the asks',
+  );
 
   b.settle(`${run.id}-implement-check`, 'succeeded', undefined, 0);
   const ready = await pass(b, run.id);
@@ -186,7 +189,7 @@ row(FILED, "a signed step's check is looked for, then filed; once it passes, the
     ['view R-implement', 'view R-implement-check', 'output R-implement-check stdout', 'output R-implement-check stderr', 'file R-review'],
     "the check's streams are read once each, for what the step after it is told the check said, its verdict off the view the pass read",
   );
-  assert.deepEqual(ready.counted, { journals: 4, act: 6 }, "the two views, and the check's two streams");
+  assert.deepEqual(ready.counted, { journals: 4, act: 7 }, "the two views, and the check's two streams");
 });
 
 row(FILED, 'a try its check refused is looked for, then filed, under its own id', async () => {
@@ -208,7 +211,7 @@ row(FILED, 'a try its check refused is looked for, then filed, under its own id'
     'output R-implement-check stderr',
     'file R-implement-try2',
   ]);
-  assert.deepEqual(tried.counted, { journals: 6, act: 5 }, 'the check it refused read for its brief');
+  assert.deepEqual(tried.counted, { journals: 6, act: 6 }, 'the check it refused read for its brief');
 });
 
 row(FILED, 'a round the looping step asked for is looked for, then filed, under its target’s next try', async () => {
@@ -233,7 +236,7 @@ row(FILED, 'a round the looping step asked for is looked for, then filed, under 
     'view R-implement-try2',
     'file R-implement-try2',
   ]);
-  assert.deepEqual(looped.counted, { journals: 4, act: 5 });
+  assert.deepEqual(looped.counted, { journals: 4, act: 6 });
 });
 
 row(FILED, 'a try and a round due on one pass: the try is filed first, then the round, each looked for before', async () => {
@@ -246,7 +249,6 @@ row(FILED, 'a try and a round due on one pass: the try is filed first, then the 
       },
       { 'review.schema.json': JSON.stringify(LOOPING) },
     ),
-    true,
   );
   const b = board();
   await pass(b, run.id);
@@ -297,7 +299,7 @@ row(FILED, "a cancelled run's task in flight is stopped by the pass, and nothing
 });
 
 row(FILED, 'a step that follows one is filed on the pass that reads the first signed off, and no sooner', async () => {
-  const run = await started(folder({ implement: '', ship: 'after: implement\ngate: true' }), true);
+  const run = await started(folder({ implement: '', ship: 'after: implement\ngate: true' }));
   const b = board();
   await pass(b, run.id);
   fs.writeFileSync(path.join(runRecord(ROOT, run.id).steps.implement.workspace!, 'flag.ts'), 'export const flag = true;\n');
@@ -313,7 +315,7 @@ describe(
 );
 
 test("each question a pass asks its place is one call of its place phase, and each git process the place starts for it is counted once there, no other process started: the standing, the checkout's follow, a worktree's make, a hand-off", async (t) => {
-  const run = await started(folder({ implement: '', ship: 'after: implement\ngate: true' }), true);
+  const run = await started(folder({ implement: '', ship: 'after: implement\ngate: true' }));
   const b = board();
   const bin = fs.mkdtempSync(path.join(ROOT, 'bin-'));
   const ran = path.join(bin, 'ran');

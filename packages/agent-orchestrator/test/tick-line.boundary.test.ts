@@ -51,7 +51,7 @@ test('`nemia tick` prints `awaiting approval` for a run at its gate and `blocked
   const stopped = async (gates: string[], phase: EnginePhase, closeout?: unknown) => {
     const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
     stand().world.repository(repo, {});
-    const run = await runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: planned(), isolate: false, gates }));
+    const run = await runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: planned(), gates }));
     await runWith(e, advanceRun(runRecord(ROOT, run.id)));
     b.settle(`${run.id}-plan`, phase, closeout === undefined ? {} : { closeout });
     return run.id;

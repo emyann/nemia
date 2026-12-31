@@ -1,11 +1,11 @@
 /**
  * The ways steps do not form a workflow, as `validate` reads them together — and as `parseFolder` reads a folder's text into them, for
  * the rules that need a step's file (a schema beside it, a key read on its own). One table of structure rules, a row each, then the
- * focused cases of `orderSteps`, `terminalSteps`, `fansOut` and `loopSpan`.
+ * focused cases of `orderSteps`, `terminalSteps` and `loopSpan`.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { fansOut, isFolderTeam, loopSpan, orderSteps, terminalSteps, validate } from './validate.ts';
+import { isFolderTeam, loopSpan, orderSteps, terminalSteps, validate } from './validate.ts';
 import { parseWorkflow } from './step-file.ts';
 import { parseFolder } from '../folder/folder.ts';
 import { sessionContext } from '../keys/index.ts';
@@ -558,15 +558,12 @@ test("`orderSteps`: every step after each step its `after` names, and otherwise 
   );
 });
 
-test('`terminalSteps` are where the work ends up, and `fansOut` says whether a workflow has more than one line', () => {
+test('`terminalSteps` are where the work ends up', () => {
   const line = [step('a'), step('b', ['a']), step('c', ['b'])];
   assert.deepEqual(
     terminalSteps(line).map((s) => s.name),
     ['c'],
   );
-  assert.equal(fansOut(line), false, 'a chain does not fan out');
-  assert.equal(fansOut([...line, step('d', ['a'])]), true, 'two follow a');
-  assert.equal(fansOut([step('a'), step('b')]), true, 'two roots');
   const fan = [step('split'), step('a', ['split']), step('b', ['split']), step('integrate', ['a', 'b'])];
   assert.deepEqual(
     terminalSteps(fan).map((s) => s.name),

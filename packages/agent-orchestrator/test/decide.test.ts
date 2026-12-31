@@ -32,6 +32,7 @@ import type { EnginePhase } from '../src/views/views-words.ts';
 import { scratch } from 'test-kit/scratch';
 import { decidedOn, decisionOf, decisionOn, offeredBy } from './screens.ts';
 import { names } from './assessed.ts';
+import { leftInCheckout } from './in-place.ts';
 import { placeOver, unreadBy } from './place-over.ts';
 import { staged, story } from './story.ts';
 import {
@@ -394,7 +395,7 @@ describe('a run waiting on you, read and landed: its screens, and what approving
   s.test(
     "a measured cost on both reads: the decision's beside what each step used, with the api and tool time, and the run's; `nemia get runs` beside each step's word and on the run's line — and a run nobody measured says no dollar",
     async () => {
-      const run = await started({ brief: 'add sub', repo: aRepo(), workflowDir: folder(), isolate: false });
+      const run = await started({ brief: 'add sub', repo: aRepo(), workflowDir: folder() });
       await tick(run.id);
       settle(`${run.id}-implement`, 'succeeded', { closeout: SIGNED, usage: { ...USAGE, costUsd: 3.012, apiMs: 486_000, toolMs: 2_400 } });
       await tick(run.id);
@@ -581,17 +582,16 @@ describe('a run waiting on you, read and landed: its screens, and what approving
     },
   );
   s.test(
-    'a run that worked on the base branch itself says so, and still says what is to be decided: the screen that used to return before it',
+    'a run stored as one that worked on the base branch itself says so, and still says what is to be decided: the screen that used to return before it',
     async () => {
-      const run = await stage.runPlaced(
-        startRun({ brief: 'add sub, directly', repo: aRepo(), workflowDir: folder(), isolate: false, gates: ['review'] }),
-      );
+      const run = await stage.runPlaced(startRun({ brief: 'add sub, directly', repo: aRepo(), workflowDir: folder(), gates: ['review'] }));
       await tick(run.id);
       settle(`${run.id}-implement`, 'succeeded', { closeout: SIGNED });
       await tick(run.id);
       settle(`${run.id}-implement-check`, 'succeeded', { exitCode: 0 });
       await tick(run.id);
       settle(`${run.id}-review`, 'succeeded', { closeout: SIGNED });
+      await leftInCheckout(ROOT, run.id, stage.runPlaced);
 
       const { d, decided } = await decidable(run.id);
       assert.deepEqual(d.awaiting, { branches: ['main'], direct: true }, 'it worked directly on main: nothing to merge');
@@ -610,7 +610,7 @@ describe('a step retried, answered, over its budget and nudged: what `nemia deci
   const s = story(test);
   let id = '';
   s.test('a blocked step is told the nemia retry --message that answers it, and nothing is answered yet', async () => {
-    id = (await started({ brief: 'add sub', repo: aRepo(), workflowDir: folder(), isolate: false })).id;
+    id = (await started({ brief: 'add sub', repo: aRepo(), workflowDir: folder() })).id;
     await tick(id);
     settle(`${id}-implement`, 'succeeded', { closeout: blocked('Rename --flag, or keep it?') });
     await tick(id);
@@ -691,7 +691,7 @@ describe('a step retried, answered, over its budget and nudged: what `nemia deci
         ['unsigned', 'succeeded', (a: Awaiting) => a.unsigned],
       ] as const;
       for (const [own, phase, banner] of cases) {
-        const run = await started({ brief: `add sub, ${own}`, repo: aRepo(), workflowDir: budgeted(), isolate: false });
+        const run = await started({ brief: `add sub, ${own}`, repo: aRepo(), workflowDir: budgeted() });
         await tick(run.id);
         settle(`${run.id}-implement`, phase, { usage: { costUsd: 3.4 } });
         const { d, decided, read } = await decidable(run.id);
@@ -707,7 +707,7 @@ describe('a step retried, answered, over its budget and nudged: what `nemia deci
   s.test(
     "UNSIGNED after the run's own nudge: the decision and `nemia get runs` say the run nudged it to sign off once, and that it ended unsigned again — the nudge spent, the step yours",
     async () => {
-      const run = await started({ brief: 'add sub, unsigned', repo: aRepo(), workflowDir: folder(), isolate: false });
+      const run = await started({ brief: 'add sub, unsigned', repo: aRepo(), workflowDir: folder() });
       await tick(run.id);
       settle(`${run.id}-implement`, 'succeeded', { closedOut: false });
       assert.deepEqual(

@@ -6,6 +6,7 @@
  */
 import { CLI, type Args, type CommandWords, type Flag } from './command.ts';
 import { answerSpec, RUN_NAMED } from './commands-flags.ts';
+import { DOWNLOAD_WORDS } from './commands-general-download.ts';
 import { WATCH_WORDS } from './commands-reads-watch.ts';
 
 /** A read's refusal of a word or a flag it does not take: `nemia record takes one run's id, and --include: not --x.` */
@@ -204,4 +205,10 @@ export const CHECK_OUTPUT_WORDS = {
 export { WATCH_WORDS };
 
 /** The group's words, in the order the help lists them. */
-export const READ_WORDS = [RECORD_WORDS, STEP_WORDS, CHECK_OUTPUT_WORDS, WATCH_WORDS] as const satisfies readonly CommandWords[];
+export const READ_WORDS = [
+  RECORD_WORDS,
+  STEP_WORDS,
+  CHECK_OUTPUT_WORDS,
+  DOWNLOAD_WORDS,
+  WATCH_WORDS,
+] as const satisfies readonly CommandWords[];

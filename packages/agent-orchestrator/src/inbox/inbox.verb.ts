@@ -88,7 +88,6 @@ export type InboxStart = {
   after?: readonly string[];
   /** The runs it is handed as context (`nemia start --from`), after the card's own `from:`; a run both name is handed once. */
   context?: readonly string[];
-  isolate?: boolean;
   inputs?: readonly string[];
   /** The inbox cards to hand the run (`nemia start --card`), by name, beside this one. */
   cards?: readonly string[];
@@ -296,7 +295,6 @@ export const startFromInbox = Effect.fn('startFromInbox')(function* (opts: Inbox
     repo,
     repoNamed: false,
     workflowDir,
-    isolate: opts.isolate,
     after: opts.after,
     ...(context.length ? { context } : {}),
     inputs: opts.inputs,

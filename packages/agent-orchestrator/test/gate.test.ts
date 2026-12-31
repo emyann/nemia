@@ -135,11 +135,9 @@ const asksOf = (id: string, dir = '') =>
 /** The record as the tick wrote it, unread by `runRecord`. */
 const recordOf = (id: string) => runText(ROOT, id) ?? '';
 
-/** `nemia start --gate plan` on `plan → implement → review`, the steps in the checkout, run until plan has signed off and waits there. */
+/** `nemia start --gate plan` on `plan → implement → review`, run until plan has signed off and waits there. */
 const atItsGate = async (keys: Parameters<typeof planned>[0] = {}) => {
-  const run = await runPlaced(
-    startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: planned(keys), isolate: false, gates: ['plan'] }),
-  );
+  const run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: planned(keys), gates: ['plan'] }));
   const b = stage.board();
   await tick(b.e, run.id);
   b.settle(`${run.id}-plan`, 'succeeded', SIGNED);
@@ -159,7 +157,7 @@ const runsWritten = () => runIds(ROOT).length;
 
 /** `nemia start --gate plan` on `plan → implement → review`, run until plan has signed off and waits at its gate (or as `phase` says). */
 const heldAtGate = async (phase: EnginePhase = 'succeeded') => {
-  const run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: planned(), isolate: false, gates: ['plan'] }));
+  const run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: planned(), gates: ['plan'] }));
   const b = stage.board();
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
   b.settle(`${run.id}-plan`, phase, phase === 'succeeded' ? SIGNED : undefined);
@@ -181,11 +179,11 @@ describe('a gated run, from `nemia start --gate` to its approval', () => {
     "start freezes `gates` on the record, and a step's own `gate: true` with its workflow; a run given none has no `gates`",
     async () => {
       const gated = await runPlaced(
-        startRun({ brief: 'plan the flag', repo, workflowDir: planned({ review: 'gate: true' }), isolate: false, gates: ['plan'] }),
+        startRun({ brief: 'plan the flag', repo, workflowDir: planned({ review: 'gate: true' }), gates: ['plan'] }),
       );
       assert.deepEqual(runRecord(ROOT, gated.id).gates, ['plan']);
       assert.equal(stepsOfRecord(ROOT, gated.id).find((w) => w.name === 'review')?.gate, true);
-      const bare = await runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: planned(), isolate: false }));
+      const bare = await runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: planned() }));
       assert.equal(Object.hasOwn(JSON.parse(recordOf(bare.id)), 'gates'), false);
     },
   );
@@ -199,7 +197,6 @@ describe('a gated run, from `nemia start --gate` to its approval', () => {
         planned({ review: 'gate: true' }),
         '--repo',
         repo,
-        '--no-worktree',
         '--gate',
         'plan',
         '--gate=implement',
@@ -323,7 +320,7 @@ describe("a gate's step proposes the caps of the steps after it, and its approva
   const s = story(test);
   let id = '';
   s.test('plan signs off proposing implement $7 and review $3, and waits at its gate', async () => {
-    const run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: budgeted(), isolate: false }));
+    const run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: budgeted() }));
     id = run.id;
     await tick(b.e, id);
     b.settle(`${id}-plan`, 'succeeded', proposing(['implement', 7], ['review', 3]));
@@ -386,7 +383,7 @@ describe("a cap proposed above a step's own budget is said at the gate and when 
   const s = story(test);
   let id = '';
   s.test("plan proposes implement $60 against its `budget: 40`: the decision says it is above the workflow's", async () => {
-    const run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: budgeted(), isolate: false }));
+    const run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: budgeted() }));
     id = run.id;
     await tick(b.e, id);
     b.settle(`${id}-plan`, 'succeeded', proposing(['implement', 60]));
@@ -412,7 +409,7 @@ describe("a gate whose caps pass the run's cost line says so in the decision; on
   });
   const s = story(test);
   const atTheGate = async (costLine: number) => {
-    const run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: budgeted(), isolate: false }));
+    const run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: budgeted() }));
     plantRun(ROOT, run.id, JSON.stringify({ ...JSON.parse(runText(ROOT, run.id) ?? ''), costLine }));
     await tick(b.e, run.id);
     b.settle(`${run.id}-plan`, 'succeeded', proposing(['implement', 60]));
@@ -526,7 +523,6 @@ describe('a gated step with `check:` is checked before it is held', () => {
         brief: 'plan the flag',
         repo: aRepo(),
         workflowDir: planned({ plan: 'check: test -f PLAN.md\ngate: true' }),
-        isolate: false,
       }),
     );
     b = stage.board();
@@ -584,7 +580,7 @@ describe('a parent whose last step waits at its gate has not landed, though a pe
     stage.place().world.commit(repo, 'merge the parent');
   });
   s.test('REFUSED: merged, and at its gate, it has not succeeded; a run `--after` it files nothing, pass after pass', async () => {
-    child = (await runPlaced(startRun({ brief: 'the child', repo, workflowDir: planned(), isolate: false, after: [parent] }))).id;
+    child = (await runPlaced(startRun({ brief: 'the child', repo, workflowDir: planned(), after: [parent] }))).id;
     assert.equal(await runWith(b.e, releasedNow(parent)), false);
     for (let pass = 1; pass <= 2; pass++) assert.deepEqual((await tick(b.e, child)).filed, [], `pass ${pass}`);
   });
@@ -630,7 +626,7 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
   let b!: import('./story.ts').Board;
   beforeAll(async () => {
     const t = teardowns();
-    run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: planned(), isolate: false, gates: ['plan'] }));
+    run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: planned(), gates: ['plan'] }));
     id = run.id;
     b = stage.board();
     return t.end;
@@ -708,14 +704,12 @@ describe("an inbox card's `gate:` is frozen on the run it starts", () => {
   };
   s.test("beside a start's --gate, a step both name once", async () => {
     card('plan-the-flag-a1b2', 'plan');
-    const { run } = await runPlaced(
-      startFromInbox({ name: 'plan-the-flag-a1b2', callerRepo: repo, isolate: false, gates: ['review', 'plan'] }),
-    );
+    const { run } = await runPlaced(startFromInbox({ name: 'plan-the-flag-a1b2', callerRepo: repo, gates: ['review', 'plan'] }));
     assert.deepEqual(runRecord(ROOT, run.id).gates, ['review', 'plan']);
   });
   s.test('alone', async () => {
     card('plan-the-flag-c3d4', 'implement');
-    const { run } = await runPlaced(startFromInbox({ name: 'plan-the-flag-c3d4', callerRepo: repo, isolate: false }));
+    const { run } = await runPlaced(startFromInbox({ name: 'plan-the-flag-c3d4', callerRepo: repo }));
     assert.deepEqual(runRecord(ROOT, run.id).gates, ['implement']);
   });
 });
@@ -725,17 +719,14 @@ describe('`--gate` and a card’s `gate:`, REFUSED before a run is written', () 
   beforeAll(() => {
     repo = aRepo();
   });
-  const starting = (...gates: string[]) =>
-    runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: planned(), isolate: false, gates }));
-  const typed = (...flags: string[]) =>
-    stage.main(['start', 'plan the flag', '--workflows', planned(), '--repo', repo, '--no-worktree', ...flags]);
+  const starting = (...gates: string[]) => runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: planned(), gates }));
+  const typed = (...flags: string[]) => stage.main(['start', 'plan the flag', '--workflows', planned(), '--repo', repo, ...flags]);
   const card = (name: string, gate: string) => {
     fs.mkdirSync(inboxDir(ROOT), { recursive: true });
     fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
     return name;
   };
-  const fromCard = (name: string, gates?: string[]) =>
-    runPlaced(startFromInbox({ name, callerRepo: repo, isolate: false, ...(gates ? { gates } : {}) }));
+  const fromCard = (name: string, gates?: string[]) => runPlaced(startFromInbox({ name, callerRepo: repo, ...(gates ? { gates } : {}) }));
   for (const [row, refusing, tag, reason, field] of [
     [
       'a --gate naming a step the workflow does not have, naming its steps',
@@ -746,7 +737,7 @@ describe('`--gate` and a card’s `gate:`, REFUSED before a run is written', () 
     ],
     ['a --gate given twice', () => starting('plan', 'plan'), 'Invalid', 'FieldValueInvalid', 'payload.gates'],
     ['the CLI: --gate with no step', () => typed('--gate'), 'Invalid', 'FieldValueInvalid'],
-    ['the CLI: --gate followed by a flag', () => typed('--gate', '--no-worktree'), 'Invalid', 'FieldValueInvalid'],
+    ['the CLI: --gate followed by a flag', () => typed('--gate', '--factory'), 'Invalid', 'FieldValueInvalid'],
     ['the CLI: --gate naming no step', () => typed('--gate', 'reveiw'), 'Invalid', 'FieldValueInvalid', 'payload.gates'],
     [
       "a card's `gate:` naming no step, in the card's words",

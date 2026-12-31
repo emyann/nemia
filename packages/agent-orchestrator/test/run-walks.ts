@@ -14,7 +14,7 @@
  */
 import { Effect } from 'effect';
 import type { DoorWalk } from './door-walks.ts';
-import { act, done, settled } from './door-walks.ts';
+import { act, acted, done, settled } from './door-walks.ts';
 import type { RunDoorShape } from '../src/runs/runs.store.ts';
 import { RunId } from '../src/record/record.model.ts';
 import type { PersonRequest, Run } from '../src/record/record.ts';
@@ -30,6 +30,9 @@ const at = '2026-09-30T09:00:00.000Z';
 /** Who acted, as the api hands each write its caller's actor: the person on a token, and an agent's session. */
 const ON_LAPTOP: Actor = { kind: 'user', user: 'owner', token: 'laptop' };
 const REVIEWER: Actor = { kind: 'agent', agent: 'reviewer', run: 'r-1', step: 'review' };
+/** The name of a product no row is of, and what a state no file is in sums to. */
+const NO_PRODUCT = 'w-products-never.1.0000000000000000';
+const NO_FILES = { files: 0, bytes: 0 };
 const idOf = (id: string) => RunId.read(id) satisfies RunId;
 
 /** A repository run's record as the tick writes one today, naming no frozen steps: the tests that read steps keep them themselves. */
@@ -903,6 +906,30 @@ const RUNS: Record<string, Walk[]> = {
           door.products.opened({ id: idOf('w-products-never'), step: 'make', path: 'a', told: () => Effect.succeed([]), listed: true }),
         ),
       says: { said: 'absent', bytes: null, from: 'rows' },
+    },
+  ],
+  'products.paged': [
+    {
+      name: 'a factory with no file has an empty page',
+      walk: ({ door }) => act(door.products.paged({ factory: 'w-never', selected: {} }, null, 10)),
+      says: [],
+    },
+  ],
+  'products.summed': [
+    {
+      name: 'a factory with no file sums to nothing in every state',
+      walk: ({ door }) => settled(door.products.summed({ factory: 'w-never', selected: {} }, null)),
+      says: { totals: { kept: NO_FILES, removed: NO_FILES, lost: NO_FILES }, remaining: 0 },
+    },
+  ],
+  'products.called': [
+    { name: 'a name no file has is not known', walk: ({ door }) => act(door.products.called(NO_PRODUCT)), says: undefined },
+  ],
+  'products.remove': [
+    {
+      name: 'a name no file has is refused as not found',
+      walk: ({ door }) => acted(door.products.remove(NO_PRODUCT)),
+      says: { refused: 'NotFound' },
     },
   ],
   'products.compared': [

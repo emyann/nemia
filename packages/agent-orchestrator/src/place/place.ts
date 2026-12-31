@@ -378,7 +378,7 @@ export type PlaceAnswers = {
  */
 export type PlaceRequests = {
   readonly root: { readonly dir: string };
-  readonly open: { readonly root: string; readonly isolate: boolean };
+  readonly open: { readonly root: string };
   readonly follow: { readonly repo: string };
   readonly locate: { readonly repo: string; readonly ref: string | null };
   readonly fetch: { readonly repo: string };
@@ -392,8 +392,8 @@ export type PlaceRequests = {
     readonly given?: { readonly from: string; readonly to: string };
     readonly again?: true;
   };
-  readonly beside: { readonly workspace: string; readonly run: string | null };
-  readonly handoff: { readonly workspace: string; readonly step: string; readonly why: string; readonly run: string | null };
+  readonly beside: { readonly workspace: string; readonly run: string };
+  readonly handoff: { readonly workspace: string; readonly step: string; readonly why: string; readonly run: string };
   readonly read: {
     readonly repo: string;
     readonly at: readonly string[];

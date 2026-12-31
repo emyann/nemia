@@ -17,7 +17,8 @@ import { nowLines, pauseLines, timeoutLines } from '../src/commands/runs/pause.t
 import { inputsOf, modelsOf, planCardOf } from '../src/commands/runs/start.ts';
 import { startedLines } from '../src/commands/runs/started.ts';
 import { forgottenLine } from '../src/commands/runs/forgotten.ts';
-import { FILE_LIMIT, type RunRemoved, type RunStarted } from 'objects';
+import { heldLines } from '../src/objects/deleted-factory.ts';
+import { FILE_LIMIT, type FactoryDeletion, type RunRemoved, type RunStarted } from 'objects';
 
 /** `act` refused, exit 2. */
 const refused = (act: () => unknown) =>
@@ -493,6 +494,60 @@ test('nemia start prints the run it started, worded off the answer, line for lin
 /** What the engine forgot of a run's tasks: none. */
 const NO_TASKS = { forgotten: [], waiting: [], why: [], refused: [], refusedWhy: [], left: [], journalBytes: 0, feedLines: 0 };
 
+/** What became of a run's files and transcripts where nothing is left of either. */
+const NOTHING_KEPT = {
+  products: { fate: 'delete', files: 0, bytes: 0 },
+  transcripts: { removed: 0, bytes: 0, left: [] },
+} satisfies Pick<RunRemoved, 'products' | 'transcripts'>;
+
+/** The end of a line of a run whose worktrees, files and branches left nothing to say. */
+const BARE = 'forgotten: no worktrees; no branches left';
+
+test('nemia delete runs says the files it kept and how to list them, and each transcript it left with its path and why', () => {
+  const line = (id: string, more: Partial<RunRemoved>) => forgottenLine({ id, removed: true, engine: null, ...NOTHING_KEPT, ...more });
+  assert.equal(line('r-1', {}), `r-1  ${BARE}`);
+  assert.equal(
+    line('r-1', { products: { fate: 'keep', files: 2, bytes: 2048 } }),
+    `r-1  ${BARE}; kept 2 files its steps produced (2.0 KB): nemia get products -A --field-selector spec.run=r-1`,
+  );
+  const left = line('r-1', {
+    transcripts: {
+      removed: 1,
+      bytes: 10,
+      left: [
+        { path: '~/.claude/projects/x/s.jsonl', reason: 'UsersOwn' },
+        { path: '/w/engine/t.jsonl', reason: 'Named', tasks: ['r-2-make'] },
+      ],
+    },
+  });
+  for (const word of ['left 2 transcripts', '~/.claude/projects/x/s.jsonl', '/w/engine/t.jsonl', 'r-2-make'])
+    assert.ok(left.includes(word), word);
+});
+
+test('nemia delete runs says that a session still ending may leave a transcript in the own folder, and nothing of one where none is', () => {
+  const ending = { removed: 0, bytes: 0, left: [], waiting: 1 };
+  const line = forgottenLine({ id: 'r-1', removed: true, engine: null, ...NOTHING_KEPT, transcripts: ending });
+  assert.match(line, /your own folder/);
+});
+
+test('nemia delete factories says what holds the delete: each run it waits on, and why the last pass stopped', () => {
+  const deletion = {
+    name: 'mill',
+    state: 'removing',
+    products: 'keep',
+    cancelRuns: false,
+    askedAt: '2026-12-31T10:00:00.000Z',
+    runs: { removed: 1, left: 0 },
+    kept: { files: 0, bytes: 0 },
+    transcripts: { left: 0, folders: [] },
+    waiting: [],
+  } satisfies FactoryDeletion;
+  assert.deepEqual(heldLines(deletion), []);
+  const [waits, stopped] = heldLines({ ...deletion, waiting: [{ run: 'r-1', why: 'r-2 waits on it' }], message: 'EACCES: one.png' });
+  assert.match(waits, /r-1.*r-2 waits on it/);
+  assert.match(stopped, /EACCES: one\.png/);
+});
+
 test('nemia delete runs prints the run it forgot in one line, worded off the answer, as it printed the api’s line', () => {
   const rows: [string, RunRemoved, string][] = [
     [
@@ -500,6 +555,7 @@ test('nemia delete runs prints the run it forgot in one line, worded off the ans
       {
         id: 'r-1',
         removed: true,
+        ...NOTHING_KEPT,
         engine: null,
         worktrees: [],
         handedOff: [],
@@ -514,6 +570,7 @@ test('nemia delete runs prints the run it forgot in one line, worded off the ans
       {
         id: 'r-2',
         removed: true,
+        ...NOTHING_KEPT,
         engine: {
           ...NO_TASKS,
           forgotten: ['r-2-implement'],
@@ -561,6 +618,7 @@ test('nemia delete runs prints the run it forgot in one line, worded off the ans
       {
         id: 'r-3',
         removed: true,
+        ...NOTHING_KEPT,
         engine: null,
         worktrees: [],
         handedOff: [],
@@ -574,7 +632,15 @@ test('nemia delete runs prints the run it forgot in one line, worded off the ans
     ],
     [
       'a folder run',
-      { id: 'r-4', removed: true, engine: null, files: ['runs/r-4.json'], folder: true, unfrozen: 'its folder does not read' },
+      {
+        id: 'r-4',
+        removed: true,
+        ...NOTHING_KEPT,
+        engine: null,
+        files: ['runs/r-4.json'],
+        folder: true,
+        unfrozen: 'its folder does not read',
+      },
       'r-4  forgotten: a folder run, whose steps worked in its own directory — no worktrees, no branches; removed runs/r-4.json; its workflow was never frozen, and its folder does not read',
     ],
     [
@@ -582,6 +648,7 @@ test('nemia delete runs prints the run it forgot in one line, worded off the ans
       {
         id: 'r-5',
         removed: true,
+        ...NOTHING_KEPT,
         engine: null,
         worktrees: [],
         handedOff: [],
@@ -597,6 +664,7 @@ test('nemia delete runs prints the run it forgot in one line, worded off the ans
       {
         id: 'r-6',
         removed: true,
+        ...NOTHING_KEPT,
         engine: { ...NO_TASKS, refusal: 'forget: the store is read-only.', marker: 'runs/r-6.forgetting' },
         worktrees: [],
         handedOff: [],

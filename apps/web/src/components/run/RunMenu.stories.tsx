@@ -74,8 +74,10 @@ export const ByKeyboard: StoryObj<typeof meta> = {
   },
 };
 
-/** Remove… pressed: the menu closes, and its question opens beside the button, Remove and Keep it, which takes it back. */
+/** Remove… pressed: the menu closes, and its question opens beside the button, its files' fate, Remove and Cancel, which takes it back. */
 export const Asks: StoryObj<typeof meta> = {
+  tags: ['network'],
+  parameters: { msw: [http.get('/api/runs/:name', () => HttpResponse.json(TARGET_RUNS.x57v))] },
   play: async ({ canvasElement, args }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(within(canvasElement).getByRole('button', { name: `Actions on ${args.run.id}` }));
@@ -83,7 +85,7 @@ export const Asks: StoryObj<typeof meta> = {
     const asked = await body.findByRole('dialog', { name: `Remove ${args.run.id}` });
     await expect(body.queryByRole('menu')).toBeNull();
     await expect(within(asked).getByRole('button', { name: 'Remove' })).toBeEnabled();
-    await userEvent.click(within(asked).getByRole('button', { name: 'Keep it' }));
+    await userEvent.click(within(asked).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
   },
 };

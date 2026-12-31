@@ -4,6 +4,7 @@
  * wrong. A way out is commands of the commands table, the refused call made again with what changes in it, or a hint where no command is
  * the fix; each is judged as it is built (`refusalRemedies`), so one that names what the table no longer has is left out. Pure.
  */
+import type { ProductsFate } from 'objects';
 import {
   ACT_WORDS,
   type Act,
@@ -111,6 +112,75 @@ export const secretFixes = (factory: string, name?: string) =>
  * @param factory The factory's name.
  */
 export const editFactory = (factory: string) => ({ command: 'edit', args: { resource: { value: `factories/${factory}` } } }) satisfies Act;
+
+/**
+ * A factory's delete refused for its runs that are not finished: the same delete, which cancels them first.
+ * @param factory The factory's name.
+ * @param products What the refused delete does with the files.
+ */
+export const deleteUnfinishedFixes = (factory: string, products: ProductsFate) =>
+  served([
+    {
+      name: 'Cancel the runs and delete it',
+      acts: [
+        {
+          command: 'delete',
+          args: {
+            resource: { value: `factories/${factory}` },
+            ...(products === 'delete' ? { products: { value: products } } : {}),
+            cancelRuns: { value: true },
+          },
+        },
+      ],
+    },
+  ]);
+
+/** Reads the factories there are. */
+const READ_FACTORIES: RefusalFix = { name: 'Read the factories', acts: [{ command: 'get', args: { resource: { value: 'factories' } } }] };
+
+/** A factory whose delete is under way, started in or made again: another named, among those there are. */
+export const factoryGoingFixes = () => served([READ_FACTORIES]);
+
+/**
+ * A factory's delete read where none was asked: the delete asked.
+ * @param factory The factory's name.
+ */
+export const noDeletionFixes = (factory: string) =>
+  served([{ name: 'Delete the factory', acts: [{ command: 'delete', args: { resource: { value: `factories/${factory}` } } }] }]);
+
+/**
+ * A run's name that files kept of a deleted run hold: the files listed, to be removed or left.
+ * @param run The run's id.
+ */
+export const nameKeptFixes = (run: string) =>
+  served([
+    {
+      name: 'List the files kept',
+      acts: [
+        {
+          command: 'get',
+          args: {
+            resource: { value: 'products' },
+            allNamespaces: { value: true },
+            fieldSelector: { value: `spec.run=${run},status.owner=removed` },
+          },
+        },
+      ],
+    },
+  ]);
+
+/**
+ * A run's delete that could not list the files it was to keep: the same delete, which removes them.
+ * @param run The run's id.
+ */
+export const filesUnreadFixes = (run: string) =>
+  served([
+    { name: 'Delete it again', hint: 'Make the files readable, then delete the run again.' },
+    {
+      name: 'Delete it with its files',
+      acts: [{ command: 'delete', args: { resource: { value: `runs/${run}` }, products: { value: 'delete' } } }],
+    },
+  ]);
 
 /** Files an idea as a card. */
 const fileACard: RefusalFix = { name: 'File the idea as a card', acts: [{ command: 'inbox add', args: { idea: { open: 'idea' } } }] };

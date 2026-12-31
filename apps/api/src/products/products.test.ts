@@ -143,7 +143,7 @@ test('its bytes are served under its own name, and are gone for good once it is 
   const alice = userToken('products-alice', 'products-alice', 'admin');
   const removed = await send('DELETE', addressOf(one), alice);
   assert.equal(removed.status, 200, await removed.clone().text());
-  assert.deepEqual(((await removed.json()) as Product).status, { state: 'removed', size: 5 });
+  assert.deepEqual(((await removed.json()) as Product).status, { state: 'removed', size: 5, owner: 'present' });
   assert.deepEqual(fs.readdirSync(folder), ['kept.md']);
   assert.equal((await product('p-remove', "it's.md")).status.state, 'removed');
   const gone = await send('GET', `${addressOf(one)}/content`);

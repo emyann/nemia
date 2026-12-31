@@ -217,6 +217,26 @@ The other two are `WF_TEARDOWN_SUCCEEDED_DAYS` and `WF_TEARDOWN_FAILED_DAYS`.
 When you upgrade to the first release that does this, nothing old goes at once: the feed says what is due to go, its size and the day,
 at least 7 days before. `nemia doctor` gives the total.
 
+## What a delete keeps
+
+| What                                   | `nemia delete runs/<run>`                  | `nemia delete factories/<factory>`         |
+| -------------------------------------- | ------------------------------------------ | ------------------------------------------ |
+| The files its steps produced           | Removed, unless you add `--products keep`  | Kept, unless you add `--products delete`   |
+| Its logs, inputs, and transcripts      | Removed                                    | Removed, with each run                     |
+| A transcript in your own Claude folder | Never touched; the answer says where it is | Never touched; the answer says where it is |
+| A run that isn't finished              | Refused                                    | Refused, unless you add `--cancel-runs`    |
+
+The defaults differ because deleting a factory takes many runs you haven't looked at.
+
+A factory's delete carries on if you close the page or the daemon restarts, and no new run starts in the factory meanwhile. The files it
+keeps stay where they are and move to the `default` factory's list, for whoever may read files there:
+
+```sh
+nemia get products -n default --field-selector spec.factory=shop   # kept from the factory shop
+nemia get products --field-selector status.owner=removed           # every file whose run is gone
+nemia delete products/<name>                                       # remove one
+```
+
 ## Upgrade, and going back
 
 ```bash

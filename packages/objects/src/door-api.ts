@@ -51,7 +51,8 @@ export {
   type ApplyWrite,
   type MadeBy,
 } from './apply.ts';
-export { deleteSwitchesOf, runDeleteQuery } from './delete-switches.ts';
+export { deletedKindOf, deleteSwitchesOf, factoryDeleteQuery, productsFateOf, runDeleteQuery } from './delete-switches.ts';
+export type { DeletedKind, DeleteSwitches, DeleteSwitchesVerdict, ProductsFate } from '../contracts/delete-switches.contract.ts';
 export { type FieldRow, fieldRowsOf } from './explain.ts';
 export { endpointsOfVerbs, kindRouteOf, type KindAsk, type KindRoute, type KindScope } from './kind-route.ts';
 export { METADATA_ACCEPT, PartialAnswer, PartialObjectMetadata, wholeOf } from './partial.ts';

@@ -18,15 +18,18 @@ import { spentRoundAsks } from '../round/round.ts';
 import { inside } from '../workspace/index.ts';
 import path from 'node:path';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
+import type { ProductsFate } from 'objects';
 import type { Held } from '../place/place.ts';
 import { engineWords, type EngineForgetting } from './forgetting/forgetting.ts';
 
 /**
  * How `nemia delete runs` treats a run's branches. Kept by default, since a branch is where the work is: `deleteBranches`
  * deletes each one merged
- * into the run's base branch, and `forceUnmerged`, beside it, each one that is not — and the work on it.
+ * into the run's base branch, and `forceUnmerged`, beside it, each one that is not — and the work on it. `products` says what becomes of
+ * the files its steps produced: they go with the run where it is left out (`productsFateOf`). `onceSettled` refuses a run whose
+ * sessions have not all ended, so that its answer names every transcript left.
  */
-export type ForgetHow = { deleteBranches?: boolean; forceUnmerged?: boolean };
+export type ForgetHow = { deleteBranches?: boolean; forceUnmerged?: boolean; products?: ProductsFate; onceSettled?: boolean };
 
 /**
  * The command a verb of the run's forgetting is typed as: a run forgotten is `nemia delete runs`.
@@ -650,6 +653,8 @@ export type Forgot = {
   files: string[];
   /** For a record that froze no workflow, when its folder does not read: why. */
   unfrozen?: string;
+  /** What became of the files its steps produced, how many and their bytes: absent while nothing was removed. */
+  products?: { fate: ProductsFate; files: number; bytes: number };
   /** What the engine did with the run's tasks once its record was removed (`forgetTasks`): absent while nothing was removed. */
   engine?: EngineForgetting;
 };

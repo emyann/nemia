@@ -1,4 +1,5 @@
 /** A factory and the kinds it holds. */
+export { FactoryDeletion } from './factory-deletion.ts';
 export {
   Factory,
   AllFactoryCommands,
@@ -8,7 +9,6 @@ export {
   FactoryInstructionPlace,
   FactoryList,
   FactoryPlaceTrust,
-  FactoryRemoved,
   FactoryWrite,
   FactoryRules,
   FactoryWords,

@@ -8,19 +8,21 @@
 import { root } from '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { testPlace } from 'agent-orchestrator/testing';
-import { CLI_VERBS, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { addFactory, factoryDeletionsOnce, keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { CLI_VERBS, EngineService, runStatusesPassed, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { Api } from 'objects';
 import { askedOver, textOf } from '../../test/general-call.ts';
-import { appOver, eachTest } from '../../test/placed.ts';
+import { appOver, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { called } from './port.ts';
 import { ANSWER_BOUND, ANSWER_PART_KEY } from './bound.ts';
 import { portTools } from './tools.ts';
 
 const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
+const runWith = runOver(() => stand().layer);
 const app = eachTest(() => appOver(standIn(), stand()));
 
 /** A token of the person's, minted for this file through the package's token door. */
@@ -184,16 +186,52 @@ test('delete of a run sends whole, and each branch switch where it is given true
   ]);
 });
 
+test('delete of a run and of a factory sends what becomes of the files, and of a factory whether its runs are cancelled', async () => {
+  const sent = async (args: Record<string, unknown>) => (await asked('delete', args)).seen.map((r) => [r.method, r.path]);
+  assert.deepEqual(await sent({ resource: 'runs', name: 'r-1', namespace: 'default', products: 'keep' }), [
+    ['DELETE', '/api/namespaces/default/runs/r-1?whole=true&products=keep'],
+  ]);
+  assert.deepEqual(await sent({ resource: 'factories', name: 'mill' }), [['DELETE', '/api/factories/mill']]);
+  assert.deepEqual(await sent({ resource: 'factories', name: 'mill', products: 'delete', cancelRuns: true }), [
+    ['DELETE', '/api/factories/mill?products=delete&cancelRuns=true'],
+  ]);
+});
+
 test('REFUSED: a branch switch on a card, forceUnmerged alone, and one that is no boolean ask the app nothing', async () => {
   for (const args of [
     { resource: 'cards', name: 'idea', deleteBranches: true },
     { resource: 'runs', name: 'r-1', forceUnmerged: true },
     { resource: 'runs', name: 'r-1', deleteBranches: 'true' },
+    { resource: 'runs', name: 'r-1', cancelRuns: true },
+    { resource: 'runs', name: 'r-1', products: 'some' },
+    { resource: 'cards', name: 'idea', products: 'keep' },
+    { resource: 'factories', name: 'mill', deleteBranches: true },
   ]) {
     const { result, seen } = await asked('delete', args);
     assert.equal(result.isError, true, JSON.stringify(args));
     assert.deepEqual(seen, []);
   }
+});
+
+test('delete of a factory asked again answers how far it is, and an error once it is over', async () => {
+  addFactory({ name: 'going', volumes: [] });
+  const unfinished = {
+    id: 'r-going',
+    brief: 'Press.',
+    factory: 'going',
+    place: { kind: 'folder' },
+    workspace: path.join(root, 'runs', 'r-going', 'work'),
+    workflowDir: path.join(root, 'no-such-workflow'),
+    createdAt: '2026-12-30T10:00:00.000Z',
+    stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'codex', workspace: 'folder' }]),
+    steps: { write: { taskId: null } },
+  };
+  plantRun(root, 'r-going', JSON.stringify(unfinished));
+  const again = async () => (await asked('delete', { resource: 'factories', name: 'going', cancelRuns: true })).result;
+  for (const _ of [1, 2]) assert.ok(textOf(await again()).includes('removing'));
+  const pass = Effect.andThen(Effect.flatMap(EngineService, runStatusesPassed), factoryDeletionsOnce());
+  await runWith(engineFor(standIn()), Effect.andThen(factoryDeletionsOnce(), pass));
+  assert.equal((await again()).isError, true);
 });
 
 test('get of cards sends search and orderBy; of runs, and of one card, either is refused and the app is asked nothing', async () => {

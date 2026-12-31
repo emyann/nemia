@@ -34,7 +34,7 @@ const { name: _name, file: _file, ...filed } = acme;
 fs.mkdirSync(path.join(home, 'factories'), { recursive: true });
 fs.writeFileSync(acme.file, JSON.stringify(filed));
 const stray: FactoryListing = { name: 'broken', file: path.join(home, 'factories', 'broken.json'), error: 'does not read as JSON' };
-const listed: FactoryListed = { factories: [acme, stray], untrusted: [] };
+const listed: FactoryListed = { factories: [acme, stray], untrusted: [], deleting: new Map() };
 const objects = factoriesNow(
   home,
   Effect.flatMap(atRevisions('Factory', home), (at) => factoryObjectsOf(listed, home, at)),

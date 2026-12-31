@@ -581,6 +581,7 @@ export const filed = (name: string, extra: Partial<import('../src/lib/api/factor
   ({
     name,
     default: false,
+    deleting: false,
     worksOn: ['/code/nemia'],
     workflows: ['build'],
     hires: {},
@@ -649,6 +650,7 @@ export const inboxCard = (extra: Record<string, unknown> = {}) =>
 const listedFactory = (name: string, repos: string[], error: string | null = null) => ({
   name,
   default: name === 'default',
+  deleting: false,
   worksOn: repos,
   workflows: name === 'default' ? null : ['dev'],
   hires: {},

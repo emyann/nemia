@@ -6,12 +6,12 @@
  */
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { Run, RunList, RunUnjudged } from 'objects';
-import { RunRecordRead, type RunClock, type RunOutcome, type StepCost } from 'objects';
+import { type ProductsFate, RunRecordRead, RunRemoved, type RunClock, runDeleteQuery, type RunOutcome, type StepCost } from 'objects';
 import { pace } from '../feed.ts';
 import type { WorkflowPageAddress } from './address.ts';
 import { askOnMount } from './mounted.ts';
 import { selectorKey } from './selector.ts';
-import { call, partOf, read, runs, type RunListQuery } from './objects.ts';
+import { call, partOf, read, runs, type RunListQuery, write } from './objects.ts';
 import { factoryIn } from './namespace.ts';
 import { judged, runViewOf, type RunView, type UnjudgedRun } from './judged.ts';
 import { followed } from './followed.ts';
@@ -274,13 +274,22 @@ export const concludedQuery = (id: string) =>
   });
 
 /**
- * Remove a try's run, as the CLI's `rm` removes it: its record, and the folders it worked in, in the run's namespace (`namespaceOf`). The
- * api removes only a try, and not one still in flight; rejects with its refusal in full — the package's words, which say to cancel it
- * first — or the api's own about the request.
+ * Remove a run whole, as the CLI's `delete` removes it, its branches kept, in the run's namespace (`namespaceOf`). The api removes none
+ * still in flight; rejects with its refusal in full — the package's words, which say to cancel it first — or the api's own about the
+ * request.
  * @param namespace The run's namespace: its factory's, `default` for a run of none.
  * @param id The run's id.
+ * @param products What becomes of the files its steps produced.
  */
-export const removeRun = (namespace: string, id: string) => runs.delete(namespace, id, 'The run may be removed. Check Runs first.');
+export const removeRun = (namespace: string, id: string, products: ProductsFate) =>
+  call(
+    (c) =>
+      c.runs.delete({
+        params: { namespace, name: id },
+        query: runDeleteQuery({ products, deleteBranches: false, forceUnmerged: false }),
+      }),
+    write(RunRemoved, 'The run may be removed. Check Runs first.'),
+  );
 
 /**
  * Lift a person's hold on a run, as the CLI's `hold <run> --off` lifts it: the hold's file removed, and the run goes on at the next tick.

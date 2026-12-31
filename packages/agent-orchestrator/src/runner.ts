@@ -600,9 +600,11 @@ export { POLICY_PROPOSE } from './auto/auto.verb.ts';
 export type { Command, Handled, Ran, Served } from './command/entry.verb.ts';
 /**
  * The table's entries the api calls by type, each with its `input` (`Command<D, I>`): a Hire's writes (`FACTORY_HIRE`, `FACTORY_FIRE`);
- * and the Factory's own writes, the factory written whole, its removal and the trust of its places.
+ * and the Factory's own writes, the factory written whole, and the trust of its places.
  */
-export { FACTORY_FIRE, FACTORY_HIRE, FACTORY_RM } from './factory/factory.verb.ts';
+export { FACTORY_FIRE, FACTORY_HIRE } from './factory/factory.verb.ts';
+/** A factory's delete: asked, and read until it is over; the daemon's sweep carries it out. */
+export { factoryDeleted, factoryDeletion } from './factory/deletion/deletion.verb.ts';
 export { FACTORY_PUT } from './factory/put.verb.ts';
 export { FACTORY_TRUST } from './trust/trust.verb.ts';
 export { REFRESH } from './revisions/commands.verb.ts';

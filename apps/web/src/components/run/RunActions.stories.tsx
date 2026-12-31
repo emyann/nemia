@@ -170,7 +170,7 @@ const standing = (canvasElement: HTMLElement) => canvasElement.querySelector('[d
 
 /**
  * A row that offers every action, in the list's order. Prune its files… asks the prune's own question, and Close closes it. Remove…
- * asks its second press, and Keep it closes it; pressed through, the try is removed and the popover closes, and the list stays where it
+ * asks its question, and Cancel closes it; pressed through, the try is removed and the popover closes, and the list stays where it
  * is rather than going to Runs, as the run's own page does.
  */
 export const EveryAction: StoryObj<typeof meta> = {
@@ -180,7 +180,13 @@ export const EveryAction: StoryObj<typeof meta> = {
     msw: [
       http.get('/api/runs/:name', () => HttpResponse.json(TARGET_RUNS.x57v)),
       http.delete('/api/namespaces/:namespace/runs/:name', ({ params }) =>
-        HttpResponse.json({ id: String(params.name), removed: true, engine: null }),
+        HttpResponse.json({
+          id: String(params.name),
+          removed: true,
+          engine: null,
+          products: { fate: 'delete', files: 0, bytes: 0 },
+          transcripts: { removed: 0, bytes: 0, left: [] },
+        }),
       ),
     ],
   },
@@ -212,8 +218,8 @@ export const EveryAction: StoryObj<typeof meta> = {
 
     await press('Remove…');
     const asked = await waitFor(() => body.getByRole('dialog', { name: `Remove ${OVER.id}` }));
-    await waitFor(() => expect(within(asked).getByText('Remove this try, its record and its folders?', { exact: false })).toBeVisible());
-    await userEvent.click(within(asked).getByRole('button', { name: 'Keep it' }));
+    await waitFor(() => expect(within(asked).getByRole('radiogroup', { name: 'Files' })).toBeVisible());
+    await userEvent.click(within(asked).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
 
     const listed = standing(canvasElement);

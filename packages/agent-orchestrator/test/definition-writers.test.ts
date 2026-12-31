@@ -34,7 +34,7 @@ import { outsideEditsNoticed } from '../src/audit/outside-edit.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
 import { FactoryDoor } from '../src/factory/door/factories.store.ts';
 import { FactoryName } from '../src/factory/factory.model.ts';
-import { FACTORY_HIRE, FACTORY_RM } from '../src/factory/factory.verb.ts';
+import { FACTORY_HIRE } from '../src/factory/factory.verb.ts';
 import { FRONTMATTER_REWRITE } from '../src/frontmatter/frontmatter.verb.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { proposeProgram } from '../src/propose/propose.verb.ts';
@@ -389,7 +389,7 @@ const WRITERS: readonly Writer[] = [
     },
     writes: [
       async (name) => {
-        await runWith(e(), FACTORY_RM.handler({ factory: name }));
+        await typed('rm', name);
         await typed('add', name);
       },
     ],

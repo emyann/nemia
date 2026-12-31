@@ -259,6 +259,17 @@ nemia factory home shop ~/code/shop --claude-md on
 You need `claude` on your PATH, and a factory with a home. A factory created by hand has none, and is rejected with instructions for
 adopting a template.
 
+## Delete a factory
+
+```bash
+nemia delete factories/shop
+```
+
+Or press **Delete…** at the end of the factory's **Settings**. Its runs go first, with their logs and transcripts, then its settings,
+secrets, and instruction. Branches stay, and so do the files its steps produced, unless you say otherwise. If a run isn't finished, the
+delete is refused and lists it. For the options, and where kept files are listed, see
+[What a delete keeps](/docs/machine/#what-a-delete-keeps).
+
 ## Sources
 
 This page is based on `packages/agent-orchestrator/README.md` (_Factories: a named grouping in the store_ and its sections through

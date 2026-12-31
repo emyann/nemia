@@ -564,6 +564,7 @@ export const RUN_CAUSES = [
   'InFlight',
   'NotPrunable',
   'NothingToPrune',
+  'Removing',
   'Untrusted',
   'Unfilled',
   'Unoffered',

@@ -1873,7 +1873,7 @@ Its arguments:
     forgotten whole, with every step's tries (nemia delete --help)
 ```
 
-Removes one object of a kind, by its name: the kind's own delete, found through discovery. A run is forgotten whole, whatever started it. To remove a single try, a run started from an agent's page, name that run: it is a run of its own, and no other goes with it. One try of a step is not removed alone.
+Removes one object of a kind, by its name: the kind's own delete, found through discovery. A run is forgotten whole, whatever started it. A factory is deleted with its runs, over time: the call answers removing; the same call again answers how far it is, with the files kept and the transcripts left so far, and NotFound once it is over. Its kept files are then listed by get products in the default namespace. To remove a single try, a run started from an agent's page, name that run: it is a run of its own, and no other goes with it. One try of a step is not removed alone.
 
 Calls the endpoint of the resource's kind, found through discovery when it is called (`explain` lists the resources).
 
@@ -1883,6 +1883,8 @@ Its arguments:
 - name (<names> at a shell): The object's name.
 - namespace (-n, --namespace at a shell): The namespace the object is in: the name of its factory. Left out, a call asks outside a namespace first where the kind has a read there (a run's or a card's name or list, the library, a subscription), then in default.
 - allNamespaces: Ask outside a namespace: every namespace for a list, the store-wide name for one object, the store's library for a skill, an agent, an MCP server or a workflow.
+- products (--products at a shell): Runs and factories only: what becomes of the files the steps produced, keep or delete. Left out, a run's go with it and a factory's are kept.
+- cancelRuns (--cancel-runs at a shell): Factories only: cancel its runs that are not finished first; without it, one refuses the delete.
 - deleteBranches (--delete-branches at a shell): Runs only: delete the run's branches merged into its base too.
 - forceUnmerged (--force-unmerged at a shell): Runs only, beside deleteBranches: delete the unmerged ones too, with their work.
 

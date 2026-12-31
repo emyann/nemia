@@ -15,7 +15,7 @@ import { parse, stringify } from 'yaml';
 import { METADATA_ACCEPT } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
-import { type Said, servedStore, write } from './served.ts';
+import { deletionPassOver, type Said, servedStore, write } from './served.ts';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 
@@ -318,8 +318,22 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.match(said, /notes/);
     assert.match(await out(['get', 'secrets', '-n', 'mill']), /^github /m);
   });
-  s.test('`delete factories/mill` removes it, and the listing holds the default alone', async () => {
-    assert.equal(await out(['delete', 'factories/mill']), 'factories/mill deleted\n');
+  s.test('REFUSED: a fate that is no word of it, and the choices of another kind, exit 2 and delete nothing', async () => {
+    for (const argv of [
+      ['delete', 'factories/mill', '--products', 'some'],
+      ['delete', 'factories/mill', '--delete-branches'],
+      ['delete', 'secrets/github', '-n', 'mill', '--products', 'keep'],
+      ['delete', 'runs/r-1', '--cancel-runs'],
+    ])
+      assert.equal((await nemia(argv)).code, 2, argv.join(' '));
+    assert.match(await out(['get', 'factories']), /^mill /m);
+  });
+  s.test('`delete factories/mill` waits for the daemon to be done with it, and the listing holds the default alone', async () => {
+    const deleted = out(['delete', 'factories/mill', '--products', 'delete']);
+    const passed = () => deletionPassOver(store.env).then(() => undefined);
+    let said: string | undefined;
+    while (said === undefined) said = await Promise.race([deleted, passed()]);
+    assert.equal(said, 'factories/mill deleted: 0 runs removed\n');
     const listed = await out(['get', 'factories']);
     assert.doesNotMatch(listed, /^mill /m);
     assert.match(listed, /^default +every run and card that names no factory/m);

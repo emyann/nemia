@@ -3,7 +3,8 @@
  * (`factories.store.ts`) or the memory stand-in (`memory.store.ts`). Types only.
  */
 import type { Effect } from 'effect';
-import type { AccessMode } from 'objects';
+import type { AccessMode, FactoryDeletion } from 'objects';
+import type { Deletion, DeletionAsk, DeletionLearned, FactoryLeft } from '../deletion/deletion.store.ts';
 import type { Refusal } from '../../refusal/refusal.ts';
 import type { Factory, FactoryListing } from '../factory.ts';
 import type { FactoryName, FactoryRecord } from '../factory.model.ts';
@@ -39,6 +40,14 @@ export type FactoryLayer = {
     readonly preview: (factory: Factory) => Effect.Effect<{ readonly file: string; readonly factory: Factory }, Refusal>;
     readonly remove: (name: FactoryName) => Effect.Effect<string, Refusal>;
     readonly moveVolumes: () => Effect.Effect<VolumesMoved, Refusal>;
+  };
+  readonly deletions: {
+    readonly ask: (name: FactoryName, ask: DeletionAsk) => Effect.Effect<FactoryDeletion, Refusal>;
+    readonly read: (name: FactoryName) => Effect.Effect<FactoryDeletion, Refusal>;
+    readonly underway: () => Effect.Effect<readonly Deletion[], Refusal>;
+    readonly left: (name: FactoryName, most: number) => Effect.Effect<FactoryLeft | undefined, Refusal>;
+    readonly learned: (name: FactoryName, learned: DeletionLearned) => Effect.Effect<void, Refusal>;
+    readonly over: (name: FactoryName) => Effect.Effect<void, Refusal>;
   };
   readonly access: {
     readonly read: (name: FactoryName) => Effect.Effect<AccessMode, Refusal>;

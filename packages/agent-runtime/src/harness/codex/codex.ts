@@ -3,15 +3,25 @@
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { setsFolderVariable } from '../args.ts';
 import type { McpServer, SpawnRequest } from '../seam.ts';
 import type { HarnessIO, HarnessSpec } from '../detached/detached.ts';
+import { AUTH_FILE, codexHome, FILE_SIGN_IN } from './folder.ts';
+import { codexSignInCopy } from './handed.ts';
+import { codexHomeReady, codexRecordsTaken } from './home.ts';
+import { codexProgramReads } from './program.ts';
 import { CODEX_START, codexOutput, codexPartials } from './stream.ts';
-import { CODEX_DECLARATION, CODEX_DEFAULT_SANDBOX, CODEX_EFFORTS, CODEX_SANDBOXES, CODEX_SIGN_IN_COMMAND } from './vocabulary.ts';
-import { setsFolderVariable } from '../args.ts';
+import {
+  CODEX_DECLARATION,
+  CODEX_DEFAULT_SANDBOX,
+  CODEX_EFFORTS,
+  CODEX_FILE_SIGN_IN_COMMAND,
+  CODEX_SANDBOXES,
+  CODEX_SIGN_IN_COMMAND,
+} from './vocabulary.ts';
 import { resumeGoneWords } from '../records.ts';
-import { codexRecords, codexRolloutEvents, codexRolloutFile } from './transcript.ts';
+import { codexKeptRollout, codexRecords, codexRolloutEvents, codexRolloutFile } from './transcript.ts';
 import { codexMcpServerNames, codexMcpServers } from '../mcp.ts';
 import { programIn } from '../harness-bin.ts';
 import { harnessMounts } from '../pass.ts';
@@ -120,9 +130,21 @@ export const codexProgramOf = (harnessBin?: string) => programIn(harnessBin, 'co
  * @param ms How long the command may run, in milliseconds, before it is read as unknown.
  * @param cwd The folder the command runs in, or undefined for the runtime's own.
  * @param program The program to run, the one on PATH unless a caller names another.
+ * @param settings Overrides of its settings, on its command line; none unless a caller gives some.
  */
-export const codexSignIn = (env: NodeJS.ProcessEnv, ms: number, cwd?: string, program: string = 'codex') => {
-  const ran = spawnSync(program, ['login', 'status'], { ...(cwd === undefined ? {} : { cwd }), encoding: 'utf8', timeout: ms, env });
+export const codexSignIn = (
+  env: NodeJS.ProcessEnv,
+  ms: number,
+  cwd?: string,
+  program: string = 'codex',
+  settings: readonly string[] = [],
+) => {
+  const ran = spawnSync(program, ['login', ...settings, 'status'], {
+    ...(cwd === undefined ? {} : { cwd }),
+    encoding: 'utf8',
+    timeout: ms,
+    env,
+  });
   if (ran.error !== undefined || ran.status === null) return { state: 'unknown' } satisfies CodexSignIn;
   if (ran.status === 0) return { state: 'signed-in' } satisfies CodexSignIn;
   const said = `${ran.stdout ?? ''}\n${ran.stderr ?? ''}`
@@ -140,13 +162,22 @@ export { CODEX_SIGN_IN_COMMAND } from './vocabulary.ts';
  * (`codexSignIn`), in the session's working root and environment — the engine's, less its telemetry, under the task's own `config.env`
  * — as the user the engine runs as, which is the user Codex would run as. Signed out, the words quote the last line Codex printed and
  * name the command that signs in. Unknown refuses nothing: a missing binary fails the spawn in its own words, as it did before.
+ *
+ * A session with a home of its own is asked under that home, by the file its sign-in is copied to. Signed out there, the machine may still
+ * be signed in through the system's keychain, which no walled session reads, so the words name the one command that signs in to the file.
  */
 const signedOutRefusal = (r: SpawnRequest, ms: number, program: string) => {
-  const read = codexSignIn({ ...withoutTelemetry(process.env), ...r.config?.env, ...r.secretEnv }, ms, r.cwd, program);
+  const env = { ...withoutTelemetry(process.env), ...r.config?.env, ...r.secretEnv, ...homeEnv(r) };
+  const read = codexSignIn(env, ms, r.cwd, program, r.sessionFolder === undefined ? [] : FILE_SIGN_IN);
   if (read.state !== 'signed-out') return undefined;
   const answer = read.said === undefined ? `exited ${read.code}` : `said "${quote(read.said, WORDS_QUOTE)}"`;
+  if (r.sessionFolder !== undefined)
+    return `A walled Codex session is not signed in: \`codex login status\` ${answer}. It reads the sign-in from ${path.join(codexHome(), AUTH_FILE)} alone, never from the system's keychain. Sign in to that file with \`${CODEX_FILE_SIGN_IN_COMMAND}\`, as the user the engine runs as, then try again.`;
   return `Codex is not signed in on this machine: \`codex login status\` ${answer}. Sign in with \`${CODEX_SIGN_IN_COMMAND}\`, as the user the engine runs as, then try again.`;
 };
+
+/** The home a session with one of its own runs under, as its environment; nothing for one that runs under the host's or its task's. */
+const homeEnv = ({ sessionFolder }: SpawnRequest) => Object.fromEntries(sessionFolder === undefined ? [] : [['CODEX_HOME', sessionFolder]]);
 
 /** The argv of `codex exec` for `r`, in the order `codexHarness` gives it. */
 const codexExecArgs = (r: SpawnRequest, io?: HarnessIO) => [
@@ -161,6 +192,7 @@ const codexExecArgs = (r: SpawnRequest, io?: HarnessIO) => [
   ...(r.config?.worktree ? ['--worktree'] : []),
   ...(io?.closeoutFile && io.closeoutSchemaFile ? ['--output-schema', io.closeoutSchemaFile, '-o', io.closeoutFile] : []),
   ...(r.config?.effort ? ['-c', `model_reasoning_effort="${r.config?.effort}"`] : []),
+  ...(r.sessionFolder === undefined ? [] : FILE_SIGN_IN),
   ...codexMcpArgs(r.config?.mcp ?? {}),
   ...(io?.trustedDirs ?? []).flatMap((dir) => ['-c', `projects."${dir}".trust_level="trusted"`]),
   ...(r.resumeFrom ? ['resume', r.resumeFrom] : []),
@@ -168,7 +200,8 @@ const codexExecArgs = (r: SpawnRequest, io?: HarnessIO) => [
 ];
 
 /**
- * Signed out, the spawn is refused before anything else is read (`signedOutRefusal`).
+ * A session's own home is made ready first (`codexHomeReady`). Signed out, the spawn is refused before anything else is read
+ * (`signedOutRefusal`).
  *
  * Trust is extended, never granted.
  *
@@ -190,11 +223,13 @@ const codexExecArgs = (r: SpawnRequest, io?: HarnessIO) => [
  * transports differ. Such a task is refused here, at spawn, where the config is read as it is now.
  */
 const codexPrepare = (r: SpawnRequest, signInMs: number, program: string) => {
+  codexHomeReady(r);
   const signedOut = signedOutRefusal(r, signInMs, program);
   if (signedOut) throw new Error(signedOut);
-  if (r.resumeFrom !== undefined && !setsFolderVariable(r.config, 'CODEX_HOME') && !codexRolloutFile(r.resumeFrom))
-    throw new Error(resumeGoneWords('Codex', r.resumeFrom, codexRecords.home()));
-  const config = path.join(process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'), 'config.toml');
+  const home = r.config?.harnessFolder ?? codexHome();
+  if (r.resumeFrom !== undefined && !setsFolderVariable(r.config, 'CODEX_HOME') && codexKeptRollout(r.resumeFrom, home) === undefined)
+    throw new Error(resumeGoneWords('Codex', r.resumeFrom, home));
+  const config = path.join(codexHome(), 'config.toml');
   let toml: string;
   try {
     toml = fs.readFileSync(config, 'utf8');
@@ -229,6 +264,7 @@ const codexPrepare = (r: SpawnRequest, signInMs: number, program: string) => {
  *    schema, which Codex holds strict, and is written where the runner chose, outside the workspace, so it cannot travel
  *    into the next step's branch.
  * 6. `-c model_reasoning_effort="<effort>"`: effort is a config override, as `codex exec` has no flag for it.
+ *    A session with a home of its own is then given `-c cli_auth_credentials_store="file"` (`FILE_SIGN_IN`), and that home as `CODEX_HOME`.
  * 7. `-c mcp_servers=<table>`: the task's MCP servers, as one override of the whole table. Codex merges it into the
  *    operator's own `mcp_servers`, never puts it in their place — `-c mcp_servers={}` leaves every one of them loaded —
  *    so, unlike Claude Code, a Codex task still has the operator's servers.
@@ -251,6 +287,10 @@ const codexPrepare = (r: SpawnRequest, signInMs: number, program: string) => {
  * Its worker keeps stdout apart (`streams`), so a session is followed live (`follow`): its state, then its rollout's events as Codex
  * writes them, each message whole (`codexPartials`), its stdout decoded as it comes.
  *
+ * Behind a wall each session runs under a home of its own (`home`, `ownHomeOps`): its settings and sign-in copied from the host's, its
+ * conversation taken back once it has ended. Where its program lies in the host's home, that program's release is given to read (`reads`).
+ * A task whose `env` names a `CODEX_HOME` runs under that one.
+ *
  * Its `prepare` refuses a spawn while Codex is signed out (`signedOutRefusal`), asking for no longer than `signInMs`,
  * `CODEX_SIGN_IN_MS` unless a test shortens it. Its program, spawned and asked, is `<harnessBin>/codex` where it exists at that spawn,
  * else the `codex` on PATH (`codexProgramOf`), found by its `prepare` and run by its `command` as `io.program`; the engine gives its
@@ -262,11 +302,17 @@ const codexPrepare = (r: SpawnRequest, signInMs: number, program: string) => {
 export const codexHarness = (o: { signInMs?: number; harnessBin?: string } = {}): HarnessSpec => ({
   name: 'codex',
   can: CODEX_DECLARATION.can,
-  own: () => [process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex')],
+  home: {
+    host: codexHome,
+    named: (config) => setsFolderVariable(config, 'CODEX_HOME'),
+    signIn: codexSignInCopy(() => codexProgramOf(o.harnessBin)),
+    taken: codexRecordsTaken,
+  },
+  reads: () => codexProgramReads(codexProgramOf(o.harnessBin)),
   command: (r, io) => ({
     cmd: io?.program ?? 'codex',
     args: codexExecArgs(r, io),
-    ...(r.config?.env ? { env: r.config.env } : {}),
+    ...(r.config?.env || r.sessionFolder !== undefined ? { env: { ...r.config?.env, ...homeEnv(r) } } : {}),
     ranIn: sandboxOf(r),
   }),
   refuses: (task) => {

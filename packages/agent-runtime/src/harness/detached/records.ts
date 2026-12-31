@@ -9,13 +9,14 @@ import { forgetFiles, keptOf, removeWhole } from '../forget.ts';
 import { isUsersOwn, recordsJudge, type RecordsLayout } from '../records.ts';
 import { RunnerError, type RunnerOps, type SessionAsked, type SessionRecord } from '../seam.ts';
 import { sessionTempOf } from '../session-temp.ts';
+import type { RecordFolders } from '../transcript.ts';
 import { isOutputFile } from './kept-output.ts';
 
 /** The harness whose sessions they are: its name, and where it keeps its records, absent for one that keeps none. */
 type Keeper = { name: string; records: RecordsLayout | undefined };
 
-/** What the runner's file reads of a run: its name as a file's, and the session folder its run file names. */
-type Runs = { fileName: (name: string) => string; sessionFolder: (name: string) => string | undefined };
+/** What the runner's file reads of a run: its name as a file's, and the folders its run file names. */
+type Runs = { fileName: (name: string) => string; folders: (name: string) => RecordFolders | undefined };
 
 /** Where records are looked for: the sessions asked, the harness folders beside theirs, and the ids of the records. */
 type Look = { sessions: readonly SessionAsked[]; folders?: readonly string[]; ids: readonly string[] };
@@ -31,13 +32,16 @@ const wordsOf = (cause: unknown) => (cause instanceof Error ? cause.message : St
 
 /**
  * A finder of the records of `look`: in each session's own folder, the harness folder its task was handed, those beside them, the
- * runtime's own and the harness's home, each listed once.
+ * runtime's own, the one its run file names and the harness's home, each listed once. A folder only the run file names was handed by no
+ * caller: a record in it is left.
  */
 const recordsOf = (keeper: Keeper, root: string, runs: Runs, look: Look) => {
   const layout = keeper.records;
   const ids = new Set(look.ids);
   if (!layout || !ids.size) return [];
-  const own = look.sessions.flatMap((s) => (idsOf(s).length ? (runs.sessionFolder(s.name) ?? layout.heldFolder?.(s.name) ?? []) : []));
+  const asked = look.sessions.filter((s) => idsOf(s).length).map((s) => ({ name: s.name, ran: runs.folders(s.name) }));
+  const own = asked.flatMap(({ name, ran }) => ran?.sessionFolder ?? layout.heldFolder?.(name) ?? []);
+  const named = asked.flatMap(({ ran }) => ran?.harnessFolder ?? []);
   const handed = [
     ...look.sessions.flatMap((s) => s.harnessFolder ?? []),
     ...(look.folders ?? []),
@@ -45,7 +49,7 @@ const recordsOf = (keeper: Keeper, root: string, runs: Runs, look: Look) => {
   ];
   const found = [
     ...[...new Set(own)].flatMap((folder) => layout.own?.(folder, ids) ?? []),
-    ...[...new Set([...handed, layout.home()])].flatMap((folder) => layout.in(folder, ids)),
+    ...[...new Set([...handed, ...named, layout.home()])].flatMap((folder) => layout.in(folder, ids)),
   ];
   return onceEach(found.map(recordsJudge(layout.users(), [...handed, ...own])));
 };

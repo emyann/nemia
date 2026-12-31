@@ -10,6 +10,8 @@ import path from 'node:path';
 import { Cause, Effect, Exit, Stream } from 'effect';
 import { detachedOps } from '../src/harness/detached/detached.ts';
 import { codex } from '../src/harness/codex/codex.ts';
+import { codexRecordsTaken } from '../src/harness/codex/home.ts';
+import { leftRecordOf } from '../src/harness/taken.ts';
 import { codexRolloutEvents } from '../src/harness/codex/transcript.ts';
 import type { Followed } from '../src/harness/seam.ts';
 import type { RunnerError } from '../src/harness/error.ts';
@@ -204,6 +206,34 @@ test('a Codex session that settles having never named its thread is followed to 
   c.setState('done');
   assert.ok(Exit.isSuccess(await ended));
   assert.deepEqual(told(got), ['state working', 'state completed']);
+});
+
+test('a cursor taken while a walled session runs reads on after its conversation is taken back, nothing lost or said again', async () => {
+  const dir = scratch('ae-codex-follow-');
+  const [sessionFolder, harnessFolder] = [path.join(dir, 'run.own', 'codex'), path.join(dir, 'host')];
+  const rollout = path.join(sessionFolder, 'sessions', '2026', '10', '07', `rollout-2026-10-07T12-00-00-${THREAD}.jsonl`);
+  const write = (id: string) => fs.appendFileSync(rollout, line(message(id, id).record));
+  for (const folder of [path.dirname(rollout), harnessFolder, path.join(dir, 'runs', 'codex')]) fs.mkdirSync(folder, { recursive: true });
+  const run = { name: 'ae/c5/1', state: 'working', pid: 999999, nativeId: THREAD, harnessFolder, sessionFolder, logFile: '/dev/null' };
+  fs.writeFileSync(
+    path.join(dir, 'runs', 'codex', 'ae_c5_1.json'),
+    JSON.stringify({ ...run, resumeFrom: THREAD, heartbeatAt: new Date().toISOString() }),
+  );
+  const ops = detachedOps(codex, dir);
+  const read = (after?: string) => Effect.runPromise(ops.transcript!('ae/c5/1', after));
+  write('one');
+  const before = await read();
+  write('two');
+  const left = leftRecordOf(run, THREAD, undefined);
+  assert.ok(left !== undefined);
+  codexRecordsTaken(left);
+  assert.equal(fs.existsSync(sessionFolder), false);
+  const after = await read(before.cursor);
+  assert.deepEqual(
+    [before, after].map(({ events }) => events.map((e) => e.text)),
+    [['one'], ['two']],
+  );
+  assert.deepEqual((await read(after.cursor)).events, []);
 });
 
 test('REFUSED: a Codex session whose stdout says a line that does not decode fails the follow, naming the line, its field and the schema', async () => {

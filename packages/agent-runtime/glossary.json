@@ -289,7 +289,7 @@
     },
     {
       "term": "Harness folder",
-      "meaning": "the config folder of a task's harness, which is the host's, `HarnessArgs.harnessFolder`: the trust of folders, the transcripts and what is remembered of a server by name are the task's folder's. An unwalled session runs under it; a walled Claude Code one runs under its session folder. Its login and server credentials stay in the engine's own store. A task with none runs on the engine's own folder. Kept by the task through every attempt, and declared by the harnesses that take it (`harnessFolder`).",
+      "meaning": "the config folder of a task's harness, which is the host's, `HarnessArgs.harnessFolder`: the trust of folders, the transcripts and what is remembered of a server by name are the task's folder's. An unwalled session runs under it; a walled one, on Claude Code or Codex, runs under its session folder. Its login and server credentials stay in the engine's own store. A task with none runs on the engine's own folder. Kept by the task through every attempt, and declared by the harnesses that take it (`harnessFolder`).",
       "type": "HarnessArgs"
     },
     {
@@ -479,7 +479,7 @@
     },
     {
       "term": "Session folder",
-      "meaning": "the config folder a walled Claude Code session runs under, `SpawnRequest.sessionFolder`: in its run's own folder, made ready on the host with the trust its harness folder holds and the conversation it resumes, and removed once the session has ended and its conversation is taken back into the harness folder (`packages/agent-runtime/src/harness/claude/taken.ts`). So what a session writes there is obeyed by no other.",
+      "meaning": "the config folder a walled session runs under, on Claude Code or on Codex (its `CODEX_HOME`), `SpawnRequest.sessionFolder`: in its run's own folder, made ready on the host with the trust or the settings its harness folder holds and the conversation it resumes, and removed once the session has ended and its conversation is taken back into the harness folder (`packages/agent-runtime/src/harness/claude/taken.ts`, `packages/agent-runtime/src/harness/codex/home.ts`). So what a session writes there is obeyed by no other.",
       "type": "SpawnRequest"
     },
     {

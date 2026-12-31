@@ -45,7 +45,7 @@ const planted = (taskIds: readonly string[]) => {
   for (const id of taskIds) for (const event of events) Effect.runSync(journal.append(TaskId.read(id), event));
   const harness: SeamOps = {
     ...testOps(),
-    ...recordOps({ name: 'claude', records: claudeRecords }, root, { fileName: (name) => name, sessionFolder: () => undefined }),
+    ...recordOps({ name: 'claude', records: claudeRecords }, root, { fileName: (name) => name, folders: () => undefined }),
   };
   const letGo = (id: string) => fs.readFileSync(path.join(root, 'tasks', `${id}.jsonl`), 'utf8').includes('records-let-go');
   return { root, record, store, harness, letGo };

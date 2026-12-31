@@ -46,6 +46,7 @@ import { startable, startWorker } from './start-worker.ts';
 import { hostBackend } from '../host.ts';
 import type { Backend, Wrap, WrapFile } from '../backend.ts';
 import { ownFolderOf, writtenFile } from './own-folder.ts';
+import type { OwnHome } from './own-home.ts';
 import { sessionTempGone } from '../session-temp.ts';
 import { spawnFiles, spawnInput } from './spawn-files.ts';
 import { outputPageOf } from './output-page.ts';
@@ -65,10 +66,10 @@ import { wakeSocketOf } from './wake.ts';
 export type HarnessSpec = {
   name: string;
   /**
-   * The folders this harness writes of its own (its configuration, and its credentials unless they are kept from a walled session, as
-   * Claude Code's are), which a backend that walls its sessions gives back to write, read at each spawn. Absent: none.
+   * Each walled session of this harness runs under a home of its own, in its run's own folder, and the harness's own home is the host's
+   * alone: what the runner that hands it needs of it (`ownHomeOps`, `own-home.ts`). Its `prepare` makes the home ready. Absent: none.
    */
-  own?: (r: SpawnRequest) => string[];
+  home?: OwnHome;
   /**
    * The files and folders a task has this harness read outside the session's folder (an agent's prompt, a plugin), absolute, which a
    * backend that walls its sessions gives back to read alone, read at each spawn. Absent: none.
@@ -186,7 +187,7 @@ export type HarnessSpec = {
   contextTokens?: { least: number; most: number };
   /**
    * The harness prints a resumed session's cost and API time as totals that carry its parent's on, not as its own:
-   * a resumed Claude Code job does. Set, the run file keeps the id it resumed and, read once at its spawn, the parent's printed
+   * a resumed Claude Code job does. Set, the run file keeps, beside the id it resumed, read once at its spawn, the parent's printed
    * totals (`carried`) — the latest run started before it under that id, as its own output read them — which a look takes
    * off. Where there is no such run, or it printed no total, the attempt carries no cost rather than its parent's too.
    */
@@ -736,7 +737,7 @@ const runFileOps = (spec: HarnessSpec, root: string, dir: string) => ({
   ...compactOps(spec, dir),
   ...recordOps({ name: spec.name, records: spec.transcript?.records }, root, {
     fileName: safe,
-    sessionFolder: (name) => (fs.existsSync(runFileOf(spec, root, name)) ? runNamed(spec, root, name)?.run.sessionFolder : undefined),
+    folders: (name) => (fs.existsSync(runFileOf(spec, root, name)) ? runNamed(spec, root, name)?.run : undefined),
   }),
   ...(spec.bridgeAsked ? { bridgeAsked: spec.bridgeAsked } : {}),
 });
@@ -966,9 +967,9 @@ const LEFT_RUNNING = (name: string, { group, scope }: Left) => {
 /** What a request's run file keeps of what it asked: its termination message, its spend cap and its folders. */
 const askedOf = (spec: HarnessSpec, r: SpawnRequest) => ({ ...terminationOf(spec, r), ...capOf(r), ...folderOf(r) });
 
-/** The run a request resumes and the cost it carries, where the harness carries one across a resume. */
+/** The conversation a request resumes, and the cost it carries, where the harness carries one across a resume. */
 const resumedOf = <C>(spec: HarnessSpec, r: SpawnRequest, carried: (resumeFrom: string) => C) =>
-  spec.resumeCostCarried && r.resumeFrom ? { resumeFrom: r.resumeFrom, carried: carried(r.resumeFrom) } : {};
+  r.resumeFrom ? { resumeFrom: r.resumeFrom, ...(spec.resumeCostCarried ? { carried: carried(r.resumeFrom) } : {}) } : {};
 
 /** What a look at a run finds: its sighting, a warning, or both. */
 type Looked = { sighting?: Sighting; warning?: string };
@@ -1034,7 +1035,7 @@ const runnerOf = (spec: HarnessSpec, root: string, { keep, ...bounds }: RunnerBo
       Effect.try({
         try: () => {
           const r = { ...asked, cwd: path.resolve(asked.cwd) };
-          const { argv, wrap, ...limit } = startable(r, backend, spec.own?.(r), spec.reads?.(r));
+          const { argv, wrap, ...limit } = startable(r, backend, spec.reads?.(r));
           fs.mkdirSync(dir, { recursive: true });
           const output = outputFilesAt(path.join(dir, safe(r.name)));
           outputs.delete(r.name);

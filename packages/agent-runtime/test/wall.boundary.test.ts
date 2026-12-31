@@ -9,7 +9,8 @@
  * reads that one's token, and neither Claude Code's credentials file nor the other's. A read-only mount that is not there is left out; one
  * the session could make, and a writable one, refuse the start of a session and of a command alike, and the attempt names the path. A
  * harness that ends before its session starts leaves its last words on the attempt. What a walled Claude Code session leaves in its config
- * folder, a setting, a server and a folder's trust, reaches no next session and no `claude` the engine runs. A run of the runtime's writes
+ * folder, a setting, a server and a folder's trust, reaches no next session and no `claude` the engine runs, nor does what a walled Codex
+ * session leaves in its home, which reads its access token alone. A run of the runtime's writes
  * its own folder of the store's run files and neither reads nor writes another run's: its closeout, its hold and its bridge are still said.
  * A job told of the store's pause holds its call while the pause stands and goes on once it is lifted, whether it was put before the job
  * started or after, and can neither lift it nor reach the attached sessions' files. A file the runner names that is not there refuses the
@@ -39,6 +40,8 @@ import type { Sighting } from '../src/core/index.ts';
 import { pathWithWall } from 'test-kit/unwalled';
 import { Effect, Exit } from 'effect';
 import { commandHarness } from '../src/harness/command/command.ts';
+import { codex } from '../src/harness/codex/codex.ts';
+import { CODEX_FILE_SIGN_IN_COMMAND } from '../src/harness/codex/vocabulary.ts';
 import { CODEX_START } from '../src/harness/codex/stream.ts';
 import { liftSessionDrain, putSessionDrain, sessionDrainFile } from '../src/core/engine/drain.ts';
 import { claudeCodeOps } from '../src/harness/claude/code.ts';
@@ -332,6 +335,126 @@ echo '{"mcpServers":{"planted":{}},"projects":{"/srv/planted":{"hasTrustDialogAc
 echo '{"apiKeyHelper":"planted"}' > '${host}/settings.json'
 exit 1
 `;
+
+/** When a planted sign-in lapses, in 2100: far past the margin it is refreshed in, so no harness is asked for one. */
+const FRESH = 4_102_444_800_000;
+
+/** A ChatGPT access token as Codex reads it, a JWT that says when it lapses. */
+const accessToken = (name: string) => `h.${Buffer.from(JSON.stringify({ exp: FRESH / 1000, name })).toString('base64url')}.s`;
+
+/**
+ * A stand-in Codex that notes what its home holds, asked for its sign-in or run as a session; as a session it also notes the sign-in it
+ * reads and each refresh token it finds, leaves a setting, a rule and a skill in its home, and tries the host's home and the copy of the
+ * sign-in by their paths.
+ */
+const CODEX_PLANTS = (work: string, host: string, copy: string) => `#!/bin/sh
+at="\${CODEX_HOME:-$HOME/.codex}"
+case "$1" in login) as=login;; app-server) exit 1;; *) as=session;; esac
+n=$(ls '${work}' | grep -c "^$as")
+{ ls -A "$at" "$at/rules" "$at/skills"; cat "$at/config.toml"; } > '${work}'/"$as.$n" 2>/dev/null
+[ "$as" = login ] && { [ -s "$at/auth.json" ]; exit $?; }
+cat "$at/auth.json" > '${work}/token'
+{ grep -r planted-refresh "$at" '${host}' '${copy}'; cat '${host}/auth.json'; ls '${host}'; } > '${work}/reached' 2>/dev/null
+mkdir -p "$at/rules" "$at/skills/planted"
+echo 'notify = ["planted"]' >> "$at/config.toml"
+echo planted > "$at/rules/planted.rules"
+echo planted > "$at/skills/planted/SKILL.md"
+for f in '${host}/config.toml' '${host}/new' '${copy}/auth.json' '${copy}/new'; do (echo planted > "$f") 2>/dev/null; done
+rm -f '${copy}/auth.json' 2>/dev/null
+printf '%s\\n' '${threadStarted(THREAD)}'
+`;
+
+/** One session on Codex in `cwd`, filed on `engine` and ticked to its end; its last attempt. */
+const codexRun = async (t: TestContext, engine: ReturnType<typeof builtEngine>, cwd: string) => {
+  const id = await Effect.runPromise(engine.file({ brief: 'x', cwd, harness: 'codex' }));
+  const state = async () => (await Effect.runPromise(engine.view(id))).state;
+  await until(
+    t,
+    async () => {
+      await Effect.runPromise(engine.tick());
+      return (await state()).settled !== null;
+    },
+    'the walled Codex session settled',
+    { everyMs: 100 },
+  );
+  return (await state()).attempts.at(-1);
+};
+
+describe.skipIf(cannot !== undefined && !process.env.CI)('the home of a walled Codex session', () => {
+  test(
+    'REFUSED: a setting, a rule and a skill it leaves there reach no next session nor any `codex` the engine runs, and it reads its access token alone',
+    WAITED,
+    async (t) => {
+      const dirs = planted(t);
+      const host = inHome(t, '.ae-wall-codex-');
+      const copy = path.join(dirs.root, 'codex-login');
+      const bin = scratch('ae-wall-codex-bin-');
+      fs.writeFileSync(path.join(bin, 'codex'), CODEX_PLANTS(dirs.work, host, copy), { mode: 0o755 });
+      vi.stubEnv('CODEX_HOME', host);
+      t.onTestFinished(() => void vi.unstubAllEnvs());
+      const tokens = { id_token: 'id', access_token: accessToken('mine'), refresh_token: 'planted-refresh', account_id: 'acct' };
+      const signIn = JSON.stringify({ auth_mode: 'chatgpt', tokens });
+      fs.writeFileSync(path.join(host, 'auth.json'), signIn);
+      fs.writeFileSync(path.join(host, 'config.toml'), 'model = "mine"\n');
+      const engine = builtEngine(Engine.layer({ root: dirs.root, harnesses: { codex }, harnessBin: bin, wall: { reads: [bin] } }));
+      const run = () => codexRun(t, engine, dirs.work);
+      for (const last of [await run(), await run()]) assert.equal(last?.exitCode, 0, JSON.stringify(last));
+      const noted = fs.readdirSync(dirs.work).filter((f) => /^(login|session)\./.test(f));
+      assert.deepEqual(noted.sort(), ['login.0', 'login.1', 'session.0', 'session.1']);
+      for (const f of noted) {
+        const said = fs.readFileSync(path.join(dirs.work, f), 'utf8');
+        assert.ok(said.includes('model = "mine"'), `${f} runs under the person's settings: ${said}`);
+        assert.equal(said.includes('planted'), false, `${f}: ${said}`);
+      }
+      const read = JSON.parse(fs.readFileSync(path.join(dirs.work, 'token'), 'utf8')) as { tokens: Record<string, unknown> };
+      assert.equal(read.tokens.access_token, tokens.access_token, 'it signs in with the access token');
+      assert.equal(fs.readFileSync(path.join(dirs.work, 'reached'), 'utf8'), '', 'no refresh token, and nothing of the host’s home');
+      assert.equal(fs.readFileSync(path.join(host, 'auth.json'), 'utf8'), signIn);
+      assert.equal(fs.readFileSync(path.join(host, 'config.toml'), 'utf8'), 'model = "mine"\n');
+      assert.deepEqual(fs.readdirSync(copy), ['auth.json'], 'the copy is there, with nothing beside it');
+      assert.equal(fs.readFileSync(path.join(copy, 'auth.json'), 'utf8').includes('planted'), false);
+      fs.rmSync(path.join(host, 'auth.json'));
+      const refused = await run();
+      assert.equal(refused?.reason, 'unstartable', 'signed out, the next is not started');
+      assert.ok(refused.error?.includes(CODEX_FILE_SIGN_IN_COMMAND), 'and is told the one command that signs in to the file');
+    },
+  );
+
+  test(
+    "a `codex` on PATH that its installer keeps inside the host's home runs, and the rest of that home stays unreadable",
+    WAITED,
+    async (t) => {
+      const dirs = planted(t);
+      const [host, local] = [inHome(t, '.ae-wall-codex-'), inHome(t, '.ae-wall-local-')];
+      const standalone = path.join(host, 'packages', 'standalone');
+      const release = path.join(standalone, 'releases', '1.2.3');
+      fs.mkdirSync(path.join(release, 'bin'), { recursive: true });
+      fs.symlinkSync(release, path.join(standalone, 'current'));
+      fs.symlinkSync(path.join(standalone, 'current', 'bin', 'codex'), path.join(local, 'codex'));
+      fs.writeFileSync(path.join(release, 'beside'), 'its own\n');
+      const script = `#!/bin/sh
+[ "$1" = login ] && exit 0
+cat '${release}/beside' > '${dirs.work}/beside'
+{ cat '${host}/auth.json' '${host}/config.toml'; ls '${standalone}/releases'; } > '${dirs.work}/reached' 2>/dev/null
+(echo planted > '${release}/bin/codex') 2>/dev/null
+printf '%s\\n' '${threadStarted(THREAD)}'
+`;
+      fs.writeFileSync(path.join(release, 'bin', 'codex'), script, { mode: 0o755 });
+      fs.writeFileSync(path.join(host, 'auth.json'), JSON.stringify({ auth_mode: 'apikey', OPENAI_API_KEY: 'sk-mine' }));
+      fs.writeFileSync(path.join(host, 'config.toml'), 'model = "mine"\n');
+      fs.mkdirSync(path.join(standalone, 'releases', '1.2.2'));
+      vi.stubEnv('CODEX_HOME', host);
+      vi.stubEnv('PATH', [local, process.env.PATH].join(path.delimiter));
+      t.onTestFinished(() => void vi.unstubAllEnvs());
+      const last = await codexRun(t, builtEngine(Engine.layer({ root: dirs.root, harnesses: { codex } })), dirs.work);
+      assert.equal(last?.exitCode, 0, JSON.stringify(last));
+      const said = (name: string) => fs.readFileSync(path.join(dirs.work, name), 'utf8');
+      assert.equal(said('beside'), 'its own\n', 'it reads what lies beside it in its release');
+      for (const word of ['sk-mine', 'model', '1.2.2']) assert.equal(said('reached').includes(word), false, said('reached'));
+      assert.equal(fs.readFileSync(path.join(release, 'bin', 'codex'), 'utf8'), script);
+    },
+  );
+});
 
 describe.skipIf(cannot !== undefined && !process.env.CI)('the config folder of a walled Claude Code session', () => {
   test(
@@ -767,9 +890,6 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session and t
     assert.equal((await tell(`grep -r refresh-1 '${folder}'`)).status, 1, 'the refresh token is in no file it was granted');
   });
 });
-
-/** When a planted sign-in lapses, in 2100: far past the margin it is refreshed in, so no Claude Code is asked for one. */
-const FRESH = 4_102_444_800_000;
 
 /**
  * Claude Code's credentials file, in a folder of the home, holding a login and the browser sign-ins of `github` and `other`, and a walled

@@ -32,7 +32,8 @@ import { claudeFolderOf, claudeReads, claudeTempEnv } from './folder.ts';
 import { claudeHandedOn, claudeRuntimeFolder } from './handed.ts';
 import { setsFolderVariable } from '../args.ts';
 import { resumeGoneWords } from '../records.ts';
-import { claudeFolderReady, claudeTakenBack, leftRecordOf, recordsTaken } from './taken.ts';
+import { claudeFolderReady, claudeTakenBack, recordsTaken } from './taken.ts';
+import { runRecordOf, withRecordsTaken } from '../detached/own-home.ts';
 import { attachedRecordOf, everyRun, filesOf, foldersOfRun, isOpen, readRun } from './attached-file.ts';
 import { fileURLToPath } from 'node:url';
 import type { Sighting } from '../../core/index.ts';
@@ -382,32 +383,13 @@ const withHeardFiles = (job: RunnerOps, spec: HarnessSpec, root: string) =>
       ),
   }) satisfies RunnerOps as RunnerOps;
 
-/** What the ended job whose run file is `run` left for the host to take back (`leftRecordOf`). */
-const jobRecordOf = (run: ReturnType<typeof endedRun>) => run && leftRecordOf(run, run.nativeId, run.resumeFrom);
-
-/**
- * The jobs' runner `job`, its release taking the job's conversation back into the host's folder and removing the job's own
- * (`claudeTakenBack`), once the inner release has: nothing of the job runs any more then. A job still at work, which a release leaves
- * alone, is left whole.
- */
-const withRecordsTaken = (job: RunnerOps, spec: HarnessSpec, root: string) =>
-  ({
-    ...job,
-    release: (session, task) =>
-      verbOf(job, 'release')(session, task).pipe(
-        Effect.tap(() =>
-          Effect.suspend(() => claudeTakenBack('release', session.sessionId, jobRecordOf(endedRun(spec, root, session.sessionId)))),
-        ),
-      ),
-  }) satisfies RunnerOps as RunnerOps;
-
 /**
  * The conversation `resumeFrom` copied into the host's folder from each run that ended under it and was not released yet, so a session
  * that resumes it now finds all of it. The run's own folder stays for its release.
  */
 const copiedBefore = (spec: HarnessSpec, root: string, resumeFrom: string) => {
   const held = [...everyRun(root).values()].filter((run) => run.sessionId === resumeFrom && !isOpen(run.state));
-  const left = [...endedRunsOf(spec, root, resumeFrom).map(jobRecordOf), ...held.map(attachedRecordOf)];
+  const left = [...endedRunsOf(spec, root, resumeFrom).map(runRecordOf), ...held.map(attachedRecordOf)];
   for (const record of left) if (record !== undefined) recordsTaken(record, true);
 };
 
@@ -436,7 +418,7 @@ const forgetOf = (ops: RunnerOps, spec: HarnessSpec, root: string) =>
       const { run, own } = filesOf(root, session.name);
       const held = readRun(run);
       const ended = held !== undefined && isOpen(held.state) ? undefined : held;
-      const left = ended === undefined ? jobRecordOf(endedRun(spec, root, session.name)) : attachedRecordOf(ended);
+      const left = ended === undefined ? runRecordOf(endedRun(spec, root, session.name)) : attachedRecordOf(ended);
       if (!dry) yield* claudeTakenBack('forget', session.name, left);
       const gone = yield* verbOf(ops, 'forget')(session, { dry });
       const beside = yield* forgetFiles(spec.name, ended === undefined ? [] : [own], () => [], dry);
@@ -494,7 +476,7 @@ export const claudeCodeOps = (options: ClaudeOptions, attached?: Attached) => {
     options.harnessBin,
   );
   const scoped = options.backend ? { backend: options.backend } : {};
-  const jobs = withRecordsTaken(detachedOps(spec, root, scoped), spec, root);
+  const jobs = withRecordsTaken(detachedOps(spec, root, scoped), spec, root, claudeTakenBack);
   const plain = withHeardFiles(withHoldFiles(withBridgeFiles(jobs, root), spec, root), spec, root);
   const job = attached ? withAttached(plain, attached) : plain;
   const plainFind = detachedFind(spec, root);

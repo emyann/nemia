@@ -50,9 +50,14 @@ const recorded = (folder: string, session: string, project = '-r') => {
 
 const there = (paths: readonly string[]) => paths.map((p) => fs.existsSync(p));
 
-/** The run file a worker leaves of the task's first attempt, naming its folders `o`. */
-const ran = (root: string, taskId: string, o: { harnessFolder?: string; sessionFolder?: string; nativeId?: string }) => {
-  const runs = path.join(root, 'runs', 'claude');
+/** The run file a worker of `harness` leaves of the task's first attempt, naming its folders `o`. */
+const ran = (
+  root: string,
+  taskId: string,
+  o: { harnessFolder?: string; sessionFolder?: string; nativeId?: string },
+  harness = 'claude',
+) => {
+  const runs = path.join(root, 'runs', harness);
   fs.mkdirSync(runs, { recursive: true });
   const file = { name: `ae/${taskId}/1`, state: 'done', pid: 1, heartbeatAt: at, logFile: 'x.log', ...o };
   fs.writeFileSync(path.join(runs, `ae_${taskId}_1.json`), JSON.stringify(file));
@@ -297,6 +302,19 @@ describe('the machine user’s own folder: every call leaves what is there, and 
     const { tasks } = await run(engine.removeRecords(['cx'], { yes: true }));
     assert.deepEqual(tasks[0]?.sessions[0]?.left, [{ path: rollout, reason: 'UsersOwn' }]);
     assert.deepEqual((await run(engine.strayRecords([handed, path.join(HOME, '.codex')], { yes: true }))).records, []);
+    assert.equal(fs.existsSync(rollout), true);
+  });
+
+  test('a rollout in a Codex home only the run file names, one the host used before, is left and named', async () => {
+    const { root, engine } = stand();
+    const former = scratch('ae-records-codex-');
+    const rollout = path.join(former, 'sessions', '2026', '12', '30', `rollout-2026-12-30T10-00-00-${S1}.jsonl`);
+    fs.mkdirSync(path.dirname(rollout), { recursive: true });
+    fs.writeFileSync(rollout, '');
+    await journalled(root, 'cx', { harness: 'codex', nativeId: S1 });
+    ran(root, 'cx', { harnessFolder: former, nativeId: S1 }, 'codex');
+    const { tasks } = await run(engine.removeRecords(['cx'], { yes: true }));
+    assert.deepEqual(tasks[0]?.sessions[0]?.left, [{ path: rollout, reason: 'Outside' }]);
     assert.equal(fs.existsSync(rollout), true);
   });
 });

@@ -23,7 +23,7 @@ import { factsOfFile, runFileOpens, runFileRows } from '@/lib/runFiles';
 import { type StepView, useRunRead, useStepsRead } from '@/lib/runView';
 import { fileKey } from 'ui/facts/fileKey';
 import { isGone } from 'ui/facts/goneWord';
-import { notNamed, stepFilesOf } from '@/lib/stepPart';
+import { namedFilesOf, notNamed } from '@/lib/stepPart';
 import { useFileRead } from '@/lib/useFileRead';
 import { type ViewedAt, viewOpened, viewValue } from '@/lib/viewAddress';
 import { Body } from 'ui/ds';
@@ -36,13 +36,10 @@ import { FileReading } from './FileReading';
 type OfStep = Exclude<ViewedAt, { of: 'changed' }>;
 
 /** The files said of the step without a read of its files folder, then those of the pages of it that are `read`. */
-const listedOf = (step: StepView, read: readonly StepArtifact[]) => {
-  const { named, unnamed } = stepFilesOf(step);
-  return [...named, ...unnamed, ...notNamed(step, read)];
-};
+const listedOf = (step: StepView, read: readonly StepArtifact[]) => [...namedFilesOf(step), ...notNamed(step, read)];
 
 /**
- * The files of the step `step` as far as they are read: those its closeout named and its own folder holds, then its files folder's, by the
+ * The files of the step `step` as far as they are read: those its closeout named, then its files folder's, by the
  * pages read, and the one at `path` where no page read holds it. Undefined until the file at `path` is found or known to be none.
  */
 function useFilesOfStep(run: string, step: StepView | undefined, path: string) {

@@ -99,3 +99,29 @@ export const SkillsLoaded: Story = {
     await expect(fold?.textContent).not.toContain('try 2');
   },
 };
+
+const HELD = {
+  products: { count: 12, size: 1_468_006 },
+  byproducts: { count: 7, size: 2_362_232_013, unmeasured: 1 },
+  uploads: { count: 1, size: 48_128, unmeasured: 0 },
+};
+
+/** Where the run ran and what it holds on the disk: its files, its folders with one not measured yet, and what it was given. */
+export const Storage: Story = {
+  tags: ['overlay'],
+  parameters: { at: '/?receipt=where' },
+  args: { run: { ...DONE, storage: HELD } },
+  render: (args) => (
+    <div style={{ width: 880, minHeight: 560 }}>
+      <Receipts {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    const fact = (name: string) => sheet.querySelector(`[data-fact="${name}"] dd`);
+    await expect(fact('files kept')).toHaveTextContent('12 files · 1.4 MB');
+    await expect(fact('folders left')).toHaveTextContent('7 folders · 2.20 GB · 1 not measured');
+    await expect(fact('given to it')).toHaveTextContent('1 folder · 47.0 KB');
+    await expect(sheet).toHaveTextContent("The runtime's own files are left out.");
+  },
+};

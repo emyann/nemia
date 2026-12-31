@@ -27,18 +27,18 @@ import { EVERY_KIND, IN_FOLDERS } from 'ui/stories/handed';
 import { HANDED_TEXTS } from './fixtures/handed';
 import { seeded } from './fixtures/proposals';
 import { linesOf, NO_TIME, onTheFloor } from './fixtures/runs';
-import { CODES, tryOf } from './fixtures/steps';
+import { CODES, PLAN, tryOf } from './fixtures/steps';
 import { Placed } from './gate';
 import { signedIn } from './gateRole';
 import { scales } from './scales';
 
 const FLOOR_RUN = onTheFloor.items[0];
 
-/** The step whose files are viewed, some in folders of its own: the first of a run at work. */
-export const STEP = {
-  ...FLOOR_RUN.status.steps[0],
-  files: [...EVERY_KIND.filter((file) => file.relativePath !== undefined), ...IN_FOLDERS],
-};
+/** The files that are viewed: each kind of them, and some in folders. */
+export const NAMED = [...EVERY_KIND.filter((file) => file.relativePath !== undefined), ...IN_FOLDERS];
+
+/** The step whose files are viewed: the first of a run at work. */
+export const STEP = FLOOR_RUN.status.steps[0];
 
 /** The run, that step alone in it. */
 export const RUN: Run = { ...FLOOR_RUN, status: { ...FLOOR_RUN.status, steps: [STEP] } };
@@ -55,8 +55,8 @@ export const readsOf = (run: Run, tries: readonly StepTry[] = []) =>
     ]),
   ] as const;
 
-/** The reads of the run whose step's files are viewed. */
-export const RUN_READS = readsOf(RUN);
+/** The reads of the run whose step's files are viewed, those its closeout named. */
+export const RUN_READS = readsOf(RUN, [tryOf(1, CODES.succeeded, true, { ...PLAN, artifacts: NAMED })]);
 
 /** The address of the run's page. */
 export const ON_RUN = `/?bar=${barValue({ kind: 'run', run: RUN.metadata.name })}`;

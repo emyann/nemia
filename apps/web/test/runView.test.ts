@@ -65,8 +65,6 @@ const stepStatus = (name: string, extra: Partial<RunObject.RunStepStatus> = {}) 
     taskId: null,
     workspace: null,
     branch: null,
-    files: [],
-    filesError: null,
     note: null,
     roundDue: false,
     needs: null,

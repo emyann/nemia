@@ -35,8 +35,6 @@ export const step = (
   taskId: null,
   workspace: null,
   branch: null,
-  files: [],
-  filesError: null,
   note: null,
   roundDue: false,
   needs: null,

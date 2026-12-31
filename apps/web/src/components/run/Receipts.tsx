@@ -10,6 +10,7 @@ import { bytesWord } from 'ui/facts/bytesWord';
 import { RECEIPTS, type Receipt } from '@/lib/receipts';
 import type { RunDetail } from '@/lib/runView';
 import { ENDED, loadedSkillWord } from '@/lib/words';
+import { filesWords, foldersWords, STORAGE_LEAVES_OUT } from 'objects';
 import { Checks as TryChecks, code, pathRow, Read, readRows, specRows, spentRows, when } from '../step/StepFacts';
 import { Markdown } from 'ui/parts';
 import { TextLink, Facts } from '../look';
@@ -165,6 +166,16 @@ function startedRow(run: RunDetail) {
   );
 }
 
+/** What the run holds on the disk: the files its steps left, the folders its work left behind and what it was given, each if it has any. */
+const diskRows = ({ storage }: RunDetail) =>
+  (storage === undefined
+    ? []
+    : [
+        ['files kept', filesWords(storage.products)],
+        ['folders left', foldersWords(storage.byproducts)],
+        ...(storage.uploads.count === 0 ? [] : [['given to it', foldersWords(storage.uploads)] satisfies [string, string]]),
+      ]) satisfies Array<[string, string]>;
+
 /**
  * Where the run ran: a folder run has no repository, base or branch, and names where its work is instead, the one thing a person needs
  * to find what it made; when it was created and started, when it was called off, when it was torn down, its workflow, and what it was
@@ -187,8 +198,10 @@ function Where({ run }: { run: RunDetail }) {
           [ENDED.cancelled.word, cancelledRow(run)],
           ['torn down', tornDownRow(run)],
           ['workflow', code(run.workflowDir)],
+          ...diskRows(run),
         ]}
       />
+      {run.storage && <Nothing>{STORAGE_LEAVES_OUT}</Nothing>}
       <StartedFrom run={run} />
     </>
   );

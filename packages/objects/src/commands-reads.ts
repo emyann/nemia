@@ -60,7 +60,8 @@ export const RECORD_WORDS = {
  * [--files-from <path>] [--files-limit <n>] [--json]`: what a try of a step signed off with, its latest
  * by default, and, by `--include`, what the step was told and the path its task walked through the runtime's lifecycle. `--fields` names
  * the output fields answered whole however long, where the parts are read (`--json`, `--include`), which leave a long one out otherwise,
- * `--body-from` and `--body-limit` the page of the body, `--files-from` and `--files-limit` the page of its files, and `--keys` the keys of the answer to give alone.
+ * `--body-from` and `--body-limit` the page of the body, `--files-from` and `--files-limit` the page of its files, and `--keys` the keys of
+ * the answer to give alone.
  */
 export const STEP_WORDS = {
   name: 'step',

@@ -707,7 +707,15 @@ test('each flag that narrows a read reaches the key it names, and `nemia step` l
   assert.ok('settings' in (JSON.parse(included.out) as Factory).status);
   const settings = await nemia(['factory', 'settings', 'default', '--json']);
   assert.equal((JSON.parse(settings.out) as FactorySettings).factory, 'default', settings.err);
-  for (const key of [/bodyFrom=3/, /bodyLimit=7/, /include=files\b.*filesFrom=b\.md&filesLimit=1/, /tail=5/, /dryRun=All/, /keys=metadata\.name/]) assert.match(asked.join('\n'), key);
+  for (const key of [
+    /bodyFrom=3/,
+    /bodyLimit=7/,
+    /include=files\b.*filesFrom=b\.md&filesLimit=1/,
+    /tail=5/,
+    /dryRun=All/,
+    /keys=metadata\.name/,
+  ])
+    assert.match(asked.join('\n'), key);
 });
 
 test('REFUSED: `nemia get --keys` on a list, on a kind that is no run and beside an -o that prints no keys, `--include` but on one factory, and `nemia wait` for no duration, exit 2', async () => {

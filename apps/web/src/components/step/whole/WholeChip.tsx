@@ -3,27 +3,27 @@
  * beside its fields, its replies, its files and its values. It is the container the view's parts lay out in (`@container/view`), and says
  * nothing of where it is drawn: the step's own, or that of a step that takes the thing.
  */
-import { FileChips, Values } from '@/components/run/HandedOn';
+import { Values } from '@/components/run/HandedOn';
+import { StepFiles } from '@/components/run/StepFiles';
 import { outChip, type NodeChip } from '@/lib/chipAddress';
 import { Files, HeadingUnder, ViewNode } from 'ui/parts';
 import type { RunDetail, StepView } from '@/lib/runView';
 import { closeoutViewOf, type OutChip } from '@/lib/stepChips';
 import { conditionsShownOf, routeShownOf } from '@/lib/nodeFacts';
-import { stepFilesOf } from '@/lib/stepPart';
+import { anyUnnamed, unnamedOf } from '@/lib/stepPart';
 import { useViewContext } from '@/lib/useViewContext';
 import type { ViewContext } from 'ui/facts/viewContext';
 import { Conditions } from './Conditions';
 import { RouteTaken } from './RouteTaken';
 import { Replies } from '../Outcome';
 
-/** The files the step handed on, those its closeout named in the frame, and a chip for each it did not. */
+/** The files the step handed on, those its closeout named in the frame, and those it did not (`StepFiles`). */
 function FilesOf({ run, step }: { run: RunDetail; step: StepView }) {
-  const { unnamed } = stepFilesOf(step);
   const context = useViewContext(run, step, null);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {context.data.files.length > 0 && <Files context={context} which="handed" />}
-      {unnamed.length > 0 && <FileChips files={unnamed} run={run.id} step={step.name} />}
+      {anyUnnamed(unnamedOf(step)) && <StepFiles run={run.id} step={step} />}
     </div>
   );
 }

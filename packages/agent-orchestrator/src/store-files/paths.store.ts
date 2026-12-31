@@ -207,8 +207,8 @@ export const folderListed = async (home: string, id: string, step: string, told:
 };
 
 /**
- * What the top of a step's files folder holds: how many regular files, their bytes, and whether it holds a folder, which is not walked; what
- * the run writes there is left out. Undefined where the folder is not there; rejects where it does not read.
+ * What the top of a step's files folder holds: how many regular files, their bytes, and whether it holds a folder, which is not walked;
+ * what the run writes there is left out. Undefined where the folder is not there; rejects where it does not read.
  * @param home The store's root folder.
  * @param id The run's id.
  * @param step The step whose folder it is.

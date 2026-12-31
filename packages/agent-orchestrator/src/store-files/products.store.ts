@@ -146,8 +146,8 @@ const isDue = ({ facts, row }: Facing) =>
 
 /**
  * Every files folder of the run and where its step stands: each step that filed a task; each other folder there is, which a node that
- * files no task wrote, done once the run is over, whose try is how many tasks the run has filed; each that has a row already; and the folder of what
- * was beside its worktrees, whose try is how many moves it holds. `over` says the run is over whatever its row says.
+ * files no task wrote, done once the run is over, whose try is how many tasks the run has filed; each that has a row already; and the
+ * folder of what was beside its worktrees, whose try is how many moves it holds. `over` says the run is over whatever its row says.
  */
 const facing = (
   run: RunToList,
@@ -351,8 +351,8 @@ const listed = (home: string, marking: Marking, id: string, told: Told, over = f
   });
 
 /**
- * Where each files folder of the run stands now (`facing`). The folders there are looked for only while one may have no row: a run over that
- * was looked at since it last moved has a row for each, so its read looks at no folder.
+ * Where each files folder of the run stands now (`facing`). The folders there are looked for only while one may have no row: a run over
+ * that was looked at since it last moved has a row for each, so its read looks at no folder.
  */
 const facingNow = (home: string, ks: RowReads, id: string, run: RunToList) =>
   Effect.gen(function* () {

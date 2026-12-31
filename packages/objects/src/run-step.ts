@@ -10,6 +10,7 @@ import { Blocker, remediesSaid } from './remedy.ts';
 import { RoleSubject } from './role.ts';
 import { GateAnswers } from './run-approve.ts';
 import { ChatSpeaker } from './nemia.ts';
+import { GONE_STATES } from './product-state.ts';
 import {
   ACCESS_CHANGES,
   CHANGE_ACTIONS,
@@ -17,7 +18,6 @@ import {
   CHANGE_VERBS,
   PROPOSABLE_KINDS,
   ARTIFACT_KINDS,
-  GONE_STATES,
   ATTEMPT_ENDS,
   BEFORE_FROM,
   BY_HAND_REASONS,

@@ -69,8 +69,8 @@ export const listingDue: ListingDue = (facts, listed) => {
 };
 
 /**
- * Where a read takes a step's files from (contracts/products-read.contract.ts): the disk while somebody may still write there, else the rows,
- * the folder listed first where it is due.
+ * Where a read takes a step's files from (contracts/products-read.contract.ts): the disk while somebody may still write there, else the
+ * rows, the folder listed first where it is due.
  * @param folder Where the files folder stands now.
  */
 export const filesRead: FilesRead = ({ signed, ended, checking, removed, due }) => {

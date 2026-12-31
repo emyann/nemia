@@ -1,9 +1,9 @@
 /**
  * A run read alone and the same run in a list never disagree on what they show at one revision: the same metadata, `resourceVersion`
  * included, and the same status. The list's item is the status record the run controller wrote; the run's own read judges the run, so
- * the two are read at one revision, with what each step's files come to the one thing the list leaves out, and once the files of the finished run
- * were listed, which the first read of it does. A finished
- * run's own read carries the same frozen wall time and clock as the list asked by state.
+ * the two are read at one revision, with what each step's files come to the one thing the list leaves out, and once the files of the
+ * finished run were listed, which the first read of it does. A finished run's own read carries the same frozen wall time and clock as the
+ * list asked by state.
  *
  * On the stand-ins: the runtime's test engine, its task settled by hand, and the test place, under the record this file seeds.
  */

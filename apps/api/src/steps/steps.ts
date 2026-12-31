@@ -519,9 +519,9 @@ const checkOutputOf = (
   });
 
 /**
- * The file at the path `name` of the step: `from` artifacts (the default), under its files directory — `Gone` once removed or lost, `NotFound`
- * where none, or where a link stands on the way — or `from` folder, under a folder step's own folder: `NotFound` for a branch step, or none
- * there, or a link on the way. `BadRequest` for a path `refusedPath` refuses, which climbs out, is absolute or is no path.
+ * The file at the path `name` of the step: `from` artifacts (the default), under its files directory — `Gone` once removed or lost,
+ * `NotFound` where none, or where a link stands on the way — or `from` folder, under a folder step's own folder: `NotFound` for a branch
+ * step, or none there, or a link on the way. `BadRequest` for a path `refusedPath` refuses, which climbs out, is absolute or is no path.
  * @param runId The run's id.
  * @param step The step's name.
  * @param name The file's path under the folder it is read from.

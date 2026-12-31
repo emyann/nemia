@@ -5,9 +5,10 @@
  * file names no aggregate.
  *
  * A walk's acts are Effects, run at once (`act`), or awaited where one method looks at the disk (`settled`): what one succeeds with, or
- * `{ refused: <kind> }` for a refusal, since each layer words its own; a door whose layer may suspend is walked the same way by `walkedOn`, its acts awaited (`acted`, `settled`). An answer is
- * compared after `told`, the side's root read as `<root>`. What one layer alone can be asked — a file planted on
- * disk, the store's pause — is a test of that layer's own file, never a walk. `unwalked` names a method with no walk.
+ * `{ refused: <kind> }` for a refusal, since each layer words its own; a door whose layer may suspend is walked the same way by `walkedOn`,
+ * its acts awaited (`acted`, `settled`). An answer is compared after `told`, the side's root read as `<root>`. What one layer alone can be
+ * asked — a file planted on disk, the store's pause — is a test of that layer's own file, never a walk. `unwalked` names a method with no
+ * walk.
  */
 import assert from 'node:assert/strict';
 import { Cause, Effect, Exit, Layer, type Context } from 'effect';

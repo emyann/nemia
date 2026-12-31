@@ -118,7 +118,6 @@ describe("a page of a step's files", () => {
 
   const stepPage = (s: Store, from: string) => asked(s, stepProducts(ID, 'make', { from, limit: 100 }));
 
-  /** Every page of the step's files, 100 at a time. */
   const walked = async (s: Store) => {
     const pages: string[][] = [];
     for (let from: string | null = ''; from !== null;) {

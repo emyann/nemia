@@ -235,7 +235,7 @@ export async function roundsRead(app: App, token: string, rounds: number) {
   const roundOf = (name: string) => run.status.steps.find((step) => step.name === name)?.current?.round ?? 0;
   const urls: string[] = [];
   for (const step of run.status.steps.filter(({ products }) => products !== undefined))
-    for (let from: string | null = ''; from !== null; ) {
+    for (let from: string | null = ''; from !== null;) {
       const asked = `/api/runs/${ROUNDS_RUN}/steps/${step.name}?include=files&filesLimit=500${from === '' ? '' : `&filesFrom=${encodeURIComponent(from)}`}`;
       const { files } = (await getJson(app, asked, token)) as ServedFiles;
       urls.push(...files.items.flatMap((file) => file.url ?? []));

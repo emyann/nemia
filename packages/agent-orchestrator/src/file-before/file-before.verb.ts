@@ -1,8 +1,8 @@
 /**
  * A read of a step's files as its closeouts named them (`namedRead`, `pairedTries`): what is known of each, off the store's rows once the
- * step is done and off the disk while it is at work (`namedProducts`), and the pair of each picture. The api composes it with a step's tries
- * where the request asks its files, and a decision asks it of each step waiting on a person. A verb: the store reads the pairs beneath it
- * (`filesPaired`), and how a picture compared to the run's base is kept on its row here, so it is compared once.
+ * step is done and off the disk while it is at work (`namedProducts`), and the pair of each picture. The api composes it with a step's
+ * tries where the request asks its files, and a decision asks it of each step waiting on a person. A verb: the store reads the pairs
+ * beneath it (`filesPaired`), and how a picture compared to the run's base is kept on its row here, so it is compared once.
  */
 import { Effect } from 'effect';
 import { PlaceService } from '../place/place.store.ts';

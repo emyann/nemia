@@ -1044,10 +1044,13 @@ test('a try whose statement could not be read says so in its Said, why, and show
   );
 });
 
-test("a closeout's file `wf prune --artifacts` removed is its path and when it went, in the form the run's torn down row gives that moment, and a bare path the path: no link, no image", async () => {
-  const at = '2026-09-28T09:00:00.000Z';
-  const pruned = `its files were removed at ${at} (wf prune --artifacts)`;
-  const artifacts = [{ path: '/wf/runs/r-1/artifacts/shoot/shot.png', pruned, prunedAt: at }, { path: 'RESPONSE.md' }];
+test("a closeout's file whose bytes are gone is its name, which it is and its size, and a bare path the path: no link, no image", async () => {
+  const gone = { path: '/wf/runs/r-1/artifacts/shoot/shot.png', relativePath: 'shot.png', name: 'shot.png', kind: 'image' as const };
+  const artifacts = [
+    { ...gone, state: 'removed' as const, size: 2048 },
+    { ...gone, relativePath: 'b.png', state: 'lost' as const, size: null },
+    { path: 'RESPONSE.md' },
+  ];
   const html = await routedAt(
     '/',
     createElement(Files, {
@@ -1056,14 +1059,14 @@ test("a closeout's file `wf prune --artifacts` removed is its path and when it w
     }),
     [],
   );
-  const [gone, bare] = html.split('<li ').slice(1);
-  assert.match(gone, /data-artifact="pruned"/);
-  assert.ok(gone.includes('>/wf/runs/r-1/artifacts/shoot/shot.png</span>'), gone);
-  const time = renderToStaticMarkup(when(at));
-  assert.ok(gone.includes(` — pruned ${time}</span>`), gone);
-  assert.ok(!textsOf(gone).join(' ').includes(at), 'the moment is drawn as `when` draws it, never as the api spells it');
-  assert.match(bare, /data-artifact="path"[^>]*>RESPONSE\.md</, 'a path the prune did not reach is the path');
-  assert.doesNotMatch(html, /<a |<img |data-files-frame/);
+  const rows = html.split('<li ').slice(1);
+  assert.deepEqual(
+    rows.map((row) => /data-artifact="(\w+)"/.exec(row)?.[1]),
+    ['removed', 'lost', 'path'],
+  );
+  assert.ok(rows[0]?.includes('Removed · 2.0 KB'), rows[0]);
+  assert.ok(rows[1]?.includes('>Lost<'), rows[1]);
+  assert.doesNotMatch(html, /<a |<img /);
 });
 
 test("the spec says what a step runs with: the workflow's word where it sets one, the engine's marked `default` where it does not, and a dash for a step not filed", () => {
@@ -2331,7 +2334,7 @@ test('on the node, a file a step gave first is cut in its middle and said whole'
   const { PartGave } = await import('../src/components/step/part/PartGave.tsx');
   const run = atItsGate(planCloseout);
   const path = 'shots/the-files-of-a-step-opened-wide-dark.png';
-  const gave = { thing: null, consumers: [], fields: [], files: [{ path }], values: [], unnamed: 0 };
+  const gave = { thing: null, consumers: [], fields: [], files: [{ path }], values: [], unnamed: { count: 0, more: false, error: null } };
   const html = await routedWith(createElement(PartGave, { run, step: run.steps[0], gave, size: 'S' }));
   assert.match(html, new RegExp(`<span data-file-name="true" title="${path}"`));
 });

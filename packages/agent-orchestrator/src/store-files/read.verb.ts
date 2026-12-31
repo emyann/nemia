@@ -1,8 +1,9 @@
 /**
  * The files of a run's steps as a read answers them (`runProducts`, `stepProducts`, `namedProducts`, `productOpened`). Each asks the Run
- * door's `products` where a folder stands now: a step at work is read on the disk, a folder due a listing is listed first, and every other is
- * read off its rows. A listing that fails does not fail the read: the folders it left due are read on the disk, and one that does not read
- * says why. A run's own read walks no folder: of a step at work it says the top alone, and the files are walked when a person opens them.
+ * door's `products` where a folder stands now: a step at work is read on the disk, a folder due a listing is listed first, and every other
+ * is read off its rows. A listing that fails does not fail the read: the folders it left due are read on the disk, and one that does not
+ * read says why. A run's own read walks no folder: of a step at work it says the top alone, and the files are walked when a person opens
+ * them.
  */
 import { Effect } from 'effect';
 import { STEP_FILES_PAGE, type StepFiles, type StepProducts } from 'objects';
@@ -93,8 +94,8 @@ export const stepProducts = Effect.fn('stepProducts')(function* (
 });
 
 /**
- * What is known of the files a step's closeouts named, by path from its files folder; a path nothing is known of has no entry, and where the
- * folder does not read none has.
+ * What is known of the files a step's closeouts named, by path from its files folder; a path nothing is known of has no entry, and where
+ * the folder does not read none has.
  * @param runId The run's id.
  * @param step The step's name.
  * @param paths The paths named, from the folder.

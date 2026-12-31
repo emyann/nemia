@@ -274,7 +274,8 @@ export const STEP_FILE_FROM = ['artifacts', 'folder'] as const;
 
 /**
  * The parts of the step read (`GET /api/runs/:runId/steps/:step?include=`): its tries, the files each closeout of them handed on
- * (`artifacts`, which asks the tries too), a page of the files its files folder holds, named or not (`files`), what it was told and its path.
+ * (`artifacts`, which asks the tries too), a page of the files its files folder holds, named or not (`files`), what it was told and its
+ * path.
  */
 export const STEP_PARTS = ['tries', 'artifacts', 'files', 'told', 'path'] as const;
 
@@ -319,8 +320,8 @@ const engineReadErrors = [BadRequest, NotFound, ReadFailed];
 
 /**
  * A run's step's reads. Each answers `NotFound` for a run or a step the run does not have; a file's name that is a path is `BadRequest`;
- * a file whose bytes are gone, removed or lost, is `Gone`; a read the engine could not make is `ReadFailed`, naming the command that reads the
- * same from the command line. The stream's refusals are answered before it opens: a refused cursor or a lost task is a status, not an
+ * a file whose bytes are gone, removed or lost, is `Gone`; a read the engine could not make is `ReadFailed`, naming the command that reads
+ * the same from the command line. The stream's refusals are answered before it opens: a refused cursor or a lost task is a status, not an
  * event.
  */
 export class StepsGroup extends HttpApiGroup.make('steps').add(

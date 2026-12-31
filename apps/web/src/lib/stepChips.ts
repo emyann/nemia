@@ -9,7 +9,7 @@ import type { ChipHolding, ChipShown, LeftOutOf, OwnChip, OwnChipsOf, StepTitleO
 import { inChip, outChip, ownChip, thingOf, type NodeChip } from './chipAddress.ts';
 import { conditionsShownOf, routeShownOf } from './nodeFacts.ts';
 import type { RunDetail, StepView } from './runView.ts';
-import type { PartGave } from './stepPart.ts';
+import { anyUnnamed, type PartGave } from './stepPart.ts';
 import { stepTakesOf } from './stepSide.ts';
 import type { ServedView, View } from 'ui/facts/viewParts';
 
@@ -155,7 +155,7 @@ export function outChipsOf(step: StepView, gave: PartGave | 'none') {
   }));
   const named = thing === null || viewed.some((chip) => chip.holds.includes(thing));
   const files = gave === 'none' ? 0 : gave.files.length;
-  const unnamed = gave === 'none' ? 0 : gave.unnamed;
+  const unnamed = gave === 'none' || !anyUnnamed(gave.unnamed) ? 0 : Math.max(1, gave.unnamed.count);
   const own = ownChipsOf({
     replies: closeout.replies?.length ?? 0,
     files: files + unnamed,

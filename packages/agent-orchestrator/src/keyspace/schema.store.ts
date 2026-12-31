@@ -22,7 +22,8 @@
  * `0026_task_packs` adds the packs the journals of settled tasks are moved to, and which pack holds each; it moves no row, the daemon's
  * sweep does.
  * `0027_products` adds the files folders of runs' steps and a row for each file in them, with no row until the daemon lists one.
- * `0028_product_base` keeps on a file's row whether the run's base holds the same bytes at its path, and at which commit; none is known yet.
+ * `0028_product_base` keeps on a file's row whether the run's base holds the same bytes at its path, and at which commit; none is known
+ * yet.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';

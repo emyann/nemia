@@ -6,11 +6,13 @@
  * around it is `ViewerSheet`.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import type { StepArtifact } from 'ui/facts/closeoutParts';
 import { extensionOf, languageOf, treeWordOf } from 'ui/facts/fileForms';
 import { type FileFacts, fileNamed, filesShown } from 'ui/facts/filesShown';
 import { runChangedQuery } from '@/lib/api/run';
+import { stepFileAtQuery, stepFilesQuery } from '@/lib/api/steps';
 import { branchPictures } from '@/lib/branchPictures';
 import { decisionStamp } from '@/lib/decide';
 import { gateFilesOf } from '@/lib/gateAnswered';
@@ -18,25 +20,46 @@ import { bytesWord } from 'ui/facts/bytesWord';
 import { factsOfFile, runFileOpens, runFileRows } from '@/lib/runFiles';
 import { type StepView, useRunRead, useStepsRead } from '@/lib/runView';
 import { fileKey } from 'ui/facts/fileKey';
-import { stepFilesOf } from '@/lib/stepPart';
+import { isGone } from 'ui/facts/goneWord';
+import { notNamed, stepFilesOf } from '@/lib/stepPart';
 import { useFileRead } from '@/lib/useFileRead';
 import { type ViewedAt, viewOpened, viewValue } from '@/lib/viewAddress';
 import { Body } from 'ui/ds';
 import { FilesFrame, Glyph } from 'ui/parts';
-import { FileTree, FileView, type FileContent, ReadTrouble } from '@/components/look';
+import { FileTree, FileView, type FileContent, PendingButton, ReadTrouble } from '@/components/look';
 import { Markdown } from 'ui/parts';
 import { FileReading } from './FileReading';
 
 /** Whose the files of a sheet are, but a branch's: a step's own, or its gate's. */
 type OfStep = Exclude<ViewedAt, { of: 'changed' }>;
 
-/** The files the sheet lists: the step's own, or those its gate asks a yes for or was answered about; none for a step the run has not. */
-const filesOf = (step: StepView | undefined, of: OfStep['of']) => {
-  if (!step) return [];
-  if (of === 'gate') return gateFilesOf(step);
+/** What a read of files is keyed by where the run has no such step, and nothing is read. */
+const NO_STEP = { name: '', taskId: null, attempts: { count: 0 } as StepView['attempts'], current: null };
+
+/** The files said of the step without a read of its files folder, then those of the pages of it that are `read`. */
+const listedOf = (step: StepView, read: readonly StepArtifact[]) => {
   const { named, unnamed } = stepFilesOf(step);
-  return [...named, ...unnamed];
+  return [...named, ...unnamed, ...notNamed(step, read)];
 };
+
+/**
+ * The files of the step `step` as far as they are read: those its closeout named and its own folder holds, then its files folder's, by the
+ * pages read, and the one at `path` where no page read holds it. Undefined until the file at `path` is found or known to be none.
+ */
+function useFilesOfStep(run: string, step: StepView | undefined, path: string) {
+  const of = { run, step: step ?? NO_STEP };
+  const holds = step?.products !== undefined && (step.products.count > 0 || step.products.deeper);
+  const pages = useInfiniteQuery({ ...stepFilesQuery(of), enabled: holds });
+  const listed = step ? listedOf(step, pages.data?.pages.flatMap((page) => page.items) ?? []) : [];
+  const found = listed.some((file) => fileKey(file) === path);
+  const at = useQuery({ ...stepFileAtQuery(of, path), enabled: holds && !found && (pages.isSuccess || pages.isError) });
+  const known = found || !holds || at.isSuccess;
+  return {
+    files: known ? [...listed, ...(!found && at.data ? [at.data] : [])] : undefined,
+    error: at.error,
+    more: pages.hasNextPage ? { read: () => void pages.fetchNextPage(), pending: pages.isFetchingNextPage } : null,
+  };
+}
 
 /** Why there is no file at the address, and what to do: the gate's own words where it has not read its files. */
 const missing = ({ of, path }: OfStep, step: StepView | undefined) =>
@@ -56,7 +79,9 @@ function OfStep({ run, at }: { run: string; at: OfStep }) {
   const { view: plain, error: runError } = useRunRead(run);
   const { view, error: stepError } = useStepsRead(run, plain, [at.step]);
   const step = view?.steps.find((s) => s.name === at.step);
-  return <Found at={at} files={view && filesOf(step, at.of)} error={runError ?? stepError} missing={missing(at, step)} />;
+  const own = useFilesOfStep(run, at.of === 'step' ? step : undefined, at.path);
+  const files = at.of === 'gate' ? (step ? gateFilesOf(step) : []) : own.files;
+  return <Found at={at} files={view && files} error={runError ?? stepError ?? own.error} missing={missing(at, step)} more={own.more} />;
 }
 
 /**
@@ -77,11 +102,16 @@ function OfBranch({ run, at }: { run: string; at: Exclude<ViewedAt, OfStep> }) {
   );
 }
 
-/** What the sheet found: the files the address stands among, undefined while they are read, and why there is none at it. */
-type Found = { at: ViewedAt; files: readonly FileFacts[] | undefined; error: unknown; missing: string };
+/** What reads the next page of the files, and whether it is being read. */
+type More = { read: () => void; pending: boolean };
+
+/**
+ * What the sheet found: the files the address stands among, undefined while they are read, why there is none at it, and what reads more.
+ */
+type Found = { at: ViewedAt; files: readonly FileFacts[] | undefined; error: unknown; missing: string; more?: More | null };
 
 /** The file `at` names among `files`, once they are read: until then its shape, and then the file, `missing` where none of them is it. */
-function Found({ at, files, error, missing: gone }: Found) {
+function Found({ at, files, error, missing: gone, more = null }: Found) {
   const { path } = at;
   const file = files && fileNamed(files, path);
   return (
@@ -95,7 +125,7 @@ function Found({ at, files, error, missing: gone }: Found) {
           {gone}
         </Body>
       ) : (
-        <Opened at={at} files={files} file={file} />
+        <Opened at={at} files={files} file={file} more={more} />
       )}
     </div>
   );
@@ -106,7 +136,7 @@ function Found({ at, files, error, missing: gone }: Found) {
  * where the sheet is narrow, and one file alone with no tree. A picture chosen in the tree gives its frame the focus, so the frame's keys
  * work at once: as it is drawn, and again as the press ends, since a row is chosen as it is pressed and takes the focus after that.
  */
-function Opened({ at, files, file }: { at: ViewedAt; files: readonly FileFacts[]; file: FileFacts }) {
+function Opened({ at, files, file, more }: { at: ViewedAt; files: readonly FileFacts[]; file: FileFacts; more: More | null }) {
   const { path } = at;
   const navigate = useNavigate();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -128,7 +158,7 @@ function Opened({ at, files, file }: { at: ViewedAt; files: readonly FileFacts[]
     ) : (
       <InReader key={fileKey(file)} file={file} />
     );
-  if (files.length < 2) return opened;
+  if (files.length < 2 && more === null) return opened;
   return (
     <div className="grid gap-6 @3xl/viewer:grid-cols-[20rem_minmax(0,1fr)] @5xl/viewer:grid-cols-[22rem_minmax(0,1fr)]">
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a row's press end */}
@@ -141,13 +171,18 @@ function Opened({ at, files, file }: { at: ViewedAt; files: readonly FileFacts[]
       >
         <FileTree
           label={at.of === 'step' ? `Files of ${at.step}` : 'Changed files'}
-          rows={runFileRows(files)}
+          rows={runFileRows(files, more === null)}
           selected={path}
           onOpen={(to) => {
             setChosen(to);
             show(to);
           }}
         />
+        {more && (
+          <PendingButton variant="outlined" size="xsmall" data-files-more pending={more.pending} onPress={more.read} className="mt-3">
+            {more.pending ? 'Reading…' : 'Show more'}
+          </PendingButton>
+        )}
       </div>
       <div ref={place} className="min-w-0">
         {opened}
@@ -178,7 +213,8 @@ function InReader({ file }: { file: FileFacts }) {
   const key = fileKey(file);
   const name = key.slice(key.lastIndexOf('/') + 1);
   const served = 'url' in file ? file : null;
-  const size = served?.size === undefined ? null : bytesWord(served.size);
+  const bytes = served ? served.size : isGone(file) ? file.size : null;
+  const size = bytes === undefined || bytes === null ? null : bytesWord(bytes);
   const header = {
     glyph: <Glyph name={treeWordOf(name, null).glyph} size={16} />,
     name,
@@ -189,13 +225,15 @@ function InReader({ file }: { file: FileFacts }) {
   const opens = runFileOpens(factsOfFile(file));
   if (served && (opens === 'markdown' || opens === 'source')) return <Text file={served} markdown={opens === 'markdown'} header={header} />;
   if (served) return <FileView {...header} content={{ form: 'other', href: served.url, size, mediaType: null }} />;
-  return (
-    <FileView
-      {...header}
-      content={unread(opens === 'pruned' ? 'This file was removed by a prune.' : 'The api does not serve this file.')}
-    />
-  );
+  return <FileView {...header} content={unread(UNREAD[isGone(file) ? file.state : 'unserved'])} />;
 }
+
+/** Why a file has nothing to show. */
+const UNREAD = {
+  removed: 'This file was removed.',
+  lost: 'This file is lost: its bytes are no longer in the store.',
+  unserved: 'The api does not serve this file.',
+} as const;
 
 /** What the reader draws of a file with nothing to show: why. */
 const unread = (why: string, failed = false) =>

@@ -35,8 +35,8 @@ function beforeLines(file: Named, files: readonly Named[]) {
 }
 
 /**
- * The lines of `files`, in their order: a file's path and its state where it is gone, its sentence and its before two spaces under it. A file that is another's before
- * (`beforeOf`) is printed there and not again.
+ * The lines of `files`, in their order: a file's path and its state where it is gone, its sentence and its before two spaces under it. A
+ * file that is another's before (`beforeOf`) is printed there and not again.
  * @param files The files a closeout named, as the api serves them.
  */
 export const fileLines = (files: readonly Named[]) =>

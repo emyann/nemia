@@ -585,8 +585,14 @@ function saidOf(step: StepView) {
 type GaveField = { name: string; widget: FieldWidget; given: boolean; value: unknown };
 
 /**
+ * How many files a step left that its closeout did not name; `more` where only the top of its folder was counted, its step at work, and
+ * why its files could not be read, null where they were.
+ */
+export type Unnamed = { readonly count: number; readonly more: boolean; readonly error: string | null };
+
+/**
  * What the step gave, of the try shown: the thing it produces and the run's steps that consume it, its declared fields in its schema's
- * order, then its files, its values, and how many files its folders hold that its closeout did not name.
+ * order, then its files, its values, and what it left that its closeout did not name.
  */
 export type PartGave = {
   thing: string | null;
@@ -594,7 +600,7 @@ export type PartGave = {
   fields: readonly GaveField[];
   files: readonly StepArtifact[];
   values: readonly StepValue[];
-  unnamed: number;
+  unnamed: Unnamed;
 };
 
 /**
@@ -629,28 +635,57 @@ const saidOfFile = ({ says, before, beforeOf }: StepArtifact) => ({
 });
 
 /**
- * Every file of a step, each once: those its closeout named, by the first entry of one named twice, which is the one that carries its
- * pair; then those its artifacts folder and its folder hold that it did not name, each once across the two. The api serves a named file
- * itself, but for a folder run's own folder: a file named there by its absolute path is served by the folder's listing alone, which is
- * matched here and keeps what the closeout said of it.
+ * The files a run's object and its tries say of a step, each once: those its closeout named, by the first entry of one named twice, which
+ * is the one that carries its pair; then those its own work folder holds that it did not name. What its files folder holds besides is
+ * read a page at a time (`stepFilesQuery`) and only counted here (`unnamedOf`). The api serves a named file itself, but for a folder run's
+ * own folder: a file named there by its absolute path is served by the folder's listing alone, which is matched here and keeps what the
+ * closeout said of it.
  * @param step The step, as the run's view has it.
  */
 export function stepFilesOf(step: StepView) {
-  const listed = [...(step.artifactsFolder?.files ?? []), ...step.files];
   const closeout = step.closeout?.artifacts ?? [];
   const named = closeout
     .filter((n, i) => closeout.findIndex((other) => fileKey(other) === fileKey(n)) === i)
     .map((n) => {
-      const held = 'url' in n ? undefined : listed.find((l) => 'url' in l && namedAs(n, l));
+      const held = 'state' in n ? undefined : step.files.find((l) => 'url' in l && namedAs(n, l));
       return held ? { ...held, ...saidOfFile(n) } : n;
     });
-  const unnamed = new Map<string, StepArtifact>();
-  for (const l of listed) if (!closeout.some((n) => namedAs(n, l)) && !unnamed.has(fileKey(l))) unnamed.set(fileKey(l), l);
-  return { named, unnamed: [...unnamed.values()] };
+  return { named, unnamed: step.files.filter((l) => !closeout.some((n) => namedAs(n, l))) };
 }
 
-/** How many files the step's artifacts folder and its folder hold that its closeout did not name, each counted once. */
-const unnamedOf = (step: StepView) => stepFilesOf(step).unnamed.length;
+/**
+ * Of `files`, a page of a step's files folder, those its closeout did not name.
+ * @param step The step, as the run's view has it.
+ * @param files The files of the page.
+ */
+export const notNamed = (step: Pick<StepView, 'closeout'>, files: readonly StepArtifact[]) =>
+  files.filter((file) => !(step.closeout?.artifacts ?? []).some((named) => namedAs(named, file)));
+
+/**
+ * What a step left that its closeout did not name: its files folder's count, less the files named that the folder has a word on, and those
+ * of its own work folder.
+ * @param step The step, as the run's view has it.
+ */
+export function unnamedOf(step: StepView) {
+  const { named, unnamed } = stepFilesOf(step);
+  const known = (step.closeout?.artifacts ?? []).filter((file) => 'state' in file).map(fileKey);
+  const { count = 0, deeper = false, error = null } = step.products ?? {};
+  const left = Math.max(0, count - named.filter((file) => known.includes(fileKey(file))).length);
+  return { count: left + unnamed.length, more: deeper, error } satisfies Unnamed;
+}
+
+/**
+ * Whether there is anything to say of what a step left unnamed.
+ * @param unnamed What it left (`unnamedOf`).
+ */
+export const anyUnnamed = ({ count, more, error }: Unnamed) => count > 0 || more || error !== null;
+
+/**
+ * How many files a step did not name, in words.
+ * @param unnamed What it left (`unnamedOf`).
+ */
+export const unnamedSaid = ({ count, more }: Unnamed) =>
+  count === 0 ? 'Files it did not name' : `${count}${more ? '+' : ''} ${count === 1 && !more ? 'file' : 'files'} it did not name`;
 
 /**
  * What the step gave, of the try shown; none where it declares nothing and gave nothing — its loop's replies to findings counting as
@@ -668,7 +703,7 @@ function gaveOf(step: StepView, steps: readonly StepView[]) {
     unnamed: unnamedOf(step),
   };
   const replies = step.closeout?.replies?.length ?? 0;
-  return gave.fields.length + gave.files.length + gave.values.length + gave.unnamed + replies > 0 ? gave : 'none';
+  return gave.fields.length + gave.files.length + gave.values.length + replies > 0 || anyUnnamed(gave.unnamed) ? gave : 'none';
 }
 
 /**

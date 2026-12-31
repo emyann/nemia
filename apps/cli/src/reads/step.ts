@@ -69,7 +69,9 @@ export const closeoutPrinted = ({ try: n, closeout, unreadable, filesAnswered = 
 /** What a closeout is asked with to be read whole: every output field, and the body in pages of the most the api answers. */
 const WHOLE = { fields: '*', bodyLimit: String(BODY_PAGE.most) } as const;
 
-/** The flags that narrow a closeout, or page the step's files, where the api's answer is printed as it is, each with the key it is asked by. */
+/**
+ * The flags that narrow a closeout, or page the step's files, where the api's answer is printed as it is, each with the key it is asked by.
+ */
 const NARROWS = [
   { flag: '--fields', key: 'fields' },
   { flag: '--body-from', key: 'bodyFrom' },

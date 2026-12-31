@@ -355,18 +355,6 @@ export const ARTIFACT_KINDS = ['image', 'text', 'other'] as const;
 /** One of `ARTIFACT_KINDS`. */
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
-/**
- * Where a file a step left is: its bytes are there (`kept`), Nemia removed them (`removed`), or they are gone and Nemia did not remove
- * them (`lost`).
- */
-export const PRODUCT_STATES = ['kept', 'removed', 'lost'] as const;
-
-/** One of `PRODUCT_STATES`. */
-export type ProductState = (typeof PRODUCT_STATES)[number];
-
-/** The states of a file whose bytes are gone. */
-export const GONE_STATES = ['removed', 'lost'] as const satisfies readonly ProductState[];
-
 /** Where the before of a file a closeout named is read: another file the same `closeout` named, or the repository at the run's `base`. */
 export const BEFORE_FROM = ['closeout', 'base'] as const;
 

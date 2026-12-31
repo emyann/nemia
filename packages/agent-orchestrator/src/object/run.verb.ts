@@ -185,8 +185,8 @@ function costOf(run: Run, name: string, at: RunReading) {
 /**
  * Every file a folder run's step folder holds (`folderFiles`), for a person who never opens a terminal; empty where there is no folder. A
  * folder that cannot be read answers with why instead of a list, since the board words an empty list as the step having made nothing.
- * And what the step left in its files folder, as totals (`runProducts`), on every place: absent where the step has no such folder, as one not
- * filed yet has none, and on a list's item, which reads none of it.
+ * And what the step left in its files folder, as totals (`runProducts`), on every place: absent where the step has no such folder, as one
+ * not filed yet has none, and on a list's item, which reads none of it.
  */
 function filesOf(run: Run, step: string, left: ReadonlyMap<string, StepProducts>) {
   const dir = workFolderOf(run, step);

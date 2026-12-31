@@ -12,7 +12,8 @@ import { Effect, Schema } from 'effect';
 import { DRY_RUN_ALL } from './commands-flags.ts';
 import { API_VERSION } from './meta.ts';
 import { RefusalRemedy } from './remedy.ts';
-import { CAUSE_CODES, GONE_STATES, KINDS, type StatusReason, STATUS_REASONS } from './words.ts';
+import { GONE_STATES } from './product-state.ts';
+import { CAUSE_CODES, KINDS, type StatusReason, STATUS_REASONS } from './words.ts';
 
 /** One thing that made a refusal, as Kubernetes' `StatusCause`: a code, the field it is about and the words. */
 export const StatusCause = Schema.Struct({

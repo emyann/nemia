@@ -9,7 +9,8 @@ import { RunHolding, RunWaiting, StepUsed } from './run.ts';
 import { Blocker, ServedAct } from './remedy.ts';
 import { GateChanges, GateFiles, LoadedSkill, relativePath, saidOfFile } from './run-step.ts';
 import { StepAsk } from './step-ask.ts';
-import { DECIDE_LABELS, GONE_STATES, LESSON_STATES } from './words.ts';
+import { GONE_STATES } from './product-state.ts';
+import { DECIDE_LABELS, LESSON_STATES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
 const Strings = List(Schema.String);

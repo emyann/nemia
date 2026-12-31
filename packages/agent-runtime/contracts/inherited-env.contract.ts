@@ -48,14 +48,11 @@ const inheritsSpec = spec<(asked: InheritanceAsked) => boolean>({
       condition: ({ input: [asked], output }) => !among(asked.variable, asked.telemetry) || !output,
     },
     whatItNeedsIs: {
-      description: 'What any program needs, what the harness signs in by and what the caller let through reach the process, the telemetry apart',
+      description:
+        'What any program needs, what the harness signs in by and what the caller let through reach the process, the telemetry apart',
       condition: ({ input: [asked], output }) =>
         among(asked.variable, asked.telemetry) ||
-        !(
-          among(asked.variable, asked.basics) ||
-          among(asked.variable, asked.harness) ||
-          asked.allowed.includes(asked.variable)
-        ) ||
+        !(among(asked.variable, asked.basics) || among(asked.variable, asked.harness) || asked.allowed.includes(asked.variable)) ||
         output,
     },
     theMachinesSignInsStayOnTheHost: {

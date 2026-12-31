@@ -55,7 +55,7 @@ import {
 import { readJobHold, type JobHold } from './job-hold.ts';
 import { sessionDrainFile, sessionDrainFolder, sessionDrainOf } from '../../core/engine/drain.ts';
 import { claudeTranscriptEvents, claudeTranscriptFile, claudeRecords, claudeTranscriptSpent } from './transcript.ts';
-import { CLAUDE_CONTEXT_TOKENS, CLAUDE_DECLARATION, bridgeAsked, claudeRefuses } from './vocabulary.ts';
+import { CLAUDE_CONTEXT_TOKENS, CLAUDE_DECLARATION, CLAUDE_INHERITS, bridgeAsked, claudeRefuses } from './vocabulary.ts';
 import { claudePartials, claudeStreamKept, claudeStreamOutput } from '../detached/output.ts';
 import { ownBytesOf } from '../../core/own-bytes.ts';
 import { programIn } from '../harness-bin.ts';
@@ -91,6 +91,8 @@ export type ClaudeOptions = {
   signInMs?: number;
   /** Where a job runs (`hostBackend`), chosen by the engine. Absent: the host's. */
   backend?: Backend;
+  /** The names of the engine's environment let through to a job (`EngineOptions.inherits`), chosen by the engine. Absent: none. */
+  inherits?: readonly string[];
 };
 
 /** What a job's process is handed to be held by the sessions' drain: the store whose drain it reads, and the bounds a test shortens. */
@@ -122,20 +124,21 @@ const HEARD_FILE = 'heard';
  *
  * First, the config folder the session runs under is made ready (`claudeFolderReady`), on the host, where the folder it is made from is
  * there to read. Then, before the rest, the Claude Code the session would run (`executable`) is asked whether this machine is signed in,
- * within `signInMs` (`claudeSignedOutRefusal`): signed out, or with no answer, the spawn is refused, before anything runs. Where neither
+ * within `signInMs` and in the environment the job is started in (`inherited`, `claudeSignedOutRefusal`): signed out, or with no answer, the spawn is refused, before anything runs. Where neither
  * `executable` nor the engine's `AE_CLAUDE_EXECUTABLE` names one, `<harnessBin>/claude`, where it exists at this spawn, is the job's
  * (`io.program`).
  */
 const claudePrepare = (
   r: SpawnRequest,
-  own?: (file: string) => string,
+  own: ((file: string) => string) | undefined,
+  inherited: NodeJS.ProcessEnv,
   hold?: JobHoldOptions,
   executable?: string,
   signInMs?: number,
   harnessBin?: string,
 ) => {
   claudeFolderReady(r);
-  const signedOut = claudeSignedOutRefusal(r, executable, signInMs, harnessBin);
+  const signedOut = claudeSignedOutRefusal(r, inherited, executable, signInMs, harnessBin);
   if (signedOut) throw new Error(signedOut);
   const program = executable || process.env.AE_CLAUDE_EXECUTABLE ? undefined : programIn(harnessBin, 'claude');
   const io: Partial<HarnessIO> = {
@@ -250,10 +253,11 @@ export const claudeJobSpec = (executable?: string, hold?: JobHoldOptions, signIn
     },
     streams: true,
     partials: claudePartials,
-    prepare: (r, own) => claudePrepare(r, own, hold, executable, signInMs, harnessBin),
+    prepare: (r, own, inherited) => claudePrepare(r, own, inherited, hold, executable, signInMs, harnessBin),
     refuses: claudeRefuses,
     bridgeAsked,
     can: CLAUDE_DECLARATION.can,
+    inherits: CLAUDE_INHERITS,
     contextTokens: CLAUDE_CONTEXT_TOKENS,
     resumeCostCarried: true,
   }) satisfies HarnessSpec as HarnessSpec;
@@ -475,12 +479,17 @@ export const claudeCodeOps = (options: ClaudeOptions, attached?: Attached) => {
     options.signInMs,
     options.harnessBin,
   );
-  const scoped = options.backend ? { backend: options.backend } : {};
+  const scoped = { ...(options.backend ? { backend: options.backend } : {}), ...(options.inherits ? { inherits: options.inherits } : {}) };
   const jobs = withRecordsTaken(detachedOps(spec, root, scoped), spec, root, claudeTakenBack);
   const plain = withHeardFiles(withHoldFiles(withBridgeFiles(jobs, root), spec, root), spec, root);
   const job = attached ? withAttached(plain, attached) : plain;
   const plainFind = detachedFind(spec, root);
-  const handedOn = claudeHandedOn(options.backend, { root, executable: options.claudeExecutable, harnessBin: options.harnessBin });
+  const handedOn = claudeHandedOn(options.backend, {
+    root,
+    executable: options.claudeExecutable,
+    harnessBin: options.harnessBin,
+    inherits: options.inherits,
+  });
   const handed = async (r: SpawnRequest) => {
     if (r.resumeFrom !== undefined) copiedBefore(spec, root, r.resumeFrom);
     const given = await handedOn(r);

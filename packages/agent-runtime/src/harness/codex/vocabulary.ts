@@ -3,6 +3,7 @@
  * vocabulary, with no I/O, so a caller that only names words reads it without loading the runner (`codex.ts`).
  */
 import type { FenceReach, HarnessDeclaration, HarnessNeeds } from '../declaration.ts';
+import type { VariableNames } from '../../../contracts/inherited-env.contract.ts';
 import { TELEMETRY_PREFIXES, TELEMETRY_VARIABLES } from '../telemetry.ts';
 
 /**
@@ -76,6 +77,12 @@ const codexReach = () =>
   }) satisfies FenceReach;
 
 /**
+ * What a Codex session inherits of the engine's environment to sign in by: the home its sign-in and settings are in, and the key
+ * `codex exec` reads for a run signed in by one (https://learn.chatgpt.com/docs/non-interactive-mode, read 2026-12-31).
+ */
+export const CODEX_INHERITS: VariableNames = { names: ['CODEX_HOME', 'CODEX_API_KEY'], families: [] };
+
+/**
  * What Codex declares: its own `config.codex`, the task's MCP servers it is handed, an environment, a read-only mount (its sandbox
  * reads the whole disk) and a memory limit; no session kept open and no Engine verb. A repository's trust is asked of it as
  * `config.codex.trustFrom`, the one place that key is spelled for a caller above.
@@ -94,6 +101,7 @@ export const CODEX_DECLARATION: HarnessDeclaration = {
   asks: { trustRepository: (repo) => ({ codex: { trustFrom: repo } }), env: (env) => ({ env }) },
   runsBrief: true,
   needs: CODEX_NEEDS,
+  inherits: CODEX_INHERITS,
   note: 'Codex, through its command line',
   guarded: [
     { word: 'read-only', meaning: 'Reads, and writes nothing', rank: 1 },

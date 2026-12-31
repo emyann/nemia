@@ -72,18 +72,19 @@ const POLL_MS = 20;
 
 /**
  * A holder of the sessions under `root`, for a scope the test closes, its let-go bound `letGoMs` and the share of it the calls in flight
- * may take, `callsShare`, where each is given, and `at`: where a limited session's scope is made (`ScopeAt`), and the `secrets` a session
- * taken up is given. A call held at its hook and a take-up's wait for a process to be gone read every `POLL_MS`, shortened from the
- * holder's shipped polls. `said` keeps every line the holder logged as it holds and as it lets go, at its level, so what it says is read
- * rather than printed.
+ * may take, `callsShare`, where each is given, and `at`: where a limited session's scope is made (`ScopeAt`), the `secrets` a session
+ * taken up is given, the Claude Code run in place of the stand-in (`executable`) and the names let through to it (`inherits`). A call held
+ * at its hook and a take-up's wait for a process to be gone read every `POLL_MS`, shortened from the holder's shipped polls. `said` keeps
+ * every line the holder logged as it holds and as it lets go, at its level, so what it says is read rather than printed.
  */
 export const holder = async (
   root: string,
   letGoMs?: number,
   callsShare?: number,
-  at: ScopeAt & { memoryBeatMs?: number; backend?: Backend; secrets?: Secrets } = {},
+  at: ScopeAt & { memoryBeatMs?: number; backend?: Backend; secrets?: Secrets; executable?: string; inherits?: readonly string[] } = {},
 ) => {
-  const attached = attachedSessions(root, STAND_IN, {
+  const attached = attachedSessions(root, at.executable ?? STAND_IN, {
+    inherits: at.inherits,
     holdPollMs: POLL_MS,
     gonePollMs: POLL_MS,
     ...(letGoMs === undefined ? {} : { letGoMs }),

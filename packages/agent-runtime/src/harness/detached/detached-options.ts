@@ -16,6 +16,10 @@ export type DetachedOptions = {
   keep?: OutputBounds;
   /** Where its workers run (`hostBackend`): the engine's choice, no task's. Absent: the host's, in the user manager's own slice. */
   backend?: Backend;
+  /** The names of the engine's environment let through to its workers beside what each inherits (`inheritedEnv`). Absent: none. */
+  inherits?: readonly string[];
+  /** Whether its harness is privileged (`Privileged`), so its workers are told where the machine's own sign-ins answer. Absent: it is not. */
+  onHost?: boolean;
 };
 
 /**

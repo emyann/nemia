@@ -1604,21 +1604,21 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
   test('a worktree of a repository you trust in Codex, which the task names, is trusted for the run, repository included', () => {
     const { repo, wt, home } = repoWithWorktree(true);
     const io = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, own),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, own, process.env),
     );
     assert.deepEqual(io.trustedDirs, [repo, wt]);
   });
   test('a repository you never trusted gets no trust from the engine', () => {
     const { repo, wt, home } = repoWithWorktree(false);
     const io = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, own),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: repo } } }, own, process.env),
     );
     assert.equal(io.trustedDirs, undefined, "trusting it would also load whatever Codex settings it ships: not the engine's call");
   });
   test('a worktree of a repository you trust in Codex gets no trust unless the task names the directory, and no git is spawned', () => {
     const { wt, home } = repoWithWorktree(true);
     const before = ioCounts().spawned;
-    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt }, own));
+    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt }, own, process.env));
     assert.equal(io.trustedDirs, undefined);
     assert.equal(ioCounts().spawned, before, 'the repository behind the cwd is never asked of git');
   });
@@ -1626,14 +1626,18 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
     const { dir, home } = namedDir(true);
     const cwd = scratch('ae-trust-cwd-');
     const before = ioCounts().spawned;
-    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, own));
+    const io = inCodexHome(home, () =>
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, own, process.env),
+    );
     assert.deepEqual(io.trustedDirs, [dir, cwd]);
     assert.equal(ioCounts().spawned, before, 'no git is spawned for a directory the task names');
   });
   test('a directory the task names, which you never trusted, gets no trust from the engine', () => {
     const { dir, home } = namedDir(false);
     const cwd = scratch('ae-trust-cwd-');
-    const io = inCodexHome(home, () => codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, own));
+    const io = inCodexHome(home, () =>
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: dir } } }, own, process.env),
+    );
     assert.equal(io.trustedDirs, undefined);
   });
   test('a directory the task names decides alone: a worktree of a trusted repository is not trusted from an untrusted one, and no git is asked', () => {
@@ -1641,7 +1645,7 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
     const untrusted = scratch('ae-trust-from-');
     const before = ioCounts().spawned;
     const io = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: untrusted } } }, own),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: wt, config: { codex: { trustFrom: untrusted } } }, own, process.env),
     );
     assert.equal(io.trustedDirs, undefined, 'the repository behind the cwd is not asked for');
     assert.equal(ioCounts().spawned, before);
@@ -1650,11 +1654,11 @@ describe('codex.prepare: the trust a run is given is the trust you gave in Codex
     const { dir, home } = namedDir(true);
     const cwd = scratch('ae-trust-cwd-');
     const slashed = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: `${dir}/` } } }, own),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd, config: { codex: { trustFrom: `${dir}/` } } }, own, process.env),
     );
     assert.deepEqual(slashed.trustedDirs, [dir, cwd]);
     const itself = inCodexHome(home, () =>
-      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: dir, config: { codex: { trustFrom: dir } } }, own),
+      codex.prepare!({ name: 'ae/t/1', brief: 'b', cwd: dir, config: { codex: { trustFrom: dir } } }, own, process.env),
     );
     assert.deepEqual(itself.trustedDirs, [dir]);
   });

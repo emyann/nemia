@@ -101,7 +101,7 @@ const SIGNED_IN_BY_PLACEHOLDER = { CLAUDE_CODE_OAUTH_TOKEN: 'a-placeholder-token
  * writes are read under the engine's root.
  */
 const jobServers = (cwd: string, config: TaskSpec['config'] = {}) => {
-  const given = attachedOptions({ name: 'ae/t/1', brief: 'the prompt', cwd, config });
+  const given = attachedOptions({ name: 'ae/t/1', brief: 'the prompt', cwd, config }, process.env);
   return {
     servers: given.mcpServers,
     strict: given.strictMcpConfig === true,
@@ -155,8 +155,10 @@ describe("a task's MCP servers reach each runner strictly, the task's own and ne
   s.test('a checkout whose .mcp.json is not JSON stops no spawn, on Claude Code or on Codex', async () => {
     const cwd = tmp('broken');
     fs.writeFileSync(path.join(cwd, '.mcp.json'), '{"mcpServers": nope');
-    const prepared = claudeJobSpec().prepare?.({ name: 'ae/t/1', brief: 'x', cwd, config: { env: SIGNED_IN_BY_PLACEHOLDER } }, (name) =>
-      path.join(cwd, name),
+    const prepared = claudeJobSpec().prepare?.(
+      { name: 'ae/t/1', brief: 'x', cwd, config: { env: SIGNED_IN_BY_PLACEHOLDER } },
+      (name) => path.join(cwd, name),
+      process.env,
     );
     assert.deepEqual(prepared, {}, 'nothing of the checkout is prepared');
     assert.equal(jobServers(cwd).servers, undefined);

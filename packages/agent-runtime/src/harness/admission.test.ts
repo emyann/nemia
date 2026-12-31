@@ -57,10 +57,9 @@ const FILE_REFUSALS: readonly { name: string; config: unknown; harness?: string;
  * (`attachedOptions`): a job's and a held session's alike.
  */
 const settingsGiven = (config: SpawnRequest['config']) =>
-  [['a session', attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config }).settings as Record<string, unknown>]] satisfies [
-    string,
-    Record<string, unknown>,
-  ][];
+  [
+    ['a session', attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config }, process.env).settings as Record<string, unknown>],
+  ] satisfies [string, Record<string, unknown>][];
 
 test("admission is a PreToolUse hook merged into the caller's settings, matched to its tools alone, running `ae admission -- <command>`", () => {
   const ae = path.join(import.meta.dirname, '..', '..', 'bin', 'ae.ts');
@@ -88,7 +87,7 @@ test("admission is a PreToolUse hook merged into the caller's settings, matched 
     );
   }
   assert.deepEqual(
-    attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config: { claude } }).settings,
+    attachedOptions({ name: 'ae/t/1', brief: 'b', cwd: '/r', config: { claude } }, process.env).settings,
     { ...(JSON.parse(claude.settings) as object), autoMemoryEnabled: false },
     "no admission: the settings as given, the session's auto-memory off beside them",
   );

@@ -150,7 +150,7 @@ test("Codex's spawn runs the codex in the harnessBin where there is one, else th
   const spawned = (spec: HarnessSpec | undefined) =>
     spec?.command(
       r,
-      spec.prepare?.(r, (end) => end),
+      spec.prepare?.(r, (end) => end, process.env),
     ).cmd;
   assert.equal(spawned(codexHarness().inHarnessBin?.(bin)), codex, 'the engine gives its harnessBin, and the codex there is run');
   assert.equal(codexProgramOf(scratch('ae-harness-needs-no-codex-')), 'codex', 'a harnessBin with no codex: the one on PATH');

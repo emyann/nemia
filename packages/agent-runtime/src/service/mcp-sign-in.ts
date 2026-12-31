@@ -284,10 +284,11 @@ const clearedFromClaude = async (
   { recorded, given }: { readonly recorded: RemoteMcpServer; readonly given: RemoteMcpServer },
   cwd: string,
   folder: string | undefined,
+  inherits: readonly string[] | undefined,
 ) => {
   if (typeof cli === 'string') return cli;
   mkdirSync(cwd, { recursive: true });
-  return clearSignIn(cli, name, recorded, cwd, folder, given.headers);
+  return clearSignIn(cli, name, recorded, cwd, folder, given.headers, inherits);
 };
 
 /**
@@ -385,6 +386,7 @@ const browserOf = ({
   cwd,
   program,
   withinMs,
+  inherits,
 }: {
   ports: ReturnType<typeof portsHeld>;
   signIns: ReturnType<typeof signInsHeld>;
@@ -392,6 +394,7 @@ const browserOf = ({
   cwd: string;
   program: () => string | undefined;
   withinMs: number;
+  inherits: readonly string[] | undefined;
 }) =>
   Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder: string | undefined) {
     const key = signInKeyOf(name, folder);
@@ -409,6 +412,7 @@ const browserOf = ({
       const session = yield* sessionAsked(seams.ask ?? claudeMcpSignIn, name, server, {
         cwd,
         executable: program(),
+        inherits,
         redirectUri: redirectUriOf(port),
         ...(folder === undefined ? {} : { folder }),
       });
@@ -433,6 +437,7 @@ const browserOf = ({
  * @param seams What a test gives in place of the real program and the provider's metadata; none by default.
  * @param harnessBin The folder the harness's program is looked for in first, or undefined for none.
  * @param secrets What the engine gives for a secret a header names, or undefined for none.
+ * @param inherits The names of the engine's environment let through to the harness program, or undefined for none.
  */
 export const mcpSignInVerbsOf = (
   harnesses: Record<string, HarnessConfig>,
@@ -441,6 +446,7 @@ export const mcpSignInVerbsOf = (
   seams: SignInSeams = {},
   harnessBin?: string,
   secrets?: Secrets,
+  inherits?: readonly string[],
 ) => {
   const signIns = signInsHeld();
   const valued = valuedOf(secrets);
@@ -452,7 +458,7 @@ export const mcpSignInVerbsOf = (
   const declared = declaredOf(harnesses);
   const noClaude = () => (verbHarnessOf('mcp', undefined, declared).kind === 'taken' ? undefined : noSignInHarness(declared));
   const program = () => claudeExecutableOf(executable, harnessBin);
-  const browser = browserOf({ ports, signIns, seams, cwd, program, withinMs });
+  const browser = browserOf({ ports, signIns, seams, cwd, program, withinMs, inherits });
 
   const mcpSignIn = Effect.fnUntraced(function* (name: string, recorded: RemoteMcpServer, folder?: string) {
     const key = signInKeyOf(name, folder);
@@ -491,7 +497,7 @@ export const mcpSignInVerbsOf = (
     signIns.move(key, 'sign-out');
     if (dropToken(root, name, given)) return { ended: ends } satisfies McpSignedOut;
     const why = yield* Effect.promise(() =>
-      clearedFromClaude(cliFor(seams, executable, harnessBin), name, { recorded, given }, cwd, folder),
+      clearedFromClaude(cliFor(seams, executable, harnessBin), name, { recorded, given }, cwd, folder, inherits),
     );
     if (why) return yield* refuse(why);
     return { ended: ends } satisfies McpSignedOut;

@@ -17,6 +17,7 @@ import {
   CODEX_DEFAULT_SANDBOX,
   CODEX_EFFORTS,
   CODEX_FILE_SIGN_IN_COMMAND,
+  CODEX_INHERITS,
   CODEX_SANDBOXES,
   CODEX_SIGN_IN_COMMAND,
 } from './vocabulary.ts';
@@ -25,7 +26,6 @@ import { codexCompressedRollout, codexKeptRollout, codexRecords, codexRolloutEve
 import { codexMcpServerNames, codexMcpServers } from '../mcp.ts';
 import { programIn } from '../harness-bin.ts';
 import { harnessMounts } from '../pass.ts';
-import { withoutTelemetry } from '../telemetry.ts';
 import { quote, WORDS_QUOTE } from '../../core/quote.ts';
 
 /**
@@ -159,15 +159,15 @@ export { CODEX_SIGN_IN_COMMAND } from './vocabulary.ts';
 
 /**
  * Why Codex cannot start the session `r` because it is signed out on this machine, or `undefined`. It asks `codex login status`
- * (`codexSignIn`), in the session's working root and environment — the engine's, less its telemetry, under the task's own `config.env`
+ * (`codexSignIn`), in the session's working root and environment — what it inherits (`inherited`), under the task's own `config.env`
  * — as the user the engine runs as, which is the user Codex would run as. Signed out, the words quote the last line Codex printed and
  * name the command that signs in. Unknown refuses nothing: a missing binary fails the spawn in its own words, as it did before.
  *
  * A session with a home of its own is asked under that home, by the file its sign-in is copied to. Signed out there, the machine may still
  * be signed in through the system's keychain, which no walled session reads, so the words name the one command that signs in to the file.
  */
-const signedOutRefusal = (r: SpawnRequest, ms: number, program: string) => {
-  const env = { ...withoutTelemetry(process.env), ...r.config?.env, ...r.secretEnv, ...homeEnv(r) };
+const signedOutRefusal = (r: SpawnRequest, inherited: NodeJS.ProcessEnv, ms: number, program: string) => {
+  const env = { ...inherited, ...r.config?.env, ...r.secretEnv, ...homeEnv(r) };
   const read = codexSignIn(env, ms, r.cwd, program, r.sessionFolder === undefined ? [] : FILE_SIGN_IN);
   if (read.state !== 'signed-out') return undefined;
   const answer = read.said === undefined ? `exited ${read.code}` : `said "${quote(read.said, WORDS_QUOTE)}"`;
@@ -222,9 +222,9 @@ const codexExecArgs = (r: SpawnRequest, io?: HarnessIO) => [
  * command with the operator's args and env — or fails to load when the
  * transports differ. Such a task is refused here, at spawn, where the config is read as it is now.
  */
-const codexPrepare = (r: SpawnRequest, signInMs: number, program: string) => {
+const codexPrepare = (r: SpawnRequest, inherited: NodeJS.ProcessEnv, signInMs: number, program: string) => {
   codexHomeReady(r);
-  const signedOut = signedOutRefusal(r, signInMs, program);
+  const signedOut = signedOutRefusal(r, inherited, signInMs, program);
   if (signedOut) throw new Error(signedOut);
   const home = r.config?.harnessFolder ?? codexHome();
   if (r.resumeFrom !== undefined && !setsFolderVariable(r.config, 'CODEX_HOME') && codexKeptRollout(r.resumeFrom, home) === undefined)
@@ -302,6 +302,7 @@ const codexPrepare = (r: SpawnRequest, signInMs: number, program: string) => {
 export const codexHarness = (o: { signInMs?: number; harnessBin?: string } = {}): HarnessSpec => ({
   name: 'codex',
   can: CODEX_DECLARATION.can,
+  inherits: CODEX_INHERITS,
   home: {
     host: codexHome,
     named: (config) => setsFolderVariable(config, 'CODEX_HOME'),
@@ -346,9 +347,9 @@ export const codexHarness = (o: { signInMs?: number; harnessBin?: string } = {})
   noChannel:
     '`codex exec` reads its prompt once and takes nothing while it runs: there is no channel into a running Codex session. Continue its thread with a new task that carries the words, its `resumeFrom` naming this session (`ae file`).',
   start: CODEX_START,
-  prepare: (r) => {
+  prepare: (r, _own, inherited) => {
     const program = codexProgramOf(o.harnessBin);
-    return { ...codexPrepare(r, o.signInMs ?? CODEX_SIGN_IN_MS, program), program };
+    return { ...codexPrepare(r, inherited, o.signInMs ?? CODEX_SIGN_IN_MS, program), program };
   },
   inHarnessBin: (harnessBin) => codexHarness({ ...o, harnessBin }),
 });

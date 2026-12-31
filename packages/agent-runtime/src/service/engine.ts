@@ -944,16 +944,13 @@ const askedVerbsOf = (
   harnesses: Record<string, HarnessConfig>,
   declared: readonly Harnessed[],
   fallback: string,
-  root: string,
-  executable: string | undefined,
-  harnessBin: string | undefined,
-  secrets: Secrets | undefined,
+  { root, claudeExecutable: executable, harnessBin, secrets, inherits }: EngineOptions,
 ) =>
   ({
     quota: quotaVerbOf(runners, declared, fallback),
     models: modelsVerbOf(runners),
-    mcpState: mcpStateVerbOf(harnesses, root, executable, undefined, harnessBin, secrets),
-    ...mcpSignInVerbsOf(harnesses, root, executable, {}, harnessBin, secrets),
+    mcpState: mcpStateVerbOf(harnesses, root, executable, undefined, harnessBin, secrets, inherits),
+    ...mcpSignInVerbsOf(harnesses, root, executable, {}, harnessBin, secrets, inherits),
     ...harnessSignInVerbsOf(harnesses, root, executable, {}, harnessBin),
   }) satisfies Pick<
     EngineShape,
@@ -1079,8 +1076,8 @@ const heldOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>
     ...homed.map(({ home }) => home.host()),
   ];
   const backend = chosenBackend({ cgroupParent: options.cgroupParent, root: options.root, ...options.wall, denied });
-  const { harnessBin, secrets } = options;
-  const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin, secrets });
+  const { harnessBin, inherits, secrets } = options;
+  const attached = attachedSessions(options.root, options.claudeExecutable, { backend, harnessBin, inherits, secrets });
   return { backend, host, attached, homed };
 };
 
@@ -1111,9 +1108,12 @@ const cursorRefusal = (h: HarnessConfig, after: TranscriptCursor | undefined) =>
  */
 const keepingOf = (options: EngineOptions, harnesses: Record<string, HarnessConfig>, homed: ReturnType<typeof homedOf>, fallback: string) =>
   Effect.gen(function* () {
-    const { root, claudeExecutable: executable, harnessBin, secrets } = options;
+    const { root, claudeExecutable: executable, harnessBin, inherits, secrets } = options;
     const isClaude = (harness: string | undefined) => own(harnesses, harness ?? fallback) === 'claude';
-    const [held, claudes] = [heldSources(root, secrets), claudeSources({ root, executable, harnessBin }, isClaude, secrets)] as const;
+    const [held, claudes] = [
+      heldSources(root, secrets),
+      claudeSources({ root, executable, harnessBin, inherits }, isClaude, secrets),
+    ] as const;
     const copies = homed.map(({ name, home }) => ({ name, copy: home.signIn(root) }));
     const homes = copies.map(({ name, copy }) => homeSources(copy, (harness) => (harness ?? fallback) === name));
     const watches = [yield* claudeWatch(root), ...(yield* Effect.forEach(copies, ({ copy }) => signInWatch(copy.watched)))];
@@ -1240,7 +1240,7 @@ const make = (options: EngineOptions) =>
       ...sessionReadsOf(read, harnessOf),
       follow: followVerbOf(read, harnessOf, options.secrets),
       ...writtenVerbsOf(go, read, harnessOf),
-      ...askedVerbsOf(runners, harnesses, declared, fallback, root, options.claudeExecutable, options.harnessBin, options.secrets),
+      ...askedVerbsOf(runners, harnesses, declared, fallback, options),
       answer: answerVerb,
       close: (taskId) => go(close(taskId)),
       feed: feedVerb,

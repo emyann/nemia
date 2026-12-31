@@ -1,6 +1,6 @@
 /**
  * What every harness shares of a session's telemetry: the collector a process hands the engine (`Telemetry`), the variables no child
- * inherits from that process (`withoutTelemetry`), the trace context of the span that filed a task (`traceparentOf`), and the runner that
+ * inherits from that process (`withoutTelemetry`, and `inheritedEnv` for a task's), the trace context of the span that filed a task (`traceparentOf`), and the runner that
  * tells each spawn where to export (`telemetered`). How a harness says them to its session is the harness's own (`claude/telemetry.ts`).
  */
 import type { RunnerOps } from './seam.ts';
@@ -24,8 +24,9 @@ export const TELEMETRY_VARIABLES: readonly string[] = [
 export const TELEMETRY_PREFIXES: readonly string[] = ['OTEL_'];
 
 /**
- * `env` without the variables of a process's telemetry (`TELEMETRY_VARIABLES`, `TELEMETRY_PREFIXES`): what a child is spawned with, so
- * that it exports only what its runner hands it, and a command run for a task exports nothing as the process that runs the engine.
+ * `env` without the variables of a process's telemetry (`TELEMETRY_VARIABLES`, `TELEMETRY_PREFIXES`): what a child the engine starts for
+ * itself is spawned with — the asks for a plan's usage and models, for whether the machine is signed in, a sign-in, a renewal — so that it
+ * exports nothing as the engine's process. A process started for a task inherits far less (`inheritedEnv`, `inherited-env.ts`).
  * @param env The environment a child would be spawned with.
  */
 export const withoutTelemetry = (env: NodeJS.ProcessEnv) =>

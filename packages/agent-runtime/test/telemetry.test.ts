@@ -16,6 +16,7 @@ import { traceparentOf, withoutTelemetry, type Telemetry } from '../src/harness/
 import { claudeTelemetryEnv } from '../src/harness/claude/telemetry.ts';
 import { CLAUDE_JOB_ENV, claudeJob, claudeJobSpec } from '../src/harness/claude/code.ts';
 import { attachedOptions } from '../src/harness/claude/session-options.ts';
+import { claudeInherited } from '../src/harness/claude/folder.ts';
 import type { Secrets } from '../src/harness/secret-env.ts';
 import { STAND_IN } from './attached-held.ts';
 import { commandHarness } from '../src/harness/command/command.ts';
@@ -208,19 +209,19 @@ describe('telemetry handed to each spawn: what a session is told to export, by r
   });
   test("a job is handed its telemetry in its session's environment beside the job's own, and nothing more when told nowhere", (t) => {
     const laid = (r: SpawnRequest) => {
-      const env = attachedOptions(r).env!;
+      const env = attachedOptions(r, process.env).env!;
       return Object.fromEntries(Object.entries({ ...CLAUDE_JOB_ENV, ...claudeTelemetryEnv(told) }).map(([k]) => [k, env[k]]));
     };
     assert.deepEqual(laid(told), { ...CLAUDE_JOB_ENV, ...claudeTelemetryEnv(told) }, 'laid on `Options.env` by the job’s own process');
     withEnv(t, ENGINE_OWN);
-    const nowhere = attachedOptions({ ...told, telemetry: undefined }).env!;
+    const nowhere = attachedOptions({ ...told, telemetry: undefined }, claudeInherited()).env!;
     assert.deepEqual(telemetryIn(nowhere), {}, 'told nowhere, the session is handed none of it');
     assert.equal(claudeJob.command(told, { requestFile: '/r.json' }).env, undefined, 'and nothing of it is on the engine’s own child');
   });
   test("a Claude Code session told to say its tools' details is handed OTEL_LOG_TOOL_DETAILS, the one variable more", () => {
     assert.deepEqual(claudeTelemetryEnv(detailed), { ...claudeTelemetryEnv(told), OTEL_LOG_TOOL_DETAILS: '1' });
     assert.equal(Object.keys(claudeTelemetryEnv(detailed)).length, Object.keys(claudeTelemetryEnv(told)).length + 1);
-    assert.equal(attachedOptions(detailed).env?.OTEL_LOG_TOOL_DETAILS, '1', "a job's session is handed it too");
+    assert.equal(attachedOptions(detailed, process.env).env?.OTEL_LOG_TOOL_DETAILS, '1', "a job's session is handed it too");
   });
   test("a span's trace context is W3C's, and a span whose ids are not trace context's has none", () => {
     const ids = { traceId: '0af7651916cd43dd8448eb211c80319c', spanId: 'b7ad6b7169203331' };

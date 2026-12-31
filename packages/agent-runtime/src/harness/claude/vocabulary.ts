@@ -6,6 +6,7 @@
 import type { FenceReach, FenceWordMeaning, HarnessDeclaration, HarnessNeeds } from '../declaration.ts';
 import type { SpawnRequest } from '../seam.ts';
 import type { CodeModeStartOf } from '../../../contracts/code-mode.contract.ts';
+import type { VariableNames } from '../../../contracts/inherited-env.contract.ts';
 import { CLAUDE_RULES } from './rules.ts';
 import { CLAUDE_JOB_ENV } from './job-env.ts';
 import { TELEMETRY_PREFIXES, TELEMETRY_VARIABLES } from '../telemetry.ts';
@@ -564,6 +565,24 @@ const CLAUDE_MODE_MEANINGS = [
 const CLAUDE_SKILL_LISTING = { budgetFraction: 0.01, descriptionChars: 1536 } as const;
 
 /**
+ * What a Claude Code session inherits of the engine's environment to sign in by and be found by: its long-lived token, the folders its
+ * settings and sign-ins are in, the program to run, the switches that choose a cloud provider before any other sign-in, and every
+ * `ANTHROPIC_` variable, a key, a profile or an endpoint (https://code.claude.com/docs/en/authentication, read 2026-12-31).
+ */
+export const CLAUDE_INHERITS: VariableNames = {
+  names: [
+    CLAUDE_SIGN_IN.variable,
+    'CLAUDE_CONFIG_DIR',
+    'CLAUDE_SECURESTORAGE_CONFIG_DIR',
+    'AE_CLAUDE_EXECUTABLE',
+    'CLAUDE_CODE_USE_BEDROCK',
+    'CLAUDE_CODE_USE_VERTEX',
+    'CLAUDE_CODE_USE_FOUNDRY',
+  ],
+  families: ['ANTHROPIC_'],
+};
+
+/**
  * What Claude Code declares, as the engine runs it (`'claude'`), a job and a long-lived session alike: every key of a task's config
  * but Codex's and a command's, a session kept open and a call held for a person (attached, in the holder), and every Engine verb that is
  * not a task's. Its job's `HarnessSpec` declares the same `can` (`claudeJobSpec`, held equal by `test/declaration.test.ts`).
@@ -613,6 +632,7 @@ export const CLAUDE_DECLARATION: HarnessDeclaration = {
   recordsDenials: true,
   rules: CLAUDE_RULES,
   needs: claudeNeeds(),
+  inherits: CLAUDE_INHERITS,
   note: 'Claude Code, on the Agent SDK',
   guarded: CLAUDE_MODE_MEANINGS,
 };

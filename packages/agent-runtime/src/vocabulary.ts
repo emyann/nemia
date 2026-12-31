@@ -53,3 +53,5 @@ export type { RecordLeft, RecordPlace } from '../contracts/record-fate.contract.
 export type { TranscriptGone } from '../contracts/transcript-gone.contract.ts';
 export type { Admission, AdmissionAnswer, AdmissionCall } from './harness/admission.ts';
 export { memoryBytesOf, memoryQuantityRefusal } from './core/memory.ts';
+export { inheritedEnv, type Inheriting } from './harness/inherited-env.ts';
+export { withoutTelemetry } from './harness/telemetry.ts';

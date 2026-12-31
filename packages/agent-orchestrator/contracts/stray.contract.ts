@@ -1,7 +1,7 @@
 /**
  * What the store keeps that no row names (agent-orchestrator, src/store-files/strays.ts): which names of the store may be one
- * (`strayPlaceOf`), whether the clock may take those of a sweep or a person alone (`strayBound`), and what the sweep does with one, from
- * what was found and when (`strayFate`). The first finding is a row
+ * (`strayPlaceOf`), whose the bytes of an upload are (`uploadOwner`), whether the clock may take those of a sweep or a person alone
+ * (`strayBound`), and what the sweep does with one, from what was found and when (`strayFate`). The first finding is a row
  * (`src/store-files/strays.store.ts`), so a restart starts no clock again, and each sweep reads the rows and the disk afresh: a removal
  * cut short is finished by the next, and bytes that get their row meanwhile are let be. The laws speak of the answer, never of how the
  * store is read.
@@ -10,9 +10,10 @@ import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
  * What a stray can be: the folder of a run under `runs/`, a run's folder of worktrees under `worktrees/`, a check's closeout under
- * `checks/`, a file in a step's files folder of a run, or a transcript, which the runtime alone finds.
+ * `checks/`, a file in a step's files folder of a run, the bytes of an upload or the part it is written to, under `files/`, or a
+ * transcript, which the runtime alone finds.
  */
-export type StrayKind = 'run-folder' | 'run-worktrees' | 'check-closeout' | 'step-file' | 'transcript';
+export type StrayKind = 'run-folder' | 'run-worktrees' | 'check-closeout' | 'step-file' | 'upload' | 'transcript';
 
 /**
  * A name a walk of the store met: `top`, the folder of the store's root it is under; `name`, its name there; what it is, its link not
@@ -45,6 +46,18 @@ const runNamed = (m: StrayMet, top: string) => m.top === top && m.inside === nul
 
 const isCloseout = (m: StrayMet) => m.top === 'checks' && m.inside === null && m.is === 'file' && m.name.endsWith('.closeout.json');
 
+/** How long a File's id is: `file_`, then 32 digits. */
+const FILE_ID_LENGTH = 37;
+
+/** Whether `name` is one the layer gives an upload's bytes, a File's id, or the part they are written to first, `<id>.part`. */
+const likeAnUpload = (name: string) =>
+  name.startsWith('file_') &&
+  (name.length === FILE_ID_LENGTH ? !name.includes('.') : name.length === FILE_ID_LENGTH + 5 && name.endsWith('.part'));
+
+/** Whether `m` is an upload's bytes or part, directly in the folder of a namespace under `files/`. */
+const inUploads = (m: StrayMet) =>
+  m.top === 'files' && likeARun(m) && m.is === 'file' && m.inside !== null && m.inside.step === '' && likeAnUpload(m.inside.folder);
+
 const strayPlaceOfSpec = spec<(met: StrayMet) => Walked | null>({
   ensures: {
     aRunsFolder: {
@@ -63,11 +76,15 @@ const strayPlaceOfSpec = spec<(met: StrayMet) => Walked | null>({
       description: 'A file in a step’s files folder is judged, but one the run writes there itself',
       condition: ({ input: [m], output }) => !inFiles(m) || output === 'step-file',
     },
+    anUploadsBytes: {
+      description: 'The bytes of an upload, and the part they are written to first, are judged as that upload',
+      condition: ({ input: [m], output }) => !inUploads(m) || output === 'upload',
+    },
     nothingElseIsJudged: {
       description:
-        'Nothing else is ever judged: no factory’s folder, no frozen content, no clone or its cache, no upload, no file of the runtime’s, no link, no mark beside a run, and no name the layer does not make',
+        'Nothing else is ever judged: no factory’s folder, no frozen content, no clone or its cache, no record of an upload from before the database, no file of the runtime’s, no link, no mark beside a run, and no name the layer does not make',
       condition: ({ input: [m], output }) =>
-        runNamed(m, 'runs') || runNamed(m, 'worktrees') || isCloseout(m) || inFiles(m) || output === null,
+        runNamed(m, 'runs') || runNamed(m, 'worktrees') || isCloseout(m) || inFiles(m) || inUploads(m) || output === null,
     },
   },
 });
@@ -81,6 +98,31 @@ const aTime = (n: number) => Number.isInteger(n) && n >= 0 && n <= 2 ** 50;
  * while their run is in play or its files were not listed, or while the rows or a journal did not read.
  */
 export type StrayOwner = 'Row' | 'Nobody' | 'Unsure';
+
+/**
+ * What is known of an upload's bytes: whether a row of `files` has their name, which no part's is, and when they were last written, in
+ * milliseconds.
+ */
+export type UploadSeen = { readonly named: boolean; readonly writtenMs: number };
+
+const uploadOwnerSpec = spec<(seen: UploadSeen, now: number, freshFor: number) => StrayOwner>({
+  requires: ({ input: [seen, now, freshFor] }) => aTime(seen.writtenMs) && aTime(now) && aTime(freshFor) && freshFor > 0,
+  ensures: {
+    aRowNamesItsBytes: {
+      description: 'The bytes a row of `files` names are that row’s, however old, whether or not a card or a proposal still names it',
+      condition: ({ input: [seen], output }) => !seen.named || output === 'Row',
+    },
+    whatIsBeingSentIsLeft: {
+      description: 'Bytes with no row that were written lately are nobody’s to judge: they come before their row, and may still be coming',
+      condition: ({ input: [seen, now, freshFor], output }) => seen.named || now - seen.writtenMs >= freshFor || output === 'Unsure',
+    },
+    whatASendLeftIsNobodys: {
+      description: 'Bytes with no row that nothing has written for that long are what an upload cut short left',
+      condition: ({ input: [seen, now, freshFor], output }) => seen.named || now - seen.writtenMs < freshFor || output === 'Nobody',
+    },
+  },
+});
+export type UploadOwner = Implementation<typeof uploadOwnerSpec>;
 
 /** What is known of the bytes now: if they are there, whose they are, and if they hold a git checkout, whose work may be unsaved. */
 export type StraySeen = { readonly there: boolean; readonly owner: StrayOwner; readonly checkout: boolean };

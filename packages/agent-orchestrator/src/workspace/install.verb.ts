@@ -11,7 +11,7 @@ import path from 'node:path';
 import { Clock, Effect } from 'effect';
 import type { InstallTask } from '../../contracts/install-move.contract.ts';
 import { CHECK_NICENESS, INSTALL_ARGS } from '../check/index.ts';
-import { checkMounts } from '../check/check-mounts/check-mounts.ts';
+import { checkMounts, commandMount } from '../check/check-mounts/check-mounts.ts';
 import { isCloneFolder } from '../factory/clones/index.ts';
 import { besideMounts } from '../filed/beside/beside.ts';
 import { withinEffect } from '../meter/tally.store.ts';
@@ -133,7 +133,7 @@ const fileInstall = Effect.fnUntraced(function* (f: Installing, name: string, fo
     files: cache,
     reads: [],
     granted: besideMounts({ beside, mounted: [], writes: true }),
-  }).map((m) => ({ path: m.path, readOnly: m.readOnly, backendOnly: true as const }));
+  }).map(commandMount);
   yield* asked(
     'file',
     f.e.file({

@@ -77,6 +77,7 @@ const harnessArgs = {
           readOnly: Schema.Boolean,
           ruled: Schema.optionalKey(Schema.Literal(true)),
           backendOnly: Schema.optionalKey(Schema.Literal(true)),
+          from: Schema.optionalKey(Schema.String),
         }),
       ),
     ),

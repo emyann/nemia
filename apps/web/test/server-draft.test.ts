@@ -21,6 +21,29 @@ const REMOTE: BuiltinServer = {
   oauth: { clientId: 'x', callbackPort: 8791 },
 };
 
+/** A local server given a key of a Secret beside a plain value. */
+const SECRETIVE: BuiltinServer = {
+  ...LOCAL,
+  name: 'secretive',
+  env: { LOG: 'info', TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } },
+};
+
+test('a variable given from a Secret is put back into a row of its own, and sent as it was', () => {
+  const draft = draftOf(SECRETIVE);
+  assert.deepEqual([draft.env, draft.secrets], ['LOG=info', [{ as: 'TOKEN', name: 'github', key: 'token' }]]);
+  assert.deepEqual((writeOf(draft) as BuiltinServer | null)?.env, SECRETIVE.env);
+});
+
+test('a variable given from a Secret is sent once it is whole, and not twice; a blank row is not counted', () => {
+  const whole = { as: 'TOKEN', name: 'github', key: 'token' };
+  const blank = { as: '', name: '', key: '' };
+  const sent = (secrets: readonly (typeof whole)[]) => writeOf({ ...draftOf(LOCAL), secrets }) !== null;
+  assert.deepEqual(
+    [[whole, blank], [{ ...whole, key: '' }], [{ ...whole, name: 'a/b' }], [whole, whole], [{ ...whole, as: 'LOG' }]].map(sent),
+    [true, false, false, false, false],
+  );
+});
+
 /** What a line cannot say as it is: an empty argument, a blank one, one of two lines, one that reads as quoted, and the same as values. */
 const UNPLAIN: BuiltinServer = {
   ...LOCAL,

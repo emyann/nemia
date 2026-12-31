@@ -48,6 +48,7 @@ import type { Backend, Wrap, WrapFile } from '../backend.ts';
 import { ownFolderOf, writtenFile } from './own-folder.ts';
 import type { OwnHome } from './own-home.ts';
 import { sessionTempGone } from '../session-temp.ts';
+import { mcpSecretsHanded } from '../secret-env.ts';
 import { spawnFiles, spawnInput } from './spawn-files.ts';
 import { outputPageOf } from './output-page.ts';
 import { outputCleared, streamIn, type KeptAt } from './kept-output.ts';
@@ -671,7 +672,7 @@ const walledFilesOf = (io: HarnessIO, own: string) =>
 const workerFor = (r: SpawnRequest, log: string, unlimited: boolean) => ({
   log,
   bareIfRefused: unlimited,
-  ...(r.secretEnv ? { env: r.secretEnv } : {}),
+  env: { ...r.secretEnv, ...mcpSecretsHanded(r) },
 });
 
 /** The most characters of a session's log `logs` answers, and the bytes read for them: none takes more than three for each. */

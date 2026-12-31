@@ -102,6 +102,12 @@ export type SpawnRequest = {
    * session's process and writes them nowhere. Absent: the task names none.
    */
   secretEnv?: Readonly<Record<string, string>>;
+  /**
+   * The values of the secrets the task's local MCP servers name (`config.mcp.<name>.secretEnv`), by server, then by variable: set as
+   * `secretEnv` is, and as it never on `config` and written nowhere. A harness lays each on that server's process alone, never in the
+   * session's own. Absent: no server names one.
+   */
+  mcpSecretEnv?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 };
 
 /**
@@ -112,8 +118,18 @@ export type SpawnRequest = {
  */
 export type McpServer = LocalMcpServer | RemoteMcpServer;
 
-/** A server the harness starts beside the session, as a `.mcp.json` entry gives it. */
-export type LocalMcpServer = { type?: 'stdio'; command: string; args?: string[]; env?: Record<string, string> };
+/**
+ * A server the harness starts beside the session, as a `.mcp.json` entry gives it, and `secretEnv`, ours: each variable of that server
+ * alone given from a secret, by the name the engine's `secrets` knows it by, as a task's `config.secretEnv` names one for the session's
+ * own process. The names are journalled with the task; the values are asked at each spawn (`SpawnRequest.mcpSecretEnv`).
+ */
+export type LocalMcpServer = {
+  type?: 'stdio';
+  command: string;
+  args?: string[];
+  env?: Record<string, string>;
+  secretEnv?: Record<string, string>;
+};
 
 /**
  * A server the harness connects to, as a `.mcp.json` entry gives it, with the facts of an OAuth client where one signs in.

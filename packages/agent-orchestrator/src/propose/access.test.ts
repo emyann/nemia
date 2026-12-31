@@ -86,6 +86,14 @@ test('a library server added widens by the line of the server the library holds,
   assert.equal(added(remote).length, 1);
 });
 
+test('a Secret a local server newly names is a line of its own, recorded or added from the library', () => {
+  const named = local({ env: { LOG: 'info', TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } } });
+  assert.deepEqual(shownOf(named, local()).slice(1), ['server files: secret github/token as TOKEN']);
+  assert.deepEqual(shownOf(named, named), []);
+  const added = accessOf('LibraryAdd', 'McpServer.files', { kind: 'McpServer', name: 'files', server: named });
+  assert.deepEqual(added.allows, accessOf('McpServer', 'files', named).allows);
+});
+
 test('a local server added again at another version widens by its whole new line', () => {
   const at = (version: string) => {
     const server = { ...local(), package: { registryType: 'npm', identifier: 'some-server', version } };

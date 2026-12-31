@@ -238,6 +238,26 @@ const REFUSALS: readonly Refusal[] = [
     names: ['`mcp.browser`, `mcp.docs`', 'config.toml already has a server by that name', "Give the task's server another name"],
   },
   {
+    name: 'mcpRefuses: secretEnv that is no map of names',
+    refused: () => refusesOne({ command: 'x', secretEnv: ['TOKEN'] }),
+    names: ['secretEnv'],
+  },
+  {
+    name: 'mcpRefuses: a variable of secretEnv that is no name',
+    refused: () => refusesOne({ command: 'x', secretEnv: { 'A-B': 'a-secret' } }),
+    names: ['secretEnv'],
+  },
+  {
+    name: 'mcpRefuses: a variable of secretEnv that names no secret',
+    refused: () => refusesOne({ command: 'x', secretEnv: { TOKEN: '' } }),
+    names: ['secretEnv'],
+  },
+  {
+    name: 'mcpRefuses: a variable given both as text and from a secret',
+    refused: () => refusesOne({ command: 'x', env: { TOKEN: 'plain' }, secretEnv: { TOKEN: 'a-secret' } }),
+    names: ['TOKEN'],
+  },
+  {
     name: 'mcpRefuses: oauth that names no client',
     refused: () => refusesOne({ ...REMOTE, oauth: { callbackPort: 8791 } }),
     names: ['names no client', 'Set `clientId`'],

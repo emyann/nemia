@@ -43,12 +43,14 @@ export const isLocalServer = (server: FactoryServer): server is LocalServer => s
 /** The record's servers by name. */
 export type FactoryServers = Readonly<Record<string, FactoryServer>>;
 
-/** The program of an installed local server as a session starts it, its arguments and environment as recorded. */
+/** The program of an installed local server as a session starts it, its arguments and plain environment as recorded. */
 type StartedServer = {
   readonly type?: typeof LOCAL_TRANSPORT;
   readonly command: string;
   readonly args?: string[];
   readonly env?: Record<string, string>;
+  /** Each variable given from a Secret, with the name the engine asks its value by. */
+  readonly secretEnv?: Record<string, string>;
 };
 
 /** A recorded server as a filing is handed it: the server a harness takes, and the folder a local one's package is kept in. */

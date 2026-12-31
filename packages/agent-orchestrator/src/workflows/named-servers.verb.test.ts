@@ -102,6 +102,58 @@ const applied = async (name: string, objects: readonly ProposedObject[]) => {
   for (const object of objects) await run(objectWritten(PLACE, name, object, { together: objects }));
 };
 
+describe('a server that names a Secret is refused where a step on Codex would be handed it', () => {
+  const secretive = {
+    type: 'stdio',
+    package: { registryType: 'npm', identifier: 'some-server', version: '1.2.3' },
+    args: [],
+    env: { TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } },
+  } as const;
+  const onCodex = (mcp: string) => stepNaming(mcp).replace('agent: scout', 'agent: scout\nharness: codex');
+  const onClaude = { ...dev('a'), metadata: { name: 'dev' } };
+  const codex = { ...dev('a'), spec: { nodes: [{ name: 'plan', file: onCodex('a') }] } } satisfies ProposedObject;
+
+  test('REFUSED: the Workflow that names it on Codex, and written on Claude Code', async () => {
+    factory('secretive');
+    writeFactoryServers(ROOT, 'secretive', { a: secretive });
+    assert.equal((await refusalOf(objectWritten(PLACE, 'secretive', codex))).field, 'steps[plan].mcp');
+    await run(objectWritten(PLACE, 'secretive', onClaude));
+  });
+  test('REFUSED: an Agent on Codex that names it, written where a step works as it, or hired to one', async () => {
+    const workflows = factory('hired', '');
+    writeFactoryServers(ROOT, 'hired', { a: secretive });
+    const agent: ProposedObject = {
+      kind: 'Agent',
+      metadata: { name: 'scout' },
+      verb: 'update',
+      spec: { keys: { harness: 'codex' }, mcp: 'a', instructions: 'Look.' },
+    };
+    assert.equal((await refusalOf(objectWritten(PLACE, 'hired', agent))).kind, 'Invalid');
+    fs.writeFileSync(path.join(workflows, 'agents', 'seer.md'), agentNaming('a').replace('claude', 'codex'));
+    assert.equal((await refusalOf(FACTORY_HIRE.handler({ factory: 'hired', step: 'dev/open', agent: 'seer' }))).kind, 'Invalid');
+  });
+  test('REFUSED: an Agent put on Codex that fills a step whose own line names it', async () => {
+    factory('filled');
+    writeFactoryServers(ROOT, 'filled', { a: secretive });
+    await run(objectWritten(PLACE, 'filled', onClaude));
+    const agent = (harness: string) =>
+      ({
+        kind: 'Agent',
+        metadata: { name: 'scout' },
+        verb: 'update',
+        spec: { keys: { harness }, instructions: 'Look.' },
+      }) satisfies ProposedObject;
+    assert.equal((await refusalOf(objectWritten(PLACE, 'filled', agent('codex')))).kind, 'Invalid');
+    await run(objectWritten(PLACE, 'filled', agent('claude')));
+  });
+  test('REFUSED: a server that starts naming one while a step on Codex names the server', async () => {
+    factory('later');
+    await run(objectWritten(PLACE, 'later', codex));
+    const server = { ...recorded('a'), verb: 'update', spec: secretive } as never;
+    assert.equal((await refusalOf(objectWritten(PLACE, 'later', server))).kind, 'Invalid');
+  });
+});
+
 describe('a server a factory does not hold is refused where it is named', () => {
   test('REFUSED: a Workflow and an Agent written straight, a hire, an attach, each at its line, nothing written', async () => {
     const workflows = factory('straight');

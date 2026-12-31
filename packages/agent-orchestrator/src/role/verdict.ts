@@ -6,7 +6,7 @@
  */
 import type { CallVerdictOf } from '../../contracts/access-verdict.contract.ts';
 
-export type { CallMode, CallModes, CallVerdict } from '../../contracts/access-verdict.contract.ts';
+export type { CallMode, CallModes, CallVerdict, RolesVerdict } from '../../contracts/access-verdict.contract.ts';
 
 /**
  * What a call becomes, from the roles' judgement of it, who calls and the modes in force.

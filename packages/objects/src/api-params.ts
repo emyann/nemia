@@ -49,6 +49,17 @@ export const skillUseParams = {
   name: Schema.String.annotate({ description: "The skill's name, the folder that holds its SKILL.md." }),
 };
 
+/** A Secret of a factory, in the factory's namespace, by its name. */
+export const secretParams = {
+  namespace: Schema.String.annotate({
+    description: 'The namespace the Secret is in: the name of its factory, default for one that names none.',
+  }),
+  name: Schema.String.annotate({ description: "The Secret's name." }),
+};
+
+/** One key of a Secret of a factory. */
+export const secretKeyParams = { ...secretParams, key: Schema.String.annotate({ description: 'The key of the Secret.' }) };
+
 /** A factory, by its name. */
 export const factoryParams = { name: Schema.String.annotate({ description: "The factory's name." }) };
 

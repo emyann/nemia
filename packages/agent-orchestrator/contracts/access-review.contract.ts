@@ -47,7 +47,7 @@ const accessDecisionSpec = spec<(call: ReviewedCall) => AccessDecided>({
     },
     aRefusalSaysWhatRefuses: {
       description:
-        'A refused call says what refuses it: a user with no role, the person who keeps it, a write outside the factory, or else a factory',
+        'A refused call says what refuses it: a user with no role, the person who keeps it, a write outside the factory, a call no session makes, or else a factory',
       condition: ({ input: [call], output }) =>
         call.kind === 'unread' ||
         call.verdict.kind !== 'refused' ||
@@ -58,7 +58,9 @@ const accessDecisionSpec = spec<(call: ReviewedCall) => AccessDecided>({
               ? 'PersonKeeps'
               : call.verdict.by === 'outside'
                 ? 'OutsideFactory'
-                : 'FactoryRefuses'),
+                : call.verdict.by === 'session'
+                  ? 'SessionBarred'
+                  : 'FactoryRefuses'),
     },
   },
 });

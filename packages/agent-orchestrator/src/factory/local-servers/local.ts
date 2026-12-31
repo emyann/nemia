@@ -4,7 +4,15 @@
  * was written in `localServerSeen`), the line a gate shows of one (`localServerRule`), and its two folders filled in as a step is filed
  * (`filledIn`). Pure; the package's install is `install.ts`'s.
  */
-import { LOCAL_TRANSPORT, PACKAGE_REGISTRIES, serverTarget, type McpServerSpec } from 'objects';
+import {
+  LOCAL_TRANSPORT,
+  PACKAGE_REGISTRIES,
+  SECRET_NAME,
+  serverTarget,
+  type EnvValue,
+  type McpServerSpec,
+  type SecretKeyRef,
+} from 'objects';
 import type {
   LocalServerRefusal,
   LocalServerRefusalOf,
@@ -19,14 +27,14 @@ export type ServerPackage = {
   readonly version: string;
 };
 
-/** A local server as a factory records it. Its environment is plain configuration, served as written: no secret. */
+/** A local server as a factory records it. Each of its variables is a plain value, served as written, or names a key of a Secret. */
 export type LocalServer = {
   readonly type: typeof LOCAL_TRANSPORT;
   readonly package: ServerPackage;
   /** The program of the package it starts; absent where it leaves the choice to the package (`packageProgram`). */
   readonly command?: string;
   readonly args?: readonly string[];
-  readonly env?: Readonly<Record<string, string>>;
+  readonly env?: Readonly<Record<string, EnvValue>>;
 };
 
 /** The keys only a local server has. */
@@ -84,12 +92,43 @@ type Written = Readonly<Record<string, unknown>>;
  */
 export const isLocalWritten = (server: Written) => server.type === LOCAL_TRANSPORT || LOCAL_KEYS.some((key) => server[key] !== undefined);
 
-/** Every text of a server's arguments and environment, or undefined where they are not lists and maps of texts. */
+/** What `value` holds under `key`, where it is a map of that key alone. */
+const alone = (value: unknown, key: string) => (isMap(value) && Object.keys(value).length === 1 ? value[key] : undefined);
+
+/**
+ * The key of a Secret a value of an environment names, or undefined for one that names none: `{ valueFrom: { secretKeyRef: { name, key }
+ * } }` and nothing beside it, so no key of a write is dropped unread.
+ * @param value The value of one variable, of any shape.
+ */
+export const secretRefOf = (value: unknown) => {
+  const ref = alone(alone(value, 'valueFrom'), 'secretKeyRef');
+  if (!isMap(ref) || Object.keys(ref).length !== 2) return undefined;
+  const { name, key } = ref;
+  const named = typeof name === 'string' && SECRET_NAME.test(name) && typeof key === 'string' && SECRET_NAME.test(key);
+  return named ? ({ name, key } satisfies SecretKeyRef) : undefined;
+};
+
+/** A variable of an environment that is given from a Secret: its name, the Secret's and the key's. */
+type SecretVariable = SecretKeyRef & { readonly as: string };
+
+/**
+ * Each variable of the environment `env` that names a key of a Secret, by the variable's name.
+ * @param env A local server's environment, as its record holds it or as a write sends it; undefined for none.
+ */
+export const secretsNamed = (env: unknown) =>
+  Object.entries(isMap(env) ? env : {})
+    .flatMap(([as, value]) => {
+      const ref = secretRefOf(value);
+      return ref === undefined ? [] : [{ ...ref, as } satisfies SecretVariable];
+    })
+    .sort((a, b) => (a.as < b.as ? -1 : 1));
+
+/** Every plain text of a server's arguments and environment, or undefined where they are not lists and maps of texts and references. */
 const textsOf = (args: unknown, env: unknown) => {
   const listed = args ?? [];
   const given = env ?? {};
   if (!Array.isArray(listed) || !listed.every(isText) || !isMap(given)) return undefined;
-  const values = Object.values(given);
+  const values = Object.values(given).filter((value) => secretRefOf(value) === undefined);
   if (!values.every(isText) || !Object.keys(given).every((name) => ENV_NAME.test(name))) return undefined;
   return [...listed, ...values];
 };
@@ -141,7 +180,8 @@ export const LOCAL_REFUSED: Readonly<Record<LocalServerRefusal, string>> = {
   NotExact: '"package.version" is one exact version, like 1.2.3: no range, no tag such as latest, and no leading v.',
   BadCommand:
     '"command" names one program of the package, like some-server, with no path and no arguments. Leave it out to start the package\'s own.',
-  BadValues: '"args" is a list of strings, one an argument, and "env" is strings by name, like { "LOG_LEVEL": "debug" }.',
+  BadValues:
+    '"args" is a list of strings, one an argument, and "env" is by name a string, like { "LOG_LEVEL": "debug" }, or a key of a Secret, like { "TOKEN": { "valueFrom": { "secretKeyRef": { "name": "github", "key": "token" } } } }.',
   UnknownPlaceholder:
     '"args" and "env" may name two folders, ${WF_STEP_FILES} and ${WF_WORKSPACE}, each with an optional :-default. Write any other value in full.',
 };
@@ -156,12 +196,17 @@ export const localServerRule: LocalServerRuleOf = (server) =>
 
 /**
  * The line of the local server `name` (`localServerRule`): its package at its version, its program where it names one, and its arguments
- * and environment as JSON, the environment's names sorted.
+ * and environment as JSON, the environment's names sorted, and a key of a Secret in one spelling, whatever order it was written in.
  * @param name The server's name.
  * @param server The server as a change writes it.
  */
 export const localServerLine = (name: string, server: Pick<McpServerSpec, 'package' | 'command' | 'args' | 'env'>) => {
-  const env = Object.entries(server.env ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const env = Object.entries(server.env ?? {})
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([as, value]) => {
+      const ref = secretRefOf(value);
+      return [as, ref === undefined ? value : { valueFrom: { secretKeyRef: { name: ref.name, key: ref.key } } }] as const;
+    });
   return localServerRule({
     name,
     program: `${serverTarget(server)}${server.command === undefined ? '' : ` ${server.command}`}`,

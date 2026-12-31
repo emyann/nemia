@@ -28,6 +28,7 @@ import { libraryServerFixes } from '../../fixes/index.ts';
 import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { serversKey } from '../door/index.ts';
 import { addedServersReadable } from '../../library/library.verb.ts';
+import { secretStepsJudged } from '../../workflows/named-servers.verb.ts';
 import { serverUnnamed } from '../../workflows/named-steps.verb.ts';
 import { HEADER_MASK, McpServerWrite, type McpServerInstall } from 'objects';
 import {
@@ -260,7 +261,8 @@ type Added = { file: string; name: string; server: FactoryServer; replaced: Fact
 
 /**
  * `nemia apply -f server.yaml -n <factory>`: one MCP server recorded for a factory, remote or local, a second of one name replacing the
- * first. Refused before anything is written as `serverGiven` refuses. A local one's package is installed after, by the keeper.
+ * first. Refused before anything is written as `serverGiven` refuses, and where it takes a Secret a step that names it could not give it
+ * (`secretStepsJudged`). A local one's package is installed after, by the keeper.
  */
 export const FACTORY_SERVER_ADD: Handled<Added, ServerAddInput> = {
   input: ServerAddInput,
@@ -271,6 +273,7 @@ export const FACTORY_SERVER_ADD: Handled<Added, ServerAddInput> = {
       const door = yield* FactoryDoor;
       const record = yield* door.servers.read(FactoryName.read(factory));
       const kept = yield* tried(() => headersKept(server, record[name], name));
+      yield* secretStepsJudged(factory, { kind: 'McpServer', metadata: { name }, spec: kept });
       yield* door.servers.write(FactoryName.read(factory), { ...record, [name]: kept });
       return { file: serversKey(factory), name, server: serverFacts(kept, true), replaced: maskedOrNull(record[name]) };
     }),

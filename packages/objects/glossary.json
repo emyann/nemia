@@ -1196,6 +1196,26 @@
       ]
     },
     {
+      "term": "Secret",
+      "meaning": "values a factory keeps by key and hands to what names them, served in the factory's namespace by which keys are set and when, and never by a value (`Secret`, `packages/objects/src/secret.ts`), after Kubernetes' Secret: no read gives a value back, it has no type, and no agent's or step's session writes one.",
+      "type": "Secret"
+    },
+    {
+      "term": "Secret key",
+      "meaning": "one named value of a Secret, set, replaced and removed alone; a definition names it as `{ valueFrom: { secretKeyRef: { name, key } } }` (`EnvValue`, `packages/objects/src/secret.ts`) and is given the value whole.",
+      "type": "SecretKeyRef"
+    },
+    {
+      "term": "Awaited key",
+      "meaning": "a key of a Secret that something names and that has no value: `setAt` is null, and a step that needs it is not filed until it is set (`SecretKeyStatus`, `packages/objects/src/secret.ts`).",
+      "type": "SecretKeyStatus"
+    },
+    {
+      "term": "SessionBarred",
+      "meaning": "why a call is refused that no agent's or step's session makes, whatever its roles, such as the write of a Secret (`ACCESS_REASONS`, `packages/objects/src/words.ts`).",
+      "type": "AccessReason"
+    },
+    {
       "term": "SkillUse",
       "meaning": "one row of a factory's list of the skills it uses, served in the factory's namespace and named by the skill (`SkillUse`, `packages/objects/src/skill-use.ts`): who gets the skill, where it is stored, who names it, and whether it is missing. A skill of the factory's folders is a row by itself; a library skill is a row once it is put, and a row taken off forgets the choice.",
       "type": "SkillUse"

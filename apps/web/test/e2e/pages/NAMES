@@ -120,6 +120,7 @@ chat-asks-words
 labels
 step-ran-on
 factory-volumes
+factory-secret
 chat-permission
 chat-brought
 gate-budgets

@@ -28,7 +28,9 @@ const serverLines = ({ name, runs, env }: PluginInstalled['servers'][number]) =>
   `  server    ${name}  ${runs}`,
   ...(env === undefined
     ? []
-    : [`            its environment is kept as written, for whoever reads your library: ${env.join(', ')}. Check it holds no secret`]),
+    : [
+        `            its environment is kept as written, for whoever reads your library: ${env.join(', ')}. Name a Secret of the factory for one that is secret`,
+      ]),
 ];
 
 /**

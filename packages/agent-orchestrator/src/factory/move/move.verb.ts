@@ -33,6 +33,7 @@ import { volumeRefusal } from '../volume/volume.ts';
 import { isDirectory, runId } from '../../record/record.store.ts';
 import { firstPiece } from '../../piece/piece.ts';
 import { FileDoor, fileText } from '../../start/files.store.ts';
+import { leftSecretsCleared } from '../../secret/object.verb.ts';
 import { skillListsWritten } from '../../skills/skill-list.verb.ts';
 import {
   FOLDER_STAYS,
@@ -395,6 +396,7 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
     yield* door.folder.place(id, placed);
     wrote.folder = true;
     const { schedules, costLines, ...unscheduled } = factory;
+    yield* leftSecretsCleared(name);
     const file = yield* door.factories.create(factory.template === undefined ? factory : { ...unscheduled, schedules: {} });
     wrote.file = true;
     yield* skillListsWritten(home, name);

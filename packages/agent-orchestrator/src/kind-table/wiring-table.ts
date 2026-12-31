@@ -1,5 +1,5 @@
 /**
- * A page of a factory's wiring, or of the feed, as a table (`scheduleTable`, `triggerTable`, `hireTable`, `libraryAddTable`,
+ * A page of a factory's wiring, or of the feed, as a table (`secretTable`, `scheduleTable`, `triggerTable`, `hireTable`, `libraryAddTable`,
  * `volumeTable`, `subscriptionTable`, `eventTable`), Kubernetes' server-side printing of a list (`objects`' `Table`),
  * as `kind-table.ts` gives the definitions': the columns `nemia get <resource>` prints of each kind, priority 0 by default and 1 when
  * asked wide, a row per item of the page in its order, and the item's metadata beside its cells (`PartialObjectMetadata`). Every cell is
@@ -14,6 +14,8 @@ import {
   type HireList,
   type LibraryAdd,
   type LibraryAddList,
+  type Secret,
+  type SecretList,
   type SkillUse,
   type SkillUseList,
   type Schedule,
@@ -28,6 +30,28 @@ import {
   type VolumeList,
 } from 'objects';
 import { column, firstLine, tableOf } from './table-of.ts';
+
+/** The columns of a Secret's row, in the order its cells are. */
+const SECRET_COLUMNS: readonly TableColumnDefinition[] = [
+  column('Name', "The Secret's name.", 0),
+  column('Set', 'The keys that have a value, which nothing serves.', 0),
+  column('Awaited', 'The keys that are named and have no value: what names them waits.', 0),
+  column('Used by', 'The MCP servers that name a key of it.', 0),
+];
+
+/** The cells of `secret`'s row, in `SECRET_COLUMNS`' order. */
+const secretCells = ({ metadata, status: { keys } }: Secret) => [
+  metadata.name,
+  keys.flatMap(({ key, setAt }) => (setAt === null ? [] : [key])).join(', '),
+  keys.flatMap(({ key, setAt }) => (setAt === null ? [key] : [])).join(', '),
+  [...new Set(keys.flatMap(({ usedBy }) => usedBy.map(({ name }) => name)))].sort().join(', '),
+];
+
+/**
+ * `list` as a table: `SECRET_COLUMNS`, and a row per Secret of the page.
+ * @param list The page of Secrets, as the list answers it.
+ */
+export const secretTable = (list: SecretList) => tableOf(list, SECRET_COLUMNS, secretCells) satisfies Table;
 
 /** The columns of a schedule's row, in the order its cells are. */
 const SCHEDULE_COLUMNS: readonly TableColumnDefinition[] = [

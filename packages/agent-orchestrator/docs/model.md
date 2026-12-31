@@ -45,6 +45,23 @@ The diagram below is printed by the code (`src/model/diagram.model.ts`, through 
 - **SQLite**: Effect's `Model.Class` (`effect/schema/Model`, the class `effect/sql`'s repositories read and write) takes these branded
   fields as they are, so a store kept in a database keeps the same ids.
 
+## A factory's Secrets
+
+A `Secret` is a kind the api serves and the keyspace does not hold: its values are files, `secrets/<factory>/<name>` under the store's
+root, 0600 in folders of 0700, which `src/secret/secret.store.ts` alone reads and writes, behind `SecretDoor`, so encryption or a
+keychain can take its place. A value is written and never read back: a read is built of the keys, their times, and what names them.
+
+- **`secretUsers` is the one list of what names a key** (`src/secret/users.verb.ts`): the read, a removal's answer and the wait of a step
+  all ask it, and `awaitedUses` (`contracts/secret-awaited.contract.ts`) which of them have no value.
+- **A step whose server names a key with no value is not filed** (`src/tick/servers-ready.verb.ts`): no try is spent, and its note says the
+  key and the command. A write publishes `/secrets/<factory>`, which wakes the open runs; the controller's backstop meets a write of another
+  process.
+- **A task names, never holds**: its config carries `secret/<factory>/<name>/<key>` for each variable, and the engine asks `sessionSecrets` at
+  each spawn and each take-up. A Secret removed between the filing and the spawn ends that attempt as `unstartable`, and the wait holds
+  the next.
+- **A session sets none, whatever its roles** (`contracts/session-barred.contract.ts`), asked first in the one judgement of a call.
+- **It goes with its factory's name**: a removal takes the Secrets after the record, and a filing clears what a killed removal left.
+
 ## The diagram
 
 <!-- diagram:orchestrator-model:begin — generated, from the repository's root: node -e "import('./packages/agent-orchestrator/src/model/diagram.model.ts').then((m) => console.log(m.orchestratorModelDiagram()))" -->

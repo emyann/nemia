@@ -102,7 +102,7 @@ several kinds of part, and your library holds two of them:
 
 A local server lands at one exact version: the one the plugin names, or npm's current one at the install. The install prints its
 package and the names of its environment values. **Environment values are recorded as written**, and anyone who can read your library or the factory sees them, so
-check for a secret before you add the server to a factory.
+replace a secret with the name of [one of the factory's](/docs/factories/#its-secrets).
 
 A factory uses an MCP server of your library once it has added it: on the factory's MCP page, _Add a server_ picks one from your library, and
 _Remove_ takes it off again. A server the factory records itself is used first. A remote server is read from your library. A local one is

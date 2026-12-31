@@ -8,7 +8,7 @@
  * A state that could not be read is drawn as unread, in rest — an absence read off a failed look is not an absence — never as a
  * server that needs a sign-in. A local server signs in to nothing.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { CutFrame, PendingButton, PendingLine, Plate, ReadTrouble } from '@/components/look';
@@ -17,7 +17,14 @@ import { ServerRuns, ServerStanding, ServerStart } from './ServerRuns';
 import { SideScroll } from 'ui/parts';
 import { ServerSignIn } from './ServerSignIn';
 import { LOCAL_TRANSPORT } from 'objects';
+import { Button } from 'ui/ds';
+import { awaitedBy, secretsQuery } from '@/lib/api/secrets';
+import { AwaitedTag } from './SecretsCard';
+import { NEW_KEY, SetSecret } from './SetSecret';
 import { factoryServersQuery, recordServer, removeServer, type FactoryServer, type McpServerWrite } from '../../lib/api/factories.ts';
+
+/** A key of a Secret, by both names. */
+type KeyNamed = { readonly name: string; readonly key: string };
 
 /** What a person asks of a factory's record: one server recorded, or one taken off. */
 type Change = { kind: 'record'; server: string; body: McpServerWrite } | { kind: 'remove'; server: string };
@@ -27,7 +34,8 @@ const DONE: Record<Change['kind'], string> = { record: 'Recorded. New runs use i
 
 /**
  * One recorded server: its name, its state, what it runs from and how it is started, its headers, its sign-in where it signs in
- * through an OAuth client (`signIn`, `ServerSignIn`), and the press that takes it off the record, off while a change is
+ * through an OAuth client (`signIn`, `ServerSignIn`), the keys of a Secret it awaits,
+ * each with the press that sets it (`awaits`, `onSet`), and the press that takes it off the record, off while a change is
  * out (`pending`) and waiting while its own removal is (`removing`). Exported for its stories, which draw a state a node test cannot judge.
  */
 export function ServerRow({
@@ -36,12 +44,16 @@ export function ServerRow({
   removing = false,
   onRemove,
   signIn,
+  awaits = [],
+  onSet = () => {},
 }: {
   server: FactoryServer;
   pending: boolean;
   removing?: boolean;
   onRemove: (name: string) => void;
   signIn?: ReactNode;
+  awaits?: readonly KeyNamed[];
+  onSet?: (asked: KeyNamed) => void;
 }) {
   const headers = Object.entries(server.headers ?? {});
   const local = server.type === LOCAL_TRANSPORT;
@@ -63,6 +75,17 @@ export function ServerRow({
       </div>
       <ServerRuns server={server} />
       <ServerStart server={server} />
+      {awaits.map((asked) => (
+        <div key={`${asked.name}/${asked.key}`} data-server-awaits className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <AwaitedTag />
+          <span className="min-w-0 font-mono text-body-small break-all">
+            {asked.name}/{asked.key}
+          </span>
+          <Button variant="outlined" size="xsmall" aria-label={`Set ${asked.name}/${asked.key}`} onPress={() => onSet(asked)}>
+            Set
+          </Button>
+        </div>
+      ))}
       {headers.length > 0 && (
         <p data-server-headers className="font-mono text-body-small break-all text-on-surface-variant">
           {headers.map(([k, v]) => `${k}: ${v}`).join('  ')}
@@ -86,7 +109,7 @@ export function ServerRow({
 
 /**
  * The record's rows in a cut frame, each with its sign-in where it signs in through an OAuth client, the one named `removing` being
- * removed; nothing for an empty record.
+ * removed, and the dialog that sets a key one awaits; nothing for an empty record.
  */
 function ServerList({
   factory,
@@ -101,6 +124,8 @@ function ServerList({
   removing: string | undefined;
   onRemove: (name: string) => void;
 }) {
+  const { data: secrets = [] } = useQuery(secretsQuery(factory));
+  const [setting, setSetting] = useState({ asked: NEW_KEY, isOpen: false });
   if (servers.length === 0) return null;
   return (
     <CutFrame>
@@ -113,6 +138,8 @@ function ServerList({
               pending={pending}
               removing={server.name === removing}
               onRemove={onRemove}
+              awaits={awaitedBy(secrets, server.name)}
+              onSet={(asked) => setSetting({ asked: { ...asked, replaces: false }, isOpen: true })}
               signIn={
                 server.type !== LOCAL_TRANSPORT && (
                   <ServerSignIn factory={factory} server={server.name} state={server.state} oauth={server.oauth !== undefined} />
@@ -122,6 +149,7 @@ function ServerList({
           ))}
         </ul>
       </SideScroll>
+      <SetSecret factory={factory} {...setting} onClose={() => setSetting((was) => ({ ...was, isOpen: false }))} />
     </CutFrame>
   );
 }
@@ -137,7 +165,11 @@ export function FactoryServers({ name }: { name: string }) {
   const change = useMutation({
     mutationFn: (asked: Change) =>
       asked.kind === 'record' ? recordServer(name, asked.server, asked.body) : removeServer(name, asked.server),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true }),
+        queryClient.invalidateQueries({ queryKey: secretsQuery(name).queryKey }),
+      ]),
   });
   const check = useMutation({ mutationFn: () => refetch() });
   const ask = (asked: Change) => {

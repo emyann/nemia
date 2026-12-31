@@ -197,6 +197,14 @@ test('REFUSED, with no request: a call that spreads the object, a switch that is
   }
 });
 
+test('REFUSED: a Secret, whose value a session would carry: no write is sent, and what was given is not said back', async () => {
+  const object = { apiVersion: 'nemia/v1', kind: 'Secret', metadata: { name: 'github' }, spec: { token: 'marker-91d2' } };
+  const { result, seen } = await asked('apply', { object, namespace: 'default' });
+  assert.equal(result.isError, true);
+  assert.ok(seen.every(({ method }) => method === 'GET'));
+  assert.equal(JSON.stringify(result).includes('marker-91d2'), false);
+});
+
 test("REFUSED: a caller whose role reads alone gets the api's refusal of the write, and nothing is made", async () => {
   const reader = askedOver(app, userToken('apply-reader', 'reader', 'view'));
   const { result, seen } = await reader('apply', { object: workflow('unmade') });

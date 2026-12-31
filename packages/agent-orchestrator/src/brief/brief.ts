@@ -208,7 +208,7 @@ function filesSaid(step: Pick<StepSpec, 'harness'>, run: Run, inputsDir: string 
  * @param run The run.
  * @param steps The run's steps.
  * @param closeoutOf How each step signed off. Read only for the producers of what this one consumes.
- * @param artifactsDir The directory the run made for this step's files (`artifactsDir` in record.store.ts).
+ * @param artifactsDir The directory the run made for this step's files (`artifactsDir` in store-files/paths.store.ts).
  * @param deps What the run made of this worktree's `node_modules` when it cut it (`provisionDeps` in worktree.store.ts), or before this
  *   try or round (`treeFor`): said to a session continued too, since its tree changed under it.
  * @param retry For a step tried again: the try, and what became of the one before it (`retrySection`).

@@ -27,7 +27,7 @@ import { plainEngine } from './promised.ts';
 import { testPlace } from '../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from './placed.ts';
 import { advanceRun, approveRun, cancelRun, decideRun, forgetRun, list, retryRun, startRun, runWith as runEngine } from '../src/runner.ts';
-import { artifactsDir } from '../src/record/record.store.ts';
+import { artifactsDir } from '../src/store-files/paths.store.ts';
 import { phaseOfView } from '../src/views/views-words.ts';
 import { lackedOf } from '../src/record/record.ts';
 import type { Env } from '../src/config/config.store.ts';

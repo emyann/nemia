@@ -19,6 +19,7 @@ import { cardRecords } from '../src/cards/cards.store.ts';
 import { CardName } from '../src/inbox/inbox.model.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
 import { recordIn, runStatusesWritten } from '../src/run-status/run-status.store.ts';
+import { RunId } from '../src/record/record.model.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { plantRun } from '../testing.ts';
 import { configGiven } from './config-given.ts';
@@ -128,6 +129,27 @@ describe('a read of the runs searches by a key', () => {
   test("every run's stamp, off an index alone", async () => {
     const plans = await plansOf(await stored(), 'runs', () => runtime.runPromise(Effect.flatMap(runs, (door) => door.stamps())));
     assert.deepEqual(plans, ['SEARCH runs USING COVERING INDEX runs_stamps_index (namespace=?)']);
+  });
+
+  test('the runs a listing of their files may be due of, off its own index, those at work first, with no sort', async () => {
+    const plans = await plansOf(await stored(), 'runs', () => runtime.runPromise(Effect.flatMap(RunDoor, (door) => door.products.due())));
+    assert.deepEqual(plans, ['SCAN runs USING INDEX runs_products_due_index']);
+  });
+
+  test("a run's files folders and the files of each, by their keys", async () => {
+    const ks = await stored();
+    await runtime.runPromise(Effect.flatMap(RunDoor, (door) => door.products.list(RunId.read('aaaa'), () => Effect.succeed([]))));
+    await runtime.runPromise(
+      ks.within((tx) =>
+        tx.rows.run(
+          "INSERT INTO product_folders (run, run_created, step, factory, try, ended, checked, removed) SELECT name, created_revision, 'x', run_namespace, 1, 0, 0, 0 FROM runs WHERE name = 'aaaa'",
+          [],
+        ),
+      ),
+    );
+    const read = () => runtime.runPromise(Effect.flatMap(RunDoor, (door) => door.products.of(RunId.read('aaaa'))));
+    for (const table of ['product_folders', 'products'])
+      for (const plan of await plansOf(ks, table, read)) assert.match(plan, /^SEARCH \w+ USING (INDEX|PRIMARY KEY)[^;]*$/);
   });
 
   test('the runs of a card', async () => {

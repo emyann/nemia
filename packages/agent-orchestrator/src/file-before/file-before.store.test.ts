@@ -15,7 +15,7 @@ import type { NamedFile } from '../closeout/index.ts';
 import type { PlaceOutcome, PlaceRequests } from '../place/place.ts';
 import { unreadNow, type Place } from '../place/place.store.ts';
 import type { Run } from '../record/record.ts';
-import { artifactsDir } from '../record/record.store.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 import { filesNamed } from '../resource/files.store.ts';
 import { filesPaired } from './file-before.store.ts';
 

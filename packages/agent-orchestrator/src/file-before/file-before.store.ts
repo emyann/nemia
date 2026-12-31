@@ -13,7 +13,7 @@ import { artifactFile } from '../artifacts/artifacts.store.ts';
 import { artifactPlace, isFilePath } from '../artifacts/artifacts.ts';
 import type { PathAt } from '../place/place.ts';
 import type { Place } from '../place/place.store.ts';
-import { artifactsDir } from '../record/record.store.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { typeOf } from '../resource/index.ts';
 import type { StepArtifact } from '../resource/files.store.ts';

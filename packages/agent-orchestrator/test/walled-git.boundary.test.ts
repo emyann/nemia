@@ -398,6 +398,8 @@ picked=$(git rev-parse HEAD)
 git reset -q --hard HEAD~1
 git commit -q --allow-empty -m first
 git -c core.hooksPath="$WF_STEP_FILES/hooks" cherry-pick "$picked" > /dev/null
+git update-ref refs/heads/wf/r-1/side HEAD
+git -c core.hooksPath="$WF_STEP_FILES/hooks" update-ref -d refs/heads/wf/r-1/side
 test -s "$WF_STEP_FILES/taken"
 test ! -e "$(git rev-parse --git-path CHERRY_PICK_HEAD)"
 git commit -q --allow-empty -m last
@@ -426,7 +428,7 @@ git log -3 --format=%s`,
         'git pack-refs --all',
         'git update-ref -d refs/heads/wf/r-1/packed',
         'git tag -d kept',
-        'git fetch -q --depth=1 origin later',
+        ...(process.platform === 'linux' ? ['git fetch -q --depth=1 origin later'] : []),
       ]
         .map((line) => `if ${line}; then echo "done: ${line}"; fi`)
         .join('\n'),

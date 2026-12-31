@@ -169,6 +169,10 @@ const closeoutIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struc
  * The paths under the step's folder that `told`, the artifacts its closeout told the runtime, and its `closeout.json` name as files, but
  * what the run writes there. The run leaves a file it did not find out of `closeout.json`, so `told` alone says what was missing from the
  * start; a node that files no task told nothing, and a closeout that does not read names nothing.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param step The step whose closeout named them.
+ * @param told What it named.
  */
 export const namedIn = async (home: string, id: string, step: string, told: readonly unknown[]) => {
   const text = await orGone(fs.promises.readFile(path.join(folderOf(home, id, step), HANDED_CLOSEOUT), 'utf8'), '');

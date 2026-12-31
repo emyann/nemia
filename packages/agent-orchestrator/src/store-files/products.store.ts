@@ -37,7 +37,7 @@ import {
   type ProductRow,
   type ProductState,
 } from './index.ts';
-import { BESIDE_STEP, dropFiles, fileFound, filesNow, folderListed, foldersThere, folderTop, keepBeside } from './paths.store.ts';
+import { BESIDE_STEP, dropFiles, fileFound, filesNow, folderListed, namedIn, foldersThere, folderTop, keepBeside } from './paths.store.ts';
 
 /** The most rows one transaction writes, so none holds the thread for long. */
 const ROWS_A_WRITE = 500;

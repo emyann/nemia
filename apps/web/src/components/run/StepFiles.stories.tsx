@@ -8,6 +8,7 @@ import { Fold } from '@/components/look';
 import { barValue } from '@/lib/bar';
 import type { StepView } from '@/lib/runView';
 import { GONE, HANDED_BY, IN_FOLDERS } from 'ui/stories/handed';
+import { Button } from 'ui/ds';
 import { atRest } from 'ui/stories/play';
 import { refusal } from '../../../.storybook/fixtures/refusal';
 import { STEP } from '../../../.storybook/viewer';
@@ -151,9 +152,7 @@ function Writing({ step, width }: Args) {
   const count = TOTALS.count + written;
   return (
     <>
-      <button type="button" onClick={() => setWritten(written + 1)}>
-        Write a file
-      </button>
+      <Button onPress={() => setWritten(written + 1)}>Write a file</Button>
       <Column width={width} step={{ ...step, products: { ...TOTALS, count, deeper: false, error: null } }} />
     </>
   );

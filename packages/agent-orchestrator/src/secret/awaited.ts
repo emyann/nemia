@@ -1,7 +1,7 @@
 /**
  * Which uses of a factory's Secrets await a value (`awaitedUses`), what is said of each with the command that sets it (`awaitedWords`), and
- * what a step waits for (`stepAwaits`): one judgement and one wording for the pass that holds a step, the row that lists it, a read of a
- * Secret and a removal's answer. Pure.
+ * what a step waits for (`stepAwaits`): one judgement and one wording for the pass that holds a step, the beat that holds a program, the
+ * row that lists it, a read of a Secret and a removal's answer. Pure.
  */
 import type { AwaitedUses, SecretKey, SecretUse } from '../../contracts/secret-awaited.contract.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -22,15 +22,16 @@ export const awaitedUses: AwaitedUses = (set, uses) =>
  */
 export type SecretsStanding = { readonly set: readonly SecretKey[]; readonly servers: readonly SecretUse[]; readonly unread?: string };
 
-/** How each kind of use is said of the step that waits. */
+/** How each kind of use is said of the step or the program that waits. */
 const GIVEN = {
   McpServer: (name: string) => `the MCP server ${name} is`,
   Step: () => 'it is',
+  Program: () => 'it is',
   Check: (name: string) => `its check ${name.slice(name.lastIndexOf('/') + 1)} is`,
 } as const satisfies Record<SecretUse['by']['kind'], (name: string) => string>;
 
 /**
- * What a step that waits for the key `use` names is said to wait for, with the command that sets it.
+ * What a step or a program that waits for the key `use` names is said to wait for, with the command that sets it.
  * @param factory The factory whose Secret it is.
  * @param use The use that awaits a value.
  */
@@ -48,6 +49,9 @@ export const awaitsSaid = (factory: string, standing: SecretsStanding, uses: rea
   if (standing.unread !== undefined) return [`waits for a Secret of ${factory}: ${standing.unread}`];
   return awaitedUses(standing.set, uses).map((use) => awaitedWords(factory, use));
 };
+
+/** What is added for a program that waits for a key its own role lets it set. */
+export const FIRST_VALUE = 'Its role lets it set that key, but not before it starts: a person sets the first value';
 
 /**
  * What the step `step` waits for before its session or its command starts, its MCP servers' keys among them, and before its checks do.

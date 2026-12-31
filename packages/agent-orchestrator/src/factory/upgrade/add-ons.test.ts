@@ -935,6 +935,39 @@ const asAgent = (args: Args) =>
     { e: engineOf(stood().layer), place: stand().place, env: ENV },
   );
 
+/** An add-on whose program sets the one Secret its role names, from a folder of the person's. */
+const syncing = () => {
+  const dir = audit();
+  const put = (kind: string, at: string, name: string, spec: unknown) => {
+    fs.mkdirSync(path.join(dir, path.dirname(at)), { recursive: true });
+    fs.writeFileSync(path.join(dir, at), stringify({ apiVersion: 'nemia.dev/v1alpha1', kind, metadata: { name }, spec }));
+  };
+  put('Program', 'programs/sync/program.yaml', 'sync', { run: 'node sync.mjs' });
+  put('Role', 'roles/sync/role.yaml', 'sync', { rules: [{ resources: ['secrets/keys'], resourceNames: ['github'], verbs: ['update'] }] });
+  put('RoleBinding', 'rolebindings/sync/rolebinding.yaml', 'sync', {
+    roleRef: { kind: 'Role', name: 'sync' },
+    subjects: [{ kind: 'Program', name: 'sync' }],
+  });
+  return dir;
+};
+
+describe("an add-on that brings a role that sets the factory's Secrets", () => {
+  test("is a person's to attach, wherever it comes from: the plan says what sets them, and an agent's session is refused", async () => {
+    await made('syncing');
+    const dir = syncing();
+    const plan = (await factory('upgrade', 'syncing', '--add-on', dir, '--dry-run')) as Plan & {
+      personOnly?: true;
+      installs?: { roles: string[] };
+    };
+    assert.equal(plan.personOnly, true);
+    assert.deepEqual(plan.installs?.roles, ['rolebinding sync: sets Secrets', 'role sync: sets Secrets']);
+    await assert.rejects(asAgent({ factory: 'syncing', addOns: [dir], plan: plan.next.digest }), personOnly);
+    assert.equal(templated('syncing').template.addOns, undefined, 'an agent attaches nothing');
+    await factory('upgrade', 'syncing', '--add-on', dir, '--plan', plan.next.digest);
+    assert.equal(templated('syncing').template.addOns?.length, 1);
+  });
+});
+
 describe('an add-on that runs code from a catalog nobody vouched for', () => {
   test("is a person's to attach: the plan says so, and an agent's session is refused", async () => {
     await made('vaulted');

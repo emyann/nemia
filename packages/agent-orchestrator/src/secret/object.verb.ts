@@ -1,7 +1,7 @@
 /**
  * A factory's Secrets as objects (`Secret`, from `objects`), each that has a key set or that something names, with which keys are set,
- * when, and which are awaited and by whom, never a value; and the writes of one: a key set, a key removed, a Secret removed, which
- * answers who still names it. The files are the door's (`secret.store.ts`), the uses `secretUsers`'.
+ * when and by whom, and which are awaited and by whom, never a value; and the writes of one: a key set, a key removed, a Secret removed,
+ * which answers who still names it. The files are the door's (`secret.store.ts`), the uses `secretUsers`'.
  */
 import { Clock, Effect } from 'effect';
 import { API_VERSION, type Secret, type SecretKeyStatus, type SecretRemoved } from 'objects';
@@ -19,14 +19,11 @@ import { secretUsers } from './users.verb.ts';
 const keysOf = (name: string, set: readonly SecretKeySet[], uses: readonly SecretUse[]) => {
   const mine = set.filter((one) => one.name === name);
   const named = uses.filter((one) => one.name === name);
-  return [...new Set([...mine, ...named].map(({ key }) => key))].sort().map(
-    (key) =>
-      ({
-        key,
-        setAt: mine.find((one) => one.key === key)?.setAt ?? null,
-        usedBy: named.filter((one) => one.key === key).map(({ by }) => by),
-      }) satisfies SecretKeyStatus,
-  );
+  return [...new Set([...mine, ...named].map(({ key }) => key))].sort().map((key) => {
+    const held = mine.find((one) => one.key === key);
+    const usedBy = named.filter((one) => one.key === key).map(({ by }) => by);
+    return { key, setAt: held?.setAt ?? null, setBy: held?.setBy ?? null, usedBy } satisfies SecretKeyStatus;
+  });
 };
 
 /** What a factory's Secrets read as now: when the factory was filed, the keys set and the uses. */
@@ -82,13 +79,14 @@ export type SecretKeyGiven = { readonly factory: string; readonly name: string; 
  * One key's value set, or replaced, and the Secret as it reads after. Refused, never repeating the value, as `secretValueRefusal` judges.
  * @param given The factory, the Secret, the key and the value.
  * @param dryRun Whether every check runs and nothing is written, the answer the Secret as it stands.
+ * @param by Who sets it, as an audit entry names them.
  */
-export const setSecretKey = Effect.fn('setSecretKey')(function* (given: SecretKeyGiven, dryRun: boolean) {
+export const setSecretKey = Effect.fn('setSecretKey')(function* (given: SecretKeyGiven, dryRun: boolean, by: string) {
   const { factory, name, key, value } = given;
   yield* factoryFiled(yield* StoreRoot, factory);
   const { secrets } = yield* SecretDoor;
   if (dryRun) yield* secrets.judged(factory, name, key, value);
-  else yield* secrets.set(factory, name, key, value, new Date(yield* Clock.currentTimeMillis).toISOString());
+  else yield* secrets.set(factory, name, key, value, new Date(yield* Clock.currentTimeMillis).toISOString(), by);
   return secretOf(factory, name, yield* secretsNow(factory));
 });
 

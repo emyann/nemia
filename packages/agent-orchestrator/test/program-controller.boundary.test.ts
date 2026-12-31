@@ -1,7 +1,7 @@
 /**
- * The program controller's pace (`programController`), on a steered clock: a write of the factories wakes a beat at the floor, before its
- * five seconds, and with no write the timer alone brings the next beat at five seconds. Its beat is read off the engine's views: a
- * program recorded as filed and held by the engine is asked of it, once, on each beat.
+ * The program controller's pace (`programController`), on a steered clock: a write of the factories or of a Secret wakes a beat at the
+ * floor, before its five seconds, and with no write the timer alone brings the next beat at five seconds. Its beat is read off the engine's
+ * views: a program recorded as filed and held by the engine is asked of it, once, on each beat.
  */
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -46,17 +46,21 @@ function controlled(t: TestContext) {
   return { clock, publish, beats: () => beats };
 }
 
-test('a write of the factories wakes a beat at the floor, before five seconds; a key of no factory wakes none', WAITED, async (t) => {
-  const c = controlled(t);
-  await until(t, () => c.clock.asked.length === 1, 'the first beat done', { bell: c.clock.bell });
-  c.publish('/registry/runs/a');
-  await c.clock.adjust(999);
-  assert.deepEqual([c.clock.asked, c.beats()], [[5_000], 1], 'a run written is no factory: no beat');
-  c.publish('/registry/applied/f');
-  await until(t, () => c.clock.asked.includes(1), 'what is left of the floor asked', { bell: c.clock.bell });
-  await c.clock.adjust(1);
-  await until(t, () => c.beats() === 2, 'a beat at one second', { bell: c.clock.bell });
-});
+for (const [what, written] of [
+  ['the factories', '/registry/applied/f'],
+  ['a Secret', '/secrets/mill'],
+] as const)
+  test(`a write of ${what} wakes a beat at the floor, before five seconds; a key of neither wakes none`, WAITED, async (t) => {
+    const c = controlled(t);
+    await until(t, () => c.clock.asked.length === 1, 'the first beat done', { bell: c.clock.bell });
+    c.publish('/registry/runs/a');
+    await c.clock.adjust(999);
+    assert.deepEqual([c.clock.asked, c.beats()], [[5_000], 1], 'a run written is no factory: no beat');
+    c.publish(written);
+    await until(t, () => c.clock.asked.includes(1), 'what is left of the floor asked', { bell: c.clock.bell });
+    await c.clock.adjust(1);
+    await until(t, () => c.beats() === 2, 'a beat at one second', { bell: c.clock.bell });
+  });
 
 test('with no write, the timer alone brings the next beat at five seconds', WAITED, async (t) => {
   const c = controlled(t);

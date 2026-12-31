@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { Option, Result, Schema } from 'effect';
-import { ConditionReason, ProgramDuty, ProgramListen, PROPOSAL_PHASES } from 'objects';
+import { ConditionReason, EnvValue, ProgramDuty, ProgramListen, PROPOSAL_PHASES } from 'objects';
 import { fileReads } from '../../file-reads/file-reads.store.ts';
 import {
   FACTORY_CONDITION_REASONS,
@@ -85,6 +85,7 @@ const TreeWiringSchema = Schema.StructWithRest(
         Schema.Struct({
           run: Schema.String,
           writes: Schema.Array(Schema.String),
+          env: Schema.optionalKey(Schema.Record(Schema.String, EnvValue)),
           shared: Schema.optionalKey(Schema.Boolean),
           states: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.toType(ConditionReason)))),
           listens: Schema.optionalKey(Schema.Array(ProgramListen)),

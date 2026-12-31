@@ -469,17 +469,16 @@ const planReasons = (asked: Asked, args: Args) =>
   asked.render.dropped.length > 0 ||
   !sameAccepts(asked.factory.template.accepts, asked.accepts);
 
-/** Whether the upgrade `asked` runs something new on the machine or gives a step a key of a Secret, as its install summary lists them. */
-const runsNew = (asked: Asked) => {
+/** What the upgrade `asked` installs beyond what the factory had, as its install summary lists it. */
+const installsNew = (asked: Asked) => {
   const { factory, base, render } = asked;
   const programs = { before: programsOf(base), now: programsOf(render.entries) };
-  const installs = installedBy(base, render.entries, render.hires, { before: factory.settings ?? {}, now: render.params }, programs);
-  return runsOrGiven(installs);
+  return installedBy(base, render.entries, render.hires, { before: factory.settings ?? {}, now: render.params }, programs);
 };
 
-/** Whether the upgrade `asked` is filed only by a person: it takes a package from a catalog nobody vouched for and runs something new. */
+/** Whether the upgrade `asked` is filed only by a person (`movesPersonOnly`). */
 const personOnlyOf = (asked: Asked) =>
-  movesPersonOnly(asked.moves, asked.addOns, runsNew(asked), { ...asked.at, trust: asked.at.from === undefined ? null : asked.trust });
+  movesPersonOnly(asked.moves, asked.addOns, installsNew(asked), { ...asked.at, trust: asked.at.from === undefined ? null : asked.trust });
 
 /**
  * Whether the upgrade `asked` as `args` give it is held to its preview's `--plan`: for the reasons `planReasons` says, and besides where
@@ -490,7 +489,7 @@ const planRequired = (asked: Asked, args: Args) =>
     write: 'upgrade',
     catalog: asked.at.from !== undefined,
     trust: asked.at.from === undefined ? null : asked.trust,
-    runs: asked.at.from !== undefined && runsNew(asked),
+    runs: asked.at.from !== undefined && runsOrGiven(installsNew(asked)),
     otherwise: planReasons(asked, args),
   });
 
@@ -615,7 +614,7 @@ const firstTaken = Effect.fn('firstTaken')(function* (args: Args, factory: Facto
   const to = template.version;
   const suggests = yield* tried(() => suggestsSaid([], render.entries, template.accepts ?? []));
   const installs = yield* tried(() => installsSaid(factory, [], render));
-  const personOnly = movesPersonOnly(moves, template.addOns, runsOrGiven(installs.installs));
+  const personOnly = movesPersonOnly(moves, template.addOns, installs.installs);
   if (dry) {
     const next = { line: line('--plan', digest), digest, dropped: render.dropped };
     const relies = yield* reliesSaid(factory, [], render.entries);

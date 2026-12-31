@@ -22,8 +22,8 @@ test("a Secret is a file of its owner's alone, in folders of its owner's alone, 
   assert.equal(modeOf(path.join(root, 'secrets', 'shop', 'github')), 0o600);
   assert.equal(modeOf(path.join(root, 'secrets', 'shop')), 0o700);
   assert.deepEqual(secrets.keys('shop'), [
-    { name: 'github', key: 'app', setAt: AT },
-    { name: 'github', key: 'token', setAt: AT },
+    { name: 'github', key: 'app', setAt: AT, setBy: null },
+    { name: 'github', key: 'token', setAt: AT, setBy: null },
   ]);
   assert.deepEqual(secrets.keys('other'), []);
 });

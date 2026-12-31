@@ -463,6 +463,33 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.ok(refused.refusals[0].includes('keeper'), refused.refusals[0]);
     assert.equal(refused.wiring.programs, undefined);
   });
+  test("a program's variables are wired, their settings filled, and one filled with what no Secret is named is refused by the program's name", () => {
+    const { dir } = exported();
+    const spec = {
+      run: 'node keeper.ts',
+      env: { TOKEN: { valueFrom: { secretKeyRef: { name: '${{ settings.secret }}', key: 'token' } } } },
+    };
+    fs.mkdirSync(path.join(dir, 'programs/keeper'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'programs/keeper/program.yaml'),
+      stringify({ apiVersion: 'nemia.dev/v1alpha1', kind: 'Program', metadata: { name: 'keeper' }, spec }),
+    );
+    edit(dir, 'nemia.yaml', (held) => {
+      held.settings = { ...held.settings, secret: { type: 'string', default: 'github' } };
+    });
+    const { wiring, refusals } = rendered(dir).out;
+    assert.deepEqual(refusals, []);
+    const root = scratch('wf-env-');
+    fs.mkdirSync(treeDir(root, 'mill'), { recursive: true });
+    writeTreeWiring(root, 'mill', wiring);
+    const read = readTreeWiring(root, 'mill');
+    assert.ok('wiring' in read);
+    assert.deepEqual(read.wiring.programs?.keeper?.env, { TOKEN: { valueFrom: { secretKeyRef: { name: 'github', key: 'token' } } } });
+    const refused = rendered(dir, ['secret=two words']).out;
+    assert.equal(refused.refusals.length, 1, refused.refusals.join('\n'));
+    assert.ok(refused.refusals[0].includes('keeper'), refused.refusals[0]);
+    assert.equal(refused.wiring.programs, undefined);
+  });
   test("a program's states reach the tree's wiring and are read back from it, and one that declares none has no such key", () => {
     const { dir } = exported();
     for (const [name, more] of [

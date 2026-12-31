@@ -9,6 +9,7 @@ import type { Access } from '../../contracts/proposal-access.contract.ts';
 import { namesIn } from '../factory/servers/index.ts';
 import { keysOf } from '../factory/upgrade/index.ts';
 import { FORMER_KEYS, isHarnessBlock } from '../former/former.ts';
+import { programLines } from '../secret/index.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { isMap } from '../template/index.ts';
 import { keysAccess, NO_ACCESS, secretsAccess } from './access.ts';
@@ -92,6 +93,14 @@ const stepAccess = (step: string, text: string) => {
 const lineAccess = (line: string | undefined) =>
   line === undefined ? NO_ACCESS : ({ allows: [line], denies: [], mode: 0 } satisfies Access);
 
+/** What a program lets through: its spec, whose command it runs, and a line for each key of a Secret it is given. */
+const programAccess = (name: string, spec: string) =>
+  ({
+    allows: [`program ${name}: command run ${spec}`, ...programLines(new Map([[name, spec]]))],
+    denies: [],
+    mode: 0,
+  }) satisfies Access;
+
 /** The pair of each name of `before` or `after` whose value differs, each side read by `read`, nothing let through where it is not. */
 const pairsOf = (before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>, read: (name: string, value: string) => Access) =>
   [...new Set([...before.keys(), ...after.keys()])].flatMap((name) => {
@@ -115,7 +124,7 @@ const renderPairs = (before: RenderFilled, after: RenderFilled) => [
     fileAccess(keysOf(Buffer.from(text)), `agent ${AGENT.exec(path)?.[1] ?? path}`),
   ),
   ...pairsOf(filesAt(before, ROLE), filesAt(after, ROLE), (path, text) => lineAccess(`role file ${path}: ${text}`)),
-  ...pairsOf(before.programs, after.programs, (name, spec) => lineAccess(`program ${name}: command run ${spec}`)),
+  ...pairsOf(before.programs, after.programs, programAccess),
   ...pairsOf(new Map(Object.entries(before.hires)), new Map(Object.entries(after.hires)), (step, agent) =>
     lineAccess(`hire ${step} ${agent}`),
   ),

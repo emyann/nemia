@@ -103,7 +103,8 @@ type Owing = AtWork & { readonly factory: string; readonly held: string; readonl
 
 /**
  * One session told the rules it is owed, where the pass may tell it now: neither before the engine would answer without a wait, nor soon
- * after it could not be told, so those that cannot be do not take the bound from those that can, nor past the pass's bound. The rules are kept before they are said, so the mark that names them never points at nothing.
+ * after it could not be told, so those that cannot be do not take the bound from those that can, nor past the pass's bound. The rules are
+ * kept before they are said, so the mark that names them never points at nothing.
  */
 const toldOne = Effect.fnUntraced(function* (e: Engine, { step, taskId, view, factory, held, owed, untoldAt }: Owing, tellings: Tellings) {
   const now = yield* Clock.currentTimeMillis;

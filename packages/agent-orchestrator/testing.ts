@@ -847,11 +847,9 @@ export const plantRecord = (root: string, key: string, text: string) => {
 const pointsOf = (text: string) => {
   const parsed = parsedOf(text);
   if (typeof parsed !== 'object' || parsed === null) return [];
-  const named = (field: string) => {
-    const value: unknown = (parsed as Record<string, unknown>)[field];
-    return typeof value === 'string' ? value : undefined;
-  };
-  const agents: unknown = (parsed as Record<string, unknown>).agentFiles;
+  const fields = parsed as Record<string, unknown>;
+  const named = (field: string) => (typeof fields[field] === 'string' ? fields[field] : undefined);
+  const agents = fields.agentFiles;
   const agentFiles =
     typeof agents === 'object' && agents !== null
       ? Object.fromEntries(Object.entries(agents).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))

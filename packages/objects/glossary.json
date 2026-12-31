@@ -1198,7 +1198,7 @@
     },
     {
       "term": "Secret",
-      "meaning": "values a factory keeps by key and hands to what names them, served in the factory's namespace by which keys are set and when, and never by a value (`Secret`, `packages/objects/src/secret.ts`), after Kubernetes' Secret: no read gives a value back, it has no type, and no agent's or step's session writes one.",
+      "meaning": "values a factory keeps by key and hands to what names them, served in the factory's namespace by which keys are set and when, and never by a value (`Secret`, `packages/objects/src/secret.ts`), after Kubernetes' Secret: no read gives a value back, it has no type, and no agent's or step's session writes one, while a program whose role grants it sets its keys. Each key says who set it (`setBy`).",
       "type": "Secret"
     },
     {
@@ -1208,7 +1208,7 @@
     },
     {
       "term": "Awaited key",
-      "meaning": "a key of a Secret that something names and that has no value: `setAt` is null, and a step, a command or a check that needs it is not filed until it is set (`SecretKeyStatus`, `packages/objects/src/secret.ts`).",
+      "meaning": "a key of a Secret that something names and that has no value: `setAt` is null, and a step, a command, a check or a program that needs it is not filed until it is set (`SecretKeyStatus`, `packages/objects/src/secret.ts`).",
       "type": "SecretKeyStatus"
     },
     {

@@ -6020,3 +6020,23 @@ variable of a local server does, and the mask is gone.
 Tested in `test/headers-moved.test.ts`, `test/headers-moved-kills.test.ts` and `test/secret-leak.boundary.test.ts`.
 
 What it leaves: the files of runs made before the upgrade, and `engine/imported/`, keep an old value until they are removed.
+
+## Shipped: a program takes a Secret and can set them (2026-12-31)
+
+A program ran with the machine's environment alone: a token of its own had to stand in a file or in the daemon's environment. Its
+`program.yaml` now takes the `env` a step takes, and `@nemia/sdk` writes it from the source.
+
+- **It waits, and spends nothing**: with a key that has no value the program is not filed, and is `Waiting` with the Secret, the key and
+  the command to type. A Secret's write wakes the programs' controller, which files it. One that settled while its key was removed is
+  filed again once, when the key is set.
+- **A restart is a verb of programs** (`nemia programs restart`, the MCP port's `programs_restart`, **Restart** on the board): the task is
+  stopped, and the beat that files a settled program files it again, so the new process starts only after the old one ended. It holds no
+  state of its own. A shared program takes a role over every factory.
+- **A program can set Secrets** with a role that updates `secrets/keys`, and a session still cannot, whatever its role. An add-on, an
+  upgrade or a template that brings such a role is a person's to approve.
+- **A program hands a command only the keys it names itself.**
+- **Rejected**: a restart when a value changes, which would restart a program that sets its own Secret; a `restartedAt` stamp, a second
+  path to filing again; a vault integration of ours, since a program of an add-on does it.
+
+Tested in `src/program/program.verb.test.ts`, `src/program/program.verb.boundary.test.ts`, `test/program-state-kills.test.ts` and
+`apps/api/test/program-secrets.test.ts`.

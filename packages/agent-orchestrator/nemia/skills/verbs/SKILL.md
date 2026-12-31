@@ -914,6 +914,13 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                forgotten whole, with every step's tries (nemia delete --help)
                                each tool's words: tools.md#delete
                                on the port: delete
+  nemia programs restart <factory> <program>
+                               start a factory's program again: the one that runs is stopped, and a new one
+                               starts within seconds of its end, with the values its Secrets hold then. One that
+                               is down starts too. What it printed before goes: read nemia programs log first.
+                               One factories share starts again for all of them, so it takes a role over every one
+                               each tool's words: tools.md#programs_restart
+                               on the port: programs_restart
   nemia factory move <name> --to <context> [--from <context>] [--volume <name>=<url|path> ...] [--cards follow|stay]
                                move a factory to the store another context names: its file, its tree's
                                edits and its unstarted cards; its volumes given there, left

@@ -2775,7 +2775,8 @@ checks:
   get its step's, nor a step its check's. The run holds the reference and never the value, a key with no value holds the step, the node or
   the check until it is set, spending no try, and only a workflow of the factory, of the store or of Nemia's own may name a Secret. Load
   refuses a variable Nemia sets (`WF_…`, `NEMIA_…`), one the harness sets or its block gives too, and one the system's loader reads
-  (`LD_…`, `DYLD_…`), which would run code before the wall stands.
+  (`LD_…`, `DYLD_…`), which would run code before the wall stands. A program takes the same `env:` in its `spec:`, and is not filed while a
+  key has no value; one that factories share names no Secret (`programEnvRefused`, `src/template/program-env.ts`).
 - **A condition check runs nothing**, as a wait on a CI service at a commit does: the step is judged once its writer writes it.
 
   ```yaml
@@ -2942,7 +2943,7 @@ nemia factory upgrade <factory> --detach <name> --dry-run
   repository, its folder and the commit the catalog read (`catalogPackage`, `templateRead`), and the lock file's `template` holds them with the
   digest. The api reads the template itself by the same `<name>@<catalog>`, at that commit (`templateObject`, `templateTree`). Its add is always previewed, `--dry-run` printing the install summary, the commit and the catalog's trust label, and
   filed only with the `--plan` it printed (`planAskedOf`, `contracts/template-plan.contract.ts`). Where it also runs something new from a
-  catalog nobody vouched for, or the upgrade or first add-ons do, only a person files it: `personAskedOf` puts `personOnly` on the plan and
+  catalog nobody vouched for, or the upgrade or first add-ons do, or where any of them brings a role that sets the factory's Secrets, only a person files it: `personAskedOf` puts `personOnly` on the plan and
   `upgradeFiler` refuses an agent's session `PersonOnly` at the write (`contracts/person-files.contract.ts`). A factory reads the pinned commit again with
   no network, and fetches it again by its name where the store's copy is gone. `nemia factory upgrade --to <v>`, with no `--template`,
   follows the repository: the held catalog of that repository that lists the template, whatever it is called now, gives the commit it last

@@ -2175,6 +2175,25 @@ Its arguments:
 
 - On the port: Answers 200 at most unless limit is given; to read on, give its answer's next as from; to read back, give its answer's before as before.
 
+## programs_restart
+
+```text
+  nemia programs restart <factory> <program>
+    start a factory's program again: the one that runs is stopped, and a new one
+    starts within seconds of its end, with the values its Secrets hold then. One that
+    is down starts too. What it printed before goes: read nemia programs log first.
+    One factories share starts again for all of them, so it takes a role over every one
+```
+
+Starts one of a factory's programs again: its process is asked to stop, and the daemon starts another within seconds of its end, with the values its Secrets hold then; one that is down is started too. What the earlier starts printed is no longer kept. A program that is to start already, or that waits, is left as it is. Answers the Program, whose status says where it stands. Conflict (reason SecretAwaited) where the program runs and a key of a Secret it names has no value, since it would stop and not start: it goes on running, and the remedy sets the key. Forbidden (reason Ungranted) for a program factories share, where the caller has no role over every factory: one process serves them all.
+
+Calls `POST /api/namespaces/:namespace/programs/:name/restart`.
+
+Its arguments:
+
+- namespace (<factory> at a shell): The namespace the object is in: the name of its factory, default for one that names none.
+- name (<program> at a shell): The object's name, unique in its namespace for its kind.
+
 ## daemon_log
 
 ```text

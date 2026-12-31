@@ -1,18 +1,19 @@
 /**
  * What a caller stands on in a factory when it approves a proposal (`Standing`, `contracts/proposal-approval.contract.ts`): what the roles
- * bound to it there grant of the proposal (`boundGrantsFor`, with each role's rules, judged by `approvalGranted`, `changesGranted` and
- * `escalationOf` over the Roles and RoleBindings it writes), and, for an agent, the rules for auto a user confirmed it over that factory's
- * proposals (`proposalRulesIn`). Read afresh at each approval and each pass.
+ * bound to it there grant of the proposal (`recordedGrantsFor`, with each role's rules, judged by `approvalGranted` and `changesGranted`
+ * as they stand now, and by `escalationUntil` over each Role and RoleBinding it writes, until the ends it gives), and, for an agent, the
+ * rules for auto a user confirmed it over that factory's proposals (`proposalRulesIn`). Read afresh at each approval and each pass.
  */
-import { Effect, Option, Schema } from 'effect';
+import { Clock, Effect, Option, Schema } from 'effect';
 import { RULE_VOCABULARY, RoleBindingSpec, RoleSpec } from 'objects';
 import type { ProposalMade } from '../proposal/proposal.store.ts';
 import type { Caller, ProposalFacts, ProposalRule } from '../../contracts/proposal-approval.contract.ts';
+import type { BoundGrant } from '../../contracts/role-grant.contract.ts';
 import { tried } from '../runtime-client.ts';
 import { listInForce, proposalRulesIn } from '../auto/index.ts';
 import { readConfirmed } from '../auto/auto.store.ts';
-import { escalationOf, type GrantedRules } from '../role/index.ts';
-import { boundGrantsFor, gatesHeldBy } from '../role/grant.verb.ts';
+import { endsWritten, type GrantedRules } from '../role/index.ts';
+import { escalationUntil, gatesHeldBy, grantsAt, recordedGrantsFor } from '../role/grant.verb.ts';
 import { rulesOfRoleRef } from '../role/role-ref.store.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { approvalGranted, changesGranted, subjectOf } from './approval.ts';
@@ -36,44 +37,54 @@ const rulesOfRef = (factory: string, objects: ProposalMade['spec']['objects'], r
     return yield* rulesOfRoleRef(door, factory, roleRef);
   });
 
+/** Rules an approver must hold, and until when: the end of each hold given, none where it is what the object as it stands gives. */
+type Asked = { readonly granted: readonly GrantedRules[]; readonly ends: readonly (number | null)[] };
+
 /**
- * What one proposed object asks its approver to hold in `factory`: a Role's own rules, a binding's role's rules, and with them, for a
- * removal too, the gates that name a role the object as it stands lets its holders answer (`gatesHeldBy`); nothing for any other kind;
- * `unresolved` where a binding names a role neither the proposal nor the store holds.
+ * What one proposed object asks its approver to hold in `factory`: a Role's own rules, with no end, a binding's role's rules, until each
+ * end it gives, and with them, for a removal too, the gates that name a role the object as it stands lets its holders answer
+ * (`gatesHeldBy`); nothing for any other kind; undefined where a binding names a role neither the proposal nor the store holds.
  * @param factory The proposal's factory.
  * @param objects The objects the proposal writes.
  * @param object The object.
  */
-const grantedByObject = (factory: string, objects: ProposalMade['spec']['objects'], object: ProposalMade['spec']['objects'][number]) =>
+const askedByObject = (factory: string, objects: ProposalMade['spec']['objects'], object: ProposalMade['spec']['objects'][number]) =>
   Effect.gen(function* () {
-    if (object.kind !== 'Role' && object.kind !== 'RoleBinding') return { granted: [], unresolved: false };
-    const taken = yield* gatesHeldBy(object.kind, factory, object.metadata.name);
-    if (object.verb === 'delete' || object.spec === undefined) return { granted: taken, unresolved: false };
+    if (object.kind !== 'Role' && object.kind !== 'RoleBinding') return [];
+    const taken: Asked = { granted: yield* gatesHeldBy(object.kind, factory, object.metadata.name), ends: [] };
+    if (object.verb === 'delete' || object.spec === undefined) return [taken];
     if (object.kind === 'Role') {
       const spec = roleSpecOf(object.spec);
-      return {
-        granted: Option.isSome(spec) ? [{ scope: factory, rules: spec.value.rules } satisfies GrantedRules, ...taken] : taken,
-        unresolved: false,
-      };
+      return Option.isSome(spec)
+        ? [{ granted: [{ scope: factory, rules: spec.value.rules }], ends: [null] } satisfies Asked, taken]
+        : [taken];
     }
     const spec = roleBindingSpecOf(object.spec);
-    if (Option.isNone(spec)) return { granted: taken, unresolved: false };
+    if (Option.isNone(spec)) return [taken];
     const rules = yield* rulesOfRef(factory, objects, spec.value.roleRef);
-    return rules === undefined
-      ? { granted: [], unresolved: true }
-      : { granted: [{ scope: factory, rules } satisfies GrantedRules, ...taken], unresolved: false };
+    if (rules === undefined) return undefined;
+    const standing = yield* (yield* RoleDoor).bindings.read(factory, object.metadata.name);
+    return [{ granted: [{ scope: factory, rules }], ends: endsWritten(standing?.spec, spec.value) } satisfies Asked, taken];
   });
 
 /**
- * What the Roles and RoleBindings `proposal` writes would grant in `factory`, and whether one binding names a role that is nowhere.
+ * Whether `caller` holds what each Role and RoleBinding `proposal` writes in `factory` would grant, for as long as it gives it; never
+ * where one binding names a role that is nowhere.
  * @param factory The proposal's factory.
+ * @param caller The user or agent that approves.
  * @param proposal The proposal as the store holds it.
+ * @param recorded The factory's bindings as recorded.
  */
-const grantedByProposal = (factory: string, proposal: ProposalMade) =>
-  Effect.map(
-    Effect.forEach(proposal.spec.objects, (object) => grantedByObject(factory, proposal.spec.objects, object)),
-    (each) => ({ granted: each.flatMap((one) => one.granted), unresolved: each.some((one) => one.unresolved) }),
-  );
+const accessHeld = (factory: string, caller: Caller, proposal: ProposalMade, recorded: readonly BoundGrant[]) =>
+  Effect.gen(function* () {
+    for (const object of proposal.spec.objects) {
+      const asked = yield* askedByObject(factory, proposal.spec.objects, object);
+      if (asked === undefined) return false;
+      for (const { granted, ends } of asked)
+        if ((yield* escalationUntil(subjectOf(caller, factory), recorded, granted, ends)).decision === 'escalates') return false;
+    }
+    return true;
+  });
 
 /**
  * `caller`'s standing for the proposal `facts`, in the store `home`: an agent's confirmed rules (a user approves under none). What its
@@ -87,9 +98,9 @@ const grantedByProposal = (factory: string, proposal: ProposalMade) =>
 export const standingOf = (home: string, caller: Caller, facts: ProposalFacts, proposal: ProposalMade) =>
   Effect.gen(function* () {
     const factory = facts.factory;
-    const bound = yield* boundGrantsFor(factory);
-    const { granted, unresolved } = yield* grantedByProposal(factory, proposal);
-    const access = !unresolved && escalationOf(subjectOf(caller, factory), bound, granted).decision === 'within';
+    const recorded = yield* recordedGrantsFor(factory);
+    const bound = grantsAt(recorded, yield* Clock.currentTimeMillis);
+    const access = yield* accessHeld(factory, caller, proposal, recorded);
     const list =
       caller.kind === 'user'
         ? []

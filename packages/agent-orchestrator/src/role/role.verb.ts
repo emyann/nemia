@@ -2,13 +2,14 @@
  * The programs over access control a caller asks of the api: list and read the four kinds as objects' `Role`, `ClusterRole`,
  * `RoleBinding` and `ClusterRoleBinding`; write one whole (or, dry-run, check the write and write nothing)
  * and remove one, judged by the roles as any write is, and a write by
- * the escalation rule: a caller writes only what it holds every rule of, at the object's scope (`Forbidden`, `escalates`), and replaces
+ * the escalation rule: a caller writes only what it holds every rule of, at the object's scope (`Forbidden`, `escalates`) and for as long
+ * as the write gives it (`endsWritten`; a role has no end), and replaces
  * or removes an object that answers gates naming a role only where it holds that role (`gatesJudged`). A
  * Role and a RoleBinding are in a factory's namespace; the other two are store-wide. Nemia's built-in ClusterRoles (`view`,
  * `edit`, `admin`, `system:discovery`, `system:gates`) and ClusterRoleBindings (`system:owner`, `system:discovery`, `system:gates`)
  * (`builtin.ts`) are read-only: writing or removing one is `Invalid`.
  */
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
 import {
   API_VERSION,
   type ClusterRole,
@@ -20,6 +21,7 @@ import {
   type RoleRule,
   type RoleSpec,
   type RoleStatus,
+  holdEndOf,
 } from 'objects';
 import { Forbidden, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { TokenDoor } from '../token/token.store.ts';
@@ -38,9 +40,10 @@ import {
   builtinClusterRoles,
   builtinRoleBindings,
 } from './builtin.ts';
-import { credentialVerdictOf, escalationOf, userGrantsOf, type Escalation, type GrantedRules } from './escalation.ts';
+import { endsWritten } from './ends-given.ts';
+import { credentialVerdictOf, userGrantsOf, type GrantedRules } from './escalation.ts';
 import { gateRulesOf } from './gate-role.ts';
-import { boundGrantsEverywhere, gatesHeldBy } from './grant.verb.ts';
+import { type EscalationUntil, escalationUntil, gatesHeldBy, grantsAt, lastInstantOf, recordedGrantsEverywhere } from './grant.verb.ts';
 import { rulesOfRoleRef } from './role-ref.store.ts';
 import { ROLE_WHAT, RoleDoor, type RoleCollection, type RoleKind, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
@@ -62,7 +65,11 @@ type Serving<Spec, Obj> = {
     name: string,
     spec: Spec,
   ) => Effect.Effect<readonly GrantedRules[], Refusal>;
+  readonly ends: (was: Spec | undefined, next: Spec) => readonly (number | null)[];
 };
+
+/** The one end a Role or a ClusterRole gives its rules until: none, whoever holds it. */
+const NO_END = () => [null];
 
 /**
  * The rules of the Role or ClusterRole a binding names (`rulesOfRoleRef`), refused `Invalid` where there is none: a binding to a role
@@ -137,8 +144,9 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
           );
         const door = yield* RoleDoor;
         const writer = grantCallerOf(caller);
-        yield* objectJudged(writer, yield* serving.granted(door, namespace, name, spec), serving.kind, name);
         const replaced = yield* serving.collection(door).read(namespace, name);
+        const granted = yield* serving.granted(door, namespace, name, spec);
+        yield* objectJudged(writer, granted, serving.kind, name, serving.ends(replaced?.spec, spec));
         if (replaced !== undefined) yield* gatesKept(serving, writer, door, replaced);
         const record = { namespace, name, since: new Date().toISOString(), spec, origin: 'user' } as const;
         const collection = serving.collection(door);
@@ -188,6 +196,7 @@ const roles = verbsOf<RoleSpec, Role>({
   what: 'role',
   namespaced: true,
   granted: (_door, namespace, _name, spec) => Effect.succeed([{ scope: namespace, rules: spec.rules }]),
+  ends: NO_END,
   collection: (door) => door.roles,
   object: (record, at) => ({
     apiVersion: API_VERSION,
@@ -203,6 +212,7 @@ const clusterRoles = verbsOf<RoleSpec, ClusterRole>({
   what: 'cluster role',
   namespaced: false,
   granted: (_door, _namespace, _name, spec) => Effect.succeed([{ scope: null, rules: spec.rules }]),
+  ends: NO_END,
   collection: (door) => door.clusterRoles,
   builtinNames: [...BUILTIN_ROLE_NAMES, ...SYSTEM_ROLE_NAMES],
   object: (record, at) => ({
@@ -228,6 +238,7 @@ const bindings = verbsOf<RoleBindingSpec, RoleBinding>({
       rulesOfRef(door, { kind: 'RoleBinding', name }, namespace, spec.roleRef),
       (rules) => [{ scope: namespace, rules }] satisfies readonly GrantedRules[],
     ),
+  ends: endsWritten,
   collection: (door) => door.bindings,
   builtinNames: BUILTIN_BINDING_NAMES,
   builtins: (at, namespace) =>
@@ -256,6 +267,7 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
       rulesOfRef(door, { kind: 'ClusterRoleBinding', name }, null, spec.roleRef),
       (rules) => [{ scope: null, rules }] satisfies readonly GrantedRules[],
     ),
+  ends: endsWritten,
   collection: (door) => door.clusterBindings,
   builtinNames: [DISCOVERY_NAME, OWNER_BINDING_NAME, GATES_NAME],
   object: (record, at) => ({
@@ -426,6 +438,9 @@ export const bindingsNaming = (agent: string) =>
 const wordsOf = (request: GrantRequest) =>
   `${request.verb} on ${request.resource}${request.subresource === null ? '' : `/${request.subresource}`}${request.name === null ? '' : ` ${request.name}`} ${request.factory === null ? 'store-wide' : `in ${request.factory}`}`;
 
+/** The kinds that carry no end to give: what they grant, they grant for good. */
+const ENDLESS: ReadonlySet<RoleKind> = new Set(['Role', 'ClusterRole']);
+
 /**
  * Fails `Forbidden` where `escalation` escalates, naming the permission and the fix.
  * @param escalation The decision.
@@ -433,13 +448,15 @@ const wordsOf = (request: GrantRequest) =>
  * @param name The name of the object the write is.
  * @param does What the write does with the permission: `grant` it, or `take away` what the object as it stands gives.
  */
-const refuseEscalation = (escalation: Escalation, kind: RoleKind, name: string, does: 'grant' | 'take away') =>
+const refuseEscalation = (escalation: EscalationUntil, kind: RoleKind, name: string, does: 'grant' | 'take away') =>
   escalation.decision === 'within'
     ? Effect.void
     : Effect.fail(
         new Forbidden({
           details: { kind, name, causes: [{ reason: 'Escalates' }] },
-          message: `the ${ROLE_WHAT[kind]} ${name} would ${does} ${wordsOf(escalation.missing)}, which you do not hold: ask someone who holds it to do this, or have a role that grants it bound to you first. Nothing was written.`,
+          message: escalation.soon
+            ? `the ${ROLE_WHAT[kind]} ${name} would grant ${wordsOf(escalation.missing)} for longer than you hold it: ${ENDLESS.has(kind) ? 'ask someone who holds it with no end' : 'give an end no later than your own, or ask someone who holds it for longer'} to do this. Nothing was written.`
+            : `the ${ROLE_WHAT[kind]} ${name} would ${does} ${wordsOf(escalation.missing)}, which you do not hold: ask someone who holds it to do this, or have a role that grants it bound to you first. Nothing was written.`,
         }),
       );
 
@@ -455,7 +472,7 @@ export const gatesJudged = (writer: GrantCaller, held: readonly GrantedRules[], 
   Effect.gen(function* () {
     const gates = held.map(({ scope, rules }) => ({ scope, rules: gateRulesOf(rules) }) satisfies GrantedRules);
     if (gates.every(({ rules }) => rules.length === 0)) return;
-    yield* refuseEscalation(escalationOf(writer, yield* boundGrantsEverywhere, gates), kind, name, 'take away');
+    yield* refuseEscalation(yield* escalationUntil(writer, yield* recordedGrantsEverywhere, gates, []), kind, name, 'take away');
   });
 
 /** A caller nobody knows, whom only the group of every caller holds. */
@@ -466,49 +483,74 @@ const NOBODY: GrantCaller = { kind: 'user', name: '' };
  * holder, where `writer` does not hold it, just before the write: what an approval judged may have changed since.
  * @param writer Who the write is for, or null where nobody is known.
  * @param factory The factory whose namespace holds the object.
- * @param object The object: its kind, its name, and the rules it would grant (none for a removal).
+ * @param object The object: its kind, its name, the rules it would grant (none for a removal), and until when it gives them.
  */
 export const accessGatesJudged = (
   writer: ProposalCaller | null,
   factory: string,
-  object: { readonly kind: 'Role' | 'RoleBinding'; readonly name: string; readonly rules: readonly RoleRule[] },
+  object: {
+    readonly kind: 'Role' | 'RoleBinding';
+    readonly name: string;
+    readonly rules: readonly RoleRule[];
+    readonly ends: readonly (number | null)[];
+  },
 ) =>
   Effect.gen(function* () {
     const by = writer === null ? NOBODY : grantCallerOf(writer);
     const gates = [{ scope: factory, rules: gateRulesOf(object.rules) }];
-    if (gates.some(({ rules }) => rules.length > 0)) yield* objectJudged(by, gates, object.kind, object.name);
+    if (gates.some(({ rules }) => rules.length > 0)) yield* objectJudged(by, gates, object.kind, object.name, object.ends);
     yield* gatesJudged(by, yield* gatesHeldBy(object.kind, factory, object.name), object.kind, object.name);
   });
 
 /**
- * Refuses a write of a Role, a ClusterRole or a binding whose rules the writer does not hold at their scope.
+ * Refuses a write of a Role, a ClusterRole or a binding whose rules the writer does not hold at their scope for as long as it gives them.
  * @param writer Who writes.
  * @param granted What the object would grant, by scope.
  * @param kind The kind of the object.
  * @param name The name of the object.
+ * @param ends The end of each hold it gives, in milliseconds, null for one with none; empty where it gives no hold.
  */
-export const objectJudged = (writer: GrantCaller, granted: readonly GrantedRules[], kind: RoleKind, name: string) =>
+export const objectJudged = (
+  writer: GrantCaller,
+  granted: readonly GrantedRules[],
+  kind: RoleKind,
+  name: string,
+  ends: readonly (number | null)[],
+) =>
   Effect.gen(function* () {
-    const bound = yield* boundGrantsEverywhere;
-    yield* refuseEscalation(escalationOf(writer, bound, granted), kind, name, 'grant');
+    yield* refuseEscalation(yield* escalationUntil(writer, yield* recordedGrantsEverywhere, granted, ends), kind, name, 'grant');
   });
 
 /**
- * Refuses a token minted for `user` by a caller that does not hold every permission the user holds, or for `owner` by another than `owner`.
+ * Refuses a token minted for `user` by a caller that does not hold every permission the user holds, for as long as the token would sign
+ * them in with it, or for `owner` by another than `owner`. What the user holds changes at the end of each hold of theirs, so each is
+ * judged at its last instant, and what they hold at the token's own end there.
  * @param writer Who mints.
  * @param user The user the token signs in.
+ * @param expiresAt When the token expires, an ISO 8601 time; undefined for one that never does.
  */
-export const mintJudged = (writer: GrantCaller, user: string) =>
+export const mintJudged = (writer: GrantCaller, user: string, expiresAt: string | undefined) =>
   Effect.gen(function* () {
-    const bound = yield* boundGrantsEverywhere;
-    const verdict = credentialVerdictOf(writer, user, escalationOf(writer, bound, userGrantsOf(user, bound)));
+    const recorded = yield* recordedGrantsEverywhere;
+    const now = yield* Clock.currentTimeMillis;
+    const expiry = expiresAt === undefined ? null : Date.parse(expiresAt);
+    const ends = recorded
+      .flatMap((grant) => grant.subjects)
+      .filter((subject) => subject.kind === 'User' && subject.name === user)
+      .map(holdEndOf)
+      .filter((end) => end !== null && (expiry === null || end < expiry));
+    const judged = yield* Effect.forEach([...ends, expiry], (end) =>
+      escalationUntil(writer, recorded, userGrantsOf(user, grantsAt(recorded, lastInstantOf(end, now))), [end]),
+    );
+    const escalation = judged.find((one) => one.decision === 'escalates') ?? { decision: 'within' };
+    const verdict = credentialVerdictOf(writer, user, escalation);
     if (verdict.kind === 'allowed') return;
     return yield* new Forbidden({
       details: { kind: 'User', name: user, causes: [{ reason: verdict.reason }] },
       message:
         verdict.reason === 'OwnerCredential'
           ? 'only the user owner mints a token that signs in owner: sign in as owner, or mint the token for your own user. Nothing was minted.'
-          : `a token for ${user} would grant more than you hold: bind yourself the roles ${user} holds first, or mint it as a user who holds them. Nothing was minted.`,
+          : `a token for ${user} would grant more than you hold: bind yourself the roles ${user} holds first, for as long as they hold them, give the token an end no later than yours, or mint it as a user who holds them. Nothing was minted.`,
     });
   });
 

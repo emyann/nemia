@@ -1557,8 +1557,9 @@ Its arguments:
     mint a token under a name, printed this once: the store keeps only its
     digest. A request presenting it, as Authorization: Bearer <token>, is
     the user --user names: owner for your own device, or another user held
-    to the roles bound to it (nemia apply -f). --expires 30d, 90d, <n>d,
-    YYYY-MM-DD or never (the default) says when it stops working.
+    to the roles bound to it (nemia apply -f). --expires 8h, 30d, <n>h,
+    <n>d, YYYY-MM-DD, YYYY-MM-DDTHH:MM or never (the default) says when it
+    stops working.
     nemia token rm frees it
 ```
 

@@ -32,6 +32,7 @@ A subject can also be a program, a step, or a user. Rules only add: none of them
 ```sh
 nemia apply -f role.yaml                              # write a role, or a binding
 nemia bind signer sam --factory acme                  # give a role to a user
+nemia bind signer sam --factory acme --expires 8h     # give it for eight hours
 nemia bind signer sam --factory acme --off            # take it back
 ```
 

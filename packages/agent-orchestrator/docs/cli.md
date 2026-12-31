@@ -252,14 +252,16 @@ nemia bare [allow [--why "<words>"] | off]
 
 Hand a role to a user in a factory, or take it back with `--off`.
 
-Flags: `--factory`, `--off`
+Flags: `--factory`, `--expires`, `--off`
 
 ```text wrap
-nemia bind <role> <user> --factory <factory> [--off]
+nemia bind <role> <user> --factory <factory> [--expires <when> | --off]
   hand a role to a user in a factory, or take it back with --off: the user
   joins or leaves the RoleBinding named as the role is, and whoever else it
   names stays. Only someone who holds the role may, and it holds at once,
-  for a gate that already waits too
+  for a gate that already waits too. --expires 8h, 2d, YYYY-MM-DD or
+  YYYY-MM-DDTHH:MM ends it by itself then; with none it lasts until taken
+  back, and typed again it takes the end given now
 ```
 
 ## nemia cancel
@@ -2086,8 +2088,9 @@ nemia token add <name> --user <user> [--expires <when>]
   mint a token under a name, printed this once: the store keeps only its
   digest. A request presenting it, as Authorization: Bearer <token>, is
   the user --user names: owner for your own device, or another user held
-  to the roles bound to it (nemia apply -f). --expires 30d, 90d, <n>d,
-  YYYY-MM-DD or never (the default) says when it stops working.
+  to the roles bound to it (nemia apply -f). --expires 8h, 30d, <n>h,
+  <n>d, YYYY-MM-DD, YYYY-MM-DDTHH:MM or never (the default) says when it
+  stops working.
   nemia token rm frees it
 ```
 

@@ -5,7 +5,7 @@
  * minted is a credential. And `nemia auth whoami`, which says which user a token signs in (`GET /api/selfsubjectreview`). Pure.
  */
 import type { CommandWords } from './command.ts';
-import { expiresAtOf } from './token.ts';
+import { EXPIRES_TAKES, expiresAtOf } from './token.ts';
 
 /** Why a token command is the command line's, beside the endpoint the api serves it on. */
 const CLI_ALONE = {
@@ -24,8 +24,9 @@ export const TOKEN_ADD_WORDS = {
     'mint a token under a name, printed this once: the store keeps only its',
     'digest. A request presenting it, as Authorization: Bearer <token>, is',
     'the user --user names: owner for your own device, or another user held',
-    'to the roles bound to it (nemia apply -f). --expires 30d, 90d, <n>d,',
-    'YYYY-MM-DD or never (the default) says when it stops working.',
+    'to the roles bound to it (nemia apply -f). --expires 8h, 30d, <n>h,',
+    '<n>d, YYYY-MM-DD, YYYY-MM-DDTHH:MM or never (the default) says when it',
+    'stops working.',
     'nemia token rm frees it',
   ],
   spec: {
@@ -41,7 +42,7 @@ export const TOKEN_ADD_WORDS = {
         flag: '--expires',
         kind: 'text',
         key: 'expires',
-        takes: `--expires takes when the token stops working: 30d, 90d, <n>d, YYYY-MM-DD or never: ${ADD_SHAPE}.`,
+        takes: `--expires takes when the token stops working: ${EXPIRES_TAKES}: ${ADD_SHAPE}.`,
         port: { keys: ['expiresAt'] },
       },
     ],
@@ -52,7 +53,7 @@ export const TOKEN_ADD_WORDS = {
     if (args.user === undefined)
       return `--user names the user the token signs in, and this one names none: add --user owner for your own device: ${ADD_SHAPE}.`;
     if (typeof args.expires === 'string' && expiresAtOf(args.expires, new Date()) === undefined)
-      return `--expires takes 30d, 90d, <n>d (1 to 3650), YYYY-MM-DD or never, not ${args.expires}: ${ADD_SHAPE}.`;
+      return `--expires takes ${EXPIRES_TAKES}, not ${args.expires}: ${ADD_SHAPE}.`;
     return null;
   },
   writes: true,

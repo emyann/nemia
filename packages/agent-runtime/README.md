@@ -1123,8 +1123,8 @@ reached (`memory.events`' `oom`, absent on a record written before it was carrie
 onto the `ended` entry and the attempt as `terminationMessage` is, absent with no limit and on a journal written before; `decide`
 reads none of it. The peak counts the worker's own Node process beside its harness.
 
-**Off systemd.** A host where the scope cannot be made — no user manager reachable (`XDG_RUNTIME_DIR` and
-`DBUS_SESSION_BUS_ADDRESS` unset), cgroup v1, or a systemd older than 253, whose scopes take no `OOMPolicy=` — refuses a limited
+**Off systemd.** A host where the scope cannot be made — no user manager reachable (`XDG_RUNTIME_DIR`
+unset), cgroup v1, or a systemd older than 253, whose scopes take no `OOMPolicy=` — refuses a limited
 task's spawn, so its attempt ends `unstartable`, the refusal saying what to set (`scopeRefusal`, a probe run once a process for
 each slice, the same properties around `sh` reading its own `memory.max`). An unlimited task never asks it. What the host measured
 before it was built is in `docs/harness.md`, *A memory limit, held by a scope*.

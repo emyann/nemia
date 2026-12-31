@@ -17,7 +17,7 @@ import { claudeTelemetryEnv } from '../src/harness/claude/telemetry.ts';
 import { detachedOps } from '../src/harness/detached/detached.ts';
 import { hostBackend } from '../src/harness/host.ts';
 import { until, WAITED } from '../src/waits/index.ts';
-import { holder, kept, NAME, STAND_IN } from './attached-held.ts';
+import { holder, kept, NAME, run, STAND_IN } from './attached-held.ts';
 import { builtEngine } from './engine.ts';
 
 /** What the process that runs the engine holds, each value made up. */
@@ -167,13 +167,13 @@ describe('what a process started for a task inherits of the engine', WAITED, () 
 
   test('a held session sees what a job does, and so does the same session taken up by the next holder', async (t) => {
     const claude = notingClaude();
-    const { root, dir, request } = kept({ hold: true });
+    const { root, request } = kept({ hold: true });
     const at = { executable: claude.program, inherits: ['JAVA_HOME'] };
     const first = await holder(root, undefined, undefined, at);
     await Effect.runPromise(first.attached.ops.spawn(request));
     const seen = await until(t, () => claude.saw('session'), 'the session started', { everyMs: 50 });
     assert.deepEqual(heldIn(seen), ['JAVA_HOME', 'CLAUDE_CODE_OAUTH_TOKEN', 'PATH', 'HOME']);
-    await until(t, () => fs.existsSync(path.join(dir, 'said.jsonl')), 'the session heard its brief', { everyMs: 50 });
+    await until(t, () => run(root)?.sessionId, 'the run file names the session a holder takes up', { everyMs: 50 });
     await first.close();
     claude.forget();
     const second = await holder(root, undefined, undefined, at);

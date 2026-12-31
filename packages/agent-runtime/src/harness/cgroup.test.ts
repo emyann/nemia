@@ -4,8 +4,11 @@
  * worker that writes the end; in the slice an operator names where one is given. The command goes after its `--`.
  * What is left in a scope, read and ended, is `cgroup.boundary.test.ts`'s.
  */
-import { describe, test } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
+import { scratch } from 'test-kit/scratch';
 import { cgroupNow, inUseIn, memoryEventsOf, scopeArgv, scopeRefusal } from './cgroup.ts';
 
 describe('scopeArgv: the scope a limited task runs in, with and without a slice, and the program a test stands in', () => {
@@ -66,6 +69,17 @@ test('scopeRefusal: a program that makes no scope is refused with words, asked o
   const words = scopeRefusal(undefined, 'false');
   assert.equal(typeof words, 'string');
   assert.equal(scopeRefusal(undefined, 'false'), words, 'the same answer, cached');
+});
+
+test('scopeRefusal: the probe runs in the environment a worker gets, without the login’s message bus', () => {
+  vi.stubEnv('XDG_RUNTIME_DIR', '/run/user/planted');
+  vi.stubEnv('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/planted/bus');
+  const dir = scratch('ae-scope-probe-');
+  const program = path.join(dir, 'makes-no-scope');
+  fs.writeFileSync(program, `#!/bin/sh\nenv | cut -d= -f1 > "${dir}/names"\nexit 1\n`, { mode: 0o755 });
+  assert.equal(typeof scopeRefusal(undefined, program), 'string');
+  const names = fs.readFileSync(path.join(dir, 'names'), 'utf8').split('\n');
+  assert.deepEqual([names.includes('XDG_RUNTIME_DIR'), names.includes('DBUS_SESSION_BUS_ADDRESS')], [true, false]);
 });
 
 describe('memoryEventsOf: the kills of any OOM killer and the times the cgroup’s own limit was reached, read apart', () => {

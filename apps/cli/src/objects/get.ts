@@ -298,11 +298,20 @@ const cardsList = (typed: GetAsked, wholeStore: boolean) => {
   );
 };
 
+/** A list's answer as its objects, and what it says of itself: the token of the next page, where it is read a page at a time. */
+type PageServed = { readonly items: readonly Served[]; readonly metadata?: { readonly continue?: string | undefined } };
+
+/** The names of `page`, a line each, and the command of the next page beside them on stderr, so one page is never taken for the whole. */
+const namesPrinted = (resource: APIResource, typed: GetAsked, page: PageServed) => {
+  for (const o of page.items) process.stdout.write(`${resource.name}/${o.metadata.name}\n`);
+  for (const line of pageStands(typed, { metadata: { continue: page.metadata?.continue } })) process.stderr.write(`${line}\n`);
+};
+
 /** What `call` answered of the list of `resource`, printed as `typed` asks: a table (the runs' with its standing), objects or names. */
 async function listPrinted(
   resource: APIResource,
   typed: GetAsked,
-  call: Call<Table | { readonly items: readonly Served[] }>,
+  call: Call<Table | PageServed>,
   wholeStore: boolean,
   inLibrary: boolean,
 ) {
@@ -319,15 +328,18 @@ async function listPrinted(
   const page = pageAnswered(await asked('get', call));
   if (typed.output === 'json' || typed.output === 'yaml') process.stdout.write(printed(page, typed.output));
   else if (page.items.length === 0) process.stderr.write(`${noneFound(resource, typed, wholeStore, inLibrary)}\n`);
-  else for (const o of page.items) process.stdout.write(`${resource.name}/${o.metadata.name}\n`);
+  else namesPrinted(resource, typed, page);
   return 0;
 }
 
 /** `word` as a shell reads it back whole: in single quotes where it holds a character the shell reads. */
 const quoted = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
 
-/** What is said under a page's table: what the whole list comes to, and the command that reads the next page, where the api says each. */
-const pageStands = ({ argv }: GetAsked, { metadata: { summary, continue: next } }: Table) => {
+/** What is said beside a page: what the whole list comes to, and the command that reads the next page, where the api says each. */
+const pageStands = (
+  { argv }: GetAsked,
+  { metadata: { summary, continue: next } }: { readonly metadata: Pick<Table['metadata'], 'summary' | 'continue'> },
+) => {
   const at = argv.indexOf('--continue');
   const kept = argv.filter((word, i) => !word.startsWith('--continue=') && (at === -1 || (i !== at && i !== at + 1)));
   const command = (more: readonly string[]) => `nemia get ${[...kept, ...more].map(quoted).join(' ')}`;

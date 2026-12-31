@@ -67,6 +67,17 @@ test('`nemia get products` prints a page of the files, what they all come to, an
   assert.doesNotMatch(last.err, /more:/);
 });
 
+test('`-o name` prints the names of one page, and the command of the next beside them', async () => {
+  const listed = await store.nemia(['get', 'products', '-o', 'name', '--limit', '1']);
+  assert.match(listed.out, /^products\/r-files\.\S+\n$/);
+  const next = /more: nemia (get products -o name .*--continue \S+)/.exec(listed.err)?.[1]?.split(' ');
+  assert.ok(next, listed.err);
+  const last = await store.nemia(next);
+  assert.match(last.out, /^products\/r-files\.\S+\n$/);
+  assert.notEqual(last.out, listed.out);
+  assert.doesNotMatch(last.err, /more:/);
+});
+
 test('REFUSED: a watch of them, a label and a limit of none, each with what to type instead', async () => {
   for (const [more, fix] of [
     [['-w'], 'nemia get products'],

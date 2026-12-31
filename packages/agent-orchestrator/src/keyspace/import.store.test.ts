@@ -3,8 +3,8 @@
  * is moved aside under `imported/`, a file at a held key is moved aside unwritten, a file over the ceiling stops the import whole naming
  * it, a file that does not read stays where it is, a file planted after the first open is imported by the next, and a read of a store
  * with nothing to import makes no file. In a program run under `importsAskedOnce` the folders are asked about once, so a file planted
- * after waits for the next run of it, and a refused import is asked again. An import due inside a GET's look reads the disk. Which act each file gets is `importAct`'s, proved by
- * `contracts/kind-import.contract.ts`.
+ * after waits for the next run of it, and a refused import is asked again. An import due inside a GET's look
+ * reads the disk. Which act each file gets is `importAct`'s, proved by `contracts/kind-import.contract.ts`.
  */
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';

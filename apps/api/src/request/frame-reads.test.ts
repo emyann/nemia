@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { addFactory, attachWorkflow, plantCard } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
-import { describe, test, vi } from 'vitest';
+import { beforeAll, describe, test, vi } from 'vitest';
 import { plantAppliedFactory } from '../../test/applied-factory.ts';
 import { app, appOf, liveOf } from '../app.ts';
 
@@ -69,14 +69,41 @@ const callsOf = async (url: string) => {
 /** What the runtime reads itself, beneath the orchestrator's stores: Claude Code's record of the folders it trusts, once a question. */
 const RUNTIMES = /\/\.claude\.json$/;
 
+/** The addresses the frame asks on every page. */
+const FRAME = [
+  '/api/namespaces/default/agents?limit=500&origin=user',
+  '/api/readiness',
+  '/api/factories?limit=500',
+  '/api/factorycommands',
+  '/api/namespaces/works/cards?limit=500&fieldSelector=status.inPlay%3Dtrue',
+];
+
+/** The folders of the store an import takes files up from, those that are there. */
+const importFolders = () => {
+  const factories = path.join(root, 'factories');
+  const own = fs.existsSync(factories) ? fs.readdirSync(factories).map((name) => path.join(factories, name)) : [];
+  return ['inbox', 'queue', 'factories', 'subscriptions', 'tokens', 'person-tokens']
+    .map((name) => path.join(root, name))
+    .concat(own)
+    .filter((dir) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory());
+};
+
+/** Brings the store to rest: what was planted imported, each import folder changed long ago, and each address asked since, so none is due. */
+const atRest = async () => {
+  const asked = () =>
+    unverified(async () => {
+      for (const url of FRAME) await got(url, served);
+    });
+  await asked();
+  const longAgo = new Date(Date.now() - 60_000);
+  for (const dir of importFolders()) fs.utimesSync(dir, longAgo, longAgo);
+  await asked();
+};
+
 describe('an address of the frame, asked again', () => {
-  for (const url of [
-    '/api/namespaces/default/agents?limit=500&origin=user',
-    '/api/readiness',
-    '/api/factories?limit=500',
-    '/api/factorycommands',
-    '/api/namespaces/works/cards?limit=500&fieldSelector=status.inPlay%3Dtrue',
-  ])
+  beforeAll(atRest);
+
+  for (const url of FRAME)
     test(`${url} asks no path twice and reads no file of the running code`, async () => {
       const calls = await unverified(async () => {
         await got(url, served);

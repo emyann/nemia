@@ -771,7 +771,8 @@ name is checked as `CardName.OnCreate` checks it, its text read as a card by `pa
 its invariants — a name taken is `Conflict` (a create refused `exists`, so `nemia inbox add` draws another), a card written back that is not there
 `NotFound`, and a try is decoded through the model's `MissedStart`. The inbox's verbs (`src/inbox/inbox.store.ts`, `inbox.verb.ts`) are
 programs that yield it, and its handlers yield the `StoreRoot` their program is given; the files of a store from before the keyspace, `inbox/<name>.md` and
-`queue/<name>.json`, are imported once by the kind's import (`CARD_FILES`) and moved under `<root>/imported/`. A step that reads
+`queue/<name>.json`, are imported once by the kind's import (`CARD_FILES`) and moved under `<root>/imported/`. A card is listed from its
+row, whether its file is in `inbox/` or not; an entry there that is no card file, a link included, is left and said in the log. A step that reads
 the inbox (`reads: [inbox]`) is handed a view of the cards rendered into `runs/<id>/inbox` when it is filed (`cardsViewed`). The run
 store holds no inbox.
 
@@ -980,7 +981,8 @@ question of that request takes that answer (`lookedOnce`, `apps/api/src/layer.ts
 only while one `stat` of the path still marks what was read, and never on a mark younger than two seconds, so an edit by hand shows on the
 next request, one of the same size within the same tick included (`contracts/kept-file.contract.ts`). What is **builtin**, coming with the running
 code (its skills, workflows, servers and templates), is read once for the life of the process, since an upgrade starts another. A write, a
-daemon's pass and the CLI open no look and read the disk itself, but for what is builtin. `WF_VERIFY_REST` reads each kept answer afresh too, and refuses one that differs.
+daemon's pass and the CLI open no look and read the disk itself, but for what is builtin. An import of a kind's files that a GET finds due
+(`kindKeyspace`) is a write, and reads the disk itself too: only the question of whether it is due goes through the look. `WF_VERIFY_REST` reads each kept answer afresh too, and refuses one that differs.
 
 ## The rules
 

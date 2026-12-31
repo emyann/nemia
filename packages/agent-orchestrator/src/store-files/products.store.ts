@@ -376,7 +376,7 @@ const removalFinished = (home: string, { inside }: Marking, { run: id, step, pat
 const stillInPlay = (id: string) =>
   new Conflict({
     details: { kind: 'Run', name: id },
-    message: `${id} is still in play, and its steps may read this file: remove it once the run has finished, or end the run first with nemia cancel ${id}.`,
+    message: `${id} is still in play, and its steps may read this file: remove it once the run has finished and is closed, a few seconds after, or end the run first with nemia cancel ${id}.`,
   });
 
 /** Why the file of a product stayed, as the refusal of its removal. */

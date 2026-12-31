@@ -46,6 +46,7 @@ import {
 import { agentsHandlers } from '../agents/index.ts';
 import { skillsHandlers } from '../skills/index.ts';
 import { workflowsHandlers } from '../workflows/index.ts';
+import { productsHandlers } from '../products/index.ts';
 import { proposalsHandlers } from '../proposals/proposals.ts';
 import { catalogsHandlers } from '../catalogs/handlers.ts';
 import {
@@ -257,14 +258,14 @@ async function inApiWords(c: RequestContext<ApiEnv>, response: Response) {
 }
 
 /**
- * The list a GET of `path` answers — its endpoint's success a `<Kind>List` — as the kind of its items and whether it answers a `Table` too,
- * or none where it is no list's.
+ * The list a GET of `path` answers — its endpoint's success a `<Kind>List` — as the kind of its items, whether it answers a `Table` too and
+ * whether it can be watched, or none where it is no list's.
  * @param path The request's path.
  */
 const listAt = (path: string) => {
-  const kinds = endpointOf('GET', path)?.kinds ?? [];
+  const { kinds = [], watched = false } = endpointOf('GET', path) ?? {};
   const list = kinds.find((kind) => kind.endsWith('List'));
-  return list === undefined ? undefined : { kind: list.replace(/List$/, ''), table: kinds.includes('Table') };
+  return list === undefined ? undefined : { kind: list.replace(/List$/, ''), table: kinds.includes('Table'), watched };
 };
 
 /**
@@ -315,6 +316,7 @@ const objectsHandler = (runtime: ApiRuntime) =>
         tokensHandlers,
         usersHandlers,
         ungrantedCallsHandlers,
+        productsHandlers,
         authHandlers,
         viewsHandlers,
         auditHandlers,

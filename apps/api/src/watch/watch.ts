@@ -672,6 +672,13 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, kind: str
   });
 }
 
+/** The refusal of a watch of a list whose endpoint takes none: it names what to do instead. */
+const notWatched = (path: string) =>
+  new BadRequest({
+    details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.watch' }] },
+    message: `${path} cannot be watched: leave watch out, and list it again when you want to know what changed`,
+  });
+
 /**
  * `list` watched: without `watch` (or with `watch=false`) the request handed on as it is; with `watch=true` the stream above; any other
  * `watch`, or `limit` or `continue` beside it, refused 400 before anything is read. Given `follow`, a list whose objects are
@@ -686,15 +693,16 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, kind: str
  * that resumes counts what it missed by it.
  * Given `named`, a change is read by the names it says, never the list whole.
  * @param list The list's handler, which answers a request that is no watch and gives each read of one.
- * @param of The kind of the list's objects, whether the list answers a `Table`, and `follow` or `named` where the list has one.
+ * @param of The kind of the list's objects, whether the list answers a `Table`, whether it can be watched at all, and `follow` or `named` where the list has one.
  */
 export const watchable =
-  (list: Listed, of: { readonly kind: string; readonly table: boolean; readonly follow?: Follow; readonly named?: NamedList }) =>
+  (list: Listed, of: { readonly kind: string; readonly table: boolean; readonly watched: boolean; readonly follow?: Follow; readonly named?: NamedList }) =>
   async (c: RequestContext<ApiEnv>) => {
     const asked = c.req.query('watch');
     if (asked === undefined || asked === 'false') return list(c);
     const refused = refusalOf(c, of.table);
     if (refused !== null) return answeredWith(c, declaredAs([BadRequest, NotAcceptable], refused));
+    if (!of.watched) return answeredWith(c, notWatched(new URL(c.req.url).pathname));
     if (isWatchedKind(of.kind)) return revisionWatch(c, list, of.kind, of.named);
     return readAgainWatch(c, list, of.kind, of.follow);
   };

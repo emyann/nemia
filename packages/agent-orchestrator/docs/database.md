@@ -36,6 +36,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | 25 | `activity_spans` |
 | 26 | `task_packs` |
 | 27 | `products` |
+| 28 | `product_base` |
 
 ## access
 
@@ -551,6 +552,8 @@ The files steps left, one row for each file of each folder, named by its step or
 | `size` | INTEGER | yes |  |  |
 | `written_ms` | INTEGER | yes |  |  |
 | `state` | TEXT | no |  |  |
+| `base_ref` | TEXT | yes |  |  |
+| `at_base` | TEXT | yes |  |  |
 
 ### Foreign keys
 

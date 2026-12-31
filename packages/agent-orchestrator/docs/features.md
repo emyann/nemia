@@ -2826,7 +2826,7 @@ before it signs off (its skill `look-at-a-page`), and ship's, which the ship's c
 shipped check line runs the e2e only where no `WF_BASE_REF` is set, and the tick gives that check `WF_ARTIFACTS=<artifacts/ship>`). In
 the latest web run, agents card 3c, 202 of its 252 pictures differ byte for byte between the two.
 
-Who reads each: implement's are the ui reviewer's (`screenshots`, `input: implement`), the board's (a file a closeout names, `artifactOf`)
+Who reads each: implement's are the ui reviewer's (`screenshots`, `input: implement`), the board's (a file a closeout names, `filesHeld`)
 and `wf decide`'s list. Ship's are taken after the ship's gate, so no person reads them before; when the check fails, its headline names
 `<page>-<theme>-failed.png` and the pages before it show how far it got. When it passes, the run commits, and nothing shows them but
 `wf decide`'s list of names and sizes.
@@ -5907,6 +5907,28 @@ itself or by leaving a ref that git on the host then wrote through.
 Tested in `test/walled-git.boundary.test.ts`, `test/walled-grants.boundary.test.ts`, `test/git-place-verbs.boundary.test.ts`,
 `test/lifecycle.test.ts`, and the templates' `test/refresh.boundary.test.ts`.
 
+What it left, on Linux, a file replaced on the host while a session works, is the next entry.
+
+## Shipped: a read-only file of git's stays read-only to a session (2026-12-31)
+
+On Linux a mount of one file is dropped once a program outside the wall replaces the file. Git replaces `config`, `config.worktree`,
+`packed-refs` and `HEAD` on every change, so a `git config` or a `git branch -d` typed on the host while a session worked let that session
+write them, and what `config` names, a filter for one, git then runs outside the wall.
+
+- **A worktree's session finds a laid folder at `.git`** (`place/git/layout.ts`, `contracts/git-layout.contract.ts`): git's folders mounted in
+  it, its files links into the real folder, mounted whole and read-only. What it holds and refuses is in `place/git/README.md`, *What a
+  worktree's session finds at `.git` on Linux*.
+- **A mount may say where the machine has it**, `from`, which the filing, the checks, the installs and `nemia exec` carry to the runtime.
+- **Rejected**: having the runtime see the file replaced and stop the session, since a waiting session wrote the new file before the git that
+  replaced it had returned; having the place check `config` before the host's git reads it, which leaves the person's own git exposed and
+  cannot tell their edit from a session's; a `.git` that is only read, in which a cherry-pick leaves its state behind; and mounting
+  `packed-refs` as a file in a folder of the session's, which kept the old one after a `git gc`, so the next commit dropped those between.
+
+Tested in `test/walled-git.boundary.test.ts`, `test/git-place-verbs.boundary.test.ts` and `test/walled-grants.boundary.test.ts`, and the
+runtime's `test/wall.boundary.test.ts`.
+
+What it leaves: a session in the checkout itself (`--no-worktree`) on Linux, which writes `HEAD` and `index` in the real folder, so its
+`config` and `packed-refs` still rest on mounts of files. The option is to go, by a card of its own.
 What it leaves: on Linux, `packed-refs` replaced on the host while a session works is held from that session no longer.
 
 ## Shipped: git on the host follows no link a session made (2026-12-31)

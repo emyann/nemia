@@ -10,8 +10,8 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** One folder or file a check is given, at its mode, as the runtime takes it. */
-export type CheckMount = { path: string; readOnly: boolean };
+/** One folder or file a check is given, at its mode, as the runtime takes it; `from` is where this machine has it, if not at `path`. */
+export type CheckMount = { path: string; readOnly: boolean; from?: string | undefined };
 
 /** What a check is given, every path absolute and resolved. */
 export type CheckMountsGiven = {

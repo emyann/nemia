@@ -1,6 +1,6 @@
 /**
- * The files of a step's closeouts with their pairs laid on them (`filesPaired`): the facts `beforeBy` judges read off the step's files
- * folder and asked of the run's place, and what `beforesTaken` keeps laid as `before` on the after and `beforeOf` on the before. The one
+ * The files of a step's closeouts with their pairs laid on them (`filesPaired`): the facts `beforeBy` judges, taken from what the files'
+ * rows say and asked of the run's place, and what `beforesTaken` keeps laid as `before` on the after and `beforeOf` on the before. The one
  * reader of a pair: the api's read of a step, a run's decision and the closeout handed to the next step all call it, so none disagrees.
  *
  * Beneath the verbs: it asks the place it is handed, and a place that refuses or is not heard leaves a picture with no before at the base.
@@ -9,14 +9,14 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { FILE_LIMIT } from 'objects';
 import type { AtBase, BeforeClaim, BeforeSaid } from '../../contracts/file-before.contract.ts';
-import { artifactFile } from '../artifacts/artifacts.store.ts';
 import { artifactPlace, isFilePath } from '../artifacts/artifacts.ts';
 import type { PathAt } from '../place/place.ts';
 import type { Place } from '../place/place.store.ts';
-import { artifactsDir } from '../store-files/paths.store.ts';
+import { artifactsDir, fileFound } from '../store-files/paths.store.ts';
+import type { ProductNamed } from '../store-files/products.store.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { typeOf } from '../resource/index.ts';
-import type { StepArtifact } from '../resource/files.store.ts';
+import { filesHeld, type StepArtifact } from '../step-files/step-files.ts';
 import { beforeBy, beforeNameOf, beforesTaken } from './file-before.ts';
 
 /** How long the place is given to say what the base holds, each time it is asked, in ms: past it a picture has no before at the base. */
@@ -26,7 +26,7 @@ const BASE_DEADLINE_MS = 10_000;
 const MOST = Number(FILE_LIMIT);
 
 /** A file the api serves. */
-type Served = Extract<StepArtifact, { url: string }>;
+type Served = Extract<StepArtifact, { state: 'kept' }>;
 
 /** Whether a file is a picture the run has: served, and drawn as an image. */
 const isPicture = (file: StepArtifact): file is Served => 'url' in file && file.kind === 'image';
@@ -111,13 +111,15 @@ function laid(run: Pick<Run, 'id'>, files: readonly StepArtifact[], pictures: Re
  * its path alone. Every other entry is as it was given, in its order.
  *
  * The place is asked once for every closeout together, sizes alone, and once more for the bytes of the pictures whose size is the same at
- * the base; not at all for a run in folders, or where no picture can have a before there. What the run collected is what is compared, so
- * a branch moved or removed since changes nothing.
+ * the base and that were not compared at that commit before (`compared` on the file's row); not at all for a run in folders, or where no
+ * picture can have a before there. What the run collected is what is compared, so a branch moved or removed since changes nothing.
+ * Answers the files, and each comparison made now, for the caller to keep on the rows.
  * @param home The store's root.
  * @param place The run's place, asked what the base holds.
  * @param run The run, whose recorded base is read.
  * @param step The step's name.
  * @param lists The files of each closeout, as `filesNamed` gives them.
+ * @param rows What is known of the files those name, by path from the step's folder (`namedProducts`).
  */
 export const filesPaired = Effect.fnUntraced(function* (
   home: string,
@@ -125,9 +127,11 @@ export const filesPaired = Effect.fnUntraced(function* (
   run: Run,
   step: string,
   lists: readonly (readonly StepArtifact[])[],
+  rows: ReadonlyMap<string, ProductNamed>,
 ) {
   const dir = artifactsDir(home, run, step);
-  const read = lists.map((files) => {
+  const read = lists.map((named) => {
+    const files = filesHeld(run, step, dir, named, rows);
     const pictures = picturesOf(files);
     const looked = [...pictures.values()].map((file) => ({
       name: file.name,
@@ -143,25 +147,42 @@ export const filesPaired = Effect.fnUntraced(function* (
     return at === undefined ? [] : [at];
   });
   const held = yield* askedAtBase(place, run, wanted, null);
-  const sameSize = all.flatMap(({ own, said, size }) =>
-    said === undefined && own !== undefined && sizeAt(held, own) === size ? [own] : [],
+  const base = isRepositoryRun(run) ? run.baseRef : '';
+  const known = new Map(
+    [...rows.values()].flatMap(({ path: file, compared }) => (compared?.base === base ? [[file, compared.at] as const] : [])),
   );
-  const whole = yield* askedAtBase(place, run, sameSize, MOST);
+  const uncompared = all.filter(
+    ({ name, own, said, size }) => said === undefined && own !== undefined && sizeAt(held, own) === size && !known.has(name),
+  );
+  const whole = yield* askedAtBase(
+    place,
+    run,
+    uncompared.flatMap(({ own }) => own ?? []),
+    MOST,
+  );
+  const compared: ProductNamed[] = [];
+  for (const { name, own } of uncompared) {
+    const was = own === undefined || known.has(name) ? undefined : whole[own];
+    if (was?.kind !== 'file' || was.bytes === null) continue;
+    const { bytes } = yield* Effect.promise(() => fileFound(home, run.id, step, name));
+    if (bytes === null) continue;
+    const at = bytes.equals(was.bytes) ? 'same' : 'differs';
+    known.set(name, at);
+    const row = rows.get(name);
+    if (row !== undefined) compared.push({ ...row, compared: { base, at } });
+  }
   const atBaseOf = ({ name, own, size }: Looked) => {
     const there = sizeAt(held, own);
     if (own === undefined || there === undefined) return 'none' satisfies AtBase;
     if (there !== size) return 'differs' satisfies AtBase;
-    const was = whole[own];
-    const now = artifactFile(home, run, step, name);
-    if (was?.kind !== 'file' || was.bytes === null || now === null) return 'none' satisfies AtBase;
-    return (now.equals(was.bytes) ? 'same' : 'differs') satisfies AtBase;
+    return (known.get(name) ?? 'none') satisfies AtBase;
   };
   const stands = (said: Looked['said']) => {
     if (said === undefined) return 'none' satisfies BeforeSaid;
     if (said === 'unread' || (said.from === 'base' && sizeAt(held, said.path) === undefined)) return 'unread' satisfies BeforeSaid;
     return 'read' satisfies BeforeSaid;
   };
-  return read.map(({ files, pictures, looked }) => {
+  const paired = read.map(({ files, pictures, looked }) => {
     const claims = { said: [] as BeforeClaim[], base: [] as BeforeClaim[], name: [] as BeforeClaim[] };
     for (const file of looked) {
       const { name: after, said, own } = file;
@@ -178,4 +199,5 @@ export const filesPaired = Effect.fnUntraced(function* (
     }
     return laid(run, files, pictures, beforesTaken([...claims.said, ...claims.base, ...claims.name])) satisfies StepArtifact[];
   });
+  return { paired, compared };
 });

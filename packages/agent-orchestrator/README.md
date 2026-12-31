@@ -3189,14 +3189,14 @@ it files the step.
 - **`nemia decide` lists the files a step that waits on you named**, and `nemia step` those of each try: each path with its sentence and
   its before under it (*Why a file is handed on, and its before*).
 - **A file named by its path from the workspace is served as one in the directory is**, at `…/steps/:step/files/:file`, its path from the
-  directory encoded whole, once the run holds its copy; pruned, or never collected, it is read as its path alone.
+  directory encoded whole, once the run holds its copy; never collected, it is read as its path alone.
 
 **Each file a step leaves there has a row.** Such a file is a *product*: any regular file at any depth of the folder, named in the closeout or
 not, but what the run writes there itself (`closeout.json`, and `given/` and `checks/` at its top) and links. The daemon lists a folder
 (`productSweep`, `src/store-files/products.verb.ts`) once its step has signed off, again as its session and each of its checks ends, and after
 `nemia prune --artifacts`; the folder of a node that files no task, each time the run is over; a run from before the rows is listed the same way, a few runs a pass. A folder with no `listed_at` was not
-listed yet, which is not the same as an empty one. The rows are `products`, under a row of `product_folders` for each folder, read by the
-Run door's `products.of`, and a listing that changed something is announced once, under its run. Each row has a state: `kept`, `removed`
+listed yet, which is not the same as an empty one. The rows are `products`, under a row of `product_folders` for each folder, and what
+they come to is counted over them at each read of the run; a listing that changed something is announced once, under its run. Each row has a state: `kept`, `removed`
 where Nemia removed the file, `lost` where the closeout of the try that signed off names a file that is not there: its names are read from the task's journal, since the
 run leaves a file it did not find out of the `closeout.json` it writes. A file its step itself deleted later loses its row.
 `src/store-files/products.store.ts`, which alone writes the state, asks `productMove` (`src/store-files/products.ts`, proved by
@@ -3217,6 +3217,17 @@ stateDiagram-v2
   lost --> none: its step or a check took it away
 ```
 <!-- diagram:product:end -->
+
+**A read of a run answers its steps' files from those rows** (`src/store-files/read.verb.ts`), so a finished run's page looks at no file on
+the disk. A run says of each step how many files it left, their size and how many are gone; a step's read asked `include=files` lists them,
+named by a closeout or not, a page at a time (`filesFrom`, `filesLimit`). Sizes sum the kept files alone. Where a folder is read from is
+`filesRead`'s to say, and what opening a file answers `fileOpened`'s (`products.ts`, proved by `contracts/products-read.contract.ts`):
+
+- a step at work is read on the disk: its run counts the top of its folder alone and says whether there are folders under it, and the
+  whole folder is walked only when a person opens its files;
+- a run not listed yet is listed by the first read of it, and one whose listing fails is read on the disk;
+- a file that is gone keeps its name, size and state, and opening it answers 410 with the state (`details.state`); one whose row still
+  says kept is written `lost` as it is opened, unless the run's files were removed.
 
 A file reaches a later step by its path, declared: an `implement` that declares `screenshots`, the absolute paths
 of its PNGs, hands them to a `review` that reads them with `consumes: implement`.
@@ -5905,7 +5916,7 @@ holding a concurrency slot forever.
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
 | `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once in `frozen/<hex>/` by the digest of its content (`FrozenDoor`, `workflowFilesOf`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`), and the sweep of what no run names (`frozenSweep`) |
-| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), their rows (`products.store.ts`) and the sweep that lists them (`products.verb.ts`) |
+| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), their rows (`products.store.ts`) the sweep that lists them (`products.verb.ts`), and what a run's page and a step's read of them (`read.verb.ts`) |
 | `src/engine-output/sweep.verb.ts`, `src/engine-output/compact.verb.ts` | the daemon's daily pass over the output of ended runs (`outputSweep`), ten minutes after its first pass and once a day after, and the program it starts and waits on, which asks the engine's `compact`, so that no output is read in the daemon's memory |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |
@@ -5922,9 +5933,10 @@ holding a concurrency slot forever.
 | `src/base-file/commit-file.verb.ts` | one file of a run's repository at a commit its caller judged may be asked (`fileAtCommit`), for `GATE_FILE` and `CHANGED_FILE`: its bytes, or the reason the commit gives none, in the words both share |
 | `src/repository/repository.verb.ts` | the reads of a factory's repository at one commit: its files, a file's lines or bytes, the lines that match and the log, each asked of the place and refused by its cause (`REPOSITORY_FILES`, `REPOSITORY_LINES`, `REPOSITORY_CONTENT`, `REPOSITORY_SEARCH`, `REPOSITORY_COMMITS`) |
 | `src/repository/fetched.store.ts` | when each repository's base branch was last fetched, and the fetch asked for one not fetched in the last minute, once for the reads that come together (`fetchMemo`, `freshened`) |
+| `src/step-files/step-files.ts` | a file of a step as the api serves it — pure: the files a closeout named and those its folder holds (`filesNamed`, `filesHeld`, `fileHeld`), each with its size and state, and the address it is read at |
 | `src/file-before/file-before.store.ts` | the files of a step's closeouts with their pairs laid on them (`filesPaired`), the facts read off the step's folder and asked of the run's place |
 | `src/file-before/file-before.verb.ts` | a step's tries with the pairs of the files their closeouts named (`pairedTries`): what the api's read of a step serves where its files are asked |
-| `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have, off the disk alone as the step signs off (`filesLacked`), those there for the step after (`filesHanded`), what its files directory holds (`artifactFiles`) and one file of that directory or of a step's folder, read by its name and never by a path (`artifactFile`, `fileIn`) |
+| `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have, off the disk alone as the step signs off (`filesLacked`), those there for the step after (`filesHanded`), what its files directory holds (`artifactFiles`) and one file of a step's folder, read by its name and never by a path (`fileIn`) |
 | `src/folder/write.store.ts` | what the board's builder writes: a workflow folder from its steps (`writeWorkflowAt`, which `writeWorkflow` in `workflows.store.ts` calls), refused where it is no place the board lists (`workflowPlaceRefusal`) |
 | `src/skills/skills.store.ts` | what the board's skill picker and skill page write: a skill copied from another folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), refused as `NotFound`, `Conflict` or `Invalid` |
 | `src/skills/read.store.ts` | the skills read: where a workflow's agents and skills are looked for (`lookupRoots`), each skill an agent may give (`skillsFor`, with the package's builtin skills, `BUILTIN_SKILLS`, found last), a skill's rules (`readSkillRules`), its version (`skillVersion`), an agent card's entries (`cardSkills`) and whether a skill is told whole (`preloads`); at the bottom of the store's tree |

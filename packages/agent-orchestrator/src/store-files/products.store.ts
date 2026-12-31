@@ -20,6 +20,7 @@ import type { Marking } from '../runs/marks.store.ts';
 import {
   runLookedAt,
   runPutIfThere,
+  runRests,
   runRow,
   runsToLookAt,
   runToList,
@@ -347,13 +348,6 @@ const toldOf = ({ facts, named }: Facing, told: Told) => {
   return facts.task === null || facts.removed ? Effect.succeed([]) : told(facts.task);
 };
 
-/** Whether the run is at rest, so nothing of it reads or writes its files: it finished, and no write opened it again since. */
-const restsNow = (tx: RowReads, id: string) =>
-  Effect.map(
-    tx.rows.all("SELECT 1 FROM runs WHERE namespace = '' AND name = ? AND open = 0 AND state = 'finished'", [id]),
-    (rows) => rows.length > 0,
-  );
-
 /**
  * A removal asked of a product finished, in one transaction: the run and the file are looked at as they are now (`productRemovalDue`), the
  * file goes where it is still the one asked of, and the row says what became of it, its mark cleared. One cut short after the file went
@@ -368,7 +362,7 @@ const removalFinished = (home: string, { inside }: Marking, { run: id, step, pat
         [folder, path],
       );
       if (row === undefined) return null;
-      const atRest = yield* restsNow(tx, id);
+      const atRest = yield* runRests(tx, id);
       const { said, file, why } = yield* Effect.sync(() =>
         fileTaken(home, id, step, path, (seen) => productRemovalDue({ atRest, row, file: seen })),
       );
@@ -420,7 +414,7 @@ const removedAs = (home: string, marking: Marking, name: string) =>
       Effect.gen(function* () {
         const row = yield* productCalled(tx, name);
         if (row === undefined) return undefined;
-        const said = productRemovalAsked({ atRest: yield* restsNow(tx, row.run), state: row.state });
+        const said = productRemovalAsked({ atRest: yield* runRests(tx, row.run), state: row.state });
         if (said === 'remove') yield* tx.rows.run('UPDATE products SET removing = 1 WHERE folder = ? AND path = ?', [row.folder, row.path]);
         return { row, said };
       }),

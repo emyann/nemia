@@ -116,6 +116,7 @@ export const DEEDS: Readonly<Record<string, Deed>> = {
   'runs.duty': ['report', 'report on', 'a duty of the run'],
   'runs.exec': ['play', 'run', 'a command in the run'],
   'runs.say': ['say', 'tell', 'a step of the run'],
+  'products.delete': ['remove', 'remove', 'the file'],
   'files.upload': ['add', 'add', 'a file'],
   'files.link': ['key', 'create', 'a link to upload a file'],
   'cards.update': ['change', 'change', 'the card'],

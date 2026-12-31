@@ -32,6 +32,17 @@ export const runRow = (tx: RowReads, id: string) =>
   );
 
 /**
+ * Whether the run is at rest, so nothing of it reads or writes its files: it finished, and no write opened it again since.
+ * @param tx The transaction, or the keyspace.
+ * @param id The run's id.
+ */
+export const runRests = (tx: RowReads, id: string) =>
+  Effect.map(
+    tx.rows.all("SELECT 1 FROM runs WHERE namespace = ? AND name = ? AND open = 0 AND state = 'finished'", [NAMESPACE, id]),
+    (rows) => rows.length > 0,
+  );
+
+/**
  * Whether the run's row still is at `stamp`, as `tx` reads it.
  * @param tx The transaction.
  * @param id The run's id.

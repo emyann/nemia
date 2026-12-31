@@ -33,7 +33,6 @@ export {
   strayFate,
   strayKey,
   strayMost,
-  strayPlaceOf,
   strayWhere,
   STRAY_KEPT,
   transcriptName,

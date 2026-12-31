@@ -59,7 +59,7 @@ import { keptVerbOf, recordsGone, strayRecordsVerbOf, type TestKeeps, type TestS
 import { mcpHeld, type TestMcpState } from './test-mcp-state.ts';
 import { accountSignInHeld, signInHeld } from './test-sign-in.ts';
 
-export type { TestKeeps, TestStray } from './test-kept.ts';
+export type { TestKeeps } from './test-kept.ts';
 export type { Printed } from './test-output.ts';
 export type { TestMcpState } from './test-mcp-state.ts';
 import type { SessionInUse } from '../harness/cgroup.ts';

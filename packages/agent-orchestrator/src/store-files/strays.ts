@@ -7,7 +7,7 @@ import { bytesWords } from 'objects';
 import type { FileSeen } from './products.ts';
 import type { StrayBound, StrayBy, StrayFated, StrayHeld, StrayKind, StrayPlaceOf } from '../../contracts/stray.contract.ts';
 
-export type { StrayBy, StrayFate, StrayHeld, StrayKind, StrayMet, StrayOwner } from '../../contracts/stray.contract.ts';
+export type { StrayHeld, StrayKind, StrayOwner } from '../../contracts/stray.contract.ts';
 
 /** How long a finding waits after the feed said it, before the clock removes it: 7 days, in milliseconds. */
 export const STRAY_KEPT = 7 * 24 * 60 * 60 * 1000;
@@ -17,7 +17,7 @@ export const STRAY_KEPT = 7 * 24 * 60 * 60 * 1000;
  * rows are likelier to be wrong than the files, as after a database is put back from an older copy, and a person says. The 18 closeouts
  * measured in a store of years were under 0.1 MB.
  */
-export const STRAY_SHARE = 0.01;
+const STRAY_SHARE = 0.01;
 
 /** What the strays of any store may hold for the clock to take them, in bytes, since a hundredth of a small store is nothing: 1 MiB. */
 const STRAY_FLOOR = 1024 * 1024;

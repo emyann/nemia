@@ -360,29 +360,42 @@ const keeping = (keep: (output: string) => string = claudeStreamKept) => {
   return { spec: { ...spec, streams: true, keepOutput: keep } satisfies HarnessSpec, reads };
 };
 
-/** A run of `keeping`'s spec whose log and stdout are `CONVERSATION_STREAM`, its stderr a line, with their times set long ago. */
+/** What `conversationRun` writes on stderr, and its log, which holds that and then its stdout. */
+const WARNING = 'a warning on stderr\n';
+const LOGGED = `${WARNING}${CONVERSATION_STREAM}`;
+
+/** What a runner of `spec` over `dir` reads of the run `name`'s `stream`. */
+const printed = (spec: HarnessSpec, dir: string, name: string, stream: 'stdout' | 'stderr') =>
+  Effect.runSync(detachedOps(spec, dir).output!(name, stream));
+
+/** A run of `keeping`'s spec whose stdout is `CONVERSATION_STREAM`, its stderr a line written first, with their times set long ago. */
 const conversationRun = (dir: string, name: string, state = 'done', heartbeatAt?: string) => {
-  const files = runOf(dir, name, CONVERSATION_STREAM, state, heartbeatAt);
+  const files = runOf(dir, name, LOGGED, state, heartbeatAt);
   const stdout = files.log.replace(/\.log$/, '.stdout');
   const stderr = files.log.replace(/\.log$/, '.stderr');
   fs.writeFileSync(stdout, CONVERSATION_STREAM);
-  fs.writeFileSync(stderr, 'a warning on stderr\n');
+  fs.writeFileSync(stderr, WARNING);
   const long = new Date('2026-01-02T03:04:05.678Z');
   for (const file of [files.log, stdout, stderr]) fs.utimesSync(file, long, long);
   return { ...files, stdout, stderr, long };
 };
 
 describe("an ended job's capture on a look: rewritten to what its readers read, or left whole and why", () => {
-  test("an ended job's capture and its stdout are rewritten to what its readers read, their times kept, and read as before", async () => {
+  test("an ended job's capture is rewritten to what its readers read and kept once, its time kept, and read as before", async () => {
     const dir = scratch('ae-said-');
     const { spec, reads } = keeping();
     const { log, kept, stdout, stderr, long } = conversationRun(dir, 'ae/k1/1');
     const whole = claudeStreamOutput(CONVERSATION_STREAM);
     const seen = (await observe(spec, dir)).get('ae/k1/1');
-    assert.equal(fs.readFileSync(log, 'utf8'), claudeStreamKept(CONVERSATION_STREAM));
-    assert.equal(fs.readFileSync(stdout, 'utf8'), claudeStreamKept(CONVERSATION_STREAM));
-    assert.equal(fs.readFileSync(stderr, 'utf8'), 'a warning on stderr\n', 'stderr is no stream the readers read: left');
-    for (const file of [log, stdout]) assert.equal(fs.statSync(file).mtimeMs, long.getTime(), `${path.basename(file)} keeps its time`);
+    assert.equal(fs.readFileSync(log, 'utf8'), claudeStreamKept(LOGGED));
+    assert.equal(printed(spec, dir, 'ae/k1/1', 'stdout'), claudeStreamKept(CONVERSATION_STREAM));
+    assert.equal(printed(spec, dir, 'ae/k1/1', 'stderr'), WARNING, 'stderr is no stream the readers read: whole');
+    assert.deepEqual(
+      [stdout, stderr].map((file) => fs.existsSync(file)),
+      [false, false],
+      'each read out of the log',
+    );
+    assert.equal(fs.statSync(log).mtimeMs, long.getTime(), 'the log keeps its time');
     assert.equal(JSON.parse(fs.readFileSync(kept, 'utf8')).size, fs.statSync(log).size, 'what was read is kept under the kept key');
     assert.deepEqual(seen?.closeout?.payload, whole.closeout?.payload);
     assert.deepEqual([seen?.usage, seen?.denials, seen?.skills, seen?.files], [whole.usage, whole.denials, whole.skills, whole.files]);
@@ -398,9 +411,36 @@ describe("an ended job's capture on a look: rewritten to what its readers read, 
     const fresh = conversationRun(dir, 'ae/k2/2', 'working');
     const seen = await observe(spec, dir);
     assert.equal(seen.get('ae/k2/1')?.state, 'failed');
-    for (const file of [stale.log, stale.stdout, fresh.log, fresh.stdout]) assert.equal(fs.readFileSync(file, 'utf8'), CONVERSATION_STREAM);
+    for (const file of [stale.log, fresh.log]) assert.equal(fs.readFileSync(file, 'utf8'), LOGGED);
+    for (const file of [stale.stdout, fresh.stdout]) assert.equal(fs.readFileSync(file, 'utf8'), CONVERSATION_STREAM);
     assert.ok(fs.existsSync(stale.kept), 'a run whose lease is gone keeps what was read, as before');
     assert.equal(fs.existsSync(fresh.kept), false);
+  });
+  test('a job looked at while at work after its last output is rewritten and kept once at the look after its end, its capture the same', async () => {
+    const dir = scratch('ae-said-');
+    const { spec } = keeping();
+    conversationRun(dir, 'ae/k5/1', 'working');
+    const ops = detachedOps(spec, dir);
+    const observed = async () => (await Effect.runPromise(ops.observe)).get('ae/k5/1');
+    assert.equal((await observed())?.state, 'working');
+    const { log, stdout, kept } = conversationRun(dir, 'ae/k5/1');
+    assert.equal((await observed())?.state, 'completed');
+    assert.equal(fs.readFileSync(log, 'utf8'), claudeStreamKept(LOGGED));
+    assert.deepEqual([fs.existsSync(stdout), fs.existsSync(kept)], [false, true]);
+  });
+  test('an ended job whose captures could not be cut keeps its streams, and the next process to look cuts it and keeps it once', async () => {
+    const dir = scratch('ae-said-');
+    const { log, stdout } = conversationRun(dir, 'ae/k6/1');
+    let touched = 0;
+    const touching = (output: string) => {
+      touched++;
+      for (const file of [log, stdout]) fs.utimesSync(file, touched, touched);
+      return claudeStreamKept(output);
+    };
+    assert.equal((await observe(keeping(touching).spec, dir)).get('ae/k6/1')?.state, 'completed');
+    assert.deepEqual([fs.readFileSync(log, 'utf8'), fs.existsSync(stdout)], [LOGGED, true]);
+    assert.equal((await observe(keeping().spec, dir)).get('ae/k6/1')?.state, 'completed');
+    assert.deepEqual([fs.readFileSync(log, 'utf8'), fs.existsSync(stdout)], [claudeStreamKept(LOGGED), false]);
   });
   test('a capture its reader refuses is left whole, its run failed', async () => {
     const dir = scratch('ae-said-');
@@ -416,13 +456,12 @@ describe("an ended job's capture on a look: rewritten to what its readers read, 
     const dir = scratch('ae-said-');
     const dropsResult = (output: string) => claudeStreamKept(output).replace(/\n[^\n]*"type":"result"[^\n]*/, '');
     const { spec } = keeping(dropsResult);
-    const { log, kept, stdout, long } = conversationRun(dir, 'ae/k4/1');
+    const { log, kept, long } = conversationRun(dir, 'ae/k4/1');
     const seen = (await observe(spec, dir)).get('ae/k4/1');
     assert.deepEqual(seen?.closeout?.payload, { outcome: 'done' });
-    for (const file of [log, stdout]) {
-      assert.equal(fs.readFileSync(file, 'utf8'), CONVERSATION_STREAM, `${path.basename(file)} left whole`);
-      assert.equal(fs.statSync(file).mtimeMs, long.getTime());
-    }
-    assert.equal(JSON.parse(fs.readFileSync(kept, 'utf8')).size, Buffer.byteLength(CONVERSATION_STREAM));
+    assert.equal(fs.readFileSync(log, 'utf8'), LOGGED);
+    assert.equal(fs.statSync(log).mtimeMs, long.getTime());
+    assert.equal(printed(spec, dir, 'ae/k4/1', 'stdout'), CONVERSATION_STREAM);
+    assert.equal(JSON.parse(fs.readFileSync(kept, 'utf8')).size, Buffer.byteLength(LOGGED));
   });
 });

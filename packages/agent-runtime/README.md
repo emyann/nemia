@@ -528,9 +528,10 @@ would run its own session without it; the command harness refuses a task without
 argument (`model`, `permissionMode`, …), a `closeoutSchema` and a `resumeFrom`. The brief is not read: the command is the work.
 
 Its exit code is its verdict, on the attempt: 0 succeeded, anything else failed. A command a stop ended has none, whatever it
-exited with. Its stdout and its stderr each go whole to a file of their own beside the run's log (a spec that says
-`streams: true`; a long-lived command's in parts, below), cleared when the name is spawned again, and are read by `output`, never off
-the run directory:
+exited with. While it runs, its stdout and its stderr each go whole to a file of their own beside the run's log (a spec that says
+`streams: true`; a long-lived command's in parts, below), cleared when the name is spawned again. Once it has ended, what it printed is
+kept once: the log, which holds both, and `<run>.order`, the bytes each stream wrote there in turn, out of which each is read as it was
+(`src/harness/detached/kept-once.ts`). They are read by `output`, never off the run directory:
 
 ```ts
 const id = yield* engine.file({ brief: 'test', cwd, harness: 'command', config: { command: ['npm', 'test'], niceness: 10 } });
@@ -1997,7 +1998,8 @@ its first word; a skill; a file tool's path). Every other line goes: text and th
 (`stream_event`), other `system` lines, rate limits. The capture and its stdout kept whole (`.stdout`) are rewritten so at the read that
 keeps what was read (`.said`), once the run file says its worker wrote its end, a lease gone not counting, through a file renamed over
 each, its times kept, and only when the reader reads the kept text as it read the whole (`keepCapture`, `harness/detached/said.ts`);
-`.stderr` is left. So a kept capture says what its whole stream said, field for field, and `SAID_VERSION` (`said.ts`) stays the
+stderr is kept whole. Then the run is kept once, as a command's output is: `.stdout` and `.stderr` go, read from there on out of the log
+by its order, and a log with an order is never rewritten (`replaceCapture`). So a kept capture says what its whole stream said, field for field, and `SAID_VERSION` (`said.ts`) stays the
 readers': the digest of the readers over the corpus kept so is `SAID_DIGEST` (`test/said.test.ts`).
 
 What the runtime can no longer re-read of a capture kept so, and accepts: an assistant's text and thinking, a tool's result or output,
@@ -2006,11 +2008,12 @@ edit's strings, a search's pattern), the partial messages (so `follow` of an end
 calls, denials, result and stderr, not the assistant's words), a response's own usage, a result's text, an `init` line's session id,
 tools and commands, an `init` line that says nothing an earlier one did not, and every `system` line but `init` and
 `permission_denied`. A reader that starts reading one of these reads it from Claude Code's transcript, or only from captures written
-after `claudeStreamKept` keeps it. The captures written before are rewritten once by `ae compact [--yes]` (`Engine.compact`,
-`compactSessions` across the A2A seam, `compactRuns` in `harness/detached/compact.ts`): it counts, and with `--yes` rewrites, each
-capture of a run whose worker has ended (its run file says so, or says `working` with a pid no longer there), one at a time, keeping
-what was read anew under the kept key; it leaves whole and names a capture at work, one no run file names, one its reader refuses
-and one read otherwise once kept. Measured 2026-10-15 on the owner's store, a count with nothing written: 4,247 captures (3,388
+after `claudeStreamKept` keeps it. What was written before, and what a worker killed before its end left, is reduced once by
+`ae compact [--yes]` (`Engine.compact`, `compactSessions` across the A2A seam, `compactRuns` in `harness/detached/compact.ts`): of every
+harness that keeps its sessions' streams, it counts, and with `--yes` reduces, the output of each run whose worker has ended (its run
+file says so, or says `working` with a pid no longer there), one at a time: a capture cut where the harness keeps less of one, what was
+read kept anew under the kept key, then the whole kept once. It leaves and names output at work, in parts, or that no run file names, a
+capture its reader refuses or reads otherwise once kept, and a log that is not its two streams; it opens nothing of a run already kept once. Measured 2026-10-15 on the owner's store, a count with nothing written: 4,247 captures (3,388
 `.log`, 3.71 GB; 859 `.stdout`, 1.77 GB), 5,475,575,931 bytes before and 143,325,314 after (97.4% less), two left at work, none
 refused; 42 s, 844 MiB at most.
 
@@ -2445,11 +2448,12 @@ of pure code sits beside it.
 | `src/harness/detached/run-file.ts` | a detached run's file as the worker and the spawn write it: its schema (`RunFileSchema`), its read (`runFileIn`), the first one a spawn writes, and its state as a sighting says it, its heartbeat's lease (`STALE_MS`, `leaseWord`, proved by `contracts/lease.contract.ts`) included |
 | `src/harness/detached/launched.ts` | who a detached run's worker is: the process the spawn launched, by its pid, start and boot (`writeLaunched`, `.launched`), and whether a look finds it running, gone or cannot tell (`workerSeen`) |
 | `src/harness/detached/left.ts` | what an ended detached run left in its harness's process group (`groupLeft`), the first time a stop was asked of it (`firstAsked`, `.stop`), and the signal it is sent (`leftSignal`, proved by `contracts/left.contract.ts`) |
-| `src/harness/detached/kept-output.ts` | the files a detached run's output is kept in: a long-lived run's written in parts (`keptWriter`), read across them (`keptRead`, `streamIn`), and removed for the attempts too old to keep theirs (`outputCleared`) |
+| `src/harness/detached/kept-output.ts` | the files a detached run's output is kept in: a long-lived run's written in parts (`keptWriter`), read across them, or out of the log of a run kept once (`keptRead`, `streamIn`), and removed for the attempts too old to keep theirs (`outputCleared`) |
+| `src/harness/detached/kept-once.ts` | an ended run's output kept once (`keepOnce`, and `keepCounted` for its own worker): the order of its streams in its log, counted as it is written (`turnsCounted`) or worked out from the three files (`orderIn`), written before the streams' files go, where `keptOnce` says they may (proved by `contracts/kept-once.contract.ts`) |
 | `src/harness/detached/output-page.ts` | a page of a file that keeps growing, read by its window alone (`filePage`, exported for a caller with such a file of its own), and of a stream a detached runner keeps in one (`outputPageOf`) |
-| `src/harness/detached/said.ts` | what was read of a finished run's output, kept beside its log keyed by the log's size and mtime and the readers' version — or a former one they only added fields to (`SAID_EXTENDED`) — so each process reads a log once per change of it; and an ended run's capture rewritten there to what its spec keeps (`keepOutput`, `keepCapture`), only when it reads the same |
+| `src/harness/detached/said.ts` | what was read of a finished run's output, kept beside its log keyed by the log's size and mtime and the readers' version — or a former one they only added fields to (`SAID_EXTENDED`) — so each process reads a log once per change of it; and an ended run's capture rewritten there to what its spec keeps (`keepOutput`, `keepCapture`), only when it reads the same, and then kept once |
 | `src/harness/detached/sighted.ts` | the facts a detached sighting takes from what its output said — a limit, denials, skills, files, the model, the mode and the harness version — each only when said, an empty list kept (`sightedOf`) |
-| `src/harness/detached/compact.ts` | the captures already on disk rewritten once to what their readers read (`compactRuns`), a detached runner's `compact`: a run whose worker ended, one capture at a time, each left whole and named where it is at work, has no run file, or does not read the same |
+| `src/harness/detached/compact.ts` | the output already on disk reduced (`compactRuns`), a detached runner's `compact`: of each run whose worker ended, one at a time, each capture rewritten to what its readers read and the whole kept once, or left and named with why |
 | `src/harness/pass.ts` | whether a harness refuses a variable or a flag an author passes through its block, and why (`passRefusal`, proved by `contracts/harness-pass.contract.ts`) |
 | `src/harness/declaration.ts` | what a harness declares it can do (`Capability`, `HarnessDeclaration`, `HARNESS_DECLARATIONS`, `DEFAULT_HARNESS`), and the checks that read it: `misplacedOf`, `takersOf`, `verbHarnessOf` (laws in `contracts/capability.contract.ts`), `ownArgsOf` |
 | `src/harness/command/vocabulary.ts` | the command harness's declaration, `COMMAND_DECLARATION`, pure |
@@ -2588,7 +2592,7 @@ node bin/ae.ts admit <id>        # let a task filed queued start, on the next pa
 node bin/ae.ts stop <id>
 node bin/ae.ts sweep            # count the bodies no journal names; --yes removes them
 node bin/ae.ts forget <id>       # count what a settled task keeps; --yes removes it
-node bin/ae.ts compact          # count what ended sessions' captures would keep; --yes rewrites them
+node bin/ae.ts compact          # count what ended sessions' output would take reduced; --yes reduces it
 ```
 
 ```bash
@@ -2687,7 +2691,7 @@ is no refusal: the pass lets a finished session go first. A store with no `forge
 `Engine.kept()` (`src/service/kept.ts`) answers, for every task the store lists, what is kept on the disk for it, in bytes as
 the file system counts them (`lstat().blocks * 512`), and removes nothing: `harness`, the harness its journal says it was filed
 on; `journal`, its journal's file; `bodies`, the bodies it is the first task in the store's order to name, each body counted
-once; `output`, its sessions' streams the runtime keeps (a detached session's `.log`, `.stdout` and `.stderr`, their parts included,
+once; `output`, its sessions' streams the runtime keeps (a detached session's `.log`, `.stdout`, `.stderr` and `.order`, their parts included,
 `SessionKept.output`); `files`, the rest its harness keeps of its sessions (a run file, what was read of it, a registry entry),
 both of which `forget` would remove; and `records`, the harness's own record of each session, which `forget` leaves. A harness says which paths are a session's through `RunnerOps.kept` (`sessionKept` across the A2A seam),
 asked once an ask with every session of its tasks, from the list its `forget` uses. A journal is read as the store holds it:

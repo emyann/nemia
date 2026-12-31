@@ -65,6 +65,11 @@
  * in parts within those bounds, the oldest removed (`keptWriter`, `harness/detached/kept-output.ts`), and each write is on disk before
  * the harness's next output is read. A worker started again on the run file goes on from the newest part.
  *
+ * A plan with `once` is of a run whose output is kept once when it ends: this counts the bytes each stream wrote in turn, and once its
+ * files are closed, before it writes the run's end, writes that order beside the log and removes the streams' files (`keepCounted`,
+ * `harness/detached/kept-once.ts`), where the files' sizes agree with the count. It reads none of the output back, and a failure there
+ * leaves the files for the pass that compacts, and never stops the end from being written.
+ *
  * A plan with `terminationMessagePath` has that file read once, at the harness's exit, and what it held written as `terminationMessage`
  * beside the exit code (`terminationMessageAt`).
  *
@@ -93,7 +98,7 @@
  * `wake` sends nothing.
  *
  * argv: <runFile> [--scope-by <scope argv> --]  — JSON: { cmd, args, cwd, logFile, env?, streams?, stopFile?, start?, input?,
- * inputAt?, stopGraceMs?, beatMs?, keep?, terminationMessagePath?, memoryLimit?, scoped? }
+ * inputAt?, stopGraceMs?, beatMs?, keep?, once?, terminationMessagePath?, memoryLimit?, scoped? }
  */
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -104,6 +109,7 @@ import { cgroupMemoryOf, cgroupNow, memoryKept, type CgroupMemory } from '../src
 import { monoNow } from '../src/core/engine/now.ts';
 import { processStart } from '../src/process/alive.ts';
 import { sendWake } from '../src/harness/detached/wake.ts';
+import { keepCounted, turnsCounted } from '../src/harness/detached/kept-once.ts';
 import { keptWriter } from '../src/harness/detached/kept-output.ts';
 import type { OutputBounds, OutputPartBounds } from '../src/core/output-part.ts';
 
@@ -132,6 +138,7 @@ const plan = JSON.parse(handed) as {
   stopGraceMs?: number;
   beatMs?: number;
   keep?: OutputBounds;
+  once?: true;
   terminationMessagePath?: string;
   memoryLimit?: number;
   scoped?: true;
@@ -473,6 +480,19 @@ if (apart) {
   stdout.on('data', apart.stdout.write);
   stderr.on('data', apart.stderr.write);
 }
+/** The bytes each stream wrote to the log in turn, for a plan with `once`. */
+const counted = plan.once && turnsCounted();
+if (counted) {
+  stdout.on('data', (chunk: Buffer) => counted.add('stdout', chunk.length));
+  stderr.on('data', (chunk: Buffer) => counted.add('stderr', chunk.length));
+}
+/** Keeps the output once, its files closed, for a plan with `once`; a failure is none, the files left as they are. */
+const keepOutputOnce = () => {
+  if (!counted || !plan.streams || gone) return;
+  try {
+    keepCounted({ log: plan.logFile, ...plan.streams, order: plan.logFile.replace(/\.log$/, '.order') }, counted.turns);
+  } catch {}
+};
 
 /** How much of the end of the harness's stderr is kept in memory, in bytes, for the line `startErrorNow` takes from it. */
 const SAID_LAST_BYTES = 4_096;
@@ -575,6 +595,7 @@ child.on('exit', (code) => {
   const bound = new Promise<void>((resolve) => setTimeout(resolve, DRAIN_MS).unref());
   void Promise.race([drained, bound]).then(() =>
     endFiles(() => {
+      keepOutputOnce();
       const said = plan.terminationMessagePath === undefined ? undefined : terminationMessageAt(plan.terminationMessagePath);
       write({
         state: stopped ? 'stopped' : code === 0 ? 'done' : 'failed',

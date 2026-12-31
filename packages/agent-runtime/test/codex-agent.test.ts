@@ -353,6 +353,7 @@ describe(
             'observeSessions',
             'forgetSession',
             'sessionKept',
+            'compactSessions',
           ],
           say: false,
         });

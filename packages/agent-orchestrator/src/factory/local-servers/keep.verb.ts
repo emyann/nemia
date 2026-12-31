@@ -8,7 +8,7 @@
  */
 import { Clock, Effect, type Duration } from 'effect';
 import { CHECK_NICENESS } from '../../check/index.ts';
-import { checkMounts } from '../../check/check-mounts/check-mounts.ts';
+import { checkMounts, commandMount } from '../../check/check-mounts/check-mounts.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { addedServerList } from '../../library/library.verb.ts';
 import { paced } from '../../pace/paced.verb.ts';
@@ -91,11 +91,7 @@ const installFiling = Effect.fnUntraced(function* (home: string, hash: string, p
         command,
         env: cacheEnv(cache),
         niceness: CHECK_NICENESS,
-        mounts: checkMounts({ workspace: folder, files: cache, reads: [], granted: [] }).map((m) => ({
-          path: m.path,
-          readOnly: m.readOnly,
-          backendOnly: true as const,
-        })),
+        mounts: checkMounts({ workspace: folder, files: cache, reads: [], granted: [] }).map(commandMount),
       },
     }),
   );

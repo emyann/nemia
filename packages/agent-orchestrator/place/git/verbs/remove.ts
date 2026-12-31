@@ -1,7 +1,7 @@
 /**
  * `remove`: take away what a run left in a repository. Takes `{ repo, workspaces, branches }`; removes each worktree of `workspaces` by
- * `git worktree remove`, never forced, so git refuses one that holds a change; then prunes git's list of worktrees whose directory is gone;
- * then deletes each branch of `branches`, and a run's folder of branches once none is left in it. Answers
+ * `git worktree remove`, never forced, so git refuses one that holds a change; then prunes git's list of worktrees whose directory is gone,
+ * and takes away the folder laid for each (`layout.ts`); then deletes each branch of `branches`, and a run's folder of branches once none is left in it. Answers
  * `{ removed, left, deleted, kept }`: what went, and what git would not remove or delete, each with why. Refuses a repository that is no
  * directory.
  *
@@ -13,6 +13,7 @@ import path from 'node:path';
 import { EVERY_RUN } from '../access.ts';
 import { failedWords, git, gitSays, HELD_REFS, isDirectory, refused } from '../git.ts';
 import { sharedOf } from '../host.ts';
+import { laidForgotten } from '../layout.ts';
 import { linkIn } from '../strays.ts';
 import type { PlaceRequests } from '../../../src/place/place.ts';
 
@@ -93,6 +94,8 @@ export function* remove({ repo, workspaces, branches }: PlaceRequests['remove'])
     }
   }
   yield* gitSays(repo, ['worktree', 'prune']);
+  const shared = sharedOf(repo);
+  if (shared !== undefined) laidForgotten(shared);
   const deleted: string[] = [];
   const kept: Array<{ branch: string; said: string }> = [];
   const held = branches.length ? yield* heldIn(repo) : new Map<string, string>();

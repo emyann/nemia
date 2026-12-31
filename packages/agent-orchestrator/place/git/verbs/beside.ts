@@ -13,6 +13,10 @@
  * or the run's behind a link,
  * and a file to read reached through a link the session could replace.
  *
+ * On Linux a worktree's session is given a folder laid for it in place of the shared one, where git's files are links and no file it reads
+ * rests on a mount a git outside the wall takes away (`laid`, `layout.ts`). Its worktree's own folder stays the real one, since the host
+ * reads `HEAD` and `index` there; the one file git replaces in it, `config.worktree`, is kept from being replaced by git's own lock on it.
+ *
  * No credential is among them: a key and a credential helper's store are read by other programs, and the place names neither.
  */
 import fs from 'node:fs';
@@ -20,6 +24,7 @@ import path from 'node:path';
 import type { GitFolder } from '../../../contracts/git-access.contract.ts';
 import { EVERY_RUN, gitAccess, namedFor } from '../access.ts';
 import { git, gitSays, HELD_REFS, isDirectory, refused, runRefs } from '../git.ts';
+import { laid } from '../layout.ts';
 import { linkIn } from '../strays.ts';
 import type { PlaceAnswers, PlaceRequests } from '../../../src/place/place.ts';
 
@@ -69,13 +74,25 @@ const isBranch = (shared: string) =>
     .some((line) => line.endsWith(` ${EVERY_RUN}`));
 
 /**
- * The file at `file` that keeps its folder there, made where it is missing and never written through: the session writes that folder, and
+ * Git's lock on the worktree's own configuration, by its name in the worktree's own folder. Held while the worktree stands, it has git refuse
+ * to replace that file, whose mount a session's reading of it rests on; `git worktree remove` passes over it.
+ */
+const HELD_CONFIG = 'config.worktree.lock';
+
+/** The folders made where a session is given a laid folder, where one it made would be its own alone: the record of what each ref was. */
+const MADE_LAID = ['logs'];
+
+/** What git's configuration names the programs of Git LFS by, which keeps its files in a folder of the shared one, `lfs`. */
+const LFS = '^filter\\.lfs\\.';
+
+/**
+ * The file at `file`, holding `why`, made where it is missing and never written through: the session writes the folder it is in, and
  * could leave a link there to a branch, or to a file outside the repository, which is taken away.
  */
-function held(file: string) {
+function held(file: string, why: string) {
   if (fs.lstatSync(file, { throwIfNoEntry: false })?.isFile()) return;
   fs.rmSync(file, { force: true, recursive: true });
-  fs.writeFileSync(file, 'keeps this folder there while a session works, and is no branch\n', { flag: 'wx' });
+  fs.writeFileSync(file, `${why}\n`, { flag: 'wx' });
 }
 
 /**
@@ -89,7 +106,7 @@ function madeIn(shared: string, own: string, ours: string | null) {
   if (ours !== null || !isBranch(shared)) {
     const refs = path.join(shared, ours ?? EVERY_RUN);
     fs.mkdirSync(refs, { recursive: true });
-    held(path.join(refs, HELD_REFS));
+    held(path.join(refs, HELD_REFS), 'keeps this folder there while a session works, and is no branch');
   }
   if (own !== shared) return;
   fs.mkdirSync(path.join(shared, HELD), { recursive: true });
@@ -137,6 +154,23 @@ function* includedFrom(workspace: string, origins: readonly string[]) {
       seen.add(path.resolve(path.dirname(file), pair.slice(pair.indexOf('\n') + 1)));
   }
   return [...seen].slice(origins.length);
+}
+
+/**
+ * `answer`, what a workspace whose own folder of git's is `own` needs, as its session is given it: laid, on Linux, for a worktree. Elsewhere
+ * it is given as it is: macOS judges a path by its name, whatever file is there, and a session in the checkout itself writes `HEAD` and
+ * `index` in the shared folder.
+ */
+function* givenOf(workspace: string, answer: readonly Beside[], shared: string, own: string, ours: string | null) {
+  if (own === shared || process.platform !== 'linux') return answer;
+  const lfs = yield* gitSays(workspace, ['config', '--get-regexp', LFS]);
+  for (const name of [...MADE_LAID, ...(lfs ? ['lfs'] : [])]) fs.mkdirSync(path.join(shared, name), { recursive: true });
+  const lock = path.join(own, HELD_CONFIG);
+  held(
+    lock,
+    "Nemia holds git's lock on config.worktree while this worktree stands: a walled session here reads that file and must not write it",
+  );
+  return laid([{ path: lock, access: 'read' }, ...answer], shared, own, ours);
 }
 
 /** The verb's body. */
@@ -187,5 +221,5 @@ export function* beside({ workspace, run }: PlaceRequests['beside']) {
     return refused(
       `${linked.path} is reached through a link, which a session could replace, and git reads its configuration there: put the file it leads to in its place`,
     );
-  return { beside: answer };
+  return { beside: yield* givenOf(workspace, answer, shared, own, ours) };
 }

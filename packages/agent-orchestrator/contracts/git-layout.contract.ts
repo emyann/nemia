@@ -28,7 +28,8 @@ const misleads = (e: GitTop) => e.name === 'commondir' || e.name === 'gitdir' ||
 const gitLayoutSpec = spec<(entry: GitTop) => GitLaid>({
   ensures: {
     othersAreLeft: {
-      description: "No session is given the folders laid for other worktrees, nor a file that sends git elsewhere or says another git is at work",
+      description:
+        'No session is given the folders laid for other worktrees, nor a file that sends git elsewhere or says another git is at work',
       condition: ({ input: [e], output }) => (placesOwn(e) || misleads(e) ? output === 'left' : true),
     },
     foldersAreMounted: {

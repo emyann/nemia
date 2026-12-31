@@ -47,6 +47,7 @@ import { liftSessionDrain, putSessionDrain, sessionDrainFile } from '../src/core
 import { claudeCodeOps } from '../src/harness/claude/code.ts';
 import { claudeFolderReady } from '../src/harness/claude/taken.ts';
 import { detachedOps, type HarnessSpec } from '../src/harness/detached/detached.ts';
+import type { Mount } from '../src/harness/mounts.ts';
 import type { HarnessIO } from '../src/harness/detached/harness-io.ts';
 import { wallBackend, wallNow } from '../src/harness/wall-backend.ts';
 import { Engine } from '../src/service/engine.ts';
@@ -204,6 +205,48 @@ describe.skipIf(cannot !== undefined && !process.env.CI)('a walled session on re
     const read = walled(planted(t), 'cat /etc/resolv.conf');
     assert.equal(read.status, 0, read.said);
     assert.equal(read.out, fs.readFileSync('/etc/resolv.conf', 'utf8'));
+  });
+
+  /** A session in the worktree given `mounts`: how the backend places it, and what `script` came to there. */
+  const placedWith = (dirs: ReturnType<typeof planted>, mounts: Mount[]) => {
+    const placed = wallBackend({ root: dirs.root }).place({ name: 'wall', brief: '', cwd: dirs.work, config: { mounts } });
+    assert.ok(placed !== undefined);
+    return placed;
+  };
+
+  test.skipIf(process.platform !== 'linux')(
+    'it finds at a mount what lies where the mount says, a folder, a file and a mount inside one, and never what this machine has at the path',
+    (t) => {
+      const dirs = planted(t);
+      const home = inHome(t, '.ae-wall-found-');
+      const [there, laid, real] = [path.join(home, 'there'), path.join(home, 'laid'), path.join(home, 'real')];
+      for (const dir of [there, laid, real, path.join(laid, 'inside')]) fs.mkdirSync(dir);
+      fs.writeFileSync(path.join(there, 'theirs'), 'what this machine has at the path');
+      fs.writeFileSync(path.join(laid, 'file'), '');
+      fs.writeFileSync(path.join(real, 'kept'), 'kept');
+      const placed = placedWith(dirs, [
+        { path: there, readOnly: false, backendOnly: true, from: laid },
+        { path: path.join(there, 'inside'), readOnly: true, backendOnly: true, from: real },
+        { path: path.join(there, 'file'), readOnly: true, backendOnly: true, from: path.join(real, 'kept') },
+      ]);
+      assert.ok('wrap' in placed && placed.wrap !== undefined, JSON.stringify(placed));
+      const script = `cd '${there}'; ls; cat inside/kept file; echo x > made; echo x > inside/new; echo x > file; true`;
+      const wrapped = placed.wrap({ cmd: 'sh', args: ['-c', script] });
+      const ran = spawnSync(wrapped.cmd, wrapped.args, { cwd: dirs.work, encoding: 'utf8' });
+      assert.equal(ran.stdout, 'file\ninside\nkeptkept', ran.stderr);
+      assert.deepEqual(
+        [fs.readdirSync(there), fs.readdirSync(laid), fs.readdirSync(real)],
+        [['theirs'], ['file', 'inside', 'made'], ['kept']],
+      );
+      assert.equal(fs.readFileSync(path.join(real, 'kept'), 'utf8'), 'kept');
+    },
+  );
+
+  test('REFUSED: a mount found where nothing is, or, on macOS, elsewhere than at its path, and the refusal names it', (t) => {
+    const dirs = planted(t);
+    const from = process.platform === 'darwin' ? dirs.ro : path.join(dirs.ro, 'gone');
+    const placed = placedWith(dirs, [{ path: path.join(dirs.work, 'at'), readOnly: true, backendOnly: true, from }]);
+    assert.ok('refused' in placed && placed.refused.includes(from), JSON.stringify(placed));
   });
 
   test('it reads a file and a folder of the home its harness was told to read, and writes neither', (t) => {

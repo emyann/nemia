@@ -148,9 +148,7 @@ export const wallOfTestedSpec = spec<(given: WallGiven) => WallPlan>({
     eachMountFromWhereItSaid: {
       description: 'What a session finds at a mount is what the mount says lies there',
       condition: ({ input: [g], output }) =>
-        output.kind === 'walled'
-          ? g.mounts.every((m) => output.grants.every((x) => (x.path === m.path ? x.from === m.from : true)))
-          : true,
+        output.kind === 'walled' ? g.mounts.every((m) => output.grants.every((x) => (x.path === m.path ? x.from === m.from : true))) : true,
     },
     theSessionsFolderWritten: {
       description: 'The session writes its own folder, unless a mount names that folder and says otherwise',

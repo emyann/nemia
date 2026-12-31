@@ -81,11 +81,14 @@ const teamAt = (root: string, repo: string) => {
 /** The temp folder the run file `file` names to its session, or none. */
 const tempOf = (file: string) => (JSON.parse(fs.readFileSync(file, 'utf8')) as { env?: Record<string, string> }).env?.TMPDIR ?? '';
 
-/** Every path the run file `file`'s command lets its session write, as bubblewrap's arguments or the Seatbelt profile say it. */
+/**
+ * Every path of this machine the run file `file`'s command lets its session write, as bubblewrap's arguments or the Seatbelt profile say it:
+ * of a bind, where the machine has it, which is not always where the session finds it.
+ */
 const writesOf = (file: string) => {
   const said = JSON.parse(fs.readFileSync(file, 'utf8')) as { cmd: string; args: string[] };
   const words = [said.cmd, ...said.args];
-  const bound = words.flatMap((word, i) => (word === '--bind' ? [words[i + 2]] : []));
+  const bound = words.flatMap((word, i) => (word === '--bind' ? [words[i + 1]] : []));
   const allowed = words.flatMap((word) => [...word.matchAll(/^\(allow file-write\* \(subpath "(.*)"\)\)$/gm)].map((m) => m[1]));
   return [...bound, ...allowed].sort();
 };
@@ -170,10 +173,15 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
   const shared = path.join(at.repo, '.git');
   const cloneFor = (step: string) =>
     [
-      {
-        path: shared,
-        why: 'every worktree of the clone shares it: what git obeys in it and every branch is read-only, and the host runs no hook, refuses a commondir and writes through no ref that leads to a branch',
-      },
+      process.platform === 'darwin'
+        ? {
+            path: shared,
+            why: 'every worktree of the clone shares it: what git obeys in it and every branch is read-only, and the host runs no hook, refuses a commondir and writes through no ref that leads to a branch',
+          }
+        : {
+            path: path.join(shared, 'nemia', path.basename(at.workspaceOf(step))),
+            why: 'the folder laid for its worktree, found at .git: the host reads nothing there, follows no link in it and lays it again',
+          },
       {
         path: path.join(shared, 'objects'),
         why: 'its commits are written there; named alone, it cannot be moved from around objects/info',
@@ -183,8 +191,9 @@ const LIST = (at: Awaited<ReturnType<typeof filed>>) => {
         : [
             {
               path: path.join(shared, 'refs'),
-              why: 'the wall binds it so the folder of branches is not moved: tags, stashes and what a fetch reads are written there',
+              why: "tags, stashes and what a fetch reads are written there; every branch but its run's is read-only in it, and the host writes through no ref that leads to one",
             },
+            { path: path.join(shared, 'logs'), why: 'what each ref was, which git reads as data and runs nothing of' },
           ]),
       {
         path: path.join(shared, 'refs', 'heads', 'wf', at.run),

@@ -34,7 +34,7 @@ import {
   type CardOrWhy,
 } from '../inbox/index.ts';
 import { inboxJudged } from '../inbox/inbox.verb.ts';
-import { FileDoor } from '../start/files.store.ts';
+import { Uploads } from '../store-files/uploads.store.ts';
 import { namedInText } from '../start/index.ts';
 
 /** The Card's whole write, served beside its reads (`update`): the api reads it off the package's entry with them. */
@@ -180,7 +180,7 @@ const objectOf = Effect.fnUntraced(function* (l: InboxListing, readOf: ReadOf, s
 
 /**
  * The files the listed card `l` carries, as its status says them: each with what its File is where its namespace keeps it (read through
- * the File door; a program given no store's root, nor the door's memory, reads every File as not kept), whether its text names it, and
+ * the uploads; a program given no store's root, nor the uploads' memory, reads every File as not kept), whether its text names it, and
  * whether it is kept.
  * @param l The listed card.
  * @param body The card's body, read for the names it uses.
@@ -191,10 +191,10 @@ const filesOf = Effect.fnUntraced(function* (l: InboxListing, body: string) {
     body,
     files.map((f) => f.name),
   );
-  const door = yield* FileDoor;
+  const door = yield* Uploads;
   return yield* Effect.forEach(files, (f) =>
     Effect.map(
-      Effect.orElseSucceed(door.files.read(namespaceOf(l), f.file), () => undefined),
+      Effect.orElseSucceed(door.uploads.read(namespaceOf(l), f.file), () => undefined),
       (at) => ({
         name: f.name,
         file: f.file,

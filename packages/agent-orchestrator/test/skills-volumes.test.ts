@@ -14,7 +14,7 @@ import { filedConfig } from '../src/filed/filed.ts';
 import { dependencyFilesOf } from '../src/agents/agents.store.ts';
 import { startFoundAt } from '../src/frozen/frozen.store.ts';
 import { workflowFilesDigest, type WorkflowFile } from '../src/frozen/files.store.ts';
-import { frozenDir } from '../src/record/places.store.ts';
+import { frozenDir } from '../src/store-files/paths.store.ts';
 import { dependencySkillsOf, skillsFor } from '../src/skills/read.store.ts';
 import { WorkflowError } from '../src/step/step.ts';
 

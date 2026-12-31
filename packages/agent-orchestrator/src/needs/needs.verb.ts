@@ -20,7 +20,7 @@ import { listedAt } from '../factory/door/factories.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { workflowNeedsRead } from '../folder/folder.store.ts';
 import { carriedDirOf } from '../frozen/frozen.store.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 import { untrustedPlaces } from '../trust/untrusted.verb.ts';
 import { hasStarted } from '../wait/wait.ts';
 import { setAside, isRepositoryRun, type Run } from '../record/record.ts';

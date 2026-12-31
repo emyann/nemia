@@ -54,7 +54,6 @@ import { stepsNow } from './steps-now.ts';
 
 import { execTaskId } from '../src/exec/exec.ts';
 import { installTaskId } from '../src/workspace/install.ts';
-import { runCache } from '../src/record/places.store.ts';
 import { runTasks } from '../src/record/record.ts';
 import { LINE_NAME } from '../src/run.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
@@ -67,7 +66,7 @@ import type { Env } from '../src/config/config.store.ts';
 import { typed as onHandler } from './typed.ts';
 import { forgetTyped, type Typed } from './forgetting.ts';
 import { runNamed, runPartNamed } from '../src/runs/run-names.ts';
-import { runsDir } from '../src/store-files/paths.store.ts';
+import { runsDir, runCache } from '../src/store-files/paths.store.ts';
 import { COMMAND_WORDS } from 'objects';
 import type { Place } from '../src/runner.ts';
 

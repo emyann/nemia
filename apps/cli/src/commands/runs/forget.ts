@@ -135,18 +135,21 @@ async function straysGone(listed: StraysPruned['strays']) {
   return done;
 }
 
-/** `nemia prune --strays [--yes]`: the files no run names, listed, then those of them that wait removed on `--yes` or a person's y. */
+/**
+ * `nemia prune --strays [--yes]`: the files no run, card or proposal names, listed, then those of them that wait removed on `--yes` or a
+ * person's y.
+ */
 async function strays(args: Args) {
   if (idsOf(args).length > 0 || switchArg(args, 'unmerged') || switchArg(args, 'artifacts'))
     throw new Refused(
-      'nemia prune --strays takes --yes alone: it is of files no run names. Type nemia prune --strays, then prune the runs apart.',
+      'nemia prune --strays takes --yes alone: it is of files no run, card or proposal names. Type nemia prune --strays, then prune the runs apart.',
       2,
     );
   const listed = (await asked(PRUNE_WORDS.name, (c) => c.server.pruneStrays({ payload: {} }))).strays;
   said(listed.map(strayLine));
   const goes = listed.filter((one) => !one.repository && one.goesAt === undefined);
   if (goes.length === 0) {
-    said(['nothing to prune: no file that no run names waits on you']);
+    said(['nothing to prune: no file that no run, card or proposal names waits on you']);
     return 0;
   }
   said([`${goes.length} to remove, ${bytesWords(goes.reduce((sum, one) => sum + one.bytes, 0))} in all`]);
@@ -166,7 +169,8 @@ async function strays(args: Args) {
 
 /**
  * `nemia prune [<runId>...] [--unmerged] [--artifacts] [--yes]`: the space runs that are over hold, listed with its size, and freed on
- * `--yes` or a person's y; with none named, every run that is over. With `--strays`, the files no run names in their place (`strays`).
+ * `--yes` or a person's y; with none named, every run that is over. With `--strays`, the files no run, card or proposal names in their
+ * place (`strays`).
  * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
  */
 export async function prune(args: Args) {

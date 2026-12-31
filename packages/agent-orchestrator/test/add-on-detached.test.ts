@@ -16,7 +16,7 @@ import { stringify } from 'yaml';
 import { Effect } from 'effect';
 import { readFactoryAt, runRecord } from '../testing.ts';
 import type { Env } from '../src/config/config.store.ts';
-import { frozenDir } from '../src/record/places.store.ts';
+import { frozenDir } from '../src/store-files/paths.store.ts';
 import { treeDir } from '../src/factory/applied/applied.store.ts';
 import { advanceRun, stepBringerLayer } from '../src/runner.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';

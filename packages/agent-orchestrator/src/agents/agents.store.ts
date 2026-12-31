@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { workflowFilesOf } from '../frozen/files.store.ts';
-import { frozenDir } from '../record/places.store.ts';
+import { frozenDir } from '../store-files/paths.store.ts';
 import type { Run } from '../record/record.ts';
 import {
   AGENTS_FOLDER,
@@ -58,6 +58,7 @@ import { NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
 import { BESIDE, besideName, viewsJudged, type AgentBeside, type AgentSidecar } from './beside/beside.ts';
+import { frozenSkillText } from '../store-files/frozen-files.store.ts';
 
 /**
  * The manifest `manifest` written into the plugin folder `plugin`, where a harness reads a plugin's name from.
@@ -273,12 +274,12 @@ export function renderedSkillRules(home: string, run: Pick<Run, 'agentFiles'>, s
 export function renderedSkillApplies(home: string, run: Pick<Run, 'agentFiles'>, step: StepSpec) {
   const agent = step.agent;
   if (!agent?.skills) return [] satisfies SkillApplies[] as SkillApplies[];
-  const at = agentFilesAt(home, run, step.name);
-  if (at === undefined) return [] satisfies SkillApplies[] as SkillApplies[];
-  const skills = path.join(at, pluginOf(agent.name), 'skills');
+  const hex = run.agentFiles?.[step.name];
+  if (hex === undefined) return [] satisfies SkillApplies[] as SkillApplies[];
+  const kept = [{ hex, folder: path.join(pluginOf(agent.name), 'skills') }];
   return agent.skills.flatMap((skill) => {
-    const file = path.join(skills, bareSkillOf(skill), 'SKILL.md');
-    const globs = fs.existsSync(file) ? appliesOf(fs.readFileSync(file, 'utf8')) : [];
+    const text = frozenSkillText(home, kept, bareSkillOf(skill));
+    const globs = text === undefined ? [] : appliesOf(text);
     return globs.length ? [{ skill, globs }] : [];
   }) satisfies SkillApplies[];
 }

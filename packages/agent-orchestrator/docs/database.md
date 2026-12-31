@@ -15,7 +15,7 @@ What Nemia keeps is of six classes. Who writes a thing decides its class, and it
 | record | Nemia, of what it did and saw | A row of the database | `runs`, `tries`, `checks`, `changes`, `feed`, `frozen`, `strays` |
 | product | A step of a run, for whoever reads its work | A file under `runs/<id>/artifacts/<step>`, with a row | `product_folders`, `products` |
 | byproduct | A step or a tool as it works, for itself alone | A folder of its run, such as its worktrees, its installs, its cache and its check logs, with a row for the folder and none for a file in it. What the runtime keeps of its own has none. | `run_folders` |
-| upload | A person, who hands a file to Nemia | A file kept under its digest, with a row; or a copy in the inputs folder of a run, which has one row | `files`, `run_folders` |
+| upload | A person, who hands a file to Nemia | A file under `files/<namespace>/`, by its id, with a row; or a copy in the inputs folder of a run, which has one row | `files`, `run_folders` |
 
 ## Migrations
 
@@ -1020,7 +1020,7 @@ The store’s revision counter: its latest revision and the last revision whose 
 
 ## strays
 
-The files and folders the store keeps that no run names, one row for each found, by its kind and its name and never its path: when the feed said it, its size, whether it waits on a person, and whether its removal has begun.
+The files and folders the store keeps that no run, card or proposal names, one row for each found, by its kind and its name and never its path: when the feed said it, its size, whether it waits on a person, and whether its removal has begun.
 
 ### Columns
 

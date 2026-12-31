@@ -4,8 +4,6 @@
  * sentence in it is the package's own, without a screen's label. A verb, run with `runWith` over the engine, the place and the
  * store's root.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { Effect } from 'effect';
 import type { Decidable, RunDecision } from 'objects';
 import { PlaceService } from '../place/place.store.ts';
@@ -26,10 +24,10 @@ import { workFolderOf } from '../resource/files.store.ts';
 import { filesNamed } from '../step-files/step-files.ts';
 import { namedRead } from '../file-before/file-before.verb.ts';
 import { artifactsDir } from '../store-files/paths.store.ts';
+import { cardTexts } from '../store-files/run-files.store.ts';
 import { askedQuestions, numberedQuestions } from '../question/index.ts';
 import { decidedOf, type Decided } from './decide.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { cardsDir } from '../record/record.store.ts';
 import { bareSkillOf } from '../keys/index.ts';
 import { skillsOfferedOf } from '../stats/index.ts';
 import { namesIn, unloadedNamedOf, unloadedSaid } from '../skills/index.ts';
@@ -241,10 +239,8 @@ function skillsDecided(home: string, at: StepsReading, decided: Decided) {
       ...decided.steps.flatMap((s) => (s.skills ?? []).map(bareSkillOf)),
     ]),
   ];
-  const dir = cardsDir(home, run);
-  const cards = fs.existsSync(dir) ? fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')) : [];
   const missed = unloadedNamedOf(
-    namesIn([run.brief, ...cards].join('\n'), candidates),
+    namesIn([run.brief, ...cardTexts(home, run)].join('\n'), candidates),
     candidates,
     skills.map((r) => r.skill),
   );

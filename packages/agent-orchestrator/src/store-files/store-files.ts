@@ -44,7 +44,7 @@ export const FILE_CLASSES: Readonly<Record<FileClass, ClassRule>> = {
   },
   upload: {
     writer: 'A person, who hands a file to Nemia',
-    lives: 'A file kept under its digest, with a row; or a copy in the inputs folder of a run, which has one row',
+    lives: 'A file under `files/<namespace>/`, by its id, with a row; or a copy in the inputs folder of a run, which has one row',
     tables: ['files', 'run_folders'],
   },
 };

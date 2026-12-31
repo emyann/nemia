@@ -23,7 +23,7 @@ import { FactoryDoor, factoryOrNone, templatedOf } from '../factory/door/factori
 import { factoryFills } from '../factory/rules/rules.store.ts';
 import type { Factory } from '../factory/factory.ts';
 import { readInbox } from '../inbox/inbox.store.ts';
-import { inboxDir } from '../record/files.store.ts';
+import { inboxDir } from '../store-files/paths.store.ts';
 import { runsKept } from '../runs/runs.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';

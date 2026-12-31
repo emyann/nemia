@@ -12,7 +12,6 @@ import { holdOf } from '../wait-point/wait-point.ts';
 import type { InputsWatchedBy } from '../rest/index.ts';
 import { valueVersion } from '../digest/digest.ts';
 import fs from 'node:fs';
-import path from 'node:path';
 import { Effect, Option, Schema } from 'effect';
 import { Actor, type CardAct, type PartStandingWord, type ProposalAct, type StepProducts, type Storage, type WorkLeft } from 'objects';
 import type { StepCost } from '../costs/index.ts';
@@ -26,6 +25,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { workStands } from '../store-files/paths.store.ts';
 import { runProducts } from '../store-files/read.verb.ts';
+import { worktreesThere } from '../store-files/run-files.store.ts';
 import { budgetOf, isRepositoryRun, overBudget, placeOf, type Run, stepSpend } from '../run.ts';
 import { consumedOf } from '../workflow/index.ts';
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
@@ -224,7 +224,7 @@ const prunedOf = (run: Run) =>
 
 /** What of a run is on disk: its worktrees or its work folder, a stat each and no git, and whether it keeps a file, as its rows say. */
 const onDiskOf = (run: Run, home: string, files: boolean) => ({
-  worktrees: isRepositoryRun(run) && fs.existsSync(path.join(home, 'worktrees', run.id)),
+  worktrees: isRepositoryRun(run) && worktreesThere(home, run.id),
   ...(isRepositoryRun(run) ? {} : { work: workStands(home, run.id) }),
   files,
 });

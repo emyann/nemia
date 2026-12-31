@@ -709,7 +709,7 @@ test('a run whose terminal steps both wait is decided on: each result branch rea
      * is `nemia decide`'s own, its result branches both roots'.
      */
     stepsFiles: keepSteps(root, [
-      { name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.' },
+      { name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.', skills: ['colour-check'] },
       { name: 'tokens', kind: 'step' as const, after: [], body: 'Pick the colour tokens.' },
     ]),
     steps: {
@@ -717,7 +717,11 @@ test('a run whose terminal steps both wait is decided on: each result branch rea
       tokens: { taskId: 't-d6-tokens', branch: 'wf/r-d6/tokens' },
     },
   });
+  const cards = path.join(root, 'runs', 'r-d7', 'inputs', 'cards');
+  fs.mkdirSync(cards, { recursive: true });
+  fs.writeFileSync(path.join(cards, 'colours-lbpq.md'), 'Follow the `colour-check` skill.');
   const decided = await decidable('r-d7');
+  assert.deepEqual(decided.unloaded?.skills, ['colour-check'], 'the skill a card names, which no session loaded');
   assert.deepEqual(
     decided.touched.map((t: { branch: string }) => t.branch),
     ['wf/r-d6/implement', 'wf/r-d6/tokens'],

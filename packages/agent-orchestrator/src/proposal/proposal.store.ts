@@ -41,7 +41,7 @@ import { proposalLine, type ProposalHappening } from './news.ts';
 import { feedLinesPut, lineLogged } from '../feed/feed.store.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
-import { bytesKept, bytesRead } from '../start/files.store.ts';
+import { bytesKept, bytesRead } from '../store-files/uploads.store.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { AlreadyExists, Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { keyspaceAt, keyspaceFile, KeyRefused, RECORD_CEILING, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';

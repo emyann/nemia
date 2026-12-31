@@ -270,8 +270,8 @@ export const StraysPruned = Schema.Struct({
       ),
       removed: Schema.Boolean.annotate({ description: 'Whether this call removed it.' }),
     }),
-  ).annotate({ description: 'Each file or folder no run names that Nemia found; of those asked for, where any were.' }),
-}).annotate({ identifier: 'StraysPruned', description: 'The files and folders no run names that Nemia found.' });
+  ).annotate({ description: 'Each file or folder no run, card or proposal names that Nemia found; of those asked for, where any were.' }),
+}).annotate({ identifier: 'StraysPruned', description: 'The files and folders no run, card or proposal names that Nemia found.' });
 export type StraysPruned = typeof StraysPruned.Type;
 
 /** A person's word that the store's sessions may run with no wall: since when, whose, and why. */
@@ -776,7 +776,7 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
     error: [BadRequest, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
-    "Lists the files and folders in the store that no run names, each with when Nemia removes it by itself or none where it waits on a person, as after a database is put back from an older copy. With paths, removes those of them that wait on a person; one that holds a git repository is left. The removal is refused to an agent's session (Forbidden, reason PersonOnly). Answers StraysPruned.",
+    "Lists the files and folders in the store that no run, card or proposal names, each with when Nemia removes it by itself or none where it waits on a person, as after a database is put back from an older copy. With paths, removes those of them that wait on a person; one that holds a git repository is left. The removal is refused to an agent's session (Forbidden, reason PersonOnly). Answers StraysPruned.",
   ),
   HttpApiEndpoint.get('wall', '/api/wall', { success: Wall, error: readErrors }).annotate(
     OpenApi.Description,

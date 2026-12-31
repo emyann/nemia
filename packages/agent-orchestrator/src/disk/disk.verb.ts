@@ -304,7 +304,7 @@ const straysMet = Effect.fnUntraced(function* ({ holders, resting, roots, walkin
     names: met.names
       .filter(({ kind, name }) => (kind === 'check-closeout' ? !holders.runOfTask.has(name) : !holders.runs.has(name)))
       .map((one) =>
-        one.kind === 'check-closeout'
+        one.kind === 'check-closeout' || one.kind === 'upload'
           ? one
           : { ...one, size: sizeOf.get(`${one.kind === 'run-folder' ? 'runs' : 'worktrees'}/${one.name}`) ?? null },
       ),

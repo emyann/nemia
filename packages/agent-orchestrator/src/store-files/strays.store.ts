@@ -6,7 +6,8 @@
  * feed's line that says them removed, so one cut short in between is finished and said by the next sweep. Whatever cannot be read is
  * `Unsure`, never nobody's: a store with no keyspace open judges nothing.
  */
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
+import { FILE_KEPT_FOR } from 'objects';
 import { feedLinesPut } from '../feed/feed.store.ts';
 import { strayLine, type FeedAppended } from '../feed/index.ts';
 import type { KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
@@ -16,6 +17,7 @@ import { runRests, runsLetGo, runsSaid, runToList, type RowReads } from '../runs
 import { runsOfTasks } from './folders.store.ts';
 import {
   foundNote,
+  isPart,
   removedNote,
   stepFileOf,
   strayBound,
@@ -23,6 +25,8 @@ import {
   strayKey,
   strayMost,
   transcriptOf,
+  uploadOf,
+  uploadOwner,
   waitsNote,
   STRAY_KEPT,
   type StrayHeld,
@@ -31,20 +35,21 @@ import {
   type StrayOwner,
   type StraySized,
 } from './index.ts';
-import { closeoutTaken, fileTaken, stepOfFolder, strayLooked, strayTaken } from './paths.store.ts';
+import { closeoutTaken, fileTaken, stepOfFolder, strayLooked, strayTaken, uploadTaken } from './paths.store.ts';
 
 /** A finding as its row holds it. */
 export type Stray = StraySized & StrayHeld;
 
 /**
  * What a sweep looked at of one that may be a stray: `unread` where it could not be told what is there, or whose it is, and `named` where
- * the runtime says a task names it.
+ * the runtime says a task names it. An upload's says when its bytes were last written, null where nothing says so.
  */
 export type StrayLook = StraySized & {
   readonly there: boolean;
   readonly checkout: boolean;
   readonly unread: boolean;
   readonly named?: boolean;
+  readonly writtenMs?: number | null;
 };
 
 /** How many strays one transaction takes at most, so the daemon answers between two. */
@@ -140,8 +145,30 @@ const sessionsNamed = (tx: RowReads, sessions: readonly string[]) =>
     return new Set(rows.flatMap(({ name, run, there }) => (there === 1 || letGo.has(run) ? [name] : [])));
   });
 
+/** Whose the bytes of `uploads` are: a row's, of whatever factory, or nobody's once a send would have ended (`uploadOwner`). */
+const uploadsOwners = (tx: RowReads, uploads: readonly Asked[]) =>
+  Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    const asked = uploads.map(({ name }) => [name, uploadOf(name).namespace, uploadOf(name).file]);
+    const rows = yield* tx.rows.all<{ readonly name: string }>(
+      `SELECT n.value ->> 0 AS name FROM json_each(?) AS n JOIN files AS f ON f.namespace = n.value ->> 1 AND f.name = n.value ->> 2`,
+      [JSON.stringify(asked)],
+    );
+    const named = new Set(rows.map((row) => row.name));
+    return uploads.map(
+      ({ name, writtenMs }) =>
+        [
+          strayKey({ kind: 'upload', name }),
+          uploadOwner({ named: named.has(name), writtenMs: writtenMs ?? now }, now, FILE_KEPT_FOR),
+        ] as const,
+    );
+  });
+
+/** A stray whose owner is asked, and when its bytes were last written where it is an upload's. */
+type Asked = StrayName & Pick<StrayLook, 'writtenMs'>;
+
 /** Whose each of `strays` is, as the rows say now, by `strayKey`. */
-const ownersOf = (tx: RowReads, strays: readonly StrayName[]) =>
+const ownersOf = (tx: RowReads, strays: readonly Asked[]) =>
   Effect.gen(function* () {
     const owners = new Map<string, StrayOwner>();
     const of = (kind: StrayKind) => strays.filter((one) => one.kind === kind).map((one) => one.name);
@@ -164,6 +191,8 @@ const ownersOf = (tx: RowReads, strays: readonly StrayName[]) =>
       const named = yield* sessionsNamed(tx, [...new Set(transcripts.map((name) => transcriptOf(name).session))]);
       told('transcript', transcripts, (name) => named.has(transcriptOf(name).session));
     }
+    const uploads = strays.filter((one) => one.kind === 'upload');
+    if (uploads.length > 0) for (const [key, owner] of yield* uploadsOwners(tx, uploads)) owners.set(key, owner);
     const byRun = new Map<string, string[]>();
     for (const name of of('step-file')) byRun.set(stepFileOf(name).run, [...(byRun.get(stepFileOf(name).run) ?? []), name]);
     for (const [id, names] of byRun) for (const [key, owner] of yield* filesOwners(tx, id, names)) owners.set(key, owner);
@@ -200,7 +229,8 @@ const ownerOf = (look: StrayLook, owners: ReadonlyMap<string, StrayOwner>) => {
 /**
  * What the strays of a sweep come to, for the clock's bound: those that are there with no row, and each finding held that this sweep could
  * not tell of. The bytes of a git checkout are not counted, since no clock takes it, but a run's folder with one in it is a run's folder no
- * row names all the same. One whose removal has begun is not counted, since that is decided.
+ * row names all the same. The part of an upload is not counted either, since no row ever names one, however right the rows are. One whose
+ * removal has begun is not counted, since that is decided.
  */
 const metOf = (looks: readonly StrayLook[], held: ReadonlyMap<string, Stray>, owners: ReadonlyMap<string, StrayOwner>) => {
   const looked = new Set(looks.map(strayKey));
@@ -215,7 +245,7 @@ const metOf = (looks: readonly StrayLook[], held: ReadonlyMap<string, Stray>, ow
       );
     }),
     ...[...held.values()].filter((one) => !looked.has(strayKey(one))),
-  ].filter((one) => !begun(one)) satisfies StraySized[];
+  ].filter((one) => !begun(one) && !isPart(one)) satisfies StraySized[];
   return {
     runFolders: counted.filter((one) => one.kind === 'run-folder').length,
     bytes: counted.reduce(
@@ -260,7 +290,7 @@ const judgedIn = (tx: KeyTxn, looks: readonly StrayLook[], by: ReturnType<typeof
   });
 
 /** Whether the removal of a stray is marked and still no row names it, as `tx` reads it. */
-const goesStill = (tx: RowReads, stray: StrayName) =>
+const goesStill = (tx: RowReads, stray: Asked) =>
   Effect.gen(function* () {
     const [row] = yield* tx.rows.all('SELECT 1 FROM strays WHERE kind = ? AND name = ? AND removing = 1', [stray.kind, stray.name]);
     return row !== undefined && (yield* ownersOf(tx, [stray])).get(strayKey(stray)) === 'Nobody';
@@ -275,11 +305,25 @@ const closeoutsIn = (home: string, tx: RowReads, strays: readonly StraySized[]) 
     return yield* Effect.sync(() => goes.filter((one) => one.kind === 'check-closeout' && closeoutTaken(home, one.name)));
   });
 
-/** The bytes of one stray, no closeout, removed: a step's file inside the transaction that read its owner, anything else right after it. */
+/**
+ * The bytes of one stray, no closeout, removed: a step's file and an upload's inside the transaction that read its owner, anything else
+ * right after it.
+ */
 const takenOnce = (home: string, { inside }: Marking, { kind, name }: StrayName) =>
   Effect.gen(function* () {
     if (kind === 'transcript' || kind === 'check-closeout') return false;
-    if ((yield* Effect.promise(() => strayLooked(home, kind, name))).checkout) return false;
+    const look = yield* Effect.promise(() => strayLooked(home, kind, name));
+    if (look.checkout) return false;
+    if (kind === 'upload') {
+      const { writtenMs = null } = look;
+      return yield* inside((tx) =>
+        Effect.gen(function* () {
+          if (look.there && !(yield* goesStill(tx, { kind, name, writtenMs }))) return false;
+          yield* Effect.sync(() => uploadTaken(home, name));
+          return true;
+        }),
+      );
+    }
     if (kind === 'step-file') {
       const { run, folder, path } = stepFileOf(name);
       return yield* inside((tx) =>

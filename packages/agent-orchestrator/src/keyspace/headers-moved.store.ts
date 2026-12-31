@@ -23,7 +23,7 @@ import { installedPlugins, libraryServers, serverDigest, writeLibraryServers } f
 import { isRefusal } from '../refusal/refusal.ts';
 import { engineSecretOf, FORMER_HEADER_MASK, headerMove, movedKeys, movedName } from '../secret/index.ts';
 import { valueMoved } from '../secret/secret.store.ts';
-import { keptText } from '../store-files/paths.store.ts';
+import { keptText, textRewritten } from '../store-files/upload-files.store.ts';
 import { journalsOfPack, packBytesOf } from '../task-events/packs.store.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 
@@ -180,7 +180,7 @@ const proposalsMoved = (home: string, mover: Mover) =>
     for (const { namespace, phase, id, digest, doc } of files) {
       const was = keptText(home, namespace, id);
       if (!was?.text.includes('"headers"')) continue;
-      const { file, text, mode } = was;
+      const { text, mode } = was;
       const objects = parsedOf(text);
       const record = parsedOf(doc);
       if (!Array.isArray(objects) || !isObject(record)) {
@@ -191,7 +191,7 @@ const proposalsMoved = (home: string, mover: Mover) =>
       const moved = objects.map((object) => objectMoved(mover, object, kept));
       const changed = moved.some((object, i) => object !== objects[i]);
       const now = changed ? JSON.stringify(moved) : text;
-      if (changed) writeWhole(file, now, { mode });
+      if (changed) textRewritten(home, namespace, id, now, mode);
       const next = `sha256:${crypto.createHash('sha256').update(now).digest('hex')}`;
       if (next === digest) continue;
       const size = Buffer.byteLength(now);

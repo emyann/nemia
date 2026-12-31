@@ -1,8 +1,9 @@
 /**
  * What the store keeps of a run beside its steps' files: the inputs and the cards a start copies in (`runs/<id>/inputs`), the folder a
  * step of a folder run works in (`runs/<id>/work/<step>`) and what is copied into it, the cache its walled commands keep, and the folder
- * its worktrees are in (`worktrees/<id>`), with `worktrees/.clearing`, where a `node_modules` waits to be removed. Each function takes the
- * store's root and the run's names; a source it copies from is a person's file or a folder a step worked in, which its caller read.
+ * its worktrees are in (`worktrees/<id>`), with `worktrees/.clearing`, where a `node_modules` waits to be removed. And where the folders
+ * every run and every card are in really are, for a path told by its real one. Each function takes the store's root and the run's
+ * names; a source it copies from is a person's file or a folder a step worked in, which its caller read.
  */
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -11,6 +12,7 @@ import { fileReads } from '../file-reads/file-reads.store.ts';
 import type { Run } from '../record/record.ts';
 import { Conflict } from '../refusal/refusal.ts';
 import { GIVEN } from '../workspace/index.ts';
+import { resolved } from '../real-path/real-path.store.ts';
 import { artifactsDir, cardsDir, inboxDir, inputsDir, runCache, runsDir, workRoot } from './paths.store.ts';
 
 /** The run whose files they are. */
@@ -59,6 +61,33 @@ export const cardTexts = (home: string, run: Of) => {
  */
 export const cardWrittenAt = (home: string, name: string) =>
   fs.statSync(path.join(inboxDir(home), `${name}.md`), { throwIfNoEntry: false })?.mtime.toISOString();
+
+/**
+ * Where the inbox really is, every link followed; its path as it is written where it does not resolve.
+ * @param home The store's root folder.
+ */
+export const inboxReal = (home: string) => {
+  try {
+    return fs.realpathSync(inboxDir(home));
+  } catch {
+    return inboxDir(home);
+  }
+};
+
+/** Where `at` really is, every link followed; its path as it is written where it does not resolve. */
+const realAt = (at: string) => {
+  try {
+    return fs.realpathSync(at);
+  } catch {
+    return path.resolve(at);
+  }
+};
+
+/**
+ * Where the folder of every run really is, every link followed; its path as it is written where it does not resolve.
+ * @param home The store's root folder.
+ */
+export const runsReal = (home: string) => realAt(runsDir(home));
 
 /** Whether a path is a directory, a link to one followed: false where nothing is there. */
 const isDirectory = (at: string) => Boolean(fileReads.statSync(at, { throwIfNoEntry: false })?.isDirectory());
@@ -193,11 +222,47 @@ export const worktreesThere = (home: string, id: string, worktree = '') => fs.ex
  * Where the folder of every run's worktrees really is, every link followed; its path as it is written where it does not resolve.
  * @param home The store's root folder.
  */
-export const worktreesReal = (home: string) => {
+export const worktreesReal = (home: string) => realAt(worktreesDir(home));
+
+/**
+ * Where a run's folder of worktrees really is, as git names what is in it: every link followed as far as it exists (`resolved`).
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const runWorktreesReal = (home: string, id: string) => resolved(worktreesDir(home, id));
+
+/**
+ * Whether anything is at a run's folder of worktrees, a link not followed: one that leads nowhere counts.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const worktreesStand = (home: string, id: string) => fs.lstatSync(worktreesDir(home, id), { throwIfNoEntry: false }) !== undefined;
+
+/**
+ * The name of each entry of a run's folder of worktrees: none where it is gone.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ */
+export const worktreeNames = (home: string, id: string) => {
   try {
-    return fs.realpathSync(worktreesDir(home));
+    return fs.readdirSync(worktreesDir(home, id));
   } catch {
-    return path.resolve(worktreesDir(home));
+    return [];
+  }
+};
+
+/**
+ * Whether the folder `made` is a run's worktree itself, by real path; false where either is not there to resolve.
+ * @param home The store's root folder.
+ * @param id The run's id.
+ * @param name The worktree's own name.
+ * @param made The folder asked about.
+ */
+export const worktreeIs = (home: string, id: string, name: string, made: string) => {
+  try {
+    return fs.realpathSync(made) === fs.realpathSync(path.join(worktreesDir(home, id), name));
+  } catch {
+    return false;
   }
 };
 

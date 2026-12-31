@@ -44,7 +44,8 @@ of its kind, never from an older file that looks alike:
   kept path (under `runs/`, `worktrees/`, `checks/`, `caches/`, `clones/`, `frozen/`, `files/`, `inbox/`) is a function of one of its
   stores, which is handed the store's root and names (a run, a step, a digest, an id), never a ready path: `paths.store.ts` the bottom,
   `step-files`, `run-files`, `frozen-files` and `upload-files` over it. `test/store-paths.test.ts` refuses the call in any other file, and excepts
-  none. It does not follow a path through a parameter, a callback or a loop's variable: what still reaches a kept path so is named in
+  none; a path handed to a function of the same file is followed. It does not follow one through a callback, a loop's variable, a
+  destructured variable or another file's function that is not in its `ROOTS`: what still reaches a kept path so is named in
   `docs/architecture.md` (*The store's files are one layer's*), and is no example to copy.
   A listing is due while the run's `revision` is past its `products_seen` and a folder's step stands past what its row was listed at
   (`listingDue`), so any write of the run has it looked at, and a second look writes nothing. A test that wants

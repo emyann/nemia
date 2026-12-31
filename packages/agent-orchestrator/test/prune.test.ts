@@ -9,7 +9,7 @@
  * is walked on git in `prune-git.boundary.test.ts`. A file of its own, over its own store at `ROOT`, given as `ENV`; each story
  * reads its own runs, though a prune of every run reads the store's.
  */
-import { askText, listRuns, markerText, plantAsk, runRecord, runsNow, runText } from '../testing.ts';
+import { askText, listRuns, markerText, plantAsk, plantRun, runRecord, runsNow, runText } from '../testing.ts';
 import { leftInCheckout } from './in-place.ts';
 import { takeBackAsk } from '../src/take-back/take-back.verb.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
@@ -32,7 +32,7 @@ import { prunedKept } from '../src/forget/prune/prune.ts';
 import { namedRead } from '../src/file-before/file-before.verb.ts';
 import { staged, story } from './story.ts';
 import { names, refusedFor } from './assessed.ts';
-import { placeHeld, placeOver, unreadBy } from './place-over.ts';
+import { placeHeld, placeOver, unreadBy, type OwnVerbs } from './place-over.ts';
 import {
   acceptRun,
   advanceRun,
@@ -982,6 +982,28 @@ test('the mark of a run whose removal was not heard and removed all the same: th
     `the mark stays and lists it: ${JSON.stringify(mark)}`,
   );
   assert.equal((await runWith(b.e, prune(run.id))).kind, 'nothing', 'and the next prune has nothing to do');
+});
+
+test("what is in a pruned run's folder of worktrees stays, and is said: where its place does not answer, and where the run was written since", async () => {
+  const b = board();
+  const { run } = await aFinished(b, { merged: true });
+  assert.equal((await runWith(b.e, prune(run.id, { yes: true }))).kind, 'pruned');
+  const within = path.join(ROOT, 'worktrees', run.id);
+  fs.mkdirSync(within, { recursive: true });
+  fs.writeFileSync(path.join(within, 'left.log'), 'left');
+  const leftBy = async (remove: OwnVerbs['remove']) => {
+    const place = PlaceService.layer(placeOver(placeNow(), { remove }));
+    return (await runWith(b.e, prune(run.id, { yes: true }).pipe(Effect.provide(place)))).left;
+  };
+  assert.deepEqual(await leftBy(() => unreadBy('remove', 'the removal was not heard')), [
+    { path: within, unread: 'the removal was not heard' },
+  ]);
+  const [{ path: at, ...why } = { path: '' }] = await leftBy((request) => {
+    plantRun(ROOT, run.id, runText(ROOT, run.id) ?? '');
+    return placeNow().askNow('remove', request);
+  });
+  assert.deepEqual([at, Object.keys(why)], [within, ['beside']]);
+  assert.ok(fs.existsSync(path.join(within, 'left.log')), 'nothing in it is moved');
 });
 
 /** Finished merged runs, `count` of them, each in the repository `repos` names in its turn: their ids, and their worktrees by id. */

@@ -26,7 +26,7 @@ import { ENGINE_MOVED, writesPublished } from '../pace/pace.store.ts';
 import { pauseStands } from '../pause/pause.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { frozenDir } from '../store-files/paths.store.ts';
-import { runCacheMade } from '../store-files/run-files.store.ts';
+import { runCacheMade, worktreesReal } from '../store-files/run-files.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
@@ -105,7 +105,7 @@ const reaches = Effect.fnUntraced(function* (home: string, run: Run, dir: string
   if (!isRepositoryRun(run) || !fs.existsSync(dir)) return false;
   const rooted = yield* (yield* PlaceService).ask('root', { dir });
   if (!('answer' in rooted)) return false;
-  const worktrees = resolved(path.join(home, 'worktrees'));
+  const worktrees = worktreesReal(home);
   const root = rooted.answer.root;
   return execReaches({
     dir,

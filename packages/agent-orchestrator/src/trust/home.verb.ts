@@ -8,11 +8,9 @@
  * (`untrustRunHome`, `homeConverted`). Which steps start there is the filing's own decision (`startOf`); the trust is the
  * runtime's (`trustFolder`, `untrustFolder`).
  */
-import fs from 'node:fs';
 import path from 'node:path';
-import { frozenDir } from '../store-files/paths.store.ts';
-import { runHomeAt } from '../frozen/frozen.store.ts';
-import { formerHomeOf } from '../store-files/paths.store.ts';
+import { formerHomeOf, frozenDir, runHomeAt } from '../store-files/paths.store.ts';
+import { formerHomeReal, frozenReal, runHomeReal } from '../store-files/frozen-files.store.ts';
 import { startOf } from '../filed/filed.ts';
 import { DEFAULT_HARNESS, HARNESSES } from '../harness/harness.ts';
 import type { Run } from '../record/record.ts';
@@ -25,15 +23,6 @@ import { harnessFoldersAt } from '../factory/harness-folder/harness-folders.stor
 /** The words of what a write threw. */
 const threwWords = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** `dir` as the harness's session sees its own folder, its links resolved, where it is there; else as given. */
-const realOf = (dir: string) => {
-  try {
-    return fs.realpathSync(dir);
-  } catch {
-    return dir;
-  }
-};
-
 /**
  * Trusts the run's home for the harness of each of `steps` whose session starts there, each harness once: a home already trusted is
  * left as it is. Answers why it could not, in words that name the harness's file and the fix (`homeTrustRefused`), or undefined where
@@ -44,9 +33,9 @@ const realOf = (dir: string) => {
  */
 export function trustRunHome(home: string, run: Pick<Run, 'id' | 'frozenHome' | 'homeFiles' | 'factory'>, steps: readonly StepSpec[]) {
   const dir = runHomeAt(home, run);
-  if (dir === undefined) return undefined;
+  const folder = runHomeReal(home, run);
+  if (dir === undefined || folder === undefined) return undefined;
   const startsThere = steps.filter((step) => startOf(step, '/', { home: dir, skills: {} }).cwd === dir);
-  const folder = realOf(dir);
   for (const harness of new Set(startsThere.map((step) => step.harness ?? DEFAULT_HARNESS))) {
     try {
       const given = trustFolder(harness, folder, undefined, undefined, harnessFolderFor(home, run.factory, harness));
@@ -102,7 +91,7 @@ function takenBack(home: string, folders: readonly string[]) {
  */
 export function untrustRunHome(home: string, id: string) {
   const dir = formerHomeOf(home, id);
-  return takenBack(home, [...new Set([dir, realOf(dir)])]);
+  return takenBack(home, [...new Set([dir, formerHomeReal(home, id)])]);
 }
 
 /**
@@ -113,7 +102,7 @@ export function untrustRunHome(home: string, id: string) {
  * @param hexes The digests of the content the sweep removed.
  */
 export function untrustFrozenHomes(home: string, hexes: readonly string[]) {
-  const parent = realOf(frozenDir(home));
+  const parent = frozenReal(home);
   const folders = hexes.flatMap((hex) => [...new Set([frozenDir(home, hex), path.join(parent, hex)])]);
   return folders.length ? takenBack(home, folders) : undefined;
 }

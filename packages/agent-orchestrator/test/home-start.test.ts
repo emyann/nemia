@@ -24,7 +24,7 @@ import { advanceRun, forgetRun, retryRun, runWith } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory } from '../testing.ts';
 import { treeDir, writeTreeWiring } from '../src/factory/applied/applied.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
-import { runHomeAt } from '../src/frozen/frozen.store.ts';
+import { runHomeAt } from '../src/store-files/paths.store.ts';
 import { frozenKey } from '../src/frozen/frozen-keys.ts';
 import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import { Effect } from 'effect';

@@ -445,7 +445,7 @@ export const factoryDeletionQuery = (name: string) =>
 export const deleteFactory = (name: string, products: ProductsFate, cancelRuns: boolean) =>
   call(
     (c) => c.factories.delete({ params: { name }, query: factoryDeleteQuery({ products, cancelRuns }) }),
-    write(FactoryDeletion, 'The factory may be going: read the factories again before deleting it again.'),
+    write(FactoryDeletion, 'Reload before deleting it again.'),
   );
 
 /**

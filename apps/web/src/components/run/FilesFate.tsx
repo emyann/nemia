@@ -4,13 +4,13 @@
  */
 import { filesWords, type ProductsFate, type Storage } from 'objects';
 import { CHOICE } from '@/lib/classes';
-import { Radio, RadioGroup } from 'ui/ds';
+import { Body, Radio, RadioGroup } from 'ui/ds';
 
 /** What each choice does with the files, by what is deleted, the default first. */
 const CHOICES = {
   Run: [
     { fate: 'delete', label: 'Remove', says: 'They go with the run.' },
-    { fate: 'keep', label: 'Keep', says: 'They stay, listed as files of a run that is gone.' },
+    { fate: 'keep', label: 'Keep', says: 'They stay, still listed.' },
   ],
   Factory: [
     { fate: 'keep', label: 'Keep', says: 'They stay, listed in default. Whoever may read files there may read these.' },
@@ -51,8 +51,12 @@ export function FilesFate({
       {CHOICES[of].map((choice) => (
         <Radio key={choice.fate} value={choice.fate} data-files-fate={choice.fate} className={CHOICE}>
           <span className="min-w-0 space-y-0.5">
-            <span className="block text-body-small font-medium">{choice.label}</span>
-            <span className="block text-body-small leading-snug text-on-surface-variant">{choice.says}</span>
+            <Body component="span" size="small" className="block font-medium">
+              {choice.label}
+            </Body>
+            <Body component="span" size="small" colorRole="on-surface-variant" className="block leading-snug">
+              {choice.says}
+            </Body>
           </span>
         </Radio>
       ))}

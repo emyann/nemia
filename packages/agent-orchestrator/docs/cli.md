@@ -500,8 +500,8 @@ runs, instruction and rules, a run forgotten whole. `nemia explain <resource>` s
 
   -n, --namespace <namespace>  the namespace (a factory) the object is in; where none is typed, the one it is read in by its name
   --products keep|delete       runs and factories: what becomes of the files the steps produced. Where it is left out, a run's go with
-                               it and a factory's are kept; kept files stay listed: nemia get products --field-selector
-                               status.owner=removed
+                               it and a factory's are kept; the products' list says a kept file's owner is removed
+                               (status.owner=removed)
   --cancel-runs                factories only: cancel its runs that are not finished first; without it, one refuses the delete
   --delete-branches            runs only: delete the run's branches merged into its base too
   --force-unmerged             runs only, beside --delete-branches: delete the unmerged ones too, with their work

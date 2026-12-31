@@ -35,7 +35,7 @@ describe('a factory deleted', () => {
     const s = await milled();
     const folder = path.join(s.home, 'factories', MILL);
     fs.mkdirSync(folder, { recursive: true });
-    fs.writeFileSync(path.join(folder, 'NEMIA.md'), 'The instruction.');
+    fs.writeFileSync(path.join(folder, 'words.md'), 'The instruction.');
     const first = await s.run(asked());
     assert.deepEqual([first.state, first.products, first.runs], ['removing', 'keep', { removed: 0, left: 2 }]);
     assert.equal(await factoryThere(s), true);

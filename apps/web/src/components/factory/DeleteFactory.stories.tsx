@@ -187,8 +187,7 @@ export const Deleted: Story = {
   args: { deletion: REMOVED, gone: true },
   play: async ({ canvasElement }) => {
     const said = canvasElement.querySelector<HTMLElement>('[data-factory-deleted]')!;
-    for (const word of ['12 runs', '412 files', 'default', '/home/ada/.claude/projects/-work-mill'])
-      await expect(said).toHaveTextContent(word);
+    for (const word of ['12 runs', '412 files', 'default', '~/sessions/work-mill']) await expect(said).toHaveTextContent(word);
     await settled(canvasElement);
   },
 };

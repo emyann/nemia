@@ -179,8 +179,9 @@ export function FactorySettings({
       <Body component="p" size="medium" className="text-on-surface-variant">
         Where your workflows run, with the agents it hires.
       </Body>
-      <SettingsGlance factory={factory} programs={programs} nemiaOn={nemiaOn} storage={storage} />
-      <SettingsWaits factory={factory} programs={programs} rulesError={rules?.error ?? null} />
+      <SettingsGlance factory={factory} programs={programs} nemiaOn={nemiaOn} storage={storage}>
+        <SettingsWaits factory={factory} programs={programs} rulesError={rules?.error ?? null} />
+      </SettingsGlance>
       {shown.offered.length === 1 ? content.general : <TabStrip name={name} shown={shown} label={label} content={content} />}
     </Page>
   );

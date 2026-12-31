@@ -10,7 +10,7 @@ import { Actor, DEFAULT_NAMESPACE, FactoryDeletion, type ProductsFate } from 'ob
 import { tableKeyOf } from '../../keyspace/index.ts';
 import type { KeyTxn } from '../../keyspace/keyspace.store.ts';
 import { docRow, docRows, dropDocRow, putDocRow } from '../../keyspace/rows.store.ts';
-import { deleteUnfinishedFixes } from '../../fixes/index.ts';
+import { deleteUnfinishedFixes, factoryGoingFixes, noDeletionFixes } from '../../fixes/index.ts';
 import { Conflict, NotFound, type Refusal } from '../../refusal/refusal.ts';
 import { factoryRunsLeft, type FactoryRunsLeft, type RowReads } from '../../runs/rows.store.ts';
 import { productsKeptOf } from '../../store-files/products.store.ts';
@@ -77,8 +77,8 @@ export const deletionCleared = (tx: KeyTxn, factory: string) =>
   Effect.gen(function* () {
     if (yield* deletionUnderway(tx, factory))
       return yield* new Conflict({
-        message: `a factory named ${factory} is still being deleted: add this one once it is gone (nemia get factories lists those there are), or under another name. Nothing was filed.`,
-        details: { kind: 'Factory', name: factory, causes: [{ reason: 'Removing' }] },
+        message: `a factory named ${factory} is still being deleted: add this one once it is gone, or under another name. Nothing was filed.`,
+        details: { kind: 'Factory', name: factory, causes: [{ reason: 'Removing' }], remedies: factoryGoingFixes() },
       });
     yield* dropDocRow(tx, 'factory_deletions', factory);
   });
@@ -97,7 +97,7 @@ export const deletionKept = (tx: KeyTxn, factory: string, kept: FactoryDeletion[
 /** A delete refused for the runs of the factory that are not finished, named, and the same delete that cancels them. */
 const unfinishedRefusal = (factory: string, runs: readonly string[]) =>
   new Conflict({
-    message: `the factory ${factory} has ${runs.length} ${runs.length === 1 ? 'run' : 'runs'} not finished: ${runs.join(', ')}. Wait for them, or cancel them and delete it: nemia delete factories/${factory} --cancel-runs. Nothing was removed.`,
+    message: `the factory ${factory} has ${runs.length} ${runs.length === 1 ? 'run' : 'runs'} not finished: ${runs.join(', ')}. Wait for them, or cancel them with the delete. Nothing was removed.`,
     details: {
       kind: 'Factory',
       name: factory,
@@ -191,8 +191,8 @@ export const deletionServed = (tx: Parameters<typeof docRow>[0] & RowReads, fact
     if (deletion === undefined)
       return yield* Effect.fail(
         new NotFound({
-          message: `no delete of a factory named ${factory} was asked: nemia delete factories/${factory} asks for one.`,
-          details: { kind: 'Factory', name: factory },
+          message: `no delete of a factory named ${factory} was asked.`,
+          details: { kind: 'Factory', name: factory, remedies: noDeletionFixes(factory) },
         }) satisfies Refusal,
       );
     return yield* servedOf(tx, deletion);

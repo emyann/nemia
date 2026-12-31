@@ -514,12 +514,12 @@ test('nemia delete runs says the files it kept and how to list them, and each tr
       removed: 1,
       bytes: 10,
       left: [
-        { path: '/home/a/.claude/projects/x/s.jsonl', reason: 'UsersOwn' },
+        { path: '~/.claude/projects/x/s.jsonl', reason: 'UsersOwn' },
         { path: '/w/engine/t.jsonl', reason: 'Named', tasks: ['r-2-make'] },
       ],
     },
   });
-  for (const word of ['left 2 transcripts', '/home/a/.claude/projects/x/s.jsonl', '/w/engine/t.jsonl', 'r-2-make'])
+  for (const word of ['left 2 transcripts', '~/.claude/projects/x/s.jsonl', '/w/engine/t.jsonl', 'r-2-make'])
     assert.ok(left.includes(word), word);
 });
 

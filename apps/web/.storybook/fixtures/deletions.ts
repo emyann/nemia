@@ -23,6 +23,6 @@ export const REMOVED = {
   kept: { files: 412, bytes: 734_003_200 },
   keptIn: 'default',
   keptLine: `nemia get products -n default --field-selector spec.factory=${FACTORY}`,
-  transcripts: { left: 3, folders: ['/home/ada/.claude/projects/-work-mill'] },
+  transcripts: { left: 3, folders: ['~/sessions/work-mill'] },
   waiting: [],
 } satisfies FactoryDeletion;

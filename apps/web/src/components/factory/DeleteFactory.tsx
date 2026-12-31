@@ -23,7 +23,11 @@ const NAMED = 5;
 
 /** How many runs of the `of` there are a list does not name, as its last row; none where it names them all. */
 function MoreRuns({ of }: { of: number }) {
-  return of > NAMED ? <li className="text-body-small text-on-surface-variant">and {of - NAMED} more</li> : null;
+  return of > NAMED ? (
+    <Body component="li" size="small" colorRole="on-surface-variant">
+      and {of - NAMED} more
+    </Body>
+  ) : null;
 }
 
 /** The runs of the factory that are not finished, named, and whether they are cancelled first. */
@@ -45,9 +49,9 @@ function Unfinished({
       </Body>
       <ul className="m-0 list-none space-y-1 p-0">
         {runs.slice(0, NAMED).map((run) => (
-          <li key={run} className="font-mono text-body-small break-all text-on-surface-variant">
+          <Body key={run} component="li" size="small" colorRole="on-surface-variant" className="font-mono break-all">
             {run}
-          </li>
+          </Body>
         ))}
         <MoreRuns of={runs.length} />
       </ul>
@@ -112,10 +116,10 @@ function Progress({ deletion: { runs, waiting }, onClose }: { deletion: FactoryD
       {waiting.length > 0 && (
         <ul className="m-0 list-none space-y-2 p-0">
           {waiting.slice(0, NAMED).map(({ run, why }) => (
-            <li key={run} data-delete-waits={run} className="text-body-small break-words">
+            <Body key={run} component="li" size="small" data-delete-waits={run} className="break-words">
               <span className="block font-mono break-all">{run}</span>
               <span className="text-on-surface-variant">{why}</span>
-            </li>
+            </Body>
           ))}
           <MoreRuns of={waiting.length} />
         </ul>
@@ -189,16 +193,18 @@ function Over({ deletion: { name, runs, kept, keptIn, keptLine, transcripts } }:
       {keptIn !== undefined && (
         <Body component="p" size="medium" colorRole="on-surface-variant">
           Kept: {filesWords({ count: kept.files, size: kept.bytes })}, listed in {keptIn} for whoever may read files there.
-          <code className="block font-mono text-body-small break-all">{keptLine}</code>
+          <Body component="span" size="small" className="block font-mono break-all">
+            {keptLine}
+          </Body>
         </Body>
       )}
       {transcripts.left > 0 && (
         <Body component="p" size="medium" colorRole="on-surface-variant">
           {transcripts.left === 1 ? 'A transcript stays where it was:' : `${transcripts.left} transcripts stay where they were:`}
           {transcripts.folders.map((folder) => (
-            <code key={folder} className="block font-mono text-body-small break-all">
+            <Body key={folder} component="span" size="small" className="block font-mono break-all">
               {folder}
-            </code>
+            </Body>
           ))}
         </Body>
       )}

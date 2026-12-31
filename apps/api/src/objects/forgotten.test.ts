@@ -22,7 +22,7 @@ const forgot = (more: Partial<Forgot> = {}) =>
 const LEFT = {
   removed: 1,
   bytes: 5,
-  left: [{ path: '/home/a/.claude/projects/x/s.jsonl', reason: 'UsersOwn' as const }],
+  left: [{ path: '~/.claude/projects/x/s.jsonl', reason: 'UsersOwn' as const }],
 };
 
 /** What is said of a run's files and transcripts where none was kept or left. */

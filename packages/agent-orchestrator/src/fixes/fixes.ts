@@ -124,6 +124,53 @@ export const deleteUnfinishedFixes = (factory: string) =>
     },
   ]);
 
+/** Reads the factories there are. */
+const READ_FACTORIES: RefusalFix = { name: 'Read the factories', acts: [{ command: 'get', args: { resource: { value: 'factories' } } }] };
+
+/** A factory whose delete is under way, started in or made again: another named, among those there are. */
+export const factoryGoingFixes = () => served([READ_FACTORIES]);
+
+/**
+ * A factory's delete read where none was asked: the delete asked.
+ * @param factory The factory's name.
+ */
+export const noDeletionFixes = (factory: string) =>
+  served([{ name: 'Delete the factory', acts: [{ command: 'delete', args: { resource: { value: `factories/${factory}` } } }] }]);
+
+/**
+ * A run's name that files kept of a deleted run hold: the files listed, to be removed or left.
+ * @param run The run's id.
+ */
+export const nameKeptFixes = (run: string) =>
+  served([
+    {
+      name: 'List the files kept',
+      acts: [
+        {
+          command: 'get',
+          args: {
+            resource: { value: 'products' },
+            allNamespaces: { value: true },
+            fieldSelector: { value: `spec.run=${run},status.owner=removed` },
+          },
+        },
+      ],
+    },
+  ]);
+
+/**
+ * A run's delete that could not list the files it was to keep: the same delete, which removes them.
+ * @param run The run's id.
+ */
+export const filesUnreadFixes = (run: string) =>
+  served([
+    { name: 'Delete it again', hint: 'Make the files readable, then delete the run again.' },
+    {
+      name: 'Delete it with its files',
+      acts: [{ command: 'delete', args: { resource: { value: `runs/${run}` }, products: { value: 'delete' } } }],
+    },
+  ]);
+
 /** Files an idea as a card. */
 const fileACard: RefusalFix = { name: 'File the idea as a card', acts: [{ command: 'inbox add', args: { idea: { open: 'idea' } } }] };
 

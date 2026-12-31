@@ -8,7 +8,8 @@ import type { FactoryDeletionAsked, FactoryDeletionStep } from '../../../contrac
  * What an ask to delete a factory does.
  * @param asked What the ask reads: a delete under way, whether a run is not finished, and whether it cancels them.
  */
-export const factoryDeletionAsked: FactoryDeletionAsked = ({ underway, unfinished, cancelRuns }) => {
+export const factoryDeletionAsked: FactoryDeletionAsked = (asked) => {
+  const { underway, unfinished, cancelRuns } = asked;
   if (underway !== 'none') return underway === 'waits' && cancelRuns ? 'cancelToo' : 'already';
   return unfinished && !cancelRuns ? 'refused' : 'start';
 };

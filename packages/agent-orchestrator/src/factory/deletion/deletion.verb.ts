@@ -76,7 +76,8 @@ const runRemoved = Effect.fnUntraced(function* (run: string, products: ProductsF
 /** The run `run` called off for who asked; failing where it is over already and only its judging is waited for, so the pass goes on. */
 const runCancelled = Effect.fnUntraced(function* (run: string, by: Actor | undefined) {
   const { plan } = yield* cancelRun(run, by);
-  if (plan.kind === 'finished') return yield* Effect.fail(new Conflict({ message: 'it is over, and is about to be judged so' }));
+  if (plan.kind === 'finished')
+    return yield* Effect.fail(new Conflict({ message: 'it is over, and is about to be judged so', details: { kind: 'Run', name: run } }));
 });
 
 /** What a pass has tried of one factory: the runs it could do no more for, each with why, and whether what is outside the rows is gone. */

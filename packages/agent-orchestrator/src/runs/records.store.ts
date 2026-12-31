@@ -21,6 +21,7 @@ import { keepRun, keptRun } from './kept-runs.store.ts';
 import { fromThrow } from '../door/door.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
+import { factoryGoingFixes, nameKeptFixes } from '../fixes/index.ts';
 import { readPause } from '../pause/pause.store.ts';
 import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
 import { spentAsks, type RetryAsk } from '../retry/index.ts';
@@ -105,8 +106,8 @@ export const runTaken = (id: string) =>
  */
 export const nameKept = (id: string) =>
   new AlreadyExists({
-    details: { kind: 'Run', name: id },
-    message: `run ${id} was deleted and files it left are kept under its name: start it under a new id, or remove them first (nemia get products -A --field-selector spec.run=${id},status.owner=removed lists them)`,
+    details: { kind: 'Run', name: id, remedies: nameKeptFixes(id) },
+    message: `run ${id} was deleted and files it left are kept under its name: start it under a new id, or remove them first`,
   });
 
 /**
@@ -115,8 +116,8 @@ export const nameKept = (id: string) =>
  */
 export const factoryGoing = (factory: string) =>
   new Conflict({
-    details: { kind: 'Factory', name: factory, causes: [{ reason: 'Removing' }] },
-    message: `the factory ${factory} is being deleted, and starts no run: start it in another factory (nemia get factories lists them).`,
+    details: { kind: 'Factory', name: factory, causes: [{ reason: 'Removing' }], remedies: factoryGoingFixes() },
+    message: `the factory ${factory} is being deleted, and starts no run: start it in another factory.`,
   });
 
 /**

@@ -13,15 +13,19 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { addFactory, attachWorkflow, factoryDeletionsOnce, factoryText, plantRun } from 'agent-orchestrator/testing';
-import { engine } from 'agent-orchestrator';
-import { runWith } from '../../test/builtin-place.ts';
+import { addFactory, attachWorkflow, factoryDeletionsOnce, factoryText, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { testEngine } from 'agent-runtime/testing';
+import { eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { app } from '../app.ts';
 
 type Factory = import('objects').Factory;
 type FactoryDeletion = import('objects').FactoryDeletion;
+
+const stand = eachTest(testPlace);
+const engine = eachTest(testEngine);
+const runWith = runOver(() => stand().layer);
 
 /** A factory's place: a plain folder, since no write here asks the place for anything. */
 const repo = scratch('nemia-api-factory-writes-');
@@ -61,7 +65,7 @@ describe('a person deletes a factory: the delete is asked, a pass carries it out
       const asked = await answered<FactoryDeletion>(send('DELETE', '/api/factories/gone'), 202);
       assert.deepEqual([asked.name, asked.state, asked.products, asked.cancelRuns], ['gone', 'removing', 'keep', false]);
       assert.equal((await answered<Factory>(app.request('/api/factories/gone'))).metadata.deletionTimestamp, asked.askedAt);
-      await runWith(engine(process.env), factoryDeletionsOnce());
+      await runWith(engineFor(engine()), factoryDeletionsOnce());
       assert.equal((await answered<FactoryDeletion>(app.request('/api/factories/gone/deletion'))).state, 'removed');
       assert.equal(fileOf('gone'), null);
       assert.equal((await app.request('/api/factories/gone')).status, 404);

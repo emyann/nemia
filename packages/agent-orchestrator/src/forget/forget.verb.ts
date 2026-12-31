@@ -38,6 +38,7 @@ import { readAndAdopt } from '../tick/run-adopt.verb.ts';
 import { readersOf } from '../tick/told.verb.ts';
 import { closeWaitingTasks } from '../tick/held.verb.ts';
 import { whyOf } from '../pace/paced.verb.ts';
+import { filesUnreadFixes } from '../fixes/index.ts';
 import { Conflict, Invalid } from '../refusal/refusal.ts';
 import { engineForgetting, forgetTasks } from './forgetting/forgetting.verb.ts';
 import { forgettingOf, uncountedWords, type EngineForgetting } from './forgetting/forgetting.ts';
@@ -60,8 +61,8 @@ const nothing = () =>
 /** A delete that keeps the run's files refused, since they could not all be listed: one kept with no row would be of nobody. */
 const unlistedRefusal = (id: string, why: string) =>
   new Conflict({
-    message: `the files of ${id} could not be listed, so none can be kept: ${why}. Make them readable and delete it again, or delete it with its files: nemia delete runs/${id} --products delete. Nothing was removed.`,
-    details: { kind: 'Run', name: id, causes: [{ reason: 'Unreadable' }] },
+    message: `the files of ${id} could not be listed, so none can be kept: ${why}. Make them readable and delete it again, or delete it with its files. Nothing was removed.`,
+    details: { kind: 'Run', name: id, causes: [{ reason: 'Unreadable' }], remedies: filesUnreadFixes(id) },
   });
 
 /** What `nemia delete runs` is left with once a run's record is read and what a pass filed and never wrote down is adopted onto it. */

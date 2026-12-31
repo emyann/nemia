@@ -111,7 +111,7 @@ export const Removed: Story = {
 /** A transcript in the person's own folder: the snackbar says it stays until it is put away, and offers its path. */
 export const LeavesATranscript: Story = {
   tags: ['overlay'],
-  parameters: { msw: api([{ path: '/home/ada/.claude/projects/-work-mill/5d2c.jsonl', reason: 'UsersOwn' }]) },
+  parameters: { msw: api([{ path: '~/sessions/work-mill/5d2c.jsonl', reason: 'UsersOwn' }]) },
   play: async ({ canvasElement }) => {
     await read(canvasElement);
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove' }));

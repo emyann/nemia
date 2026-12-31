@@ -31,8 +31,11 @@ const RANK: Record<RunActionKey, number> = { remove: 0, lift: 1, hold: 1, prune:
 /** Whether `entries` holds an entry of `key`. */
 const offers = (entries: readonly RunActionEntry[], key: RunActionKey) => entries.some((entry) => entry.key === key);
 
-/** Whether the run is over: nothing of it moves, and it succeeded, failed or was called off. */
-const over = (run: ActionableRun) => !run.moving && (run.status === 'succeeded' || run.status === 'failed' || run.status === 'cancelled');
+/** The words of a run that is over: it succeeded, failed or was called off. */
+const OVER: readonly ActionableRun['status'][] = ['succeeded', 'failed', 'cancelled'];
+
+/** Whether the run is over: nothing of it moves, and its word says so. */
+const over = (run: ActionableRun) => !run.moving && OVER.includes(run.status);
 
 const runActionsSpec = spec<(run: ActionableRun) => readonly RunActionEntry[]>({
   ensures: {

@@ -1,11 +1,11 @@
 /**
  * A factory's settings, the body of /factories/$factory/settings: its head (where it is, its name, a ⋯ with its session command, and a
  * status line of Template, Programs, Nemia and Access, and the disk, whose days are set there), a banner of what waits on the person
- * (`SettingsWaits`), then its tabs (`settingsTabs`): General (Folders, Nemia, Programs, Access, Secrets, Delete), Template, Automation (its Triggers and Schedules) and
- * Rules, the open one kept in the address as `?tab=`; the Template tab is a tree of what the template brings beside an inspector of the
- * node picked (`?node=`). The default factory shows General alone, with Nemia, Access and Secrets; a factory with no template has no
- * Template tab and no Programs card; a name no factory has says so, or what its delete left where the board saw it. Narrow, the cards stack
- * and the tab strip scrolls inside its own box.
+ * (`SettingsWaits`), then its tabs (`settingsTabs`): General (Folders, Nemia, Programs, Access, Secrets, Delete), Template, Automation
+ * (its Triggers and Schedules) and Rules, the open one kept in the address as `?tab=`; the Template tab is a tree of what the template
+ * brings beside an inspector of the node picked (`?node=`). The default factory shows General alone, with Nemia, Access and Secrets; a
+ * factory with no template has no Template tab and no Programs card; a name no factory has says so, or what its delete left where the
+ * board saw it. Narrow, the cards stack and the tab strip scrolls inside its own box.
  */
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';

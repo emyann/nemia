@@ -63,8 +63,9 @@ function PastLines({ past, more }: NonNullable<Count['counted']>) {
         </Body>
       )}
       {past.runs > 0 && (
-        <Body component="p" size="small" colorRole="on-surface-variant" className="m-0">
-          They go at the next sweep, or when their notice ends. Held runs and runs in use are kept.
+        <Body component="div" size="small" colorRole="on-surface-variant" className="flex min-w-0 flex-col gap-1">
+          <p className="m-0">They go at the next sweep, or when their notice ends.</p>
+          <p className="m-0">Held runs and runs in use are kept.</p>
         </Body>
       )}
     </div>
@@ -187,7 +188,7 @@ export function RetentionForm({
           onDraft={(draft) => setDrafts((was) => ({ ...was, [clock]: draft }))}
         />
       ))}
-      <div className="flex min-h-22 min-w-0 flex-col">
+      <div className="flex min-h-24 min-w-0 flex-col">
         {retentionAsk(held, drafts) !== null &&
           (rests && uncounted ? (
             <div className="flex min-w-0 flex-col items-start gap-3">

@@ -421,7 +421,8 @@ type Past = FactoryRetention['past'];
  * How many runs are past a factory's days already, and what they take: the size left out while none is measured.
  * @param past The runs and their bytes.
  */
-export const pastWords = ({ runs, bytes }: Past) => {
+export const pastWords = (past: Past) => {
+  const { runs, bytes } = past;
   if (runs === 0) return 'No run is past these days.';
   const size = bytes > 0 ? `, ${bytesWords(bytes)},` : '';
   return runs === 1 ? `1 run${size} is past these days.` : `${runs} runs${size} are past these days.`;
@@ -431,7 +432,8 @@ export const pastWords = ({ runs, bytes }: Past) => {
  * How much more goes than with the days a factory keeps now, or null where nothing more does.
  * @param more The runs newly past their days, and the bytes that are.
  */
-export const moreWords = ({ runs, bytes }: Past) => {
+export const moreWords = (more: Past) => {
+  const { runs, bytes } = more;
   if (runs <= 0 && bytes <= 0) return null;
   const size = bytes > 0 ? bytesWords(bytes) : null;
   if (runs <= 0) return `${size} more than with the saved days.`;

@@ -3172,6 +3172,33 @@ it files the step.
 - **A file named by its path from the workspace is served as one in the directory is**, at `…/steps/:step/files/:file`, its path from the
   directory encoded whole, once the run holds its copy; pruned, or never collected, it is read as its path alone.
 
+**Each file a step leaves there has a row.** Such a file is a *product*: any regular file at any depth of the folder, named in the closeout or
+not, but what the run writes there itself (`closeout.json`, and `given/` and `checks/` at its top) and links. The daemon lists a folder
+(`productSweep`, `src/store-files/products.verb.ts`) once its step has signed off, again as its session and each of its checks ends, and after
+`nemia prune --artifacts`; the folder of a node that files no task, each time the run is over; a run from before the rows is listed the same way, a few runs a pass. A folder with no `listed_at` was not
+listed yet, which is not the same as an empty one. The rows are `products`, under a row of `product_folders` for each folder, read by the
+Run door's `products.of`, and a listing that changed something is announced once, under its run. Each row has a state: `kept`, `removed`
+where Nemia removed the file, `lost` where the closeout of the try that signed off names a file that is not there: its names are read from the task's journal, since the
+run leaves a file it did not find out of the `closeout.json` it writes. A file its step itself deleted later loses its row.
+`src/store-files/products.store.ts`, which alone writes the state, asks `productMove` (`src/store-files/products.ts`, proved by
+`contracts/product-state.contract.ts`):
+
+<!-- diagram:product:begin — generated, from the repository's root: node -e "import('./packages/agent-orchestrator/src/store-files/products.ts').then((m) => console.log(m.productDiagram()))" -->
+```mermaid
+stateDiagram-v2
+  [*] --> none
+  none --> kept: its file is there
+  none --> lost: its closeout names it and it is not there
+  none --> removed: Nemia removed the files
+  kept --> lost: its closeout names it and it is not there
+  kept --> none: its step or a check took it away
+  kept --> removed: Nemia removed the files
+  removed --> kept: its file is there
+  lost --> kept: its file is there
+  lost --> none: its step or a check took it away
+```
+<!-- diagram:product:end -->
+
 A file reaches a later step by its path, declared: an `implement` that declares `screenshots`, the absolute paths
 of its PNGs, hands them to a `review` that reads them with `consumes: implement`.
 
@@ -5598,7 +5625,7 @@ end, a retry, an approval, a condition. What a prune or the teardown writes is n
 - **Saved work comes first.** A worktree goes only once all of it is committed and on a branch of the server's repository; it is never removed by
   force and no branch is deleted. What git ignores in it does not come back. `nemia doctor` counts the worktrees kept for unsaved work and their disk.
 - **Files left beside a worktree are kept.** What is in `worktrees/<id>` and in no worktree moves to `runs/<id>/artifacts/.beside-worktree/<time>/`
-  once the place says no worktree is left there and no process works there (`keepBeside`, `src/record/files.store.ts`), and the message says so.
+  once the place says no worktree is left there and no process works there (`keepBeside`, `src/store-files/paths.store.ts`), and the message says so.
   `nemia prune <id> --artifacts` removes them with the run's files. Such a teardown marks nothing on the run, so a list reads that its folder is
   gone (`onDisk.worktrees`) off the teardown, never off the status recorded before it.
 - **A run that waits is not in the daemon's memory.** Its row holds its last activity, what the last look found and when to look again, so it
@@ -5842,7 +5869,7 @@ holding a concurrency slot forever.
 | `src/script-gone/script-gone.ts`, `src/script-gone/script-gone.store.ts` | a script a step names that its frozen folders do not hold — pure: the files a line names (`scriptsNamed`), the sentence (`scriptGoneWords`) and the line that prints it when it fails (`sayingOnFailure`); and what looks for them on disk as a step's line is filed (`lineSaid`, `scriptGone`) |
 | `src/check/check.ts` | the check — pure: the command the run files on the command harness, the verdict, the contract |
 | `src/workspace/workspace.ts` | what a worktree is given — pure: the `node_modules` plan, `.worktreeinclude`, and the line a step is told; where a step works and what a folder step is given (`workspacePlan`, `givenPlan`), where a step finds the run's inputs copied into its workspace, a folder or a worktree (`inputsGiven`), and which finished steps hand their work off on a pass (`handOffDue`) |
-| `src/record/record.store.ts` | the run store under `WF_ROOT`: a run's id (`runId`), its record read and written (`runRecord`, `listRuns`), the files a person owns beside it — a cancellation, a pruning, each ask, approval and acceptance — and where a check's stderr, a step's artifacts and a run's inputs are kept |
+| `src/record/record.store.ts` | the run store under `WF_ROOT`: a run's id (`runId`), its record read and written (`runRecord`, `listRuns`), the files a person owns beside it — a cancellation, a pruning, each ask, approval and acceptance — and where a check's stderr and a run's inputs are kept |
 | `src/agents/beside/beside.ts` | the files written beside an agent's, its result schema and its two views — pure: each by its key (`BESIDE`), read off an agent (`besideOf`), and the views checked against the schema the agent has (`viewsJudged`) |
 | `src/agents/agents.store.ts` | a run's agent files: where a step's rendered agent is kept in the frozen store (`agentFilesAt`), the render at `wf start` (`agentFilesOf`), and what the board's Agents page writes: an agent and its files (`writeAgent`, `removeAgent`, refused as `NotFound`, `Conflict` — with the steps that still name the agent as `details.users` — or `Invalid`), and the agents it lists (`agentPlaces`, `listAgents`, `findAgent`) |
 | `src/agents/read.store.ts` | the agents read: every agent a workflow's steps may name, in its own folder and its places (`agentsFor`), the agents of one folder (`loadAgents`) and an agent's version (`agentVersion`), with a person's custom instructions for each (`customInstructionsFile`, `readCustomInstructions`); one level above the bottom of the store's tree, on the skills read alone |
@@ -5857,6 +5884,7 @@ holding a concurrency slot forever.
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
 | `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once in `frozen/<hex>/` by the digest of its content (`FrozenDoor`, `workflowFilesOf`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`), and the sweep of what no run names (`frozenSweep`) |
+| `src/store-files/` | the one layer that keeps the store's files: the classes of what the store keeps and where each lives (`store-files.ts`), the paths and what is done on them (`paths.store.ts`), the products' states and when a folder is listed (`products.ts`), their rows (`products.store.ts`) and the sweep that lists them (`products.verb.ts`) |
 | `src/engine-output/sweep.verb.ts`, `src/engine-output/compact.verb.ts` | the daemon's daily pass over the output of ended runs (`outputSweep`), ten minutes after its first pass and once a day after, and the program it starts and waits on, which asks the engine's `compact`, so that no output is read in the daemon's memory |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |

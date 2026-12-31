@@ -9,6 +9,7 @@ import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 import { KEYSPACE_MIGRATIONS } from '../src/keyspace/schema.store.ts';
+import { FILE_CLASSES } from '../src/store-files/index.ts';
 
 /** The migrations as the keyspace holds them: each an Effect over the SQL client. */
 type Migrations = Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
@@ -86,6 +87,10 @@ export const TABLE_ABOUT: Record<string, string> = {
   task_imports:
     "The imports of the runtime's journal files into the task rows, each with its counts: the latest starts the hold of the copy.",
   files: 'The files the store keeps, one row for each, with their digest, size and document.',
+  product_folders:
+    'The files folders of each run’s steps, one row for each: which try and task it was last listed at, whether that try had ended, whether Nemia removed its files, and when it was listed, empty while it was not yet.',
+  products:
+    'The files steps left, one row for each file of each folder, named by its step or not, with its size, when it was written and its state: kept, removed by Nemia, or lost.',
   labels: 'The labels of the rows of the tables that select by label, one row for each label of each row.',
   run_frozen:
     'The frozen workflow files each run points at, one row for each run and what it froze, so that what a run uses is never swept.',
@@ -283,6 +288,12 @@ export const schemaDocument = (schema: Schema) => {
       "# The store's database",
       `<!-- Generated from the migrations by \`${SCHEMA_COMMAND}\`. Do not edit by hand: change a migration, then run the command. -->`,
       'The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db` and `<store>/db/audit.db`, and the same migrations lay out both. This page lists each table the migrations leave, with its columns, foreign keys and indexes.',
+      '## What the store keeps, and where',
+      'What Nemia keeps is of six classes. Who writes a thing decides its class, and its class decides where it lives.',
+      grid(
+        ['Class', 'Who writes it', 'Where it lives', 'Tables'],
+        Object.entries(FILE_CLASSES).map(([name, { writer, lives, tables }]) => [name, writer, lives, codes([...tables])]),
+      ),
       '## Migrations',
       grid(
         ['Id', 'Name'],

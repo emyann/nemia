@@ -21,7 +21,7 @@ export type { RunPart } from '../../contracts/run-write.contract.ts';
  * @param part The part of the run the write changes.
  */
 export const runWriteMoves: RunWriteMoves = (part) => {
-  if (part === 'status' || part === 'teardown') return { stamp: false, opens: false, activity: false };
+  if (part === 'status' || part === 'teardown' || part === 'products') return { stamp: false, opens: false, activity: false };
   return { stamp: true, opens: true, activity: part !== 'pruned' && part !== 'duty' && part !== 'labels' };
 };
 

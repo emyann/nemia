@@ -40,7 +40,7 @@ import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
 import { runStatusesPassed } from '../src/run-status/run-status.verb.ts';
 import { SUMMARY_MAX, summaryLine } from '../src/closeout/envelope.ts';
-import { artifactsDir } from '../src/record/record.store.ts';
+import { artifactsDir } from '../src/store-files/paths.store.ts';
 import { NotFound } from '../src/refusal/refusal.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import type { Env } from '../src/config/config.store.ts';

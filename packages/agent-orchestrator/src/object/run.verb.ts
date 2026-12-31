@@ -24,7 +24,7 @@ import { over, asked, EngineService, type TaskView } from '../runtime-client.ts'
 import { PlaceService } from '../place/place.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { artifactsDir } from '../record/record.store.ts';
+import { artifactsDir } from '../store-files/paths.store.ts';
 import { budgetOf, isRepositoryRun, overBudget, placeOf, type Run, stepSpend } from '../run.ts';
 import { consumedOf } from '../workflow/index.ts';
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';

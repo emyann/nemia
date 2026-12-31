@@ -7,11 +7,12 @@ import { STEP_FILE_FROM } from 'objects';
 import { EngineService, asked, tried, type Engine } from '../runtime-client.ts';
 import type { Flag, Positional, Spec } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
-import { artifactFile, fileUnder } from '../artifacts/artifacts.store.ts';
+import { fileUnder } from '../artifacts/artifacts.store.ts';
+import { productOpened } from '../store-files/read.verb.ts';
+import type { ProductOpened } from '../store-files/products.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun } from '../record/record.ts';
-import { StoreRoot } from '../config/root.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { transcriptAskedRead, transcriptCursorRead, transcriptPaged } from '../transcript-page/transcript-page.ts';
 
@@ -66,11 +67,12 @@ export const StepTranscriptInput = Schema.Struct({
 export type StepTranscriptInput = typeof StepTranscriptInput.Type;
 
 /**
- * The file at the path `name` under the files directory of the step `step` of the run `id` (`artifactFile`), from `artifacts`; or, from
+ * The file at the path `name` under the files directory of the step `step` of the run `id` (`productOpened`), from `artifacts`; or, from
  * `folder`, the folder the step works in — null for a step of a repository run, which works on a branch, and for one not filed yet — and
- * its file at the path `name` under it (`fileUnder`). The file is null where there is none; the folder is null for `artifacts`.
+ * its file at the path `name` under it (`fileUnder`). The file is null where there is none; the folder is null for `artifacts`, and `said`
+ * is why a file of `artifacts` has no bytes: `removed`, `lost` or `absent`.
  */
-export const STEP_FILE: Command<{ folder: string | null; file: Buffer | null }, StepFileInput> = {
+export const STEP_FILE: Command<{ folder: string | null; file: Buffer | null; said: ProductOpened['said'] }, StepFileInput> = {
   name: 'step file',
   served: [{ endpoint: 'steps.file' }],
   usage: '<runId> <step> <name> [--from artifacts|folder]',
@@ -86,11 +88,15 @@ export const STEP_FILE: Command<{ folder: string | null; file: Buffer | null }, 
   handler: Effect.fnUntraced(function* ({ runId, step, name, from }: StepFileInput) {
     const run = yield* (yield* RunDoor).runs.find(RunId.read(runId), () => {});
     if (from !== 'folder') {
-      const home = yield* StoreRoot;
-      return yield* tried(() => ({ folder: null, file: run ? artifactFile(home, run, step, name) : null }));
+      if (run === undefined) return { folder: null, file: null, said: 'absent' as const };
+      const { said, bytes } = yield* productOpened(run.id, step, name);
+      return { folder: null, file: bytes, said };
     }
     const folder = run && !isRepositoryRun(run) ? (run.steps[step]?.workspace ?? null) : null;
-    return yield* tried(() => ({ folder, file: folder === null ? null : fileUnder(folder, name) }));
+    return yield* tried(() => {
+      const file = folder === null ? null : fileUnder(folder, name);
+      return { folder, file, said: file === null ? ('absent' as const) : ('served' as const) };
+    });
   }),
   print: () => [],
 };

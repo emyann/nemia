@@ -1,12 +1,12 @@
 /**
  * What a step gave, of the try its part shows: in the modal the digest of its closeout (`CloseoutDigest`, whose link leads to the
  * step's page), then the files it named in the look's frame, and one fold counting the files it left
- * unnamed, each a chip that opens the viewer's sheet. On the graph's node, the first of them on one line.
+ * unnamed, which are read once it is open (`StepFiles`). On the graph's node, the first of them on one line.
  */
 import type { RunDetail, StepView } from '@/lib/runView';
 import { fileKey } from 'ui/facts/fileKey';
-import { stepFilesOf, type PartGave as Gave, type PartSize } from '@/lib/stepPart';
-import { FileChips } from '../../run/HandedOn';
+import { anyUnnamed, unnamedSaid, type PartGave as Gave, type PartSize } from '@/lib/stepPart';
+import { StepFiles } from '../../run/StepFiles';
 import { useViewContext } from '@/lib/useViewContext';
 import type { ViewRun } from '@/lib/viewContext';
 import { CloseoutDigest } from '../../closeout/CloseoutDigest';
@@ -65,7 +65,6 @@ export function PartGave({
 }) {
   const context = useViewContext(run, step, null);
   if (size === 'S') return <First gave={gave} />;
-  const unnamed = stepFilesOf(step).unnamed;
   return (
     <Body size="medium" component="div" className="contents">
       <section data-part-gave={size} aria-label="What it gave" className="min-w-0 space-y-3">
@@ -74,9 +73,9 @@ export function PartGave({
         </Label>
         <CloseoutDigest run={run} step={step} gave={gave} />
         {gave.files.length > 0 && <Files context={context} which="handed" />}
-        {gave.unnamed > 0 && (
-          <Fold name="unnamed" title={`${gave.unnamed} ${gave.unnamed === 1 ? 'file' : 'files'} it did not name`}>
-            <FileChips files={unnamed} run={run.id} step={step.name} />
+        {anyUnnamed(gave.unnamed) && (
+          <Fold name="unnamed" title={unnamedSaid(gave.unnamed)}>
+            <StepFiles run={run.id} step={step} />
           </Fold>
         )}
       </section>

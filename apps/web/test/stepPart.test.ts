@@ -6,8 +6,21 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { isConditionReason } from 'objects';
+import type { StepArtifact } from 'ui/facts/closeoutParts';
 import type { RunDetail } from '../src/lib/runView.ts';
-import { GOT_ORDER, PART_SLOTS, headOf, packetsOfView, slotsOf, stepFilesOf, stepPartOf, type PartSize } from '../src/lib/stepPart.ts';
+import {
+  GOT_ORDER,
+  PART_SLOTS,
+  headOf,
+  packetsOfView,
+  slotsOf,
+  stepFilesOf,
+  stepPartOf,
+  unnamedOf,
+  unnamedSaid,
+  anyUnnamed,
+  type PartSize,
+} from '../src/lib/stepPart.ts';
 import { coded, detail, step } from './run.fixture.ts';
 
 type Step = RunDetail['steps'][number];
@@ -18,6 +31,7 @@ const NOW = new Date('2026-09-30T05:20:00.000Z');
 const served = (name: string, route: 'files' | 'artifacts' = 'artifacts') => ({
   path: route === 'artifacts' ? `/store/runs/r-1/artifacts/design/${name}` : `/work/r-1/design/${name}`,
   relativePath: name,
+  state: 'kept' as const,
   name,
   url: `/api/runs/r-1/steps/design/files/${name}${route === 'files' ? '?from=folder' : ''}`,
   kind: 'text' as const,
@@ -53,11 +67,11 @@ const design = () =>
       output: { verdict: 'go', pr: 'https://example.test/pr/1' },
       schema: { verdict: { type: 'string' }, pr: { type: ['string', 'null'] } },
       shapes: { pr: 'link' },
-      artifacts: [{ path: 'spec.md', relativePath: 'spec.md' }],
+      artifacts: [{ ...served('spec.md'), path: 'spec.md' }],
       values: [],
     }),
     files: [served('spec.md', 'files'), served('notes.txt', 'files')],
-    artifactsFolder: { files: [served('spec.md'), served('notes.txt'), served('shot.png')], error: null },
+    products: { count: 2, size: 2, gone: 0, deeper: false, error: null },
   }) satisfies Step;
 
 /** implement, at work: handed design's output, told by a person, a check and another run, under its agent. */
@@ -238,7 +252,7 @@ test("a step's Gave and its taker's Got name the packet alike; Gave holds its fi
     gave.files.map((f) => f.relativePath),
     ['spec.md'],
   );
-  assert.equal(gave.unnamed, 2, 'notes.txt and shot.png, each counted once across its folders, spec.md being named');
+  assert.equal(gave.unnamed.count, 2, 'notes.txt of its own folder, and one more in its files folder than the closeout named');
   assert.deepEqual(
     packetsOfView(run()),
     [{ from: 'design', to: 'implement', label: 'design', fields: 2, files: 1 }],
@@ -291,62 +305,63 @@ test('the detail is of the try shown, and the head offers every try with it', ()
   assert.equal(part.detail !== 'none' && part.detail.debug.try, 2);
 });
 
-test("a file the closeout named is its folders' served copy, matched by its path from the step's folder, and counted once", () => {
-  const files = stepFilesOf(design());
-  assert.deepEqual(
-    files.named.map((f) => [f.relativePath, 'url' in f ? f.url : null]),
-    [['spec.md', '/api/runs/r-1/steps/design/files/spec.md']],
-    'the workspace path resolves to its name in the artifacts folder',
-  );
-  assert.deepEqual(
-    files.unnamed.map((f) => f.relativePath),
-    ['notes.txt', 'shot.png'],
-    'each held name once across the two folders, spec.md being named',
-  );
+test("a file the closeout named is what the api says of it, else its own folder's copy matched by its path from the step's folder", () => {
   const named = design();
-  const both = {
-    ...named,
-    closeout: {
-      ...named.closeout!,
-      artifacts: [
-        { path: 'spec.md', relativePath: 'spec.md' },
-        { path: '/store/runs/r-1/artifacts/design/shot.png', relativePath: 'shot.png' },
-      ],
-    },
+  const by = (artifacts: StepArtifact[]) => {
+    const files = stepFilesOf({ ...named, closeout: { ...named.closeout!, artifacts } });
+    return { named: files.named.map((f) => ('url' in f ? f.url : null)), unnamed: files.unnamed.map((f) => f.relativePath) };
   };
-  assert.deepEqual(
-    stepFilesOf(both).named.map((f) => ('url' in f ? f.url : null)),
-    ['/api/runs/r-1/steps/design/files/spec.md', '/api/runs/r-1/steps/design/files/shot.png'],
-    'a file named by its workspace path and one by its absolute path each find their listed copy',
-  );
-  assert.deepEqual(
-    stepFilesOf(both).unnamed.map((f) => f.relativePath),
-    ['notes.txt'],
-  );
+  assert.deepEqual(by(named.closeout!.artifacts as StepArtifact[]), {
+    named: ['/api/runs/r-1/steps/design/files/spec.md'],
+    unnamed: ['notes.txt'],
+  });
+  assert.deepEqual(by([{ path: '/elsewhere/notes.txt', relativePath: 'notes.txt' }]), {
+    named: ['/api/runs/r-1/steps/design/files/notes.txt?from=folder'],
+    unnamed: ['spec.md'],
+  });
+  assert.deepEqual(by([{ path: '/store/runs/r-1/work/notes.txt' }]), { named: [null], unnamed: ['spec.md', 'notes.txt'] });
 });
 
-test("a named file is matched by its path from the step's folder alone, never by the server's path", () => {
-  const named = design();
-  const by = (artifacts: { path: string; relativePath?: string }[]) =>
-    stepFilesOf({ ...named, closeout: { ...named.closeout!, artifacts } });
-  const bare = by([{ path: '/store/runs/r-1/artifacts/design/shot.png' }]);
-  assert.deepEqual(
-    bare.named.map((f) => 'url' in f),
-    [false],
-    "the server's path alone matches no listed file",
+test('what a step left unnamed is counted off its totals, less each file named that is in its files folder, there or gone', () => {
+  const products = { count: 3, size: 1, gone: 1, deeper: false, error: null };
+  const lost = { path: 'run.log', relativePath: 'run.log', state: 'lost', name: 'run.log', kind: 'text', size: 9 } as const;
+  const left = (over: Partial<NonNullable<Step['products']>>, artifacts: StepArtifact[]) =>
+    unnamedOf({ ...design(), files: [], products: { ...products, ...over }, closeout: closeout({ artifacts }) });
+  assert.equal(
+    left({ count: 1 }, [{ path: 'draft.md', relativePath: 'draft.md' }]).count,
+    0,
+    'a file named from the workspace that never arrived is counted by its folder, and is named',
   );
-  assert.equal(bare.unnamed.length, 3);
-  const moved = by([{ path: '/elsewhere/shot.png', relativePath: 'shot.png' }]);
+  assert.equal(
+    left({ count: 1 }, [{ path: '/work/make/draft.md', relativePath: 'draft.md' }]).count,
+    1,
+    "one named in a folder step's own folder is not of its files folder",
+  );
+  assert.equal(left({}, [served('spec.md'), lost]).count, 1);
+  assert.equal(
+    left({}, [served('spec.md'), served('spec.md'), { path: '/tmp/x' }]).count,
+    2,
+    'one named twice is one, one outside is none',
+  );
+  assert.equal(left({ count: 0 }, [lost]).count, 0, 'never fewer than none');
+  assert.ok(unnamedSaid(left({ deeper: true }, [lost])).startsWith('2+ '));
   assert.deepEqual(
-    moved.named.map((f) => ('url' in f ? f.url : null)),
-    ['/api/runs/r-1/steps/design/files/shot.png'],
-    'an equal path from the folder matches, whatever the server calls it',
+    [{ count: 0 }, { count: 0, deeper: true }, { count: 0, error: 'EACCES' }].map((over) => anyUnnamed(left(over, []))),
+    [false, true, true],
   );
 });
 
 test('a file named twice keeps its first entry, which carries the pair the api laid on it', () => {
   const named = design();
-  const shot = { path: 'shot.png', relativePath: 'shot.png', name: 'shot.png', url: '/api/shot.png', kind: 'image' as const, size: 9 };
+  const shot = {
+    path: 'shot.png',
+    relativePath: 'shot.png',
+    state: 'kept' as const,
+    name: 'shot.png',
+    url: '/api/shot.png',
+    kind: 'image' as const,
+    size: 9,
+  };
   const before = { path: 'was.png', from: 'closeout' as const, url: '/api/was.png' };
   const artifacts = [{ ...shot, says: 'The page at rest.', before }, shot];
   assert.deepEqual(stepFilesOf({ ...named, closeout: { ...named.closeout!, artifacts } }).named, [artifacts[0]]);
@@ -354,7 +369,7 @@ test('a file named twice keeps its first entry, which carries the pair the api l
 
 test("a named file served by its folder's listing keeps what its step said of it", () => {
   const named = design();
-  const artifacts = [{ path: '/work/shot.png', relativePath: 'shot.png', says: 'The page at rest.', before: { path: 'was.png' } }];
+  const artifacts = [{ path: '/work/notes.txt', relativePath: 'notes.txt', says: 'The page at rest.', before: { path: 'was.png' } }];
   const [file] = stepFilesOf({ ...named, closeout: { ...named.closeout!, artifacts } }).named;
   assert.ok(file && 'url' in file, 'served by the listing');
   assert.deepEqual([file.says, file.before], ['The page at rest.', { path: 'was.png' }]);

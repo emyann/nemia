@@ -11,7 +11,7 @@
  * got there, so merged; `p-direct`, which worked on main itself (`--no-worktree`), with no branch of its own to merge, and waits on your
  * decision all the same; and `p-folder`, a folder run whose one step signed off: its folder is its work, and never pruned.
  */
-import { root } from '../../test/harness.ts';
+import { detailsOf, root } from '../../test/harness.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -266,6 +266,9 @@ describe('a finished run pruned on the board as `nemia prune` prunes it: what it
       assert.ok(markerText(root, 'p-merged', 'pruned') !== undefined, 'it is marked pruned');
       assert.ok(hasBranch(branchOf('p-merged')), 'its branch is kept');
       assert.ok(runText(root, 'p-merged') !== undefined, 'its record is kept');
+
+      const gone = await app.request('/api/runs/p-merged/steps/implement/files/shot.png');
+      assert.deepEqual([gone.status, detailsOf(await gone.json())?.state], [410, 'removed'], 'a file of it opened says it was removed');
 
       const pruned = runsNow(root).runs.read('p-merged').pruned!;
       assert.ok(pruned.artifacts, 'the marker says the files went');

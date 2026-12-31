@@ -1,6 +1,6 @@
 /**
  * The files a step handed on, as the api serves them, and what each text holds: four changes, each a before and an after, a picture alone,
- * a note, a log, a JSON, an archive, a file a prune removed and a path the api does not serve.
+ * a note, a log, a JSON, an archive, a file Nemia removed, two whose bytes were lost and a path the api does not serve.
  */
 import type { StepArtifact } from '../src/facts/closeoutParts.ts';
 import { LONG_LOG, LONG_NOTE, PAGE_BEFORE, PAGE_GROWN, PAGE_PICTURE, PHONE_PICTURE } from './grounds.ts';
@@ -15,6 +15,7 @@ const servedAt = (rel: string) => `/api/runs/${HANDED_BY.run}/steps/${HANDED_BY.
 const served = (rel: string, kind: 'image' | 'text' | 'other', size: number, url = servedAt(rel)) => ({
   path: `/wf/runs/${HANDED_BY.run}/artifacts/${HANDED_BY.step}/${rel}`,
   relativePath: rel,
+  state: 'kept' as const,
   name: rel,
   url,
   kind,
@@ -47,12 +48,25 @@ const LOG = served('check.log', 'text', 52_400);
 /** JSON, which a panel leaves to a chip. */
 export const FINDINGS = served('findings.json', 'text', 48);
 
-/** The files whose bytes no viewer draws, or that are no longer served. */
-const REST: StepArtifact[] = [
-  served('trace.zip', 'other', 2_400_000),
-  { path: 'old/shot.png', relativePath: 'old/shot.png', pruned: 'removed by a prune of its files', prunedAt: '2026-10-10T09:00:00.000Z' },
-  { path: 'RESPONSE.md' },
+/** The step's file `rel`, its bytes gone. */
+const gone = (rel: string, state: 'removed' | 'lost', kind: 'image' | 'text' | 'other', size: number | null) => ({
+  path: `/wf/runs/${HANDED_BY.run}/artifacts/${HANDED_BY.step}/${rel}`,
+  relativePath: rel,
+  state,
+  name: rel,
+  kind,
+  size,
+});
+
+/** One removed, one lost under a name longer than a column, and one lost whose size was never known. */
+export const GONE: StepArtifact[] = [
+  gone('old/shot.png', 'removed', 'image', 3_565_158),
+  gone('logs/the-first-try-of-the-session-as-it-was-printed-whole.log', 'lost', 'text', 52_400),
+  gone('draft.md', 'lost', 'text', null),
 ];
+
+/** The files whose bytes no viewer draws, or that are no longer served. */
+const REST: StepArtifact[] = [served('trace.zip', 'other', 2_400_000), ...GONE, { path: 'RESPONSE.md' }];
 
 /** Files in folders of the step's own, among them a name longer than any chip. */
 export const LONG_NAMED = served(

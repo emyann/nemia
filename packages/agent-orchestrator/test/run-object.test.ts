@@ -436,38 +436,36 @@ test('the record read answers the record', async () => {
   assert.ok('steps' in raw);
 });
 
-test("a git run's step lists every file of its artifacts folder, named or not, under its artifacts route; one unread says why", async () => {
+test("a step says what its files folder holds as totals, the run's own closeout.json left out; one unread says why, the others whole", async () => {
   const id = await started({ work: null, after: 'work' });
   const dir = artifactsDir(ROOT, { id }, 'work');
-  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(path.join(dir, 'deep'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'notes.md'), 'named');
   fs.writeFileSync(path.join(dir, 'shot.png'), 'unnamed');
   fs.writeFileSync(path.join(dir, 'closeout.json'), '{}');
+  fs.writeFileSync(path.join(dir, 'deep', 'raw.json'), '[]');
+  const top = { count: 2, size: 12, gone: 0, deeper: true, error: null };
+  assert.deepEqual((await statusOf(id, 'work')).products, top, 'at work, the top of its folder alone');
   engine().settle(`${id}-work`, 'succeeded', { closeout: { ...SIGNED, artifacts: [path.join(dir, 'notes.md')] } });
-  await advanced(id);
-  const listed = (await statusOf(id, 'work')).artifactsFolder;
-  assert.equal(listed?.error, null);
-  assert.deepEqual(
-    listed?.files.map((f) => ('url' in f ? f.url : f.path)),
-    ['notes.md', 'shot.png'].map((name) => `/api/runs/${id}/steps/work/files/${name}`),
-    "both files, the run's own closeout.json left out",
-  );
-  for (const f of listed?.files ?? []) {
-    assert.equal(
-      path.dirname(path.resolve(dir, f.relativePath ?? '/')),
-      path.resolve(dir),
-      'each served file names its path from its folder',
-    );
-  }
-  assert.deepEqual((await statusOf(id, 'after')).artifactsFolder?.files ?? [], [], 'a step not filed yet lists none');
-  fs.chmodSync(dir, 0o100);
+  fs.chmodSync(path.join(dir, 'deep'), 0o000);
   try {
-    const unread = (await statusOf(id, 'work')).artifactsFolder;
-    assert.deepEqual(unread?.files, [], 'a folder that cannot be listed lists nothing');
-    assert.equal(typeof unread?.error, 'string', 'and says why');
+    await advanced(id);
+    const unlisted = (await statusOf(id, 'work')).products;
+    assert.deepEqual(unlisted, top, 'signed off, a listing that fails leaves what the disk says');
+    fs.chmodSync(dir, 0o000);
+    const unread = (await statusOf(id, 'work')).products;
+    assert.equal(unread?.count, 0);
+    assert.match(unread?.error ?? '', /EACCES/);
+    assert.equal((await statusOf(id, 'after')).products?.error ?? null, null, 'the other steps are whole');
   } finally {
     fs.chmodSync(dir, 0o755);
+    fs.chmodSync(path.join(dir, 'deep'), 0o755);
   }
+  assert.deepEqual(
+    (await statusOf(id, 'work')).products,
+    { count: 3, size: 14, gone: 0, deeper: false, error: null },
+    'listed as it is read',
+  );
 });
 
 test("a run's spec says each step's declared fields in order, with their shapes, and the closeout serves the shapes", async () => {

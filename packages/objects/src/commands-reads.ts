@@ -57,24 +57,28 @@ export const RECORD_WORDS = {
 
 /**
  * `nemia step <runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>]
- * [--json]`: what a try of a step signed off with, its latest
+ * [--files-from <path>] [--files-limit <n>] [--json]`: what a try of a step signed off with, its latest
  * by default, and, by `--include`, what the step was told and the path its task walked through the runtime's lifecycle. `--fields` names
  * the output fields answered whole however long, where the parts are read (`--json`, `--include`), which leave a long one out otherwise,
- * `--body-from` and `--body-limit` the page of the body, and `--keys` the keys of the answer to give alone.
+ * `--body-from` and `--body-limit` the page of the body, `--files-from` and `--files-limit` the page of its files, and `--keys` the keys of
+ * the answer to give alone.
  */
 export const STEP_WORDS = {
   name: 'step',
   served: [{ endpoint: 'steps.step', query: { fields: '' } }],
-  usage: '<runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--json]',
+  usage:
+    '<runId> <step> [--try <n>] [--include <parts>] [--keys <names>] [--fields <names>] [--body-from <n>] [--body-limit <n>] [--files-from <path>] [--files-limit <n>] [--json]',
   help: [
     "what a step's try signed off with: its latest, or --try <n>; --include <parts>,",
     'comma-separated: tries (the default), artifacts (the tries, with the files',
-    'each handed on, counted alone otherwise), told (what the step was told, its brief',
+    'each handed on, counted alone otherwise), files (a page of what its files folder',
+    'holds, with its totals), told (what the step was told, its brief',
     'by layer and its task by part) and path (the path its task walked through the',
     "runtime's lifecycle); the other parts as YAML, --json: all as JSON;",
     'with either, --fields <names>, comma-separated: the closeout fields to answer,',
     '* for all, where a long one is left out otherwise; --body-from <n> and',
-    '--body-limit <n>: the characters of its body to answer;',
+    '--body-limit <n>: the characters of its body to answer; --files-from <path>',
+    'and --files-limit <n>: the page of its files, from the next the page before gave;',
     '--keys <names>, comma-separated: those keys of the answer alone, as',
     'tries.check or tries.closeout.summary, as YAML, or JSON with --json;',
     'a name --fields or --keys gives that the answer does not hold is refused,',
@@ -87,7 +91,7 @@ export const STEP_WORDS = {
     ],
     flags: [
       { flag: '--try', kind: 'text', key: 'try', takes: "a try's number", twice: `${CLI} step takes --try once.` },
-      includeFlag('step', 'tries, artifacts, told, path'),
+      includeFlag('step', 'tries, artifacts, files, told, path'),
       {
         flag: '--keys',
         kind: 'text',
@@ -116,11 +120,25 @@ export const STEP_WORDS = {
         takes: 'how many characters of the body',
         twice: `${CLI} step takes --body-limit once.`,
       },
+      {
+        flag: '--files-from',
+        kind: 'text',
+        key: 'filesFrom',
+        takes: "the path the page of the step's files starts at",
+        twice: `${CLI} step takes --files-from once.`,
+      },
+      {
+        flag: '--files-limit',
+        kind: 'text',
+        key: 'filesLimit',
+        takes: "how many of the step's files",
+        twice: `${CLI} step takes --files-limit once.`,
+      },
       { flag: '--json', kind: 'switch', key: 'json', only: { side: 'cli', why: 'the api answers the whole answer, as JSON' } },
     ],
     unknown: takesNo(
       'step',
-      "one run's id, one step's name, --try <n>, --include <parts>, --keys <names>, --fields <names>, --body-from <n>, --body-limit <n> and --json",
+      "one run's id, one step's name, --try <n>, --include <parts>, --keys <names>, --fields <names>, --body-from <n>, --body-limit <n>, --files-from <path>, --files-limit <n> and --json",
     ),
   },
   writes: false,

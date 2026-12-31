@@ -16,7 +16,8 @@ import type { PlaceOutcome, PlaceRequests } from '../place/place.ts';
 import { unreadNow, type Place } from '../place/place.store.ts';
 import type { Run } from '../record/record.ts';
 import { artifactsDir } from '../store-files/paths.store.ts';
-import { filesNamed } from '../resource/files.store.ts';
+import { filesNamed } from '../step-files/step-files.ts';
+import type { ProductNamed } from '../store-files/products.store.ts';
 import { filesPaired } from './file-before.store.ts';
 
 const ROOT = scratch('wf-file-before-');
@@ -50,10 +51,22 @@ function noted(own?: () => PlaceOutcome<'read'>) {
   return { place: noting, reads };
 }
 
+/** The rows of the files the step `build` of `run` left, none of them compared yet. */
+const rowsOf = (run: Run) => {
+  const dir = artifactsDir(ROOT, run, 'build');
+  const files = fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) => fs.statSync(path.join(dir, file)).isFile());
+  return new Map(
+    files.map((file) => {
+      const st = fs.statSync(path.join(dir, file));
+      return [file, { path: file, state: 'kept', size: st.size, writtenMs: Math.trunc(st.mtimeMs), compared: null } satisfies ProductNamed];
+    }),
+  ) satisfies ReadonlyMap<string, ProductNamed>;
+};
+
 /** The files each of `closeouts` named, paired, as each file's before and the file it is the before of, by its path. */
 const paired = async (run: Run, closeouts: readonly NamedFile[][], place: Place = stand().place) => {
-  const lists = closeouts.map((artifacts) => filesNamed(ROOT, run, 'build', { artifacts }));
-  const read = await Effect.runPromise(filesPaired(ROOT, place, run, 'build', lists));
+  const lists = closeouts.map((artifacts) => filesNamed(artifactsDir(ROOT, run, 'build'), { artifacts }, null));
+  const { paired: read } = await Effect.runPromise(filesPaired(ROOT, place, run, 'build', lists, rowsOf(run)));
   return read.map((files) => files.map(({ path: file, before, beforeOf }) => [file, before ?? null, beforeOf ?? null]));
 };
 
@@ -192,6 +205,28 @@ describe('what the place is asked', () => {
         [49, false],
       ],
     );
+  });
+  test('no bytes of a picture compared at that commit before, and its bytes again where the base moved', async () => {
+    const { run, dir } = aRun({ 'a.png': 'was', 'b.png': 'was' }, { 'a.png': 'now', 'b.png': 'was' });
+    const { place, reads } = noted();
+    const lists = [filesNamed(dir, { artifacts: [{ path: 'a.png' }, { path: 'b.png' }] }, null)];
+    const first = await Effect.runPromise(filesPaired(ROOT, place, run, 'build', lists, rowsOf(run)));
+    assert.deepEqual(
+      first.compared.map((row) => [row.path, row.compared]),
+      [
+        ['a.png', { base: run.baseRef, at: 'differs' }],
+        ['b.png', { base: run.baseRef, at: 'same' }],
+      ],
+    );
+    const known = new Map(first.compared.map((row) => [row.path, row]));
+    const again = await Effect.runPromise(filesPaired(ROOT, place, run, 'build', lists, known));
+    assert.deepEqual(again, { paired: first.paired, compared: [] });
+    assert.deepEqual(
+      reads.map(({ most }) => most === null),
+      [true, false, true],
+    );
+    const moved = new Map([...known].map(([file, row]) => [file, { ...row, compared: { base: 'another', at: 'same' as const } }]));
+    assert.deepEqual((await Effect.runPromise(filesPaired(ROOT, place, run, 'build', lists, moved))).paired, first.paired);
   });
   test('nothing for a run in folders, a closeout with no picture, or pictures the run does not have', async () => {
     const { run } = aRun({ 'a.png': 'was', 'a.md': 'was' }, { 'a.png': 'now', 'a.md': 'now' });

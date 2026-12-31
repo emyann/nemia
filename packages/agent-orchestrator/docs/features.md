@@ -2826,7 +2826,7 @@ before it signs off (its skill `look-at-a-page`), and ship's, which the ship's c
 shipped check line runs the e2e only where no `WF_BASE_REF` is set, and the tick gives that check `WF_ARTIFACTS=<artifacts/ship>`). In
 the latest web run, agents card 3c, 202 of its 252 pictures differ byte for byte between the two.
 
-Who reads each: implement's are the ui reviewer's (`screenshots`, `input: implement`), the board's (a file a closeout names, `artifactOf`)
+Who reads each: implement's are the ui reviewer's (`screenshots`, `input: implement`), the board's (a file a closeout names, `filesHeld`)
 and `wf decide`'s list. Ship's are taken after the ship's gate, so no person reads them before; when the check fails, its headline names
 `<page>-<theme>-failed.png` and the pages before it show how far it got. When it passes, the run commits, and nothing shows them but
 `wf decide`'s list of names and sizes.

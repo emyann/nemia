@@ -287,6 +287,9 @@ describe('a pointer never dangles', () => {
 /** The id the baseline and the drop are recorded under, as the migrations' ids say. */
 const BASELINE = 13;
 
+/** What takes a file back to before `0028_product_base`: nothing said of how a file compared to its run's base. */
+const NO_BASE = `ALTER TABLE products DROP COLUMN base_ref; ALTER TABLE products DROP COLUMN at_base;`;
+
 /** What takes a file back to before `0027_products`: no row of a step's files, and no revision a run was last looked at for them. */
 const NO_PRODUCTS = `DROP INDEX runs_products_due_index;
   ALTER TABLE runs DROP COLUMN products_seen;
@@ -392,10 +395,31 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 27);
+    assert.equal(KEYSPACE_SCHEMA, 28);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
+  });
+
+  test("a file of the release before a file's row said how it compared to the base keeps its rows, none compared", async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    exec(file, NO_BASE);
+    exec(file, 'DELETE FROM effect_sql_migrations WHERE migration_id > 27');
+    exec(
+      file,
+      "INSERT INTO product_folders (id, run, run_created, step, factory, try, ended, checked, removed) VALUES (1, 'r', 1, 's', 'f', 1, 1, 0, 0)",
+    );
+    exec(file, "INSERT INTO products (folder, path, size, written_ms, state) VALUES (1, 'a.png', 3, 4, 'kept')");
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    assert.deepEqual(
+      raw(file, 'SELECT * FROM products').map((row) => ({ ...row })),
+      [{ folder: 1, path: 'a.png', size: 3, written_ms: 4, state: 'kept', base_ref: null, at_base: null }],
+    );
   });
 
   test('a file of the release before runs had duties gains their table, empty, and keeps its rows', async () => {

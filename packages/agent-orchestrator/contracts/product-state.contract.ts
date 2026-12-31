@@ -5,9 +5,9 @@
  * each time, so a listing cut short is finished by the next and one taken again writes nothing.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import type { ProductState } from 'objects';
 
-/** Where a product is: its bytes are there (`kept`), Nemia removed them (`removed`), or they are gone and Nemia did not (`lost`). */
-export type ProductState = 'kept' | 'removed' | 'lost';
+export type { ProductState } from 'objects';
 
 /** Where a path of a files folder is: it has no row (`none`), or its row's state. */
 export type ProductPlace = 'none' | ProductState;

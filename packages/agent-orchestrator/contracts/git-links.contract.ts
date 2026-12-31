@@ -27,6 +27,7 @@ export type GitWriting = {
 const onlyReads = (command: string) =>
   command === 'status' ||
   command === 'diff' ||
+  command === 'diff-tree' ||
   command === 'config' ||
   command === 'remote' ||
   command === 'ls-remote' ||

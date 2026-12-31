@@ -391,8 +391,8 @@ export type PlaceRequests = {
     readonly given?: { readonly from: string; readonly to: string };
     readonly again?: true;
   };
-  readonly beside: { readonly workspace: string };
-  readonly handoff: { readonly workspace: string; readonly step: string; readonly why: string };
+  readonly beside: { readonly workspace: string; readonly run: string | null };
+  readonly handoff: { readonly workspace: string; readonly step: string; readonly why: string; readonly run: string | null };
   readonly read: {
     readonly repo: string;
     readonly at: readonly string[];

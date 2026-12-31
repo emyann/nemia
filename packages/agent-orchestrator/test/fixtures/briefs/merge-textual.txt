@@ -11,7 +11,7 @@ goes further.
 
 ## Your workspace
 
-Your workspace is a git working tree, on the branch the run gave your step. What you commit there is your step's result: the steps after you start from it, and a person decides what is merged. What you leave uncommitted is committed for you when your step ends, in one commit under your step's name.
+Your workspace is a git working tree, on the branch the run gave your step. What you commit there is your step's result: the steps after you start from it, and a person decides what is merged. What you leave uncommitted is committed for you when your step ends, in one commit under your step's name. Where your branch is named `wf/<run>/<name>`, you write only the branches under that `wf/<run>/`, so give any branch you make a name there; every other branch is read-only to you. `git branch -D`, `git tag -d` and `git fetch --prune` are refused, whatever the branch: delete one of yours with `git update-ref -d refs/heads/<branch>`.
 
 ## Where to look
 

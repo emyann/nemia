@@ -222,6 +222,7 @@ export const Step = Schema.Struct({
   check: Schema.optional(CheckTask),
   tries: Schema.optional(Schema.Array(Try)),
   handedOff: Schema.optional(TaskId.OnRead),
+  handOffRefused: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, message: Schema.String })),
   filesRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, lacked: Schema.Record(Schema.String, Schema.String) })),
   asksRead: Schema.optional(Schema.Struct({ taskId: TaskId.OnRead, refused: Schema.Record(Schema.String, Schema.String) })),
   gateFiles: Schema.optional(
